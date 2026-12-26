@@ -14,11 +14,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { toast } from '@/shared/ui/sonner';
 import { SecondFactorSetup } from './SecondFactorSetup';
 
+const reasons = {
+  'auth.network_refused': 'network',
+  'auth.outside_hours': 'hours',
+  'auth.sso_required': 'sso',
+} as const;
+
 /**
- * Stands in for the whole studio while the current organization asks for a second factor that
- * the person does not have. The server refuses everything else anyway.
+ * Stands in for the whole studio while a rule of the current organization keeps the person
+ * out. The server refuses everything else anyway.
  */
-export function RequireSecondFactor({ children }: { children: ReactNode }) {
+export function OrganizationGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('account');
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -31,7 +37,7 @@ export function RequireSecondFactor({ children }: { children: ReactNode }) {
 
   if (membership.isPending) return <RouteFallback />;
   const current = membership.data?.organizations.find((organization) => organization.current);
-  if (!current?.secondFactorMissing) return children;
+  if (!current?.secondFactorMissing && !current?.refusedBy) return children;
 
   const leave = async () => {
     try {
@@ -42,21 +48,38 @@ export function RequireSecondFactor({ children }: { children: ReactNode }) {
     clearSession();
     void navigate('/login', { replace: true });
   };
+  const reason = current.refusedBy && reasons[current.refusedBy];
 
   return (
     <AuthShell>
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle as="h1">{t('factor.requiredTitle')}</CardTitle>
-          <CardDescription>{t('factor.requiredHint', { name: current.name })}</CardDescription>
+          <CardTitle as="h1">
+            {reason ? t(`refused.${reason}.title`) : t('factor.requiredTitle')}
+          </CardTitle>
+          <CardDescription>
+            {reason
+              ? t(`refused.${reason}.hint`, { name: current.name })
+              : t('factor.requiredHint', { name: current.name })}
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          <SecondFactorSetup
-            onDone={() => {
-              toast.success(t('factor.turnedOn'));
-              void client.invalidateQueries({ queryKey: organizationKeys.membership() });
-            }}
-          />
+          {reason ? (
+            <Button
+              className="self-start"
+              disabled={membership.isFetching}
+              onClick={() => void (reason === 'sso' ? leave() : membership.refetch())}
+            >
+              {t(reason === 'sso' ? 'refused.sso.action' : 'common:retry')}
+            </Button>
+          ) : (
+            <SecondFactorSetup
+              onDone={() => {
+                toast.success(t('factor.turnedOn'));
+                void client.invalidateQueries({ queryKey: organizationKeys.membership() });
+              }}
+            />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             {(membership.data?.organizations.length ?? 0) > 1 ? <WorkspaceSwitcher /> : <span />}
             <Button variant="ghost" onClick={() => void leave()}>

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
@@ -19,6 +19,7 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const clearSession = useSessionStore((state) => state.clearSession);
   const min = usePasswordMin();
+  const expired = (useLocation().state as { expired?: boolean } | null)?.expired === true;
   const [secret] = useState(() =>
     new URLSearchParams(window.location.hash.replace(/^#/, '')).get('token'),
   );
@@ -61,7 +62,10 @@ export function ResetPasswordPage() {
     <Card className="w-full max-w-sm">
       <CardHeader>
         <CardTitle as="h1">{t('reset.title')}</CardTitle>
-        <CardDescription>{t('reset.subtitle')}</CardDescription>
+        <CardDescription>
+          {expired && `${t('reset.expired')} `}
+          {t('reset.subtitle')}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form

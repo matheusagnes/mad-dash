@@ -2,9 +2,16 @@ import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isAuthStatus } from '@/lib/auth-error';
 import { ApiError } from '@/lib/http';
 
-/** The organization began to ask for a second factor: see who is missing one again. */
+const rules = [
+  'auth.second_factor_required',
+  'auth.network_refused',
+  'auth.outside_hours',
+  'auth.sso_required',
+];
+
+/** A rule of the organization began to keep the person out: see which one. */
 function onError(error: unknown) {
-  if (error instanceof ApiError && error.code === 'auth.second_factor_required') {
+  if (error instanceof ApiError && rules.includes(error.code)) {
     void queryClient.invalidateQueries({ queryKey: ['organizations', 'membership'] });
   }
 }

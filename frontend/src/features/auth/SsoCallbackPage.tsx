@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
+import { LoginCodeForm } from './LoginCodeForm';
 import { useSessionStore } from './session-store';
 
 interface Handoff {
   token: string | null;
   failure: string | null;
+  /** For whoever has a second factor here. */
+  challenge: string | null;
 }
 
 /**
@@ -30,11 +33,16 @@ export function SsoCallbackPage() {
   const { t } = useTranslation('auth');
   const { t: tErrors } = useTranslation('errors');
   const navigate = useNavigate();
+  const setSession = useSessionStore((state) => state.setSession);
   const adoptToken = useSessionStore((state) => state.adoptToken);
 
   const [handoff] = useState<Handoff>(() => {
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    return { token: fragment.get('token'), failure: fragment.get('error') };
+    return {
+      token: fragment.get('token'),
+      failure: fragment.get('error'),
+      challenge: fragment.get('challenge'),
+    };
   });
 
   // Only set for a token that was accepted by the browser but refused by the
@@ -52,6 +60,23 @@ export function SsoCallbackPage() {
       .then(() => navigate('/dashboards', { replace: true }))
       .catch(() => setAdoptionFailed(true));
   }, [handoff, adoptToken, navigate]);
+
+  if (handoff.challenge !== null) {
+    return (
+      <LoginCodeForm
+        challenge={handoff.challenge}
+        onSession={(session) => {
+          if (!('token' in session)) return;
+          setSession(session.user, session.token);
+          void navigate('/dashboards', { replace: true });
+        }}
+        onExpired={() =>
+          void navigate('/login', { replace: true, state: { notice: 'account:factor.expired' } })
+        }
+        onBack={() => void navigate('/login', { replace: true })}
+      />
+    );
+  }
 
   const error = adoptionFailed
     ? 'auth.unauthenticated'

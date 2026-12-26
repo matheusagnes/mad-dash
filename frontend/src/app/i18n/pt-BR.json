@@ -1692,7 +1692,8 @@
       "passwordMismatch": "As senhas não coincidem",
       "passwordRequired": "Informe a senha",
       "passwordCommon": "Esta senha é uma das primeiras que alguém tentaria. Escolha outra.",
-      "passwordWrong": "A senha atual não confere"
+      "passwordWrong": "A senha atual não confere",
+      "passwordDifferent": "Escolha uma senha diferente da atual"
     },
     "sessionExpired": "Sua sessão expirou. Entre novamente.",
     "sso": {
@@ -1750,7 +1751,11 @@
       "invalidTitle": "Este link não vale mais",
       "invalidHint": "Ele já foi usado ou passou de uma hora. Peça outro.",
       "again": "Pedir outro link",
-      "done": "Senha trocada. Entre com a nova."
+      "done": "Senha trocada. Entre com a nova.",
+      "expired": "A sua senha passou do prazo desta instalação."
+    },
+    "captcha": {
+      "failed": "A verificação de que você não é um robô não carregou. Confira se um bloqueador a impediu."
     }
   },
   "connections": {
@@ -3678,7 +3683,14 @@
       "too_many_attempts": "Muitas tentativas. Tente de novo em {{minutes}} min, ou use “Esqueci a senha”.",
       "reset_unavailable": "Este servidor não envia e-mails. Peça uma nova senha ao administrador.",
       "reset_invalid": "Este link já foi usado ou venceu. Peça outro.",
-      "second_factor_required": "Esta organização exige a verificação em duas etapas. Ligue a sua para continuar."
+      "second_factor_required": "Esta organização exige a verificação em duas etapas. Ligue a sua para continuar.",
+      "network_refused": "Esta organização não abre a partir desta rede.",
+      "outside_hours": "Esta organização está fechada neste horário.",
+      "sso_required": "Esta organização pede para entrar pela empresa (SSO).",
+      "sign_in_again": "Você entrou há mais de dez minutos. Saia, entre de novo e volte aqui.",
+      "captcha_refused": "Confirme que você não é um robô e tente de novo.",
+      "captcha_unavailable": "A verificação de robô não respondeu. Tente de novo em instantes.",
+      "directory_unavailable": "O diretório da empresa não respondeu. Tente de novo em instantes ou avise o suporte."
     },
     "validation": {
       "failed": "Verifique os campos destacados."
@@ -3743,7 +3755,11 @@
     "sso": {
       "failed": "Não foi possível concluir o login único. Tente novamente.",
       "disabled": "O login único não está habilitado nesta instância.",
-      "metadata_invalid": "Não deu para ler o metadata do provedor de identidade. Confira se é o XML completo que ele publica."
+      "metadata_invalid": "Não deu para ler o metadata do provedor de identidade. Confira se é o XML completo que ele publica.",
+      "cancelled": "Você cancelou a entrada no provedor.",
+      "no_account": "Ninguém aqui usa este e-mail. Peça um convite ao administrador.",
+      "email_unverified": "O provedor não confirma que este e-mail é seu. Confirme o e-mail lá, ou entre de outro jeito.",
+      "use_organization": "A sua empresa decide como você entra. Use o botão dela."
     },
     "semantic": {
       "fanout_key_missing": "Defina a chave da tabela para somar sem duplicar em joins de várias linhas."
@@ -4883,8 +4899,8 @@
       "current": "Senha atual",
       "submit": "Trocar a senha",
       "changed": "Senha trocada. As outras sessões foram encerradas.",
-      "none": "Você entra pela sua empresa (SSO) e não tem senha aqui. Quem cuida dela é o provedor da empresa.",
-      "elsewhere": "Você entrou pela sua empresa (SSO) nesta sessão. Para trocar a senha, saia e entre com ela."
+      "none": "Você não tem senha aqui: quem confere a sua identidade é a empresa ou o provedor em que você entrou.",
+      "elsewhere": "Você não entrou com a senha nesta sessão. Para trocá-la, saia e entre com ela."
     },
     "sessions": {
       "title": "Sessões abertas",
@@ -4926,7 +4942,11 @@
         "saml": "SAML",
         "demo": "demonstração",
         "administrator": "administrador",
-        "server": "no servidor"
+        "server": "no servidor",
+        "ldap": "diretório da empresa",
+        "google": "Google",
+        "microsoft": "Microsoft",
+        "github": "GitHub"
       },
       "previous": "Mais recentes",
       "next": "Mais antigas",
@@ -4984,19 +5004,63 @@
       "reset": "Zerar a verificação",
       "resetHint": "Use quando a pessoa perdeu o celular e os códigos. Confirme com ela antes: a conta passa a abrir só com a senha. Ela recebe um aviso, e o histórico registra que foi você.",
       "resetConfirm": "Zerar",
-      "resetDone": "A verificação foi zerada."
+      "resetDone": "A verificação foi zerada.",
+      "justSignedIn": "Você não tem senha aqui, então isto só funciona nos dez minutos depois de entrar."
     },
     "rules": {
       "title": "Regras de entrada",
       "factor": "Exigir verificação em duas etapas",
-      "factorHint": "Quem entra com senha precisa ligar a sua para usar a organização. Quem entra pela empresa (SSO) fica de fora: exija no provedor.",
+      "factorHint": "Quem entra com senha, com o diretório da empresa, ou com Google, Microsoft ou GitHub precisa ligar a sua para usar a organização. Quem entra pelo SSO da empresa fica de fora: exija no provedor.",
       "without_one": "{{count}} membro ainda não ligou.",
       "without_other": "{{count}} membros ainda não ligaram.",
       "confirmTitle": "Exigir de todos agora?",
       "confirmHint_one": "{{count}} membro ainda não ligou. Se for você, a próxima tela será a de ligar a sua. Dashboards incorporados, links públicos e envios continuam funcionando.",
       "confirmHint_other": "{{count}} membros ainda não ligaram e só verão a tela de ligar até fazerem isso. Dashboards incorporados, links públicos e envios continuam funcionando.",
       "confirm": "Exigir",
-      "saved": "Regras salvas."
+      "saved": "Regras salvas.",
+      "passwords": "Só entrar pela empresa",
+      "passwordsHint": "Desliga a senha, o Google, a Microsoft e o GitHub para os membros, que passam a entrar só pelo SSO. Donos continuam entrando com senha, para consertar o provedor se ele parar.",
+      "noSignOn": "Configure antes o SSO, em Integrações.",
+      "ownSession": "Você entrou sem o SSO e ficaria de fora. Entre pela empresa e ligue de novo.",
+      "networks": "Redes permitidas",
+      "networksHint": "A organização só abre a partir destes endereços, também para chaves de API e agentes (MCP). Dashboards incorporados, links públicos e envios continuam funcionando em qualquer lugar.",
+      "anyNetwork": "Abre a partir de qualquer rede.",
+      "network": "Endereço ou rede",
+      "addNetwork": "Adicionar",
+      "addMine": "Adicionar a minha rede",
+      "removeNetwork": "Remover {{network}}",
+      "yours": "a sua",
+      "you": "Você está em {{address}}.",
+      "mineGoesToo": "Ao adicionar a primeira, a sua rede entra junto.",
+      "ownAddress": "A lista precisa ter a rede em que você está ({{address}}), ou você ficaria de fora.",
+      "badNetwork": "Use um endereço, como 203.0.113.7, ou uma rede, como 203.0.113.0/24.",
+      "proxyUnknown": "Este é um endereço interno. Se o servidor fica atrás de um proxy, todos aparecem com o endereço dele e a lista não separa ninguém: antes de usá-la, peça a quem cuida do servidor para configurar MD_TRUSTED_PROXIES.",
+      "hours": "Horário de acesso",
+      "hoursHint": "Fora dele, só os donos e as chaves de API entram. Vale o fuso da organização: {{zone}}.",
+      "always": "Abre a qualquer hora.",
+      "limitHours": "Definir um horário",
+      "addPeriod": "Outro período",
+      "removePeriod": "Remover o período",
+      "period": "Período {{number}}",
+      "from": "Das",
+      "to": "Até",
+      "nextDay": "Termina no dia seguinte.",
+      "saveHours": "Salvar o horário"
+    },
+    "refused": {
+      "network": {
+        "title": "Esta rede não é permitida",
+        "hint": "{{name}} só abre a partir das redes que os administradores escolheram. Entre pela rede da empresa ou pela VPN, ou fale com um administrador."
+      },
+      "hours": {
+        "title": "Fechado neste horário",
+        "hint": "{{name}} tem um horário de acesso, e agora está fora dele. Se precisar entrar, fale com um dono da organização."
+      },
+      "sso": {
+        "title": "Entre pela empresa",
+        "hint": "{{name}} só aceita quem entra pelo SSO da empresa. Saia e use o botão dela na tela de entrada.",
+        "action": "Sair e entrar pela empresa"
+      }
     }
   },
   "apiKeys": {

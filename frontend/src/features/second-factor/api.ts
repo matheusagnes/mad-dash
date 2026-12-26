@@ -5,13 +5,14 @@ const PATH = '/api/v1/me/second-factor';
 const RULES = '/api/v1/organizations/current/sign-in-rules';
 
 export interface Proof {
-  currentPassword: string;
+  /** Whoever has no password here does not send one. */
+  currentPassword?: string;
   code: string;
 }
 
 export const useBeginFactor = () =>
   useMutation({
-    mutationFn: (currentPassword: string) =>
+    mutationFn: (currentPassword?: string) =>
       api.post<{ secret: string; uri: string }>(PATH, { currentPassword }),
   });
 
@@ -33,7 +34,8 @@ export const useRemoveFactor = () =>
 
 export interface MemberFactor {
   on: boolean;
-  hasPassword: boolean;
+  /** False when who vouches for the member answers for it. */
+  mine: boolean;
   since: string | null;
   /** Why it may not be reset here. */
   kept: 'yourself' | 'owner' | 'elsewhere' | null;
@@ -57,11 +59,32 @@ export function useResetFactor(ulid: string) {
   });
 }
 
+export interface Hours {
+  /** 0 is Sunday. */
+  days: number[];
+  from: string;
+  /** One that is not after `from` is of the next day. */
+  to: string;
+}
+
 export interface SignInRules {
   requireSecondFactor: boolean;
   /** Members with a password that have none yet. */
   withoutSecondFactor: number;
+  /** None means any. */
+  allowedIps: string[];
+  /** None means always. */
+  openHours: Hours[];
+  timezone: string;
+  refusePasswords: boolean;
+  /** Whether the organization has another way to sign in. */
+  signOn: boolean;
+  you: { address: string; network: string; proxyUnknown: boolean };
 }
+
+export type SignInRulesChange = Partial<
+  Pick<SignInRules, 'requireSecondFactor' | 'allowedIps' | 'openHours' | 'refusePasswords'>
+>;
 
 const rulesKey = ['organizations', 'sign-in-rules'] as const;
 
@@ -72,7 +95,7 @@ export function useSignInRules() {
 export function useUpdateSignInRules() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (rules: { requireSecondFactor: boolean }) => api.put<SignInRules>(RULES, rules),
+    mutationFn: (rules: SignInRulesChange) => api.put<SignInRules>(RULES, rules),
     onSuccess: async (rules) => {
       client.setQueryData(rulesKey, rules);
       // Whoever turned it on without having one goes to the page that sets it up.
