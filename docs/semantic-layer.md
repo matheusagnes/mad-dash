@@ -557,7 +557,7 @@ reference) adds three of its own:
 |---|---|
 | SQL length | 20 000 chars |
 | Declared params | 50 |
-| Param types | `string`, `number`, `date` |
+| Param types | `string`, `number`, `date`, `date_range` (fills `:name_from` and `:name_to`) |
 
 Result caps ([settings](configuration.md#limits)):
 

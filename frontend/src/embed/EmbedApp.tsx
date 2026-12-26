@@ -156,7 +156,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   return (
     <div className="embed-app" tabIndex={-1}>
       {dev && <div className="embed-dev">{t('dev.banner')}</div>}
-      <EmbedFilterBar defs={dashboard.filters} />
+      <EmbedFilterBar defs={dashboard.filters} zone={dashboard.timezone} />
       <EmbedTabBar tabs={doc.tabs} activeTabId={tabId} onSelect={setActiveTabId} />
       <EmbedCanvas doc={doc} tabId={tabId} />
       {fullscreenId !== null && <EmbedFullscreen widgetUlid={fullscreenId} />}

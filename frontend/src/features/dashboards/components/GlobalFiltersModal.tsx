@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { cn } from '@/lib/cn';
 import { datasetsApi } from '@/features/datasets/api';
 import { datasetKeys, useDataset, useReadableDatasets } from '@/features/datasets/queries';
+import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -36,6 +37,7 @@ import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { useEditorStore } from '../editor-store';
 import { isWidgetItem } from '../lib/layout';
+import { defaultValueOf } from '../lib/params';
 import { useUpdateDashboard, useWidgetLibrary } from '../queries';
 import type {
   AnyLayoutItem,
@@ -79,12 +81,7 @@ function formFromDef(def: DashboardFilterDef): FormValues {
     type: def.type,
     multiple: def.multiple ?? false,
     required: def.required ?? false,
-    defaultValue:
-      def.default === undefined
-        ? ''
-        : Array.isArray(def.default)
-          ? def.default.map(String).join(',')
-          : String(def.default),
+    defaultValue: defaultValueOf(def),
     optionsMode: def.optionsSource ? 'dataset' : 'static',
     staticOptions: def.options ?? [],
     sourceDataset: def.optionsSource?.dataset ?? '',
@@ -112,7 +109,7 @@ function defFromForm(v: FormValues): DashboardFilterDef {
 function typeFromParam(p: WidgetParamDef): DashboardFilterType {
   if (p.kind === 'select') return 'select';
   if (p.type === 'number') return 'number';
-  if (p.type === 'date') return 'date';
+  if (p.type === 'date' || p.type === 'date_range') return p.type;
   return 'text';
 }
 
@@ -234,6 +231,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   });
 
   const watchType = form.watch('type');
+  const watchDefault = form.watch('defaultValue');
   const watchOptionsMode = form.watch('optionsMode');
   const watchSourceDataset = form.watch('sourceDataset');
   const watchStaticOptions = form.watch('staticOptions') ?? [];
@@ -523,7 +521,14 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                     <Label htmlFor="gfm-type" className="text-xs">
                       {t('gfm.type')}
                     </Label>
-                    <select id="gfm-type" className={inputCls} {...form.register('type')}>
+                    <select
+                      id="gfm-type"
+                      className={inputCls}
+                      {...form.register('type', {
+                        // "BR" is no date, and a period is no country.
+                        onChange: () => form.setValue('defaultValue', ''),
+                      })}
+                    >
                       {FILTER_TYPES.map((type) => (
                         <option key={type} value={type}>
                           {t(`gfm.types.${type}`)}
@@ -535,11 +540,24 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                     <Label htmlFor="gfm-default" className="text-xs">
                       {t('gfm.default')}
                     </Label>
-                    <Input
-                      id="gfm-default"
-                      className="h-8 text-xs"
-                      {...form.register('defaultValue')}
-                    />
+                    {watchType === 'date' || watchType === 'date_range' ? (
+                      <div>
+                        <OrganizationPeriodPicker
+                          label={t('gfm.default')}
+                          value={watchDefault ?? ''}
+                          onChange={(value) =>
+                            form.setValue('defaultValue', value, { shouldDirty: true })
+                          }
+                          single={watchType === 'date'}
+                        />
+                      </div>
+                    ) : (
+                      <Input
+                        id="gfm-default"
+                        className="h-8 text-xs"
+                        {...form.register('defaultValue')}
+                      />
+                    )}
                   </div>
                   <div className="flex items-center gap-4 sm:col-span-2">
                     <label className="flex items-center gap-1.5 text-xs">

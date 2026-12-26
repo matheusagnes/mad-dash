@@ -35,7 +35,7 @@ const dashboard: EmbedDashboard = { name: 'Dash', layout: [], filters: defs, wid
 function renderBar() {
   return render(
     <I18nextProvider i18n={embedI18n}>
-      <EmbedFilterBar defs={defs} />
+      <EmbedFilterBar defs={defs} zone={null} />
     </I18nextProvider>,
   );
 }
@@ -92,9 +92,27 @@ it('describes differing fixed destinations without inventing one shared value', 
         defs={[
           { key: 'country', label: 'Country', type: 'text', locked: true, fixedPerWidget: true },
         ]}
+        zone={null}
       />
     </I18nextProvider>,
   );
   expect(screen.getByText('Defined per chart')).toBeInTheDocument();
   expect(screen.queryByRole('textbox', { name: 'Country' })).not.toBeInTheDocument();
+});
+
+it('says a locked period in words', () => {
+  const when: EmbedFilterDef = {
+    key: 'when',
+    label: 'When',
+    type: 'date_range',
+    locked: true,
+    default: 'last-30-days',
+  };
+  render(
+    <I18nextProvider i18n={embedI18n}>
+      <EmbedFilterBar defs={[when]} zone={null} />
+    </I18nextProvider>,
+  );
+  expect(screen.getByText('Last 30 days')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /When/ })).not.toBeInTheDocument();
 });

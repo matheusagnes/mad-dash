@@ -88,15 +88,43 @@ export function extractPlaceholders(sql: string, engine?: string | null): string
   return [...seen];
 }
 
-/** Set difference helpers for the declared-vs-used comparison. */
+interface DeclaredParam {
+  name: string;
+  type?: string;
+}
+
+/** The :names a parameter fills: its own, or one for each end of a range of dates. */
+export const paramNames = ({ name, type }: DeclaredParam): string[] =>
+  type === 'date_range' ? [`${name}_from`, `${name}_to`] : [name];
+
+/** What the SQL uses and nobody declared, and the parameters it does not use whole. */
 export function paramDiff(
   placeholders: string[],
-  declared: string[],
+  declared: DeclaredParam[],
 ): { undeclared: string[]; missing: string[] } {
-  const declaredSet = new Set(declared);
-  const usedSet = new Set(placeholders);
+  const names = new Set(declared.flatMap(paramNames));
+  const used = new Set(placeholders);
   return {
-    undeclared: placeholders.filter((name) => !declaredSet.has(name)),
-    missing: declared.filter((name) => !usedSet.has(name)),
+    undeclared: placeholders.filter((name) => !names.has(name)),
+    missing: declared
+      .filter((param) => paramNames(param).some((name) => !used.has(name)))
+      .map((param) => param.name),
   };
+}
+
+interface SuggestedParam {
+  name: string;
+  type: 'string' | 'date_range';
+}
+
+/** What to offer to declare: `:when_from` with `:when_to` are one range of dates. */
+export function suggestedParams(undeclared: string[]): SuggestedParam[] {
+  const names = new Set(undeclared);
+  return undeclared.flatMap((name): SuggestedParam[] => {
+    const range = /^(.+)_(from|to)$/.exec(name);
+    if (range && names.has(`${range[1]}_from`) && names.has(`${range[1]}_to`)) {
+      return range[2] === 'from' ? [{ name: range[1], type: 'date_range' }] : [];
+    }
+    return [{ name, type: 'string' }];
+  });
 }

@@ -30,6 +30,13 @@ if (typeof Element !== 'undefined') {
   Element.prototype.scrollIntoView ??= () => {};
 }
 
+// jsdom hides [popover] as a browser does, but has no way to show it.
+if (typeof HTMLElement !== 'undefined') {
+  HTMLElement.prototype.showPopover ??= function (this: HTMLElement) {
+    this.removeAttribute('popover');
+  };
+}
+
 afterEach(() => {
   cleanup();
 });

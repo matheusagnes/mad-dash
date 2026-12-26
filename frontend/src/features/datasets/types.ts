@@ -216,7 +216,7 @@ export interface DatasetDefinition {
 export const DATASET_MODES = ['tables', 'sql'] as const;
 export type DatasetMode = (typeof DATASET_MODES)[number];
 
-export const DATASET_PARAM_TYPES = ['string', 'number', 'date'] as const;
+export const DATASET_PARAM_TYPES = ['string', 'number', 'date', 'date_range'] as const;
 export type DatasetParamType = (typeof DATASET_PARAM_TYPES)[number];
 
 /** One declared `:placeholder` of a SQL-based definition. */

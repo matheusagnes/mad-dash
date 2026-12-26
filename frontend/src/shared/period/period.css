@@ -1,0 +1,185 @@
+/* The date picker (PeriodPicker.tsx), on the tokens that the studio, the iframe
+ * and the public page have in common. --accent is a color only in the last two,
+ * so the accent here is the first color of the charts, which is one in all. */
+.pp {
+  display: inline-flex;
+  min-width: 0;
+}
+.pp-trigger {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 12px var(--font-sans);
+  cursor: pointer;
+}
+.pp-trigger:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.pp-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.pp-trigger svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pp-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pp-panel {
+  position: fixed;
+  inset: auto;
+  z-index: 60; /* only for a browser without a top layer */
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  font: 12px/1.4 var(--font-sans);
+  text-align: left;
+}
+/* The controls of the browser, like the calendar in a date. */
+.dark .pp-panel,
+[data-theme='dark'] .pp-panel {
+  color-scheme: dark;
+}
+[data-theme='light'] .pp-panel {
+  color-scheme: light;
+}
+.pp-shortcuts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.pp-shortcut {
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pp-shortcut:hover {
+  border-color: var(--line);
+}
+.pp-shortcut[aria-pressed='true'] {
+  border-color: var(--c-1);
+  font-weight: 700;
+}
+.pp-group {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.pp-group legend {
+  padding: 0 0 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.pp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pp-row + .pp-row {
+  margin-top: 6px;
+}
+.pp-input {
+  height: 28px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 12px var(--font-sans);
+}
+.pp-number {
+  width: 64px;
+}
+.pp-result {
+  margin: 12px 0 0;
+  font-weight: 600;
+}
+.pp-problem {
+  color: var(--neg);
+}
+/* In a low iframe the panel scrolls, and what finishes it stays in sight. */
+.pp-actions {
+  position: sticky;
+  bottom: -12px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin: 0 -12px -12px;
+  padding: 10px 12px 12px;
+  background: var(--surface);
+}
+.pp-actions button {
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 12px var(--font-sans);
+  cursor: pointer;
+}
+.pp-actions .pp-apply {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+.pp-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.pp :focus-visible {
+  outline: 2px solid var(--c-1);
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .pp,
+  .pp-trigger {
+    width: 100%;
+  }
+  .pp-trigger {
+    min-height: 44px;
+  }
+  .pp-shortcut,
+  .pp-input,
+  .pp-actions button {
+    min-height: 40px;
+  }
+}

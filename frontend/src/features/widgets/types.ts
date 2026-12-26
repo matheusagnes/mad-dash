@@ -47,7 +47,7 @@ export type ComboRole = (typeof COMBO_ROLES)[number];
 export const PARAM_KINDS = ['search', 'select'] as const;
 export type ParamKind = (typeof PARAM_KINDS)[number];
 
-export const PARAM_TYPES = ['string', 'number', 'date'] as const;
+export const PARAM_TYPES = ['string', 'number', 'date', 'date_range'] as const;
 export type ParamType = (typeof PARAM_TYPES)[number];
 
 /** One declared `:placeholder` (engine/widget). */

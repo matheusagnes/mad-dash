@@ -14,9 +14,12 @@ import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
+import { useCurrentOrganization } from '@/features/settings/queries';
 import { toast } from '@/shared/ui/sonner';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
+import { sayingIn, sayWithDates } from '@/shared/period/describe';
+import { todayIn } from '@/shared/period/period';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -52,6 +55,7 @@ export function DashboardViewPage() {
   const demo = useSessionStore((state) => state.user?.demo);
   const { ulid = '' } = useParams();
   const { t, i18n } = useTranslation('dash');
+  const organization = useCurrentOrganization();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -248,11 +252,20 @@ export function DashboardViewPage() {
         name: dashboard.name,
         generatedAt: pdf.formatGeneratedAt(new Date(), i18n.language),
         filters: defs
-          .map((def) => ({
+          .map((def) => ({ def, value: filterValues[def.key] ?? defaultValueOf(def) }))
+          .filter(({ value }) => value !== '' && value !== '..')
+          .map(({ def, value }) => ({
             label: def.label,
-            value: filterValues[def.key] ?? defaultValueOf(def),
-          }))
-          .filter((filter) => filter.value !== ''),
+            value:
+              def.type === 'date' || def.type === 'date_range'
+                ? sayWithDates(
+                    value,
+                    todayIn(organization.data?.timezone),
+                    i18n.language,
+                    sayingIn(i18n),
+                  )
+                : value,
+          })),
         sections,
         signal: controller.signal,
         onProgress: (done, total) => setPdfProgress({ done, total }),

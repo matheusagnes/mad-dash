@@ -8,7 +8,13 @@
  */
 import { Plus, TriangleAlert, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { extractPlaceholders, paramDiff } from '@/features/widgets/lib/sql-params';
+import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
+import {
+  extractPlaceholders,
+  paramDiff,
+  paramNames,
+  suggestedParams,
+} from '@/features/widgets/lib/sql-params';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -38,10 +44,7 @@ export function SqlParamsSection({
   const endCoalesce = useModelStore((state) => state.endCoalesce);
 
   const placeholders = extractPlaceholders(sql, engine);
-  const diff = paramDiff(
-    placeholders,
-    params.map((param) => param.name),
-  );
+  const diff = paramDiff(placeholders, params);
   const undeclared = [...new Set([...diff.undeclared, ...(serverError?.undeclared ?? [])])];
   const missing = new Set([...diff.missing, ...(serverError?.missing ?? [])]);
 
@@ -51,11 +54,11 @@ export function SqlParamsSection({
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-muted-foreground">{t('params.detected')}</p>
           <div className="flex flex-wrap gap-1.5">
-            {undeclared.map((name) => (
+            {suggestedParams(undeclared).map(({ name, type }) => (
               <button
                 key={name}
                 type="button"
-                onClick={() => declareParam(name)}
+                onClick={() => declareParam(name, type)}
                 className="flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/10 px-2.5 py-0.5 font-mono text-xs hover:border-amber-500"
               >
                 <Plus aria-hidden className="h-3 w-3" />:{name}
@@ -70,7 +73,7 @@ export function SqlParamsSection({
       )}
 
       {params.map((param) => {
-        const unused = missing.has(param.name);
+        const unused = [param.name, ...paramNames(param)].some((name) => missing.has(name));
         return (
           <div
             key={param.name}
@@ -101,7 +104,10 @@ export function SqlParamsSection({
               value={param.type}
               aria-label={t('params.typeFor', { name: param.name })}
               onChange={(event) =>
-                updateParam(param.name, { type: event.target.value as DatasetParamType })
+                updateParam(param.name, {
+                  type: event.target.value as DatasetParamType,
+                  default: undefined,
+                })
               }
             >
               {DATASET_PARAM_TYPES.map((type) => (
@@ -110,19 +116,41 @@ export function SqlParamsSection({
                 </option>
               ))}
             </NativeSelect>
-            <Input
-              value={param.default === null || param.default === undefined ? '' : String(param.default)}
-              aria-label={t('params.defaultFor', { name: param.name })}
-              placeholder={t('params.defaultPlaceholder')}
-              onChange={(event) =>
-                updateParam(
-                  param.name,
-                  { default: event.target.value === '' ? undefined : event.target.value },
-                  { coalesce: `param.default.${param.name}` },
-                )
-              }
-              onBlur={endCoalesce}
-            />
+            {param.type === 'date' || param.type === 'date_range' ? (
+              <OrganizationPeriodPicker
+                label={t('params.defaultFor', { name: param.name })}
+                value={
+                  param.default === null || param.default === undefined ? '' : String(param.default)
+                }
+                single={param.type === 'date'}
+                onChange={(value) =>
+                  updateParam(param.name, { default: value === '' ? undefined : value })
+                }
+              />
+            ) : (
+              <Input
+                value={
+                  param.default === null || param.default === undefined ? '' : String(param.default)
+                }
+                aria-label={t('params.defaultFor', { name: param.name })}
+                placeholder={t('params.defaultPlaceholder')}
+                onChange={(event) =>
+                  updateParam(
+                    param.name,
+                    { default: event.target.value === '' ? undefined : event.target.value },
+                    { coalesce: `param.default.${param.name}` },
+                  )
+                }
+                onBlur={endCoalesce}
+              />
+            )}
+            {param.type === 'date_range' && (
+              <p className="font-mono text-[11px] text-muted-foreground">
+                {paramNames(param)
+                  .map((name) => `:${name}`)
+                  .join('  ')}
+              </p>
+            )}
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">{t('params.required')}</span>
               <Switch
