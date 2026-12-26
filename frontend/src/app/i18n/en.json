@@ -6353,6 +6353,10 @@
           "running": "Revoking the link of the timeline…",
           "done": "Link of the timeline revoked"
         },
+        "create_timeline_embed_token": {
+          "running": "Creating the token of the timeline…",
+          "done": "Token of the timeline created"
+        },
         "create_embed_token": {
           "running": "Creating embed token…",
           "done": "Embed token created"

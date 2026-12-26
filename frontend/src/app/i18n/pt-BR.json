@@ -6353,6 +6353,10 @@
           "running": "Revogando link da linha do tempo…",
           "done": "Link da linha do tempo revogado"
         },
+        "create_timeline_embed_token": {
+          "running": "Criando token da linha do tempo…",
+          "done": "Token da linha do tempo criado"
+        },
         "create_embed_token": {
           "running": "Criando token de incorporação…",
           "done": "Token de incorporação criado"

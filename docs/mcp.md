@@ -110,7 +110,7 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-102 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+119 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
@@ -129,7 +129,7 @@ person can bring it back.
 | Comments | `list_comments`, `add_comment` |
 | Templates | `list_templates`, `get_template`, `apply_template` |
 | Collections | `list_collections`, `create_collection`, `update_collection`, `move_to_collection`, `delete_collection` |
-| Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event`, `share_timeline`, `revoke_timeline_link` |
+| Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event`, `share_timeline`, `revoke_timeline_link`, `create_timeline_embed_token` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
 | Alerts and subscriptions | `list_notification_channels`, `list_recipient_groups`, `list_alerts`, `preview_alert`, `create_alert`, `update_alert`, `delete_alert`, `list_subscriptions`, `preview_subscription_summary`, `create_subscription`, `update_subscription`, `delete_subscription` |
 | Webhooks, for administrators | `list_webhooks`, `create_webhook`, `update_webhook`, `test_webhook`, `delete_webhook` |

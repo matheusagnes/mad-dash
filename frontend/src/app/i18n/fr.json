@@ -6353,6 +6353,10 @@
           "running": "Révocation du lien de la chronologie…",
           "done": "Lien de la chronologie révoqué"
         },
+        "create_timeline_embed_token": {
+          "running": "Création du jeton de la chronologie…",
+          "done": "Jeton de la chronologie créé"
+        },
         "create_embed_token": {
           "running": "Création du jeton d’intégration…",
           "done": "Jeton d’intégration créé"
