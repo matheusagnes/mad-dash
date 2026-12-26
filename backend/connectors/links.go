@@ -57,11 +57,12 @@ func EnterLink(ctx context.Context, token string) (context.Context, *models.Conn
 		return nil, nil, over(err, gone)
 	}
 	membership, err := tenant.Unscoped[models.Membership]("the link says the organization and the person").
-		WhereEq("organization_id", link.OrganizationID).WhereEq("user_id", link.CreatedBy).With("user", "organization").First(ctx)
+		WhereEq("organization_id", link.OrganizationID).WhereEq("user_id", link.CreatedBy).WhereNull("deactivated_at").
+		With("user", "organization").First(ctx)
 	if err != nil {
 		return nil, nil, over(err, gone)
 	}
-	if membership.User.DeactivatedAt != nil || !membership.Role.Includes(models.Admin) {
+	if membership.User.DeactivatedAt != nil || membership.Organization.DeletedAt != nil || !membership.Role.Includes(models.Admin) {
 		return nil, nil, gone
 	}
 	if membership.User.Service {

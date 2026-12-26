@@ -21,7 +21,7 @@ type brought struct {
 
 func Show(r *web.Request) *web.Response {
 	if !services.From(r).Settings.Referrals {
-		return web.Fail(api.Fail(http.StatusNotFound, api.NotFound, "This installation has no referrals."))
+		return web.Fail(api.Fail(http.StatusNotFound, api.ResourceNotFound, "This installation has no referrals."))
 	}
 	found, err := tenant.Query[models.Referral](r).With("brought").OrderByDesc("id").Limit(1000).Get(r)
 	if err != nil {

@@ -304,7 +304,7 @@ func Rows(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	account, err := connectors.Account(r, may, r.PathValue("account"))
+	account, err := connectors.FindAccount(r, may, r.PathValue("account"))
 	if err != nil {
 		return web.Fail(err)
 	}
