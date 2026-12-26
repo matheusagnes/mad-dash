@@ -18,6 +18,7 @@ var resources = map[string]string{
 	"dashboards":                            models.DashboardsResource,
 	"timelines":                             models.DashboardsResource,
 	"widgets":                               models.WidgetsResource,
+	"regions":                               models.WidgetsResource, // the maps that they show
 	"datasets":                              models.ModelsResource,
 	"semantic-code":                         models.ModelsResource,
 	"glossary":                              models.ModelsResource,

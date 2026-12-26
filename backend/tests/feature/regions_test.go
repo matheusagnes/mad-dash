@@ -242,7 +242,7 @@ func TestAMapIsAFileOfTheContent(t *testing.T) {
 func TestTheCopiesOfATemplateHaveItsMap(t *testing.T) {
 	a := openClientele(t, nil)
 	s := pattern(t, a)
-	onMap(t, a.client, a.ana, s.card)
+	region := `"region":"` + onMap(t, a.client, a.ana, s.card) + `"`
 	copies := s.apply(a.kilo, a.zulu)
 	for _, c := range []*customer{a.kilo, a.zulu} {
 		if copies[c.ulid].Status != "created" {
@@ -250,7 +250,9 @@ func TestTheCopiesOfATemplateHaveItsMap(t *testing.T) {
 		}
 		board := copies[c.ulid].Dashboard.ULID
 		card := cardsOf(t, a.owner.Get(dashboards+"/"+board).AssertOK().Body)[0]
-		contains(t, a.owner.Get(rendered(card, dashboards+"/"+board)).AssertOK().Body, `"name":"North"`)
+		shown := a.owner.Get(rendered(card, dashboards+"/"+board)).AssertOK().Body
+		contains(t, shown, region)
+		contains(t, shown, `["s1","North","M`)
 	}
 	if list := data[[]struct{ ULID string }](t, a.owner.Get(regions)); len(list) != 1 {
 		t.Errorf("there are %d maps, and not the one of the template", len(list))
