@@ -35,6 +35,8 @@ type Model struct {
 	veiled     []string        // names that are hidden from who asks, and in none of the maps
 	// veiledSegments are the same of the segments.
 	veiledSegments []string
+	// step is what it reads in place of a table or a SELECT: the answer to another question.
+	step *step
 }
 
 // edge is a join seen from the table nearer to the primary one.
@@ -171,11 +173,19 @@ func (m *Model) walkJoins() {
 }
 
 // With is the model with more metrics.
-func (m *Model) With(metrics ...model.Metric) (*Model, error) {
-	definition := m.definition
-	definition.Metrics = append(slices.Clone(definition.Metrics), metrics...)
+func (m *Model) With(metrics ...model.Metric) (*Model, error) { return m.with(nil, metrics) }
 
-	return Prepare(definition)
+func (m *Model) with(fields []model.Field, metrics []model.Metric) (*Model, error) {
+	definition := m.definition
+	definition.Fields = append(slices.Clone(definition.Fields), fields...)
+	definition.Metrics = append(slices.Clone(definition.Metrics), metrics...)
+	more, err := Prepare(definition)
+	if err != nil {
+		return nil, err
+	}
+	more.veiled, more.veiledSegments, more.step = m.veiled, m.veiledSegments, m.step
+
+	return more, nil
 }
 
 // Conditions are the filters with the conditions of each segment in its place. An unknown

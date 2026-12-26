@@ -259,6 +259,9 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 	if err != nil {
 		return nil, nil, err
 	}
+	if m, question, err = sqlgen.Last(m, question, source.Engine, nil); err != nil {
+		return nil, nil, err
+	}
 	options := sources.Clock(ctx)
 	options.MaxRows, options.Params = limit, values
 	read := func(question sqlgen.Question, limit int) (query *sqlgen.Query, answer *sources.Answer, err error) {
