@@ -67,6 +67,8 @@ const pt = {
         : `${n} séries menores ficaram fora: o gráfico mostra as 50 maiores`,
     other_period: () =>
       'Metas e limites escritos para outro período não valem neste agrupamento e ficaram fora',
+    cut_before: () =>
+      'As etapas anteriores deixam só parte dos períodos: comparações sem o período anterior ficam vazias, e médias e acumulados começam no primeiro período que restou',
   } as Record<string, (n: number) => string>,
 };
 
@@ -134,6 +136,8 @@ const en: Texts = {
         : `${n} smaller series were left out: the chart shows the 50 largest`,
     other_period: () =>
       'Goals and limits written for another period do not fit this one and are out',
+    cut_before: () =>
+      'The earlier steps leave only some of the periods: comparisons without the period before are empty, and averages and accumulated values start at the first period left',
   },
 };
 
@@ -199,6 +203,8 @@ const es: Texts = {
         : `${n} series menores quedaron fuera: el gráfico muestra las 50 mayores`,
     other_period: () =>
       'Las metas y los límites escritos para otro período no valen en esta agrupación y quedaron fuera',
+    cut_before: () =>
+      'Las etapas anteriores dejan solo parte de los períodos: las comparaciones sin el período anterior quedan vacías, y los promedios y acumulados empiezan en el primer período que quedó',
   },
 };
 

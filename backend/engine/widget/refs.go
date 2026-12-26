@@ -3,61 +3,72 @@ package widget
 import (
 	"slices"
 
+	"app/engine/expr"
 	"app/engine/model"
+	"app/engine/sqlgen"
 )
 
 // Refs are the names of the fields and the metrics of the model that the spec uses, each of
-// them once.
+// them once. The steps after the first one only read what the one before answers.
 func (s *Spec) Refs() []string {
 	var refs []string
-	seen := map[string]bool{}
-	add := func(name string) {
-		if name != "" && !seen[name] {
-			seen[name] = true
-			refs = append(refs, name)
-		}
+	questions := s.Questions()
+	if len(questions) > 0 {
+		refs = refsOf(questions[0])
 	}
-	made := map[string]bool{} // by the question itself
-	if s.Query != nil {
-		for _, dimension := range s.Query.Dimensions {
-			add(dimension.Field)
-		}
-		for _, metric := range s.Query.Metrics {
-			add(metric)
-		}
-		for _, calculation := range s.Query.Calculations {
-			add(calculation.Metric)
-			add(calculation.Date)
-			made[calculation.Name] = true
-		}
-		for _, filter := range s.Query.Filters {
-			add(filter.Field)
-		}
-		for _, order := range s.Query.OrderBy {
-			if !made[order.Ref] {
-				add(order.Ref)
+	if s.Goal != nil && !slices.Contains(refs, s.Goal.Field) {
+		refs = append(refs, s.Goal.Field)
+	}
+
+	return refs
+}
+
+func refsOf(question sqlgen.Question) []string {
+	var refs []string
+	own := map[string]bool{"": true, model.AllRows: true} // what the question itself makes, and no name
+	for _, column := range question.Columns {
+		own[column.Name] = true
+	}
+	for _, measure := range question.Measures {
+		own[measure.Name] = true
+	}
+	add := func(names ...string) {
+		for _, name := range names {
+			if !own[name] && !slices.Contains(refs, name) {
+				refs = append(refs, name)
 			}
 		}
 	}
-	if s.Goal != nil {
-		add(s.Goal.Field)
+	for _, dimension := range question.Dimensions {
+		add(dimension.Field)
 	}
-	if s.Pivot != nil {
-		for _, dimension := range s.Pivot.Rows {
-			add(dimension.Field)
+	add(question.Metrics...)
+	for _, calculation := range question.Calculations {
+		add(calculation.Metric, calculation.Date)
+	}
+	for _, calculation := range question.Calculations {
+		own[calculation.Name] = true
+	}
+	for _, filter := range question.Filters {
+		add(filter.Field)
+	}
+	for _, order := range question.OrderBy {
+		add(order.Ref)
+	}
+	for _, column := range question.Columns {
+		if node, err := expr.Parse(column.Expression); err == nil { // or it was never saved
+			add(expr.Fields(node)...)
 		}
-		for _, dimension := range s.Pivot.Columns {
-			add(dimension.Field)
-		}
-		for _, value := range s.Pivot.Values {
-			add(value.Metric)
-		}
-		for _, calculation := range s.Pivot.Calculations {
-			add(calculation.Metric)
-			add(calculation.Date)
-		}
-		for _, filter := range s.Pivot.Filters {
+	}
+	for _, measure := range question.Measures {
+		add(measure.Field)
+		for _, filter := range measure.Filter {
 			add(filter.Field)
+		}
+		if measure.Expression != "" {
+			if node, err := expr.ParseMetric(measure.Expression); err == nil {
+				add(expr.Fields(node)...)
+			}
 		}
 	}
 
@@ -66,12 +77,13 @@ func (s *Spec) Refs() []string {
 
 // Segments are the names of the ones of the model that the spec filters by.
 func (s *Spec) Segments() []string {
-	var filters []model.Filter
-	if s.Query != nil {
-		filters = s.Query.Filters
+	questions := s.Questions()
+	if len(questions) == 0 {
+		return nil
 	}
-	if s.Pivot != nil {
-		filters = s.Pivot.Filters
+	filters := slices.Clone(questions[0].Filters)
+	for _, measure := range questions[0].Measures {
+		filters = append(filters, measure.Filter...)
 	}
 	var names []string
 	for _, filter := range filters {

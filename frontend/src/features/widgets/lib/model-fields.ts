@@ -15,6 +15,7 @@ import {
   type NamedMetric,
 } from '@/features/datasets/types';
 import type { Bucket } from './grouping';
+import { endingOf, type WrittenQuery } from './steps';
 import type { ColumnType, ModelFilterOp, ResultColumn, WellMapping } from '../types';
 
 /** Grouping key of expression fields in the catalog (not a table alias). */
@@ -32,6 +33,8 @@ export interface CatalogItem {
   origin: string;
   field?: DatasetField;
   metric?: NamedMetric;
+  /** A number of each group that is not the one of all when added, as an average. */
+  loose?: boolean;
 }
 
 export function fieldColumnType(type: FieldType): ColumnType {
@@ -76,7 +79,25 @@ export function modelCompatMapping(model: {
   dimensions: Array<{ field: string }>;
   metrics: Array<{ ref: string }>;
   calculations: Array<{ name: string }>;
+  written?: WrittenQuery;
 }): WellMapping {
+  if (model.written?.steps) {
+    const { groups, numbers, calculations } = endingOf({
+      steps: [
+        {
+          dimensions: model.dimensions,
+          metrics: model.metrics.map((m) => m.ref),
+        },
+        ...model.written.steps,
+      ],
+    });
+    return {
+      labelCol: groups[0] ?? null,
+      groupCols: groups.slice(1),
+      valueCols: numbers,
+      calculations,
+    };
+  }
   return {
     labelCol: model.dimensions[0]?.field ?? null,
     groupCols: model.dimensions.slice(1).map((d) => d.field),

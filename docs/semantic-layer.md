@@ -423,6 +423,49 @@ A refusal is `semantic.invalid_calculation`, with `details.reason`:
 `style.invert` is for numbers where going up is bad. An alert may be on one of them, by the
 name `<number>: <comparison>`.
 
+### Questions in steps
+
+`steps` of the `query` is a list of up to five more questions, each about the answer to the one before
+it: filter the summary, summarize it again, or keep only the ten largest and add those up.
+
+```jsonc
+"query": {
+  "dimensions": ["customer", {"field": "day", "bucket": "month"}],
+  "metrics": ["revenue"],
+  "steps": [
+    {"dimensions": ["customer"], "metrics": ["mean"],
+     "measures": [{"name": "mean", "agg": "avg", "field": "revenue"}]},
+    {"filters": [{"field": "mean", "op": ">", "value": 1000}]}
+  ]
+}
+```
+
+- A step only knows the columns that the one before answers with, by the same names. The same
+  field grouped twice gets `day_2` for the second. The metrics of the model are only in the first.
+- A step with neither dimensions nor metrics keeps every column of the one before.
+- `columns` are calculated fields and `measures` are metrics that only this question has, in any
+  step, the first one too. They have the shape of the ones of a model, but a column always has an
+  `expression`. A name that is taken is refused.
+- All of it is **one query** in the database, in the seven engines. The rows and the columns that a
+  person may read are decided where the first step reads its tables. For them a hidden column is a
+  name that does not exist, in every step.
+- A limit of a step leaves groups out of the ones after it: the sum of the ten largest is of ten.
+- `calculations` are only in the last step (`not_last`), and it has to have metrics
+  (`nothing_together`). They only move the filters of their own step to an earlier period. When
+  the steps before leave periods out, a comparison without the one before is empty, never zero, and
+  the block has the notice `cut_before`.
+- An average, a distinct count, a percentile or a ratio of several groups does not add up to the
+  one of all. Its sum and its average are refused (`summarized_twice`); its lowest, highest and
+  median are fine. A sum, a count, and a difference of them can be summarized again, unless a join
+  has the same row in two groups.
+- The filters and the period of a dashboard are for the first step, which is where the rows are.
+- An error has `details.step`, from 1 for the first one in `steps`.
+
+A pivot has the same: `from` in the `pivot` is the question whose answer the table is made from, and
+`columns` and `measures` there are its own. A copy of the model and its
+[pre-aggregations](caching.md#pre-aggregations) do not answer these questions: they go to the
+source.
+
 ### Totals of what does not add up
 
 The sum of two averages is not an average. The format of a column has `noSum: true` when its

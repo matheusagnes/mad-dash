@@ -113,7 +113,7 @@ func (w *writer) bucket(read fragment, field *model.Field, dimension Dimension) 
 	case field.Type == model.Date:
 		// A calendar date is the same day in every zone.
 	case field.Type == model.Datetime:
-		if w.options.Timezone != "" {
+		if w.options.Timezone != "" && !w.model.isLocal(name) {
 			var err error
 			if read, err = w.localTime(read, w.options.Timezone, w.options.Now); err != nil {
 				return read, column, err
