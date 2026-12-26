@@ -12,6 +12,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/places"
 	"app/engine/result"
 	"app/engine/target"
 	"app/engine/widget"
@@ -77,6 +78,10 @@ type Spec struct {
 	// Points are the columns that say which point of the chart was clicked, by names that
 	// begin with @. A number also says which metric it is of.
 	Points []widget.Emit
+	// Region is the map of the organization that Style.Region is of.
+	Region *places.Region
+	// Postal finds the postal codes of a map of points. Without it there is no table of them.
+	Postal *places.Postal
 }
 
 // Totals are the metrics of an answer again, for all of its rows and for the ones with each
@@ -97,7 +102,7 @@ func Build(data Data, spec Spec) (Block, error) {
 	if spec.Map == nil {
 		spec.Map = AutoMap(spec.Type, drawn(data.Columns, spec.Style.Goals))
 	}
-	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type, Notices: spec.Notices}, totals: spec.Totals}
+	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type, Notices: spec.Notices}, totals: spec.Totals, own: spec.Region, postal: spec.Postal}
 	for _, emit := range spec.Emit {
 		if column := b.find(emit.From); column >= 0 {
 			b.emit = append(b.emit, emitted{column, emit.As})
@@ -143,6 +148,8 @@ func Build(data Data, spec Spec) (Block, error) {
 		return b.calendar(spec.Map)
 	case widget.Brazil:
 		return b.brazil(spec.Map)
+	case widget.PointsMap:
+		return b.pins(spec.Map)
 	case widget.Treemap, widget.Sunburst:
 		return b.tree(spec.Map)
 	case widget.Sankey:
@@ -168,6 +175,8 @@ type builder struct {
 	header Header
 	emit   []emitted
 	totals *Totals
+	own    *places.Region
+	postal *places.Postal
 	// points are what each series is of, by its column, or nil when nobody asks for points.
 	points map[string]Keys
 }

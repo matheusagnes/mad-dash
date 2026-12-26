@@ -33,18 +33,60 @@ not a state, a row without a date, a negative slice of a pie. In a heat map and 
 
 Charts with more than 45 dates get a slider to look closer at a part of them.
 
-### Municipalities
+### Maps
 
-A map of Brazil may show the municipalities of one state: choose it in **What the map shows**. A
-municipality is found by its name, with or without the state after it (`Campinas`, `Campinas - SP`,
-`campinas/sp`), or by its number of the IBGE, with seven digits or without the last one. Rows of
-another state, and names that no municipality has, are counted under the chart. A municipality
-without a row is not zero: it has a dashed line.
+A map has the states of Brazil unless **What the map shows** says something else:
 
-The outlines are the public ones of the IBGE. This installation has them (`GET
-/api/public/v1/places/{uf}`), and only who opens such a map loads the ones of its state. In a PDF, where
-nobody can point at a place, the twelve largest are written under the map. There is no map of the
-municipalities of the whole country, where most of them would be smaller than a dot.
+| Region | How a place is found |
+|---|---|
+| states of Brazil | `SP`, `São Paulo` or `35` |
+| municipalities of a state | `Campinas`, `Campinas - SP`, `campinas/sp`, or the number of the IBGE, with seven digits or without the last one |
+| microregions of a state, or of the whole country | the name, with or without the state after it, or the number of the IBGE |
+| countries of the world | the name in Portuguese, English or Spanish, or its ISO code of two or three letters |
+| a [map of the organization](#maps-of-the-organization) | the name that is in its file |
+
+Rows of a place that is not on the map are counted under the chart, with some of their names. A
+place without a row is not zero: it has a dashed line. The buttons on a corner come closer, and then
+the map moves by dragging, or with the arrows of the keyboard.
+
+The outlines of Brazil are the public ones of the IBGE, and the ones of the world come from Natural
+Earth, which is in the public domain. This installation has them (`GET /api/public/v1/places/{region}`),
+and only who opens such a map loads the ones of its region. In a PDF, where nobody can point at a
+place, the twelve largest are written under the map. There is no map of the municipalities of the
+whole country, where most of them would be smaller than a dot.
+
+A click that breaks a map by another field stays on a map when there is one inside of the place: the
+country goes to its states, and a state or a microregion to the municipalities of its state. When fewer
+than half of the names are there, as for a field that is not a place, the answer is a bar chart.
+
+### Points on a map
+
+**Points on a map** has a pin for each row, larger with its number. A row says where it is with:
+
+- two columns in degrees, whose names begin with `lat` and `lng` (or `lon`); or
+- one with a postal code of Brazil (`cep`, `postal` or `zip`), when the installation has a table of
+  them. Nothing is asked from a service outside.
+
+The first other text is the name of the point, and the first other number is its size. Points go on
+Brazil, or on the world when one of them is out of Brazil, or on the region that the author chose. Rows
+without a place, and points out of the region, are counted under the chart. A map has the 2,000 points
+with the largest numbers.
+
+With **squares** (`style.cells`, from 10 to 100 across) the points that are close become one, with the sum
+of their numbers, or how many they are.
+
+A table of postal codes is a CSV file with a code, a latitude and a longitude in each line, in
+[`MD_POSTAL_CODES`](configuration.md). A code that is not in the file is where the others with the same
+first five digits are.
+
+### Maps of the organization
+
+An editor may send a GeoJSON file, of up to 5 MB and 1,500 places, with sales areas or neighborhoods.
+The points must be in longitude and latitude (WGS 84). Only the outlines and one property, with the
+names, are kept, and the drawing has up to 400 KB. Two outlines with the same name are one place. Everyone
+in the organization can use the map in a card, and who opens the card, a link or a PDF receives its
+drawing. A map that goes to the trash leaves its cards with a message until it comes back. The outlines
+are not drawn or changed here: that is for a program of maps.
 
 ## Colors by rule
 

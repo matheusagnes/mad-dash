@@ -101,12 +101,18 @@ export function blockToRows(sent: Block): { headers: string[]; rows: Cell[][] } 
     case 'area':
       return {
         headers: ['', ...block.series.map((sr) => sr.name)],
-        rows: block.xLabels.map((x, i) => [x, ...block.series.map((sr) => s(gaps(sr.points, sr.missing)[i]))]),
+        rows: block.xLabels.map((x, i) => [
+          x,
+          ...block.series.map((sr) => s(gaps(sr.points, sr.missing)[i])),
+        ]),
       };
     case 'bars':
       return {
         headers: ['', ...block.series.map((sr) => sr.name)],
-        rows: block.categories.map((c, i) => [c, ...block.series.map((sr) => s(gaps(sr.values, sr.missing)[i]))]),
+        rows: block.categories.map((c, i) => [
+          c,
+          ...block.series.map((sr) => s(gaps(sr.values, sr.missing)[i])),
+        ]),
       };
     case 'combo':
       return {
@@ -170,8 +176,13 @@ export function blockToRows(sent: Block): { headers: string[]; rows: Cell[][] } 
       };
     case 'map_br':
       return {
-        headers: [block.region ?? 'UF', block.unit ?? ''],
+        headers: [block.region ? '' : 'UF', block.unit ?? ''],
         rows: block.data.map((d) => [placeName(d), d.value]),
+      };
+    case 'map_points':
+      return {
+        headers: ['', block.unit ?? ''],
+        rows: block.pins.map((pin) => [pin.label, pin.value ?? pin.count ?? '']),
       };
     case 'funnel':
     case 'stages':

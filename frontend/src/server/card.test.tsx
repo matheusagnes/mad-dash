@@ -209,7 +209,7 @@ it('writes the largest municipalities, which nobody can point at', () => {
       ['1', 'Campinas', 'M0 0l1 0 0 1z'],
       ['2', 'Santos & <b>', 'M2 2l1 0 0 1z'],
       ['3', 'Itu', 'M4 4l1 0 0 1z'],
-    ] as Array<[string, string, string]>,
+    ],
   };
   const room = { cells: 5000, rest: 0 };
   const pieces = describeIn({ type: 'map_br', region: 'SP', data }, room, outlines);
@@ -217,6 +217,42 @@ it('writes the largest municipalities, which nobody can point at', () => {
   if (map.kind !== 'image') throw new Error(map.kind);
   expect([map.width, map.height, map.svg.match(/<path/g)?.length]).toEqual([10, 20, 3]);
   expect(said(pieces)).toContain('Maiores: Santos & <b> 7 · Campinas 3');
+});
+
+it('draws points, and a map of the organization', () => {
+  const room = { cells: 5000, rest: 0 };
+  const bad = '<script>alert(1)</script>';
+  const drawing = {
+    view: '0 0 100 50',
+    places: [
+      ['s1', bad, 'M0 0l1 0 0 1z'],
+      ['s2', 'B', `"/>${bad}`],
+    ],
+  };
+  const pins = [
+    { x: 5, y: 6, label: 'Itu', value: 1 },
+    { x: 7, y: 8, label: bad, value: 9 },
+  ];
+  const pieces = describeIn({ type: 'map_points', drawing, pins }, room);
+  const [map] = pieces;
+  if (map.kind !== 'image') throw new Error(map.kind);
+  expect([map.width, map.height, map.svg.match(/<circle/g)?.length]).toEqual([100, 50, 2]);
+  expect(map.svg).not.toContain('script');
+  expect(said(pieces)).toContain(`Maiores: ${bad} 9 · Itu 1`);
+
+  const squares = describeIn(
+    { type: 'map_points', side: 10, pins: [{ x: 0, y: 10, label: '1, 2', count: 4 }] },
+    room,
+  );
+  if (squares[0].kind !== 'image') throw new Error(squares[0].kind);
+  expect(squares[0].svg.match(/<rect/g)).toHaveLength(1);
+
+  const own = describeIn(
+    { type: 'map_br', region: '01k', drawing, data: [{ code: 's1', name: bad, value: 1 }] },
+    room,
+  );
+  if (own[0].kind !== 'image') throw new Error(own[0].kind);
+  expect(own[0].svg).not.toContain('script');
 });
 
 it('takes as a color nothing that is not one', () => {

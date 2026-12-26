@@ -5,6 +5,8 @@ package places
 import (
 	"embed"
 	"encoding/json/v2"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -47,72 +49,202 @@ func Find(written string) (uf string, isKnown bool) {
 }
 
 // The outlines are the ones that IBGE publishes for free use at
-// https://servicodados.ibge.gov.br/api/docs/malhas?versao=3 (quality "minima"), projected and
-// rounded to whole units, without the islands far from the coast. Fernando de Noronha is a
-// square apart. A municipality newer than the outlines has an empty one.
+// https://servicodados.ibge.gov.br/api/docs/malhas?versao=3 (quality "minima"), and the ones of
+// the countries of Natural Earth, which are in the public domain. They are projected and rounded
+// to whole units, without the islands far from the coast of Brazil. Fernando de Noronha is a
+// square apart. A municipality newer than the outlines has an empty one. See make.py.
 //
 //go:embed outlines/*.json
 var files embed.FS
 
-type Municipality struct{ Code, Name string }
+const (
+	// World is the map of the countries.
+	World = "world"
+	// micro is after the UF, or after BR, for the microregions.
+	micro = "-micro"
+)
 
-// Region is a state with its municipalities.
+// Region is a drawing whose places have names: the municipalities or the microregions of a
+// state, the countries of the world, or the shapes that an organization sent.
 type Region struct {
-	// File is {"view": of the drawing, "places": [[code, name, outline]]}, for who draws it.
+	Key string
+	// File is {"view": of the drawing, "at": where it is on Earth, "places": [[code, name,
+	// outline, …]]}, for who draws it.
 	File  []byte
-	names map[string]Municipality
+	Frame Frame
+	uf    string
+	count int
+	names map[string]*One
+}
+
+// Count is how many places it has.
+func (r *Region) Count() int { return r.count }
+
+// One is a place of a region.
+type One struct{ Code, Name string }
+
+// Frame puts a point of the Earth in a drawing.
+type Frame struct {
+	Width, Height float64
+	// At is x = At[0]·longitude + At[1], and y = At[2]·latitude + At[3].
+	At [4]float64
+}
+
+// StatesFrame is the one of the map of the states, which the browser has.
+var StatesFrame = Frame{600, 630, [4]float64{15.3104, 1132.8367, -15.3829, 80.7488}}
+
+// Place is not ok outside of the drawing.
+func (f Frame) Place(latitude, longitude float64) (x, y float64, isInside bool) {
+	x, y = f.At[0]*longitude+f.At[1], f.At[2]*latitude+f.At[3]
+
+	return x, y, x >= 0 && x <= f.Width && y >= 0 && y <= f.Height
+}
+
+// Earth is the point of a place in the drawing.
+func (f Frame) Earth(x, y float64) (latitude, longitude float64) {
+	return (y - f.At[3]) / f.At[2], (x - f.At[1]) / f.At[0]
 }
 
 var regions = func() map[string]func() *Region {
 	all := map[string]func() *Region{}
+	add := func(key, uf string) {
+		all[key] = sync.OnceValue(func() *Region {
+			content, err := files.ReadFile("outlines/" + key + ".json")
+			if err != nil {
+				panic(err)
+			}
+			region, err := Read(content)
+			if err != nil {
+				panic(err)
+			}
+			region.Key, region.uf = key, uf
+
+			return region
+		})
+	}
+	add(World, "")
+	add("BR"+micro, "")
 	for _, state := range States {
-		all[state.UF] = sync.OnceValue(func() *Region { return open(state.UF) })
+		add(state.UF, state.UF)
+		add(state.UF+micro, state.UF)
 	}
 
 	return all
 }()
 
-// Of gives nil for something that is not a UF.
-func Of(uf string) *Region {
-	if region := regions[uf]; region != nil {
+// Of gives nil for a key that is not one of Keys.
+func Of(key string) *Region {
+	if region := regions[key]; region != nil {
 		return region()
 	}
 
 	return nil
 }
 
-func open(uf string) *Region {
-	content, err := files.ReadFile("outlines/" + uf + ".json")
-	if err != nil {
-		panic(err)
-	}
+// Keys are the regions to choose from, besides the states of Brazil and the ones of the
+// organization.
+func Keys() []string { return slices.Sorted(maps.Keys(regions)) }
+
+// Read opens a drawing.
+func Read(content []byte) (*Region, error) {
 	var file struct {
-		View   string      `json:"view"`
-		Places [][3]string `json:"places"`
+		View   string     `json:"view"`
+		At     [4]float64 `json:"at"`
+		Places [][]string `json:"places"`
 	}
 	if err := json.Unmarshal(content, &file); err != nil {
-		panic(err)
+		return nil, fmt.Errorf("places: %w", err)
 	}
-	region := &Region{File: content, names: map[string]Municipality{}}
+	region := &Region{File: content, count: len(file.Places), names: map[string]*One{}}
+	if _, err := fmt.Sscanf(file.View, "0 0 %g %g", &region.Frame.Width, &region.Frame.Height); err != nil {
+		return nil, fmt.Errorf("places: the view %q: %w", file.View, err)
+	}
+	region.Frame.At = file.At
 	for _, place := range file.Places {
-		one := Municipality{place[0], place[1]}
-		region.names[plain(one.Name)] = one
-		region.names[one.Code] = one
-		region.names[one.Code[:6]] = one // without the digit that checks the others, as in health records
+		one := &One{Code: place[0], Name: place[1]}
+		names := []string{one.Name}
+		if len(place) > 3 {
+			names = append(names, place[3:]...)
+		}
+		switch len(one.Code) {
+		case 7: // without the digit that checks the others, as in health records
+			names = append(names, one.Code[:6])
+		case 5:
+			names = append(names, one.Name+" "+ofCode[one.Code[:2]])
+		}
+		for _, name := range append(names, one.Code) {
+			if name = plain(name); name == "" {
+				continue
+			}
+			if other, isTaken := region.names[name]; isTaken && other != one {
+				region.names[name] = nil // two places have it, so it says neither
+
+				continue
+			}
+			region.names[name] = one
+		}
+	}
+	for written, code := range aliases {
+		if one := region.names[code]; one != nil && region.names[written] == nil {
+			region.names[written] = one
+		}
 	}
 
-	return region
+	return region, nil
 }
 
-// Find takes a name, also with the state after it, or a number.
-func (r *Region) Find(uf, written string) (Municipality, bool) {
-	name := plain(written)
-	if one, isKnown := r.names[name]; isKnown {
-		return one, true
+// ofCode are the states by their numbers.
+var ofCode = func() map[string]string {
+	all := map[string]string{}
+	for _, state := range States {
+		all[state.Code] = state.UF
 	}
-	one, isKnown := r.names[strings.TrimSuffix(name, " "+strings.ToLower(uf))]
 
-	return one, isKnown
+	return all
+}()
+
+// aliases are other ways to write a country, by its code.
+var aliases = map[string]string{
+	"eua": "us", "estados unidos da america": "us", "usa": "us", "america": "us", "uk": "gb", "england": "gb", "inglaterra": "gb", "gra bretanha": "gb",
+	"great britain": "gb", "holanda": "nl", "holland": "nl", "russia": "ru", "coreia do sul": "kr", "south korea": "kr", "corea del sur": "kr",
+	"korea": "kr", "czech republic": "cz", "republica tcheca": "cz", "republica checa": "cz", "tchequia": "cz", "costa do marfim": "ci", "ivory coast": "ci",
+	"emirados arabes": "ae", "turkey": "tr", "macedonia": "mk", "birmania": "mm", "burma": "mm", "suazilandia": "sz", "swaziland": "sz", "viet nam": "vn",
+	"irao": "ir", "vietname": "vn", "bielorrussia": "by", "sara ocidental": "eh", "ilhas caimao": "ky", "mauricia": "mu", "malawi": "mw", "chequia": "cz",
+	"united states": "us", "turquemenistao": "tm", "republica da irlanda": "ie", "vaticano": "va", "palestina": "ps", "taiwan": "tw", "hong kong": "hk", "macau": "mo", "cape verde": "cv",
+}
+
+// Find takes a name, also with the state after it, or a code.
+func (r *Region) Find(written string) (One, bool) {
+	name := plain(written)
+	for _, name := range []string{name, strings.TrimSuffix(name, " "+strings.ToLower(r.uf))} {
+		if one := r.names[name]; one != nil {
+			return *one, true
+		}
+	}
+
+	return One{}, false
+}
+
+// Into is the map that is inside of a place of another one, as the municipalities of a state.
+// It is not ok where there is none.
+func Into(key, written string) (inside string, ok bool) {
+	switch {
+	case key == "":
+		return Find(written)
+	case key == World:
+		one, _ := Of(World).Find(written)
+
+		return "", one.Code == "BR"
+	case strings.HasSuffix(key, micro):
+		one, isKnown := Of(key).Find(written)
+		if !isKnown {
+			return "", false
+		}
+
+		return ofCode[one.Code[:2]], true
+	}
+
+	return "", false
 }
 
 // plain is lower case, without accents, and with one space for everything that is neither a
@@ -125,15 +257,4 @@ func plain(name string) string {
 	}
 
 	return strings.Join(strings.FieldsFunc(strings.ToLower(bare), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) }), " ")
-}
-
-// UFs are the states, as a list to choose from.
-func UFs() []string {
-	list := make([]string, len(States))
-	for i, state := range States {
-		list[i] = state.UF
-	}
-	slices.Sort(list)
-
-	return list
 }

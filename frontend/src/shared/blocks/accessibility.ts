@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { getBlockLocale } from './format';
 
 /** Shared by Studio, public pages and embeds without importing Studio i18n. */
@@ -19,3 +20,18 @@ export function dataActionLabel(parts: Array<string | undefined>, row?: number):
   const rowLabel = locale === 'en' ? 'row' : locale === 'es' ? 'fila' : 'linha';
   return `${prefix}: ${[...parts.filter((part) => part?.trim()), row === undefined ? '' : `${rowLabel} ${row}`].filter(Boolean).join(' · ')}`;
 }
+
+/** The properties of a shape that somebody may click. */
+export const clickable = (text: string, click: (() => void) | undefined, isFar = false) => ({
+  role: click ? 'button' : 'img',
+  tabIndex: click ? (isFar ? -1 : 0) : undefined,
+  onClick: click,
+  onKeyDown:
+    click &&
+    ((event: KeyboardEvent) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      click();
+    }),
+  'aria-label': click ? dataActionLabel([text]) : text,
+});

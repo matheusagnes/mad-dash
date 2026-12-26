@@ -21,6 +21,7 @@ import (
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/pivot"
+	"app/engine/places"
 	"app/engine/result"
 	"app/engine/rollup"
 	"app/engine/sqlgen"
@@ -339,6 +340,7 @@ type drawer struct {
 	// isOther: it is not the chart of the author any more. over: no click goes on from here.
 	isOther, over bool
 	listed        bool // the rows behind a number, one by one
+	isGuess       bool // the map inside of the place that was clicked may not be about the answer
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -674,8 +676,11 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		return nil, err
 	}
 
-	d.fit(len(answer.Rows))
 	data := modeled(answer.query, answer.Rows, question)
+	if d.isGuess && !block.IsMapped(data, d.Spec.Display.Style.Region) {
+		d.Spec.Display.Type = widget.Bar
+	}
+	d.fit(len(answer.Rows))
 	if err := d.fromZero(ctx, question, &data); err != nil {
 		return nil, err
 	}
@@ -1024,7 +1029,35 @@ func (d *drawer) build(ctx context.Context, data block.Data, totals *block.Total
 		}
 	}
 
+	if display.Type == widget.PointsMap || display.Type == widget.Brazil {
+		var err error
+		if spec.Region, err = regionOf(ctx, display.Style.Region); err != nil {
+			return nil, err
+		}
+		if display.Type == widget.PointsMap {
+			if spec.Postal, err = d.settings.Postal(); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	return block.Build(data, spec)
+}
+
+// regionOf is a map of the organization, or nil for one of the program and for one that is gone.
+func regionOf(ctx context.Context, ulid string) (*places.Region, error) {
+	if ulid == "" || places.Of(ulid) != nil {
+		return nil, nil
+	}
+	stored, err := tenant.Query[models.RegionMap](ctx).WhereEq("ulid", ulid).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return places.Read([]byte(stored.Drawing))
 }
 
 func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {

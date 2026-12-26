@@ -3509,7 +3509,8 @@
       "waterfall": "Cascata",
       "heatmap": "Mapa de calor",
       "calendar": "Calendário",
-      "map_br": "Mapa do Brasil",
+      "map_br": "Mapa",
+      "map_points": "Mapa de pontos",
       "radar": "Radar",
       "treemap": "Blocos",
       "sunburst": "Anéis",
@@ -4053,7 +4054,50 @@
       "states": "Estados do Brasil",
       "cities": "Municípios de {{uf}}",
       "stateHint": "A sigla, o nome ou o código do IBGE de cada estado.",
-      "cityHint": "O nome de cada município, com ou sem o estado, ou o código do IBGE."
+      "cityHint": "O nome de cada município, com ou sem o estado, ou o código do IBGE.",
+      "auto": "Automático: Brasil ou o mundo",
+      "world": "Países do mundo",
+      "allMicro": "Microrregiões do Brasil",
+      "own": "Mapas da organização",
+      "gone": "Este mapa foi excluído",
+      "citiesGroup": "Municípios de um estado",
+      "microGroup": "Microrregiões de um estado",
+      "micro": "Microrregiões de {{uf}}",
+      "microHint": "O nome de cada microrregião, com ou sem o estado, ou o código do IBGE.",
+      "worldHint": "O nome de cada país em português, inglês ou espanhol, ou a sigla dele.",
+      "ownHint": "O nome de cada lugar, como está no arquivo do mapa.",
+      "pointsHint": "Dê às colunas os nomes lat e lng, com graus, ou cep. Os pontos aparecem sobre este mapa.",
+      "failed": "Não foi possível carregar os mapas da organização.",
+      "new": "Enviar um mapa",
+      "edit": "Editar mapa",
+      "newHint": "Bairros, áreas de venda, filiais: os contornos vêm de um arquivo GeoJSON, e todos da organização podem usar o mapa.",
+      "editHint": "O que você mudar aqui muda em todas as análises que usam este mapa.",
+      "file": "Arquivo GeoJSON",
+      "fileHint": "Até 5 MB, com pontos em longitude e latitude. Guardamos só os contornos e os nomes.",
+      "property": "Nome de cada lugar",
+      "propertyHint": "O campo do arquivo que tem o mesmo nome dos seus dados.",
+      "name": "Nome do mapa",
+      "send": "Enviar mapa",
+      "sending": "Enviando…",
+      "places_one": "{{count}} lugar",
+      "places_other": "{{count}} lugares",
+      "deleted": "“{{name}}” foi para a lixeira.",
+      "taken": "Já existe um mapa com este nome.",
+      "cells": "Como mostrar os pontos",
+      "cellsHint": "Com quadrados, os pontos próximos viram um só, com a soma ou a quantidade deles.",
+      "pins": "Um marcador para cada ponto",
+      "across_one": "Quadrados: {{count}} na largura",
+      "across_other": "Quadrados: {{count}} na largura",
+      "wrong": {
+        "type": "Este arquivo não é um GeoJSON com uma lista de lugares.",
+        "count": "O mapa precisa ter de 1 a 1.500 lugares.",
+        "name": "Cada lugar precisa de um nome de até 120 letras. Este arquivo não tem um campo assim.",
+        "shape": "O arquivo só pode ter contornos (Polygon ou MultiPolygon).",
+        "projection": "Os pontos precisam estar em longitude e latitude (WGS 84).",
+        "size": "O mapa é grande demais. Simplifique os contornos e envie de novo.",
+        "tooMany_one": "A organização já tem {{count}} mapa, o máximo.",
+        "tooMany_other": "A organização já tem {{count}} mapas, o máximo."
+      }
     },
     "goals": {
       "title": "Metas",
@@ -5665,7 +5709,8 @@
       "event": "Eventos",
       "term": "Glossário",
       "letterhead": "Papéis timbrados",
-      "goal": "Metas"
+      "goal": "Metas",
+      "region": "Mapas"
     },
     "deletedBy": "Excluído por {{name}} · {{when}}",
     "deletedUnknown": "Excluído {{when}}",
@@ -5758,6 +5803,9 @@
       "goal": {
         "cards": "Os gráficos que a usavam ficam sem a meta enquanto ela não volta.",
         "back": "Os gráficos que a usavam voltam a mostrar a meta."
+      },
+      "region": {
+        "cards": "As análises que o usavam avisam que o mapa não existe enquanto ele não volta."
       }
     },
     "empty": {

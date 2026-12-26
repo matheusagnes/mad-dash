@@ -197,10 +197,11 @@ func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, e
 		Refused string `json:"refused"`
 	}
 	var outlines jsontext.Value
-	if drawing, ok := b.(*block.BrazilMap); ok {
-		if region := places.Of(drawing.Region); region != nil {
-			outlines = region.File
-		}
+	switch b := b.(type) {
+	case *block.BrazilMap:
+		outlines = outlinesOf(b.Region)
+	case *block.PointsMap:
+		outlines = outlinesOf(b.Region)
 	}
 	err := p.ask(ctx, look.letters(), func(e *engine) goja.Callable { return e.card }, map[string]any{
 		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": look.theme(),
@@ -215,6 +216,16 @@ func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, e
 	}
 
 	return &drawn.Drawn, nil
+}
+
+// outlinesOf is nil for the states of Brazil, which the script has, and for a map of an
+// organization, which is in its block.
+func outlinesOf(region string) jsontext.Value {
+	if known := places.Of(region); known != nil {
+		return known.File
+	}
+
+	return nil
 }
 
 // Words says what a dashboard shows besides its cards.

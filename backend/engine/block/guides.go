@@ -52,6 +52,13 @@ const (
 	RepeatedState = "repeated_state"
 	UnknownCity   = "unknown_city"
 	RepeatedCity  = "repeated_city"
+	// A place that is not in the region of a map, by its name, or by where it is on Earth.
+	UnknownPlace  = "unknown_place"
+	RepeatedPlace = "repeated_place"
+	NoPlace       = "no_place"
+	OutsideMap    = "outside_map"
+	NoPostalCodes = "no_postal_codes" // the installation has no table of them
+	ManyPoints    = "many_points"
 	NoNumber      = "no_number"
 	NotPositive   = "not_positive"
 	NoDates       = "no_dates"

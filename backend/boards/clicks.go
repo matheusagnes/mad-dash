@@ -19,6 +19,7 @@ import (
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/period"
+	"app/engine/places"
 	"app/engine/result"
 	"app/engine/sqlgen"
 	"app/engine/widget"
@@ -609,6 +610,11 @@ func (d *drawer) step(ctx context.Context, points *Points, step Step, point []mo
 	if err != nil {
 		return err
 	}
+	inside, isInside := "", false
+	if d.Spec.Display.Type == widget.Brazil {
+		inside, isInside = places.Into(d.Spec.Display.Style.Region, fmt.Sprint(step.At[place(0)]))
+	}
+	d.isGuess = false
 	metrics := slices.Clone(points.Metrics)
 	if clicked, _ := step.At["#"].(string); clicked != "" {
 		metrics = append([]string{clicked}, slices.DeleteFunc(metrics, func(name string) bool { return name == clicked })...)
@@ -652,6 +658,9 @@ func (d *drawer) step(ctx context.Context, points *Points, step Step, point []mo
 			d.breakBy(by, metrics, filters)
 		default:
 			return noPoint()
+		}
+		if display := &d.Spec.Display; isInside && display.Type == widget.Bar && by.Bucket == "" {
+			display.Type, display.Style.Region, d.isGuess = widget.Brazil, inside, true
 		}
 
 		return d.regroup(ctx) // for a range without a width
