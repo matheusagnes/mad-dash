@@ -275,6 +275,25 @@ describe('DatasetBuilderPage', () => {
     expect(useModelStore.getState().mode).toBe('sql');
   });
 
+  it('offers no copies of a model of the lake, which reads one already', async () => {
+    const model = makeSqlDataset();
+    server.use(
+      http.get('*/api/v1/datasources', () => HttpResponse.json({ data: [makeDatasource()] })),
+      http.get(`*/api/v1/datasources/${DS_ULID}/schema`, () =>
+        HttpResponse.json({ data: { engine: 'lake', tables: makeSchemaTables() }, meta: {} }),
+      ),
+      http.get('*/api/v1/datasets/*', () =>
+        HttpResponse.json({
+          data: { ...model, dataSource: { ...model.dataSource, engine: 'lake' } },
+        }),
+      ),
+    );
+
+    renderBuilder(`/models/${model.ulid}`);
+    await screen.findByRole('tab', { name: 'SQL' });
+    expect(screen.queryByRole('heading', { name: 'Materialização' })).not.toBeInTheDocument();
+  });
+
   it('offers only the semantic types valid for the field type and stores the choice', async () => {
     const user = userEvent.setup();
     server.use(

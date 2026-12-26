@@ -16,6 +16,9 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
 	mssql "github.com/microsoft/go-mssqldb"
+	"github.com/nakagami/firebirdsql"
+
+	"app/engine/failure"
 )
 
 // Reason is why something failed, in words that the studio knows and that say nothing of
@@ -120,6 +123,15 @@ var codes = map[string]map[Reason][]string{
 		UnknownColumn: {"16", "47"}, SyntaxError: {"46", "62"}, PermissionDenied: {"164", "497"},
 		AuthFailed: {"192", "193", "194", "516"}, UnknownDatabase: {"81"},
 	},
+	Oracle: {
+		UnknownColumn: {"904"}, SyntaxError: {"900", "903", "907", "911", "921", "923", "933", "936"}, PermissionDenied: {"942", "1031", "1456"},
+		AuthFailed: {"1005", "1017", "28000", "28001"}, UnknownDatabase: {"12505", "12514"},
+	},
+	// Its SQLSTATE says one thing for a column that is not there and a mistake in the text.
+	Firebird: {
+		UnknownColumn: {"335544578"}, SyntaxError: {"335544634"}, PermissionDenied: {"335544352", "335544361"},
+		AuthFailed: {"335544472"}, UnknownDatabase: {"335544344"},
+	},
 	BigQuery: {
 		PermissionDenied: {"accessDenied"}, CostLimit: {"bytesBilledLimitExceeded"},
 		AuthFailed: {"invalid_grant", "invalid_client", "authError"},
@@ -136,7 +148,11 @@ func known(err error) Reason {
 		ofMySQL   *mysql.MySQLError
 		sqlServer mssql.Error
 		server    *ServerError
+		firebird  *firebirdsql.FbError
 	)
+	if refused, ok := errors.AsType[*failure.Error](err); ok && refused.Code == failure.SQLForbidden {
+		return PermissionDenied
+	}
 	switch {
 	case errors.As(err, &postgres):
 		return named(Postgres, postgres.Code)
@@ -144,6 +160,14 @@ func known(err error) Reason {
 		return named(MySQL, strconv.Itoa(int(ofMySQL.Number)))
 	case errors.As(err, &sqlServer):
 		return named(SQLServer, strconv.Itoa(int(sqlServer.Number)))
+	case oracleCode(err) != "":
+		return named(Oracle, oracleCode(err))
+	case errors.As(err, &firebird):
+		for _, code := range firebird.GDSCodes {
+			if reason := named(Firebird, strconv.Itoa(code)); reason != "" {
+				return reason
+			}
+		}
 	case errors.As(err, &server):
 		if reason := named(server.Engine, server.Code); reason != "" {
 			return reason
@@ -163,13 +187,13 @@ func named(engine, code string) Reason {
 	return ""
 }
 
-// messages are for SQLite and BigQuery, which have one code for all of these and always
-// write in English.
+// messages are for SQLite, BigQuery and the lake, which have one code for all of these and
+// always write in English.
 var messages = []struct {
 	reason  Reason
 	pattern *regexp.Regexp
 }{
-	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name`)},
+	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name|Referenced column`)},
 	{SyntaxError, regexp.MustCompile(`(?i)syntax error`)},
 	{PermissionDenied, regexp.MustCompile(`readonly database|not authorized`)},
 	{AnswerTooLarge, regexp.MustCompile(`string or blob too big|too many columns in result set`)},

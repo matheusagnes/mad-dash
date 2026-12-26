@@ -163,14 +163,14 @@ test('a tablet gets two columns and a desktop the authored twelve', async ({ pag
  * three did — /connections by 214px (a card grew to its min-content width
  * because the file-path line is `truncate`, i.e. nowrap), the widget builder
  * by 206px (a fixed 264+340px three-pane grid with no responsive prefixes) and
- * /linhas-do-tempo by 81px (a row of five action buttons that refused to
+ * /timelines by 81px (a row of five action buttons that refused to
  * wrap). What is asserted is the only thing that matters to a reader: no axis
  * of the page scrolls sideways, and the studio's own scroll container is not
  * hiding the overflow either.
  */
 const NO_SIDEWAYS_SCROLL = [
   { name: 'connections', path: '/connections' },
-  { name: 'timelines', path: '/linhas-do-tempo' },
+  { name: 'timelines', path: '/timelines' },
   { name: 'widget builder', path: '/widgets/new' },
   { name: 'model builder', path: '/widgets/new/model' },
   { name: 'pivot builder', path: '/widgets/new/pivot' },
@@ -222,8 +222,7 @@ test.describe('touch', () => {
   test.use({ hasTouch: true, isMobile: true });
 
   test('a widget cell parks ONE action button on touch, clear of the title', async ({ page }) => {
-    await page.goto('/dashboards');
-    await page.locator('a[href^="/dashboards/"]').first().click();
+    await openSalesDemo(page);
     await expect(page.locator('[data-widget]').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.wcell-actions').first()).toBeVisible();
     await page.waitForTimeout(3000);

@@ -1,5 +1,5 @@
 /**
- * /primeiros-passos — the first-run flow.
+ * /getting-started — the first-run flow.
  *
  * The promise it has to keep: a fresh self-hosted install goes from "empty
  * studio" to "a dashboard with real numbers" in under a minute, without

@@ -100,7 +100,8 @@ Every change recompiles the question into the **same widget spec the builder
 writes** (kind `model`, or `pivot` when the pivot viz is picked) and posts it to
 `POST /widgets/preview`. There is no explore-specific query path: the request
 goes through compile → guard → transport → blocks like everything else, and
-the response carries rendered blocks only — never SQL.
+the response carries rendered blocks only — never SQL. An editor asks for it apart, in
+[View SQL](sql.md#the-sql-of-a-question).
 
 The runner in front of that endpoint is what makes the page feel like a
 spreadsheet rather than a form:

@@ -1,6 +1,6 @@
 # Access groups
 
-Administrators and owners can manage groups under **Settings → Team and access**.
+Administrators and owners can manage groups under **Settings → Access groups**.
 Create a group such as Finance, select existing organization members, then select
 that group in the **Access** section of a connection or collection. The same group
 can be assigned to several resources; membership changes apply to all of them on
@@ -28,6 +28,28 @@ collection permissions govern editing those analyses. Resource managers can choo
 existing groups in the resource panel; creating or changing organization groups
 remains administrator-only. Deletion retains each type's existing organization-role
 requirement. A manage grant does not turn an editor into an organization administrator.
+
+## What somebody may ask a connection
+
+Each person and group with access to a restricted connection also has a level for what they may
+ask it by themselves:
+
+| Level | May do |
+| --- | --- |
+| Asks with SQL (default) | What their role allows |
+| Only with the builder | Ask tables and models, make analyses and models of tables, see the rows of a table and make an X-ray. No SQL, in the studio, in the API, in the assistant or in MCP |
+| Makes no queries | See the analyses, dashboards and models that others made. Nothing new, not even a preview |
+
+The highest level that some grant gives wins, and the role is still the limit: a viewer with *Asks with SQL*
+still writes no SQL. An open connection has no grants, so the role decides. Administrators may always ask
+with SQL, and the people of a customer never ask anything by themselves, whatever is chosen here.
+
+The level is about writing a question, and not about reading its answer. What was saved with SQL is still
+shown to whoever may open it, and somebody with *Only with the builder* may rename it, move it and put it on a
+dashboard, but not change its question. A refusal is `403 auth.forbidden` with
+`requiredPermission`: `builder` or `sql`.
+
+Which tables they may ask is in the [data access rules](studio-row-security.md).
 
 Unrestricted resources remain editable by organization editors, preserving the
 existing behavior. Managing access still needs an explicit manage grant or the
@@ -115,6 +137,11 @@ omitting it preserves existing group grants for older API clients. Supplying an
 empty array clears the group selection. Unknown or foreign group IDs fail the
 entire update with `validation.failed`.
 
+For a connection, `userQueries` and `groupQueries` map the same ULIDs to `none`, `builder` or `sql`,
+and the answers have `queries` in each member and group. What is not sent stays as it is, and a new
+grant starts with `sql`. The connection itself says `permissions.queries` to whoever may ask
+less than SQL.
+
 Optional `userPermissions` and `groupPermissions` map selected ULIDs to `view`,
 `edit` or `manage`. An entry for an unselected identity or an unsupported level
 fails the whole update. Omitting these maps preserves existing levels; new grants
@@ -127,7 +154,9 @@ access panels. Capabilities are batched within a response, so list query counts
 stay independent of card count. They are never an authorization cache: every
 write checks the current server policy. HTTP writes and agent tools share that
 policy. Moving an item checks both its current collection and its destination
-before any partial update. Deleting a widget that would modify an inaccessible or
+before any partial update, and asks for a yes when
+[more people would see it there](governance.md#moving). A collection inside of others needs
+access to [all of them](governance.md#who-sees-a-folder). Deleting a widget that would modify an inaccessible or
 read-only dashboard draft is refused atomically. Trash restoration respects the
 current collection permission as well.
 

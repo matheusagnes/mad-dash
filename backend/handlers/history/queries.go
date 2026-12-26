@@ -165,6 +165,7 @@ type viewer struct {
 	// open are the sources that every row of may be read, with how they connect now. It is
 	// nil when no rows are protected, or for who may read them all.
 	open map[int64]string
+	lake *models.DataSource // when it has tables that are not for the member
 }
 
 func newViewer(ctx context.Context) (*viewer, error) {
@@ -176,8 +177,13 @@ func newViewer(ctx context.Context) (*viewer, error) {
 	if v.all {
 		return v, nil
 	}
-	enforced, err := rowaccess.Enforced(ctx)
-	if err != nil || !enforced {
+	ruled, err := rowaccess.Ruled(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !ruled {
+		v.lake, err = rowaccess.LakeOfOthers(ctx)
+
 		return v, err
 	}
 	// Nobody knows which rows were read then by who may only read some of them now.
@@ -213,7 +219,7 @@ func (v *viewer) runs(ctx context.Context) *model.Builder[models.QueryRun] {
 
 func (v *viewer) restricted(run *models.QueryRun) bool {
 	if v.open == nil {
-		return false
+		return v.lake != nil && v.lake.ID == run.DataSourceID
 	}
 	now, ok := v.open[run.DataSourceID]
 

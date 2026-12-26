@@ -34,8 +34,9 @@ trash, and then choose **Turn protection off**.
 
 ## Rows
 
-A table without a rule is closed: to a member it does not exist. A rule either opens every
-row of its table, or picks a column and gives rows by its value:
+A table without a rule is closed: to a member it does not exist. A rule opens the whole table
+to everybody who may use the connection, opens it **only to the people and groups that you
+choose**, or picks a column and gives rows by its value:
 
 - **to a person or a group**, by a list of values, or every row;
 - **by an attribute** of whoever is asking, such as `seller_code`. One rule serves everybody.
@@ -48,6 +49,10 @@ A rule is about one table. A model that joins orders to customers needs a rule f
 restricting customers does not restrict orders: with a left join, an order whose customer is
 closed comes with the columns of the customer empty.
 
+A table that is only for some is not there for the others, as if it had no rule. To give a
+group the whole schema of a connection, **Open the other tables** makes a rule for each table that
+has none. A table that is created later has no rule, so it stays closed until somebody opens it.
+
 Views can only be opened whole, since a filter on a view may come after it added things up.
 Texts, integers, numbers, booleans, UUIDs and dates can filter; timestamps and structured
 types cannot. Limits: 256 rules for each connection, 1,000 grants for each rule, 50,000
@@ -59,7 +64,7 @@ They have a name in small letters, and up to 1,000 values. They come from:
 
 | Origin | Set in | Arrives |
 |---|---|---|
-| the screen | Settings → Team and access → **Attributes** of the member | when saved |
+| the screen | Settings → Team → **Attributes** of the member | when saved |
 | SCIM | the provider, see [SCIM](sso-saml-scim.md#attributes-for-the-data-access-rules) | when the provider sends a change |
 | SAML | the SAML form, **Attributes for the data access rules** | at each sign-in |
 | LDAP | `MD_LDAP_ATTRIBUTES` | at each sign-in |

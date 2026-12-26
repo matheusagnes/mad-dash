@@ -35,25 +35,29 @@ func Enforced(ctx context.Context) (bool, error) {
 // Restricted tells whether the member may only read a source through its rules, and fails
 // when they may not read it at all.
 func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
-	if tenant.Role(ctx).Includes(models.Admin) {
-		return false, nil
+	all := tenant.Role(ctx).Includes(models.Admin)
+	enforced := false
+	if !all {
+		var err error
+		if enforced, err = Enforced(ctx); err != nil {
+			return false, err
+		}
 	}
-	enforced, err := Enforced(ctx)
-	if err != nil || !enforced {
-		return false, err
+	if enforced {
+		reviewed, err := Reviewed(source)
+		if err != nil {
+			return false, err
+		}
+		if !reviewed || !source.RowSecurityEnabled && HoldsUploads(ctx, source) {
+			return false, Refused("row_scope_connection_review")
+		}
+		if source.RowSecurityEnabled {
+			return true, nil
+		}
 	}
-	reviewed, err := Reviewed(source)
-	if err != nil {
-		return false, err
-	}
-	if !source.RowSecurityEnabled && reviewed && !HoldsUploads(ctx, source) {
-		return false, nil
-	}
-	if !source.RowSecurityEnabled || !reviewed {
-		return false, Refused("row_scope_connection_review")
-	}
+	hidden, err := ofLake(ctx, source)
 
-	return true, nil
+	return len(hidden) > 0, err
 }
 
 // Uncounted gives the sources that the member cannot be told the number of rows of: what
@@ -63,17 +67,25 @@ func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]boo
 		return nil, nil
 	}
 	enforced, err := Enforced(ctx)
-	if err != nil || !enforced {
+	if err != nil {
 		return nil, err
 	}
 	uncounted := map[int64]bool{}
 	for i := range sources {
 		source := &sources[i]
+		if hidden, err := ofLake(ctx, source); err != nil {
+			return nil, err
+		} else if len(hidden) > 0 {
+			uncounted[source.ID] = true
+		}
+		if !enforced {
+			continue
+		}
 		reviewed, err := Reviewed(source)
 		if err != nil {
 			return nil, err
 		}
-		uncounted[source.ID] = source.RowSecurityEnabled || !reviewed || HoldsUploads(ctx, source)
+		uncounted[source.ID] = uncounted[source.ID] || source.RowSecurityEnabled || !reviewed || HoldsUploads(ctx, source)
 	}
 
 	return uncounted, nil
@@ -83,14 +95,16 @@ func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]boo
 // the product keeps. They have every row, and in an organization that protects a source any
 // of the others may reach the same ones.
 func MayUseCopies(ctx context.Context) (bool, error) {
-	limited, err := Limited(ctx)
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return true, nil
+	}
+	enforced, err := Enforced(ctx)
 
-	return err == nil && !limited, err
+	return err == nil && !enforced, err
 }
 
-// Limited tells whether the member is somebody that rules could be about, in an
-// organization that has them.
-func Limited(ctx context.Context) (bool, error) {
+// Ruled tells whether the member is somebody that the rules of the organization could be about.
+func Ruled(ctx context.Context) (bool, error) {
 	if tenant.Role(ctx).Includes(models.Admin) {
 		return false, nil
 	}
@@ -98,10 +112,35 @@ func Limited(ctx context.Context) (bool, error) {
 	return Enforced(ctx)
 }
 
-// MustNotBeLimited refuses to whoever is, for what shows the models as they are written.
-func MustNotBeLimited(ctx context.Context) error {
-	limited, err := Limited(ctx)
-	if err == nil && limited {
+// Limited tells whether something may be hidden from the member: they are somebody that rules
+// could be about, in an organization that has them, or the lake has tables for others. It is where
+// to begin, and never a reason to close what does not read them.
+func Limited(ctx context.Context) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		hidden, err := others(ctx)
+
+		return len(hidden) > 0, err
+	}
+
+	return Guarded(ctx)
+}
+
+// Guarded tells whether the organization has rules, or the lake has tables that are not for the
+// member.
+func Guarded(ctx context.Context) (bool, error) {
+	enforced, err := Enforced(ctx)
+	if err != nil || enforced {
+		return enforced, err
+	}
+	hidden, err := others(ctx)
+
+	return len(hidden) > 0, err
+}
+
+// MustNotBeRuled refuses to whoever is, for what shows the models as they are written.
+func MustNotBeRuled(ctx context.Context) error {
+	ruled, err := Ruled(ctx)
+	if err == nil && ruled {
 		err = Refused("row_scope_hidden_parts")
 	}
 

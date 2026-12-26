@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/background"
 	"app/copies"
 	"app/engine/failure"
 	"app/engine/rollup"
@@ -96,7 +97,7 @@ func (m *Model) Copy(ctx context.Context) error {
 	id := m.Dataset.ID
 
 	return m.make(ctx, table, err, making{
-		name: copies.CopyName, limits: services.From(ctx).Settings.Copies.Limits, origin: "materialize",
+		task: models.CopiesTask, name: copies.CopyName, limits: services.From(ctx).Settings.Copies.Limits, origin: "materialize",
 		store: func(ctx context.Context, result result) error {
 			row, err := tenant.Query[models.Dataset](ctx).WhereEq("id", id).LockForUpdate().First(ctx)
 			if err != nil {
@@ -121,6 +122,9 @@ func (m *Model) Copy(ctx context.Context) error {
 	})
 }
 
+var errOfTheLake = api.Fail(http.StatusUnprocessableEntity, api.LakeInvalid, "A model of the lake reads a copy already, and needs no other.",
+	map[string]string{"field": "mode"})
+
 // Configure chooses when the copy of a model is made, or that there is none, with nil.
 func Configure(ctx context.Context, dataset *models.Dataset, when *schedule.Schedule) error {
 	err := db.Transaction(ctx, func(ctx context.Context) error {
@@ -131,6 +135,15 @@ func Configure(ctx context.Context, dataset *models.Dataset, when *schedule.Sche
 		copied, err := row.Copy()
 		if err != nil {
 			return err
+		}
+		if when != nil {
+			count, err := tenant.Query[models.DataSource](ctx).WhereEq("id", row.DataSourceID).WhereEq("engine", models.LakeEngine).Count(ctx)
+			if err != nil {
+				return err
+			}
+			if count > 0 {
+				return errOfTheLake
+			}
 		}
 		if when == nil {
 			copied = models.Materialization{Mode: "off", Status: "idle"}
@@ -173,7 +186,7 @@ func (m *Model) Rollup(ctx context.Context, stored *models.DatasetRollup) error 
 	definition := stored.Definition
 
 	return m.make(ctx, table, err, making{
-		name: copies.RollupName, limits: settings.Limits, origin: "rollup",
+		task: models.RollupsTask, name: copies.RollupName, limits: settings.Limits, origin: "rollup",
 		store: func(ctx context.Context, result result) error {
 			row, err := tenant.Query[models.DatasetRollup](ctx).WhereEq("id", stored.ID).LockForUpdate().First(ctx)
 			if err != nil {
@@ -196,6 +209,7 @@ func (m *Model) Rollup(ctx context.Context, stored *models.DatasetRollup) error 
 }
 
 type making struct {
+	task   models.Task
 	name   func(version string) string
 	limits copies.Limits
 	origin string
@@ -226,9 +240,13 @@ func (m *Model) make(ctx context.Context, table fingerprinted, problem error, ma
 		return api.Fail(http.StatusForbidden, api.AuthForbidden, "The rows of a protected data source are not copied.",
 			map[string]string{"reason": "row_scope_not_copied"})
 	}
+	if m.Source.Engine == models.LakeEngine {
+		return errOfTheLake
+	}
 	databases := services.From(ctx).Databases
 	defer databases.Sweep(ctx)
 
+	run := background.Run{Task: making.task, Kind: models.DatasetKind, SubjectID: m.Dataset.ID, Began: date.Now(ctx)}
 	err := problem
 	if err == nil {
 		token := strings.ToLower(rand.Text())
@@ -245,11 +263,15 @@ func (m *Model) make(ctx context.Context, table fingerprinted, problem error, ma
 				})
 			})
 	}
-	if err == nil || errors.Is(err, errChanged) {
+	if errors.Is(err, errChanged) {
 		return nil
 	}
 	if errors.Is(err, context.Canceled) {
 		return err // whoever asked left
+	}
+	background.Ended(ctx, run, err)
+	if err == nil {
+		return nil
 	}
 
 	failed := m.unchanged(context.WithoutCancel(ctx), func(ctx context.Context) error {
@@ -282,7 +304,7 @@ func (m *Model) unchanged(ctx context.Context, store func(context.Context) error
 			if err == nil {
 				now, err = rowaccess.Fingerprint(&source)
 			}
-			if before != now || source.RowSecurityEnabled {
+			if before != now || !source.HasCopies() {
 				err = errors.Join(errChanged, err)
 			}
 		}

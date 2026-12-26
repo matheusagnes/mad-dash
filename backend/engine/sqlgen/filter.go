@@ -112,6 +112,21 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 		return w.compareMoments(left, filter)
 	}
 
+	if kind == model.String && w.emptyText {
+		if others, rest, found := withoutEmpty(filter); found {
+			null := format("({0} is {1}null)", left, negation(op == "!=" || op == "not_in"))
+			if !others {
+				return null, nil
+			}
+			out, err := w.compare(left, kind, rest)
+			if op == "in" {
+				out = format("({0} or {1})", out, null)
+			}
+
+			return out, err // what is not in a list is not null either
+		}
+	}
+
 	switch op {
 	case "is_null":
 		return format("({0} is null)", left), nil
@@ -161,7 +176,12 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 			pattern += "%"
 		}
 
-		return format("({0} {1} {2}{3})", left, raw(w.ignoreCase), value(pattern), raw(w.likeEscape)), nil
+		template := "({0} {1} {2}{3})"
+		if w.lowered {
+			template = "(lower({0}) {1} lower({2}){3})"
+		}
+
+		return format(template, left, raw(w.ignoreCase), value(pattern), raw(w.likeEscape)), nil
 	}
 
 	if filter.Value == nil {
@@ -173,6 +193,23 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 	right, err := mark(filter.Value)
 
 	return format("({0} {1} {2})", left, raw(comparisons[op]), right), err
+}
+
+// withoutEmpty takes the empty texts out of a filter that looks for one, and says whether
+// there are others.
+func withoutEmpty(filter model.Filter) (others bool, rest model.Filter, found bool) {
+	switch filter.Op {
+	case "=", "!=":
+		return false, filter, filter.Value == ""
+	case "in", "not_in":
+		values, _ := filter.Value.([]any)
+		left := slices.DeleteFunc(slices.Clone(values), func(value any) bool { return value == "" })
+		filter.Value = left
+
+		return len(left) > 0, filter, len(left) < len(values)
+	}
+
+	return false, filter, false
 }
 
 // operands are the values of a filter: a list for in, two for between, one for the others.

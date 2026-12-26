@@ -79,6 +79,63 @@ func Rollback(ctx context.Context, board *models.Dashboard, number int64) (*mode
 	return version, err
 }
 
+// Uses tells whether the last version of a dashboard reads a connection.
+func Uses(ctx context.Context, board *models.Dashboard, source *models.DataSource) (bool, error) {
+	shown, err := frozen(ctx, board)
+	if err != nil || shown == nil {
+		return false, err
+	}
+	_, reads := shown.DataSources[source.ULID]
+
+	return reads, nil
+}
+
+func frozen(ctx context.Context, board *models.Dashboard) (*snapshot, error) {
+	last, err := Versions(board).OrderByDesc("version").First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	shown := &snapshot{}
+
+	return shown, json.Unmarshal([]byte(last.Snapshot), shown)
+}
+
+// Repoint publishes the last version of a dashboard again, with another connection in place of
+// one. What is only in the draft stays there.
+func Repoint(ctx context.Context, board *models.Dashboard, from, to *models.DataSource) error {
+	return alone(ctx, board, func(ctx context.Context, last *models.DashboardVersion) error {
+		shown, err := frozen(ctx, board)
+		if err != nil || shown == nil {
+			return err
+		}
+		for _, w := range shown.Widgets {
+			if w.DataSource != nil && *w.DataSource == from.ULID {
+				w.DataSource = &to.ULID
+			}
+		}
+		for dataset, source := range shown.Options {
+			if source == from.ULID {
+				shown.Options[dataset] = to.ULID
+			}
+		}
+		delete(shown.DataSources, from.ULID)
+		shown.DataSources[to.ULID] = frozenSource{to.Name, to.Engine}
+		stored, err := json.Marshal(shown, json.Deterministic(true))
+		if err != nil {
+			return err
+		}
+		sum, err := hash(stored)
+		if err != nil {
+			return err
+		}
+
+		return add(ctx, board, last, &models.DashboardVersion{Snapshot: string(stored), ContentHash: sum, Source: "publish", Notes: new("connection replaced")}, nil)
+	})
+}
+
 // alone makes the ones who publish a dashboard at the same time wait for each other. Last
 // is nil when there is no version.
 func alone(ctx context.Context, board *models.Dashboard, fn func(ctx context.Context, last *models.DashboardVersion) error) error {
@@ -276,21 +333,46 @@ func problems(ctx context.Context, filters []dashboard.Filter, bindings map[stri
 	return issues, nil
 }
 
+func (s *snapshot) reads(source *models.DataSource) bool {
+	_, read := s.DataSources[source.ULID]
+
+	return read
+}
+
+// ReadsFrom tells whether a version of a dashboard has something of a data source.
+func ReadsFrom(version *models.DashboardVersion, source *models.DataSource) (bool, error) {
+	var stored snapshot
+	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
+		return false, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
+	}
+
+	return stored.reads(source), nil
+}
+
 // Summary is what a version tells to who compares it with another one. The definitions of
-// the models are most of its size, and stay out. Only editors read what the widgets ask.
+// the models are most of its size, and stay out, as what the questions read besides their
+// models, which who sees the dashboard may not see. Only editors read what the widgets ask.
 func Summary(ctx context.Context, may *permissions.Permissions, version *models.DashboardVersion) (any, error) {
 	var stored snapshot
 	if err := json.Unmarshal([]byte(version.Snapshot), &stored); err != nil {
 		return nil, fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
 	}
+	stored.withoutFeeds()
 	for _, dataset := range stored.Datasets {
 		dataset.Definition = nil
 	}
-	limited, err := rowaccess.Limited(ctx)
+	closed, err := rowaccess.Ruled(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if limited {
+	if !closed {
+		lake, err := rowaccess.LakeOfOthers(ctx)
+		if err != nil {
+			return nil, err
+		}
+		closed = lake != nil && stored.reads(lake)
+	}
+	if closed {
 		return stored, stored.blank()
 	}
 	if !tenant.Role(ctx).Includes(models.Editor) {

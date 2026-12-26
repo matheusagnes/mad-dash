@@ -318,4 +318,44 @@ describe('CsvUploadDialog', () => {
     await waitFor(() => expect(onOpenChange).not.toHaveBeenCalledWith(false));
     expect(await screen.findByLabelText('Nome da tabela')).toBeInTheDocument();
   });
+
+  it('adds rows only where the columns are the same, and says that a file went there before', async () => {
+    const plan = {
+      sheets: [],
+      sheet: null,
+      columns: [{ name: 'id', label: 'id', type: 'integer' }],
+      rows: [['1']],
+      rowCount: 2,
+      formulaCount: 0,
+      reviewToken: 'reviewed',
+      existing: { rowCount: 10, columns: [{ name: 'id', type: 'INTEGER' }] },
+    };
+    let answer: Record<string, unknown> = {
+      canImport: false,
+      missingColumns: ['dia'],
+      extraColumns: ['Cidade'],
+    };
+    const modes: unknown[] = [];
+    server.use(
+      http.post('*/api/v1/uploads/preview', async ({ request }) => {
+        modes.push((await request.formData()).get('mode'));
+        return HttpResponse.json({ data: { ...plan, ...answer } });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CsvUploadDialog open onOpenChange={() => {}} />);
+    await user.upload(screen.getByLabelText('Arquivo CSV ou XLSX'), csv(BODY));
+    await user.selectOptions(await screen.findByLabelText('Como importar'), 'append');
+    expect(await screen.findByText(/Faltam no arquivo: dia/)).toBeVisible();
+    expect(screen.getByText(/A tabela não tem: Cidade/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    expect(modes.at(-1)).toBe('append');
+
+    answer = { canImport: true, repeated: true };
+    await user.upload(screen.getByLabelText('Arquivo CSV ou XLSX'), csv(BODY, 'outro.csv'));
+    expect(await screen.findByText(/já entrou nesta tabela/)).toBeVisible();
+    expect(screen.getByText('A tabela tem 10 linhas. Com mais 2, ficará com 12.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();
+    expect(screen.getByLabelText('Tipo de id')).toBeDisabled();
+  });
 });

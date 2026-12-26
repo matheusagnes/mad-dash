@@ -31,12 +31,14 @@ const SNIPPETS: SqlSnippet[] = [
     name: 'Últimos 30 dias',
     description: 'Recorte padrão de período',
     sql: "WHERE o.created_at >= date('now', '-30 day')",
+    params: [],
   },
   {
     ulid: '01jz0000000000000000000002',
     name: 'Join de pedidos',
     description: null,
     sql: 'JOIN customers c ON c.id = o.customer_id',
+    params: [],
   },
 ];
 
@@ -180,6 +182,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
       name: 'Filtro de status',
       description: 'Reaproveitável',
       sql: 'WHERE o.status = :status',
+      params: [{ name: 'status', kind: 'value', type: 'string' }],
     });
   });
 

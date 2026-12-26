@@ -1,4 +1,4 @@
-/** /metas — what the organization wants of its numbers. Everybody reads, editors write. */
+/** /goals — what the organization wants of its numbers. Everybody reads, editors write. */
 import { Plus, Target } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useGoals } from './api';
 import { GoalForm } from './GoalForm';
-import { GoalNow } from './GoalNow';
+import { GoalNow, whoseOf } from './GoalNow';
 
 export function GoalsPage() {
   const { t } = useTranslation('goals');
@@ -67,13 +67,14 @@ export function GoalsPage() {
           {goals.map((goal) => (
             <li key={goal.ulid}>
               <Link
-                to={`/metas/${goal.ulid}`}
+                to={`/goals/${goal.ulid}`}
                 className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0">
                   <span className="block break-words font-medium">{goal.name}</span>
                   <span className="mt-0.5 block break-words text-sm text-muted-foreground">
                     {goal.dataset.name} · {goal.metricLabel}
+                    {goal.by && ` · ${whoseOf(goal, t)}`}
                   </span>
                 </span>
                 <Badge variant="outline" className="shrink-0">
@@ -96,7 +97,7 @@ export function GoalsPage() {
           </DialogHeader>
           <GoalForm
             onCancel={() => setIsAdding(false)}
-            onDone={({ ulid }) => void navigate(`/metas/${ulid}`)}
+            onDone={({ ulid }) => void navigate(`/goals/${ulid}`)}
           />
         </DialogContent>
       </Dialog>

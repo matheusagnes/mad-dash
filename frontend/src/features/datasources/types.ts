@@ -16,6 +16,8 @@ export const DATA_SOURCE_ENGINES = [
   'clickhouse',
   'bigquery',
   'snowflake',
+  'oracle',
+  'firebird',
 ] as const;
 export type Engine = (typeof DATA_SOURCE_ENGINES)[number];
 
@@ -32,11 +34,19 @@ export function isWarehouseEngine(engine: Engine): boolean {
   return (WAREHOUSE_ENGINES as readonly string[]).includes(engine);
 }
 
-/** Of PostgreSQL and MySQL, from the weakest to the strongest. */
+/** Of PostgreSQL, MySQL and Oracle, from the weakest to the strongest. */
 export const SSL_MODES = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'] as const;
 export type SslMode = (typeof SSL_MODES)[number];
 
-export const hasSslModes = (engine: Engine) => engine === 'pgsql' || engine === 'mysql';
+export const hasSslModes = (engine: Engine) =>
+  engine === 'pgsql' || engine === 'mysql' || engine === 'oracle';
+
+/** Oracle encrypts on another port, so there is nothing to prefer on this one. */
+export const sslModesOf = (engine: Engine): readonly SslMode[] =>
+  engine === 'oracle' ? SSL_MODES.filter((mode) => mode !== 'prefer') : SSL_MODES;
+
+export const FIREBIRD_CHARSETS = ['UTF8', 'WIN1252', 'ISO8859_1'] as const;
+export type FirebirdCharset = (typeof FIREBIRD_CHARSETS)[number];
 
 /** Which certificates a mode has a use for. */
 export const sslUses = (mode: SslMode) => ({
@@ -58,6 +68,9 @@ export const sslUses = (mode: SslMode) => ({
  *   instance default.
  * - snowflake: `schema`, `warehouse` and `role`. Unquoted names are folded to
  *   UPPER CASE by Snowflake itself, which the backend reproduces at the edge.
+ * - oracle: `name_type` says whether the database is a service or an old SID, and `schema` whose
+ *   tables to read, the ones of the user when missing.
+ * - firebird: `role`, and `charset`, what its texts are in. The database is asked when missing.
  */
 export interface DataSourceOptions {
   ssl_mode?: SslMode;
@@ -72,14 +85,40 @@ export interface DataSourceOptions {
   schema?: string;
   warehouse?: string;
   role?: string;
+  name_type?: 'service' | 'sid';
+  charset?: FirebirdCharset;
   [key: string]: unknown;
+}
+
+interface Named {
+  ulid: string;
+  name: string;
+}
+
+/** Which database each customer reads in place of a connection. */
+export interface CustomerDatabases {
+  perCustomer: boolean;
+  databases: {
+    customer: Named;
+    /** Null while it has none, and then its people get an error in place of data. */
+    dataSource: Named | null;
+    /** The connections of the customer that may answer. */
+    choices: Named[];
+  }[];
+}
+
+export interface CustomerDatabasesPayload {
+  perCustomer: boolean;
+  databases: { customerUlid: string; dataSourceUlid: string }[];
+  confirmShared?: boolean;
 }
 
 export interface DataSource {
   permissions?: ResourcePermissions;
   ulid: string;
   name: string;
-  engine: Engine;
+  /** The lake is a connection that nobody makes: it comes with the first table of /lake. */
+  engine: Engine | 'lake';
   mode: Mode;
   host: string | null;
   port: number | null;
@@ -98,6 +137,8 @@ export interface DataSource {
   restricted: boolean;
   /** Whose it is, when it is of a customer. */
   customer?: { ulid: string; name: string } | null;
+  /** Each customer reads its own database in place of this one. Only administrators get it. */
+  perCustomer?: boolean;
   options: DataSourceOptions | null;
   status: DataSourceStatus;
   serverVersion: string | null;
@@ -223,4 +264,24 @@ export interface SchemaMeta {
 export interface SchemaResult {
   schema: DataSourceSchemaPayload;
   meta: SchemaMeta;
+}
+
+/** What would stop working if everything read another connection. */
+export interface ReplacementPlan {
+  models: number;
+  cards: number;
+  /** Published ones, which change for who reads them. */
+  dashboards: number;
+  problems: {
+    /** A table has no ulid. */
+    kind: 'dataset' | 'widget' | 'table';
+    ulid: string;
+    name: string;
+    reason: 'missing_tables' | 'missing_columns' | 'other_sql' | 'unreadable' | 'shows_hidden';
+    missing: string[];
+  }[];
+  warnings: ('opens_content' | 'closes_content' | 'leaves_names')[];
+  /** The tables that the rules about rows open to other people there. Only `closed` may go on. */
+  access: { table: string; change: 'closed' | 'more_rows' | 'more_columns'; columns: string[] }[];
+  review: string;
 }

@@ -26,6 +26,8 @@ func (w writer) email(m Message) mail.Mailable {
 		return alert
 	case Check:
 		return mails.ChannelCheck{Subject: w.subject(m), URL: m.URL, At: at, Brand: m.Brand}
+	case LinkClosed:
+		return mails.LinkClosed{Subject: w.subject(m), Name: line(m.Title), URL: m.URL, Brand: m.Brand}
 	case Stopped:
 		return mails.DeliveryStopped{Subject: w.subject(m), Name: line(m.Title), URL: m.URL, Brand: m.Brand}
 	}

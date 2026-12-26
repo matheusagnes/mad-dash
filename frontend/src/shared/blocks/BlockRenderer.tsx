@@ -85,7 +85,7 @@ function drawBlock({
         />
       );
     case 'pivot':
-      return <PivotTable block={block} onCellClick={onPivotCellClick} />;
+      return <PivotTable block={block} onCellClick={onPivotCellClick} reader={table} />;
     case 'list':
       return <ListCard block={block} />;
     case 'stages':

@@ -96,10 +96,25 @@ func TestTheScopesOfAKey(t *testing.T) {
 	server.Get(address).AssertOK()
 	server.Get(widgets).AssertOK()
 	refused(t, server.PostJSON(widgets, nil), http.StatusForbidden, "auth.forbidden")
+	// To write SQL without keeping it changes nothing.
+	refused(t, server.PostJSON(widgets+"/sql", nil), http.StatusUnprocessableEntity, "validation.failed")
+	reader := client.WithToken(limited(t, client, ana, models.Editor, "models:read").Key)
+	refused(t, reader.PostJSON("/api/v1/snippets/nobody/write", nil), http.StatusNotFound, "resource.not_found")
 	// What opens a dashboard to others is a scope of its own.
 	refused(t, server.PostJSON(address+"/public-link", nil), http.StatusForbidden, "auth.forbidden")
 	refused(t, server.PostJSON(address+"/embed-token", nil), http.StatusForbidden, "auth.forbidden")
 	refused(t, server.Get("/api/v1/datasources"), http.StatusForbidden, "auth.forbidden")
+	// Neither does the scope of the collections move what is in them, nor the one of a dashboard make cards.
+	refused(t, server.PostJSON(address+"/copies", map[string]any{"name": "Copy", "copyCards": true}), http.StatusForbidden, "auth.forbidden")
+	server.PostJSON(address+"/copies", map[string]any{"name": "Copy"}).AssertStatus(http.StatusCreated)
+	items := map[string]any{"collectionUlid": nil, "items": []any{map[string]any{"type": "dashboard", "ulid": field(t, made, "data", "ulid")}}}
+	filer := client.WithToken(limited(t, client, ana, models.Editor, "content:write").Key)
+	for _, url := range []string{folders + "/move", folders + "/trash"} {
+		answer := filer.PostJSON(url, items)
+		refused(t, answer, http.StatusForbidden, "auth.forbidden")
+		contains(t, answer.Body, `"scope":"dashboards:write"`)
+	}
+	client.WithToken(limited(t, client, ana, models.Editor, "content:write", "dashboards:write").Key).PostJSON(folders+"/move", items).AssertOK()
 	// The role is still the most that it may do.
 	refused(t, server.Delete(address), http.StatusForbidden, "auth.forbidden")
 	contains(t, client.WithToken(ana.Token).Get(apiKeys).AssertOK().Body, `"scopes":["dashboards:write","widgets:read"]`)
@@ -190,6 +205,7 @@ type received struct {
 	ID, Event string
 	By        *struct{ Kind, Name string }
 	Subject   struct{ Kind, ULID, Name, URL string }
+	Customer  *struct{ ULID, Name string }
 	Details   map[string]any
 	header    http.Header
 	body      string

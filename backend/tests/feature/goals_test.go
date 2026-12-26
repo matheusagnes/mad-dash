@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -412,7 +413,7 @@ func TestAGoalIsTheNumberOfAnotherCard(t *testing.T) {
 	contains(t, owner.Get(plain(typed)).AssertOK().Body, goal)
 
 	// One point of the chart is not compared with the number of all the rows.
-	point := into(owner, bar, going(map[string]any{"at": map[string]any{"@0": "2027-01-01"}})).AssertOK().Body
+	point := into(owner, widgets+"/"+bar, going(map[string]any{"at": map[string]any{"@0": "2027-01-01"}})).AssertOK().Body
 	contains(t, point, `"type":"bar"`)
 	lacks(t, point, `"goals"`)
 
@@ -463,10 +464,56 @@ func TestAGoalOfACardThatTheReaderDoesNotSee(t *testing.T) {
 
 	private := filed(t, w.client, w.ana, "Private")
 	owner.PutJSON("/api/v1/collections/"+private+"/access", map[string]any{"restricted": true}).AssertOK()
-	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private}).AssertOK()
+	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private, "confirmAccess": true}).AssertOK()
 	reader.Get(plain(wanted)).AssertNotFound()
 	lacks(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
 	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+}
+
+func TestAGoalOfACardThatReadsWhatTheReaderDoesNotSee(t *testing.T) {
+	r := reused(t, nil)
+	sales := map[string]any{"datasetUlid": r.sales.ULID}
+	wanted := r.make(t, "Total", map[string]any{"display": map[string]any{"type": "kpis"}, "query": map[string]any{
+		"joins": []any{map[string]any{"name": "r", "type": "inner", "source": map[string]any{"widget": r.ofSales}, "on": []any{
+			map[string]any{"left": "region", "right": "region"},
+		}}}, "metrics": []string{"revenue"},
+	}}, sales)
+	table := bars("table")
+	table["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": wanted, "label": "Wanted"}}}
+	card := r.make(t, "Revenue", table, sales)
+	reader := r.client.WithToken(r.leo.Token)
+	var made struct{ Data models.ExportSummary }
+	body := reader.PostJSON(widgets+"/"+card+"/exports", map[string]any{"format": "csv"}).AssertStatus(http.StatusAccepted).Body
+	if err := json.Unmarshal([]byte(body), &made, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	file := files + "/" + made.Data.ULID + "/file"
+	contains(t, reader.Get(file).AssertOK().Body, "% Wanted")
+	theirs := ulidOf(t, r.owner.PostJSON(widgets+"/"+card+"/exports", map[string]any{"format": "csv"}).AssertStatus(http.StatusAccepted).Body)
+	refused(t, r.owner.PostJSON(files+"/"+theirs+"/close", map[string]any{"name": "March"}), http.StatusUnprocessableEntity, "report.borrows")
+	contains(t, reader.Get(plain(card)).AssertOK().Body, "% Wanted")
+
+	r.restrict()
+	refused(t, reader.Get(plain(wanted)), http.StatusForbidden, "auth.forbidden")
+	contains(t, reader.Get(plain(card)).AssertOK().Body, `"reason":"no_goal"`)
+	refused(t, reader.Get(file), http.StatusForbidden, "export.outdated")
+	contains(t, r.owner.Get(plain(card)).AssertOK().Body, "% Wanted")
+
+	// One that is only for a dashboard has a number there, and none in another place.
+	board := arranged(t, r.client, r.ana, "Together", card, wanted)
+	other := arranged(t, r.client, r.ana, "Apart", card)
+	place, err := model.Query[models.Dashboard]().WhereEq("ulid", strings.TrimPrefix(board, dashboards+"/")).First(r.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Query[models.Widget]().WhereEq("ulid", wanted).Update(r.client.Context(), db.Values{"dashboard_id": place.ID}); err != nil {
+		t.Fatal(err)
+	}
+	on := func(board string) string {
+		return r.owner.Get(plain(card) + "?dash=" + strings.TrimPrefix(board, dashboards+"/")).AssertOK().Body
+	}
+	contains(t, on(board), "% Wanted")
+	contains(t, on(other), `"reason":"no_goal"`)
 }
 
 func TestABorrowedGoalIsOfTheRowsOfWhoeverReads(t *testing.T) {
@@ -527,9 +574,142 @@ func TestADigestHasTheGoalWhileItsOwnerSeesTheOtherCard(t *testing.T) {
 	// Eva, who made it, does not see the other card any more. Ana, who sends it now, still does.
 	private := filed(t, w.client, w.ana, "Private")
 	owner.PutJSON("/api/v1/collections/"+private+"/access", map[string]any{"restricted": true}).AssertOK()
-	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private}).AssertOK()
+	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private, "confirmAccess": true}).AssertOK()
 	left := send()
 	contains(t, left, "south")
 	lacks(t, left, "Wanted")
 	w.expect(2, 0)
+}
+
+// branched is a model with the days of two branches, 10 each in the north and 5 in the south, and a
+// goal by branch: 400 and 100 in January, and 450 for everybody.
+func (w *told) branched() (dataset, goal string) {
+	w.t.Helper()
+	w.exec("CREATE TABLE takings (day TEXT, branch TEXT, amount REAL)")
+	for day := 1; day <= 13; day++ {
+		w.exec(fmt.Sprintf("INSERT INTO takings VALUES ('2027-01-%02d', 'north', 10), ('2027-01-%02d', 'south', 5)", day, day))
+	}
+	owner := w.client.WithToken(w.ana.Token)
+	dataset = ulidOf(w.t, owner.PostJSON("/api/v1/datasets", map[string]any{"name": "Takings", "dataSourceUlid": w.source.ULID, "definition": map[string]any{
+		"primary": "t", "tables": []any{map[string]any{"alias": "t", "name": "takings"}},
+		"fields": []any{
+			map[string]any{"name": "day", "type": "date", "table": "t", "column": "day"},
+			map[string]any{"name": "branch", "type": "string", "table": "t", "column": "branch"},
+			map[string]any{"name": "amount", "type": "number", "table": "t", "column": "amount"},
+		},
+		"metrics": []any{map[string]any{"name": "revenue", "agg": "sum", "field": "amount"}},
+	}}).AssertStatus(http.StatusCreated).Body)
+	wanted := aim(dataset)
+	wanted["by"] = "branch"
+	goal = ulidOf(w.t, owner.PostJSON(goals, wanted).AssertStatus(http.StatusCreated).Body)
+	owner.PutJSON(goals+"/"+goal+"/values", map[string]any{"values": []any{
+		map[string]any{"unit": "month", "startsOn": "2027-01-01", "value": 450},
+		map[string]any{"part": "north", "unit": "month", "startsOn": "2027-01-01", "value": 400},
+		map[string]any{"part": "south", "unit": "month", "startsOn": "2027-01-01", "value": 100},
+	}}).AssertOK()
+
+	return dataset, goal
+}
+
+// limit leaves to Eva the rows of one branch.
+func (w *told) limit(branch string) {
+	w.t.Helper()
+	rules := only("branch", to("user", w.eva.User.ULID, branch))
+	rules[0]["name"] = "takings"
+	policy{w.t, w.client.WithToken(w.ana.Token), "/api/v1/datasources/" + w.source.ULID + "/row-policy"}.save(rules)
+}
+
+func TestAGoalForEachPartOfTheRows(t *testing.T) {
+	w := tell(t, nil)
+	dataset, goal := w.branched()
+	owner := w.client.WithToken(w.ana.Token)
+	gauge := w.followed(dataset, goal, "month")
+	contains(t, owner.Get(plain(gauge)).AssertOK().Body, `"max":450`)
+
+	// A chart by branch has the goal of each one.
+	table := overDays(dataset)
+	spec := table["spec"].(map[string]any)
+	spec["query"].(map[string]any)["dimensions"] = []any{map[string]any{"field": "branch"}}
+	spec["query"].(map[string]any)["filters"] = []any{
+		map[string]any{"field": "day", "op": ">=", "value": "2027-01-01"}, map[string]any{"field": "day", "op": "<=", "value": "2027-01-31"},
+	}
+	spec["display"] = map[string]any{"type": "table", "style": map[string]any{"goals": []any{map[string]any{"set": goal, "label": "Wanted"}}}}
+	body := owner.Get(plain(w.make(table))).AssertOK().Body
+	contains(t, body, "% Wanted")
+	contains(t, body, `["north",130,400]`)
+	contains(t, body, `["south",65,100]`)
+
+	// A filter of the dashboard leaves the goal of what it keeps, and of nothing else.
+	board := arranged(t, w.client, w.ana, "Branches", gauge)
+	layout := showing(gauge)
+	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{"where": map[string]string{"target": "field", "field": "branch"}}
+	owner.PatchJSON(board, map[string]any{"layout": layout, "filters": []any{
+		map[string]any{"key": "where", "label": "Where", "type": "select", "multiple": true, "options": []string{"north", "south", "west"}},
+	}}).AssertOK()
+	owner.PostJSON(board+"/publish", nil).AssertOK()
+	filtered := func(values ...string) string {
+		return owner.Get(rendered(gauge, board) + "&filters=" + url.QueryEscape(`{"where":"`+strings.Join(values, ",")+`"}`)).AssertOK().Body
+	}
+	contains(t, filtered("north"), `"max":400`)
+	contains(t, filtered("north", "south"), `"max":500`)
+	contains(t, filtered("north", "west"), `"reason":"no_goal"`)
+
+	// The page of the goal has each one.
+	now := owner.Get(goals + "/" + goal + "/now").AssertOK().Body
+	contains(t, now, `{"part":"north","value":130,"target":400,"state":"behind"`)
+	contains(t, now, `"part":"south","value":65,"target":100,"state":"on_pace"`)
+}
+
+// TestWhoReadsAPartHasTheGoalOfThatPart, and hears of no other.
+func TestWhoReadsAPartHasTheGoalOfThatPart(t *testing.T) {
+	w := tell(t, nil)
+	dataset, goal := w.branched()
+	owner, eva := w.client.WithToken(w.ana.Token), w.client.WithToken(w.eva.Token)
+	gauge := w.followed(dataset, goal, "month")
+	plainGoal := ulidOf(t, owner.PostJSON(goals, aim(dataset)).AssertStatus(http.StatusCreated).Body)
+	owner.PutJSON(goals+"/"+plainGoal+"/values", amounts("month", "2027-01-01", 777)).AssertOK()
+	ofAll := w.followed(dataset, plainGoal, "month")
+	w.limit("south")
+
+	contains(t, eva.Get(plain(gauge)).AssertOK().Body, `"max":100`)
+	contains(t, owner.Get(plain(gauge)).AssertStatus(http.StatusOK).Body, `"max":450`)
+	for _, card := range []string{gauge, ofAll} {
+		body := eva.Get(plain(card)).AssertOK().Body
+		for _, number := range []string{"450", "400", "777"} {
+			lacks(t, body, number)
+		}
+	}
+	contains(t, eva.Get(plain(ofAll)).AssertOK().Body, `"reason":"no_goal"`)
+	lacks(t, eva.Get(goals).AssertOK().Body, goal)
+	eva.Get(goals + "/" + goal).AssertNotFound()
+	eva.Get(goals + "/" + goal + "/now").AssertNotFound()
+
+	w.limit("nowhere")
+	lacks(t, eva.Get(plain(gauge)).AssertOK().Body, `"max"`)
+}
+
+func TestTheValuesOfThePartsOfAGoal(t *testing.T) {
+	w := tell(t, nil)
+	dataset, goal := w.branched()
+	owner, url := w.client.WithToken(w.ana.Token), goals+"/"+goal
+	one := func(part any) map[string]any {
+		return map[string]any{"values": []any{map[string]any{"part": part, "unit": "month", "startsOn": "2027-01-01", "value": nil}}}
+	}
+	owner.PutJSON(url+"/values", one("north")).AssertOK()
+	body := owner.Get(url).AssertOK().Body
+	contains(t, body, `"by":"branch"`)
+	contains(t, body, `{"part":"south","unit":"month","startsOn":"2027-01-01","value":100}`)
+	contains(t, body, `{"unit":"month","startsOn":"2027-01-01","value":450}`)
+	lacks(t, body, "north")
+
+	for _, by := range []string{"day", "nothing", "@customer"} { // it is not a connection of many databases
+		refused(t, owner.PatchJSON(url, map[string]any{"by": by}), http.StatusUnprocessableEntity, "validation.failed")
+	}
+	owner.PatchJSON(url, map[string]any{"name": "The same"}).AssertOK()
+	contains(t, owner.Get(url).AssertOK().Body, "south")
+	owner.PatchJSON(url, map[string]any{"by": nil}).AssertOK()
+	body = owner.Get(url).AssertOK().Body
+	lacks(t, body, "south")
+	contains(t, body, "450")
+	refused(t, owner.PutJSON(url+"/values", one("south")), http.StatusUnprocessableEntity, "validation.failed")
 }

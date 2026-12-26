@@ -101,7 +101,7 @@ describe('MetadataPanel', () => {
     renderWithProviders(<MetadataPanel />);
 
     expect(
-      await screen.findByText(/Nenhum widget já salvo passa a responder outra coisa/),
+      await screen.findByText(/Nenhuma análise já salva passa a responder outra coisa/),
     ).toBeInTheDocument();
   });
 

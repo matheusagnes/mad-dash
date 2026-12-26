@@ -34,6 +34,14 @@ func (d *Databases) Schema(ctx context.Context, source *models.DataSource, refre
 	if err != nil {
 		return nil, err
 	}
+	if source.Engine == transport.Lake {
+		schema, err := lakeSchema(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		return &Described{Schema: shown(schema, rows), At: date.Now(ctx)}, nil
+	}
 	if !refresh {
 		known, err := d.remembered(ctx, source)
 		if err != nil {
@@ -98,6 +106,11 @@ func (d *Databases) Remember(ctx context.Context, source *models.DataSource) err
 	return err
 }
 
+// Known is what is remembered of the tables, or nil. It asks nothing of the source.
+func (d *Databases) Known(ctx context.Context, source *models.DataSource) (*Described, error) {
+	return d.remembered(ctx, source)
+}
+
 func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (*Described, error) {
 	stored, err := model.Query[models.DataSourceSchema]().WhereEq("data_source_id", source.ID).First(ctx)
 	if db.IsNotFound(err) || err == nil && (stored.IntrospectedAt == nil ||
@@ -117,6 +130,9 @@ func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (
 
 // Introspect reads the tables of a source as they are now, and remembers nothing.
 func (d *Databases) Introspect(ctx context.Context, source *models.DataSource, counts bool) (*transport.Schema, error) {
+	if source.Engine == transport.Lake {
+		return lakeSchema(ctx)
+	}
 	to, err := d.connection(ctx, source)
 	if err != nil {
 		return nil, err
@@ -140,7 +156,7 @@ func (d *Databases) Introspect(ctx context.Context, source *models.DataSource, c
 func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource) (string, error) {
 	question := ""
 	switch source.Engine {
-	case transport.SQLite:
+	case transport.SQLite, transport.Lake:
 		return "main", nil
 	case transport.BigQuery:
 		return text(source.Database), nil
@@ -154,6 +170,10 @@ func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource
 		question = "SELECT SCHEMA_NAME()"
 	case transport.ClickHouse:
 		question = "SELECT currentDatabase()"
+	case transport.Oracle:
+		question = "SELECT SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') FROM dual"
+	case transport.Firebird: // it has no schemas
+		return "", nil
 	}
 	found, err := d.run(ctx, source, question, nil, Origin{Name: "introspect"})
 	if err != nil {

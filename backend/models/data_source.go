@@ -10,8 +10,12 @@ import (
 	"app/engine/ordered"
 )
 
-// Engines are the databases a data source can be in.
-var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake"}
+// LakeEngine is the one of the data source with the copies of the organization. Nobody chooses it:
+// the first table that is copied brings it.
+const LakeEngine = "lake"
+
+// Engines are the databases that somebody can connect a data source to.
+var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird"}
 
 // DataSource is a database of a customer. Password, Credentials, SSHPassword and
 // SSHPrivateKey hold what is stored, which is encrypted: package sources opens them, and
@@ -19,32 +23,35 @@ var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigq
 type DataSource struct {
 	model.Model
 
-	ID                        int64      `json:"-"`
-	ULID                      string     `json:"-" db:"ulid"`
-	OrganizationID            int64      `json:"-"`
-	Name                      string     `json:"-"`
-	Engine                    string     `json:"-"`
-	Mode                      string     `json:"-"`
-	Host                      *string    `json:"-"`
-	Port                      *int64     `json:"-"`
-	Database                  *string    `json:"-"`
-	Username                  *string    `json:"-"`
-	Password                  *string    `json:"-"`
-	Credentials               *string    `json:"-"`
-	SSHHost                   *string    `json:"-" db:"ssh_host"`
-	SSHPort                   *int64     `json:"-" db:"ssh_port"`
-	SSHUser                   *string    `json:"-" db:"ssh_user"`
-	SSHPassword               *string    `json:"-" db:"ssh_password"`
-	SSHPrivateKey             *string    `json:"-" db:"ssh_private_key"`
-	SSHUseKey                 bool       `json:"-" db:"ssh_use_key"`
-	ReadOnly                  bool       `json:"-"`
-	Options                   *string    `json:"-"`
-	Status                    string     `json:"-"`
-	ServerVersion             *string    `json:"-"`
-	CachePolicy               *string    `json:"-"` // JSON
+	ID             int64   `json:"-"`
+	ULID           string  `json:"-" db:"ulid"`
+	OrganizationID int64   `json:"-"`
+	Name           string  `json:"-"`
+	Engine         string  `json:"-"`
+	Mode           string  `json:"-"`
+	Host           *string `json:"-"`
+	Port           *int64  `json:"-"`
+	Database       *string `json:"-"`
+	Username       *string `json:"-"`
+	Password       *string `json:"-"`
+	Credentials    *string `json:"-"`
+	SSHHost        *string `json:"-" db:"ssh_host"`
+	SSHPort        *int64  `json:"-" db:"ssh_port"`
+	SSHUser        *string `json:"-" db:"ssh_user"`
+	SSHPassword    *string `json:"-" db:"ssh_password"`
+	SSHPrivateKey  *string `json:"-" db:"ssh_private_key"`
+	SSHUseKey      bool    `json:"-" db:"ssh_use_key"`
+	ReadOnly       bool    `json:"-"`
+	Options        *string `json:"-"`
+	Status         string  `json:"-"`
+	ServerVersion  *string `json:"-"`
+	CachePolicy    *string `json:"-"` // JSON
+	// CacheClearedAt is when somebody asked for numbers of now: older answers are not given again.
+	CacheClearedAt            *time.Time `json:"-"`
 	LastCheckedAt             *time.Time `json:"-"`
 	Restricted                bool       `json:"-"`
 	CustomerID                *int64     `json:"-"` // restricted, when there is one
+	PerCustomer               bool       `json:"-"` // each customer reads its own database in place of it
 	RowSecurityEnabled        bool       `json:"-"` // whoever turns it on calls semantic.ForgetCopies
 	RowSecurityConnectionHash *string    `json:"-"`
 	CreatedBy                 *int64     `json:"-"`
@@ -53,6 +60,10 @@ type DataSource struct {
 	DeletedAt                 *time.Time `json:"-"`
 	DeletedBy                 *int64     `json:"-"`
 }
+
+// HasCopies tells whether the results of its models may be kept apart. A copy has every row, and
+// the lake is one already.
+func (d *DataSource) HasCopies() bool { return !d.RowSecurityEnabled && d.Engine != LakeEngine }
 
 func (d *DataSource) SetOrganization(id int64) { d.OrganizationID = id }
 
@@ -86,6 +97,9 @@ func (d *DataSource) options() any {
 type Abilities struct {
 	Edit         bool `json:"canEdit"`
 	ManageAccess bool `json:"canManageAccess"`
+	// Queries is what the member may ask a connection by themselves, when it is less than their
+	// role allows: none or builder.
+	Queries string `json:"queries,omitzero"`
 }
 
 // DataSourceSummary is what the API shows of a data source. It says which secrets are

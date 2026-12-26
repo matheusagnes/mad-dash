@@ -49,11 +49,12 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway,
+	models.TemplateChosen, models.TemplateApplied,
 }, aboutCustomers...)
 
 var aboutCustomers = []models.AuditAction{
 	models.CustomerCreated, models.CustomerChanged, models.CustomerArchived, models.CustomerReopened, models.CustomerResumed, models.CustomerDeleted,
-	models.CustomerTeamChanged, models.CustomerPersonAdded, models.CustomerPersonRemoved, models.CustomerContent,
+	models.CustomerTeamChanged, models.CustomerPersonAdded, models.CustomerPersonRemoved, models.CustomerContent, models.CustomerDatabases,
 }
 
 func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
@@ -530,6 +531,7 @@ var (
 	POST /api/v1/customers PATCH /api/v1/customers/{ulid} DELETE /api/v1/customers/{ulid} PUT /api/v1/customers/{ulid}/team
 	POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen POST /api/v1/customers/{ulid}/resume
 	POST /api/v1/customers/{ulid}/people DELETE /api/v1/customers/{ulid}/people/{userUlid}
+	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/copies
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads
@@ -542,12 +544,12 @@ var (
 		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
 		"/api/v1/webhooks/{ulid}/test", "/api/v1/webhooks/{ulid}/deliveries/",
-		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview",
+		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview", "/api/v1/datasources/{ulid}/replacement/plan",
 		// When a table is copied, and how fast: not what is in it, and each copy is in its history.
 		"/api/v1/lake/tables/{ulid}/runs", "/api/v1/lake/datasources/{ulid}/pace",
 		// The content.
-		"/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/connectors", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
-		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/",
+		"/api/v1/templates/{ulid}/plan", "/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/connectors", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
+		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/", "/api/v1/content-code/",
 		"/api/v1/snippets", "/api/v1/solution-packages/", "/api/v1/timelines", "/api/v1/trash/", "/api/v1/uploads/", "/api/v1/widgets",
 	}
 )

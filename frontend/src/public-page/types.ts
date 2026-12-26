@@ -73,6 +73,8 @@ export interface PublicLayoutDoc {
   items: PublicAnyItem[];
   /** The person applies the filters with a button. */
   manualFilters?: boolean;
+  /** Not wider than a page. Without it, as wide as the screen. */
+  width?: 'fixed';
 }
 
 /**

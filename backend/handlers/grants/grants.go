@@ -54,6 +54,11 @@ func collection(r *web.Request) (*resource, error) {
 		return nil, err
 	}
 
+	if collection.PersonID != nil {
+		return nil, api.Fail(http.StatusConflict, api.VersionConflict, "The folder of a person is only theirs.",
+			map[string]string{"reason": "personal_folder"})
+	}
+
 	return managed(r, &resource{models.CollectionSubject, collection.ID, audit.OfCollection(&collection), collection.Restricted, collection.CustomerID, func(ctx context.Context, restricted bool) error {
 		return model.Update(ctx, &collection, db.Values{"restricted": restricted})
 	}})
@@ -84,12 +89,14 @@ func show(r *web.Request, find func(*web.Request) (*resource, error)) *web.Respo
 type member struct {
 	models.GroupMember
 	Permission string `json:"permission"`
+	Queries    string `json:"queries,omitzero"`
 }
 
 type group struct {
 	ULID       string `json:"ulid"`
 	Name       string `json:"name"`
 	Permission string `json:"permission"`
+	Queries    string `json:"queries,omitzero"` // of a connection: what they may ask it by themselves
 }
 
 type access struct {
@@ -128,17 +135,26 @@ func state(ctx context.Context, of *resource) (*access, error) {
 		if grant.Group.CustomerID != nil && !tenant.Role(ctx).Includes(models.Admin) {
 			continue
 		}
-		shown.Groups = append(shown.Groups, group{grant.Group.ULID, grant.Group.Name, grant.Permission})
+		shown.Groups = append(shown.Groups, group{grant.Group.ULID, grant.Group.Name, grant.Permission, of.asks(grant.Queries)})
 	}
 	for _, grant := range toMembers {
 		shown.Members = append(shown.Members, member{
-			models.GroupMember{ULID: grant.User.ULID, Name: grant.User.Name, Email: grant.User.Email}, grant.Permission,
+			models.GroupMember{ULID: grant.User.ULID, Name: grant.User.Name, Email: grant.User.Email}, grant.Permission, of.asks(grant.Queries),
 		})
 	}
 	slices.SortStableFunc(shown.Groups, func(a, b group) int { return cmp.Compare(a.Name, b.Name) })
 	slices.SortStableFunc(shown.Members, func(a, b member) int { return cmp.Compare(a.Name, b.Name) })
 
 	return shown, nil
+}
+
+// asks is what a grant lets somebody ask. A collection is not asked anything.
+func (r *resource) asks(queries string) string {
+	if r.kind != models.DataSourceSubject {
+		return ""
+	}
+
+	return cmp.Or(queries, "sql")
 }
 
 func granted[M any](ctx context.Context, of *resource) *model.Builder[M] {
@@ -166,6 +182,10 @@ func update(r *web.Request, find func(*web.Request) (*resource, error)) *web.Res
 		input.F("userPermissions.*", input.In(permissions.Levels...)),
 		input.F("groupPermissions", "sometimes|array|max:1000"),
 		input.F("groupPermissions.*", input.In(permissions.Levels...)),
+		input.F("userQueries", "sometimes|array|max:1000"),
+		input.F("userQueries.*", input.In(permissions.Queries...)),
+		input.F("groupQueries", "sometimes|array|max:1000"),
+		input.F("groupQueries.*", input.In(permissions.Queries...)),
 		input.F(customers.ConfirmField, "sometimes|boolean"),
 	)
 	if err != nil {
@@ -204,11 +224,19 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 	if err != nil {
 		return err
 	}
+	usersAsk, err := levels(data, "userQueries", users)
+	if err != nil {
+		return err
+	}
 	groups, err := groupsOf(ctx, data.Strings("groupIds"))
 	if err != nil {
 		return err
 	}
 	toGroups, err := levels(data, "groupPermissions", data.Strings("groupIds"))
+	if err != nil {
+		return err
+	}
+	groupsAsk, err := levels(data, "groupQueries", data.Strings("groupIds"))
 	if err != nil {
 		return err
 	}
@@ -233,9 +261,9 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 		if err := of.restrict(ctx, of.restricted); err != nil {
 			return err
 		}
-		byID := map[int64]string{}
+		byID := map[int64]grant{}
 		for _, user := range members {
-			byID[user.ID] = toMembers[user.ULID]
+			byID[user.ID] = grant{toMembers[user.ULID], usersAsk[user.ULID]}
 		}
 		if err := replace[models.AccessGrant](ctx, of, "user_id", byID); err != nil {
 			return err
@@ -243,9 +271,9 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 		if !data.Has("groupIds") {
 			return nil
 		}
-		byID = map[int64]string{}
+		byID = map[int64]grant{}
 		for _, group := range groups {
-			byID[group.ID] = toGroups[group.ULID]
+			byID[group.ID] = grant{toGroups[group.ULID], groupsAsk[group.ULID]}
 		}
 		if !tenant.Role(ctx).Includes(models.Admin) {
 			// They were not shown the groups of the customers, so they did not take them out.
@@ -256,7 +284,7 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 				return err
 			}
 			for _, group := range unseen {
-				byID[group] = ""
+				byID[group] = grant{}
 			}
 		}
 
@@ -280,21 +308,29 @@ func opens(ctx context.Context, of *resource, groups []models.AccessGroup) ([]cu
 	return customers.Given(ctx, of.kind, of.id, of.customer, added)
 }
 
-// replace leaves a grant for each id in chosen, whose value is the permission, or empty
-// for the one it has.
-func replace[M any](ctx context.Context, of *resource, column string, chosen map[int64]string) error {
+// grant is what somebody may do. What is empty stays as it is.
+type grant struct{ permission, queries string }
+
+// replace leaves a grant for each id in chosen.
+func replace[M any](ctx context.Context, of *resource, column string, chosen map[int64]grant) error {
 	kept := []int64{}
 	for _, id := range slices.Sorted(maps.Keys(chosen)) {
-		permission := chosen[id]
 		kept = append(kept, id)
 		key := db.Values{
 			"organization_id": tenant.Organization(ctx).ID, "subject_type": of.kind, "subject_id": of.id, column: id,
 		}
-		grant, _, err := model.FirstOrCreate[M](ctx, key, db.Values{
-			"created_by": tenant.UserID(ctx), "permission": cmp.Or(permission, "edit"),
+		to, changes := chosen[id], db.Values{}
+		row, _, err := model.FirstOrCreate[M](ctx, key, db.Values{
+			"created_by": tenant.UserID(ctx), "permission": cmp.Or(to.permission, "edit"), "queries": cmp.Or(to.queries, "sql"),
 		})
-		if err == nil && permission != "" {
-			err = model.Update(ctx, &grant, db.Values{"permission": permission})
+		if to.permission != "" {
+			changes["permission"] = to.permission
+		}
+		if to.queries != "" {
+			changes["queries"] = to.queries
+		}
+		if err == nil && len(changes) > 0 {
+			err = model.Update(ctx, &row, changes)
 		}
 		if err != nil {
 			return err

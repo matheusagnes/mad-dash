@@ -58,6 +58,8 @@ type Settings struct {
 	// MD_BRAND_ORGANIZATION.
 	BrandOrganization string
 
+	SetupFile string // MD_SETUP_FILE, the organizations that are made when there are none with their names
+
 	URL       string // APP_URL
 	StudioURL string // MD_STUDIO_URL
 	AgentsURL string // MD_MCP_URL, where programs find this server
@@ -101,6 +103,7 @@ type Settings struct {
 	AuditAge        time.Duration // MD_AUDIT_RETENTION_DAYS, until a line of the audit trail is forgotten
 	CallsAge        time.Duration // MD_MCP_LOG_RETENTION_DAYS, until a call of an agent is forgotten
 	WebhooksAge     time.Duration // MD_WEBHOOK_RETENTION_DAYS, until an event that was sent is forgotten
+	TasksAge        time.Duration // MD_TASK_RETENTION_DAYS, until how a background task went is forgotten
 	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
@@ -116,6 +119,8 @@ type Settings struct {
 
 	Usage UsageSettings
 	Embed EmbedSettings
+	// Sites are the ones whose pictures may be in a table, as https://name: MD_ALLOWED_SITES.
+	Sites []string
 
 	Notify   notify.Settings
 	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
@@ -292,6 +297,8 @@ func settings(env *config.Env) Settings {
 
 		BrandOrganization: strings.TrimSpace(env.String("MD_BRAND_ORGANIZATION")),
 
+		SetupFile: strings.TrimSpace(env.String("MD_SETUP_FILE")),
+
 		URL:       strings.TrimRight(address, "/"),
 		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", address), "/"),
 		AgentsURL: strings.TrimRight(env.String("MD_MCP_URL", address), "/"),
@@ -302,6 +309,8 @@ func settings(env *config.Env) Settings {
 		OIDCHandshake: time.Duration(env.Int("MD_OIDC_HANDSHAKE_TTL", 600)) * time.Second,
 		SAMLHandshake: time.Duration(env.Int("MD_SAML_HANDSHAKE_TTL", 600)) * time.Second,
 		SAMLOnLogin:   env.Bool("MD_SAML_SHOW_ON_LOGIN", true),
+
+		Sites: sites(env.String("MD_ALLOWED_SITES")),
 
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),
@@ -340,6 +349,7 @@ func settings(env *config.Env) Settings {
 		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
 		AuditAge:    days(env, "MD_AUDIT_RETENTION_DAYS", 365),
 		WebhooksAge: days(env, "MD_WEBHOOK_RETENTION_DAYS", 30),
+		TasksAge:    days(env, "MD_TASK_RETENTION_DAYS", 14),
 		CallsAge:    days(env, "MD_MCP_LOG_RETENTION_DAYS", 90),
 		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
@@ -575,6 +585,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Own:                own(database),
 		Copies:             kept(env, "copies"),
 		Lake:               lakeRoot(env),
+		LakeSocket:         env.String("MD_LAKE_SOCKET"),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
 		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}

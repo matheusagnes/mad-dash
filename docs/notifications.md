@@ -7,7 +7,7 @@ message is delivered to; the last two are for who is looking at the dashboard.
 
 | | Where you create it | What it sends |
 |---|---|---|
-| Channels | Settings › Notificações | — (destinations, reused everywhere) |
+| Channels | Settings › Delivery channels | — (destinations, reused everywhere) |
 | Subscriptions | a dashboard → **Assinaturas** | the published dashboard, on a schedule |
 | Alerts | a widget → **Alertas** | a message when one number crosses a threshold |
 | PDF export | a dashboard → **Exportar PDF** | the whole dashboard on pages, made by the server |
@@ -48,6 +48,9 @@ itself when the access is back. Dashboard digests use the published widget defin
 include widgets from tabbed layouts. Attachments reuse those rendered results;
 insight drill queries carry the same identity, with another access check before
 narration. Permission checks cannot recall a message already handed to a destination.
+
+Where [each customer has its own database](customers.md#one-database-for-each-customer), `customerUlid` says
+whose numbers an alert or a subscription uses. Without it they are the ones of the base connection.
 
 While the [data access rules](studio-row-security.md) are on, the readings of an alert and
 when it fired are only shown to whoever it runs as, while what they may read is still what

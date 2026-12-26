@@ -7,6 +7,7 @@
 import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, Target, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReaderChoice } from '@/features/customers/ReaderChoice';
 import { errorText } from '@/lib/error-text';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useMayDownload } from '@/features/downloads/api';
@@ -64,6 +65,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   const [goals, setGoals] = useState(false);
   const cards = usePublishedCards(dashboard.ulid, dashboard.publishedVersion ?? null);
   const [card, setCard] = useState<string | null>(null);
+  const [customer, setCustomer] = useState('');
   const [snippet, setSnippet] = useState<string | null>(null);
   const [readsOthers, setReadsOthers] = useState<string[]>([]);
 
@@ -89,6 +91,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
     const payload: EmbedTokenPayload = {
       ttl,
       ...(card === null ? {} : { widget: card }),
+      ...(customer === '' ? {} : { customerUlid: customer }),
       ...(subject.trim() ? { subject: subject.trim() } : {}),
       ...(Object.keys(params).length > 0 ? { params } : {}),
       ...(allowed.size > 0 ? { allow: [...allowed] } : {}),
@@ -146,6 +149,17 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           <CardChoice id="embed-card" cards={cards} value={card} onChange={setCard} />
+
+          {dashboard.perCustomer && (
+            <ReaderChoice
+              id="embed-customer"
+              value={customer}
+              none={t('customers:reader.nobody')}
+              label={t('customers:reader.for')}
+              hint={t(customer ? 'customers:reader.embedHint' : 'customers:reader.nobodyHint')}
+              onChange={setCustomer}
+            />
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
@@ -351,6 +365,11 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
                       {token.jti.slice(0, 10)}…
                     </span>
                     {token.subject && <span className="truncate">{token.subject}</span>}
+                    {token.customer && (
+                      <span className="max-w-40 shrink-0 truncate rounded border px-1 text-[10px] text-muted-foreground">
+                        {token.customer.name}
+                      </span>
+                    )}
                     {token.widget && (
                       <span className="max-w-40 shrink-0 truncate rounded border px-1 text-[10px] text-muted-foreground">
                         {cards.find((one) => one.ulid === token.widget)?.name ??

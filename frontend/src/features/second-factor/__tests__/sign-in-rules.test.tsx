@@ -104,7 +104,7 @@ describe('only signing in through the company', () => {
     rules.signOn = false;
     renderWithProviders(<SignInRulesPanel />);
     expect(await screen.findByRole('switch', { name: 'Só entrar pela empresa' })).toBeDisabled();
-    expect(screen.getByText(/Configure antes o SSO/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Configure antes o login único (SSO).' })).toBeInTheDocument();
   });
 
   it('says why somebody cannot turn it on', async () => {

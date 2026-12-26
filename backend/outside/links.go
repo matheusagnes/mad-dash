@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"app/api"
 	"app/audit"
 	"app/boards"
+	"app/customers"
 	"app/models"
 	"app/permissions"
 	"app/tenant"
@@ -32,18 +34,60 @@ type LinkTerms struct {
 	Downloads *bool   // in a new one, what who makes it may do
 	Goals     *bool   // off in a new one
 	Password  *string // empty for none
+	For       Audience
 	LastDay   *string // empty for no end
+}
+
+// Audience is who a link is for. Each customer has its own, to the same dashboard.
+type Audience struct {
+	Customer *models.Customer // nil for anybody
+	owned    bool             // the dashboard is of the customer, and so is a link that says nothing
+}
+
+// AudienceOf is for the customer that somebody chose, or for the one that the dashboard is of.
+func AudienceOf(ctx context.Context, board *models.Dashboard, ulid string) (Audience, error) {
+	owner, err := customers.Of(ctx, board.CollectionID)
+	if err != nil {
+		return Audience{}, err
+	}
+	customer, err := customers.Reader(ctx, ulid, board.CollectionID)
+
+	return Audience{customer, owner != nil}, err
+}
+
+func (a Audience) id() *int64 {
+	if a.Customer == nil {
+		return nil
+	}
+
+	return &a.Customer.ID
+}
+
+func (a Audience) of(links *model.Builder[models.PublicLink]) *model.Builder[models.PublicLink] {
+	if a.Customer == nil {
+		return links.WhereNull("customer_id")
+	}
+	if !a.owned {
+		return links.WhereEq("customer_id", a.Customer.ID)
+	}
+
+	return links.WhereGroup(func(links *model.Builder[models.PublicLink]) *model.Builder[models.PublicLink] {
+		return links.WhereEq("customer_id", a.Customer.ID).
+			OrWhereGroup(func(links *model.Builder[models.PublicLink]) *model.Builder[models.PublicLink] {
+				return links.WhereNull("customer_id")
+			})
+	})
 }
 
 // Links are the ones of a dashboard and of its cards, also when their last day is over: that
 // can still be changed.
 func Links(ctx context.Context, board *models.Dashboard) ([]models.PublicLink, error) {
-	return standing(tenant.Query[models.PublicLink](ctx)).WhereEq("dashboard_id", board.ID).OrderBy("id").Get(ctx)
+	return customers.Known(ctx, standing(tenant.Query[models.PublicLink](ctx))).WhereEq("dashboard_id", board.ID).OrderBy("id").Get(ctx)
 }
 
 // Link is the one of a dashboard, or of the card of it that has the ULID, or nil.
-func Link(ctx context.Context, board *models.Dashboard, card string) (*models.PublicLink, error) {
-	link, err := of(standing(tenant.Query[models.PublicLink](ctx)), board, card).OrderByDesc("id").First(ctx)
+func Link(ctx context.Context, board *models.Dashboard, card string, to Audience) (*models.PublicLink, error) {
+	link, err := of(standing(tenant.Query[models.PublicLink](ctx)), board, card, to).OrderByDesc("id").First(ctx)
 	if db.IsNotFound(err) {
 		return nil, nil
 	}
@@ -51,8 +95,8 @@ func Link(ctx context.Context, board *models.Dashboard, card string) (*models.Pu
 	return &link, err
 }
 
-func of(links *model.Builder[models.PublicLink], board *models.Dashboard, card string) *model.Builder[models.PublicLink] {
-	links = links.WhereEq("dashboard_id", board.ID)
+func of(links *model.Builder[models.PublicLink], board *models.Dashboard, card string, to Audience) *model.Builder[models.PublicLink] {
+	links = to.of(links.WhereEq("dashboard_id", board.ID))
 	if card == "" {
 		return links.WhereNull("widget_ulid")
 	}
@@ -88,8 +132,12 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 		}
 		password = &hashed
 	}
+	theirs, err := whose(ctx, document)
+	if err != nil {
+		return nil, false, err
+	}
 	err = boards.Alone(ctx, board, func(ctx context.Context) error {
-		if link, err = Link(ctx, board, card); err != nil {
+		if link, err = Link(ctx, board, card, terms.For); err != nil {
 			return err
 		}
 		if link == nil {
@@ -107,7 +155,7 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 				DashboardID: board.ID, Token: hex.EncodeToString(secret), Enabled: true, WidgetULID: optional(card),
 				AIEnabled: terms.AI != nil && *terms.AI, DownloadsEnabled: *downloads,
 				GoalsShown: terms.Goals != nil && *terms.Goals,
-				Password:   password, CreatedBy: tenant.Author(ctx),
+				Password:   password, CustomerID: terms.For.id(), CreatedBy: tenant.Author(ctx), Customers: db.JSON[[]int64]{V: theirs},
 			}
 			if terms.LastDay != nil {
 				link.LastDay = optional(*terms.LastDay)
@@ -121,6 +169,9 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 		}
 
 		changes := db.Values{}
+		if id := terms.For.id(); id != nil && link.CustomerID == nil {
+			changes["customer_id"] = *id
+		}
 		if terms.AI != nil && *terms.AI != link.AIEnabled {
 			changes["ai_enabled"] = *terms.AI
 		}
@@ -135,6 +186,9 @@ func Publicize(ctx context.Context, document *boards.Document, terms LinkTerms) 
 		}
 		if terms.LastDay != nil && *terms.LastDay != text(link.LastDay) {
 			changes["last_day"] = optional(*terms.LastDay)
+		}
+		if !slices.Equal(theirs, link.Customers.V) || link.StoppedAt != nil {
+			changes["customers_json"], changes["stopped_at"] = db.JSON[[]int64]{V: theirs}, nil
 		}
 		if len(changes) == 0 {
 			return nil
@@ -171,6 +225,14 @@ func tell(ctx context.Context, action models.AuditAction, board *models.Dashboar
 		details["until"] = *link.LastDay
 	}
 
+	customer, err := customers.ByID(ctx, link.CustomerID)
+	if err != nil {
+		return err
+	}
+	if customer != nil {
+		details["customer"] = customer.Name
+	}
+
 	return record(ctx, action, board, text(link.WidgetULID), details)
 }
 
@@ -190,9 +252,9 @@ func record(ctx context.Context, action models.AuditAction, board *models.Dashbo
 }
 
 // Withdraw makes the link of a dashboard, or of a card of it, stop working for good.
-func Withdraw(ctx context.Context, board *models.Dashboard, card string) error {
+func Withdraw(ctx context.Context, board *models.Dashboard, card string, to Audience) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
-		closed, err := of(tenant.Query[models.PublicLink](ctx), board, card).WhereNull("revoked_at").
+		closed, err := of(tenant.Query[models.PublicLink](ctx), board, card, to).WhereNull("revoked_at").
 			Update(ctx, db.Values{"enabled": false, "revoked_at": date.Now(ctx)})
 		if err != nil || closed == 0 {
 			return err
@@ -243,10 +305,14 @@ func follow(ctx context.Context, column string, value any) (context.Context, *mo
 	if err != nil {
 		return nil, nil, err
 	}
-	ctx = Enter(ctx, organization, &Visit{
+	ctx, err = Enter(ctx, organization, &Visit{
 		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board,
 		AI: link.AIEnabled, Downloads: link.DownloadsEnabled, Goals: link.GoalsShown, card: text(link.WidgetULID),
+		CustomerID: link.CustomerID, agreed: link.Customers.V, told: link.StoppedAt != nil,
 	})
+	if err != nil {
+		return nil, nil, err
+	}
 	today, err := Day(ctx)
 	if err != nil {
 		return nil, nil, err

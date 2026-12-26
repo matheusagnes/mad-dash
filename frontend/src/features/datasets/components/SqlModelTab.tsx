@@ -9,7 +9,7 @@
  */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDatasources } from '@/features/datasources/queries';
+import { askable, useDatasources } from '@/features/datasources/queries';
 import { ResultsGrid } from '@/features/widgets/components/sql/ResultsGrid';
 import { COLUMN_TYPES, type ColumnType, type SqlRunResult } from '@/features/widgets/types';
 import { ApiError } from '@/lib/http';
@@ -29,7 +29,9 @@ interface SqlModelTabProps {
 }
 
 function stringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string')
+    : [];
 }
 
 export function SqlModelTab({ editing, engine, paramsServerError }: SqlModelTabProps) {
@@ -38,6 +40,7 @@ export function SqlModelTab({ editing, engine, paramsServerError }: SqlModelTabP
   const sql = useModelStore((state) => state.definition.sql);
   const params = useModelStore((state) => state.definition.params);
   const setSql = useModelStore((state) => state.setSql);
+  const declareParam = useModelStore((state) => state.declareParam);
   const setDataSource = useModelStore((state) => state.setDataSource);
   const applyProbeColumns = useModelStore((state) => state.applyProbeColumns);
 
@@ -69,9 +72,14 @@ export function SqlModelTab({ editing, engine, paramsServerError }: SqlModelTabP
   const serverError = useMemo<ParamsServerError | null>(() => {
     if (!paramsServerError && !probeParamsError) return null;
     return {
-      missing: [...new Set([...(paramsServerError?.missing ?? []), ...(probeParamsError?.missing ?? [])])],
+      missing: [
+        ...new Set([...(paramsServerError?.missing ?? []), ...(probeParamsError?.missing ?? [])]),
+      ],
       undeclared: [
-        ...new Set([...(paramsServerError?.undeclared ?? []), ...(probeParamsError?.undeclared ?? [])]),
+        ...new Set([
+          ...(paramsServerError?.undeclared ?? []),
+          ...(probeParamsError?.undeclared ?? []),
+        ]),
       ],
     };
   }, [paramsServerError, probeParamsError]);
@@ -101,10 +109,12 @@ export function SqlModelTab({ editing, engine, paramsServerError }: SqlModelTabP
           {t('builder.datasource')}
           <NativeSelect
             value={dataSourceUlid ?? ''}
-            onChange={(event) => setDataSource(event.target.value === '' ? null : event.target.value)}
+            onChange={(event) =>
+              setDataSource(event.target.value === '' ? null : event.target.value)
+            }
           >
             <option value="">{t('builder.pickDatasource')}</option>
-            {(datasourcesQuery.data ?? []).map((dataSource) => (
+            {askable(datasourcesQuery.data, 'sql').map((dataSource) => (
               <option key={dataSource.ulid} value={dataSource.ulid}>
                 {dataSource.name}
               </option>
@@ -122,6 +132,8 @@ export function SqlModelTab({ editing, engine, paramsServerError }: SqlModelTabP
           canRun={canRun}
           error={probe.error}
           schema={schemaQuery.data?.schema ?? null}
+          dataSourceUlid={dataSourceUlid}
+          onValues={(values) => values.forEach(({ name, type }) => declareParam(name, type))}
         />
         <aside className="flex flex-col gap-2">
           <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

@@ -11,7 +11,7 @@ import { type SharedRows, sharedRowsOf } from '@/features/customers/api';
 import { SharedRowsDialog } from '@/features/customers/SharedRowsDialog';
 import { groupName } from '../group-name';
 import { useAccess, useUpdateAccess } from '../queries';
-import type { AccessPermission, AccessSubject } from '../types';
+import type { AccessPermission, AccessQueries, AccessSubject } from '../types';
 
 export function AccessSection({
   subject,
@@ -34,6 +34,8 @@ export function AccessSection({
   const [draftGroups, setDraftGroups] = useState<string[] | null>(null);
   const [userLevels, setUserLevels] = useState<Record<string, AccessPermission>>({});
   const [groupLevels, setGroupLevels] = useState<Record<string, AccessPermission>>({});
+  const [userQueries, setUserQueries] = useState<Record<string, AccessQueries>>({});
+  const [groupQueries, setGroupQueries] = useState<Record<string, AccessQueries>>({});
   if (!enabled) return null;
   const state = access.data;
   const restricted = draftRestricted ?? state?.restricted ?? false;
@@ -48,6 +50,12 @@ export function AccessSection({
     userLevels[id] ?? state?.members.find((member) => member.ulid === id)?.permission ?? 'edit';
   const groupLevel = (id: string) =>
     groupLevels[id] ?? state?.groups?.find((group) => group.ulid === id)?.permission ?? 'edit';
+  const savedQueries = (
+    list: { ulid: string; queries?: AccessQueries }[] | undefined,
+    id: string,
+  ) => list?.find((one) => one.ulid === id)?.queries ?? 'sql';
+  const userAsks = (id: string) => userQueries[id] ?? savedQueries(state?.members, id);
+  const groupAsks = (id: string) => groupQueries[id] ?? savedQueries(state?.groups, id);
   const changed = (current: string[], initial: string[]) =>
     current.length !== initial.length || current.some((id) => !initial.includes(id));
   const dirty =
@@ -63,7 +71,9 @@ export function AccessSection({
       (id) =>
         groupLevel(id) !==
         (state?.groups?.find((group) => group.ulid === id)?.permission ?? 'edit'),
-    );
+    ) ||
+    users.some((id) => userAsks(id) !== savedQueries(state?.members, id)) ||
+    selectedGroups.some((id) => groupAsks(id) !== savedQueries(state?.groups, id));
   const toggle = (ids: string[], id: string) =>
     ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
   const ready = members.isSuccess && availableGroups !== undefined;
@@ -75,6 +85,12 @@ export function AccessSection({
         groupIds: selectedGroups,
         userPermissions: Object.fromEntries(users.map((id) => [id, userLevel(id)])),
         groupPermissions: Object.fromEntries(selectedGroups.map((id) => [id, groupLevel(id)])),
+        ...(subject === 'datasources'
+          ? {
+              userQueries: Object.fromEntries(users.map((id) => [id, userAsks(id)])),
+              groupQueries: Object.fromEntries(selectedGroups.map((id) => [id, groupAsks(id)])),
+            }
+          : {}),
         ...(confirmShared ? { confirmShared } : {}),
       },
       {
@@ -84,6 +100,8 @@ export function AccessSection({
           setDraftGroups(null);
           setUserLevels({});
           setGroupLevels({});
+          setUserQueries({});
+          setGroupQueries({});
           toast.success(t('access.saved'));
         },
         onError: (error) => {
@@ -143,6 +161,9 @@ export function AccessSection({
               <p className="text-xs text-muted-foreground">
                 {t(subject === 'datasources' ? 'access.levels.sourceHint' : 'access.levels.hint')}
               </p>
+              {subject === 'datasources' && (
+                <p className="text-xs text-muted-foreground">{t('access.queries.hint')}</p>
+              )}
               <fieldset className="flex min-w-0 flex-col gap-2" disabled={save.isPending}>
                 <legend className="mb-2 text-sm font-medium">{t('access.members')}</legend>
                 {members.isPending && <Skeleton className="h-16 w-full" />}
@@ -171,6 +192,15 @@ export function AccessSection({
                             value={userLevel(member.ulid)}
                             onChange={(value) =>
                               setUserLevels({ ...userLevels, [member.ulid]: value })
+                            }
+                          />
+                        )}
+                        {users.includes(member.ulid) && subject === 'datasources' && (
+                          <QueriesSelect
+                            name={member.name}
+                            value={userAsks(member.ulid)}
+                            onChange={(value) =>
+                              setUserQueries({ ...userQueries, [member.ulid]: value })
                             }
                           />
                         )}
@@ -212,11 +242,22 @@ export function AccessSection({
                           }
                         />
                       )}
+                      {selectedGroups.includes(group.ulid) &&
+                        subject === 'datasources' &&
+                        group.part !== 'people' && (
+                          <QueriesSelect
+                            name={groupName(group)}
+                            value={groupAsks(group.ulid)}
+                            onChange={(value) =>
+                              setGroupQueries({ ...groupQueries, [group.ulid]: value })
+                            }
+                          />
+                        )}
                     </li>
                   ))}
                 </ul>
                 {isAdmin && (
-                  <a className="text-sm text-primary underline" href="/settings/team#access-groups">
+                  <a className="text-sm text-primary underline" href="/settings/groups">
                     {t('access.groups.manage')}
                   </a>
                 )}
@@ -242,6 +283,32 @@ export function AccessSection({
         onConfirm={() => submit(true)}
       />
     </section>
+  );
+}
+
+function QueriesSelect({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: AccessQueries;
+  onChange: (value: AccessQueries) => void;
+}) {
+  const { t } = useTranslation('common');
+  return (
+    <select
+      aria-label={t('access.queries.for', { name })}
+      className="h-9 max-w-full rounded-md border bg-background px-2 text-sm"
+      value={value}
+      onChange={(event) => onChange(event.target.value as AccessQueries)}
+    >
+      {(['sql', 'builder', 'none'] as const).map((queries) => (
+        <option key={queries} value={queries}>
+          {t(`access.queries.${queries}`)}
+        </option>
+      ))}
+    </select>
   );
 }
 

@@ -1,6 +1,7 @@
 package sqlgen
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -91,7 +92,7 @@ func (w *writer) field(name string) (operand, error) {
 func (w *writer) over(node expr.Node) (operand, error) {
 	var out operand
 	var err error
-	out.fragment, err = w.expression(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
+	out.fragment, err = w.valueOf(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
 		inner, err := w.field(reference)
 		out.reads(inner.tables...)
 
@@ -130,10 +131,27 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 
 		return out
 	}
+	// condition is what an "and" or a case asks. value is anything else.
+	condition := func(node expr.Node) fragment {
+		if w.truth != nil && !isCondition(node) {
+			return format("({0} = {1})", write(node), w.truth[0])
+		}
+
+		return write(node)
+	}
+	value := func(node expr.Node) fragment {
+		if failed != nil {
+			return fragment{}
+		}
+		var out fragment
+		out, failed = w.valueOf(node, names)
+
+		return out
+	}
 	list := func(nodes []expr.Node) []fragment {
 		parts := make([]fragment, len(nodes))
 		for i, node := range nodes {
-			parts[i] = write(node)
+			parts[i] = value(node)
 		}
 
 		return parts
@@ -176,12 +194,22 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		out, failed = names.value(node.Name)
 	case *expr.Unary:
 		if node.Op == "not" {
-			out = format("(not {0})", write(node.Operand))
+			out = format("(not {0})", condition(node.Operand))
 		} else {
 			out = format("(-{0})", write(node.Operand))
 		}
 	case *expr.Binary:
-		left, right := write(node.Left), write(node.Right)
+		if node.Op == "and" || node.Op == "or" {
+			out = format("({0} {1} {2})", condition(node.Left), raw(node.Op), condition(node.Right))
+
+			break
+		}
+		if other := besideEmpty(node); w.emptyText && other != nil {
+			out = format("({0} is {1}null)", value(other), negation(node.Op == "<>"))
+
+			break
+		}
+		left, right := value(node.Left), value(node.Right)
 		switch {
 		case node.Op == "/":
 			out = format(names.divide, left, right)
@@ -191,7 +219,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 			out = format("({0} {1} {2})", left, raw(node.Op), right)
 		}
 	case *expr.IsNull:
-		out = format("({0} is {1}null)", write(node.Operand), negation(node.Negated))
+		out = format("({0} is {1}null)", value(node.Operand), negation(node.Negated))
 	case *expr.In:
 		operand := write(node.Operand)
 		out = format("({0} {1}in ({2}))", operand, negation(node.Negated), joinAll(list(node.Items), ", "))
@@ -201,17 +229,19 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		number := w.strictBranches && w.model.isNumber(node)
 		out = raw("(case")
 		for _, when := range node.Whens {
-			out = format("{0} when {1} then {2}", out, write(when.Condition), branch(write(when.Result), number))
+			out = format("{0} when {1} then {2}", out, condition(when.Condition), branch(value(when.Result), number))
 		}
 		if node.Else != nil {
-			out = format("{0} else {1}", out, branch(write(node.Else), number))
+			out = format("{0} else {1}", out, branch(value(node.Else), number))
 		}
 		out = format("{0} end)", out)
 	case *expr.Cast:
 		if node.Type == "date" {
 			out = day(node.Operand)
+		} else if node.Type == "text" && w.dayText != "" && w.model.isDay(node.Operand) {
+			out = format(w.dayText, write(node.Operand))
 		} else {
-			out = format(w.casts[node.Type], write(node.Operand))
+			out = format(w.casts[node.Type], value(node.Operand))
 		}
 	case *expr.Total:
 		out, failed = w.expression(node.Operand, w.figures(w.all))
@@ -235,7 +265,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 			out = w.call(node.Name, args)
 		case node.Name == "round" && len(args) == 2:
 			// PostgreSQL only rounds a numeric to a number of decimals.
-			out = format("round({0}, {1})", format(w.casts["number"], args[0]), args[1])
+			out = format(cmp.Or(w.functions["round2"], "round({0}, {1})"), format(w.casts["number"], args[0]), args[1])
 		case node.Name == "greatest" || node.Name == "least":
 			out = write(farthest(node))
 		case node.Name == "contains" || node.Name == "starts_with":
@@ -252,7 +282,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		case node.Name == "today":
 			var today time.Time
 			today, failed = w.options.Today()
-			out = format(w.casts["date"], value(today.Format(time.DateOnly)))
+			out = format(w.casts["date"], w.literal(today.Format(time.DateOnly)))
 		default:
 			out = w.call(node.Name, args)
 		}
@@ -269,6 +299,70 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	}
 
 	return out, nil
+}
+
+// valueOf writes an expression that is not asked as a condition.
+func (w *writer) valueOf(node expr.Node, names names) (fragment, error) {
+	out, err := w.expression(node, names)
+	if err != nil || w.truth == nil || !isCondition(node) {
+		return out, err
+	}
+	if out = format("(case when {0} then {1} when not {0} then {2} end)", out, w.truth[0], w.truth[1]); len(out.sql) > maxFragment {
+		return fragment{}, errTooLarge
+	}
+
+	return out, nil
+}
+
+// besideEmpty is what an expression says that is, or is not, an empty text. Nil when it says
+// something else.
+func besideEmpty(node *expr.Binary) expr.Node {
+	empty := func(side expr.Node) bool {
+		text, ok := side.(*expr.Text)
+
+		return ok && text.Value == ""
+	}
+	switch {
+	case node.Op != "=" && node.Op != "<>":
+	case empty(node.Right):
+		return node.Left
+	case empty(node.Left):
+		return node.Right
+	}
+
+	return nil
+}
+
+// isCondition tells whether an expression is true or false by the way it is written.
+func isCondition(node expr.Node) bool {
+	switch node := node.(type) {
+	case *expr.IsNull, *expr.In, *expr.Like:
+		return true
+	case *expr.Unary:
+		return node.Op == "not"
+	case *expr.Binary:
+		return !strings.Contains("+-*/%", node.Op)
+	case *expr.Call:
+		return slices.Contains([]string{"contains", "starts_with", "ends_with"}, node.Name)
+	}
+
+	return false
+}
+
+// isDay tells whether an expression gives a date without a time.
+func (m *Model) isDay(node expr.Node) bool {
+	switch node := node.(type) {
+	case *expr.DateTrunc, *expr.DateAdd:
+		return true
+	case *expr.Cast:
+		return node.Type == "date"
+	case *expr.Field:
+		return m.fields[node.Name] != nil && m.fields[node.Name].Type == model.Date
+	case *expr.Call:
+		return node.Name == "today"
+	}
+
+	return false
 }
 
 // cut is the text before the first place where another is, or after it. Without that place all

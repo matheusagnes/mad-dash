@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/schedule"
 
+	"app/background"
 	"app/metrics"
 	"app/services"
 )
@@ -15,6 +16,7 @@ import (
 var All = []laravel.Listener{
 	laravel.Listen(counted[queue.JobProcessed](metrics.JobDone)),
 	laravel.Listen(counted[schedule.TaskFinished](metrics.TaskDone)),
+	laravel.Listen(background.CommandDone),
 }
 
 // counted does nothing in an installation without metrics.

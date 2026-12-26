@@ -13,6 +13,7 @@ import (
 	"app/audit"
 	"app/boards"
 	"app/content"
+	"app/customers"
 	"app/engine/calculation"
 	"app/engine/ordered"
 	"app/engine/result"
@@ -60,6 +61,9 @@ func Probe(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := may.MustAsk(source.ID, true); err != nil {
+		return web.Fail(err)
+	}
 	params, _ := data.Get("params")
 	today, err := tenant.Today(r)
 	if err != nil {
@@ -103,6 +107,9 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := may.MustAsk(dataset.DataSourceID, false); err != nil {
+		return web.Fail(err)
+	}
 	stored := *dataset
 	if definition, ok := data.Get("definition"); ok {
 		if err := may.MustEditContent(boards.PlaceOf(dataset)); err != nil {
@@ -116,6 +123,9 @@ func Preview(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err := semantic.MustKnowAll(r, source, dataset, &stored); err != nil {
+			return web.Fail(err)
+		}
+		if err := semantic.MayAsk(r, dataset, &stored); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -236,6 +246,9 @@ func FieldValues(r *web.Request) *web.Response {
 func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question, sent map[string]any, limit int, keep sources.Keep) (query *sqlgen.Query, answer *sources.Answer, err error) {
 	source, err := readable(ctx, dataset)
 	if err != nil {
+		return nil, nil, err
+	}
+	if ctx, err = customers.ReadAs(ctx, source, dataset.CollectionID); err != nil {
 		return nil, nil, err
 	}
 	m, err := semantic.Open(dataset)

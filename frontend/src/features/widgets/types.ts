@@ -19,8 +19,8 @@ import type { ResourcePermissions } from '@/features/access/permissions';
  * The backend is canonical; nothing here invents shape.
  */
 import type { CollectionRef } from '@/features/collections/types';
-import type { CalculatedField, NamedMetric } from '@/features/datasets/types';
-import type { Axes, Block, BlockFormat, GoalKind, Tone } from '@/shared/blocks/types';
+import type { CalculatedField, FieldType, NamedMetric } from '@/features/datasets/types';
+import type { Axes, Block, BlockFormat, GoalKind, TableGrid, Tone } from '@/shared/blocks/types';
 
 export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -64,8 +64,11 @@ export type ComboRole = (typeof COMBO_ROLES)[number];
 export const PARAM_KINDS = ['search', 'select'] as const;
 export type ParamKind = (typeof PARAM_KINDS)[number];
 
-export const PARAM_TYPES = ['string', 'number', 'date', 'date_range'] as const;
+/** `table` chooses one of the tables of a list, and is only for SQL. */
+export const PARAM_TYPES = ['string', 'number', 'date', 'date_range', 'table'] as const;
 export type ParamType = (typeof PARAM_TYPES)[number];
+/** The types of a parameter that has a value. */
+export type ValueParamType = Exclude<ParamType, 'table'>;
 
 export type ParamDefault = string | number | boolean | null | Array<string | number | boolean>;
 
@@ -75,6 +78,7 @@ export const PARAM_OPS = {
   number: ['=', '!=', '>', '>=', '<', '<='],
   date: ['=', '!=', '>', '>=', '<', '<='],
   date_range: ['='],
+  table: [],
 } as const satisfies Record<ParamType, readonly string[]>;
 export type ParamOp = (typeof PARAM_OPS)[ParamType][number];
 
@@ -100,14 +104,12 @@ export interface WidgetParam {
  * Formatting descriptor carried in display.style.
  *
  * The SAME shape the blocks contract uses (BlockFormat), narrowed to the
- * kinds a user can pick in the preferences panel — `url`/`email` are link
- * intents that come from a dataset field's semantic type, never from a widget
- * style. Deriving it from BlockFormat keeps the two from drifting: what the
+ * kinds a user can pick in the preferences panel. Deriving it from BlockFormat keeps the two from drifting: what the
  * panel writes is exactly what engine/block puts on the block and the
  * renderers format with.
  */
 export type FormatDescriptor = Omit<BlockFormat, 'kind'> & {
-  kind: 'number' | 'currency' | 'percent' | 'duration' | 'date';
+  kind: 'number' | 'currency' | 'percent' | 'duration' | 'date' | 'url' | 'email' | 'image';
 };
 
 /** engine/widget: what gives a color to the numbers of a column. */
@@ -243,6 +245,8 @@ export interface DisplayStyle {
   /** table: per-column alignment override. In STYLE, not map — map is part of
    *  the query hash, and kind=model specs carry no map at all. */
   align?: Record<string, 'left' | 'right'>;
+  /** table: how its rows and columns are laid out. */
+  grid?: TableGrid;
   [key: string]: unknown;
 }
 
@@ -376,10 +380,26 @@ export interface WidgetMap {
   levels?: string[];
 }
 
+/** A model, or a saved question, that SQL reads as `:name`. */
+export interface SqlRead {
+  name: string;
+  model?: string;
+  widget?: string;
+}
+
+export interface SqlColumn {
+  name: string;
+  type: FieldType;
+}
+
 /** Canonical widgets.spec for kind=sql (backend shape is the contract). */
 export interface SqlWidgetSpec {
   sql: string;
   params: WidgetParam[];
+  /** What the SQL reads by a `:name` besides the tables. */
+  reads?: SqlRead[];
+  /** What the SQL answered with, for a question to read. */
+  columns?: SqlColumn[];
   display: WidgetDisplay;
   map?: WidgetMap;
   limit?: number;
@@ -604,6 +624,8 @@ export interface WidgetSummary {
   name: string;
   description: string | null;
   kind: WidgetKind;
+  /** What it is drawn as, or 'pivot'. Absent when it cannot be read. */
+  chart?: string;
   dataSource: WidgetDataSourceRef | null;
   /** Present for kind=model (the dataset the query compiles against). */
   dataset?: WidgetDatasetRef | null;

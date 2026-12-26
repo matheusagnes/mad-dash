@@ -134,7 +134,7 @@ func TestAProgramFindsHowToConnect(t *testing.T) {
 		`"resource":"https://bi.example.com/mcp/v1","authorization_servers":["https://bi.example.com"]`)
 	server := client.Get("/.well-known/oauth-authorization-server").AssertOK().Body
 	contains(t, server, `"issuer":"https://bi.example.com"`)
-	contains(t, server, `"authorization_endpoint":"https://studio.example.com/conectar"`)
+	contains(t, server, `"authorization_endpoint":"https://studio.example.com/connect"`)
 	contains(t, server, `"code_challenge_methods_supported":["S256"]`)
 
 	for _, address := range []string{
@@ -360,6 +360,15 @@ func TestAnAgentTellsPeopleAndKeepsTheirThings(t *testing.T) {
 	contains(t, w.client.WithToken(w.ana.Token).Get(w.board).AssertOK().Body, folder)
 	agent.fails("validation.failed", "move_to_collection", map[string]any{"collectionUlid": folder, "dashboardUlid": board, "widgetUlid": card})
 	agent.must("move_to_collection", map[string]any{"collectionUlid": "", "dashboardUlid": board})
+	inner := agent.makes("collection", map[string]any{"name": "Inner", "parentUlid": folder})
+	if found := fmt.Sprint(agent.must("list_collections", nil)); !strings.Contains(found, "parentUlid:"+folder) {
+		t.Errorf("nothing says that one is in the other: %s", found)
+	}
+	w.client.WithToken(w.ana.Token).PutJSON("/api/v1/collections/"+inner+"/access", map[string]any{"restricted": true, "userIds": []string{}}).AssertOK()
+	agent.must("move_to_collection", map[string]any{"collectionUlid": "", "innerUlid": inner}) // it is still closed there
+	agent.must("move_to_collection", map[string]any{"collectionUlid": inner, "dashboardUlid": board})
+	agent.fails("access.opens", "move_to_collection", map[string]any{"collectionUlid": "", "dashboardUlid": board})
+	agent.must("move_to_collection", map[string]any{"collectionUlid": "", "dashboardUlid": board, "confirmAccess": true})
 	lacks(t, w.client.WithToken(w.ana.Token).Get(w.board).AssertOK().Body, folder)
 
 	timeline := agent.makes("timeline", map[string]any{"name": "Campaigns"})
@@ -395,7 +404,7 @@ func TestEveryToolHasTheScopeOfWhatItDoes(t *testing.T) {
 	for i := range tools.All {
 		tool := &tools.All[i]
 		reads := tool.Scope() == tools.ToRead
-		if verb, _, _ := strings.Cut(tool.Name, "_"); reads && slices.Contains([]string{"create", "update", "delete", "restore", "move", "publish", "share", "revoke"}, verb) {
+		if verb, _, _ := strings.Cut(tool.Name, "_"); reads && slices.Contains([]string{"create", "duplicate", "update", "delete", "restore", "move", "publish", "share", "revoke"}, verb) {
 			t.Errorf("%s is for reading", tool.Name)
 		}
 		if reads && tool.Minimum != models.Viewer && !slices.Contains(looks, tool.Name) {

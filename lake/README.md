@@ -1,8 +1,8 @@
 # The engine of the copies of the data
 
 `mad-lake` keeps copies of the data of each organization, and answers queries about them. The
-copies are Parquet files that DuckDB writes and reads, with the DuckLake format. The server does
-not use it yet, and an installation without it has everything that it had.
+copies are Parquet files that DuckDB writes and reads, with the DuckLake format. The server
+asks it, and an installation without it has everything else.
 
 ```
 docker build -t mad-lake:latest lake
@@ -25,6 +25,9 @@ Whoever can open the socket can ask:
 
 - `POST /lakes/{lake}/query` with `{"sql", "params", "limit"}` gives `{"columns", "rows",
   "truncated"}`. Closing the request stops the query.
+  With `"lines": true` they come one in each line: the columns, each row, and `{"truncated"}` or
+  `{"failure"}`. An answer without that last line is not whole. `"seconds"` is how long it may
+  take, up to 600, when it is not the usual.
 - `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}`, `{"drop": "<table>"}` and
   `{"clear": true}`, which drops every table. There is one order at a time in each lake, and the
   ones that wait do not keep the other lakes from writing.
@@ -78,6 +81,11 @@ What a delivery promises:
 - **What is not there is told.** A delivery of `keep` with `"missing": "<another run>"` leaves the
   keys that came and that the table does not have in `missing.json.gz`, in the arrivals of that
   run, as texts. Whoever delivers sends their rows with it.
+- **`of`**, as `{"account_id": "123"}`, is for a table with the rows of many owners, each one with
+  deliveries of its own. Only the rows of that owner are changed or taken away, whatever the `mode`
+  is and even if another one has the same `key`, and a delivery with a row of another one is
+  `refused`. `rows` and `drop`, in the checks, look at the ones of the owner, and `unique` at the whole
+  table. A `replace` changes no type then, because the table is of the others too.
 - **The same period again** does not repeat rows. A delivery with a row that is not in its period
   is `refused`, because the next one would not take it away.
 - **Out of order is fine.** With `newest`, a row never takes the place of a newer one, in the

@@ -405,9 +405,9 @@ func TestTheChatAsksBeforeItShowsDataToOthers(t *testing.T) {
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	_ = ana
 	want := []string{
-		"create_alert", "create_data_source", "create_embed_token", "create_subscription", "delete_alert", "delete_collection",
+		"apply_content_files", "apply_template", "create_alert", "create_data_source", "create_embed_token", "create_subscription", "delete_alert", "delete_collection",
 		"delete_dashboard", "delete_dataset", "delete_event", "delete_subscription", "delete_term", "delete_widget",
-		"move_to_collection", "publish_dashboard", "rename_data_source", "revoke_public_link", "rollback_dashboard",
+		"move_to_collection", "propose_content_changes", "publish_dashboard", "rename_data_source", "revoke_public_link", "rollback_dashboard",
 		"share_dashboard", "update_alert", "update_subscription",
 	}
 	var got []string
@@ -634,10 +634,11 @@ func TestHowAServiceIsCountedGoesWithTheMessage(t *testing.T) {
 	model := speaks(t)
 	client := assisted(t, model, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Editor, &ana.Organization)
 	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
 	keyed(t, client, ana)
 	keyed(t, client, bia)
+	keyed(t, client, leo)
 	ctx := tenant.WithMembership(client.Context(), &models.Membership{Organization: &ana.Organization, UserID: ana.User.ID, Role: models.Owner})
 	source := models.DataSource{Name: "Ads", Engine: "sqlite", Mode: "direct", ReadOnly: true, Status: "ok", Restricted: true}
 	if err := tenant.Create(ctx, &source); err != nil {

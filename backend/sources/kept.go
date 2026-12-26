@@ -16,6 +16,7 @@ import (
 	"app/engine/ordered"
 	"app/models"
 	"app/rowaccess"
+	"app/tenant"
 )
 
 type stored struct {
@@ -39,7 +40,7 @@ func (d *Databases) kept(ctx context.Context, source *models.DataSource, query a
 		return nil, err
 	}
 	if !keep.Fresh {
-		if answer := again(ctx, key); answer != nil {
+		if answer := again(ctx, key); answer != nil && !cleared(answer, keep.After, source.CacheClearedAt, tenant.Organization(ctx).CacheClearedAt) {
 			return answer, nil
 		}
 	}
@@ -47,18 +48,37 @@ func (d *Databases) kept(ctx context.Context, source *models.DataSource, query a
 	return d.together.ask(ctx, key, func(ctx context.Context) (*Answer, error) {
 		answer, err := d.answer(ctx, source, query, origin)
 		if err == nil {
-			keepAnswer(ctx, key, answer, keep.For)
+			keepAnswer(ctx, key, answer, keep.age(answer.Took))
 		}
 
 		return answer, err
 	})
 }
 
+func (k Keep) age(took time.Duration) time.Duration {
+	if k.Times == 0 {
+		return k.For
+	}
+
+	return min(took*time.Duration(k.Times), k.For)
+}
+
+func cleared(answer *Answer, moments ...*time.Time) bool {
+	for _, at := range moments {
+		if at != nil && !answer.At.After(*at) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // keepKey names an answer by all that decides it: the connection, and the query with its
 // values. The rows that the member may read are in the query, so nobody gets the answer of
 // somebody who reads others. A model that changes writes another query, and a file that is
-// sent again is another revision of its table, what comes from an account changes its file, and a copy
-// made again has another name: there is nothing to erase.
+// sent again is another revision of its table, what comes from an account changes its file, a copy
+// made again has another name, and a table of the lake has the time of its version: there is nothing
+// to erase.
 func (d *Databases) keepKey(ctx context.Context, source *models.DataSource, query asked) (string, error) {
 	connection, err := rowaccess.Fingerprint(source)
 	if err != nil {
@@ -68,7 +88,11 @@ func (d *Databases) keepKey(ctx context.Context, source *models.DataSource, quer
 	if err != nil {
 		return "", err
 	}
-	written, err := json.Marshal([]any{source.ID, connection, imported, d.written(ctx, source), query.copied, query.sql, query.args, query.limit}, json.Deterministic(true))
+	versions, err := lakeVersions(ctx, source)
+	if err != nil {
+		return "", err
+	}
+	written, err := json.Marshal([]any{source.ID, connection, imported, d.written(ctx, source), versions, query.copied, query.sql, query.args, query.limit}, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}
@@ -110,6 +134,9 @@ func again(ctx context.Context, key string) *Answer {
 }
 
 func keepAnswer(ctx context.Context, key string, answer *Answer, age time.Duration) {
+	if age < time.Second {
+		return // the cache counts in seconds
+	}
 	rows, err := json.Marshal(answer.Rows)
 	if err == nil {
 		err = cache.Put(ctx, key, stored{answer.Columns, rows, answer.Truncated, answer.Capped, answer.Took.Milliseconds(), answer.At}, age)

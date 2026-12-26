@@ -15,13 +15,17 @@ import (
 	"app/engine/ordered"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
+	"app/semantic"
 )
 
 const maxDependencies = 360
 
 // graph is what a dashboard needs, by ULID.
 type graph struct {
-	may       *permissions.Permissions
+	may *permissions.Permissions
+	// inside is for a copy in the same organization, which has the pictures and the themes.
+	inside    bool
 	boards    map[string]*models.Dashboard
 	documents map[string]*boards.Document
 	widgets   map[string]*models.Widget
@@ -37,11 +41,45 @@ type graph struct {
 // click goes to as well. It needs all of it to be open to the member: half of a solution
 // would look like a whole one. The same content gives the same bytes.
 func Export(ctx context.Context, may *permissions.Permissions, dashboard string) (*Document, []byte, error) {
+	document, contents, err := newGraph(may, false).export(ctx, dashboard)
+	if err != nil {
+		return nil, nil, err
+	}
+	contents = append(contents, '\n')
+	// Nobody should find out in another installation that the file cannot be read.
+	_, err = Read(ctx, contents)
+
+	return document, contents, err
+}
+
+// Take is Export to make a copy in the same organization, with a hash of what it has. Sources are
+// the connections that it reads, by their key.
+func Take(ctx context.Context, may *permissions.Permissions, dashboard string) (document *Document, hash string, sources map[string]*models.DataSource, err error) {
+	g := newGraph(may, true)
+	document, contents, err := g.export(ctx, dashboard)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	sources = map[string]*models.DataSource{}
+	for ulid, source := range g.sources {
+		sources[opaque(sourceKind, ulid)] = source
+	}
+	sum := sha256.Sum256(contents)
+
+	return document, hex.EncodeToString(sum[:]), sources, nil
+}
+
+func newGraph(may *permissions.Permissions, inside bool) *graph {
 	g := &graph{
-		may: may, boards: map[string]*models.Dashboard{}, documents: map[string]*boards.Document{},
+		may: may, inside: inside, boards: map[string]*models.Dashboard{}, documents: map[string]*boards.Document{},
 		widgets: map[string]*models.Widget{}, models: map[string]*models.Dataset{}, sources: map[string]*models.DataSource{},
 	}
 	g.byID.models, g.byID.sources = map[int64]string{}, map[int64]string{}
+
+	return g
+}
+
+func (g *graph) export(ctx context.Context, dashboard string) (*Document, []byte, error) {
 	if err := g.follow(ctx, dashboard); err != nil {
 		return nil, nil, err
 	}
@@ -50,12 +88,6 @@ func Export(ctx context.Context, may *permissions.Permissions, dashboard string)
 		return nil, nil, err
 	}
 	contents, err := document.canonical()
-	if err != nil {
-		return nil, nil, err
-	}
-	contents = append(contents, '\n')
-	// Nobody should find out in another installation that the file cannot be read.
-	_, err = Read(ctx, contents)
 
 	return document, contents, err
 }
@@ -125,6 +157,9 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 	if err != nil {
 		return nil, err
 	}
+	if err := mustKnow(ctx, w); err != nil {
+		return nil, err
+	}
 	g.widgets[ulid] = w
 	if w.DatasetID != nil && g.byID.models[*w.DatasetID] == "" {
 		dataset, err := content.Query[models.Dataset](ctx, g.may).WhereEq("id", *w.DatasetID).First(ctx)
@@ -162,8 +197,22 @@ func (g *graph) addModel(ctx context.Context, dataset *models.Dataset) error {
 		return err
 	}
 	g.models[dataset.ULID], g.byID.models[dataset.ID] = dataset, dataset.ULID
+	if err := g.addSource(ctx, dataset.DataSourceID); err != nil {
+		return err
+	}
 
-	return g.addSource(ctx, dataset.DataSourceID)
+	return semantic.MustKnowAll(ctx, g.sources[g.byID.sources[dataset.DataSourceID]], dataset)
+}
+
+// mustKnow refuses a card with something that is hidden from the member: a package has everything
+// as it is written.
+func mustKnow(ctx context.Context, w *models.Widget) error {
+	conceals, err := boards.Conceals(ctx, w)
+	if err == nil && conceals {
+		err = rowaccess.Refused("row_scope_hidden_parts")
+	}
+
+	return err
 }
 
 func (g *graph) addSource(ctx context.Context, id int64) error {
@@ -186,49 +235,54 @@ func (g *graph) document(root string) (*Document, error) {
 	document := &Document{
 		Format: Format, Version: Version, Name: g.boards[root].Name,
 		Sources: []Source{}, Models: []Model{}, Widgets: []Widget{}, Dashboards: []Board{},
+		themes: map[string]*int64{},
 	}
-	keys := references{sources: map[string]string{}, models: map[string]string{}, widgets: map[string]string{}, boards: map[string]string{}}
+	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}}
 	for ulid := range g.sources {
-		keys.sources[ulid] = opaque(sourceKind, ulid)
+		keys.Sources[ulid] = opaque(sourceKind, ulid)
 	}
 	for ulid, dataset := range g.models {
-		keys.models[ulid] = short(dataset.Slug)
+		keys.Models[ulid] = short(dataset.Slug)
 	}
 	for ulid := range g.widgets {
-		keys.widgets[ulid] = opaque(widgetKind, ulid)
+		keys.Widgets[ulid] = opaque(widgetKind, ulid)
 	}
 	for ulid, board := range g.boards {
-		keys.boards[ulid] = short(board.Slug)
+		keys.Boards[ulid] = short(board.Slug)
 	}
-	document.Key = keys.boards[root]
+	document.Key = keys.Boards[root]
 
 	for _, source := range oldest(g.sources, func(s *models.DataSource) int64 { return s.ID }) {
-		document.Sources = append(document.Sources, Source{keys.sources[source.ULID], source.Name, source.Engine})
+		document.Sources = append(document.Sources, Source{keys.Sources[source.ULID], source.Name, source.Engine})
 	}
 	for _, dataset := range oldest(g.models, func(d *models.Dataset) int64 { return d.ID }) {
 		document.Models = append(document.Models, Model{
-			Key: keys.models[dataset.ULID], Name: dataset.Name, Description: dataset.Description,
-			Source: keys.sources[g.byID.sources[dataset.DataSourceID]], Definition: jsontext.Value(dataset.Definition), Status: dataset.Status,
+			Key: keys.Models[dataset.ULID], Name: dataset.Name, Description: dataset.Description,
+			Source: keys.Sources[g.byID.sources[dataset.DataSourceID]], Definition: jsontext.Value(dataset.Definition), Status: dataset.Status,
 		})
 	}
 	for _, w := range oldest(g.widgets, func(w *models.Widget) int64 { return w.ID }) {
-		spec, err := rewritten(keys.spec(jsontext.Value(w.Spec)))
+		spec, err := rewritten(keys.Spec(jsontext.Value(w.Spec)))
 		if err != nil {
 			return nil, err
 		}
 		entry := Widget{
-			Key: keys.widgets[w.ULID], Name: w.Name, Description: w.Description,
-			Source: keys.sources[g.byID.sources[w.DataSourceID]], Kind: w.Kind, Spec: spec,
+			Key: keys.Widgets[w.ULID], Name: w.Name, Description: w.Description,
+			Source: keys.Sources[g.byID.sources[w.DataSourceID]], Kind: w.Kind, Spec: spec,
 		}
 		if w.DatasetID != nil {
-			entry.Model = new(keys.models[g.byID.models[*w.DatasetID]])
+			entry.Model = new(keys.Models[g.byID.models[*w.DatasetID]])
 		}
 		document.Widgets = append(document.Widgets, entry)
 	}
 	for _, board := range oldest(g.boards, func(d *models.Dashboard) int64 { return d.ID }) {
 		draft := g.documents[board.ULID]
-		// A package is a text to read and compare, so the pictures stay.
-		draft.Layout.WithoutPictures()
+		if g.inside {
+			document.themes[keys.Boards[board.ULID]] = board.ThemeID
+		} else {
+			// A package is a text to read and compare, so the pictures stay.
+			draft.Layout.WithoutPictures()
+		}
 		layout, err := json.Marshal(draft.Layout)
 		if err != nil {
 			return nil, err
@@ -237,11 +291,11 @@ func (g *graph) document(root string) (*Document, error) {
 		if err != nil {
 			return nil, err
 		}
-		entry := Board{Key: keys.boards[board.ULID], Name: board.Name, Description: board.Description, RefreshIntervalS: board.RefreshIntervalS}
-		if entry.Layout, err = rewritten(keys.layout(layout)); err != nil {
+		entry := Board{Key: keys.Boards[board.ULID], Name: board.Name, Description: board.Description, RefreshIntervalS: board.RefreshIntervalS}
+		if entry.Layout, err = rewritten(keys.Layout(layout)); err != nil {
 			return nil, err
 		}
-		if entry.Filters, err = rewritten(keys.filters(filters)); err != nil {
+		if entry.Filters, err = rewritten(keys.Filters(filters)); err != nil {
 			return nil, err
 		}
 		document.Dashboards = append(document.Dashboards, entry)

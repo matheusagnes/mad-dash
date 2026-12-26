@@ -39,6 +39,7 @@ export function normalizeDoc(layout: PublicLayoutSource | null | undefined): Pub
     tabs: Array.isArray(layout.tabs) ? layout.tabs : [],
     items: Array.isArray(layout.items) ? layout.items : [],
     ...(layout.manualFilters === true ? { manualFilters: true } : {}),
+    ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
   };
 }
 

@@ -12,7 +12,6 @@ import (
 	"app/appearance"
 	"app/audit"
 	"app/boards"
-	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/look"
 	pictures "app/handlers/appearance"
@@ -79,7 +78,7 @@ func Dashboard(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
-	customer, err := customers.Of(r, visit.Dashboard.CollectionID)
+	customer, err := visit.Customer(r)
 	if err != nil {
 		return web.Fail(err)
 	}

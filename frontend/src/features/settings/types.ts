@@ -35,6 +35,8 @@ export interface CurrentOrganization {
 export interface OrganizationPayload {
   name?: string;
   timezone?: string | null;
+  /** The dashboard that everybody begins with. null is the usual home. */
+  homeDashboardUlid?: string | null;
   /** null CLEARS it (published pages go back to the reader's browser). */
   locale?: string | null;
   /** null goes back to the ones of the product. */
@@ -53,7 +55,7 @@ export interface OrganizationPayload {
  * is what the inherited-from badge renders: inheritance you cannot see is a
  * support ticket generator.
  */
-export const CACHE_MODES = ['off', 'ttl', 'scheduled'] as const;
+export const CACHE_MODES = ['off', 'ttl', 'adaptive', 'scheduled'] as const;
 export type CacheMode = (typeof CACHE_MODES)[number];
 
 export const CACHE_SOURCES = [
@@ -81,6 +83,8 @@ export interface CacheSchedule {
 export interface CachePolicy {
   mode: CacheMode;
   ttlS: number;
+  /** Only of `adaptive`: an answer is kept for as many times what it took. */
+  times?: number;
   schedule: CacheSchedule | null;
   source: CacheSource;
 }
@@ -98,6 +102,7 @@ export interface CachePolicyPayload {
   policy: {
     mode: CacheMode;
     ttlS?: number;
+    times?: number;
     schedule?: CacheSchedule | null;
   } | null;
 }
@@ -110,56 +115,4 @@ export interface WarmResult {
   skipped: number;
   durationMs: number;
   warmedAt: string | null;
-}
-
-/**
- * Models as code — the frontend mirror of App\Services\Semantic\Code\ModelPlan.
- *
- * The plan describes changes by NAME only ("the fields net_total and margin
- * changed"), never by value: the values live in the diff of the YAML file the
- * reviewer is already reading, and keeping them out of this payload is what
- * lets a model's base SELECT stay on the server where it belongs.
- */
-export const MODEL_PLAN_STATUSES = [
-  'created',
-  'updated',
-  'unchanged',
-  'conflict',
-  'removed',
-  'unmanaged',
-] as const;
-export type ModelPlanStatus = (typeof MODEL_PLAN_STATUSES)[number];
-
-export interface ModelPlanChange {
-  /** `fields`, `metrics`, `tables`, `joins`, `params`, `statement`, … */
-  section: string;
-  added?: string[];
-  removed?: string[];
-  changed?: string[];
-}
-
-export interface ModelPlanEntry {
-  status: ModelPlanStatus;
-  /** The model slug — its identity in every environment. */
-  model: string;
-  name: string;
-  file?: string;
-  changes?: ModelPlanChange[];
-  /** Present on `conflict`; `code` is the usual `errors:<code>` i18n key. */
-  error?: { code: string; message: string; details?: Record<string, unknown> };
-}
-
-export interface ModelPlanWarning {
-  code: string;
-  message: string;
-}
-
-export interface ModelPlan {
-  prune: boolean;
-  counts: Record<ModelPlanStatus, number>;
-  conflicts: number;
-  entries: ModelPlanEntry[];
-  warnings: ModelPlanWarning[];
-  /** Only on the apply response. */
-  applied?: boolean;
 }

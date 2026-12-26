@@ -43,7 +43,7 @@ type asker interface {
 // the source has to. The question may use the extra metrics, and the options are the ones
 // for the source.
 func (m *Model) Answer(ctx context.Context, question sqlgen.Question, extra []model.Metric, options sqlgen.Options, origin sources.Origin, keep sources.Keep) (*sources.Answer, *Used, error) {
-	if m.Dataset.ID == 0 || m.Source.RowSecurityEnabled || !services.From(ctx).Settings.Copies.Enabled {
+	if m.Dataset.ID == 0 || !m.Source.HasCopies() || sources.ReadsOwn(ctx, m.Source) || !services.From(ctx).Settings.Copies.Enabled {
 		return nil, nil, nil
 	}
 	if may, err := rowaccess.MayUseCopies(ctx); err != nil || !may {
@@ -142,6 +142,9 @@ func (m *Model) tables(ctx context.Context) ([]table, error) {
 // Advise says which rollups would help the charts of the model, and what each of the ones
 // it has answers.
 func (m *Model) Advise(ctx context.Context, rollups []models.DatasetRollup, charts []rollup.Chart) (*rollup.Advice, error) {
+	if m.Source.Engine == models.LakeEngine {
+		return &rollup.Advice{}, nil
+	}
 	from, err := m.source(ctx)
 	if err != nil {
 		return nil, err

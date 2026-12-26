@@ -1,5 +1,5 @@
 /**
- * /lixeira: what the listing tells the reader, the restore round trip with its
+ * /trash: what the listing tells the reader, the restore round trip with its
  * toast, the type filter, and the typed confirmation guarding permanent
  * deletion.
  *
@@ -94,15 +94,13 @@ beforeAll(async () => {
 describe('TrashPage — listing', () => {
   it('shows who deleted an item, when it expires and what stays broken', async () => {
     baseHandlers();
-    renderWithProviders(<TrashPage />, { route: '/lixeira' });
+    renderWithProviders(<TrashPage />, { route: '/trash' });
 
     expect(await screen.findByText('Receita por país')).toBeInTheDocument();
     expect(screen.getByText(/Excluído por Ana/)).toBeInTheDocument();
     expect(screen.getByText(/Some de vez/)).toBeInTheDocument();
     // The API sent a machine key; the page rendered it in the reader's language.
-    expect(
-      screen.getByText(/precisa ser adicionado de novo ao dashboard/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/precisa ser adicionada de novo ao dashboard/)).toBeInTheDocument();
     // The retention window comes from the server, never from a constant here
     // — it appears in the subtitle and again in the footnote.
     expect(screen.getAllByText(/30 dias/).length).toBeGreaterThan(0);
@@ -119,7 +117,7 @@ describe('TrashPage — listing', () => {
         }),
       ],
     });
-    renderWithProviders(<TrashPage />, { route: '/lixeira' });
+    renderWithProviders(<TrashPage />, { route: '/trash' });
 
     expect(await screen.findByText('Canais de notificação')).toBeInTheDocument();
     expect(screen.getByText('#vendas')).toBeInTheDocument();
@@ -129,7 +127,7 @@ describe('TrashPage — listing', () => {
 
   it('renders an empty state when nothing was deleted', async () => {
     baseHandlers({ items: [] });
-    renderWithProviders(<TrashPage />, { route: '/lixeira' });
+    renderWithProviders(<TrashPage />, { route: '/trash' });
 
     expect(await screen.findByText('A lixeira está vazia')).toBeInTheDocument();
   });
@@ -138,7 +136,7 @@ describe('TrashPage — listing', () => {
     const seen = baseHandlers({
       items: [makeItem(), makeItem({ type: 'dashboard', ulid: 'dsh1', name: 'Visão executiva' })],
     });
-    renderWithProviders(<TrashPage />, { route: '/lixeira' });
+    renderWithProviders(<TrashPage />, { route: '/trash' });
     const user = userEvent.setup();
 
     expect(await screen.findByText('Receita por país')).toBeInTheDocument();
@@ -176,7 +174,7 @@ describe('TrashPage — restore', () => {
     // the toast is asserted at its call site.
     const success = vi.spyOn(toast, 'success');
 
-    renderWithProviders(<TrashPage />, { route: '/lixeira' });
+    renderWithProviders(<TrashPage />, { route: '/trash' });
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: 'Restaurar' }));
@@ -188,7 +186,7 @@ describe('TrashPage — restore', () => {
         expect.objectContaining({
           // The note the API sent, rendered in the reader's language, plus a
           // link straight to the object that came back.
-          description: expect.stringContaining('adicionado de novo ao dashboard'),
+          description: expect.stringContaining('adicionada de novo ao dashboard'),
           action: expect.objectContaining({ label: 'Abrir' }),
         }),
       ),
@@ -199,7 +197,7 @@ describe('TrashPage — restore', () => {
 describe('TrashPage — permanent delete', () => {
   it('is not offered to an editor', async () => {
     baseHandlers({ role: 'editor' });
-    renderWithProviders(<TrashPage />, { route: '/lixeira' });
+    renderWithProviders(<TrashPage />, { route: '/trash' });
 
     expect(await screen.findByText('Receita por país')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Restaurar' })).toBeInTheDocument();
@@ -219,7 +217,7 @@ describe('TrashPage — permanent delete', () => {
       }),
     );
 
-    renderWithProviders(<TrashPage />, { route: '/lixeira' });
+    renderWithProviders(<TrashPage />, { route: '/trash' });
     const user = userEvent.setup();
 
     await user.click(

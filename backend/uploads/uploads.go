@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -33,6 +34,7 @@ type Mode string
 const (
 	Create  Mode = "create"
 	Replace Mode = "replace"
+	Append  Mode = "append"
 )
 
 // Store is where the tables of an organization go.
@@ -147,7 +149,12 @@ func (i *Import) Sheet() *string {
 type Plan struct {
 	Existing  *Existing
 	CanImport bool
-	Token     string // proves that somebody saw exactly this
+	// Missing are the columns of the table that the file does not have, and Extra the ones of
+	// the file that the table does not have. Rows are only added when there are none.
+	Missing, Extra []string
+	// Repeated: the same file went to this table before.
+	Repeated bool
+	Token    string // proves that somebody saw exactly this
 }
 
 func (s *Store) Plan(ctx context.Context, i *Import) (*Plan, error) {
@@ -168,7 +175,62 @@ func (s *Store) Plan(ctx context.Context, i *Import) (*Plan, error) {
 	signature := hmac.New(sha256.New, s.Key)
 	signature.Write(seen)
 
-	return &Plan{existing, (existing == nil) == (i.Mode == Create), hex.EncodeToString(signature.Sum(nil))}, nil
+	plan := &Plan{Existing: existing, CanImport: (existing == nil) == (i.Mode == Create), Token: hex.EncodeToString(signature.Sum(nil))}
+	if i.Mode != Append || existing == nil {
+		return plan, nil
+	}
+	if plan.Repeated, err = tenant.Query[models.UploadImport](ctx).WhereEq("table_name", i.Table).WhereEq("file_hash", i.Hash).Exists(ctx); err != nil {
+		return nil, err
+	}
+	plan.Missing, plan.Extra = i.differences(existing)
+	plan.CanImport = plan.Missing == nil && plan.Extra == nil && slices.Equal(i.Review.Types, i.typesOf(existing))
+
+	return plan, nil
+}
+
+// differences are the columns that only the table has, and the ones that only the file has.
+func (i *Import) differences(existing *Existing) (missing, extra []string) {
+	columns := i.Columns()
+	for _, column := range existing.Columns {
+		if !slices.ContainsFunc(columns, func(c Column) bool { return c.Name == column.Name }) {
+			missing = append(missing, column.Name)
+		}
+	}
+	for _, column := range columns {
+		if !slices.ContainsFunc(existing.Columns, func(c ExistingColumn) bool { return c.Name == column.Name }) {
+			extra = append(extra, column.Label)
+		}
+	}
+
+	return missing, extra
+}
+
+// typesOf are the types that the table has for the columns of the file, in the order of the file.
+func (i *Import) typesOf(existing *Existing) []intake.Type {
+	var types []intake.Type
+	for _, column := range i.Columns() {
+		for _, there := range existing.Columns {
+			if there.Name == column.Name {
+				types = append(types, typeNamed(there.Type))
+			}
+		}
+	}
+
+	return types
+}
+
+// TypesToAppend are the ones to read a file with when its rows go to a table that is there. It
+// gives nil when the columns are not the same, which the plan tells.
+func (s *Store) TypesToAppend(ctx context.Context, i *Import) ([]intake.Type, error) {
+	existing, err := s.file(ctx).existing(ctx, i.Table)
+	if err != nil || existing == nil {
+		return nil, err
+	}
+	if missing, extra := i.differences(existing); missing != nil || extra != nil {
+		return nil, nil
+	}
+
+	return i.typesOf(existing), nil
 }
 
 func (s *Store) file(ctx context.Context) file { return file{s.Databases.OwnFile(ctx)} }
@@ -206,7 +268,11 @@ func (s *Store) Apply(ctx context.Context, may *permissions.Permissions, i *Impo
 		if source, err = s.connect(ctx, may); err != nil {
 			return err
 		}
-		if err := rows.swap(ctx, i.Table); err != nil {
+		write := rows.swap
+		if i.Mode == Append {
+			write = rows.add
+		}
+		if err := write(ctx, i.Table); err != nil {
 			return err
 		}
 		storage, err := rowaccess.Storage(s.Databases.OwnFile(ctx))

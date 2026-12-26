@@ -173,7 +173,7 @@ func (d *Document) Veil(ctx context.Context) (bool, error) {
 	if tenant.Role(ctx).Includes(models.Admin) {
 		return false, nil
 	}
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil || !enforced {
 		return false, err
 	}

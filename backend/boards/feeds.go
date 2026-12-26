@@ -3,6 +3,7 @@ package boards
 import (
 	"context"
 	"encoding/json/jsontext"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +13,8 @@ import (
 
 	"app/api"
 	"app/engine/failure"
+	"app/engine/meaning"
+	enginemodel "app/engine/model"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
@@ -96,6 +99,20 @@ func (f *feeds) open(engine string, today time.Time, view func(*sqlgen.Model) *s
 	for _, source := range f.order {
 		feed := f.of[source]
 		m := feed.model
+		if feed.Spec != nil && feed.Spec.Kind == widget.SQL {
+			if engine == sqlgen.SQLServer && len(feed.Spec.Reads) > 0 {
+				return nil, failure.New(failure.InvalidWidget, "SQL Server cannot read '"+feed.Name+"' in another question, because it reads others by a name.",
+					failure.Details("reason", "source_kind"))
+			}
+			values, err := feed.Spec.Values(nil, today)
+			if err != nil {
+				return nil, err
+			}
+			cite(values, feed.Spec, opened)
+			opened[source] = view(m).Filled(values)
+
+			continue
+		}
 		if m != nil {
 			params, err := sqlgen.ResolveParams(m, nil, today)
 			if err != nil {
@@ -112,13 +129,31 @@ func (f *feeds) open(engine string, today time.Time, view func(*sqlgen.Model) *s
 				return nil, err
 			}
 			if m, err = sqlgen.Answer(m, *feed.Spec.Query, engine, widget.With(values)); err != nil {
-				return nil, err
+				return nil, unanswered(err)
 			}
 		}
 		opened[source] = m
 	}
 
 	return opened, nil
+}
+
+// cite adds what a SELECT reads by a name to the values of its parameters.
+func cite(values map[string]any, spec *widget.Spec, opened map[sqlgen.Source]*sqlgen.Model) {
+	for _, read := range spec.Reads {
+		values[read.Name] = sqlgen.Cited{Model: opened[read.Source]}
+	}
+}
+
+// unanswered is the error of a saved question for who reads its answer in another one. They did
+// not write it, and it can be about something that they may not know of: no name is in it.
+func unanswered(err error) error {
+	if _, ok := errors.AsType[*failure.Error](err); !ok || errors.Is(err, sqlgen.ErrHidden) {
+		return err
+	}
+
+	return failure.New(failure.InvalidWidget, "A saved question that this one reads cannot be answered any more. Open that question to see why.",
+		failure.Details("reason", "source_broken"))
 }
 
 // fed finds what the question of the card reads.
@@ -141,6 +176,9 @@ func (c *Card) view(today time.Time, view func(*sqlgen.Model) *sqlgen.Model) (*s
 	opened, err := c.feeds.open(c.Source.Engine, today, view)
 	if err != nil {
 		return nil, err
+	}
+	if c.Kind == widget.SQL {
+		return nil, nil
 	}
 	if first := c.Spec.Questions()[0].Source; first != nil {
 		return opened[*first].Among(opened), nil
@@ -167,11 +205,15 @@ func (c *Card) Feeds() []*Feed {
 func (c *Card) Sees(may *permissions.Permissions) bool {
 	return !slices.ContainsFunc(c.Feeds(), func(feed *Feed) bool {
 		if feed.Widget != nil {
-			return !may.Includes(permissions.Place{Collection: feed.Widget.CollectionID, Source: &feed.Widget.DataSourceID})
+			return !may.Includes(placeOfWidget(feed.Widget))
 		}
 
 		return feed.Spec == nil && feed.Dataset.ID != 0 && !may.Includes(PlaceOf(feed.Dataset))
 	})
+}
+
+func placeOfWidget(w *models.Widget) permissions.Place {
+	return permissions.Place{Collection: w.CollectionID, Source: &w.DataSourceID}
 }
 
 // typed tells whether something that the card reads is a SELECT that somebody wrote, which no
@@ -228,7 +270,7 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 			if err != nil {
 				return nil, err
 			}
-			dataset, _, err := tableIn(ctx, schema.Schema, source, named.Table)
+			dataset, _, err := TableIn(ctx, schema.Schema, source, named.Table)
 			if err != nil || dataset == nil {
 				return nil, err
 			}
@@ -247,10 +289,6 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 		if err != nil {
 			return nil, missing(err)
 		}
-		if w.DashboardID != nil {
-			return nil, failure.New(failure.InvalidWidget, "'"+w.Name+"' is only for one dashboard. Put it in the library to read it in another question.",
-				failure.Details("reason", "source_private"))
-		}
 		var dataset *models.Dataset
 		if w.DatasetID != nil {
 			found, err := tenant.Query[models.Dataset](ctx).WhereEq("id", *w.DatasetID).First(ctx)
@@ -259,13 +297,47 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 			}
 			dataset = &found
 		}
-		feed, err := answerOf(w.Name, dataset, w.Kind, w.Spec)
-		if feed != nil {
-			feed.Widget = &w
+
+		return answerOfWidget(&w, dataset)
+	}
+}
+
+// Unsaved gives a card or a model that is about to be saved together with the one that reads it.
+// A card comes with the model that it is about. It gives nothing for what is only stored.
+type Unsaved func(named sqlgen.Source) (*models.Widget, *models.Dataset)
+
+// or finds what is stored for whatever is not about to be saved.
+func (u Unsaved) or(source *models.DataSource, find finder) finder {
+	if u == nil {
+		return find
+	}
+
+	return func(named sqlgen.Source) (*Feed, error) {
+		w, dataset := u(named)
+		switch {
+		case w != nil && w.DataSourceID == source.ID:
+			return answerOfWidget(w, dataset)
+		case w == nil && dataset != nil && dataset.DataSourceID == source.ID:
+			return feedOf(dataset.Name, dataset)
+		case w != nil || dataset != nil:
+			return nil, nil // it is of another connection
 		}
 
-		return feed, err
+		return find(named)
 	}
+}
+
+func answerOfWidget(w *models.Widget, dataset *models.Dataset) (*Feed, error) {
+	if w.DashboardID != nil {
+		return nil, failure.New(failure.InvalidWidget, "'"+w.Name+"' is only for one dashboard. Put it in the library to read it in another question.",
+			failure.Details("reason", "source_private"))
+	}
+	feed, err := answerOf(w.Name, dataset, w.Kind, w.Spec)
+	if feed != nil {
+		feed.Widget = w
+	}
+
+	return feed, err
 }
 
 // missing makes a row that is not there no error, which is how a finder says it.
@@ -291,10 +363,13 @@ func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed,
 	if err != nil {
 		return nil, err
 	}
+	if spec.Kind == widget.SQL {
+		return selected(name, spec)
+	}
 	if spec.Query == nil || spec.Goal != nil || slices.ContainsFunc(spec.Questions(), func(q sqlgen.Question) bool {
 		return len(q.Calculations) > 0 || slices.ContainsFunc(q.Dimensions, sqlgen.Dimension.NeedsStep)
 	}) {
-		return nil, notASource(name)
+		return nil, errNotASource()
 	}
 	if dataset == nil {
 		if !spec.AsksQuestion() {
@@ -312,16 +387,59 @@ func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed,
 	return feed, nil
 }
 
-func notASource(name string) error {
-	return failure.New(failure.InvalidWidget, "The answer to '"+name+"' cannot be read by another question: it is a SELECT, a pivot table, or has calculations.",
+// selected is a model over a SELECT, with a field for each column that it gave when somebody
+// saved it.
+func selected(name string, spec *widget.Spec) (*Feed, error) {
+	native := map[enginemodel.FieldType]string{
+		enginemodel.Number: "NUMERIC", enginemodel.String: "TEXT", enginemodel.Date: "DATE", enginemodel.Datetime: "TIMESTAMP", enginemodel.Boolean: "BOOLEAN",
+	}
+	var columns []meaning.Column
+	var given []widget.Answered
+	taken := map[string]bool{}
+	for _, column := range spec.Answers {
+		// The one of "count(*)" needs a name, as "count(*) AS orders", for anybody to ask for it.
+		if key := strings.ToLower(column.Name); enginemodel.IsIdentifier(column.Name) && !taken[key] {
+			taken[key] = true
+			columns, given = append(columns, meaning.Column{Name: column.Name, Native: native[column.Type]}), append(given, column)
+		}
+	}
+	if len(columns) == 0 {
+		return nil, failure.New(failure.InvalidWidget, "The columns of that SELECT are not known. Give each one a name, run it, and save it again.",
+			failure.Details("reason", "source_columns"))
+	}
+	definition := meaning.Explore(name, columns)
+	definition.Base, definition.SQL, definition.Primary, definition.Tables, definition.Metrics = "sql", spec.SQL, "", nil, nil
+	for i := range definition.Fields {
+		field := &definition.Fields[i]
+		field.Table, field.Column, field.Type = "", given[i].Name, given[i].Type
+	}
+	m, err := sqlgen.PrepareRows(definition, spec.Declared())
+
+	return &Feed{Name: name, Spec: spec, model: m}, err
+}
+
+// errNotASource has no name, as who opens a card that was published may not see what it reads.
+func errNotASource() error {
+	return failure.New(failure.InvalidWidget, "The answer to that question cannot be read by another one: it is a pivot table, or has calculations.",
 		failure.Details("reason", "source_kind"))
 }
 
 // feed finds what somebody who writes a question names in it, and gives the model for the
 // question. Whatever they may not see is not there.
-func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
-	find := kept(ctx, c.Source)
+func (c *Card) feed(ctx context.Context, may *permissions.Permissions, unsaved Unsaved) error {
+	find := unsaved.or(c.Source, kept(ctx, c.Source))
 	reads := func(named sqlgen.Source) (*Feed, error) {
+		if named.Widget != "" {
+			// What would go around in a circle is told by its names.
+			w, err := tenant.Query[models.Widget](ctx).WhereEq("ulid", named.Widget).WhereEq("data_source_id", c.Source.ID).First(ctx)
+			switch {
+			case db.IsNotFound(err): // one that is about to be saved, or none
+			case err != nil:
+				return nil, err
+			case !may.Includes(placeOfWidget(&w)):
+				return nil, ErrFeed
+			}
+		}
 		if named.Table == "" {
 			return find(named)
 		}
@@ -354,13 +472,50 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 			return err
 		}
 	}
+	if c.Kind == widget.SQL {
+		return nil
+	}
 	today, err := tenant.Today(ctx)
 	if err != nil {
 		return err
 	}
 	c.Model, err = c.view(today, func(m *sqlgen.Model) *sqlgen.Model { return m.For(rows) })
+	if err != nil && rows != sqlgen.EveryRow {
+		return sqlgen.ErrHidden // nothing here was written by the member, who may not know of what is missing
+	}
 
 	return err
+}
+
+// Cite gives the values of the names by which a SELECT that is in no widget reads others.
+func Cite(ctx context.Context, may *permissions.Permissions, source *models.DataSource, reads []widget.Read) (map[string]any, error) {
+	values := map[string]any{}
+	if len(reads) == 0 {
+		return values, nil
+	}
+	card := &Card{Widget: &models.Widget{}, Kind: widget.SQL, Source: source, Spec: &widget.Spec{Kind: widget.SQL, Reads: reads}}
+	if err := card.feed(ctx, may, nil); err != nil {
+		return nil, err
+	}
+	today, err := tenant.Today(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return values, card.cite(values, today)
+}
+
+func (c *Card) cite(values map[string]any, today time.Time) error {
+	if c.feeds == nil {
+		return nil
+	}
+	opened, err := c.feeds.open(c.Source.Engine, today, func(m *sqlgen.Model) *sqlgen.Model { return m })
+	if err != nil {
+		return err
+	}
+	cite(values, c.Spec, opened)
+
+	return nil
 }
 
 // Describe gives something that a question can read, as the member sees it: its name, and a
@@ -370,7 +525,7 @@ func Describe(ctx context.Context, may *permissions.Permissions, source *models.
 		Widget: &models.Widget{}, Kind: widget.Model, Source: source,
 		Spec: &widget.Spec{Kind: widget.Model, Query: &sqlgen.Question{Source: &named}},
 	}
-	if err := asking.feed(ctx, may); err != nil {
+	if err := asking.feed(ctx, may, nil); err != nil {
 		return "", nil, err
 	}
 
@@ -424,6 +579,23 @@ func (s *snapshot) keepFeeds(card *Card) {
 	}
 }
 
+// withoutFeeds takes them out, with the models that are only there for them.
+func (s *snapshot) withoutFeeds() {
+	for _, feed := range s.Feeds {
+		if feed.Dataset == nil {
+			continue
+		}
+		own := s.Options[*feed.Dataset] != ""
+		for _, w := range s.Widgets {
+			own = own || w.Dataset != nil && *w.Dataset == *feed.Dataset
+		}
+		if !own {
+			delete(s.Datasets, *feed.Dataset)
+		}
+	}
+	s.Feeds = nil
+}
+
 // frozenFeeds finds what the cards of a version read, as it was published.
 func (d *Document) frozenFeeds() finder {
 	return func(source sqlgen.Source) (*Feed, error) {
@@ -475,6 +647,9 @@ func (d *Document) placed(ctx context.Context) finder {
 		return feed, nil
 	}
 }
+
+// Asked is what is stored of a widget.
+func Asked(w *models.Widget) (*widget.Spec, error) { return specOf(w.Kind, w.Spec) }
 
 // Reads are what the question of a widget names besides its model.
 func Reads(w *models.Widget) ([]sqlgen.Source, error) {

@@ -50,6 +50,7 @@ variable that the server reads is in no document, or the other way around.
 | `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
+| `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link |
 | `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated [sites that may show](embedding.md#3-allow-your-site) the dashboards without a list of their own; literal `*` allows any |
 
 ### Security
@@ -306,10 +307,11 @@ windows below are the only thing standing between a busy install and unbounded g
 | `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count. The visits of [public links](public-links.md#visits) follow it too; `0` disables the dedupe |
 | `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
-| `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |
+| `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Query performance may aggregate over |
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
 | `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md) older than this are deleted by `mad-dash:prune-audit` |
 | `MD_WEBHOOK_RETENTION_DAYS` | `30` | messages of [webhooks](webhooks.md) older than this are deleted by `mad-dash:prune-webhooks`, with what each one was answered |
+| `MD_TASK_RETENTION_DAYS` | `14` | lines of the [background work](operation-center.md#background-work), and of the commands of the scheduler, older than this are deleted by `mad-dash:prune-tasks` |
 | `MD_SIGN_IN_RETENTION_DAYS` | `90` | sign-ins and refused attempts (`sign_ins`) older than this are deleted by `mad-dash:prune-sign-ins`, with the sessions and password links that ended |
 | `MD_TRASH_RETENTION_DAYS` | `30` | how long a deleted object stays restorable in the trash before `mad-dash:prune-trash` destroys it. The studio reads this value from the API, so the countdown in the trash always matches the server |
 
@@ -325,6 +327,12 @@ reads.
 In organizations that use row security, people who are not administrators do not see the SQL
 or the errors of past runs, unless the connection was reviewed as unrestricted after them.
 See [data access rules](studio-row-security.md).
+
+### First organizations
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_SETUP_FILE` | *(empty)* | the path of a [setup file](content-as-code.md#a-new-installation-from-a-file), which `mad-dash:start` applies after the migrations. It makes the organizations that do not exist, and leaves the others alone |
 
 ### Brand
 
@@ -360,7 +368,7 @@ signing secrets) is encrypted at rest with `APP_KEY` — the same key that prote
 source credentials, so the same backup rule applies.
 
 Each channel stores its own health (`last_delivery_at`, `last_error`), shown in
-Settings › Notifications, and every screen has an **Send test** button that performs a
+Settings › Delivery channels, and every screen has an **Send test** button that performs a
 real delivery. That is the fastest way to prove SMTP credentials, a Slack webhook or a
 receiver's signature verification actually work, without waiting for 09:00.
 

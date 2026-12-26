@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/access"
 	"app/api"
 	"app/appearance"
 	"app/audit"
@@ -60,16 +61,21 @@ type full struct {
 	Timelines        jsontext.Value     `json:"timelines"` // null for all that apply
 	// Theme is the name of the one that was chosen for it, and Look what the page draws with:
 	// null when nobody chose anything, not even for the whole organization.
-	Theme            *string             `json:"theme,omitzero"`
-	Look             *look.Look          `json:"look,omitzero"`
-	Collection       *content.Collection `json:"collection"`
-	Customer         *customers.Name     `json:"customer,omitzero"`
-	PublishedVersion *int64              `json:"publishedVersion"`
-	PublishedAt      *string             `json:"publishedAt"`
-	DraftUpdatedAt   *string             `json:"draftUpdatedAt"`
-	Verification     *content.Badge      `json:"verification"`
-	CreatedAt        *string             `json:"createdAt"`
-	UpdatedAt        *string             `json:"updatedAt"`
+	Theme      *string             `json:"theme,omitzero"`
+	Look       *look.Look          `json:"look,omitzero"`
+	Collection *content.Collection `json:"collection"`
+	Customer   *customers.Name     `json:"customer,omitzero"`
+	// PerCustomer: some card reads the database of each customer, so who works for more than one
+	// chooses which to see.
+	PerCustomer bool `json:"perCustomer,omitzero"`
+	// Template: copies of it are made for the customers.
+	Template         bool           `json:"template,omitzero"`
+	PublishedVersion *int64         `json:"publishedVersion"`
+	PublishedAt      *string        `json:"publishedAt"`
+	DraftUpdatedAt   *string        `json:"draftUpdatedAt"`
+	Verification     *content.Badge `json:"verification"`
+	CreatedAt        *string        `json:"createdAt"`
+	UpdatedAt        *string        `json:"updatedAt"`
 	// Withheld: some binding or filter reads a field hidden from the member, and does not say
 	// which. They cannot change the layout nor the filters.
 	Withheld bool `json:"withheld,omitzero"`
@@ -183,10 +189,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	board := models.Dashboard{Name: data.String("name"), Description: data.StringOrNil("description")}
-	if board.CollectionID, err = content.Moved(r, may, data, nil); err != nil {
+	folder, err := content.Placed(r, may, data)
+	if err != nil {
 		return web.Fail(err)
 	}
+	board := models.Dashboard{Name: data.String("name"), Description: data.StringOrNil("description"), CollectionID: folder}
 	if err := boards.Create(r, &board); err != nil {
 		return web.Fail(err)
 	}
@@ -199,7 +206,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, _, err := read(r,
+	data, _, err := read(r, append(content.MoveFields,
 		input.F("name", "sometimes|string|max:255"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("layout", "sometimes|array"),
@@ -208,10 +215,9 @@ func Update(r *web.Request) *web.Response {
 		input.F("refreshIntervalS", "sometimes|nullable|integer", input.In("30", "60", "300", "900", "1800")),
 		input.F("timelines", "sometimes|nullable|array|max:100"),
 		input.F("timelines.*", "string|size:26"),
-		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
 		// The name of one. An empty one is the usual look.
 		input.F("theme", "sometimes|nullable|string|max:60"),
-	)
+	)...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -249,9 +255,11 @@ func Update(r *web.Request) *web.Response {
 			edited.Timelines = new(string(chosen))
 		}
 	}
-	if edited.CollectionID, err = content.Moved(r, may, data, board.CollectionID); err != nil {
+	move, err := content.Moved(r, may, data, models.DashboardKind, board.ID, board.CollectionID)
+	if err != nil {
 		return web.Fail(err)
 	}
+	edited.CollectionID = move.To
 	if data.Has("layout") || data.Has("filters") {
 		written, err := boards.Draft(board)
 		if err != nil {
@@ -291,11 +299,51 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if err := boards.Save(r, board, &edited); err != nil {
+	err = move.Write(r, audit.OfDashboard(board), func(ctx context.Context) error { return boards.Save(ctx, board, &edited) })
+	if err != nil {
 		return web.Fail(err)
 	}
 
 	return draft(r, may, board, api.OK)
+}
+
+// Duplicate makes a draft like it, without its links, tokens, subscriptions and versions.
+func Duplicate(r *web.Request) *web.Response {
+	board, may, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, _, err := read(r, append(content.MoveFields,
+		input.F("name", "required|string|max:255"),
+		input.F("copyCards", "sometimes|boolean"),
+	)...)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data.Bool("copyCards") {
+		if err := access.MustChange(r, models.WidgetKind); err != nil {
+			return web.Fail(err)
+		}
+	}
+	how := boards.Copying{Cards: data.Bool("copyCards"), Folder: board.CollectionID, Confirmed: data.Bool("confirmAccess")}
+	if data.Has("collectionUlid") {
+		how.Folder = nil
+		if ulid := data.String("collectionUlid"); ulid != "" {
+			folder, err := may.Collection(r, ulid)
+			if err != nil {
+				return web.Fail(err)
+			}
+			how.Folder = &folder.ID
+		}
+	} else if err := may.MustEditContent(permissions.Place{Collection: board.CollectionID}); err != nil {
+		return web.Fail(err)
+	}
+	copied, err := boards.Copy(r, may, board, data.String("name"), how)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return draft(r, may, copied, api.Created)
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -392,6 +440,15 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 	customer, err := customers.Of(ctx, board.CollectionID)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !may.External() {
+		shown.Template = board.Template
+	}
+	if !may.External() && customer == nil {
+		shown.PerCustomer, err = boards.PerCustomer(ctx, document.Layout.Widgets())
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 	if customer != nil {
 		names, err := customers.Names(ctx, []*int64{&customer.ID})

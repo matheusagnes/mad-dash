@@ -23,6 +23,7 @@ import (
 	"app/api"
 	"app/audit"
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/ordered"
 	"app/engine/sheet"
@@ -138,7 +139,7 @@ func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data)
 	if err != nil {
 		return nil, err
 	}
-	whole, err := json.Marshal([]any{export.WidgetULID, export.DashboardULID, export.Format, export.Locale, string(written)})
+	whole, err := json.Marshal([]any{export.WidgetULID, export.DashboardULID, export.Format, export.Locale, string(written), tenant.DatabaseOf(ctx)})
 	if err != nil {
 		return nil, err
 	}
@@ -148,6 +149,9 @@ func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data)
 	}
 	name := []rune(export.Title)
 	export.UserID, export.PublicLinkID, export.EmbedTokenID = o.user, o.link, o.token
+	if customer := tenant.DatabaseOf(ctx); customer != 0 {
+		export.CustomerID = &customer
+	}
 	export.Title = string(name[:min(len(name), 200)])
 	hash := sha256.Sum256(whole)
 	export.Asked, export.AskedHash = string(written), hex.EncodeToString(hash[:])
@@ -211,50 +215,58 @@ func find(ctx context.Context, may *permissions.Permissions, widget string, data
 
 // File is where the file of a ready export is.
 func (o Owner) File(ctx context.Context, ulid string) (path, name string, err error) {
-	export, subject, _, err := o.take(ctx, ulid)
+	export, err := o.take(ctx, ulid)
 	if err != nil {
 		return "", "", err
 	}
-	if err := audit.Record(ctx, models.DownloadedAction, subject, audit.Details{"format": export.Format, "rows": export.RowCount}); err != nil {
+	if err := audit.Record(ctx, models.DownloadedAction, export.subject, audit.Details{"format": export.Format, "rows": export.RowCount}); err != nil {
 		return "", "", err
 	}
 
 	return where(ctx, export.ULID), sheet.FileName(export.Title, sheet.Format(export.Format)), nil
 }
 
-// take gives a ready export, and the cards that it is of. Who lost the access to what is in
-// it since it was made does not get it.
-func (o Owner) take(ctx context.Context, ulid string) (*models.Export, audit.Subject, []*boards.Card, error) {
-	fail := func(err error) (*models.Export, audit.Subject, []*boards.Card, error) {
-		return nil, audit.Subject{}, nil, err
-	}
+// taken is an export that its owner may take, and the cards that it is of.
+type taken struct {
+	*models.Export
+	subject audit.Subject
+	board   *models.Dashboard // nil for a table by itself
+	cards   []*boards.Card
+}
+
+// take gives a ready export. Who lost the access to what is in it since it was made does not
+// get it.
+func (o Owner) take(ctx context.Context, ulid string) (*taken, error) {
 	export, err := o.Find(ctx, ulid)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	if _, err := os.Stat(where(ctx, export.ULID)); export.Status != models.ExportReady || err != nil {
-		return fail(api.Fail(http.StatusNotFound, api.ResourceNotFound, "The file is not ready, or is not there any more."))
+		return nil, api.Fail(http.StatusNotFound, api.ResourceNotFound, "The file is not ready, or is not there any more.")
 	}
 	data, err := asked(export)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
-	subject, cards, err := o.contents(ctx, export, data)
+	if ctx, err = as(ctx, export); err != nil {
+		return nil, err
+	}
+	subject, board, cards, err := o.contents(ctx, export, data)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	if err := o.mustDownload(ctx); err != nil {
-		return fail(err)
+		return nil, err
 	}
-	scope, err := scopeOf(ctx, cards)
+	scope, err := scopeOf(ctx, board, cards)
 	if err != nil {
-		return fail(err)
+		return nil, err
 	}
 	if export.Scope == nil || *export.Scope != scope {
-		return fail(api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again."))
+		return nil, api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again.")
 	}
 
-	return export, subject, cards, nil
+	return &taken{export, subject, board, cards}, nil
 }
 
 // mustDownload is about who takes the file: a member, by their groups, or a visitor, by what
@@ -270,28 +282,52 @@ func (o Owner) mustDownload(ctx context.Context) error {
 	return nil
 }
 
+// as is the context of the customer whose databases were open when the file was asked for.
+func as(ctx context.Context, export *models.Export) (context.Context, error) {
+	if export.CustomerID == nil || export.UserID == nil { // a visitor came with it
+		return ctx, nil
+	}
+	theirs, err := customers.Visible(ctx).WhereEq("id", *export.CustomerID).WhereNull("archived_at").Exists(ctx)
+	if err == nil && !theirs {
+		err = api.NotFound()
+	}
+
+	return tenant.WithDatabaseOf(ctx, *export.CustomerID), err
+}
+
 // contents are the cards that a file is of, when its owner still sees them.
-func (o Owner) contents(ctx context.Context, export *models.Export, data input.Data) (audit.Subject, []*boards.Card, error) {
+func (o Owner) contents(ctx context.Context, export *models.Export, data input.Data) (audit.Subject, *models.Dashboard, []*boards.Card, error) {
 	if export.DashboardULID != nil {
 		board, err := o.open(ctx, *export.DashboardULID, data)
 		if err != nil {
-			return audit.Subject{}, nil, err
+			return audit.Subject{}, nil, nil, err
 		}
 		cards, err := board.cards(ctx)
 
-		return audit.OfDashboard(board.Document.Dashboard), cards, err
+		return audit.OfDashboard(board.Document.Dashboard), board.Document.Dashboard, cards, err
 	}
 	may, err := permissions.Of(ctx)
 	if err != nil {
-		return audit.Subject{}, nil, err
+		return audit.Subject{}, nil, nil, err
 	}
-	card, _, err := find(ctx, may, *export.WidgetULID, data)
+	card, request, err := find(ctx, may, *export.WidgetULID, data)
+	if err != nil {
+		return audit.Subject{}, nil, nil, err
+	}
+	cards, err := withLenders(ctx, card, request)
 
-	return audit.Subject{Kind: audit.Widget, Ref: *export.WidgetULID, Name: export.Title}, []*boards.Card{card}, err
+	return audit.Subject{Kind: audit.Widget, Ref: *export.WidgetULID, Name: export.Title}, request.Dashboard, cards, err
+}
+
+// withLenders adds the cards whose numbers are the goals of this one, and so are in its file.
+func withLenders(ctx context.Context, card *boards.Card, request *boards.Request) ([]*boards.Card, error) {
+	lenders, err := card.Lenders(ctx, request)
+
+	return append([]*boards.Card{card}, lenders...), err
 }
 
 // scopeOf tells apart what a person may read of some cards at one time and at another.
-func scopeOf(ctx context.Context, cards []*boards.Card) (string, error) {
+func scopeOf(ctx context.Context, board *models.Dashboard, cards []*boards.Card) (string, error) {
 	rows, keys := map[int64]string{}, map[string]string{}
 	for _, card := range cards {
 		if card.Source == nil {
@@ -300,7 +336,7 @@ func scopeOf(ctx context.Context, cards []*boards.Card) (string, error) {
 		key, known := rows[card.Source.ID]
 		if !known {
 			var err error
-			if key, err = keyOf(ctx, card.Source); err != nil {
+			if key, _, err = keyOf(ctx, card.Source, func() (*models.DataSource, error) { return card.Reads(ctx, board) }); err != nil {
 				return "", err
 			}
 			rows[card.Source.ID] = key
@@ -316,16 +352,29 @@ const (
 	noRow    = "none"
 )
 
-func keyOf(ctx context.Context, source *models.DataSource) (string, error) {
+// keyOf tells what somebody may read of a source, and which one answers: each customer may have
+// its own database.
+func keyOf(ctx context.Context, source *models.DataSource, answering func() (*models.DataSource, error)) (key string, every bool, err error) {
 	scope, err := rowaccess.Scope(ctx, source)
+	var from *models.DataSource
+	if err == nil {
+		from, err = answering()
+	}
 	if _, refused := errors.AsType[*api.Error](err); refused {
-		return noRow, nil
+		return noRow, false, nil
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
+	}
+	if key, err = scope.Key(); err != nil {
+		return "", false, err
+	}
+	every = key == everyRow
+	if from.ID != source.ID {
+		key += " " + from.ULID
 	}
 
-	return scope.Key()
+	return key, every, nil
 }
 
 // within has the source, because a widget may be moved to another one, with other rules.

@@ -143,7 +143,7 @@ describe('SetupPage', () => {
     await user.click(screen.getByRole('radio', { name: 'Entregar no meu sistema' }));
     expect(
       await screen.findByRole('link', { name: 'Abrir assistente de integração' }),
-    ).toHaveAttribute('href', '/settings/integrations');
+    ).toHaveAttribute('href', '/settings/embed');
     expect(
       screen.queryByRole('link', { name: 'Escolher um kit de negócio' }),
     ).not.toBeInTheDocument();
@@ -290,7 +290,7 @@ describe('SetupPage', () => {
     const button = await screen.findByRole('button', { name: /Carregar dados de exemplo/ });
     await userEvent.setup().click(button);
     await waitFor(() => expect(button).toBeEnabled());
-    expect(screen.getByTestId('path')).toHaveTextContent('/primeiros-passos');
+    expect(screen.getByTestId('path')).toHaveTextContent('/getting-started');
     expect(xrayBodies).not.toHaveBeenCalled();
   });
 

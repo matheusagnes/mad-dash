@@ -9,7 +9,9 @@ package permissions
 
 import (
 	"context"
+	"iter"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/db"
 
@@ -30,6 +32,11 @@ const (
 // Levels are the names a grant can have.
 var Levels = []string{"view", "edit", "manage"}
 
+// Queries are what a grant of a connection lets somebody ask it by themselves, each one with the
+// ones before it: nothing, so that they only see what others made; with the builder, over tables
+// and models; and SQL.
+var Queries = []string{"none", "builder", "sql"}
+
 type subject struct {
 	Kind models.Subject
 	ID   int64
@@ -42,7 +49,10 @@ type Permissions struct {
 	restricted map[subject]bool
 	granted    map[subject]int
 	// closed is above any grant.
-	closed map[subject]bool
+	closed  map[subject]bool
+	parents map[int64]int64 // of the folders, zero for the ones that are in no other
+	// asks is what the grants of each connection let the member ask it by themselves.
+	asks map[int64]int
 }
 
 func Of(ctx context.Context) (*Permissions, error) {
@@ -51,7 +61,10 @@ func Of(ctx context.Context) (*Permissions, error) {
 
 // For are the permissions of another member of the organization.
 func For(ctx context.Context, user int64, role models.Role) (*Permissions, error) {
-	p := &Permissions{role: role, restricted: map[subject]bool{}, granted: map[subject]int{}, closed: map[subject]bool{}}
+	p := &Permissions{
+		role: role, restricted: map[subject]bool{}, granted: map[subject]int{}, closed: map[subject]bool{}, parents: map[int64]int64{},
+		asks: map[int64]int{},
+	}
 	if p.all() {
 		return p, nil
 	}
@@ -65,11 +78,12 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 		one, only = "AND g.customer_id = ?", []any{customer}
 	}
 	values := append([]any{organization, user, organization, organization, organization, user}, only...)
-	values = append(values, organization, organization, user, organization, user)
+	values = append(values, organization, organization, user, organization, user, organization, user)
 	rows, err := db.Select[struct {
 		Kind       models.Subject
 		ID         int64
 		Permission string
+		Queries    string
 	}](ctx, `
 		WITH me AS (SELECT external FROM organization_user WHERE organization_id = ? AND user_id = ? AND external = true),
 		things AS (
@@ -81,17 +95,18 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 				JOIN access_group_members m ON m.organization_id = g.organization_id AND m.access_group_id = g.id
 				WHERE g.organization_id = ? AND m.user_id = ? AND g.customer_id IS NOT NULL `+one+`
 		)
-		SELECT '' AS kind, 0 AS id, 'external' AS permission FROM me
-		UNION ALL SELECT kind, id, 'restricted' FROM things
-			WHERE restricted = true OR customer_id IS NOT NULL OR EXISTS (SELECT 1 FROM me)
-		UNION ALL SELECT kind, id, 'closed' FROM things
+		SELECT '' AS kind, 0 AS id, 'external' AS permission, '' AS queries FROM me
+		UNION ALL SELECT kind, id, 'restricted', '' FROM things
+			WHERE restricted = true OR customer_id IS NOT NULL OR kind = 'datasource' AND EXISTS (SELECT 1 FROM me)
+		UNION ALL SELECT kind, id, 'closed', '' FROM things
 			WHERE customer_id IN (SELECT id FROM customers WHERE organization_id = ? AND archived_at IS NOT NULL)
 				OR customer_id IS NOT NULL AND EXISTS (SELECT 1 FROM me) AND customer_id NOT IN (SELECT customer_id FROM mine)
-		UNION ALL SELECT t.kind, t.id, CASE WHEN mine.customer_part = 'team' THEN 'edit' ELSE 'view' END
+		UNION ALL SELECT t.kind, t.id, CASE WHEN mine.customer_part = 'team' THEN 'edit' ELSE 'view' END, ''
 			FROM things t JOIN mine ON mine.customer_id = t.customer_id WHERE t.deleted_at IS NULL
-		UNION ALL SELECT subject_type, subject_id, permission FROM access_grants
+		UNION ALL SELECT 'collection', id, 'edit', '' FROM collections WHERE organization_id = ? AND person_id = ?
+		UNION ALL SELECT subject_type, subject_id, permission, queries FROM access_grants
 			WHERE organization_id = ? AND user_id = ?
-		UNION ALL SELECT subject_type, subject_id, permission FROM group_access_grants g
+		UNION ALL SELECT subject_type, subject_id, permission, queries FROM group_access_grants g
 			JOIN access_group_members m ON m.organization_id = g.organization_id AND m.access_group_id = g.access_group_id
 			WHERE g.organization_id = ? AND m.user_id = ?`,
 		values...)
@@ -109,7 +124,18 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 			p.closed[of] = true
 		default:
 			p.granted[of] = max(p.granted[of], levels[row.Permission])
+			if row.Kind == models.DataSourceSubject && row.Queries != "" {
+				p.asks[row.ID] = max(p.asks[row.ID], 1+slices.Index(Queries, row.Queries))
+			}
 		}
+	}
+
+	folders, err := Folders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for id, folder := range folders {
+		p.parents[id] = folder.Parent
 	}
 
 	return p, nil
@@ -117,36 +143,125 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 
 func (p *Permissions) all() bool { return p.role.Includes(models.Admin) }
 
-func (p *Permissions) reaches(of subject, level int) bool {
-	return !p.closed[of] && (!p.restricted[of] && !p.external || p.granted[of] >= level)
+// reaches tells whether the member has a level in the resource and in every folder that it is
+// in. A folder says less than the one around it, and never more. To the people of a customer
+// one of them was given, because nothing is open to them by itself.
+func (p *Permissions) reaches(kind models.Subject, id int64, level int) bool {
+	given := !p.external
+	for of := range p.within(kind, id) {
+		switch {
+		case p.closed[of]:
+			return false
+		case p.granted[of] >= level:
+			given = true
+		case p.restricted[of]:
+			return false
+		}
+	}
+
+	return given
+}
+
+// within gives the resource, and then the folders around it.
+func (p *Permissions) within(kind models.Subject, id int64) iter.Seq[subject] {
+	return func(yield func(subject) bool) {
+		for range MaxDepth + 1 {
+			if !yield(subject{kind, id}) || kind != models.CollectionSubject || p.parents[id] == 0 {
+				return
+			}
+			id = p.parents[id]
+		}
+	}
 }
 
 // External tells whether they are of a customer, and not of the organization.
 func (p *Permissions) External() bool { return p.external }
 
 func (p *Permissions) See(kind models.Subject, id int64) bool {
-	return p.all() || p.reaches(subject{kind, id}, view)
+	return p.all() || p.reaches(kind, id, view)
 }
 
 func (p *Permissions) Edit(kind models.Subject, id int64) bool {
-	return p.all() || p.role.Includes(models.Editor) && p.reaches(subject{kind, id}, edit)
+	return p.all() || p.role.Includes(models.Editor) && p.reaches(kind, id, edit)
 }
 
 // Manage is to decide who has access. A resource open to everybody is still not theirs to
-// restrict.
+// restrict. Whoever manages a folder manages the ones in it.
 func (p *Permissions) Manage(kind models.Subject, id int64) bool {
-	of := subject{kind, id}
+	if p.all() {
+		return true
+	}
+	if !p.Edit(kind, id) {
+		return false
+	}
+	for of := range p.within(kind, id) {
+		if p.granted[of] >= manage {
+			return true
+		}
+	}
 
-	return p.all() || p.role.Includes(models.Editor) && p.granted[of] >= manage && !p.closed[of]
+	return false
 }
 
 func (p *Permissions) Abilities(kind models.Subject, id int64) models.Abilities {
-	return models.Abilities{Edit: p.Edit(kind, id), ManageAccess: p.Manage(kind, id)}
+	can := models.Abilities{Edit: p.Edit(kind, id), ManageAccess: p.Manage(kind, id)}
+	if kind == models.DataSourceSubject {
+		if asks := p.Asks(id); asks != "sql" {
+			can.Queries = asks
+		}
+	}
+
+	return can
+}
+
+// Asks is what the member may ask a connection by themselves. Without a grant that says it, it is
+// what their role allows.
+func (p *Permissions) Asks(source int64) string {
+	of := subject{models.DataSourceSubject, source}
+	if level := p.asks[source]; p.restricted[of] && level > 0 {
+		return Queries[level-1]
+	}
+
+	return "sql"
+}
+
+// MustAsk refuses a question that the grants of the connection do not let the member write.
+func (p *Permissions) MustAsk(source int64, sql bool) error {
+	switch asks := p.Asks(source); {
+	case asks == "none":
+		return needs("You may see what others made with this connection, and not ask it anything new.", "builder")
+	case sql && asks != "sql":
+		return needs("You may use the builder with this connection, and not SQL.", "sql")
+	}
+
+	return nil
+}
+
+// MayAsk is MustAsk for who the context is of. What the server does by itself is nobody's.
+func MayAsk(ctx context.Context, source int64, sql bool) error {
+	if tenant.UserID(ctx) == 0 {
+		return nil
+	}
+	p, err := Of(ctx)
+	if err != nil {
+		return err
+	}
+
+	return p.MustAsk(source, sql)
 }
 
 // Hidden lists what the member may not know that exists, to leave out of a query.
 func (p *Permissions) Hidden(kind models.Subject) []int64 {
 	hidden := []int64{}
+	if kind == models.CollectionSubject {
+		for id := range p.parents {
+			if !p.See(kind, id) {
+				hidden = append(hidden, id)
+			}
+		}
+
+		return hidden
+	}
 	for of := range p.restricted {
 		if of.Kind == kind && !p.See(kind, of.ID) {
 			hidden = append(hidden, of.ID)

@@ -138,6 +138,8 @@ cover the new section at two viewport sizes, not the entire application.
 
 ## Reading a saved analysis
 
+What each person can do to a table or a pivot while reading it is in [Tables and pivots](tables.md).
+
 `/widgets/{ulid}` reads a saved analysis through the existing render endpoint.
 It shows its name, description, safe parameter metadata, a refresh action and a
 result table when the block has a tabular representation. Filters are applied on
@@ -235,6 +237,21 @@ Phone/tablet layouts continue to reflow for reading. The form edits the original
 layout even on a phone; the explanatory text and miniature show that layout, while
 the page remains adapted to its current width. Derived responsive positions never
 replace the saved original coordinates.
+
+### Ready sections, tabs and width
+
+**Text → Ready section** adds a group of places that already fit together: main numbers, a
+summary with a chart, a chart with details, two side by side, or a grid. Choose the card of
+each place, and a title if you want one. The section goes at the end of the tab, and then its
+cards are like any others.
+
+A tab can be [duplicated](governance.md#copies-of-dashboards-and-tabs), and the position dialog
+of a card takes it to another tab with its filters.
+
+**Full width** makes the dashboard as wide as the screen. Without it, the dashboard is never
+wider than a page (1152 pixels) and stays in the middle. It is part of the layout
+(`"width": "fixed"` when it is off), so it is published with a version and is the same in the
+studio, on a public link and in an embed.
 
 ## Saving a dashboard draft
 

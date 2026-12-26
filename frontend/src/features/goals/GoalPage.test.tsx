@@ -30,6 +30,7 @@ const goal: OpenGoal = {
   metricLabel: 'Receita',
   field: 'paid_at',
   kind: 'reach',
+  by: null,
   dataset: { ulid: 'd1', name: 'Pedidos' },
   canEdit: true,
   updatedAt: null,
@@ -45,10 +46,10 @@ function open(changes: Partial<OpenGoal> = {}) {
   );
   const router = createMemoryRouter(
     [
-      { path: '/metas/:ulid', Component: GoalPage },
-      { path: '/metas', element: <p>lista</p> },
+      { path: '/goals/:ulid', Component: GoalPage },
+      { path: '/goals', element: <p>lista</p> },
     ],
-    { initialEntries: ['/metas/g1'] },
+    { initialEntries: ['/goals/g1'] },
   );
   render(
     <QueryClientProvider
@@ -121,4 +122,77 @@ it('shows the numbers to who may not change them', async () => {
   open({ canEdit: false });
   expect(await screen.findByLabelText('janeiro')).toHaveAttribute('readonly');
   expect(screen.queryByRole('button', { name: /Salvar|Editar|planilha/ })).not.toBeInTheDocument();
+});
+
+it('writes the goal of one branch, and says who a spreadsheet is of', async () => {
+  const sent: unknown[] = [];
+  open({
+    by: 'branch',
+    byLabel: 'Filial',
+    values: [{ part: 'Norte', unit: 'month', startsOn: `${year}-01-01`, value: 40 }],
+  });
+  server.use(
+    http.get('*/api/v1/datasets/d1/field-values', () =>
+      HttpResponse.json({ data: { field: 'branch', values: ['Sul', 'Norte', null] } }),
+    ),
+    http.post('*/api/v1/goals/spreadsheet', async ({ request }) => {
+      sent.push((await request.formData()).get('parts'));
+      return HttpResponse.json({
+        data: {
+          values: [{ part: 'Leste', unit: 'month', startsOn: `${year}-03-01`, value: 9 }],
+          skipped: [],
+        },
+      });
+    }),
+    http.put('*/api/v1/goals/g1/values', async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json({ data: goal });
+    }),
+  );
+  const user = userEvent.setup();
+  expect(await screen.findByText(/para cada Filial/)).toBeInTheDocument();
+  const whose = screen.getByLabelText('Meta de');
+  expect(whose).toHaveValue('Norte');
+  expect(screen.getByLabelText('janeiro')).toHaveValue(40);
+  await user.selectOptions(whose, await screen.findByRole('option', { name: 'Sul' }));
+  await user.type(screen.getByLabelText('janeiro'), '70');
+  await user.selectOptions(whose, 'Tudo junto');
+  expect(screen.getByLabelText('janeiro')).toHaveValue(null);
+  const file = screen.getByLabelText('Trazer de uma planilha', { selector: 'input' });
+  fireEvent.change(file, { target: { files: [new File(['a;b;c'], 'metas.csv')] } });
+  await waitFor(() => expect(whose).toHaveValue('Leste'));
+  await user.click(screen.getByRole('button', { name: 'Salvar 2 valores' }));
+  await waitFor(() =>
+    expect(sent).toEqual([
+      '1',
+      {
+        values: [
+          { part: 'Sul', unit: 'month', startsOn: `${year}-01-01`, value: 70 },
+          { part: 'Leste', unit: 'month', startsOn: `${year}-03-01`, value: 9 },
+        ],
+      },
+    ]),
+  );
+});
+
+it('knows the customers of a spreadsheet by their names', async () => {
+  open({ by: '@customer', customers: [{ ulid: 'kilo', name: 'Kilo Ltda' }], values: [] });
+  server.use(
+    http.post('*/api/v1/goals/spreadsheet', () =>
+      HttpResponse.json({
+        data: {
+          values: [
+            { part: 'kilo ltda', unit: 'month', startsOn: `${year}-01-01`, value: 5 },
+            { part: 'Ninguém', unit: 'month', startsOn: `${year}-01-01`, value: 6 },
+          ],
+          skipped: [],
+        },
+      }),
+    ),
+  );
+  const file = await screen.findByLabelText('Trazer de uma planilha', { selector: 'input' });
+  fireEvent.change(file, { target: { files: [new File(['a;b;c'], 'metas.csv')] } });
+  await waitFor(() => expect(screen.getByLabelText('Meta de')).toHaveValue('kilo'));
+  expect(screen.getByLabelText('janeiro')).toHaveValue(5);
+  expect(screen.getByText(/Ninguém · .*: ninguém tem este nome aqui/)).toBeInTheDocument();
 });

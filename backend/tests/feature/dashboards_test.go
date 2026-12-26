@@ -209,6 +209,9 @@ func TestADashboardIsAsHiddenAsItsCollection(t *testing.T) {
 	allow(map[string]any{})
 	contains(t, editor.Get(widgets+"/"+widget).AssertOK().Body, `"dataset":null`)
 	contains(t, editor.Get(widgets).AssertOK().Body, `"dataset":null`)
+
+	// What it is drawn as is not of the model.
+	contains(t, editor.Get(widgets).AssertOK().Body, `"chart":"bar"`)
 }
 
 // A card on a page that somebody may see is refused, and not missing, when they may not

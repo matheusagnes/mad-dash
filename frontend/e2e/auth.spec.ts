@@ -24,7 +24,7 @@ test('a visitor can register through the UI', async ({ page }) => {
   // A brand-new organization has nothing in it, so the studio opens on the
   // setup checklist instead of an empty dashboard list. It happens ONCE per
   // member per workspace (server-side `started_at`) — see FirstRunGate.
-  await expect(page).toHaveURL(/\/primeiros-passos$/);
+  await expect(page).toHaveURL(/\/getting-started$/);
   await expect(page.getByRole('heading', { name: 'Connect your data', exact: true })).toBeVisible();
 
   // Reuse the registration to verify the first-run return path.
@@ -38,7 +38,7 @@ test('a visitor can register through the UI', async ({ page }) => {
   // …and the checklist stays reachable on purpose, from the help menu.
   await page.getByRole('button', { name: 'Help' }).click();
   await page.getByRole('menuitem', { name: 'Getting started' }).click();
-  await expect(page).toHaveURL(/\/primeiros-passos$/);
+  await expect(page).toHaveURL(/\/getting-started$/);
 });
 
 test('registration works via the API and the new session boots the studio', async ({
@@ -70,7 +70,7 @@ test('registration works via the API and the new session boots the studio', asyn
   // Fresh org, so the first-run gate takes over the landing route — the
   // point of this spec is that the token boots the studio at all.
   await page.goto('/dashboards');
-  await expect(page).toHaveURL(/\/(dashboards|primeiros-passos)$/);
+  await expect(page).toHaveURL(/\/(dashboards|getting-started)$/);
 });
 
 test('the demo user can log in and sees the seeded dashboard', async ({ page }) => {

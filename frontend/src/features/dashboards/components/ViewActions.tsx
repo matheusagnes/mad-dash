@@ -2,9 +2,11 @@
 // use one keyboard-accessible menu at every viewport width.
 import {
   Code2,
+  Copy,
   Download,
   FileText,
   History,
+  LayoutTemplate,
   Loader2,
   Mail,
   Maximize2,
@@ -35,6 +37,9 @@ interface Props {
   canDistribute?: boolean;
   canDownload?: boolean;
   hasVersions?: boolean;
+  /** Whether it is a template of the customers. Left out when there are no customers. */
+  template?: boolean;
+  onMakeTemplate?: () => void;
   onShare: () => void;
   onSubscribe: () => void;
   onEmbed: () => void;
@@ -43,6 +48,7 @@ interface Props {
   onPresent: () => void;
   /** Asks the assistant for a presentation. Absent where there is no assistant. */
   onTell?: () => void;
+  onDuplicate?: () => void;
   onRefresh: () => void;
   refreshing: boolean;
   pdfProgress: PdfProgress | null;
@@ -56,6 +62,8 @@ export function ViewActions({
   canDistribute = true,
   canDownload = true,
   hasVersions = true,
+  template,
+  onMakeTemplate,
   onShare,
   onSubscribe,
   onEmbed,
@@ -63,6 +71,7 @@ export function ViewActions({
   onExportPdf,
   onPresent,
   onTell,
+  onDuplicate,
   onRefresh,
   refreshing,
   pdfProgress,
@@ -70,6 +79,11 @@ export function ViewActions({
 }: Props) {
   const { t } = useTranslation('dash');
   const isPhone = useMediaQuery(PHONE);
+  const hasMenu =
+    (canEdit && (isPhone || canDistribute)) ||
+    canDownload ||
+    hasVersions ||
+    Boolean(onTell ?? onDuplicate);
   return (
     <>
       <Button
@@ -102,7 +116,7 @@ export function ViewActions({
             variant="outline"
             size="icon"
             aria-label={t('view.moreActions')}
-            className={canDownload || hasVersions ? undefined : 'hidden'}
+            className={hasMenu ? undefined : 'hidden'}
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden />
           </Button>
@@ -155,6 +169,12 @@ export function ViewActions({
               {t('studies:presenting.button')}
             </DropdownMenuItem>
           )}
+          {onDuplicate && (
+            <DropdownMenuItem onSelect={onDuplicate}>
+              <Copy className="h-4 w-4" />
+              {t('duplicate.action')}
+            </DropdownMenuItem>
+          )}
           {hasVersions && (
             <DropdownMenuItem asChild>
               <Link to={`/dashboards/${dashboardUlid}/versions`}>
@@ -163,6 +183,21 @@ export function ViewActions({
               </Link>
             </DropdownMenuItem>
           )}
+          {canEdit &&
+            template !== undefined &&
+            (template ? (
+              <DropdownMenuItem asChild>
+                <Link to={`/customers/templates/${dashboardUlid}`}>
+                  <LayoutTemplate className="h-4 w-4" />
+                  {t('templates:copiesOf')}
+                </Link>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={onMakeTemplate}>
+                <LayoutTemplate className="h-4 w-4" />
+                {t('templates:makeOne')}
+              </DropdownMenuItem>
+            ))}
         </DropdownMenuContent>
       </DropdownMenu>
       {canEdit && !isPhone && (

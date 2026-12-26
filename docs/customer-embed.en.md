@@ -31,7 +31,7 @@ The expected result for `customer-a` is **200**; for `customer-b`, **100**. The 
 
 ## 2. Compare real sessions
 
-Open **Settings → Integrations → Integrate into your product**. Select the published dashboard and its `customer` parameter.
+Open **Settings → Embed in your product**. Select the published dashboard and its `customer` parameter.
 
 Enter `customer-a` for Customer A and `customer-b` for Customer B, then compare. Verify both totals and the absence of the other customer’s rows. The preview uses two independent tokens with locked customer values. An adjustable visual filter is not equivalent.
 
@@ -43,7 +43,7 @@ Expand the complete backend and React example and download the starter. Extract 
 
 Allow the local site `http://127.0.0.1:4000` in the dashboard's **Share → Embed**, or in `MD_EMBED_ALLOWED_ORIGINS` for all of them. The previews of the Studio need nothing. See [allowing your site](embedding.md#3-allow-your-site).
 
-Copy `.env.example` to `.env` in the extracted directory. In Studio, open **Settings → Integrations → API keys** and create a key with the **Editor** role: it is shown only once. Put it in `MAD_DASH_API_KEY`. Keep it on the server: never put it in `config.json`, the browser or a `VITE_` variable.
+Copy `.env.example` to `.env` in the extracted directory. In Studio, open **Settings → API keys** and create a key with the **Editor** role: it is shown only once. Put it in `MAD_DASH_API_KEY`. Keep it on the server: never put it in `config.json`, the browser or a `VITE_` variable.
 
 If the API address differs from the Studio’s `baseUrl`, also set `MAD_DASH_API_URL` on the backend. If the dashboard uses restricted content, put the key in a [group](access-groups.md) that has access to it. Only administrators create keys, and a revoked key stops at once. See [API keys](api-keys.md).
 

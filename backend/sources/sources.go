@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"app/engine/network"
 	"app/engine/transport"
 	"app/models"
+	"app/tenant"
 )
 
 // Settings are the rules of an installation.
@@ -33,6 +35,7 @@ type Settings struct {
 	Copies                     string        // where it keeps the copies of the rows of a source
 	CopyRows                   int           // the most of one
 	Lake                       string        // where the copies of whole tables are
+	LakeSocket                 string        // of the engine that reads them, or empty without one
 	Export                     time.Duration // how long the query of a file may take
 	BlockPrivate               bool
 	BigQueryMaxBytes           int64
@@ -109,6 +112,9 @@ func (d *Databases) Check(ctx context.Context, source *models.DataSource) error 
 }
 
 func (d *Databases) allow(ctx context.Context, source transport.Source) error {
+	if source.Engine == transport.Lake {
+		return nil // it goes to a socket that nobody chose
+	}
 	if source.Engine == transport.SQLite {
 		if err := d.allowFile(source.Database); err != nil {
 			return err
@@ -157,8 +163,15 @@ func (d *Databases) connection(ctx context.Context, source *models.DataSource) (
 	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return to, err
 	}
-	if source.Engine == transport.BigQuery {
+	switch source.Engine {
+	case transport.BigQuery:
 		to.MaxBytes = cmp.Or(max(0, whole(source.Option("max_bytes_billed"))), d.settings.BigQueryMaxBytes)
+	case transport.Lake:
+		if d.settings.LakeSocket == "" {
+			return to, invalid("This installation has no lake.")
+		}
+		// Nothing of it comes from what is stored: each organization has only its own.
+		return transport.Source{Engine: transport.Lake, Host: d.settings.LakeSocket, Database: tenant.Organization(ctx).ULID, ReadOnly: true}, nil
 	}
 
 	var err error
@@ -195,8 +208,15 @@ func address(source *models.DataSource) transport.Source {
 			// A link before a ".." leads somewhere else, so what is checked is what is opened.
 			to.Database = filepath.Clean(to.Database)
 		}
-	case transport.Postgres, transport.MySQL: // see HasSSLModes
+	case transport.Oracle:
+		to.SID = option(source, "name_type") == "sid"
+	case transport.Firebird:
+		to.Charset = option(source, "charset")
+	}
+	if HasSSLModes(source) {
 		to.TLS = transport.TLS{Mode: option(source, "ssl_mode"), Authority: option(source, "ssl_ca"), Certificate: option(source, "ssl_cert")}
+	}
+	switch source.Engine {
 	case transport.SQLServer:
 		to.PlainText = !flag(source.Option("encrypt"), true)
 		to.AnyCertificate = flag(source.Option("trust_server_certificate"), false)
@@ -217,7 +237,7 @@ func address(source *models.DataSource) transport.Source {
 // HasSSLModes tells whether a source takes ssl_mode, ssl_ca and ssl_cert in its options, and
 // the private key of the last one as its credentials.
 func HasSSLModes(source *models.DataSource) bool {
-	return source.Engine == transport.Postgres || source.Engine == transport.MySQL
+	return slices.Contains([]string{transport.Postgres, transport.MySQL, transport.Oracle}, source.Engine)
 }
 
 // Open reads a stored secret. Nil and empty are no secret.

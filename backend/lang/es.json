@@ -3,9 +3,9 @@
         "one": ":count cambio encontrado.",
         "other": ":count cambios encontrados."
     },
-    ":count widgets": {
-        "one": ":count widget",
-        "other": ":count widgets"
+    ":count analyses": {
+        "one": ":count análisis",
+        "other": ":count análisis"
     },
     ":file (:size) is over the limit of :limit and was not attached. It is in the dashboard: :url": ":file (:size) supera el límite de :limit y no se adjuntó. Está en el panel: :url",
     ":name :value, from no data": ":name :value, antes sin datos",
@@ -41,7 +41,7 @@
     "No rows.": "Ninguna fila.",
     "Open :name": "Abrir :name",
     "Open the dashboard": "Abrir el panel",
-    "Open the widget": "Abrir el widget",
+    "Open the analysis": "Abrir el análisis",
     "Scheduled digest of :link.": "Resumen programado de :link.",
     "See my sessions": "Ver mis sesiones",
     "Showing :shown of :total rows.": "Mostrando :shown de :total filas.",
@@ -54,8 +54,8 @@
     "The first :shown rows. There are more in the dashboard.": "Las primeras :shown filas. Hay más en el panel.",
     "The link works once, for :minutes minutes. If you did not ask for it, ignore this email: your password stays the same.": "El enlace funciona una vez, durante :minutes minutos. Si no lo pediste, ignora este correo: tu contraseña sigue siendo la misma.",
     "The published version, on :date.": "La versión publicada, el :date.",
-    "This dashboard has no widgets.": "Este panel no tiene widgets.",
-    "This widget could not be shown.": "No se pudo mostrar este widget.",
+    "This dashboard has no analyses.": "Este panel no tiene análisis.",
+    "This analysis could not be shown.": "No se pudo mostrar este análisis.",
     "Two-step sign-in is on": "La verificación en dos pasos está activada",
     "Two-step sign-in was turned off": "La verificación en dos pasos se desactivó",
     "Unknown device": "Dispositivo desconocido",
@@ -81,8 +81,12 @@
     "This connection of :organization ends in a few days, and only a person can renew it. Connect it again before that, and nothing stops.": "Esta conexión de :organization termina en pocos días, y solo una persona puede renovarla. Conéctala de nuevo antes y nada se detiene.",
     "Open the connections": "Abrir las conexiones",
     "You receive this because you made this connection, or because you are an administrator.": "Recibes esto porque hiciste esta conexión o porque eres administrador.",
+    "Closed to visitors: :name": "Cerrado para visitantes: :name",
+    ":name has something of a customer that was not in it when it was opened to visitors, so nobody outside sees it now.": ":name tiene algo de un cliente que no estaba cuando se abrió a los visitantes. Por eso, nadie de fuera lo ve ahora.",
+    "If they may see it, open the sharing of the dashboard and confirm it, or make a new token there. If not, take that part out and publish.": "Si pueden verlo, abra la opción de compartir del panel y confírmelo, o genere un token nuevo allí. Si no, quite esa parte y publique.",
+    "You receive this because you shared it, or because you own the organization. It is sent once.": "Recibe este aviso porque compartió el panel o porque es propietario de la organización. Se manda una sola vez.",
     "Not sent any more: :name": "Ya no se envía: :name",
-    "Nothing more is sent for :name: whoever saved it does not have the access that it needs any more, or the dashboard lost a filter that it uses.": "No se envía nada más de :name: quien lo guardó ya no tiene el acceso necesario, o el panel perdió un filtro que el envío usa.",
+    "Nothing more is sent for :name: whoever saved it does not have the access that it needs any more, it has something of another customer now, or the dashboard lost a filter that it uses.": "No se envía nada más de :name: quien lo guardó ya no tiene el acceso necesario, ahora hay algo de otro cliente allí, o el panel perdió un filtro que el envío usa.",
     "It goes on by itself when that is solved. Somebody with access can also open it and save it again.": "El envío vuelve solo cuando eso se resuelva. Quien tenga acceso también puede abrirlo y guardarlo de nuevo.",
     "You receive this because you saved it, or because you own the organization. It is sent once.": "Recibe este aviso porque guardó el envío o porque es propietario de la organización. Se manda una sola vez.",
     "Filters: :filters": "Filtros: :filters",

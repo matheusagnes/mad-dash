@@ -1,10 +1,18 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router';
+import { StartPage } from '@/app/pages/start';
 import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
 import { StudioLayout } from '@/app/layouts/StudioLayout';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { OrganizationGate } from '@/features/second-factor/OrganizationGate';
 import { RequireEditor } from '@/features/organizations/RequireEditor';
+
+/** An address of before that is still in an email. The secret is after the #. */
+function Moved({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  const { token } = useParams();
+  return <Navigate to={{ pathname: token ? `${to}/${token}` : to, search, hash }} replace />;
+}
 
 /**
  * Full route map (per plan) — every screen is lazy. M0 ships placeholder
@@ -16,6 +24,8 @@ import { RequireEditor } from '@/features/organizations/RequireEditor';
  * behind `lazy` that state is reached on every entry. Without one React Router
  * renders nothing and warns "No `HydrateFallback` element provided" on each
  * navigation.
+ *
+ * The words of an address are in English, whatever the language of the reader.
  */
 export const router = createBrowserRouter([
   {
@@ -44,13 +54,13 @@ export const router = createBrowserRouter([
         }),
       },
       {
-        path: '/esqueci-senha',
+        path: '/forgot-password',
         lazy: async () => ({
           Component: (await import('@/features/auth/ForgotPasswordPage')).ForgotPasswordPage,
         }),
       },
       {
-        path: '/redefinir-senha',
+        path: '/reset-password',
         lazy: async () => ({
           Component: (await import('@/features/auth/ResetPasswordPage')).ResetPasswordPage,
         }),
@@ -60,12 +70,15 @@ export const router = createBrowserRouter([
         // invitee usually has no account yet, so it cannot sit behind
         // RequireAuth. It reads the session itself to offer the one-click
         // path when the signed-in address matches.
-        path: '/convite/:token',
+        path: '/invitations/:token',
         lazy: async () => ({
           Component: (await import('@/features/organization/pages/AcceptInvitationPage'))
             .AcceptInvitationPage,
         }),
       },
+      { path: '/esqueci-senha', element: <Moved to="/forgot-password" /> },
+      { path: '/redefinir-senha', element: <Moved to="/reset-password" /> },
+      { path: '/convite/:token', element: <Moved to="/invitations" /> },
       {
         // OIDC hand-off. Also public: the browser arrives here holding the
         // token in the URL fragment, before any session exists.
@@ -88,7 +101,7 @@ export const router = createBrowserRouter([
         ),
         children: [
           {
-            path: '/conectar',
+            path: '/connect',
             lazy: async () => ({
               Component: (await import('@/features/mcp/ConnectProgramPage')).ConnectProgramPage,
             }),
@@ -102,7 +115,7 @@ export const router = createBrowserRouter([
           </OrganizationGate>
         ),
         children: [
-          { path: '/', element: <Navigate to="/home" replace /> },
+          { path: '/', element: <StartPage /> },
           {
             path: '/operations',
             lazy: async () => ({
@@ -116,10 +129,37 @@ export const router = createBrowserRouter([
                 .OperationalDiagnosticsPage,
             }),
           },
+          {
+            path: '/operations/content',
+            lazy: async () => ({
+              Component: (await import('@/features/operations/center/ContentHealthPage'))
+                .ContentHealthPage,
+            }),
+          },
+          {
+            path: '/operations/work',
+            lazy: async () => ({
+              Component: (await import('@/features/operations/center/BackgroundWorkPage'))
+                .BackgroundWorkPage,
+            }),
+          },
+          {
+            path: '/search',
+            lazy: async () => ({
+              Component: (await import('@/features/search/SearchPage')).SearchPage,
+            }),
+          },
 
           {
             path: '/home',
             lazy: async () => ({ Component: (await import('@/app/pages/home')).HomePage }),
+          },
+          {
+            path: '/collections/:ulid?',
+            lazy: async () => ({
+              Component: (await import('@/features/collections/pages/CollectionsPage'))
+                .CollectionsPage,
+            }),
           },
           {
             path: '/dashboards',
@@ -149,6 +189,18 @@ export const router = createBrowserRouter([
             path: '/customers',
             lazy: async () => ({
               Component: (await import('@/features/customers/CustomersPage')).CustomersPage,
+            }),
+          },
+          {
+            path: '/customers/templates',
+            lazy: async () => ({
+              Component: (await import('@/features/templates/TemplatesPage')).TemplatesPage,
+            }),
+          },
+          {
+            path: '/customers/templates/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/templates/TemplatePage')).TemplatePage,
             }),
           },
           {
@@ -213,13 +265,13 @@ export const router = createBrowserRouter([
             }),
           },
           {
-            path: '/metas',
+            path: '/goals',
             lazy: async () => ({
               Component: (await import('@/features/goals/GoalsPage')).GoalsPage,
             }),
           },
           {
-            path: '/metas/:ulid',
+            path: '/goals/:ulid',
             lazy: async () => ({
               Component: (await import('@/features/goals/GoalPage')).GoalPage,
             }),
@@ -259,7 +311,7 @@ export const router = createBrowserRouter([
           {
             // Timelines & events — the commentary layer on time charts. A
             // Portuguese path like every other user-facing destination.
-            path: '/linhas-do-tempo',
+            path: '/timelines',
             lazy: async () => ({
               Component: (await import('@/features/timelines/pages/TimelinesPage')).TimelinesPage,
             }),
@@ -267,7 +319,7 @@ export const router = createBrowserRouter([
           {
             // Trash. A Portuguese path because it is a destination users type
             // and bookmark, like the rest of the studio's user-facing routes.
-            path: '/lixeira',
+            path: '/trash',
             lazy: async () => ({
               Component: (await import('@/features/trash/pages/TrashPage')).TrashPage,
             }),
@@ -276,7 +328,7 @@ export const router = createBrowserRouter([
             // Lineage map. Lazy like every other screen, and its SVG canvas
             // is split again inside the page — the studio's main chunk never
             // carries any of it.
-            path: '/linhagem',
+            path: '/lineage',
             lazy: async () => ({
               Component: (await import('@/features/lineage/pages/LineagePage')).LineagePage,
             }),
@@ -323,17 +375,40 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/lake',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/LakePage')).LakePage,
+                }),
+              },
+              {
+                path: '/lake/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/NewLakePage')).NewLakePage,
+                }),
+              },
+              {
+                path: '/lake/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/LakeTablePage')).LakeTablePage,
+                }),
+              },
+              {
+                path: '/lake/:ulid/edit',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/EditLakeTablePage'))
+                    .EditLakeTablePage,
+                }),
+              },
+              {
                 path: '/widgets/new',
                 lazy: async () => ({
                   Component: (await import('@/app/pages/widgets')).WidgetNewPage,
                 }),
               },
               {
-                // First-run setup. A Portuguese path like the rest of the
-                // user-facing destinations, and reachable for good from the help
-                // menu — the flow is a checklist you can come back to, not a
-                // one-shot wizard.
-                path: '/primeiros-passos',
+                // First-run setup, reachable for good from the help menu: the
+                // flow is a checklist you can come back to, not a one-shot wizard.
+                path: '/getting-started',
                 lazy: async () => ({
                   Component: (await import('@/features/onboarding/pages/SetupPage')).SetupPage,
                 }),

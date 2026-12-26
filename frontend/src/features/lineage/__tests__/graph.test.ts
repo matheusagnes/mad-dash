@@ -5,9 +5,16 @@
  * components only have to render.
  */
 import { describe, expect, it } from 'vitest';
-import { edgePath, groupForImpact, layout, matches, NODE_WIDTH, reachable } from '../lib/graph';
-import type { LineageNode } from '../types';
-import { DASH_ULID, DATASET_ULID, edge, makeGraph, node, SOURCE_ULID, WIDGET_ULID } from './fixtures';
+import { groupForImpact, matches, reachable } from '../lib/graph';
+import {
+  DASH_ULID,
+  DATASET_ULID,
+  edge,
+  makeGraph,
+  node,
+  SOURCE_ULID,
+  WIDGET_ULID,
+} from './fixtures';
 
 describe('reachable', () => {
   const graph = makeGraph();
@@ -75,69 +82,6 @@ describe('groupForImpact', () => {
     );
 
     expect(groups.map((group) => group.type)).toEqual(['datasource', 'table']);
-  });
-});
-
-describe('layout', () => {
-  it('puts each layer in its own column, left to right', () => {
-    const nodes: LineageNode[] = [
-      node({ id: 'a', type: 'datasource', layer: 'source' }),
-      node({ id: 'b', type: 'dataset', layer: 'model' }),
-      node({ id: 'c', type: 'widget', layer: 'visual' }),
-      node({ id: 'd', type: 'subscription', layer: 'distribution' }),
-    ];
-
-    const placement = layout(nodes);
-
-    expect(placement.columns.map((column) => column.layer)).toEqual([
-      'source',
-      'model',
-      'visual',
-      'distribution',
-    ]);
-    const xs = placement.columns.map((column) => column.x);
-    expect([...xs].sort((first, second) => first - second)).toEqual(xs);
-  });
-
-  it('skips empty layers instead of leaving a gap', () => {
-    const placement = layout([
-      node({ id: 'a', type: 'datasource', layer: 'source' }),
-      node({ id: 'c', type: 'widget', layer: 'visual' }),
-    ]);
-
-    expect(placement.columns).toHaveLength(2);
-    expect(placement.columns[0].x).toBeLessThan(placement.columns[1].x);
-  });
-
-  it('stacks nodes of one layer without overlapping', () => {
-    const placement = layout([
-      node({ id: 'a', type: 'dataset', layer: 'model' }),
-      node({ id: 'b', type: 'dataset', layer: 'model' }),
-    ]);
-
-    const [first, second] = placement.columns[0].nodes;
-    expect(second.y).toBeGreaterThan(first.y);
-    expect(placement.height).toBeGreaterThan(second.y);
-  });
-
-  it('has a usable size even when it is empty', () => {
-    const placement = layout([]);
-
-    expect(placement.width).toBeGreaterThan(0);
-    expect(placement.height).toBeGreaterThan(0);
-    expect(placement.columns).toEqual([]);
-  });
-});
-
-describe('edgePath', () => {
-  it('leaves the right edge of the source and lands on the left edge of the target', () => {
-    const from = { node: node({ id: 'a', type: 'dataset' }), x: 0, y: 0 };
-    const to = { node: node({ id: 'b', type: 'widget' }), x: 300, y: 60 };
-
-    const path = edgePath(from, to);
-
-    expect(path.startsWith(`M ${NODE_WIDTH} `)).toBe(true);
-    expect(path).toContain('300');
   });
 });
 

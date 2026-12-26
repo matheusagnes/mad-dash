@@ -9,6 +9,7 @@ import { Topbar } from '@/app/layouts/Topbar';
 import { RouteFocus } from '@/app/layouts/RouteFocus';
 import { isOpenToCustomers, useOpenCustomer } from '@/features/customers/open-customer';
 import { AssistantDock } from '@/features/assistant/components/AssistantDock';
+import { MoveDialog } from '@/features/collections/components/MoveDialog';
 import { FirstRunGate } from '@/features/onboarding/components/FirstRunGate';
 import { ShortcutLayer } from '@/features/shortcuts/components/ShortcutLayer';
 import { useCurrentRole } from '@/features/organizations/queries';
@@ -50,8 +51,9 @@ export function StudioLayout() {
       {/* Keyboard layer + `?` cheat sheet: mounted once, for every studio
           screen. Renders no chrome of its own. */}
       <ShortcutLayer />
-      {/* Sends a brand-new member to /primeiros-passos exactly once. */}
+      {/* Sends a brand-new member to /getting-started exactly once. */}
       {canEdit && <FirstRunGate />}
+      {canEdit && <MoveDialog />}
       {/* Two shapes of the same navigation: a rail from `lg` up, an overlay
           drawer below it (only one is ever visible). */}
       {!presenting && (

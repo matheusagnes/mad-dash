@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/queue"
 
 	"app/api"
 	"app/boards"
@@ -20,6 +21,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
+	"app/semantic"
 	"app/tenant"
 	"app/usage"
 )
@@ -34,11 +36,15 @@ type Visit struct {
 	ThemeID   *int64 // the one of the token, before the one of the dashboard
 
 	TokenID int64 // of an embed
+	// CustomerID is who the credential is for, or nil.
+	CustomerID *int64
 
 	versionID *int64 // nil follows what is published
 	card      string // the only one that it opens, or empty for the whole dashboard
 	allowed   []string
 	locked    map[string]any
+	agreed    []int64 // the customers that it had something of
+	told      bool    // somebody knows already that it is closed
 }
 
 // Credential is what the visitor came with, as a name to count by. A link is one for all
@@ -49,8 +55,17 @@ type key struct{}
 
 // Enter returns the context of the visit, which has the organization of the dashboard and
 // no role in it.
-func Enter(ctx context.Context, organization *models.Organization, visit *Visit) context.Context {
-	return context.WithValue(tenant.WithOrganization(ctx, organization), key{}, visit)
+func Enter(ctx context.Context, organization *models.Organization, visit *Visit) (context.Context, error) {
+	ctx = tenant.WithOrganization(ctx, organization)
+	customer, err := customers.Of(ctx, visit.Dashboard.CollectionID)
+	if err != nil {
+		return nil, err
+	}
+	if visit.CustomerID != nil {
+		ctx = tenant.WithDatabaseOf(ctx, *visit.CustomerID)
+	}
+
+	return context.WithValue(rowaccess.GoingTo(ctx, customer), key{}, visit), nil
 }
 
 // Of panics out of the routes for visitors.
@@ -67,9 +82,25 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		return nil, err
 	}
 
+	if stands, err := customers.Stands(ctx, v.CustomerID, v.Dashboard.CollectionID); err != nil {
+		return nil, err
+	} else if !stands {
+		return nil, InvalidToken()
+	}
 	if closed, err := closed(ctx, document); err != nil {
 		return nil, err
 	} else if closed {
+		return nil, InvalidToken()
+	}
+	if waits, err := joined(ctx, document, v.agreed); err != nil {
+		return nil, err
+	} else if waits {
+		if v.LinkID != 0 && !v.told {
+			if _, err := queue.Dispatch(ctx, TellClosed{LinkID: v.LinkID}); err != nil {
+				return nil, err
+			}
+		}
+
 		return nil, InvalidToken()
 	}
 	if err := mayLeave(ctx, document); err != nil {
@@ -91,6 +122,15 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	}
 
 	return document, nil
+}
+
+// Customer is whose logo and color the visitor sees.
+func (v *Visit) Customer(ctx context.Context) (*models.Customer, error) {
+	if v.CustomerID != nil {
+		return customers.ByID(ctx, v.CustomerID)
+	}
+
+	return customers.Of(ctx, v.Dashboard.CollectionID)
 }
 
 // unheld are the names of the locks that hold nothing in a version.
@@ -163,11 +203,14 @@ func MayLeave(ctx context.Context, board *models.Dashboard, card string) error {
 		return nil
 	}
 	document, err := open(ctx, board, board.PublishedVersionID, card)
-	if err != nil {
-		return err
+	if err == nil {
+		err = mayLeave(ctx, document)
+	}
+	if err == nil {
+		err = document.MayGoOut(ctx)
 	}
 
-	return mayLeave(ctx, document)
+	return err
 }
 
 // closed tells whether it is of an archived customer, or has something of two of them.
@@ -249,6 +292,18 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 			if !seen {
 				return api.NotFound()
 			}
+			if card.Source != nil {
+				if err := mustReadAll(ctx, card.Source, card.Dataset); err != nil {
+					return err
+				}
+				if card.Source.Engine == models.LakeEngine { // the question may join what its model does not have
+					if conceals, err := card.Conceals(ctx); err != nil {
+						return err
+					} else if conceals {
+						return rowaccess.Refused("row_scope_hidden_parts")
+					}
+				}
+			}
 		}
 		if err != nil {
 			return err
@@ -263,10 +318,30 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 			return err
 		} else if dataset.ID != 0 && !may.SeeContent(boards.PlaceOf(dataset)) {
 			return api.NotFound()
+		} else if dataset.ID != 0 {
+			source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", dataset.DataSourceID).First(ctx)
+			if err == nil {
+				err = mustReadAll(ctx, &source, dataset)
+			}
+			if err != nil {
+				return err
+			}
 		}
 	}
 
-	return nil
+	return document.MayGoOut(ctx)
+}
+
+// mustReadAll is about the lake, which may have tables that the member does not know of.
+func mustReadAll(ctx context.Context, source *models.DataSource, dataset *models.Dataset) error {
+	if source.Engine != models.LakeEngine {
+		return nil
+	}
+	if dataset == nil {
+		return rowaccess.MustReadAll(ctx, source)
+	}
+
+	return semantic.MustKnowAll(ctx, source, dataset)
 }
 
 // find reads the dashboard of a credential, and its organization.

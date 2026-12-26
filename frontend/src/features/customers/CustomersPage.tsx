@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Plus, Search } from 'lucide-react';
+import { BriefcaseBusiness, LayoutTemplate, Plus, Search } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -53,6 +53,13 @@ export function CustomersPage() {
             {t(isAdmin ? 'subtitle' : 'subtitleTeam')}
           </p>
         </div>
+        {all.length > 0 && role !== 'viewer' && (
+          <Button asChild variant="outline">
+            <Link to="/customers/templates">
+              <LayoutTemplate aria-hidden className="h-4 w-4" /> {t('templates:title')}
+            </Link>
+          </Button>
+        )}
         {all.length > 0 && create}
       </header>
 

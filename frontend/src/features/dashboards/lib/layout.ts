@@ -64,6 +64,7 @@ export function normalizeDoc(layout: LayoutSource | null | undefined): LayoutDoc
     tabs: Array.isArray(layout.tabs) ? layout.tabs : [],
     items: Array.isArray(layout.items) ? layout.items : [],
     ...(layout.manualFilters === true ? { manualFilters: true } : {}),
+    ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
   };
 }
 
@@ -131,7 +132,7 @@ export function mergeTabItems(
 }
 
 /** Bottom of the stack for the items of one tab (next free row). */
-function nextY(items: AnyLayoutItem[]): number {
+export function nextY(items: AnyLayoutItem[]): number {
   return items.reduce((m, c) => Math.max(m, c.y + c.h), 0);
 }
 

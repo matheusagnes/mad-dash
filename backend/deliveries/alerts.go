@@ -101,6 +101,7 @@ func (j CheckAlert) Handle(ctx context.Context) error {
 	if err := t.finish(ctx, values); err != nil {
 		return err
 	}
+	t.note(ctx, models.AlertsTask, models.WidgetKind, alert.WidgetID)
 
 	return t.warn(ctx, alert.RunAsUserID, func() (name, path string, err error) {
 		w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
@@ -185,7 +186,7 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 		}, settings.Notify, readerOf(ctx))
-	customer, err := customers.Of(ctx, card.Widget.CollectionID)
+	customer, err := owner.look(ctx, card.Widget.CollectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -215,6 +216,9 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	if !owner.may.EditContent(place(&w)) {
 		return nil, nil, nil, errDenied
 	}
+	if err := owner.attend(ctx, alert.CustomerID, w.CollectionID); err != nil {
+		return nil, nil, nil, err
+	}
 	card, err := boards.Live(ctx, &w)
 	if err != nil {
 		return nil, nil, nil, err
@@ -231,7 +235,17 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	} else if closed {
 		return nil, nil, nil, errDenied
 	}
-	seen, err := owner.sees(ctx, card)
+	if err := stillOf(ctx, w.CollectionID, parts, alert.Customers.V); err != nil {
+		return nil, nil, nil, err
+	}
+	customer, err := customers.Of(ctx, w.CollectionID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := card.MayGoTo(ctx, customer); err != nil {
+		return nil, nil, nil, err
+	}
+	seen, err := owner.sees(ctx, nil, card)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -274,7 +288,7 @@ type Shown struct {
 }
 
 // ShowAlert is for an alert of the current member's organization.
-func ShowAlert(ctx context.Context, enforced bool, alert *models.WidgetAlert) Shown {
+func ShowAlert(ctx context.Context, closed bool, alert *models.WidgetAlert) Shown {
 	key := func() string {
 		owner, _, _, err := allowAlert(ctx, alert)
 		if err != nil {
@@ -284,7 +298,7 @@ func ShowAlert(ctx context.Context, enforced bool, alert *models.WidgetAlert) Sh
 		return owner.key
 	}
 
-	return show(ctx, enforced, alert.RunAsUserID, alert.LastEvaluation, alert.LastValueScopeHash, key)
+	return show(ctx, closed, alert.RunAsUserID, alert.LastEvaluation, alert.LastValueScopeHash, key)
 }
 
 func hidden(ctx context.Context, err error) string {
@@ -295,12 +309,12 @@ func hidden(ctx context.Context, err error) string {
 	return ""
 }
 
-func show(ctx context.Context, enforced bool, owner *int64, state *db.JSON[models.DeliveryState], reading *string, key func() string) Shown {
+func show(ctx context.Context, closed bool, owner *int64, state *db.JSON[models.DeliveryState], reading *string, key func() string) Shown {
 	shown := Shown{Reading: true}
 	if state != nil {
 		shown.State = &state.V.DeliveryOutcome
 	}
-	if !enforced {
+	if !closed {
 		return shown
 	}
 	if owner == nil || *owner != tenant.UserID(ctx) || state == nil && reading == nil {

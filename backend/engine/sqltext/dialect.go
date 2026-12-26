@@ -18,6 +18,8 @@ type Dialect struct {
 	dollars       dollars
 	// variables: $name(...) is a single word, whatever the parentheses hold.
 	variables bool
+	// delimited: q'[...]' is a string that ends where its own delimiter does. It is refused.
+	delimited bool
 	// typographic: the server may read ‘ and “ as quotes.
 	typographic bool
 
@@ -85,6 +87,10 @@ var (
 		quotes: "'\"", doubled: "'\"", backslash: "'",
 		dollars: doubleDollar, dashes: always, slashes: true,
 	}
+	oracle   = Dialect{quotes: "'\"", doubled: "'\"", delimited: true, dashes: always}
+	firebird = oracle
+	// DuckDB reads as PostgreSQL does.
+	lake = postgres
 )
 
 var dialects = map[string]Dialect{
@@ -95,6 +101,9 @@ var dialects = map[string]Dialect{
 	"clickhouse": clickHouse,
 	"bigquery":   bigQuery,
 	"snowflake":  snowflake,
+	"oracle":     oracle,
+	"firebird":   firebird,
+	"lake":       lake,
 }
 
 // Dialects are all the ways a server of the engine may read a text. An engine that is not
@@ -104,5 +113,5 @@ func Dialects(engine string) []Dialect {
 		return []Dialect{known}
 	}
 
-	return []Dialect{portable, mysql, postgres, sqlite, sqlServer, clickHouse, bigQuery, snowflake}
+	return []Dialect{portable, mysql, postgres, sqlite, sqlServer, clickHouse, bigQuery, snowflake, oracle}
 }

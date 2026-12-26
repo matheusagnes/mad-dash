@@ -151,7 +151,7 @@ func Renders(ctx context.Context, widgets []int64, since time.Time) (map[int64]i
 	err := count(db.Table("usage_events").WhereEq("kind", "widget_render").WhereEq("subject_type", models.WidgetKind).
 		Where("occurred_at", ">=", since), "subject_id")
 	if err == nil {
-		err = count(db.Table("query_runs").Where("created_at", ">=", since), "widget_id")
+		err = count(db.Table("query_runs").Where("created_at", ">=", since).Where("source", "!=", "warm"), "widget_id")
 	}
 
 	return seen, err

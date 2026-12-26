@@ -16,6 +16,7 @@ import { toast } from '@/shared/ui/sonner';
 import { useOrganizationCachePolicy, useUpdateOrganizationCachePolicy } from '../queries';
 import type { CachePolicyPayload } from '../types';
 import { CachePolicyForm, EffectiveBadge } from './CachePolicyForm';
+import { ClearCacheButton } from './ClearCacheButton';
 
 export function CachePolicyPanel() {
   const { t } = useTranslation('cache');
@@ -32,11 +33,11 @@ export function CachePolicyPanel() {
   return (
     <section className="flex flex-col gap-4">
       <header>
-        <h2 className="flex items-center gap-1.5 text-base font-semibold text-foreground">
-          {t('organization.title')}
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-base font-semibold text-foreground">{t('organization.title')}</h2>
           {/* Why editing this level did not change that dashboard. */}
           <HelpHint concept="cacheInheritance" />
-        </h2>
+        </div>
         <p className="text-sm text-muted-foreground">{t('organization.subtitle')}</p>
       </header>
 
@@ -61,6 +62,8 @@ export function CachePolicyPanel() {
             <p className="text-xs text-muted-foreground">{t('organization.adminOnly')}</p>
           </>
         )}
+
+        {isAdmin && <ClearCacheButton of="organization" />}
 
         <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
           <li>{t('organization.notes.precedence')}</li>

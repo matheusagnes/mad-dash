@@ -35,17 +35,20 @@ interface Props {
   dashboardUlid: string;
   /** The published one, which is all that a public link opens. */
   version?: number | null;
+  perCustomer?: boolean;
 }
 
 function ShareForm({
   share,
   dashboardUlid,
   version,
+  perCustomer,
   onClose,
 }: {
   share: DashboardShare;
   dashboardUlid: string;
   version: number | null;
+  perCustomer?: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation('dash');
@@ -178,7 +181,11 @@ function ShareForm({
           </div>
         </div>
 
-        <PublicLinkSection dashboardUlid={dashboardUlid} version={version} />
+        <PublicLinkSection
+          dashboardUlid={dashboardUlid}
+          version={version}
+          perCustomer={perCustomer}
+        />
       </div>
 
       <DialogFooter>
@@ -194,7 +201,13 @@ function ShareForm({
   );
 }
 
-export function ShareModal({ open, onOpenChange, dashboardUlid, version = null }: Props) {
+export function ShareModal({
+  open,
+  onOpenChange,
+  dashboardUlid,
+  version = null,
+  perCustomer,
+}: Props) {
   const { t } = useTranslation('dash');
   const shareQuery = useDashboardShare(dashboardUlid, open);
 
@@ -225,6 +238,7 @@ export function ShareModal({ open, onOpenChange, dashboardUlid, version = null }
             share={shareQuery.data}
             dashboardUlid={dashboardUlid}
             version={version}
+            perCustomer={perCustomer}
             onClose={() => onOpenChange(false)}
           />
         )}
