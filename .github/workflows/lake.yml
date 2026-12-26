@@ -1,5 +1,6 @@
 # The engine of the copies of the data: C++, so it is built and tried on each architecture.
-# Only runs when it changes.
+# Only runs when it changes. A draft builds the engine and leaves the slow jobs for when it is ready;
+# "Run workflow" does one of them before that.
 name: Lake
 
 on:
@@ -7,6 +8,7 @@ on:
     branches: [main]
     paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, docker/**, deploy/**, backend/recovery/**, .github/workflows/lake.yml]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
   schedule:
     - cron: '50 5 * * 1'
@@ -51,7 +53,7 @@ jobs:
   # From the databases that people have to the engine, with the program that people install. It is
   # killed again and again in the middle.
   copies:
-    if: contains(fromJSON('["", "copies"]'), inputs.only || '')
+    if: ${{ !github.event.pull_request.draft && contains(fromJSON('["", "copies"]'), inputs.only || '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     services:
@@ -114,7 +116,7 @@ jobs:
   # The screens, from an empty lake to a table that people use, and what they say when something
   # goes wrong. The server and the engine are the same user, as they have to be.
   studio:
-    if: contains(fromJSON('["", "studio"]'), inputs.only || '')
+    if: ${{ !github.event.pull_request.draft && contains(fromJSON('["", "studio"]'), inputs.only || '') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -186,7 +188,7 @@ jobs:
             mad-lake:test engine.test -test.v -test.run '^TestLarge$' -test.timeout 50m
 
   fuzz:
-    if: contains(fromJSON('["", "fuzz"]'), inputs.only || '')
+    if: ${{ !github.event.pull_request.draft && contains(fromJSON('["", "fuzz"]'), inputs.only || '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

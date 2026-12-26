@@ -59,7 +59,12 @@ test('a metric has a page, a place in the library, and its table is explained', 
         path: testInfo.outputPath(`${name}${suffix}.png`),
       });
     const theme = (value: string) =>
-      page.evaluate((to) => document.documentElement.setAttribute('data-theme', to), value);
+      page.evaluate(async (to) => {
+        document.documentElement.setAttribute('data-theme', to);
+        // A color that is inherited starts to change after the one that it comes from.
+        do await new Promise(requestAnimationFrame);
+        while (document.getAnimations().some(({ playState }) => playState === 'running'));
+      }, value);
     // What is behind a dialog is not there to be read.
     const read = (await page.getByRole('dialog').count()) > 0 ? '[role="dialog"]' : 'body';
     const clean = async () =>
@@ -169,13 +174,14 @@ test('a metric has a page, a place in the library, and its table is explained', 
     await page.goto(`/models/${sales}`);
     await page.getByLabel('Achar registros na busca').selectOption({ label: 'Vendedor' });
     await expect(page.getByText('Busca salva.')).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('model.png') });
     await page.keyboard.press('Control+K');
     await page.getByRole('combobox').last().fill('ana');
     const record = page.getByRole('option', { name: /^Ana/ });
     await expect(record).toBeVisible();
     await look('search');
     await record.first().click();
-    await expect(page.getByRole('region', { name: 'Resultado' })).toContainText('Ana');
+    await expect(page.getByText('Vendedor = Ana')).toBeVisible();
   } finally {
     const [source] = await get('/datasources');
     await request.delete(`${api}/metadata/datasources/${source.ulid}?table=orders`, { headers });

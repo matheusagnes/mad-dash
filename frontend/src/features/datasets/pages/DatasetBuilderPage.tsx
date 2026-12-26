@@ -479,8 +479,8 @@ export function DatasetBuilderPage() {
               </Badge>
             )
           )}
-          {datasetQuery.data && <SearchFieldPicker dataset={datasetQuery.data} />}
         </div>
+        {datasetQuery.data && <SearchFieldPicker dataset={datasetQuery.data} />}
       </header>
 
       {clientIssues.length > 0 && (
