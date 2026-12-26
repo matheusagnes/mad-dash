@@ -175,6 +175,12 @@ docker compose -p bi-restaurada --env-file docker/.env.prod \
   -f docker/compose.prod.yml up -d --no-build app
 ```
 
+**Lake com os arquivos em um bucket.** O pacote tem os catálogos do lake, com a chave de cada arquivo, e não os
+arquivos: eles continuam [no bucket](lake.md#files-in-a-bucket). Leve também `docker/.env.lake`. Enquanto a
+instalação original existir, a cópia restaurada nunca pode iniciar o lake do modo normal: ela apagaria do bucket os
+arquivos que não conhece. Use `serve -only-read` no comando do serviço `lake`, como o ensaio faz. O certificado de
+`MD_LAKE_S3_CA` não vai no pacote, e com ele o ensaio não consegue ler o lake.
+
 **Pessoas apagadas do lake.** Um backup antigo ainda tem quem foi
 [apagado](lake.md#erasing-a-person) depois dele, e o banco restaurado não sabe disso. Guarde a lista
 fora do servidor, junto dos backups, sempre que alguém for apagado:

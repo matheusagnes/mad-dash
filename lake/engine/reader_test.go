@@ -193,6 +193,9 @@ func TestNamesAreReadAsTheyWereWritten(t *testing.T) {
 }
 
 func TestAFolderOpensAfterItMoved(t *testing.T) {
+	if ofTests != nil {
+		t.Skip("in a store the files have the name of the lake")
+	}
 	root := t.TempDir()
 	before, after := filepath.Join(root, "before"), filepath.Join(root, "another", "after")
 	for _, folder := range []string{filepath.Join(before, "files"), filepath.Dir(after)} {

@@ -160,6 +160,9 @@ def backup(project, output):
                "database_environment": db_env, "source_project": project}
     if engines:
         runtime["lake_image"] = engines[0]["Image"]
+        store = {key: value for key, value in environment(engines[0]).items() if key.startswith("MD_LAKE_S3_")}
+        if store:
+            runtime["lake_environment"], runtime["lake_network"] = store, engines[0]["HostConfig"]["NetworkMode"]
     with tempfile.TemporaryDirectory(prefix="mad-dash-backup-preflight-") as temporary:
         env_file(Path(temporary) / "environment", app_env)
     save_json(output / "runtime.json", runtime)
@@ -270,9 +273,13 @@ def drill(bundle, candidate, report):
             result["checks"]["postgres_restore"] = True
             if "lake_image" in runtime:
                 created_containers.append(name + "-lake")
-                docker("run", "-d", "--name", name + "-lake", "--network", "none", "--read-only", "--tmpfs", "/tmp",
-                       "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-                       "--mount", f"type=volume,source={name}-data,target={DATA}", runtime["lake_image"])
+                # The files in a bucket are the ones of the source installation: the copy may only read them.
+                store = runtime.get("lake_environment", {})
+                env_file(temp / "lake.env", store)
+                docker("run", "-d", "--name", name + "-lake", "--network", runtime["lake_network"] if store else "none",
+                       "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                       "--env-file", temp / "lake.env", "--mount", f"type=volume,source={name}-data,target={DATA}",
+                       runtime["lake_image"], "serve", "-only-read")
             for phase, image in [("restored", runtime["image"])] + ([("candidate", candidate)] if candidate else []):
                 def command(step, *line):
                     container = f"{name}-{phase}-{step}"

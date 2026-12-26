@@ -1,5 +1,6 @@
-// mad-lake keeps copies of data, and answers queries about them. It needs no network and no
-// secret, and has none.
+// mad-lake keeps copies of data, and answers queries about them. With the files on the disk it
+// needs no network and no secret, and has none. The variables MD_LAKE_S3_* say where a bucket is
+// for them, and then it talks to that place only.
 //
 //	mad-lake serve   for a whole installation: it starts the other two when they are needed
 //	mad-lake read    answers about the published tables of one organization, on a socket
@@ -47,6 +48,15 @@ func serve(ctx context.Context, flags *flag.FlagSet, args []string) error {
 		return err
 	}
 	s := keeper.Settings{Program: program}
+	// Here too, so that a mistake is told when it starts and not to the first person who asks.
+	if _, err := engine.ReadStore(os.Getenv); err != nil {
+		return err
+	}
+	for _, name := range engine.StoreVariables {
+		if value := os.Getenv(name); value != "" {
+			s.Environment = append(s.Environment, name+"="+value)
+		}
+	}
 	flags.StringVar(&s.Root, "root", "/data/lake", "a folder for each organization")
 	socket := flags.String("socket", "/data/lake/engine.sock", "where to answer")
 	flags.StringVar(&s.Extensions, "extensions", "/opt/duckdb", "the extensions of DuckDB")
@@ -59,6 +69,7 @@ func serve(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	flags.DurationVar(&s.Timeout, "timeout", 15*time.Second, "how long a query may take")
 	flags.DurationVar(&s.Wait, "wait", 5*time.Second, "how long a question waits when that many are being read")
 	flags.DurationVar(&s.Idle, "idle", 5*time.Minute, "how long one that nobody uses stays open")
+	flags.BoolVar(&s.OnlyRead, "only-read", false, "refuse every order, for a copy of an installation")
 	flags.Parse(args)
 	if s.Temporary != os.TempDir() {
 		// A folder of its own only has what was left by one that was killed.
@@ -90,6 +101,10 @@ func read(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	child := flags.Bool("child", false, "end when the standard input does")
 	flags.Parse(args)
 	o.Wait = *timeout // in line is part of it
+	var err error
+	if o.Store, err = engine.ReadStore(os.Getenv); err != nil {
+		return err
+	}
 	if *child {
 		var stop context.CancelFunc
 		ctx, stop = context.WithCancel(ctx)
@@ -114,6 +129,10 @@ func write(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	o := options(flags, "512MB")
 	folder := flags.String("folder", "", "the lake of the organization")
 	flags.Parse(args)
+	var err error
+	if o.Store, err = engine.ReadStore(os.Getenv); err != nil {
+		return err
+	}
 	var order engine.Order
 	if err := json.NewDecoder(os.Stdin).Decode(&order); err != nil {
 		return fmt.Errorf("the order: %w", err)

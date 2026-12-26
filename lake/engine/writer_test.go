@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	secrets "crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -23,7 +24,8 @@ import (
 	"time"
 )
 
-func lakeOf(t *testing.T) Lake { return Lake{Folder: filepath.Join(t.TempDir(), "organization")} }
+// lakeOf has a name of its own: the folders are of each test, and the store is of all of them.
+func lakeOf(t *testing.T) Lake { return Lake{Folder: filepath.Join(t.TempDir(), secrets.Text())} }
 
 // arrive leaves the rows of a query in the arrivals of a run, as whoever delivers does.
 func arrive(t *testing.T, lake Lake, run, file, query string) {
@@ -406,7 +408,7 @@ func order(t *testing.T, lake Lake, o Order, alive time.Duration) *Outcome {
 	ctx, cancel := context.WithTimeout(t.Context(), alive)
 	defer cancel()
 	command := exec.CommandContext(ctx, program, "write", "-folder", lake.Folder, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"), "-temporary", t.TempDir())
-	command.Env = []string{}
+	command.Env = aroundIt()
 	body, _ := json.Marshal(o)
 	command.Stdin = bytes.NewReader(body)
 	out, err := command.Output()
@@ -548,14 +550,17 @@ func TestTidyKeepsTheSpaceOfWhatIsUsed(t *testing.T) {
 		}
 	}
 	send("day-0", 0)
-	first, _ := size(t, lake.Published())
+	first, _ := published(t, lake)
+	// Nobody can say that a file of a store is from yesterday: TestMoving has one of nobody there.
 	orphan := filepath.Join(lake.Published(), "files", "main", "t", "ducklake-orphan.parquet")
-	if err := os.WriteFile(orphan, []byte("half"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	yesterday := time.Now().Add(-24 * time.Hour)
-	if err := os.Chtimes(orphan, yesterday, yesterday); err != nil {
-		t.Fatal(err)
+	if ofTests == nil {
+		if err := os.WriteFile(orphan, []byte("half"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		yesterday := time.Now().Add(-24 * time.Hour)
+		if err := os.Chtimes(orphan, yesterday, yesterday); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for day := 1; day <= 30; day++ {
 		send(fmt.Sprintf("day-%d", day), day)
@@ -563,7 +568,7 @@ func TestTidyKeepsTheSpaceOfWhatIsUsed(t *testing.T) {
 			tidy()
 		}
 	}
-	last, files := size(t, lake.Published())
+	last, files := published(t, lake)
 	t.Logf("%d KB in the first day, %d KB in %d files after 30", first>>10, last>>10, files)
 	if last > 3*first {
 		t.Errorf("it grew from %d to %d bytes", first, last)
@@ -751,7 +756,7 @@ func TestLarge(t *testing.T) {
 		arrived, _ := size(t, lake.Arrivals(run))
 		body, _ := json.Marshal(o)
 		command := exec.Command(os.Getenv("MD_LAKE_COMMAND"), "write", "-folder", lake.Folder, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"), "-temporary", t.TempDir(), "-disk", "512MB")
-		command.Env, command.Stdin = []string{}, bytes.NewReader(body)
+		command.Env, command.Stdin = aroundIt(), bytes.NewReader(body)
 		started := time.Now()
 		out, err := command.Output()
 		if err != nil || !strings.Contains(string(out), `"published":true`) {
@@ -765,7 +770,7 @@ func TestLarge(t *testing.T) {
 	}
 	send("all", 0, total, Replace)
 	send("some", total-part/2, total+part/2, Update)
-	bytes, files := size(t, lake.Published())
+	bytes, files := published(t, lake)
 	t.Logf("%d MB in %d files", bytes>>20, files)
 
 	// What each engine has when nobody chose.

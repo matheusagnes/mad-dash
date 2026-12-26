@@ -184,6 +184,8 @@ func codeOf(err error) string {
 			return api.LakeEngineMemory
 		case lake.Off:
 			return api.LakeEngineOff
+		case lake.Store:
+			return api.LakeStoreOff
 		}
 
 		return api.LakeEngineFailed

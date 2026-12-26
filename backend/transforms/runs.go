@@ -324,6 +324,8 @@ func reasonOf(err error) (code string, said *string, passing bool) {
 			return api.LakeEngineMemory, nil, false
 		case lake.Off:
 			return api.LakeEngineOff, nil, true
+		case lake.Store:
+			return api.LakeStoreOff, nil, true
 		}
 
 		return api.LakeEngineFailed, nil, failed.Passing()

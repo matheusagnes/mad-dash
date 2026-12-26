@@ -215,6 +215,16 @@ lake:
     existingClaim: ""
   # What large questions may write for a moment, in the disk of the node.
   temporaryMegabytes: 16384
+  # A bucket that speaks S3 for the files of the tables, instead of the volume, which then only has
+  # the catalogs and what arrives. The key is in a secret that exists already, with the fields key-id
+  # and secret, and only the lake gets it.
+  store:
+    bucket: ""
+    prefix: ""
+    endpoint: ""     # https://…, and empty for Amazon
+    region: ""
+    port: 443        # the only one that the lake may reach, beside DNS
+    existingSecret: ""
   resources:
     requests: { cpu: 250m, memory: 1Gi }
     limits: { memory: 3Gi }

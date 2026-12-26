@@ -200,6 +200,11 @@ jobs:
           helm template mad-dash deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x > /dev/null
           helm template mad-dash deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x --set lake.enabled=true > lake.yaml
           test "$(grep -c MD_LAKE_SOCKET lake.yaml)" = 6 && test "$(grep -c podAffinity lake.yaml)" = 3
+          ! grep -E 'MD_LAKE_S3|egress:' lake.yaml
+          helm template mad-dash deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x --set lake.enabled=true \
+            --set lake.store.bucket=lakes --set lake.store.existingSecret=bucket --set lake.store.region=us-east-1 > store.yaml
+          # Only the lake has the key.
+          test "$(grep -c MD_LAKE_S3_SECRET store.yaml)" = 1 && test "$(grep -c egress: store.yaml)" = 1
 
   integration-sdk:
     if: ${{ !github.event.pull_request.draft }}

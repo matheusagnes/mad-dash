@@ -303,6 +303,19 @@ Another program keeps them (see [The lake](lake.md)). Nothing of this works with
 | `MD_LAKE_MAX_GB` | `20` | what one organization may keep, with what is on the way. Over it there are no new copies (`lake.no_space`), and what is there can still be read |
 | `MD_LAKE_VERSIONS_DAYS` | `30` | days until the files of an old version of a table are deleted |
 
+These are for the program of the lake, and not for mad-dash, which never has the key. They are only for the
+[files in a bucket](lake.md#files-in-a-bucket). In Compose they go in `docker/.env.lake`.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_LAKE_S3_BUCKET` | — | the bucket for the files of the tables. Empty keeps them on the disk |
+| `MD_LAKE_S3_PREFIX` | — | a folder in it. Two installations never have the same one: each deletes the files that it does not know |
+| `MD_LAKE_S3_ENDPOINT` | Amazon | `https://storage.example.com`, for any other service that speaks S3 |
+| `MD_LAKE_S3_REGION` | `us-east-1` | the region. Amazon has no default |
+| `MD_LAKE_S3_KEY_ID`, `MD_LAKE_S3_SECRET` | — | a key that may list, read, write and delete in that folder, and nothing else |
+| `MD_LAKE_S3_CA` | — | a file with the certificate that signs the one of the service, when it is not a public one |
+| `MD_LAKE_NETWORK` | `none` | in Compose, in `docker/.env.prod`: the network of the lake. It needs `bridge`, or the name of another one, for a bucket |
+
 ### Retention
 
 Five tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The

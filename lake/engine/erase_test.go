@@ -72,7 +72,7 @@ func remains(t *testing.T, lake Lake, text string) []string {
 		t.Fatal(err)
 	}
 
-	return found
+	return append(found, remainsInStore(t, lake, text)...)
 }
 
 func TestAPersonIsErasedFromEveryFile(t *testing.T) {

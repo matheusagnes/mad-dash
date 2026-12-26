@@ -33,6 +33,29 @@ spec:
           image: "{{ .Values.lake.image.repository }}:{{ default (default .Chart.AppVersion .Values.image.tag) .Values.lake.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: ["serve", "-temporary", "/var/tmp/lake", "-disk", "{{ .Values.lake.temporaryMegabytes }}"]
+          {{- with .Values.lake.store }}
+          {{- if .bucket }}
+          env:
+            - name: MD_LAKE_S3_BUCKET
+              value: {{ .bucket | quote }}
+            - name: MD_LAKE_S3_PREFIX
+              value: {{ .prefix | quote }}
+            - name: MD_LAKE_S3_ENDPOINT
+              value: {{ .endpoint | quote }}
+            - name: MD_LAKE_S3_REGION
+              value: {{ .region | quote }}
+            - name: MD_LAKE_S3_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "lake.store.existingSecret has the key of the bucket" .existingSecret }}
+                  key: key-id
+            - name: MD_LAKE_S3_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .existingSecret }}
+                  key: secret
+          {{- end }}
+          {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           resources:
@@ -57,7 +80,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
 ---
-# It answers on a socket, and has nothing to do in the network.
+# It answers on a socket, and has nothing to do in the network but for the bucket of its files.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -70,6 +93,13 @@ spec:
       {{- include "mad-dash.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: lake
   policyTypes: [Ingress, Egress]
+  {{- if .Values.lake.store.bucket }}
+  egress:
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+        - { protocol: TCP, port: {{ .Values.lake.store.port }} }
+  {{- end }}
 {{- if not .Values.lake.persistence.existingClaim }}
 ---
 apiVersion: v1

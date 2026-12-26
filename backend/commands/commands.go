@@ -20,7 +20,7 @@ var All = []laravel.Command{
 	&SendOutlets{},
 	&MaterializeDatasets{}, &RefreshRollups{}, &WarmCache{}, &SyncSchemas{}, &PruneDemos{},
 	&SyncAccounts{}, &PruneReadings{}, &ListReferrals{},
-	&CopyTables{}, &TidyLakes{}, &MakeTables{}, &PruneTables{}, &ListErasures{}, &RepeatErasures{},
+	&CopyTables{}, &TidyLakes{}, &MoveLakes{}, &MakeTables{}, &PruneTables{}, &ListErasures{}, &RepeatErasures{},
 	&PublishPosts{}, &ApplyAdChanges{}, &PrunePosts{},
 	&CheckModels{},
 }

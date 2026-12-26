@@ -9,7 +9,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -38,6 +37,8 @@ type Options struct {
 	Wait    time.Duration
 	// Bytes is how large an answer may be.
 	Bytes int
+	// Store is where the files of new lakes go. Without one they are on the disk.
+	Store *Store
 }
 
 type Reader struct {
@@ -46,9 +47,9 @@ type Reader struct {
 	open  int
 	wait  time.Duration
 	bytes int
-	// folder is not shown to anybody.
-	folder string
-	hide   []Hidden
+	// away takes out of a message what nobody is shown.
+	away func(string) string
+	hide []Hidden
 }
 
 // Hidden is a column that does not exist for whoever asks.
@@ -85,7 +86,7 @@ func Open(ctx context.Context, o Options) (*Reader, error) {
 	}
 	reader := &Reader{
 		db: sql.OpenDB(connector), conns: make(chan *sql.Conn, o.Queries),
-		wait: o.Wait, bytes: o.Bytes, folder: o.Folder,
+		wait: o.Wait, bytes: o.Bytes,
 	}
 	if err := reader.lock(ctx, o); err != nil {
 		reader.Close()
@@ -102,12 +103,22 @@ func (r *Reader) lock(ctx context.Context, o Options) error {
 		return err
 	}
 	r.add(first)
-	if err := run(ctx, first, append(limits(o),
-		attach(o.Folder, "READ_ONLY"),
-		// The list of folders cannot change after the access is closed.
-		"SET allowed_directories = ["+quoted(o.Folder+"/")+"]",
-		"SET enable_external_access = false",
-	)...); err != nil {
+	if err := run(ctx, first, limits(o)...); err != nil {
+		return err
+	}
+	published, err := o.catalog(ctx, first, o.Folder, catalogFile)
+	if err != nil {
+		return err
+	}
+	r.away = o.away(o.Folder, published)
+	places := []string{o.Folder + "/"}
+	if published.remote() {
+		places = append(places, published.files)
+	}
+	if err := o.trust(ctx, first, places[1:]); err != nil {
+		return err
+	}
+	if err := run(ctx, first, published.attach(Catalog, "READ_ONLY"), only(places), "SET enable_external_access = false"); err != nil {
 		return err
 	}
 	for range o.Queries - 1 {
@@ -135,13 +146,6 @@ func limits(o Options) []string {
 		"LOAD sqlite",
 		"LOAD ducklake",
 	}
-}
-
-// attach opens the catalog of a folder. It keeps the whole path of where it was made, and the
-// folder may have moved.
-func attach(folder, options string) string {
-	return "ATTACH " + quoted("ducklake:sqlite:"+filepath.Join(folder, "catalog.sqlite")) + " AS " + Catalog +
-		" (DATA_PATH " + quoted(filepath.Join(folder, "files")+"/") + ", OVERRIDE_DATA_PATH true, " + options + ")"
 }
 
 func run(ctx context.Context, conn *sql.Conn, statements ...string) error {
@@ -353,9 +357,13 @@ func publishedTables(ctx context.Context, db database) (tables, error) {
 	return published, rows.Err()
 }
 
-// hidden takes the folder out of a message of DuckDB.
-func (r *Reader) hidden(message string) string {
-	return strings.ReplaceAll(message, r.folder, "")
+// hidden takes the places of the files out of a message of DuckDB.
+func (r *Reader) hidden(message string) string { return r.away(message) }
+
+func (o Options) away(folder string, c catalog) func(string) string {
+	return func(message string) string {
+		return strings.NewReplacer(folder, "", c.files, "").Replace(o.Store.hidden(message))
+	}
 }
 
 func identifier(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }

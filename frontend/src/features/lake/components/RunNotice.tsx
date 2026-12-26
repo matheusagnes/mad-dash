@@ -96,7 +96,7 @@ export function RunNotice({ table, isAdmin }: { table: LakeTable; isAdmin: boole
               <Link to={`/lake/${table.ulid}/edit`}>{t('run.review')}</Link>
             </Button>
           )}
-        {!isAdmin && run.error.startsWith('lake.engine') && (
+        {!isAdmin && /^lake\.(engine|store)_/.test(run.error) && (
           <p className="text-muted-foreground">{t('missing.ask')}</p>
         )}
       </div>

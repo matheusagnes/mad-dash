@@ -89,8 +89,9 @@ services:
     healthcheck:
       disable: true
 
-  # Copies of whole tables, for whoever sets COMPOSE_PROFILES=lake and MD_LAKE_SOCKET. It has no
-  # network and no secret, and only shares the folder of the copies. See docs/lake.md.
+  # Copies of whole tables, for whoever sets COMPOSE_PROFILES=lake and MD_LAKE_SOCKET. It only shares
+  # the folder of the copies, and has no network and no secret unless their files are in a bucket:
+  # the key is in .env.lake, which no other container reads. See docs/lake.md.
   lake:
     profiles: [lake]
     image: ${MD_LAKE_IMAGE:-mad-lake:latest}
@@ -98,7 +99,8 @@ services:
       context: ../lake
     command: [serve, -temporary, /var/tmp/lake, -disk, "${MD_LAKE_DISK_MB:-16384}"]
     restart: unless-stopped
-    network_mode: none
+    network_mode: ${MD_LAKE_NETWORK:-none}
+    env_file: [{ path: .env.lake, required: false }]
     volumes:
       - lake-data:/data/lake
       - lake-temporary:/var/tmp/lake

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -91,14 +92,20 @@ func writeAll(folder string, statements []string) error {
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	for _, statement := range append([]string{
+	files, secret := folder+"/files/", []string{}
+	if ofTests != nil {
+		files = ofTests.files(filepath.Base(filepath.Dir(folder)))
+		secret = append(ofTests.settings(), ofTests.secret(files))
+	}
+	for _, statement := range slices.Concat([]string{
 		"SET extension_directory = " + quoted(os.Getenv("MD_LAKE_EXTENSIONS")),
 		"SET memory_limit = '512MB'",
 		"LOAD sqlite", "LOAD ducklake",
+	}, secret, []string{
 		// Without its log, SQLite does not let anybody write while a query reads.
 		"ATTACH " + quoted(folder+"/catalog.sqlite") + " AS catalog (TYPE sqlite, JOURNAL_MODE 'WAL')",
 		"CREATE TABLE IF NOT EXISTS catalog.log (n INTEGER)", "DETACH catalog",
-		"ATTACH " + quoted("ducklake:sqlite:"+folder+"/catalog.sqlite") + " AS lake (DATA_PATH " + quoted(folder+"/files/") + ", OVERRIDE_DATA_PATH true, DATA_INLINING_ROW_LIMIT 0)",
+		"ATTACH " + quoted("ducklake:sqlite:"+folder+"/catalog.sqlite") + " AS lake (DATA_PATH " + quoted(files) + ", OVERRIDE_DATA_PATH true, DATA_INLINING_ROW_LIMIT 0)",
 		"USE lake",
 	}, statements...) {
 		if _, err := db.Exec(statement); err != nil {
@@ -112,7 +119,7 @@ func writeAll(folder string, statements []string) error {
 func options(folder string) Options {
 	return Options{
 		Folder: folder, Extensions: os.Getenv("MD_LAKE_EXTENSIONS"), Temporary: filepath.Join(world.root, "temporary"),
-		Disk: "128MB", Memory: "256MB", Queries: 4, Wait: 5 * time.Second, Bytes: 8 << 20,
+		Disk: "128MB", Memory: "256MB", Queries: 4, Wait: 5 * time.Second, Bytes: 8 << 20, Store: ofTests,
 	}
 }
 

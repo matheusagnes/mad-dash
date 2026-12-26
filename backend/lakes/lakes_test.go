@@ -50,6 +50,8 @@ type engine struct {
 	cleared  int
 	dropped  []string
 	signs    []string // that were looked for
+	moved    []string // organization/place
+	emptied  []string
 	// refuse is answered to the next deliveries, one each.
 	refuse []lake.Failure
 	// during is what happens while the next delivery is on its way.
@@ -92,6 +94,8 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 		Clear   bool           `json:"clear"`
 		Look    *lake.Erasure  `json:"look"`
 		Erase   *lake.Erasure  `json:"erase"`
+		Move    string         `json:"move"`
+		Empty   bool           `json:"empty"`
 	}
 	if err := json.UnmarshalRead(r.Body, &order); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -109,6 +113,14 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 		e.tidied = append(e.tidied, *order.Tidy)
 	case order.Clear:
 		e.cleared++
+	case (order.Move != "" || order.Empty) && len(e.refuse) > 0:
+		w.WriteHeader(http.StatusServiceUnavailable)
+		answer, e.refuse = e.refuse[0], e.refuse[1:]
+	case order.Move != "":
+		e.moved = append(e.moved, home+"/"+order.Move)
+		answer = lake.Moved{Moved: true, Tables: 1}
+	case order.Empty:
+		e.emptied = append(e.emptied, home)
 	case order.Look != nil:
 		answer = e.erase(home, order.Look.Signs, false)
 	case order.Erase != nil && len(e.refuse) == 0:
@@ -1054,5 +1066,57 @@ func TestTidyDeletesWhatNobodyHas(t *testing.T) {
 	}
 	if s.engine.cleared != 1 || len(s.engine.tidied) != 2 || s.engine.tidied[1].Tables != nil {
 		t.Errorf("without tables it was tidied with %+v, and cleared %d times", s.engine.tidied, s.engine.cleared)
+	}
+}
+
+// The catalog knows which files are in the bucket: without it nobody could delete them.
+func TestALakeInABucketIsEmptiedBeforeItsFolderIsDeleted(t *testing.T) {
+	s := open(t, nil)
+	const home = "01KDC0000000000000000000ZZ"
+	folder := filepath.Join(s.engine.root, home)
+	if err := os.MkdirAll(folder, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "stored"), []byte("1234"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if size, err := lake.Dial(s.engine.root, "").Size(home); err != nil || size != 1238 {
+		t.Errorf("it has %d bytes (%v)", size, err)
+	}
+	s.engine.refuse = []lake.Failure{{Code: lake.Store, Message: "The store of the files did not answer."}}
+	if err := lakes.Tidy(s.client.Context()); err == nil {
+		t.Error("nobody is told that the files are still there")
+	}
+	if _, err := os.Stat(folder); err != nil {
+		t.Fatal("the folder went away, and the files in the bucket stay for ever")
+	}
+	if err := lakes.Tidy(s.client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(folder); err == nil || !slices.Equal(s.engine.emptied, []string{home}) {
+		t.Errorf("it is still there, and %v were emptied", s.engine.emptied)
+	}
+}
+
+func TestMovingGoesOnAfterALakeThatFails(t *testing.T) {
+	s := open(t, nil)
+	first, second := "01KDC0000000000000000000AA", "01KDC0000000000000000000BB"
+	for _, home := range []string{first, second, "something else"} {
+		if err := os.MkdirAll(filepath.Join(s.engine.root, home), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var told []string
+	s.engine.refuse = []lake.Failure{{Code: lake.Store, Message: "The store of the files did not answer."}}
+	err := lakes.Move(s.client.Context(), lake.ToStore, func(home string, moved *lake.Moved) { told = append(told, home) })
+	if err == nil || !strings.Contains(err.Error(), first) {
+		t.Errorf("it says %v", err)
+	}
+	if !slices.Contains(told, second) || slices.Contains(told, first) || slices.Contains(s.engine.moved, "something else/store") {
+		t.Errorf("%v moved, and it told of %v", s.engine.moved, told)
+	}
+	// The files of the place of before are deleted at once.
+	if len(s.engine.tidied) != len(told) {
+		t.Errorf("%d were tidied after %d moved", len(s.engine.tidied), len(told))
 	}
 }

@@ -3,6 +3,7 @@ package keeper
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -43,6 +44,17 @@ func install(t *testing.T, change ...func(*Settings)) *installation {
 	s := Settings{
 		Program: program, Root: t.TempDir(), Extensions: os.Getenv("MD_LAKE_EXTENSIONS"), Temporary: t.TempDir(),
 		Disk: 800, Readers: 3, Writers: 2, Memory: "128MB", WriterMemory: "256MB", Timeout: 5 * time.Second, Wait: 200 * time.Millisecond, Idle: time.Minute,
+	}
+	if store, err := engine.ReadStore(os.Getenv); err != nil {
+		t.Fatal(err)
+	} else if store != nil {
+		// The names of the lakes are the same in every test.
+		s.Environment = append(s.Environment, "MD_LAKE_S3_PREFIX="+rand.Text())
+		for _, name := range engine.StoreVariables {
+			if value := os.Getenv(name); value != "" && name != "MD_LAKE_S3_PREFIX" {
+				s.Environment = append(s.Environment, name+"="+value)
+			}
+		}
 	}
 	for _, one := range change {
 		one(&s)
@@ -307,7 +319,7 @@ func TestEnginesEndWithTheProgram(t *testing.T) {
 	i.publish(t, one, "x")
 	socket := filepath.Join(t.TempDir(), "s")
 	command := exec.Command(i.settings.Program, "serve", "-root", i.settings.Root, "-socket", socket, "-extensions", i.settings.Extensions, "-temporary", t.TempDir())
-	command.Env = []string{}
+	command.Env = i.settings.environment()
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -363,4 +375,64 @@ func TestEnginesEndWithTheProgram(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Errorf("%s is still running", children())
+}
+
+// A copy of an installation has the same bucket as the real one.
+func TestAnEngineThatOnlyReads(t *testing.T) {
+	i := install(t)
+	i.publish(t, one, "first")
+	copied := New(func() Settings { s := i.settings; s.OnlyRead = true; return s }())
+	server := httptest.NewServer(copied.Handler())
+	defer func() {
+		server.Close()
+		copied.Close()
+	}()
+	only := &installation{copied, server.URL}
+	only.asks(t, one, words, 200, `[["first"]]`)
+	for _, order := range []engine.Order{{Tidy: &engine.Tidying{}}, {Drop: "words"}, {Clear: true}, {Empty: true}, {Move: engine.Disk}} {
+		if status, body, err := only.post(t.Context(), one, "order", order); err != nil || status != 422 || !strings.Contains(body, `"refused"`) {
+			t.Errorf("%+v gave %d %s (%v)", order, status, body, err)
+		}
+	}
+	i.asks(t, one, words, 200, `[["first"]]`)
+}
+
+// Nobody who asks sees that a lake changes its place, and what comes while it does is there after.
+func TestMovingWhilePeopleAsk(t *testing.T) {
+	i := install(t, func(s *Settings) { s.Wait = 30 * time.Second })
+	if len(i.settings.Environment) == 0 {
+		t.Skip("MD_LAKE_S3_BUCKET is a store to try")
+	}
+	i.publish(t, one, "first")
+	stop := make(chan struct{})
+	var asking sync.WaitGroup
+	answers := 0
+	asking.Go(func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if status, body, err := i.post(context.Background(), one, "query", map[string]any{"sql": words, "limit": 1}); err != nil || status != 200 || !strings.Contains(body, `[["first"]]`) {
+				t.Errorf("somebody got %d %s (%v)", status, body, err)
+
+				return
+			}
+			answers++
+		}
+	})
+	for _, to := range []string{engine.Disk, engine.InStore, engine.InStore} {
+		if status, body, err := i.post(t.Context(), one, "order", engine.Order{Move: to}); err != nil || status != 200 {
+			t.Errorf("to the %s it gave %d %s (%v)", to, status, body, err)
+		}
+		if status, body, err := i.post(t.Context(), one, "order", engine.Order{Tidy: &engine.Tidying{}}); err != nil || status != 200 {
+			t.Errorf("after that it gave %d %s (%v)", status, body, err)
+		}
+	}
+	close(stop)
+	asking.Wait()
+	t.Logf("%d answers", answers)
+	i.publish(t, one, "second")
+	i.asks(t, one, words, 200, `[["second"]]`)
 }

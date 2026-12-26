@@ -29,7 +29,9 @@ var (
 var outside = []string{
 	"MD_IMAGE", "MD_VERSION", "MD_HTTP_PORT", "MD_MEMORY", "MD_WORKER_REPLICAS", "MD_INSTALL_DIR",
 	"MD_DEMO_IMAGE", "MD_DEMO_PORT", "MD_API_PROXY_TARGET",
-	"MD_LAKE_IMAGE", "MD_LAKE_MEMORY", "MD_LAKE_DISK_MB",
+	"MD_LAKE_IMAGE", "MD_LAKE_MEMORY", "MD_LAKE_DISK_MB", "MD_LAKE_NETWORK",
+	// The server does not know the key of the bucket: only ../../../lake reads these.
+	"MD_LAKE_S3_*", "MD_LAKE_S3_BUCKET", "MD_LAKE_S3_PREFIX", "MD_LAKE_S3_ENDPOINT", "MD_LAKE_S3_REGION", "MD_LAKE_S3_KEY_ID", "MD_LAKE_S3_SECRET", "MD_LAKE_S3_CA",
 }
 
 // images have the shape of a command.

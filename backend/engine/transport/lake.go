@@ -145,7 +145,7 @@ func (f lakeFailure) err(status int) error {
 		return fmt.Errorf("%w: %w", ErrTimeout, failed)
 	case "too_large", "memory":
 		return fmt.Errorf("%w: %w", ErrTooLarge, failed)
-	case "busy", "stopped":
+	case "busy", "stopped", "store":
 		return &ConnectError{failed}
 	}
 

@@ -132,7 +132,7 @@ func Tidy(ctx context.Context) error {
 		organization, err := model.Query[models.Organization]().WhereEq("ulid", home).First(ctx)
 		if db.IsNotFound(err) {
 			slog.InfoContext(ctx, "The lake of an organization that is not there any more was deleted.", "organization", home)
-			err = engine.Delete(home)
+			err = engine.Delete(ctx, home)
 		} else if err == nil && organization.DeletedAt == nil {
 			err = tidy(tenant.WithOrganization(ctx, &organization))
 		}

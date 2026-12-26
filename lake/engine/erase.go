@@ -15,8 +15,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	_ "modernc.org/sqlite"
 )
 
 // ErrLeft is when something of a person was still found after erasing them.
@@ -162,6 +160,10 @@ func (w *Writer) Erase(ctx context.Context, e Erasure) (*Erased, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The place where the lake was before has the person too.
+	if err := w.leave(ctx); err != nil {
+		return nil, err
+	}
 	signs := map[string][]string{}
 	for _, sign := range e.Signs {
 		signs[sign.Table] = append(signs[sign.Table], sign.condition())
@@ -183,10 +185,7 @@ func (w *Writer) Erase(ctx context.Context, e Erasure) (*Erased, error) {
 		return nil, ctx.Err()
 	case <-time.After(e.Grace):
 	}
-	if err := w.run(ctx,
-		"CALL ducklake_cleanup_old_files('lake', cleanup_all => true)",
-		"CALL ducklake_delete_orphaned_files('lake', cleanup_all => true)",
-	); err != nil {
+	if err := w.run(ctx, sweep...); err != nil {
 		return nil, err
 	}
 	if err := w.prove(ctx, e); err != nil {
@@ -200,7 +199,15 @@ func (w *Writer) Erase(ctx context.Context, e Erasure) (*Erased, error) {
 		}
 	}
 
+	w.note(ctx)
+
 	return found, w.compact(ctx, e)
+}
+
+// sweep deletes the files that the current version does not have, when no older one is kept.
+var sweep = []string{
+	"CALL ducklake_cleanup_old_files('lake', cleanup_all => true)",
+	"CALL ducklake_delete_orphaned_files('lake', cleanup_all => true)",
 }
 
 // metadata is what DuckLake calls the catalog of the lake.
@@ -236,13 +243,44 @@ func (w *Writer) prove(ctx context.Context, e Erasure) error {
 		return err
 	}
 
-	return filepath.WalkDir(filepath.Join(w.lake.Published(), "files"), func(path string, entry fs.DirEntry, err error) error {
-		if err == nil && !entry.IsDir() && !known[entry.Name()] {
-			err = fmt.Errorf("%w: a file that no table has", ErrLeft)
+	return w.each(ctx, func(path string) error {
+		if !known[filepath.Base(path)] {
+			return fmt.Errorf("%w: a file that no table has", ErrLeft)
 		}
 
-		return err
+		return nil
 	})
+}
+
+// each gives the files that there are, without asking the catalog.
+func (w *Writer) each(ctx context.Context, give func(path string) error) error {
+	// The ones on the disk too: a lake that is in the store has none there.
+	err := filepath.WalkDir(filepath.Join(w.lake.Published(), "files"), func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return ignoreMissing(err)
+		}
+
+		return give(path)
+	})
+	if err != nil || !w.catalog.remote() {
+		return err
+	}
+	rows, err := w.conn.QueryContext(ctx, "SELECT file FROM glob("+quoted(w.catalog.files+"**")+")")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return err
+		}
+		if err := give(path); err != nil {
+			return err
+		}
+	}
+
+	return rows.Err()
 }
 
 // compact writes the catalog again. SQLite leaves what was deleted in its pages and in its log, and
@@ -252,27 +290,10 @@ func (w *Writer) compact(ctx context.Context, e Erasure) error {
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(w.conn.Close(), w.db.Close()); err != nil {
+	if err := w.rest(); err != nil {
 		return err
 	}
-	w.conn, w.db = nil, nil
-	catalog := filepath.Join(w.lake.Published(), "catalog.sqlite")
-	db, err := sql.Open("sqlite", "file:"+catalog+"?_pragma=busy_timeout(30000)")
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	for _, statement := range []string{"VACUUM", "PRAGMA wal_checkpoint(TRUNCATE)"} {
-		var busy, pages, moved int
-		if err := db.QueryRowContext(ctx, statement).Scan(&busy, &pages, &moved); err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("%s: %w", statement, err)
-		}
-		if busy != 0 {
-			return ErrBusy
-		}
-	}
-	if err := db.Close(); err != nil {
+	if err := settle(ctx, w.catalog.path, "VACUUM"); err != nil {
 		return err
 	}
 	for _, sign := range e.Signs {
@@ -280,7 +301,7 @@ func (w *Writer) compact(ctx context.Context, e Erasure) error {
 		if len(value) < shortest || elsewhere[value] {
 			continue
 		}
-		for _, name := range []string{catalog, catalog + "-wal"} {
+		for _, name := range []string{w.catalog.path, w.catalog.path + "-wal"} {
 			has, err := inside(name, value)
 			if err != nil {
 				return err

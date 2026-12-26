@@ -49,6 +49,8 @@ jobs:
             docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
               --memory 3g --cpus 2 --tmpfs /tmp:mode=1777,size=2g mad-lake:test $tests -test.v
           done
+      - name: The same, with the files in a bucket
+        run: ./lake/on-a-bucket.sh
 
   # From the databases that people have to the engine, with the program that people install. It is
   # killed again and again in the middle.
