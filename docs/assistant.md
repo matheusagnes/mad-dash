@@ -95,6 +95,10 @@ on, and then:
 - the dock says so above the box where people write, and sends nothing before it can say it;
 - only what was written **after** that moment can be read. A conversation that began before
   shows no title and none of its earlier messages. Turning it off and on starts again;
+- only what was written **under that notice** can be read. A page that was already open may
+  still show the old one, so the studio says with each message (`told`) which notice was
+  there. Without it, neither the message, nor its answer, nor the title is shown to anybody
+  else. The page has the new notice as soon as the answer begins;
 - they see the text, the names of the tools and the ratings. What the tools returned is
   not shown, because with [row security](studio-row-security.md) it may have rows that the
   administrator must not see. An answer may still quote some of them;

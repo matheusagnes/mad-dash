@@ -41,8 +41,8 @@ func NotFound(id string) error {
 }
 
 // Start makes one that has the first message for a title.
-func Start(ctx context.Context, message string) (*models.Conversation, error) {
-	conversation := models.Conversation{ID: str.UUID7(), UserID: tenant.UserID(ctx), Title: titleOf(message)}
+func Start(ctx context.Context, message string, told bool) (*models.Conversation, error) {
+	conversation := models.Conversation{ID: str.UUID7(), UserID: tenant.UserID(ctx), Title: titleOf(message), Told: told}
 
 	return &conversation, tenant.Create(ctx, &conversation)
 }
@@ -122,7 +122,7 @@ func Results(message *models.ConversationMessage) ([]Result, error) {
 }
 
 // Ask stores what the person wrote. What was waiting for them is not going to happen.
-func Ask(ctx context.Context, conversation *models.Conversation, text string) error {
+func Ask(ctx context.Context, conversation *models.Conversation, text string, told bool) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		waiting, err := messages(conversation).WhereNotNull("approval_state").LockForUpdate().Get(ctx)
 		if err != nil {
@@ -144,7 +144,7 @@ func Ask(ctx context.Context, conversation *models.Conversation, text string) er
 			}
 		}
 
-		return add(ctx, conversation, &models.ConversationMessage{Role: string(llm.User), Content: text})
+		return add(ctx, conversation, &models.ConversationMessage{Role: string(llm.User), Content: text, Told: told})
 	})
 }
 

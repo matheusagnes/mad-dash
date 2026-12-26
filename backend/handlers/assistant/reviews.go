@@ -81,13 +81,13 @@ func Usage(r *web.Request) *web.Response {
 
 // readable are the conversations that administrators may read, or an error while people were
 // not told that they can.
-func readable(r *web.Request) (*model.Builder[models.Conversation], error) {
+func readable(r *web.Request, rating models.Rating) (*model.Builder[models.Conversation], error) {
 	since := tenant.Organization(r).Assistant().ReadableSince
 	if since == nil {
 		return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "Conversations are only of who had them, until an administrator opens them for reading.")
 	}
 
-	return tenant.Query[models.Conversation](r).With("user").Where("updated_at", ">=", *since), nil
+	return conversations.ReadableSince(r, *since, rating).With("user"), nil
 }
 
 type reviewed struct {
@@ -98,7 +98,7 @@ type reviewed struct {
 // reviewedOf leaves out the title of what began before people were told: it is what they wrote.
 func reviewedOf(r *web.Request, c *models.Conversation) reviewed {
 	shown := reviewed{summaryOf(c), personOf(c.User)}
-	if c.CreatedAt.Before(*tenant.Organization(r).Assistant().ReadableSince) {
+	if !c.Told || c.CreatedAt.Before(*tenant.Organization(r).Assistant().ReadableSince) {
 		shown.Title = ""
 	}
 
@@ -117,16 +117,12 @@ func IndexReviews(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	query, err := readable(r)
+	query, err := readable(r, models.Rating(data.String("rating")))
 	if err != nil {
 		return web.Fail(err)
 	}
 	if ulid := data.String("person"); ulid != "" {
 		query = query.WhereIn("user_id", db.Table("users").WhereEq("ulid", ulid).Select("id"))
-	}
-	if rating := data.String("rating"); rating != "" {
-		query = query.WhereIn("id", db.Table("agent_conversation_messages").WhereEq("rating", rating).
-			Where("created_at", ">=", *tenant.Organization(r).Assistant().ReadableSince).Select("conversation_id"))
 	}
 	page, err := query.OrderByDesc("updated_at").OrderByDesc("id").Paginate(r, r.Page(25))
 	if err != nil {
@@ -144,7 +140,7 @@ func IndexReviews(r *web.Request) *web.Response {
 // ShowReview has what was said and the names of the tools, and not what they gave: those are
 // rows, read with the access of somebody else. Each reading is in the audit trail.
 func ShowReview(r *web.Request) *web.Response {
-	query, err := readable(r)
+	query, err := readable(r, "")
 	if err != nil {
 		return web.Fail(err)
 	}
