@@ -49,7 +49,8 @@ func Charts(ctx context.Context, dataset *models.Dataset) ([]rollup.Chart, error
 		}
 		chart := rollup.Chart{ID: w.ULID, Name: w.Name, Renders: seen[w.ID]}
 		if spec.Pivot != nil {
-			chart.Question = sqlgen.Question{Dimensions: spec.Pivot.Dimensions()}
+			chart.Question = spec.Pivot.Before()
+			chart.Question.Dimensions = spec.Pivot.Dimensions()
 			for _, value := range spec.Pivot.Values {
 				chart.Question.Metrics = append(chart.Question.Metrics, value.Metric)
 			}

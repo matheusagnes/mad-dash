@@ -16,6 +16,8 @@ const (
 	maxMetrics    = 50
 	maxFilters    = 50
 	maxOrders     = 10
+	maxWritten    = 20 // columns, and metrics, that a question has of its own
+	maxSteps      = 5  // after the first one
 )
 
 // Question is what to read from a model. A filter on a metric applies after grouping.
@@ -28,9 +30,19 @@ type Question struct {
 	// Calculations are more columns, made from the answers. Package calculation adds them:
 	// Build refuses a question that has some.
 	Calculations []Calculation `json:"calculations,omitzero"`
+	// Columns are fields that somebody wrote for this question only, each an expression over
+	// the ones of the model. Measures are metrics of the same kind.
+	Columns  []model.Field  `json:"columns,omitzero"`
+	Measures []model.Metric `json:"measures,omitzero"`
+	// Steps are more questions, each about the answer to the one before it. Last goes through
+	// them: Build refuses a question that has some, or columns or measures of its own.
+	Steps []Question `json:"steps,omitzero"`
 	// Any keeps the rows that pass all the filters of one of its lists, besides Filters. No
 	// list is empty.
 	Any [][]model.Filter `json:"-"`
+	// Every: it is a step that puts nothing together, and so has every column of the one
+	// before. Metrics are the numbers among them.
+	Every bool `json:"-"`
 }
 
 // Dimension groups by a field, or by a bucket of a date or of a number.
@@ -61,8 +73,39 @@ func (o Order) MarshalJSONTo(encoder *jsontext.Encoder) error {
 }
 
 // ParseQuestion reads the decoded JSON of a request:
-// {dimensions?, metrics?, filters?, orderBy?, limit?}.
+// {dimensions?, metrics?, filters?, orderBy?, limit?, calculations?, columns?, measures?, steps?}.
 func ParseQuestion(value any) (Question, error) {
+	q, err := parseStep(value)
+	if err != nil {
+		return q, err
+	}
+	object, _ := value.(*ordered.Map)
+	if object == nil {
+		return q, nil
+	}
+	steps, err := list(object, "steps", maxSteps)
+	if err != nil {
+		return Question{}, err
+	}
+	for i, item := range steps {
+		written, _ := item.(*ordered.Map)
+		if written == nil {
+			return Question{}, failure.New(failure.Invalid, fmt.Sprintf("steps[%d] must be an object.", i), nil)
+		}
+		if inner, _ := written.Get("steps"); inner != nil {
+			return Question{}, failure.New(failure.Invalid, fmt.Sprintf("steps[%d] cannot have steps.", i), nil)
+		}
+		step, err := parseStep(written)
+		if err != nil {
+			return Question{}, atStep(err, i+1)
+		}
+		q.Steps = append(q.Steps, step)
+	}
+
+	return q, nil
+}
+
+func parseStep(value any) (Question, error) {
 	var q Question
 	object, _ := value.(*ordered.Map)
 	if object == nil {
@@ -122,9 +165,39 @@ func ParseQuestion(value any) (Question, error) {
 	}
 
 	calculations, _ := object.Get("calculations")
-	q.Calculations, err = ParseCalculations(calculations)
+	if q.Calculations, err = ParseCalculations(calculations); err != nil {
+		return Question{}, err
+	}
+	q.Columns, q.Measures, err = ParseWritten(object)
 
 	return q, err
+}
+
+// ParseWritten reads the columns and the measures that somebody wrote for one question.
+func ParseWritten(object *ordered.Map) (columns []model.Field, measures []model.Metric, err error) {
+	written, err := list(object, "columns", maxWritten)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i, item := range written {
+		column, err := model.ParseColumn(item, fmt.Sprintf("columns[%d]", i))
+		if err != nil {
+			return nil, nil, err
+		}
+		columns = append(columns, column)
+	}
+	if written, err = list(object, "measures", maxWritten); err != nil {
+		return nil, nil, err
+	}
+	for i, item := range written {
+		measure, err := model.ParseMeasure(item, fmt.Sprintf("measures[%d]", i))
+		if err != nil {
+			return nil, nil, err
+		}
+		measures = append(measures, measure)
+	}
+
+	return columns, measures, nil
 }
 
 // ParseDimension reads a field name or {field, bucket?, step?, label?}.
