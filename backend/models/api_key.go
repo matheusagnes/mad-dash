@@ -23,12 +23,16 @@ type APIKey struct {
 	CreatedBy      *int64
 	Prefix         string
 	Hash           string
-	Scopes         *db.JSON[[]string] // nil for all that the role may do
-	LastUsedAt     *time.Time
-	ExpiresAt      *time.Time
-	RevokedAt      *time.Time
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// PreviousHash is of the secret before this one, which works until PreviousUntil for whoever
+	// still has to put the new one in a server.
+	PreviousHash  *string
+	PreviousUntil *time.Time
+	Scopes        *db.JSON[[]string] // nil for all that the role may do
+	LastUsedAt    *time.Time
+	ExpiresAt     *time.Time
+	RevokedAt     *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 
 	User    *User `model:"belongs_to"`
 	Creator *User `model:"belongs_to,foreign_key=created_by"`
@@ -95,15 +99,20 @@ type APIKeySummary struct {
 	LastUsedAt *string   `json:"lastUsedAt"`
 	Requests   int       `json:"requests"` // of the last 30 days
 	ExpiresAt  *string   `json:"expiresAt"`
-	CreatedAt  *string   `json:"createdAt"`
-	CreatedBy  *string   `json:"createdBy"`
+	// PreviousUntil is until when the secret before this one also works, if it was left working.
+	PreviousUntil *string `json:"previousUntil"`
+	CreatedAt     *string `json:"createdAt"`
+	CreatedBy     *string `json:"createdBy"`
 }
 
 // Summary needs the account and the creator loaded.
-func (k *APIKey) Summary(role Role) APIKeySummary {
+func (k *APIKey) Summary(role Role, now time.Time) APIKeySummary {
 	summary := APIKeySummary{
 		ID: k.ID, Account: k.User.ULID, Name: k.User.Name, Role: role, Prefix: k.Prefix,
 		LastUsedAt: api.Time(k.LastUsedAt), ExpiresAt: api.Time(k.ExpiresAt), CreatedAt: api.Time(&k.CreatedAt),
+	}
+	if k.PreviousUntil != nil && k.PreviousUntil.After(now) {
+		summary.PreviousUntil = api.Time(k.PreviousUntil)
 	}
 	if k.Scopes != nil {
 		summary.Scopes = &k.Scopes.V

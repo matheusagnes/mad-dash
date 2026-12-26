@@ -307,6 +307,7 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |
 | `mad-dash:make-tables` | every minute | goes on with the [generated tables](lake.md#tables-made-of-others) that wait for their turn |
 | `mad-dash:sync-schemas --due` | every 15 min | queues a schema introspection for each data source whose [time has come](connectors.md#which-tables-are-shown-and-when-the-list-is-read): every 6 hours, or what its connection says. By hand and without `--due`, for all of them |
+| `mad-dash:check-directory` | hourly, with `MD_LDAP_URL` | takes the access of [who left the LDAP directory](sign-in-providers.md#who-leaves-the-company), and gives it back to who returned |
 | `mad-dash:warm-cache` | every 15 min | queues a cache warm-up for every published dashboard whose policy is `scheduled` and whose window has passed |
 | `mad-dash:materialize-datasets` | hourly | refreshes every dataset whose materialization schedule is due |
 | `mad-dash:refresh-rollups` | hourly | rebuilds every pre-aggregation whose schedule is due, and erases the stored tables that no pre-aggregation has |

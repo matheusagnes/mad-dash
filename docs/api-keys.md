@@ -24,8 +24,23 @@ and when it was last used (written at most once a minute).
 | Administrator | also the settings of the organization, and deleting content |
 
 Give the smallest one that works, and an expiry. An expired or revoked key answers `401`.
-To change a key without stopping what uses it, create another one, put it in the server and
-then revoke the first.
+
+## Changing the secret
+
+**Replace** gives the same key another secret, which is shown once. Its role, limits, groups and
+what it created stay. The secret before it goes on working for 24 hours, for one, or stops at once:
+
+- **24 hours or one** are to put the new one in the server without stopping anything. The old
+  secret never lasts longer than it would have, and only the last one before the new one works.
+- **At once** is for a secret that may be in the wrong hands. What the key already opened to
+  people outside goes on: [see below](#what-stays-after-revoking-one).
+
+The end of the key stays unless another one is chosen. A key that expired needs another end. The
+[audit trail](audit.md) says who did it and for how long the old secret was kept.
+
+Over the API it is `POST /api/v1/organizations/current/api-keys/{id}/secret` with `keepHours`, from 0
+(when it is left out) to 24, and `ttlDays`, which counts from now; `null` never ends. The answer has
+the new secret in `key`, and `previousUntil`.
 
 ## Limits of a key
 

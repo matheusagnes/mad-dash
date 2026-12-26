@@ -456,7 +456,7 @@ var quiet = strings.Fields(`
 	/api/v1/organizations/members/{userUlid}/sessions /api/v1/notification-channels/{channel}/whatsapp
 	/api/v1/organizations/current/translations/{locale}
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
-	/api/v1/dashboards/{ulid}/pictures/{picture}
+	/api/v1/dashboards/{ulid}/pictures/{picture} /api/v1/dashboards/{ulid}/live/{item}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
 	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs`)
 
@@ -755,12 +755,12 @@ var writes = strings.Fields(`
 	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
-	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
+	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question POST /api/v1/me/providers/{provider} PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
 	POST /api/v1/browse/business-kits/example
 	POST /api/v1/onboarding/start POST /api/v1/onboarding/steps/{step}
-	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/groups
+	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/api-keys/{id}/secret POST /api/v1/organizations/current/groups
 	PUT /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members POST /api/v1/organizations/current/invitations
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
 	PUT /api/v1/organizations/current/mail POST /api/v1/organizations/current/mail/test

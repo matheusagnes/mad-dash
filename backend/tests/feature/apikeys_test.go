@@ -353,3 +353,90 @@ func TestRevokingAKeyMayEndWhatItOpened(t *testing.T) {
 		client.WithToken(herToken).Get(embed + "/dashboards/" + hers).AssertOK()
 	}
 }
+
+func TestAKeyChangesItsSecretAndStaysItself(t *testing.T) {
+	client := tests.New(t, nil)
+	client.Freeze()
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	key := keyOf(t, client, ana, "Portal", models.Editor, 30)
+	renew := apiKeys + "/" + strconv.FormatInt(key.ID, 10) + "/secret"
+	works := func(secret string) bool {
+		t.Helper()
+
+		return client.WithToken(secret).Get(dashboards).Status == http.StatusOK
+	}
+
+	refused(t, client.WithToken(eva.Token).PostJSON(renew, nil), http.StatusForbidden, "auth.forbidden")
+	refused(t, client.WithToken(bia.Token).PostJSON(renew, nil), http.StatusNotFound, "resource.not_found")
+	refused(t, client.WithToken(key.Key).PostJSON(renew, nil), http.StatusForbidden, "auth.forbidden")
+	refused(t, client.WithToken(ana.Token).PostJSON(renew, map[string]any{"keepHours": 25}), http.StatusUnprocessableEntity, "validation.failed")
+	if !works(key.Key) {
+		t.Fatal("somebody who may not changed the key")
+	}
+
+	type renewed struct {
+		serverKey
+		PreviousUntil *string `json:"previousUntil"`
+		ExpiresAt     *string `json:"expiresAt"`
+	}
+	second := data[renewed](t, client.WithToken(ana.Token).PostJSON(renew, map[string]any{"keepHours": 24}))
+	if second.ID != key.ID || second.Account != key.Account || second.Key == key.Key || second.PreviousUntil == nil || !strings.HasPrefix(second.Key, second.Prefix) {
+		t.Errorf("the key is now %+v", second)
+	}
+	if !works(second.Key) || !works(key.Key) {
+		t.Error("one of the two does not work while both should")
+	}
+	body := client.WithToken(ana.Token).Get(apiKeys).AssertOK().Body
+	contains(t, body, `"previousUntil":"`+*second.PreviousUntil+`"`)
+	if strings.Contains(body, key.Key) || strings.Contains(body, second.Key) || strings.Contains(strings.ToLower(body), "hash") {
+		t.Errorf("the list gives a secret away: %s", body)
+	}
+	client.Travel(24 * time.Hour)
+	if works(key.Key) || !works(second.Key) {
+		t.Error("the old secret outlives its day, or takes the new one with it")
+	}
+	contains(t, client.WithToken(ana.Token).Get(apiKeys).AssertOK().Body, `"previousUntil":null`)
+
+	// Without being asked to, the old one ends at once.
+	third := data[renewed](t, client.WithToken(ana.Token).PostJSON(renew, nil))
+	if works(second.Key) || !works(third.Key) {
+		t.Error("the old secret goes on")
+	}
+	if *third.ExpiresAt != *second.ExpiresAt {
+		t.Errorf("the end moved by itself from %s to %s", *second.ExpiresAt, *third.ExpiresAt)
+	}
+
+	// The old one never lasts longer than it would have.
+	client.Travel(28*24*time.Hour + 12*time.Hour)
+	fourth := data[renewed](t, client.WithToken(ana.Token).PostJSON(renew, map[string]any{"keepHours": 24, "ttlDays": 90}))
+	if *fourth.PreviousUntil != *third.ExpiresAt {
+		t.Errorf("the old one works until %s, and expired on %s", *fourth.PreviousUntil, *third.ExpiresAt)
+	}
+	client.Travel(12 * time.Hour)
+	if works(third.Key) || !works(fourth.Key) {
+		t.Error("an expired secret works")
+	}
+
+	// Revoking ends both.
+	fifth := data[renewed](t, client.WithToken(ana.Token).PostJSON(renew, map[string]any{"keepHours": 24}))
+	client.WithToken(ana.Token).Delete(strings.TrimSuffix(renew, "/secret")).AssertNoContent()
+	if works(fourth.Key) || works(fifth.Key) {
+		t.Error("a revoked key works")
+	}
+	refused(t, client.WithToken(ana.Token).PostJSON(renew, nil), http.StatusNotFound, "resource.not_found")
+}
+
+func TestAnExpiredKeyNeedsAnotherEnd(t *testing.T) {
+	client := tests.New(t, nil)
+	client.Freeze()
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	key := keyOf(t, client, ana, "Portal", models.Viewer, 1)
+	renew := apiKeys + "/" + strconv.FormatInt(key.ID, 10) + "/secret"
+	client.Travel(25 * time.Hour)
+	invalid(t, client.WithToken(ana.Token).PostJSON(renew, map[string]any{"keepHours": 24}), "ttlDays", "expired")
+	second := data[serverKey](t, client.WithToken(ana.Token).PostJSON(renew, map[string]any{"keepHours": 24, "ttlDays": nil}))
+	client.WithToken(second.Key).Get(dashboards).AssertOK()
+	refused(t, client.WithToken(key.Key).Get(dashboards), http.StatusUnauthorized, "auth.unauthenticated")
+}

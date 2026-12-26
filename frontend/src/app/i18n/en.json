@@ -5639,7 +5639,8 @@
       "cancelled": "You cancelled signing in at the provider.",
       "no_account": "Nobody here uses this email address. Ask an administrator for an invitation.",
       "email_unverified": "The provider does not confirm that this email address is yours. Confirm it there, or sign in another way.",
-      "use_organization": "Your company decides how you sign in. Use its button."
+      "use_organization": "Your company decides how you sign in. Use its button.",
+      "provider_refused": "You unlinked this provider from your account. Sign in another way and allow it in My account."
     },
     "semantic": {
       "fanout_key_missing": "Set the table key so sums do not duplicate across to-many joins.",
@@ -7791,7 +7792,10 @@
         "factor_off": "Turned off the second step",
         "factor_reset": "Second step was reset",
         "passkey_added": "Added a passkey",
-        "passkey_removed": "Removed a passkey"
+        "passkey_removed": "Removed a passkey",
+        "provider_linked": "An account was linked",
+        "provider_refused": "Unlinked a provider",
+        "provider_allowed": "Allowed a provider"
       },
       "methods": {
         "password": "password",
@@ -7971,6 +7975,24 @@
       "remove": "Remove",
       "removeOne": "Remove {{name}}",
       "removed": "This device does not receive notices any more."
+    },
+    "providers": {
+      "title": "Sign in with another account",
+      "hint": "The accounts from elsewhere that open your account here. Unlink the ones that you do not use.",
+      "company": "Your company takes care of how you sign in, so these accounts cannot be used here.",
+      "linked": "Linked {{at}}",
+      "byAddress": "Opens your account when its email address there is the one you have here.",
+      "refused": "Unlinked: it does not open your account.",
+      "refuse": "Unlink",
+      "refuseOne": "Unlink {{name}}",
+      "refuseTitle": "Unlink {{name}}?",
+      "refuseHint": "It stops opening your account, and the sessions that it opened end, except this one. It only comes back if you allow it again.",
+      "done": "Provider unlinked.",
+      "onlyWayIn": "This is your only way in. First choose a password from the sign-in page (Forgot password), or add a passkey.",
+      "allow": "Allow again",
+      "allowOne": "Allow {{name}} again",
+      "allowHint": "The {{name}} account with your email address will open your account here. First confirm that it is you.",
+      "allowed": "{{name}} may open your account again."
     }
   },
   "apiKeys": {
@@ -8067,7 +8089,22 @@
     },
     "scopeReadsSQL": "Read, and ask with SQL",
     "usageCommand": "Command",
-    "usageCommands": "By command of the command line"
+    "usageCommands": "By command of the command line",
+    "renew": "Replace",
+    "renewNamed": "Replace the secret of the key {{name}}",
+    "renewHint": "Makes a new secret for the same key. Its role, limits, groups and what it created stay as they are.",
+    "keep": "The current secret",
+    "keeps": {
+      "24": "Works for 24 more hours",
+      "1": "Works for 1 more hour",
+      "0": "Stops now"
+    },
+    "keepHint": "Time to put the new one in the server without stopping anything.",
+    "keepNoneHint": "Choose this if it may be in the wrong hands. What uses it stops until it gets the new one.",
+    "sameEnd": "The same: {{at}}",
+    "previousUntil": "Previous secret works until {{at}}",
+    "previousWorks": "The previous secret also works until {{at}}.",
+    "previousEnded": "The previous secret does not work any more."
   },
   "exports": {
     "open": "Export all rows…",
@@ -8575,7 +8612,9 @@
       "server": "server",
       "domains": "domains",
       "abilities": "helps to administer",
-      "managers": "who takes care"
+      "managers": "who takes care",
+      "renewed": "secret replaced",
+      "keepHours": "previous one works for (hours)"
     },
     "values": {
       "viewer": "viewer",

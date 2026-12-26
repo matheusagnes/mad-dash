@@ -21,7 +21,7 @@ import { cn } from '@/lib/cn';
 import { Callout } from '@/shared/blocks/Callout';
 import type { Fill } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
-import { LiveCard } from '@/shared/layout/LiveCard';
+import { LiveCard, type LiveShown } from '@/shared/layout/LiveCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
@@ -29,7 +29,7 @@ import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { dashboardsApi } from '../api';
 import { askLive } from '../lib/live';
-import { MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
+import { isOfStudio, MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
 import { markdownClasses, passageClasses } from '../lib/markdown-classes';
 import type { DashboardFilterDef, TextItem, TextTone } from '../types';
 
@@ -43,8 +43,12 @@ interface Props {
   onRemove?: (id: string) => void;
   onArrange?: () => void;
   onLinkEdit?: (item: TextItem) => void;
+  /** The page of another system does not make pictures, sheets nor live cards. */
+  isInside?: boolean;
   /** Brings the picture of a card. It has to stay the same function. */
   loadPicture?: (picture: string) => Promise<Blob>;
+  /** Brings a live card by its id, for who only reads the ones of this dashboard. */
+  loadLive?: (item: string, locale: string) => Promise<LiveShown>;
   /** Writes the values of the filters in place of their {{marks}}. */
   fill?: Fill;
   /** The address of a link or a picture, with the values of the filters. */
@@ -66,7 +70,9 @@ export function TextCell({
   onRemove,
   onArrange,
   onLinkEdit,
+  isInside = false,
   loadPicture,
+  loadLive,
   fill = (text) => text,
   url = item.url,
   filters,
@@ -186,7 +192,12 @@ export function TextCell({
 
   const live = item.live && (
     <div className="cell-block md-blocks h-full" inert={editMode || onArrange !== undefined}>
-      <LiveCard title={fill(item.title ?? '')} ask={askLive(item.live)} load={dashboardsApi.live} />
+      <LiveCard
+        key={askLive(item.live)}
+        title={fill(item.title ?? '')}
+        ask={loadLive ? item.id : askLive(item.live)}
+        load={loadLive ?? dashboardsApi.live}
+      />
     </div>
   );
 
@@ -316,15 +327,17 @@ export function TextCell({
           )}
           {editMode && (
             <>
-              <button
-                type="button"
-                className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
-                title={t('text.edit')}
-                aria-label={t('text.edit')}
-                onClick={open}
-              >
-                <Pencil className="h-3 w-3" />
-              </button>
+              {!(isInside && isOfStudio(item)) && (
+                <button
+                  type="button"
+                  className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-foreground [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"
+                  title={t('text.edit')}
+                  aria-label={t('text.edit')}
+                  onClick={open}
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              )}
               <button
                 type="button"
                 className="grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-secondary hover:text-destructive [@media(hover:none)]:h-11 [@media(hover:none)]:w-11"

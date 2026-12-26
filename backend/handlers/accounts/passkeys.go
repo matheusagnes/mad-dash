@@ -88,9 +88,9 @@ func shown(key *models.Passkey) shownPasskey {
 	return shownPasskey{key.ID, key.Name, api.Time(&key.CreatedAt), api.Time(key.LastUsedAt)}
 }
 
-// ownPasskeys tells whether a person may have any. Whoever a directory put here signs in as
-// their company says.
-func ownPasskeys(r *web.Request, user *models.User) (bool, error) {
+// DecidesDoors tells whether the person decides what opens their account, such as passkeys.
+// Whoever a directory put here signs in as their company says.
+func DecidesDoors(r *web.Request, user *models.User) (bool, error) {
 	if !hasFactor(user) {
 		return false, nil
 	}
@@ -101,7 +101,7 @@ func ownPasskeys(r *web.Request, user *models.User) (bool, error) {
 
 func IndexPasskeys(r *web.Request) *web.Response {
 	user := r.User[models.User]()
-	mine, err := ownPasskeys(r, user)
+	mine, err := DecidesDoors(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -124,7 +124,7 @@ func IndexPasskeys(r *web.Request) *web.Response {
 // BeginPasskey asks for all that signing in asks, since the new key opens the account alone.
 func BeginPasskey(r *web.Request) *web.Response {
 	user := r.User[models.User]()
-	if err := proveAll(r, user); err != nil {
+	if err := ProveAll(r, user); err != nil {
 		return web.Fail(err)
 	}
 	options, sealed, err := passkeys.Begin(r, user)
@@ -135,14 +135,14 @@ func BeginPasskey(r *web.Request) *web.Response {
 	return api.OK(asked{sealed, options.Response})
 }
 
-// proveAll asks for the password and, when it is on, for the code.
-func proveAll(r *web.Request, user *models.User) error {
-	mine, err := ownPasskeys(r, user)
+// ProveAll asks for the password and, when it is on, for the code.
+func ProveAll(r *web.Request, user *models.User) error {
+	mine, err := DecidesDoors(r, user)
 	if err != nil {
 		return err
 	}
 	if !mine {
-		return api.Fail(http.StatusForbidden, api.AuthForbidden, "This session cannot change the passkeys.")
+		return api.Fail(http.StatusForbidden, api.AuthForbidden, "This session cannot change what opens the account.")
 	}
 	factor, err := factors.Of(r, user.ID)
 	if err != nil {
@@ -167,12 +167,12 @@ func proveAll(r *web.Request, user *models.User) error {
 
 func StorePasskey(r *web.Request) *web.Response {
 	user := r.User[models.User]()
-	mine, err := ownPasskeys(r, user)
+	mine, err := DecidesDoors(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if !mine {
-		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "This session cannot change the passkeys."))
+		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "This session cannot change what opens the account."))
 	}
 	data, err := input.Read(r)
 	if err != nil {
@@ -197,7 +197,7 @@ func StorePasskey(r *web.Request) *web.Response {
 // RemovePasskey asks for nothing: it only takes a way in away, and a lost phone is urgent.
 func RemovePasskey(r *web.Request) *web.Response {
 	user := r.User[models.User]()
-	if err := ownFactor(user); err != nil {
+	if err := OwnFactor(user); err != nil {
 		return web.Fail(err)
 	}
 	id, err := r.PathInt("id")

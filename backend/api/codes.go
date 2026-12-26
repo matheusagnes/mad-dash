@@ -31,6 +31,7 @@ const (
 	SSONoAccount                  = "sso.no_account"
 	SSOEmailUnverified            = "sso.email_unverified"
 	SSOUseOrganization            = "sso.use_organization"
+	SSOProviderRefused            = "sso.provider_refused"
 	PlanUpgradeRequired           = "plan.upgrade_required"
 	EmbedWidgetOutOfScope         = "embed.widget_out_of_scope"
 	EmbedSiteNotAllowed           = "embed.site_not_allowed"

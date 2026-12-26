@@ -517,7 +517,7 @@ var (
 	PUT /api/v1/ai/org-keys/{provider} DELETE /api/v1/ai/org-keys/{provider}
 	PUT /api/v1/ai/settings PUT /api/v1/ai/slack DELETE /api/v1/ai/slack POST /api/v1/connectors/links DELETE /api/v1/connectors/links/{link}
 	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} PUT /api/v1/mcp/config POST /api/v1/mcp/authorization DELETE /api/v1/mcp/tokens/{id}
-	POST /api/v1/organizations/current/api-keys DELETE /api/v1/organizations/current/api-keys/{id}
+	POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/api-keys/{id}/secret DELETE /api/v1/organizations/current/api-keys/{id}
 	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} DELETE /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret
 	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members
 	POST /api/v1/organizations/current/invitations DELETE /api/v1/organizations/current/invitations/{ulid}
