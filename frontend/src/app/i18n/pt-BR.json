@@ -4056,7 +4056,7 @@
     },
     "publicLink": {
       "title": "Link público",
-      "hint": "Um endereço que abre este dashboard sem login, somente leitura.",
+      "hint": "Um endereço que abre sem login, somente leitura.",
       "create": "Criar link público",
       "needsPublish": "Publique o dashboard primeiro.",
       "urlLabel": "URL pública",
@@ -4073,7 +4073,22 @@
       "error": "Não foi possível atualizar o link público.",
       "downloads": "Visitantes podem baixar",
       "downloadsHint": "Mostra o botão de PDF na página. Desligado, a página é só para ver.",
-      "downloadsDenied": "Você não pode baixar resultados, então também não pode liberar para outros."
+      "downloadsDenied": "Você não pode baixar resultados, então também não pode liberar para outros.",
+      "loadFailed": "Não foi possível carregar os links.",
+      "password": "Senha",
+      "noPassword": "sem senha",
+      "passwordHint": "Quem abrir o link precisa digitar a senha antes de ver qualquer coisa.",
+      "passwordSet": "Este link tem senha. Ela não aparece de novo: para trocar, digite outra.",
+      "passwordShort": "Use pelo menos {{count}} caracteres.",
+      "passwordRemove": "Tirar a senha",
+      "lastDay": "Funciona até",
+      "lastDayHint": "Depois desse dia o link responde como se não existisse. Vazio, não vence.",
+      "over": "O prazo deste link acabou. Escolha outro dia para ele voltar a abrir no mesmo endereço.",
+      "closed": "Este link não abre nada agora, por causa das regras de acesso aos dados ou do que foi publicado depois dele.",
+      "warningPassword": "Quem tiver o link e a senha vê a versão publicada.",
+      "noVisits": "Nenhuma visita ainda",
+      "visits_one": "{{count}} visita · última em {{date}}",
+      "visits_other": "{{count}} visitas · última em {{date}}"
     },
     "embedModal": {
       "title": "Incorporar dashboard",
@@ -4190,6 +4205,12 @@
       "noTurn": "Abas: não trocar",
       "turnSeconds": "Trocar a cada {{count}}s",
       "turnMinutes": "Trocar a cada {{count}}min"
+    },
+    "cardChoice": {
+      "label": "O que abre",
+      "whole": "O dashboard inteiro",
+      "marked": "{{name}} (tem link)",
+      "gone": "Cartão que saiu do dashboard"
     }
   },
   "embed": {
@@ -4278,7 +4299,8 @@
     },
     "embed": {
       "token_expired": "O acesso incorporado expirou.",
-      "origin_not_allowed": "Origem não autorizada."
+      "origin_not_allowed": "Origem não autorizada.",
+      "site_not_allowed": "Este site não pode mostrar este dashboard."
     },
     "ai": {
       "key_required": "Configure uma chave de IA para usar o assistente.",
@@ -4338,6 +4360,10 @@
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
+    },
+    "link": {
+      "password_required": "Este link tem senha.",
+      "password_wrong": "A senha do link não é esta."
     }
   },
   "assistant": {
@@ -5915,7 +5941,10 @@
       "attributes": "atributos",
       "sessions": "sessões",
       "recipients": "destinatários",
-      "accepted": "enviadas"
+      "accepted": "enviadas",
+      "card": "cartão",
+      "password": "senha",
+      "until": "até"
     },
     "values": {
       "viewer": "leitor",

@@ -55,6 +55,8 @@ const resources = {
         expiredTitle: 'Sessão expirada',
         expiredDesc:
           'O acesso a este dashboard expirou. A página que o incorporou precisa renovar o token.',
+        siteTitle: 'Este site não pode mostrar este dashboard',
+        siteDesc: 'Quem publicou o dashboard precisa autorizar o endereço deste site.',
       },
       assistant: {
         title: 'Assistente',
@@ -132,6 +134,8 @@ const resources = {
         expiredTitle: 'Session expired',
         expiredDesc:
           'Access to this dashboard has expired. The embedding page must refresh the token.',
+        siteTitle: 'This site may not show this dashboard',
+        siteDesc: 'Whoever published the dashboard has to allow the address of this site.',
       },
       assistant: {
         title: 'Assistant',
@@ -208,6 +212,8 @@ const resources = {
         expiredTitle: 'Sesión expirada',
         expiredDesc:
           'El acceso a este dashboard expiró. La página que lo incrustó debe renovar el token.',
+        siteTitle: 'Este sitio no puede mostrar este dashboard',
+        siteDesc: 'Quien publicó el dashboard debe autorizar la dirección de este sitio.',
       },
       assistant: {
         title: 'Asistente',

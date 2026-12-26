@@ -107,6 +107,8 @@ export interface PublicWidgetSummary {
 
 /** GET /api/public/v1/dashboards/{token} → data. */
 export interface PublicDashboard {
+  /** The link opens one card, and not a dashboard. */
+  single?: boolean;
   name: string;
   description?: string | null;
   /** Published version number — shown in the footer so a viewer can cite it. */

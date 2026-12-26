@@ -104,13 +104,15 @@ embed will simply expire when its ttl runs out:
 ## How it works
 
 ```
-mount  ──▶  <iframe src="{baseUrl}/embed.html">     ← no token, no id, no query string
+mount  ──▶  <iframe src="{baseUrl}/embed.html?host={your origin}">     ← no token and no id
               │
    iframe ──▶ { v:1, type:'embed:ready', capabilities }
               │
-     SDK  ──▶ { v:1, type:'host:init', session:{apiBase, dashboardUlid, token, ttl}, theme, locale }
+     SDK  ──▶ { v:1, type:'host:init', session:{apiBase, dashboardUlid, token, ttl}, theme, locale, filters }
               │
    iframe ──▶ GET {apiBase}/…  with  Authorization: Bearer <token>
+              │
+   iframe ──▶ { v:1, type:'embed:loaded', name }
 ```
 
 After the handshake the SDK keeps the session alive:
@@ -118,11 +120,12 @@ After the handshake the SDK keeps the session alive:
 | Trigger | Message sent |
 |---|---|
 | `theme` prop changed | `host:theme` |
+| `filters` prop changed | `host:filters` |
 | 80% of the token ttl elapsed | `host:token` |
 | iframe reported `embed:error` code `token.expired` | `host:token` (immediate recovery) |
 | `dashboard` or `params` prop changed | `host:init` (re-mints, reloads in place) |
 
-And listens for `embed:resize` (auto-height), `embed:error`, `embed:filter` and
+And listens for `embed:loaded`, `embed:resize` (auto-height), `embed:error`, `embed:filter` and
 `embed:navigate`.
 
 The ttl is taken from your provider's `expiresIn` / `ttl` / `expiresAt`, and
@@ -137,10 +140,12 @@ you only return a raw token string.
 | `dashboard` | `string` | — | **Required.** Dashboard ULID. Travels in `host:init`, never in the URL. |
 | `token` | `string \| (ctx) => Promise<string \| TokenResult>` | — | **Required.** A minted embed JWT, or a provider called for every mint. A provider is strongly preferred — it is the only form that can be rotated. |
 | `params` | `Record<string, string>` | — | Locked parameters for this viewer. Passed to the token provider so they are minted **into** the token; changing them re-mints and re-initializes. |
+| `filters` | `Record<string, unknown>` | — | Values for the filters of the dashboard that the token allows (`allow`). Changing them does not load the iframe again. A key that leaves, or is `null`, goes back to what was published. A refused key comes back as `filter.refused`. |
 | `theme` | `{ mode?: 'light' \| 'dark', accent?: string }` | — | Pushed on init, re-pushed live on change. |
-| `locale` | `string` | — | `'en'` or `'pt-BR'`. Init-time only. |
+| `locale` | `string` | — | `'en'`, `'pt-BR'` or `'es'`. Init-time only. |
 | `apiBase` | `string` | `{baseUrl}/api/embed/v1` | Override when the API lives on another origin. |
 | `onReady` | `() => void` | — | Fired once the iframe booted and the handshake was answered. |
+| `onLoad` | `(dashboard: { name }) => void` | — | The dashboard is on the screen. |
 | `onError` | `(e: {code, message}) => void` | — | `embed:error` payloads plus SDK-side failures (`sdk.*`). |
 | `onFilterChange` | `(filters) => void` | — | `embed:filter` — filters currently applied inside the embed. |
 | `onNavigate` | `(target) => void` | — | `embed:navigate` — a drill-down wants another dashboard. You decide. |
@@ -160,6 +165,9 @@ verbatim from the embed.
 | `sdk.invalid_base_url` | `baseUrl` is not a parseable absolute URL. |
 | `sdk.token_failed` | The token provider threw during the initial handshake. |
 | `sdk.token_refresh_failed` | The token provider threw during a rotation. |
+| `sdk.no_answer` | The iframe did not open in 20 seconds. Most of the time, your site is not allowed: the browser says nothing more to the page. |
+| `embed.site_not_allowed` | This dashboard does not allow your site. |
+| `filter.refused` | `filters` had keys that the token locks or does not allow. The others apply. |
 | `token.expired` | The embed got a 401. The SDK auto-recovers if `token` is a provider. |
 | `embed.invalid_token` | Expired, forged, revoked or unknown token (deliberately undifferentiated). |
 
@@ -186,10 +194,10 @@ and coalesces concurrent calls into a single request. Failures are never cached.
 - **postMessage is locked both ways.** The SDK only accepts events whose
   `origin` matches `baseUrl` *and* whose `source` is its own iframe, and always
   sends with an explicit `targetOrigin` (never `'*'`).
-- **Allow your origin.** The embed API is allowlist-only: set the dashboard's
+- **Allow your origin.** Only allowed sites show an embed: set the dashboard's
   `allowed_origins` (Share modal or `PUT /api/v1/dashboards/{ulid}/share`), or
-  the global `MD_EMBED_ALLOWED_ORIGINS` fallback. The iframe's own allowlist is
-  `VITE_EMBED_ALLOWED_ORIGINS` on the mad-dash build.
+  the global `MD_EMBED_ALLOWED_ORIGINS` fallback. The SDK says your origin in the
+  address of the iframe (`?host=`), and the browser refuses to show it elsewhere.
 - **Keep ttls short and rotate.** Tokens are revocable per `jti`
   (`DELETE /api/v1/embed-tokens/{jti}`); a short ttl bounds the damage of a leak.
 

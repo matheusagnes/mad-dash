@@ -261,11 +261,21 @@ export interface DashboardShare {
 }
 
 /**
- * The dashboard's ACTIVE public link, or null when there is none.
+ * An ACTIVE public link: the one of the whole dashboard, or of one of its cards.
  * `url` is built server-side from the studio origin so the copy button never
  * has to guess where this install is served from.
  */
 export interface PublicLink {
+  /** The only card that it opens, or null for the whole dashboard. */
+  widget: string | null;
+  /** It opens nothing, because of data access or of what was published since. It has no url. */
+  closed?: boolean;
+  hasPassword: boolean;
+  /** YYYY-MM-DD, the last day in which it works. Over says that it passed. */
+  lastDay: string | null;
+  over: boolean;
+  visits: number;
+  lastVisitedAt: string | null;
   token: string;
   url: string;
   enabled: boolean;
@@ -277,14 +287,19 @@ export interface PublicLink {
   revokedAt: string | null;
 }
 
-/** POST /dashboards/{ulid}/public-link body. Also updates `ai` in place. */
+/** POST /dashboards/{ulid}/public-link body. It also changes the link that there is. */
 export interface PublicLinkPayload {
+  widget?: string | null;
+  /** Null takes it away. */
+  password?: string | null;
+  lastDay?: string | null;
   ai?: boolean;
   downloads?: boolean;
 }
 
 export interface EmbedTokenSummary {
   jti: string;
+  widget?: string | null;
   subject: string | null;
   expiresAt: string | null;
   createdAt: string | null;
@@ -296,6 +311,8 @@ export interface EmbedTokenSummary {
 
 /** POST /dashboards/{ulid}/embed-token body. */
 export interface EmbedTokenPayload {
+  /** The only card that it opens. */
+  widget?: string;
   ttl?: number;
   subject?: string;
   /** Locked params — un-overridable inside the embed (row-level security). */

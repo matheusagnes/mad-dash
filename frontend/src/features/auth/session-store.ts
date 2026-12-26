@@ -4,6 +4,7 @@ import { queryClient } from '@/app/query-client';
 import { organizationsApi } from '@/features/organizations/api';
 import { MEMBERSHIP_STALE_MS, organizationKeys } from '@/features/organizations/queries';
 import { onAuthError } from '@/lib/auth-error';
+import { rememberTeam } from '@/shared/team-browser';
 import { ApiError, setOrganizationGetter, setTokenGetter } from '@/lib/http';
 import { advanceSession, assertSession, sessionRevision } from '@/lib/session-lifecycle';
 
@@ -139,6 +140,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
     ) {
       throw new ApiError(403, 'auth.forbidden', 'Workspace selection was not acknowledged.');
     }
+    rememberTeam(ulid);
     if (get().organizationUlid === ulid) {
       queryClient.setQueryData(organizationKeys.membership(), membership);
       return;

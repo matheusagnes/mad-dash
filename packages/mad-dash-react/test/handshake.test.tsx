@@ -5,8 +5,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { MadDashDashboard } from '../src/MadDashDashboard';
+import type { MadDashFilters } from '../src/protocol';
 import { EMBED_BASE, EMBED_ORIGIN, READY, harness } from './harness';
 
+const SRC = `https://dash.example.com/embed.html?host=${encodeURIComponent(window.location.origin)}`;
 const DASH = '01j8zzzzzzzzzzzzzzzzzzzzzz';
 
 describe('handshake', () => {
@@ -15,7 +17,7 @@ describe('handshake', () => {
       <MadDashDashboard baseUrl={EMBED_BASE} dashboard={DASH} token="tok-1" />,
     );
     const iframe = container.querySelector('iframe')!;
-    expect(iframe.getAttribute('src')).toBe('https://dash.example.com/embed.html');
+    expect(iframe.getAttribute('src')).toBe(SRC);
     // The invariant the whole design rests on.
     expect(iframe.getAttribute('src')).not.toContain('tok-1');
     expect(iframe.getAttribute('src')).not.toContain(DASH);
@@ -26,9 +28,7 @@ describe('handshake', () => {
     const { container } = render(
       <MadDashDashboard baseUrl="https://dash.example.com/" dashboard={DASH} token="t" />,
     );
-    expect(container.querySelector('iframe')!.getAttribute('src')).toBe(
-      'https://dash.example.com/embed.html',
-    );
+    expect(container.querySelector('iframe')!.getAttribute('src')).toBe(SRC);
   });
 
   it('answers embed:ready with host:init, origin-pinned, and fires onReady', async () => {
@@ -128,6 +128,54 @@ describe('handshake', () => {
     expect(onError).toHaveBeenCalledWith(
       expect.objectContaining({ code: 'sdk.invalid_base_url' }),
     );
+  });
+});
+
+describe('filters', () => {
+  const page = (filters?: MadDashFilters) => (
+    <MadDashDashboard baseUrl={EMBED_BASE} dashboard={DASH} token="t" filters={filters} />
+  );
+
+  it('go with the handshake and then change alone, without another iframe', async () => {
+    const { container, rerender } = render(page({ region: 'north' }));
+    const h = harness(container);
+    await h.fromEmbed(READY);
+    expect(h.ofType('host:init')[0]!.filters).toEqual({ region: 'north' });
+
+    rerender(page({ region: 'north' }));
+    expect(h.ofType('host:filters')).toHaveLength(0);
+
+    rerender(page({ region: ['north', 'south'], year: 2026 }));
+    rerender(page({ year: 2026 }));
+    expect(h.ofType('host:filters').map((m) => m.filters)).toEqual([
+      { region: ['north', 'south'], year: 2026 },
+      { region: null, year: 2026 },
+    ]);
+    expect(h.ofType('host:init')).toHaveLength(1);
+    expect(container.querySelector('iframe')).toBe(h.iframe);
+  });
+});
+
+describe('what the page is told', () => {
+  it('knows when the dashboard is on the screen', async () => {
+    const onLoad = vi.fn();
+    const { container } = render(
+      <MadDashDashboard baseUrl={EMBED_BASE} dashboard={DASH} token="t" onLoad={onLoad} />,
+    );
+    const h = harness(container);
+    await h.fromEmbed(READY);
+    expect(onLoad).not.toHaveBeenCalled();
+    await h.fromEmbed({ v: 1, type: 'embed:loaded', name: 'Sales' });
+    expect(onLoad).toHaveBeenCalledWith({ name: 'Sales' });
+  });
+
+  it('knows when the iframe never answers', async () => {
+    vi.useFakeTimers();
+    const onError = vi.fn();
+    render(<MadDashDashboard baseUrl={EMBED_BASE} dashboard={DASH} token="t" onError={onError} />);
+    await vi.advanceTimersByTimeAsync(21_000);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: 'sdk.no_answer' }));
+    vi.useRealTimers();
   });
 });
 

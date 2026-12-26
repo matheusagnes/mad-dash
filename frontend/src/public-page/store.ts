@@ -13,6 +13,7 @@
 import { create } from 'zustand';
 import type { Asked, Choices } from '@/shared/filters/filters';
 import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
+import { teamsHere } from '@/shared/team-browser';
 import type { Block } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
 import { PublicApi, PublicApiError } from './api';
@@ -25,7 +26,7 @@ import {
 } from './lib/params';
 import type { PublicDashboard, PublicRenderMeta } from './types';
 
-export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone';
+export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone' | 'locked';
 export type CellStatus = 'loading' | 'ready' | 'error';
 
 export interface CellState {
@@ -58,6 +59,8 @@ interface PublicState {
 
   start(apiBase: string, token: string): void;
   loadDashboard(): Promise<void>;
+  /** Opens a link that has a password. Rejects when it is another one. */
+  unlock(password: string): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
   /** Sort, filter or turn the page of a table. */
   readTable(widgetUlid: string, reading: Reading): void;
@@ -79,6 +82,8 @@ interface PublicState {
 // Module-level wiring (not state): keeping the api instance out of the store
 // means JSON.stringify(state) can never leak it and tests can bind a fake.
 let api: PublicApi | null = null;
+/** Whether this page already said that somebody is here. */
+let isCounted = false;
 
 /** Test seam: swap the API instance (store.test.ts binds a fake). */
 export function bindApi(instance: PublicApi | null): void {
@@ -96,7 +101,8 @@ export const usePublicStore = create<PublicState>((set, get) => {
     const isApi = e instanceof PublicApiError;
     const code = isApi ? e.code : 'public.unexpected';
     const message = e instanceof Error ? e.message : 'Unexpected error';
-    set({ status: isApi && e.status === 404 ? 'gone' : 'error', error: { code, message } });
+    const statuses: Record<number, PublicStatus> = { 401: 'locked', 404: 'gone' };
+    set({ status: (isApi && statuses[e.status]) || 'error', error: { code, message } });
   }
 
   /** What a cell asks for now. Other filters give another table, seen from its first page. */
@@ -175,9 +181,20 @@ export const usePublicStore = create<PublicState>((set, get) => {
         applyPalette(dashboard.palette);
         set({ dashboard, cells, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
+        if (!isCounted) {
+          isCounted = true;
+          // A visit that is not counted is no reason to tell the visitor anything.
+          api.visited(teamsHere()).catch(() => undefined);
+        }
       } catch (e) {
         fail(e);
       }
+    },
+
+    async unlock(password) {
+      await api?.unlock(password);
+      set({ status: 'loading', error: null });
+      await get().loadDashboard();
     },
 
     async renderCell(widgetUlid) {
@@ -202,9 +219,9 @@ export const usePublicStore = create<PublicState>((set, get) => {
         patch({ status: 'ready', block: res.block, name: res.widget.name, meta: res.meta });
       } catch (e) {
         if (isStale()) return;
-        // A 404 on a CELL means the link itself died (revoked mid-session) —
-        // one dead cell would be a lie about the rest of the page.
-        if (e instanceof PublicApiError && e.status === 404) {
+        // A 404 on a CELL means the link itself died (revoked mid-session), and a 401
+        // that its password changed — one dead cell would be a lie about the rest.
+        if (e instanceof PublicApiError && (e.status === 404 || e.status === 401)) {
           fail(e);
           return;
         }

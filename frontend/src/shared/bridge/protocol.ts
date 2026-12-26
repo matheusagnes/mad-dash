@@ -1,6 +1,7 @@
 // Shared host↔iframe postMessage contract (mad-dash embed).
 //
-// Versioned (v:1), origin-allowlisted both sides. The embed token arrives
+// Versioned (v:1). The browser only shows the iframe in an allowed site, and the server
+// checks the site again for the dashboard. The embed token arrives
 // ONLY via postMessage (never in the iframe URL) and lives in memory. No
 // React here — pure message types + guards.
 //
@@ -37,14 +38,27 @@ export type HostInit = Envelope & {
   session?: HostSession;
   theme?: ThemeConfig;
   locale?: string;
+  filters?: HostFilterValues;
 };
 export type HostTheme = Envelope & { type: 'host:theme'; theme: ThemeConfig };
 export type HostToken = Envelope & { type: 'host:token'; token: string; ttl?: number };
 
-export type InboundMessage = HostInit | HostTheme | HostToken;
+/**
+ * Values for some of the filters, by their keys. Null goes back to the published value. The
+ * others stay as they are. A filter that the token locks is refused with embed:error.
+ */
+export type HostFilterValues = Record<
+  string,
+  string | number | boolean | null | Array<string | number | boolean>
+>;
+export type HostFilters = Envelope & { type: 'host:filters'; filters: HostFilterValues };
+
+export type InboundMessage = HostInit | HostTheme | HostToken | HostFilters;
 
 /* ── iframe → host (outbound) ────────────────────────────── */
 export type EmbedReady = Envelope & { type: 'embed:ready'; capabilities: string[] };
+/** The dashboard, or the card, is on the screen. Each card may still be loading. */
+export type EmbedLoaded = Envelope & { type: 'embed:loaded'; name: string };
 export type EmbedResize = Envelope & { type: 'embed:resize'; height: number; width?: number };
 /** Drill-down to another dashboard is delegated to the host (the iframe never
  *  navigates cross-dashboard on its own — token scope decides). */
@@ -57,14 +71,11 @@ export type EmbedError = Envelope & { type: 'embed:error'; code: string; message
 export type EmbedFilter = Envelope & { type: 'embed:filter'; filters: Record<string, unknown> };
 
 export type OutboundMessage =
-  | EmbedReady
-  | EmbedResize
-  | EmbedNavigate
-  | EmbedError
-  | EmbedFilter;
+  EmbedReady | EmbedLoaded | EmbedResize | EmbedNavigate | EmbedError | EmbedFilter;
 
 export type OutboundInput =
   | Omit<EmbedReady, 'v'>
+  | Omit<EmbedLoaded, 'v'>
   | Omit<EmbedResize, 'v'>
   | Omit<EmbedNavigate, 'v'>
   | Omit<EmbedError, 'v'>

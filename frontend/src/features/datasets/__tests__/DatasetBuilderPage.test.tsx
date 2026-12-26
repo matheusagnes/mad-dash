@@ -45,7 +45,7 @@ vi.hoisted(() => {
   }
 });
 
-vi.mock('@monaco-editor/react', () => ({
+vi.mock('@/shared/ui/sql-editor', () => ({
   __esModule: true,
   default: ({
     value,

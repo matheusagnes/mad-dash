@@ -110,6 +110,8 @@ export interface EmbedWidgetSummary {
 /** GET {apiBase}/dashboards/{ulid} → data. */
 export interface EmbedDashboard {
   name: string;
+  /** The token opens one card, and not a dashboard. */
+  single?: boolean;
   layout: EmbedLayoutSource;
   filters: EmbedFilterDef[];
   widgets: EmbedWidgetSummary[];
