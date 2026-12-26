@@ -533,6 +533,24 @@ func TestTheRulesAboutRowsHoldForWriting(t *testing.T) {
 	l.sends(reader, address, adds(map[string]any{"note": "auto"})).AssertStatus(http.StatusCreated)
 	contains(t, l.rows(), "south <nil> auto")
 
+	// What they wrote before stays theirs, without the column that is hidden from them now.
+	policy{t, l.owner, "/api/v1/datasources/" + l.source.ULID + "/row-policy"}.save([]map[string]any{{
+		"name": l.table, "mode": "filter", "column": "region", "grants": []map[string]any{to("user", leo.User.ULID, "south")},
+		"hidden": []map[string]any{{"column": "amount", "everyone": true, "groups": []string{}}},
+	}})
+	for _, address := range []string{address, address + "/records", address + "/changes"} {
+		lacks(t, reader.Get(address).AssertOK().Body, "amount")
+	}
+	lacks(t, reader.Get(address+"/records").AssertOK().Body, "1234567890")
+	refused(t, reader.Get(address+"/records?sort=amount"), http.StatusUnprocessableEntity, "validation.failed")
+	refused(t, reader.Get(address+"/records?where[amount]=30"), http.StatusUnprocessableEntity, "validation.failed")
+	seen := l.records(reader, target, "")[0]
+	guessed := l.sends(reader, address, edits(seen, map[string]any{"amount": 1}))
+	unknown := l.sends(reader, address, edits(seen, map[string]any{"ghost": 1}))
+	if guessed.Status != http.StatusUnprocessableEntity || strings.ReplaceAll(guessed.Body, "amount", "ghost") != unknown.Body {
+		t.Errorf("a hidden column answers %s, and one that is not there %s", guessed.Body, unknown.Body)
+	}
+
 	// The history has values, so nobody with a rule reads what others wrote in it.
 	hers := ulidOf(t, l.sends(l.owner, address, edits(all[1], map[string]any{"note": "far"})).AssertStatus(http.StatusCreated).Body)
 	past := reader.Get(address + "/changes").AssertOK().Body
