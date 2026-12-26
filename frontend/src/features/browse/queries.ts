@@ -66,6 +66,7 @@ export const useTableDictionary = (address: TableAddress) =>
   useQuery({
     queryKey: browseKeys.dictionary(address),
     queryFn: () => browseApi.dictionary(address),
+    enabled: address.datasource !== '' && address.table !== '',
   });
 
 export function useTablePreview(address: TableAddress | null) {

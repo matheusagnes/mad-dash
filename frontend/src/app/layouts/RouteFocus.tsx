@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigationType } from 'react-router';
 
 const OVERLAYS = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 
@@ -9,11 +9,21 @@ const RETURN_FOCUS_MS = 300;
 /** Continue reading in the new page, after any navigation overlay has closed. */
 export function RouteFocus() {
   const { pathname } = useLocation();
+  const type = useNavigationType();
+  const navigation = useRef(type);
   const previousPath = useRef(pathname);
+  const hasMoved = useRef(false);
+
+  useEffect(() => {
+    navigation.current = type;
+  }, [type]);
 
   useEffect(() => {
     if (previousPath.current === pathname) return;
     previousPath.current = pathname;
+    // The address that was opened led to another one: nobody left a page yet.
+    if (navigation.current === 'REPLACE' && !hasMoved.current) return;
+    hasMoved.current = true;
     let frame = 0;
     let timer = 0;
     // A closed overlay returns focus to its trigger from a timer, so that can
