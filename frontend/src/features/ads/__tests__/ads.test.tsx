@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { Route, Routes } from 'react-router';
@@ -87,9 +88,12 @@ function open(first: Partial<WholeChange>, answers: Record<string, () => Respons
     }),
   );
   renderWithProviders(
-    <Routes>
-      <Route path="/campaigns/:ulid" element={<AdChangePage />} />
-    </Routes>,
+    // As in development, where what begins with the page begins twice.
+    <StrictMode>
+      <Routes>
+        <Route path="/campaigns/:ulid" element={<AdChangePage />} />
+      </Routes>
+    </StrictMode>,
     { route: '/campaigns/C1' },
   );
   return (next: Partial<WholeChange>) => {
@@ -159,6 +163,8 @@ it('only shows it to who may not confirm', async () => {
 it('looks at the network again before an old proposal is confirmed', async () => {
   open({ readAt: '2026-01-01T00:00:00Z' });
   await waitFor(() => expect(sent.map(({ path }) => path)).toEqual(['refresh']));
+  await waitFor(() => expect(button('Ler a rede de novo')).toBeEnabled());
+  expect(sent).toHaveLength(1);
 });
 
 it('asks a person what became of it, and never sends it again', async () => {

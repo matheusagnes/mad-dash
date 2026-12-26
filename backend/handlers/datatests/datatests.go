@@ -161,7 +161,7 @@ func Start(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := datatests.Look(r, of, test); err != nil {
+	if err := datatests.Start(r, of, test); err != nil {
 		return web.Fail(err)
 	}
 

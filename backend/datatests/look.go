@@ -25,15 +25,31 @@ import (
 	"app/tenant"
 )
 
-// Look reads the number of a test now, and writes down whether it is the expected one.
-func Look(ctx context.Context, dataset *models.Dataset, test *models.DataTest) error {
+// Start looks at a test because somebody asked. The others are told too when it begins to fail: at its
+// hour it would not be news any more, and nobody would hear of it.
+func Start(ctx context.Context, dataset *models.Dataset, test *models.DataTest) error {
+	began, err := look(ctx, dataset, test)
+	if err != nil || !began {
+		return err
+	}
+	if err := tell(ctx, dataset, []models.DataTest{*test}); err != nil {
+		slog.ErrorContext(ctx, "Nobody was told of the test of a model that failed.", "test", test.ULID, "error", err)
+	}
+
+	return nil
+}
+
+// look reads the number of a test now, writes down whether it is the expected one, and says whether it
+// began to fail.
+func look(ctx context.Context, dataset *models.Dataset, test *models.DataTest) (bool, error) {
+	before := test.Status
 	source, err := sourceOf(ctx, dataset)
 	var value *float64
 	if err == nil {
 		value, err = read(ctx, dataset, source, test)
 	}
 	if ctx.Err() != nil {
-		return ctx.Err()
+		return false, ctx.Err()
 	}
 	found := db.Values{"status": models.TestPassed, "value": value, "error": nil, "checked_at": date.Now(ctx), "updated_at": tenant.SameMoment}
 	switch {
@@ -46,7 +62,11 @@ func Look(ctx context.Context, dataset *models.Dataset, test *models.DataTest) e
 		found["status"] = models.TestBroken
 	}
 
-	return model.Update(ctx, test, found)
+	if err := model.Update(ctx, test, found); err != nil {
+		return false, err
+	}
+
+	return *test.Status != models.TestPassed && (before == nil || *before == models.TestPassed), nil
 }
 
 func reasonOf(err error) string {
@@ -127,12 +147,12 @@ func (c Check) Handle(ctx context.Context) error {
 			failed = append(failed, err)
 			continue
 		}
-		before := test.Status
-		if err := Look(ctx, &dataset, test); err != nil {
+		news, err := look(ctx, &dataset, test)
+		if err != nil {
 			failed = append(failed, err)
 			continue
 		}
-		if *test.Status != models.TestPassed && (before == nil || *before == models.TestPassed) {
+		if news {
 			began = append(began, *test)
 		}
 	}
