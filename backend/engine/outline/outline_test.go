@@ -21,7 +21,7 @@ func row(values ...any) []sheet.Cell {
 func written(lines []Line) string {
 	var out []string
 	for _, line := range lines {
-		text := strings.Repeat(" ", line.Level) + map[Kind]string{Row: "-", Group: "+", Total: "=", Grand: "=="}[line.Kind] + line.Name
+		text := strings.Repeat(" ", line.Level) + map[Kind]string{Row: "-", Group: "+", Total: "=", Grand: "=="}[line.Kind] + line.Name.String()
 		if line.Kind != Group {
 			for _, cell := range line.Cells {
 				text += "|" + cell.String()
