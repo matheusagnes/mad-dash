@@ -1,6 +1,5 @@
 .blogo {
-  width: auto;
-  max-width: 200px;
+  max-width: min(200px, 100%);
   height: auto;
   max-height: 40px;
   object-fit: contain;
