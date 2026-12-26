@@ -245,14 +245,21 @@ func TestALinkEndsAfterItsLastDay(t *testing.T) {
 	client.TravelTo(time.Date(2027, 1, 11, 2, 59, 0, 0, time.UTC))
 	refused(t, client.Get(public+token), http.StatusUnauthorized, "link.password_required")
 	client.TravelTo(time.Date(2027, 1, 11, 3, 1, 0, 0, time.UTC))
-	never := client.Get(public + strings.Repeat("0", 64))
-	for name, over := range map[string]*webtest.Response{
-		"page": client.Get(public + token), "unlock": client.PostJSON(public+token+"/unlock", map[string]any{"password": "a long password"}),
-	} {
-		if over.Status != never.Status || over.Body != never.Body {
-			t.Errorf("%s: a link that is over is told apart: %d %s and %d %s", name, over.Status, over.Body, never.Status, never.Body)
+	likeNone := func(state string) {
+		t.Helper()
+		never := client.Get(public + strings.Repeat("0", 64))
+		for name, got := range map[string]*webtest.Response{
+			"page":           client.Get(public + token),
+			"right password": client.PostJSON(public+token+"/unlock", map[string]any{"password": "a long password"}),
+			"wrong password": client.PostJSON(public+token+"/unlock", map[string]any{"password": "another password"}),
+			"visit":          client.PostJSON(public+token+"/visits", nil),
+		} {
+			if got.Status != never.Status || got.Body != never.Body {
+				t.Errorf("%s: a link that %s is told apart: %d %s and %d %s", name, state, got.Status, got.Body, never.Status, never.Body)
+			}
 		}
 	}
+	likeNone("is over")
 
 	// It is still there to be given more days, at the same address.
 	contains(t, owner.Get(address+"s").AssertOK().Body, `"over":true`)
@@ -260,6 +267,8 @@ func TestALinkEndsAfterItsLastDay(t *testing.T) {
 		t.Errorf("got %+v", again)
 	}
 	client.Get(public + token).AssertOK()
+	owner.Delete(address).AssertNoContent()
+	likeNone("was taken back")
 }
 
 func TestTheVisitsOfALinkAreOfPeopleOutside(t *testing.T) {
