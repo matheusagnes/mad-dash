@@ -4719,6 +4719,9 @@
           "unavailableWidgets": {
             "type": "integer"
           },
+          "unsaid": {
+            "type": "integer"
+          },
           "version": {
             "type": "integer"
           }
@@ -8478,6 +8481,12 @@
           "aggregation": {
             "type": "string"
           },
+          "attachments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "channels": {
             "items": {
               "type": "string"
@@ -8516,6 +8525,12 @@
               }
             ]
           },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "lastTriggeredAt": {
             "type": [
               "string",
@@ -8534,6 +8549,15 @@
           "needsAccessReview": {
             "type": "boolean"
           },
+          "nextCheckAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "once": {
+            "type": "boolean"
+          },
           "operator": {
             "type": "string"
           },
@@ -8542,6 +8566,15 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "threshold": {
             "type": "number"
@@ -8558,17 +8591,23 @@
         },
         "required": [
           "aggregation",
+          "attachments",
           "channels",
           "cooldownMinutes",
           "createdAt",
           "enabled",
           "evaluation",
+          "groups",
           "lastTriggeredAt",
           "lastValue",
           "metricPath",
           "needsAccessReview",
+          "nextCheckAt",
+          "once",
           "operator",
           "recipients",
+          "schedule",
+          "summary",
           "threshold",
           "ulid",
           "updatedAt"
@@ -8577,6 +8616,9 @@
       },
       "NotificationsChannel": {
         "properties": {
+          "chat": {
+            "type": "string"
+          },
           "createdAt": {
             "type": [
               "string",
@@ -8655,6 +8697,25 @@
         ],
         "type": "object"
       },
+      "NotificationsGroup": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "type": "integer"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "people",
+          "ulid"
+        ],
+        "type": "object"
+      },
       "NotificationsSubscription": {
         "properties": {
           "attachments": {
@@ -8706,6 +8767,12 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "hour": {
             "type": "integer"
@@ -8761,6 +8828,12 @@
               "null"
             ]
           },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "timezone": {
             "type": "string"
           },
@@ -8788,6 +8861,7 @@
           "delivery",
           "enabled",
           "filters",
+          "groups",
           "hour",
           "insight",
           "lastSentAt",
@@ -8800,6 +8874,7 @@
           "replyTo",
           "scheduleKind",
           "subject",
+          "summary",
           "timezone",
           "ulid",
           "updatedAt",
@@ -9955,6 +10030,12 @@
       },
       "Rhythm": {
         "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "every": {
+            "type": "integer"
+          },
           "hour": {
             "type": "integer"
           },
@@ -10514,8 +10595,39 @@
         ],
         "type": "object"
       },
+      "Said": {
+        "properties": {
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/Token"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "missing",
+          "text",
+          "tokens"
+        ],
+        "type": "object"
+      },
       "Schedule": {
         "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "every": {
+            "type": "integer"
+          },
           "hour": {
             "type": "integer"
           },
@@ -12359,6 +12471,21 @@
           "scope",
           "ulid",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "Token": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text"
         ],
         "type": "object"
       },
@@ -18378,6 +18505,97 @@
           "dashboards"
         ],
         "x-role": "viewer",
+        "x-scope": "deliveries:read"
+      }
+    },
+    "/api/v1/dashboards/{dashboard}/subscriptions/summary": {
+      "post": {
+        "description": "PreviewSummary writes the summary of a subscription as it would go now, and tells which numbers it may have. Nothing is stored or sent.",
+        "operationId": "dashboardsSubscriptionsSummary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dashboard",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "filters": {
+                    "items": {
+                      "maxLength": 1000,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Said"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Dashboards, subscriptions, summary",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "editor",
         "x-scope": "deliveries:read"
       }
     },
@@ -28396,11 +28614,6 @@
                     "type": "string"
                   },
                   "type": {
-                    "enum": [
-                      "email",
-                      "slack",
-                      "webhook"
-                    ],
                     "type": "string"
                   }
                 },
@@ -31449,6 +31662,51 @@
         ],
         "x-role": "viewer",
         "x-scope": "models:read"
+      }
+    },
+    "/api/v1/recipient-groups": {
+      "get": {
+        "description": "IndexGroups lists the groups that something may be sent to, with how many people each one has.",
+        "operationId": "recipientGroupsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/NotificationsGroup"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: recipient groups",
+        "tags": [
+          "recipient-groups"
+        ],
+        "x-role": "editor",
+        "x-scope": "deliveries:read"
       }
     },
     "/api/v1/search": {
@@ -36693,6 +36951,16 @@
                         "status": {
                           "type": "string"
                         },
+                        "summary": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Said"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "truncated": {
                           "type": "boolean"
                         },
@@ -36737,7 +37005,7 @@
           "widgets"
         ],
         "x-role": "editor",
-        "x-scope": "deliveries:write"
+        "x-scope": "deliveries:read"
       }
     },
     "/api/v1/widgets/{widget}/closed-reports": {
