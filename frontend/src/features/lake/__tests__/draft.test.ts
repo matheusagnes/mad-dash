@@ -37,6 +37,15 @@ describe('without what tells the rows apart', () => {
 });
 
 describe('editing a copy', () => {
+  it('copies everything when the date of change is gone, and does not take another column for it', () => {
+    const offer = makeOffer('clientes', { marks: ['id', 'born_at'] });
+    offer.columns = offer.columns.filter((column) => column.name !== 'updated_at');
+    expect(wishOf(draftFrom(makeTable(), offer), null)).toMatchObject({
+      mode: 'whole',
+      changedColumn: null,
+    });
+  });
+
   it('leaves a column that is new at the origin out, and keeps the checks that are not on the screen', () => {
     const offer = makeOffer('clientes');
     offer.columns.push({

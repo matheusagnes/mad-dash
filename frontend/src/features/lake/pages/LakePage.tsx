@@ -38,7 +38,7 @@ export function LakePage() {
         </div>
         {has && (
           <div className="flex flex-wrap gap-2">
-            {lake.data?.dataSourceUlid && (
+            {lake.data?.dataSourceUlid && tables.data?.some((table) => table.publishedAt) && (
               <Button asChild variant="outline">
                 <Link to={`/browse?datasource=${lake.data.dataSourceUlid}`}>{t('explore')}</Link>
               </Button>

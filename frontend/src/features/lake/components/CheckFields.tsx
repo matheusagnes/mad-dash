@@ -97,7 +97,7 @@ export function WhenItFails({
           <input
             type="radio"
             name="lake-holds"
-            className="mt-0.5 h-4 w-4 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-0.5 h-4 w-4 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:[color-scheme:dark]"
             checked={holds === value}
             onChange={() => onChange(value)}
           />

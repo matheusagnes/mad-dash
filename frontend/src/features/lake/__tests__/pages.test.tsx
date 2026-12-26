@@ -196,7 +196,7 @@ describe('the assistant', () => {
     await userEvent.click(await screen.findByRole('radio', { name: /ERP Loja/ }));
     await userEvent.click(next());
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Não consegui entrar em ERP Loja.');
+    expect(alert).toHaveTextContent('Não conseguimos conectar em ERP Loja.');
     expect(within(alert).getByRole('link')).toHaveAttribute('href', `/connections/${SOURCE}`);
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });

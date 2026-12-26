@@ -253,7 +253,7 @@ function Origin({
               <input
                 type="radio"
                 name="lake-origin"
-                className="h-4 w-4 accent-primary"
+                className="h-4 w-4 accent-primary dark:[color-scheme:dark]"
                 checked={source?.ulid === one.ulid}
                 onChange={() => onChange(one)}
               />
@@ -706,6 +706,7 @@ function Review({
         ))}
       </dl>
       <p className="text-sm text-muted-foreground">{t('review.nothingWritten')}</p>
+      <h3 className="text-sm font-semibold">{t('new.names.tables')}</h3>
       <ul className="flex flex-col gap-1.5 text-sm">
         {names.map((name) => (
           <li key={name} className="flex flex-col">

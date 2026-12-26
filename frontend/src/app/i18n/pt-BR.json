@@ -6292,7 +6292,7 @@
       },
       "next": "Continuar",
       "testing": "Testando a conexão…",
-      "refused": "Não consegui entrar em {{name}}.",
+      "refused": "Não conseguimos conectar em {{name}}.",
       "refusedOther": "O banco não respondeu como esperado.",
       "fix": "Corrigir a conexão",
       "others": "Ainda não dá para copiar de: {{names}}."
@@ -6403,7 +6403,7 @@
       "whole": "A tabela inteira é copiada a cada atualização.",
       "noKey": "Nenhuma coluna copiada identifica cada linha, então a tabela inteira é copiada a cada atualização.",
       "noDate": "Não achamos uma coluna que diga quando a linha mudou, então a tabela inteira é copiada a cada atualização.",
-      "created": "Esta coluna parece dizer quando a linha foi criada. Assim chegam as linhas novas, mas não as que forem alteradas depois.",
+      "created": "Esta coluna só conhece as linhas novas. As que forem alteradas depois de criadas não chegam de novo.",
       "noIndex": "O banco não tem um índice em “{{column}}”, então procurar o que mudou pode pesar nele. Prefira a madrugada.",
       "short": {
         "whole": "tabela inteira",
@@ -6526,7 +6526,7 @@
     "problems": {
       "lake": {
         "no_source": "A conexão de origem foi apagada, ou não permite mais cópias.",
-        "source_changed": "A tabela mudou na origem: ela, uma coluna que a identifica ou a data de mudança não existe mais.",
+        "source_changed": "A tabela mudou na origem: ela mesma, a coluna que identifica cada linha ou a data de mudança não existe mais.",
         "no_key": "A tabela não tem nada que identifique cada linha e é grande demais para copiar assim.",
         "too_many_rows": "A tabela tem mais linhas do que este servidor aceita copiar de uma vez. Copie só o que mudou, ou peça um limite maior.",
         "too_long": "A cópia passou do tempo permitido. Aumente a velocidade da leitura, ou copie só o que mudou.",
@@ -6540,7 +6540,8 @@
       "other": "A cópia não terminou por um motivo que não conhecemos. Um administrador encontra o motivo no log.",
       "datasource": {
         "unreachable": "Não conseguimos falar com o banco de origem.",
-        "invalid_credentials": "O banco de origem recusou o usuário ou a senha."
+        "invalid_credentials": "O banco de origem recusou o usuário ou a senha.",
+        "invalid": "Não achamos o banco de origem. Veja se ele mudou de lugar."
       },
       "query": {
         "failed": "O banco de origem recusou a leitura. Veja com quem cuida dele se o usuário desta conexão pode ler a tabela.",

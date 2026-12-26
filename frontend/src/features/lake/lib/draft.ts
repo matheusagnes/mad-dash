@@ -89,9 +89,7 @@ export function labelOf(table: string): string {
 export const saysWhenChanged = (column: string) =>
   /updat|atualiz|alter|modif|actualiz|chang/i.test(column);
 
-/** It has the new rows, and not the ones that change later. */
-export const saysWhenCreated = (column: string) =>
-  /creat|criad|cread|insert|inclus|cadastr/i.test(column);
+const saysWhenCreated = (column: string) => /creat|criad|cread|insert|inclus|cadastr/i.test(column);
 
 /** Without the whole key there is no telling two rows apart. */
 export function keyOf(draft: Draft): string[] {
@@ -115,6 +113,18 @@ export function marksOf(draft: Draft): string[] {
   );
 }
 
+/** The column that says what changed, or nothing when everything is copied. Another one never takes
+ * the place of the one that was chosen: it would leave rows behind without a word. */
+export function changedOf(draft: Draft): string | null {
+  return draft.mode === 'changed' && marksOf(draft).includes(draft.changedColumn)
+    ? draft.changedColumn
+    : null;
+}
+
+/** Whether a column only knows of new rows, and not of the ones that change later. */
+export const onlySaysNew = (draft: Draft, column: string) =>
+  !saysWhenChanged(column) && (saysWhenCreated(column) || draft.key.includes(column));
+
 /** What this person may do with a column. The server has the same rule, and the last word. */
 export function treatmentsFor(personal: Personal | '', isAdmin: boolean): Treatment[] {
   if (personal === '') return ['keep', 'mask', 'code', 'leave_out'];
@@ -127,9 +137,8 @@ export function treatmentsFor(personal: Personal | '', isAdmin: boolean): Treatm
 
 export function wishOf(draft: Draft, schedule: Rhythm | null): Wish {
   const key = keyOf(draft);
-  const marks = marksOf(draft);
+  const changedColumn = changedOf(draft);
   const copied = new Set(copiedOf(draft).map((column) => column.name));
-  const mode = draft.mode === 'changed' && marks.length > 0 ? 'changed' : 'whole';
   const { holds } = draft;
   const checks: Check[] = draft.others.map((check) => ({ ...check, holds }));
   if (draft.unique && key.length > 0)
@@ -145,13 +154,8 @@ export function wishOf(draft: Draft, schedule: Rhythm | null): Wish {
       treatment: treatmentOf(column),
       personal: column.personal || null,
     })),
-    mode,
-    changedColumn:
-      mode === 'changed'
-        ? marks.includes(draft.changedColumn)
-          ? draft.changedColumn
-          : (marks[0] ?? null)
-        : null,
+    mode: changedColumn ? 'changed' : 'whole',
+    changedColumn,
     checks,
     schedule,
   };

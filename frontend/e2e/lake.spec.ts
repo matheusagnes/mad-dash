@@ -98,7 +98,7 @@ test('a connection that does not open stops at the first step', async ({ page })
     await page.goto('/lake/new');
     await pick(page, /Shop/);
     await press(page, button(page, 'Continue'));
-    await expect(page.getByRole('alert')).toContainText('I could not get into Shop.');
+    await expect(page.getByRole('alert')).toContainText('We could not connect to Shop.');
     await expect(page.getByRole('link', { name: 'Fix the connection' })).toBeVisible();
     await expect(question(page, 'Where does the data come from?')).toBeVisible();
   } finally {
@@ -167,7 +167,12 @@ test('a database that is away is tried again, and changes nothing that people se
   renameSync(shop, `${shop}.away`);
   try {
     await again(page);
-    await workUntil(page.getByText('We will try again in a few minutes.', { exact: false }));
+    await workUntil(
+      page.getByText('We did not find the database that it comes from.', { exact: false }),
+    );
+    await expect(
+      page.getByText('We will try again in a few minutes.', { exact: false }),
+    ).toBeVisible();
     await expect(
       page.getByText('Dashboards go on with the data of', { exact: false }),
     ).toBeVisible();
@@ -181,11 +186,10 @@ test('a database that is away is tried again, and changes nothing that people se
 test('a table that changed at the origin says what to review', async ({ page }) => {
   change('DROP INDEX orders_updated; ALTER TABLE orders RENAME COLUMN updated_at TO moved_at');
   await again(page);
-  await workUntil(page.getByText('The table changed at the origin', { exact: false }));
+  await workUntil(page.getByRole('alert').filter({ hasText: 'The table changed at the origin' }));
   await press(page, page.getByRole('link', { name: 'Review the columns' }));
-  await expect(
-    page.getByText('We found no column that says when a row changed', { exact: false }),
-  ).toBeVisible();
+  // Another column does not take the place of the one that is gone.
+  await expect(page.getByRole('checkbox', { name: 'Copy only what changed' })).not.toBeChecked();
   await press(page, button(page, 'Save'));
   await expect(page).toHaveURL(/\/lake\/\w{26}$/);
   await workUntil(page.getByText('up to date'));

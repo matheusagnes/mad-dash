@@ -6292,7 +6292,7 @@
       },
       "next": "Continuar",
       "testing": "Probando la conexión…",
-      "refused": "No pude entrar en {{name}}.",
+      "refused": "No pudimos conectar con {{name}}.",
       "refusedOther": "La base de datos no respondió como se esperaba.",
       "fix": "Corregir la conexión",
       "others": "Todavía no se puede copiar de: {{names}}."
@@ -6403,7 +6403,7 @@
       "whole": "La tabla entera se copia en cada actualización.",
       "noKey": "Ninguna columna copiada identifica cada fila, así que la tabla entera se copia en cada actualización.",
       "noDate": "No encontramos una columna que diga cuándo cambió la fila, así que la tabla entera se copia en cada actualización.",
-      "created": "Esta columna parece decir cuándo se creó la fila. Así llegan las filas nuevas, pero no las que cambien después.",
+      "created": "Esta columna solo conoce las filas nuevas. Las que cambien después de creadas no llegan de nuevo.",
       "noIndex": "La base de datos no tiene un índice en “{{column}}”, así que buscar lo que cambió puede pesar. Prefiere la madrugada.",
       "short": {
         "whole": "tabla entera",
@@ -6484,7 +6484,7 @@
       "stays": "Los dashboards siguen con los datos de {{when}}.",
       "nothingYet": "Todavía no hay datos de esta tabla en el lake.",
       "trying": "Lo intentaremos de nuevo en unos minutos.",
-      "next": "Lo intentamos de nuevo en el próximo horario.",
+      "next": "Lo intentaremos de nuevo en el próximo horario.",
       "seeConnection": "Ver la conexión",
       "review": "Revisar las columnas"
     },
@@ -6526,7 +6526,7 @@
     "problems": {
       "lake": {
         "no_source": "La conexión de origen se eliminó, o ya no permite copias.",
-        "source_changed": "La tabla cambió en el origen: ella, una columna que la identifica o la fecha de cambio ya no existe.",
+        "source_changed": "La tabla cambió en el origen: ella misma, la columna que identifica cada fila o la fecha de cambio ya no existe.",
         "no_key": "La tabla no tiene nada que identifique cada fila y es demasiado grande para copiarla así.",
         "too_many_rows": "La tabla tiene más filas de las que este servidor copia de una vez. Copia solo lo que cambió, o pide un límite mayor.",
         "too_long": "La copia pasó del tiempo permitido. Aumenta la velocidad de lectura, o copia solo lo que cambió.",
@@ -6540,7 +6540,8 @@
       "other": "La copia no terminó por un motivo que no conocemos. Un administrador encuentra el motivo en el registro.",
       "datasource": {
         "unreachable": "No pudimos hablar con la base de datos de origen.",
-        "invalid_credentials": "La base de datos de origen rechazó el usuario o la contraseña."
+        "invalid_credentials": "La base de datos de origen rechazó el usuario o la contraseña.",
+        "invalid": "No encontramos la base de datos de origen. Mira si cambió de lugar."
       },
       "query": {
         "failed": "La base de datos de origen rechazó la lectura. Consulta con quien la administra si el usuario de esta conexión puede leer la tabla.",

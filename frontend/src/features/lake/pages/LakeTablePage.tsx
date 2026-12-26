@@ -100,7 +100,7 @@ function Copy({ table }: { table: LakeTable }) {
             <Button
               variant="outline"
               size="sm"
-              disabled={start.isPending || table.state === 'held'}
+              disabled={start.isPending}
               onClick={() => start.mutate({ ulid: table.ulid }, { onError: wrong })}
             >
               <RefreshCw aria-hidden className="h-4 w-4" />
