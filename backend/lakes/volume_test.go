@@ -114,7 +114,7 @@ func install(t *testing.T, d *database) *installed {
 	root, folder := os.Getenv("MD_TEST_LAKE"), t.TempDir()
 	settings := map[string]string{
 		"DATABASE_URL": "sqlite:" + filepath.Join(folder, "app.sqlite"), "QUEUE_CONNECTION": "database", "WORKFLOW_STORE": "database",
-		"CACHE_STORE": "database", "MD_SQLITE_ROOT": folder,
+		"CACHE_STORE": "database", "MD_SQLITE_ROOT": folder, "MD_TYPST_PATH": os.Getenv("MD_TYPST_PATH"),
 	}
 	v := &installed{d: d, environment: append(os.Environ(), "APP_ENV=production", "APP_KEY=base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
 		"APP_URL=http://localhost", "MD_LAKE_ROOT="+root, "MD_LAKE_SOCKET="+filepath.Join(root, "engine.sock"))}
