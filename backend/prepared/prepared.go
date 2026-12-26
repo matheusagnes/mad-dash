@@ -172,7 +172,7 @@ func saveCopy(ctx context.Context, dataset *models.Dataset, copied models.Materi
 	}
 
 	// The model is the same: it does not go to the top of the lists.
-	return model.Update(ctx, dataset, db.Values{"materialization": stored, "updated_at": dataset.UpdatedAt})
+	return model.Update(ctx, dataset, db.Values{"materialization": stored, "updated_at": tenant.SameMoment})
 }
 
 // Rollup makes the table of a rollup of the model again, and tells in stored how it went.
@@ -198,7 +198,7 @@ func (m *Model) Rollup(ctx context.Context, stored *models.DatasetRollup) error 
 			}
 			if err := model.Update(ctx, &row, db.Values{
 				"last_run_at": result.at, "last_row_count": result.rows, "status": result.status,
-				"error": result.problem, "token": result.token, "definition_hash": result.fingerprint, "updated_at": row.UpdatedAt,
+				"error": result.problem, "token": result.token, "definition_hash": result.fingerprint, "updated_at": tenant.SameMoment,
 			}); err != nil {
 				return err
 			}

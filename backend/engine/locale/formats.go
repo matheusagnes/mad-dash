@@ -21,7 +21,7 @@ type Formats struct {
 // The names of what may be chosen. frontend/src/shared/formats.ts has the same.
 var (
 	DateFormats   = []string{"dmy", "mdy", "ymd", "dmy-dots"}
-	NumberFormats = []string{"point", "comma", "space"} // by what is between the thousands and the decimals
+	NumberFormats = []string{"point", "comma", "space"} // by what is between the thousands
 )
 
 var (
@@ -30,7 +30,8 @@ var (
 		"dmy": {"02/01/2006", "01/2006", "02/01"}, "mdy": {"01/02/2006", "01/2006", "01/02"},
 		"ymd": {"2006-01-02", "2006-01", "01-02"}, "dmy-dots": {"02.01.2006", "01.2006", "02.01"},
 	}
-	separators = map[string][2]string{"point": {".", ","}, "comma": {",", "."}, "space": {",", "\u00a0"}}
+	// What is before the decimals, and between the thousands.
+	separators = map[string][2]string{"point": {",", "."}, "comma": {".", ","}, "space": {",", "\u00a0"}}
 )
 
 // Week is where the weeks begin.

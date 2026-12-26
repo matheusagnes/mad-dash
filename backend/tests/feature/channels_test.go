@@ -439,7 +439,7 @@ var quiet = strings.Fields(`
 	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
 	/api/v1/widgets/{widget}/closed-reports /api/v1/widgets/{widget}/closed-reports/{report}/file
 
-	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata
+	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata /api/v1/auth/saml/{connection}/logout
 	/api/v1/auth/social/{provider}/callback /api/v1/auth/social/{provider}/redirect /api/v1/invitations/{token}
 	/api/v1/me/llm-keys/{provider}/models /api/v1/mcp/tokens/{id}/logs /api/v1/organizations/current/api-keys/{id}/opened
 	/api/v1/organizations/current/api-keys/{id}/usage /api/v1/webhooks/{ulid} /api/v1/webhooks/{ulid}/deliveries
@@ -698,7 +698,8 @@ func unpacked(t *testing.T, answer *webtest.Response) string {
 var writes = strings.Fields(`
 	POST /api/v1/auth/login POST /api/v1/auth/login/code POST /api/v1/auth/logout POST /api/v1/auth/passkey
 	POST /api/v1/auth/passkey/question POST /api/v1/auth/password/forgot POST /api/v1/auth/password/reset
-	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/invitations/{token}/accept
+	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/auth/saml/{connection}/logout
+	POST /api/v1/invitations/{token}/accept
 	POST /api/v1/auth/host POST /api/v1/sso/host-logins PUT /api/v1/sso/host-logins/{ulid}
 	POST /api/v1/demo/reset POST /api/v1/demo/sessions
 	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating

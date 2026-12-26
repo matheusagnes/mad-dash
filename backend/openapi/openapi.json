@@ -43,6 +43,12 @@
       },
       "AccessGroupSummary": {
         "properties": {
+          "abilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "agentTools": {
             "items": {
               "type": "string"
@@ -87,6 +93,7 @@
           }
         },
         "required": [
+          "abilities",
           "agentTools",
           "assistantMonthly",
           "description",
@@ -126,6 +133,12 @@
       },
       "AccountsOrganization": {
         "properties": {
+          "abilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "brand": {
             "anyOf": [
               {
@@ -156,6 +169,9 @@
           },
           "external": {
             "type": "boolean"
+          },
+          "formats": {
+            "$ref": "#/components/schemas/Formats"
           },
           "locale": {
             "type": [
@@ -198,6 +214,7 @@
           }
         },
         "required": [
+          "abilities",
           "createdAt",
           "current",
           "downloads",
@@ -5568,6 +5585,9 @@
               "null"
             ]
           },
+          "first": {
+            "type": "integer"
+          },
           "kind": {
             "type": "string"
           },
@@ -5634,6 +5654,23 @@
             "type": "string"
           },
           "unit": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Formats": {
+        "properties": {
+          "dates": {
+            "type": "string"
+          },
+          "firstWeekday": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "numbers": {
             "type": "string"
           }
         },
@@ -6064,6 +6101,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -6079,6 +6119,7 @@
         },
         "required": [
           "email",
+          "manages",
           "name",
           "permission",
           "ulid"
@@ -6145,6 +6186,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -6154,6 +6198,7 @@
         },
         "required": [
           "email",
+          "manages",
           "name",
           "ulid"
         ],
@@ -9059,6 +9104,9 @@
               "null"
             ]
           },
+          "formats": {
+            "$ref": "#/components/schemas/Formats"
+          },
           "locale": {
             "type": [
               "string",
@@ -10304,6 +10352,9 @@
           "email": {
             "type": "string"
           },
+          "manages": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -10317,6 +10368,7 @@
         "required": [
           "active",
           "email",
+          "manages",
           "name",
           "role",
           "ulid"
@@ -10523,6 +10575,19 @@
       },
       "SQLSnippetSummary": {
         "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "collection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnippetFolder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "type": [
               "string",
@@ -10553,6 +10618,8 @@
           }
         },
         "required": [
+          "canEdit",
+          "collection",
           "createdAt",
           "description",
           "name",
@@ -10887,6 +10954,21 @@
           "skippedAt",
           "startedAt",
           "steps"
+        ],
+        "type": "object"
+      },
+      "SnippetFolder": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
         ],
         "type": "object"
       },
@@ -13780,12 +13862,6 @@
                   },
                   "filters": {},
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -14197,7 +14273,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   },
@@ -14386,7 +14463,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   },
@@ -18968,12 +19046,6 @@
                 "properties": {
                   "filters": {},
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -21669,6 +21741,59 @@
         ],
         "x-role": "editor",
         "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/datasources/identity": {
+      "get": {
+        "description": "ShowIdentity says which servers the organization may enter with the identity that the cloud gives to this one.",
+        "operationId": "datasourcesIdentity",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "hosts": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "hosts"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Datasources, identity",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:read"
       }
     },
     "/api/v1/datasources/{ulid}": {
@@ -24419,6 +24544,7 @@
                       "pt-BR",
                       "en",
                       "es",
+                      "fr",
                       null
                     ],
                     "type": [
@@ -27768,7 +27894,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       },
       "get": {
@@ -28016,7 +28142,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       }
     },
@@ -28096,7 +28222,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28147,7 +28273,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:write"
       },
       "get": {
@@ -28218,7 +28344,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28335,7 +28461,7 @@
         "tags": [
           "metadata"
         ],
-        "x-role": "admin",
+        "x-role": "editor",
         "x-scope": "sources:read"
       }
     },
@@ -28813,7 +28939,8 @@
                     "enum": [
                       "pt-BR",
                       "en",
-                      "es"
+                      "es",
+                      "fr"
                     ],
                     "type": "string"
                   }
@@ -29529,6 +29656,48 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "formats": {
+                    "$ref": "#/components/schemas/Formats",
+                    "properties": {
+                      "dates": {
+                        "enum": [
+                          "dmy",
+                          "mdy",
+                          "ymd",
+                          "dmy-dots",
+                          null
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "firstWeekday": {
+                        "maximum": 6,
+                        "minimum": 0,
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "numbers": {
+                        "enum": [
+                          "point",
+                          "comma",
+                          "space",
+                          null
+                        ],
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
                   "homeDashboardUlid": {
                     "maxLength": 26,
                     "type": [
@@ -29541,6 +29710,7 @@
                       "pt-BR",
                       "en",
                       "es",
+                      "fr",
                       null
                     ],
                     "type": [
@@ -31859,6 +32029,7 @@
     },
     "/api/v1/snippets": {
       "get": {
+        "description": "Index leaves out what is in a folder that the member may not see.",
         "operationId": "snippetsIndex",
         "responses": {
           "200": {
@@ -34540,7 +34711,7 @@
     },
     "/api/v1/usage/summary": {
       "get": {
-        "description": "ShowUsage tells administrators what people looked at in the last days, which are the ones of UTC.",
+        "description": "ShowUsage tells what people looked at in the last days, which are the ones of UTC.",
         "operationId": "usageSummary",
         "parameters": [
           {
@@ -35538,12 +35709,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -35654,12 +35819,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -35767,12 +35926,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
@@ -36076,12 +36229,6 @@
                     "type": "string"
                   },
                   "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      null
-                    ],
                     "type": [
                       "string",
                       "null"
