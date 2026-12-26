@@ -4,9 +4,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"app/engine/failure"
 	"app/engine/ordered"
+	"app/engine/period"
 )
 
 const maxOptionsRead = 200
@@ -30,7 +32,7 @@ const (
 	Text      FilterType = "text"
 	Number    FilterType = "number"
 	Date      FilterType = "date"
-	DateRange FilterType = "date_range" // 2025-01-01..2025-01-31, open when a side is empty
+	DateRange FilterType = "date_range" // last-30-days, or 2025-01-01..2025-01-31, open when a side is empty
 	Select    FilterType = "select"
 	Boolean   FilterType = "boolean" // 1 or 0
 )
@@ -182,6 +184,24 @@ func (f *Filter) blank(value any) bool {
 	}
 
 	return false
+}
+
+// dated gives a filter of dates the days of a period. Where only one day fits, it is the
+// first one.
+func (f *Filter) dated(value any, today time.Time) any {
+	switch f.Type {
+	case Date:
+		if text, ok := value.(string); ok {
+			return period.First(text, today)
+		}
+	case DateRange:
+		// What is not a range is refused where it is used.
+		if from, to, ok := period.Range(scalarText(f.joined(value)), today); ok {
+			return from + ".." + to
+		}
+	}
+
+	return value
 }
 
 // joined is the value for a parameter, which holds only one.

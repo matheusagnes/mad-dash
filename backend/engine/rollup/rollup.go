@@ -45,8 +45,8 @@ func New(source Source, definition Definition) (*Rollup, error) {
 			return nil, refuse(fmt.Sprintf("filters.%d.field", i), "metric_filter",
 				"A rollup can only bake in filters on fields: groups left out would be missing from the larger ones.")
 		}
-		if moves(filter) {
-			return nil, refuse(fmt.Sprintf("filters.%d.op", i), "moving_period",
+		if r.moves(filter) {
+			return nil, refuse(fmt.Sprintf("filters.%d.value", i), "moving_period",
 				"A rollup cannot bake in a period that moves with the calendar.")
 		}
 	}
@@ -61,7 +61,15 @@ func New(source Source, definition Definition) (*Rollup, error) {
 	return r, r.checkFanout(query)
 }
 
-func moves(filter model.Filter) bool { return filter.Op == "last_days" }
+func (r *Rollup) moves(filter model.Filter) bool {
+	return r.isDate(filter) && sqlgen.Moves(filter)
+}
+
+func (r *Rollup) isDate(filter model.Filter) bool {
+	field := r.Model.Field(filter.Field)
+
+	return field != nil && (field.Type == model.Date || field.Type == model.Datetime)
+}
 
 func (r *Rollup) group() error {
 	d := r.definition
@@ -97,7 +105,7 @@ func (r *Rollup) measure() error {
 		if metric == nil {
 			return refuse("metrics", "unknown_metric", fmt.Sprintf("Unknown metric '%s'.", name), "name", name)
 		}
-		if slices.ContainsFunc(metric.Filter, moves) {
+		if slices.ContainsFunc(metric.Filter, r.moves) {
 			return refuse("metrics", "moving_period",
 				fmt.Sprintf("Metric '%s' cannot be pre-aggregated: its period moves with the calendar.", name), "metric", name)
 		}
@@ -237,6 +245,14 @@ func (r *Rollup) Ask(stored Stored, question sqlgen.Question, options sqlgen.Opt
 	asked, reason, err := r.ask(stored, question, options)
 	if err != nil || reason != "" {
 		return nil, reason, err
+	}
+	question.Filters = slices.Clone(question.Filters)
+	for i, filter := range question.Filters {
+		if r.isDate(filter) {
+			if question.Filters[i], err = options.Dated(filter); err != nil {
+				return nil, "", err
+			}
+		}
 	}
 	over, reason, err := r.rewrite(question)
 	if err != nil || reason != "" {

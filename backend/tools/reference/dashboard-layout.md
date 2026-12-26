@@ -41,7 +41,8 @@ only. A row of five numbers gets five colors this way, without five copies of th
 ## Filters: `filters`
 
 `[{key, label, type, multiple?, options?, default?, required?}]`, with type one of:
-{{.FilterTypes}}. A filter gives its value to the param with its name in each widget. To
+{{.FilterTypes}}. The value of a date_range is a period like `last-30-days` (the others are
+in the reference `widget-spec`), or two dates as in `2026-01-01..2026-01-31`. A filter gives its value to the param with its name in each widget. To
 say something else for one card:
 `items[].bindings: {<key>: {target: "field"|"param"|"ignore", field?, param?, op?}}`.
 

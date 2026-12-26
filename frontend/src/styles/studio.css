@@ -2,6 +2,7 @@
  * imports this file (it has its own embed.css). */
 @import './tokens.css';
 @import './blocks-studio.css';
+@import '../shared/period/period.css';
 @import '../shared/reduced-motion.css';
 @import '../shared/forced-colors.css';
 

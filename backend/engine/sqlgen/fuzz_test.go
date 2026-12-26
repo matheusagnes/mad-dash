@@ -83,7 +83,7 @@ func FuzzQuestion(f *testing.F) {
 		`{"metrics":["revenue"],"filters":[{"field":"status","op":"contains","value":"' or 1=1 -- ?"}],"orderBy":[{"ref":"revenue","dir":"desc"}]}`,
 		`{"dimensions":["size"],"filters":[{"field":"revenue","op":"between","value":[1,"2e5"]},{"field":"qty","op":"not_in","value":[1,2.5]}]}`,
 		`{"metrics":["sold_paid","orders_with_pens"],"filters":[{"field":"day","op":">=","value":"2025-01-31T10:20"}]}`,
-		`{"metrics":["orders"],"filters":[{"field":"sold_at","op":"not_in","value":["2018-11-04","0001-01-01","9999-12-31 23:59"]},{"field":"day","op":"last_days","value":7}]}`,
+		`{"metrics":["orders"],"filters":[{"field":"sold_at","op":"not_in","value":["2018-11-04","0001-01-01","9999-12-31 23:59"]},{"field":"day","op":"=","value":"last-7-days-with-current"}]}`,
 	} {
 		f.Add([]byte(seed))
 	}
@@ -112,7 +112,7 @@ func FuzzParams(f *testing.F) {
 	f.Fuzz(func(t *testing.T, sent string) {
 		m := &Model{definition: model.Definition{Params: []model.Param{{Name: "n", Type: model.Number}, {Name: "d", Type: model.Date}}}}
 		for _, name := range []string{"n", "d"} {
-			values, err := ResolveParams(m, map[string]any{name: sent})
+			values, err := ResolveParams(m, map[string]any{name: sent}, time.Unix(0, 0).UTC())
 			if err != nil {
 				continue
 			}

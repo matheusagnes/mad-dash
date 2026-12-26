@@ -83,7 +83,7 @@ func Accept(definition model.Definition, engine string) (*Model, error) {
 	}
 
 	for i, param := range definition.Params {
-		if _, problem := ParamValue(param.Type, param.Default); problem != "" {
+		if problem := CheckParam(param.Type, param.Default); problem != "" {
 			return nil, failure.New(failure.Invalid,
 				fmt.Sprintf("params[%d].default %s.", i, problem), failure.Details("param", param.Name))
 		}

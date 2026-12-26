@@ -14,17 +14,12 @@ import type { Dataset, FieldType } from '@/features/datasets/types';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Switch } from '@/shared/ui/switch';
 import { compileFilter, useBuilderStore, type ModelFilterDraft } from '../../builder-store';
-import { MODEL_FILTER_OP_KEYS, opsForFieldType } from '../../lib/model-fields';
+import { isTemporal, MODEL_FILTER_OP_KEYS, opsForFieldType } from '../../lib/model-fields';
 import type { ModelFilterOp } from '../../types';
+import { DateFilterValue } from '../DateFilterValue';
 
 /** The kind's filter slice + actions (model vs pivot — same draft shape). */
 function useFilterSlice() {
@@ -53,7 +48,9 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
   const store = useBuilderStore();
   const { remove, update } = useFilterSlice();
   const fields = dataset?.definition.fields ?? [];
-  const ops = opsForFieldType(filter.fieldType);
+  // A saved filter does not say the type of its field, and a period reads like a text.
+  const fieldType = fields.find((f) => f.name === filter.field)?.type ?? filter.fieldType;
+  const ops = opsForFieldType(fieldType);
   const incomplete = compileFilter(filter) === null;
 
   const setField = (name: string) => {
@@ -68,13 +65,14 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
     });
   };
 
+  const temporal = isTemporal(fieldType);
   const needsValue = filter.op !== 'is_null' && !filter.useParam;
 
   return (
     <div
       className={cn(
         'flex flex-col gap-2 rounded-md border p-2',
-        incomplete ? 'border-border border-dashed' : 'border-border',
+        incomplete ? 'border-dashed border-border' : 'border-border',
       )}
     >
       <div className="flex items-center gap-2">
@@ -116,7 +114,16 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
         </Button>
       </div>
 
-      {needsValue && filter.op === 'between' && (
+      {needsValue && temporal && (
+        <DateFilterValue
+          op={filter.op}
+          value={filter.value}
+          value2={filter.value2}
+          label={t('modelFilters.value')}
+          onChange={(condition) => update(filter.id, condition)}
+        />
+      )}
+      {needsValue && !temporal && filter.op === 'between' && (
         <div className="grid grid-cols-2 gap-2">
           <Input
             className="h-8"
@@ -129,24 +136,20 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
           <Input
             className="h-8"
             value={filter.value2}
-            onChange={(e) =>
-              update(filter.id, { value2: e.target.value }, 'value2')
-            }
+            onChange={(e) => update(filter.id, { value2: e.target.value }, 'value2')}
             onBlur={() => store.endCoalesce()}
             placeholder={t('modelFilters.valueTo')}
             aria-label={t('modelFilters.valueTo')}
           />
         </div>
       )}
-      {needsValue && filter.op !== 'between' && (
+      {needsValue && !temporal && filter.op !== 'between' && (
         <Input
           className="h-8"
           value={filter.value}
           onChange={(e) => update(filter.id, { value: e.target.value }, 'value')}
           onBlur={() => store.endCoalesce()}
-          placeholder={
-            filter.op === 'in' ? t('modelFilters.valueList') : t('modelFilters.value')
-          }
+          placeholder={filter.op === 'in' ? t('modelFilters.valueList') : t('modelFilters.value')}
           aria-label={t('modelFilters.value')}
         />
       )}

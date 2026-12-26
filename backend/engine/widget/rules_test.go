@@ -107,16 +107,22 @@ func TestRules(t *testing.T) {
 		{SQL, param(`5`), "params.0", "spec.params[0] must be an object."},
 		{SQL, param(`{"name":"1p"}`), "params.0.name", "spec.params[0].name must match /^[A-Za-z_][A-Za-z0-9_]*$/."},
 		{SQL, param(`{"name":"p"},{"name":"p"}`), "", `Duplicate param "p".`},
+		{SQL, param(`{"name":"p","type":"date_range"},{"name":"p_to"}`), "", `Duplicate param "p_to".`},
 		{SQL, param(strings.Repeat(`{"name":"p"},`, 20) + `{"name":"p"}`), "params", "Too many params declared (max 20)."},
 		{SQL, param(`{"name":"p","label":5}`), "", "spec.params[0].label must be a string."},
 		{SQL, param(`{"name":"p","kind":"menu"}`), "", "spec.params[0].kind must be one of: search, select."},
-		{SQL, param(`{"name":"p","type":"datetime"}`), "", "spec.params[0].type must be one of: string, number, date."},
+		{SQL, param(`{"name":"p","type":"date_range","kind":"select"}`), "", "spec.params[0].kind must be search for a range of dates."},
+		{SQL, param(`{"name":"p","type":"date_range","default":"2026-01-01"}`), "", "spec.params[0].default must be a period, or two dates as in 2026-01-01..2026-01-31."},
+		{SQL, param(`{"name":"p","type":"date","default":"last-0-days"}`), "", "spec.params[0].default must be an ISO date (YYYY-MM-DD)."},
+		{SQL, param(`{"name":"p","type":"datetime"}`), "", "spec.params[0].type must be one of: string, number, date, date_range."},
 		{SQL, param(`{"name":"p","options":[[1]]}`), "", "spec.params[0].options must be a list of scalars."},
 		{SQL, param(`{"name":"p","default":{"a":"b"}}`), "", "spec.params[0].default must be a scalar or null."},
 		{SQL, param(`{"name":"p","required":1}`), "", "spec.params[0].required must be a boolean."},
 		{SQL, param(``), "", "spec.params must declare exactly the :placeholders used in the SQL."},
 		{Model, asked(`"metrics":["revenue"],"filters":[{"field":"total","op":"=","param":"a b"}]`, ``), "query.filters.0.param", "spec.query.filters[0].param must match /^[A-Za-z_][A-Za-z0-9_]*$/."},
 		{Model, asked(`"metrics":["revenue"],"filters":[{"field":"total","op":"=","param":"p"}]`, ``), "", "spec.params must declare exactly the {param} references used in spec.query.filters."},
+
+		{Model, asked(`"metrics":["revenue"],"filters":[{"field":"day","op":">=","param":"p"}]`, `,"params":[{"name":"p","type":"date_range"}]`), "", "spec.params must declare exactly the {param} references used in spec.query.filters."},
 
 		// PHP stored these, and the widget failed whenever it was shown.
 		{SQL, param(`{"name":"p","type":"number","default":"many"}`), "", "spec.params[0].default must be a number."},
@@ -175,6 +181,8 @@ func TestStored(t *testing.T) {
 		{SQL, `{"sql":"select :a, :b, :c","params":[{"name":"a","default":false},{"name":"b","type":"number","default":0},{"name":"c","kind":"select","options":[1,2],"default":"2"}],"display":{"type":"bar"}}`,
 			`{"sql":"select :a, :b, :c","params":[{"name":"a","type":"string","default":false},{"name":"b","type":"number","default":0},` +
 				`{"name":"c","kind":"select","type":"string","options":[1,2],"default":"2"}],"display":{"type":"bar","style":{}}}`},
+		{SQL, `{"sql":"select :p_from, :p_to","params":[{"name":"p","type":"date_range","default":"last-30-days"}],"display":{"type":"bar"}}`,
+			`{"sql":"select :p_from, :p_to","params":[{"name":"p","type":"date_range","default":"last-30-days"}],"display":{"type":"bar","style":{}}}`},
 		{Model, `{"query":{"dimensions":["day"],"metrics":["revenue"],"orderBy":[{"ref":"day","dir":"DESC"}],"filters":[{"field":"country","op":"in","param":"region","value":5},{"field":"country","op":"is_null","param":"p"}]},
 			"params":[{"name":"p"}],"display":{"type":"trend"}}`,
 			`{"query":{"dimensions":[{"field":"day"}],"metrics":["revenue"],"filters":[{"field":"country","op":"in","param":"region"},{"field":"country","op":"is_null","param":"p"}],` +
@@ -182,9 +190,9 @@ func TestStored(t *testing.T) {
 		{Model, `{"query":{"metrics":["revenue"]},"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":10},"display":{"type":"gauge","style":{"min":5,"max":1}}}`,
 			`{"query":{"dimensions":[],"metrics":["revenue"],"filters":[],"orderBy":[]},"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":10},` +
 				`"params":[],"display":{"type":"gauge","style":{"min":5,"max":1}}}`},
-		{Model, `{"query":{"metrics":["revenue"],"filters":[{"field":"day","op":"last_days","param":"n"}]},"params":[{"name":"n","type":"number","default":7}],"display":{"type":"kpis"}}`,
-			`{"query":{"dimensions":[],"metrics":["revenue"],"filters":[{"field":"day","op":"last_days","param":"n"}],"orderBy":[]},` +
-				`"params":[{"name":"n","type":"number","default":7}],"display":{"type":"kpis","style":{}}}`},
+		{Model, `{"query":{"metrics":["revenue"],"filters":[{"field":"day","op":">=","param":"since"}]},"params":[{"name":"since","type":"date","default":"last-7-days"}],"display":{"type":"kpis"}}`,
+			`{"query":{"dimensions":[],"metrics":["revenue"],"filters":[{"field":"day","op":">=","param":"since"}],"orderBy":[]},` +
+				`"params":[{"name":"since","type":"date","default":"last-7-days"}],"display":{"type":"kpis","style":{}}}`},
 		{Pivot, `{"pivot":{"rows":["country"],"cols":[{"field":"day","bucket":"month"}],"values":["revenue",{"metric":"orders","label":"N"}],"options":{"rowTotals":false}},
 			"display":{"type":"pivot","drill":{"enabled":true}}}`,
 			`{"pivot":{"rows":[{"field":"country"}],"cols":[{"field":"day","bucket":"month"}],"values":[{"metric":"revenue"},{"metric":"orders","label":"N"}],"filters":[],` +

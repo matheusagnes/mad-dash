@@ -2659,13 +2659,14 @@
       "types": {
         "string": "Text",
         "number": "Number",
-        "date": "Date"
+        "date": "Date",
+        "date_range": "Date range"
       },
       "defaultFor": "Default value of {{name}}",
       "defaultPlaceholder": "Default value (optional)",
       "required": "Required",
       "requiredFor": "Required: {{name}}",
-      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the parameter optional."
+      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the parameter optional. A date range called x fills :x_from and :x_to."
     },
     "sqlFields": {
       "columnsTitle": "Result fields",
@@ -2913,11 +2914,12 @@
       "types": {
         "string": "Text",
         "number": "Number",
-        "date": "Date"
+        "date": "Date",
+        "date_range": "Date range"
       },
       "defaultPlaceholder": "Default value (optional)",
       "required": "Required",
-      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the filter optional."
+      "hint": "Tip: WHERE (:x IS NULL OR column = :x) makes the filter optional. A date range called x fills :x_from and :x_to."
     },
     "rail": {
       "datasource": "Connection",

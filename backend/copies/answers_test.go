@@ -305,14 +305,14 @@ func asks(random *rand.Rand) sqlgen.Question {
 		case "paid":
 			filter.Op, filter.Value = pick("=", "!=").(string), true
 		case "day", "sold_at":
-			filter.Op = pick("=", "!=", ">", ">=", "<", "<=", "between", "in", "not_in", "is_null", "last_days").(string)
+			filter.Op = pick("=", "!=", ">", ">=", "<", "<=", "between", "in", "not_in", "is_null").(string)
 			switch filter.Value = date(); filter.Op {
 			case "between":
 				filter.Value = []any{date(), date()}
 			case "in", "not_in":
 				filter.Value = []any{date(), date()}
-			case "last_days":
-				filter.Value = int64(1 + random.IntN(20))
+			case "=":
+				filter.Value = pick(filter.Value, "last-9-days-with-current", "last-1-week", "month-to-date", "yesterday")
 			case ">=", "<":
 				filter.Value = pick(filter.Value, filter.Value, filter.Value.(string)+" 00:00:00", filter.Value.(string)+" 12:00")
 			}

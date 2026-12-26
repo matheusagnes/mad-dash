@@ -15,6 +15,7 @@ import {
   isTemporal,
   opsForFieldType,
 } from '@/features/widgets/lib/model-fields';
+import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
 import { DATE_BUCKETS, type DateBucket, type ModelFilterOp } from '@/features/widgets/types';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -77,6 +78,7 @@ function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
   const fieldType = fieldTypeOf(catalog, field);
   const ops = opsForFieldType(fieldType);
   const needsValue = op !== 'is_null';
+  const temporal = isTemporal(fieldType);
   const complete =
     field !== '' &&
     (!needsValue || value.trim() !== '') &&
@@ -106,6 +108,8 @@ function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
           value={field}
           onValueChange={(next) => {
             setField(next);
+            setValue('');
+            setValue2('');
             setOp(opsForFieldType(fieldTypeOf(catalog, next))[0] ?? '=');
           }}
         >
@@ -138,7 +142,23 @@ function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
         </Select>
       </div>
 
-      {needsValue && (
+      {needsValue && temporal && (
+        <div className="flex flex-col gap-1.5">
+          <Label>{tb('modelFilters.value')}</Label>
+          <DateFilterValue
+            op={op}
+            value={value}
+            value2={value2}
+            label={tb('modelFilters.value')}
+            onChange={(condition) => {
+              setOp(condition.op);
+              setValue(condition.value);
+              setValue2(condition.value2);
+            }}
+          />
+        </div>
+      )}
+      {needsValue && !temporal && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="explore-filter-value">
             {op === 'between' ? tb('modelFilters.valueFrom') : tb('modelFilters.value')}
@@ -151,7 +171,7 @@ function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
           />
         </div>
       )}
-      {op === 'between' && (
+      {op === 'between' && !temporal && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="explore-filter-value2">{tb('modelFilters.valueTo')}</Label>
           <Input

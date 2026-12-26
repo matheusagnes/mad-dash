@@ -2,32 +2,93 @@ package sqlgen
 
 import (
 	"errors"
+	"slices"
 	"time"
 
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/timezone"
 )
 
-const maxLastDays = 3660
-
-// lastDays gives the first and the last day of "the last 7 days", which end today. One
-// day is only today.
-func (w *writer) lastDays(filter model.Filter) (first, last string, err error) {
-	number, _ := toNumber(filter.Value)
-	days, ok := number.(int64)
-	if !ok || days < 1 || days > maxLastDays {
-		return "", "", refuse(filter.Field, "Op 'last_days' on '%s' requires a number of days between 1 and %d.", filter.Field, maxLastDays)
+// Dated gives a filter on a date the days of its periods. "= last-1-month" is all of that
+// month, ">=" is since its first day, and "<=" is until its last.
+func (o Options) Dated(filter model.Filter) (model.Filter, error) {
+	if !Moves(filter) {
+		return filter, nil
 	}
-	if w.options.Now.IsZero() {
-		return "", "", errors.New("sqlgen: the last days need Options.Now")
+	values, isList := filter.Value.([]any)
+	if !isList {
+		values = []any{filter.Value}
 	}
-	location, err := time.LoadLocation(w.options.Timezone) // UTC when empty
+	today, err := o.Today()
 	if err != nil {
-		return "", "", err
+		return filter, err
 	}
-	today := w.options.Now.In(location)
 
-	return today.AddDate(0, 0, 1-int(days)).Format(time.DateOnly), today.Format(time.DateOnly), nil
+	dated := make([]any, len(values))
+	for i, value := range values {
+		text, _ := value.(string)
+		p, ok := period.Parse(text)
+		if !ok {
+			dated[i] = value
+
+			continue
+		}
+		first, last := period.First(text, today), period.Last(text, today)
+		dated[i] = first
+		switch filter.Op {
+		case ">", "<=":
+			dated[i] = last
+		case "between":
+			if i > 0 {
+				dated[i] = last
+			}
+		case "=":
+			if !p.IsDay() {
+				filter.Op, filter.Value = "between", []any{first, last}
+
+				return filter, nil
+			}
+		case "!=", "in", "not_in":
+			if !p.IsDay() {
+				return filter, refuse(filter.Field, "Op '%s' on '%s' takes days, and '%s' is a period.", filter.Op, filter.Field, text)
+			}
+		}
+	}
+	filter.Value = dated
+	if !isList {
+		filter.Value = dated[0]
+	}
+
+	return filter, nil
+}
+
+// Moves tells whether a filter on a date has a period, which means other days tomorrow.
+func Moves(filter model.Filter) bool {
+	values, isList := filter.Value.([]any)
+	if !isList {
+		values = []any{filter.Value}
+	}
+
+	return slices.ContainsFunc(values, func(value any) bool {
+		text, _ := value.(string)
+		_, ok := period.Parse(text)
+
+		return ok
+	})
+}
+
+// Today is the day that the periods count from.
+func (o Options) Today() (time.Time, error) {
+	if o.Now.IsZero() {
+		return time.Time{}, errors.New("sqlgen: a period needs Options.Now")
+	}
+	zone, err := time.LoadLocation(o.Timezone) // UTC when empty
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	return period.Today(o.Now, zone), nil
 }
 
 // span is what somebody means by a value: a moment, or a whole day when it has no time.

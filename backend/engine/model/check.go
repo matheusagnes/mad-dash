@@ -26,7 +26,7 @@ const (
 
 var (
 	fieldTypes   = []FieldType{String, Number, Date, Datetime, Boolean}
-	paramTypes   = []FieldType{String, Number, Date}
+	paramTypes   = []FieldType{String, Number, Date, DateRange}
 	joinTypes    = []JoinType{LeftJoin, InnerJoin}
 	cardinality  = []Cardinality{One, Many}
 	aggregations = []Aggregation{Sum, Avg, Count, Min, Max, CountDistinct}
@@ -34,7 +34,7 @@ var (
 
 	// MetricOps apply to numbers that were aggregated, FilterOps to any field.
 	MetricOps = []string{"=", "!=", ">", ">=", "<", "<=", "in", "not_in", "between"}
-	FilterOps = append(slices.Clone(MetricOps), "is_null", "is_not_null", "contains", "starts_with", "ends_with", "last_days")
+	FilterOps = append(slices.Clone(MetricOps), "is_null", "is_not_null", "contains", "starts_with", "ends_with")
 )
 
 // meanings are the semantic types, each with the one type of field it is for.
@@ -119,10 +119,9 @@ func (c *Checked) sql() error {
 		if err := checkName(param.Name, "params[%d].name", i); err != nil {
 			return err
 		}
-		if seen[param.Name] {
+		if Clashes(seen, param.Name, param.Type) {
 			return invalid(nil, "Duplicate param '%s'.", param.Name)
 		}
-		seen[param.Name] = true
 		if err := oneOf(paramTypes, param.Type, failure.Details("param", param.Name), "params[%d].type", i); err != nil {
 			return err
 		}
@@ -143,7 +142,7 @@ func (d *Definition) CheckSQL(engine string) error {
 	}
 	var declared []string
 	for _, param := range d.Params {
-		declared = append(declared, param.Name)
+		declared = append(declared, ParamNames(param.Name, param.Type)...)
 	}
 	if details := params.Unmatched(used, declared); details != nil {
 		return invalid(details, `"params" must declare exactly the :placeholders used in the SQL.`)

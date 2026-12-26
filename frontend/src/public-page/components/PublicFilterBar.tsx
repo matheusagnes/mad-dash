@@ -1,20 +1,27 @@
 // Public filter bar — pure-CSS mirror of the studio FilterBar semantics
 // (Tailwind and shared/ui are studio-only): select with ≤3 options renders a
 // segmented control, larger selects a native <select>, text/number apply on
-// Enter (or the button), date/boolean apply immediately, date_range is two
-// date inputs serialized "from..to".
+// Enter (or the button), date/boolean apply immediately, both kinds of date
+// use the one picker that the three bundles share.
 //
 // Unlike the embed twin there is no locked/read-only branch: a public link
 // pins nothing, so every filter the dashboard published is adjustable — and
 // the server still prunes anything that is not one of those keys.
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PeriodPicker } from '@/shared/period/PeriodPicker';
 import { usePublicStore } from '../store';
 import { defaultValueOf } from '../lib/params';
 import type { PublicFilterDef, PublicFilterOption } from '../types';
 import { PIcon } from './icons';
 
-export function PublicFilterBar({ defs }: { defs: PublicFilterDef[] }) {
+export function PublicFilterBar({
+  defs,
+  zone,
+}: {
+  defs: PublicFilterDef[];
+  zone: string | null | undefined;
+}) {
   const { t } = useTranslation('pub');
   const filterValues = usePublicStore((s) => s.filterValues);
   const applyFilter = usePublicStore((s) => s.applyFilter);
@@ -89,37 +96,16 @@ export function PublicFilterBar({ defs }: { defs: PublicFilterDef[] }) {
           { value: '0', label: t('filter.no') },
         ]);
       case 'date':
+      case 'date_range':
         return (
-          <input
-            type="date"
-            aria-label={def.label}
-            className="efb-input"
+          <PeriodPicker
+            label={def.label}
             value={valueOf(def)}
-            onChange={(e) => apply(def.key, e.target.value)}
+            onChange={(value) => apply(def.key, value)}
+            zone={zone}
+            single={def.type === 'date'}
           />
         );
-      case 'date_range': {
-        const [from = '', to = ''] = valueOf(def).split('..');
-        return (
-          <span className="efb-range">
-            <input
-              type="date"
-              aria-label={`${def.label} — ${t('filter.from')}`}
-              className="efb-input"
-              value={from}
-              onChange={(e) => apply(def.key, `${e.target.value}..${to}`)}
-            />
-            <span className="efb-dash">–</span>
-            <input
-              type="date"
-              aria-label={`${def.label} — ${t('filter.to')}`}
-              className="efb-input"
-              value={to}
-              onChange={(e) => apply(def.key, `${from}..${e.target.value}`)}
-            />
-          </span>
-        );
-      }
       default: {
         // text | number — draft locally, apply on Enter or the button.
         const value = draft[def.key] ?? valueOf(def);

@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -176,6 +177,7 @@ type drawer struct {
 	origin   sources.Origin
 	applied  *dashboard.Applied
 	values   map[string]any // of the parameters of the widget
+	today    time.Time
 	emit     []widget.Emit
 }
 
@@ -184,10 +186,13 @@ type drawer struct {
 func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	d := &drawer{Card: c, request: request, settings: &services.From(ctx).Settings, emit: c.Spec.Emit()}
 	var err error
-	if d.applied, err = request.Board.Resolve(c.Widget.ULID, c.reach(), request.Access, request.Sent); err != nil {
+	if d.today, err = tenant.Today(ctx); err != nil {
 		return nil, err
 	}
-	if d.values, err = c.Spec.Values(d.applied.Params); err != nil {
+	if d.applied, err = request.Board.Resolve(c.Widget.ULID, c.reach(), request.Access, request.Sent, d.today); err != nil {
+		return nil, err
+	}
+	if d.values, err = c.Spec.Values(d.applied.Params, d.today); err != nil {
 		return nil, err
 	}
 	if !request.Access.Studio {
@@ -236,8 +241,12 @@ func (c *Card) reach() dashboard.Widget {
 }
 
 // Affected gives the values in effect of the filters of a dashboard that reach the card.
-func (c *Card) Affected(request *Request) (map[string]any, error) {
-	applied, err := request.Board.Resolve(c.Widget.ULID, c.reach(), request.Access, request.Sent)
+func (c *Card) Affected(ctx context.Context, request *Request) (map[string]any, error) {
+	today, err := tenant.Today(ctx)
+	if err != nil {
+		return nil, err
+	}
+	applied, err := request.Board.Resolve(c.Widget.ULID, c.reach(), request.Access, request.Sent, today)
 	if err != nil {
 		return nil, err
 	}
@@ -382,7 +391,7 @@ type answered struct {
 func (d *drawer) ask(ctx context.Context, rows int, write func(sqlgen.Options, map[string]any) (*asked, error)) (*answered, error) {
 	options := sqlgen.Options{Now: date.Now(ctx), MaxRows: rows}
 	var err error
-	if options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params); err != nil {
+	if options.Params, err = sqlgen.ResolveParams(d.Model, d.applied.Params, d.today); err != nil {
 		return nil, err
 	}
 	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
