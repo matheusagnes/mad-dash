@@ -1665,7 +1665,9 @@
       "or": "ou",
       "ssoSubmit": "Entrar com {{label}}",
       "samlSubmit": "Entrar com {{name}}",
-      "forgot": "Esqueci a senha"
+      "forgot": "Esqueci a senha",
+      "passkey": "Entrar com chave de acesso",
+      "passkeyWaiting": "Esperando o aparelho…"
     },
     "register": {
       "title": "Criar conta",
@@ -3690,7 +3692,8 @@
       "sign_in_again": "Você entrou há mais de dez minutos. Saia, entre de novo e volte aqui.",
       "captcha_refused": "Confirme que você não é um robô e tente de novo.",
       "captcha_unavailable": "A verificação de robô não respondeu. Tente de novo em instantes.",
-      "directory_unavailable": "O diretório da empresa não respondeu. Tente de novo em instantes ou avise o suporte."
+      "directory_unavailable": "O diretório da empresa não respondeu. Tente de novo em instantes ou avise o suporte.",
+      "passkey_refused": "Esta chave de acesso não foi aceita. Tente de novo ou entre de outro jeito."
     },
     "validation": {
       "failed": "Verifique os campos destacados."
@@ -4934,7 +4937,9 @@
         "wrong_code": "Código errado",
         "factor_on": "Ligou a segunda etapa",
         "factor_off": "Desligou a segunda etapa",
-        "factor_reset": "Segunda etapa zerada"
+        "factor_reset": "Segunda etapa zerada",
+        "passkey_added": "Adicionou uma chave de acesso",
+        "passkey_removed": "Removeu uma chave de acesso"
       },
       "methods": {
         "password": "senha",
@@ -4946,7 +4951,8 @@
         "ldap": "diretório da empresa",
         "google": "Google",
         "microsoft": "Microsoft",
-        "github": "GitHub"
+        "github": "GitHub",
+        "passkey": "chave de acesso"
       },
       "previous": "Mais recentes",
       "next": "Mais antigas",
@@ -5019,7 +5025,7 @@
       "confirm": "Exigir",
       "saved": "Regras salvas.",
       "passwords": "Só entrar pela empresa",
-      "passwordsHint": "Desliga a senha, o Google, a Microsoft e o GitHub para os membros, que passam a entrar só pelo SSO. Donos continuam entrando com senha, para consertar o provedor se ele parar.",
+      "passwordsHint": "Desliga a senha, as chaves de acesso, o Google, a Microsoft e o GitHub para os membros, que passam a entrar só pelo SSO. Donos continuam entrando com senha, para consertar o provedor se ele parar.",
       "noSignOn": "Configure antes o SSO, em Integrações.",
       "ownSession": "Você entrou sem o SSO e ficaria de fora. Entre pela empresa e ligue de novo.",
       "networks": "Redes permitidas",
@@ -5061,6 +5067,28 @@
         "hint": "{{name}} só aceita quem entra pelo SSO da empresa. Saia e use o botão dela na tela de entrada.",
         "action": "Sair e entrar pela empresa"
       }
+    },
+    "passkeys": {
+      "title": "Chaves de acesso",
+      "hint": "Entre com a digital, o rosto ou o código que desbloqueia o seu celular ou computador, sem digitar a senha. Vale pelas duas etapas.",
+      "provider": "A sua empresa cuida de como você entra, então aqui não dá para usar chaves de acesso.",
+      "unsupported": "Este navegador não aceita chaves de acesso, ou esta página não usa https.",
+      "add": "Adicionar chave de acesso",
+      "addHint": "Ela abre a sua conta sozinha, então confirme antes que é você. Depois o navegador mostra o que fazer.",
+      "name": "Nome, para reconhecer depois",
+      "unnamed": "Chave de acesso",
+      "waiting": "Esperando o aparelho…",
+      "done": "Chave de acesso adicionada.",
+      "added": "Adicionada em {{at}}",
+      "used": "Usada em {{at}}",
+      "unused": "Nunca usada",
+      "remove": "Remover",
+      "removeOne": "Remover {{name}}",
+      "removeTitle": "Remover {{name}}?",
+      "removeHint": "Ela deixa de abrir a sua conta. Apague-a também no aparelho, para ele não oferecê-la mais.",
+      "removed": "Chave de acesso removida.",
+      "already": "Este aparelho já tem uma chave de acesso da sua conta.",
+      "stopped": "Nada foi confirmado no aparelho. Tente de novo, ou entre de outro jeito se ele não tem uma chave daqui."
     }
   },
   "apiKeys": {

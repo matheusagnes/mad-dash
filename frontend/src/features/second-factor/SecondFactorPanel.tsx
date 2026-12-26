@@ -1,18 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { accountKeys, useAccount } from '@/features/account/api';
 import { LoadFailed } from '@/features/account/LoadFailed';
 import { when } from '@/features/account/when';
-import { authProblem, brokenRule, passwordProblem } from '@/features/auth/password';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
-import { Input } from '@/shared/ui/input';
-import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
-import { useRemoveFactor, useRenewCodes, type Proof } from './api';
-import { CodeField } from './CodeField';
+import { useRemoveFactor, useRenewCodes } from './api';
+import { ProofForm } from './ProofForm';
 import { RecoveryCodes } from './RecoveryCodes';
 import { SecondFactorSetup } from './SecondFactorSetup';
 
@@ -129,76 +126,5 @@ export function SecondFactorPanel() {
         </>
       )}
     </section>
-  );
-}
-
-function ProofForm({
-  hasPassword,
-  hint,
-  action,
-  pending,
-  error,
-  onSubmit,
-  onCancel,
-}: {
-  hasPassword: boolean;
-  hint: string;
-  action: string;
-  pending: boolean;
-  error: unknown;
-  onSubmit: (proof: Proof) => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation('account');
-  const id = useId();
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  const wrong = passwordProblem(error, t, 'currentPassword');
-  const ready = (password !== '' || !hasPassword) && code !== '' && !pending;
-
-  return (
-    <form
-      className="flex max-w-sm flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (ready) onSubmit(hasPassword ? { currentPassword: password, code } : { code });
-      }}
-    >
-      <p className="text-sm">{hint}</p>
-      {hasPassword && (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={id}>{t('password.current')}</Label>
-          <Input
-            id={id}
-            autoFocus
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={wrong !== null}
-            aria-describedby={wrong === null ? undefined : `${id}-wrong`}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-          {wrong !== null && (
-            <p id={`${id}-wrong`} role="alert" className="text-sm font-medium text-destructive">
-              {wrong}
-            </p>
-          )}
-        </div>
-      )}
-      <CodeField autoFocus={!hasPassword} value={code} onChange={setCode} error={error} />
-      {error !== null && wrong === null && brokenRule(error, 'code') === null && (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {authProblem(error, t)}
-        </p>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!ready}>
-          {action}
-        </Button>
-        <Button type="button" variant="outline" onClick={onCancel}>
-          {t('common:cancel')}
-        </Button>
-      </div>
-    </form>
   );
 }

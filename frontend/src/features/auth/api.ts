@@ -51,6 +51,8 @@ export interface SsoConfig {
   saml: SamlLoginOption[];
   /** Absent when the installation offers none. */
   social?: SocialProvider[];
+  /** Absent until somebody has one. */
+  passkeys?: boolean;
   captcha?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string };
 }
 

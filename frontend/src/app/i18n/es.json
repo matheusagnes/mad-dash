@@ -1665,7 +1665,9 @@
       "or": "o",
       "ssoSubmit": "Iniciar sesión con {{label}}",
       "samlSubmit": "Iniciar sesión con {{name}}",
-      "forgot": "Olvidé mi contraseña"
+      "forgot": "Olvidé mi contraseña",
+      "passkey": "Entrar con llave de acceso",
+      "passkeyWaiting": "Esperando el dispositivo…"
     },
     "register": {
       "title": "Crear cuenta",
@@ -3690,7 +3692,8 @@
       "sign_in_again": "Entraste hace más de diez minutos. Sal, entra de nuevo y vuelve aquí.",
       "captcha_refused": "Confirma que no eres un robot e inténtalo de nuevo.",
       "captcha_unavailable": "La verificación de robot no respondió. Inténtalo de nuevo en un momento.",
-      "directory_unavailable": "El directorio de la empresa no respondió. Inténtalo de nuevo en un momento o avisa a soporte."
+      "directory_unavailable": "El directorio de la empresa no respondió. Inténtalo de nuevo en un momento o avisa a soporte.",
+      "passkey_refused": "Esta llave de acceso no fue aceptada. Inténtalo de nuevo o entra de otra forma."
     },
     "validation": {
       "failed": "Revisa los campos destacados."
@@ -4934,7 +4937,9 @@
         "wrong_code": "Código incorrecto",
         "factor_on": "Activó el segundo paso",
         "factor_off": "Desactivó el segundo paso",
-        "factor_reset": "Segundo paso restablecido"
+        "factor_reset": "Segundo paso restablecido",
+        "passkey_added": "Añadió una llave de acceso",
+        "passkey_removed": "Quitó una llave de acceso"
       },
       "methods": {
         "password": "contraseña",
@@ -4946,7 +4951,8 @@
         "ldap": "directorio de la empresa",
         "google": "Google",
         "microsoft": "Microsoft",
-        "github": "GitHub"
+        "github": "GitHub",
+        "passkey": "llave de acceso"
       },
       "previous": "Más recientes",
       "next": "Más antiguos",
@@ -5019,7 +5025,7 @@
       "confirm": "Exigir",
       "saved": "Reglas guardadas.",
       "passwords": "Entrar solo por la empresa",
-      "passwordsHint": "Desactiva la contraseña, Google, Microsoft y GitHub para los miembros, que entran solo por el SSO. Los propietarios siguen entrando con contraseña, para arreglar el proveedor si deja de funcionar.",
+      "passwordsHint": "Desactiva la contraseña, las llaves de acceso, Google, Microsoft y GitHub para los miembros, que entran solo por el SSO. Los propietarios siguen entrando con contraseña, para arreglar el proveedor si deja de funcionar.",
       "noSignOn": "Configura antes el SSO, en Integraciones.",
       "ownSession": "Entraste sin el SSO y quedarías fuera. Entra por la empresa y actívalo de nuevo.",
       "networks": "Redes permitidas",
@@ -5061,6 +5067,28 @@
         "hint": "{{name}} solo acepta a quien entra por el SSO de la empresa. Sal y usa su botón en la pantalla de entrada.",
         "action": "Salir y entrar por la empresa"
       }
+    },
+    "passkeys": {
+      "title": "Llaves de acceso",
+      "hint": "Entra con la huella, el rostro o el código que desbloquea tu teléfono u ordenador, sin escribir la contraseña. Vale por los dos pasos.",
+      "provider": "Tu empresa se encarga de cómo entras, así que aquí no se pueden usar llaves de acceso.",
+      "unsupported": "Este navegador no acepta llaves de acceso, o esta página no usa https.",
+      "add": "Añadir llave de acceso",
+      "addHint": "Abre tu cuenta por sí sola, así que confirma antes que eres tú. Después el navegador muestra qué hacer.",
+      "name": "Nombre, para reconocerla después",
+      "unnamed": "Llave de acceso",
+      "waiting": "Esperando el dispositivo…",
+      "done": "Llave de acceso añadida.",
+      "added": "Añadida {{at}}",
+      "used": "Usada {{at}}",
+      "unused": "Nunca usada",
+      "remove": "Quitar",
+      "removeOne": "Quitar {{name}}",
+      "removeTitle": "¿Quitar {{name}}?",
+      "removeHint": "Deja de abrir tu cuenta. Bórrala también en el dispositivo, para que no la ofrezca más.",
+      "removed": "Llave de acceso quitada.",
+      "already": "Este dispositivo ya tiene una llave de acceso de tu cuenta.",
+      "stopped": "No se confirmó nada en el dispositivo. Inténtalo de nuevo, o usa otra forma si no tiene una llave de aquí."
     }
   },
   "apiKeys": {

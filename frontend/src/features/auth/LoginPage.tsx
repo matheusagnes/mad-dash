@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Fingerprint } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +13,7 @@ import { Input } from '@/shared/ui/input';
 import { authApi, type AuthSession } from './api';
 import { useCaptcha } from './Captcha';
 import { LoginCodeForm } from './LoginCodeForm';
+import { enterWithPasskey, passkeyProblem, passkeysWork } from './passkey';
 import { authProblem, useAuthOptions } from './password';
 import { useRenewal } from './renewal';
 import { useSessionStore } from './session-store';
@@ -33,6 +35,8 @@ export function LoginPage() {
   // (an install without SSO is the common case, not an error worth showing).
   const { data: sso } = useAuthOptions();
   const social = sso?.social ?? [];
+  const passkeys = sso?.passkeys === true && passkeysWork();
+  const [asking, setAsking] = useState(false);
 
   const captcha = useCaptcha();
   const renew = useRenewal();
@@ -72,6 +76,18 @@ export function LoginPage() {
       setFormError(wrong ? t('errors:auth.invalid_credentials') : authProblem(error, t));
     }
   });
+
+  const onPasskey = async () => {
+    setFormError(null);
+    setAsking(true);
+    try {
+      enter(await enterWithPasskey());
+    } catch (error) {
+      setFormError(passkeyProblem(error, t));
+    } finally {
+      setAsking(false);
+    }
+  };
 
   if (challenge !== null) {
     return (
@@ -151,7 +167,10 @@ export function LoginPage() {
           </form>
         </Form>
 
-        {(sso?.enabled === true || (sso?.saml?.length ?? 0) > 0 || social.length > 0) && (
+        {(passkeys ||
+          sso?.enabled === true ||
+          (sso?.saml?.length ?? 0) > 0 ||
+          social.length > 0) && (
           <>
             <div className="my-5 flex items-center gap-3">
               <span className="h-px flex-1 bg-border" />
@@ -162,6 +181,19 @@ export function LoginPage() {
             </div>
 
             <div className="flex flex-col gap-2">
+              {passkeys && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={asking}
+                  onClick={() => void onPasskey()}
+                >
+                  <Fingerprint className="h-4 w-4" aria-hidden="true" />
+                  {t(asking ? 'login.passkeyWaiting' : 'login.passkey')}
+                </Button>
+              )}
+
               {/* A real navigation, not fetch: the identity provider takes the
                   tab over and hands it back to /sso/callback. */}
               {sso?.enabled === true && (

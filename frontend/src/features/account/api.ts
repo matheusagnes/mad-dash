@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { addPasskey } from '@/features/auth/passkey';
 import { api, http } from '@/lib/http';
 
 export type SignInMethod =
@@ -9,6 +10,7 @@ export type SignInMethod =
   | 'google'
   | 'microsoft'
   | 'github'
+  | 'passkey'
   | 'demo'
   | 'administrator'
   | 'server';
@@ -34,7 +36,9 @@ export interface SignIn {
     | 'too_many'
     | 'factor_on'
     | 'factor_off'
-    | 'factor_reset';
+    | 'factor_reset'
+    | 'passkey_added'
+    | 'passkey_removed';
   device: string | null;
   ipAddress: string | null;
   createdAt: string;
@@ -88,6 +92,43 @@ export function useChangePassword() {
     mutationFn: (payload: { currentPassword: string; password: string }) =>
       api.put<null>('/api/v1/me/password', payload),
     onSuccess: () => client.invalidateQueries({ queryKey: accountKeys.account }),
+  });
+}
+
+export interface Passkeys {
+  /** False when the company decides how the person signs in. */
+  mine: boolean;
+  passkeys: { id: number; name: string; createdAt: string; lastUsedAt: string | null }[];
+}
+
+const PASSKEYS = '/api/v1/me/passkeys';
+const passkeysKey = ['account', 'passkeys'] as const;
+
+export function usePasskeys() {
+  return useQuery({ queryKey: passkeysKey, queryFn: () => api.get<Passkeys>(PASSKEYS) });
+}
+
+export function useAddPasskey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: addPasskey,
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: passkeysKey });
+      await client.invalidateQueries({ queryKey: ['account', 'sign-ins'] });
+      // The sign-in page only has the button once somebody has one.
+      await client.invalidateQueries({ queryKey: ['auth', 'sso-config'] });
+    },
+  });
+}
+
+export function useRemovePasskey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete<null>(`${PASSKEYS}/${id}`),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: passkeysKey });
+      await client.invalidateQueries({ queryKey: ['account', 'sign-ins'] });
+    },
   });
 }
 
