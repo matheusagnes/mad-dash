@@ -104,6 +104,9 @@ func adopt(ctx context.Context, person Person) (*models.User, error) {
 
 	organization := tenant.Organization(ctx).ID
 	user := models.User{Name: person.Name, Email: person.Email, Locale: "en", CurrentOrganizationID: &organization}
+	if locale := tenant.Organization(ctx).Locale(); locale != nil {
+		user.Locale = *locale
+	}
 	if len(existing) == 0 {
 		err := model.Create(ctx, &user)
 		if db.IsUniqueViolation(err) {

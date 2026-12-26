@@ -12,6 +12,10 @@ The language that somebody picks in the studio is also the one of the emails and
 server writes to them (`PUT /api/v1/me/language`). When the organization has a language of its own, what is
 made for everybody, like a ready dashboard, is in that one.
 
+An invitation is in the language of its reader when the address has an account already, else in the one of the
+organization, else in the one of who invites. An account that a directory (SCIM) creates begins with the one of
+the organization.
+
 ## Sessions
 
 Every way of signing in makes a session with the same two limits:
