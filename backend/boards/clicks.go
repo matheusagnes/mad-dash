@@ -168,7 +168,9 @@ type Group struct {
 // opened is what the person may do with the card as it is now. It is nil for nothing. Both
 // the menu and each step that somebody sends come from here.
 func (d *drawer) opened(ctx context.Context) (*Points, error) {
-	if d.Kind == widget.SQL || d.over {
+	// The names of the last step are not the ones of the model: neither the records behind them
+	// nor what else there is to ask can be told from it.
+	if d.Kind == widget.SQL || d.over || d.own {
 		return nil, nil
 	}
 	if d.points != nil {

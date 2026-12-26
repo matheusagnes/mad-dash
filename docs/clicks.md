@@ -46,6 +46,10 @@ A card written in SQL has its own [clicks](analysis-editor.md), and none of this
 knows which rows its numbers came from. Scatter, radar, stages, list, trend, progress and gauge
 have no points to click either.
 
+The same goes for a question [in steps](explore.md), or with columns or numbers written in it.
+What the last step answers with is made by the question, and not by the model, so nobody can
+tell which records are behind it. Such a card is saved without levels and without a menu.
+
 ## Visitors
 
 In a public link or an embed a click goes down the levels of the card, when the author made

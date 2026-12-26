@@ -36,6 +36,8 @@ interface Props {
   metricRefs?: string[];
   /** What the model has; none for sql, whose numbers open nothing. */
   catalog?: CatalogItem[];
+  /** Its numbers are not the ones of the model, so there is nothing of it to open. */
+  isInSteps?: boolean;
 }
 
 export function InteractionsSection({
@@ -43,6 +45,7 @@ export function InteractionsSection({
   dimensionRefs = [],
   metricRefs = [],
   catalog = [],
+  isInSteps = false,
 }: Props) {
   const { t } = useTranslation('builder');
   const store = useBuilderStore();
@@ -80,7 +83,7 @@ export function InteractionsSection({
   };
 
   const noKeys = kind !== 'sql' && dimensionRefs.length === 0;
-  const opensPoints = kind !== 'sql' && catalog.length > 0;
+  const opensPoints = kind !== 'sql' && !isInSteps && catalog.length > 0;
 
   const previewKeys = emitKeys.length > 0 ? emitKeys.join(', ') : '—';
   const preview: Record<Exclude<CardId, 'off'>, string> = {
@@ -92,7 +95,7 @@ export function InteractionsSection({
 
   const cards: Array<{ id: CardId; title: string; desc: string }> = [
     { id: 'off', title: t('interactions.off'), desc: t('interactions.offDesc') },
-    ...(kind === 'sql'
+    ...(kind === 'sql' || isInSteps
       ? []
       : [{ id: 'levels' as const, title: t('interactions.levels'), desc: preview.levels }]),
     { id: 'filter', title: t('interactions.filter'), desc: preview.filter },

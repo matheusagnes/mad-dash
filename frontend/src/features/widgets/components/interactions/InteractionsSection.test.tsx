@@ -114,4 +114,20 @@ describe('what a click opens', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove State' }));
     expect(display().points).toBeUndefined();
   });
+
+  it('offers nothing of the model for a question in steps, and saves none of it', () => {
+    const drill = { enabled: true, mode: 'levels' as const, levels: [{ field: 'state' }] };
+    const points = { by: [{ field: 'state' }] };
+    const written = { steps: [{}] };
+    render(<InteractionsSection kind="model" dimensionRefs={['x']} catalog={catalog} isInSteps />);
+    expect(screen.queryByRole('radio', { name: /go down/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/break down by another field/i)).not.toBeInTheDocument();
+    const model = { ...useBuilderStore.getState().draft.model, written };
+    const { display: saved } = modelDraftSpec(
+      model,
+      { type: 'bar', style: {}, drill, points },
+      null,
+    );
+    expect(saved).toEqual({ type: 'bar', style: {}, drill: { enabled: true, mode: 'none' } });
+  });
 });

@@ -10,64 +10,55 @@ import { groupingOf } from '@/features/widgets/lib/grouping';
 import {
   isModelSpec,
   isPivotSpec,
+  type ModelStep,
   type ModelWidgetSpec,
   type PivotWidgetSpec,
   type Widget,
+  type WidgetParam,
 } from '@/features/widgets/types';
-import type { Calculation } from '@/features/widgets/lib/calculations';
 import { hydrateFilterDraft } from '@/features/widgets/lib/model-spec';
-import { EXPLORE_VIZ, type ExploreQuestion, type ExploreStep, type ExploreViz } from '../types';
+import { vizFromBlockType } from './question-spec';
+import type { ExploreQuestion, ExploreStep } from '../types';
 
-/** The display type of a saved widget, narrowed to what explore can show. */
-export function vizFromBlockType(type: string | undefined): ExploreViz {
-  return (EXPLORE_VIZ as readonly string[]).includes(type ?? '') ? (type as ExploreViz) : 'table';
-}
-
-function filterSteps(
-  filters: ModelWidgetSpec['query']['filters'] | undefined,
-  id: () => string,
-): ExploreStep[] {
-  return (
-    (filters ?? [])
-      // Param-backed filters have no value to show and no editor here; they are
-      // a saved-widget concern, so exploring simply drops them.
-      .filter((filter) => 'segment' in filter || filter.param === undefined)
-      .map((filter): ExploreStep => {
-        if ('segment' in filter) return { id: id(), kind: 'segment', segment: filter.segment };
-        const draft = hydrateFilterDraft(filter);
-        return {
-          id: id(),
-          kind: 'filter',
-          field: draft.field,
-          fieldType: draft.fieldType,
-          op: draft.op,
-          value: draft.value,
-          value2: draft.value2,
-        };
-      })
-  );
-}
-
-function calculateSteps(calculations: Calculation[] | undefined, id: () => string): ExploreStep[] {
-  return (calculations ?? []).map((calculation) => ({ id: id(), kind: 'calculate', calculation }));
-}
-
-function fromModel(spec: ModelWidgetSpec, datasetUlid: string, id: () => string): ExploreQuestion {
-  const query = spec.query ?? { dimensions: [], metrics: [], filters: [], orderBy: [] };
-  const steps: ExploreStep[] = [
-    ...filterSteps(query.filters, id),
+/** The steps of one question. A metric that it wrote is where it is used. */
+function stageSteps(query: ModelStep, params: WidgetParam[], id: () => string): ExploreStep[] {
+  const measures = new Map((query.measures ?? []).map((measure) => [measure.name, measure]));
+  const used = (query.metrics ?? []).map((metric): ExploreStep => {
+    const measure = measures.get(metric);
+    return measure
+      ? { id: id(), kind: 'measure', measure }
+      : { id: id(), kind: 'aggregate', metric };
+  });
+  return [
+    ...(query.columns ?? []).map((column): ExploreStep => ({ id: id(), kind: 'column', column })),
+    ...(query.filters ?? []).map((filter): ExploreStep => {
+      if ('segment' in filter) return { id: id(), kind: 'segment', segment: filter.segment };
+      const { field, fieldType, op, value, value2 } = hydrateFilterDraft(filter);
+      const name = filter.param;
+      const param = name && (params.find((one) => one.name === name) ?? { name });
+      return {
+        id: id(),
+        kind: 'filter',
+        field,
+        fieldType,
+        op,
+        value,
+        value2,
+        ...(param ? { param } : {}),
+      };
+    }),
     ...(query.dimensions ?? []).map((dimension): ExploreStep => ({
       id: id(),
       kind: 'group',
       field: dimension.field,
       ...groupingOf(dimension),
     })),
-    ...(query.metrics ?? []).map((metric): ExploreStep => ({
+    ...used,
+    ...(query.calculations ?? []).map((calculation): ExploreStep => ({
       id: id(),
-      kind: 'aggregate',
-      metric,
+      kind: 'calculate',
+      calculation,
     })),
-    ...calculateSteps(query.calculations, id),
     ...(query.orderBy ?? []).map((order): ExploreStep => ({
       id: id(),
       kind: 'sort',
@@ -78,44 +69,38 @@ function fromModel(spec: ModelWidgetSpec, datasetUlid: string, id: () => string)
       ? [{ id: id(), kind: 'limit' as const, n: query.limit }]
       : []),
   ];
-
-  return {
-    source: { kind: 'dataset', datasetUlid, dataSourceUlid: null, table: null },
-    steps,
-    viz: vizFromBlockType(spec.display?.type),
-  };
 }
 
-function fromPivot(spec: PivotWidgetSpec, datasetUlid: string, id: () => string): ExploreQuestion {
-  const { pivot } = spec;
-  const steps: ExploreStep[] = [
-    ...filterSteps(pivot.filters, id),
+/** The questions of a chain, one after the other. */
+function chain(queries: ModelStep[], params: WidgetParam[], id: () => string): ExploreStep[] {
+  return queries.flatMap((query, at) => [
+    ...(at > 0 ? [{ id: id(), kind: 'next' as const }] : []),
+    ...stageSteps(query, params, id),
+  ]);
+}
+
+function stepsOfModel({ query, params }: ModelWidgetSpec, id: () => string): ExploreStep[] {
+  const { steps = [], ...first } = query ?? {};
+  return chain([first, ...steps], params ?? [], id);
+}
+
+function stepsOfPivot({ pivot, params }: PivotWidgetSpec, id: () => string): ExploreStep[] {
+  const { steps = [], ...first } = pivot.from ?? {};
+  const table: ModelStep = {
+    ...pivot,
     // Rows first, then cols: the same order questionSpec() reads back when it
     // decides which grouping becomes the column axis.
-    ...[...(pivot.rows ?? []), ...(pivot.cols ?? [])].map((entry): ExploreStep => ({
-      id: id(),
-      kind: 'group',
-      field: entry.field,
-      ...groupingOf(entry),
-    })),
-    ...(pivot.values ?? []).map((value): ExploreStep => ({
-      id: id(),
-      kind: 'aggregate',
-      metric: value.metric,
-    })),
-    ...calculateSteps(pivot.calculations, id),
-  ];
-
-  return {
-    source: { kind: 'dataset', datasetUlid, dataSourceUlid: null, table: null },
-    steps,
-    viz: 'pivot',
+    dimensions: [...(pivot.rows ?? []), ...(pivot.cols ?? [])],
+    metrics: (pivot.values ?? []).map((value) => value.metric),
   };
+  return chain(pivot.from ? [first, ...steps, table] : [table], params ?? [], id);
 }
 
 /** The question behind a saved widget, or null when it has no semantic query. */
 export function questionFromWidget(
-  widget: { dataset?: { ulid: string } | null; spec?: Widget['spec'] },
+  widget: Partial<Pick<Widget, 'ulid' | 'spec' | 'permissions'>> & {
+    dataset?: { ulid: string } | null;
+  },
   makeId: () => string,
 ): ExploreQuestion | null {
   const datasetUlid = widget.dataset?.ulid ?? null;
@@ -123,7 +108,13 @@ export function questionFromWidget(
   // GET /widgets/{ulid} only carries the spec for an editor (it IS the SQL),
   // so a viewer who lands here has nothing to rebuild the question from.
   if (!widget.spec) return null;
-  if (isPivotSpec(widget.spec)) return fromPivot(widget.spec, datasetUlid, makeId);
-  if (isModelSpec(widget.spec)) return fromModel(widget.spec, datasetUlid, makeId);
-  return null;
+  const { spec } = widget;
+  if (!isPivotSpec(spec) && !isModelSpec(spec)) return null;
+  const canEdit = widget.permissions?.canEdit !== false;
+  return {
+    source: { kind: 'dataset', datasetUlid, dataSourceUlid: null, table: null },
+    steps: isPivotSpec(spec) ? stepsOfPivot(spec, makeId) : stepsOfModel(spec, makeId),
+    viz: isPivotSpec(spec) ? 'pivot' : vizFromBlockType(spec.display?.type),
+    ...(canEdit && widget.ulid ? { widget: widget.ulid } : {}),
+  };
 }

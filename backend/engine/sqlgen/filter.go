@@ -51,6 +51,14 @@ func (w *writer) where(filter model.Filter) (operand, error) {
 		}
 		kind = column.Type
 	}
+	if w.model.isLocal(filter.Field) {
+		if filter, err = w.options.Dated(filter); err != nil {
+			return operand{}, err
+		}
+		local := *w
+		local.options.Timezone = ""
+		w = &local
+	}
 	out.fragment, err = w.compare(out.fragment, kind, filter)
 
 	return out, err

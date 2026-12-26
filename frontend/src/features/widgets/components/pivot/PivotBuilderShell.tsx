@@ -59,6 +59,7 @@ import { SpecSummaryBar } from '../SpecSummaryBar';
 import { DataRail } from '../model/DataRail';
 import { InteractionsSection } from '../interactions/InteractionsSection';
 import { ModelFiltersSection } from '../model/ModelFiltersSection';
+import { StepsNotice } from '../StepsNotice';
 import { PivotZones } from './PivotZones';
 import { PivotPreferences } from './PivotPreferences';
 import { BuilderInspector } from '../BuilderInspector';
@@ -342,23 +343,27 @@ export function PivotBuilderShell() {
           <BuilderInspector
             mobileFirst
             data={
-              <>
-                <div className="h-80 min-h-0">
-                  <DataRail
-                    dataset={dataset}
-                    datasetLoading={datasetQuery.isPending && draft.pivot.datasetUlid !== null}
-                    onAdd={addFromRail}
-                  />
-                </div>
-                <Accordion type="multiple">
-                  <AccordionItem value="filters">
-                    <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
-                    <AccordionContent>
-                      <ModelFiltersSection dataset={dataset} />
-                    </AccordionContent>
-                  </AccordionItem>
-                </Accordion>
-              </>
+              draft.pivot.written ? (
+                <StepsNotice widgetUlid={widgetUlid} />
+              ) : (
+                <>
+                  <div className="h-80 min-h-0">
+                    <DataRail
+                      dataset={dataset}
+                      datasetLoading={datasetQuery.isPending && draft.pivot.datasetUlid !== null}
+                      onAdd={addFromRail}
+                    />
+                  </div>
+                  <Accordion type="multiple">
+                    <AccordionItem value="filters">
+                      <AccordionTrigger>{t('panel.filters')}</AccordionTrigger>
+                      <AccordionContent>
+                        <ModelFiltersSection dataset={dataset} />
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+                </>
+              )
             }
             visual={<PivotPreferences columns={preview.columns} />}
             interactions={
@@ -366,18 +371,21 @@ export function PivotBuilderShell() {
                 kind="pivot"
                 dimensionRefs={[...draft.pivot.rows, ...draft.pivot.cols].map((e) => e.field)}
                 catalog={catalog}
+                isInSteps={draft.pivot.written !== undefined}
               />
             }
           />
 
           <section className="flex min-h-[60vh] min-w-0 flex-col gap-2 p-4 lg:min-h-0">
-            <PivotZones
-              dataset={dataset}
-              catalog={catalog}
-              activeItem={activeItem}
-              activeEntryId={activeEntryId}
-              onAdd={addItem}
-            />
+            {!draft.pivot.written && (
+              <PivotZones
+                dataset={dataset}
+                catalog={catalog}
+                activeItem={activeItem}
+                activeEntryId={activeEntryId}
+                onAdd={addItem}
+              />
+            )}
             <Tabs
               value={tab}
               onValueChange={(value) => setTab(value as typeof tab)}

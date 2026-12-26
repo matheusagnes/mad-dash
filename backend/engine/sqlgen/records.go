@@ -12,18 +12,19 @@ import (
 // records lists the rows that a metric puts together. Each one is there once, whatever the
 // joins repeat, and the ones that the metric does not count are not there: a sum of the list
 // is the number of the metric.
-func (w *writer) records(question Question) (*Query, error) {
+func (w *writer) records(question Question) (*Query, selection, []sorting, error) {
+	refused := func(err error) (*Query, selection, []sorting, error) { return nil, selection{}, nil, err }
 	metric := w.model.metrics[question.Records.Metric]
 	if metric == nil {
-		return nil, w.model.UnknownMetric(question.Records.Metric)
+		return refused(w.model.UnknownMetric(question.Records.Metric))
 	}
 	if metric.Expression != "" {
-		return nil, failure.New(failure.Invalid, fmt.Sprintf("Metric '%s' is made of other metrics, so it has no rows of its own.", metric.Name),
-			failure.Details("metric", metric.Name))
+		return refused(failure.New(failure.Invalid, fmt.Sprintf("Metric '%s' is made of other metrics, so it has no rows of its own.", metric.Name),
+			failure.Details("metric", metric.Name)))
 	}
 	counted, err := w.measure(metric)
 	if err != nil {
-		return nil, err
+		return refused(err)
 	}
 	var used operand // for its tables
 	used.reads(counted.value.tables...)
@@ -33,7 +34,7 @@ func (w *writer) records(question Question) (*Query, error) {
 	}
 	wheres, err := w.conditions(question.Filters, &used)
 	if err != nil {
-		return nil, err
+		return refused(err)
 	}
 	if counted.condition.sql != "" {
 		wheres = append(wheres, counted.condition.fragment)
@@ -48,7 +49,7 @@ func (w *writer) records(question Question) (*Query, error) {
 	for i, dimension := range question.Dimensions {
 		out, column, err := w.dimension(dimension)
 		if err != nil {
-			return nil, err
+			return refused(err)
 		}
 		column.Key = fmt.Sprintf("d%d", i)
 		query.Columns = append(query.Columns, column)
@@ -68,12 +69,12 @@ func (w *writer) records(question Question) (*Query, error) {
 	once.metric, once.condition = &model.Metric{Agg: model.Sum}, operand{}
 	windows, err := w.windows(p, nil, nil, []*measure{&once})
 	if err != nil {
-		return nil, err
+		return refused(err)
 	}
 	query.Inflated, query.Deduplicated = windows.inflated, windows.deduplicated
 	rows, err := w.read(p, query)
 	if err != nil {
-		return nil, err
+		return refused(err)
 	}
 	rows.where = wheres
 	for i, column := range columns {
@@ -89,16 +90,9 @@ func (w *writer) records(question Question) (*Query, error) {
 			rows.columns = append(rows.columns, w.as(raw(w.quote(derivedAlias, fmt.Sprintf("d%d", i))), "d", i))
 		}
 	}
-	var order []sorting
-	for _, chosen := range question.OrderBy {
-		by, err := w.order(chosen, question)
-		if err != nil {
-			return nil, err
-		}
-		order = append(order, by)
-	}
+	order, err := w.orders(question)
 
-	return query, w.end(query, rows, order, question.Limit)
+	return query, rows, order, err
 }
 
 // Behind are the fields with one value for each row that a metric puts together: of an order,

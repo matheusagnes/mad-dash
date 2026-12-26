@@ -372,6 +372,34 @@ func TestAVisitorOpensOnlyWhatTheAuthorLeft(t *testing.T) {
 	}
 }
 
+// What the last step answers with is not of the model, and may even have the name of something
+// that is.
+func TestAQuestionInStepsOpensNothing(t *testing.T) {
+	c := clicking(t)
+	owner := c.client.WithToken(c.ana.Token)
+	for name, query := range map[string]map[string]any{
+		"steps": {"dimensions": []any{"state"}, "metrics": []string{"revenue"}, "steps": []any{map[string]any{"filters": []any{
+			map[string]any{"field": "revenue", "op": ">", "value": 1},
+		}}}},
+		"a number of its own": {"dimensions": []any{"state"}, "metrics": []string{"top"}, "measures": []any{map[string]any{"name": "top", "agg": "max", "field": "total"}}},
+		"a column of its own": {"dimensions": []any{"where"}, "metrics": []string{"revenue"}, "columns": []any{
+			map[string]any{"name": "where", "type": "string", "expression": "upper(state)"},
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			card := widgets + "/" + c.card(query, map[string]any{"type": "bar"})
+			drawn := readOpened(t, into(owner, card, `{}`))
+			if len(drawn.Data.Block.Data) == 0 || drawn.Meta.Points != nil {
+				t.Errorf("got %+v", drawn)
+			}
+			for _, step := range []map[string]any{{"at": map[string]any{"@0": "SP"}, "records": "revenue"}, {"at": map[string]any{"@0": "SP"}, "by": "product"}, {"at": map[string]any{}}} {
+				refused(t, into(owner, card, going(step)), http.StatusUnprocessableEntity, "params.invalid")
+			}
+			refused(t, owner.Get(card+"/question"), http.StatusUnprocessableEntity, "params.invalid")
+		})
+	}
+}
+
 func TestAClickStaysInsideTheFilters(t *testing.T) {
 	c := clicking(t)
 	owner := c.client.WithToken(c.ana.Token)

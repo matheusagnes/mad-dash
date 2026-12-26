@@ -265,6 +265,7 @@ type drawer struct {
 	emit     []widget.Emit
 	drill    *widget.Drill
 	table    *table // when it is read as one
+	own      bool   // the model has something that is only in the question, so no copy of it answers
 	notices  []block.Notice
 
 	// These are about the clicks of the reader: what the next one opens, or nil while nobody
@@ -367,7 +368,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	d.values = maps.Clone(d.values)
 	maps.Copy(d.values, d.options.Params)
 
-	if err = d.regroup(ctx); err != nil {
+	if err = d.advance(ctx); err != nil {
 		return nil, err
 	}
 
@@ -695,7 +696,7 @@ func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns [
 		return c.Format != nil && c.Format.NoSum && slices.Contains(style.Totals, c.Name)
 	})
 	chosen := func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }
-	if !asked || answer.Truncated && d.table == nil || slices.ContainsFunc(question.Filters, chosen) {
+	if !asked || question.Every || answer.Truncated && d.table == nil || slices.ContainsFunc(question.Filters, chosen) {
 		return nil, nil
 	}
 	if d.table != nil {
@@ -859,7 +860,7 @@ func (d *drawer) read(ctx context.Context, rows int, listing *sqlgen.Listing, wr
 	options.MaxRows, options.Listing = rows, listing
 	// A copy compares texts in its own way, so it only gives pages in the order of the question.
 	pages := listing == nil || len(listing.Sort) == 0 && len(listing.Where) == 0 && listing.Totals == nil
-	if d.Dataset != nil && !d.request.Live && pages {
+	if d.Dataset != nil && !d.request.Live && !d.own && pages {
 		all := options
 		all.Rows = sqlgen.EveryRow
 		if asked, err := write(all); err == nil { // or the source says why not
