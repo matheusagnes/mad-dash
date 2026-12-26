@@ -256,8 +256,9 @@ func (d *database) grow(t *testing.T, table string, rows int) {
 	}
 }
 
-// sums say whether two tables have the same rows, without looking at each one.
-const sums = "SELECT COUNT(*), COUNT(DISTINCT id), CAST(SUM(id) AS DECIMAL(38,0)), CAST(SUM(total) AS DECIMAL(38,2)), COUNT(state), CAST(SUM(id * customer) AS DECIMAL(38,0)) FROM "
+// sums say whether two tables have the same rows, without looking at each one. They are whole
+// numbers, which everybody writes in the same way.
+const sums = "SELECT COUNT(*), COUNT(DISTINCT id), CAST(SUM(id) AS DECIMAL(38,0)), CAST(SUM(total * 100) AS DECIMAL(38,0)), COUNT(state), CAST(SUM(id * customer) AS DECIMAL(38,0)) FROM "
 
 func (d *database) sums(t *testing.T, table string) string {
 	t.Helper()

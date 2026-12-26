@@ -20,7 +20,8 @@ It is being built. For now the tables are copied and kept, through the API under
   take away the rows that were deleted.
 - A table without a key is copied whole, up to a million rows.
 - Files, images and shapes are not copied. Times of the day, lists and documents are texts. A date
-  that does not exist, as `0000-00-00`, is empty.
+  that does not exist, as `0000-00-00`, is empty. A `numeric` of PostgreSQL that says no size keeps 28
+  digits before the point and 10 after it.
 - A new column in your table is not copied until somebody chooses it. One that goes away stays in
   the lake, empty in the rows that come from then on. When the table, its key or its date of change
   goes away, the copy stops with `lake.source_changed`, and what was there stays.

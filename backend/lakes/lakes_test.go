@@ -2,12 +2,14 @@ package lakes_test
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"database/sql"
 	"encoding/json/v2"
 	"fmt"
 	"io"
 	"maps"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -382,6 +384,50 @@ func TestATableIsCopiedAndThenOnlyWhatChanged(t *testing.T) {
 	}
 	if got := strings.Join(modes, " "); got != "replace update update keep replace" {
 		t.Errorf("the deliveries were %s", got)
+	}
+}
+
+func TestASpreadsheetIsCopied(t *testing.T) {
+	s := open(t, nil)
+	send := func(what, token string) *webtest.Response {
+		t.Helper()
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		file, err := form.CreateFormFile("file", "sales.csv")
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprint(file, "Cidade,Valor\nSão Paulo,10.5\nRecife,20\n")
+		for name, value := range map[string]string{"table": "sales", "mode": "create", "reviewToken": token} {
+			form.WriteField(name, value)
+		}
+		form.Close()
+		request, err := http.NewRequest(http.MethodPost, "/api/v1/uploads/"+what, &body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Content-Type", form.FormDataContentType())
+
+		return s.as(s.ana).Do(request)
+	}
+	preview := data[struct {
+		Token string `json:"reviewToken"`
+	}](t, send("preview", "").AssertOK())
+	send("spreadsheet", preview.Token).AssertStatus(http.StatusCreated)
+	source, err := model.Query[models.DataSource]().WhereEq("name", "Uploads").First(s.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	offer := data[lakes.Offer](t, s.as(s.ana).Get("/api/v1/lake/datasources/"+source.ULID+"/table?table=sales").AssertOK())
+	var columns []any
+	for _, column := range offer.Columns {
+		columns = append(columns, map[string]any{"name": column.Name, "treatment": "keep"})
+	}
+	table := s.make(map[string]any{"dataSourceUlid": source.ULID, "sourceTable": "sales", "label": "Sales", "mode": "whole", "changedColumn": nil, "columns": columns})
+	s.is(table, "published")
+	if got := s.engine.has(s.ana.Organization.ULID, table.Name, offer.Columns[0].Name); got != "Recife São Paulo" {
+		t.Errorf("the lake has %q", got)
 	}
 }
 
