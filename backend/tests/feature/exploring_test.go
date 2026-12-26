@@ -26,6 +26,22 @@ func TestAReaderAsksAModel(t *testing.T) {
 	refused(t, stranger.PostJSON(address+"/preview", question), http.StatusNotFound, "resource.not_found")
 	refused(t, stranger.PostJSON(widgets+"/preview", card), http.StatusNotFound, "resource.not_found")
 
+	// Every region, and then the largest of them.
+	largest := map[string]any{"name": "largest", "agg": "max", "field": "revenue"}
+	steps := map[string]any{"dimensions": []string{"region"}, "metrics": []string{"revenue"}, "steps": []any{
+		map[string]any{"measures": []any{largest}, "metrics": []string{"largest"}},
+	}}
+	contains(t, reader.PostJSON(address+"/preview", map[string]any{"query": steps}).AssertOK().Body, `[[30]]`)
+	refused(t, stranger.PostJSON(address+"/preview", map[string]any{"query": steps}), http.StatusNotFound, "resource.not_found")
+	pivoted := map[string]any{"kind": "pivot", "datasetUlid": dataset.ULID, "spec": map[string]any{
+		"display": map[string]any{"type": "pivot"}, "pivot": map[string]any{
+			"rows": []string{"region"}, "values": []string{"largest"}, "measures": []any{largest},
+			"from": map[string]any{"dimensions": []string{"region"}, "metrics": []string{"revenue"}},
+		},
+	}}
+	contains(t, reader.PostJSON(widgets+"/preview", pivoted).AssertOK().Body, `30`)
+	refused(t, stranger.PostJSON(widgets+"/preview", pivoted), http.StatusNotFound, "resource.not_found")
+
 	// A definition is somebody's work, and says which tables there are.
 	refused(t, reader.PostJSON(address+"/preview", map[string]any{"query": question["query"], "definition": sales()}), http.StatusForbidden, "auth.forbidden")
 	for _, body := range []map[string]any{

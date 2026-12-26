@@ -35,6 +35,7 @@ export class ApiError extends Error {
 const REFUSALS: Record<string, string> = {
   customer: 'refused.customers',
   column_hidden: 'refused.permission',
+  summarized_twice: 'refused.summarizedTwice',
   row_scope_table_missing: 'refused.closed',
   row_scope_connection_review: 'refused.closed',
   row_scope_invalid_policy: 'refused.closed',
