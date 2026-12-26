@@ -347,7 +347,7 @@ describe('SetupPage', () => {
     renderWithProviders(<SetupPage />);
     await userEvent
       .setup()
-      .click(await screen.findByRole('button', { name: 'Enviar planilha CSV ou XLSX' }));
+      .click(await screen.findByRole('button', { name: 'Enviar uma planilha: Excel, ODS ou CSV' }));
     expect(screen.getByRole('dialog', { name: 'Enviar planilha' })).toBeInTheDocument();
   });
 
