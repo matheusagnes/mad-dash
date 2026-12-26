@@ -17,11 +17,17 @@ It needs no network, and is given no secret. It has three roles:
   question, and ends when nobody has asked for five minutes.
 - `mad-lake write` does one order in the lake of one organization, and ends.
 
+The socket and the files are only for the user that it runs as, which is `10001`, the same as in
+the image of the server. Run both as the same user, whichever it is, with the folder shared
+between them. The server writes the files of a delivery there, and the engine deletes them.
+
 Whoever can open the socket can ask:
 
 - `POST /lakes/{lake}/query` with `{"sql", "params", "limit"}` gives `{"columns", "rows",
   "truncated"}`. Closing the request stops the query.
-- `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}` and `{"drop"}`.
+- `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}`, `{"drop": "<table>"}` and
+  `{"clear": true}`, which drops every table. There is one order at a time in each lake, and the
+  ones that wait do not keep the other lakes from writing.
 - `GET /healthy` gives 204.
 
 What was not done gives `{"code", "message"}`:
@@ -68,7 +74,9 @@ What a delivery promises:
   no answer just asks again.
 - **`mode`** says what becomes of the rows that are there: `replace` puts these in their place,
   `append` adds these, `update` changes the ones with the same `key` and adds the others, `window`
-  changes the ones of a `period`, and `keep` takes away the ones whose key did not come.
+  changes the ones of a `period`, `{"column", "from", "to"}` without its end, and `keep` takes away the ones whose key did not come.
+- **The same period again** does not repeat rows. A delivery with a row that is not in its period
+  is `refused`, because the next one would not take it away.
 - **Out of order is fine.** With `newest`, a row never takes the place of a newer one, in the
   files or in the table.
 - **A new column does not break who reads.** It is added, and is empty in the rows from before.
@@ -76,17 +84,24 @@ What a delivery promises:
   Any other change is `changed`, and a `replace` is the way to accept it.
 - **Checks** look at the table as it would be. One that `holds` keeps the version from before,
   and the receipt says what it found. The files stay, and the same run with `"anyway": true`
-  publishes them. Otherwise they are deleted.
+  publishes them. If nobody asks, `tidy` deletes them.
 
 ## Versions and space
 
 `{"tidy": {"versions": …, "grace": …}}`, in nanoseconds, joins small files, forgets old versions
 and deletes the files that no version has. `grace` is how long a file waits after that, because a
-query that is running may still read it. With `tables`, the ones that are not in it are dropped.
+query that is running may still read it.
+
+With `arrivals`, it deletes the files of the deliveries that got nothing new for that long: they
+are rows of a customer, and nobody asked for them again. With `tables`, the ones that are not in it
+are dropped, but for those that got something in the last day, which may be newer than the list.
+An empty list is `refused`.
 
 `-disk` is how many megabytes all the engines may write in the temporary folder. Each one has the
 same part of it, `disk / (readers + writers)`, so together they cannot go over it. A query that
-needs more gives `memory`.
+needs more gives `memory`. With 256 MB of memory, grouping 50 million rows by a column with
+millions of values writes 1.4 GB, and that is why the default is 12288, which gives 1.5 GB to each
+one of 8. Put the folder on a disk, and not in memory.
 
 The folder of a lake can be copied to another place or machine, and opens there. Copy it while
 nobody writes, with `catalog.sqlite-wal` if it is there.

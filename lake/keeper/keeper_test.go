@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -206,6 +207,37 @@ func TestOnlySomeEnginesRunAtTheSameTime(t *testing.T) {
 	i.asks(t, two, words, 200, "x")
 }
 
+func TestWhoWaitsForALakeDoesNotKeepTheOthersFromWriting(t *testing.T) {
+	i := install(t)
+	folder := i.lake(one).Folder
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := os.OpenFile(filepath.Join(folder, "writer.lock"), os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	var waiting sync.WaitGroup
+	for range 3 {
+		waiting.Go(func() {
+			if status, body, err := i.post(t.Context(), one, "order", engine.Order{Drop: "words"}); err != nil || status != 200 {
+				t.Errorf("one that waited gave %d %s (%v)", status, body, err)
+			}
+		})
+	}
+	time.Sleep(500 * time.Millisecond)
+	ctx, stop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer stop()
+	if status, body, err := i.post(ctx, two, "order", engine.Order{Drop: "words"}); err != nil || status != 200 {
+		t.Errorf("the other lake gave %d %s (%v)", status, body, err)
+	}
+	lock.Close()
+	waiting.Wait()
+}
+
 func TestAnEngineThatNobodyUsesEnds(t *testing.T) {
 	i := install(t, func(s *Settings) { s.Idle = 300 * time.Millisecond })
 	i.publish(t, one, "x")
@@ -255,6 +287,11 @@ func TestEnginesEndWithTheProgram(t *testing.T) {
 	}
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, path := range []string{socket, i.lake(one).Published(), filepath.Join(i.lake(one).Published(), "catalog.sqlite")} {
+		if info, err := os.Stat(path); err != nil || info.Mode().Perm()&0o077 != 0 {
+			t.Errorf("others may open %s: %v, %v", filepath.Base(path), info.Mode(), err)
+		}
 	}
 	// The image has no ps.
 	if _, err := os.Stat("/proc/self/cmdline"); err != nil {

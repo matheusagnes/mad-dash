@@ -52,11 +52,14 @@ type Keeper struct {
 
 	mu      sync.Mutex
 	readers map[string]*reader
+	// turns has whoever is writing in each lake. They are never taken away: there is one for
+	// each organization, and it is small.
+	turns map[string]chan struct{}
 }
 
 func New(settings Settings) *Keeper {
 	ctx, stop := context.WithCancel(context.Background())
-	k := &Keeper{settings: settings, writers: make(chan struct{}, settings.Writers), stop: stop, readers: map[string]*reader{}}
+	k := &Keeper{settings: settings, writers: make(chan struct{}, settings.Writers), stop: stop, readers: map[string]*reader{}, turns: map[string]chan struct{}{}}
 	k.sweeping.Go(func() {
 		tick := time.NewTicker(max(settings.Idle/4, 10*time.Millisecond))
 		defer tick.Stop()
@@ -269,14 +272,28 @@ func (k *Keeper) share() string {
 	return fmt.Sprintf("%dMiB", max(1, k.settings.Disk/(k.settings.Readers+k.settings.Writers)))
 }
 
+func (k *Keeper) turn(name string) chan struct{} {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.turns[name] == nil {
+		k.turns[name] = make(chan struct{}, 1)
+	}
+
+	return k.turns[name]
+}
+
 // order runs a writer, which ends with the order. Whoever closes the request ends it before,
 // and then nothing of it was written.
 func (k *Keeper) order(w http.ResponseWriter, r *http.Request, name string, body []byte) {
-	select {
-	case k.writers <- struct{}{}:
-		defer func() { <-k.writers }()
-	case <-r.Context().Done():
-		return
+	// The turn in the lake comes first: whoever waits for it does not take the place of a writer
+	// of another organization.
+	for _, place := range []chan struct{}{k.turn(name), k.writers} {
+		select {
+		case place <- struct{}{}:
+			defer func() { <-place }()
+		case <-r.Context().Done():
+			return
+		}
 	}
 	temporary, err := os.MkdirTemp(k.settings.Temporary, "lake-")
 	if err != nil {

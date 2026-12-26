@@ -11,6 +11,8 @@ on:
   schedule:
     - cron: '50 5 * * 1'
   workflow_dispatch:
+    inputs:
+      only: { description: 'One job, or empty for all of them', type: choice, options: ['', engine, large, fuzz] }
 
 permissions:
   contents: read
@@ -22,6 +24,7 @@ jobs:
   # In the image that people install, as its user, without a network and without writing
   # outside of /tmp.
   engine:
+    if: contains(fromJSON('["", "engine"]'), inputs.only || '')
     strategy:
       fail-fast: false
       matrix: { machine: [ubuntu-latest, ubuntu-24.04-arm] }
@@ -47,7 +50,7 @@ jobs:
 
   # What a large table costs. It takes long, so only in main, each week and when asked for.
   large:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && contains(fromJSON('["", "large"]'), inputs.only || '')
     strategy:
       fail-fast: false
       matrix: { machine: [ubuntu-latest, ubuntu-24.04-arm] }
@@ -63,6 +66,7 @@ jobs:
             mad-lake:test engine.test -test.v -test.run '^TestLarge$' -test.timeout 50m
 
   fuzz:
+    if: contains(fromJSON('["", "fuzz"]'), inputs.only || '')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

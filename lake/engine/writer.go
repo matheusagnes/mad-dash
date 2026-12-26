@@ -56,7 +56,7 @@ type Delivery struct {
 	// Newest is the column that says which of two rows with the same key is the current one. A
 	// row never takes the place of a newer one. Without it, the last one of the files is.
 	Newest string `json:"newest"`
-	// Period is for Window: the rows with From <= Column < To.
+	// Period is for Window: the rows with From <= Column < To. All that come have to be in it.
 	Period *Period `json:"period"`
 	Checks []Check `json:"checks"`
 	// Anyway publishes what a check has held.
@@ -174,7 +174,7 @@ func (w *Writer) open(ctx context.Context, o Options) error {
 		"CALL lake.set_option('parquet_compression', 'zstd')",
 		// Beside the published tables, and not among them.
 		"CREATE SCHEMA IF NOT EXISTS lake.mad",
-		"CREATE TABLE IF NOT EXISTS lake.mad.deliveries (run VARCHAR, receipt VARCHAR, delivered_at TIMESTAMP)",
+		"CREATE TABLE IF NOT EXISTS lake.mad.deliveries (run VARCHAR, receipt VARCHAR, delivered_at TIMESTAMP, published VARCHAR)",
 	})...)
 }
 
@@ -300,11 +300,12 @@ func (w *Writer) publish(ctx context.Context, d *Delivery) (*Receipt, error) {
 	if err != nil {
 		return nil, err
 	}
-	receipt.Published = d.Anyway || !slices.ContainsFunc(d.Checks, func(check Check) bool {
-		i := slices.IndexFunc(receipt.Checks, func(one Checked) bool { return one.ID == check.ID })
-
-		return check.Holds && !receipt.Checks[i].OK
-	})
+	receipt.Published = true
+	for i, check := range d.Checks {
+		if check.Holds && !receipt.Checks[i].OK && !d.Anyway {
+			receipt.Published = false
+		}
+	}
 	if !receipt.Published {
 		return receipt, nil
 	}
@@ -312,7 +313,7 @@ func (w *Writer) publish(ctx context.Context, d *Delivery) (*Receipt, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO lake.mad.deliveries VALUES ($1, $2, now()::TIMESTAMP)", d.Run, string(text)); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO lake.mad.deliveries VALUES ($1, $2, now()::TIMESTAMP, $3)", d.Run, string(text), d.Table); err != nil {
 		return nil, err
 	}
 
@@ -370,7 +371,16 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 	switch t.Mode {
 	case Window:
 		column := identifier(t.Period.Column)
-		if err := t.exec(ctx, fmt.Sprintf("DELETE FROM %s WHERE %s >= %s AND %[2]s < %[4]s", t.name, column, quoted(t.Period.From), quoted(t.Period.To))); err != nil {
+		in := fmt.Sprintf("(%s >= %s AND %[1]s < %[3]s)", column, quoted(t.Period.From), quoted(t.Period.To))
+		// The next delivery of this period would not find it, and there would be two of it.
+		outside, err := t.count(ctx, "SELECT count(*) FROM "+t.files()+" WHERE "+in+" IS NOT TRUE")
+		if err != nil {
+			return nil, err
+		}
+		if outside > 0 {
+			return nil, refuse("%d rows are not in the period.", outside)
+		}
+		if err := t.exec(ctx, "DELETE FROM "+t.name+" WHERE "+in); err != nil {
 			return nil, err
 		}
 		fallthrough
@@ -645,7 +655,11 @@ type Tidying struct {
 	Versions time.Duration `json:"versions"`
 	// Grace is for the queries that are still reading a version that went away.
 	Grace time.Duration `json:"grace"`
-	// Tables are the ones that somebody still has. The others go away. Without it none does.
+	// Arrivals is how long the files of a delivery wait for somebody to ask for it, or to let it
+	// through a check. Without it they stay.
+	Arrivals time.Duration `json:"arrivals"`
+	// Tables are the ones that somebody still has. The others go away, but for the ones that got
+	// something in the last day: they may be newer than this list. Without it none does.
 	Tables []string `json:"tables"`
 }
 
@@ -653,17 +667,21 @@ type Tidying struct {
 // stays the same for who reads it.
 func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
 	if keep.Tables != nil {
-		tables, err := w.tables(ctx)
+		if len(keep.Tables) == 0 {
+			return refuse("An empty list would drop every table. There is an order for that.")
+		}
+		tables, err := w.tables(ctx, "NOT IN (SELECT published FROM lake.mad.deliveries WHERE delivered_at > now()::TIMESTAMP - INTERVAL 1 DAY)")
 		if err != nil {
 			return err
 		}
-		for _, table := range tables {
-			if slices.Contains(keep.Tables, table) {
-				continue
-			}
-			if err := w.Drop(ctx, table); err != nil {
-				return err
-			}
+		tables = slices.DeleteFunc(tables, func(table string) bool { return slices.Contains(keep.Tables, table) })
+		if err := w.drop(ctx, tables); err != nil {
+			return err
+		}
+	}
+	if keep.Arrivals > 0 {
+		if err := w.lake.forget(time.Now().Add(-keep.Arrivals)); err != nil {
+			return err
 		}
 	}
 	ago := func(d time.Duration) string { return fmt.Sprintf("now() - INTERVAL '%d seconds'", int64(d.Seconds())) }
@@ -679,8 +697,52 @@ func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
 	)
 }
 
-func (w *Writer) tables(ctx context.Context) ([]string, error) {
-	rows, err := w.conn.QueryContext(ctx, "SELECT table_name FROM duckdb_tables() WHERE database_name = 'lake' AND schema_name = 'main'")
+// Clear takes every table out of the lake.
+func (w *Writer) Clear(ctx context.Context) error {
+	tables, err := w.tables(ctx, "IS NOT NULL")
+	if err != nil {
+		return err
+	}
+
+	return w.drop(ctx, tables)
+}
+
+func (w *Writer) drop(ctx context.Context, tables []string) error {
+	for _, table := range tables {
+		if err := w.Drop(ctx, table); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// forget deletes the deliveries that nothing was added to since then.
+func (l Lake) forget(since time.Time) error {
+	folder := l.Arrivals("")
+	runs, err := os.ReadDir(folder)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	for _, run := range runs {
+		info, err := run.Info()
+		if errors.Is(err, os.ErrNotExist) || err == nil && info.ModTime().After(since) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := os.RemoveAll(filepath.Join(folder, run.Name())); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// tables are the ones that are published and which.
+func (w *Writer) tables(ctx context.Context, which string) ([]string, error) {
+	rows, err := w.conn.QueryContext(ctx, "SELECT table_name FROM duckdb_tables() WHERE database_name = 'lake' AND schema_name = 'main' AND table_name "+which)
 	if err != nil {
 		return nil, err
 	}

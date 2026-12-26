@@ -28,6 +28,9 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	// The rows of the customers, and the socket that reads them, are only for the user of this
+	// process. The server runs as the same one.
+	syscall.Umask(0o077)
 	roles := map[string]func(context.Context, *flag.FlagSet, []string) error{"serve": serve, "read": read, "write": write}
 	if len(os.Args) < 2 || roles[os.Args[1]] == nil {
 		log.Fatal("say what to do: serve, read or write")
@@ -47,7 +50,7 @@ func serve(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	socket := flags.String("socket", "/data/lake/engine.sock", "where to answer")
 	flags.StringVar(&s.Extensions, "extensions", "/opt/duckdb", "the extensions of DuckDB")
 	flags.StringVar(&s.Temporary, "temporary", os.TempDir(), "where large queries write")
-	flags.IntVar(&s.Disk, "disk", 4096, "how many megabytes they may write, all of them together")
+	flags.IntVar(&s.Disk, "disk", 12288, "how many megabytes they may write, all of them together")
 	flags.IntVar(&s.Readers, "readers", 6, "how many organizations can be read at the same time")
 	flags.IntVar(&s.Writers, "writers", 2, "how many can be written")
 	flags.StringVar(&s.Memory, "memory", "256MB", "what DuckDB may use to read, in each one")

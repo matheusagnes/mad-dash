@@ -63,6 +63,7 @@ type Order struct {
 	Deliver *Delivery `json:"deliver,omitempty"`
 	Tidy    *Tidying  `json:"tidy,omitempty"`
 	Drop    string    `json:"drop,omitempty"`
+	Clear   bool      `json:"clear,omitempty"` // every table
 }
 
 // Outcome is what became of an order.
@@ -97,6 +98,8 @@ func carry(ctx context.Context, lake Lake, o Options, order Order) (*Receipt, er
 		return nil, writer.Tidy(ctx, *order.Tidy)
 	case order.Drop != "":
 		return nil, writer.Drop(ctx, order.Drop)
+	case order.Clear:
+		return nil, writer.Clear(ctx)
 	}
 
 	return nil, refuse("There is nothing to do.")

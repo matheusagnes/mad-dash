@@ -132,6 +132,33 @@ func TestDeliveries(t *testing.T) {
 	}
 }
 
+func TestTheSamePeriodAgainDoesNotRepeatRows(t *testing.T) {
+	lake := lakeOf(t)
+	send := func(run, from, to, rows string) error {
+		t.Helper()
+		arrive(t, lake, run, "1.json.gz", "SELECT * FROM (VALUES "+rows+") v(id, state, day)")
+		_, err := deliver(t, lake, Delivery{Run: run, Table: "sales", Mode: Window, Period: &Period{"day", from, to}, Columns: sales, Files: []string{"1.json.gz"}})
+
+		return err
+	}
+	for i := range 2 {
+		if err := send(fmt.Sprintf("first-%d", i), "2026-01-01", "2026-01-03", "(1, 'a', DATE '2026-01-01'), (2, 'b', DATE '2026-01-02')"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := send("next", "2026-01-02", "2026-01-04", "(2, 'c', DATE '2026-01-02'), (3, 'd', DATE '2026-01-03')"); err != nil {
+		t.Fatal(err)
+	}
+	const want = "[[1 a 01-01] [2 c 01-02] [3 d 01-03]]"
+	shows(t, lake, all, want)
+	for what, row := range map[string]string{"end": "(4, 'x', DATE '2026-01-04')", "before": "(4, 'x', DATE '2026-01-01')", "empty": "(4, 'x', NULL::DATE)"} {
+		if err := send(what, "2026-01-02", "2026-01-04", "(2, 'x', DATE '2026-01-02'), "+row); err == nil || !strings.Contains(err.Error(), "1 rows are not in the period") {
+			t.Errorf("a row at the %s of the period gave %v", what, err)
+		}
+	}
+	shows(t, lake, all, want)
+}
+
 func TestADeliveryIsWrittenOnce(t *testing.T) {
 	lake := lakeOf(t)
 	d := Delivery{Run: "one", Table: "sales", Mode: Append, Columns: sales, Files: []string{"1.json.gz"}}
@@ -216,6 +243,11 @@ func TestAFailedCheckKeepsTheVersionFromBefore(t *testing.T) {
 			t.Errorf("%s: what was held is gone: %v", run, err)
 		}
 	}
+	// Two with one name: the second is looked at too.
+	if receipt := send("twice", "(1, 'a', NULL::DATE), (1, 'b', NULL)", false, Check{ID: "u", Kind: "rows", Limit: 1, Holds: true}, unique); receipt.Published {
+		t.Errorf("%+v", receipt)
+	}
+	shows(t, lake, all, before)
 	warning := unique
 	warning.Holds = false
 	if receipt := send("warning", good, false, warning); !receipt.Published {
@@ -498,13 +530,65 @@ func TestDropTakesATableAway(t *testing.T) {
 	if outcome := Carry(t.Context(), lake, writing(), Order{Drop: "sales"}); outcome.Failure != nil {
 		t.Fatalf("%+v", outcome.Failure)
 	}
-	if outcome := Carry(t.Context(), lake, writing(), Order{Tidy: &Tidying{Versions: time.Hour, Grace: time.Hour, Tables: []string{"other"}}}); outcome.Failure != nil {
-		t.Fatalf("%+v", outcome.Failure)
+	tidy := func(tables ...string) *Failure {
+		return Carry(t.Context(), lake, writing(), Order{Tidy: &Tidying{Versions: time.Hour, Grace: time.Hour, Tables: tables}}).Failure
+	}
+	if failure := tidy("other"); failure != nil {
+		t.Fatalf("%+v", failure)
+	}
+	shows(t, lake, "SELECT count(*) FROM forgotten", "[[1]]") // it came after the list, for all that is known
+	writer, err := OpenWriter(t.Context(), lake, writing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(writer.run(t.Context(), "UPDATE lake.mad.deliveries SET delivered_at = delivered_at - INTERVAL 2 DAY"), writer.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if failure := tidy(); failure != nil {
+		t.Errorf("without a list: %+v", failure)
+	}
+	if failure := Carry(t.Context(), lake, writing(), Order{Tidy: &Tidying{Tables: []string{}}}).Failure; failure == nil || failure.Code != "refused" {
+		t.Errorf("an empty list gave %+v", failure)
+	}
+	shows(t, lake, "SELECT count(*) FROM forgotten", "[[1]]")
+	if failure := tidy("other"); failure != nil {
+		t.Fatalf("%+v", failure)
 	}
 	shows(t, lake, "SELECT count(*) FROM other", "[[1]]")
 	for _, gone := range []string{"sales", "forgotten"} {
 		if _, err := open(t, func(o *Options) { o.Folder = lake.Published() }).Query(t.Context(), "SELECT * FROM "+gone, nil, 1); err == nil {
 			t.Errorf("the table %s is still there", gone)
+		}
+	}
+	if outcome := Carry(t.Context(), lake, writing(), Order{Clear: true}); outcome.Failure != nil {
+		t.Fatalf("%+v", outcome.Failure)
+	}
+	if _, err := open(t, func(o *Options) { o.Folder = lake.Published() }).Query(t.Context(), "SELECT * FROM other", nil, 1); err == nil {
+		t.Error("there is still a table after all of them went away")
+	}
+}
+
+func TestArrivalsThatNobodyAsksForAreDeleted(t *testing.T) {
+	lake := lakeOf(t)
+	for run, age := range map[string]time.Duration{"old": 48 * time.Hour, "new": 0} {
+		arrive(t, lake, run, "1.json.gz", "SELECT 1 AS id")
+		then := time.Now().Add(-age)
+		if err := os.Chtimes(lake.Arrivals(run), then, then); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		arrivals time.Duration
+		old      bool
+	}{{0, true}, {24 * time.Hour, false}} {
+		if outcome := Carry(t.Context(), lake, writing(), Order{Tidy: &Tidying{Arrivals: c.arrivals}}); outcome.Failure != nil {
+			t.Fatalf("%+v", outcome.Failure)
+		}
+		if _, err := os.Stat(lake.Arrivals("old")); (err == nil) != c.old {
+			t.Errorf("after %v: %v", c.arrivals, err)
+		}
+		if _, err := os.Stat(lake.Arrivals("new")); err != nil {
+			t.Error(err)
 		}
 	}
 }
@@ -550,7 +634,7 @@ func TestLarge(t *testing.T) {
 	t.Logf("%d MB in %d files", bytes>>20, files)
 
 	// What each engine has when nobody chose.
-	p := start(t, lake.Published(), "-disk", "512MB")
+	p := start(t, lake.Published(), "-disk", "1536MB")
 	const byMonth = "SELECT state, date_trunc('month', sold_at) AS month, sum(total) FROM sales GROUP BY ALL"
 	for _, statement := range []string{
 		"SELECT count(*) FROM sales",
