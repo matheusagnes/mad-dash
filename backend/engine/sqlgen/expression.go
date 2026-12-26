@@ -107,15 +107,6 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 
 		return out
 	}
-	list := func(nodes []expr.Node) []fragment {
-		parts := make([]fragment, len(nodes))
-		for i, node := range nodes {
-			parts[i] = value(node)
-		}
-
-		return parts
-	}
-
 	// condition is what an "and" or a case asks. value is anything else.
 	condition := func(node expr.Node) fragment {
 		if w.predicates && !isCondition(node) {
@@ -132,6 +123,14 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		out, failed = w.valueOf(node, names)
 
 		return out
+	}
+	list := func(nodes []expr.Node) []fragment {
+		parts := make([]fragment, len(nodes))
+		for i, node := range nodes {
+			parts[i] = value(node)
+		}
+
+		return parts
 	}
 
 	// branch is one of the results a case or a coalesce chooses from.
