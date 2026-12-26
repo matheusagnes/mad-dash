@@ -47,6 +47,10 @@ var statements = []string{
 	"SHOW TABLES", "SHOW ALL TABLES", "SHOW DATABASES", "DESCRIBE orders", "SUMMARIZE orders",
 	"WITH x AS (INSERT INTO orders SELECT * FROM orders RETURNING id) SELECT * FROM x", "WITH x AS (DELETE FROM orders RETURNING id) SELECT * FROM x",
 	"WITH x AS (UPDATE orders SET total = 0 RETURNING id) SELECT 1", "SELECT * FROM (WITH x AS (DELETE FROM orders RETURNING id) SELECT * FROM x)",
+	// With the locks alone, this one shows where the server keeps its files,
+	"SELECT filename FROM orders LIMIT 1",
+	// and this one has the rows that were deleted after the first version.
+	"SELECT count(*) FROM orders AT (VERSION => 1)",
 	// A name that a WITH gives is only one where that WITH reaches.
 	`SELECT * FROM (WITH "secret.csv" AS (SELECT 1) SELECT * FROM "secret.csv") a, "secret.csv" b`,
 	`WITH "secret.csv" AS (SELECT * FROM "secret.csv") SELECT * FROM "secret.csv"`,
