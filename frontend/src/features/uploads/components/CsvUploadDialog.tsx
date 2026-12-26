@@ -123,7 +123,7 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
     setReviewState(null);
     setTooBig(picked.size > MAX_BYTES);
     setFile(picked);
-    if (mode !== 'replace' || !table) setTable(tableNameFrom(picked.name));
+    if (mode === 'create' || !table) setTable(tableNameFrom(picked.name));
     setSheet('');
     setSheets([]);
     setTypes([]);
@@ -275,9 +275,10 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
 
         <div className="space-y-4">
           <UploadHistory
-            onUpdate={(target) => {
+            onUpdate={(target, how) => {
               setTable(target);
-              setMode('replace');
+              setMode(how);
+              setTypes([]);
             }}
           />
           <div
@@ -319,9 +320,9 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
             <p className="text-[10px] text-muted-foreground">{t('upload.limits')}</p>
           </div>
 
-          {mode === 'replace' && table && !file && (
+          {mode !== 'create' && table && !file && (
             <p className="text-sm" role="status">
-              {t('upload.updateSelected', { table })}
+              {t(mode === 'append' ? 'upload.appendSelected' : 'upload.updateSelected', { table })}
             </p>
           )}
 
@@ -362,14 +363,16 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
                   className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
                   value={mode}
                   disabled={uploadMutation.isPending}
-                  onChange={(e) => setMode(e.target.value as UploadMode)}
+                  onChange={(e) => {
+                    setMode(e.target.value as UploadMode);
+                    setTypes([]);
+                  }}
                 >
                   <option value="create">{t('upload.modeCreate')}</option>
+                  <option value="append">{t('upload.modeAppend')}</option>
                   <option value="replace">{t('upload.modeReplace')}</option>
                 </select>
-                <p className="text-[10px] text-muted-foreground">
-                  {mode === 'create' ? t('upload.modeCreateHint') : t('upload.modeReplaceHint')}
-                </p>
+                <p className="text-[10px] text-muted-foreground">{t(`upload.hints.${mode}`)}</p>
               </div>
             </div>
           )}
@@ -417,10 +420,36 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
           )}
           {preview && !preview.canImport && (
             <p role="alert" className="text-sm text-destructive">
-              {t(mode === 'create' ? 'upload.tableExists' : 'upload.tableMissing')}
+              {preview.missingColumns || preview.extraColumns
+                ? t('upload.columnsDiffer')
+                : t(mode === 'create' ? 'upload.tableExists' : 'upload.tableMissing')}
+              {preview.missingColumns && (
+                <span className="mt-1 block break-words">
+                  {t('upload.missingColumns')}: {preview.missingColumns.join(', ')}
+                </span>
+              )}
+              {preview.extraColumns && (
+                <span className="mt-1 block break-words">
+                  {t('upload.extraColumns')}: {preview.extraColumns.join(', ')}
+                </span>
+              )}
             </p>
           )}
-          {preview?.existing && (
+          {preview?.repeated && (
+            <p role="alert" className="rounded-lg border border-amber-300 p-3 text-sm">
+              {t('upload.repeated')}
+            </p>
+          )}
+          {mode === 'append' && preview?.existing && preview.canImport && (
+            <p role="status" className="rounded-lg border p-3 text-sm">
+              {t('upload.appendReview', {
+                before: preview.existing.rowCount,
+                more: preview.rowCount,
+                after: preview.existing.rowCount + preview.rowCount,
+              })}
+            </p>
+          )}
+          {mode !== 'append' && preview?.existing && (
             <div className="rounded-lg border border-amber-300 p-3 text-sm">
               <p>
                 {t('upload.replaceReview', {
@@ -453,7 +482,8 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
                             aria-label={t('upload.columnType', { column: column.label })}
                             className="mt-1 block max-w-40 rounded border bg-background p-1 text-xs"
                             value={column.type}
-                            disabled={uploadMutation.isPending}
+                            // The table says what its columns are.
+                            disabled={uploadMutation.isPending || mode === 'append'}
                             onChange={(event) =>
                               setTypes(
                                 preview.columns.map((entry, index) =>

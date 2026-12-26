@@ -4,7 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
 import { uploadsApi } from '../api';
 
-export function UploadHistory({ onUpdate }: { onUpdate: (table: string) => void }) {
+export function UploadHistory({
+  onUpdate,
+}: {
+  onUpdate: (table: string, mode: 'replace' | 'append') => void;
+}) {
   const { t, i18n } = useTranslation('connections');
   const [expanded, setExpanded] = useState(false);
   const [page, setPage] = useState(1);
@@ -43,9 +47,14 @@ export function UploadHistory({ onUpdate }: { onUpdate: (table: string) => void 
                 })}
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => onUpdate(item.table)}>
-              {t('upload.updateTable')}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => onUpdate(item.table, 'append')}>
+                {t('upload.modeAppend')}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => onUpdate(item.table, 'replace')}>
+                {t('upload.updateTable')}
+              </Button>
+            </div>
           </article>
         ))}
         <div className="flex gap-2">
