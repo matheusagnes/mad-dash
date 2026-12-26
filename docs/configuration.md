@@ -50,7 +50,7 @@ variable that the server reads is in no document, or the other way around.
 | `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
-| `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated global CORS fallback for dashboards without a per-dashboard allowlist; literal `*` allows any origin |
+| `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated [sites that may show](embedding.md#3-allow-your-site) the dashboards without a list of their own; literal `*` allows any |
 
 ### Security
 
@@ -273,7 +273,7 @@ windows below are the only thing standing between a busy install and unbounded g
 |---|---|---|
 | `MD_USAGE_ENABLED` | `true` | master switch for the usage instrumentation (Settings › Usage, cache health, "vistos recentemente"). Off, no rows are written at all and the summary endpoint reports zeros |
 | `MD_USAGE_RETENTION_DAYS` | `90` | `usage_events` older than this are deleted by `mad-dash:prune-usage` |
-| `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count; `0` disables the dedupe |
+| `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count. The visits of [public links](public-links.md#visits) follow it too; `0` disables the dedupe |
 | `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
 | `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |

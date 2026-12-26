@@ -55,8 +55,8 @@ do Blade indicada no README; o componente envia esse valor com os cookies da
 mesma origem. Use o SDK do starter de integração ou do repositório e passe apenas
 a origem pública do Studio e o ULID do dashboard nas props.
 
-Permita a origem do ERP em `VITE_EMBED_ALLOWED_ORIGINS` no frontend do mad-dash
-e faça o rebuild. Inclua a origem do Studio para as prévias. O exemplo pressupõe
+Autorize o site do ERP em **Compartilhar → Incorporar** do dashboard, ou em
+`MD_EMBED_ALLOWED_ORIGINS` para todos. O exemplo pressupõe
 React e Laravel na mesma origem; autenticação SPA entre origens exige configuração
 própria.
 

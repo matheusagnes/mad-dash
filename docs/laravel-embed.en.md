@@ -54,8 +54,8 @@ from the README; the included React component sends it with same-origin cookies.
 Use the SDK from the integration starter or repository, and supply the public
 Studio origin and dashboard ULID as component props.
 
-Allow the ERP's origin in `VITE_EMBED_ALLOWED_ORIGINS` on the mad-dash frontend,
-then rebuild it. Include the Studio origin for previews. This example assumes
+Allow the ERP's site in the dashboard's **Share → Embed**, or in
+`MD_EMBED_ALLOWED_ORIGINS` for all of them. This example assumes
 React and Laravel share an origin; it does not configure cross-origin SPA login.
 
 When changing accounts, unmount the old report, confirm the server's account
