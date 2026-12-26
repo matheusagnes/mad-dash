@@ -3481,6 +3481,7 @@
         "confirm": "Ouvrir entièrement"
       },
       "uploads": "Cette connexion contient les feuilles de calcul de tout le monde : elle ne peut donc être ouverte que par des règles.",
+      "lake": "Chaque table copiée suit les règles de la connexion d’où elle vient, même une fois ouverte ici.",
       "tables": "Tables avec une règle",
       "noRules": "Aucune table n’a de règle. Si vous la protégez maintenant, seuls les administrateurs continueront de voir cette connexion.",
       "effects": "Les autres tables sont fermées. Les analyses SQL ne s’ouvrent plus pour les non-administrateurs, et les liens publics et intégrations cessent d’afficher ces données.",
@@ -12715,7 +12716,8 @@
       "button": "Ouvrir à plus de personnes",
       "close": "Restreindre à nouveau",
       "ask": "Ouvrir « {{table}} » à plus de personnes ?",
-      "askHint": "Toutes les personnes qui voient le lake verront toutes les lignes et colonnes de cette table, même sans voir les connexions d’où elles viennent. La décision est notée dans l’audit et vaut pour la requête actuelle : si elle change, la table se referme."
+      "askHint": "Toutes les personnes qui voient le lake verront toutes les lignes et colonnes de cette table, même sans voir les connexions d’où elles viennent. La décision est notée dans l’audit et vaut pour la requête actuelle : si elle change, la table se referme.",
+      "ruled": "Seulement les administrateurs. Les lignes viennent d’une connexion avec des règles d’accès, et cette table ne les suit pas : qui la voit, voit toutes les lignes. Un administrateur peut l’ouvrir."
     },
     "versions": {
       "title": "Versions",

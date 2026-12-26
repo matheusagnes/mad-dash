@@ -3481,6 +3481,7 @@
         "confirm": "Open all of it"
       },
       "uploads": "This connection holds everybody's spreadsheets, so it can only be opened by rules.",
+      "lake": "Each copied table follows the rules of the connection that it came from, also after it is opened here.",
       "tables": "Tables with a rule",
       "noRules": "No table has a rule. If you protect it now, only administrators keep seeing this connection.",
       "effects": "The other tables are closed. SQL analyses stop opening for people who are not administrators, and public links and embeds stop showing this data.",
@@ -12715,7 +12716,8 @@
       "button": "Open to more people",
       "close": "Restrict it again",
       "ask": "Open “{{table}}” to more people?",
-      "askHint": "Everybody who sees the lake will see every row and column of this table, even who does not see the connections that they came from. The decision goes in the audit trail and is about the query of now: when it changes, the table closes again."
+      "askHint": "Everybody who sees the lake will see every row and column of this table, even who does not see the connections that they came from. The decision goes in the audit trail and is about the query of now: when it changes, the table closes again.",
+      "ruled": "Only administrators. The rows come from a connection with access rules, and this table does not follow them: who sees it, sees every row. An administrator can open it."
     },
     "versions": {
       "title": "Versions",

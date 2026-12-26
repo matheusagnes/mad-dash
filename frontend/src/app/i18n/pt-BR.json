@@ -3481,6 +3481,7 @@
         "confirm": "Abrir por inteiro"
       },
       "uploads": "Esta conexão guarda as planilhas de todos, por isso só pode ser aberta por regras.",
+      "lake": "Cada tabela copiada segue as regras da conexão de onde veio, também depois de aberta aqui.",
       "tables": "Tabelas com regra",
       "noRules": "Nenhuma tabela tem regra. Se proteger agora, só quem administra continua vendo esta conexão.",
       "effects": "As outras tabelas ficam fechadas. Análises em SQL deixam de abrir para quem não administra, e links públicos e incorporações param de mostrar estes dados.",
@@ -12715,7 +12716,8 @@
       "button": "Abrir para mais pessoas",
       "close": "Voltar a restringir",
       "ask": "Abrir “{{table}}” para mais pessoas?",
-      "askHint": "Todos que veem o lake vão ver todas as linhas e colunas desta tabela, mesmo quem não vê as conexões de onde elas vieram. A decisão fica na auditoria e vale para a consulta de agora: se ela mudar, a tabela se fecha de novo."
+      "askHint": "Todos que veem o lake vão ver todas as linhas e colunas desta tabela, mesmo quem não vê as conexões de onde elas vieram. A decisão fica na auditoria e vale para a consulta de agora: se ela mudar, a tabela se fecha de novo.",
+      "ruled": "Só administradores. As linhas vêm de uma conexão com regras de acesso, e esta tabela não segue essas regras: quem a vê, vê todas as linhas. Um administrador pode abri-la."
     },
     "versions": {
       "title": "Versões",

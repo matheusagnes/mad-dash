@@ -116,7 +116,7 @@ func (c Copy) open(ctx context.Context) (*job, error) {
 		return nil, ignoreMissing(err)
 	}
 	found := &job{ctx: ctx, run: &run, table: &table, engine: services.From(ctx).Lake}
-	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", run.DataSourceID).WhereEq("row_security_enabled", false).First(ctx)
+	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", run.DataSourceID).First(ctx)
 	if err == nil {
 		found.source = &source
 	}
@@ -770,6 +770,9 @@ func (j *job) fields(delivery *lake.Delivery) []lake.Field {
 	fields := slices.Clone(j.table.Fields.V)
 	for _, field := range delivery.Columns {
 		if i := slices.IndexFunc(fields, func(had lake.Field) bool { return had.Name == field.Name }); i >= 0 {
+			if fields[i].From != field.From || fields[i].As != field.As {
+				field.From = "" // the rows that stay came from somewhere else
+			}
 			fields[i] = field
 		} else {
 			fields = append(fields, field)
@@ -797,7 +800,7 @@ func (j *job) fetch(missing int64) error {
 }
 
 func field(column lake.Column) lake.Field {
-	field := lake.Field{Name: column.Name, Type: column.Stored()}
+	field := lake.Field{Name: column.Name, Type: column.Stored(), From: column.Source(), As: column.Treatment}
 	if column.Treatment == lake.Keep {
 		field.Open = column.Personal
 	}

@@ -68,6 +68,10 @@ func summaries(r *web.Request, all []models.Transform, places map[int64]*models.
 	if err != nil {
 		return nil, err
 	}
+	ruled, err := transforms.Ruled(r, all)
+	if err != nil {
+		return nil, err
+	}
 	words := services.From(r).Databases.MayReadErrors(r)
 	for i := range all {
 		one := &all[i]
@@ -82,7 +86,7 @@ func summaries(r *web.Request, all []models.Transform, places map[int64]*models.
 		if shown[i], err = one.Summary(places[one.DataSourceID].ULID, dataset, run); err != nil {
 			return nil, err
 		}
-		shown[i].Opening = openings[one.ID]
+		shown[i].Opening, shown[i].Ruled = openings[one.ID], ruled[one.ID]
 		if at := slices.IndexFunc(of, func(d models.Dataset) bool {
 			return one.ConvertsID != nil && d.ID == *one.ConvertsID && d.DeletedAt == nil
 		}); at >= 0 {

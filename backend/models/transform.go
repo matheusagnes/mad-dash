@@ -228,6 +228,9 @@ type TransformSummary struct {
 	Checks []lake.Check    `json:"checks"`
 	// Opening is the decision to show the table to more people than the ones who see its origins.
 	Opening *TransformOpening `json:"opening"`
+	// Ruled is for one with rows of a data source that has rules for them. They are not followed here, so
+	// it is only for administrators until one of them opens it.
+	Ruled bool `json:"ruled"`
 	// Converts is the model that can read this table in place of what it reads now.
 	Converts    *TransformFrom       `json:"converts"`
 	Rows        *int64               `json:"rows"`

@@ -45,20 +45,28 @@ func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
 		}
 	}
 	if enforced {
-		reviewed, err := Reviewed(source)
+		isClosed, err := closed(ctx, source)
 		if err != nil {
 			return false, err
 		}
-		if !reviewed || !source.RowSecurityEnabled && HoldsUploads(ctx, source) {
+		if isClosed {
 			return false, Refused("row_scope_connection_review")
 		}
 		if source.RowSecurityEnabled {
 			return true, nil
 		}
 	}
-	hidden, err := ofLake(ctx, source)
+	hidden, ruled, err := ofLake(ctx, source)
 
-	return len(hidden) > 0, err
+	return len(hidden)+len(ruled) > 0, err
+}
+
+// closed tells of a source that no member reads while rows are protected, because nobody decided about
+// it as it is now.
+func closed(ctx context.Context, source *models.DataSource) (bool, error) {
+	reviewed, err := Reviewed(source)
+
+	return !reviewed || !source.RowSecurityEnabled && HoldsUploads(ctx, source), err
 }
 
 // Uncounted gives the sources that the member cannot be told the number of rows of: what
@@ -74,9 +82,9 @@ func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]boo
 	uncounted := map[int64]bool{}
 	for i := range sources {
 		source := &sources[i]
-		if hidden, err := ofLake(ctx, source); err != nil {
+		if hidden, ruled, err := ofLake(ctx, source); err != nil {
 			return nil, err
-		} else if len(hidden) > 0 {
+		} else if len(hidden)+len(ruled) > 0 {
 			uncounted[source.ID] = true
 		}
 		if !enforced {
@@ -118,9 +126,9 @@ func Ruled(ctx context.Context) (bool, error) {
 // to begin, and never a reason to close what does not read them.
 func Limited(ctx context.Context) (bool, error) {
 	if tenant.Role(ctx).Includes(models.Admin) {
-		hidden, err := others(ctx)
+		hidden, ruled, err := others(ctx)
 
-		return len(hidden) > 0, err
+		return len(hidden)+len(ruled) > 0, err
 	}
 
 	return Guarded(ctx)
@@ -133,9 +141,9 @@ func Guarded(ctx context.Context) (bool, error) {
 	if err != nil || enforced {
 		return enforced, err
 	}
-	hidden, err := others(ctx)
+	hidden, ruled, err := others(ctx)
 
-	return len(hidden) > 0, err
+	return len(hidden)+len(ruled) > 0, err
 }
 
 // MustNotBeRuled refuses to whoever is, for what shows the models as they are written.
