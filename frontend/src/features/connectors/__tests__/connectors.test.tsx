@@ -198,7 +198,9 @@ it('says how each account is, in words, and shows what a service sends as text',
   expect(screen.getByText('Em dia')).toBeInTheDocument();
   expect(screen.getByText(/O serviço pediu para esperar\. Continua em/)).toBeInTheDocument();
   expect(screen.getByText('Precisa reconectar')).toBeInTheDocument();
-  expect(screen.getByText('Uma chave ou senha só é enviada com criptografia: https, SFTP ou FTPS.')).toBeInTheDocument();
+  expect(
+    screen.getByText('Uma chave ou senha só é enviada com criptografia: https, SFTP ou FTPS.'),
+  ).toBeInTheDocument();
   expect(screen.getByText(/deixou de enviar: total/)).toBeInTheDocument();
   expect(document.body.textContent).not.toContain('never-shown');
   expect(screen.getByRole('button', { name: 'Atualizar Folha agora' })).toBeDisabled();
