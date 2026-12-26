@@ -34,7 +34,7 @@ var gone = map[string][]string{
 
 // news is what PHP did not have. Its tests are in tests/feature.
 var news = map[string][]string{
-	"sign_ins": nil, "password_links": nil, "api_keys": nil, "second_factors": nil, "recovery_codes": nil, "social_accounts": nil,
+	"sign_ins": nil, "password_links": nil, "api_keys": nil, "second_factors": nil, "recovery_codes": nil, "social_accounts": nil, "passkeys": nil,
 
 	"users":                  {"service", "password_changed_at"},
 	"organizations":          {"requires_second_factor", "allowed_ips", "open_hours", "refuses_passwords"},

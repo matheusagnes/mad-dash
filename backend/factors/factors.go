@@ -69,8 +69,13 @@ func Missing(ctx context.Context, user *models.User, organization *models.Organi
 		return false, err
 	}
 	factor, err := Of(ctx, user.ID)
+	if factor != nil || err != nil || user.Method != "" {
+		return factor == nil, err
+	}
+	// A program of who signs in with a passkey, which is both steps.
+	passkey, err := model.Query[models.Passkey]().WhereEq("user_id", user.ID).Exists(ctx)
 
-	return factor == nil, err
+	return !passkey && err == nil, err
 }
 
 // Begin makes the secret to put in the app, in letters and as the address of a QR code.

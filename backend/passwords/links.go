@@ -18,6 +18,7 @@ import (
 	"app/engine/ordered"
 	"app/mails"
 	"app/models"
+	"app/passkeys"
 	"app/services"
 	"app/tokens"
 )
@@ -119,6 +120,12 @@ func UseLink(ctx context.Context, secret, password string) (*models.User, error)
 		}
 		// Whoever has the link reads the emails of the address, unless it was a renewal.
 		if link.Emailed {
+			// Somebody else could have made the account with this address, and left a passkey.
+			if link.User.EmailVerifiedAt == nil {
+				if err := passkeys.Forget(ctx, link.User.ID); err != nil {
+					return nil, err
+				}
+			}
 			now := date.Now(ctx)
 			link.User.EmailVerifiedAt = &now
 		}

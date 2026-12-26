@@ -88,7 +88,7 @@ func TestAnOrganizationWithSSOTurnsPasswordsOff(t *testing.T) {
 	at(client.WithToken(editor.Token)).AssertOK()
 	sessionBy(t, client, &company.admin.User, models.BySAML).PutJSON(rules, off).AssertOK()
 
-	for _, method := range []models.Method{models.ByPassword, models.ByGoogle, models.ByMicrosoft, models.ByGitHub} {
+	for _, method := range []models.Method{models.ByPassword, models.ByGoogle, models.ByMicrosoft, models.ByGitHub, models.ByPasskey} {
 		refused(t, at(sessionBy(t, client, &editor.User, method)), http.StatusForbidden, "auth.sso_required")
 	}
 	for _, method := range []models.Method{models.BySAML, models.ByOIDC, models.ByLDAP} {

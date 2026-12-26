@@ -61,7 +61,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `sso.cancelled` | — | The person gave up at the provider. This and the next three come in the address of the sign-in page of the studio, not in an answer of the API. |
 | `sso.no_account` | — | Google, Microsoft or GitHub vouched for an address that nobody here has and nobody invited. See [sign-in providers](sign-in-providers.md#who-enters). |
 | `sso.email_unverified` | — | The provider does not say that it checked the address. |
-| `sso.use_organization` | — | A directory put this person here, so they sign in through their company. |
+| `sso.use_organization` | 403 | A directory put this person here, so they sign in through their company. Only this one is also an answer of the API, to a passkey. |
 | `sso.metadata_invalid` | 422 | An uploaded SAML identity-provider metadata document could not be read: it is not well-formed XML, it carries a DOCTYPE (never accepted), or it describes no `IDPSSODescriptor`. `message` names the specific problem — this endpoint is admin-only, unlike the login path, which never says which check failed. |
 | `subscription.schedule_invalid` | 422 | The email subscription cadence is incomplete or inconsistent: a weekly schedule needs a weekday, a monthly one needs a day of month, and the timezone must be a valid IANA identifier. |
 | `timeline.import_invalid` | 422 | The timeline CSV import could not be read: the file is empty, it carries no recognizable date and title columns (`details.header` lists the header row that was found), or it holds more rows than `MD_TIMELINES_IMPORT_MAX_ROWS`. Rows whose DATE is unreadable are not an error — they come back in the response `skipped` list with their line numbers. |
@@ -75,6 +75,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `auth.outside_hours` | 403 | The organization is closed at this hour for whoever is not an owner. See [accounts](accounts.md#hours). |
 | `auth.sso_required` | 403 | The organization only takes people who signed in through the company. See [accounts](accounts.md#only-through-the-company). |
 | `auth.captcha_refused` | 422 | The installation asks for a captcha, and `captcha` is missing, was already used or is wrong. |
+| `auth.passkey_refused` | 422 | The passkey is not one of here, or its answer was late, used before, or from a device that did not check the person. With 404, the address of the studio has no name, so browsers offer no passkeys. |
 | `auth.captcha_unavailable` | 503 | The service of the captcha did not answer, or refused the keys of the installation. The log of the server says which. |
 | `auth.directory_unavailable` | 503 | The password is not one of here, and the LDAP directory could not be asked. The log of the server says why. |
 | `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network, or too many wrong codes of its second factor. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |

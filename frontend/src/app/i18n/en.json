@@ -1666,7 +1666,9 @@
       "or": "or",
       "ssoSubmit": "Sign in with {{label}}",
       "samlSubmit": "Sign in with {{name}}",
-      "forgot": "Forgot your password?"
+      "forgot": "Forgot your password?",
+      "passkey": "Sign in with a passkey",
+      "passkeyWaiting": "Waiting for the device…"
     },
     "register": {
       "title": "Create account",
@@ -3807,7 +3809,8 @@
       "sign_in_again": "You signed in more than ten minutes ago. Sign out, sign in again and come back here.",
       "captcha_refused": "Confirm that you are not a robot and try again.",
       "captcha_unavailable": "The robot check did not answer. Try again in a moment.",
-      "directory_unavailable": "The directory of the company did not answer. Try again in a moment, or tell support."
+      "directory_unavailable": "The directory of the company did not answer. Try again in a moment, or tell support.",
+      "passkey_refused": "This passkey was not accepted. Try again or sign in another way."
     },
     "validation": {
       "failed": "Check the highlighted fields."
@@ -5053,7 +5056,9 @@
         "wrong_code": "Wrong code",
         "factor_on": "Turned on the second step",
         "factor_off": "Turned off the second step",
-        "factor_reset": "Second step was reset"
+        "factor_reset": "Second step was reset",
+        "passkey_added": "Added a passkey",
+        "passkey_removed": "Removed a passkey"
       },
       "methods": {
         "password": "password",
@@ -5065,7 +5070,8 @@
         "ldap": "company directory",
         "google": "Google",
         "microsoft": "Microsoft",
-        "github": "GitHub"
+        "github": "GitHub",
+        "passkey": "passkey"
       },
       "previous": "Newer",
       "next": "Older",
@@ -5138,7 +5144,7 @@
       "confirm": "Require",
       "saved": "Rules saved.",
       "passwords": "Only sign in through the company",
-      "passwordsHint": "Turns off passwords, Google, Microsoft and GitHub for members, who then only sign in with SSO. Owners still sign in with a password, to fix the provider if it stops.",
+      "passwordsHint": "Turns off passwords, passkeys, Google, Microsoft and GitHub for members, who then only sign in with SSO. Owners still sign in with a password, to fix the provider if it stops.",
       "noSignOn": "Set up SSO first, in Integrations.",
       "ownSession": "You signed in without SSO and would be left out. Sign in through the company and turn it on again.",
       "networks": "Allowed networks",
@@ -5180,6 +5186,28 @@
         "hint": "{{name}} only accepts who signs in with the SSO of the company. Sign out and use its button on the sign-in page.",
         "action": "Sign out and use the company's"
       }
+    },
+    "passkeys": {
+      "title": "Passkeys",
+      "hint": "Sign in with the fingerprint, face or code that unlocks your phone or computer, without typing the password. It counts as both steps.",
+      "provider": "Your company takes care of how you sign in, so passkeys cannot be used here.",
+      "unsupported": "This browser does not take passkeys, or this page does not use https.",
+      "add": "Add a passkey",
+      "addHint": "It opens your account on its own, so first confirm that it is you. Then the browser shows what to do.",
+      "name": "Name, to recognize it later",
+      "unnamed": "Passkey",
+      "waiting": "Waiting for the device…",
+      "done": "Passkey added.",
+      "added": "Added {{at}}",
+      "used": "Used {{at}}",
+      "unused": "Never used",
+      "remove": "Remove",
+      "removeOne": "Remove {{name}}",
+      "removeTitle": "Remove {{name}}?",
+      "removeHint": "It stops opening your account. Delete it on the device too, so that it is not offered any more.",
+      "removed": "Passkey removed.",
+      "already": "This device already has a passkey of your account.",
+      "stopped": "Nothing was confirmed on the device. Try again, or use another way if it has no passkey of this site."
     }
   },
   "apiKeys": {

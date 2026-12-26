@@ -18,7 +18,9 @@ const (
 	ByGoogle    Method = "google"
 	ByMicrosoft Method = "microsoft"
 	ByGitHub    Method = "github"
-	ByDemo      Method = "demo"
+	// ByPasskey is both steps at once: having the device, and unlocking it.
+	ByPasskey Method = "passkey"
+	ByDemo    Method = "demo"
 	// The next ones are not of a sign-in, but of who changed an account for somebody.
 	ByAdministrator Method = "administrator"
 	ByServer        Method = "server"
@@ -70,13 +72,15 @@ func (t *AccessToken) Used() time.Time {
 type Outcome string
 
 const (
-	SignedIn      Outcome = "ok"
-	WrongPassword Outcome = "wrong_password"
-	WrongCode     Outcome = "wrong_code"
-	TooMany       Outcome = "too_many"
-	FactorOn      Outcome = "factor_on"
-	FactorOff     Outcome = "factor_off"
-	FactorReset   Outcome = "factor_reset"
+	SignedIn       Outcome = "ok"
+	WrongPassword  Outcome = "wrong_password"
+	WrongCode      Outcome = "wrong_code"
+	TooMany        Outcome = "too_many"
+	FactorOn       Outcome = "factor_on"
+	FactorOff      Outcome = "factor_off"
+	FactorReset    Outcome = "factor_reset"
+	PasskeyAdded   Outcome = "passkey_added"
+	PasskeyRemoved Outcome = "passkey_removed"
 )
 
 // Refused are the attempts that did not open anything.

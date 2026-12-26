@@ -147,6 +147,29 @@ The person gets an email, and the history says who did it. It is refused:
 
 In those cases, somebody with access to the server runs `mad-dash:reset-second-factor EMAIL`.
 
+## Passkeys
+
+A passkey opens the account with the fingerprint, the face or the code that unlocks a phone,
+a computer or a security key, in place of the password. People add theirs in **Settings › My
+account**, up to 20, and the button shows up on the sign-in page once anybody has one.
+
+- **It is both steps.** Somebody needs the device and what unlocks it, and the device has to
+  say that it checked. So no code is asked for, and it is enough where a second step is
+  required. An agent of a person with a passkey also works there.
+- **It cannot be given to a false page.** The browser only uses it at the address of the studio.
+- Adding one takes the password, and the code when two-step sign-in is on. Removing one takes
+  nothing, because a lost phone is urgent. Both send an email and stay in the history.
+- The password still works. To make it not enough, ask for the second step.
+- Changing the password does not remove passkeys. Remove the ones that you do not know. They
+  are removed when somebody proves that the address is theirs, and nobody had proved it before.
+- People that a directory put here (SCIM, SAML or LDAP) have none, as their company decides how
+  they sign in. An organization that is [only entered through the company](#only-through-the-company)
+  does not take them either, except from owners.
+
+They need `MD_STUDIO_URL` with a name and `https` (`http://localhost` also works), since browsers
+refuse an IP address. **They belong to that name**: when it changes, everybody adds theirs again,
+and enters with the password until then.
+
 ## Who may enter an organization
 
 An administrator sets these in **Settings › Security**. They apply at each request, so also to
@@ -178,7 +201,7 @@ except for owners, who can correct the hours, and for API keys, which work for a
 
 ### Only through the company
 
-Turns off the password, Google, Microsoft and GitHub for the members of the organization. They
+Turns off the password, passkeys, Google, Microsoft and GitHub for the members of the organization. They
 enter with its SAML provider, or with the OIDC provider or the LDAP directory of the installation.
 
 - It needs one of those to be working. If SAML is turned off later, also with

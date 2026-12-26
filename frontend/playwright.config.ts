@@ -13,6 +13,7 @@ export const isolatedSpecs = [
   '**/onboarding-intent.spec.ts',
   '**/operational-monitoring.spec.ts',
   '**/overdue-routines.spec.ts',
+  '**/passkey.spec.ts',
   '**/process-activity.spec.ts',
   '**/reader-info.spec.ts',
   '**/recovery-status.spec.ts',

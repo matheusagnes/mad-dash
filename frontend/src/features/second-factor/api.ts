@@ -7,7 +7,8 @@ const RULES = '/api/v1/organizations/current/sign-in-rules';
 export interface Proof {
   /** Whoever has no password here does not send one. */
   currentPassword?: string;
-  code: string;
+  /** Whoever has no second factor does not send one. */
+  code?: string;
 }
 
 export const useBeginFactor = () =>

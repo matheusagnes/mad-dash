@@ -285,7 +285,7 @@ Dashboard digests, threshold alerts and their destinations. Full reference:
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_STUDIO_URL` | `APP_URL` | base URL every **shareable link** is built from — subscription and invitation emails, and the `/p/{token}` URL the dashboard's *copy link* button hands out Set it whenever the studio SPA is served from a different origin than the API, or the button hands users a URL nothing serves |
+| `MD_STUDIO_URL` | `APP_URL` | base URL every **shareable link** is built from — subscription and invitation emails, and the `/p/{token}` URL the dashboard's *copy link* button hands out Set it whenever the studio SPA is served from a different origin than the API, or the button hands users a URL nothing serves. [Passkeys](accounts.md#passkeys) belong to the name in it |
 | `MD_MAIL_MAX_ROWS` | `20` | rows per widget in the email/Slack/webhook body |
 | `MD_MAIL_MAX_WIDGETS` | `12` | widgets per digest |
 | `MD_MAIL_MAX_RECIPIENTS` | `20` | email addresses per subscription/alert (and per email channel) |

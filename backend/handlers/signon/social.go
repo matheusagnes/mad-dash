@@ -15,13 +15,13 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/directory"
 	"app/factors"
 	"app/handlers/accounts"
 	"app/models"
 	"app/oidc"
 	"app/services"
 	"app/signins"
-	"app/tenant"
 )
 
 var methods = map[social.Provider]models.Method{
@@ -187,11 +187,8 @@ func halfway(ctx context.Context, email string) (*models.User, error) {
 	return user, managed(ctx, user)
 }
 
-// managed refuses who a directory put in an organization. Their company decides how they
-// sign in, and a personal account would go around it.
 func managed(ctx context.Context, user *models.User) error {
-	found, err := tenant.Unscoped[models.Membership]("tells whether any directory answers for the person").
-		WhereEq("user_id", user.ID).WhereNe("provision_source", models.Local).WhereNull("deactivated_at").Exists(ctx)
+	found, err := directory.Manages(ctx, user.ID)
 	if found {
 		return errManaged
 	}
