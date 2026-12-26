@@ -49,13 +49,15 @@ func TestTheHealthOfAnAdAccount(t *testing.T) {
 	account := both[0]
 
 	// It is only judged when everything was read.
-	if got := states(a.show(account.ULID)); !strings.Contains(got, "audience:waiting") || !strings.Contains(got, "health:waiting") || !strings.Contains(got, "health_findings:waiting") {
+	if got := states(a.show(account.ULID)); !strings.Contains(got, "performance:done") || strings.Contains(got, "audience:done") || strings.Contains(got, "health:done") || strings.Contains(got, "health_findings:done") {
 		t.Fatal(got)
 	}
 	busy = false
 	a.tick(time.Hour)
-	a.tick(2 * time.Minute)
-	if got := states(a.show(account.ULID)); strings.Contains(got, "waiting") || strings.Contains(got, "failed") {
+	for range 3 {
+		a.tick(2 * time.Minute)
+	}
+	if got := states(a.show(account.ULID)); strings.Contains(got, "waiting") || strings.Contains(got, "reading") || strings.Contains(got, "failed") {
 		t.Fatal(got)
 	}
 	shelf := a.shelf(account)
