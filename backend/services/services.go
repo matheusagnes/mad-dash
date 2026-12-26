@@ -46,6 +46,8 @@ type Services struct {
 	Providers []llm.Provider
 	// Metrics is nil when nobody wants them.
 	Metrics *metrics.Metrics
+	// KeyRequests are the ones of the keys of the API that nobody wrote yet.
+	KeyRequests *Tally
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
 	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
@@ -114,10 +116,11 @@ func New(env *config.Env, app *laravel.App) Services {
 			Gemini:     address("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
 			Bedrock:    address("BEDROCK_URL", "https://bedrock-runtime.{region}.amazonaws.com"),
 		}),
-		Metrics: counts,
-		Paper:   press,
-		Lake:    ofLake,
-		Charts:  painter,
+		Metrics:     counts,
+		KeyRequests: &Tally{},
+		Paper:       press,
+		Lake:        ofLake,
+		Charts:      painter,
 	}
 }
 

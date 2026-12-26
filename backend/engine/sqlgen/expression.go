@@ -22,6 +22,10 @@ type writer struct {
 	mark string
 	// all is where the metrics inside a total(...) are put together.
 	all *level
+	// numbers are the tables whose rows have to be numbered, and used the columns that the query
+	// reads of each join.
+	numbers map[string]bool
+	used    map[string]map[string]bool
 	// outer are the tables that leave no row out, whatever the model says.
 	outer []string
 }
@@ -56,18 +60,18 @@ func (w *writer) field(name string) (operand, error) {
 		table := field.Table
 		if table == "" {
 			table = baseAlias
+		} else if w.model.isAnswer(table) {
+			if w.used[table] == nil {
+				w.used[table] = map[string]bool{}
+			}
+			w.used[table][field.Column] = true
 		} else if from := w.model.tables[table]; w.options.Rows.hidesOf(from.Schema, from.Name, field.Column) {
 			return operand{}, ErrHidden
 		}
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {
 		var err error
-		out.fragment, err = w.expression(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
-			inner, err := w.field(reference)
-			out.reads(inner.tables...)
-
-			return inner.fragment, err
-		}})
+		out, err = w.over(node)
 		if errors.Is(err, errTooLarge) {
 			err = failure.New(failure.InvalidExpression,
 				fmt.Sprintf("Field '%s' is too large once the fields it refers to are written out.", name),
@@ -80,6 +84,20 @@ func (w *writer) field(name string) (operand, error) {
 	w.resolved[name] = out
 
 	return out, nil
+}
+
+// over writes an expression over fields.
+func (w *writer) over(node expr.Node) (operand, error) {
+	var out operand
+	var err error
+	out.fragment, err = w.expression(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
+		inner, err := w.field(reference)
+		out.reads(inner.tables...)
+
+		return inner.fragment, err
+	}})
+
+	return out, err
 }
 
 func (w *writer) unknownField(message, name string, candidates []string) error {

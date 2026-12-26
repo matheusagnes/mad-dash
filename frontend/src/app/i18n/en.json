@@ -697,7 +697,11 @@
       "pickConnection": "Pick a connection to see its tables.",
       "noTables": "No explorable table in this connection.",
       "readerSubtitle": "Pick a model and ask your question. Nothing is saved or changed for anyone else.",
-      "readerNoModels": "When your team creates a model and lets you read it, it shows up here."
+      "readerNoModels": "When your team creates a model and lets you read it, it shows up here.",
+      "questions": "Saved questions",
+      "noQuestions": "No saved questions yet",
+      "noQuestionsHint": "Save an analysis about a model, and it shows up here for another question to start from its answer.",
+      "searchQuestions": "Search a saved question"
     },
     "steps": {
       "addFilter": "Filter",
@@ -719,7 +723,8 @@
       "addCalculation": "Calculate",
       "segment": "Segment",
       "filterAfter": "After summarizing",
-      "addColumn": "Column"
+      "addColumn": "Column",
+      "addJoin": "Join"
     },
     "trail": {
       "label": "Question steps",
@@ -784,9 +789,10 @@
       "failed": "Could not save.",
       "defaultName": "Question about {{source}}",
       "tableUnavailable": "That table is no longer available in this connection.",
-      "noDataset": "This question has no model to save against.",
       "over": "Update “{{name}}”",
-      "overHint": "It changes the question and keeps the look. Turn it off to save a new analysis."
+      "overHint": "It changes the question and keeps the look. Turn it off to save a new analysis.",
+      "onlyThere": "Only on this dashboard",
+      "onlyThereHint": "It is not in the list of analyses. You can put it in the library later."
     },
     "fromWidget": {
       "unsupported": "This widget is SQL-based — open it in the full editor.",
@@ -895,6 +901,37 @@
         "count": "Count of {{field}}",
         "countDistinct": "{{field}} (different values)"
       }
+    },
+    "join": {
+      "hint": "Pick what to join to the question. Only what is in the same connection is here.",
+      "search": "Search a model, a question or a table",
+      "nothing": "Nothing found in this connection.",
+      "suggested": "Goes with the question",
+      "label": "Name of this source in the question",
+      "other": "Pick another source",
+      "on": "Join when",
+      "left": "Field of the question, condition {{n}}",
+      "op": "Comparison, condition {{n}}",
+      "right": "Field of {{source}}, condition {{n}}",
+      "pickField": "Pick the field",
+      "formula": "e.g. lower(email)",
+      "writeFormula": "Write a formula…",
+      "addMatch": "Another condition",
+      "removeMatch": "Remove condition {{n}}",
+      "type": "Which rows stay",
+      "types": {
+        "left": "All of the question",
+        "inner": "Only the ones that match",
+        "right": "All of {{source}}",
+        "full": "All, of both sides"
+      },
+      "repeats": "There can be more than one row of {{source}} for each row of the question. The numbers that the question already had still count each row once.",
+      "repeatedOnce": "The join repeats rows. In the numbers, each row was counted once.",
+      "repeated": "The join repeats rows, and some number may have counted the same row more than once. Check it before you use it.",
+      "nothingSaved": "No saved question with this name."
+    },
+    "fromQuestion": {
+      "action": "Ask about this result"
     }
   },
   "cache": {
@@ -3887,6 +3924,13 @@
       "middleHint": "Below it is bad, above it is good.",
       "invert": "The lower, the better"
     },
+    "region": {
+      "title": "What the map shows",
+      "states": "States of Brazil",
+      "cities": "Municipalities of {{uf}}",
+      "stateHint": "The abbreviation, the name or the IBGE code of each state.",
+      "cityHint": "The name of each municipality, with or without the state, or its IBGE code."
+    },
     "goals": {
       "title": "Goals",
       "hint": "The goal shows in the chart with the name you give it.",
@@ -3902,7 +3946,14 @@
       "label": "Name",
       "labelPlaceholder": "Goal",
       "sets": "Goals of the organization",
-      "setHint": "Each period uses the value in the Goals page."
+      "setHint": "Each period uses the value in the Goals page.",
+      "cardSource": "The number of another card",
+      "card": "Card",
+      "cardSearch": "Find a card",
+      "cardNone": "Choose a card",
+      "cardUnknown": "A card that you do not see",
+      "cardFailed": "The cards could not be loaded.",
+      "cardHint": "A number card or a gauge. Each person gets the goal that they see in it. In public links and embeds, it has to be on the same dashboard."
     },
     "guides": {
       "percent": "Stacked to 100%",
@@ -4212,7 +4263,8 @@
       "inUse": "already on the board",
       "selected_one": "{{count}} selected",
       "selected_other": "{{count}} selected",
-      "add": "Add"
+      "add": "Add",
+      "own": "only on this dashboard"
     },
     "publishBar": {
       "neverPublished": "Never published",
@@ -4421,7 +4473,8 @@
       "error": "Could not mint the token.",
       "downloads": "Viewers may download",
       "downloadsHint": "Spreadsheet and CSV of what is on the screen. When off, the buttons are gone and the API refuses.",
-      "noDownloads": "no downloads"
+      "noDownloads": "no downloads",
+      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too."
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -4672,7 +4725,8 @@
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
       "administrators": "While the data access rules are on, only an administrator can change this.",
       "connectedAccounts": "While the data access rules are on, only an administrator sees the connected accounts.",
-      "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median."
+      "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median.",
+      "customers": "This dashboard is of an archived customer, or has something of another customer, so it cannot be shown outside."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -4736,6 +4790,21 @@
       "private": "This address is of the internal network, and this installation does not allow it.",
       "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
       "page": "The page of the service is not a file. Use the address of publication or download."
+    },
+    "question": {
+      "sourceMissing": "What this question reads is not there any more.",
+      "sourceCycle": "A question cannot read its own answer: {{path}}.",
+      "sourceKind": "The answer of that analysis cannot be read by another question: it is SQL, a pivot table, or has calculations.",
+      "sourceDepth": "This question reads too many others. Join fewer sources.",
+      "sourcePrivate": "That analysis is only for one dashboard. Put it in the library to use it in another question.",
+      "sourceHidden": "This question reads something that you do not have access to.",
+      "joinName": "The question already has a source with that name.",
+      "joinTypes": "The two sides of the condition have different types, and never match.",
+      "joinEquality": "At least one condition has to be an equality.",
+      "joinTwice": "Only one join of each step can keep every row of the other source."
+    },
+    "customer": {
+      "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too."
     }
   },
   "assistant": {
@@ -5019,6 +5088,10 @@
         "restore_version": {
           "running": "Going back to a version…",
           "done": "Version brought back"
+        },
+        "list_customers": {
+          "running": "Listing customers…",
+          "done": "Customers listed"
         }
       }
     },
@@ -5309,13 +5382,22 @@
         "returns_one": "It goes straight back to {{count}} dashboard that still references it.",
         "returns_other": "It goes straight back to {{count}} dashboards that still reference it.",
         "closedReports_one": "There is {{count}} closed report in this widget. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
-        "closedReports_other": "There are {{count}} closed reports in this widget. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
+        "closedReports_other": "There are {{count}} closed reports in this widget. It can only be erased for good after they are deleted: restore it and open “Export all rows”.",
+        "parentTrashed": "This widget is only for a dashboard that is in the trash. Restore the dashboard first.",
+        "sources_one": "{{count}} saved question reads this one and has no data.",
+        "sources_other": "{{count}} saved questions read this one and have no data.",
+        "sourcesBack_one": "{{count}} saved question that reads this one works again.",
+        "sourcesBack_other": "{{count}} saved questions that read this one work again."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depends on this model and has no data.",
         "widgets_other": "{{count}} widgets depend on this model and have no data.",
         "reenabled_one": "{{count}} widget works again.",
-        "reenabled_other": "{{count}} widgets work again."
+        "reenabled_other": "{{count}} widgets work again.",
+        "sources_one": "{{count}} saved question joins this model and has no data.",
+        "sources_other": "{{count}} saved questions join this model and have no data.",
+        "sourcesBack_one": "{{count}} saved question that joins this model works again.",
+        "sourcesBack_other": "{{count}} saved questions that join this model work again."
       },
       "datasource": {
         "widgets_one": "{{count}} widget reads from this connection.",
@@ -5754,6 +5836,7 @@
       "invalid_document": "The package format is invalid.",
       "invalid_mapping": "The connection mapping is invalid.",
       "unknown_keys": "The package contains unsupported properties.",
+      "question_sources": "A question on this dashboard joins or asks other sources, and a package cannot carry that yet. Take it out of the dashboard first.",
       "too_many_dependencies": "The solution exceeds the dependency limit per package.",
       "unsupported_version": "This package version is not supported. Update mad-dash before importing."
     },
@@ -6270,7 +6353,49 @@
     "openedTokens_one": "{{count}} embed token that it issued works until {{at}}.",
     "openedTokens_other": "{{count}} embed tokens that it issued still work, the last one until {{at}}.",
     "withdraw": "End them too",
-    "withdrawHint": "Choose it when the key may be in the wrong hands. If you are only replacing it, leave it as it is: the dashboards open in the portals would stop."
+    "withdrawHint": "Choose it when the key may be in the wrong hands. If you are only replacing it, leave it as it is: the dashboards open in the portals would stop.",
+    "scopes": "What it may use",
+    "scopesLimit": "Only some parts of the API",
+    "scopesHint": "Without this, it may do all that its role allows.",
+    "scopeLevels": {
+      "none": "Nothing",
+      "read": "Read",
+      "write": "Read and change"
+    },
+    "scopeOther": "Outside of its limits",
+    "scopeCount_one": "{{count}} part of the API",
+    "scopeCount_other": "{{count}} parts of the API",
+    "resources": {
+      "dashboards": "Dashboards and timelines",
+      "widgets": "Cards",
+      "models": "Models, metrics and glossary",
+      "sources": "Connections and spreadsheets",
+      "content": "Collections, search and trash",
+      "sharing": "Public links and embed tokens",
+      "files": "Reports and files",
+      "deliveries": "Channels, alerts and subscriptions",
+      "webhooks": "Webhooks",
+      "organization": "Settings of the organization",
+      "assistant": "Assistant",
+      "operation": "Usage, history and cache"
+    },
+    "requests_one": "{{count}} request in 30 days",
+    "requests_other": "{{count}} requests in 30 days",
+    "usage": "Usage",
+    "usageNamed": "Usage of the key {{name}}",
+    "usageTitle": "Usage of {{name}}",
+    "usageHint": "Requests of the last 30 days, by day in UTC.",
+    "usageFailed": "Could not load the usage.",
+    "usageEmpty": "No requests in the last 30 days.",
+    "usageDays": "Requests by day",
+    "usageDay": "{{day}}: {{requests}}",
+    "usagePart": "Part of the API",
+    "usageColumns": {
+      "requests": "Requests",
+      "refused": "Refused",
+      "failed": "Failed"
+    },
+    "scopeReadsSQL": "Read, and ask with SQL"
   },
   "exports": {
     "open": "Export all rows…",
@@ -6375,6 +6500,12 @@
       "change": "Owner: {{name}}. Change",
       "saved": "Owner saved.",
       "failed": "The owner could not be saved."
+    },
+    "library": {
+      "action": "Put in the library",
+      "hint": "It is only on “{{name}}”. In the library, other dashboards and questions can use it.",
+      "done": "It is in the library now.",
+      "failed": "Could not put it in the library."
     }
   },
   "glossary": {
@@ -6556,7 +6687,17 @@
       "lake_copy_discarded": "Discarded a copy that did not pass its checks",
       "assistant_changed": "Changed the assistant",
       "conversation_read": "Read a conversation with the assistant",
-      "agent_acted": "A program changed something"
+      "agent_acted": "A program changed something",
+      "customer_created": "Created the customer",
+      "customer_changed": "Changed the customer",
+      "customer_archived": "Archived the customer",
+      "customer_reopened": "Reopened the customer",
+      "customer_deliveries_resumed": "Turned deliveries of the customer on",
+      "customer_deleted": "Deleted the customer",
+      "customer_team_changed": "Changed the team of the customer",
+      "customer_person_added": "Let somebody of a customer in",
+      "customer_person_removed": "Removed somebody of a customer",
+      "customer_content_changed": "Changed whose customer it is of"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6566,7 +6707,9 @@
       "collection": "collection",
       "audit": "audit trail",
       "theme": "theme",
-      "lake_table": "table of the lake"
+      "lake_table": "table of the lake",
+      "webhook": "webhook",
+      "customer": "customer"
     },
     "details": {
       "role": "role",
@@ -6604,7 +6747,13 @@
       "about": "about",
       "scopes": "may",
       "everyone": "everybody connects programs",
-      "agentTools": "tools of programs"
+      "agentTools": "tools of programs",
+      "events": "events",
+      "host": "address",
+      "customer": "customer",
+      "count": "how many",
+      "shared": "opened to customers without a rule",
+      "groups": "groups"
     },
     "values": {
       "viewer": "viewer",
@@ -6632,7 +6781,9 @@
       "visitorInstructions": "instructions for visitors",
       "sharesKey": "use of the key of the organization",
       "readable": "reading of conversations",
-      "limits": "limits"
+      "limits": "limits",
+      "look": "look",
+      "downloads": "downloads"
     }
   },
   "brand": {
@@ -6995,6 +7146,222 @@
       "finishing": "Finishing the connection…",
       "failed": "The connection was not made",
       "again": "Try again"
+    }
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "hint": "Your other systems are told when something happens here: a dashboard was published, a file is ready, an alert went off. The messages have names, never the numbers.",
+    "create": "Create webhook",
+    "createTitle": "Create webhook",
+    "editTitle": "Edit webhook",
+    "dialogHint": "Every message is signed, so your system can check where it came from. What does not arrive is tried again for a day and a half.",
+    "empty": "No webhooks yet.",
+    "failed": "Could not load the webhooks.",
+    "unknown": "the server did not answer",
+    "name": "Name",
+    "url": "Address",
+    "urlKept": "Leave it empty to keep the address at {{host}}.",
+    "events": "What to tell",
+    "event": {
+      "dashboard_created": "Dashboard created",
+      "dashboard_published": "Dashboard published",
+      "dashboard_viewed": "Dashboard seen",
+      "dashboard_deleted": "Dashboard deleted",
+      "dashboard_link_opened": "Public link created",
+      "dashboard_link_closed": "Public link ended",
+      "file_ready": "File ready",
+      "file_failed": "File not made",
+      "file_downloaded": "File downloaded",
+      "subscription_sent": "Subscription sent",
+      "alert_triggered": "Alert went off",
+      "member_added": "Person joined",
+      "member_removed": "Person left"
+    },
+    "eventCount_one": "{{count}} event",
+    "eventCount_other": "{{count}} events",
+    "never": "Nothing sent yet",
+    "last": "Last sent {{at}}",
+    "lastError": "last problem: {{error}}",
+    "stopped": {
+      "gone": "Turned off: the address is gone",
+      "failing": "Turned off: too many failures"
+    },
+    "turn": "Webhook {{name}} on",
+    "test": "Test",
+    "testNamed": "Test {{name}}",
+    "testArrived": "The test arrived.",
+    "testFailed": "The test did not arrive: {{error}}",
+    "history": "History",
+    "historyNamed": "History of {{name}}",
+    "historyTitle": "What was sent to {{name}}",
+    "historyHint": "The last events, with what your system answered.",
+    "historyEmpty": "Nothing was sent yet.",
+    "status": {
+      "waiting": "Will be tried again",
+      "delivered": "Arrived",
+      "failed": "Given up"
+    },
+    "attempts_one": "{{count}} attempt",
+    "attempts_other": "{{count}} attempts",
+    "next": "next {{at}}",
+    "resend": "Send again",
+    "resendNamed": "Send {{event}} of {{at}} again",
+    "body": "Message",
+    "edit": "Edit",
+    "editNamed": "Edit {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "deleteTitle": "Delete the webhook {{name}}?",
+    "deleteHint": "Your system stops being told at once, and the history goes away too.",
+    "renew": "Make another secret",
+    "secretTitle": "Copy the secret now",
+    "secretHint": "It is not shown again. Your system uses it to check the signature of each message.",
+    "secret": "Secret",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "I copied it",
+    "save": "Save",
+    "oldSecret": "The secret before this one works until {{at}}.",
+    "secretBoth": "Until {{at}}, each message is signed with this secret and with the one before, so nothing is lost while you change it."
+  },
+  "customers": {
+    "nav": "Customers",
+    "title": "Customers",
+    "subtitle": "The dashboards and connections of each customer, who on your team works for it, and who on its side comes in to see them.",
+    "subtitleTeam": "The customers that you work for.",
+    "new": "New customer",
+    "newHint": "It begins with nothing. Then you choose the team, create the content and invite its people.",
+    "name": "Name",
+    "empty": "No customers yet",
+    "emptyHint": "Each customer has its own content, look and people, and none of them sees anything of another.",
+    "emptyTeam": "You do not work for any customer yet",
+    "failed": "The customers could not be loaded.",
+    "failedOne": "This customer could not be loaded.",
+    "notFound": "This customer does not exist, or you do not work for it.",
+    "search": "Search customers",
+    "showArchived": "Show archived",
+    "nothingFound": "Nothing found.",
+    "archived": "Archived",
+    "archivedOn": "Archived on {{date}}",
+    "archivedHint": "Only administrators open anything of this customer. Its links, embeds and deliveries stopped. Reopening it gives the access back, but you choose which deliveries go on.",
+    "archive": "Archive",
+    "reopen": "Reopen",
+    "of": "Customer: {{name}}",
+    "person": "Person of a customer",
+    "homeHint": "These are your dashboards.",
+    "accessHint": "It is of a customer: its team and its people always have access, and it always stays restricted.",
+    "switchFrom": "Change customer. Open: {{name}}",
+    "switchHint": "Choose which customer to see the dashboards of.",
+    "part": {
+      "team": "{{name}} · team",
+      "people": "{{name}} · people of the customer"
+    },
+    "counts": {
+      "dashboards_one": "{{count}} dashboard",
+      "dashboards_other": "{{count}} dashboards",
+      "dataSources_one": "{{count}} connection",
+      "dataSources_other": "{{count}} connections",
+      "team_one": "{{count}} person on the team",
+      "team_other": "{{count}} people on the team",
+      "people_one": "{{count}} of the customer",
+      "people_other": "{{count}} of the customer",
+      "waiting_one": "{{count}} stopped delivery",
+      "waiting_other": "{{count}} stopped deliveries"
+    },
+    "field": {
+      "label": "Customer",
+      "none": "None",
+      "hint": "Only the team and the people of this customer see it.",
+      "noneHint": "It is of the organization, and not of a customer.",
+      "leaving": "It stops being of the customer. Its people will not see it anymore, and it stays restricted."
+    },
+    "content": {
+      "title": "Content",
+      "hint": "What is in these collections and connections is only of this customer.",
+      "collections": "Collections",
+      "noCollections": "No collections.",
+      "newCollection": "New collection",
+      "dataSources": "Connections",
+      "noDataSources": "No connections.",
+      "newDataSource": "New connection",
+      "shared": "Several customers in one database? Leave the connection without a customer, write a row rule for the people of each one, and only then give them access."
+    },
+    "team": {
+      "title": "Team",
+      "hint": "Who in the organization works for this customer. No other members see anything of it, except administrators.",
+      "choose": "Choose the team",
+      "empty": "Nobody on the team. For now, only administrators see this customer.",
+      "dialog": "Team of {{name}}",
+      "dialogHint": "Editors may change the content of this customer. Viewers only see it.",
+      "search": "Search by name or email",
+      "failed": "The members could not be loaded."
+    },
+    "people": {
+      "title": "People of the customer",
+      "hint": "They come in with their own account and only see the dashboards of this customer. They edit nothing and do not see the name of other customers.",
+      "empty": "Nobody of the customer comes in yet.",
+      "email": "Email of who to invite",
+      "invite": "Invite",
+      "invited": "Invitations waiting for an answer",
+      "resendTo": "Send the invitation to {{email}} again",
+      "revokeTo": "Cancel the invitation to {{email}}",
+      "remove": "Remove",
+      "removeNamed": "Remove {{name}}"
+    },
+    "look": {
+      "title": "Look of the customer",
+      "hint": "Its people see it, and so do the links, the PDF and the emails of its dashboards. What is empty uses the brand of the organization."
+    },
+    "downloads": "Its people may download",
+    "downloadsHint": "Lets them take the results out in files. When it is off, they only see them on the screen.",
+    "paused": {
+      "title": "Deliveries that stopped when it was archived",
+      "hint": "None of them went on by itself. Choose the ones to go on; the others stay off.",
+      "alert": "alert",
+      "subscription": "subscription",
+      "resume": "Turn the chosen ones on",
+      "forget": "Leave all of them off"
+    },
+    "shared": {
+      "title": "The people of the customer will see every row",
+      "hint": "This connection is not only of this customer, and no rule limits what its people read. If it has data of other customers, they may see it.",
+      "all": "Every table of {{source}}",
+      "tables": "{{source}}: {{tables}}",
+      "back": "Go back without opening",
+      "confirm": "Open anyway"
+    },
+    "ask": {
+      "archive": "Archive {{name}}?",
+      "archiveHint": "The people and the team of this customer lose access right away, and its links, embeds and deliveries stop. Nothing is deleted, and you can reopen it.",
+      "remove": "Delete {{name}}?",
+      "removeHint": "The customer and its look go away, and its people stop coming in. This cannot be undone."
+    },
+    "done": {
+      "archive": "Customer archived.",
+      "reopen": "Customer reopened.",
+      "remove": "Customer deleted.",
+      "resume": "Deliveries turned on.",
+      "forget": "The deliveries stay off.",
+      "team": "Team saved.",
+      "look": "Customer saved.",
+      "invite": "Invitation sent to {{email}}.",
+      "added": "{{email}} already comes in for another customer, and now sees this one too.",
+      "removePerson": "{{name}} does not see this customer anymore."
+    },
+    "refused": {
+      "name": "A customer or a group already has this name.",
+      "email": {
+        "staff": "This email is of somebody in the organization. Put them on the team.",
+        "already_invited": "This email already has an invitation waiting for an answer.",
+        "archived": "The customer is archived. Reopen it before you invite.",
+        "email": "Write a valid email."
+      },
+      "userIds": {
+        "external": "Somebody on this list is of a customer and cannot be on the team."
+      },
+      "chosen": {
+        "archived": "The customer is archived. Reopen it before you turn deliveries on.",
+        "exists": "One of these deliveries does not exist anymore. Reload the page."
+      }
     }
   },
   "lake": {

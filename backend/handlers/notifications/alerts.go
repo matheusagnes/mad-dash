@@ -285,6 +285,13 @@ func PreviewAlert(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !card.Sees(may) {
+		return web.Fail(boards.ErrFeed)
+	}
 	drawing, err := card.Draw(r, &boards.Request{
 		Access: dashboard.Access{Studio: true}, Origin: "render",
 		Fresh: asked, Live: row.Aggregation == string(insight.AgeHours),

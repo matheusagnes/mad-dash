@@ -62,6 +62,17 @@ func (d *Databases) Schema(ctx context.Context, source *models.DataSource, refre
 	return described, err
 }
 
+// Whole is the schema with what the rules hide too. It is for a question that somebody else
+// saved: whoever reads it is told that a permission is missing, and never one of these names.
+func (d *Databases) Whole(ctx context.Context, source *models.DataSource) (*Described, error) {
+	known, err := d.remembered(ctx, source)
+	if err != nil || known != nil {
+		return known, err
+	}
+
+	return d.describe(ctx, source, false)
+}
+
 // shown leaves out the tables and the columns that the member may not know of.
 func shown(schema *transport.Schema, rows *sqlgen.RowScope) *transport.Schema {
 	if rows == sqlgen.EveryRow {

@@ -19,7 +19,7 @@ import { appendWidget, normalizeDoc } from '@/features/dashboards/lib/layout';
 import { useCreateWidget, useUpdateWidget, useWidget } from '@/features/widgets/queries';
 import type { Widget, WidgetSpec } from '@/features/widgets/types';
 import { cn } from '@/lib/cn';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -52,9 +52,11 @@ export function SaveQuestionDialog({
   defaultName: string;
 }) {
   const { t } = useTranslation('explore');
+  const { t: tErrors } = useTranslation('errors');
   const navigate = useNavigate();
   const [name, setName] = useState(defaultName);
   const [dashboard, setDashboard] = useState(NO_DASHBOARD);
+  const [onlyThere, setOnlyThere] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const dashboards = useDashboardList('');
@@ -71,6 +73,13 @@ export function SaveQuestionDialog({
   const [replacing, setReplacing] = useState(true);
   const updateWidget = useUpdateWidget(question.widget ?? '');
 
+  const failed = (error: unknown) =>
+    toast.error(
+      error instanceof ApiError
+        ? tErrors(errorKey(error), { ...error.details, defaultValue: error.message })
+        : t('save.failed'),
+    );
+
   const replace = async (widget: Widget, spec: WidgetSpec) => {
     setSaving(true);
     try {
@@ -79,7 +88,7 @@ export function SaveQuestionDialog({
       onOpenChange(false);
       await navigate(`/widgets/${widget.ulid}/edit`);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t('save.failed'));
+      failed(error);
     } finally {
       setSaving(false);
     }
@@ -105,11 +114,10 @@ export function SaveQuestionDialog({
         datasetUlid = created.ulid;
       }
 
-      if (datasetUlid === null) throw new ApiError(0, 'explore.no_dataset', t('save.noDataset'));
-
-      const widget = await createWidget.mutateAsync(
-        widgetPayloadFor(question, name.trim() || defaultName, datasetUlid),
-      );
+      const widget = await createWidget.mutateAsync({
+        ...widgetPayloadFor(question, name.trim() || defaultName, datasetUlid),
+        ...(onlyThere && dashboard !== NO_DASHBOARD ? { dashboardUlid: dashboard } : {}),
+      });
 
       if (dashboard !== NO_DASHBOARD) {
         const doc = await dashboardsApi.get(dashboard, 'draft');
@@ -123,7 +131,7 @@ export function SaveQuestionDialog({
       onOpenChange(false);
       await navigate(`/widgets/${widget.ulid}/edit`);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t('save.failed'));
+      failed(error);
     } finally {
       setSaving(false);
     }
@@ -179,6 +187,18 @@ export function SaveQuestionDialog({
               </SelectContent>
             </Select>
           </div>
+
+          {dashboard !== NO_DASHBOARD && (
+            <div className="flex items-start gap-2">
+              <Switch id="explore-only-there" checked={onlyThere} onCheckedChange={setOnlyThere} />
+              <Label htmlFor="explore-only-there" className="leading-snug">
+                {t('save.onlyThere')}
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {t('save.onlyThereHint')}
+                </span>
+              </Label>
+            </div>
+          )}
         </div>
 
         <DialogFooter>

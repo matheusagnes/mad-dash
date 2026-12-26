@@ -306,6 +306,18 @@ func (b *Board) Holds(name string, widgets map[string]Widget) bool {
 	return false
 }
 
+// Chooses tells whether a filter leaves in a card only the rows with its value in some field.
+func (b *Board) Chooses(name, ulid string, w Widget) bool {
+	filter := find(b.Filters, name)
+	if filter == nil {
+		return false
+	}
+	bindings, _ := b.Layout.bindings(ulid)
+	to := destinationOf(filter, bindings, w)
+
+	return to.reached && to.binding.Target == ToField && slices.Contains([]string{"", "=", "in", "between"}, to.binding.Op)
+}
+
 func conflict(key, reason string) error {
 	return failure.New(failure.InvalidParams, "Dashboard filters assign conflicting values to one parameter.",
 		failure.Details("param", key, "reason", reason))

@@ -15,6 +15,7 @@ import (
 	"app/outside"
 	"app/tenant"
 	"app/tokens"
+	"app/usage"
 )
 
 func Index(r *web.Request) *web.Response {
@@ -34,9 +35,18 @@ func Index(r *web.Request) *web.Response {
 	for _, m := range memberships {
 		roles[m.UserID] = m.Role
 	}
+	ids := make([]int64, len(keys))
+	for i := range keys {
+		ids[i] = keys[i].ID
+	}
+	requests, err := usage.RequestsOf(r, ids, usage.KeyDays)
+	if err != nil {
+		return web.Fail(err)
+	}
 	shown := make([]models.APIKeySummary, len(keys))
 	for i := range keys {
 		shown[i] = keys[i].Summary(roles[keys[i].UserID])
+		shown[i].Requests = requests[keys[i].ID]
 	}
 
 	return api.OK(shown)
@@ -55,6 +65,8 @@ func Store(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("name", "required|string|max:80"),
 		input.F("role", "required", input.In("admin", "editor", "viewer")),
+		input.F("scopes", "sometimes|nullable|array|min:1"),
+		input.F("scopes.*", "required|string|distinct", input.In(models.KeyScopes...)),
 		input.F("ttlDays", "sometimes|nullable|integer|min:1|max:3650"),
 	)
 	if err != nil {
@@ -63,9 +75,13 @@ func Store(r *web.Request) *web.Response {
 	role := models.Role(data.String("role"))
 	var key *models.APIKey
 	var secret string
+	scopes := data.Strings("scopes")
 	details := audit.Details{"type": "api", "role": role}
+	if scopes != nil {
+		details["scopes"] = scopes
+	}
 	err = audit.Change(r, models.KeyCreated, audit.Subject{Kind: audit.Key, Name: data.String("name")}, details, func(ctx context.Context) error {
-		key, secret, err = tokens.IssueKey(ctx, data.String("name"), role, data.IntOrNil("ttlDays"))
+		key, secret, err = tokens.IssueKey(ctx, data.String("name"), role, scopes, data.IntOrNil("ttlDays"))
 
 		return err
 	})
@@ -106,6 +122,20 @@ func Opened(r *web.Request) *web.Response {
 	}
 
 	return api.OK(made)
+}
+
+// Usage is what a key asked for lately, by day and by part of the API.
+func Usage(r *web.Request) *web.Response {
+	key, err := byRoute(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shown, err := usage.OfKey(r, key.ID, usage.KeyDays)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(shown)
 }
 
 // Destroy ends what the key opened too when it is asked to.

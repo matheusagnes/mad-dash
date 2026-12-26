@@ -15,6 +15,7 @@ export const isolatedSpecs = [
   '**/overdue-routines.spec.ts',
   '**/passkey.spec.ts',
   '**/process-activity.spec.ts',
+  '**/question-joins.spec.ts',
   '**/question-steps.spec.ts',
   '**/reader-info.spec.ts',
   '**/recovery-status.spec.ts',
