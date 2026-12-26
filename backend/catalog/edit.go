@@ -192,6 +192,9 @@ func (e *editor) table(row *models.TableMetadata, data input.Data) error {
 
 func (e *editor) column(row *models.ColumnMetadata, native string, data input.Data) error {
 	describe(data, &row.DisplayName, &row.Description, &row.Hidden)
+	if data.Has("notAdditive") {
+		row.NotAdditive = data.Bool("notAdditive")
+	}
 	if err := mean(row, native, data); err != nil {
 		return err
 	}

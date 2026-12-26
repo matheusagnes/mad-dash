@@ -28,6 +28,7 @@ var resources = map[string]string{
 	"datasources":                           models.SourcesResource,
 	"uploads":                               models.SourcesResource,
 	"connectors":                            models.SourcesResource,
+	"connectors.accounts.dashboard":         models.DashboardsResource,
 	"browse":                                models.SourcesResource,
 	"metadata":                              models.SourcesResource,
 	"collections":                           models.ContentResource,

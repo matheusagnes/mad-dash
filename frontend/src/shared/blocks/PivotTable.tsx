@@ -10,6 +10,7 @@
 // cell computes its own `left` from its depth.
 
 import { useMemo, type CSSProperties } from 'react';
+import { BlockHead } from './BlockHead';
 import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { PivotBlock } from './types';
 import { buildPivotModel, measureFormats, type PivotModelCell } from './pivot-model';
@@ -117,9 +118,7 @@ export function PivotTable({ block, onCellClick }: Props) {
 
   return (
     <div className="block block-pivot">
-      {block.title && (
-        <div className="block-head"><span className="block-title">{block.title}</span></div>
-      )}
+      <BlockHead title={block.title} />
       <div
         className="pvt-scroll"
         tabIndex={0}

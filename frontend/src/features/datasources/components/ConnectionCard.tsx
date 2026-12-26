@@ -16,9 +16,9 @@ import { cn } from '@/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 import { Card, CardContent, CardHeader } from '@/shared/ui/card';
 import { DEFAULT_PORTS } from '../schemas';
-import type { DataSource, DataSourceStatus, Engine } from '../types';
+import type { DataSource, DataSourceStatus } from '../types';
 
-const ENGINE_BADGE_CLASSES: Record<Engine, string> = {
+const ENGINE_BADGE_CLASSES: Record<DataSource['engine'], string> = {
   mysql: 'border-transparent bg-amber-500/15 text-amber-600 dark:text-amber-400',
   pgsql: 'border-transparent bg-sky-500/15 text-sky-600 dark:text-sky-400',
   sqlite: 'border-transparent bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
@@ -26,6 +26,7 @@ const ENGINE_BADGE_CLASSES: Record<Engine, string> = {
   clickhouse: 'border-transparent bg-violet-500/15 text-violet-600 dark:text-violet-400',
   bigquery: 'border-transparent bg-blue-500/15 text-blue-600 dark:text-blue-400',
   snowflake: 'border-transparent bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
+  lake: 'border-transparent bg-teal-500/15 text-teal-600 dark:text-teal-400',
 };
 
 const STATUS_DOT_CLASSES: Record<DataSourceStatus, string> = {
@@ -35,7 +36,7 @@ const STATUS_DOT_CLASSES: Record<DataSourceStatus, string> = {
 };
 
 function targetLine(dataSource: DataSource): string {
-  if (dataSource.engine === 'sqlite') return dataSource.database;
+  if (dataSource.engine === 'sqlite' || dataSource.engine === 'lake') return dataSource.database;
   // The cloud warehouses have no host:port — BigQuery is one global API keyed
   // by project, and Snowflake derives its endpoint from the account id — so the
   // line shows what actually identifies them.
@@ -113,7 +114,7 @@ export function ConnectionCard({ dataSource }: { dataSource: DataSource }) {
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           <p className="truncate rounded-md bg-secondary/60 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
-            {targetLine(dataSource)}
+            {dataSource.engine === 'lake' ? t('card.lake') : targetLine(dataSource)}
           </p>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             {dataSource.mode === 'ssh' && (

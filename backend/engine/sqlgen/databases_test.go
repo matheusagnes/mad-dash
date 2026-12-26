@@ -2,7 +2,6 @@ package sqlgen_test
 
 import (
 	"cmp"
-	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -166,7 +165,6 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 
 func fill(t *testing.T, d dbtest.Database, pools *transport.Pools, source transport.Source, prefix string) {
 	t.Helper()
-	// ClickHouse leaves null out of a column that does not ask for it.
 	columns := map[string]string{
 		"orders": "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, status varchar(20) null, paid " +
 			d.Boolean + " null, day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
@@ -176,27 +174,7 @@ func fill(t *testing.T, d dbtest.Database, pools *transport.Pools, source transp
 		"visits":    "day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
 	}
 	for name, rows := range stock() {
-		table := prefix + name
-		t.Cleanup(func() {
-			if _, err := pools.Run(context.Background(), source, "DROP TABLE IF EXISTS "+table); err != nil {
-				t.Errorf("the table %s stays behind: %v", table, err)
-			}
-		})
-		if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+table+" ("+columns[name]+")"+d.Storage); err != nil {
-			t.Fatal(err)
-		}
-		marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
-		var args []any
-		for _, row := range rows {
-			args = append(args, row...)
-			if last := len(args) - 1; (name == "orders" || name == "visits") && d.Engine == sqlgen.PostgreSQL && args[last] != nil {
-				args[last] = fmt.Sprint(args[last], "+00") // whatever the zone of the session is
-			}
-		}
-		insert, args := d.Native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), args)
-		if _, err := pools.Run(t.Context(), source, insert, args...); err != nil {
-			t.Fatal(err)
-		}
+		d.Table(t, pools, source, prefix+name, columns[name], rows)
 	}
 }
 
@@ -398,6 +376,12 @@ func inSteps(t *testing.T, prefix string) []question {
 		{text: `{"columns":[{"name":"double","type":"number","expression":"total * 2"}],"dimensions":["double"],"filters":[{"field":"double","op":">","value":50}]}`,
 			want: "\n100\n200"},
 		{text: `{` + byCountry + `,"steps":[{` + all + `}]}`, rows: onlyFirst, want: "\n93.75"},
+		// The summaries that are written in the expression of a metric.
+		{text: `{"dimensions":["country"],"measures":[{"name":"last","expression":"max(day)"}],"metrics":["last"],"steps":[{"dimensions":[{"field":"last","bucket":"year"}],` +
+			`"measures":[{"name":"groups","agg":"count","field":"*"}],"metrics":["groups"]}]}`, want: "\n2025-01-01 | 3"},
+		{text: `{"measures":[{"name":"mean","expression":"sum(total) / count(*)"},{"name":"same","expression":"sum(total * 2) / 2 + revenue - sum(total)"}],` +
+			`"dimensions":["country"],"metrics":["mean","same"]}`, want: "\nBR | 31.25 | 93.75\nPT | 13.75 | 27.5\nnull | 25 | 50"},
+		{text: `{` + byCountry + `,"steps":[{"measures":[{"name":"times","expression":"sum(revenue) / max(revenue)"}],"metrics":["times"]}]}`, want: "\n1.826667"},
 		{text: `{` + byCountry + `,"steps":[{` + all + `},{}]}`, rows: onlyFirst, want: "\n93.75"},
 		// The hours of the first step are on the clocks of the organization already.
 		{text: `{"dimensions":[{"field":"sold_at","bucket":"hour"}],"metrics":["orders"],"filters":[{"field":"id","op":"=","value":1}],"steps":[` +
@@ -562,7 +546,7 @@ func expressionQuestions(t *testing.T, prefix string) []question {
 	add(model.String, false,
 		"cast(rate as text)", "cast(day as text)", "concat(lower(country), ' - ', upper(trim(status)))", "concat('a', cast(rate as text))",
 		"substr(status, 2)", "substr(status, 2, 2)", "coalesce(status, 'none')", "nullif(status, 'paid')",
-		"replace(status, 'a', 'A')", "replace(status, 'A', '-')", "left(status, 2)", "right(status, 3)", "right(status, 50)", "least(status, 'open')",
+		"replace(status, 'a', 'A')", "replace(status, 'A', '-')", "left(status, 2)", "text_before(status, 'a')", "text_after(status, 'a')", "text_after(concat('ana@shop.com/', status), '@')", "text_before(text_after('https://shop.com/a/b', '://'), '/')", "text_after('São João da', ' ')", "text_before(status, 'none')", "text_after(status, 'none')", "text_before(status, '')", "text_after(country, status)", "right(status, 3)", "right(status, 50)", "least(status, 'open')",
 		"case when paid then 'yes' when not paid then 'no' else '?' end", "case when day > '2025-01-01' then status end")
 	add(model.Date, false, "cast('2025-01-31' as date)", "cast(sold_at as date)", "coalesce(day, cast('2025-01-31' as date))",
 		"date_trunc(week, day)", "date_trunc(month, sold_at)", "date_trunc(quarter, day)", "date_trunc(year, '2025-07-09')", "date_trunc(day, sold_at)",

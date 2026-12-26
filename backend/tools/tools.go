@@ -33,6 +33,8 @@ type Tool struct {
 	Destructive bool
 	// Exposes is for what lets others see more, or changes what they see.
 	Exposes bool
+	// Counts is for the ones whose answer has numbers of the data.
+	Counts bool
 	// Draws is for the ones whose answer is a card.
 	Draws     bool
 	Arguments []Argument
@@ -162,6 +164,11 @@ func (t *Tool) Run(r *web.Request, arguments jsontext.Value) (result Result) {
 		return Refuse(r, err)
 	}
 	asked := &call{Request: r.WithContext(audit.ByAssistant(usage.WithoutViews(r.Context()))), sent: read}
+	if t.Counts {
+		if err := asked.mustBeTrusted(); err != nil {
+			return Refuse(r, err)
+		}
+	}
 	answer, err := t.run(asked)
 	if err != nil {
 		if web.StatusOf(err) >= http.StatusInternalServerError {

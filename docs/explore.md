@@ -63,7 +63,7 @@ A question is one **source** plus an ordered chain of **steps**, drawn as a viz.
 | `sort` | a declared ref (a grouped field or an aggregated metric), asc/desc |
 | `limit` | how many rows |
 | `column` | a field written as a formula, only for this question |
-| `measure` | another calculation: a function over a column, or the count of the rows |
+| `measure` | another calculation: a function over a column, the count of the rows, or a formula over summaries |
 | `join` | another source, whose fields go next to the ones of the question |
 | `next` | starts another question, about the answer so far |
 
@@ -129,6 +129,37 @@ The click plumbing is the shared drill contract (`shared/blocks/drill`) that the
 dashboards, embed and public renderers already use; the preview spec simply
 declares `display.drill`, which is display-only and therefore free (it does not
 change the query hash, so it never causes a refetch).
+
+## Formulas
+
+A column of the question and a metric of the question are written in the same editor as the
+calculated fields and the metrics of a model. It offers the fields and the functions as one types
+(arrows, Enter or Tab; Ctrl+Space brings the list back), shows what the function around the cursor
+takes, formats, and says where a mistake is, with a button that goes there. The server reads the
+formula each time: the screen has no grammar of its own. The type of a column is the one that the
+formula gives, until somebody chooses another.
+
+In **Summarize**, typing `=` opens the formula of a metric, as in a spreadsheet:
+`sum(total) / count_distinct(customer_id)`, `sum(total) - goal`. It adds up fields, names metrics
+of the source, and can be edited in the trail. See
+[summaries in a formula](semantic-layer.md#summaries-in-a-formula).
+
+An editor whose organization uses the assistant can also **say what the formula should do**. What
+comes back passes the same check as what a person types, is shown under the editor, and only gets
+into the formula with **Use this formula**. The assistant receives the names of the fields and
+metrics, their types and the text of the formula; never a value of the data.
+
+## From the header of a column
+
+The menu in the header of a column of the result adds a column: the year, quarter, month, weekday,
+day or hour of a date; the domain of an e-mail, the site of an address or the first word of a text,
+when the values on the screen look like one; or the column joined to another. Each one is an
+ordinary `column` step, whose formula can be edited after.
+
+When the question groups by the field as it is, the new column is one more group, and the numbers
+stay the same. When it groups by a period of the date, or stops at a limit, the column goes in
+[another step](#another-step), about the answer. After a calculation over the answer the menu is
+not there: a calculation is always the last thing.
 
 ## Another step
 

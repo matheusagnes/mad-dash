@@ -32,7 +32,7 @@ import { Link, useNavigate } from 'react-router';
 import { useGenerateXray, useBrowseTables } from '@/features/browse/queries';
 import { xrayLabels } from '@/features/browse/lib/labels';
 import { useDatasets } from '@/features/datasets/queries';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -48,11 +48,6 @@ import {
   useStartOnboarding,
 } from '../queries';
 import { ONBOARDING_STEPS, type OnboardingStep } from '../types';
-
-function message(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) return error.message;
-  return error instanceof Error ? error.message : fallback;
-}
 
 type DashboardSource = {
   key: string;
@@ -133,7 +128,7 @@ export function SetupPage() {
         );
         void navigate(`/dashboards/${result.dashboard.ulid}`);
       },
-      onError: (error) => toast.error(message(error, t('steps.connect.sampleFailed'))),
+      onError: (error) => toast.error(errorText(error, t('steps.connect.sampleFailed'))),
     });
   };
 
@@ -152,7 +147,7 @@ export function SetupPage() {
           toast.success(tXray('done'));
           void navigate(`/dashboards/${result.dashboardUlid}`);
         },
-        onError: (error) => toast.error(message(error, tXray('failed'))),
+        onError: (error) => toast.error(errorText(error, tXray('failed'))),
       },
     );
   };

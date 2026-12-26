@@ -5,7 +5,8 @@
 // (confirm, composite dashboard) are not rendered in mad-dash v1 — their types
 // stay in the contract but resolve to null here.
 
-import type { Block } from './types';
+import type { ReactNode } from 'react';
+import type { Block, TableColumn } from './types';
 import type { EChartClickParams } from './echarts/EChart';
 import { Badge } from './Badge';
 import { Callout } from './Callout';
@@ -31,6 +32,8 @@ interface Props {
   block: Block;
   /** Lets a table be sorted, filtered and paged on the server. */
   table?: TableReader;
+  /** What goes next to the name of a column of a table without a reader. */
+  tableHeader?: (column: TableColumn) => ReactNode;
   /** Chart data-point click (drill-down); forwarded to EChart. */
   onDataClick?: (params: EChartClickParams) => void;
   /** Pivot cell click (drill-down); forwarded to PivotTable. */
@@ -55,6 +58,7 @@ export function BlockRenderer(props: Props) {
 function drawBlock({
   block: sent,
   table,
+  tableHeader,
   onDataClick,
   onPivotCellClick,
   onTableRowClick,
@@ -77,6 +81,7 @@ function drawBlock({
           onRowClick={onTableRowClick}
           actions={tableActions}
           reader={table}
+          headerOf={tableHeader}
         />
       );
     case 'pivot':

@@ -72,7 +72,7 @@ func (ThrottleSchemas) Handle(r *web.Request, next web.Next) *web.Response {
 }
 
 // ThrottlePolicies also reads the schema, and has room for an administrator who tries the
-// rules as one person after another.
+// rules as one person after another, or for somebody who chooses many tables for the lake.
 type ThrottlePolicies struct{}
 
 func (ThrottlePolicies) Handle(r *web.Request, next web.Next) *web.Response {
@@ -86,6 +86,13 @@ type ThrottleSearches struct{}
 
 func (ThrottleSearches) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(30).WithBucket("md-search").Handle(r, next)
+}
+
+// ThrottleFormulas has room for somebody typing, and nothing there reads a database.
+type ThrottleFormulas struct{}
+
+func (ThrottleFormulas) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(120).WithBucket("md-formula").Handle(r, next)
 }
 
 // ThrottleQueries is for what somebody runs by hand.

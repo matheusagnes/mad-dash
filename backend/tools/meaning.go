@@ -42,6 +42,7 @@ var meaning = []Tool{{
 	Description: "How one goal of the organization is doing now: the value, the goal of this month (or year, or day), what is expected by today, " +
 		"the projection and the state. Null when nothing is wanted now.",
 	Minimum:   models.Viewer,
+	Counts:    true,
 	Arguments: []Argument{{Name: "goalUlid", Type: text, Required: true}},
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{

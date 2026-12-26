@@ -21,7 +21,7 @@ import { ChevronRight, Loader2, RotateCcw, Save } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { cn } from '@/lib/cn';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -224,7 +224,7 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
         },
         onError: (error) =>
           toast.error(
-            error instanceof ApiError ? error.message : t('saveError'),
+            errorText(error, t('saveError')),
           ),
       },
     );

@@ -41,7 +41,8 @@ organization says so to the page. Neither the address nor the browser of a visit
 ## How it looks
 
 The page has the logo, the color and the font of the [brand](brand-and-themes.md), and the theme of
-the dashboard. The page that asks for the password has none of them.
+the dashboard. The page that asks for the password has none of them, and is in the font of the product. An
+embedded dashboard goes on with the font of the page around it, unless the brand has one.
 
 ## What visitors may do
 

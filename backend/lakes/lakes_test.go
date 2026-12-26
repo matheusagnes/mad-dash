@@ -66,7 +66,9 @@ func start(t *testing.T) (*engine, map[string]string) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthy", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("GET /healthy", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"temporary":{"limit":2048,"free":4096,"enough":true}}`)
+	})
 	mux.HandleFunc("POST /lakes/{lake}/order", e.order)
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: mux}}
 	server.Start()
@@ -651,6 +653,18 @@ func TestAPartThatFailsIsReadAgain(t *testing.T) {
 	if !slices.ContainsFunc(delivery.Columns, func(field lake.Field) bool { return field.Name == "total" }) {
 		t.Errorf("the column went away: %+v", delivery.Columns)
 	}
+	s.has("id", "1 2 3")
+}
+
+func TestTheDateOfChangeGoesAway(t *testing.T) {
+	s := open(t, nil)
+	table := s.make(nil)
+	s.exec(s.source, "ALTER TABLE orders DROP COLUMN updated_at")
+	table = s.copy(table, nil)
+	s.is(table, "reading query.failed")
+	s.client.Travel(time.Minute)
+	s.wake()
+	s.is(table, "failed lake.source_changed")
 	s.has("id", "1 2 3")
 }
 
