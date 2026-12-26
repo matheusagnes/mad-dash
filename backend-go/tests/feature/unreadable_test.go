@@ -12,7 +12,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
-	"app/bootstrap"
 	"app/models"
 	"app/tests"
 )
@@ -20,7 +19,7 @@ import (
 // lists are all the routes that show many things at once.
 func lists(t *testing.T) []string {
 	t.Helper()
-	app, err := laravel.New(bootstrap.Options())
+	app, err := laravel.New(tests.Options())
 	if err != nil {
 		t.Fatal(err)
 	}

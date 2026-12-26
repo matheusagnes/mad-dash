@@ -68,6 +68,10 @@ func (i inside) RoundTrip(r *http.Request) (*http.Response, error) {
 	return i.next.RoundTrip(r)
 }
 
+// Options are the ones of the application for who only looks at it. They take nothing from
+// the settings of this machine.
+func Options() laravel.Options { return options("sqlite::memory:", nil) }
+
 func options(database string, variables map[string]string) laravel.Options {
 	return bootstrap.OptionsFrom(config.NewEnv(map[string]string{
 		"APP_ENV":          "testing",
