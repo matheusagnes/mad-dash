@@ -20,6 +20,7 @@ import (
 
 	"app/database/migrations"
 	"app/engine/transport"
+	"app/lakes"
 	"app/models"
 	"app/tenant"
 )
@@ -36,6 +37,8 @@ type Report struct {
 	Rows       int64            `json:"sqlite_rows"`
 	Local      int              `json:"saved_local_connections_checked"`
 	NotQueried int              `json:"external_connections_not_queried"`
+	Lake       int              `json:"lake_tables_checked"`
+	LakeRows   int64            `json:"lake_rows"`
 }
 
 var counted = []string{"organizations", "users", "data_sources", "widgets", "dashboards", "dashboard_versions"}
@@ -46,6 +49,7 @@ var secrets = map[string][]string{
 	"notification_channels": {"config"},
 	"sso_connections":       {"sp_private_key"},
 	"second_factors":        {"secret"},
+	"push_devices":          {"address"},
 	"user_llm_keys":         {"encrypted_key"},
 	"organization_llm_keys": {"encrypted_key"},
 }
@@ -87,7 +91,12 @@ func Check(ctx context.Context, directory string) (*Report, error) {
 		return nil, err
 	}
 
-	return report, report.connections(ctx, files)
+	if err := report.connections(ctx, files); err != nil {
+		return nil, err
+	}
+	report.Lake, report.LakeRows, err = lakes.Verify(ctx)
+
+	return report, err
 }
 
 func (r *Report) open(ctx context.Context, table, column string) error {
@@ -191,6 +200,9 @@ func (r *Report) connections(ctx context.Context, files map[string]bool) error {
 		return errors.New("the data sources cannot be read")
 	}
 	for i := range saved {
+		if saved[i].Engine == models.LakeEngine {
+			continue // its tables are counted one by one
+		}
 		if saved[i].Engine != transport.SQLite {
 			r.NotQueried++
 			continue

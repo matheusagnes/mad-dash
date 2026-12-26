@@ -29,7 +29,7 @@ const (
 // Origins say who gives an attribute, and the first one that has it wins. What an
 // administrator wrote is for that person and on purpose. SCIM tells of a change when it
 // happens, and the others only when somebody signs in.
-var Origins = []models.Source{models.Local, models.SCIM, models.SAML, models.LDAP, models.OIDC}
+var Origins = []models.Source{models.Local, models.SCIM, models.SAML, models.LDAP, models.OIDC, models.Host}
 
 // Values has the values of each attribute. One that is there without any opens nothing.
 type Values map[string][]string

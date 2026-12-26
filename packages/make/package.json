@@ -1,0 +1,13 @@
+{
+  "name": "mad-dash-make",
+  "version": "0.1.0",
+  "private": true,
+  "description": "mad-dash in Make: the parts of a custom app, as its editor takes them.",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

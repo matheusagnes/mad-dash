@@ -36,7 +36,8 @@ type Visit struct {
 	AI        bool             // whether they may ask the assistant
 	Downloads bool             // whether they may make files of what they see
 	Goals     bool             // whether the charts show the goals of the organization
-	ThemeID   *int64           // the one of the token, before the one of the dashboard
+	Can       []string
+	ThemeID   *int64 // the one of the token, before the one of the dashboard
 
 	TokenID int64 // of an embed
 	// CustomerID is who the credential is for, or nil.
@@ -82,7 +83,7 @@ func (v *Visit) place() *int64 {
 // Of panics out of the routes for visitors.
 func Of(ctx context.Context) *Visit { return ctx.Value(key{}).(*Visit) }
 
-// Open is the version that the visitor sees.
+// Open is the version that the visitor sees, without what is about other dashboards.
 func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	id := v.versionID
 	if id == nil {
@@ -132,7 +133,8 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		}
 	}
 
-	return document, nil
+	// Whoever has no account cannot open another dashboard.
+	return document, boards.CloseLinks(ctx, nil, &document.Layout)
 }
 
 // Customer is whose logo and color the visitor sees.
@@ -167,7 +169,9 @@ func unheld(document *boards.Document, locks map[string]any) ([]string, error) {
 // so it is all that the dashboard shows.
 func (v *Visit) Access(document *boards.Document) dashboard.Access {
 	if v.Channel == models.EmbedChannel {
-		return dashboard.Access{Allowed: v.allowed, Locked: v.locked, Goals: v.Goals}
+		return dashboard.Access{
+			Allowed: v.allowed, Locked: v.locked, Goals: v.Goals, Points: slices.Contains(v.Can, Drill), Asks: slices.Contains(v.Can, Explore),
+		}
 	}
 	access := dashboard.Access{Goals: v.Goals}
 	for i := range document.Filters {
@@ -279,7 +283,15 @@ func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dash
 		return nil, err
 	}
 
-	return document, MayOffer(ctx, may, document)
+	err = MayOffer(ctx, may, document)
+	if refusal, ok := errors.AsType[*api.Error](err); ok && refusal.Status == http.StatusNotFound {
+		// A key that does not know the customer hears nothing of it, and its site stopped anyway.
+		if _, err := keyWaits(ctx, document); err != nil {
+			return nil, err
+		}
+	}
+
+	return document, err
 }
 
 // MayOffer refuses a document with something that the member does not see.

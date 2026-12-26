@@ -11,6 +11,8 @@
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
 import type { FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
+import type { LiveShown } from '@/shared/layout/LiveCard';
+import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { PublicDashboard, PublicRenderResult, PublicTimeline } from './types';
 
@@ -96,6 +98,11 @@ export class PublicApi {
     );
     if (!response.ok) throw new PublicApiError(response.status, 'http.unexpected', 'No picture');
     return response.blob();
+  }
+
+  async live(item: string, locale: string): Promise<LiveShown> {
+    const path = `/live/${encodeURIComponent(item)}?locale=${encodeURIComponent(locale)}`;
+    return (await this.get<LiveShown>(path)).data;
   }
 
   /** Says that somebody opened the page, and the teams that use this browser. */
@@ -220,6 +227,11 @@ export class PublicApi {
         `/filters/${encodeURIComponent(key)}/options?${search}`,
       ),
     );
+  }
+
+  /** The numbers in the texts. */
+  async figures(asked: Record<string, string>): Promise<Told> {
+    return (await this.get<Told>(`/figures?${new URLSearchParams(asked)}`)).data;
   }
 
   /** One column of a table, summed up over all its rows. */

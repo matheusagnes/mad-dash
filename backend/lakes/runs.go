@@ -58,6 +58,9 @@ func add(ctx context.Context, table *models.LakeTable, by *int64, kind string) e
 		return api.Fail(http.StatusConflict, api.LakeRunning, "This table is already being copied.")
 	}
 
+	if otherCodes(ctx, table) {
+		kind = models.LakeWhole
+	}
 	run := &models.LakeRun{
 		LakeTableID: table.ID, DataSourceID: table.DataSourceID, Kind: kind, RequestedBy: by,
 		Status: models.LakeWaiting, ReadyAt: date.Now(ctx), OpenTableID: &table.ID,

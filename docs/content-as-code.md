@@ -20,6 +20,7 @@ limit `code`, or no limit at all.
 |---|---|
 | `collections/<slug>.yaml` | a collection |
 | `themes/<slug>.yaml` | the colors of a [theme](brand-and-themes.md#themes) |
+| `maps/<slug>.yaml` | a [map of the organization](charts.md#maps-of-the-organization): its name and its outlines |
 | `models/<slug>.yaml` | a model. Its format has [a page of its own](models-as-code.md) |
 | `snippets/<slug>.yaml` | a piece of SQL to reuse |
 | `glossary/terms.yaml` | every term of the glossary |
@@ -36,6 +37,9 @@ only accepted where that goal exists.
 
 The numbers that some [events](timelines.md#numbers) keep are not in the files either. Applying a file
 leaves them in the events that did not change.
+
+A card over a map of the organization says `region: maps/Sales areas`, with the name of the map, so it
+is not taken for a state.
 
 A card that is only for one dashboard says it with `dashboard`, and has no `collection`: it goes
 where the dashboard goes. In the `source` of a question, `model` and `widget` are slugs too, so a

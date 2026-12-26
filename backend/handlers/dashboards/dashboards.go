@@ -23,6 +23,7 @@ import (
 	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/look"
+	"app/engine/ordered"
 	pictures "app/handlers/appearance"
 	"app/input"
 	"app/models"
@@ -38,6 +39,7 @@ type summary struct {
 	Name           string              `json:"name"`
 	Slug           string              `json:"slug"`
 	Description    *string             `json:"description"`
+	Form           string              `json:"form,omitzero"` // document, or left out
 	WidgetsCount   int                 `json:"widgetsCount"`
 	Collection     *content.Collection `json:"collection"`
 	PublishedAt    *string             `json:"publishedAt"`
@@ -84,15 +86,22 @@ type full struct {
 	content.Marks
 }
 
+// gridForm asks for the dashboards that are not documents.
+const gridForm = "dashboard"
+
 func Index(r *web.Request) *web.Response {
 	may, err := permissions.Of(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	page, err := content.List(r, may, models.DashboardKind,
-		func(_ input.Data, query *model.Builder[models.Dashboard]) *model.Builder[models.Dashboard] {
+		func(data input.Data, query *model.Builder[models.Dashboard]) *model.Builder[models.Dashboard] {
+			if form := data.String("form"); form != "" {
+				query = query.WhereEq("form", strings.TrimPrefix(form, gridForm))
+			}
+
 			return query.OrderBy("name").OrderBy("id")
-		})
+		}, input.F("form", "sometimes|nullable|string", input.In(gridForm, dashboard.DocumentForm)))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -116,7 +125,7 @@ func Index(r *web.Request) *web.Response {
 			ULID: board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
 			Collection: more.Collection, PublishedAt: api.Time(board.PublishedAt),
 			DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification, UpdatedAt: api.Time(&board.UpdatedAt),
-			Marks: more.Marks,
+			Marks: more.Marks, Form: board.Form,
 		}
 		if may.External() {
 			shown[i].DraftUpdatedAt = nil
@@ -124,7 +133,7 @@ func Index(r *web.Request) *web.Response {
 		if seen[i] == nil {
 			shown[i].Unreadable = true
 		} else {
-			shown[i].WidgetsCount = len(seen[i].Layout.Widgets())
+			shown[i].WidgetsCount = len(seen[i].Layout.Cards())
 		}
 	}
 
@@ -185,6 +194,8 @@ func Store(r *web.Request) *web.Response {
 		input.F("name", "required|string|max:255"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
+		// A document is a text with cards in it. It is never anything else after this.
+		input.F("form", "sometimes|nullable|string", input.In(dashboard.DocumentForm)),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -193,7 +204,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	board := models.Dashboard{Name: data.String("name"), Description: data.StringOrNil("description"), CollectionID: folder}
+	board := models.Dashboard{Name: data.String("name"), Description: data.StringOrNil("description"), CollectionID: folder, Form: data.String("form")}
 	if err := boards.Create(r, &board); err != nil {
 		return web.Fail(err)
 	}
@@ -270,6 +281,9 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 	if value, sent := data.Get("layout"); sent {
+		if object, ok := value.(*ordered.Map); ok {
+			object.Set("form", board.Form)
+		}
 		layout, err := dashboard.ParseLayout(value)
 		if err != nil {
 			return web.Fail(err)
@@ -430,7 +444,7 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 	shown := full{
 		Withheld: veiled,
 		ULID:     board.ULID, Permissions: more.Permissions, Name: board.Name, Slug: board.Slug, Description: board.Description,
-		Layout: document.Layout, Filters: document.Filters, RefreshIntervalS: board.RefreshIntervalS, Collection: more.Collection,
+		Layout: document.Layout.Calculated(more.Permissions.Edit), Filters: document.Filters, RefreshIntervalS: board.RefreshIntervalS, Collection: more.Collection,
 		PublishedAt: api.Time(board.PublishedAt), DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification,
 		CreatedAt: api.Time(&board.CreatedAt), UpdatedAt: api.Time(&board.UpdatedAt), Marks: more.Marks,
 	}

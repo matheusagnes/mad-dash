@@ -15,6 +15,8 @@ const PATHS: Record<string, string> = {
   chevron: 'M6 9l6 6 6-6',
   // A pointer: what a click on the numbers opens.
   points: 'M4 4l6.5 16 2.3-6.7L19.5 11 4 4z',
+  // Sliders: another question for the same data.
+  ask: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
 };
 
 export function EIcon({ name, size = 14 }: { name: keyof typeof PATHS | string; size?: number }) {

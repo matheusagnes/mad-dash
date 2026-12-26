@@ -12,6 +12,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/tenant"
 )
 
 // Move is where something goes, and who gets to see or change it there who could not.
@@ -56,12 +57,20 @@ func Moved(ctx context.Context, may *permissions.Permissions, data input.Data, k
 	if !data.Has("collectionUlid") {
 		return Move{To: from}, nil
 	}
+	if tenant.InPage(ctx) {
+		return Move{}, onlyInStudio()
+	}
 	move, err := Into(ctx, may, data.String("collectionUlid"), kind, id, from)
 	if err != nil {
 		return Move{}, err
 	}
 
 	return move, MustConfirm(move.Opens, data.Bool("confirmAccess"))
+}
+
+// onlyInStudio is for what shows something to others, or says whose it is.
+func onlyInStudio() error {
+	return api.Fail(http.StatusForbidden, api.AuthForbidden, "This is only changed in the studio.")
 }
 
 // Into checks that the member may put things in a folder, by its ULID or empty for none, and

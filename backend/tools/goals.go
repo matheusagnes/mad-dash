@@ -15,7 +15,9 @@ var goalUlid = Argument{Name: "goalUlid", Type: text, Required: true}
 var aims = []Tool{{
 	Name: "list_goals",
 	Description: "What the organization wants of its metrics: each goal with its model and metric. A widget of that model draws it with " +
-		"{set: ulid} in style.goals, or follows it with goal: {set, unit} in a gauge. Prefer them to a number that you would write yourself.",
+		"{set: ulid} in style.goals, or follows it with goal: {set, unit} in a gauge. Prefer them to a number that you would write yourself. " +
+		"One with by has a number for each part, such as each region or each customer: a widget draws the ones of the parts that it is about, " +
+		"and nothing for whoever does not read a whole part.",
 	Minimum: models.Viewer,
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{handler: goals.Index})

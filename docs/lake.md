@@ -30,8 +30,16 @@ to do. Dashboards always have the last one that was published.
 ## Turning it on
 
 The lake is a second program in the same server, [`mad-lake`](../lake/README.md), that shares a folder with
-mad-dash. Start both as the same user (`10001` in the images), and fill in `MD_LAKE_SOCKET`. Until it works,
-**Data › Lake** says to an administrator which of these is missing:
+mad-dash:
+
+| | |
+|---|---|
+| Compose | `./docker/bootstrap.sh --lake`, and the same `up -d --build` of the [installation](self-hosting.md#install) |
+| `deploy/install.sh` | the same command with `--lake`, in an installation that is there too |
+| Kubernetes | `lake.enabled=true` in the [chart](self-hosting.md#kubernetes) |
+| Another way | start both as the same user (`10001` in the images), with the same folder, and fill in `MD_LAKE_SOCKET` |
+
+Until it works, **Data › Lake** says to an administrator which of these is missing:
 
 1. mad-dash knows where the lake is (`MD_LAKE_SOCKET`).
 2. The program answers.
@@ -99,6 +107,74 @@ Finding them is a help, and not a promise. Look at the list before you copy. **W
 hand**, as notes and descriptions, can have anything about anybody, and nothing finds it there.
 Those columns are marked before you choose.
 
+## Erasing a person
+
+Taking a row out of a table leaves it in the files of the versions from before. For when somebody asks
+to have their data erased, administrators have **Data › Lake › Erase a person**:
+
+1. Write what identifies them, as an email, a document or the code that your system gave them. A
+   document is found with its dots or without them, and in a column that became a code too. A hidden
+   column, as `j***@example.com`, is the one of many people, and finds nobody.
+2. Choose the columns that say whose a row is. The ones that are personal are already chosen. The texts
+   that mention the person are told, and stay: correct those at the origin.
+3. Confirm. The rows go away with **the old versions of every table of the lake**, and the files that had
+   them. It only says that it ended when it looked again and found nothing in the tables, in the files
+   or in the list of the files, where the smallest and the largest value of each column are.
+
+Copies that were going on begin again. The next ones leave the person out, although they are still in
+your database: mad-dash keeps a code of what identified them, and not the value. That code cannot be read
+back without `APP_KEY`.
+
+What this does not reach:
+
+- **your database**, where nothing is ever written;
+- files that somebody downloaded or received, and [closed reports](reports.md);
+- answers that were kept for a while: nobody sees them again, and they go away within `MD_CACHE_MAX_TTL`;
+- **backups from before**. After bringing one back, run `mad-dash:lake-erase-again`. Whoever was erased
+  after that backup is not in its database: keep the list that `mad-dash:lake-erasures` writes somewhere
+  else, and give it with `--list`. See [Recovery](recovery.md).
+
+The assistant and agents cannot erase a person, and neither can an API key.
+
+### Changing `APP_KEY`
+
+The codes come from `APP_KEY`. When you change it, put the one from before in `APP_PREVIOUS_KEYS`, and leave it
+there:
+
+- **whoever was erased** is still recognized, with any of the keys, and does not come back;
+- **every code of a column that became one changes**, because it is made with the new key. A table with such a
+  column is copied whole the next time, and until then its codes are the old ones: a join by code between a
+  table that was copied again and one that was not finds nothing. Copy them all after changing the key.
+  Whatever was saved with a code in it, as a filter, has to be chosen again.
+
+Without the previous key, nobody can tell who was erased, so the tables that somebody was erased from are **not
+copied any more**: the copy fails with `lake.key_unknown`, the screen and the monitoring say it, and what was
+published stays. Give the key back in `APP_PREVIOUS_KEYS`. If it is lost for good, so are the passwords of the
+connections: a new connection to the same database begins without the erasures, and each person has to be
+erased again there.
+
+## Assistants and agents
+
+The assistant of the studio and the programs that connect through [MCP](mcp.md) look at the copies, ask
+questions to the lake and **write plans**: which table, which columns, how often. A plan copies nothing. It
+waits for a person at **Data › Lake**, at the link that the agent gives, or in the chat itself, for 24 hours,
+with at most 10 of them at a time.
+
+- The person sees the plan that the server keeps, and not what the agent says of it. A plan that changes a
+  table says what each thing is now.
+- What is approved is what was on the screen. If the database, the table or what the person may do changed
+  since then, nothing is copied: the plan is written again, for them to read (`lake.plan_changed`).
+- Whoever approves needs to be able to copy that table by themselves, and to be signed in. An API key
+  and the token of an agent cannot.
+- A plan cannot copy personal data as it is, say that a column is not personal, nor take a check away. It has no
+  way to delete a table, to publish a copy that a check held, or to erase a person either.
+- For a language model, a column with personal data copied as it is does not exist: not in the list of columns, not
+  with `SELECT *`, and not in a condition. The engine takes it away from the question. A mask or a code is
+  there, as for everybody. This is also so in researches and for the assistant of the visitors of a dashboard: a card
+  that shows such a column has no answer for them.
+- Everything that comes from a database, names included, goes to the model marked as data that is not to be
+  obeyed, with at most 200 characters of each text.
+
 ## Who may do what
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy
@@ -126,5 +202,12 @@ group the data source of the lake and the connection that the table came from.
 
 Who chose a table, how many of its columns are personal and go as they are, and who published a copy that
 did not pass its checks is in the [audit trail](audit.md).
+
+## Backup
+
+The copies can be made again from your databases, but the versions from before cannot, and neither can
+what your databases do not have any more. `deploy/recovery.py` stops the engine with the rest, puts the
+folder of the lake in the backup, and its rehearsal counts the rows of every table again. See
+[Recovery](recovery.md) and, for one container, [Self-hosting](self-hosting.md#one-container).
 
 The limits are in [Configuration](configuration.md#copies-of-whole-tables).

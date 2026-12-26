@@ -50,6 +50,7 @@ func contentTables(ctx context.Context) error {
 			table.ForeignID("owner_id").Nullable().References("users").NullOnDelete()
 			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
 			table.JSON("materialization").Nullable()
+			table.String("search_field").Length(64).Nullable()
 			table.Timestamp("verified_at").Nullable()
 			table.ForeignID("verified_by").Nullable().References("users").NullOnDelete()
 			table.String("verification_note").Length(500).Nullable()
@@ -119,6 +120,7 @@ func contentTables(ctx context.Context) error {
 			table.String("slug")
 			table.Text("description").Nullable()
 			table.JSON("layout_json").Default("[]")
+			table.String("form").Length(16).Default("")
 			table.JSON("filters_json").Default("[]")
 			table.ForeignID("published_version_id").Nullable()
 			table.Timestamp("published_at").Nullable()
@@ -256,6 +258,21 @@ func contentTables(ctx context.Context) error {
 			table.Index("organization_id", "deleted_at")
 			table.Unique("organization_id", "slug")
 		}},
+		table{"region_maps", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(80)
+			table.LongText("drawing")
+			table.Integer("places")
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Unique("organization_id", "name")
+			table.Index("organization_id", "deleted_at")
+		}},
 		table{"metric_goals", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
@@ -274,6 +291,24 @@ func contentTables(ctx context.Context) error {
 			table.BigInteger("deleted_by").Nullable()
 
 			table.Index("organization_id", "deleted_at")
+		}},
+		table{"metric_details", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Index().Constrained().CascadeOnDelete()
+			table.ForeignID("dataset_id").Constrained().CascadeOnDelete()
+			table.String("metric").Length(64)
+			table.ForeignID("owner_id").Nullable().References("users").NullOnDelete()
+			table.String("date_field").Length(64).Nullable()
+			table.JSON("dimensions")
+			table.Boolean("in_library").Default(false)
+			table.Timestamp("verified_at").Nullable()
+			table.ForeignID("verified_by").Nullable().References("users").NullOnDelete()
+			table.String("verification_note").Length(500).Nullable()
+			table.Timestamp("verification_revoked_at").Nullable()
+			table.String("verification_revoked_reason").Length(32).Nullable()
+			table.Timestamps()
+
+			table.Unique("dataset_id", "metric")
 		}},
 		table{"goal_targets", func(table *schema.Blueprint) {
 			table.ID()
@@ -359,6 +394,42 @@ func contentTables(ctx context.Context) error {
 			table.Index("timeline_id", "occurred_at")
 			table.Unique("goal_id", "period")
 			table.Index("organization_id", "deleted_at")
+		}},
+		table{"comments", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Constrained().CascadeOnDelete()
+			table.ForeignID("parent_id").Nullable().References("comments").CascadeOnDelete()
+			table.String("about").Length(64).Default("")
+			table.Text("text")
+			table.JSON("mentions")
+			table.ForeignID("author_id").Nullable().References("users").NullOnDelete()
+			table.ForeignID("customer_id").Nullable().Constrained().NullOnDelete()
+			table.Timestamp("edited_at").Nullable()
+			table.Timestamp("resolved_at").Nullable()
+			table.ForeignID("resolved_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Index("dashboard_id", "parent_id")
+		}},
+		table{"comment_follows", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("comment_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.Boolean("following").Nullable()
+			table.Timestamp("told_at").Nullable()
+
+			table.Unique("comment_id", "user_id")
+		}},
+		table{"comment_notices", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("follow_id").References("comment_follows").CascadeOnDelete()
+			table.ForeignID("comment_id").Constrained().CascadeOnDelete()
+
+			table.Unique("follow_id", "comment_id")
 		}},
 		table{"xray_runs", func(table *schema.Blueprint) {
 			table.ID()

@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -49,7 +50,7 @@ func serve(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	flags.StringVar(&s.Root, "root", "/data/lake", "a folder for each organization")
 	socket := flags.String("socket", "/data/lake/engine.sock", "where to answer")
 	flags.StringVar(&s.Extensions, "extensions", "/opt/duckdb", "the extensions of DuckDB")
-	flags.StringVar(&s.Temporary, "temporary", os.TempDir(), "where large queries write")
+	flags.StringVar(&s.Temporary, "temporary", os.TempDir(), "where large queries write. What is left there from before is deleted, unless it is the one of the system")
 	flags.IntVar(&s.Disk, "disk", 16384, "how many megabytes they may write, all of them together")
 	flags.IntVar(&s.Readers, "readers", 6, "how many organizations can be read at the same time")
 	flags.IntVar(&s.Writers, "writers", 2, "how many can be written")
@@ -59,10 +60,25 @@ func serve(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	flags.DurationVar(&s.Wait, "wait", 5*time.Second, "how long a question waits when that many are being read")
 	flags.DurationVar(&s.Idle, "idle", 5*time.Minute, "how long one that nobody uses stays open")
 	flags.Parse(args)
+	if s.Temporary != os.TempDir() {
+		// A folder of its own only has what was left by one that was killed.
+		if err := empty(s.Temporary); err != nil {
+			return err
+		}
+	}
 	k := keeper.New(s)
 	defer k.Close()
 
 	return answer(ctx, *socket, k.Handler(), s.Timeout)
+}
+
+func empty(folder string) error {
+	left, err := filepath.Glob(filepath.Join(folder, "lake-*"))
+	for _, one := range left {
+		err = errors.Join(err, os.RemoveAll(one))
+	}
+
+	return err
 }
 
 func read(ctx context.Context, flags *flag.FlagSet, args []string) error {

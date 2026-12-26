@@ -20,6 +20,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { authApi } from './api';
 import { useCaptcha } from './Captcha';
 import { authProblem, passwordProblem, useAuthOptions } from './password';
+import { keepReferral } from './referral';
 import { useSessionStore } from './session-store';
 
 export function RegisterPage() {
@@ -30,6 +31,7 @@ export function RegisterPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const capabilities = useAuthOptions();
   const captcha = useCaptcha();
+  const [referral] = useState(keepReferral);
   const min = capabilities.data?.passwordMin ?? 8;
 
   const schema = z
@@ -65,6 +67,7 @@ export function RegisterPage() {
         email: values.email,
         password: values.password,
         ...captcha.answer,
+        ...(referral !== null && { referral }),
       });
       setSession(session.user, session.token);
       navigate('/dashboards', { replace: true });

@@ -14,7 +14,7 @@ import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
-import { fieldsForTable } from '../lib/definition';
+import { fieldsForTable, guessFieldType } from '../lib/definition';
 import { useModelStore } from '../model-store';
 import { DESCRIPTION_CAP } from '../schemas';
 import {
@@ -27,12 +27,14 @@ import {
   type ColumnField,
   type Currency,
   type DatasetField,
+  type FieldType,
   type FormatOptions,
   type SemanticType,
   type TimeUnit,
 } from '../types';
 import { CalculatedFieldModal, type ExpressionIssue } from './CalculatedFieldModal';
 import { NativeSelect } from './NativeSelect';
+import { FieldTypeSelect } from './ReadingControls';
 
 interface FieldListProps {
   schemaTables: SchemaTable[] | undefined;
@@ -258,6 +260,69 @@ export function CalculatedFieldsSection({
   );
 }
 
+/** The type, or what to read the column as when that may be another one. */
+export function FieldTypeBadge({ field, native }: { field: ColumnField; native: FieldType }) {
+  const { t } = useTranslation('models');
+  if (native !== 'string' && native !== 'number') {
+    return <Badge variant="secondary">{t(`types.${field.type}`)}</Badge>;
+  }
+  return <FieldTypeSelect field={field} native={native} />;
+}
+
+/** The fields that come from the inside of a JSON column. */
+export function FieldsInside({ alias }: { alias: string }) {
+  const { t } = useTranslation('models');
+  const fields = useModelStore((state) => state.definition.fields);
+  const updateField = useModelStore((state) => state.updateField);
+  const removeField = useModelStore((state) => state.removeField);
+  const endCoalesce = useModelStore((state) => state.endCoalesce);
+  const inside = fields.filter(
+    (field): field is ColumnField =>
+      !isCalculatedField(field) && Boolean(field.path) && field.table === alias,
+  );
+  if (inside.length === 0) return null;
+
+  return (
+    <ul aria-label={t('documents.fields')} className="flex flex-col gap-1">
+      {inside.map((field) => (
+        <li
+          key={field.name}
+          className="flex flex-wrap items-center gap-3 rounded-md border border-dashed border-border px-3 py-2"
+        >
+          <span className="min-w-32 break-all font-mono text-xs text-foreground">
+            {field.column} › {field.path}
+          </span>
+          <Input
+            value={field.label}
+            aria-label={t('fieldList.labelFor', { name: field.name })}
+            onChange={(event) =>
+              updateField(
+                field.name,
+                { ...field, label: event.target.value },
+                { coalesce: `label.${field.name}` },
+              )
+            }
+            onBlur={endCoalesce}
+            className="h-8 w-48"
+          />
+          <Badge variant="secondary">{t(`types.${field.type}`)}</Badge>
+          <SemanticTypeControls field={field} />
+          <FieldDescription field={field} />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            aria-label={t('fieldList.remove', { name: field.name })}
+            onClick={() => removeField(field.name)}
+          >
+            <Trash2 aria-hidden className="h-4 w-4" />
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function FieldList({ schemaTables, expressionIssue }: FieldListProps) {
   const { t } = useTranslation('models');
   const definition = useModelStore((state) => state.definition);
@@ -269,7 +334,10 @@ export function FieldList({ schemaTables, expressionIssue }: FieldListProps) {
   const columnFieldFor = (alias: string, column: string): ColumnField | undefined =>
     definition.fields.find(
       (field): field is ColumnField =>
-        !isCalculatedField(field) && field.table === alias && field.column === column,
+        !isCalculatedField(field) &&
+        !field.path &&
+        field.table === alias &&
+        field.column === column,
     );
 
   const toggleColumn = (alias: string, column: SchemaColumn) => {
@@ -333,7 +401,7 @@ export function FieldList({ schemaTables, expressionIssue }: FieldListProps) {
                           onBlur={endCoalesce}
                           className="h-8 w-48"
                         />
-                        <Badge variant="secondary">{t(`types.${field.type}`)}</Badge>
+                        <FieldTypeBadge field={field} native={guessFieldType(column.type)} />
                         <SemanticTypeControls field={field} />
                         <FieldDescription field={field} />
                       </>
@@ -344,6 +412,7 @@ export function FieldList({ schemaTables, expressionIssue }: FieldListProps) {
                 );
               })}
             </ul>
+            <FieldsInside alias={table.alias} />
           </section>
         );
       })}

@@ -1,3 +1,4 @@
+import type { Rhythm } from '@/features/lake/types';
 import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend datasources contract:
@@ -18,6 +19,13 @@ export const DATA_SOURCE_ENGINES = [
   'snowflake',
   'oracle',
   'firebird',
+  'redshift',
+  'trino',
+  'athena',
+  'databricks',
+  'spark',
+  'mongodb',
+  'motherduck',
 ] as const;
 export type Engine = (typeof DATA_SOURCE_ENGINES)[number];
 
@@ -27,19 +35,25 @@ export type Mode = (typeof DATA_SOURCE_MODES)[number];
 /** Persisted by handlers/datasources after each test; new rows start 'unknown'. */
 export type DataSourceStatus = 'online' | 'offline' | 'unknown';
 
-/** The two cloud warehouses: no host:port, no SSH, a credential FILE instead. */
-export const WAREHOUSE_ENGINES = ['bigquery', 'snowflake'] as const;
+/** The services of a cloud: no host:port and no SSH. */
+export const WAREHOUSE_ENGINES = [
+  'bigquery',
+  'snowflake',
+  'athena',
+  'databricks',
+  'motherduck',
+] as const;
 
 export function isWarehouseEngine(engine: Engine): boolean {
   return (WAREHOUSE_ENGINES as readonly string[]).includes(engine);
 }
 
-/** Of PostgreSQL, MySQL and Oracle, from the weakest to the strongest. */
+/** Of PostgreSQL, Redshift, MySQL, Oracle and MongoDB, from the weakest to the strongest. */
 export const SSL_MODES = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'] as const;
 export type SslMode = (typeof SSL_MODES)[number];
 
 export const hasSslModes = (engine: Engine) =>
-  engine === 'pgsql' || engine === 'mysql' || engine === 'oracle';
+  ['pgsql', 'redshift', 'mysql', 'oracle', 'mongodb'].includes(engine);
 
 /** Oracle encrypts on another port, so there is nothing to prefer on this one. */
 export const sslModesOf = (engine: Engine): readonly SslMode[] =>
@@ -84,6 +98,15 @@ export const identitiesOf = (engine: Engine) =>
  * - oracle: `name_type` says whether the database is a service or an old SID, and `schema` whose
  *   tables to read, the ones of the user when missing.
  * - firebird: `role`, and `charset`, what its texts are in. The database is asked when missing.
+ * - trino: `secure` as in clickhouse, and `schema`, where the tables without one are.
+ * - athena: `location` (the region), `warehouse` (the workgroup) and `results`, the folder of S3
+ *   for the answers when the workgroup has none. The access key is the username.
+ * - databricks: `warehouse` (the id of the SQL warehouse) and `schema`. The username is only for
+ *   the client id of a service principal.
+ * - spark: `secure` is TLS, on the same port.
+ * - motherduck: none. The token is the password.
+ * - mongodb: `srv` when the host is a name that has the ones of its servers in the DNS, and
+ *   `auth_database`, where the user is: admin when missing.
  */
 export interface DataSourceOptions {
   cloud_identity?: CloudIdentity;
@@ -99,8 +122,11 @@ export interface DataSourceOptions {
   schema?: string;
   warehouse?: string;
   role?: string;
+  results?: string;
   name_type?: 'service' | 'sid';
   charset?: FirebirdCharset;
+  srv?: boolean;
+  auth_database?: string;
   [key: string]: unknown;
 }
 
@@ -125,6 +151,15 @@ export interface CustomerDatabasesPayload {
   perCustomer: boolean;
   databases: { customerUlid: string; dataSourceUlid: string }[];
   confirmShared?: boolean;
+}
+
+export interface TableFilter {
+  only: string[];
+  except: string[];
+}
+
+export interface ManualRhythm {
+  kind: 'manual';
 }
 
 export interface DataSource {
@@ -157,6 +192,11 @@ export interface DataSource {
   status: DataSourceStatus;
   serverVersion: string | null;
   lastCheckedAt: string | null;
+  /** When the list of its tables is read again. */
+  sync: Rhythm | ManualRhythm;
+  syncAt: string | null;
+  /** The names of the tables that people see, where * is any text. */
+  tables: TableFilter;
   hasPassword: boolean;
   hasSshKey: boolean;
   /**
@@ -193,6 +233,8 @@ export interface DataSourcePayload {
   /** BigQuery service-account JSON / Snowflake RSA private key. */
   credentials?: string | null;
   options?: DataSourceOptions | null;
+  sync?: Rhythm | ManualRhythm;
+  tables?: TableFilter;
   /** Null is of no customer. */
   customerUlid?: string | null;
 }

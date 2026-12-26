@@ -160,13 +160,12 @@ func (d *desk) letters(chosen *font.Font) error {
 	return d.keep("font"+fontEnding, chosen.Content)
 }
 
-// names are the fonts to ask for: Inter has the letters that the other one does not.
 func names(chosen *font.Font) []string {
-	if chosen == nil || chosen.Content == nil {
-		return []string{font.Family}
+	if chosen == nil {
+		chosen = font.Ours()
 	}
 
-	return []string{chosen.Family, font.Family}
+	return chosen.Families()
 }
 
 func (d *desk) keep(name string, content []byte) error {

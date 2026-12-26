@@ -256,7 +256,7 @@ func TestTheLogOfAnAgentHasNoSecretsNorDocuments(t *testing.T) {
 	// It takes neither of the two, and says so.
 	contains(t, claude.fails("validation.failed", "create_dashboard", map[string]any{
 		"name": "Sales", "apiKey": "hush-hush", "layout": map[string]any{"items": []any{"a-document"}},
-	}), "It takes: name, description.")
+	}), "It takes: name, description, form.")
 	log := client.WithToken(ana.Token).Get(agentTokens + "/1/logs").AssertOK().Body
 	contains(t, log, `[redacted]`)
 	contains(t, log, `bytes]`)

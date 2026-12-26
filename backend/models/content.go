@@ -16,6 +16,8 @@ const (
 	CollectionKind Kind = "collection"
 	SnippetKind    Kind = "snippet" // it only has a folder
 	TimelineKind   Kind = "timeline"
+	// MetricKind has a badge of its own, and nobody stars or pins one.
+	MetricKind Kind = "metric"
 )
 
 var Kinds = []Kind{DashboardKind, WidgetKind, DatasetKind, CollectionKind}

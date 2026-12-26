@@ -42,6 +42,7 @@ func sharingTables(ctx context.Context) error {
 			table.Boolean("ai_enabled").Default(false)
 			table.Boolean("downloads_enabled").Default(false)
 			table.Boolean("goals_shown").Default(false)
+			table.JSON("can_json").Nullable()
 			table.ULID("widget_ulid").Nullable()
 			table.ForeignID("theme_id").Nullable().Constrained().NullOnDelete()
 			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
@@ -70,6 +71,17 @@ func sharingTables(ctx context.Context) error {
 			table.Timestamps()
 
 			table.Index("dashboard_id", "revoked_at")
+		}},
+		table{"translations", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("locale").Length(20)
+			table.Char("hash").Length(64)
+			table.Text("source")
+			table.Text("text")
+			table.Timestamps()
+
+			table.Unique("organization_id", "locale", "hash")
 		}},
 	)
 }
