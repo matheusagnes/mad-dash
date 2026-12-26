@@ -120,7 +120,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
     id: 'integrations',
     pages: [
       { id: 'embed', who: 'editor', panels: <EmbedIntegrationPanel /> },
-      { id: 'translations', who: 'settings', isTitled: true, panels: <TranslationsPanel /> },
+      { id: 'translations', who: 'admin', isTitled: true, panels: <TranslationsPanel /> },
       { id: 'api-keys', who: 'admin', panels: <ApiKeysPanel /> },
       { id: 'webhooks', who: 'admin', panels: <WebhooksPanel /> },
       { id: 'mcp', who: 'admin', isTitled: true, panels: <McpPanel /> },

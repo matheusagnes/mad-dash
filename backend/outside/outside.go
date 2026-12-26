@@ -271,7 +271,15 @@ func Offer(ctx context.Context, may *permissions.Permissions, board *models.Dash
 		return nil, err
 	}
 
-	return document, MayOffer(ctx, may, document)
+	err = MayOffer(ctx, may, document)
+	if refusal, ok := errors.AsType[*api.Error](err); ok && refusal.Status == http.StatusNotFound {
+		// A key that does not know the customer hears nothing of it, and its site stopped anyway.
+		if _, err := keyWaits(ctx, document); err != nil {
+			return nil, err
+		}
+	}
+
+	return document, err
 }
 
 // MayOffer refuses a document with something that the member does not see.
