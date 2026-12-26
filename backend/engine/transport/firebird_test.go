@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"net/url"
+	"os"
 	"path"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -87,5 +89,28 @@ func TestTheCharacterSetIsAKnownOne(t *testing.T) {
 	_, err := open(t, quick).Run(t.Context(), Source{Engine: Firebird, Host: "127.0.0.1", Port: 1, Charset: "NONE&role=x"}, "SELECT 1 FROM rdb$database")
 	if _, entering := errors.AsType[*ConnectError](err); !entering {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestTheDriverHasNoFileOfAnotherLicense(t *testing.T) {
+	modules, err := os.ReadFile("../../go.mod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(modules), "\nreplace github.com/nakagami/firebirdsql => ./third_party/firebirdsql\n") {
+		t.Error("the driver of Firebird is not our copy, and the original has files that the AGPL does not allow")
+	}
+	files, err := filepath.Glob("../../third_party/firebirdsql/*.go")
+	if err != nil || len(files) < 40 {
+		t.Fatal(len(files), err)
+	}
+	for _, file := range files {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if words := strings.ToLower(strings.Join(strings.Fields(string(text)), " ")); strings.Contains(words, "public license") {
+			t.Errorf("%s is under another license", file)
+		}
 	}
 }

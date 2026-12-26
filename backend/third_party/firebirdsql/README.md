@@ -12,5 +12,9 @@ What is different here:
   `codes.go` has no text for it;
 - `go.mod` has no libraries for tests, and the tests and examples are left out.
 
+`timezonemap.go` stays. It has the MIT license in its first lines, and is a table from the numbers
+of the time zones to their names, which its author made from `src/common/TimeZones.h` of Firebird.
+If it ever has to go, a server from version 4 on answers the same in `RDB$TIME_ZONES`.
+
 To update it, copy the new version, leave out every file with another license in its first lines,
 and make the change in `wireprotocol.go` again.
