@@ -95,7 +95,7 @@ func writeAll(folder string, statements []string) error {
 		"SET extension_directory = " + quoted(os.Getenv("MD_LAKE_EXTENSIONS")),
 		"SET memory_limit = '512MB'",
 		"LOAD sqlite", "LOAD ducklake",
-		"ATTACH " + quoted("ducklake:sqlite:"+folder+"/catalog.sqlite") + " AS lake (DATA_PATH " + quoted(folder+"/files/") + ", DATA_INLINING_ROW_LIMIT 0)",
+		"ATTACH " + quoted("ducklake:sqlite:"+folder+"/catalog.sqlite") + " AS lake (DATA_PATH " + quoted(folder+"/files/") + ", OVERRIDE_DATA_PATH true, DATA_INLINING_ROW_LIMIT 0)",
 		"USE lake",
 	}, statements...) {
 		if _, err := db.Exec(statement); err != nil {

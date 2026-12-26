@@ -100,6 +100,37 @@ func TestAPublicationIsSeenWithoutRestarting(t *testing.T) {
 	}
 }
 
+func TestAFolderOpensAfterItMoved(t *testing.T) {
+	root := t.TempDir()
+	before, after := filepath.Join(root, "before"), filepath.Join(root, "another", "after")
+	for _, folder := range []string{filepath.Join(before, "files"), filepath.Dir(after)} {
+		if err := os.MkdirAll(folder, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writeTo(before, "CREATE TABLE moved AS SELECT range AS n FROM range(100)", "DELETE FROM moved WHERE n < 10"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(before, after); err != nil {
+		t.Fatal(err)
+	}
+	count := func(want int64) {
+		t.Helper()
+		answer, err := open(t, func(o *Options) { o.Folder = after }).Query(t.Context(), "SELECT count(*) FROM moved", nil, 1)
+		if err != nil || answer.Rows[0][0] != want {
+			t.Errorf("got %v, %v", answer, err)
+		}
+	}
+	count(90)
+	if err := writeTo(after, "INSERT INTO moved VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+	count(91)
+	if _, err := os.Stat(before); err == nil {
+		t.Error("the new rows went to the old place")
+	}
+}
+
 func TestLimits(t *testing.T) {
 	reader := open(t, func(o *Options) { o.Queries, o.Wait, o.Bytes = 1, 50*time.Millisecond, 1<<20 })
 	query := func(ctx context.Context, statement string, params ...any) (*Answer, error) {

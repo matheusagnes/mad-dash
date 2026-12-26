@@ -106,7 +106,9 @@ func (r *Reader) lock(ctx context.Context, o Options) error {
 		"SET max_temp_directory_size = "+quoted(o.Disk),
 		"LOAD sqlite",
 		"LOAD ducklake",
-		"ATTACH "+quoted("ducklake:sqlite:"+filepath.Join(o.Folder, "catalog.sqlite"))+" AS "+Catalog+" (READ_ONLY)",
+		// The catalog keeps the whole path of where it was made, and the folder may have moved.
+		"ATTACH "+quoted("ducklake:sqlite:"+filepath.Join(o.Folder, "catalog.sqlite"))+" AS "+Catalog+
+			" (READ_ONLY, DATA_PATH "+quoted(filepath.Join(o.Folder, "files")+"/")+", OVERRIDE_DATA_PATH true)",
 		// The list of folders cannot change after the access is closed.
 		"SET allowed_directories = ["+quoted(o.Folder+"/")+"]",
 		"SET enable_external_access = false",
