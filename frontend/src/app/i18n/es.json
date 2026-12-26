@@ -4761,6 +4761,22 @@
         "restore_version": {
           "running": "Volviendo a una versión…",
           "done": "Versión restaurada"
+        },
+        "read_content_files": {
+          "running": "Leyendo los archivos…",
+          "done": "Archivos leídos"
+        },
+        "plan_content_files": {
+          "running": "Comprobando qué cambiaría…",
+          "done": "Cambios comprobados"
+        },
+        "apply_content_files": {
+          "running": "Aplicando los archivos…",
+          "done": "Archivos aplicados"
+        },
+        "propose_content_changes": {
+          "running": "Enviando la propuesta a git…",
+          "done": "Propuesta enviada"
         }
       }
     },

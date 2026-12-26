@@ -799,6 +799,10 @@ func (m *market) agents(t *testing.T) {
 		"create_dataset":          {{"name": "Agent", "dataSourceUlid": source, "definition": visible}},
 		"update_dataset":          {{"datasetUlid": m.dataset, "name": "Customers"}},
 		"list_widgets":            {{}},
+		"read_content_files":      {{}, {"paths": []string{"models/"}}},
+		"plan_content_files":      {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}}},
+		"apply_content_files":     {{"files": map[string]string{"collections/agent.yaml": "version: 1\ncollection: agent\nname: Agent\n"}, "review": strings.Repeat("0", 64)}},
+		"propose_content_changes": {{"message": "By an agent"}},
 		"preview_widget":          {{"kind": "model", "datasetUlid": m.dataset, "spec": sheet}, {"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("qxpay", "revenue")}},
 		"create_widget":           {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
 	}

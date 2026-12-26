@@ -22,7 +22,7 @@ type Organization struct{}
 func (o Organization) Handle(r *web.Request, next web.Next) *web.Response {
 	response := o.enter(r, next)
 	if user := r.User[models.User](); user.KeyID != 0 {
-		usage.CountKey(r, user, ScopeOf(r.Route().Name, r.Method), response.Status)
+		usage.CountKey(r, user, ScopeOf(r.Route().Name, r.Method), r.Header.Get(usage.CommandHeader), response.Status)
 	}
 
 	return response

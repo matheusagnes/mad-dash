@@ -4761,6 +4761,22 @@
         "restore_version": {
           "running": "Going back to a version…",
           "done": "Version brought back"
+        },
+        "read_content_files": {
+          "running": "Reading the files…",
+          "done": "Files read"
+        },
+        "plan_content_files": {
+          "running": "Checking what would change…",
+          "done": "Changes checked"
+        },
+        "apply_content_files": {
+          "running": "Applying the files…",
+          "done": "Files applied"
+        },
+        "propose_content_changes": {
+          "running": "Sending the proposal to git…",
+          "done": "Proposal sent"
         }
       }
     },

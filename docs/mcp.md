@@ -74,7 +74,7 @@ SPA; it defaults to `APP_URL`. (`MD_STUDIO_URL` is deliberately **not** used her
 
 ## 3. What the agent can do
 
-33 tools. Roles are enforced per tool, so a `viewer` token reads and a token
+37 tools. Roles are enforced per tool, so a `viewer` token reads and a token
 whose owner is an `editor` can build and publish.
 
 | Group | Tools |
@@ -86,6 +86,7 @@ whose owner is an `editor` can build and publish.
 | History | `list_versions`, `restore_version` |
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
+| Content as files | `read_content_files`, `plan_content_files`, `apply_content_files`, `propose_content_changes` (administrators only, see [Content as code](content-as-code.md)) |
 
 Three of these carry most of the weight:
 
