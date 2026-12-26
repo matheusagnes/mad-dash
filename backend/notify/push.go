@@ -189,14 +189,6 @@ func NoticeOf(ctx context.Context, m Message) Notice {
 	return notice
 }
 
-func clip(text string, most int) string {
-	if runes := []rune(text); len(runes) > most {
-		return string(runes[:most-1]) + "…"
-	}
-
-	return text
-}
-
 // Push shows a notice in a device, trying once. Gone is for one that does not want any more. The
 // error can be shown and stored.
 func (s *Sender) Push(ctx context.Context, from Pusher, to Device, notice Notice, isUrgent bool) (gone bool, err error) {
