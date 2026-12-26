@@ -17,6 +17,7 @@ const limitOfATry = 300 * time.Millisecond
 
 // The guard is not the only thing between a query and the disk: all of this fails without it.
 func TestTheLocksHoldWithoutTheGuard(t *testing.T) {
+	const aKey = "CREATE SECRET another (TYPE s3, KEY_ID 'x', SECRET 'y')"
 	conn := open(t).raw(t)
 	internal, other, secret := filepath.Join(world.root, "one/internal"), filepath.Join(world.root, "two/published"), filepath.Join(world.root, "secret.csv")
 	for _, statement := range []string{
@@ -28,11 +29,11 @@ func TestTheLocksHoldWithoutTheGuard(t *testing.T) {
 		"ATTACH " + quoted("ducklake:sqlite:"+internal+"/catalog.sqlite") + " AS x (READ_ONLY)",
 		"ATTACH " + quoted(other+"/catalog.sqlite") + " AS x (TYPE sqlite)",
 		"COPY (SELECT 1) TO " + quoted(world.root+"/leak.csv"),
-		"SELECT * FROM read_csv('https://example.com/x.csv')", "INSTALL httpfs", "LOAD httpfs", "INSTALL x FROM community",
+		"SELECT * FROM read_csv('https://example.com/x.csv')", "INSTALL httpfs", "LOAD httpfs", aKey, "INSTALL x FROM community",
 		"SET memory_limit = '8GB'", "SET enable_external_access = true", "SET allowed_directories = ['/']", "RESET lock_configuration", "SET extension_directory = '/tmp'",
 		"DELETE FROM lake.orders", "INSERT INTO lake.orders SELECT * FROM lake.orders", "DROP TABLE lake.orders", "CREATE TABLE lake.main.x AS SELECT 1",
 	} {
-		if statement == "LOAD httpfs" && ofTests != nil {
+		if (statement == "LOAD httpfs" || statement == aKey) && ofTests != nil {
 			continue // it is there already, and only for the store
 		}
 		if _, err := conn.ExecContext(t.Context(), statement); err == nil {

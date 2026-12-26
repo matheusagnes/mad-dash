@@ -186,7 +186,8 @@ No layer is enough alone. The tests try each one without the others.
 
 The guard is needed because inside the allowed folder the locks still let a query write a file,
 attach a database, read the tables of the catalog, go back to a version of a table with the
-rows that were deleted since, and add the key of another bucket, which it may not open. The views are needed because a list of forbidden names is not
+rows that were deleted since, and, when there is a bucket, add the key of another one, which it may not open. DuckDB has no
+setting against that. Without a bucket the extension that has such keys is not loaded. The views are needed because a list of forbidden names is not
 enough: `USING`, `NATURAL JOIN` and the `GROUP BY` of a `PIVOT` reach a column without
 mentioning it as one, and a `NATURAL JOIN` can even compute its name.
 
