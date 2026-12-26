@@ -66,7 +66,7 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
     <Card className="flex flex-col">
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-base">
+          <CardTitle as="h2" className="text-base">
             <Link to={`/models/${dataset.ulid}`} className="hover:underline">
               {dataset.name}
             </Link>
@@ -157,6 +157,7 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
               <MoveToCollectionItems
                 kind="datasets"
                 ulid={dataset.ulid}
+                name={dataset.name}
                 current={dataset.collection}
               />
               <GovernanceMenuItems

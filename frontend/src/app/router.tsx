@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router';
+import { StartPage } from '@/app/pages/start';
 import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
 import { StudioLayout } from '@/app/layouts/StudioLayout';
@@ -114,7 +115,7 @@ export const router = createBrowserRouter([
           </OrganizationGate>
         ),
         children: [
-          { path: '/', element: <Navigate to="/home" replace /> },
+          { path: '/', element: <StartPage /> },
           {
             path: '/operations',
             lazy: async () => ({
@@ -132,6 +133,13 @@ export const router = createBrowserRouter([
           {
             path: '/home',
             lazy: async () => ({ Component: (await import('@/app/pages/home')).HomePage }),
+          },
+          {
+            path: '/collections/:ulid?',
+            lazy: async () => ({
+              Component: (await import('@/features/collections/pages/CollectionsPage'))
+                .CollectionsPage,
+            }),
           },
           {
             path: '/dashboards',

@@ -33,8 +33,20 @@ Expand **Import history**, choose **Update this table**, then select the new fil
 and worksheet. The table name stays fixed to the selected history entry. The
 replacement review shows previous and new row counts, existing column names and
 types, and the proposed types. Review column changes carefully because existing
-analyses depend on those names. The complete data file replaces the table; this
-is not an append or a merge by key.
+analyses depend on those names. The complete data file replaces the table.
+
+## Add rows to a table
+
+Choose **Add rows** instead, for a file that only has what is new. Its columns have to be the
+ones of the table, by name, in any order. The review says which are missing and which the table
+does not have, and nothing can be sent then. The types are the ones of the table: a value that
+does not fit is refused with its line, and a file with one wrong value adds none of its rows.
+
+The review also says when the same file went to the table before, because its rows would be
+there twice. It is a warning: rows are never compared with the ones that are there, and this is
+not a merge by key.
+
+## What keeps a table whole
 
 The file, worksheet, target, mode, column types, current table schema/count and
 latest import revision are bound into a signed review token. Changing them
@@ -67,10 +79,12 @@ connection with the spreadsheets cannot be opened whole.
 
 ## API and deployment
 
-- `POST /api/v1/uploads/preview`: multipart `file`, `table`, `mode` (`create` or
-  `replace`), optional `sheet` and `types` (JSON array of logical types).
+- `POST /api/v1/uploads/preview`: multipart `file`, `table`, `mode` (`create`,
+  `replace` or `append`), optional `sheet` and `types` (JSON array of logical types).
 - `POST /api/v1/uploads/spreadsheet`: the same inputs plus the returned
   `reviewToken`. The server revalidates the file and the reviewed destination.
+- For `append`, the preview has `missingColumns`, `extraColumns` and `repeated`, and an import
+  with other columns is refused with `details.reason` `columns_differ`.
 - `GET /api/v1/uploads/history?page=1`: paginated successful imports, optionally
   filtered by `table`.
 - `POST /api/v1/uploads/csv`: one step, without a review, for programs. It reads the
@@ -87,7 +101,7 @@ one of the current connection to the uploads.
 
 ## Google Sheets decision still awaiting pilot evidence
 
-This release covers recurring file replacement. It does not automatically sync
+This release covers files that replace a table or add rows to it. It does not automatically sync
 Google Sheets. Small businesses using an ERP database plus occasional files can
 use the existing connections and this workflow. A pilot that keeps its source of
 truth in Google Sheets needs a different contract: authorized sheet selection,
