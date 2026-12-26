@@ -316,9 +316,15 @@ var newFields = map[string][]string{
 	"GET /api/v1/dashboards/{}/public-link":  linkFields,
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
 	"GET /api/v1/embed-tokens":               {"widget"},
+
+	"GET /api/v1/dashboards/{}/subscriptions":      ofSubscriptions,
+	"POST /api/v1/dashboards/{}/subscriptions":     ofSubscriptions,
+	"PATCH /api/v1/dashboards/{}/subscriptions/{}": ofSubscriptions,
 }
 
 var linkFields = []string{"hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
+
+var ofSubscriptions = []string{"filters", "charts", "onlyWithRows", "subject", "replyTo"}
 
 // goneFields are the ones in data that PHP answered and Go does not, by the route.
 var goneFields = map[string][]string{
