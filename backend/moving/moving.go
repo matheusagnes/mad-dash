@@ -425,7 +425,15 @@ func Apply(ctx context.Context, from, to *models.DataSource, review string, brok
 			return err
 		}
 		// Everything is read again here, so that nothing that somebody saved in between is lost.
-		now, err := tenant.Query[models.DataSource](ctx).WhereIn("id", []int64{from.ID, to.ID}).LockForUpdate().Get(ctx)
+		both := []int64{min(from.ID, to.ID), max(from.ID, to.ID)}
+		for _, id := range both {
+			if err := tenant.Hold(ctx, "data_sources", id); db.IsNotFound(err) {
+				return stale()
+			} else if err != nil {
+				return err
+			}
+		}
+		now, err := tenant.Query[models.DataSource](ctx).WhereIn("id", both).Get(ctx)
 		if err != nil {
 			return err
 		}

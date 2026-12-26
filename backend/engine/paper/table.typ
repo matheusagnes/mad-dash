@@ -79,6 +79,9 @@
     })
   }
   let bold = row.kind == "total"
+  // After its total, a group is not named again on the next page. Only another header ends one,
+  // and this one is not seen.
+  let ended = if bold { (table.header(level: row.level + 2, repeat: false, table.cell(colspan: last, inset: 0pt, stroke: none, [])),) } else { () }
   row.cells.enumerate().map(((at, words)) => table.cell(
     align: side(at),
     inset: if at == 0 { indent(if bold { row.level } else { part.indent }) } else { 4pt },
@@ -89,7 +92,7 @@
       if measuring and at == 0 [#metadata(i)<line>]
       if bold { strong(text(words)) } else { text(words) }
     },
-  ))
+  )) + ended
 }
 
 // The groups that a page of its own begins with are again on it, inside of the ones before.
