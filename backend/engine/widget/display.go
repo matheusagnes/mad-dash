@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 
 	"app/engine/model"
+	"app/engine/sqlgen"
 	"app/engine/target"
 )
 
@@ -72,6 +73,8 @@ type Display struct {
 	Drill *Drill `json:"drill,omitzero"`
 	// Report is for a table that goes on pages in its own way.
 	Report *Report `json:"report,omitzero"`
+	// Points is what a click on a number may open besides the Drill.
+	Points *Points `json:"points,omitzero"`
 	// CacheTTL is how many seconds an answer may be reused, zero for never.
 	CacheTTL *int `json:"cacheTtl,omitzero"`
 }
@@ -361,10 +364,32 @@ type Goal struct {
 // Drill is what a click on the chart does.
 type Drill struct {
 	Enabled bool         `json:"enabled"`
-	Mode    string       `json:"mode"`          // filter, dashboard, url
+	Mode    string       `json:"mode"`          // filter, dashboard, url, levels, none
 	Emit    []Emit       `json:"emit,omitzero"` // empty for every dimension
 	Target  *DrillTarget `json:"target,omitzero"`
+	// Levels are the groups that a click goes through, one after the other.
+	Levels []sqlgen.Dimension `json:"levels,omitzero"`
+	// Columns of a table have a click of their own, by their names.
+	Columns map[string]*Drill `json:"columns,omitzero"`
 }
+
+// Points is what the author lets a reader open from a point of the card. Members of the
+// organization may also open the rest of the model, as far as they may read it.
+type Points struct {
+	Records []string           `json:"records,omitzero"` // the fields to show of the rows behind a number
+	By      []sqlgen.Dimension `json:"by,omitzero"`      // the groups to break a number by
+	Outside []Opening          `json:"outside,omitzero"` // what who has no account may do too
+}
+
+// Opening is one thing to do with a point.
+type Opening string
+
+const (
+	OpenFilter  Opening = "filter"
+	OpenRecords Opening = "records"
+	OpenBy      Opening = "by"
+	OpenZoom    Opening = "zoom"
+)
 
 // Emit sends the value of a dimension or column to a filter.
 type Emit struct {

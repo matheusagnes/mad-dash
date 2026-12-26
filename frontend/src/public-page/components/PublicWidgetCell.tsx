@@ -8,19 +8,14 @@
 // a click applies the raw values to the dashboard's own published filters and
 // re-renders the bound cells. Navigating to another dashboard would leave the
 // link's single-dashboard scope, so it simply cannot happen here.
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { applyCardStyle } from '@/shared/blocks/card-style';
-import {
-  chartHit,
-  drillMetaOf,
-  filterDrillForKeys,
-  pivotHit,
-  resolveDrill,
-  tableRowHit,
-  type DrillHit,
-} from '@/shared/blocks/drill';
-import type { Block, PivotBlock, TableBlock } from '@/shared/blocks/types';
+import { drillMetaOf, filterDrillForKeys } from '@/shared/blocks/drill';
+import type { Block } from '@/shared/blocks/types';
+import { PointedBlock } from '@/shared/points/PointedBlock';
+import { PointPath } from '@/shared/points/PointPath';
+import { hasMenu } from '@/shared/points/points';
 import { useTableReader } from '../lib/reader';
 import { usePublicStore } from '../store';
 import type { PublicLayoutItem } from '../types';
@@ -48,29 +43,17 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
 
   const applyFilters = usePublicStore((s) => s.applyFilters);
   const filterDefs = usePublicStore((s) => s.dashboard?.filters);
-  const filterKeys = (filterDefs ?? []).map((def) => def.key);
+  const filters = filterDefs ?? [];
 
   const name = cell?.name ?? fallbackName;
   const loading = cell?.status === 'loading';
 
-  const drill = filterDrillForKeys(drillMetaOf(cell?.meta), filterKeys);
+  const drill = filterDrillForKeys(
+    drillMetaOf(cell?.meta),
+    filters.map((def) => def.key),
+  );
   const block = cell?.block;
-  const applyHit = (hit: DrillHit | null) => {
-    if (!hit || !drill) return;
-    const action = resolveDrill(drill, hit, filterKeys);
-    if (action?.kind !== 'filter') return; // navigation never happens in public scope
-    applyFilters(Object.fromEntries(action.entries));
-  };
-  const clickHandlers =
-    drill && block
-      ? {
-          onDataClick: (p: { dataIndex: number; data?: unknown }) => applyHit(chartHit(block, p)),
-          onPivotCellClick: (info: { rowPath: string[]; colPath: string[] }) =>
-            applyHit(pivotHit(block as PivotBlock, info)),
-          onTableRowClick: (rowIndex: number) =>
-            applyHit(tableRowHit(block as TableBlock, rowIndex)),
-        }
-      : {};
+  const menu = useRef<(() => void) | null>(null);
 
   // hideTitle lets a KPI-card block draw its own header instead; it must
   // also suppress withoutTitle, or nothing labels the card at all.
@@ -85,6 +68,18 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
             <span className="ecell-badge">{t('widget.truncated')}</span>
           )}
           <span className="ecell-actions">
+            {hasMenu(block, cell?.meta) && (
+              <button
+                type="button"
+                className="ecell-btn"
+                title={t('points:open')}
+                aria-label={t('points:open')}
+                aria-haspopup="dialog"
+                onClick={() => menu.current?.()}
+              >
+                <PIcon name="points" size={12} />
+              </button>
+            )}
             <button
               type="button"
               className="ecell-btn"
@@ -110,6 +105,7 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
       )}
 
       <div className="ecell-body cell-block">
+        <PointPath reading={table.reading} onRead={table.onRead} />
         {loading && !cell?.block && (
           <div className="ecell-skel" role="status" aria-label={t('loading')}>
             <span className="eskel" style={{ width: '60%' }} />
@@ -130,10 +126,15 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
           </div>
         )}
         {cell?.block && cell.status !== 'error' && (
-          <BlockRenderer
-            block={applyCardStyle(hideTitle ? cell.block : withoutTitle(cell.block), item.style)}
+          <PointedBlock
+            block={cell.block}
+            shown={applyCardStyle(hideTitle ? cell.block : withoutTitle(cell.block), item.style)}
+            meta={cell.meta}
             table={table}
-            {...clickHandlers}
+            drill={drill}
+            filters={filters}
+            onFilter={applyFilters}
+            menu={menu}
           />
         )}
       </div>

@@ -41,7 +41,7 @@ func TestClientOnlyGoesWhereTheGuardAllows(t *testing.T) {
 		response.Body.Close()
 		t.Error("waited for a slow answer")
 	}
-	for path, want := range map[string]error{"/fits": nil, "/long": errTooLong} {
+	for path, want := range map[string]error{"/fits": nil, "/long": ErrTooLong} {
 		response, err := client.Get(server.URL + path)
 		if err != nil {
 			t.Fatal(err)

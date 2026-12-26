@@ -248,7 +248,7 @@ export interface DisplayStyle {
 
 // ---- display.drill (drill-down interaction; validated server-side) ----
 
-export const DRILL_MODES = ['filter', 'dashboard', 'url'] as const;
+export const DRILL_MODES = ['filter', 'dashboard', 'url', 'levels', 'none'] as const;
 export type DrillConfigMode = (typeof DRILL_MODES)[number];
 
 /** One emitted drill key: `from` a dimension ref (model/pivot) or result
@@ -278,6 +278,27 @@ export interface DrillConfig {
   mode?: DrillConfigMode;
   emit?: DrillEmitEntry[];
   target?: DrillTarget;
+  /** mode=levels: each click goes to the next one. */
+  levels?: PointGroup[];
+  /** What a click on one column of a table does in place of it. */
+  columns?: Record<string, DrillConfig>;
+}
+
+export interface PointGroup extends Grouping {
+  field: string;
+}
+
+export const OPENINGS = ['filter', 'records', 'by', 'zoom'] as const;
+export type Opening = (typeof OPENINGS)[number];
+
+/** spec.display.points: what the menu of a number has. Without it, only members have one. */
+export interface PointsConfig {
+  /** The fields of the records behind a number. */
+  records?: string[];
+  /** What a number can be broken down by. */
+  by?: PointGroup[];
+  /** What somebody without an account may do too. */
+  outside?: Opening[];
 }
 
 /** One level of a report: the rows with the same value of a field are together. */
@@ -318,6 +339,7 @@ export interface WidgetDisplay {
   style: DisplayStyle;
   drill?: DrillConfig;
   report?: ReportSettings;
+  points?: PointsConfig;
 }
 
 /**
@@ -500,7 +522,7 @@ export interface PivotQuery {
 export interface PivotWidgetSpec {
   pivot: PivotQuery;
   params?: WidgetParam[];
-  display?: { style?: DisplayStyle; drill?: DrillConfig };
+  display?: { style?: DisplayStyle; drill?: DrillConfig; points?: PointsConfig };
 }
 
 export type WidgetSpec = SqlWidgetSpec | ModelWidgetSpec | PivotWidgetSpec;

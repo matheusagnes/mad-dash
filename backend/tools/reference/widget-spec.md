@@ -240,5 +240,16 @@ is for one column each.
 
 ## display.drill
 
-What a click does: `{enabled, mode: filter|dashboard|url, emit: [{from, as}], target}`.
+What a click does: `{enabled, mode: filter|dashboard|url|levels|none, emit: [{from, as}], target}`.
+`levels: ["state", "city"]` goes with `mode: "levels"`: each click opens the next one.
+`columns: {col: {mode: filter|dashboard|url, emit, target}}` is for the click on one column of
+a table, with `mode: "none"` when the rest of it does nothing.
 With kind=sql, `emit` is required: nobody knows the columns before the query runs.
+
+## display.points
+
+The menu of a number, for kind=model and kind=pivot: `{by: ["product", {field, bucket}],
+records: ["day", "customer"], outside: [filter|records|by|zoom]}`. `by` is what it can be broken
+down by, `records` the fields of the rows behind it. Without them members get the fields of the
+model. `outside` is what visitors of public links and embeds may do, and nothing when absent.
+A question with `steps`, `columns` or `measures` has neither this nor `drill.levels`.

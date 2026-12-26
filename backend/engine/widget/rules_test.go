@@ -118,6 +118,20 @@ func TestRules(t *testing.T) {
 		{SQL, mapped(`"columns":[{"label":"a"}]`), "map.columns.0.key", "spec.map.columns[0].key must be a column name."},
 
 		{SQL, drill(`"emit":[` + strings.Repeat(`{"from":"a"},`, 8) + `{"from":"a"}]`), "display.drill.emit", "Too many drill emit entries (max 8)."},
+		{SQL, drill(`"enabled":true,"mode":"levels"`), "display.drill.levels", `spec.display.drill.levels is required for mode "levels".`},
+		{SQL, drill(`"enabled":true,"mode":"levels","levels":["a"]`), "display.drill.levels", "spec.display.drill.levels needs a model."},
+		{SQL, drill(`"enabled":true,"mode":"none","columns":{"a":{"mode":"filter","emit":[{"from":"a"}]}}`), "display.drill.columns", "spec.display.drill.columns is only for a table."},
+		{SQL, `{"sql":"select 1","display":{"type":"table","drill":{"enabled":true,"mode":"none","columns":{"a":{"mode":"filter"}}}}}`,
+			"display.drill.columns.a.emit", "spec.display.drill.columns.a.emit is required for the click on a column."},
+		{SQL, `{"sql":"select 1","display":{"type":"table","drill":{"enabled":true,"emit":[{"from":"a","as":"x"}],"columns":{"b":{"emit":[{"from":"b","as":"x"}]}}}}}`,
+			"display.drill.columns.b.emit", `spec.display.drill.columns.b.emit gives "x" a value that it does not have in another click.`},
+		{SQL, `{"sql":"select 1","display":{"type":"bar","points":{}}}`, "display.points", "spec.display.points needs a model."},
+		{Model, `{"query":{"dimensions":["country"],"metrics":["revenue"]},"display":{"type":"bar","points":{"outside":["by"]}}}`,
+			"display.points.outside.0", "spec.display.points.outside[0] needs the fields to show, in spec.display.points.by."},
+		{Model, `{"query":{"dimensions":["country"],"metrics":["revenue"],"steps":[{}]},"display":{"type":"bar","points":{"by":["country"]}}}`,
+			"display", "A question in steps, or with columns of its own, has no levels and no points to open."},
+		{Model, `{"query":{"dimensions":["country"],"metrics":["x"],"measures":[{"name":"x","agg":"max","field":"total"}]},"display":{"type":"bar","drill":{"enabled":true,"mode":"levels","levels":["country"]}}}`,
+			"display", "A question in steps, or with columns of its own, has no levels and no points to open."},
 		{SQL, drill(`"emit":[5]`), "display.drill.emit.0", "spec.display.drill.emit[0] must be an object."},
 		{SQL, drill(`"emit":[{"from":" "}]`), "display.drill.emit.0.from", "spec.display.drill.emit[0].from must be a non-empty string."},
 		{SQL, drill(`"enabled":true,"mode":"dashboard","emit":[{"from":"a"}]`), "display.drill.target.dashboard", `spec.display.drill.target.dashboard is required for mode "dashboard".`},
@@ -221,6 +235,12 @@ func TestStored(t *testing.T) {
 			"display":{"type":"pivot","drill":{"enabled":true}}}`,
 			`{"pivot":{"rows":[{"field":"country"}],"cols":[{"field":"day","bucket":"month"}],"values":[{"metric":"revenue"},{"metric":"orders","label":"N"}],"filters":[],` +
 				`"options":{"rowTotals":false}},"params":[],"display":{"style":{},"drill":{"enabled":true,"mode":"filter"}}}`},
+		{Model, `{"query":{"dimensions":["country"],"metrics":["revenue"]},"display":{"type":"table",
+			"drill":{"enabled":true,"mode":"levels","levels":[{"field":"day","bucket":"month"}],"columns":{"revenue":{"mode":"url","emit":[{"from":"country"}],"target":{"urlTemplate":"https://a.b/{{country}}"}}}},
+			"points":{"records":["total"],"by":["day"],"outside":["by","zoom","by"]}}}`,
+			`{"query":{"dimensions":[{"field":"country"}],"metrics":["revenue"],"filters":[],"orderBy":[]},"params":[],"display":{"type":"table","style":{},` +
+				`"drill":{"enabled":true,"mode":"levels","levels":[{"field":"day","bucket":"month"}],"columns":{"revenue":{"enabled":true,"mode":"url","emit":[{"from":"country","as":"country"}],"target":{"urlTemplate":"https://a.b/{{country}}"}}}},` +
+				`"points":{"records":["total"],"by":[{"field":"day"}],"outside":["by","zoom"]}}}`},
 	} {
 		spec, err := ParseFor(test.kind, decode(t, []byte(test.spec)), m, sqlgen.SQLite)
 		if err != nil {

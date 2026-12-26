@@ -411,6 +411,11 @@ func TestAGoalIsTheNumberOfAnotherCard(t *testing.T) {
 	}})
 	contains(t, owner.Get(plain(typed)).AssertOK().Body, goal)
 
+	// One point of the chart is not compared with the number of all the rows.
+	point := into(owner, bar, going(map[string]any{"at": map[string]any{"@0": "2027-01-01"}})).AssertOK().Body
+	contains(t, point, `"type":"bar"`)
+	lacks(t, point, `"goals"`)
+
 	// Two cards that name each other are drawn, each without the other.
 	first := owner.Get(widgets + "/" + wanted).AssertOK()
 	contains(t, first.Body, `"kpis"`)

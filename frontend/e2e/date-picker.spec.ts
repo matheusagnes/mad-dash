@@ -3,7 +3,13 @@ import { expect, test, type FrameLocator, type Page } from '@playwright/test';
 import { demoToken, injectDemoSession, useEnglishLocale } from './helpers';
 
 /** What the server should compute for "last 30 days", in UTC like the demo organization. */
-const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+const day = (ago: number) =>
+  new Date(Date.now() - ago * 86_400_000).toLocaleDateString('en', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 
 test('one date picker reads the same days in the studio, a public link and an embed', async ({
   page,

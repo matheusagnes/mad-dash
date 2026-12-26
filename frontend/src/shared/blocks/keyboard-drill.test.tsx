@@ -34,10 +34,10 @@ it('drills grouped rows by their original index using Enter and Space; totals re
   expect(buttons[1]).toHaveAccessibleName('Explore data: BR · Client · Ivo · row 3');
   buttons[1].focus();
   await user.keyboard('{Enter}');
-  expect(hit).toHaveBeenLastCalledWith(2);
+  expect(hit).toHaveBeenLastCalledWith(2, 'client');
   buttons[2].focus();
   await user.keyboard(' ');
-  expect(hit).toHaveBeenLastCalledWith(1);
+  expect(hit).toHaveBeenLastCalledWith(1, 'client');
   expect(hit).toHaveBeenCalledTimes(2);
   expect(screen.getByText('Total').closest('tr')?.querySelector('button')).toBeNull();
 });
@@ -58,7 +58,7 @@ it('keeps a first-column link separate from its keyboard drill control and omits
   await user.tab();
   expect(screen.getByRole('button', { name: /^Explorar dados:/ })).toHaveFocus();
   await user.keyboard('{Enter}');
-  expect(hit).toHaveBeenCalledExactlyOnceWith(0);
+  expect(hit).toHaveBeenCalledExactlyOnceWith(0, 'site');
   view.rerender(<DataTable block={block} />);
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.getByRole('link')).toHaveAttribute('href', 'https://example.test');

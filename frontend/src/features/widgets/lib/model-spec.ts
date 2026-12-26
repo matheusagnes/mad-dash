@@ -153,6 +153,18 @@ export function paramsFromFilterDrafts(filters: ModelFilterDraft[]): WidgetParam
   ].map((name): WidgetParam => ({ name }));
 }
 
+/** What a click does. The numbers of a question in steps are not the ones of the model, so there
+ *  is nothing of it to open behind them. */
+export function clicksOf(
+  { drill, points }: Partial<WidgetDisplay>,
+  isInSteps: boolean,
+): Pick<WidgetDisplay, 'drill' | 'points'> {
+  if (!isInSteps) return { ...(drill && { drill }), ...(points && { points }) };
+  if (!drill) return {};
+  const mode = drill.mode === 'levels' ? 'none' : drill.mode;
+  return { drill: { ...drill, mode, levels: undefined } };
+}
+
 /** The canonical kind=model spec derived from the draft pieces. */
 export function modelDraftSpec(
   model: ModelDraft,
@@ -195,8 +207,8 @@ export function modelDraftSpec(
           ? { labels: { ...(display.style.labels as object | undefined), ...labels } }
           : {}),
       },
-      ...(display.drill !== undefined ? { drill: display.drill } : {}),
       ...reportOf(display, new Set(finalGroups(model))),
+      ...clicksOf(display, model.written !== undefined),
     },
   };
 }
@@ -298,6 +310,7 @@ export function hydrateModelDraft(
       style,
       ...(display.drill !== undefined ? { drill: display.drill } : {}),
       ...(display.report !== undefined ? { report: display.report } : {}),
+      ...(display.points !== undefined ? { points: display.points } : {}),
     },
     limit: query.limit ?? null,
     params: spec.params ?? [],

@@ -98,6 +98,8 @@ export function ModelBuilderShell() {
   );
   const columns = useMemo(() => compatColumns(dataset?.definition ?? null), [dataset]);
 
+  const drawn = modelCompatMapping(draft.model);
+
   const preview = useTierAPreview();
   const isReport = draft.display.type === 'table' && draft.display.report !== undefined;
 
@@ -379,7 +381,10 @@ export function ModelBuilderShell() {
             interactions={
               <InteractionsSection
                 kind="model"
-                dimensionRefs={drillable(modelCompatMapping(draft.model))}
+                dimensionRefs={drillable(drawn)}
+                metricRefs={drawn.valueCols}
+                catalog={catalog}
+                isInSteps={draft.model.written !== undefined}
               />
             }
           />

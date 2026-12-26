@@ -52,12 +52,59 @@ func TestOnClick(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 
-	if got := dashboard.EmitOutside(drill("filter", widget.DrillTarget{}), both, filters); len(got) != 1 || got[0].As != "country" || len(both) != 2 {
+	if got := dashboard.Outside(drill("filter", widget.DrillTarget{}), both, filters).Emit; len(got) != 1 || got[0].As != "country" || len(both) != 2 {
 		t.Errorf("outside, a filter gets %v", got)
 	}
 	for _, mode := range []string{"url", "dashboard"} {
-		if got := dashboard.EmitOutside(drill(mode, widget.DrillTarget{}), both, filters); got != nil {
+		if got := dashboard.Outside(drill(mode, widget.DrillTarget{}), both, filters).Emit; got != nil {
 			t.Errorf("outside, %s gets %v", mode, got)
+		}
+	}
+}
+
+func TestEachColumnHasItsClick(t *testing.T) {
+	filters := []dashboard.Filter{{Key: "country"}}
+	table := &widget.Drill{Enabled: true, Mode: "none", Columns: map[string]*widget.Drill{
+		"country": {Enabled: true, Mode: "filter", Emit: []widget.Emit{{From: "country", As: "country"}, {From: "id", As: "id"}}},
+		"orders":  {Enabled: true, Mode: "url", Emit: []widget.Emit{{From: "id", As: "id"}}, Target: &widget.DrillTarget{URLTemplate: "https://example.com/{{id}}"}},
+		"gone":    {Enabled: true, Mode: "dashboard", Emit: []widget.Emit{{From: "id", As: "id"}}, Target: &widget.DrillTarget{Dashboard: second}},
+	}}
+	nowhere := func(string) (bool, error) { return false, nil }
+	click, warnings, err := dashboard.OnClick(table, nil, filters, nowhere)
+	want := `{"mode":"none","emit":[],"autoBind":false,"columns":{"country":{"mode":"filter","emit":[{"as":"country"},{"as":"id"}],"autoBind":false},` +
+		`"orders":{"mode":"url","emit":[{"as":"id"}],"autoBind":false,"urlTemplate":"https://example.com/{{id}}"}}}`
+	if got := written(t, click); err != nil || got != want || len(warnings) != 1 {
+		t.Errorf("got  %s\nwant %s\n%v %v", got, want, warnings, err)
+	}
+	click, _, err = dashboard.OnClick(dashboard.Outside(table, nil, filters), nil, filters, nowhere)
+	want = `{"mode":"none","emit":[],"autoBind":false,"columns":{"country":{"mode":"filter","emit":[{"as":"country"}],"autoBind":true}}}`
+	if got := written(t, click); err != nil || got != want {
+		t.Errorf("outside, got %s, %v", got, err)
+	}
+}
+
+func TestTheFilterOfAGroup(t *testing.T) {
+	board := dashboard.Board{
+		Filters: []dashboard.Filter{{Key: "country", Type: dashboard.Select}, {Key: "days", Type: dashboard.DateRange}},
+		Layout: dashboard.Layout{Items: []dashboard.Item{{Card: &dashboard.Card{Widget: first, Bindings: map[string]dashboard.Binding{
+			"country": {Target: dashboard.ToField, Field: "country"}, "days": {Target: dashboard.ToField, Field: "day"},
+		}}}}},
+	}
+	for _, test := range []struct {
+		access        dashboard.Access
+		field, bucket string
+		want          string
+	}{
+		{dashboard.Access{Studio: true}, "country", "", "country"},
+		{dashboard.Access{Studio: true}, "day", "month", "days"},
+		{dashboard.Access{Studio: true}, "day", "day-of-week", ""},
+		{dashboard.Access{Studio: true}, "other", "", ""},
+		{dashboard.Access{Allowed: []string{"country"}}, "country", "", "country"},
+		{dashboard.Access{Allowed: []string{"country"}}, "day", "month", ""},
+		{dashboard.Access{Allowed: []string{"country"}, Locked: map[string]any{"country": "BR"}}, "country", "", ""},
+	} {
+		if got := board.FilterOn(first, dashboard.Widget{}, test.access, test.field, test.bucket); got != test.want {
+			t.Errorf("%+v: got %q", test, got)
 		}
 	}
 }

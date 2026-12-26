@@ -35,12 +35,23 @@ type Column struct {
 	Format *model.Format // nil when nothing is known about it
 }
 
-// InferFormats gives one to the numbers whose name and values prove what they are, for a
-// query that has no model to say it. Amounts are in this currency, empty for unknown.
+// InferFormats gives one to the numbers whose name and values prove what they are, and to the
+// texts that are all dates, for a query that has no model to say it. Amounts are in this
+// currency, empty for unknown.
 func (d *Data) InferFormats(currency string) {
 	for i := range d.Columns {
 		column := &d.Columns[i]
 		if column.Format != nil {
+			continue
+		}
+		if column.Type == result.String {
+			switch areDays, areMonths := result.Dates(d.Rows, i); {
+			case areDays:
+				column.Format = &model.Format{Kind: "date"}
+			case areMonths:
+				column.Format = &model.Format{Kind: "date", FormatOptions: model.FormatOptions{Date: "month"}}
+			}
+
 			continue
 		}
 		field := model.Field{SemanticType: result.Meaning(column.Name, column.Type, d.Rows, i)}
@@ -63,6 +74,9 @@ type Spec struct {
 	Totals *Totals
 	// Notices are the ones of who asks, before the ones of the chart.
 	Notices []Notice
+	// Points are the columns that say which point of the chart was clicked, by names that
+	// begin with @. A number also says which metric it is of.
+	Points []widget.Emit
 }
 
 // Totals are the metrics of an answer again, for all of its rows and for the ones with each
@@ -87,6 +101,12 @@ func Build(data Data, spec Spec) (Block, error) {
 	for _, emit := range spec.Emit {
 		if column := b.find(emit.From); column >= 0 {
 			b.emit = append(b.emit, emitted{column, emit.As})
+		}
+	}
+	if spec.Points != nil {
+		b.points = map[string]Keys{}
+		for _, point := range spec.Points {
+			b.emit = append(b.emit, emitted{b.find(point.From), point.As})
 		}
 	}
 
@@ -148,6 +168,8 @@ type builder struct {
 	header Header
 	emit   []emitted
 	totals *Totals
+	// points are what each series is of, by its column, or nil when nobody asks for points.
+	points map[string]Keys
 }
 
 type emitted struct {
@@ -209,7 +231,23 @@ func (b *builder) format(column int) *model.Format {
 	return c.Format
 }
 
-func isDate(c Column) bool { return c.Type == result.Date || c.Type == result.Datetime }
+// amount is the format of a number that is sent as text. Only what counts something gets one:
+// who shows it cannot tell 1379 seats from the year 1379.
+func (b *builder) amount(column int) *model.Format {
+	format := b.format(column)
+	if column < 0 || format != nil {
+		return format
+	}
+	if c := b.Columns[column]; c.Type == result.Number && !c.Group && !result.Names(c.Name) {
+		return &model.Format{Kind: "number"}
+	}
+
+	return nil
+}
+
+func isDate(c Column) bool {
+	return c.Type == result.Date || c.Type == result.Datetime || c.Format != nil && c.Format.Kind == "date"
+}
 
 // dated gives the dates that nobody formatted the look of their bucket.
 func dated(columns []Column) []Column {
@@ -280,14 +318,32 @@ func (b *builder) color(i int) string {
 func (b *builder) keys(row []any) Keys {
 	keys := make(Keys, 0, len(b.emit))
 	for _, emit := range b.emit {
-		switch value := row[emit.column].(type) {
-		case nil, result.Binary:
-		default:
-			keys = append(keys, Key{emit.as, value})
+		if key, ok := emit.key(row); ok {
+			keys = append(keys, key)
 		}
 	}
 
 	return keys
+}
+
+// key is not ok without a value, but for a point: the rows without one are a group too.
+func (e emitted) key(row []any) (Key, bool) {
+	value := row[e.column]
+	_, isBinary := value.(result.Binary)
+
+	return Key{e.as, value}, !isBinary && (value != nil || strings.HasPrefix(e.as, "@"))
+}
+
+// metricKey names the metric of a number, for who asks for points.
+const metricKey = "#"
+
+// of says which metric the keys of a number are about.
+func (b *builder) of(keys Keys, column string) Keys {
+	if b.points == nil || column == "" {
+		return keys
+	}
+
+	return append(keys, Key{metricKey, column})
 }
 
 // everyKeys is aligned with the rows.
@@ -339,8 +395,9 @@ func (b *builder) kpis(m *widget.Map) (Block, error) {
 	for i, chosen := range m.Items {
 		column := b.find(chosen.Col)
 		item := KPI{
+			K:     b.of(nil, chosen.Col),
 			Label: cmp.Or(chosen.Label, b.label(column), chosen.Col), Col: chosen.Col, Value: chosen.Value, Sub: chosen.Sub, Delta: chosen.Delta,
-			Dir: chosen.Dir, Tone: chosen.Tone, Info: chosen.Info, Format: b.format(column),
+			Dir: chosen.Dir, Tone: chosen.Tone, Info: chosen.Info, Format: b.amount(column),
 			Color: cmp.Or(chosen.Color, b.color(i)), Comparisons: b.comparisons(chosen.Comparisons, row, chosen.Invert || b.style.Invert),
 		}
 		if chosen.Col != "" {
@@ -369,7 +426,7 @@ func (b *builder) comparisons(chosen []widget.Comparison, row []any, invert bool
 	var list []Comparison
 	for _, c := range chosen {
 		column := b.find(c.Col)
-		comparison := Comparison{Label: cmp.Or(c.Label, b.label(column), c.Col), Value: text(at(row, column)), Format: b.format(column)}
+		comparison := Comparison{Label: cmp.Or(c.Label, b.label(column), c.Col), Value: text(at(row, column)), Format: b.amount(column)}
 		if n, ok := number(at(row, column)); ok && n != 0 && comparison.Format != nil && comparison.Format.Signed {
 			comparison.Dir, comparison.Tone = "up", widget.Positive
 			if n < 0 {
@@ -491,7 +548,7 @@ func (b *builder) items(m *widget.Map) (Block, error) {
 		if item.Color == "" {
 			item.Color = b.color(i)
 		}
-		if keys := b.keys(row); len(keys) > 0 {
+		if keys := b.of(b.keys(row), m.ValueCol); len(keys) > 0 {
 			item.K = keys
 		}
 		items = append(items, item)
@@ -579,7 +636,7 @@ func (b *builder) histogram(m *widget.Map) (Block, error) {
 	if ranges == nil || ranges.Kind != model.Range || ranges.Step <= 0 {
 		return nil, refuse("A histogram needs a number grouped by ranges.")
 	}
-	counted := map[int]float64{}
+	counted, keys := map[int]float64{}, map[int]Keys{}
 	first, last := math.MaxInt, math.MinInt
 	for _, row := range b.Rows {
 		start, isRange := number(row[label])
@@ -591,6 +648,9 @@ func (b *builder) histogram(m *widget.Map) (Block, error) {
 		}
 		at := int(math.Round(start / ranges.Step))
 		counted[at] = n
+		if b.points != nil {
+			keys[at] = b.of(b.keys(row), m.ValueCol)
+		}
 		first, last = min(first, at), max(last, at)
 	}
 	if len(counted) == 0 {
@@ -604,7 +664,7 @@ func (b *builder) histogram(m *widget.Map) (Block, error) {
 	b.header.LabelFormat = b.labelFormat(label)
 	block := &Bar{Header: b.header, Histogram: true, Title: b.style.Title, Unit: b.style.Unit, Format: b.format(value)}
 	for at := first; at <= last; at++ {
-		block.Data = append(block.Data, Item{Label: text(round(float64(at)*ranges.Step, 12)), Value: counted[at], Color: b.color(0)})
+		block.Data = append(block.Data, Item{Label: text(round(float64(at)*ranges.Step, 12)), Value: counted[at], Color: b.color(0), K: keys[at]})
 	}
 
 	return block, nil
@@ -660,6 +720,7 @@ type series struct {
 	missing []int
 	shares  []float64
 	format  *model.Format
+	keys    Keys
 }
 
 func (b *builder) series(chosen []widget.Series) ([]series, error) {
@@ -677,13 +738,21 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 		s.Name = cmp.Or(s.Name, b.Columns[column].Label, s.Col)
 		s.Color = cmp.Or(s.Color, b.color(i), freeColor(s.Name, taken))
 		taken = append(taken, s.Color)
-		all = append(all, series{Series: s, numbers: numbers, missing: missing, format: b.format(column)})
+		all = append(all, series{Series: s, numbers: numbers, missing: missing, format: b.format(column), keys: b.seriesKeys(s.Col)})
 	}
 	if len(all) == 0 {
 		return nil, nothing()
 	}
 
 	return all, nil
+}
+
+func (b *builder) seriesKeys(column string) Keys {
+	if keys, isGroup := b.points[column]; isGroup {
+		return keys
+	}
+
+	return b.of(nil, column)
 }
 
 // freeColor is the one of the name, or the next that nothing before it has.
@@ -711,7 +780,7 @@ func (n named) color(name string) string {
 }
 
 func (s *series) values() ValueSeries {
-	return ValueSeries{s.Name, s.Col, s.Color, s.numbers, s.missing, s.shares, s.format}
+	return ValueSeries{s.Name, s.Col, s.Color, s.numbers, s.missing, s.shares, s.format, s.keys}
 }
 
 func (b *builder) bars(m *widget.Map) (Block, error) {
@@ -768,7 +837,7 @@ func (b *builder) line(m *widget.Map) (Block, error) {
 		Shown: b.shown(), Guides: guides,
 	}
 	for _, s := range all {
-		points := PointSeries{Name: s.Name, Col: s.Col, Color: s.Color, Points: s.numbers, Missing: s.missing, Shares: s.shares, Format: s.format}
+		points := PointSeries{Name: s.Name, Col: s.Col, Color: s.Color, Points: s.numbers, Missing: s.missing, Shares: s.shares, Format: s.format, K: s.keys}
 		if b.header.Type == widget.Line {
 			points.Dashed, points.Area = new(s.Dashed), new(s.Area)
 		}
@@ -809,14 +878,14 @@ func (b *builder) combo(m *widget.Map) (Block, error) {
 	guides, labels := b.guides(all, false), b.name(label)
 	block := &Combo{
 		Shown: b.shown(), Guides: guides,
-		Header: b.header, Categories: labels, DualAxis: b.style.DualAxis, Title: b.style.Title, Unit: b.style.Unit,
+		Header: b.header, Categories: labels, DualAxis: b.style.DualAxis, Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys(),
 	}
 	for _, s := range all {
 		if s.Role == widget.BarRole {
 			block.Bars = append(block.Bars, s.values())
 		} else {
 			block.Lines = append(block.Lines, PointSeries{
-				Name: s.Name, Col: s.Col, Color: s.Color, Points: s.numbers, Missing: s.missing, Dashed: new(s.Dashed), Format: s.format,
+				Name: s.Name, Col: s.Col, Color: s.Color, Points: s.numbers, Missing: s.missing, Dashed: new(s.Dashed), Format: s.format, K: s.keys,
 			})
 		}
 	}
@@ -1012,7 +1081,7 @@ func (b *builder) list(m *widget.Map) (Block, error) {
 		return nil, nothing()
 	}
 	b.header.LabelFormat = b.labelFormat(title)
-	block := &List{Header: b.header, Title: b.style.Title}
+	block := &List{Header: b.header, Title: b.style.Title, Format: b.amount(right)}
 	for _, row := range b.Rows {
 		block.Items = append(block.Items, ListItem{text(row[title]), text(at(row, sub)), text(at(row, right))})
 	}

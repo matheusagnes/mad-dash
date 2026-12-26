@@ -48,7 +48,7 @@ type line struct {
 func (l line) written(reader *locale.Locale) paper.Line {
 	written := paper.Line{Kind: l.kind, Level: l.level, Break: l.starts, Cells: make([]string, len(l.cells))}
 	for i, cell := range l.cells {
-		written.Cells[i] = cell.Said(reader)
+		written.Cells[i] = cell.Read(reader)
 	}
 
 	return written

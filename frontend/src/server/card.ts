@@ -28,7 +28,8 @@ import { gaps } from '@/shared/blocks/gaps';
 import { MOST_COLOR } from '@/shared/blocks/look-props';
 import { labeled } from '@/shared/blocks/names';
 import { goalLines } from '@/shared/blocks/period-goal';
-import { buildPivotModel, type PivotModelCell } from '@/shared/blocks/pivot-model';
+import { buildPivotModel, measureFormats, type PivotModelCell } from '@/shared/blocks/pivot-model';
+import { rightTexts } from '@/shared/blocks/read-rows';
 import { type Scale, scaleOf } from '@/shared/blocks/scale';
 import { type Row, tableModel, totalOf, written } from '@/shared/blocks/table-model';
 import { blockTexts, noticeText } from '@/shared/blocks/texts';
@@ -316,7 +317,7 @@ function table(block: TableBlock, room: Room): Piece[] {
     ? groups.flatMap((group) => [
         [
           {
-            text: `${group.label} (${group.rows.length})`,
+            text: `${group.name} (${group.rows.length})`,
             bold: true,
             span: cols.length,
             fill: '#f1f3f7',
@@ -343,7 +344,7 @@ function table(block: TableBlock, room: Room): Piece[] {
 
 function pivot(block: PivotBlock, room: Room): Piece[] {
   const model = buildPivotModel(block);
-  const formats = new Map(block.measures.map((m) => [m.key, m.format]));
+  const formats = measureFormats(block);
   const isValue = ({ kind }: PivotModelCell) => kind.endsWith('value');
   const cell = (c: PivotModelCell): Cell => ({
     text:
@@ -560,14 +561,16 @@ function drawn(block: Block, room: Room, outlines?: OutlineFile | null): Piece[]
           ];
         }),
       );
-    case 'list':
+    case 'list': {
+      const right = rightTexts(block);
       return pairs(
-        block.items.map((it): Cell[] => [
+        block.items.map((it, i): Cell[] => [
           { text: it.sub ? `${it.title}\n${it.sub}` : it.title },
-          { text: it.right ?? '', right: true },
+          { text: right[i] ?? '', right: true },
           { text: it.badge?.label ?? '', right: true, color: toneColor(it.badge?.tone) },
         ]),
       );
+    }
     case 'timeline':
       return pairs(
         block.items.map((it): Cell[] => [

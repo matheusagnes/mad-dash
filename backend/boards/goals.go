@@ -54,9 +54,6 @@ func GoalValues(ctx context.Context, ids ...int64) (map[int64]target.Values, err
 // period reads the goals that the card shows. A gauge asks for the period of its goal, so it
 // has to be known before the question.
 func (d *drawer) period(ctx context.Context) error {
-	if err := d.borrow(ctx); err != nil {
-		return err
-	}
 	var asked []string
 	for _, line := range d.Spec.Display.Style.Goals {
 		if line.Set != "" {
@@ -171,8 +168,9 @@ func (d *drawer) borrow(ctx context.Context) error {
 }
 
 func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isThere bool, err error) {
-	if d.request.borrowed {
-		return 0, false, nil // two cards may name each other
+	// Two cards may name each other, and a click left only the rows of one point.
+	if d.request.borrowed || len(d.pinned) > 0 {
+		return 0, false, nil
 	}
 	other, request, err := d.beside(ctx, ulid)
 	if err == nil && other != nil {
@@ -311,7 +309,9 @@ func (d *drawer) showsGoal(set *goal, metrics []string) bool {
 	access := d.request.Access
 
 	return set != nil && d.everyRow && (access.Studio || access.Goals) && slices.Contains(metrics, set.Metric) &&
-		!slices.ContainsFunc(d.applied.Conditions, func(f model.Filter) bool { return f.Field != set.Field })
+		!slices.ContainsFunc(d.applied.Conditions, func(f model.Filter) bool { return f.Field != set.Field }) &&
+		// A click left only the rows of one point.
+		!slices.ContainsFunc(d.pinned, func(field string) bool { return field != set.Field })
 }
 
 func (d *drawer) withoutGoal(count int) {

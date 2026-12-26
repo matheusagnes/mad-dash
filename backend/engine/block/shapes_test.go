@@ -268,8 +268,8 @@ func TestGoalsOfANumber(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"type":"kpis","items":[{"label":"n","value":"5","look":{"tone":"neg"},"comparisons":[{"label":"","value":"10","goal":true,"reached":0.5}]},` +
-		`{"label":"m","value":"50","comparisons":[{"label":"Goal","value":"200","goal":true,"reached":0.25}]}]}`
+	const want = `{"type":"kpis","items":[{"label":"n","value":"5","format":{"kind":"number"},"look":{"tone":"neg"},"comparisons":[{"label":"","value":"10","format":{"kind":"number"},"goal":true,"reached":0.5}]},` +
+		`{"label":"m","value":"50","format":{"kind":"number"},"comparisons":[{"label":"Goal","value":"200","format":{"kind":"number"},"goal":true,"reached":0.25}]}]}`
 	if got := string(marshal(t, block)); got != want {
 		t.Errorf("\n got %s\nwant %s", got, want)
 	}

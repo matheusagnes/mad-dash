@@ -305,3 +305,84 @@ button.gantt-bar:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+
+/* What does not fit in a card scrolls inside of it: nothing is cut without a sign of it. */
+.cell-block > .block:not(.block-chart),
+.cell-block > .block-noticed > .block:not(.block-chart) {
+  overflow: hidden auto;
+}
+.cell-block > .block > .kpis,
+.cell-block > .block-noticed > .block > .kpis {
+  flex-shrink: 0;
+  grid-auto-rows: minmax(min-content, 1fr);
+}
+
+/* ---- stages: an indented ladder, with a text between the steps ----
+   In a card the steps shrink to fit, down to what is still read, and then the ladder scrolls.
+   Stages.tsx knows how tall they are at their least and what they have to spare: --stg-more
+   goes from 0px to 1px with how much of that the card has room for. So do their colors come
+   from there, with a text that is read over them. */
+.cell-block .stg-box {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  container-type: size;
+}
+.stg {
+  --stg-more: 1px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 2px 6px;
+}
+.cell-block .stg {
+  --stg-more: clamp(0px, calc((100cqh - var(--stg-least)) / var(--stg-spare)), 1px);
+}
+.stg-step {
+  box-sizing: border-box;
+}
+.stg-bar {
+  min-width: 0;
+  margin-bottom: 4px;
+  padding: calc(3px + 6 * var(--stg-more)) 12px;
+  border-radius: var(--r-md);
+}
+.stg-cap {
+  overflow: hidden;
+  font-size: calc(9px + 0.5 * var(--stg-more));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.stg-val {
+  font-size: calc(13px + 6 * var(--stg-more));
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.stg-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: calc(3 * var(--stg-more)) 0 calc(2px + 3 * var(--stg-more));
+  color: var(--muted);
+  font-size: calc(10px + 1 * var(--stg-more));
+  font-weight: 700;
+  line-height: 1.4;
+}
+.stg-note-txt {
+  font-weight: 600;
+}
+.stg-note.tone-pos {
+  color: var(--pos);
+}
+.stg-note.tone-warn {
+  color: var(--warn);
+}
+.stg-note.tone-neg {
+  color: var(--neg);
+}
