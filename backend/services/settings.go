@@ -89,8 +89,9 @@ type Settings struct {
 	MetricsQueues []string // MD_METRICS_QUEUES
 	Recovery      RecoverySettings
 
-	PreviewRows     int // MD_PREVIEW_ROWS
-	RenderRows      int // MD_RENDER_ROWS
+	PreviewRows     int    // MD_PREVIEW_ROWS
+	Runner          string // MD_RUNNER_SOCKET, where the Python of the transforms runs
+	RenderRows      int    // MD_RENDER_ROWS
 	Exports         ExportSettings
 	Paper           PaperSettings
 	Converter       string // MD_CONVERTER_URL: a Gotenberg, or nothing
@@ -445,6 +446,7 @@ func settings(env *config.Env) Settings {
 			Space:    int64(max(1, env.Int("MD_LAKE_MAX_GB", 20))) << 30,
 			Past:     days(env, "MD_LAKE_VERSIONS_DAYS", 30),
 		},
+		Runner:     env.String("MD_RUNNER_SOCKET"),
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Exports: ExportSettings{
 			Directory: kept(env, "files"),

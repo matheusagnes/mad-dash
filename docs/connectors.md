@@ -819,6 +819,11 @@ somebody who listens read the password's exchange and the data.
 - A certificate that MySQL made for itself has no name in it, so it can pass `verify-ca` but
   never `verify-full`.
 
+`POST /api/v1/datasources/test` takes the body of a new connection and tries it without keeping
+anything: no data source, no record of the query, no status. It has the guard of the network, the
+permission and the limit of tries of the ones that exist, and what the driver says comes back without
+the password.
+
 When the connection test fails for one of these, its `reason` says which:
 `certificate_untrusted` (another authority signed it, or it has expired), `certificate_host`
 (it is for another name), `tls_unsupported` (the database does not offer encryption) and

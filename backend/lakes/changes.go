@@ -27,11 +27,11 @@ func (o *Offer) as(chosen []lake.Column) {
 		}
 		// Another column that got the old name since has no place in the lake.
 		without := func(name string) bool { return name == had.Name }
-		o.Key, o.Marks = slices.DeleteFunc(o.Key, without), slices.DeleteFunc(o.Marks, without)
+		o.Key, o.KeyChoices, o.Marks = slices.DeleteFunc(o.Key, without), slices.DeleteFunc(o.KeyChoices, without), slices.DeleteFunc(o.Marks, without)
 		delete(o.Notes, had.Name)
 		o.Columns[at].Name, o.Columns[at].From = had.Name, had.From
 		o.Columns = slices.DeleteFunc(o.Columns, func(column lake.Column) bool { return column.Name == had.Name && column.From != had.From })
-		for _, names := range [][]string{o.Key, o.Marks} {
+		for _, names := range [][]string{o.Key, o.KeyChoices, o.Marks} {
 			if i := slices.Index(names, had.From); i >= 0 {
 				names[i] = had.Name
 			}

@@ -13,6 +13,7 @@
  *    and the model builder immediately.
  */
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { datasourceKeys } from '@/features/datasources/queries';
 import { metadataApi } from './api';
 import type { HiddenFilter, MetadataUpdate } from './types';
 
@@ -28,8 +29,7 @@ export const metadataKeys = {
       filters.hidden ?? 'all',
       filters.page ?? 1,
     ] as const,
-  columns: (ulid: string, table: string) =>
-    [...metadataKeys.all, 'columns', ulid, table] as const,
+  columns: (ulid: string, table: string) => [...metadataKeys.all, 'columns', ulid, table] as const,
   orphans: (ulid: string) => [...metadataKeys.all, 'orphans', ulid] as const,
 };
 
@@ -95,6 +95,8 @@ function useMetadataInvalidation() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: metadataKeys.all });
     void queryClient.invalidateQueries({ queryKey: ['browse'] });
+    // How a column is read is there too.
+    void queryClient.invalidateQueries({ queryKey: datasourceKeys.all });
   };
 }
 

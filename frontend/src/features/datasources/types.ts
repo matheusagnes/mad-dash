@@ -1,4 +1,5 @@
 import type { Rhythm } from '@/features/lake/types';
+import type { ReadAs } from '@/features/datasets/lib/readings';
 import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend datasources contract:
@@ -291,6 +292,8 @@ export interface SchemaColumn {
   isPrimary: boolean;
   isForeign: boolean;
   allowNull: boolean;
+  /** What the values are, when the type does not tell: a date in a text, with how it is written. */
+  readAs?: ReadAs;
   references: { table: string; column: string } | null;
 }
 

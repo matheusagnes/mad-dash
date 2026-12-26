@@ -139,6 +139,8 @@ export interface MetadataColumnRow {
   formatOptions: FormatOptions | null;
   /** Another type for the values, when the one of the column does not tell what they are. */
   readAs?: ReadAs | null;
+  /** What the values were found to be, which `readAs` changes. */
+  found?: ReadAs;
   fk: ForeignKeyTarget | null;
 }
 

@@ -42,6 +42,9 @@ export const datasourcesApi = {
   /** POST …/test — multi-step connectivity check (dns → tcp → connect → query). */
   test: (ulid: string) => api.post<ConnectionTestResult>(`${BASE}/${ulid}/test`),
 
+  /** The same for one that is not stored yet, and nothing of it is. */
+  try: (payload: DataSourcePayload) => api.post<ConnectionTestResult>(`${BASE}/test`, payload),
+
   /**
    * GET …/schema — cached introspection; `refresh` bypasses the cache
    * (?refresh=1). Uses http() directly because the UI needs the meta

@@ -192,16 +192,26 @@ func (d *Databases) answer(ctx context.Context, source *models.DataSource, query
 
 // run sends SQL with ? for its values, and writes it in the history whatever happens.
 func (d *Databases) run(ctx context.Context, source *models.DataSource, sql string, args []any, origin Origin) (*transport.Result, error) {
+	found, run, err := d.execute(ctx, source, sql, args)
+	if run.SQL != "" {
+		d.record(ctx, source, run, origin, err)
+	}
+
+	return found, err
+}
+
+// execute gives a run without SQL for a question that did not get to the database.
+func (d *Databases) execute(ctx context.Context, source *models.DataSource, sql string, args []any) (*transport.Result, models.QueryRun, error) {
 	to, err := d.connection(ctx, source)
 	if err != nil {
-		return nil, err
+		return nil, models.QueryRun{}, err
 	}
 	if to.As, err = rowaccess.Role(ctx, source); err != nil {
-		return nil, err
+		return nil, models.QueryRun{}, err
 	}
 	native, values, err := native(source.Engine, sql, args)
 	if err != nil {
-		return nil, err
+		return nil, models.QueryRun{}, err
 	}
 
 	started := time.Now()
@@ -210,9 +220,8 @@ func (d *Databases) run(ctx context.Context, source *models.DataSource, sql stri
 	if err != nil {
 		run.ExecMS = new(time.Since(started).Milliseconds()) // the ones that ran out of time are the slowest
 	}
-	d.record(ctx, source, run, origin, err)
 
-	return found, err
+	return found, run, err
 }
 
 // native writes the ? marks and their values as the engine wants them.

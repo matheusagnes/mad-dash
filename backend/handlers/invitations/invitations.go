@@ -9,7 +9,6 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
@@ -219,19 +218,45 @@ func find(r *web.Request) (models.OrganizationInvitation, error) {
 func deadline(r *web.Request) time.Time { return date.Now(r).AddDate(0, 0, models.InvitationDays) }
 
 func send(r *web.Request, i *models.OrganizationInvitation) error {
-	from, err := appearance.Mail(r, tenant.Organization(r), i.Customer)
+	organization, inviter := tenant.Organization(r), r.User[models.User]()
+	from, err := appearance.Mail(r, organization, i.Customer)
+	if err != nil {
+		return err
+	}
+	language, err := languageFor(r, i, inviter)
+	if err != nil {
+		return err
+	}
+	zone, err := organization.Clock()
 	if err != nil {
 		return err
 	}
 
-	return mail.To(mail.Addr(i.Email)).Queue(r, mails.OrganizationInvitation{
-		Organization: i.To(tenant.Organization(r)),
+	return mails.OrganizationInvitation{
+		Organization: i.To(organization),
 		AcceptURL:    services.From(r).Settings.StudioURL + "/invitations/" + i.Token,
 		Role:         i.Role,
-		Inviter:      r.User[models.User]().Name,
-		ExpiresAt:    i.ExpiresAt.UTC().Format("Mon, Jan 2, 2006 3:04 PM") + " UTC",
+		Inviter:      inviter.Name,
+		ExpiresAt:    tenant.Reader(r, language).Moment(i.ExpiresAt.In(zone)),
 		Brand:        from,
-	})
+	}.Send(r, i.Email, language)
+}
+
+// languageFor is the one that the reader chose, if they have an account already. Whoever has none
+// is written to in the one of the organization, or else of who invites.
+func languageFor(ctx context.Context, i *models.OrganizationInvitation, inviter *models.User) (string, error) {
+	reader, err := owner(ctx, i)
+	switch {
+	case err != nil:
+		return "", err
+	case reader != nil:
+		return reader.Locale, nil
+	}
+	if locale := tenant.Organization(ctx).Locale(); locale != nil {
+		return *locale, nil
+	}
+
+	return inviter.Locale, nil
 }
 
 func lower(email string) string { return strings.ToLower(strings.TrimSpace(email)) }

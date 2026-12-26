@@ -192,6 +192,29 @@ describe('MetadataPanel', () => {
     expect(within(preview()).queryByText('status')).not.toBeInTheDocument();
   });
 
+  it('turns off the date that was found in the values of a text', async () => {
+    const user = userEvent.setup();
+    let body: { columns: unknown[] } | undefined;
+    handlers({
+      columns: makeColumnsPayload({
+        columns: [makeColumn({ name: 'seen_on', found: { type: 'date', read: 'iso' } })],
+      }),
+      onUpdate: (payload) => (body = payload as { columns: unknown[] }),
+    });
+
+    renderWithProviders(<MetadataPanel />);
+    await user.click(await screen.findByRole('button', { name: /orders/i }));
+    await user.click(await screen.findByLabelText('Mais opções de seen_on'));
+    const reading = screen.getByLabelText('Ler seen_on como');
+    expect(reading).toHaveDisplayValue('data (encontrado nos valores)');
+    await user.selectOptions(reading, 'texto');
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body?.columns).toMatchObject([
+      { column: 'seen_on', readAs: { type: 'string', read: '' } },
+    ]);
+  });
+
   it('restores a column to its physical defaults', async () => {
     const user = userEvent.setup();
     let body: Record<string, unknown> | undefined;

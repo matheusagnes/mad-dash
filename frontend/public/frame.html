@@ -26,10 +26,8 @@
       frame.src = '/code.html';
       const ready = new Promise((done) => frame.addEventListener('load', done, { once: true }));
       window.addEventListener('message', ({ source, data, ports }) => {
-        if (source !== window.parent) return;
-        // Another scheme than the one of the code would paint a background behind it.
-        document.documentElement.style.colorScheme = data.theme;
-        if (ports[0]) ready.then(() => frame.contentWindow.postMessage(data, '*', [ports[0]]));
+        if (source !== window.parent || !ports[0]) return;
+        ready.then(() => frame.contentWindow.postMessage(data, '*', [ports[0]]));
       });
       document.body.append(frame);
     </script>

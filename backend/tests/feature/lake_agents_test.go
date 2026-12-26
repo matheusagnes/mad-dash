@@ -60,6 +60,7 @@ func lakeOfPeople(t *testing.T, client func(map[string]string) *laraveltest.Clie
 	for i, order := range planted {
 		fmt.Fprintf(&rows, "INSERT INTO people VALUES (%d, 'secret%d@people.example', '%s');", i+1, i+1, strings.ReplaceAll(order, "'", "''"))
 	}
+	rows.WriteString("INSERT INTO people VALUES (0, 'secret1@people.example', NULL);") // an inspection shows the values that are repeated
 	c := client(map[string]string{
 		"MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_LAKE_ROOT": t.TempDir(),
 		"MD_LAKE_SOCKET": pretend(t, "CREATE TABLE people (id INTEGER, email TEXT, note TEXT);"+rows.String()),
@@ -183,7 +184,7 @@ func TestAProgramThatObeysTheDataGetsNothingApproved(t *testing.T) {
 
 	// Ana herself reads them, in the studio.
 	body := client.WithToken(ana.Token).PostJSON("/api/v1/datasources/"+home.ULID+"/query", map[string]any{"sql": "SELECT email FROM people"}).AssertOK().Body
-	if strings.Count(body, "@people.example") != len(planted) {
+	if strings.Count(body, "@people.example") != len(planted)+1 {
 		t.Error(body)
 	}
 }
@@ -245,23 +246,66 @@ func TestAnAgentMakesTablesOnlyWithThePermission(t *testing.T) {
 	table := map[string]any{"name": "names", "label": "Names", "sql": "SELECT id, note FROM people", "mode": "whole"}
 	hers := connected(t, client, eva, everything()...)
 	hers.fails("auth.forbidden", "list_transforms", map[string]any{})
-	hers.fails("auth.forbidden", "create_transform", table)
+	hers.fails("auth.forbidden", "propose_transform", table)
 	hers.fails("auth.forbidden", "run_transform", map[string]any{"transformUlid": "01J00000000000000000000000"})
 	hers.fails("auth.forbidden", "inspect_transform", map[string]any{"transformUlid": "01J00000000000000000000000"})
 
 	owner := connected(t, client, ana, everything()...)
 	table["sql"] = "SELECT id, email FROM people" // which does not exist for a program
-	if said, code := owner.use("create_transform", table); !strings.HasPrefix(code, "query.") {
+	if said, code := owner.use("propose_transform", table); !strings.HasPrefix(code, "query.") {
 		t.Errorf("got %v", said)
 	}
 	if all := owner.must("list_transforms", map[string]any{})["untrusted_data"].([]any); len(all) != 0 {
 		t.Errorf("got %v", all)
 	}
-	connected(t, client, ana).fails("auth.forbidden", "create_transform", table)
+	connected(t, client, ana).fails("auth.forbidden", "propose_transform", table)
+
+	// What a program proposes waits for a person, and no tool approves it.
+	table["sql"] = "SELECT * FROM people"
+	said := owner.must("propose_transform", table)
+	plan := said["plan"].(map[string]any)
+	if plan["status"] != "waiting" || !strings.Contains(said["link"].(string), "/lake/transform-plans/"+plan["ulid"].(string)) {
+		t.Errorf("got %v", said)
+	}
+	if tools.Find("approve_transform_plan") != nil || tools.Find("create_transform") != nil {
+		t.Error("a program makes tables by itself")
+	}
+	at := "/api/v1/transform-plans/" + plan["ulid"].(string)
+	client.WithToken(owner.secret).PostJSON(at+"/approve", map[string]any{"seal": "x"}).AssertStatus(http.StatusUnauthorized)
+
+	// The program does not see the column with the e-mails. For Ana the same query has it, so she reads
+	// the plan again before anything is made.
+	seal := func() string {
+		t.Helper()
+		found, err := model.Query[models.TransformPlan]().WhereEq("ulid", plan["ulid"]).First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return found.Seal
+	}
+	hidden := client.WithToken(ana.Token).Get(at).AssertOK().Body
+	if strings.Contains(hidden, `"email"`) {
+		t.Errorf("the program knows of a column that it does not see: %s", hidden)
+	}
+	client.WithToken(ana.Token).PostJSON(at+"/approve", map[string]any{"seal": seal()}).AssertStatus(http.StatusConflict)
+	if again := client.WithToken(ana.Token).Get(at).AssertOK().Body; !strings.Contains(again, `"email"`) {
+		t.Errorf("Ana reads %s", again)
+	}
+	owner.must("cancel_transform_plan", map[string]any{"planUlid": plan["ulid"]})
+	if now := owner.must("get_transform_plan", map[string]any{"planUlid": plan["ulid"]})["plan"].(map[string]any); now["status"] != "refused" {
+		t.Errorf("got %v", now)
+	}
 }
 
 func TestAnInspectionHasNothingPersonalForAProgram(t *testing.T) {
-	client, ana, _, table := lakeOfPeople(t, func(variables map[string]string) *laraveltest.Client { return tests.New(t, variables) })
+	client, ana, _, table := lakeOfPeople(t, func(variables map[string]string) *laraveltest.Client {
+		// Values are only told when some of them repeat, or when there are few.
+		variables["MD_LAKE_SOCKET"] = pretend(t, `CREATE TABLE people (id INTEGER, email TEXT, note TEXT);
+			INSERT INTO people VALUES (1, 'secret1@people.example', 'tea'), (2, 'secret1@people.example', 'coffee'), (3, 'secret2@people.example', 'tea')`)
+
+		return tests.New(t, variables)
+	})
 	people, err := model.Query[models.LakeTable]().WhereEq("ulid", table).First(client.Context())
 	if err != nil {
 		t.Fatal(err)

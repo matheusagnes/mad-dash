@@ -145,7 +145,8 @@ filter values that a person chose before the rule: they are remembered for that 
   so there is no rule to apply. The locked parameters of a token are for that
   ([embedding](embedding.md)). A connection that was opened whole still works in both.
 - **Copies and rollups**: they have the rows of everybody, so limited people are answered by
-  the database. A protected connection has none.
+  the database. A protected connection has none. The copies in [the lake](lake.md#rules-for-rows-and-columns) are
+  something else: they follow the rules of the connection that they came from.
 - **Importing spreadsheets and changing connections**, which only administrators do while
   protection is on. The connection with the spreadsheets can only be opened by rules.
 - **Exporting models as code or in a solution**, which shows them whole.

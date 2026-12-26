@@ -117,19 +117,13 @@ func (c *ColumnMetadata) Label() string {
 	return c.Column
 }
 
-// ReadAs is a type and how a value of it is written in the column.
-type ReadAs struct {
-	Type engine.FieldType `json:"type"`
-	Read engine.Reading   `json:"read"`
-}
-
 // ReadAs is nil when the type of the column says what its values are.
-func (c *ColumnMetadata) ReadAs() *ReadAs {
+func (c *ColumnMetadata) ReadAs() *engine.ReadAs {
 	if c.Reading == nil || c.ReadType == nil {
 		return nil
 	}
 
-	return &ReadAs{engine.FieldType(*c.ReadType), engine.Reading(*c.Reading)}
+	return &engine.ReadAs{Type: engine.FieldType(*c.ReadType), Read: engine.Reading(*c.Reading)}
 }
 
 // Options is nil when nobody chose any.
@@ -153,7 +147,7 @@ type ColumnMetadataSummary struct {
 	Hidden        bool                  `json:"hidden"`
 	SemanticType  *string               `json:"semanticType"`
 	FormatOptions *engine.FormatOptions `json:"formatOptions"`
-	ReadAs        *ReadAs               `json:"readAs,omitzero"`
+	ReadAs        *engine.ReadAs        `json:"readAs,omitzero"`
 	FK            *ForeignKey           `json:"fk"`
 	OrphanedAt    *string               `json:"orphanedAt"`
 	NotAdditive   bool                  `json:"notAdditive,omitzero"`

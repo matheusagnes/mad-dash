@@ -76,6 +76,44 @@ describe('ConnectionForm', () => {
     });
   });
 
+  it('tries what was typed without creating it, and forgets the answer when it changes', async () => {
+    const user = userEvent.setup();
+    const sent: Array<[string, unknown]> = [];
+    server.use(
+      http.post('*/api/v1/datasources/test', async ({ request }) => {
+        sent.push([new URL(request.url).pathname, await request.json()]);
+        return HttpResponse.json({
+          data: {
+            ok: false,
+            version: null,
+            latencyMs: null,
+            steps: [
+              { step: 'dns', ok: true, ms: 1, message: 'IP 10.0.0.9' },
+              { step: 'tcp', ok: false, ms: 5, reason: 'connection_refused', message: 'Refused' },
+            ],
+          },
+        });
+      }),
+    );
+    renderWithProviders(<ConnectionForm />);
+    const test = screen.getByRole('button', { name: 'Testar conexão' });
+    await user.click(test);
+    expect(sent).toEqual([]); // it says first what is missing
+
+    await user.type(screen.getByLabelText('Nome'), 'Loja');
+    await user.type(screen.getByLabelText('Host'), '10.0.0.9');
+    await user.type(screen.getByLabelText('Banco de dados'), 'loja');
+    await user.type(screen.getByLabelText('Usuário'), 'leitor');
+    await user.type(screen.getByLabelText('Senha'), 'segredo');
+    await user.click(test);
+    expect(await screen.findByText(/Conexão recusada/)).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject(['/api/v1/datasources/test', { password: 'segredo' }]);
+
+    await user.type(screen.getByLabelText('Senha'), '2');
+    expect(screen.queryByText(/Conexão recusada/)).not.toBeInTheDocument();
+  });
+
   it('edit: asks for the password again when the connection goes to another server', async () => {
     const user = userEvent.setup();
     server.use(

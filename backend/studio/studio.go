@@ -25,6 +25,7 @@ import (
 const (
 	home     = "index.html"
 	embedded = "embed.html"
+	tried    = "embed-demo.html" // another site, to try the embed in
 	public   = "public.html"
 	framed   = "frame.html" // holds the next one
 	coded    = "code.html"  // where the code of a card runs

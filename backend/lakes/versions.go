@@ -35,14 +35,28 @@ func HasVersion(ctx context.Context, table *models.LakeTable, run *models.LakeRu
 		return false
 	}
 
-	return run.FinishedAt.After(date.Now(ctx).Add(-services.From(ctx).Settings.Lake.Past)) && (table.PastFrom == nil || !run.FinishedAt.Before(*table.PastFrom))
+	return run.FinishedAt.After(date.Now(ctx).Add(-services.From(ctx).Settings.Lake.Past)) && (table.PastRunID == nil || run.ID > *table.PastRunID)
 }
 
 // pastGone is after the lake forgot what every table of the organization had been.
 func pastGone(ctx context.Context) error {
-	_, err := tenant.Query[models.LakeTable](ctx).Update(ctx, db.Values{"past_from": date.Now(ctx)})
+	last, err := lastRun(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = tenant.Query[models.LakeTable](ctx).Update(ctx, db.Values{"past_run_id": last})
 
 	return err
+}
+
+// lastRun is the newest one of the organization, by its id. Two of them may end at the same moment.
+func lastRun(ctx context.Context) (int64, error) {
+	last, err := tenant.Query[models.LakeRun](ctx).Max[*int64](ctx, "id")
+	if err != nil || last == nil {
+		return 0, err
+	}
+
+	return *last, nil
 }
 
 // GoBack asks for the table as a run left it.
@@ -84,8 +98,11 @@ func (j *job) wentBack(receipt *lake.Receipt) error {
 	fields := slices.Clone(j.run.Fields.V)
 	for i := range fields {
 		// What is known of a column since then counts too.
-		if column := columnOf(j.table, fields[i].Name); column != nil && column.Treatment == lake.Keep && fields[i].Open == "" {
-			fields[i].Open = column.Personal
+		for _, column := range j.table.Columns.V {
+			same := column.Name == fields[i].Name || column.Source() == fields[i].From
+			if same && column.Treatment == lake.Keep && fields[i].As == lake.Keep && fields[i].Open == "" {
+				fields[i].Open = column.Personal
+			}
 		}
 	}
 	values := db.Values{

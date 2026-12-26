@@ -52,26 +52,38 @@ func Show(r *web.Request) *web.Response {
 	return show(r, may, source, api.OK)
 }
 
-func Store(r *web.Request) *web.Response {
-	data, err := read(r, "required")
-	if err != nil {
-		return web.Fail(err)
+// typed is the source of the fields, which may be stored and is not.
+func typed(r *web.Request) (source models.DataSource, data input.Data, err error) {
+	if data, err = read(r, "required"); err != nil {
+		return source, data, err
 	}
 	if err := rowaccess.MustManageSources(r); err != nil {
-		return web.Fail(err)
+		return source, data, err
 	}
-	may, err := permissions.Of(r)
+	source = models.DataSource{Mode: "direct", ReadOnly: true, Status: "unknown", CreatedBy: new(tenant.UserID(r))}
+	if err := sources.Fill(r, &source, data); err != nil {
+		return source, data, err
+	}
+	if err := mustVouch(r, nil, &source); err != nil {
+		return source, data, err
+	}
+
+	return source, data, services.From(r).Databases.Check(r, &source)
+}
+
+// Try tells whether what was typed enters a database, before anything is stored.
+func Try(r *web.Request) *web.Response {
+	source, _, err := typed(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	source := models.DataSource{Mode: "direct", ReadOnly: true, Status: "unknown", CreatedBy: new(tenant.UserID(r))}
-	if err := sources.Fill(r, &source, data); err != nil {
-		return web.Fail(err)
-	}
-	if err := mustVouch(r, nil, &source); err != nil {
-		return web.Fail(err)
-	}
-	if err := services.From(r).Databases.Check(r, &source); err != nil {
+
+	return api.OK(services.From(r).Databases.Try(r, &source))
+}
+
+func Store(r *web.Request) *web.Response {
+	source, data, err := typed(r)
+	if err != nil {
 		return web.Fail(err)
 	}
 	if source.CustomerID, err = customers.Chosen(r, data, nil, true); err != nil {
@@ -88,7 +100,8 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if may, err = permissions.Of(r); err != nil {
+	may, err := permissions.Of(r)
+	if err != nil {
 		return web.Fail(err)
 	}
 

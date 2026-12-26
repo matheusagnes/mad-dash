@@ -47,7 +47,7 @@ func Start(r *web.Request) *web.Response {
 	}
 	if data, err = data.Validate(r, input.F("whole", "sometimes|boolean"),
 		input.F("period", "sometimes|nullable|array"), input.F("period.column", "required_with:period|string|max:191"),
-		input.F("period.from", "required_with:period|date_format:Y-m-d"), input.F("period.to", "required_with:period|date_format:Y-m-d")); err != nil {
+		input.F("period.from", "required_with:period|string|max:10"), input.F("period.to", "required_with:period|string|max:10")); err != nil {
 		return web.Fail(err)
 	}
 	may, err := permissions.Of(r)
@@ -79,7 +79,7 @@ func ShowPeriod(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if data, err = data.Validate(r, input.F("column", "required|string|max:191"), input.F("from", "required|date_format:Y-m-d"), input.F("to", "required|date_format:Y-m-d")); err != nil {
+	if data, err = data.Validate(r, input.F("column", "required|string|max:191"), input.F("from", "required|string|max:10"), input.F("to", "required|string|max:10")); err != nil {
 		return web.Fail(err)
 	}
 	may, err := permissions.Of(r)

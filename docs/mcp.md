@@ -117,7 +117,7 @@ person can bring it back.
 | Orientation | `whoami`, `search`, `search_records`, `list_customers`, `compare_customers`, `get_glossary` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `check_ad_account`, `sync_connected_account` |
 | [The lake](lake.md#assistants-and-agents) | `list_lake_tables`, `get_lake_table`, `inspect_lake_source`, `query_lake`, `propose_lake_plan`, `get_lake_plan`, `cancel_lake_plan`, `run_lake_table`, `cancel_lake_run` |
-| [Generated tables](lake.md#tables-made-of-others), with the permission to make them | `list_transforms`, `get_transform`, `inspect_transform`, `create_transform`, `run_transform` |
+| [Generated tables](lake.md#tables-made-of-others), with the permission to make them | `list_transforms`, `get_transform`, `inspect_transform`, `propose_transform`, `get_transform_plan`, `cancel_transform_plan`, `run_transform` |
 | Semantic models | `list_metrics`, `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Posts of the social networks. They end in a draft: a person [confirms it](social-posts.md#who-publishes) in the studio | `list_post_profiles`, `list_post_choices`, `list_post_snippets`, `list_posts`, `get_post`, `create_post`, `update_post`, `comment_on_post`, `delete_post` |
 | Changes of ads. They end in a proposal: a person [confirms it](ad-changes.md#who-changes-them) in the studio | `list_ads`, `list_ad_creatives`, `propose_ad_change`, `propose_ad_boost`, `list_ad_changes` |
@@ -146,7 +146,13 @@ Three of these carry most of the weight:
   "send me a test link" in one call.
 
 A token made without choosing its tools has none of the ones that delete, nor `propose_lake_plan`,
-`cancel_lake_plan`, `run_lake_table`, `cancel_lake_run`, `create_transform` and `run_transform`: check them in Settings › MCP.
+`cancel_lake_plan`, `run_lake_table`, `cancel_lake_run`, `propose_transform`, `cancel_transform_plan` and `run_transform`: check them in Settings › MCP.
+
+No tool makes a [generated table](lake.md#tables-made-of-others) or changes one. `propose_transform` writes a plan, in SQL or
+in blocks, and gives a link: a person approves it in the studio, with their own session, and `get_transform_plan` says what
+they decided. Only a person changes a table that is made by [Python](python.md). The chat of the studio shows the same plan below the answer, with the buttons to approve and refuse, and asks nothing else.
+`run_transform` makes an approved table again. A system of yours that has to make tables without a person uses the REST API, with a key that an
+administrator gave the scope for.
 
 An agent does not create or edit a **connection**, nor a **channel** of notifications: they have
 secrets, which do not travel through an agent. A person makes them once in the studio. It creates a

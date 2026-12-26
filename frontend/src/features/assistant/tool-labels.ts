@@ -63,7 +63,9 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'list_transforms',
   'get_transform',
   'inspect_transform',
-  'create_transform',
+  'propose_transform',
+  'get_transform_plan',
+  'cancel_transform_plan',
   'run_transform',
   // Datasets (semantic models)
   'list_datasets',

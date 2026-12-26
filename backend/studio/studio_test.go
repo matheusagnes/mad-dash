@@ -30,7 +30,7 @@ func built(t *testing.T) (directory string, server *httptest.Server) {
 	io.WriteString(writer, script)
 	writer.Close()
 	for name, text := range map[string]string{
-		"index.html": "the studio", "embed.html": "the embed", "inside.html": "the pages", "frame.html": "the frame", "code.html": "the code", "public.html": "the link", "favicon.svg": "<svg/>",
+		"index.html": "the studio", "embed.html": "the embed", "embed-demo.html": "the demo", "inside.html": "the pages", "frame.html": "the frame", "code.html": "the code", "public.html": "the link", "favicon.svg": "<svg/>",
 		"assets/app-1.js": script, "assets/app-1.js.gz": smaller.String(), "../secret.txt": "a secret",
 	} {
 		path := filepath.Join(directory, name)
@@ -42,7 +42,7 @@ func built(t *testing.T) (directory string, server *httptest.Server) {
 		}
 	}
 	app, err := laravel.New(laravel.Options{
-		Env:      config.NewEnv(map[string]string{"APP_KEY": "base64:" + strings.Repeat("A", 43) + "=", "MD_ALLOWED_SITES": "cdn.example.com"}),
+		Env:      config.NewEnv(map[string]string{"APP_KEY": "base64:" + strings.Repeat("A", 43) + "=", "APP_URL": "http://localhost:8000", "MD_ALLOWED_SITES": "cdn.example.com"}),
 		Services: laravel.BuildServices(services.New),
 		Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {
 			route.Fallback(studio.Handler(directory))
@@ -119,9 +119,10 @@ func TestTheCodeOfACardStaysInItsFrame(t *testing.T) {
 	_, server := built(t)
 	host := strings.TrimPrefix(server.URL, "http://")
 	for path, want := range map[string]string{
-		"/":           "; frame-src " + host + "/frame.html localhost:8000/frame.html " + host + "/embed.html localhost:8000/embed.html https://cdn.example.com; ",
-		"/embed.html": "; frame-src " + host + "/frame.html localhost:8000/frame.html https://cdn.example.com; ",
-		"/p/a-token":  "; frame-src " + host + "/frame.html localhost:8000/frame.html https://cdn.example.com; ",
+		"/":                "; frame-src " + host + "/frame.html localhost:8000/frame.html " + host + "/embed.html localhost:8000/embed.html https://cdn.example.com; ",
+		"/embed-demo.html": "; frame-src " + host + "/frame.html localhost:8000/frame.html " + host + "/embed.html localhost:8000/embed.html https://cdn.example.com; ",
+		"/embed.html":      "; frame-src " + host + "/frame.html localhost:8000/frame.html https://cdn.example.com; ",
+		"/p/a-token":       "; frame-src " + host + "/frame.html localhost:8000/frame.html https://cdn.example.com; ",
 	} {
 		response, _ := get(t, server, path)
 		if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, want) {

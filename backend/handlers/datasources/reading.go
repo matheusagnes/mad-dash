@@ -8,6 +8,7 @@ import (
 	"app/api"
 	"app/audit"
 	"app/boards"
+	"app/catalog"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/engine/widget"
@@ -90,7 +91,12 @@ func Schema(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.WithMeta(schema.Schema, struct {
+	known, err := catalog.Of(r, source.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.WithMeta(known[source.ID].Said(schema.Schema), struct {
 		TablesCount    int     `json:"tablesCount"`
 		SyncedAt       *string `json:"syncedAt"`
 		IntrospectedAt *string `json:"introspectedAt"` // the same, by its first name

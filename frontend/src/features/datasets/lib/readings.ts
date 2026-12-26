@@ -7,7 +7,17 @@ import type { ColumnField, FieldType, Reading } from '../types';
 
 export interface ReadAs {
   type: FieldType;
-  read: Reading;
+  /** Nothing for a text that is only a text. */
+  read: Reading | '';
+}
+
+/** The type of a field over a column, and how its values are read when that type is another one. */
+export function typeAndReading(
+  native: FieldType,
+  readAs: ReadAs | null | undefined,
+): Pick<ColumnField, 'type' | 'read'> {
+  if (!readAs) return { type: native };
+  return { type: readAs.type, ...(readAs.read && { read: readAs.read }) };
 }
 
 const ofText: Reading[] = ['dmy', 'mdy', 'iso', 'ymd', 'epoch', 'epoch_ms'];

@@ -10,6 +10,7 @@ import (
 
 	"app/api"
 	"app/engine/lake"
+	"app/engine/transport"
 )
 
 // LakeSource is what the copies may take from a database.
@@ -21,9 +22,11 @@ type LakeSource struct {
 	DataSourceID   int64 `json:"-"`
 	RowsPerSecond  int64 `json:"-"` // or zero for no limit
 	// Hours is when it may be read, or nil for any.
-	Hours     *db.JSON[lake.Window] `json:"-"`
-	CreatedAt time.Time             `json:"-"`
-	UpdatedAt time.Time             `json:"-"`
+	Hours *db.JSON[lake.Window] `json:"-"`
+	// MaxBytes is what one copy may read where that is charged, or zero for the limit of a query.
+	MaxBytes  int64     `json:"-"`
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 }
 
 func (s *LakeSource) SetOrganization(id int64) { s.OrganizationID = id }
@@ -72,8 +75,8 @@ type LakeTable struct {
 	// Told are the changes that stopped the copies and that people got an email about.
 	Told      *db.JSON[[]string] `json:"-"`
 	LastRunID *int64             `json:"-"`
-	// PastFrom is when everything that the lake had been until then was deleted.
-	PastFrom *time.Time `json:"-"`
+	// PastRunID is the last run whose version was deleted, with all of the ones before.
+	PastRunID *int64 `json:"-"`
 	// Kept is for a table that somebody took back to a version from before. It stays like that until
 	// a person asks for a copy: the schedule would bring the rows of now again.
 	Kept *db.JSON[LakeVersion] `json:"-"`
@@ -179,6 +182,16 @@ type LakeProgress struct {
 	// rows, and Fetched how many it has asked for.
 	Missing int64 `json:"missing"`
 	Fetched int   `json:"fetched"`
+	// Reading is what the database said when this was planned.
+	Reading lake.Reading `json:"reading,omitzero"`
+	// Strict is for a key that somebody chose: the copy proves it.
+	Strict bool `json:"strict,omitzero"`
+	// Kept is the answer that is being read, of a database that keeps it, and Asked how many times
+	// one was asked for.
+	Kept  *transport.Kept `json:"kept,omitzero"`
+	Asked int             `json:"asked,omitzero"`
+	// Charged is about how many bytes the database charges for.
+	Charged int64 `json:"charged,omitzero"`
 }
 
 // LakeVersion is how a delivery left a table.
@@ -525,6 +538,7 @@ type LakeRunSummary struct {
 	Status     string        `json:"status"`
 	Scheduled  bool          `json:"scheduled"`
 	RowsRead   int64         `json:"rowsRead"`
+	Charged    int64         `json:"charged"` // bytes, about, where the database charges for them
 	Receipt    *lake.Receipt `json:"receipt"`
 	Error      *string       `json:"error"`
 	ReadyAt    *string       `json:"readyAt"`
@@ -540,7 +554,7 @@ type LakeRunSummary struct {
 
 func (r *LakeRun) Summary() LakeRunSummary {
 	made := LakeRunSummary{
-		ULID: r.ULID, Kind: r.Kind, Status: r.Status, Scheduled: r.RequestedBy == nil, RowsRead: r.RowsRead, Error: r.Error,
+		ULID: r.ULID, Kind: r.Kind, Status: r.Status, Scheduled: r.RequestedBy == nil, RowsRead: r.RowsRead, Charged: r.Progress.V.Charged, Error: r.Error,
 		ReadyAt: api.Time(&r.ReadyAt), StartedAt: api.Time(r.StartedAt), FinishedAt: api.Time(r.FinishedAt), CreatedAt: api.Time(&r.CreatedAt),
 	}
 	if r.Receipt != nil {

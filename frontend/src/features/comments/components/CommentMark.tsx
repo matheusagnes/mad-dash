@@ -7,13 +7,15 @@ interface Props {
   onOpen: () => void;
   /** In a line of the card, and not over its corner, where the card may have buttons. */
   inline?: boolean;
+  /** Between two parts of a document, whose text goes up to the corner. */
+  below?: boolean;
 }
 
 /**
  * The way to the comments of one card or text. At the corner it stays hidden until the pointer or
  * the focus is there, when nobody wrote yet.
  */
-export function CommentMark({ count, onOpen, inline }: Props) {
+export function CommentMark({ count, onOpen, inline, below }: Props) {
   const { t } = useTranslation('comments');
   const label = count > 0 ? t('countHere', { count }) : t('here');
   return (
@@ -27,7 +29,9 @@ export function CommentMark({ count, onOpen, inline }: Props) {
         "after:absolute after:-inset-2 after:content-['']",
         inline
           ? 'relative h-5 shrink-0'
-          : 'absolute bottom-1.5 right-1.5 z-10 h-7 min-w-7 shadow-sm transition-opacity focus-visible:opacity-100',
+          : 'absolute z-10 min-w-7 shadow-sm transition-opacity focus-visible:opacity-100',
+        // Over the edge of a card, and not over its last line.
+        !inline && (below ? 'right-0 top-full h-6' : '-bottom-3 right-1.5 h-7'),
         !inline &&
           count === 0 &&
           'opacity-0 group-hover/comment:opacity-100 [@media(hover:none)]:opacity-60',

@@ -124,8 +124,18 @@ func Forget(ctx context.Context, schedule *models.TransformSchedule) error {
 	})
 }
 
-// StartRound makes the tables of a schedule now.
-func StartRound(ctx context.Context, schedule *models.TransformSchedule, by *int64) error {
+// StartRound makes the tables of a schedule now, because somebody asked.
+func StartRound(ctx context.Context, schedule *models.TransformSchedule, by *int64, byService bool) error {
+	return startRound(ctx, schedule, by, func(made *models.Transform) error {
+		if made.Code == nil {
+			return nil
+		}
+
+		return mustBePerson(ctx, byService)
+	})
+}
+
+func startRound(ctx context.Context, schedule *models.TransformSchedule, by *int64, may func(*models.Transform) error) error {
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
@@ -140,7 +150,7 @@ func StartRound(ctx context.Context, schedule *models.TransformSchedule, by *int
 			}
 		}
 
-		return round(ctx, schedule, by)
+		return round(ctx, schedule, by, may)
 	})
 	if err != nil {
 		return err
@@ -151,7 +161,7 @@ func StartRound(ctx context.Context, schedule *models.TransformSchedule, by *int
 
 // round leaves in the queue the tables of a schedule, and the generated ones that they are made of,
 // each one after the ones that it reads. One that is in the queue already is not asked for twice.
-func round(ctx context.Context, schedule *models.TransformSchedule, by *int64) error {
+func round(ctx context.Context, schedule *models.TransformSchedule, by *int64, may func(*models.Transform) error) error {
 	all, err := tenant.Query[models.Transform](ctx).OrderBy("id").Get(ctx)
 	if err != nil {
 		return err
@@ -182,6 +192,9 @@ func round(ctx context.Context, schedule *models.TransformSchedule, by *int64) e
 	now := models.NewULID(ctx)
 	for _, name := range order {
 		made := byName[name]
+		if err := may(made); err != nil {
+			return err
+		}
 		open, err := tenant.Query[models.TransformRun](ctx).WhereEq("open_transform_id", made.ID).Exists(ctx)
 		if err != nil {
 			return err
@@ -240,7 +253,7 @@ func tickOne(ctx context.Context, schedule *models.TransformSchedule, now time.T
 		return err
 	}
 	schedule.NextAt = following
-	err = StartRound(ctx, schedule, nil)
+	err = startRound(ctx, schedule, nil, func(*models.Transform) error { return nil })
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.TransformRunning {
 		slog.InfoContext(ctx, "A round of generated tables did not begin, because the last one is not over.", "schedule", schedule.ULID)
 

@@ -201,3 +201,35 @@ func FuzzExpression(f *testing.F) {
 		}
 	})
 }
+
+func TestTheRowsOfABlockAreCounted(t *testing.T) {
+	f := &Flow{Result: "joined", Blocks: []Block{
+		{ID: "orders", Kind: Table, From: []string{}},
+		{ID: "customers", Kind: Table, From: []string{}},
+		{ID: "paid", Kind: Filter, From: []string{"orders"}, Conditions: []Condition{{Expression: "paid"}}},
+		{ID: "joined", Kind: Join, Join: "left", From: []string{"paid", "customers"}, On: []Match{{"customer_id", "id"}}},
+		{ID: "unfinished", Kind: Filter, From: []string{"joined"}},
+	}}
+	counting, err := Count(f, "joined")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `WITH "paid" AS (
+SELECT * FROM "orders" WHERE (paid)
+),
+"joined" AS (
+SELECT l.* FROM "paid" AS l LEFT JOIN "customers" AS r ON l."customer_id" = r."id"
+)
+SELECT (SELECT count(*) FROM "paid") AS n0, (SELECT count(*) FROM "customers") AS n1, (SELECT count(*) FROM "joined") AS n2, ` +
+		`(SELECT count(*) FROM (SELECT count(*) AS n FROM "customers" AS r WHERE EXISTS (SELECT 1 FROM "paid" AS l WHERE l."customer_id" = r."id") GROUP BY r."id" HAVING count(*) > 1) AS k) AS n3`
+	if counting.SQL != want || !reflect.DeepEqual(counting.In, []string{"paid", "customers"}) {
+		t.Errorf("got %v\n%s", counting.In, counting.SQL)
+	}
+	if counting, err = Count(f, "orders"); err != nil || counting.SQL != `SELECT (SELECT count(*) FROM "orders") AS n0` || len(counting.In) != 0 {
+		t.Errorf("got %+v, %v", counting, err)
+	}
+	// SQL that is alone is a part too, whatever it ends with.
+	if counting, err = Count(Read("select * from orders; -- all"), "query"); err != nil || !strings.HasPrefix(counting.SQL, "WITH \"query\" AS (\nselect * from orders\n)\nSELECT (SELECT count(*) FROM \"orders\") AS n0") {
+		t.Errorf("got %+v, %v", counting, err)
+	}
+}

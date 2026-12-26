@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"slices"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -33,7 +32,7 @@ func Must(ctx context.Context) (*lake.Client, error) {
 }
 
 // Source gives a data source that may be copied by the member. A copy has every row, so nobody
-// whose rows are restricted makes one, and a source with rules for its rows has none.
+// whose rows are restricted makes one.
 func Source(ctx context.Context, may *permissions.Permissions, ulid string) (*models.DataSource, error) {
 	source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", ulid).First(ctx)
 	if err != nil {
@@ -41,9 +40,6 @@ func Source(ctx context.Context, may *permissions.Permissions, ulid string) (*mo
 	}
 	if err := may.MustEdit(models.DataSourceSubject, source.ID); err != nil {
 		return nil, err
-	}
-	if source.RowSecurityEnabled {
-		return nil, rowaccess.Refused("row_scope_not_copied")
 	}
 	if err := rowaccess.MustReadAll(ctx, &source); err != nil {
 		return nil, err
@@ -133,7 +129,7 @@ func Of(ctx context.Context, source int64) (*models.LakeSource, error) {
 }
 
 // SaveSource changes how a database may be read. A run that is going on sees it in its next part.
-func SaveSource(ctx context.Context, source int64, perSecond int64, hours *lake.Window) (*models.LakeSource, error) {
+func SaveSource(ctx context.Context, source, perSecond, maxBytes int64, hours *lake.Window) (*models.LakeSource, error) {
 	var stored *db.JSON[lake.Window]
 	if hours != nil {
 		stored = new(db.NewJSON(*hours))
@@ -143,12 +139,12 @@ func SaveSource(ctx context.Context, source int64, perSecond int64, hours *lake.
 			return err
 		}
 		count, err := tenant.Query[models.LakeSource](ctx).WhereEq("data_source_id", source).
-			Update(ctx, db.Values{"rows_per_second": perSecond, "hours": stored})
+			Update(ctx, db.Values{"rows_per_second": perSecond, "max_bytes": maxBytes, "hours": stored})
 		if err != nil || count > 0 {
 			return err
 		}
 
-		return tenant.Create(ctx, &models.LakeSource{DataSourceID: source, RowsPerSecond: perSecond, Hours: stored})
+		return tenant.Create(ctx, &models.LakeSource{DataSourceID: source, RowsPerSecond: perSecond, MaxBytes: maxBytes, Hours: stored})
 	})
 	if err != nil {
 		return nil, err
@@ -190,14 +186,14 @@ func otherCodes(ctx context.Context, table *models.LakeTable) bool {
 	return hasCodes(table) && table.CodedWith != nil && *table.CodedWith != hider(ctx).Prints()[0]
 }
 
-// Forget is for a source that is not the same database any more, or whose rows nobody may
-// copy: the next copy of its tables is a whole one.
+// Forget is for a source that is not the same database any more: the next copy of its tables is a
+// whole one.
 func Forget(ctx context.Context, source *models.DataSource) error {
-	values := db.Values{"mark": nil, "past_from": date.Now(ctx)}
-	if source.RowSecurityEnabled {
-		// The next tidying deletes the tables that were never published.
-		values["published_at"], values["rows"], values["bytes"], values["fields"] = nil, nil, nil, nil
+	last, err := lastRun(ctx)
+	if err != nil {
+		return err
 	}
+	values := db.Values{"mark": nil, "past_run_id": last}
 	count, err := tenant.Query[models.LakeTable](ctx).WhereEq("data_source_id", source.ID).Update(ctx, values)
 	if err == nil && count > 0 {
 		tell(ctx)

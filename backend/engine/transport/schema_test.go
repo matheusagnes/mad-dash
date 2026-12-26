@@ -40,7 +40,7 @@ func TestTheSchemaOfClickHouse(t *testing.T) {
 	key := id
 	key.IsPrimary = true
 	for _, want := range []Table{
-		{Name: "a b" + suffix, Type: "table", RowCount: &two, Indexes: []Index{}, Columns: []Field{
+		{Name: "a b" + suffix, Type: "table", RowCount: &two, Indexes: []Index{{Name: "ORDER BY", Columns: []string{"id"}}}, Columns: []Field{
 			key, {Name: "city", Type: "LowCardinality(Nullable(String))", AllowNull: true},
 		}},
 		{Name: "v" + suffix, Type: "view", Indexes: []Index{}, Columns: []Field{id}},
@@ -164,7 +164,7 @@ func TestTheSchemaOfASource(t *testing.T) {
 
 		types := map[string][3]string{
 			Postgres: {"INTEGER", "CHARACTER VARYING", "NUMERIC(10,2)"}, MySQL: {"INT", "VARCHAR(20)", "DECIMAL(10,2)"},
-			SQLite: {"INTEGER", "VARCHAR(20)", "NUMERIC(10,2)"}, SQLServer: {"INT", "VARCHAR", "NUMERIC"},
+			SQLite: {"INTEGER", "VARCHAR(20)", "NUMERIC(10,2)"}, SQLServer: {"INT", "VARCHAR", "NUMERIC(10,2)"},
 			Oracle: {"NUMBER", "VARCHAR2", "NUMBER"}, Firebird: {"INTEGER", "VARCHAR", "NUMERIC"},
 			Sybase: {"INT", "VARCHAR", "NUMERIC"},
 		}[source.Engine]

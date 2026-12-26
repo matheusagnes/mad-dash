@@ -11,6 +11,7 @@
  * Both paths produce the builder's CatalogItem, so the well/accept rules and
  * the viz registry work over either without a second code path.
  */
+import { typeAndReading } from '@/features/datasets/lib/readings';
 import type { SchemaTable } from '@/features/datasources/types';
 import type { FieldType } from '@/features/datasets/types';
 import type { FormulaName } from '@/features/formulas/api';
@@ -72,7 +73,7 @@ export function catalogFromTable(table: SchemaTable): CatalogItem[] {
   const fields = table.columns
     .filter((column) => IDENTIFIER.test(column.name))
     .map((column) => {
-      const type = adhocFieldType(column.type);
+      const { type } = typeAndReading(adhocFieldType(column.type), column.readAs);
       return {
         kind: 'field' as const,
         name: column.name,

@@ -62,9 +62,13 @@ function Whole({ change }: { change: WholeChange }) {
   // What is confirmed is what the network says now, and not when somebody proposed it.
   useEffect(() => {
     if (started.current) return;
-    started.current = true;
-    const age = Date.now() - new Date(change.readAt ?? 0).getTime();
-    if (isOpen(change) && age > FRESH) mutate(undefined);
+    // Not at once: in development React mounts twice, and the first one never hears the answer.
+    const timer = setTimeout(() => {
+      started.current = true;
+      const age = Date.now() - new Date(change.readAt ?? 0).getTime();
+      if (isOpen(change) && age > FRESH) mutate(undefined);
+    });
+    return () => clearTimeout(timer);
   }, [change, mutate]);
 
   return (

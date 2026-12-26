@@ -26,6 +26,7 @@ import { GroupsPanel } from '@/features/access/components/GroupsPanel';
 import { ContentAsCodePanel } from '@/features/content-code/ContentAsCodePanel';
 import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
 import { useDescribedSources } from '@/features/metadata/access';
+import { PythonPanel } from '@/features/transforms/components/PythonPanel';
 import { MembersPanel } from '@/features/organization/components/MembersPanel';
 import { InvitationsPanel } from '@/features/organization/components/InvitationsPanel';
 import { CachePolicyPanel } from '@/features/settings/components/CachePolicyPanel';
@@ -116,6 +117,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
             <SecurityCenterPanel />
             <SignInRulesPanel />
             <OwnCodePanel />
+            <PythonPanel />
             <SignInsPanel team />
           </>
         ),

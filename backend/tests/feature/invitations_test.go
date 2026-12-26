@@ -31,7 +31,7 @@ func TestAnInvitationArrivesByEmailAndLetsItsReaderIn(t *testing.T) {
 
 		return email.HasTo("bia@example.com") && email.Subject == "You were invited to "+admin.Organization.Name+" on mad-dash" &&
 			strings.Contains(email.HTML, `href="`+link+`"`) && strings.Contains(email.Text, link) &&
-			strings.Contains(email.HTML, "Ana &lt;b&gt;") && strings.Contains(email.HTML, "<strong>editor</strong>")
+			strings.Contains(email.HTML, "Ana &lt;b&gt;") && strings.Contains(email.HTML, "Your role: editor.")
 	})
 	token, ok := strings.CutPrefix(link, "https://bi.example.com/invitations/")
 	if !ok || len(token) != 64 {
@@ -50,6 +50,31 @@ func TestAnInvitationArrivesByEmailAndLetsItsReaderIn(t *testing.T) {
 		t.Errorf("the reader is not where they were invited to: %s", me)
 	}
 	refused(t, client.PostJSON(accept, map[string]any{"name": "Eve", "password": "secret-password"}), http.StatusNotFound, "invitation.invalid")
+}
+
+func TestAnInvitationIsInTheLanguageOfItsReader(t *testing.T) {
+	client := tests.New(t, nil)
+	emails := mailtest.New(client)
+	ana := tests.Join(t, client, "ana@example.com", models.Admin, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Viewer, nil)
+	speaks := func(who tests.Person, language string) {
+		t.Helper()
+		client.WithToken(who.Token).PutJSON("/api/v1/me/language", map[string]any{"locale": language}).AssertSuccessful()
+	}
+	speaks(ana, "es")
+	speaks(bia, "fr")
+	invited := func(email, subject, text string) {
+		t.Helper()
+		client.WithToken(ana.Token).PostJSON(current+"/invitations", map[string]any{"email": email, "role": "viewer"}).AssertStatus(http.StatusCreated)
+		emails.AssertQueued(func(_ mails.OrganizationInvitation, sent mail.QueuedEmail) bool {
+			return sent.HasTo(email) && strings.HasPrefix(sent.Subject, subject) && strings.Contains(sent.Text, text)
+		})
+	}
+
+	invited("carla@example.com", "Invitación a ", "Tu rol: lector.") // the organization chose none, so the one of Ana
+	client.WithToken(ana.Token).PatchJSON(current, map[string]any{"locale": "pt-BR"}).AssertOK()
+	invited("davi@example.com", "Convite para participar de ", "Seu papel: leitor.")
+	invited("bia@example.com", "Invitation à rejoindre ", "lecteur.")
 }
 
 func TestInvitationsStayInTheirOrganization(t *testing.T) {

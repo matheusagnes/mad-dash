@@ -58,6 +58,10 @@ export interface Offer {
   columns: LakeColumn[];
   left: string[];
   key: string[];
+  /** Where the database enforces no key: the columns that one can be made of. */
+  keyChoices: string[];
+  /** In bytes, where the database charges for what is read: a whole copy, and the most of one. */
+  charge: { bytes: number; most: number } | null;
   marks: string[];
   notes: Record<string, Note[]>;
 }
@@ -81,6 +85,8 @@ export interface Rhythm {
 
 export interface Pace {
   rowsPerSecond: number;
+  /** Of one copy, where the database charges for them. 0 is the limit of the connection. */
+  maxBytes: number;
   hours: { from: number; to: number; timezone: string } | null;
 }
 
@@ -109,6 +115,8 @@ export interface LakeRun {
   status: RunStatus;
   scheduled: boolean;
   rowsRead: number;
+  /** Bytes, about, where the database charges for them. */
+  charged: number;
   receipt: {
     rows: number;
     arrived: number;
@@ -213,6 +221,8 @@ export interface Wish {
   columns: { name: string; treatment: Treatment; personal: Personal | null }[];
   mode: Mode;
   changedColumn: string | null;
+  /** null is the one that the table has. */
+  key: string[] | null;
   checks: Check[];
   schedule: Rhythm | null;
 }

@@ -7,6 +7,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"app/engine/meaning"
+	"app/engine/model"
 )
 
 type Schema struct {
@@ -21,6 +24,8 @@ type Table struct {
 	RowCount *int64  `json:"rowCount"`
 	Columns  []Field `json:"columns"`
 	Indexes  []Index `json:"indexes"`
+	// Merges is for a table of ClickHouse that has the old versions of a row for a while.
+	Merges bool `json:"merges,omitzero"`
 }
 
 type Field struct {
@@ -30,6 +35,8 @@ type Field struct {
 	IsForeign  bool       `json:"isForeign"`
 	AllowNull  bool       `json:"allowNull"`
 	References *Reference `json:"references"`
+	// ReadAs is what the values of a text are, in SQLite.
+	ReadAs *model.ReadAs `json:"readAs,omitzero"`
 }
 
 type Reference struct {
@@ -46,7 +53,7 @@ type Index struct {
 // catalog holds the questions about everything a source has, one for each kind of thing:
 // asking table by table takes minutes in a database with thousands of them.
 type catalog struct {
-	tables  string // name, whether it is a view, rows by estimate or null
+	tables  string // name, whether it is a view, rows by estimate or null, and whether it Merges
 	columns string // table, name, type, whether it takes null
 	primary string // table, column
 	foreign string // table, column, other table, other column
@@ -171,7 +178,13 @@ var catalogs = map[string]catalog{
 		tables: `SELECT o.name, CASE o.type WHEN 'V' THEN 1 ELSE 0 END,
 				(SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1))
 			FROM sys.objects o WHERE o.schema_id = SCHEMA_ID() AND o.type IN ('U', 'V') AND o.is_ms_shipped = 0 ORDER BY o.name`,
-		columns: `SELECT table_name, column_name, data_type, CASE is_nullable WHEN 'YES' THEN 1 ELSE 0 END
+		// A text with other letters than the ones of the database says so: they get lost in a parameter.
+		columns: `SELECT table_name, column_name, data_type + CASE
+				WHEN data_type IN ('decimal', 'numeric') THEN CONCAT('(', numeric_precision, ',', numeric_scale, ')')
+				WHEN data_type IN ('datetime2', 'datetimeoffset', 'time') THEN CONCAT('(', datetime_precision, ')')
+				WHEN data_type IN ('char', 'varchar') AND COLLATIONPROPERTY(collation_name, 'CodePage')
+					<> COLLATIONPROPERTY(CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS nvarchar(128)), 'CodePage') THEN ' collate ' + collation_name
+				ELSE '' END, CASE is_nullable WHEN 'YES' THEN 1 ELSE 0 END
 			FROM information_schema.columns WHERE table_schema = SCHEMA_NAME() ORDER BY table_name, ordinal_position`,
 		primary: `SELECT t.name, c.name
 			FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id
@@ -245,15 +258,16 @@ var catalogs = map[string]catalog{
 		quote: [2]string{`"`, `"`},
 	},
 	// The rows of a table are in more than one projection, and the ones with all of them have the most.
+	// It only takes current_schema() where something is selected.
 	Vertica: {
-		tables: `SELECT table_name, false, NULL FROM tables WHERE table_schema = current_schema() AND NOT is_system_table
-			UNION ALL SELECT table_name, true, NULL FROM views WHERE table_schema = current_schema() ORDER BY 1`,
-		columns: `SELECT table_name, column_name, data_type, is_nullable, ordinal_position FROM columns WHERE table_schema = current_schema()
-			UNION ALL SELECT table_name, column_name, data_type, true, ordinal_position FROM view_columns WHERE table_schema = current_schema()
+		tables: `SELECT table_name, false, NULL FROM tables WHERE table_schema = (SELECT current_schema()) AND NOT is_system_table
+			UNION ALL SELECT table_name, true, NULL FROM views WHERE table_schema = (SELECT current_schema()) ORDER BY 1`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable, ordinal_position FROM columns WHERE table_schema = (SELECT current_schema())
+			UNION ALL SELECT table_name, column_name, data_type, true, ordinal_position FROM view_columns WHERE table_schema = (SELECT current_schema())
 			ORDER BY 1, 5`,
-		primary: `SELECT table_name, column_name FROM primary_keys WHERE table_schema = current_schema()`,
+		primary: `SELECT table_name, column_name FROM primary_keys WHERE table_schema = (SELECT current_schema())`,
 		foreign: `SELECT table_name, column_name, reference_table_name, reference_column_name FROM foreign_keys
-			WHERE table_schema = current_schema() ORDER BY constraint_name, ordinal_position`,
+			WHERE table_schema = (SELECT current_schema()) ORDER BY constraint_name, ordinal_position`,
 		quote: [2]string{`"`, `"`},
 	},
 	// Its catalog is the one that SQL Server had: a name without an owner is of the user, or else of dbo.
@@ -288,12 +302,16 @@ var catalogs = map[string]catalog{
 		counted: true,
 	},
 	ClickHouse: {
-		tables: `SELECT name, engine LIKE '%View%', total_rows
+		tables: `SELECT name, engine LIKE '%View%', total_rows, match(engine, 'Replacing|Collapsing|Summing|Aggregating|Coalescing')
 			FROM system.tables WHERE database = currentDatabase() ORDER BY name`,
 		columns: `SELECT table, name, type, type LIKE '%Nullable(%'
 			FROM system.columns WHERE database = currentDatabase() ORDER BY table, position`,
 		primary: `SELECT table, name
 			FROM system.columns WHERE database = currentDatabase() AND is_in_primary_key`,
+		// What the rows are sorted by, up to the first thing that is not a column.
+		indexes: `SELECT name, 'ORDER BY', 0, arrayJoin(if(ends = 0, parts, arraySlice(parts, 1, ends - 1)))
+			FROM (SELECT name, splitByString(', ', sorting_key) AS parts, arrayFirstIndex(part -> NOT match(part, '^[A-Za-z_][A-Za-z0-9_]*$'), parts) AS ends
+				FROM system.tables WHERE database = currentDatabase()) ORDER BY name`,
 		counted: true,
 	},
 	BigQuery: {
@@ -329,7 +347,7 @@ var catalogs = map[string]catalog{
 	Snowflake: {
 		tables: `SELECT table_name, table_type LIKE '%VIEW%', row_count
 			FROM {database}.INFORMATION_SCHEMA.TABLES WHERE table_schema = {name} ORDER BY table_name`,
-		columns: `SELECT table_name, column_name, data_type, is_nullable = 'YES'
+		columns: `SELECT table_name, column_name, CASE data_type WHEN 'NUMBER' THEN 'NUMBER(' || numeric_precision || ',' || numeric_scale || ')' ELSE data_type END, is_nullable = 'YES'
 			FROM {database}.INFORMATION_SCHEMA.COLUMNS WHERE table_schema = {name} ORDER BY table_name, ordinal_position`,
 		counted: true,
 	},
@@ -432,6 +450,7 @@ func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema
 		if rows, ok := row[2].(int64); ok {
 			estimates[i] = &rows
 		}
+		table.Merges = len(row) > 3 && yes(row[3])
 		named[table.Name] = table
 	}
 	for _, row := range columns.Rows {
@@ -449,8 +468,43 @@ func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema
 	if counts {
 		p.count(ctx, source, questions, schema.Tables, estimates)
 	}
+	if source.Engine == SQLite {
+		p.findDates(ctx, source, questions, schema.Tables)
+	}
 
 	return schema, ctx.Err()
+}
+
+// findDates looks at the first rows of the tables, because SQLite has no type for dates and keeps them
+// as texts. A view is left out: it may read all of its tables before its first row.
+func (p *Pools) findDates(ctx context.Context, source Source, questions catalog, tables []Table) {
+	const rows = "1000"
+
+	for _, table := range tables {
+		var texts []*Field
+		var pieces []string
+		for i := range table.Columns {
+			if column := &table.Columns[i]; table.Type != "view" && meaning.Type(column.Type) == model.String {
+				texts = append(texts, column)
+				// Longer than any date, and not the whole of a document.
+				pieces = append(pieces, "substr("+questions.identifier(column.Name)+", 1, 40)")
+			}
+		}
+		if texts == nil {
+			continue
+		}
+		result, err := p.Run(ctx, source, "SELECT "+strings.Join(pieces, ", ")+" FROM "+questions.identifier(table.Name)+" LIMIT "+rows)
+		if err != nil { // they stay texts
+			continue
+		}
+		values := make([]any, len(result.Rows))
+		for i, column := range texts {
+			for j, row := range result.Rows {
+				values[j] = row[i]
+			}
+			column.ReadAs = meaning.Written(values)
+		}
+	}
 }
 
 // names are the tables and their columns, in the order of the questions of a catalog.

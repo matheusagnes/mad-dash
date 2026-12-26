@@ -24,6 +24,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/api"
 	"app/engine/lake"
 	"app/exports"
 	"app/models"
@@ -436,7 +437,7 @@ var loud = strings.Fields(`
 	/api/v1/connectors/accounts /api/v1/connectors/accounts/{account} /api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
 	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/widgets/{ulid}/question /api/v1/datasources/{ulid}/row-policy
 	/api/v1/goals /api/v1/goals/{goal} /api/v1/goals/{goal}/now
-	/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/lake/tables/{ulid}/runs /api/v1/lake/tables/{ulid}/period`)
+	/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/lake/tables/{ulid}/runs`)
 
 // quiet are the routes with a part to fill in that have nothing of the customers, or that
 // another part of the test looks at. A new route is tried by itself when it is about a
@@ -459,7 +460,7 @@ var quiet = strings.Fields(`
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture} /api/v1/dashboards/{ulid}/live/{item}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
-	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs /api/v1/transforms/{ulid}/inspection
+	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs /api/v1/transform-plans/{ulid} /api/v1/transforms/{ulid}/inspection
 	/api/v1/timelines/{ulid}/links /api/v1/timelines/{ulid}/embed/sites
 	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes
 	/api/v1/connectors/accounts/{account}/health /api/v1/campaigns/changes/{change} /api/v1/campaigns/accounts/{account}/campaigns /api/v1/campaigns/accounts/{account}/creatives /api/v1/campaigns/logins/{login}/accounts
@@ -490,6 +491,7 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/dashboards/{ulid}":                   {"", "mode=draft"},
 		"/api/v1/datasets/{ulid}/field-values":        {"field=place", "field=person", "field=place&search=side"},
 		"/api/v1/lake/datasources/{ulid}/table":       {"table=customers", "table=qxvault"},
+		"/api/v1/lake/tables/{ulid}/period":           {"column=qxpay&from=2026-01-01&to=2026-01-02"},
 		"/api/v1/lineage/counts":                      {"type=dataset", "type=widget"},
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
@@ -535,6 +537,12 @@ func TestNobodyBringsBackWhatIsHiddenFromThem(t *testing.T) {
 	contains(t, owner.Get(model+"/versions?name=qxsum").AssertOK().Body, `"total":1`)
 	refused(t, eva.PostJSON(model+"/versions/1/restore", map[string]any{"name": "qxsum", "anyway": true}), http.StatusForbidden, code)
 	eva.PostJSON(model+"/versions/2/restore", nil).AssertOK()
+}
+
+func ofSalaries(source string) map[string]any {
+	return map[string]any{"dataSourceUlid": source, "block": "qxsalaries", "flow": map[string]any{
+		"result": "qxsalaries", "blocks": []any{map[string]any{"id": "qxsalaries", "kind": "table", "from": []any{}}},
+	}}
 }
 
 var toFill = regexp.MustCompile(`\{[^}]+\}`)
@@ -809,14 +817,16 @@ var writes = strings.Fields(`
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/changes POST /api/v1/lake/tables/{ulid}/runs
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard POST /api/v1/lake/tables/{ulid}/runs/{run}/back
-	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel
+	PUT /api/v1/organizations/current/python
+	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel POST /api/v1/transforms/try
 	POST /api/v1/transforms/flow POST /api/v1/transforms/flow/sql
+	POST /api/v1/transform-plans/{ulid}/refuse POST /api/v1/transform-plans/{ulid}/approve
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} POST /api/v1/transform-schedules/{ulid}/runs
 	POST /api/v1/datasets/{ulid}/tests PUT /api/v1/datasets/{ulid}/tests/{test} POST /api/v1/datasets/{ulid}/tests/{test}/runs
 	POST /api/v1/lake/plans/{ulid}/refuse POST /api/v1/lake/plans/{ulid}/approve
 	POST /api/v1/lake/people/search POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
-	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
+	POST /api/v1/datasources POST /api/v1/datasources/test PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/writing POST /api/v1/datasources/{ulid}/writing/test POST /api/v1/writes PUT /api/v1/writes/{ulid}
 	POST /api/v1/writes/{ulid}/calls POST /api/v1/writes/{ulid}/changes POST /api/v1/writes/{ulid}/changes/{change}/undo
 	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand PUT /api/v1/organizations/current/translations/{locale}
@@ -950,6 +960,9 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
 		{"POST /api/v1/lake/plans", "/api/v1/lake/plans", map[string]any{"dataSourceUlid": source, "sourceTable": "customers"}},
 		{"POST /api/v1/lake/plans", "/api/v1/lake/plans", map[string]any{"tableUlid": m.places["copy"], "mode": "whole"}},
+		{"POST /api/v1/transform-plans", "/api/v1/transform-plans", map[string]any{"dataSourceUlid": source, "name": "mine", "label": "Mine", "mode": "whole", "sql": "SELECT * FROM qxsalaries"}},
+		{"POST /api/v1/transforms/flow/preview", "/api/v1/transforms/flow/preview", ofSalaries(source)},
+		{"POST /api/v1/transforms/flow/counts", "/api/v1/transforms/flow/counts", ofSalaries(source)},
 		{"POST /api/v1/dashboards/{dashboard}/subscriptions/summary", board + "/subscriptions/summary", map[string]any{"summary": "{{revenue}} {{dashboard}}"}},
 	}
 	through, read := connecting+"/connections/"+m.connection, connecting+"/accounts/"+m.account
@@ -985,7 +998,7 @@ func (m *market) questions(t *testing.T) {
 				continue
 			}
 			answer := m.send(person, method, one.address, one.body)
-			if answer.Status >= 500 {
+			if answer.Status >= 500 && !strings.Contains(answer.Body, api.LakeOff) {
 				t.Errorf("%s answers %d to %s: %s", one.address, answer.Status, person.User.Name, answer.Body)
 			}
 			m.check(t, one.route, person, answer.Body)

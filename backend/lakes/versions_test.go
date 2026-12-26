@@ -8,10 +8,15 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/engine/lake"
+	"app/lakes"
 	"app/models"
+	"app/rowaccess"
+	"app/services"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -41,6 +46,14 @@ func (s *shop) may(table models.LakeTableSummary) string {
 	return strings.Join(said, ", ")
 }
 
+// due begins the copies whose time came, as every minute does.
+func (s *shop) due() {
+	s.t.Helper()
+	if err := lakes.Tick(s.client.Context()); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
 func TestATableGoesBackAndStaysThere(t *testing.T) {
 	s := open(t, nil)
 	table := s.make(map[string]any{"schedule": map[string]any{"kind": "interval", "minutes": 60}})
@@ -66,7 +79,7 @@ func TestATableGoesBackAndStaysThere(t *testing.T) {
 	times := len(s.times(table))
 	for range 3 {
 		s.client.Travel(time.Hour)
-		s.client.Command("mad-dash:lake-tick").AssertSuccessful()
+		s.due()
 	}
 	if len(s.times(table)) != times || s.show(table).State != models.LakeKept {
 		t.Errorf("it was copied, or is late: %+v", s.show(table))
@@ -85,7 +98,7 @@ func TestATableGoesBackAndStaysThere(t *testing.T) {
 		t.Errorf("%+v", now)
 	}
 	s.client.Travel(time.Hour)
-	s.client.Command("mad-dash:lake-tick").AssertSuccessful()
+	s.due()
 	if s.show(table).LastRun.Kind != models.LakeChanged {
 		t.Error("the schedule did not go on")
 	}
@@ -106,7 +119,7 @@ func TestWhatIsGoneFromThePastDoesNotComeBack(t *testing.T) {
 		},
 		"the versions are old": func(s *shop, _ models.LakeTableSummary) { s.client.Travel(31 * 24 * time.Hour) },
 		"another key makes the codes": func(s *shop, _ models.LakeTableSummary) {
-			settingsOf(s).Key = "another one"
+			services.From(s.client.Context()).Settings.Key = "another one"
 		},
 	} {
 		s := open(t, nil)
@@ -198,4 +211,99 @@ func TestOnlySomeDaysAreCopiedAgain(t *testing.T) {
 			t.Errorf("%s: %d %s", what, answer.Status, answer.Body)
 		}
 	}
+}
+
+// A rule is about what somebody reads now, whichever version of the table that is.
+func TestAnEarlierVersionFollowsTheRulesOfNow(t *testing.T) {
+	s := open(t, nil)
+	table := s.make(nil)
+	first := s.show(table).LastRun
+	s.exec(s.source, "UPDATE orders SET customer = 'Zoe', updated_at = '2026-01-05 10:00:00' WHERE customer = 'Bia'")
+	s.copy(table, nil)
+	s.lend(s.eva)
+	inspection := made + "/" + s.generate(nil).ULID + "/inspection"
+	s.as(s.eva).Get(inspection).AssertOK()
+
+	ctx := tenant.WithOrganization(s.client.Context(), &s.ana.Organization)
+	home := s.home()
+	rule := s.protect(&models.DataSourceRowRule{Mode: "filter", ColumnName: new("customer"), ColumnType: new("TEXT")})
+	if err := tenant.Create(ctx, &models.DataSourceRowGrant{RowRuleID: rule.ID, UserID: &s.eva.User.ID, AllowedValues: `["Ana"]`}); err != nil {
+		t.Fatal(err)
+	}
+	rows := func(person tests.Person) string {
+		t.Helper()
+
+		return s.as(person).Get("/api/v1/browse/tables/preview?datasource=" + home.ULID + "&table=orders").AssertOK().Body
+	}
+	for _, version := range []string{"Zoe", "Bia"} {
+		if version == "Bia" {
+			s.back(s.ana, table, first.ULID, http.StatusOK)
+		}
+		if all := rows(s.ana); !strings.Contains(all, version) {
+			t.Fatalf("it is not the version with %s: %s", version, all)
+		}
+		if some := rows(s.eva); !strings.Contains(some, `"Ana"`) || strings.Contains(some, version) {
+			t.Errorf("with %s she reads %s", version, some)
+		}
+	}
+	// How many rows there are says something of the ones that are not hers.
+	s.as(s.eva).Get(inspection).AssertForbidden()
+	s.as(s.ana).Get(inspection).AssertOK()
+	s.back(s.eva, table, first.ULID, http.StatusNotFound)
+	s.as(s.eva).Get(tables + "/" + table.ULID + "/period?column=updated_at&from=2026-01-01&to=2026-01-09").AssertNotFound()
+	s.as(s.ana).Get(tables + "/" + table.ULID + "/period?column=updated_at&from=2026-01-01&to=2026-01-09").AssertOK()
+}
+
+// protect gives the source of the orders a rule, with the lake open to who has one.
+func (s *shop) protect(rule *models.DataSourceRowRule) *models.DataSourceRowRule {
+	s.t.Helper()
+	ctx := tenant.WithOrganization(s.client.Context(), &s.ana.Organization)
+	home := s.home()
+	for _, source := range []*models.DataSource{&s.source, &home} {
+		reviewed, err := rowaccess.Fingerprint(source)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		if err := model.Update(ctx, source, db.Values{"row_security_connection_hash": reviewed, "row_security_enabled": source == &s.source}); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	rule.DataSourceID, rule.Table = s.source.ID, "orders"
+	if err := tenant.Create(ctx, rule); err != nil {
+		s.t.Fatal(err)
+	}
+
+	return rule
+}
+
+// The lake calls a column total that has the pay of now, and then another one of the database.
+func TestTheRowsThatAreThereKeepTheRulesOfWhereTheyCameFrom(t *testing.T) {
+	s := open(t, nil)
+	table := s.make(map[string]any{"mode": "whole", "changedColumn": nil})
+	first := s.show(table).LastRun
+	rule := s.protect(&models.DataSourceRowRule{Mode: "all", KnownColumns: new(`["id","customer","total","updated_at","floor"]`)})
+	if err := tenant.Create(tenant.WithOrganization(s.client.Context(), &s.ana.Organization), &models.DataSourceHiddenColumn{RowRuleID: rule.ID, ColumnName: "total", Everyone: true}); err != nil {
+		t.Fatal(err)
+	}
+	reads := func(when string, want bool) {
+		t.Helper()
+		page := s.as(s.eva).Get("/api/v1/browse/tables/preview?datasource=" + s.home().ULID + "&table=orders").AssertOK().Body
+		if got := strings.Contains(page, `"total"`); got != want || !strings.Contains(page, `"customer"`) {
+			t.Errorf("%s: she reads the total: %v, in %s", when, got, page)
+		}
+	}
+	reads("before", false)
+
+	s.later(table, "ALTER TABLE orders DROP COLUMN total; ALTER TABLE orders ADD COLUMN floor DECIMAL(10,2)")
+	s.waits(table, "gone total floor", "new floor")
+	s.engine.refuse = []lake.Failure{{Code: lake.Refused, Message: "no"}}
+	s.settle(s.ana, table, "total", "join", http.StatusOK)
+	s.is(table, "failed lake.engine_failed") // so the choice changed, and the rows did not
+	reads("with the rows of before", false)
+	s.copy(table, nil)
+	s.is(table, "published")
+	reads("with the rows of now", true)
+	s.back(s.ana, table, first.ULID, http.StatusOK)
+	s.is(table, "published")
+	reads("back to the rows of before", false)
 }
