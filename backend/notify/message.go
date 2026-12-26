@@ -57,6 +57,10 @@ type Message struct {
 	Values  map[string]string
 
 	Headlines []insight.Headline
+	// Numbers are all that a summary may choose from, and Summary is what the author wrote with
+	// them, or empty.
+	Numbers   []insight.Headline
+	Summary   string
 	Condition *Condition // of an alert
 	Report    *Report    // of insights
 	Tables    []Table
@@ -133,13 +137,17 @@ type Rendered struct {
 }
 
 // NewAlert has the number that somebody waited for, and the rest of what the widget shows.
-func NewAlert(widget insight.Widget, condition Condition, url string, at time.Time, about About, settings Settings, reader *locale.Locale) Message {
-	message := Message{Kind: Alert, Title: widget.Name, URL: url, At: at, About: about, Condition: &condition}
+func NewAlert(widget insight.Widget, condition Condition, formats []sheet.Format, url string, at time.Time, about About, settings Settings, reader *locale.Locale) Message {
+	message := Message{Kind: Alert, Title: widget.Name, URL: url, At: at, About: about, Condition: &condition, Limit: settings.FileBytes}
+	message.Numbers = numbers([]insight.Widget{widget})
 	message.Headlines = slices.DeleteFunc(insight.Headlines([]insight.Widget{widget}, 4), func(h insight.Headline) bool {
 		return strings.EqualFold(h.Metric, condition.Rule.Metric)
 	})
 	if table, ok := sheet.Tabulate(widget.Block, reader); ok {
 		message.Tables = []Table{short(table, widget, settings)}
+		if len(formats) > 0 {
+			message.Files, message.TooLarge = sheet.Files(widget.Name, []sheet.Table{message.whole(table, widget, settings)}, formats, at, settings.FileBytes)
+		}
 	}
 
 	return message
@@ -163,19 +171,32 @@ func NewDigest(title string, widgets []Rendered, report *Report, formats []sheet
 		one := short(table, widget.Widget, settings)
 		one.Chart = widget.Chart
 		message.Tables = append(message.Tables, one)
-		table.Name = widget.Name
-		if len(table.Rows) > settings.FileRows || widget.Truncated {
-			table.Rows = table.Rows[:min(len(table.Rows), settings.FileRows)]
-			if len(formats) > 0 {
-				message.Cut = append(message.Cut, widget.Name)
-			}
+		if len(formats) > 0 {
+			files = append(files, message.whole(table, widget.Widget, settings))
 		}
-		files = append(files, table)
 	}
-	message.Headlines = insight.Headlines(shown, settings.HeadlineCount)
+	message.Headlines, message.Numbers = insight.Headlines(shown, settings.HeadlineCount), numbers(shown)
 	message.Files, message.TooLarge = sheet.Files(title, files, formats, at, settings.FileBytes)
 
 	return message
+}
+
+// whole is a table as it goes in a file, and says when the file does not have all of it.
+func (m *Message) whole(table sheet.Table, widget insight.Widget, settings Settings) sheet.Table {
+	table.Name = widget.Name
+	if len(table.Rows) > settings.FileRows || widget.Truncated {
+		table.Rows = table.Rows[:min(len(table.Rows), settings.FileRows)]
+		m.Cut = append(m.Cut, widget.Name)
+	}
+
+	return table
+}
+
+// WithoutFiles is the message for who may not take results out in one.
+func (m Message) WithoutFiles() Message {
+	m.Files, m.TooLarge, m.Cut, m.PDFFailed = nil, nil, nil, false
+
+	return m
 }
 
 // Attach adds the dashboard in PDF, if it fits in what the other files left.

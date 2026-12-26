@@ -64,6 +64,9 @@ func (w writer) slack(m Message) slackMessage {
 		intro = w.text("If you can read this, the channel is configured correctly.")
 	}
 	blocks := []slackBlock{{Type: "header", Text: &slackText{"plain_text", escape(header, 150), true}}, section(intro)}
+	if m.Summary != "" {
+		blocks = append(blocks, section(escape(m.Summary, 2800)))
+	}
 
 	if m.Report != nil {
 		blocks = append(blocks, section("*"+escape(w.summary(m.Report), 200)+"*"))

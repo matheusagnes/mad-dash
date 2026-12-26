@@ -249,6 +249,9 @@ func TestWhatLeavesByItselfReadsTheDatabaseOfItsCustomer(t *testing.T) {
 	refused(t, c.as(c.eva).PostJSON(widgets+"/"+c.card+"/alerts", map[string]any{
 		"metricPath": "revenue", "operator": "gt", "threshold": 1, "recipients": []string{"ops@one.example.com"}, "customerUlid": c.zulu.ulid,
 	}), http.StatusUnprocessableEntity, "validation.failed") // for her there is no Zulu
+	summary := map[string]any{"summary": "{{dashboard}}", "customerUlid": c.zulu.ulid}
+	refused(t, c.as(c.eva).PostJSON(c.board+"/subscriptions/summary", summary), http.StatusUnprocessableEntity, "validation.failed")
+	contains(t, c.owner.PostJSON(c.board+"/subscriptions/summary", summary).AssertOK().Body, `"text":"Everybody's board"`)
 	// Who works for one customer does not hear of what goes to another.
 	c.owner.PutJSON("/api/v1/collections/"+c.shelf+"/access", map[string]any{"restricted": true, "groupIds": []string{c.group(c.kilo, "team").ULID}, "groupPermissions": map[string]string{c.group(c.kilo, "team").ULID: "edit"}}).AssertOK()
 	c.owner.PostJSON(c.board+"/public-link", map[string]any{"customerUlid": c.zulu.ulid}).AssertStatus(http.StatusCreated)

@@ -576,6 +576,7 @@ func notices(route *routing.Router) {
 		route.Middleware(access.ThrottleConnectionTests{}, access.Ability{Of: models.DeliveriesAbility}).
 			Post("/{channel}/test", notifications.TestChannel).Name("test")
 	})
+	route.Middleware(access.Role{Minimum: models.Editor}).Get("/recipient-groups", notifications.IndexGroups).Name("recipient-groups.index")
 	// Its messages say what everybody does, so only administrators have them. A key may be one:
 	// the connectors of other products make a webhook by themselves.
 	route.Prefix("/webhooks").Name("webhooks.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
@@ -605,6 +606,8 @@ func notices(route *routing.Router) {
 		editor.Post("/", notifications.StoreSubscription).Name("store")
 		editor.Patch("/{subscription}", notifications.UpdateSubscription).Name("update")
 		editor.Delete("/{subscription}", notifications.DestroySubscription).Name("destroy")
+		route.Middleware(access.ThrottleRenders{}, access.Role{Minimum: models.Editor}).
+			Post("/summary", notifications.PreviewSummary).Name("summary")
 		editor.Middleware(access.ThrottleQueries{}).Post("/{subscription}/send", notifications.SendSubscription).Name("send")
 	})
 }

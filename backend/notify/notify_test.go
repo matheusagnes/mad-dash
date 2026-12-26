@@ -100,7 +100,7 @@ func alert(t *testing.T) notify.Message {
 		Reading: insight.Reading{Value: -31.5, Comparison: &insight.Comparison{Previous: 300, Current: 205.5, From: "2026-07-14", To: "2026-07-21"}},
 	}
 
-	return notify.NewAlert(sales, condition, "https://bi.example.com/widgets/01w", time.Date(2026, 7, 21, 12, 0, 0, 0, time.UTC).In(saoPaulo),
+	return notify.NewAlert(sales, condition, nil, "https://bi.example.com/widgets/01w", time.Date(2026, 7, 21, 12, 0, 0, 0, time.UTC).In(saoPaulo),
 		notify.About{Widget: &notify.Thing{ULID: "01w", Name: "Sales"}}, settings, nil)
 }
 

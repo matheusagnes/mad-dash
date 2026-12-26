@@ -2,8 +2,11 @@ package notifications
 
 import (
 	"context"
+	"errors"
 	"math"
+	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 
 	"go.laravel.com/date"
@@ -19,8 +22,11 @@ import (
 	"app/engine/dashboard"
 	"app/engine/insight"
 	"app/engine/ordered"
+	"app/engine/schedule"
+	"app/engine/sheet"
 	"app/input"
 	"app/models"
+	"app/notify"
 	"app/permissions"
 	"app/tenant"
 )
@@ -32,8 +38,14 @@ type alert struct {
 	Threshold         float64                 `json:"threshold"`
 	Aggregation       string                  `json:"aggregation"`
 	Recipients        []string                `json:"recipients"`
+	Groups            []string                `json:"groups"`
 	Channels          []string                `json:"channels"`
+	Schedule          schedule.Schedule       `json:"schedule"`
+	NextCheckAt       *string                 `json:"nextCheckAt"`
 	CooldownMinutes   int64                   `json:"cooldownMinutes"`
+	Once              bool                    `json:"once"` // it turns itself off after telling
+	Attachments       []string                `json:"attachments"`
+	Summary           *string                 `json:"summary"`
 	Enabled           bool                    `json:"enabled"`
 	NeedsAccessReview bool                    `json:"needsAccessReview"` // whoever saved it can no longer have it sent
 	LastTriggeredAt   *string                 `json:"lastTriggeredAt"`
@@ -52,7 +64,7 @@ func presentAlerts(ctx context.Context, w *models.Widget, rows ...models.WidgetA
 			people = append(people, *user)
 		}
 	}
-	channels, err := alertChannels.of(ctx, ids...)
+	sentTo, err := ofAlerts.of(ctx, ids...)
 	if err != nil {
 		return nil, err
 	}
@@ -75,12 +87,17 @@ func presentAlerts(ctx context.Context, w *models.Widget, rows ...models.WidgetA
 	shown := make([]alert, len(rows))
 	for i := range rows {
 		row := &rows[i]
-		to := destinations{channels: channels[row.ID]}
+		to := sentTo[row.ID]
+		next, err := row.Schedule.V.Next(date.Now(ctx))
+		if err != nil {
+			return nil, err
+		}
 		how := deliveries.ShowAlert(ctx, guard.Alert(w), row)
 		shown[i] = alert{
 			ULID: row.ULID, MetricPath: row.MetricPath, Operator: row.Operator, Threshold: row.Threshold, Aggregation: row.Aggregation,
-			Recipients: append([]string{}, row.Recipients.V...), Channels: to.ulids(),
-			CooldownMinutes: row.CooldownMinutes, Enabled: row.Enabled, NeedsAccessReview: orphan(owners, row.RunAsUserID, row.ExecutionBound),
+			Recipients: append([]string{}, row.Recipients.V...), Groups: to.groupULIDs(), Channels: to.channelULIDs(),
+			Schedule: row.Schedule.V, NextCheckAt: api.Time(&next), CooldownMinutes: row.CooldownMinutes, Once: row.Once,
+			Attachments: append([]string{}, row.Attachments.V...), Summary: row.Summary, Enabled: row.Enabled, NeedsAccessReview: orphan(owners, row.RunAsUserID, row.ExecutionBound),
 			Evaluation: how.State, CreatedAt: api.Time(&row.CreatedAt), UpdatedAt: api.Time(&row.UpdatedAt),
 		}
 		if row.CustomerID != nil {
@@ -130,12 +147,14 @@ func UpdateAlert(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	channels, err := alertChannels.of(r, row.ID)
+	sentTo, err := ofAlerts.of(r, row.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
+	to := sentTo[row.ID]
+	to.recipients = row.Recipients.V
 
-	return saveAlert(r, w, row, destinations{row.Recipients.V, channels[row.ID]}, "sometimes", api.OK)
+	return saveAlert(r, w, row, to, "sometimes", api.OK)
 }
 
 func DestroyAlert(r *web.Request) *web.Response {
@@ -154,7 +173,12 @@ func DestroyAlert(r *web.Request) *web.Response {
 func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to destinations, presence string, answer func(any) *web.Response) *web.Response {
 	data, err := read(r, append(condition(presence),
 		append(destinationFields(r),
+			input.F("schedule", "sometimes|array"),
 			input.F("cooldownMinutes", "sometimes|integer|between:0,10080"), // zero is for every time it is looked at
+			input.F("once", "sometimes|boolean"),
+			input.F("attachments", "sometimes|array|max:2"),
+			input.F("attachments.*", "required|string", oneOf(tables)),
+			summaryField,
 			input.F("enabled", "sometimes|boolean"),
 			input.F(customers.Field, "sometimes|nullable|string|max:26"),
 		)...)...)
@@ -172,6 +196,27 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 		return web.Fail(err)
 	}
 	row.Recipients.V = to.recipients
+	if sent, ok := data.Get("schedule"); ok {
+		when, err := schedule.Parse(sent, schedule.Kinds...)
+		if err != nil {
+			return web.Fail(unfollowed(err, "schedule"))
+		}
+		if !reflect.DeepEqual(when, row.Schedule.V) {
+			// The hours of the other schedule were not missed.
+			row.Schedule.V, row.CheckedAt = when, new(date.Now(r))
+		}
+	}
+	if data.Has("attachments") {
+		if row.Attachments.V, err = attach(r, data, tables); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if data.Has("summary") {
+		row.Summary = data.StringOrNil("summary")
+	}
+	if data.Has("once") {
+		row.Once = data.Bool("once")
+	}
 	if minutes := data.IntOrNil("cooldownMinutes"); minutes != nil {
 		row.CooldownMinutes = *minutes
 	}
@@ -194,7 +239,7 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 			return err
 		}
 
-		return alertChannels.store(ctx, row.ID, to.channels)
+		return ofAlerts.store(ctx, row.ID, to)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -205,6 +250,40 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 	}
 
 	return answer(shown[0])
+}
+
+// tables are the files that the rows of an alert may go in.
+var tables = []sheet.Format{sheet.CSV, sheet.XLSX}
+
+var summaryField = input.F("summary", "sometimes|nullable|string|max:"+strconv.Itoa(notify.LongestSummary))
+
+// attach reads the files to send, in one order.
+func attach(ctx context.Context, data input.Data, formats []sheet.Format) ([]string, error) {
+	sent, chosen := data.Strings("attachments"), []string{}
+	for _, format := range formats {
+		if slices.Contains(sent, string(format)) {
+			chosen = append(chosen, string(format))
+		}
+	}
+	if len(chosen) == 0 {
+		return chosen, nil
+	}
+
+	return chosen, permissions.MustDownload(ctx)
+}
+
+// unfollowed tells what is wrong with a schedule.
+func unfollowed(err error, name string) error {
+	wrong, ok := errors.AsType[*schedule.Invalid](err)
+	if !ok {
+		return err
+	}
+	field := wrong.Field
+	if name != "" {
+		field = wrong.In(name)
+	}
+
+	return api.Fail(http.StatusUnprocessableEntity, api.SubscriptionScheduleInvalid, wrong.Message, map[string]string{"field": field})
 }
 
 // mayBeAbout says why an alert about the card would never be sent. One that cannot be read now may
@@ -309,7 +388,7 @@ func PreviewAlert(r *web.Request) *web.Response {
 	var row models.WidgetAlert
 	if asked {
 		fields := condition("required")
-		fields = append(fields[:1], append([]input.Field{input.F("aggregation", "required", oneOf(insight.Aggregations))}, fields[1:3]...)...)
+		fields = append(fields[:1], append([]input.Field{input.F("aggregation", "required", oneOf(insight.Aggregations)), summaryField}, fields[1:3]...)...)
 		data, err := sent.Validate(r, fields...)
 		if err != nil {
 			return web.Fail(err)
@@ -317,6 +396,7 @@ func PreviewAlert(r *web.Request) *web.Response {
 		if err := changeRule(data, &row); err != nil {
 			return web.Fail(err)
 		}
+		row.Summary = data.StringOrNil("summary")
 	}
 
 	card, err := boards.Live(r, w)
@@ -361,8 +441,9 @@ func PreviewAlert(r *web.Request) *web.Response {
 		// PerCustomer: each customer has its own numbers, so somebody chooses whose.
 		PerCustomer bool `json:"perCustomer,omitzero"`
 		*insight.Reading
-		ConditionMet *bool  `json:"conditionMet,omitzero"`
-		Reason       string `json:"reason,omitzero"`
+		ConditionMet *bool            `json:"conditionMet,omitzero"`
+		Summary      *deliveries.Said `json:"summary,omitzero"`
+		Reason       string           `json:"reason,omitzero"`
 	}{
 		Metrics: append([]string{}, insight.Metrics(drawing.Block)...), DateMetrics: append([]string{}, insight.Dates(drawing.Block)...),
 		PerCustomer: card.Source.PerCustomer && tenant.IsStaff(r),
@@ -374,7 +455,8 @@ func PreviewAlert(r *web.Request) *web.Response {
 	if !asked {
 		return api.OK(shown)
 	}
-	reading, met, err := deliveries.RuleOf(&row).Evaluate(drawing.Answer(), now)
+	rule := deliveries.RuleOf(&row)
+	reading, met, err := rule.Evaluate(drawing.Answer(), now)
 	switch reason := insight.Reason(err); {
 	case reason != "":
 		shown.Status, shown.Reason = "unavailable", reason
@@ -382,9 +464,19 @@ func PreviewAlert(r *web.Request) *web.Response {
 		return web.Fail(err)
 	default:
 		shown.Status, shown.Reading, shown.ConditionMet = "ready", &reading, &met
+		shown.Summary = deliveries.SummaryOfAlert(r, insight.Widget{ULID: w.ULID, Name: card.Name, Answer: drawing.Answer()},
+			notify.Condition{Rule: rule, Reading: reading}, now, textOf(row.Summary))
 	}
 
 	return api.OK(shown)
+}
+
+func textOf(text *string) string {
+	if text == nil {
+		return ""
+	}
+
+	return *text
 }
 
 func findWidget(r *web.Request) (*models.Widget, *permissions.Permissions, error) {

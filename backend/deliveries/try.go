@@ -238,7 +238,7 @@ const together = 5
 
 // deliver sends a message to each address and channel, asking before each one whether it
 // still may. The customer is the one that it is about, or nil.
-func deliver(ctx context.Context, m notify.Message, customer *models.Customer, recipients []string, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, error) {
+func deliver(ctx context.Context, m notify.Message, customer *models.Customer, to audience, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, error) {
 	var err error
 	if m.Brand, err = appearance.Mail(ctx, tenant.Organization(ctx), customer); err != nil {
 		return models.DeliveryCounts{}, err
@@ -248,17 +248,22 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 	}
 	type target struct {
 		channel notify.Channel
+		message notify.Message
 		stored  *models.NotificationChannel
 		people  int64
 	}
 	var targets []target
-	for group := range slices.Chunk(recipients, groupOf(m.Envelope, recipients)) {
-		targets = append(targets, target{channel: notify.Channel{
-			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: group},
-		}, people: int64(len(group))})
+	mail := func(m notify.Message, addresses []string) {
+		for group := range slices.Chunk(addresses, groupOf(m.Envelope, addresses)) {
+			targets = append(targets, target{channel: notify.Channel{
+				Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: group},
+			}, message: m, people: int64(len(group))})
+		}
 	}
+	mail(m, to.whole)
+	mail(m.WithoutFiles(), to.bare)
 	for i := range channels {
-		targets = append(targets, target{OpenChannel(ctx, &channels[i]), &channels[i], 1})
+		targets = append(targets, target{OpenChannel(ctx, &channels[i]), m, &channels[i], 1})
 	}
 
 	results, stopped := make([]notify.Result, len(targets)), make([]error, len(targets))
@@ -271,7 +276,7 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 			if stopped[i] = still(); stopped[i] != nil {
 				return
 			}
-			results[i] = services.From(ctx).Sender.Send(ctx, target.channel, m)
+			results[i] = services.From(ctx).Sender.Send(ctx, target.channel, target.message)
 			if target.stored == nil {
 				return
 			}

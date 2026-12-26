@@ -177,50 +177,26 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		return nil, err
 	}
 	t.state.Scope = &allowed.key
-	if len(s.Recipients.V)+len(allowed.channels) == 0 {
+	to, err := audienceOf(ctx, s.Recipients.V, allowed.groups)
+	if err != nil {
+		return nil, err
+	}
+	if to.count()+len(allowed.channels) == 0 {
 		t.state.Status, t.state.Reason = "skipped", "no_destination"
 
 		return nil, nil
 	}
 
 	settings := &services.From(ctx).Settings
-	cards := allowed.cards[:min(len(allowed.cards), max(1, settings.Widgets))]
-	contents := &models.DeliveryContents{OmittedWidgets: len(allowed.cards) - len(cards), Version: allowed.version}
-	t.state.DeliveryContents = contents
-	var rendered []notify.Rendered
-	var drawn []insight.Widget
-	outcomes := map[string]outcome{}
-	hidden, rows := 0, 0
-	for _, card := range cards {
-		if card.card == nil {
-			contents.UnavailableWidgets++
-			continue
-		}
-		shown := notify.Rendered{Widget: insight.Widget{ULID: card.ulid, Name: card.card.Name}, Failed: true}
-		drawing, err := allowed.draw(ctx, card, nil)
-		outcomes[card.ulid] = outcome{drawing, err}
-		switch {
-		case ctx.Err() != nil:
-			return nil, ctx.Err()
-		case isDenied(err) && !errors.Is(err, sqlgen.ErrHidden):
-			return nil, err
-		case err != nil: // a card with a hidden column is as empty as on the screen of its owner
-			contents.UnavailableWidgets++
-			slog.WarnContext(ctx, "a widget of a subscription was not drawn", "dashboard", allowed.board.Dashboard.ULID, "widget", card.ulid, "error", explain(err))
-		case drawing.Meta.RowCount == 0 && allowed.board.Layout.HidesEmpty(card.ulid):
-			hidden++
-
-			continue
-		default:
-			contents.RenderedWidgets++
-			rows += drawing.Meta.RowCount
-			shown.Answer, shown.Failed = drawing.Answer(), false
-			drawn = append(drawn, shown.Widget)
-		}
-		rendered = append(rendered, shown)
+	done, err := allowed.render(ctx)
+	if err != nil {
+		return nil, err
 	}
-	isEmpty := s.OnlyWithRows && rows == 0 && contents.UnavailableWidgets+contents.OmittedWidgets == 0
-	if len(cards) > 0 && (hidden == len(cards) || isEmpty) {
+	contents := &done.DeliveryContents
+	t.state.DeliveryContents = contents
+	cards, rendered, drawn, outcomes := done.cards, done.rendered, done.drawn, done.outcomes
+	isEmpty := s.OnlyWithRows && done.rows == 0 && contents.UnavailableWidgets+contents.OmittedWidgets == 0
+	if len(cards) > 0 && (done.hidden == len(cards) || isEmpty) {
 		t.state.Status, t.state.Reason = "skipped", "empty"
 
 		return db.Values{"last_sent_at": date.Now(ctx)}, nil
@@ -268,7 +244,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	}
 	message.Filters = prints.Filters(ctx, boards.Effect{Filters: allowed.board.Filters, Values: allowed.filters}, language(ctx))
 	// Only an email takes files.
-	isMailed := len(s.Recipients.V) > 0 || slices.ContainsFunc(allowed.channels, func(c models.NotificationChannel) bool { return c.Type == string(notify.Email) })
+	isMailed := len(to.whole) > 0 || slices.ContainsFunc(allowed.channels, func(c models.NotificationChannel) bool { return c.Type == string(notify.Email) })
 	if isMailed && slices.Contains(formats, sheet.PDF) {
 		pdf, err := allowed.pdf(ctx, board.Name, outcomes, now)
 		switch {
@@ -280,6 +256,9 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		default:
 			message.Attach(pdf)
 		}
+	}
+	if s.Summary != nil {
+		contents.Unsaid = len(message.Say(ctx, *s.Summary))
 	}
 	contents.AttachmentWarnings = len(message.TooLarge) + len(message.Cut)
 
@@ -304,12 +283,12 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	if err != nil {
 		return nil, err
 	}
-	counts, stopped := deliver(ctx, message, customer, s.Recipients.V, allowed.channels, still)
-	details := audit.Details{"recipients": len(s.Recipients.V), "channels": len(allowed.channels), "accepted": counts.Accepted, "formats": formats}
+	counts, stopped := deliver(ctx, message, customer, to, allowed.channels, still)
+	details := audit.Details{"recipients": to.count(), "channels": len(allowed.channels), "accepted": counts.Accepted, "formats": formats}
 	if err := audit.Record(allowed.as(ctx), models.SentAction, audit.OfDashboard(board), details); err != nil {
 		slog.ErrorContext(ctx, "A delivery is missing from the audit trail.", "error", err)
 	}
-	t.sent(counts, stopped, contents.PDFFailed || contents.UnavailableWidgets+contents.OmittedWidgets+contents.AttachmentWarnings > 0)
+	t.sent(counts, stopped, contents.PDFFailed || contents.UnavailableWidgets+contents.OmittedWidgets+contents.AttachmentWarnings+contents.Unsaid > 0)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		if since, err := ScheduleOf(s).Last(now); err == nil && now.Sub(since) < patience(s.ScheduleKind) {
 			return db.Values{"last_sent_at": s.LastSentAt}, nil
@@ -319,6 +298,100 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	return nil, nil
 }
 
+// drawing is what came of the cards of a dashboard.
+type drawing struct {
+	models.DeliveryContents
+	cards        []frozen
+	rendered     []notify.Rendered
+	drawn        []insight.Widget
+	outcomes     map[string]outcome
+	hidden, rows int
+}
+
+// render draws the cards, as many as a message may have.
+func (a *allowance) render(ctx context.Context) (*drawing, error) {
+	cards := a.cards[:min(len(a.cards), max(1, services.From(ctx).Settings.Widgets))]
+	d := &drawing{cards: cards, outcomes: map[string]outcome{}}
+	d.OmittedWidgets, d.Version = len(a.cards)-len(cards), a.version
+	for _, card := range cards {
+		if card.card == nil {
+			d.UnavailableWidgets++
+			continue
+		}
+		shown := notify.Rendered{Widget: insight.Widget{ULID: card.ulid, Name: card.card.Name}, Failed: true}
+		drawn, err := a.draw(ctx, card, nil)
+		d.outcomes[card.ulid] = outcome{drawn, err}
+		switch {
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case isDenied(err) && !errors.Is(err, sqlgen.ErrHidden):
+			return nil, err
+		case err != nil: // a card with a hidden column is as empty as on the screen of its owner
+			d.UnavailableWidgets++
+			slog.WarnContext(ctx, "a widget of a subscription was not drawn", "dashboard", a.board.Dashboard.ULID, "widget", card.ulid, "error", explain(err))
+		case drawn.Meta.RowCount == 0 && a.board.Layout.HidesEmpty(card.ulid):
+			d.hidden++
+
+			continue
+		default:
+			d.RenderedWidgets++
+			d.rows += drawn.Meta.RowCount
+			shown.Answer, shown.Failed = drawn.Answer(), false
+			d.drawn = append(d.drawn, shown.Widget)
+		}
+		d.rendered = append(d.rendered, shown)
+	}
+
+	return d, nil
+}
+
+// Said is a summary as it would go now, and what else it may say.
+type Said struct {
+	Text    string         `json:"text"`
+	Missing []string       `json:"missing"` // names that nothing has
+	Tokens  []notify.Token `json:"tokens"`
+}
+
+// SummaryOf writes the summary of a subscription that may not be stored yet, as its owner sees
+// the dashboard.
+func SummaryOf(ctx context.Context, s *models.DashboardSubscription) (*Said, error) {
+	allowed, err := allowSubscription(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	done, err := allowed.render(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now, err := clock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx = Speaking(ctx, tenant.Organization(ctx))
+	message := notify.NewDigest(allowed.board.Dashboard.Name, done.rendered, nil, nil, "", now, notify.About{}, services.From(ctx).Settings.Notify, readerOf(ctx))
+	message.Filters = prints.Filters(ctx, boards.Effect{Filters: allowed.board.Filters, Values: allowed.filters}, language(ctx))
+
+	return say(ctx, &message, s.Summary), nil
+}
+
+func say(ctx context.Context, message *notify.Message, summary *string) *Said {
+	said := &Said{Tokens: notify.Tokens(ctx, *message), Missing: []string{}}
+	if summary != nil {
+		said.Missing = append(said.Missing, message.Say(ctx, *summary)...)
+		said.Text = message.Summary
+	}
+
+	return said
+}
+
+// SummaryOfAlert writes the summary of an alert as if it told somebody of this reading.
+func SummaryOfAlert(ctx context.Context, widget insight.Widget, condition notify.Condition, now time.Time, summary string) *Said {
+	ctx = Speaking(ctx, tenant.Organization(ctx))
+	message := notify.NewAlert(widget, condition, nil, "", now, notify.About{}, services.From(ctx).Settings.Notify, readerOf(ctx))
+
+	return say(ctx, &message, &summary)
+}
+
 // allowance is a dashboard as whoever subscribed may see it.
 type allowance struct {
 	*permit
@@ -326,6 +399,7 @@ type allowance struct {
 	version  int64
 	cards    []frozen
 	channels []models.NotificationChannel
+	groups   []int64
 	filters  map[string]any // of the subscription
 	// downloads is false when the owner may not take results out in a file.
 	downloads bool
@@ -412,11 +486,10 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 		}
 		seen = append(seen, parts)
 	}
-	channels, to, err := destinations(ctx, "dashboard_subscription_channels", "dashboard_subscription_id", s.ID)
-	if err != nil {
+	var to []any
+	if a.channels, a.groups, to, err = destinations(ctx, SubscriptionChannels, SubscriptionGroups, s.ID); err != nil {
 		return nil, err
 	}
-	a.channels = channels
 
 	return a, owner.seal("subscription", s.ULID, version.ID, seen, to)
 }

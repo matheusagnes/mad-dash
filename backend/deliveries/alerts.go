@@ -16,8 +16,11 @@ import (
 	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/insight"
+	"app/engine/schedule"
+	"app/engine/sheet"
 	"app/models"
 	"app/notify"
+	"app/permissions"
 	"app/services"
 	"app/tenant"
 	"app/webhooks"
@@ -36,7 +39,11 @@ func DueAlerts(ctx context.Context) ([]models.WidgetAlert, error) {
 	now := date.Now(ctx)
 	var due []models.WidgetAlert
 	for _, alert := range alerts {
-		if rested(&alert, now) {
+		ready, err := alertIsDue(&alert, now)
+		if err != nil {
+			slog.WarnContext(ctx, "an alert has a schedule that cannot be followed", "alert", alert.ULID, "error", err)
+		}
+		if ready {
 			due = append(due, alert)
 		}
 	}
@@ -66,6 +73,29 @@ func rested(alert *models.WidgetAlert, now time.Time) bool {
 		!alert.LastTriggeredAt.Add(time.Duration(alert.CooldownMinutes)*time.Minute).After(now)
 }
 
+// afterFailure is how long an alert that could not be looked at waits, however often it is.
+const afterFailure = 15 * time.Minute
+
+// alertIsDue tells whether it is time to look at the number of an alert.
+func alertIsDue(alert *models.WidgetAlert, now time.Time) (bool, error) {
+	if !alert.Enabled || !rested(alert, now) {
+		return false, nil
+	}
+	if last := alert.LastEvaluation; last != nil && last.V.Status == "failed" {
+		if began, err := time.Parse(time.RFC3339, last.V.StartedAt); err == nil && now.Sub(began) < afterFailure {
+			return false, nil
+		}
+	}
+	switch {
+	case alert.CheckedAt != nil:
+		return alert.Schedule.V.Due(*alert.CheckedAt, now)
+	case alert.Schedule.V.Kind == schedule.Minutes:
+		return true, nil // nobody waits to know whether it works
+	}
+
+	return alert.Schedule.V.Due(alert.CreatedAt, now)
+}
+
 // CheckAlert looks at the number of an alert, and tells who wants to know.
 type CheckAlert struct{ AlertID int64 }
 
@@ -83,7 +113,7 @@ func (j CheckAlert) Handle(ctx context.Context) error {
 		of: func(a *models.WidgetAlert) *db.JSON[models.DeliveryState] { return a.LastEvaluation },
 	}
 	alert, err := t.begin(ctx, func(a *models.WidgetAlert) (bool, error) {
-		return a.Enabled && rested(a, date.Now(ctx)), nil
+		return alertIsDue(a, date.Now(ctx))
 	})
 	if err != nil || alert == nil {
 		return err
@@ -94,7 +124,7 @@ func (j CheckAlert) Handle(ctx context.Context) error {
 	case errors.Is(err, errReplaced):
 		return nil
 	case insight.Reason(err) != "":
-		t.state.Status, t.state.Reason = "unavailable", insight.Reason(err)
+		t.state.Status, t.state.Reason, values = "unavailable", insight.Reason(err), db.Values{"checked_at": t.began}
 	case err != nil:
 		t.fail(ctx, err, "query")
 	}
@@ -120,10 +150,11 @@ func RuleOf(alert *models.WidgetAlert) insight.Rule {
 
 // check gives what is left to write on the alert.
 func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.WidgetAlert) (db.Values, error) {
-	owner, card, channels, err := allowAlert(ctx, alert)
+	owner, err := allowAlert(ctx, alert)
 	if err != nil {
 		return nil, err
 	}
+	card := owner.card
 	t.state.Scope = &owner.key
 	rule := RuleOf(alert)
 	drawing, err := card.Draw(owner.as(ctx), &boards.Request{
@@ -147,7 +178,7 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 		if err := t.still(ctx); err != nil {
 			return err
 		}
-		again, _, _, err := allowAlert(ctx, alert)
+		again, err := allowAlert(ctx, alert)
 		if err == nil && again.key != owner.key {
 			err = errDenied
 		}
@@ -157,7 +188,7 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 	if err := still(); err != nil {
 		return nil, err
 	}
-	values := db.Values{"last_value": storable(reading.Value), "last_value_scope_hash": owner.key}
+	values := db.Values{"last_value": storable(reading.Value), "last_value_scope_hash": owner.key, "checked_at": t.began}
 	if goal := reading.Goal; goal != nil {
 		last := ""
 		if alert.LastState != nil && alert.LastValueScopeHash != nil && *alert.LastValueScopeHash == owner.key {
@@ -179,82 +210,124 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 	settings := &services.From(ctx).Settings
 	message := notify.NewAlert(
 		insight.Widget{ULID: card.Widget.ULID, Name: card.Name, Answer: drawing.Answer()},
-		notify.Condition{Rule: rule, Reading: reading},
+		notify.Condition{Rule: rule, Reading: reading}, owner.formats(alert),
 		settings.StudioURL+"/widgets/"+card.Widget.ULID, now,
 		notify.About{
 			Widget:       &notify.Thing{ULID: card.Widget.ULID, Name: card.Name},
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 		}, settings.Notify, readerOf(ctx))
+	var unsaid []string
+	if alert.Summary != nil {
+		unsaid = message.Say(ctx, *alert.Summary)
+	}
 	customer, err := owner.look(ctx, card.Widget.CollectionID)
 	if err != nil {
 		return nil, err
 	}
-	counts, stopped := deliver(ctx, message, customer, alert.Recipients.V, channels, still)
-	t.sent(counts, stopped, false)
+	to, err := audienceOf(ctx, alert.Recipients.V, owner.groups)
+	if err != nil {
+		return nil, err
+	}
+	counts, stopped := deliver(ctx, message, customer, to, owner.channels, still)
+	t.sent(counts, stopped, len(message.TooLarge)+len(message.Cut)+len(unsaid) > 0)
 	if counts.Accepted == 0 && counts.Failed > 0 {
-		// Nobody knows yet, so it does not rest.
-		return db.Values{"last_triggered_at": alert.LastTriggeredAt, "last_state": alert.LastState}, nil
+		// Nobody knows yet, so it does not rest. One that is seldom looked at is tried again too,
+		// for a while.
+		again := db.Values{"last_triggered_at": alert.LastTriggeredAt, "last_state": alert.LastState}
+		if since, err := alert.Schedule.V.Last(now); err == nil && now.Sub(since) < patience(string(alert.Schedule.V.Kind)) {
+			again["checked_at"] = alert.CheckedAt
+		}
+
+		return again, nil
 	}
 	webhooks.Emit(ctx, webhooks.AlertTriggered, webhooks.Subject{
 		Kind: "widget", ULID: card.Widget.ULID, Name: card.Name, URL: webhooks.Page(ctx, "/widgets/"+card.Widget.ULID),
 	}, map[string]any{"alert": alert.ULID})
+	if alert.Once && counts.Accepted > 0 {
+		return db.Values{"enabled": false}, nil
+	}
 
 	return nil, nil
 }
 
+// watch is what an alert reads as whoever saved it, and who it tells.
+type watch struct {
+	*permit
+	card      *boards.Card
+	channels  []models.NotificationChannel
+	groups    []int64
+	downloads bool // whether the owner may take results out in a file
+}
+
+func (w *watch) formats(alert *models.WidgetAlert) []sheet.Format {
+	if !w.downloads {
+		return nil
+	}
+	formats := make([]sheet.Format, len(alert.Attachments.V))
+	for i, format := range alert.Attachments.V {
+		formats[i] = sheet.Format(format)
+	}
+
+	return formats
+}
+
 // allowAlert gives what an alert reads, if whoever saved it may still see it.
-func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *boards.Card, []models.NotificationChannel, error) {
+func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*watch, error) {
 	owner, err := become(ctx, alert.RunAsUserID, alert.ExecutionBound)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	if !owner.may.EditContent(place(&w)) {
-		return nil, nil, nil, errDenied
+		return nil, errDenied
 	}
 	if err := owner.attend(ctx, alert.CustomerID, w.CollectionID); err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	card, err := boards.Live(ctx, &w)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	parts, err := boards.PartsOf(ctx, w.ULID)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	if card.Source != nil {
 		parts.Sources = []string{card.Source.ULID}
 	}
 	if closed, err := customers.Closed(ctx, w.CollectionID, parts); err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	} else if closed {
-		return nil, nil, nil, errDenied
+		return nil, errDenied
 	}
 	if err := stillOf(ctx, w.CollectionID, parts, alert.Customers.V); err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	customer, err := customers.Of(ctx, w.CollectionID)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	if err := card.MayGoTo(ctx, customer); err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
 	seen, err := owner.sees(ctx, nil, card)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	channels, to, err := destinations(ctx, "widget_alert_channels", "widget_alert_id", alert.ID)
-	if err != nil {
-		return nil, nil, nil, err
+	allowed := &watch{permit: owner, card: card}
+	if allowed.downloads, err = permissions.MayDownload(owner.as(ctx)); err != nil {
+		return nil, err
+	}
+	var to []any
+	if allowed.channels, allowed.groups, to, err = destinations(ctx, AlertChannels, AlertGroups, alert.ID); err != nil {
+		return nil, err
 	}
 
-	return owner, card, channels, owner.seal("alert", alert.ULID, seen, to, []any{alert.MetricPath, alert.Aggregation, alert.Operator, alert.Threshold})
+	return allowed, owner.seal("alert", alert.ULID, seen, to, []any{alert.MetricPath, alert.Aggregation, alert.Operator, alert.Threshold, allowed.downloads})
 }
 
 // storable is nil for a number that does not fit in the column.
@@ -290,7 +363,7 @@ type Shown struct {
 // ShowAlert is for an alert of the current member's organization.
 func ShowAlert(ctx context.Context, closed bool, alert *models.WidgetAlert) Shown {
 	key := func() string {
-		owner, _, _, err := allowAlert(ctx, alert)
+		owner, err := allowAlert(ctx, alert)
 		if err != nil {
 			return hidden(ctx, err)
 		}

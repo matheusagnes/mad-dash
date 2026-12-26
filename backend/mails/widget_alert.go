@@ -16,10 +16,22 @@ type WidgetAlert struct {
 	Aggregation string
 	Value       string
 	Condition   string
+	Summary     string // what the author wrote, or empty
 	Table       *Table // nil when the widget has no rows to show
+	Notes       []string
+	Files       []sheet.File `json:"-"`
 	Brand       Brand
 }
 
 func (m WidgetAlert) Build(context.Context) mail.Message {
-	return m.Brand.on(mail.Message{Subject: m.Subject, View: "mails.widget-alert", Data: m})
+	return m.Brand.on(mail.Message{Subject: m.Subject, View: "mails.widget-alert", Data: m, Attachments: attached(m.Files)})
+}
+
+func attached(files []sheet.File) []mail.Attachment {
+	var all []mail.Attachment
+	for _, file := range files {
+		all = append(all, mail.AttachData(file.Content, file.Name).WithMime(file.Type))
+	}
+
+	return all
 }

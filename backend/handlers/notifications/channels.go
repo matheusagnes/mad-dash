@@ -169,7 +169,7 @@ func DestroyChannel(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
-		for _, pivot := range []string{alertChannels.table, subscriptionChannels.table} {
+		for _, pivot := range []string{ofAlerts.channels.Table, ofSubscriptions.channels.Table} {
 			if _, err := db.Table(pivot).WhereEq("notification_channel_id", stored.ID).Delete(ctx); err != nil {
 				return err
 			}
