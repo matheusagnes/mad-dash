@@ -52,6 +52,8 @@ func (w *writer) field(name string) (operand, error) {
 		table := field.Table
 		if table == "" {
 			table = baseAlias
+		} else if from := w.model.tables[table]; w.options.Rows.hidesOf(from.Schema, from.Name, field.Column) {
+			return operand{}, errHidden()
 		}
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {

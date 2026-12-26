@@ -1,0 +1,71 @@
+package sqlgen
+
+import (
+	"slices"
+
+	"app/engine/expr"
+	"app/engine/model"
+)
+
+// For is the model as a person knows it: without the fields that read a column hidden from
+// them, and without what is made of those. Asking it for one of them gives the same error
+// as asking for a name that never existed.
+func (m *Model) For(rows *RowScope) (*Model, error) {
+	hidden := m.Hidden(rows)
+	if len(hidden) == 0 {
+		return m, nil
+	}
+	gone := func(name string) bool { return slices.Contains(hidden, name) }
+	definition := m.definition
+	definition.Fields = slices.DeleteFunc(slices.Clone(definition.Fields), func(f model.Field) bool { return gone(f.Name) })
+	definition.Metrics = slices.DeleteFunc(slices.Clone(definition.Metrics), func(f model.Metric) bool { return gone(f.Name) })
+
+	return Prepare(definition)
+}
+
+// Hidden are the names of the fields and metrics that read a column hidden from a person.
+func (m *Model) Hidden(rows *RowScope) []string {
+	if rows.every {
+		return nil
+	}
+	known := map[string]bool{}
+	var hides func(name string) bool
+	hides = func(name string) bool {
+		if hidden, ok := known[name]; ok {
+			return hidden
+		}
+		known[name] = false // a definition was checked, so nothing leads back to itself
+		known[name] = m.hides(rows, name, hides)
+
+		return known[name]
+	}
+	var hidden []string
+	for _, name := range append(m.fieldNames(), m.metricNames()...) {
+		if hides(name) {
+			hidden = append(hidden, name)
+		}
+	}
+
+	return hidden
+}
+
+func (m *Model) hides(rows *RowScope, name string, uses func(string) bool) bool {
+	if field := m.fields[name]; field != nil {
+		if node := m.nodes[name]; node != nil {
+			return slices.ContainsFunc(expr.Fields(node), uses)
+		}
+		table := m.tables[field.Table]
+
+		return table != nil && rows.Hides(table.Schema, table.Name, field.Column)
+	}
+	metric := m.metrics[name]
+	if metric == nil {
+		return false
+	}
+	if node := m.formulas[name]; node != nil {
+		return slices.ContainsFunc(expr.Fields(node), uses)
+	}
+
+	return metric.Field != "" && uses(metric.Field) ||
+		slices.ContainsFunc(metric.Filter, func(f model.Filter) bool { return uses(f.Field) })
+}

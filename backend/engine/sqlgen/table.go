@@ -11,11 +11,23 @@ import (
 const sampleAlias = "md_scope_sample"
 
 // Preview reads the first rows of a table that a person may see. The table is written as
-// name or schema.name.
-func Preview(rows *RowScope, table, engine string, limit int) (*Query, error) {
+// name or schema.name. Columns are the ones it has, which only matter to who has some
+// hidden: the others get whatever is there.
+func Preview(rows *RowScope, table, engine string, columns []string, limit int) (*Query, error) {
 	d, visible, err := visibleRows(rows, table, engine)
 	if err != nil {
 		return nil, err
+	}
+	schema, name := split(table)
+	if rows.hidesAny(schema, name) {
+		for _, column := range columns {
+			if model.IsIdentifier(column) && !rows.Hides(schema, name, column) {
+				visible.columns = append(visible.columns, raw(d.quote(column)))
+			}
+		}
+		if visible.columns == nil {
+			return nil, errHidden()
+		}
 	}
 	limit = max(1, limit)
 	visible.limit = limit + 1
@@ -60,6 +72,9 @@ func Profile(rows *RowScope, table, engine string, columns []ProfileColumn, samp
 		if !model.IsIdentifier(column.Name) {
 			return nil, fmt.Errorf("sqlgen: cannot profile the column %q", column.Name)
 		}
+		if schema, name := split(table); rows.Hides(schema, name, column.Name) {
+			return nil, errHidden()
+		}
 		add := func(function, prefix string) {
 			profile.columns = append(profile.columns, raw(fmt.Sprintf("%s%s) as %s",
 				function, d.quote(column.Name), d.quote(fmt.Sprintf("%s%d", prefix, i)))))
@@ -86,6 +101,9 @@ func Labels(rows *RowScope, table, engine, keyColumn, labelColumn string, keys [
 	if !model.IsIdentifier(keyColumn) || !model.IsIdentifier(labelColumn) {
 		return nil, fmt.Errorf("sqlgen: cannot read labels from %q and %q", keyColumn, labelColumn)
 	}
+	if schema, name := split(table); rows.Hides(schema, name, keyColumn) || rows.Hides(schema, name, labelColumn) {
+		return nil, errHidden()
+	}
 	limit := max(1, len(keys))
 	visible.columns = []fragment{
 		raw(d.quote(keyColumn) + " as " + d.quote("md_fk_key")),
@@ -102,16 +120,23 @@ func visibleRows(rows *RowScope, table, engine string) (*dialect, selection, err
 	if err != nil {
 		return nil, selection{}, err
 	}
-	schema, name, qualified := strings.Cut(table, ".")
-	if !qualified {
-		schema, name = "", table
-	}
 	if rows == nil {
 		return nil, selection{}, errNoScope
 	}
+	schema, name := split(table)
 	visible, err := rows.selection(d, schema, name)
 
 	return d, visible, err
+}
+
+// split reads name or schema.name.
+func split(table string) (schema, name string) {
+	schema, name, qualified := strings.Cut(table, ".")
+	if !qualified {
+		return "", table
+	}
+
+	return schema, name
 }
 
 func (d *dialect) query(s selection, rows *RowScope, limit int) *Query {

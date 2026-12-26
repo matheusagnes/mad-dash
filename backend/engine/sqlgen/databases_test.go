@@ -790,7 +790,7 @@ func otherQuestions(t *testing.T, prefix string) []question {
 			return described(query, err, model.Number, model.String)
 		}},
 		question{name: "preview", want: "\n1 | BR\n2 | PT\n3 | null", build: func(engine string) (*sqlgen.Query, error) {
-			query, err := sqlgen.Preview(sqlgen.EveryRow, prefix+"customers", engine, 5)
+			query, err := sqlgen.Preview(sqlgen.EveryRow, prefix+"customers", engine, nil, 5)
 
 			return described(query, err, model.Number, model.String)
 		}})
