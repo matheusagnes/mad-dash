@@ -216,6 +216,8 @@ export interface HealthFinding {
   evidence: { name: string; label: string; value: number; unit: string; text: string }[];
   since: string;
   until: string;
+  /** What mends it, when it can be done from here. */
+  fix: '' | 'pause' | 'resume' | 'creative';
 }
 
 export interface HealthCheck {
@@ -233,6 +235,8 @@ export interface Health {
   since: string;
   until: string;
   currency: string | null;
+  /** The same ad account, when people may change its ads from here. */
+  adAccountUlid: string | null;
   findings: HealthFinding[];
   checks: HealthCheck[];
 }

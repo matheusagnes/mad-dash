@@ -5363,6 +5363,13 @@
       "not_ready": "A network would not take this post as it is. See what is missing.",
       "needs_person": "Only a person, here in the studio, publishes.",
       "no_space": "There is no space left for pictures and videos. Delete the ones that nobody uses."
+    },
+    "ad": {
+      "needs_person": "Only a person, here in the studio, changes ads.",
+      "changed": "The network or the account is not as it was on the screen. Nothing was done. See what changed and confirm again.",
+      "is_out": "This change was already confirmed, or another one of the same campaign is on its way.",
+      "not_ready": "This change cannot be made now. See why on the screen.",
+      "account_in_use": "Changes are on their way in this account, or somebody has to look at one."
     }
   },
   "assistant": {
@@ -7381,7 +7388,8 @@
       "assistant": "Assistant",
       "operation": "Usage, history and cache",
       "code": "Content as files",
-      "posts": "Drafts of posts"
+      "posts": "Drafts of posts",
+      "campaigns": "Proposals to change ads"
     },
     "requests_one": "{{count}} request in 30 days",
     "requests_other": "{{count}} requests in 30 days",
@@ -7738,7 +7746,15 @@
       "post_resolved": "Said whether a post is out",
       "post_reviewed": "Reviewed a post",
       "post_account_changed": "Changed a publishing account",
-      "post_profile_changed": "Changed a publishing page"
+      "post_profile_changed": "Changed a publishing page",
+      "ad_change_proposed": "Proposed a change of ads",
+      "ad_change_confirmed": "Confirmed a change of ads",
+      "ad_changed": "Ads changed",
+      "ad_change_failed": "Change of ads was not made",
+      "ad_change_unknown": "Change of ads without an answer from the network",
+      "ad_change_resolved": "Said whether a change of ads was made",
+      "ad_change_discarded": "Discarded a change of ads",
+      "ad_account_changed": "Changed an ad account"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7754,7 +7770,9 @@
       "customer": "customer",
       "study": "research",
       "post": "post",
-      "post_profile": "publishing page"
+      "post_profile": "publishing page",
+      "ad_account": "ad account",
+      "ad_change": "change of ads"
     },
     "details": {
       "role": "role",
@@ -10165,7 +10183,151 @@
           "Paste the return address below in the redirect addresses of the app.",
           "Copy the client ID and the secret here."
         ]
+      },
+      "meta_ads_changes": {
+        "name": "Meta Ads (changing ads)",
+        "steps": [
+          "At developers.facebook.com, create an app of the kind \"Business\", only for changing ads, and add the Marketing API.",
+          "Ask for the permission ads_management.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
       }
+    }
+  },
+  "ads": {
+    "nav": "Ads",
+    "subtitle": "Pause, turn on and change the creative. Nothing changes until a person confirms it here.",
+    "new": "New change",
+    "newHint": "Choose what to change. Before it changes, you see the effect and the cost, and confirm.",
+    "closed": "No ad account can be changed from here. An administrator turns one on in Ad accounts.",
+    "closedAdmin": "No ad account can be changed from here. Connect one and turn it on in Ad accounts.",
+    "status": "Status",
+    "all": "All",
+    "empty": "No changes",
+    "emptyHint": "What is proposed and confirmed is listed here.",
+    "more": "Show more",
+    "proposedBy": "proposed by {{name}}",
+    "confirmedBy": "confirmed by {{name}}",
+    "gone": "This change is not here any more.",
+    "kinds": {
+      "pause": "Pause",
+      "resume": "Turn on",
+      "creative": "Change the creative"
+    },
+    "does": {
+      "pause": "Pause {{name}}",
+      "resume": "Turn on {{name}}",
+      "creative": "Change the creative of {{name}}"
+    },
+    "statuses": {
+      "draft": "Proposed",
+      "confirmed": "Confirmed",
+      "sending": "Sending",
+      "done": "Done",
+      "failed": "Not made",
+      "unknown": "Needs a look"
+    },
+    "account": "Ad account",
+    "customer": "Customer",
+    "what": "What to do",
+    "campaign": "Campaign",
+    "ad": "Ad",
+    "creative": "Creative",
+    "wholeCampaign": "The whole campaign",
+    "choose": "Choose…",
+    "asking": "Asking the network…",
+    "nothingThere": "The network has nothing here.",
+    "review": "See the effect",
+    "currency": "Currency",
+    "proposed": "Proposed by",
+    "confirmed": "Confirmed by",
+    "why": "Reason",
+    "on": "on",
+    "off": "paused",
+    "state": "State",
+    "costs": "May spend",
+    "effect": "Before and after",
+    "before": "Before",
+    "after": "After",
+    "budgetDaily": "{{daily}} a day",
+    "budgetLeft": "{{left}} until the budget ends",
+    "budgetBoth": "{{daily}} a day, and {{left}} more until the budget ends",
+    "noBudget": "the network does not say",
+    "spendsNothing": "nothing",
+    "notes": {
+      "pause": "The network may still charge for what was already shown.",
+      "creative": "The budget does not change. The network reviews the ad again, and it may stop meanwhile."
+    },
+    "month": {
+      "title": "This month, from today to its last day",
+      "spent": "The account already spent",
+      "counted": "Others turned on from here may still spend",
+      "maySpend": "This one may spend",
+      "sum": "Possible total",
+      "cap": "Limit of the month",
+      "noCap": "not set",
+      "hint": "The limit only decides what can be turned on from here. It does not stop campaigns that are running, and on a day the network may spend a little over the budget."
+    },
+    "confirm": "Confirm the change",
+    "sure": {
+      "pause": "I checked the account and the campaign. Pause it.",
+      "resume": "I checked the account, the campaign and the amount. It may spend again.",
+      "creative": "I checked the account, the ad and the new creative. Change it."
+    },
+    "refresh": "Read the network again",
+    "discard": "Discard",
+    "readAt": "Read from the network at {{at}}. It is read again when you confirm: if something changed, nothing is done.",
+    "notYours": "Only a person in the studio confirms this change.",
+    "onItsWay": "Confirmed. We are sending it to the network, only once.",
+    "unknown": {
+      "title": "We do not know if the change was made",
+      "asking": "We sent it, and the answer was lost. We are asking the network. Nothing is sent again.",
+      "hint": "The network did not say. Open {{name}} in the ads manager, see how it is, and answer here.",
+      "isDone": "It was made",
+      "notDone": "It was not made",
+      "ask": "Ask the network again"
+    },
+    "problems": {
+      "off": "The ad account was turned off or taken away from here.",
+      "already": "It is already like this at the network.",
+      "no_cap": "The account has no limit of the month. An administrator sets it in Ad accounts.",
+      "over_cap": "It would go over the limit of the month.",
+      "no_budget": "The network does not say the budget, so the limit cannot be checked. Turn it on there."
+    },
+    "reasons": {
+      "late": "The server was out, and the change was not made late. Confirm it again.",
+      "changed": "Something changed at the network after the confirmation. Look at it and confirm again.",
+      "archived": "The customer was archived.",
+      "off": "The ad account was turned off or taken away.",
+      "reconnect": "The account has to be connected again.",
+      "person": "Who confirmed may not change ads here any more. Somebody else has to confirm.",
+      "not_done": "The network shows it as it was. You can confirm it again.",
+      "no_answer": "The network did not answer.",
+      "network_unauthorized": "The network does not take the login any more. An administrator has to connect the account again.",
+      "network_forbidden": "The network says that this account may not change this.",
+      "network_limited": "The network takes no more requests for now. Try later.",
+      "network_unavailable": "The network was out. Nothing was sent.",
+      "network_rejected": "The network refused the change.",
+      "network_missing": "The campaign, the ad or the creative is not at the network any more.",
+      "other": "The change was not made."
+    },
+    "accounts": {
+      "title": "Ad accounts",
+      "hint": "Where people may change ads, and how much. The login is another one, not the one that only reads data, and each account begins off. Without a limit of the month, nothing can be turned on in it.",
+      "onlyAdmin": "Only administrators connect and turn on accounts, and set the limit.",
+      "list": "Accounts",
+      "none": "No accounts yet. Connect a login below and add its accounts.",
+      "cap": "Limit of a month ({{currency}})",
+      "capSaved": "The limit was saved.",
+      "turnNamed": "Let people change ads in {{name}}",
+      "removeHint": "Nobody changes its ads from here any more. What is on at the network stays on.",
+      "loginsHint": "Sign in as somebody who manages the ads at the network.",
+      "add": "Add accounts",
+      "disconnectHint": "The ad accounts of this login leave. What is on at the network stays on.",
+      "approval": "Until Meta approves the app, only the people registered in it can connect.",
+      "nothingThere": "This login manages no ad account.",
+      "notAdded": "The account could not be added."
     }
   }
 }

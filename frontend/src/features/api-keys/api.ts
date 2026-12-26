@@ -20,6 +20,7 @@ export const KEY_RESOURCES = [
   'assistant',
   'operation',
   'posts',
+  'campaigns',
 ] as const;
 export type KeyResource = (typeof KEY_RESOURCES)[number];
 

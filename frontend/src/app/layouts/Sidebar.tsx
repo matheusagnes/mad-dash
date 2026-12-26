@@ -21,6 +21,7 @@ import {
   Database,
   FileSearch,
   LayoutDashboard,
+  Megaphone,
   Network,
   PanelLeft,
   PanelLeftClose,
@@ -57,6 +58,7 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
   { to: '/studies', labelKey: 'studies:nav', icon: FileSearch },
   { to: '/posts', labelKey: 'posts:nav', icon: CalendarDays },
+  { to: '/campaigns', labelKey: 'ads:nav', icon: Megaphone },
   { to: '/collections', labelKey: 'common:collections.label', icon: Folder },
 ];
 const CUSTOMERS: NavigationItem = {
@@ -84,9 +86,10 @@ const CLOSED_IN_DEMO = new Set([
   '/lake',
   '/goals',
   '/posts',
+  '/campaigns',
 ]);
 /** What only an editor may open. */
-const FOR_EDITORS = new Set(['/studies', '/lake', '/posts']);
+const FOR_EDITORS = new Set(['/studies', '/lake', '/posts', '/campaigns']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },
