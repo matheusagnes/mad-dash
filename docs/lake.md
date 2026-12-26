@@ -377,7 +377,7 @@ is not in the copy for them. Nothing has to be written again, and a rule that ch
   in the columns of a copy opens nothing until the rows are copied again. A column is not there for who has rules
   while some of its rows came from another one, or after it is gone from the database.
 - Where [the roles of the database](studio-row-security.md#with-the-roles-of-the-database) say what each person reads,
-  a copy is only for administrators, until one of them opens it: mad-dash does not know those rules.
+  a copy is only for administrators: mad-dash does not know those rules. One of them may open a table made of it.
 - When two schemas have rules for tables of one name, the copy is only as open as both let it be.
 - The rules are about what somebody reads now, whichever version of the table that is: [going back](#when-something-wrong-was-copied)
   brings no row that a rule closes today.

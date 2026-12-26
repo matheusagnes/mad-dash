@@ -130,6 +130,20 @@ func TestTablesOfTwoSchemasWithOneName(t *testing.T) {
 	}
 }
 
+// The rules that were written here before the database took over say nothing now.
+func TestACopyOfWhatTheRolesOfADatabaseDecide(t *testing.T) {
+	table := &models.LakeTable{Name: "copy", SourceTable: "sales", Fields: new(db.NewJSON([]lake.Field{{Name: "id", Type: lake.Bigint, From: "id"}}))}
+	source := &models.DataSource{ID: 1, Engine: "pgsql", RowSecurityEnabled: true}
+	follows := &following{who: &Reader{User: 1}, rules: map[int64][]Rule{1: {{Name: "sales", Mode: "all"}}}}
+	if _, isAny, err := follows.of(t.Context(), table, source); err != nil || !isAny {
+		t.Fatalf("a rule opens it, and it is closed: %v", err)
+	}
+	source.RoleAttribute = new("db_role")
+	if _, isAny, err := follows.of(t.Context(), table, source); err != nil || isAny {
+		t.Errorf("it is open by a rule that is not used: %v", err)
+	}
+}
+
 func TestTwoRulesAboutOneTable(t *testing.T) {
 	some := func(column string, columns []string, values ...any) sqlgen.TableRows {
 		return sqlgen.TableRows{Name: "sales", Column: column, Columns: columns, Values: values}
