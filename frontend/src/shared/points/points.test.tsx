@@ -207,6 +207,33 @@ describe('the menu', () => {
   const press = (name: string | RegExp) =>
     userEvent.click(screen.getByRole('button', { name, hidden: true }));
 
+  it('names the two sides of a comparison in the language of the reader', async () => {
+    const sides: Block = {
+      type: 'table',
+      columns: [
+        { key: 'city', label: 'City' },
+        { key: 'the point', label: 'This point (% of its total)' },
+        { key: 'the rest', label: 'The rest (% of its total)' },
+      ],
+      rows: [{ city: 'The rest', 'the point': 0.4, 'the rest': 0.6 }],
+    };
+    await i18n.changeLanguage('es');
+    const rest = { at: { '@0': 'SP' }, rest: { field: 'city' }, title: 'SP' };
+    const reader = {
+      meta: undefined,
+      busy: false,
+      zone: null,
+      onRead: vi.fn(),
+      summarize: vi.fn(),
+    };
+    show({ block: sides, table: { ...reader, reading: { path: [rest] } } });
+    expect(screen.getByText('Este punto (% de su total)')).toBeInTheDocument();
+    expect(screen.getByText('El resto (% de su total)')).toBeInTheDocument();
+    // This one is a value of the data.
+    expect(screen.getByText('The rest')).toBeInTheDocument();
+    await i18n.changeLanguage('en');
+  });
+
   it('opens with the keyboard, says only what there is, and closes back to the cell', async () => {
     const { onRead } = show();
     const cell = screen.getByRole('button', { name: /SP/ });

@@ -54,6 +54,22 @@ export function pointsOf(meta: { [key: string]: unknown } | undefined | null): P
   return points && Array.isArray(points.groups) ? points : null;
 }
 
+/** What the server calls the two sides of a comparison, which it does not know how to translate. */
+const SIDES: Record<string, string> = {
+  'This point': 'thisPoint',
+  'The rest': 'theRest',
+  'This point (% of its total)': 'thisPart',
+  'The rest (% of its total)': 'theRestPart',
+};
+
+/** A comparison, with its two sides in the language of the reader. */
+export function compared(block: Block, t: (key: string) => string): Block {
+  return JSON.parse(JSON.stringify(block), (key, value) => {
+    const side = key === 'name' || key === 'label' ? SIDES[value as string] : undefined;
+    return side ? t(side) : value;
+  }) as Block;
+}
+
 /** Whether the menu of the card would have something in it. */
 export function opensSomething(points: PointsMeta | null): points is PointsMeta {
   if (!points) return false;

@@ -2,7 +2,7 @@
  * A card whose numbers can be clicked. A click does what the author chose for it. Without
  * that, it goes down a level or opens a menu with what the server lets this reader open.
  */
-import { type RefObject, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BlockRenderer } from '../blocks/BlockRenderer';
 import {
@@ -19,6 +19,7 @@ import type { FilterLike } from '../filters/filters';
 import { opened, type Step, type TableReader } from '../table/reading';
 import { type Extra, PointMenu } from './PointMenu';
 import {
+  compared,
   filtersOf,
   groupName,
   listed,
@@ -75,6 +76,12 @@ export function PointedBlock({
   const points = opensSomething(all) ? all : null;
   const { reading, onRead } = table;
 
+  const isComparison = reading.path?.at(-1)?.rest !== undefined;
+  const drawn = useMemo(
+    () => (isComparison ? compared(shown, t) : shown),
+    [isComparison, shown, t],
+  );
+
   const go = (step: Step) => onRead(opened(reading, step));
 
   const show = (point: Point | null, extras: Extra[]) => {
@@ -128,7 +135,7 @@ export function PointedBlock({
   return (
     <>
       <BlockRenderer
-        block={shown}
+        block={drawn}
         table={table}
         onDataClick={isClicked || extrasOf ? onItem : undefined}
         onPivotCellClick={

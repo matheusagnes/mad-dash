@@ -90,6 +90,8 @@ interface CellAction {
   label: string;
   icon: ReactNode;
   onSelect: () => void;
+  /** It opens something next to the button, which has to have the focus again before that. */
+  opensHere?: boolean;
   /** Extra classes for the BUTTON form (a destructive hover, say). */
   className?: string;
 }
@@ -122,6 +124,8 @@ function CellActions({
   extra?: ReactNode;
   menuLabel: string;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const next = useRef<(() => void) | null>(null);
   return (
     <div className="wcell-actions absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 rounded-md border bg-card p-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
       {actions.map((action) => (
@@ -141,6 +145,7 @@ function CellActions({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
+            ref={trigger}
             type="button"
             className={cn(
               ACTION_BUTTON,
@@ -160,9 +165,26 @@ function CellActions({
             <MoreVertical aria-hidden className="h-4 w-4" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent
+          align="end"
+          className="min-w-44"
+          onCloseAutoFocus={(event) => {
+            const run = next.current;
+            next.current = null;
+            if (!run) return;
+            event.preventDefault();
+            trigger.current?.focus();
+            run();
+          }}
+        >
           {actions.map((action) => (
-            <DropdownMenuItem key={action.key} onSelect={action.onSelect}>
+            <DropdownMenuItem
+              key={action.key}
+              onSelect={() => {
+                if (action.opensHere) next.current = action.onSelect;
+                else action.onSelect();
+              }}
+            >
               {action.icon}
               {action.label}
             </DropdownMenuItem>
@@ -407,6 +429,7 @@ export function WidgetCell({
                   label: t('points:open'),
                   icon: <MousePointer2 aria-hidden className="h-3 w-3" />,
                   onSelect: () => menu.current?.(),
+                  opensHere: true,
                 },
               ]
             : []),
