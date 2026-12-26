@@ -55,8 +55,12 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
-import { MarkEventLauncher } from '@/features/timelines/components/MarkEventLauncher';
-import { eventDateAt, temporalAxisOf } from '@/features/timelines/lib/mark-event';
+import {
+  type MarkedCard,
+  MarkEventLauncher,
+} from '@/features/timelines/components/MarkEventLauncher';
+import { cardNumbers, pointNumbers } from '@/features/timelines/lib/card-numbers';
+import { eventDateAt, temporalAxisOf, today } from '@/features/timelines/lib/mark-event';
 import { useEditorStore } from '../editor-store';
 import { CardFilterControls } from './CardFilterControls';
 import { CardStylePopover } from './CardStylePopover';
@@ -314,16 +318,24 @@ export function WidgetCell({
   // "Marcar evento aqui". Nobody has to know that a chart over time takes notes: a click on it
   // offers that too, or does only that when the numbers open nothing. The date comes from the
   // bucket LABEL the server drew — the studio never re-derives one.
-  const [markAt, setMarkAt] = useState<string | null>(null);
   const { isClosed, inside } = useReach();
   const mayQuestion = inside ? inside.includes('ask') : !isClosed;
+  const [mark, setMark] = useState<{ at: string | null; index?: number } | null>(null);
   const temporalLabels = editMode || isClosed || table.reading.path ? null : temporalAxisOf(block);
+  const markPoint = (labels: string[], index: number) =>
+    setMark({ at: eventDateAt(labels, index), index });
+  // A number is marked as it is now, today.
+  const ownNumbers = editMode || isClosed ? [] : cardNumbers(block);
+  const markedCard = (): MarkedCard => ({
+    ...(mark?.index === undefined ? { numbers: ownNumbers } : pointNumbers(block, mark.index)),
+    asked: { widget: item.widget, dashboard: dashUlid, params, filters: dashboardFilters },
+  });
   const markEvent = (target: Target) =>
     temporalLabels && target.kind === 'item'
       ? [
           {
             label: tTimelines('actions.markHere'),
-            run: () => setMarkAt(eventDateAt(temporalLabels, target.index)),
+            run: () => markPoint(temporalLabels, target.index),
           },
         ]
       : [];
@@ -495,10 +507,19 @@ export function WidgetCell({
                   key: 'mark',
                   label: tTimelines('actions.markHere'),
                   icon: <CalendarPlus aria-hidden className="h-3 w-3" />,
-                  onSelect: () => setMarkAt(eventDateAt(temporalLabels, temporalLabels.length - 1)),
+                  onSelect: () => markPoint(temporalLabels, temporalLabels.length - 1),
                 },
               ]
-            : []),
+            : ownNumbers.length > 0
+              ? [
+                  {
+                    key: 'mark',
+                    label: tTimelines('actions.markNumber'),
+                    icon: <CalendarPlus aria-hidden className="h-3 w-3" />,
+                    onSelect: () => setMark({ at: today() }),
+                  },
+                ]
+              : []),
           ...(canExportPng
             ? [
                 {
@@ -650,7 +671,11 @@ export function WidgetCell({
             )}
           </div>
         )}
-        <MarkEventLauncher at={markAt} onClose={() => setMarkAt(null)} />
+        <MarkEventLauncher
+          at={mark?.at ?? null}
+          card={mark ? markedCard() : undefined}
+          onClose={() => setMark(null)}
+        />
         {query.data && shown && !query.isError && emptyReason === null && !editMode && (
           <PointedBlock
             block={query.data.block}

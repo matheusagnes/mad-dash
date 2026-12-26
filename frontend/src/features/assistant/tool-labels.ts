@@ -116,6 +116,8 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'rollback_dashboard',
   'share_dashboard',
   'revoke_public_link',
+  'share_timeline',
+  'revoke_timeline_link',
   'create_embed_token',
   // Models and widgets
   'list_versions',

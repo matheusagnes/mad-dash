@@ -26,7 +26,7 @@ import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { rememberViews } from '@/shared/table/view';
 import { PublicApp } from './PublicApp';
-import { tokenFromLocation } from './api';
+import { isTimeline, tokenFromLocation } from './api';
 import { formattingLocale, publicI18n } from './i18n';
 import { usePublicStore } from './store';
 
@@ -46,8 +46,13 @@ const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/ap
 rememberViews(window.localStorage);
 
 const store = usePublicStore.getState();
-store.start(API_BASE, tokenFromLocation(window.location.pathname));
-void store.loadDashboard();
+const { pathname } = window.location;
+store.start(
+  API_BASE,
+  tokenFromLocation(pathname),
+  isTimeline(pathname) ? 'timelines' : 'dashboards',
+);
+void store.load();
 
 createRoot(document.getElementById('public-root')!).render(
   <StrictMode>

@@ -49,6 +49,7 @@ dashboard turns on and off is a timeline:
 | `at` | `YYYY-MM-DD` (all day) or `YYYY-MM-DDTHH:MM`, read in the **organization timezone**. |
 | `description` | Optional. The context that explains the number. |
 | `icon` / `color` | Per-event overrides; absent means "inherit the timeline". |
+| `number` | Optional. The number of a card, or of a goal that ended, [as it was then](#numbers). |
 
 An event with a time is a moment, stored in **UTC** and shown on the clock of the
 organization. One without a time is a **date**: "14 de agosto" is on the 14 August bucket
@@ -141,6 +142,39 @@ pre-filled) so the flow is discoverable without a click-and-see.
 A click that resolves a **drill-down** still drills — the event flow only claims clicks
 the chart had nothing else to do with.
 
+The form also asks which number of the card goes with the event. A card that shows a number and not
+a chart has a button for that too, **Mark this number**, with the date of today.
+
+### Numbers
+
+An event can keep a number of a card: `label`, `value`, its format and the filters that the card had.
+The server reads it from the card when the event is made, so nobody types one, and it stays as it was
+when the card changes. An event can lose its number, and cannot get another.
+
+* Whoever marks it sees the card and reads **all** of its rows: the number is for others to read too.
+* Whoever does not see the card, or reads only part of its rows, has the event **without the
+  number**, in the lists, in the charts and through MCP. What somebody wrote in the title is always there. The events that [goals](#the-end-of-a-goal) write are another matter.
+* The charts of an embed and of a public link show events without their numbers. A
+  [link to the timeline](#a-public-link) can show them.
+* When the card belongs to a [customer](customers.md), the event is of that customer: the others, and
+  whoever does not work for it, have no event at all. A timeline about something of a customer takes
+  no number of another.
+* Once the card is in the trash, the number is out of sight until it comes back.
+
+### The end of a goal
+
+A [goal](goals.md) can say in a timeline how each month and each year ended: an event on the last day,
+"Goal met" or "Goal missed", with the number and what was wanted. Choose the timeline in the form of the goal. It is
+written on the next morning, from 8:00 on the clock of the organization, with what the person who chose
+the timeline reads. If it cannot be read, it is tried again for a week. Days end without an event, because there would
+be one for each day.
+
+The title tells the result, so the whole event is only for whoever may know the number: who sees the
+model of the goal and reads **all** of its rows. For the others there is no such event, in the lists, in their
+counts, in the charts, through MCP or in a [link](#a-public-link) without numbers, even when somebody took
+the number out of it or wrote another title. The charts of an embed and of a public link never have it. It is
+out of sight while the goal is in the trash, and goes away with it.
+
 ### The management screen
 
 `/timelines` lists timelines, each expandable into its events (fetched only when
@@ -179,6 +213,25 @@ value to `null`, so the dashboard keeps picking up new timelines automatically.
 
 ---
 
+## A public link
+
+**Share** in the row of a timeline makes an address, `/p/timeline/{token}`, that shows its events to
+anybody, without an account. It is the same as [the one of a dashboard](public-links.md): a password, a
+last day, the count of the visits, and ending it for good. It has what happens from then on too, up to the last 1000 events.
+
+* The numbers of the events are shown only when **Show the numbers** is on. Who turns it on has to
+  see all of them, and a number of data with [rules about rows](studio-row-security.md) is never shown.
+* There is one link for each customer, and one for nobody in particular. The one of a customer has the
+  general events and the ones with its numbers. The other one has only the general events.
+* It closes when the timeline has something of a customer that was not there when the link was saved,
+  and opens again when somebody saves it. It opens nothing while the timeline is archived or in the
+  trash, or while what it is about is.
+* Whoever may write on the timeline may share it.
+
+A timeline has no embed: the ones of a dashboard are on its charts.
+
+---
+
 ## The block payload
 
 Annotations ride **inside the block**, so no client ever queries for them separately:
@@ -199,7 +252,8 @@ Annotations ride **inside the block**, so no client ever queries for them separa
       "allDay": true,
       "color": "var(--c-2)",
       "icon": "rocket",
-      "timeline": "Releases"
+      "timeline": "Releases",
+      "number": { "label": "Orders", "value": 91 } // only for who sees what it came from
     }
   ],
   "eventsDropped": 0                     // omitted when zero
@@ -269,7 +323,20 @@ POST   /api/v1/timelines/{ulid}/events        create                       edito
 PATCH  /api/v1/timelines/events/{ulid}        update                       editor+
 DELETE /api/v1/timelines/events/{ulid}        soft delete                  editor+
 POST   /api/v1/timelines/{ulid}/import        CSV bulk import              editor+
+
+GET    /api/v1/timelines/{ulid}/public-links  the links                    editor+
+POST   /api/v1/timelines/{ulid}/public-link   make one, or change it       editor+
+DELETE /api/v1/timelines/{ulid}/public-link   end it (?customerUlid=)      editor+
 ```
+
+An event is created with the number of a card by sending `widget`, its `ulid`. `dashboard` reads the
+card with the filters of a dashboard, `metric` says which number when there are many, `point` is the label of
+a point of the chart (the last one of a chart over time, without it), and `params`, `filters` and
+`customerUlid` are the ones of reading a card. `PATCH` with `"widget": null` takes the number out.
+
+The link takes `password`, `lastDay`, `numbers` and `customerUlid`. The page of the visitors uses
+`GET /api/public/v1/timelines/{token}`, and `/unlock` and `/visits` as the ones of a dashboard. With a
+key of the API, the links need the scope `sharing`, and marking a number needs `widgets:read` too.
 
 Reading is open to every member who may open what the timeline is about: a viewer sees the markers on a dashboard, so hiding the
 list that explains them would only make them unexplainable. Writing is editor+, the same

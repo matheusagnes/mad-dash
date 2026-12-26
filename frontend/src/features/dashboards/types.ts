@@ -365,6 +365,8 @@ export interface PublicLink {
   downloads?: boolean;
   /** Whether the charts show the goals of the organization. */
   goals?: boolean;
+  /** Whether the events of a timeline show their numbers. */
+  numbers?: boolean;
   createdAt: string | null;
   revokedAt: string | null;
 }
@@ -379,6 +381,7 @@ export interface PublicLinkPayload {
   ai?: boolean;
   downloads?: boolean;
   goals?: boolean;
+  numbers?: boolean;
 }
 
 export interface EmbedTokenSummary {

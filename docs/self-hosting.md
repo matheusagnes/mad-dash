@@ -304,6 +304,7 @@ the customers only put jobs in the queue, for the workers.
 |---|---|---|
 | `mad-dash:send-subscriptions` | every 15 min | queues due dashboard digests (email, Slack, webhooks) |
 | `mad-dash:check-alerts` | every minute | queues the alerts whose [frequency](notifications.md#when-the-number-is-looked-at) says that it is time |
+| `mad-dash:mark-goals` | hourly | writes in the timelines how the goals of the last month and year ended |
 | `mad-dash:sync-accounts` | every minute | queues the tables of the [connected accounts](connected-accounts.md) that are due, and renews the connections about to end |
 | `mad-dash:make-tables` | every minute | goes on with the [generated tables](lake.md#tables-made-of-others) that wait for their turn |
 | `mad-dash:sync-schemas --due` | every 15 min | queues a schema introspection for each data source whose [time has come](connectors.md#which-tables-are-shown-and-when-the-list-is-read): every 6 hours, or what its connection says. By hand and without `--due`, for all of them |

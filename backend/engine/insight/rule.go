@@ -120,6 +120,7 @@ const (
 	DateInTheFuture    = "data_age_future"
 	DateMaybeTruncated = "data_age_truncated"
 	GoalUnavailable    = "goal_unavailable"
+	PointUnavailable   = "point_unavailable"
 )
 
 func unavailable(reason, message string, details ...any) error {

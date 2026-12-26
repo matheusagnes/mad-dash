@@ -1,4 +1,6 @@
 {
+    "Goal met: :name (:period)": "Meta cumplida: :name (:period)",
+    "Goal missed: :name (:period)": "Meta incumplida: :name (:period)",
     ":count changes found.": {
         "one": ":count cambio encontrado.",
         "other": ":count cambios encontrados."
@@ -93,7 +95,7 @@
     "You receive this because you made this connection, or because you are an administrator.": "Recibes esto porque hiciste esta conexión o porque eres administrador.",
     "Closed to visitors: :name": "Cerrado para visitantes: :name",
     ":name has something of a customer that was not in it when it was opened to visitors, so nobody outside sees it now.": ":name tiene algo de un cliente que no estaba cuando se abrió a los visitantes. Por eso, nadie de fuera lo ve ahora.",
-    "If they may see it, open the sharing of the dashboard and confirm it, or make a new token there. If not, take that part out and publish.": "Si pueden verlo, abra la opción de compartir del panel y confírmelo, o genere un token nuevo allí. Si no, quite esa parte y publique.",
+    "If they may see it, open its sharing and confirm it, or make a new token there. If not, take that part out, and publish a dashboard again.": "Si pueden verlo, abra cómo se comparte y confírmelo, o cree un token nuevo allí. Si no, quite esa parte y, en un panel, publíquelo de nuevo.",
     "You receive this because you shared it, or because you own the organization. It is sent once.": "Recibe este aviso porque compartió el panel o porque es propietario de la organización. Se manda una sola vez.",
     ":author mentioned you in :name": ":author te mencionó en :name",
     "Somebody": "Alguien",

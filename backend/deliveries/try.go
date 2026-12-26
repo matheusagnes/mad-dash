@@ -51,9 +51,11 @@ type delivery interface {
 	models.WidgetAlert | models.DashboardSubscription
 }
 
+type owned interface{ delivery | models.Goal }
+
 // inside gives the context of the organization that a delivery belongs to, in its language,
 // or nil when there is nothing left to do.
-func inside[M delivery](ctx context.Context, id int64) (context.Context, error) {
+func inside[M owned](ctx context.Context, id int64) (context.Context, error) {
 	of, err := tenant.Unscoped[M]("a job only knows the id, and works in the organization of the row").
 		WhereEq("id", id).Pluck[int64](ctx, "organization_id")
 	if err != nil || len(of) == 0 {

@@ -22,6 +22,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	// The schedule of a subscription says the hour, so a quarter of an hour is often enough, and
 	// one that was missed is caught up.
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
+	s.Command((&MarkGoals{}).Name()).Hourly().OnOneRunner()
 	answersAhead(s)
 	s.Command((&SendWebhooks{}).Name()).EveryMinute().OnOneRunner()
 	s.Command((&TellComments{}).Name()).EveryMinute().OnOneRunner()

@@ -15,6 +15,7 @@ import type {
   BarsSeries,
   Block,
   BlockEvent,
+  EventNumber,
   Comparison,
   BlockFormat,
   BlockSource,
@@ -86,7 +87,7 @@ function oneOf<T extends string>(x: unknown, allowed: readonly T[]): T | undefin
  */
 const CSS_COLOR =
   /^(#[0-9a-f]{3,8}|var\(--[a-z0-9-]+\)|(rgb|rgba|hsl|hsla)\(\s*[0-9.,%/\sdegar]+\s*\)|[a-z]{3,20})$/i;
-function cssColor(x: unknown): string | undefined {
+export function cssColor(x: unknown): string | undefined {
   if (typeof x !== 'string') return undefined;
   const c = x.trim();
   return CSS_COLOR.test(c) ? c : undefined;
@@ -436,6 +437,14 @@ function withMeta(raw: Record<string, unknown>, block: Block): Block {
   return out;
 }
 
+function eventNumber(x: unknown): EventNumber | undefined {
+  if (!isObj(x)) return undefined;
+  const label = str(x.label);
+  const value = num(x.value);
+  if (label === undefined || value === undefined) return undefined;
+  return { label, value, format: blockFormat(x.format), target: num(x.target) };
+}
+
 /**
  * Timeline event markers — mirror of the `events` key
  * App\Services\Timelines\TimelineAnnotator attaches.
@@ -469,6 +478,7 @@ function blockEvents(x: unknown): BlockEvent[] | undefined {
         color: cssColor(e.color),
         icon: str(e.icon),
         timeline: str(e.timeline),
+        number: eventNumber(e.number),
       };
     })
     .filter((e): e is BlockEvent => e !== null);

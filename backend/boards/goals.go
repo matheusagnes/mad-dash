@@ -288,18 +288,56 @@ type GoalNow struct {
 	Parts []PartNow   `json:"parts,omitzero"`
 }
 
-// Now draws a gauge of a goal, of the month if it has one for this month, or of the year or the
-// day. It is nil when nothing is wanted now.
-func Now(ctx context.Context, goal *models.Goal, source *models.DataSource) (*GoalNow, error) {
+// GoalCard is a gauge with the metric of a goal, which nobody saved.
+func GoalCard(ctx context.Context, goal *models.Goal, source *models.DataSource) (*Card, error) {
 	m, err := openFor(ctx, goal.Dataset, source)
 	if err != nil {
 		return nil, err
 	}
-	metric := m.Metric(goal.Metric)
-	if metric == nil {
+	if m.Metric(goal.Metric) == nil {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.WidgetInvalidSpec, "The model does not have the metric of this goal any more.",
 			map[string]string{"field": "metric", "reason": "metric_missing"})
 	}
+
+	return &Card{
+		Widget: &models.Widget{CollectionID: goal.Dataset.CollectionID, DataSourceID: goal.Dataset.DataSourceID},
+		Kind:   widget.Model, Dataset: goal.Dataset, Model: m, Source: source,
+		Spec: &widget.Spec{
+			Kind: widget.Model, Query: &sqlgen.Question{Metrics: []string{goal.Metric}}, Display: widget.Display{Type: widget.Gauge},
+		},
+	}, nil
+}
+
+// Wanted is what a goal asks for in the period of a unit that begins in a day, for everything
+// together.
+func Wanted(ctx context.Context, goal *models.Goal, card *Card, unit string, start time.Time) (float64, bool, error) {
+	values, err := GoalValues(ctx, goal.ID)
+	if err != nil {
+		return 0, false, err
+	}
+	size, ok := values[goal.ID][""].For(unit, start, card.Model.Metric(goal.Metric).Adds())
+
+	return size, ok && size > 0, nil
+}
+
+// Ended draws a gauge of a goal in a period that is over, with the numbers of now.
+func Ended(ctx context.Context, goal *models.Goal, card *Card, wanted float64, span target.Span) (*Drawing, error) {
+	card.Spec.Goal = &widget.Goal{
+		Field: goal.Field, From: span.From.Format(time.DateOnly), To: span.To.Format(time.DateOnly),
+		Kind: target.Kind(goal.Kind), Target: wanted,
+	}
+
+	return card.Draw(ctx, &Request{Origin: "render", Access: dashboard.Access{Studio: true}, Fresh: true, Live: true})
+}
+
+// Now draws a gauge of a goal, of the month if it has one for this month, or of the year or the
+// day. It is nil when nothing is wanted now.
+func Now(ctx context.Context, goal *models.Goal, source *models.DataSource) (*GoalNow, error) {
+	card, err := GoalCard(ctx, goal, source)
+	if err != nil {
+		return nil, err
+	}
+	m, metric := card.Model, card.Model.Metric(goal.Metric)
 	values, err := GoalValues(ctx, goal.ID)
 	if err != nil {
 		return nil, err
@@ -311,10 +349,7 @@ func Now(ctx context.Context, goal *models.Goal, source *models.DataSource) (*Go
 	for _, unit := range []string{"month", "year", "day"} {
 		size, ok := values[goal.ID][""].For(unit, target.Of(unit, today.Time).From, metric.Adds())
 		now := &GoalNow{Unit: unit}
-		card := &Card{Widget: &models.Widget{}, Kind: widget.Model, Dataset: goal.Dataset, Model: m, Source: source, Spec: &widget.Spec{
-			Kind: widget.Model, Query: &sqlgen.Question{Metrics: []string{goal.Metric}},
-			Goal: &widget.Goal{Set: goal.ULID, Unit: unit}, Display: widget.Display{Type: widget.Gauge},
-		}}
+		card.Spec.Goal = &widget.Goal{Set: goal.ULID, Unit: unit}
 		if goal.By != nil && *goal.By != EachCustomer && m.Field(*goal.By) != nil {
 			if now.Parts, err = card.partsNow(ctx, goal, values[goal.ID], unit, today); err != nil {
 				return nil, err

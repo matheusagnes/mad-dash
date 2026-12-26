@@ -141,6 +141,15 @@ type Event struct {
 	Icon        string `json:"icon"`
 	Timeline    string `json:"timeline"`
 	Description string `json:"description,omitzero"`
+	// Number is what a card showed then, or how a goal ended.
+	Number *EventNumber `json:"number,omitzero"`
+}
+
+type EventNumber struct {
+	Label  string        `json:"label"`
+	Value  float64       `json:"value"`
+	Format *model.Format `json:"format,omitzero"`
+	Target *float64      `json:"target,omitzero"`
 }
 
 // Donut is a pie too, by its type.

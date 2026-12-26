@@ -458,7 +458,8 @@ var quiet = strings.Fields(`
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture} /api/v1/dashboards/{ulid}/live/{item}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
-	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs`)
+	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs
+	/api/v1/timelines/{ulid}/public-links`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
 // to read what has rules, nor copy it, a card in SQL asks nothing that the explorer knows, and
@@ -782,6 +783,7 @@ var writes = strings.Fields(`
 	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/goals POST /api/v1/goals/spreadsheet PATCH /api/v1/goals/{goal} PUT /api/v1/goals/{goal}/values
 	POST /api/v1/regions PATCH /api/v1/regions/{ulid} POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
+	POST /api/v1/timelines/{ulid}/public-link
 	POST /api/v1/notification-channels/whatsapp/templates
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/me/devices PUT /api/v1/me/devices/{id} POST /api/v1/me/devices/{id}/test POST /api/v1/sheets/calculate
@@ -1233,7 +1235,8 @@ func (m *market) agents(t *testing.T) {
 		"list_timelines":          {{}},
 		"list_events":             {{}, {"timelineUlid": timeline}},
 		"create_timeline":         {{"name": "By an agent", "datasetUlid": m.dataset}},
-		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}},
+		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}, {"timelineUlid": timeline, "title": "Sold", "at": "2026-01-05", "widgetUlid": m.cards["rich"]}},
+		"share_timeline":          {{"timelineUlid": timeline, "numbers": true}},
 		"update_event":            {{"eventUlid": event, "title": "The store"}},
 
 		"list_notification_channels":   {{}},
@@ -1257,7 +1260,7 @@ func (m *market) agents(t *testing.T) {
 	}
 	// They take things away, and say no more than that.
 	silent := []string{
-		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link",
+		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link", "revoke_timeline_link",
 		"delete_term", "delete_collection", "delete_event", "delete_alert", "delete_subscription",
 		"delete_goal", "delete_webhook",
 	}

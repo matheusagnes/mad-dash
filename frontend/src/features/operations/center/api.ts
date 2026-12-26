@@ -51,6 +51,7 @@ export const TASKS = [
   'rollups',
   'warming',
   'tables',
+  'goals',
 ] as const;
 export const RUN_STATUSES = ['done', 'quiet', 'failed'] as const;
 
@@ -96,6 +97,8 @@ export function hrefOf(subject: Subject): string | null {
       return `/models/${subject.ulid}`;
     case 'datasource':
       return `/connections/${subject.ulid}`;
+    case 'timeline':
+      return '/timelines';
     case 'member':
       return '/settings/team';
     case 'key':

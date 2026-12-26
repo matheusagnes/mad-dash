@@ -44,6 +44,7 @@ var resources = map[string]string{
 	"content-code":                          models.CodeResource,
 	"dashboards.share":                      models.SharingResource,
 	"dashboards.public-link":                models.SharingResource,
+	"timelines.public-link":                 models.SharingResource,
 	"dashboards.integration":                models.SharingResource,
 	"dashboards.integration-preview":        models.SharingResource,
 	"dashboards.embed-token":                models.SharingResource,
@@ -134,6 +135,16 @@ func outOfScope(needed string) error {
 	}
 
 	return api.Fail(http.StatusForbidden, api.AuthForbidden, "This API key was not given for that.", details)
+}
+
+// MustRead refuses a key that was not given for the numbers of the cards, in a route of another
+// part that shows one.
+func MustRead(r *web.Request) error {
+	if needed := models.WidgetsResource + models.ReadsScope; !r.User[models.User]().MayUse(needed) {
+		return outOfScope(needed)
+	}
+
+	return nil
 }
 
 var changes = map[models.Kind]string{

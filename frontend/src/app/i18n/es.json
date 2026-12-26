@@ -5223,7 +5223,10 @@
       "copy": "Copiar",
       "copied": "Copiado",
       "copyFailed": "No se pudo copiar el enlace.",
-      "warning": "Cualquier persona con el enlace ve la versión publicada.",
+      "warning": {
+        "dashboard": "Cualquier persona con el enlace ve la versión publicada.",
+        "timeline": "Cualquier persona con el enlace ve los eventos actuales y los próximos."
+      },
       "revoke": "Revocar",
       "revoked": "Enlace revocado.",
       "revokeConfirm": {
@@ -5244,15 +5247,23 @@
       "lastDay": "Funciona hasta",
       "lastDayHint": "Después de ese día el enlace responde como si no existiera. Vacío, no vence.",
       "over": "El plazo de este enlace terminó. Elige otro día y volverá a abrir en la misma dirección.",
-      "waits": "Este enlace está cerrado: el panel ahora tiene algo de un cliente que no estaba cuando se guardó el enlace. Revise lo que verán los visitantes antes de abrirlo.",
+      "waits": {
+        "dashboard": "Este enlace está cerrado: el panel ahora tiene algo de un cliente que no estaba cuando se guardó el enlace. Revise lo que verán los visitantes antes de abrirlo.",
+        "timeline": "Este enlace está cerrado: la línea de tiempo ahora tiene algo de un cliente que no estaba en ella cuando se guardó el enlace. Revisa lo que verán los visitantes antes de abrirlo."
+      },
       "open": "Abrir de nuevo a los visitantes",
       "closed": "Este enlace no abre nada ahora, por las reglas de acceso a los datos o por lo que se publicó después.",
-      "warningPassword": "Quien tenga el enlace y la contraseña ve la versión publicada.",
+      "warningPassword": {
+        "dashboard": "Quien tenga el enlace y la contraseña ve la versión publicada.",
+        "timeline": "Quien tenga el enlace y la contraseña ve los eventos actuales y los próximos."
+      },
       "noVisits": "Ninguna visita todavía",
       "visits_one": "{{count}} visita · última el {{date}}",
       "visits_other": "{{count}} visitas · última el {{date}}",
       "goals": "Metas de la organización",
-      "goalsHint": "Los gráficos muestran las metas que usan. Apagado, quien está fuera no las ve ni se entera de ellas."
+      "goalsHint": "Los gráficos muestran las metas que usan. Apagado, quien está fuera no las ve ni se entera de ellas.",
+      "numbers": "Mostrar los números",
+      "numbersHint": "Algunos eventos guardan el número de una tarjeta o de una meta. Desactivado, solo aparece lo que se escribió, y nada dice cómo terminó una meta."
     },
     "embedModal": {
       "title": "Incrustar dashboard",
@@ -6126,6 +6137,14 @@
           "running": "Revocando enlace público…",
           "done": "Enlace público revocado"
         },
+        "share_timeline": {
+          "running": "Creando el enlace de la línea de tiempo…",
+          "done": "Enlace de la línea de tiempo creado"
+        },
+        "revoke_timeline_link": {
+          "running": "Revocando el enlace de la línea de tiempo…",
+          "done": "Enlace de la línea de tiempo revocado"
+        },
         "create_embed_token": {
           "running": "Creando token de inserción…",
           "done": "Token de inserción creado"
@@ -6899,13 +6918,15 @@
       "newTimeline": "Nueva línea de tiempo",
       "addEvent": "Evento",
       "import": "Importar CSV",
+      "share": "Compartir",
       "edit": "Editar",
       "archive": "Archivar",
       "unarchive": "Desarchivar",
       "delete": "Eliminar",
       "deleteEvent": "Eliminar evento",
       "toggleEvents": "Ver eventos",
-      "markHere": "Marcar un evento aquí"
+      "markHere": "Marcar un evento aquí",
+      "markNumber": "Marcar este número"
     },
     "empty": {
       "title": "Todavía no hay líneas de tiempo",
@@ -6950,6 +6971,10 @@
       "descriptionField": "Detalles",
       "descriptionPlaceholder": "Opcional — el contexto que explica el número",
       "timeline": "Línea de tiempo",
+      "number": "Número que lo acompaña",
+      "noNumber": "Ninguno",
+      "numberHint": "Se guarda como está ahora, aunque la tarjeta cambie después.",
+      "keepNumber": "Conservar el número",
       "noTimeline": "Todavía no tienes ninguna línea de tiempo donde guardar este evento.",
       "createTimeline": "Crear la primera",
       "create": "Marcar evento",
@@ -6970,6 +6995,12 @@
         "date_invalid": "formato de fecha desconocido",
         "title_missing": "sin título"
       }
+    },
+    "share": {
+      "title": "Compartir “{{name}}”",
+      "description": "Una dirección que muestra los eventos de esta línea de tiempo sin iniciar sesión.",
+      "nobodyHint": "Solo los eventos sin números de un cliente.",
+      "customerHint": "Los eventos generales y los que tienen números de este cliente."
     },
     "dashboard": {
       "button": "Eventos",
@@ -7643,7 +7674,8 @@
         "copies": "Copia de un modelo",
         "rollups": "Resumen preparado",
         "warming": "Precarga",
-        "tables": "Lectura de las tablas"
+        "tables": "Lectura de las tablas",
+        "goals": "Final de una meta"
       },
       "statuses": {
         "done": "Hecho",
@@ -8372,6 +8404,9 @@
     "byCustomer": "Cliente",
     "byHint": "Cada sucursal, persona o cliente puede tener su meta. Quien lee solo una parte de los datos ve la meta de esa parte.",
     "byChanges": "Al guardar se borran los valores que cada uno tiene ahora.",
+    "timeline": "Marcar el final en una línea de tiempo",
+    "timelineNone": "No marcar",
+    "timelineHint": "Al final de cada mes y de cada año con valor, un evento dice si se cumplió la meta, con el número. Solo quien puede ver la meta ve ese evento.",
     "forEach": "para cada {{name}}",
     "part": "De quién",
     "partOf": "Meta de",
@@ -8562,6 +8597,7 @@
       "customer": "cliente",
       "study": "investigación",
       "lake_plan": "plan de copia",
+      "timeline": "Línea de tiempo",
       "transform": "tabla generada"
     },
     "details": {

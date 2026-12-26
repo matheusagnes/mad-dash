@@ -74,8 +74,8 @@ func Missing(user *models.User, events []string) string {
 var trail = map[models.AuditAction]struct{ event, only string }{
 	models.ViewedAction:     {DashboardViewed, "dashboard"},
 	models.PublishedAction:  {DashboardPublished, "dashboard"},
-	models.LinkOpened:       {LinkOpened, ""},
-	models.LinkClosed:       {LinkClosed, ""},
+	models.LinkOpened:       {LinkOpened, "dashboard"},
+	models.LinkClosed:       {LinkClosed, "dashboard"},
 	models.DownloadedAction: {FileDownloaded, ""},
 	models.SentAction:       {SubscriptionSent, ""},
 	models.MemberAdded:      {MemberAdded, ""},
