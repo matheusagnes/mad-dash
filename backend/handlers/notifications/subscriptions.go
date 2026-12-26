@@ -186,6 +186,11 @@ func saveSubscription(r *web.Request, row *models.DashboardSubscription, to dest
 				chosen = append(chosen, string(format))
 			}
 		}
+		if len(chosen) > 0 {
+			if err := permissions.MustDownload(r); err != nil {
+				return web.Fail(err)
+			}
+		}
 		row.Attachments = &db.JSON[[]string]{V: chosen}
 	}
 	if data.Has("mode") {

@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/content"
 	"app/engine/calculation"
@@ -134,6 +135,7 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	audit.Viewed(r, audit.OfDataset(dataset), "")
 
 	type column struct {
 		sqlgen.Column

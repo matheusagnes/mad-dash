@@ -31,6 +31,8 @@ export interface OrganizationSummary {
   createdAt?: string | null;
   role: OrganizationRole;
   current: boolean;
+  /** False when a group of theirs keeps results from leaving in a file. */
+  downloads?: boolean;
   /** Nothing in it opens until the person turns on a second factor. */
   secondFactorMissing?: boolean;
   /** Another rule that keeps the person out now. */

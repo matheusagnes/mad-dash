@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/content"
 	"app/engine/dashboard"
@@ -124,6 +125,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	usage.Viewed(r, board, usage.Studio)
+	audit.Viewed(r, audit.OfDashboard(board), "")
 	if document.IsDraft() && r.URL.Query().Get("mode") == "draft" {
 		return show(r, may, document, api.OK)
 	}

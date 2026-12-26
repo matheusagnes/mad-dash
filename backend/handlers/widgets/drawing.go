@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/content"
 	"app/engine/block"
@@ -104,6 +105,10 @@ func Render(r *web.Request) *web.Response {
 	type shown struct {
 		boards.PublishedWidget
 		Permissions models.Abilities `json:"permissions"`
+	}
+
+	if request.Dashboard == nil { // the one of a dashboard is a part of it
+		audit.Viewed(r, audit.Subject{Kind: audit.Widget, Ref: card.Widget.ULID, Name: card.Name}, "")
 	}
 
 	return answer(r, card, request, usage.Studio,

@@ -26,6 +26,8 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
   const renderCell = useEmbedStore((s) => s.renderCell);
   const close = useEmbedStore((s) => s.closeFullscreen);
   const table = useTableReader(widgetUlid);
+  const mayDownload = useEmbedStore((s) => s.dashboard?.downloads !== false);
+  const askDownload = useEmbedStore((s) => s.askDownload);
   const wholeBlock = useEmbedStore((s) => s.wholeBlock);
   return (
     <ResultFullscreen
@@ -42,22 +44,30 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
         close: <EIcon name="close" />,
         download: <EIcon name="download" />,
       }}
-      downloads={[
-        {
-          label: t('fs.export'),
-          icon: <EIcon name="download" />,
-          run: (data, title) =>
-            downloadXlsx(`${sheetName(title)}.xlsx`, [
-              { name: sheetName(title), headers: data.headers, rows: data.rows },
-            ]),
-        },
-        {
-          label: t('fs.exportCsv'),
-          icon: <EIcon name="file" />,
-          run: (data, title) =>
-            downloadCsv(`${exportFileName(title)}.csv`, data.headers, data.rows),
-        },
-      ]}
+      downloads={
+        !mayDownload
+          ? []
+          : [
+              {
+                label: t('fs.export'),
+                icon: <EIcon name="download" />,
+                run: async (data, title) => {
+                  await askDownload('xlsx', widgetUlid);
+                  downloadXlsx(`${sheetName(title)}.xlsx`, [
+                    { name: sheetName(title), headers: data.headers, rows: data.rows },
+                  ]);
+                },
+              },
+              {
+                label: t('fs.exportCsv'),
+                icon: <EIcon name="file" />,
+                run: async (data, title) => {
+                  await askDownload('csv', widgetUlid);
+                  downloadCsv(`${exportFileName(title)}.csv`, data.headers, data.rows);
+                },
+              },
+            ]
+      }
     />
   );
 }

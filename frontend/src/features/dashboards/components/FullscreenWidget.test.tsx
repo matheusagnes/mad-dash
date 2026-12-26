@@ -33,12 +33,25 @@ const reply = {
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
 });
+let asked: unknown[] = [];
+const membership = (downloads: boolean) =>
+  http.get('*/api/v1/auth/me', () =>
+    HttpResponse.json({
+      data: { user: {}, organizations: [{ ulid: 'o1', role: 'viewer', current: true, downloads }] },
+    }),
+  );
 beforeEach(() => {
+  asked = [];
   useEditorStore.setState({ filterValues: {} });
   exports.csv.mockReset();
   exports.xlsx.mockReset();
   server.use(
     http.get('*/api/v1/widgets/w1/render', () => HttpResponse.json(reply)),
+    membership(true),
+    http.post('*/api/v1/downloads', async ({ request }) => {
+      asked.push(await request.json());
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.get('*/api/v1/widgets/w1/alerts', () => HttpResponse.json({ data: [] })),
   );
 });
@@ -99,11 +112,42 @@ it('downloads the displayed values and keeps Escape in the actions menu', async 
   expect(actions).toHaveFocus();
   await user.click(actions);
   await user.click(screen.getByRole('menuitem', { name: 'Exportar CSV' }));
-  expect(exports.csv).toHaveBeenCalledWith(
-    expect.stringMatching(/\.csv$/),
-    ['País', 'Receita'],
-    [['BR', 600]],
+  await waitFor(() =>
+    expect(exports.csv).toHaveBeenCalledWith(
+      expect.stringMatching(/\.csv$/),
+      ['País', 'Receita'],
+      [['BR', 600]],
+    ),
   );
+  expect(asked).toEqual([{ format: 'csv', widget: 'w1', dashboard: DASH_ULID }]);
+});
+
+it('makes no file that the server refuses, and has no button for who may not', async () => {
+  server.use(
+    http.post('*/api/v1/downloads', () => {
+      asked.push('refused');
+      return HttpResponse.json(
+        { error: { code: 'download.forbidden', message: 'No.' } },
+        { status: 403 },
+      );
+    }),
+  );
+  const { user, dialog } = await open();
+  const actions = within(dialog).getByRole('button', { name: 'Mais ações' });
+  await user.click(actions);
+  await user.click(screen.getByRole('menuitem', { name: 'Exportar CSV' }));
+  await waitFor(() => expect(asked).toEqual(['refused']));
+  expect(exports.csv).not.toHaveBeenCalled();
+});
+
+it('has no downloads for who may not', async () => {
+  server.use(membership(false));
+  const { user, dialog } = await open();
+  await user.click(within(dialog).getByRole('button', { name: 'Mais ações' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('menuitem', { name: 'Exportar CSV' })).not.toBeInTheDocument(),
+  );
+  expect(screen.queryByRole('menuitem', { name: /Exportar/ })).not.toBeInTheDocument();
 });
 
 it('leaves the rows of the other pages to a file of the server', async () => {

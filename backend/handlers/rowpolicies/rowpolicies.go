@@ -16,6 +16,7 @@ import (
 
 	"app/api"
 	"app/attributes"
+	"app/audit"
 	semantic "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
@@ -223,7 +224,11 @@ func Update(r *web.Request) *web.Response {
 			return err
 		}
 
-		return proposed.save(ctx)
+		if err := proposed.save(ctx); err != nil {
+			return err
+		}
+
+		return audit.Record(ctx, models.DataRulesChanged, audit.OfDataSource(proposed.source), audit.Details{"rules": len(proposed.rules)})
 	})
 	if err != nil {
 		return web.Fail(err)

@@ -19,6 +19,7 @@ import (
 
 	"app/api"
 	"app/attributes"
+	"app/audit"
 	"app/directory"
 	"app/engine/ordered"
 	"app/input"
@@ -190,6 +191,9 @@ func change(r *web.Request, edit func(ctx context.Context, c *models.SsoConnecti
 			return connection, err
 		}
 		if err := directory.ApplyMap(ctx); err != nil {
+			return connection, err
+		}
+		if err := audit.Record(ctx, models.SignOnChanged, audit.OfOrganization(ctx), audit.Details{"enabled": connection.Enabled}); err != nil {
 			return connection, err
 		}
 

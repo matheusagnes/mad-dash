@@ -81,6 +81,7 @@ describe('EmbedModal', () => {
         params: { country: 'BR' },
         allow: ['status'],
         latest: true,
+        downloads: true,
       }),
     );
 
@@ -120,7 +121,7 @@ describe('EmbedModal', () => {
     await user.click(aiSwitch);
     await user.click(screen.getByRole('button', { name: 'Gerar token' }));
 
-    await waitFor(() => expect(tokenBody).toEqual({ ttl: 3600, ai: true }));
+    await waitFor(() => expect(tokenBody).toEqual({ ttl: 3600, ai: true, downloads: true }));
   });
 
   it('revokes an active token', async () => {

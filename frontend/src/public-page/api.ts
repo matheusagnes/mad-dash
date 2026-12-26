@@ -49,14 +49,22 @@ export class PublicApi {
     this.token = token;
   }
 
-  private async get<T>(path: string): Promise<Envelope<T>> {
+  private get<T>(path: string): Promise<Envelope<T>> {
+    return this.send<T>(path);
+  }
+
+  private async send<T>(path: string, body?: unknown): Promise<Envelope<T>> {
     let response: Response;
     try {
       response = await fetch(
         `${this.apiBase}/dashboards/${encodeURIComponent(this.token)}${path}`,
         {
-          method: 'GET',
-          headers: { Accept: 'application/json' },
+          method: body === undefined ? 'GET' : 'POST',
+          body: body === undefined ? undefined : JSON.stringify(body),
+          headers: {
+            Accept: 'application/json',
+            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          },
           // Same-origin page, anonymous channel: never attach cookies, so a
           // signed-in visitor's session can never widen what this page reads.
           credentials: 'omit',
@@ -65,6 +73,8 @@ export class PublicApi {
     } catch {
       throw new PublicApiError(0, 'http.network', 'Network request failed');
     }
+
+    if (response.status === 204) return { data: undefined as T };
 
     let json: unknown = null;
     try {
@@ -97,7 +107,7 @@ export class PublicApi {
    */
   async getDashboard(): Promise<PublicDashboard> {
     const { data, meta } = await this.get<PublicDashboard>('');
-    return { ...data, aiEnabled: meta?.ai === true };
+    return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
   }
 
   /**
@@ -124,6 +134,11 @@ export class PublicApi {
       block,
       meta: (meta ?? {}) as PublicRenderResult['meta'],
     };
+  }
+
+  /** Asks before the browser makes a file of what is on the screen. The server may refuse. */
+  async download(format: 'csv' | 'xlsx' | 'pdf', widget?: string): Promise<void> {
+    await this.send(`/downloads`, { format, widget });
   }
 
   /** The options of a filter that are read from the data, for the values of the others. */

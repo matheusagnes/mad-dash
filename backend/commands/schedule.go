@@ -31,5 +31,6 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&PruneQueryRuns{}).Name()).DailyAt("02:40").OnOneRunner()
 	s.Command((&PruneAgentCalls{}).Name()).DailyAt("03:00").OnOneRunner()
 	s.Command((&PruneSignIns{}).Name()).DailyAt("03:10").OnOneRunner()
+	s.Command((&PruneAudit{}).Name()).DailyAt("03:30").OnOneRunner()
 	s.Command((&PruneTrash{}).Name()).DailyAt("03:20").OnOneRunner()
 }

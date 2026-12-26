@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/engine/ordered"
 	"app/input"
 	"app/models"
@@ -24,6 +25,7 @@ import (
 type resource struct {
 	kind       models.Subject
 	id         int64
+	named      audit.Subject
 	restricted bool
 	restrict   func(ctx context.Context, restricted bool) error
 }
@@ -39,7 +41,7 @@ func dataSource(r *web.Request) (*resource, error) {
 		return nil, err
 	}
 
-	return managed(r, &resource{models.DataSourceSubject, source.ID, source.Restricted, func(ctx context.Context, restricted bool) error {
+	return managed(r, &resource{models.DataSourceSubject, source.ID, audit.OfDataSource(&source), source.Restricted, func(ctx context.Context, restricted bool) error {
 		return model.Update(ctx, &source, db.Values{"restricted": restricted})
 	}})
 }
@@ -50,7 +52,7 @@ func collection(r *web.Request) (*resource, error) {
 		return nil, err
 	}
 
-	return managed(r, &resource{models.CollectionSubject, collection.ID, collection.Restricted, func(ctx context.Context, restricted bool) error {
+	return managed(r, &resource{models.CollectionSubject, collection.ID, audit.Subject{Kind: audit.Collection, Ref: collection.ULID, Name: collection.Name}, collection.Restricted, func(ctx context.Context, restricted bool) error {
 		return model.Update(ctx, &collection, db.Values{"restricted": restricted})
 	}})
 }
@@ -186,7 +188,12 @@ func save(ctx context.Context, of *resource, data input.Data) error {
 		return err
 	}
 
-	return db.Transaction(ctx, func(ctx context.Context) error {
+	details := audit.Details{"restricted": data.Bool("restricted"), "members": len(members)}
+	if data.Has("groupIds") {
+		details["groups"] = len(groups)
+	}
+
+	return audit.Change(ctx, models.AccessChanged, of.named, details, func(ctx context.Context) error {
 		of.restricted = data.Bool("restricted")
 		if err := of.restrict(ctx, of.restricted); err != nil {
 			return err

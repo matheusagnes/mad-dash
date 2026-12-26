@@ -74,6 +74,7 @@ const (
 	RateLimitExceeded             = "rate_limit.exceeded"
 	ExportTooMany                 = "export.too_many"
 	ExportOutdated                = "export.outdated"
+	DownloadForbidden             = "download.forbidden"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
 	InternalError                 = "internal.error"
 	InternalUnexpected            = "internal.unexpected"

@@ -358,6 +358,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   and collections to those groups. Membership changes apply downstream; leaving the
   organization or SSO deactivation removes its grants. View, Edit and Manage access
   levels control resource actions, with organization roles as the ceiling. [Reference →](docs/access-groups.md)
+- **Downloads and audit** — a group, an embed token or a public link may keep results from leaving
+  in a file, and administrators read who signed in, saw, downloaded, published and changed access.
+  [Reference →](docs/audit.md)
 - **Connection browsing by role** — readers inspect tables and dependencies; editors
   configure and test connections; administrators can delete them. Collapsed navigation
   keeps every grouped destination available through keyboard-accessible menus.

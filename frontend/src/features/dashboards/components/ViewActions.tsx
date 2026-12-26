@@ -30,6 +30,7 @@ interface Props {
   published: boolean;
   canEdit: boolean;
   canDistribute?: boolean;
+  canDownload?: boolean;
   onShare: () => void;
   onSubscribe: () => void;
   onEmbed: () => void;
@@ -47,6 +48,7 @@ export function ViewActions({
   published,
   canEdit,
   canDistribute = true,
+  canDownload = true,
   onShare,
   onSubscribe,
   onEmbed,
@@ -108,16 +110,20 @@ export function ViewActions({
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuLabel>{t('view.downloads')}</DropdownMenuLabel>
-          <DropdownMenuItem onSelect={onExportXlsx}>
-            <Download className="h-4 w-4" />
-            {t('view.exportXlsx')}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onExportPdf} disabled={pdfProgress !== null}>
-            <FileText className="h-4 w-4" />
-            {t('pdf.button')}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
+          {canDownload && (
+            <>
+              <DropdownMenuLabel>{t('view.downloads')}</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={onExportXlsx}>
+                <Download className="h-4 w-4" />
+                {t('view.exportXlsx')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onExportPdf} disabled={pdfProgress !== null}>
+                <FileText className="h-4 w-4" />
+                {t('pdf.button')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem asChild>
             <Link to={`/dashboards/${dashboardUlid}/versions`}>
               <History className="h-4 w-4" />

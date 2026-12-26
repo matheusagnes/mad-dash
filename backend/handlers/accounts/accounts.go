@@ -16,8 +16,10 @@ import (
 	"app/input"
 	"app/models"
 	"app/passwords"
+	"app/permissions"
 	"app/services"
 	"app/signins"
+	"app/tenant"
 	"app/tokens"
 )
 
@@ -214,6 +216,8 @@ func Me(r *web.Request) *web.Response {
 		models.OrganizationSummary
 		Role    models.Role `json:"role"`
 		Current bool        `json:"current"`
+		// Downloads is false when a group of theirs keeps results from leaving in a file.
+		Downloads bool `json:"downloads"`
 		// The person has to turn on a second factor before entering.
 		SecondFactorMissing bool `json:"secondFactorMissing,omitzero"`
 		// Another rule of the organization keeps the person out now, by its code.
@@ -229,7 +233,11 @@ func Me(r *web.Request) *web.Response {
 		if missing {
 			refusal = ""
 		}
-		organizations[i] = organization{m.Organization.Summary(), m.Role, current != nil && m.ID == current.ID, missing, refusal}
+		downloads, err := permissions.MayDownload(tenant.WithMembership(r, &m))
+		if err != nil {
+			return web.Fail(err)
+		}
+		organizations[i] = organization{m.Organization.Summary(), m.Role, current != nil && m.ID == current.ID, downloads, missing, refusal}
 	}
 
 	type account struct {

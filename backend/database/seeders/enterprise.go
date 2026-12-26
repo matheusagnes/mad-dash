@@ -48,7 +48,7 @@ func enterprise(ctx context.Context) error {
 	if err := recommend(ctx, board, "ARR checked against the books of the month."); err != nil {
 		return err
 	}
-	_, _, err = outside.Publicize(ctx, board, nil)
+	_, _, err = outside.Publicize(ctx, board, nil, new(true))
 
 	return err
 }

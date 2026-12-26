@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 
+	"app/audit"
 	"app/boards"
 	"app/engine/dashboard"
 	"app/engine/insight"
@@ -204,7 +205,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		report.Narrative = narrate(ctx, report)
 	}
 	formats := []sheet.Format{}
-	if s.Attachments != nil {
+	if s.Attachments != nil && allowed.downloads {
 		for _, format := range s.Attachments.V {
 			formats = append(formats, sheet.Format(format))
 		}
@@ -235,6 +236,10 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		return nil, err
 	}
 	counts, stopped := deliver(ctx, message, s.Recipients.V, allowed.channels, still)
+	details := audit.Details{"recipients": len(s.Recipients.V), "channels": len(allowed.channels), "accepted": counts.Accepted, "formats": formats}
+	if err := audit.Record(allowed.as(ctx), models.SentAction, audit.OfDashboard(board), details); err != nil {
+		slog.ErrorContext(ctx, "A delivery is missing from the audit trail.", "error", err)
+	}
 	t.sent(counts, stopped, contents.UnavailableWidgets+contents.OmittedWidgets+contents.AttachmentWarnings > 0)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		if since, err := ScheduleOf(s).Last(now); err == nil && now.Sub(since) < patience {
@@ -252,6 +257,8 @@ type allowance struct {
 	version  int64
 	cards    []frozen
 	channels []models.NotificationChannel
+	// downloads is false when the owner may not take results out in a file.
+	downloads bool
 }
 
 // frozen is a widget of the published version. With an err it cannot be drawn, and without
@@ -285,7 +292,10 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	if a.board, err = boards.At(&board, &version); err != nil {
 		return nil, err
 	}
-	seen := []any{}
+	if a.downloads, err = permissions.MayDownload(owner.as(ctx)); err != nil {
+		return nil, err
+	}
+	seen := []any{a.downloads}
 	for _, ulid := range a.board.Layout.Widgets() {
 		if slices.ContainsFunc(a.cards, func(f frozen) bool { return f.ulid == ulid }) {
 			continue

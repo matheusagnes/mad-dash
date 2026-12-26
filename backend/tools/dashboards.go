@@ -121,6 +121,7 @@ var sharing = []Tool{{
 	Exposes: true,
 	Arguments: []Argument{
 		board, {Name: "publishIfNeeded", Type: boolean, Description: "Publish the draft when nothing was ever published. True by default."},
+		{Name: "downloads", Type: boolean, Description: "Whether who sees it may download the results. On by default, unless this person may not download."},
 	},
 	run: share,
 }, {
@@ -147,11 +148,12 @@ var sharing = []Tool{{
 		{Name: "subject", Type: text, Description: "Who it is for, to tell the tokens apart later."},
 		{Name: "params", Type: object, Description: "Values that the viewer cannot change, by the key of the filter."},
 		{Name: "allow", Type: list, Description: "Keys of the filters that the viewer MAY change."},
+		{Name: "downloads", Type: boolean, Description: "Whether who sees it may download the results. On by default, unless this person may not download."},
 	},
 	run: func(c *call) (any, error) {
 		given, err := c.send(c, request{
 			handler: dashboards.StoreToken, limits: []web.Middleware{access.ThrottleQueries{}},
-			path: at(c.text("dashboardUlid")), body: c.only("ttl", "subject", "params", "allow"),
+			path: at(c.text("dashboardUlid")), body: c.only("ttl", "subject", "params", "allow", "downloads"),
 		})
 
 		return given.Data, err
@@ -232,7 +234,7 @@ func updateDashboard(c *call) (any, error) {
 }
 
 func share(c *call) (any, error) {
-	link := request{handler: dashboards.StoreLink, path: at(c.text("dashboardUlid"))}
+	link := request{handler: dashboards.StoreLink, path: at(c.text("dashboardUlid")), body: c.only("downloads")}
 	published := false
 	given, err := c.send(c, link)
 	if err != nil && api.Envelope(err).Code == api.DashboardNotPublished && string(c.sent["publishIfNeeded"]) != "false" {

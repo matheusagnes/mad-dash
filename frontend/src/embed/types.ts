@@ -136,6 +136,8 @@ export interface EmbedDashboard {
    * never even fetched (EmbedApp lazy-imports it behind this flag).
    */
   aiEnabled?: boolean;
+  /** Whether this token lets results leave in a file (`meta.downloads`). */
+  downloads?: boolean;
 }
 
 export interface EmbedRenderMeta {

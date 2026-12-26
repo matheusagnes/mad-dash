@@ -28,6 +28,7 @@ type Visit struct {
 	usage.Reader
 	Dashboard *models.Dashboard
 	AI        bool // whether they may ask the assistant
+	Downloads bool // whether they may make files of what they see
 
 	versionID *int64 // nil follows what is published
 	allowed   []string

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/tenant"
@@ -67,6 +68,16 @@ func UpdateShare(r *web.Request) *web.Response {
 			if err := open(ctx, board, models.OrganizationShare, data.Bool("orgShare")); err != nil {
 				return err
 			}
+		}
+		details := audit.Details{}
+		if data.Has("orgShare") {
+			details["organization"] = data.Bool("orgShare")
+		}
+		if data.Has("embedOrigins") {
+			details["origins"] = data.Strings("embedOrigins")
+		}
+		if err := audit.Record(ctx, models.ShareChanged, audit.OfDashboard(board), details); err != nil {
+			return err
 		}
 		if !data.Has("embedOrigins") {
 			return nil
