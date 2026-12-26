@@ -16,8 +16,8 @@ test('a new workspace goes from CSV to a real dashboard without SQL or manual sc
   await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
   await expect(page).toHaveURL(/getting-started/);
   await page.screenshot({ path: testInfo.outputPath('onboarding.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Enviar planilha CSV ou XLSX' }).click();
-  await page.getByLabel('Arquivo CSV ou XLSX').setInputFiles({
+  await page.getByRole('button', { name: 'Enviar uma planilha: Excel, ODS ou CSV' }).click();
+  await page.getByLabel('Arquivo da planilha').setInputFiles({
     name: 'vendas.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(

@@ -149,6 +149,12 @@
               }
             ]
           },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "createdAt": {
             "type": [
               "string",
@@ -2516,6 +2522,176 @@
         ],
         "type": "object"
       },
+      "CommentsComment": {
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deletable": {
+            "type": "boolean"
+          },
+          "editedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/ContentPerson"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "team": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "createdAt",
+          "deletable",
+          "editedAt",
+          "mentions",
+          "mine",
+          "team",
+          "text",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "CommentsThread": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "card": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deletable": {
+            "type": "boolean"
+          },
+          "editedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "gone": {
+            "type": "boolean"
+          },
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/ContentPerson",
+              "maxLength": 26,
+              "minLength": 26,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "replies": {
+            "items": {
+              "$ref": "#/components/schemas/CommentsComment"
+            },
+            "type": "array"
+          },
+          "resolvable": {
+            "type": "boolean"
+          },
+          "resolvedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolvedBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "team": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "about",
+          "author",
+          "card",
+          "createdAt",
+          "deletable",
+          "editedAt",
+          "following",
+          "gone",
+          "mentions",
+          "mine",
+          "replies",
+          "resolvable",
+          "resolvedAt",
+          "resolvedBy",
+          "shared",
+          "team",
+          "text",
+          "ulid"
+        ],
+        "type": "object"
+      },
       "Comparison": {
         "properties": {
           "col": {
@@ -2656,6 +2832,12 @@
           "everyHours": {
             "type": "integer"
           },
+          "externalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -2712,6 +2894,7 @@
           "dataSource",
           "enabled",
           "everyHours",
+          "externalId",
           "name",
           "nextAt",
           "options",
@@ -3039,6 +3222,133 @@
           "name",
           "status",
           "ulid"
+        ],
+        "type": "object"
+      },
+      "ConnectorsLink": {
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "returnUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connectors",
+          "createdAt",
+          "expiresAt",
+          "externalId",
+          "hours",
+          "name",
+          "returnUrl",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "ConnectorsMadeLink": {
+        "properties": {
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "returnUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connectors",
+          "createdAt",
+          "expiresAt",
+          "externalId",
+          "hours",
+          "name",
+          "returnUrl",
+          "ulid",
+          "url"
+        ],
+        "type": "object"
+      },
+      "ConnectorsMeta": {
+        "properties": {
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "syncedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "next",
+          "syncedAt"
         ],
         "type": "object"
       },
@@ -3378,6 +3688,23 @@
         },
         "required": [
           "commit"
+        ],
+        "type": "object"
+      },
+      "ConversationsStep": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "input": {},
+          "output": {},
+          "tool": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "input",
+          "tool"
         ],
         "type": "object"
       },
@@ -5484,6 +5811,35 @@
         },
         "required": [
           "style"
+        ],
+        "type": "object"
+      },
+      "DocumentTemplateSummary": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Labels"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "ulid"
         ],
         "type": "object"
       },
@@ -7710,6 +8066,77 @@
         "required": [
           "items",
           "type"
+        ],
+        "type": "object"
+      },
+      "Labels": {
+        "properties": {
+          "border": {
+            "type": "boolean"
+          },
+          "center": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "integer"
+          },
+          "copies": {
+            "type": "string"
+          },
+          "gapX": {
+            "type": "number"
+          },
+          "gapY": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "left": {
+            "type": "number"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "of": {
+            "type": "string"
+          },
+          "paper": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "size": {
+            "type": "number"
+          },
+          "top": {
+            "type": "number"
+          },
+          "width": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "border",
+          "center",
+          "columns",
+          "gapX",
+          "gapY",
+          "height",
+          "left",
+          "lines",
+          "paper",
+          "rows",
+          "size",
+          "top",
+          "width"
         ],
         "type": "object"
       },
@@ -11233,6 +11660,24 @@
         ],
         "type": "object"
       },
+      "ReferralsBrought": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "active",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "RegionMapSummary": {
         "properties": {
           "name": {
@@ -11438,6 +11883,21 @@
           "enough",
           "free",
           "limit"
+        ],
+        "type": "object"
+      },
+      "RowColumn": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
         ],
         "type": "object"
       },
@@ -14427,6 +14887,7 @@
                 "file.downloaded",
                 "subscription.sent",
                 "alert.triggered",
+                "account.connected",
                 "member.added",
                 "member.removed"
               ],
@@ -14514,6 +14975,7 @@
                 "file.downloaded",
                 "subscription.sent",
                 "alert.triggered",
+                "account.connected",
                 "member.added",
                 "member.removed"
               ],
@@ -15001,6 +15463,93 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/ai/ask": {
+      "post": {
+        "description": "Ask gives the whole answer at once, to a program. Its model only reads.",
+        "operationId": "aiAsk",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "conversationId": {
+                    "maxLength": 36,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "question": {
+                    "maxLength": 8000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "question"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "answer": {
+                          "type": "string"
+                        },
+                        "conversationId": {
+                          "type": "string"
+                        },
+                        "steps": {
+                          "items": {
+                            "$ref": "#/components/schemas/ConversationsStep"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "answer",
+                        "conversationId",
+                        "steps"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Ai, ask",
+        "tags": [
+          "ai"
+        ],
+        "x-role": "editor",
+        "x-scope": "assistant:write"
+      }
+    },
     "/api/v1/ai/assistant": {
       "get": {
         "description": "Show is what whoever may use the assistant has to know of it before asking.",
@@ -15734,37 +16283,6 @@
                       "null"
                     ]
                   },
-                  "description": {
-                    "maxLength": 2000,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "kit": {
-                    "enum": [
-                      "sales",
-                      "receivables",
-                      "operations"
-                    ],
-                    "type": "string"
-                  },
-                  "labels": {
-                    "items": {
-                      "maxLength": 120,
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      "fr"
-                    ],
-                    "type": "string"
-                  },
                   "mapping": {
                     "properties": {
                       "date": {
@@ -15796,17 +16314,6 @@
                     ],
                     "type": "object"
                   },
-                  "name": {
-                    "maxLength": 120,
-                    "type": "string"
-                  },
-                  "readerSource": {
-                    "maxLength": 300,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "statusValue": {
                     "maxLength": 200,
                     "type": [
@@ -15816,8 +16323,6 @@
                   }
                 },
                 "required": [
-                  "kit",
-                  "name",
                   "mapping"
                 ],
                 "type": "object"
@@ -15857,6 +16362,48 @@
           }
         },
         "summary": "Create: browse, business kits",
+        "tags": [
+          "browse"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/browse/business-kits/example": {
+      "post": {
+        "description": "StoreKitExample makes the dashboard of a kit over the example business, or gives the one that is there.",
+        "operationId": "browseBusinessKitsExample",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DashboardsFull"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Browse, business kits, example",
         "tags": [
           "browse"
         ],
@@ -15924,37 +16471,6 @@
                       "null"
                     ]
                   },
-                  "description": {
-                    "maxLength": 2000,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "kit": {
-                    "enum": [
-                      "sales",
-                      "receivables",
-                      "operations"
-                    ],
-                    "type": "string"
-                  },
-                  "labels": {
-                    "items": {
-                      "maxLength": 120,
-                      "type": "string"
-                    },
-                    "type": "array"
-                  },
-                  "locale": {
-                    "enum": [
-                      "pt-BR",
-                      "en",
-                      "es",
-                      "fr"
-                    ],
-                    "type": "string"
-                  },
                   "mapping": {
                     "properties": {
                       "date": {
@@ -15986,17 +16502,6 @@
                     ],
                     "type": "object"
                   },
-                  "name": {
-                    "maxLength": 120,
-                    "type": "string"
-                  },
-                  "readerSource": {
-                    "maxLength": 300,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "statusValue": {
                     "maxLength": 200,
                     "type": [
@@ -16006,8 +16511,6 @@
                   }
                 },
                 "required": [
-                  "kit",
-                  "name",
                   "mapping"
                 ],
                 "type": "object"
@@ -18420,6 +18923,15 @@
     "/api/v1/connectors/accounts": {
       "get": {
         "operationId": "connectorsAccountsIndex",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "externalId",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -18922,6 +19434,128 @@
         "x-scope": "sources:write"
       }
     },
+    "/api/v1/connectors/accounts/{account}/tables/{table}/rows": {
+      "get": {
+        "description": "Rows gives the rows of a table of an account, some at a time.",
+        "operationId": "connectorsAccountsRows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "table",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 5000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "columns": {
+                          "items": {
+                            "$ref": "#/components/schemas/RowColumn"
+                          },
+                          "type": "array"
+                        },
+                        "rows": {
+                          "items": {
+                            "items": {},
+                            "type": "array"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "columns",
+                        "rows"
+                      ],
+                      "type": "object"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ConnectorsMeta"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Connectors, accounts, rows",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "viewer",
+        "x-scope": "sources:read"
+      }
+    },
     "/api/v1/connectors/connections": {
       "get": {
         "operationId": "connectorsConnectionsIndex",
@@ -18964,6 +19598,184 @@
         ],
         "x-role": "editor",
         "x-scope": "sources:read"
+      }
+    },
+    "/api/v1/connectors/links": {
+      "get": {
+        "description": "IndexLinks lists the links that still work. Their addresses are not kept.",
+        "operationId": "connectorsLinksIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ConnectorsLink"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: connectors, links",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:read"
+      },
+      "post": {
+        "description": "StoreLink makes an address where a customer of another system connects their own accounts, without an account here. It is the only answer with the address.",
+        "operationId": "connectorsLinksStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "connectors": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "maxItems": 50,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "expiresInHours": {
+                    "maximum": 168,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "externalId": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "hours": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "returnUrl": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "externalId",
+                  "connectors"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ConnectorsMadeLink"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: connectors, links",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:write"
+      }
+    },
+    "/api/v1/connectors/links/{link}": {
+      "delete": {
+        "description": "DestroyLink closes a link. The accounts that were connected with it stay.",
+        "operationId": "connectorsLinksDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: connectors, links",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "admin",
+        "x-scope": "sources:write"
       }
     },
     "/api/v1/content-code/archive": {
@@ -20482,6 +21294,477 @@
           }
         },
         "summary": "Change: dashboards, chosen filters",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "viewer",
+        "x-scope": "dashboards:write"
+      }
+    },
+    "/api/v1/dashboards/{ulid}/comments": {
+      "get": {
+        "description": "Index is a page of the conversations, the newest first.",
+        "operationId": "dashboardsCommentsIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "about",
+            "schema": {
+              "maxLength": 64,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "comment",
+            "schema": {
+              "maxLength": 26,
+              "minLength": 26,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "draft",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "perPage",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/CommentsThread"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "customer": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Name"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "open": {
+                          "additionalProperties": {
+                            "type": "integer"
+                          },
+                          "type": "object"
+                        },
+                        "page": {
+                          "type": "integer"
+                        },
+                        "perPage": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "customer",
+                        "open",
+                        "page",
+                        "perPage",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: dashboards, comments",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "viewer",
+        "x-scope": "dashboards:read"
+      },
+      "post": {
+        "operationId": "dashboardsCommentsStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "about": {
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "draft": {
+                    "type": "boolean"
+                  },
+                  "mentions": {
+                    "items": {
+                      "$ref": "#/components/schemas/ContentPerson",
+                      "maxLength": 26,
+                      "minLength": 26,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "replyTo": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": "string"
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  },
+                  "text": {
+                    "maxLength": 4000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CommentsThread"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: dashboards, comments",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "viewer",
+        "x-scope": "dashboards:write"
+      }
+    },
+    "/api/v1/dashboards/{ulid}/comments/people": {
+      "get": {
+        "description": "People are who could be mentioned in a conversation, or in a new one.",
+        "operationId": "dashboardsCommentsPeople",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "about",
+            "schema": {
+              "maxLength": 64,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "draft",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "replyTo",
+            "schema": {
+              "maxLength": 26,
+              "minLength": 26,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 255,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/ContentPerson"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Dashboards, comments, people",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "viewer",
+        "x-scope": "dashboards:read"
+      }
+    },
+    "/api/v1/dashboards/{ulid}/comments/{comment}": {
+      "delete": {
+        "description": "Destroy takes the answers of a conversation with it.",
+        "operationId": "dashboardsCommentsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comment",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "draft",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: dashboards, comments",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "viewer",
+        "x-scope": "dashboards:write"
+      },
+      "patch": {
+        "operationId": "dashboardsCommentsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "comment",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "draft": {
+                    "type": "boolean"
+                  },
+                  "following": {
+                    "type": "boolean"
+                  },
+                  "mentions": {
+                    "items": {
+                      "$ref": "#/components/schemas/ContentPerson",
+                      "maxLength": 26,
+                      "minLength": 26,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "resolved": {
+                    "type": "boolean"
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  },
+                  "text": {
+                    "maxLength": 4000,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CommentsThread"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: dashboards, comments",
         "tags": [
           "dashboards"
         ],
@@ -30306,7 +31589,8 @@
         "tags": [
           "live"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "dashboards:read"
       }
     },
     "/api/v1/mcp/config": {
@@ -34707,6 +35991,122 @@
         "x-scope": "deliveries:read"
       }
     },
+    "/api/v1/referrals": {
+      "get": {
+        "operationId": "referralsShow",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "brought": {
+                          "items": {
+                            "$ref": "#/components/schemas/ReferralsBrought"
+                          },
+                          "type": "array"
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "brought",
+                        "url"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: referrals",
+        "tags": [
+          "referrals"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      },
+      "post": {
+        "operationId": "referralsJoin",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "brought": {
+                          "items": {
+                            "$ref": "#/components/schemas/ReferralsBrought"
+                          },
+                          "type": "array"
+                        },
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "brought",
+                        "url"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Referrals, join",
+        "tags": [
+          "referrals"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
     "/api/v1/regions": {
       "get": {
         "operationId": "regionsIndex",
@@ -34747,7 +36147,8 @@
         "tags": [
           "regions"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "widgets:read"
       },
       "post": {
         "operationId": "regionsStore",
@@ -34814,7 +36215,8 @@
         "tags": [
           "regions"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "widgets:write"
       }
     },
     "/api/v1/regions/{ulid}": {
@@ -34850,7 +36252,8 @@
         "tags": [
           "regions"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "widgets:write"
       },
       "patch": {
         "operationId": "regionsUpdate",
@@ -34917,7 +36320,8 @@
         "tags": [
           "regions"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "widgets:write"
       }
     },
     "/api/v1/search": {
@@ -35328,7 +36732,8 @@
         "tags": [
           "sheets"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "dashboards:read"
       }
     },
     "/api/v1/snippets": {
@@ -38205,6 +39610,7 @@
                         "file.downloaded",
                         "subscription.sent",
                         "alert.triggered",
+                        "account.connected",
                         "member.added",
                         "member.removed"
                       ],
@@ -38389,6 +39795,7 @@
                         "file.downloaded",
                         "subscription.sent",
                         "alert.triggered",
+                        "account.connected",
                         "member.added",
                         "member.removed"
                       ],
@@ -39521,6 +40928,13 @@
                       "null"
                     ]
                   },
+                  "document": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "filters": {},
                   "format": {
                     "enum": [
@@ -39528,7 +40942,11 @@
                       "xlsx",
                       "json",
                       "pdf",
-                      "html"
+                      "html",
+                      "ods",
+                      "rtf",
+                      "xls",
+                      "docx"
                     ],
                     "type": "string"
                   },
@@ -40582,6 +42000,477 @@
           "widgets"
         ],
         "x-role": "viewer",
+        "x-scope": "files:read"
+      }
+    },
+    "/api/v1/widgets/{widget}/documents": {
+      "get": {
+        "description": "IndexDocuments has the templates of a widget, for who sees it.",
+        "operationId": "widgetsDocumentsIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "asPdf": {
+                          "type": "boolean"
+                        },
+                        "documents": {
+                          "items": {
+                            "$ref": "#/components/schemas/DocumentTemplateSummary"
+                          },
+                          "type": "array"
+                        },
+                        "mayEdit": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "asPdf",
+                        "documents",
+                        "mayEdit"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: widgets, documents",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "viewer",
+        "x-scope": "files:read"
+      },
+      "post": {
+        "operationId": "widgetsDocumentsStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {},
+                  "labels": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Labels"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "name": {}
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DocumentTemplateSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DocumentTemplateSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: widgets, documents",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "files:write"
+      }
+    },
+    "/api/v1/widgets/{widget}/documents/fields": {
+      "get": {
+        "description": "DocumentFields are the columns that a template of the widget may name. There are none when the table cannot be read by itself.",
+        "operationId": "widgetsDocumentsFields",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Widgets, documents, fields",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "files:read"
+      }
+    },
+    "/api/v1/widgets/{widget}/documents/starter": {
+      "get": {
+        "description": "StarterDocument is a template with the columns of the widget, to be changed in a word processor.",
+        "operationId": "widgetsDocumentsStarter",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Widgets, documents, starter",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "files:read"
+      }
+    },
+    "/api/v1/widgets/{widget}/documents/{document}": {
+      "delete": {
+        "operationId": "widgetsDocumentsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: widgets, documents",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "files:write"
+      },
+      "patch": {
+        "description": "UpdateDocument changes what was sent, and leaves the rest.",
+        "operationId": "widgetsDocumentsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {},
+                  "labels": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Labels"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "type": "array"
+                  },
+                  "name": {}
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DocumentTemplateSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DocumentTemplateSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: widgets, documents",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "files:write"
+      }
+    },
+    "/api/v1/widgets/{widget}/documents/{document}/file": {
+      "get": {
+        "description": "FileDocument is the file as it was sent, for who may change it.",
+        "operationId": "widgetsDocumentsFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Widgets, documents, file",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
         "x-scope": "files:read"
       }
     }
