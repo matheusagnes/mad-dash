@@ -201,7 +201,7 @@ func Disconnect(ctx context.Context, connection *models.ConnectorConnection) err
 		return err
 	}
 	if count > 0 {
-		return api.Fail(http.StatusConflict, api.ConnectorInUse, "Take away the accounts of this connection first.", map[string]int64{"accounts": count})
+		return api.Fail(http.StatusConflict, api.ConnectorInUse, "Take away the accounts of this connection first.", map[string]int{"accounts": count})
 	}
 	withdraw(ctx, connection)
 	_, err = tenant.Query[models.ConnectorConnection](ctx).WhereEq("id", connection.ID).Delete(ctx)

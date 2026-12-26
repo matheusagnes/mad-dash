@@ -70,10 +70,13 @@ func CanDeliver(name string) bool {
 // Doing the same delivery again changes nothing, so whoever does not know whether it ended
 // does it again.
 func (s *Store) Deliver(ctx context.Context, source *models.DataSource, d *Delivery, rows iter.Seq2[[]any, error]) (*Receipt, error) {
+	return file{s.Databases.AccountsFile(ctx, source)}.deliver(ctx, d, rows)
+}
+
+func (f file) deliver(ctx context.Context, d *Delivery, rows iter.Seq2[[]any, error]) (*Receipt, error) {
 	if err := d.check(); err != nil {
 		return nil, err
 	}
-	f := file{s.Databases.AccountsFile(ctx, source)}
 	columns := make([]Column, len(d.Columns))
 	for i, column := range d.Columns {
 		columns[i] = Column{Name: column.Name}
@@ -367,7 +370,10 @@ type Forgotten struct {
 
 // Forget takes things away for good: the pages that had them are written over.
 func (s *Store) Forget(ctx context.Context, source *models.DataSource, what Forgotten) error {
-	f := file{s.Databases.AccountsFile(ctx, source)}
+	return file{s.Databases.AccountsFile(ctx, source)}.forget(ctx, what)
+}
+
+func (f file) forget(ctx context.Context, what Forgotten) error {
 	if _, err := os.Stat(f.path); os.IsNotExist(err) {
 		return nil
 	}
