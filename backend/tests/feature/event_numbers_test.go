@@ -2,6 +2,8 @@ package feature_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 	"strings"
 	"testing"
@@ -168,7 +170,7 @@ func TestAGoalSaysInATimelineHowItEnded(t *testing.T) {
 	}
 
 	// What somebody deleted is not written again.
-	event := ulidOf(t, firstOf(owner.Get(timelinesURL+"/events").AssertOK().Body))
+	event := ulidOf(t, firstOf(t, owner.Get(timelinesURL+"/events").AssertOK().Body))
 	owner.Delete(timelinesURL + "/events/" + event).AssertNoContent()
 	contains(t, mark(), `"data":[]`)
 
@@ -179,7 +181,18 @@ func TestAGoalSaysInATimelineHowItEnded(t *testing.T) {
 }
 
 // firstOf makes the answer of a list look like the one of its first item.
-func firstOf(body string) string { return strings.Replace(body, `"data":[`, `"data":`, 1) }
+// firstOf gives the first one of a list as an answer of its own.
+func firstOf(t *testing.T, body string) string {
+	t.Helper()
+	var list struct {
+		Data []jsontext.Value `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(body), &list); err != nil || len(list.Data) == 0 {
+		t.Fatalf("%v in %s", err, body)
+	}
+
+	return `{"data":` + string(list.Data[0]) + `}`
+}
 
 func TestWhoMaySayWhereAGoalEnds(t *testing.T) {
 	w := tell(t, nil)
@@ -264,7 +277,7 @@ func TestTheEndOfAGoalIsOnlyForWhoMayKnowIt(t *testing.T) {
 	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
 	list = owner.Get(timelinesURL + "/events?search=Goal").AssertOK().Body
 	contains(t, list, "Goal met: Team goal")
-	event := timelinesURL + "/events/" + ulidOf(t, firstOf(list))
+	event := timelinesURL + "/events/" + ulidOf(t, firstOf(t, list))
 	// Neither another title nor taking the number out makes it an event of everybody.
 	owner.PatchJSON(event, map[string]any{"title": "Renamed", "widget": nil}).AssertOK()
 	editor := w.client.WithToken(w.eva.Token)

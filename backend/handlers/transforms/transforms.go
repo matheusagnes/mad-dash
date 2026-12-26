@@ -135,6 +135,21 @@ func Show(r *web.Request) *web.Response {
 	return answer(r, made, false)
 }
 
+// Inspect tells whether a table came out right: what it was made of, what is in each column, and what
+// the joins of its query found.
+func Inspect(r *web.Request) *web.Response {
+	made, source, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	seen, err := transforms.Inspect(r, source, made)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(seen)
+}
+
 func find(r *web.Request) (*models.Transform, *models.DataSource, error) {
 	may, err := permissions.Of(r)
 	if err != nil {

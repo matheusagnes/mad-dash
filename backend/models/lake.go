@@ -362,9 +362,9 @@ func (p *LakePlan) Summary(source *DataSource, table, proposed, decided *string,
 
 // The states of a LakeErasure.
 const (
-	LakeErasing = "erasing"
-	LakeErased  = "done"
-	LakeLeft    = "failed"
+	LakeErasing   = "erasing"
+	LakeErased    = "done"
+	LakeNotErased = "failed"
 )
 
 // LakeSign is a column that says who a person is. The person is only there as codes, which cannot

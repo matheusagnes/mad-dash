@@ -604,6 +604,12 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/transforms/:ulid/inspect',
+                lazy: async () => ({
+                  Component: (await import('@/features/transforms/pages/InspectPage')).InspectPage,
+                }),
+              },
+              {
                 path: '/transforms/:ulid/edit',
                 lazy: async () => ({
                   Component: (await import('@/features/transforms/pages/TransformFormPage'))
