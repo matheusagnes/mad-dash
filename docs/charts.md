@@ -20,7 +20,7 @@ the screen, and no colors: a file is for working with the numbers.
 | Waterfall | 1 | 1 | what adds, what takes away, and the total at the end |
 | Heat map | 2 | 1 | a color for each pair |
 | Calendar | 1 date | 1 | a square for each day |
-| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE, or the [municipality](#municipalities) |
+| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE, or the [municipality](#maps) |
 | Radar | 1 | 1 or more | |
 | Treemap, Sunburst | 1 to 4 | 1 | from the largest group to the smallest |
 | Flow | 2 | 1 | from the first group to the second |
