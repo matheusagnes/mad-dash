@@ -94,7 +94,7 @@ func highlevelCall(s *Session, path string) *Call {
 func highlevelChanged(path, field, name, limit string) *changes {
 	const size = 500
 
-	return &changes{field: field, size: size, step: time.Millisecond, call: func(s *Session, since time.Time, page int) *Call {
+	return &changes{field: field, size: size, step: time.Millisecond, call: func(s *Session, _ *Request, since time.Time, page int) *Call {
 		call := highlevelCall(s, path)
 		body := map[string]any{
 			"locationId": s.Fields["location"], limit: size, "page": page + 1, "sort": []any{map[string]any{"field": name, "direction": "asc"}},

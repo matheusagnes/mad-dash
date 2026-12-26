@@ -39,7 +39,7 @@ func ids(rows []string) (string, int) {
 
 func TestReadingByWhatChanged(t *testing.T) {
 	asked := 0
-	list := &changes{field: "at", size: 10, call: func(s *Session, since time.Time, page int) *Call {
+	list := &changes{field: "at", size: 10, call: func(s *Session, _ *Request, since time.Time, page int) *Call {
 		return &Call{URL: s.Fields["url"] + "?since=" + since.Format(time.RFC3339) + "&page=" + strconv.Itoa(page)}
 	}}
 	order := "%d"

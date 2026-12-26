@@ -87,7 +87,7 @@ func kommoCall(s *Session, path string, query url.Values) *Call {
 func kommoChanged(path, with string) *changes {
 	const size = 250
 
-	return &changes{field: "updated_at", size: size, call: func(s *Session, since time.Time, page int) *Call {
+	return &changes{field: "updated_at", size: size, call: func(s *Session, _ *Request, since time.Time, page int) *Call {
 		query := url.Values{"order[updated_at]": {"asc"}, "limit": {strconv.Itoa(size)}, "page": {strconv.Itoa(page + 1)}}
 		if with != "" {
 			query.Set("with", with)

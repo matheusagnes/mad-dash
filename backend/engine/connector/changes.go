@@ -18,7 +18,7 @@ type changes struct {
 	step time.Duration
 	// call asks for a page of what changed since a moment. The first one is zero, and the others are
 	// only for when a whole page changed at the same time.
-	call func(s *Session, since time.Time, page int) *Call
+	call func(s *Session, r *Request, since time.Time, page int) *Call
 }
 
 func (c *changes) read(ctx context.Context, s *Session, r *Request, records string, each func(record any) error) (string, error) {
@@ -33,7 +33,7 @@ func (c *changes) read(ctx context.Context, s *Session, r *Request, records stri
 	for range pagesAtOnce {
 		found := 0
 		last := time.Time{}
-		if _, err := s.Each(ctx, c.call(s, since, page), records, Paging{Kind: OnePage}, "", func(_ any, list []any) (bool, error) {
+		if _, err := s.Each(ctx, c.call(s, r, since, page), records, Paging{Kind: OnePage}, "", func(_ any, list []any) (bool, error) {
 			found = len(list)
 			for _, record := range list {
 				at, ok := momentOf(At(record, c.field), time.UTC)
@@ -100,19 +100,6 @@ func words(ctx context.Context, s *Session, call *Call, records string, paging P
 // field reads one name, for words.
 func field(path string) func(any) string {
 	return func(record any) string { return plain(At(record, path)) }
-}
-
-// either is the first of the paths that has something.
-func either(paths ...string) func(record, item any) any {
-	return func(_, item any) any {
-		for _, path := range paths {
-			if plain(At(item, path)) != "" {
-				return At(item, path)
-			}
-		}
-
-		return nil
-	}
 }
 
 // when gives a value only in the records that a rule takes.

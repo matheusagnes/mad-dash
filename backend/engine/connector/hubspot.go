@@ -3,6 +3,7 @@ package connector
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,7 +33,7 @@ var hubspot = &lister{
 			{Name: "deal_type", Type: Text, From: "properties.dealtype"}, {Name: "source", Type: Text, From: "properties.hs_analytics_source"},
 			{Name: "lost_reason", Type: Text, From: "properties.closed_lost_reason"}, {Name: "deal_name", Type: Text, From: "properties.dealname", Personal: true},
 		}},
-		changes: hubspotSearch("deals", "hs_lastmodifieddate", "hs_is_closed"), records: "results",
+		changes: hubspotSearch("deals", "hs_lastmodifieddate", "hs_is_closed", "amount", "deal_currency_code"), records: "results",
 		made: values{
 			// The date of an open deal is only a plan.
 			"closed_at":           when(is("properties.hs_is_closed", "true"), "properties.closedate"),
@@ -67,7 +68,7 @@ var hubspot = &lister{
 			{Name: "contact_name", Type: Text, From: "properties.firstname", Personal: true}, {Name: "contact_email", Type: Text, From: "properties.email", Personal: true},
 			{Name: "contact_phone", Type: Text, From: "properties.phone", Personal: true},
 		}},
-		changes: hubspotSearch("contacts", "lastmodifieddate", "lastname"), records: "results",
+		changes: hubspotSearch("contacts", "lastmodifieddate"), records: "results",
 		made: values{"contact_name": func(_, item any) any {
 			return orNothing(strings.TrimSpace(plain(At(item, "properties.firstname")) + " " + plain(At(item, "properties.lastname"))))
 		}},
@@ -110,10 +111,10 @@ func hubspotAccounts(ctx context.Context, s *Session) ([]Account, error) {
 func hubspotSearch(object, changed string, others ...string) *changes {
 	const size = 200
 
-	return &changes{field: "properties." + changed, size: size, step: time.Millisecond, call: func(s *Session, since time.Time, page int) *Call {
+	return &changes{field: "properties." + changed, size: size, step: time.Millisecond, call: func(s *Session, r *Request, since time.Time, page int) *Call {
 		call := hubspotCall(s, "/crm/objects/"+hubspotDate+"/"+object+"/search")
 		body := map[string]any{
-			"limit": size, "sorts": []any{map[string]any{"propertyName": changed, "direction": "ASCENDING"}}, "properties": append(hubspotProperties(object), others...),
+			"limit": size, "sorts": []any{map[string]any{"propertyName": changed, "direction": "ASCENDING"}}, "properties": hubspotProperties(r, append([]string{changed}, others...)),
 		}
 		if !since.IsZero() {
 			body["filterGroups"] = []any{map[string]any{"filters": []any{
@@ -127,6 +128,19 @@ func hubspotSearch(object, changed string, others ...string) *changes {
 
 		return call
 	}}
+}
+
+func hubspotProperties(r *Request, names []string) []string {
+	if r.Wants("contact_name") {
+		names = append(names, "lastname")
+	}
+	for _, column := range r.Columns {
+		if name, ok := strings.CutPrefix(column.From, "properties."); ok && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+
+	return names
 }
 
 func hubspotOwners(ctx context.Context, s *Session, r *Request) (map[string]string, error) {

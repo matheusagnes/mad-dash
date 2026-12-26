@@ -107,7 +107,7 @@ func rdCall(s *Session, path string, query url.Values) *Call {
 func rdChanged(path string) *changes {
 	const size = 100
 
-	return &changes{field: "updated_at", size: size, call: func(s *Session, since time.Time, page int) *Call {
+	return &changes{field: "updated_at", size: size, call: func(s *Session, _ *Request, since time.Time, page int) *Call {
 		query := url.Values{"sort[updated_at]": {"asc"}, "page[size]": {strconv.Itoa(size)}, "page[number]": {strconv.Itoa(page + 1)}}
 		if !since.IsZero() {
 			query.Set("filter", `updated_at:>="`+since.UTC().Format(time.DateTime)+`"`)
