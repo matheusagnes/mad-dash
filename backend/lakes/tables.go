@@ -222,6 +222,9 @@ func Create(ctx context.Context, source *models.DataSource, name string, wish *W
 		for i := 2; slices.Contains(taken, table.Name); i++ {
 			table.Name = fmt.Sprintf("%s_%d", base, i)
 		}
+		if err := open(ctx); err != nil {
+			return err
+		}
 		if err := tenant.Create(ctx, table); err != nil {
 			return err
 		}
@@ -322,6 +325,7 @@ func Delete(ctx context.Context, table *models.LakeTable) error {
 	if table.PublishedAt == nil {
 		return nil
 	}
+	tell(ctx)
 	if err := engine.Drop(ctx, home, table.Name); err != nil {
 		slog.WarnContext(ctx, "A table was not taken out of the lake. The next tidying does it.", "table", table.ULID, "error", err)
 	}

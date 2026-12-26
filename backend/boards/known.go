@@ -122,7 +122,7 @@ func ConcealsAt(ctx context.Context, w *models.Widget, version *models.ContentVe
 		return false, err
 	}
 	if card.Source == nil {
-		return rowaccess.Enforced(ctx) // what it read is gone, and its rules too
+		return rowaccess.Guarded(ctx) // what it read is gone, and its rules too
 	}
 	known, err := rowaccess.Known(ctx, *card.Source)
 	if err != nil {
@@ -154,7 +154,7 @@ func (d *Document) Veil(ctx context.Context) (bool, error) {
 	if tenant.Role(ctx).Includes(models.Admin) {
 		return false, nil
 	}
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil || !enforced {
 		return false, err
 	}

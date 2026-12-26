@@ -226,6 +226,10 @@ func (m *Model) make(ctx context.Context, table fingerprinted, problem error, ma
 		return api.Fail(http.StatusForbidden, api.AuthForbidden, "The rows of a protected data source are not copied.",
 			map[string]string{"reason": "row_scope_not_copied"})
 	}
+	if !m.Source.HasCopies() {
+		return api.Fail(http.StatusUnprocessableEntity, api.LakeInvalid, "A model of the lake reads a copy already, and needs no other.",
+			map[string]string{"field": "mode"})
+	}
 	databases := services.From(ctx).Databases
 	defer databases.Sweep(ctx)
 
@@ -282,7 +286,7 @@ func (m *Model) unchanged(ctx context.Context, store func(context.Context) error
 			if err == nil {
 				now, err = rowaccess.Fingerprint(&source)
 			}
-			if before != now || source.RowSecurityEnabled {
+			if before != now || !source.HasCopies() {
 				err = errors.Join(errChanged, err)
 			}
 		}

@@ -90,6 +90,17 @@ func Update(r *web.Request) *web.Response {
 	if err := may.MustEdit(models.DataSourceSubject, source.ID); err != nil {
 		return web.Fail(err)
 	}
+	if source.Engine == models.LakeEngine {
+		// What it reads is not in its settings, and with others it would be another database.
+		if !data.Has("name") {
+			return web.Fail(ofLake("The lake has no connection to change, only its name."))
+		}
+		if err := model.Update(r, source, db.Values{"name": data.String("name")}); err != nil {
+			return web.Fail(err)
+		}
+
+		return api.OK(summary(source, may))
+	}
 	edited := *source
 	if err := fill(r, &edited, data); err != nil {
 		return web.Fail(err)
@@ -120,6 +131,10 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	return api.OK(summary(source, may))
+}
+
+func ofLake(message string) error {
+	return api.Fail(http.StatusUnprocessableEntity, api.LakeInvalid, message, map[string]string{"field": "engine"})
 }
 
 func save(ctx context.Context, source, edited *models.DataSource) error {
@@ -170,6 +185,15 @@ func Destroy(r *web.Request) *web.Response {
 	source, _, err := find(r)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if source.Engine == models.LakeEngine {
+		full, err := tenant.Query[models.LakeTable](r).Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if full {
+			return web.Fail(ofLake("The lake has tables. Stop copying them first."))
+		}
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := permissions.Forget(ctx, models.DataSourceSubject, source.ID); err != nil {

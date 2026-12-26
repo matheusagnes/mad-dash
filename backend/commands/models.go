@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/engine/modelcode"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/permissions"
 	"app/semantic"
@@ -225,8 +226,8 @@ func (v *ValidateModels) Flags(flags *flag.FlagSet) {
 }
 
 func (v *ValidateModels) Run(_ context.Context, c *console.Console) error {
-	if v.engine != "" && !slices.Contains(models.Engines, v.engine) {
-		c.Errorf("The engine is one of %s.", strings.Join(models.Engines, ", "))
+	if v.engine != "" && !slices.Contains(sqlgen.Engines(), v.engine) {
+		c.Errorf("The engine is one of %s.", strings.Join(sqlgen.Engines(), ", "))
 
 		return misused
 	}

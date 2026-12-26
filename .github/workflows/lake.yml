@@ -5,7 +5,7 @@ name: Lake
 on:
   push:
     branches: [main]
-    paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, .github/workflows/lake.yml]
+    paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, .github/workflows/lake.yml]
   pull_request:
     paths: *paths
   schedule:
@@ -84,16 +84,21 @@ jobs:
         run: |
           go vet ./lakes ./engine/lake
           go build -o /tmp/app .
-          go test ./engine/lake && go vet ./lakes
-          go test -c -o /tmp/lakes.test ./lakes
+          go test ./engine/lake
+          for package in lakes engine/sqlgen engine/calculation; do
+            go test -c -o "/tmp/$(basename $package).test" "./$package"
+          done
       # As the user of the image of the server, which is the one of the engine too: nobody else
       # may open what they share.
-      - working-directory: backend/lakes
+      - working-directory: backend
         run: |
           chmod o+x "$HOME"
           sudo useradd --uid 10001 --groups docker mad
           export -p | grep ' MD_TEST_' > /tmp/variables
-          sudo -u mad bash -c '. /tmp/variables && HOME=/tmp /tmp/lakes.test -test.v -test.timeout 50m'
+          sudo -u mad bash -c '. /tmp/variables && export HOME=/tmp &&
+            (cd engine/sqlgen && /tmp/sqlgen.test -test.v -test.run "^TestEveryDatabase.*/lake$") &&
+            (cd engine/calculation && /tmp/calculation.test -test.v -test.run "^TestEveryDatabase.*/lake$") &&
+            cd lakes && /tmp/lakes.test -test.v -test.timeout 50m'
         env:
           MD_TEST_LAKE: /tmp/lake
           MD_TEST_LAKE_KILL: docker kill lake && docker start lake && sleep 1

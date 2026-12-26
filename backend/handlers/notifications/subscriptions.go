@@ -60,7 +60,7 @@ func presentSubscriptions(ctx context.Context, rows ...models.DashboardSubscript
 	if err != nil {
 		return nil, err
 	}
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil {
 		return nil, err
 	}

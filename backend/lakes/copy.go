@@ -574,7 +574,8 @@ func (j *job) publish() (next, error) {
 		return nothing, err
 	}
 	home, progress := tenant.Organization(j.ctx).ULID, j.run.Progress.V
-	receipt, err := j.engine.Deliver(j.ctx, home, j.delivery(&progress))
+	delivery := j.delivery(&progress)
+	receipt, err := j.engine.Deliver(j.ctx, home, delivery)
 	if said, ok := errors.AsType[*lake.Failure](err); ok && !said.Passing() {
 		slog.WarnContext(j.ctx, "The lake refused a delivery.", "run", j.run.ULID, "code", said.Code, "message", said.Message)
 		switch said.Code {
@@ -603,6 +604,7 @@ func (j *job) publish() (next, error) {
 	now := date.Now(j.ctx)
 	values := db.Values{"rows": receipt.Rows, "bytes": receipt.Bytes, "published_at": now}
 	if j.run.Kind != models.LakeKeys {
+		values["fields"] = db.NewJSON(j.fields(delivery))
 		values["mark"] = nil
 		if progress.Until != nil {
 			values["mark"] = db.NewJSON(*progress.Until)
@@ -627,6 +629,7 @@ func (j *job) publish() (next, error) {
 	if err := end(j.ctx, j.run, models.LakePublished, db.Values{"receipt": stored, "error": nil}); err != nil {
 		return nothing, err
 	}
+	tell(j.ctx)
 	switch {
 	case receipt.Missing > 0 && progress.Missing == 0:
 		return nothing, j.follow(models.LakeWhole)
@@ -635,6 +638,23 @@ func (j *job) publish() (next, error) {
 	}
 
 	return nothing, nil
+}
+
+// fields are the columns of the table after a delivery. Only a whole one takes any away.
+func (j *job) fields(delivery *lake.Delivery) []lake.Field {
+	if delivery.Mode == lake.ModeReplace || j.table.Fields == nil {
+		return delivery.Columns
+	}
+	fields := slices.Clone(j.table.Fields.V)
+	for _, field := range delivery.Columns {
+		if i := slices.IndexFunc(fields, func(had lake.Field) bool { return had.Name == field.Name }); i >= 0 {
+			fields[i] = field
+		} else {
+			fields = append(fields, field)
+		}
+	}
+
+	return fields
 }
 
 // coded tells whether the keys of the lake are codes, by which the database finds nothing.

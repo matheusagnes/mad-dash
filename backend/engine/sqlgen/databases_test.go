@@ -2,7 +2,6 @@ package sqlgen_test
 
 import (
 	"cmp"
-	"context"
 	"fmt"
 	"math"
 	"slices"
@@ -166,7 +165,6 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 
 func fill(t *testing.T, d dbtest.Database, pools *transport.Pools, source transport.Source, prefix string) {
 	t.Helper()
-	// ClickHouse leaves null out of a column that does not ask for it.
 	columns := map[string]string{
 		"orders": "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, status varchar(20) null, paid " +
 			d.Boolean + " null, day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
@@ -176,27 +174,7 @@ func fill(t *testing.T, d dbtest.Database, pools *transport.Pools, source transp
 		"visits":    "day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
 	}
 	for name, rows := range stock() {
-		table := prefix + name
-		t.Cleanup(func() {
-			if _, err := pools.Run(context.Background(), source, "DROP TABLE IF EXISTS "+table); err != nil {
-				t.Errorf("the table %s stays behind: %v", table, err)
-			}
-		})
-		if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+table+" ("+columns[name]+")"+d.Storage); err != nil {
-			t.Fatal(err)
-		}
-		marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
-		var args []any
-		for _, row := range rows {
-			args = append(args, row...)
-			if last := len(args) - 1; (name == "orders" || name == "visits") && d.Engine == sqlgen.PostgreSQL && args[last] != nil {
-				args[last] = fmt.Sprint(args[last], "+00") // whatever the zone of the session is
-			}
-		}
-		insert, args := d.Native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), args)
-		if _, err := pools.Run(t.Context(), source, insert, args...); err != nil {
-			t.Fatal(err)
-		}
+		d.Table(t, pools, source, prefix+name, columns[name], rows)
 	}
 }
 
