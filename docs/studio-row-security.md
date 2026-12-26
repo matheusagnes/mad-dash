@@ -32,6 +32,32 @@ not matter.
 To turn protection off, fully open every connection that has rules, also those in the
 trash, and then choose **Turn protection off**.
 
+## With the roles of the database
+
+When a PostgreSQL already says what each person may read, with grants and row level security, there is no need to
+write it again here. **Protection → What the database lets each one read** makes every question go with the role
+of whoever asks:
+
+1. Choose the attribute that has the role, such as `db_role`, and give it to each person in **Members**, or let
+   the identity provider send it. It is exactly one name.
+2. Make the account of the connection a member of all of those roles, and give it nothing else that people should not
+   have: `GRANT analyst_south, analyst_north TO mad_dash`. It should not be a superuser.
+
+Each query runs after a `SET LOCAL ROLE`, in a transaction of its own, so it works with a pooler that shares
+sessions. Kept answers are never given to somebody with another role. As the database looks at every query,
+people may write SQL here, which they may not under the rules of the product.
+
+- Whoever has no role, or more than one, reads nothing. So public links, embeds and visitors show none of this.
+- Owners and administrators read with the account of the connection.
+- Nobody else writes in this connection from here: the account that writes is another one.
+- The names of the tables and columns are read with the account of the connection, and appear to whoever may use it.
+- It has no copies, and its content is not moved to another connection, nor to it, because nobody can tell here what
+  each role reads.
+- Dashboards of customers that read it ask for a confirmation, for the same reason.
+
+The other databases have no such mode. In MySQL and SQL Server a query can go back to what the account may do, or the
+role adds to it instead of taking its place.
+
 ## Rows
 
 A table without a rule is closed: to a member it does not exist. A rule opens the whole table
@@ -141,7 +167,7 @@ All of it needs an administrator. The addresses start with `/api/v1`.
 | `POST` | `/datasources/{ulid}/row-policy/review` | checks `rules` against the database; answers a `reviewToken` |
 | `POST` | `/datasources/{ulid}/row-policy/preview` | what `person` reads of the table of the rule number `tableIndex` |
 | `PUT` | `/datasources/{ulid}/row-policy` | replaces the rules with the reviewed ones |
-| `PUT` | `/datasources/{ulid}/row-policy/protection` | `mode`: `rules` or `open`, `baseline`, and in `open` the `ulid` and `seal` of others to open whole |
+| `PUT` | `/datasources/{ulid}/row-policy/protection` | `mode`: `rules`, `roles` with `roleAttribute`, or `open`, `baseline`, and in `open` the `ulid` and `seal` of others to open whole |
 | `DELETE` | `/organizations/current/row-security` | turns protection off |
 | `GET` | `/organizations/members/{ulid}/attributes` | every origin, and which values are `used` |
 | `PUT` | `/organizations/members/{ulid}/attributes` | replaces the ones of the screen |
@@ -164,7 +190,8 @@ nothing is saved.
 
 A refusal is `403 auth.forbidden` with a `reason` in the details: `column_hidden`,
 `row_scope_table_missing`, `row_scope_connection_review`, `row_scope_sql_base`,
-`row_scope_prepared_query_required`, `row_scope_hidden_parts`, `row_scope_delegation_required`
+`row_scope_prepared_query_required`, `row_scope_hidden_parts`, `row_scope_delegation_required`,
+`row_scope_role_missing`, `row_scope_role_writes`
 and others that start with `row_scope_`. None says the name of a column or a table.
 
 ## How it is built

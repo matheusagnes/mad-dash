@@ -65,6 +65,10 @@ type Source struct {
 	Location string // of the dataset in BigQuery
 	MaxBytes int64  // what one query may read in BigQuery, which charges for it
 
+	// As is the role that each query of PostgreSQL runs with, or empty for the one of the login, which
+	// has to be a member of it.
+	As string
+
 	Charset   string // in Firebird: one of FirebirdCharsets, and empty to ask the database
 	Schema    string // in Snowflake: PUBLIC when empty. In Oracle: the one of the user
 	Warehouse string // in Snowflake

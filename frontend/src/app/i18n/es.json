@@ -2400,7 +2400,8 @@
         "same_source": "Ya lee de esta conexión.",
         "other_customer": "La otra conexión es de un cliente, y esta no es suya: quien ve los paneles leería los números de otra persona.",
         "unprotected": "En la otra conexión las personas leerían más de lo permitido. Cambia primero sus reglas de filas.",
-        "review_stale": "Algo cambió desde que comprobaste. Comprueba de nuevo."
+        "review_stale": "Algo cambió desde que comprobaste. Comprueba de nuevo.",
+        "roles": "En una de las dos conexiones la base decide qué lee cada persona, así que no se puede decir qué cambiaría para cada una."
       },
       "access": {
         "title": "Las reglas de filas de la otra conexión no son las mismas:",
@@ -3071,6 +3072,14 @@
         "label": "Solo lo que permiten las reglas",
         "hint": "Cada persona ve las filas y columnas de las reglas de esta conexión.",
         "confirm": "Proteger con las reglas"
+      },
+      "roles": {
+        "label": "Lo que la base deja leer a cada uno",
+        "hint": "Cada persona lee con su propio rol de la base, que decide sobre tablas, columnas y filas. Las reglas de aquí no valen.",
+        "confirm": "Proteger con los roles",
+        "attribute": "Atributo con el nombre del rol",
+        "attributeHint": "Cada persona necesita este atributo con un rol, y la cuenta de esta conexión tiene que ser miembro de todos los roles. Quien no tiene ninguno no lee nada.",
+        "effects": "Los análisis en SQL siguen abriéndose, con el rol de cada persona. Los enlaces públicos y las incorporaciones dejan de mostrar estos datos, y solo quien administra escribe en ellos. Los nombres de todas las tablas siguen apareciendo a quien puede usar la conexión."
       },
       "open": {
         "label": "Todo",
@@ -5225,7 +5234,9 @@
       "depth": "Hay demasiadas colecciones, una dentro de otra. El límite es 8.",
       "personalFolder": "Una colección personal no se puede mover, compartir ni eliminar.",
       "onlyBuilder": "En esta conexión puede usar el constructor, y no SQL. Hable con quien administra su acceso.",
-      "noQueries": "En esta conexión ve lo que hicieron los demás, y no crea consultas. Hable con quien administra su acceso."
+      "noQueries": "En esta conexión ve lo que hicieron los demás, y no crea consultas. Hable con quien administra su acceso.",
+      "noRole": "No tienes un rol para leer estos datos. Habla con quien administra.",
+      "roleWrites": "Estos datos no se pueden cambiar con tu acceso."
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."

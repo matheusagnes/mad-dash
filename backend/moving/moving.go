@@ -152,6 +152,9 @@ func prepare(ctx context.Context, from, to *models.DataSource, schema *transport
 		// Whoever has a link to what is there would read the numbers of somebody else.
 		return nil, refuse("other_customer", "The other connection is of another customer.")
 	}
+	if from.ByRole() || to.ByRole() {
+		return nil, refuse("roles", "In one of the connections the database decides what each person reads, so nobody can tell here what would change.")
+	}
 	if from.RowSecurityEnabled && !to.RowSecurityEnabled {
 		// Whoever only reads some rows of one would read every row of the other.
 		return nil, refuse("unprotected", "The other connection has no rules about rows, and this one has. Protect it first.")

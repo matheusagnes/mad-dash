@@ -21,6 +21,7 @@ import (
 
 type postgres struct {
 	pool      *pgxpool.Pool
+	as        string // the role of each query
 	readOnly  bool
 	statement time.Duration
 	answer    int
@@ -80,7 +81,7 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 		return nil, err
 	}
 
-	return &postgres{pool, source.ReadOnly, settings.Statement, settings.Answer, pgtype.NewMap()}, nil
+	return &postgres{pool, source.As, source.ReadOnly, settings.Statement, settings.Answer, pgtype.NewMap()}, nil
 }
 
 // run sends the query inside a transaction, all in one trip to the server. That way
@@ -149,6 +150,9 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 	batch.ExecParams("SET LOCAL statement_timeout = "+strconv.FormatInt(p.statement.Milliseconds(), 10), nil, nil, nil, nil)
 	// The guard reads the query before the server does, and both must see the same strings.
 	batch.ExecParams("SET LOCAL standard_conforming_strings = on", nil, nil, nil, nil)
+	if p.as != "" {
+		batch.ExecParams("SET LOCAL ROLE "+doubleQuoted(p.as), nil, nil, nil, nil)
+	}
 	batch.ExecParams(query, values, types, nil, nil)
 	batch.ExecParams(end, nil, nil, nil, nil)
 
@@ -177,13 +181,22 @@ func (p *postgres) once(ctx context.Context, query string, values [][]byte, type
 	return result, false, nil
 }
 
+// before is how many statements once sends before the query.
+func (p *postgres) before() int {
+	if p.as != "" {
+		return 4
+	}
+
+	return 3
+}
+
 // read cancels a query that it gives up on: closing the results would wait for all of them.
 func (p *postgres) read(cancel func(), results *pgconn.MultiResultReader, to *sink) (*Result, error) {
 	defer results.Close()
 	result := &Result{to: to}
 	for statement := 0; results.NextResult(); statement++ {
 		reader := results.ResultReader()
-		if statement != 3 {
+		if statement != p.before() {
 			continue
 		}
 		fields := reader.FieldDescriptions()

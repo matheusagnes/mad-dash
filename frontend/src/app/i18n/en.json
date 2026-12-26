@@ -2400,7 +2400,8 @@
         "same_source": "It already reads from this connection.",
         "other_customer": "The other connection is of a customer, and this one is not theirs: who sees the dashboards would read the numbers of somebody else.",
         "unprotected": "People would read more than they may in the other connection. Change its rules about rows first.",
-        "review_stale": "Something changed since you checked. Check again."
+        "review_stale": "Something changed since you checked. Check again.",
+        "roles": "In one of the two connections the database decides what each person reads, so it is not possible to tell what would change for each one."
       },
       "access": {
         "title": "The rules about rows of the other connection are not the same:",
@@ -3071,6 +3072,14 @@
         "label": "Only what the rules allow",
         "hint": "Each person sees the rows and columns in the rules of this connection.",
         "confirm": "Protect with the rules"
+      },
+      "roles": {
+        "label": "What the database lets each one read",
+        "hint": "Each person reads with their own role of the database, which decides about tables, columns and rows. The rules here are not used.",
+        "confirm": "Protect with the roles",
+        "attribute": "Attribute with the name of the role",
+        "attributeHint": "Each person needs this attribute with one role in it, and the account of this connection has to be a member of every role. Whoever has none reads nothing.",
+        "effects": "SQL analyses go on opening, with the role of each person. Public links and embeds stop showing this data, and nobody but administrators writes in it. The names of all the tables still appear to whoever may use the connection."
       },
       "open": {
         "label": "Everything",
@@ -5225,7 +5234,9 @@
       "depth": "There are too many collections, one inside the other. The limit is 8.",
       "personalFolder": "A personal collection cannot be moved, shared or deleted.",
       "onlyBuilder": "With this connection you may use the builder, and not SQL. Talk to whoever manages its access.",
-      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access."
+      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access.",
+      "noRole": "You have no role to read this data with. Ask an administrator.",
+      "roleWrites": "This data cannot be written with your access."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."

@@ -2400,7 +2400,8 @@
         "same_source": "La lecture se fait déjà depuis cette connexion.",
         "other_customer": "L’autre connexion appartient à un client, et pas celle-ci à ce client : les lecteurs des tableaux de bord liraient les chiffres de quelqu’un d’autre.",
         "unprotected": "Dans l’autre connexion, certaines personnes pourraient lire plus qu’elles n’y sont autorisées. Modifiez d’abord ses règles sur les lignes.",
-        "review_stale": "Quelque chose a changé depuis votre vérification. Vérifiez à nouveau."
+        "review_stale": "Quelque chose a changé depuis votre vérification. Vérifiez à nouveau.",
+        "roles": "Dans l’une des deux connexions, c’est la base qui décide de ce que chaque personne lit : impossible de dire ce qui changerait pour chacune."
       },
       "access": {
         "title": "Les règles sur les lignes de l’autre connexion ne sont pas les mêmes :",
@@ -3071,6 +3072,14 @@
         "label": "Seulement ce que les règles autorisent",
         "hint": "Chaque personne voit les lignes et les colonnes prévues par les règles de cette connexion.",
         "confirm": "Protéger avec les règles"
+      },
+      "roles": {
+        "label": "Ce que la base laisse lire à chacun",
+        "hint": "Chaque personne lit avec son propre rôle dans la base, qui décide des tables, des colonnes et des lignes. Les règles d’ici ne s’appliquent pas.",
+        "confirm": "Protéger avec les rôles",
+        "attribute": "Attribut contenant le nom du rôle",
+        "attributeHint": "Chaque personne a besoin de cet attribut avec un seul rôle, et le compte de cette connexion doit être membre de tous les rôles. Sans rôle, on ne lit rien.",
+        "effects": "Les analyses SQL continuent de s’ouvrir, avec le rôle de chaque personne. Les liens publics et intégrations cessent d’afficher ces données, et seuls les administrateurs y écrivent. Les noms de toutes les tables restent visibles pour qui peut utiliser la connexion."
       },
       "open": {
         "label": "Tout",
@@ -5225,7 +5234,9 @@
       "depth": "Il y a trop de collections imbriquées les unes dans les autres. La limite est 8.",
       "personalFolder": "Une collection personnelle ne peut être ni déplacée, ni partagée, ni supprimée.",
       "onlyBuilder": "Dans cette connexion, vous utilisez le générateur, et pas le SQL. Parlez à la personne qui en gère l’accès.",
-      "noQueries": "Dans cette connexion, vous voyez ce que les autres ont fait, sans créer de requêtes. Parlez à la personne qui en gère l’accès."
+      "noQueries": "Dans cette connexion, vous voyez ce que les autres ont fait, sans créer de requêtes. Parlez à la personne qui en gère l’accès.",
+      "noRole": "Vous n’avez pas de rôle pour lire ces données. Adressez-vous à un administrateur.",
+      "roleWrites": "Ces données ne peuvent pas être modifiées avec votre accès."
     },
     "download": {
       "forbidden": "Le téléchargement des résultats est désactivé pour vous. Contactez la personne qui gère l’organisation."

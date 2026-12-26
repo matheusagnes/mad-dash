@@ -45,6 +45,9 @@ func (d *Databases) each(ctx context.Context, source *models.DataSource, query a
 	if err != nil {
 		return false, err
 	}
+	if to.As, err = rowaccess.Role(ctx, source); err != nil {
+		return false, err
+	}
 	sql, args, err := native(source.Engine, query.sql, query.args)
 	if err != nil {
 		return false, err
