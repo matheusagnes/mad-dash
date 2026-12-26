@@ -16,7 +16,10 @@ import { Sidebar, SidebarDrawer } from './Sidebar';
 import { settingsKeys } from '@/features/settings/queries';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
-vi.mock('@/features/organizations/queries', () => ({ useCurrentRole: vi.fn() }));
+vi.mock('@/features/organizations/queries', async (original) => ({
+  ...(await original<typeof import('@/features/organizations/queries')>()),
+  useCurrentRole: vi.fn(),
+}));
 
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.setPointerCapture ??= () => {};

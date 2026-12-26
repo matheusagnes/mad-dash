@@ -4748,7 +4748,8 @@
         "hours": "Revisa los horarios.",
         "dataSourceUlid": "Todavía no se puede copiar de este tipo de base de datos.",
         "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas."
-      }
+      },
+      "other_customer": "Aquí hay datos que vinieron de otro cliente por el lake. Solo pueden salir en paneles de ese cliente."
     },
     "link": {
       "password_required": "Este enlace tiene contraseña.",

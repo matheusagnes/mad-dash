@@ -367,6 +367,9 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	} else if closed {
 		return nil, errDenied
 	}
+	if err := a.board.MayGoOut(ctx); err != nil {
+		return nil, err
+	}
 	if s.Filters != nil {
 		a.filters = map[string]any{}
 		for key, value := range s.Filters.V {

@@ -107,6 +107,20 @@ they ask the data source of the lake: for them the table does not exist. A data 
 [rules for its rows](studio-row-security.md) cannot be copied, because a copy has every row, and the
 copies from before it had them are only for administrators.
 
+### Customers
+
+What was copied from a connection of a [customer](customers.md) stays with that customer, although the lake is one
+data source for the whole organization:
+
+- whoever does not see the connection does not see the table, as always: that is the team of another
+  customer, and its people;
+- in a public link, an embed, a subscription or an alert, it only goes out in a dashboard of that
+  customer. Anywhere else the link or the delivery is refused with `lake.other_customer`, even when an
+  administrator asks, and a link that was there before shows the card as refused.
+
+The people of a customer do not see the lake. To show them a card made from it, give their
+group the data source of the lake and the connection that the table came from.
+
 Who chose a table, how many of its columns are personal and go as they are, and who published a copy that
 did not pass its checks is in the [audit trail](audit.md).
 

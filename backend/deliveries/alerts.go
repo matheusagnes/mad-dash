@@ -228,6 +228,13 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	} else if closed {
 		return nil, nil, nil, errDenied
 	}
+	customer, err := customers.Of(ctx, w.CollectionID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := card.MayGoTo(ctx, customer); err != nil {
+		return nil, nil, nil, err
+	}
 	seen, err := owner.sees(ctx, card)
 	if err != nil {
 		return nil, nil, nil, err

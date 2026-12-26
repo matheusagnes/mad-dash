@@ -22,6 +22,7 @@ import (
 	"app/engine/sheet"
 	"app/input"
 	"app/models"
+	"app/outside"
 	"app/permissions"
 	"app/prints"
 	"app/rowaccess"
@@ -278,6 +279,15 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	}
 	if err := follow(data, row); err != nil {
 		return web.Fail(err)
+	}
+	if board.PublishedVersionID != nil {
+		document, err := outside.Published(r, board)
+		if err == nil {
+			err = document.MayGoOut(r)
+		}
+		if err != nil {
+			return web.Fail(err)
+		}
 	}
 	row.RunAsUserID, row.ExecutionBound, row.LastDelivery = tenant.Author(r), true, nil
 	err = db.Transaction(r, func(ctx context.Context) error {

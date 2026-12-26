@@ -4748,7 +4748,8 @@
         "hours": "Review the hours.",
         "dataSourceUlid": "This kind of database cannot be copied yet.",
         "engine": "The lake has no connection to change. To delete it, stop copying its tables first."
-      }
+      },
+      "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer."
     },
     "link": {
       "password_required": "This link has a password.",

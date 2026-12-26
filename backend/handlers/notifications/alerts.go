@@ -13,6 +13,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
+	"app/customers"
 	"app/deliveries"
 	"app/engine/dashboard"
 	"app/engine/insight"
@@ -165,6 +166,9 @@ func saveAlert(r *web.Request, row *models.WidgetAlert, to destinations, presenc
 		// They are of the other condition: a percentage would be read as a value.
 		row.LastValue, row.LastValueScopeHash, row.LastTriggeredAt, row.LastState = nil, nil, nil, nil
 	}
+	if err := mayBeAbout(r, row.WidgetID); err != nil {
+		return web.Fail(err)
+	}
 	row.RunAsUserID, row.ExecutionBound, row.LastEvaluation = tenant.Author(r), true, nil
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := saveRow(ctx, row, row.ID); err != nil {
@@ -182,6 +186,25 @@ func saveAlert(r *web.Request, row *models.WidgetAlert, to destinations, presenc
 	}
 
 	return answer(shown[0])
+}
+
+// mayBeAbout says why an alert about the card would never be sent. One that cannot be read now may
+// be corrected later.
+func mayBeAbout(ctx context.Context, widget int64) error {
+	w, err := tenant.Query[models.Widget](ctx).WhereEq("id", widget).First(ctx)
+	if err != nil {
+		return err
+	}
+	customer, err := customers.Of(ctx, w.CollectionID)
+	if err != nil {
+		return err
+	}
+	card, err := boards.Live(ctx, &w)
+	if err != nil {
+		return nil
+	}
+
+	return card.MayGoTo(ctx, customer)
 }
 
 func saveRow[M any, P interface {

@@ -35,12 +35,13 @@ func Enforced(ctx context.Context) (bool, error) {
 // Restricted tells whether the member may only read a source through its rules, and fails
 // when they may not read it at all.
 func Restricted(ctx context.Context, source *models.DataSource) (bool, error) {
-	if tenant.Role(ctx).Includes(models.Admin) {
-		return false, nil
-	}
-	enforced, err := Enforced(ctx)
-	if err != nil {
-		return false, err
+	all := tenant.Role(ctx).Includes(models.Admin)
+	enforced := false
+	if !all {
+		var err error
+		if enforced, err = Enforced(ctx); err != nil {
+			return false, err
+		}
 	}
 	if enforced {
 		reviewed, err := Reviewed(source)
@@ -106,7 +107,9 @@ func MayUseCopies(ctx context.Context) (bool, error) {
 // could be about, in an organization that has them, or the lake has tables for others.
 func Limited(ctx context.Context) (bool, error) {
 	if tenant.Role(ctx).Includes(models.Admin) {
-		return false, nil
+		hidden, err := others(ctx)
+
+		return len(hidden) > 0, err
 	}
 
 	return Guarded(ctx)

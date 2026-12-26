@@ -11,6 +11,7 @@
 import { Loader2, Mail, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError, errorKey } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -206,7 +207,11 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
         setEditing(null);
       },
       onError: (error: unknown) => {
-        toast.error(error instanceof Error ? error.message : t('errors.saveFailed'));
+        toast.error(
+          error instanceof ApiError
+            ? t(`errors:${errorKey(error)}`, { defaultValue: error.message })
+            : t('errors.saveFailed'),
+        );
       },
     };
 
