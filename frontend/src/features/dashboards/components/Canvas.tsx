@@ -209,16 +209,18 @@ export function Canvas({
         onExpand={onExpand}
         onRemove={onRemove}
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
+        comments={comments?.[item.widget]}
+        onComment={onComment && (() => onComment(item.widget))}
       />
     );
 
   const draw = (item: AnyLayoutItem) => {
-    if (!onComment) return drawItem(item);
-    const about = isTextItem(item) ? item.id : item.widget;
+    // A card has buttons of its own at the corners, so it is one more of them there.
+    if (!onComment || !isTextItem(item)) return drawItem(item);
     return (
       <div className="group/comment relative h-full">
         {drawItem(item)}
-        <CommentMark count={comments?.[about] ?? 0} onOpen={() => onComment(about)} />
+        <CommentMark count={comments?.[item.id] ?? 0} onOpen={() => onComment(item.id)} />
       </div>
     );
   };
