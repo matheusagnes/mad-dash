@@ -7,11 +7,11 @@
  */
 import { CheckCircle2, Loader2, XCircle, Zap } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { useTestConnection } from '../queries';
-import type { ConnectionTestStep } from '../types';
+import type { ConnectionTestResult, ConnectionTestStep } from '../types';
 
 function StepRow({ step }: { step: ConnectionTestStep }) {
   const { t } = useTranslation('connections');
@@ -43,18 +43,51 @@ function StepRow({ step }: { step: ConnectionTestStep }) {
   );
 }
 
+/** What happened at each step, or why there was no test. */
+export function TestOutcome({
+  result,
+  error,
+}: {
+  result: ConnectionTestResult | undefined;
+  error: Error | null;
+}) {
+  const { t } = useTranslation('connections');
+  return (
+    <>
+      {error && (
+        <p role="alert" className="mt-3 text-sm font-medium text-destructive">
+          {errorText(error)}
+        </p>
+      )}
+
+      {result && (
+        <div role="status" className="mt-3 flex flex-col gap-2">
+          <p
+            className={cn(
+              'rounded-md px-3 py-2 text-sm font-medium',
+              result.ok
+                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'bg-red-500/10 text-red-600 dark:text-red-400',
+            )}
+          >
+            {result.ok ? t('testSuccess') : t('testFailure')}
+            {result.version ? ` · ${result.version}` : ''}
+            {result.latencyMs !== null ? ` · ${result.latencyMs} ms` : ''}
+          </p>
+          <ul className="divide-y divide-border rounded-md border border-border px-3">
+            {result.steps.map((step, index) => (
+              <StepRow key={`${step.step}-${index}`} step={step} />
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function TestConnectionPanel({ ulid }: { ulid: string }) {
   const { t } = useTranslation('connections');
-  const { t: tErrors } = useTranslation('errors');
   const mutation = useTestConnection(ulid);
-
-  const result = mutation.data;
-  const requestError =
-    mutation.error instanceof ApiError
-      ? tErrors(mutation.error.code, { defaultValue: tErrors('http.unexpected') })
-      : mutation.error
-        ? tErrors('http.unexpected')
-        : null;
 
   return (
     <section className="rounded-lg border border-border p-4">
@@ -79,33 +112,7 @@ export function TestConnectionPanel({ ulid }: { ulid: string }) {
         </Button>
       </div>
 
-      {requestError && (
-        <p role="alert" className="mt-3 text-sm font-medium text-destructive">
-          {requestError}
-        </p>
-      )}
-
-      {result && (
-        <div className="mt-3 flex flex-col gap-2">
-          <p
-            className={cn(
-              'rounded-md px-3 py-2 text-sm font-medium',
-              result.ok
-                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                : 'bg-red-500/10 text-red-600 dark:text-red-400',
-            )}
-          >
-            {result.ok ? t('testSuccess') : t('testFailure')}
-            {result.version ? ` · ${result.version}` : ''}
-            {result.latencyMs !== null ? ` · ${result.latencyMs} ms` : ''}
-          </p>
-          <ul className="divide-y divide-border rounded-md border border-border px-3">
-            {result.steps.map((step, index) => (
-              <StepRow key={`${step.step}-${index}`} step={step} />
-            ))}
-          </ul>
-        </div>
-      )}
+      <TestOutcome result={mutation.data} error={mutation.error} />
     </section>
   );
 }
