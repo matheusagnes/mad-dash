@@ -1,8 +1,8 @@
 # The engine of the copies of the data
 
 `mad-lake` keeps copies of the data of each organization, and answers queries about them. The
-copies are Parquet files that DuckDB writes and reads, with the DuckLake format. The server does
-not use it yet, and an installation without it has everything that it had.
+copies are Parquet files that DuckDB writes and reads, with the DuckLake format. The server
+asks it, and an installation without it has everything else.
 
 ```
 docker build -t mad-lake:latest lake
@@ -25,6 +25,9 @@ Whoever can open the socket can ask:
 
 - `POST /lakes/{lake}/query` with `{"sql", "params", "limit"}` gives `{"columns", "rows",
   "truncated"}`. Closing the request stops the query.
+  With `"lines": true` they come one in each line: the columns, each row, and `{"truncated"}` or
+  `{"failure"}`. An answer without that last line is not whole. `"seconds"` is how long it may
+  take, up to 600, when it is not the usual.
 - `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}`, `{"drop": "<table>"}` and
   `{"clear": true}`, which drops every table. There is one order at a time in each lake, and the
   ones that wait do not keep the other lakes from writing.

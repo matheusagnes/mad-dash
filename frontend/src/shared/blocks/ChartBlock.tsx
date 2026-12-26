@@ -1,8 +1,10 @@
+import { BlockHead } from './BlockHead';
 import { EChart, type EChartClickParams } from './echarts/EChart';
 import type { EChartableBlock } from './echarts/options';
 import { goalLines } from './period-goal';
 import { scaleOf } from './scale';
 import { ScaleLegend } from './ScaleLegend';
+import { looseUnit } from './unit';
 
 // All charts render via ECharts (rich tooltip, legends, animation, live dark mode).
 export function ChartBlock({
@@ -12,14 +14,10 @@ export function ChartBlock({
   block: EChartableBlock;
   onDataClick?: (params: EChartClickParams) => void;
 }) {
-  const unit = 'unit' in block ? block.unit : undefined;
   const scale = scaleOf(block);
   return (
     <div className="block-chart block">
-      <div className="block-head">
-        <span className="block-title">{block.title}</span>
-        {unit && <span className="block-unit">{unit}</span>}
-      </div>
+      <BlockHead title={block.title} unit={looseUnit(block)} />
       {block.type === 'gauge' && block.goal && (
         <p className="block-goal-context">
           {goalLines(block).map(({ text, tone }) => (

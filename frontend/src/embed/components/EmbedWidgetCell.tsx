@@ -15,6 +15,7 @@ import type { Block } from '@/shared/blocks/types';
 import { PointedBlock } from '@/shared/points/PointedBlock';
 import { PointPath } from '@/shared/points/PointPath';
 import { hasMenu } from '@/shared/points/points';
+import { cardFailure } from '@/shared/filters/texts';
 import { useTableReader } from '../lib/reader';
 import { useEmbedStore } from '../store';
 import type { EmbedLayoutItem } from '../types';
@@ -114,7 +115,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
         )}
         {cell?.status === 'error' && (
           <div className="ecell-error">
-            <p>{cell.error ?? t('widget.error')}</p>
+            <p>{t(cardFailure(cell.error) ?? 'widget.error')}</p>
             <button
               type="button"
               className="embed-btn"

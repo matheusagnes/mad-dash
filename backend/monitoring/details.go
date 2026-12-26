@@ -71,7 +71,7 @@ func localUpdates(ctx context.Context, may *permissions.Permissions) ([]Detail, 
 }
 
 func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error)
 }
 
 func reports(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil {
 		return nil, err
 	}

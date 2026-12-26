@@ -75,7 +75,7 @@ func session(ctx context.Context, fields map[string]string) *connector.Session {
 	in := services.From(ctx)
 
 	return &connector.Session{
-		HTTP: in.Accounts.HTTP, Plain: in.Accounts.Plain, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep,
+		HTTP: in.Accounts.HTTP, Secrets: in.Accounts.Secrets, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep,
 		FileBytes: int64(in.Settings.UploadKB) << 10, Limits: in.Settings.Upload,
 	}
 }
@@ -105,7 +105,7 @@ func open(ctx context.Context, connection *models.ConnectorConnection, account s
 		if err != nil {
 			return nil, nil, err
 		}
-		s.Token, s.App, who = kept.Access, app.Fields, app.ClientID
+		s.Token, s.App, s.Prove, who = kept.Access, app.Fields, app.Prove, app.ClientID
 		s.Renew = func(ctx context.Context) (string, error) { return renew(ctx, connection, s.Token) }
 		if connection.AccessUntil != nil && connection.AccessUntil.Before(date.Now(ctx).Add(2*time.Minute)) {
 			if s.Token, err = renew(ctx, connection, s.Token); err != nil {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { useState } from 'react';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import ptBR from '@/app/i18n/pt-BR.json';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
 import { DASH_ULID, layoutItem } from '../__tests__/fixtures';
@@ -195,7 +196,7 @@ it('withholds a cached Data tab after a failed refresh and recovers in the same 
     ),
   );
   await user.click(screen.getByRole('button', { name: 'Atualizar' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Acesso removido');
+  expect(await screen.findByRole('alert')).toHaveTextContent(ptBR.errors.auth.forbidden);
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Mais ações' }));
   expect(screen.getByRole('menuitem', { name: 'Exportar CSV' })).toHaveAttribute(
@@ -234,6 +235,6 @@ it('also removes the old chart from the dashboard cell when refreshing fails', a
     ),
   );
   await user.click(screen.getByRole('button', { name: 'Atualizar' }));
-  expect(await screen.findByText('Falhou')).toBeVisible();
+  expect(await screen.findByText(ptBR.errors.query.failed)).toBeVisible();
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });

@@ -2,11 +2,14 @@ package connector
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,17 +32,28 @@ type OAuth struct {
 	Basic bool
 	// AppFields are asked besides the client, such as a developer token.
 	AppFields []Field
+	// Granular is for a page where the person can say no to a part. The answer has the scopes
+	// that they allowed.
+	Granular bool
 	// Lasts is how long a way to renew lasts, when the service does not say. Zero is for ever.
 	Lasts time.Duration
 	// Longer trades a token that ends soon for one that lasts, in the services that have no
 	// other way to renew.
-	Longer func(ctx context.Context, s *Session, app *App, token string) (*Tokens, error)
+	Longer func(ctx context.Context, s *Session, app *App, token string, now time.Time) (*Tokens, error)
 }
 
 // App is what somebody registered at the service.
 type App struct {
 	ClientID, ClientSecret string
 	Fields                 map[string]string
+}
+
+// Prove shows that whoever sends a token also has the secret of the app.
+func (a *App) Prove(token string) string {
+	sum := hmac.New(sha256.New, []byte(a.ClientSecret))
+	sum.Write([]byte(token))
+
+	return hex.EncodeToString(sum.Sum(nil))
 }
 
 // Tokens are what a service gives. Without Refresh, the access is all that there is.
@@ -94,11 +108,16 @@ func (o *OAuth) Finish(ctx context.Context, s *Session, app *App, callback, code
 		form.Set("code_verifier", verifier)
 	}
 	tokens, err := o.trade(ctx, s, app, form, now)
+	if err == nil && o.Granular && slices.ContainsFunc(o.Scopes, func(scope string) bool {
+		return strings.HasPrefix(scope, "https://") && !slices.Contains(tokens.Scopes, scope)
+	}) {
+		return nil, fail(Forbidden, "scope")
+	}
 	if err != nil || o.Longer == nil {
 		return tokens, err
 	}
 
-	return o.Longer(ctx, s, app, tokens.Access)
+	return o.Longer(ctx, s, app, tokens.Access, now)
 }
 
 // Renew gets another access. The way to renew may change with it, and then the one from
@@ -106,7 +125,7 @@ func (o *OAuth) Finish(ctx context.Context, s *Session, app *App, callback, code
 func (o *OAuth) Renew(ctx context.Context, s *Session, app *App, had *Tokens, now time.Time) (*Tokens, error) {
 	if had.Refresh == "" {
 		if o.Longer != nil {
-			return o.Longer(ctx, s, app, had.Access)
+			return o.Longer(ctx, s, app, had.Access, now)
 		}
 
 		return nil, fail(Unauthorized, "no_refresh")

@@ -52,6 +52,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   asks a person before it runs them.
 - `oauth/`: programs that people connect to their account through MCP.
 - `conversations/`: the chat of the studio: turns, history and approvals.
+- `studies/`: what the assistant does by itself: researches and presentations. Every number in
+  them comes from a query, and `engine/insight` puts it in the text.
 - `explainer/`: the assistant of visitors, who only read the dashboard that they see.
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.
@@ -106,6 +108,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
+- `ready/`: the dashboard that each service has, as a package of `solutions/`. `engine/connector/guides.go`
+  is what the assistants know of how each one counts.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
     for each source, shared by every request.

@@ -14,7 +14,7 @@ import (
 func Explore(name string, columns []Column) model.Definition {
 	const alias = "t"
 	d := model.Definition{Primary: alias, Tables: []model.Table{{Alias: alias, Name: name}}, Metrics: []model.Metric{}}
-	var taken []string
+	var taken, loose []string
 	for _, column := range columns {
 		if !model.IsIdentifier(column.Name) {
 			continue
@@ -23,6 +23,9 @@ func Explore(name string, columns []Column) model.Definition {
 			Name: column.Name, Label: spoken(column.Name), Type: column.Type(), Table: alias, Column: column.Name,
 		})
 		taken = append(taken, column.Name)
+		if column.NotAdditive {
+			loose = append(loose, column.Name)
+		}
 	}
 
 	for _, name := range []string{"rows", "row_count", "md_row_count"} {
@@ -39,7 +42,7 @@ func Explore(name string, columns []Column) model.Definition {
 		}
 		for _, agg := range []model.Aggregation{model.Sum, model.Avg, model.Min, model.Max} {
 			name := string(agg) + "_" + field.Name
-			if slices.Contains(taken, name) || !model.IsIdentifier(name) {
+			if slices.Contains(taken, name) || !model.IsIdentifier(name) || (agg == model.Sum || agg == model.Avg) && slices.Contains(loose, field.Name) {
 				continue
 			}
 			taken = append(taken, name)

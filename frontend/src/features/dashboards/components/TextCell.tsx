@@ -112,7 +112,7 @@ export function TextCell({
       className={cn(
         'space-y-2 break-words text-sm',
         item.variant === 'heading' &&
-          'flex items-center gap-2.5 space-y-0 [&_*]:!m-0 [&_*]:!text-[11px] [&_*]:!font-extrabold [&_*]:uppercase [&_*]:tracking-[0.08em] [&_*]:!text-muted-foreground',
+          'flex items-center gap-2.5 space-y-0 pt-2 [&_*]:!m-0 [&_*]:!text-[11px] [&_*]:!font-extrabold [&_*]:uppercase [&_*]:tracking-[0.08em] [&_*]:!text-muted-foreground',
       )}
       data-testid="text-card-body"
     >
@@ -318,6 +318,8 @@ export function TextCell({
           bare ? 'px-1 pb-1' : 'px-3 pb-2',
           !editMode && !bare && 'pt-3',
           !editMode && bare && 'pt-1',
+          // Beside the cards that it names, and not beside the ones before.
+          item.variant === 'heading' && 'flex flex-col justify-end pb-0',
           !editMode && (item.variant === 'link' || item.variant === 'image') && 'p-0',
         )}
       >

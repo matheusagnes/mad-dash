@@ -30,7 +30,7 @@ interface Where {
 
 const PAGING = ['none', 'page', 'offset', 'cursor', 'link'] as const;
 
-function whereOf(options: TableOptions | null): Where {
+function whereOf(options: Partial<TableOptions> | null): Where {
   const text = (value: unknown) => (typeof value === 'string' ? value : '');
   const paging = (options?.paging ?? {}) as Record<string, unknown>;
   const query = Array.isArray(options?.query)
@@ -93,7 +93,7 @@ export function TableChooser({
   connector: string;
   connection: string;
   /** What was chosen before. Its table keeps the name. */
-  options: TableOptions | null;
+  options: Partial<TableOptions> | null;
   saving: boolean;
   submit: string;
   onSubmit: (options: TableOptions, name: string) => void;

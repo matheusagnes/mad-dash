@@ -31,6 +31,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { errorText } from '@/lib/error-text';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { useCopy } from '@/lib/clipboard';
@@ -112,7 +113,7 @@ export function ChannelsPanel() {
           ...current,
           [channel.ulid]: {
             ok: false,
-            error: error instanceof Error ? error.message : t('saveFailed'),
+            error: errorText(error, t('saveFailed')),
           },
         }));
       },

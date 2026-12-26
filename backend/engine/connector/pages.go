@@ -2,6 +2,7 @@ package connector
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"net/url"
 	"strconv"
@@ -47,13 +48,19 @@ func (s *Session) Each(ctx context.Context, call *Call, records string, paging P
 	if base.Query == nil {
 		base.Query = url.Values{}
 	}
+	if object, ok := call.JSON.(map[string]any); ok {
+		base.JSON = maps.Clone(object)
+	}
 	if paging.SizeParam != "" && paging.Size > 0 {
-		base.Query.Set(paging.SizeParam, strconv.Itoa(paging.Size))
+		set(&base, paging.SizeParam, paging.Size)
 	}
 	before := map[string]bool{}
 	for at, page := from, 1; ; page++ {
 		request := base
 		request.Query = maps.Clone(base.Query)
+		if object, ok := base.JSON.(map[string]any); ok {
+			request.JSON = maps.Clone(object)
+		}
 		if err := s.place(&request, paging, at); err != nil {
 			return "", err
 		}
@@ -76,13 +83,13 @@ func (s *Session) Each(ctx context.Context, call *Call, records string, paging P
 		if next == "" {
 			return "", nil
 		}
+		if !goOn {
+			return next, nil
+		}
 		if before[next] || page == mostPages {
 			return "", fail(Unexpected, "pages")
 		}
 		before[next] = true
-		if !goOn {
-			return next, nil
-		}
 		at = next
 	}
 }
@@ -104,16 +111,30 @@ func cutLast(path string) (parent, name string, nested bool) {
 	return path[:i], path[i+1:], true
 }
 
+// set puts a part of the paging where the rest of the question is.
+func set(call *Call, name string, value any) {
+	if object, ok := call.JSON.(map[string]any); ok {
+		object[name] = value
+
+		return
+	}
+	call.Query.Set(name, fmt.Sprint(value))
+}
+
 func (s *Session) place(call *Call, paging Paging, at string) error {
 	switch paging.Kind {
 	case ByPage:
 		if at == "" {
 			at = strconv.Itoa(paging.First)
 		}
-		call.Query.Set(paging.Param, at)
-	case ByOffset, ByCursor, ByLastItem:
+		set(call, paging.Param, at)
+	case ByOffset:
+		if offset, err := strconv.Atoi(at); err == nil {
+			set(call, paging.Param, offset)
+		}
+	case ByCursor, ByLastItem:
 		if at != "" {
-			call.Query.Set(paging.Param, at)
+			set(call, paging.Param, at)
 		}
 	case ByLink:
 		if at == "" {

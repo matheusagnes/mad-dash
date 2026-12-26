@@ -25,6 +25,7 @@ import {
   type ChatContext,
   type ChatDecisions,
   type ChatRequest,
+  type Channel,
   type Rating,
 } from './api';
 import { clearStoredConversationId, storeConversationId } from './conversation-storage';
@@ -89,6 +90,8 @@ interface ChatState {
   context: ChatContext | null;
   /** Model override; null = the provider default saved in the BYOK settings. */
   model: string | null;
+  /** What a new conversation is about. Null once it began, or when it is about anything. */
+  channel: Channel | null;
   /** Last message the user actually sent — re-sent by `retry()`. */
   lastUserMessage: string | null;
   /** Text pushed into the composer from outside (widget "ask the assistant"). */
@@ -100,6 +103,7 @@ interface ChatState {
   setContext: (context: ChatContext) => void;
   setWidgetUlid: (widgetUlid: string | null) => void;
   setModel: (model: string | null) => void;
+  setChannel: (channel: Channel | null) => void;
 
   send: (message: string) => Promise<void>;
   /**
@@ -311,13 +315,14 @@ export const useChatStore = create<ChatState>()((set, get) => {
       messages: [...state.messages, { id: assistantId, role: 'assistant', parts: [] }],
     }));
 
-    const { conversationId, context, model } = get();
+    const { conversationId, context, model, channel } = get();
 
     try {
       const stream = openChatStream(
         {
           ...payload,
           conversationId: conversationId ?? undefined,
+          channel: conversationId === null ? (channel ?? undefined) : undefined,
           context: context ?? undefined,
           model: model ?? undefined,
           told: queryClient?.getQueryData<AssistantInfo>(assistantKeys.info())?.readable === true,
@@ -379,6 +384,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     error: null,
     context: null,
     model: null,
+    channel: null,
     lastUserMessage: null,
     prefillText: null,
     hydrating: false,
@@ -425,6 +431,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       });
     },
     setModel: (model) => set({ model }),
+    setChannel: (channel) => set({ channel }),
 
     send: async (message) => {
       const text = message.trim();
@@ -543,6 +550,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       clearStoredConversationId();
       set({
         conversationId: null,
+        channel: null,
         messages: [],
         pendingApprovals: [],
         error: null,
