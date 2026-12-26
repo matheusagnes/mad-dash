@@ -10,9 +10,8 @@
 // Two layouts. 'plain' (the default, unchanged) stacks value → delta → label.
 // 'kpi' is the executive card: a small uppercase title with an optional ⓘ, the
 // delta as a pill in the TOP-RIGHT corner, a grey comparison caption, and the
-// sparkline pinned to the bottom edge. Both take `accent` through the
-// --blk-accent custom property, so one value tints the number, the pill and
-// the spark at once.
+// sparkline pinned to the bottom edge. `accent` is the color of the spark, and
+// comes before the green and the red of a rise and a fall. The pill keeps them.
 //
 // DOM + inline SVG on purpose (like Kpis/Progress): no ECharts instance for a
 // 28px sparkline keeps the embed bundle flat.

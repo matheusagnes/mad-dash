@@ -39,6 +39,7 @@ const pt = {
       : n === 1
         ? 'Há mais 1 linha, que não coube aqui'
         : `Há mais ${formatNumber(n)} linhas, que não couberam aqui`,
+  partial: 'Mostra só uma parte dos dados',
   tooWide: (n: number) =>
     `A tabela tem ${n} colunas e não cabe na página: exporte em Excel para ver todas`,
   others: 'Demais valores',
@@ -138,6 +139,7 @@ const en: Texts = {
       : n === 1
         ? 'There is 1 more row, which did not fit here'
         : `There are ${formatNumber(n)} more rows, which did not fit here`,
+  partial: 'It shows only a part of the data',
   tooWide: (n) =>
     `The table has ${n} columns and does not fit in the page: export it to Excel to see them all`,
   others: 'Other values',
@@ -235,6 +237,7 @@ const es: Texts = {
       : n === 1
         ? 'Hay 1 fila más, que no cupo aquí'
         : `Hay ${formatNumber(n)} filas más, que no cupieron aquí`,
+  partial: 'Muestra solo una parte de los datos',
   tooWide: (n) =>
     `La tabla tiene ${n} columnas y no cabe en la página: expórtela a Excel para verlas todas`,
   others: 'Otros valores',

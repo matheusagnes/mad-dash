@@ -214,7 +214,6 @@ function trend(block: TrendBlock): Piece[] {
         {
           label: isKpi ? (block.title ?? '') : '',
           value: block.unit ? `${value} ${block.unit}` : value,
-          color: accent,
           lines: [
             { text: delta, color: toneColor(tone), bold: true },
             ...[block.label, block.caption].flatMap((text) => (text ? [muted(text)] : [])),
@@ -613,6 +612,8 @@ export function chartPieces(block: EChartableBlock, image: Piece): Piece[] {
 
 export const describe = (block: Block, room: Room, outlines?: OutlineFile | null): Piece[] =>
   drawn(labeled(block), room, outlines);
+
+export const partial = () => words(blockTexts().partial, { color: faded() });
 
 export const notices = (block: Block): Piece[] =>
   'notices' in block

@@ -10,7 +10,7 @@ import { blockToOption, heightFor, isEChartable } from '@/shared/blocks/echarts/
 import { setThemeVariables } from '@/shared/blocks/echarts/theme';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { applyCardStyle, type CardStyle } from '@/shared/blocks/card-style';
-import { chartPieces, describe, notices, type Piece, type Room } from './card';
+import { chartPieces, describe, notices, partial, type Piece, type Room } from './card';
 import type { OutlineFile } from '@/shared/blocks/brazil-map';
 import type { Block } from '@/shared/blocks/types';
 import { createIntl } from './intl';
@@ -43,8 +43,10 @@ const sizeOf = (piece: Piece) =>
   piece.kind === 'table' ? piece.rows.length * piece.widths.length : 0;
 
 /** With what the screen has over the card when nobody gives it a name. */
-function whole(block: Block, pieces: Piece[]): Drawn {
-  const all = [...pieces, ...notices(block)];
+function whole(block: Block, pieces: Piece[], { rest }: Room): Drawn {
+  // A table says how many rows are missing, in its own words.
+  const isCut = rest !== 0 && block.type !== 'table' && block.type !== 'pivot';
+  const all = [...pieces, ...notices(block), ...(isCut ? partial() : [])];
   const isNamed = block.type === 'trend' && block.variant === 'kpi';
   return {
     pieces: all,
@@ -75,7 +77,9 @@ function draw(asked: Asked): Drawn {
   setBlockLocale(locale);
   setThemeVariables(theme);
   const block = applyCardStyle(asked.block, asked.style);
-  if (!isEChartable(block)) return whole(block, describe(block, asked.room, asked.outlines));
+  if (!isEChartable(block)) {
+    return whole(block, describe(block, asked.room, asked.outlines), asked.room);
+  }
   const markers = collapseEventMarkers(block.events ?? [], markerBudget(width));
   const option = blockToOption(block, markers);
   const series = (option.series ?? []) as Array<{ data?: unknown[] }>;
@@ -87,7 +91,7 @@ function draw(asked: Asked): Drawn {
   try {
     chart.setOption({ ...option, animation: false });
     const image: Piece = { kind: 'image', svg: chart.renderToSVGString(), ...size };
-    return whole(block, chartPieces(block, image));
+    return whole(block, chartPieces(block, image), asked.room);
   } finally {
     chart.dispose();
   }

@@ -248,7 +248,7 @@ is for one column each.
 - `legend: auto|bottom|right|off` and `showValues`.
 
 - **trend**: `variant: "kpi"` (a card with the last value, how much it moved and a small
-  chart), `spark: line|area|none`, `accent` (a color of CSS; `var(--c-1)` to `var(--c-6)`
+  chart), `spark: line|area|none`, `accent` (the color of the small chart, of CSS; `var(--c-1)` to `var(--c-6)`
   follow the dark mode), `caption`, `info`, `invert` (going up is bad).
 - **kpis**: `variant: "boxed"`, `columns` 1 to 6, `emptyText`, `invert` (going up is bad).
 - **stages**: steps in order, with what changes between them. `annotate` is

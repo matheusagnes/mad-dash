@@ -192,6 +192,20 @@ func TestWhatIsNotAChart(t *testing.T) {
 	}
 }
 
+func TestAChartSaysThatItIsOfPartOfTheData(t *testing.T) {
+	p := open(t, usual)
+	bars := of("bar", `"data":[{"label":"a","value":5}]`)
+	for rest, isSaid := range map[int]bool{0: false, -1: true} {
+		drawn, err := p.Card(t.Context(), bars, Look{Width: 300, Height: 200, Locale: "pt-BR", Rest: rest})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(drawn.Pieces), "Mostra só uma parte dos dados"); got != isSaid {
+			t.Errorf("with a rest of %d: %v", rest, got)
+		}
+	}
+}
+
 func TestTheWordsOfADashboard(t *testing.T) {
 	p := open(t, usual)
 	filters := []map[string]any{
