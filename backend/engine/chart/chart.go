@@ -110,6 +110,7 @@ type Text struct {
 	Title string `json:"title"`
 	Text  string `json:"text"`
 	Tone  string `json:"tone,omitzero"`
+	URL   string `json:"url,omitzero"`
 }
 
 // Words are what the reader sees of them.
@@ -127,6 +128,7 @@ type Said struct {
 type Paragraphs struct {
 	Title      string         `json:"title"`
 	Paragraphs jsontext.Value `json:"paragraphs"`
+	URL        string         `json:"url"`
 	Color      string         `json:"color"`
 	Fill       string         `json:"fill"`
 }

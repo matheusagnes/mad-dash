@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import i18n, { type Locale } from '@/app/i18n';
@@ -61,6 +62,15 @@ export function applyTheme(theme: ThemePreference): void {
   const root = document.documentElement;
   root.classList.toggle('dark', dark);
   root.dataset.theme = dark ? 'dark' : 'light';
+}
+
+/** The light or dark colors that an address asks for, while its page is open. */
+export function useAskedTheme(theme: 'light' | 'dark' | null) {
+  useEffect(() => {
+    if (!theme) return;
+    applyTheme(theme);
+    return () => applyTheme(useUiStore.getState().theme);
+  }, [theme]);
 }
 
 export const useUiStore = create<UiState>()(
