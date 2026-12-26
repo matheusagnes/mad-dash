@@ -43,6 +43,8 @@ interface Props {
   ) => void;
   onRemove?: (id: string) => void;
   onArrange?: () => void;
+  /** Whether the card can be dragged, which a narrow screen does not let. */
+  canDrag?: boolean;
   onLinkEdit?: (item: TextItem) => void;
   /** Brings the picture of a card. It has to stay the same function. */
   loadPicture?: (picture: string) => Promise<Blob>;
@@ -68,6 +70,7 @@ export function TextCell({
   onChange,
   onRemove,
   onArrange,
+  canDrag = editMode,
   onLinkEdit,
   loadPicture,
   fill = (text) => text,
@@ -363,7 +366,7 @@ export function TextCell({
 
       {(editMode || onArrange) && (
         <div className="flex min-h-9 items-center gap-2 px-3 pe-12 pt-2">
-          {editMode && (
+          {canDrag && (
             <GripVertical
               className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground"
               aria-hidden="true"

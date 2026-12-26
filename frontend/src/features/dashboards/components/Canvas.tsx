@@ -191,7 +191,8 @@ export function Canvas({
     isTextItem(item) ? (
       <TextCell
         item={item}
-        editMode={interactive}
+        editMode={editMode}
+        canDrag={interactive}
         onChange={onTextChange}
         onRemove={onTextRemove}
         onLinkEdit={onLinkEdit}
