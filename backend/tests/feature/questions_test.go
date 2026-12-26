@@ -237,6 +237,39 @@ func TestAPublishedQuestionKeepsWhatItReads(t *testing.T) {
 	contains(t, answer.Body, "widget.missing_question_source")
 }
 
+func TestAQuestionSaysNothingOfTheOneThatItReads(t *testing.T) {
+	r := reused(t, nil)
+	reader := r.client.WithToken(r.leo.Token)
+	secret := ulidOf(t, r.owner.PostJSON(widgets, map[string]any{
+		"name": "Quiet layoffs", "kind": "sql", "dataSourceUlid": r.source.ULID,
+		"spec": map[string]any{"sql": "SELECT 1 AS n", "display": map[string]any{"type": "table"}},
+	}).AssertStatus(http.StatusCreated).Body)
+	r.owner.PatchJSON(widgets+"/"+secret, map[string]any{"collectionUlid": r.collection}).AssertOK()
+	ask := func(widget string) map[string]any {
+		return map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": about(widget)}
+	}
+	contains(t, reader.PostJSON(widgets+"/preview", ask(secret)).Body, `"reason":"source_kind"`)
+	r.restrict()
+	answer := reader.PostJSON(widgets+"/preview", ask(secret))
+	refused(t, answer, http.StatusForbidden, "auth.forbidden")
+	contains(t, answer.Body, `"reason":"source_hidden"`)
+	lacks(t, answer.Body, "Quiet")
+
+	// Nor which name it lost.
+	ofBosses := r.make(t, "Bosses", map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
+		"source": map[string]any{"model": r.regions.ULID}, "dimensions": []string{"called", "boss"},
+	}}, nil)
+	definition := regionModel()
+	definition["fields"] = definition["fields"].([]any)[:1]
+	r.owner.PatchJSON("/api/v1/datasets/"+r.regions.ULID, map[string]any{"definition": definition}).AssertOK()
+	answer = reader.PostJSON(widgets+"/preview", map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": map[string]any{
+		"display": map[string]any{"type": "table"}, "query": map[string]any{"source": map[string]any{"widget": ofBosses}, "dimensions": []string{"called"}},
+	}})
+	refused(t, answer, http.StatusUnprocessableEntity, "widget.invalid_spec")
+	contains(t, answer.Body, `"reason":"source_broken"`)
+	lacks(t, answer.Body, "boss")
+}
+
 // threeInARow publishes a card that reads a question about another question. Neither it nor the one
 // in the middle has a model.
 func threeInARow(t *testing.T, settings map[string]string) (r *reuse, second, third, board string) {

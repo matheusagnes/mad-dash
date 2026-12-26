@@ -292,9 +292,9 @@ function DashboardIntegration({ dashboard }: { dashboard: string }) {
         <p className="my-3 max-w-3xl text-sm text-muted-foreground">
           {t('keyHint')}{' '}
           {isAdmin ? (
-            <a href="#api-keys" className="font-medium text-primary underline">
+            <Link to="/settings/api-keys" className="font-medium text-primary underline">
               {t('keyLink')}
-            </a>
+            </Link>
           ) : (
             t('keyAsk')
           )}

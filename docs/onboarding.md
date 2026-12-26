@@ -13,11 +13,11 @@ dashboard lists retain their own governance sections.
 model or pivot. A fresh question does not restore a previous unfinished analysis.
 With no models yet, the source picker opens on tables.
 
-Settings are addressable: `/settings/team`, `/settings/workspace`,
-`/settings/delivery`, `/settings/integrations`, `/settings/operations` and
-`/settings/metadata`. Only the active section's permitted panels mount. Editors
-retain models-as-code under Integrations; SSO and MCP administration stay admin-only.
-`/settings` resolves to Team for administrators or Workspace for other members.
+Each subject of the settings is a page with its own address, such as `/settings/team`,
+`/settings/sso`, `/settings/api-keys` or `/settings/cache`. A menu beside them has the pages
+that the role may open, by group; on a narrow screen it is a list to choose from. The list of
+pages is `GROUPS` in `frontend/src/app/pages/settings.tsx`: a new panel is one more line there.
+`/settings` resolves to Team for administrators and to Preferences for other members.
 
 ## First-run principles
 
@@ -26,7 +26,7 @@ Everything that answers the question a fresh install cannot answer for itself:
 
 Four pieces, each usable on its own:
 
-1. **First-run setup** (`/primeiros-passos`) — a three-step, skippable,
+1. **First-run setup** (`/getting-started`) — a three-step, skippable,
    resumable checklist that gets a brand-new workspace from empty to a real
    dashboard with real numbers.
 2. **Empty states that teach** — every list says what the missing object *is*,
@@ -42,7 +42,7 @@ Four pieces, each usable on its own:
 ### What the user sees
 
 Registering creates the account **and** its first organization. Because that
-organization is empty, the studio opens on `/primeiros-passos` instead of an
+organization is empty, the studio opens on `/getting-started` instead of an
 empty dashboard list:
 
 | Step | What it does | Skippable |
@@ -72,7 +72,7 @@ onboarding queries refresh after upload.
 The optional choice **Acompanhar meu negócio** / **Entregar no meu sistema**
 adapts the suggested next action. Business users are directed to the existing
 sales, receivables and operations kits. Product integrators are directed to the
-integration assistant in `/settings/integrations`, which supports customer-filter
+integration assistant in `/settings/embed`, which supports customer-filter
 review and a downloadable portal example. Both paths retain the CSV, database
 and fictional example options; neither creates content simply by being selected.
 
@@ -224,7 +224,7 @@ Every list page answers three questions instead of one:
 "Ver exemplo" is offered **only when the sample object genuinely exists**
 (`facts.sampleDashboard` / `facts.sampleModel`). A link to a demo nobody
 installed is worse than no link; without one, the dashboards list points at
-`/primeiros-passos` instead.
+`/getting-started` instead.
 
 Three empties are deliberately kept apart, because they mean different things
 and need different answers:

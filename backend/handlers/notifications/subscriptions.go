@@ -297,6 +297,9 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 		return web.Fail(err)
 	}
 	row.RunAsUserID, row.ExecutionBound, row.LastDelivery = tenant.Author(r), true, nil
+	if row.Customers.V, err = deliveries.SubscriptionIsOf(r, board); err != nil {
+		return web.Fail(err)
+	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := saveRow(ctx, row, row.ID); err != nil {
 			return err

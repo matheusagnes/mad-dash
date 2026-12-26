@@ -134,7 +134,7 @@ func TestAProgramFindsHowToConnect(t *testing.T) {
 		`"resource":"https://bi.example.com/mcp/v1","authorization_servers":["https://bi.example.com"]`)
 	server := client.Get("/.well-known/oauth-authorization-server").AssertOK().Body
 	contains(t, server, `"issuer":"https://bi.example.com"`)
-	contains(t, server, `"authorization_endpoint":"https://studio.example.com/conectar"`)
+	contains(t, server, `"authorization_endpoint":"https://studio.example.com/connect"`)
 	contains(t, server, `"code_challenge_methods_supported":["S256"]`)
 
 	for _, address := range []string{
@@ -395,7 +395,7 @@ func TestEveryToolHasTheScopeOfWhatItDoes(t *testing.T) {
 	for i := range tools.All {
 		tool := &tools.All[i]
 		reads := tool.Scope() == tools.ToRead
-		if verb, _, _ := strings.Cut(tool.Name, "_"); reads && slices.Contains([]string{"create", "update", "delete", "restore", "move", "publish", "share", "revoke"}, verb) {
+		if verb, _, _ := strings.Cut(tool.Name, "_"); reads && slices.Contains([]string{"create", "duplicate", "update", "delete", "restore", "move", "publish", "share", "revoke"}, verb) {
 			t.Errorf("%s is for reading", tool.Name)
 		}
 		if reads && tool.Minimum != models.Viewer && !slices.Contains(looks, tool.Name) {

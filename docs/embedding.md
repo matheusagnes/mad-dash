@@ -196,7 +196,7 @@ reader. Its title, its widget names and its axis labels are whatever a human typ
 the workspace's language — so picking the chrome's language from the visitor's browser
 produced *"Export PDF"* sitting on top of `Receita mensal`.
 
-An admin therefore sets **Idioma de publicação** in Settings › Organização: one of the
+An admin therefore sets **Idioma de publicação** in Settings › Preferences: one of the
 three shipped bundles, or empty for "no opinion". It is stored in the organization's
 existing `settings` document (validated against `models.Locales`, an unknown value reading as *unset* rather than being handed
 to i18next) and travels on the bootstrap payload as `locale`. It changes **published
@@ -464,6 +464,8 @@ and bindings that failed.
 - **Revocation** — every token has a `jti` ledger row. `DELETE
   /api/v1/embed-tokens/{jti}` takes effect in the next request, on every server;
   `GET /api/v1/embed-tokens` lists the active tokens of the dashboards you can open.
+- **Another customer** — a dashboard that starts to have something of [a customer](customers.md) that it did not have refuses its
+  tokens, and gives no other to a key of the API (`422`, `"reason":"new_customer"`), until a person makes one in the studio.
 - **Nobody shares what they cannot see** — a token or a public link is only made by an
   editor of the dashboard who can open every card in its published version, with the
   model and the connection behind it.
@@ -489,7 +491,7 @@ the full handshake against your local API.
 
 ## Guided customer portal integration
 
-Studio's **Settings → Integrations** includes published parameter coverage, two
+Studio's **Settings → Embed in your product** includes published parameter coverage, two
 independent five-minute customer previews, theme/color/locale controls and a
 downloadable Node + React starter with the SDK. See
 [integration center](integration-center.md) for the workflow and its limits.

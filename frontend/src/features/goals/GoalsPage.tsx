@@ -1,4 +1,4 @@
-/** /metas — what the organization wants of its numbers. Everybody reads, editors write. */
+/** /goals — what the organization wants of its numbers. Everybody reads, editors write. */
 import { Plus, Target } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -67,7 +67,7 @@ export function GoalsPage() {
           {goals.map((goal) => (
             <li key={goal.ulid}>
               <Link
-                to={`/metas/${goal.ulid}`}
+                to={`/goals/${goal.ulid}`}
                 className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0">
@@ -97,7 +97,7 @@ export function GoalsPage() {
           </DialogHeader>
           <GoalForm
             onCancel={() => setIsAdding(false)}
-            onDone={({ ulid }) => void navigate(`/metas/${ulid}`)}
+            onDone={({ ulid }) => void navigate(`/goals/${ulid}`)}
           />
         </DialogContent>
       </Dialog>

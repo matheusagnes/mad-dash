@@ -7,7 +7,7 @@ message is delivered to; the last two are for who is looking at the dashboard.
 
 | | Where you create it | What it sends |
 |---|---|---|
-| Channels | Settings › Notificações | — (destinations, reused everywhere) |
+| Channels | Settings › Delivery channels | — (destinations, reused everywhere) |
 | Subscriptions | a dashboard → **Assinaturas** | the published dashboard, on a schedule |
 | Alerts | a widget → **Alertas** | a message when one number crosses a threshold |
 | PDF export | a dashboard → **Exportar PDF** | the whole dashboard on pages, made by the server |

@@ -2,7 +2,7 @@
 //
 // Two audiences in one file on purpose: `membersApi` / `invitationsApi` are
 // the ADMIN endpoints (bearer token + admin role), while `invitationLinkApi`
-// is the PUBLIC pair behind /convite/{token} — no session required, the token
+// is the PUBLIC pair behind /invitations/{token} — no session required, the token
 // in the path is the credential.
 import { api } from '@/lib/http';
 import type {

@@ -25,6 +25,7 @@ import {
   MAX_TABS,
   mergeTabItems,
   newItemId,
+  nextY,
   normalizeDoc,
 } from './lib/layout';
 import type { CardStyle } from '@/shared/blocks/card-style';
@@ -49,6 +50,7 @@ interface EditorState {
   draftTabs: DashboardTab[];
   /** The reader applies the filters with a button. */
   draftManualFilters: boolean;
+  draftWidth: LayoutDoc['width'];
   /** Tab the canvas is showing (null = the implicit single tab). */
   activeTabId: string | null;
   /** Snapshot taken on enterEdit — "Discard" restores (and persists) it. */
@@ -104,6 +106,9 @@ interface EditorState {
   /** Replaces the WHOLE item list (bindings editor, assistant re-seed). */
   applyAllItems: (items: AnyLayoutItem[], manualFilters?: boolean) => void;
   addWidget: (widgetUlid: string) => void;
+  /** Puts cards at the end of the active tab, one next to the other as they come. */
+  addItems: (items: AnyLayoutItem[]) => void;
+  setWidth: (width: LayoutDoc['width']) => void;
   removeWidget: (widgetUlid: string) => void;
   /** Merge a per-placement style patch; a key set to undefined is REMOVED. */
   updateWidgetStyle: (widgetUlid: string, patch: Partial<CardStyle>) => void;
@@ -127,6 +132,11 @@ interface EditorState {
   /** Deletes a tab; its items MOVE to the first surviving tab, never vanish. */
   removeTab: (tabId: string) => void;
   moveTab: (tabId: string, delta: -1 | 1) => void;
+  /** A tab like another one, right after it. A dashboard has each card once, so the caller
+   *  brings a new card for each of them. */
+  duplicateTab: (tabId: string, title: string, copies: Record<string, string>) => void;
+  /** Takes a card to the end of another tab, with its filters and its looks. */
+  moveToTab: (key: string, tabId: string) => void;
 
   markSaving: () => void;
   /** `revision` = the revision the successful save captured. */
@@ -174,6 +184,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     tabs: get().draftTabs,
     items: get().draftLayout ?? [],
     ...(get().draftManualFilters ? { manualFilters: true } : {}),
+    ...(get().draftWidth ? { width: get().draftWidth } : {}),
   });
 
   return {
@@ -181,6 +192,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     draftLayout: null,
     draftTabs: [],
     draftManualFilters: false,
+    draftWidth: undefined,
     activeTabId: null,
     editBackup: null,
     editSession: 0,
@@ -203,6 +215,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftLayout: null,
         draftTabs: [],
         draftManualFilters: false,
+        draftWidth: undefined,
         activeTabId: null,
         editBackup: null,
         editSession: get().editSession + 1,
@@ -227,6 +240,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftLayout: cloneItems(next.items),
         draftTabs: next.tabs.map((tab) => ({ ...tab })),
         draftManualFilters: next.manualFilters === true,
+        draftWidth: next.width,
         activeTabId: next.tabs[0]?.id ?? null,
         editBackup: cloneDoc(next),
         editSession: get().editSession + 1,
@@ -259,6 +273,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftLayout: restored.items,
         draftTabs: restored.tabs,
         draftManualFilters: restored.manualFilters === true,
+        draftWidth: restored.width,
         activeTabId: restored.tabs[0]?.id ?? null,
         editBackup: null,
         dirty: false,
@@ -320,6 +335,22 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const next = appendWidget(current, widgetUlid, get().activeTabId);
       if (next === current.items) return; // dedup — already in the layout
       commitLayout(next);
+    },
+
+    addItems: (items) => {
+      if (get().draftLayout === null || items.length === 0) return;
+      const tabId = get().activeTabId;
+      const end = nextY(itemsForTab(doc(), tabId));
+      commitLayout([
+        ...doc().items,
+        ...items.map((item) => ({ ...item, y: item.y + end, ...(tabId ? { tabId } : {}) })),
+      ]);
+    },
+
+    setWidth: (width) => {
+      if (get().draftLayout === null || get().draftWidth === width) return;
+      set({ draftWidth: width });
+      commitLayout(doc().items);
     },
 
     removeWidget: (widgetUlid) => {
@@ -458,6 +489,29 @@ export const useEditorStore = create<EditorState>((set, get) => {
       const next = tabs.slice();
       [next[index], next[to]] = [next[to], next[index]];
       commitLayout(get().draftLayout ?? [], next);
+    },
+
+    duplicateTab: (tabId, title, copies) => {
+      const { draftTabs, draftLayout } = get();
+      const index = draftTabs.findIndex((tab) => tab.id === tabId);
+      if (draftLayout === null || index < 0 || draftTabs.length >= MAX_TABS) return;
+      const created = { ...draftTabs[index]!, id: newItemId('tab'), title };
+      const items = itemsForTab(doc(), tabId).flatMap((item): AnyLayoutItem[] => {
+        if (!isWidgetItem(item)) return [{ ...item, id: newItemId('txt'), tabId: created.id }];
+        const widget = copies[item.widget];
+        return widget ? [{ ...item, widget, tabId: created.id }] : [];
+      });
+      set({ activeTabId: created.id });
+      commitLayout([...draftLayout, ...items], draftTabs.toSpliced(index + 1, 0, created));
+    },
+
+    moveToTab: (key, tabId) => {
+      const { draftTabs, draftLayout } = get();
+      if (draftLayout === null || !draftTabs.some((tab) => tab.id === tabId)) return;
+      const end = nextY(itemsForTab(doc(), tabId));
+      commitLayout(
+        draftLayout.map((item) => (itemKey(item) === key ? { ...item, tabId, y: end } : item)),
+      );
     },
 
     markSaving: () => set({ saving: true, saveError: null }),

@@ -123,11 +123,11 @@ func StoreAlert(r *web.Request) *web.Response {
 	}
 	row := models.WidgetAlert{WidgetID: w.ID, Aggregation: string(insight.First), CooldownMinutes: 60, Enabled: true, CreatedBy: tenant.Author(r)}
 
-	return saveAlert(r, &row, destinations{}, "required", api.Created)
+	return saveAlert(r, w, &row, destinations{}, "required", api.Created)
 }
 
 func UpdateAlert(r *web.Request) *web.Response {
-	row, err := findAlert(r)
+	row, w, err := findAlert(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -136,11 +136,11 @@ func UpdateAlert(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return saveAlert(r, row, destinations{row.Recipients.V, channels[row.ID]}, "sometimes", api.OK)
+	return saveAlert(r, w, row, destinations{row.Recipients.V, channels[row.ID]}, "sometimes", api.OK)
 }
 
 func DestroyAlert(r *web.Request) *web.Response {
-	row, err := findAlert(r)
+	row, _, err := findAlert(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -152,7 +152,7 @@ func DestroyAlert(r *web.Request) *web.Response {
 }
 
 // saveAlert makes whoever saves it the one whose access it is sent with.
-func saveAlert(r *web.Request, row *models.WidgetAlert, to destinations, presence string, answer func(any) *web.Response) *web.Response {
+func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to destinations, presence string, answer func(any) *web.Response) *web.Response {
 	data, err := read(r, append(condition(presence),
 		append(destinationFields(r),
 			input.F("cooldownMinutes", "sometimes|integer|between:0,10080"), // zero is for every time it is looked at
@@ -188,6 +188,9 @@ func saveAlert(r *web.Request, row *models.WidgetAlert, to destinations, presenc
 		row.LastValue, row.LastValueScopeHash, row.LastTriggeredAt, row.LastState = nil, nil, nil, nil
 	}
 	row.RunAsUserID, row.ExecutionBound, row.LastEvaluation = tenant.Author(r), true, nil
+	if row.Customers.V, err = deliveries.AlertIsOf(r, w); err != nil {
+		return web.Fail(err)
+	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := saveRow(ctx, row, row.ID); err != nil {
 			return err
@@ -390,12 +393,12 @@ func editableWidget(r *web.Request) (*models.Widget, error) {
 	return w, may.MustEditContent(permissions.Place{Collection: w.CollectionID, Source: &w.DataSourceID})
 }
 
-func findAlert(r *web.Request) (*models.WidgetAlert, error) {
+func findAlert(r *web.Request) (*models.WidgetAlert, *models.Widget, error) {
 	w, err := editableWidget(r)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	found, err := customers.Known(r, tenant.Query[models.WidgetAlert](r)).WhereEq("widget_id", w.ID).WhereEq("ulid", r.PathValue("alert")).First(r)
 
-	return &found, err
+	return &found, w, err
 }

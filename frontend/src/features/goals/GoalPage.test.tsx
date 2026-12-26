@@ -46,10 +46,10 @@ function open(changes: Partial<OpenGoal> = {}) {
   );
   const router = createMemoryRouter(
     [
-      { path: '/metas/:ulid', Component: GoalPage },
-      { path: '/metas', element: <p>lista</p> },
+      { path: '/goals/:ulid', Component: GoalPage },
+      { path: '/goals', element: <p>lista</p> },
     ],
-    { initialEntries: ['/metas/g1'] },
+    { initialEntries: ['/goals/g1'] },
   );
   render(
     <QueryClientProvider

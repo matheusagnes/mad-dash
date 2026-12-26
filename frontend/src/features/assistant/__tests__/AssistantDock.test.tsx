@@ -105,7 +105,7 @@ describe('AssistantDock', () => {
   it('renders the transcript with markdown text and a tool chip', async () => {
     keyHandler(WITH_KEY);
     seedMessages([
-      { id: 'u1', role: 'user', parts: [{ kind: 'text', id: 'u', text: 'crie um widget' }] },
+      { id: 'u1', role: 'user', parts: [{ kind: 'text', id: 'u', text: 'crie uma análise' }] },
       {
         id: 'a1',
         role: 'assistant',
@@ -117,10 +117,10 @@ describe('AssistantDock', () => {
     ]);
     renderWithProviders(<AssistantDock />);
 
-    expect(screen.getByText('crie um widget')).toBeInTheDocument();
+    expect(screen.getByText('crie uma análise')).toBeInTheDocument();
     // The markdown pipeline is code-split: the raw text is on screen for a moment.
     expect((await screen.findByText('feito')).tagName).toBe('STRONG');
-    expect(await screen.findByText('Widget criado')).toBeInTheDocument();
+    expect(await screen.findByText('Análise criada')).toBeInTheDocument();
   });
 
   it('shows a running tool chip with its localized label', () => {
@@ -148,7 +148,7 @@ describe('AssistantDock', () => {
     renderWithProviders(<AssistantDock />);
 
     expect(screen.getByTestId('approval-card')).toBeInTheDocument();
-    expect(screen.getByText('Excluindo widget…')).toBeInTheDocument();
+    expect(screen.getByText('Excluindo análise…')).toBeInTheDocument();
     expect(screen.getByText('ulid: W1')).toBeInTheDocument();
     expect(screen.getByText('Vendas por região')).toBeInTheDocument();
 
@@ -311,8 +311,8 @@ describe('AssistantDock — empty-state suggestions', () => {
     expect(await screen.findByRole('button', { name: 'Quais conectores temos?' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Resuma este dashboard' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Crie um widget para mim' }));
-    expect(send).toHaveBeenCalledWith('Crie um widget para mim');
+    await userEvent.click(screen.getByRole('button', { name: 'Crie uma análise para mim' }));
+    expect(send).toHaveBeenCalledWith('Crie uma análise para mim');
   });
 
   it('adds the dashboard prompt only when a dashboard is in context', async () => {
@@ -369,7 +369,7 @@ describe('AssistantDock — error recovery', () => {
     const retry = vi.fn(() => Promise.resolve());
     useChatStore.setState({
       error: { code: 'ai.stream_failed', message: 'boom' },
-      lastUserMessage: 'crie um widget',
+      lastUserMessage: 'crie uma análise',
       retry,
     });
     renderWithProviders(<AssistantDock />);
@@ -519,7 +519,7 @@ describe('AssistantDock — message affordances', () => {
     ]);
     renderWithProviders(<AssistantDock />);
 
-    expect(screen.getByText('Listando widgets…')).toBeInTheDocument();
+    expect(screen.getByText('Listando análises…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ver detalhes' })).not.toBeInTheDocument();
   });
 });
@@ -528,11 +528,11 @@ describe('AssistantDock — composer prefill', () => {
   it('picks up a prefill queued before the dock was open', async () => {
     keyHandler(WITH_KEY);
     // Order of a cell click: the dock is still unmounted when the text lands.
-    useChatStore.getState().prefill('Sobre o widget "Vendas": ');
+    useChatStore.getState().prefill('Sobre a análise "Vendas": ');
     renderWithProviders(<AssistantDock />);
 
     const composer = await screen.findByLabelText('Mensagem para o assistente');
-    expect(composer).toHaveValue('Sobre o widget "Vendas": ');
+    expect(composer).toHaveValue('Sobre a análise "Vendas": ');
     // Drained, so re-opening the dock later does not resurrect it.
     expect(useChatStore.getState().prefillText).toBeNull();
     expect(composer).toHaveFocus();
@@ -544,9 +544,9 @@ describe('AssistantDock — composer prefill', () => {
     const composer = await screen.findByLabelText('Mensagem para o assistente');
 
     await waitFor(() => expect(composer).not.toBeDisabled());
-    useChatStore.getState().prefill('Sobre o widget "Receita": ');
+    useChatStore.getState().prefill('Sobre a análise "Receita": ');
 
-    await waitFor(() => expect(composer).toHaveValue('Sobre o widget "Receita": '));
+    await waitFor(() => expect(composer).toHaveValue('Sobre a análise "Receita": '));
     expect(useChatStore.getState().prefillText).toBeNull();
   });
 });

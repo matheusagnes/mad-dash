@@ -1,5 +1,5 @@
 /**
- * /conectar: a program sent the person here to ask for access to their account. The name is what the
+ * /connect: a program sent the person here to ask for access to their account. The name is what the
  * program says of itself, so the page also shows who gets the answer, which it cannot make up.
  */
 import { useMutation, useQuery } from '@tanstack/react-query';

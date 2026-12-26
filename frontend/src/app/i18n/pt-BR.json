@@ -99,7 +99,7 @@
     "hiddenColumns_other": "{{count}} colunas ocultas por metadados.",
     "title": "Metadados de tabelas",
     "subtitle": "Deixe um banco cru apresentável: renomeie colunas, esconda as inúteis, diga o que é dinheiro e mostre o nome do cliente no lugar do id.",
-    "advisory": "Tudo aqui é apresentação: muda o que as pessoas leem em Explorar dados, nas prévias e nos seletores do modelador. Nenhum widget já salvo passa a responder outra coisa.",
+    "advisory": "Tudo aqui é apresentação: muda o que as pessoas leem em Explorar dados, nas prévias e nos seletores do modelador. Nenhuma análise já salva passa a responder outra coisa.",
     "pick": "Escolha uma tabela à esquerda para editar seus metadados.",
     "save": "Salvar alterações",
     "saved": "Metadados salvos.",
@@ -144,7 +144,7 @@
       "labelColumnNone": "Nenhuma",
       "labelColumnHint": "Usada quando outra tabela aponta para esta por chave estrangeira.",
       "hidden": "Ocultar esta tabela",
-      "hiddenHint": "Some das listas e dos seletores; widgets existentes continuam iguais."
+      "hiddenHint": "Some das listas e dos seletores; análises existentes continuam iguais."
     },
     "bulk": {
       "title": "Ações em massa",
@@ -207,7 +207,7 @@
   "governance": {
     "subjects": {
       "dashboard": "Dashboard",
-      "widget": "Widget",
+      "widget": "Análise",
       "dataset": "Modelo",
       "collection": "Coleção"
     },
@@ -366,8 +366,8 @@
     "docPath": "Mais detalhes em",
     "concepts": {
       "modelVsWidget": {
-        "title": "Modelo ou widget?",
-        "body": "Um modelo descreve os dados uma vez: quais tabelas entram, como elas se juntam, quais campos existem e quais métricas são oficiais. Um widget é uma pergunta feita a um modelo (ou a um SQL) mais o gráfico que responde.\n\nMexeu no modelo, todos os widgets que dependem dele acompanham. Mexeu no widget, só aquele card muda."
+        "title": "Modelo ou análise?",
+        "body": "Um modelo descreve os dados uma vez: quais tabelas entram, como elas se juntam, quais campos existem e quais métricas são oficiais. Uma análise é uma pergunta feita a um modelo (ou a um SQL) mais o gráfico que responde.\n\nMexeu no modelo, todas as análises que dependem dele acompanham. Mexeu na análise, só aquele card muda."
       },
       "draftVsPublished": {
         "title": "Rascunho ou publicado?",
@@ -399,17 +399,17 @@
         "description": "Confira a grafia ou tente uma palavra mais curta. A busca olha nome e descrição."
       },
       "dashboards": {
-        "hint": "Um dashboard reúne vários widgets numa tela só, com filtros que valem para todos e um link para compartilhar com quem precisa ver."
+        "hint": "Um dashboard reúne várias análises numa tela só, com filtros que valem para todas e um link para compartilhar com quem precisa ver."
       },
       "widgets": {
-        "hint": "Um widget é uma pergunta e o gráfico que responde. Ele vive sozinho e pode aparecer em quantos dashboards você quiser."
+        "hint": "Uma análise é uma pergunta e o gráfico que responde. Ela vive sozinha e pode aparecer em quantos dashboards você quiser."
       },
       "models": {
-        "hint": "Um modelo descreve seus dados uma vez — tabelas, junções, campos e métricas oficiais — para que todo widget parta da mesma definição.",
+        "hint": "Um modelo descreve seus dados uma vez — tabelas, junções, campos e métricas oficiais — para que toda análise parta da mesma definição.",
         "fromTable": "Criar a partir de uma tabela"
       },
       "collections": {
-        "hint": "Coleções são pastas para organizar dashboards, widgets e modelos — e o lugar onde se restringe o acesso de um grupo de conteúdo."
+        "hint": "Coleções são pastas para organizar dashboards, análises e modelos — e o lugar onde se restringe o acesso de um grupo de conteúdo."
       },
       "snippets": {
         "hint": "Snippets são pedaços de SQL que você reaproveita nos editores. Texto puro, sem execução automática."
@@ -427,11 +427,11 @@
         "noResultsDescription": "Nenhum item excluído bate com esse filtro. Itens ficam aqui pelo período de retenção antes de sumir de vez."
       },
       "canvas": {
-        "hint": "Comece adicionando um widget que você já salvou, ou um card de texto para dar contexto a quem vai ler."
+        "hint": "Comece adicionando uma análise que você já salvou, ou um card de texto para dar contexto a quem vai ler."
       },
       "palette": {
         "title": "Busque em tudo",
-        "description": "Dashboards, widgets, modelos, conexões e coleções — pelo nome ou pela descrição."
+        "description": "Dashboards, análises, modelos, conexões e coleções — pelo nome ou pela descrição."
       },
       "widgetRows": {
         "noData": "Sem dados",
@@ -458,7 +458,7 @@
     },
     "items": {
       "goDashboards": "Dashboards",
-      "goWidgets": "Widgets",
+      "goWidgets": "Análises",
       "goModels": "Modelos",
       "goConnections": "Conexões",
       "goExplore": "Explorar sem salvar",
@@ -578,8 +578,8 @@
     },
     "discardConfirm": {
       "title": "Descartar o que foi gerado?",
-      "description_one": "Isso move o dashboard e {{count}} widget para a lixeira{{model}}.",
-      "description_other": "Isso move o dashboard e {{count}} widgets para a lixeira{{model}}.",
+      "description_one": "Isso move o dashboard e {{count}} análise para a lixeira{{model}}.",
+      "description_other": "Isso move o dashboard e {{count}} análises para a lixeira{{model}}.",
       "withModel": ", junto com o modelo criado",
       "cancel": "Cancelar",
       "confirm": "Descartar"
@@ -627,7 +627,7 @@
       "headline_other": "{{count}} objetos dependem disto"
     },
     "saveGuard": {
-      "title": "Isto afeta widgets",
+      "title": "Isto afeta análises",
       "description_one": "1 parte em uso deixa de existir ou muda com esta alteração:",
       "description_other": "{{count}} partes em uso deixam de existir ou mudam com esta alteração:",
       "field": "Campo “{{name}}”",
@@ -641,11 +641,18 @@
       "hidden_other": "mais {{count}} que você não pode ver"
     },
     "graph": {
-      "zoomIn": "Aproximar",
-      "zoomOut": "Afastar",
       "noMatches": "Nenhum objeto corresponde à busca.",
-      "ariaLabel_one": "Grafo de linhagem com 1 objeto",
-      "ariaLabel_other": "Grafo de linhagem com {{count}} objetos"
+      "as": "Ver como",
+      "map": "Mapa",
+      "list": "Lista",
+      "loose": "Análises fora de dashboards",
+      "inside_one": "O que há em {{name}}: {{count}} objeto",
+      "inside_other": "O que há em {{name}}: {{count}} objetos",
+      "showAll": "Mostrar tudo",
+      "closeAll": "Fechar tudo",
+      "total_one": "{{count}} objeto. Escolha um para ver o caminho dele.",
+      "total_other": "{{count}} objetos. Escolha um para ver o caminho dele.",
+      "openObject": "Abrir"
     },
     "layers": {
       "source": "Origem",
@@ -664,8 +671,8 @@
       "field_other": "Campos",
       "metric_one": "Métrica",
       "metric_other": "Métricas",
-      "widget_one": "Widget",
-      "widget_other": "Widgets",
+      "widget_one": "Análise",
+      "widget_other": "Análises",
       "dashboard_one": "Dashboard",
       "dashboard_other": "Dashboards",
       "subscription_one": "Assinatura",
@@ -795,8 +802,8 @@
       "onlyThereHint": "Não aparece na lista de análises. Dá para colocar na biblioteca depois."
     },
     "fromWidget": {
-      "unsupported": "Este widget usa SQL — abra-o no editor completo.",
-      "action": "Explorar a partir deste widget"
+      "unsupported": "Esta análise usa SQL — abra-a no editor completo.",
+      "action": "Explorar a partir desta análise"
     },
     "fromModel": {
       "action": "Explorar este modelo"
@@ -999,7 +1006,7 @@
       "setHere": "definida aqui"
     },
     "levels": {
-      "widget": "do widget",
+      "widget": "da análise",
       "dashboard": "do painel",
       "datasource": "da conexão",
       "organization": "da organização",
@@ -1019,7 +1026,7 @@
       "hint": "Vale para a organização inteira.",
       "adminOnly": "Só administradores podem alterar o padrão da organização.",
       "notes": {
-        "precedence": "Quem manda é o nível mais específico: widget, depois painel, depois conexão, depois organização.",
+        "precedence": "Quem manda é o nível mais específico: análise, depois painel, depois conexão, depois organização.",
         "scheduler": "O modo agendado precisa do agendador e de um worker de fila rodando.",
         "ceiling": "O servidor tem um teto de validade (MD_CACHE_MAX_TTL) que nenhuma política ultrapassa."
       }
@@ -1027,14 +1034,14 @@
     "datasource": {
       "title": "Cache",
       "subtitle": "Vale para todo painel que lê desta conexão e não tenha política própria.",
-      "hint": "Herdado por todos os widgets desta conexão.",
+      "hint": "Herdado por todas as análises desta conexão.",
       "unsaved": "Salve a conexão para definir uma política de cache."
     },
     "dashboard": {
       "button": "Cache",
       "title": "Cache deste painel",
       "subtitle": "Quanto tempo os resultados deste painel podem ser reaproveitados — e quando aquecê-los.",
-      "hint": "Vale para todos os widgets deste painel."
+      "hint": "Vale para todas as análises deste painel."
     },
     "warm": {
       "title": "Aquecimento",
@@ -1107,7 +1114,7 @@
         "stale": "Desatualizado desde {{at}}"
       },
       "notes": {
-        "routing": "Enquanto os dados estiverem frescos, todos os widgets deste modelo leem a tabela materializada.",
+        "routing": "Enquanto os dados estiverem frescos, todas as análises deste modelo leem a tabela materializada.",
         "fallback": "Se a atualização falhar ou os dados passarem do limite de idade, as consultas voltam automaticamente para a fonte.",
         "params": "Modelos com parâmetro obrigatório não podem ser materializados: cada valor descreve um recorte diferente."
       },
@@ -1163,8 +1170,8 @@
       "6": "Sábado"
     },
     "suggestion": {
-      "sentence_one": "{{count}} widget consulta {{metrics}} por {{dimensions}}; criar esta pré-agregação",
-      "sentence_other": "{{count}} widgets consultam {{metrics}} por {{dimensions}}; criar esta pré-agregação",
+      "sentence_one": "{{count}} análise consulta {{metrics}} por {{dimensions}}; criar esta pré-agregação",
+      "sentence_other": "{{count}} análises consultam {{metrics}} por {{dimensions}}; criar esta pré-agregação",
       "accept": "Criar"
     },
     "form": {
@@ -1283,7 +1290,7 @@
     "alerts": {
       "button": "Alertas",
       "title": "Alertas de limite",
-      "description": "Receba um e-mail quando este widget cruzar um valor.",
+      "description": "Receba um e-mail quando esta análise cruzar um valor.",
       "descriptionFor": "Receba um e-mail quando “{{widget}}” cruzar um valor.",
       "empty": "Nenhum alerta ainda.",
       "new": "Novo alerta",
@@ -1535,7 +1542,7 @@
     },
     "picker": {
       "label": "Canais",
-      "none": "Nenhum canal configurado. Crie um em Configurações › Notificações.",
+      "none": "Nenhum canal configurado. Crie um em Configurações › Canais de entrega.",
       "loadFailed": "Não foi possível carregar os canais.",
       "delivery": "Slack e webhooks recebem os números principais e um link; os anexos vão só por e-mail.",
       "count_one": "{{count}} canal",
@@ -1545,8 +1552,8 @@
     "attachments": {
       "label": "Anexos",
       "pdf": "PDF — o dashboard inteiro, como na tela",
-      "csv": "CSV — um arquivo por widget",
-      "xlsx": "XLSX — uma planilha com uma aba por widget",
+      "csv": "CSV — um arquivo por análise",
+      "xlsx": "XLSX — uma planilha com uma aba por análise",
       "hint": "Gerados no servidor e anexados só aos envios por e-mail. Se passarem do limite de tamanho, o e-mail chega com o link do dashboard no lugar do arquivo.",
       "denied": "Você não pode baixar resultados, então a mensagem vai sem arquivos."
     }
@@ -1605,9 +1612,9 @@
       "dashboardView": "Dashboard",
       "dashboardEdit": "Editar dashboard",
       "dashboardVersions": "Versões do dashboard",
-      "widgets": "Widgets",
-      "widgetNew": "Novo widget",
-      "widgetEdit": "Editar widget",
+      "widgets": "Análises",
+      "widgetNew": "Nova análise",
+      "widgetEdit": "Editar análise",
       "models": "Modelos",
       "modelNew": "Novo modelo",
       "modelView": "Modelo",
@@ -1627,17 +1634,16 @@
       "all": "Todos",
       "none": "Sem coleção",
       "new": "Nova coleção",
-      "move": "Mover para coleção…",
-      "moved": "Movido para “{{name}}”",
-      "removed": "Removido da coleção",
+      "move": "Mover…",
       "empty": "Nenhuma coleção ainda",
       "create": {
         "title": "Nova coleção",
-        "description": "Coleções agrupam dashboards, widgets e modelos. Cada item pertence a uma coleção por vez.",
+        "description": "Coleções agrupam dashboards, análises e modelos. Cada item pertence a uma coleção por vez.",
         "name": "Nome",
         "namePlaceholder": "ex.: Financeiro",
         "color": "Cor",
-        "submit": "Criar coleção"
+        "submit": "Criar coleção",
+        "inside": "Dentro de {{name}}. Quem não pode abrir a coleção de fora também não abre esta."
       },
       "edit": {
         "title": "Editar coleção",
@@ -1645,7 +1651,7 @@
       },
       "delete": {
         "title": "Excluir esta coleção?",
-        "description": "A coleção é removida. Os dashboards, widgets e modelos são mantidos e ficam sem coleção.",
+        "description": "A coleção vai para a lixeira. O que está nela passa para a coleção de fora. Se o acesso dela era restrito, o conteúdo fica visível só para administradores.",
         "action": "Excluir coleção {{name}}"
       },
       "colors": {
@@ -1657,6 +1663,62 @@
         "green": "Verde",
         "red": "Vermelho",
         "slate": "Cinza"
+      },
+      "mine": "Minha coleção",
+      "of": "Coleção de {{name}}",
+      "search": "Buscar coleções",
+      "nothingFound": "Nenhuma coleção com esse nome.",
+      "moveOne": "Mover “{{name}}”",
+      "moveMany_one": "Mover {{count}} item",
+      "moveMany_other": "Mover {{count}} itens",
+      "moveHint": "Quem pode abrir a coleção de destino passa a ver o que está nela.",
+      "moveHere": "Mover",
+      "moveAnyway": "Mover mesmo assim",
+      "movedMany_one": "Item movido.",
+      "movedMany_other": "{{count}} itens movidos.",
+      "opens": {
+        "everybody": "Lá, todos da organização vão poder ver isto. Hoje o acesso é restrito.",
+        "people_one": "Lá, mais {{count}} pessoa vai poder ver isto.",
+        "people_other": "Lá, mais {{count}} pessoas vão poder ver isto."
+      },
+      "path": "Caminho da coleção",
+      "seeAll": "Ver em Coleções",
+      "notFound": "Esta coleção não existe, ou você não tem acesso a ela.",
+      "emptyFolder": "Esta coleção está vazia",
+      "emptyHint": "Crie uma coleção, ou mova para cá dashboards, análises e modelos.",
+      "personalHint": "Só você e os administradores veem o que está aqui. Para mostrar algo a outras pessoas, mova para outra coleção.",
+      "official": "Oficial",
+      "officialHint": "Mostra a todos que os números desta coleção são os que a organização usa.",
+      "cut": "A lista mostra até {{count}} itens de cada tipo. Use a busca para achar os outros.",
+      "chooseAll": "Escolher todos",
+      "chosen_one": "{{count}} escolhido",
+      "chosen_other": "{{count}} escolhidos",
+      "choose": "Escolher {{name}}",
+      "clear": "Limpar",
+      "deleteOne": "Excluir “{{name}}”?",
+      "deleteMany_one": "Excluir {{count}} item?",
+      "deleteMany_other": "Excluir {{count}} itens?",
+      "deleteHint": "Vão para a lixeira. O que usa estes itens deixa de funcionar até alguém restaurar.",
+      "deleted_one": "Item excluído.",
+      "deleted_other": "{{count}} itens excluídos.",
+      "types": {
+        "dashboard": "Dashboard",
+        "widget": "Análise",
+        "dataset": "Modelo",
+        "collection": "Coleção"
+      },
+      "unused": {
+        "title": "O que ninguém usa",
+        "action": "O que ninguém usa",
+        "period": "Sem uso há",
+        "days_one": "{{count}} dia",
+        "days_other": "{{count}} dias",
+        "hint": "Dashboards que ninguém abriu, análises fora de qualquer dashboard e modelos sem análise. O que mudou nesse tempo não aparece.",
+        "kept_one": "O histórico de uso guarda só {{count}} dia.",
+        "kept_other": "O histórico de uso guarda só {{count}} dias.",
+        "empty": "Tudo aqui está em uso",
+        "notCounting": "O registro de uso está desligado nesta instalação, então não dá para saber o que ninguém abre.",
+        "more": "Há mais itens. Resolva estes para ver os outros."
       }
     },
     "access": {
@@ -1732,12 +1794,12 @@
       "title": "Buscar",
       "open": "Buscar",
       "shortcut": "⌘K",
-      "placeholder": "Buscar dashboards, widgets, modelos…",
+      "placeholder": "Buscar dashboards, análises, modelos…",
       "hint": "Digite pelo menos {{count}} caracteres.",
       "empty": "Nenhum resultado encontrado.",
       "groups": {
         "dashboards": "Dashboards",
-        "widgets": "Widgets",
+        "widgets": "Análises",
         "datasets": "Modelos",
         "datasources": "Conexões",
         "collections": "Coleções"
@@ -1941,9 +2003,7 @@
       "tableInvalid": "Use letras minúsculas, números e _ (até 40 caracteres), sem começar com sqlite_, mat_ ou rollup_.",
       "modeLabel": "Como importar",
       "modeCreate": "Criar nova",
-      "modeCreateHint": "Cria uma tabela nova sem alterar as anteriores.",
       "modeReplace": "Substituir",
-      "modeReplaceHint": "Substitui os dados desta tabela após a revisão.",
       "previewTitle_one": "Prévia ({{count}} linha)",
       "previewTitle_other": "Prévia ({{count}} linhas)",
       "previewHint_one": "Arquivo inteiro validado: {{count}} linha. Os tipos abaixo serão usados na importação.",
@@ -2001,7 +2061,19 @@
         "real": "Decimal",
         "date": "Data"
       },
-      "updateSelected": "Atualizando {{table}}: escolha o novo arquivo."
+      "updateSelected": "Atualizando {{table}}: escolha o novo arquivo.",
+      "modeAppend": "Juntar linhas",
+      "appendSelected": "Juntando linhas em {{table}}: escolha o arquivo.",
+      "hints": {
+        "create": "Cria uma tabela nova sem alterar as anteriores.",
+        "replace": "Substitui os dados desta tabela após a revisão.",
+        "append": "Põe as linhas do arquivo depois das que já estão na tabela. As colunas têm de ser as mesmas."
+      },
+      "columnsDiffer": "As colunas do arquivo não são as da tabela, por isso nenhuma linha será gravada.",
+      "missingColumns": "Faltam no arquivo",
+      "extraColumns": "A tabela não tem",
+      "repeated": "Este mesmo arquivo já entrou nesta tabela. Se enviar de novo, as linhas ficam repetidas.",
+      "appendReview": "A tabela tem {{before}} linhas. Com mais {{more}}, ficará com {{after}}."
     },
     "empty": {
       "title": "Nenhuma conexão",
@@ -2053,7 +2125,7 @@
     "refreshSchema": "Atualizar esquema",
     "deleteConfirm": {
       "title": "Excluir conexão?",
-      "description": "Widgets que usam esta conexão vão parar de funcionar."
+      "description": "Análises que usam esta conexão vão parar de funcionar."
     },
     "engines": {
       "mysql": "MySQL",
@@ -2440,6 +2512,13 @@
           "dark": "Difícil de ver no modo escuro.",
           "both": "Difícil de ver no modo claro e no escuro."
         }
+      },
+      "home": {
+        "label": "Página inicial",
+        "help": "O dashboard que abre quando alguém entra. Quem não tem acesso a ele vê a página inicial de sempre.",
+        "none": "A página inicial de sempre",
+        "saved": "Página inicial salva.",
+        "failed": "Não foi possível carregar os dashboards."
       }
     },
     "usage": {
@@ -2451,7 +2530,7 @@
       },
       "tiles": {
         "views": "Visualizações de painéis",
-        "renders": "Renderizações de widgets",
+        "renders": "Renderizações de análises",
         "activeUsers": "Usuários ativos"
       },
       "chart": {
@@ -2573,22 +2652,31 @@
       }
     },
     "navigation": "Seções de configurações",
-    "navigationHint": "Encontre as preferências do time, integrações e operação em um só lugar.",
+    "navigationHint": "A conta, a organização, as pessoas, os dados e as integrações.",
     "sectionUnavailable": "Seção indisponível",
-    "sectionUnavailableHint": "Escolha uma seção disponível acima ou fale com o administrador.",
+    "sectionUnavailableHint": "Escolha uma seção disponível no menu ou fale com o administrador.",
     "sections": {
-      "team": "Equipe e acesso",
-      "workspace": "Organização",
-      "delivery": "Entregas",
-      "integrations": "Integrações",
-      "operations": "Operação",
-      "metadata": "Metadados",
-      "data-access": "Acesso aos dados",
-      "account": "Minha conta",
-      "security": "Segurança",
-      "audit": "Auditoria",
+      "account": "Conta e acesso",
+      "workspace": "Preferências",
       "appearance": "Aparência",
-      "assistant": "Assistente"
+      "assistant": "Assistente",
+      "delivery": "Canais de entrega",
+      "team": "Equipe",
+      "groups": "Grupos de acesso",
+      "security": "Segurança",
+      "sso": "Login único (SSO)",
+      "audit": "Auditoria",
+      "data-access": "Acesso aos dados",
+      "metadata": "Metadados",
+      "models-as-code": "Modelos como código",
+      "embed": "Incorporar no seu produto",
+      "api-keys": "Chaves de API",
+      "webhooks": "Webhooks",
+      "mcp": "Agentes de IA (MCP)",
+      "packages": "Pacotes de solução",
+      "cache": "Cache",
+      "usage": "Uso",
+      "performance": "Desempenho das consultas"
     },
     "dataAccess": {
       "description": "Decida quais linhas e colunas cada pessoa vê, e confira o que depende de cada conexão antes de mudar.",
@@ -2748,7 +2836,7 @@
       },
       "attribute": "Atributo da pessoa (opcional)",
       "attributePlaceholder": "Ex.: seller_code",
-      "attributeHint": "Cada pessoa vê as linhas em que a coluna tem o valor do atributo dela. Quem não tem o atributo não vê nenhuma. Os atributos ficam em Equipe e acesso, ao lado de cada pessoa.",
+      "attributeHint": "Cada pessoa vê as linhas em que a coluna tem o valor do atributo dela. Quem não tem o atributo não vê nenhuma. Os atributos ficam em Equipe, ao lado de cada pessoa.",
       "attributeSummary": "Valor do atributo {{name}} de cada pessoa. Quem não tem o atributo não vê linhas.",
       "every": "Vê todas as linhas",
       "hidden": {
@@ -2855,7 +2943,16 @@
       "failed": "Não foi possível salvar. Confira os nomes e os valores.",
       "save": "Salvar atributos",
       "saved": "Atributos salvos."
-    }
+    },
+    "groups": {
+      "me": "Minha conta",
+      "organization": "Organização",
+      "people": "Pessoas e segurança",
+      "data": "Dados",
+      "integrations": "Integrações",
+      "operation": "Operação"
+    },
+    "choose": "Escolha uma seção"
   },
   "models": {
     "title": "Modelos",
@@ -2863,7 +2960,7 @@
     "new": "Novo modelo",
     "empty": {
       "title": "Nenhum modelo",
-      "description": "Modele tabelas, joins e métricas uma vez; reuse em todos os widgets.",
+      "description": "Modele tabelas, joins e métricas uma vez; reuse em todas as análises.",
       "action": "Criar modelo"
     },
     "tabs": {
@@ -2892,7 +2989,7 @@
     "preview": "Pré-visualizar",
     "deleteConfirm": {
       "title": "Excluir modelo?",
-      "description": "Widgets baseados neste modelo vão quebrar."
+      "description": "Análises baseadas neste modelo vão quebrar."
     },
     "card": {
       "tables_one": "{{count}} tabela",
@@ -2903,7 +3000,7 @@
       "metrics_other": "{{count}} métricas",
       "updated": "Atualizado {{date}}",
       "delete": "Excluir {{name}}",
-      "sqlBase": "SQL"
+      "sqlBase": "Consulta SQL"
     },
     "builder": {
       "back": "Voltar aos modelos",
@@ -3242,9 +3339,9 @@
     "back": "Voltar para análises",
     "nameLabel": "Nome da análise",
     "empty": {
-      "title": "Nenhum widget",
+      "title": "Nenhuma análise",
       "description": "Crie visualizações a partir de um modelo, SQL ou pivot.",
-      "action": "Criar widget"
+      "action": "Criar análise"
     },
     "kinds": {
       "model": "Modelo",
@@ -3254,7 +3351,9 @@
     },
     "list": {
       "delete": "Excluir {{name}}",
-      "noResults": "Nenhum widget corresponde à busca."
+      "noResults": "Nenhuma análise corresponde à busca.",
+      "fromSql": "Consulta SQL em {{source}}",
+      "fromModel": "Modelo {{model}}"
     },
     "chooser": {
       "title": "Criar análise",
@@ -3327,7 +3426,7 @@
       "unit": "Unidade",
       "date": "Qual data define o período",
       "dateFiltered": "A que estiver filtrada",
-      "numberHint": "O período é o do filtro de data do widget ou do dashboard. Sem esse filtro não há com o que comparar.",
+      "numberHint": "O período é o do filtro de data da análise ou do dashboard. Sem esse filtro não há com o que comparar.",
       "restart": "Voltar a zero",
       "restartOptions": {
         "never": "Nunca",
@@ -3458,11 +3557,11 @@
     },
     "preview": {
       "emptyTitle": "Sem pré-visualização ainda",
-      "emptyDescription": "Execute o SQL e mapeie as colunas para ver o widget.",
+      "emptyDescription": "Execute o SQL e mapeie as colunas para ver a análise.",
       "goToSql": "Ir para o SQL",
       "loading": "Carregando pré-visualização…",
       "noData": "Nada para tabular ainda.",
-      "modelEmptyDescription": "Adicione campos às Dimensões ou Métricas para ver o widget.",
+      "modelEmptyDescription": "Adicione campos às Dimensões ou Métricas para ver a análise.",
       "pivotEmptyDescription": "Use Adicionar em Linhas e Valores para escolher o que esta tabela deve calcular.",
       "testValue": "Valor de {{param}} para a prévia",
       "testValueUse": "Ver com este valor",
@@ -3474,18 +3573,18 @@
       "limit": "limite {{limit}}",
       "params_one": "{{count}} parâmetro",
       "params_other": "{{count}} parâmetros",
-      "notReady": "Execute o SQL e mapeie as colunas para montar o widget.",
+      "notReady": "Execute o SQL e mapeie as colunas para montar a análise.",
       "aggOf": "{{agg}} de {{metric}}",
       "byDimensionOnly": "por {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filtro",
       "filters_other": "{{count}} filtros",
-      "modelNotReady": "Adicione dimensões ou métricas para montar o widget.",
+      "modelNotReady": "Adicione dimensões ou métricas para montar a análise.",
       "pivotNotReady": "Adicione um campo em Linhas e uma métrica em Valores."
     },
     "prefs": {
       "title": "Título",
-      "titlePlaceholder": "Título do widget",
+      "titlePlaceholder": "Título da análise",
       "unit": "Unidade",
       "showValues": "Mostrar valores",
       "legend": "Legenda",
@@ -3624,7 +3723,7 @@
     "save": {
       "action": "Salvar",
       "saving": "Salvando…",
-      "saved": "Widget salvo",
+      "saved": "Análise salva",
       "failed": "Não foi possível salvar.",
       "unsaved": "Alterações não salvas",
       "runFirst": "Execute o SQL antes de salvar.",
@@ -3635,7 +3734,7 @@
     },
     "leave": {
       "title": "Descartar alterações?",
-      "description": "Há alterações não salvas neste widget.",
+      "description": "Há alterações não salvas nesta análise.",
       "stay": "Continuar editando",
       "discard": "Descartar e sair"
     },
@@ -3646,7 +3745,7 @@
     "undo": "Desfazer",
     "redo": "Refazer",
     "deleteConfirm": {
-      "title": "Excluir widget?",
+      "title": "Excluir análise?",
       "description": "Ele será removido dos dashboards que o usam."
     },
     "dataRail": {
@@ -4132,7 +4231,7 @@
     "new": "Novo dashboard",
     "empty": {
       "title": "Nenhum dashboard",
-      "description": "Combine widgets em um painel publicável.",
+      "description": "Combine análises em um painel publicável.",
       "action": "Criar dashboard"
     },
     "edit": "Editar",
@@ -4156,7 +4255,7 @@
       "title": "Excluir dashboard?",
       "description": "Versões publicadas e embeds deixarão de funcionar."
     },
-    "exportEmpty": "Nenhum widget carregado para exportar.",
+    "exportEmpty": "Nenhuma análise carregada para exportar.",
     "exportFailed": "A exportação falhou. Tente de novo.",
     "pdf": {
       "button": "Exportar PDF",
@@ -4170,14 +4269,14 @@
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
       "errorTitle": "Não foi possível carregar os dashboards",
-      "widgets_one": "{{count}} widget",
-      "widgets_other": "{{count}} widgets",
+      "widgets_one": "{{count}} análise",
+      "widgets_other": "{{count}} análises",
       "published": "Publicado",
       "draft": "Rascunho"
     },
     "create": {
       "title": "Novo dashboard",
-      "description": "Dê um nome ao painel; você adiciona os widgets em seguida.",
+      "description": "Dê um nome ao painel; você adiciona as análises em seguida.",
       "name": "Nome",
       "namePlaceholder": "Ex.: Vendas mensais",
       "descriptionLabel": "Descrição (opcional)",
@@ -4241,7 +4340,13 @@
       "deleteDescription_other": "{{count}} itens serão movidos para a primeira aba ({{tab}}).",
       "deleteConfirm": "Excluir aba",
       "icon": "Ícone da aba",
-      "iconNone": "Sem ícone"
+      "iconNone": "Sem ícone",
+      "duplicate": "Duplicar aba",
+      "duplicateTitle": "Duplicar a aba “{{tab}}”",
+      "duplicateHint_one": "A aba nova recebe a cópia de {{count}} cartão. As cópias mudam sozinhas.",
+      "duplicateHint_other": "A aba nova recebe a cópia de {{count}} cartões. As cópias mudam sozinhas.",
+      "duplicateLeft_one": "{{count}} cartão não foi copiado: você não tem acesso a ele.",
+      "duplicateLeft_other": "{{count}} cartões não foram copiados: você não tem acesso a eles."
     },
     "refresh": {
       "label": "Atualização automática",
@@ -4256,13 +4361,13 @@
     },
     "canvas": {
       "emptyTitle": "Painel vazio",
-      "emptyDescription": "Adicione widgets salvos para montar o painel."
+      "emptyDescription": "Adicione análises salvas para montar o painel."
     },
     "widget": {
       "refresh": "Atualizar",
       "expand": "Expandir",
       "remove": "Remover do painel",
-      "error": "Falha ao renderizar o widget.",
+      "error": "Não foi possível desenhar a análise.",
       "retry": "Tentar novamente",
       "truncated": "parcial",
       "dataFrom": "Dados de {{at}}",
@@ -4296,7 +4401,7 @@
     },
     "editor": {
       "subtitle": "Modo de edição — organize os cards arrastando ou usando Posição e tamanho",
-      "addWidget": "Adicionar widget",
+      "addWidget": "Adicionar análise",
       "addText": "Adicionar texto",
       "done": "Concluir",
       "savedAt": "Salvo {{time}}",
@@ -4314,10 +4419,10 @@
       "publishSaveFailed": "O rascunho não foi salvo. Nada foi publicado. Tente publicar novamente para repetir o salvamento."
     },
     "modal": {
-      "title": "Adicionar widget salvo",
-      "subtitle": "Selecione widgets da biblioteca para adicionar ao painel.",
-      "searchPlaceholder": "Buscar widgets…",
-      "empty": "Nenhum widget na biblioteca ainda.",
+      "title": "Adicionar análise salva",
+      "subtitle": "Selecione análises da biblioteca para adicionar ao painel.",
+      "searchPlaceholder": "Buscar análises…",
+      "empty": "Nenhuma análise na biblioteca ainda.",
       "inUse": "já no painel",
       "selected_one": "{{count}} selecionado",
       "selected_other": "{{count}} selecionados",
@@ -4333,10 +4438,10 @@
       "diffUnavailable": "Não foi possível comparar com a versão publicada."
     },
     "changes": {
-      "widget_added": "Widget adicionado: {{name}}",
-      "widget_removed": "Widget removido: {{name}}",
-      "widget_moved": "Widget movido: {{name}}",
-      "widget_resized": "Widget redimensionado: {{name}}",
+      "widget_added": "Análise adicionada: {{name}}",
+      "widget_removed": "Análise removida: {{name}}",
+      "widget_moved": "Análise movida: {{name}}",
+      "widget_resized": "Análise redimensionada: {{name}}",
       "text_added": "Texto adicionado: {{title}}",
       "text_added_untitled": "Texto adicionado",
       "text_removed": "Texto removido: {{title}}",
@@ -4385,7 +4490,7 @@
     },
     "gfm": {
       "title": "Filtros globais",
-      "description": "Defina os filtros do painel e como cada um alcança cada widget.",
+      "description": "Defina os filtros do painel e como cada um alcança cada análise.",
       "newFilterLabel": "Novo filtro",
       "emptyForm": "Adicione um filtro para configurá-lo.",
       "label": "Rótulo",
@@ -4413,8 +4518,8 @@
       "sourceDataset": "Modelo",
       "sourceField": "Campo",
       "sourceLimit": "Limite",
-      "matrixTitle": "Bindings por widget",
-      "matrixWidget": "Widget",
+      "matrixTitle": "Filtros de cada análise",
+      "matrixWidget": "Análise",
       "bindingAuto": "Auto",
       "bindingFieldGroup": "Campo do modelo",
       "bindingParamGroup": "Parâmetro",
@@ -4486,6 +4591,8 @@
       "lastDay": "Funciona até",
       "lastDayHint": "Depois desse dia o link responde como se não existisse. Vazio, não vence.",
       "over": "O prazo deste link acabou. Escolha outro dia para ele voltar a abrir no mesmo endereço.",
+      "waits": "Este link está fechado: o painel agora tem algo de um cliente que não estava nele quando o link foi salvo. Confira o que os visitantes vão ver antes de abrir.",
+      "open": "Abrir de novo aos visitantes",
       "closed": "Este link não abre nada agora, por causa das regras de acesso aos dados ou do que foi publicado depois dele.",
       "warningPassword": "Quem tiver o link e a senha vê a versão publicada.",
       "noVisits": "Nenhuma visita ainda",
@@ -4545,7 +4652,7 @@
       "title": "Estilo do cartão",
       "hideTitle": "Ocultar cabeçalho",
       "variant": "Variante",
-      "variantDefault": "Padrão do widget",
+      "variantDefault": "Padrão da análise",
       "variantKpi": "Cartão KPI",
       "variantBoxed": "Caixas",
       "accent": "Cor de destaque",
@@ -4554,7 +4661,7 @@
       "sparkArea": "Área",
       "sparkNone": "Nenhum",
       "columns": "Colunas",
-      "hint": "Vale só nesta posição — o widget em si não muda.",
+      "hint": "Vale só nesta posição — a análise em si não muda.",
       "hideEmpty": "Esconder sem resultado",
       "hideEmptyHint": "Some para quem lê quando a consulta não traz linhas, e volta sozinho. Um erro sempre aparece."
     },
@@ -4582,7 +4689,9 @@
         "bounds": "Use números inteiros: colunas de 1 a 12, linha inicial positiva e altura de 1 a 40. O card deve caber nas 12 colunas.",
         "collision": "Esta posição sobrepõe outro card da mesma aba. Escolha outra posição ou coloque-o no final.",
         "changed": "Este card ou a sessão de edição mudou. Feche este painel e abra novamente para usar o layout atual."
-      }
+      },
+      "tab": "Aba",
+      "tabHint": "O cartão vai para o fim dessa aba, com os filtros e a aparência que tem."
     },
     "link": {
       "new": "Novo cartão de link",
@@ -4633,6 +4742,41 @@
       "hint": "{{name}}: o que há neste ponto, e no que ele é diferente de todo o resto.",
       "inside": "O que há neste ponto",
       "compared": "Este ponto e o resto"
+    },
+    "duplicate": {
+      "action": "Duplicar…",
+      "title": "Duplicar dashboard",
+      "description": "A cópia nasce como rascunho. Links, assinaturas, alertas, tokens e versões ficam só no original.",
+      "name": "{{name}} (cópia)",
+      "cards": "O que fazer com os cartões",
+      "same": "Usar os mesmos cartões",
+      "sameHint": "Quem muda um cartão muda nos dois dashboards.",
+      "own": "Copiar os cartões também",
+      "ownHint": "Cada cartão vira um novo, que muda sozinho.",
+      "where": "Coleção",
+      "submit": "Duplicar",
+      "anyway": "Duplicar mesmo assim"
+    },
+    "sections": {
+      "title": "Seção pronta",
+      "description": "Escolha um formato e o cartão de cada lugar. A seção entra no fim da aba.",
+      "names": {
+        "numbers": "Números em destaque",
+        "summary": "Resumo e gráfico",
+        "detail": "Gráfico e detalhes",
+        "compare": "Lado a lado",
+        "grid": "Grade"
+      },
+      "heading": "Título da seção (opcional)",
+      "place": "Lugar {{place}}",
+      "empty": "Nada",
+      "search": "Buscar cartões pelo nome",
+      "noCards": "Todas as análises já estão neste dashboard. Crie outra para usar uma seção.",
+      "submit": "Adicionar seção"
+    },
+    "width": {
+      "full": "Largura toda",
+      "hint": "Ligado, o dashboard ocupa a tela inteira. Desligado, fica na largura de uma página."
     }
   },
   "embed": {
@@ -4701,7 +4845,7 @@
       "optional_piece": "Um trecho opcional começa com [[ e termina com ]], e não vai dentro de outro."
     },
     "widget": {
-      "not_found": "Widget não encontrado.",
+      "not_found": "Análise não encontrada.",
       "invalid_spec": "A análise ainda não pode ser feita assim. Confira os campos e as opções.",
       "param_not_bindable": "Este parâmetro não aceita um filtro do dashboard."
     },
@@ -4804,6 +4948,9 @@
       "connectedAccounts": "Com as regras de acesso ligadas, só quem administra a organização vê as contas conectadas.",
       "summarizedTwice": "Este número não pode ser somado nem ter a média calculada de novo: já é uma média ou contagem distinta de cada grupo. Calcule-o na primeira etapa, com grupos maiores, ou use menor, maior ou mediana.",
       "customers": "Este dashboard é de um cliente arquivado, ou tem algo de outro cliente, e por isso não pode sair daqui.",
+      "circle": "Uma coleção não pode ficar dentro dela mesma.",
+      "depth": "São coleções demais, uma dentro da outra. O limite é 8.",
+      "personalFolder": "A coleção pessoal não pode ser movida, compartilhada nem excluída.",
       "onlyBuilder": "Nesta conexão você usa o construtor, e não SQL. Fale com quem administra o acesso a ela.",
       "noQueries": "Nesta conexão você vê o que os outros fizeram, e não cria consultas. Fale com quem administra o acesso a ela."
     },
@@ -4860,6 +5007,7 @@
     },
     "question": {
       "sourceMissing": "O que esta pergunta lê não existe mais.",
+      "sourceBroken": "Uma pergunta salva que esta lê não pode mais ser respondida. Abra essa pergunta para ver o motivo.",
       "sourceCycle": "Uma pergunta não pode ler a própria resposta: {{path}}.",
       "sourceKind": "A resposta dessa análise não pode ser lida por outra pergunta: ela é SQL, tabela dinâmica ou tem cálculos.",
       "sourceDepth": "Esta pergunta lê outras demais. Junte menos fontes.",
@@ -4873,6 +5021,9 @@
     "customer": {
       "not_empty": "Este cliente ainda tem conteúdo. Mova ou apague as coleções e conexões dele, também na lixeira.",
       "no_database": "Estes números vêm do banco de cada cliente, e aqui não há um banco definido. Escolha o cliente ou fale com quem administra a organização."
+    },
+    "access": {
+      "opens": "Mais pessoas teriam acesso a isto lá. Confirme para continuar."
     },
     "alert": {
       "metric_unavailable": "A métrica deste alerta não existe mais na análise. Escolha outra."
@@ -4943,7 +5094,7 @@
     "newConversation": "Nova conversa",
     "empty": {
       "title": "Como posso ajudar?",
-      "description": "Peça para criar conectores, modelos, widgets e dashboards — ou para explicar os dados que você já tem."
+      "description": "Peça para criar conectores, modelos, análises e dashboards — ou para explicar os dados que você já tem."
     },
     "noKey": {
       "description": "Cadastre uma conta de IA para conversar com o assistente.",
@@ -5013,20 +5164,20 @@
         "done": "Modelos consultados"
       },
       "create_widget": {
-        "running": "Criando widget…",
-        "done": "Widget criado"
+        "running": "Criando análise…",
+        "done": "Análise criada"
       },
       "update_widget": {
-        "running": "Atualizando widget…",
-        "done": "Widget atualizado"
+        "running": "Atualizando análise…",
+        "done": "Análise atualizada"
       },
       "delete_widget": {
-        "running": "Excluindo widget…",
-        "done": "Widget excluído"
+        "running": "Excluindo análise…",
+        "done": "Análise excluída"
       },
       "read_widget": {
-        "running": "Consultando widgets…",
-        "done": "Widgets consultados"
+        "running": "Consultando análises…",
+        "done": "Análises consultadas"
       },
       "create_dashboard": {
         "running": "Criando dashboard…",
@@ -5106,28 +5257,28 @@
           "done": "Modelo excluído"
         },
         "list_widgets": {
-          "running": "Listando widgets…",
-          "done": "Widgets listados"
+          "running": "Listando análises…",
+          "done": "Análises listadas"
         },
         "get_widget": {
-          "running": "Lendo widget…",
-          "done": "Widget lido"
+          "running": "Lendo análise…",
+          "done": "Análise lida"
         },
         "create_widget": {
-          "running": "Criando widget…",
-          "done": "Widget criado"
+          "running": "Criando análise…",
+          "done": "Análise criada"
         },
         "update_widget": {
-          "running": "Atualizando widget…",
-          "done": "Widget atualizado"
+          "running": "Atualizando análise…",
+          "done": "Análise atualizada"
         },
         "preview_widget": {
           "running": "Gerando prévia…",
           "done": "Prévia gerada"
         },
         "delete_widget": {
-          "running": "Excluindo widget…",
-          "done": "Widget excluído"
+          "running": "Excluindo análise…",
+          "done": "Análise excluída"
         },
         "list_dashboards": {
           "running": "Listando dashboards…",
@@ -5154,8 +5305,8 @@
           "done": "Consulta executada"
         },
         "render_widget": {
-          "running": "Lendo dados do widget…",
-          "done": "Dados do widget lidos"
+          "running": "Lendo dados da análise…",
+          "done": "Dados da análise lidos"
         },
         "update_dashboard": {
           "running": "Atualizando dashboard…",
@@ -5221,6 +5372,10 @@
           "running": "Listando clientes…",
           "done": "Clientes listados"
         },
+        "duplicate_dashboard": {
+          "running": "Duplicando dashboard…",
+          "done": "Dashboard duplicado"
+        },
         "list_templates": {
           "running": "Listando modelos de dashboard…",
           "done": "Modelos de dashboard listados"
@@ -5248,10 +5403,10 @@
       "label": "Contexto atual",
       "dashboard": "Dashboard: {{name}}",
       "dataset": "Modelo: {{name}}",
-      "widget": "Widget: {{name}}",
+      "widget": "Análise: {{name}}",
       "pages": {
         "dashboards": "Dashboards",
-        "widgets": "Widgets",
+        "widgets": "Análises",
         "models": "Modelos",
         "connections": "Conexões",
         "settings": "Configurações",
@@ -5264,7 +5419,7 @@
     },
     "suggestions": {
       "connectors": "Quais conectores temos?",
-      "widget": "Crie um widget para mim",
+      "widget": "Crie uma análise para mim",
       "summarize": "Resuma este dashboard"
     },
     "message": {
@@ -5275,9 +5430,9 @@
       "retry": "Tentar novamente"
     },
     "widgetActions": {
-      "edit": "Editar widget",
+      "edit": "Editar análise",
       "ask": "Perguntar ao assistente",
-      "prefill": "Sobre o widget \"{{name}}\": "
+      "prefill": "Sobre a análise \"{{name}}\": "
     },
     "insights": {
       "dataset": "Analisar com IA",
@@ -5287,9 +5442,9 @@
       "firstDashboard": "Criar meu primeiro dashboard com IA",
       "busy": "O assistente ainda está respondendo…",
       "prompts": {
-        "dataset": "Analise o modelo {{name}} ({{ulid}}): explore os campos e métricas, execute previews para entender a distribuição dos dados e crie um dashboard chamado 'Insights: {{name}}' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights.",
-        "table": "Analise a tabela {{table}} da conexão {{datasource}} ({{ulid}}): inspecione o schema dessa tabela e, se ainda não existir um modelo semântico sobre ela, crie um primeiro. Depois execute previews para entender a distribuição dos dados e crie um dashboard chamado 'Insights: {{table}}' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights.",
-        "firstDashboard": "Ainda não tenho nenhum dashboard. Liste os modelos e as conexões disponíveis, escolha o conjunto de dados mais relevante e crie meu primeiro dashboard chamado 'Insights: <nome do modelo>' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights."
+        "dataset": "Analise o modelo {{name}} ({{ulid}}): explore os campos e métricas, execute previews para entender a distribuição dos dados e crie um dashboard chamado 'Insights: {{name}}' com 4 a 6 análises cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights.",
+        "table": "Analise a tabela {{table}} da conexão {{datasource}} ({{ulid}}): inspecione o schema dessa tabela e, se ainda não existir um modelo semântico sobre ela, crie um primeiro. Depois execute previews para entender a distribuição dos dados e crie um dashboard chamado 'Insights: {{table}}' com 4 a 6 análises cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights.",
+        "firstDashboard": "Ainda não tenho nenhum dashboard. Liste os modelos e as conexões disponíveis, escolha o conjunto de dados mais relevante e crie meu primeiro dashboard chamado 'Insights: <nome do modelo>' com 4 a 6 análises cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights."
       }
     },
     "account": {
@@ -5507,7 +5662,7 @@
     },
     "types": {
       "dashboard": "Dashboards",
-      "widget": "Widgets",
+      "widget": "Análises",
       "dataset": "Modelos",
       "datasource": "Conexões",
       "collection": "Coleções",
@@ -5537,45 +5692,45 @@
     "purge": {
       "title": "Excluir definitivamente?",
       "description": "“{{name}}” será apagado para sempre. Não dá para desfazer.",
-      "cascade": "“{{name}}” será apagado para sempre, junto com os modelos e widgets que leem desta conexão. Não dá para desfazer.",
+      "cascade": "“{{name}}” será apagado para sempre, junto com os modelos e as análises que leem desta conexão. Não dá para desfazer.",
       "confirmLabel": "Digite {{name}} para confirmar",
       "action": "Excluir definitivamente"
     },
     "impact": {
       "widget": {
-        "published_one": "Ainda aparece na versão publicada de {{count}} dashboard. Só pode ser apagado de vez depois que ele for publicado de novo sem este widget.",
-        "published_other": "Ainda aparece na versão publicada de {{count}} dashboards. Só pode ser apagado de vez depois que eles forem publicados de novo sem este widget.",
-        "reattach": "Ao restaurar, o widget volta para a biblioteca — mas precisa ser adicionado de novo ao dashboard.",
+        "published_one": "Ainda aparece na versão publicada de {{count}} dashboard. Só pode ser apagado de vez depois que ele for publicado de novo sem esta análise.",
+        "published_other": "Ainda aparece na versão publicada de {{count}} dashboards. Só pode ser apagado de vez depois que eles forem publicados de novo sem esta análise.",
+        "reattach": "Ao restaurar, a análise volta para a biblioteca — mas precisa ser adicionada de novo ao dashboard.",
         "returns_one": "Volta direto para {{count}} dashboard que ainda aponta para ele.",
         "returns_other": "Volta direto para {{count}} dashboards que ainda apontam para ele.",
-        "closedReports_one": "Há {{count}} relatório fechado neste widget. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
-        "closedReports_other": "Há {{count}} relatórios fechados neste widget. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”.",
-        "parentTrashed": "Este widget é só de um dashboard que está na lixeira. Restaure o dashboard primeiro.",
+        "closedReports_one": "Há {{count}} relatório fechado nesta análise. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
+        "closedReports_other": "Há {{count}} relatórios fechados nesta análise. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”.",
+        "parentTrashed": "Esta análise é só de um dashboard que está na lixeira. Restaure o dashboard primeiro.",
         "sources_one": "{{count}} pergunta salva lê esta e está sem dados.",
         "sources_other": "{{count}} perguntas salvas leem esta e estão sem dados.",
         "sourcesBack_one": "{{count}} pergunta salva que lê esta voltou a funcionar.",
         "sourcesBack_other": "{{count}} perguntas salvas que leem esta voltaram a funcionar."
       },
       "dataset": {
-        "widgets_one": "{{count}} widget depende deste modelo e está sem dados.",
-        "widgets_other": "{{count}} widgets dependem deste modelo e estão sem dados.",
-        "reenabled_one": "{{count}} widget voltou a funcionar.",
-        "reenabled_other": "{{count}} widgets voltaram a funcionar.",
+        "widgets_one": "{{count}} análise depende deste modelo e está sem dados.",
+        "widgets_other": "{{count}} análises dependem deste modelo e estão sem dados.",
+        "reenabled_one": "{{count}} análise voltou a funcionar.",
+        "reenabled_other": "{{count}} análises voltaram a funcionar.",
         "sources_one": "{{count}} pergunta salva junta este modelo e está sem dados.",
         "sources_other": "{{count}} perguntas salvas juntam este modelo e estão sem dados.",
         "sourcesBack_one": "{{count}} pergunta salva que junta este modelo voltou a funcionar.",
         "sourcesBack_other": "{{count}} perguntas salvas que juntam este modelo voltaram a funcionar."
       },
       "datasource": {
-        "widgets_one": "{{count}} widget lê desta conexão.",
-        "widgets_other": "{{count}} widgets leem desta conexão.",
+        "widgets_one": "{{count}} análise lê desta conexão.",
+        "widgets_other": "{{count}} análises leem desta conexão.",
         "datasets_one": "{{count}} modelo lê desta conexão.",
         "datasets_other": "{{count}} modelos leem desta conexão.",
-        "reenabled_one": "{{count}} widget voltou a funcionar.",
-        "reenabled_other": "{{count}} widgets voltaram a funcionar.",
+        "reenabled_one": "{{count}} análise voltou a funcionar.",
+        "reenabled_other": "{{count}} análises voltaram a funcionar.",
         "grantsLost": "A conexão era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas.",
-        "closedReports_one": "Há {{count}} relatório fechado nos widgets desta conexão. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
-        "closedReports_other": "Há {{count}} relatórios fechados nos widgets desta conexão. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”."
+        "closedReports_one": "Há {{count}} relatório fechado nas análises desta conexão. Só pode ser apagado de vez depois que ele for excluído: restaure e abra “Exportar todas as linhas”.",
+        "closedReports_other": "Há {{count}} relatórios fechados nas análises desta conexão. Só pode ser apagado de vez depois que eles forem excluídos: restaure e abra “Exportar todas as linhas”."
       },
       "collection": {
         "holds_one": "{{count}} item continua dentro dela. Uma coleção restrita só pode ser apagada de vez depois de esvaziada: sem ela, o item abriria para todos.",
@@ -5583,14 +5738,14 @@
         "returns_one": "{{count}} item voltou junto com ela.",
         "returns_other": "{{count}} itens voltaram junto com ela.",
         "grantsLost": "A coleção era restrita: as liberações de acesso foram perdidas na exclusão e precisam ser refeitas.",
-        "uncollected": "A coleção volta vazia — os itens que estavam nela ficaram sem coleção."
+        "uncollected": "A coleção volta vazia: o que estava nela foi para a coleção de fora, ou ficou sem coleção."
       },
       "dashboard": {
-        "trashedWidgets_one": "{{count}} widget deste dashboard ainda está na lixeira.",
-        "trashedWidgets_other": "{{count}} widgets deste dashboard ainda estão na lixeira."
+        "trashedWidgets_one": "{{count}} análise deste dashboard ainda está na lixeira.",
+        "trashedWidgets_other": "{{count}} análises deste dashboard ainda estão na lixeira."
       },
       "alert": {
-        "parentTrashed": "O widget deste alerta está na lixeira. Restaure o widget primeiro."
+        "parentTrashed": "A análise deste alerta está na lixeira. Restaure a análise primeiro."
       },
       "subscription": {
         "parentTrashed": "O dashboard deste envio está na lixeira. Restaure o dashboard primeiro."
@@ -5694,7 +5849,7 @@
       "cache": "Cache",
       "cacheHit": "Servida do cache",
       "cacheMiss": "Executada no banco",
-      "widget": "Widget",
+      "widget": "Análise",
       "statement": "Consulta executada",
       "statementHidden": "Você não tem permissão para ver o SQL desta execução.",
       "driverMessage": "Mensagem do banco",
@@ -6128,7 +6283,7 @@
     "noMatches": "Nenhuma organização encontrada",
     "searchHelp": "Ajuste a busca. Só aparecem organizações com autorização ativa.",
     "emptyTitle": "Nenhum ambiente autorizado ainda",
-    "emptyHelp": "Um administrador precisa habilitar Acompanhamento operacional no seu cadastro em Configurações → Equipe. A autorização é específica por organização, inclusive para administradores.",
+    "emptyHelp": "Um administrador precisa habilitar o acompanhamento no seu cadastro, em Configurações › Equipe. A autorização vale para uma organização.",
     "total": "{{count}} organizações autorizadas",
     "pagination": "Páginas do acompanhamento",
     "previous": "Anterior",
@@ -6273,7 +6428,9 @@
         "failed": "Revise o relatório privado do ensaio, corrija a causa e repita a verificação antes de depender dessa recuperação."
       },
       "limits": "Esta tela lê um relatório publicado pelo operador. Não verifica se a cópia ainda existe, não monitora armazenamento remoto e não substitui backups de bancos de clientes externos. Uma cópia recente e uma restauração testada são evidências diferentes."
-    }
+    },
+    "emptyHelpAdmin": "Aqui aparecem as falhas de conexões, atualizações, alertas e relatórios das organizações que você acompanha. Comece por esta. As outras pessoas são escolhidas em Configurações › Equipe.",
+    "follow": "Acompanhar esta organização"
   },
   "account": {
     "password": {
@@ -6406,7 +6563,7 @@
       "saved": "Regras salvas.",
       "passwords": "Só entrar pela empresa",
       "passwordsHint": "Desliga a senha, as chaves de acesso, o Google, a Microsoft e o GitHub para os membros, que passam a entrar só pelo SSO. Donos continuam entrando com senha, para consertar o provedor se ele parar.",
-      "noSignOn": "Configure antes o SSO, em Integrações.",
+      "noSignOn": "Configure antes o login único (SSO).",
       "ownSession": "Você entrou sem o SSO e ficaria de fora. Entre pela empresa e ligue de novo.",
       "networks": "Redes permitidas",
       "networksHint": "A organização só abre a partir destes endereços, também para chaves de API e agentes (MCP). Dashboards incorporados, links públicos e envios continuam funcionando em qualquer lugar.",
@@ -6497,7 +6654,7 @@
       "365": "1 ano",
       "never": "Não vence"
     },
-    "groupsHint": "Para limitar os dados que ela vê, coloque a chave em um grupo, em Equipe e acesso.",
+    "groupsHint": "Para limitar os dados que ela vê, coloque a chave em um grupo, em Grupos de acesso.",
     "secretTitle": "Copie a chave agora",
     "secretHint": "Ela não aparece de novo: o servidor guarda só um hash. Coloque-a na configuração do seu servidor, nunca no navegador nem no repositório.",
     "secret": "Chave",
@@ -6608,7 +6765,7 @@
       "close": "Guardar",
       "closeNamed": "Guardar {{name}} como está",
       "name": "Nome do relatório fechado",
-      "hint": "O arquivo fica guardado como está, sem prazo, e não muda quando os dados mudam. Quem vê este widget e pode ler as mesmas linhas também o encontra aqui.",
+      "hint": "O arquivo fica guardado como está, sem prazo, e não muda quando os dados mudam. Quem vê esta análise e pode ler as mesmas linhas também o encontra aqui.",
       "keep": "Guardar",
       "title": "Relatórios fechados",
       "by_one": "{{count}} linha · fechado por {{who}} em {{when}}",
@@ -6941,7 +7098,9 @@
       "customer": "cliente",
       "count": "quantos",
       "shared": "abertos sem regra a clientes",
-      "groups": "grupos"
+      "groups": "grupos",
+      "moved": "mudou de lugar",
+      "everybody": "aberto a todos"
     },
     "values": {
       "viewer": "leitor",
@@ -7127,7 +7286,7 @@
     "keepIn": "Guardar em",
     "newSource": "Uma conexão de dados nova",
     "sourceName": "Nome da conexão de dados",
-    "sourceNameHint": "É com este nome que as tabelas aparecem na hora de montar um widget.",
+    "sourceNameHint": "É com este nome que as tabelas aparecem na hora de montar uma análise.",
     "restricted": "Só para quem eu liberar",
     "restrictedHint": "Sem isto, toda a organização pode usar as tabelas.",
     "rhythm": "Atualizar",
@@ -7297,7 +7456,7 @@
     "noHistory": "Nenhuma leitura ainda.",
     "remove": "Remover",
     "removeNamed": "Remover {{name}}?",
-    "removeHint": "As linhas desta conta são apagadas daqui, e os widgets que usam elas ficam vazios. Nada muda no serviço.",
+    "removeHint": "As linhas desta conta são apagadas daqui, e as análises que usam elas ficam vazias. Nada muda no serviço.",
     "connections": "Conexões",
     "connectionsAll": "Com que login ou chave cada serviço é lido.",
     "connectionsMine": "As que você fez. Ninguém mais escolhe o que é lido por elas, a não ser um administrador.",

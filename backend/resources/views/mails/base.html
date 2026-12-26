@@ -47,7 +47,7 @@
 {{if .Chart}}
 <img src="cid:{{.Chart}}" alt="{{__ "Chart of :name. It is in the dashboard too." "name" .Name}}" width="592" style="display:block;width:100%;max-width:592px;height:auto;border:0;">
 {{else if .Failed}}
-<p style="margin:0;padding:10px 12px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;font:400 13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#991b1b;">{{__ "This widget could not be shown."}}</p>
+<p style="margin:0;padding:10px 12px;border-radius:6px;background:#fef2f2;border:1px solid #fecaca;font:400 13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#991b1b;">{{__ "This analysis could not be shown."}}</p>
 {{else if not .Rows}}
 {{template "small" (__ "No rows.")}}
 {{else}}

@@ -86,6 +86,8 @@ export interface LayoutDoc {
   items: AnyLayoutItem[];
   /** The reader applies the filters with a button. */
   manualFilters?: boolean;
+  /** Not wider than a page. Without it, as wide as the screen. */
+  width?: 'fixed';
 }
 
 /**
@@ -285,6 +287,8 @@ export interface PublicLink {
   widget: string | null;
   /** It opens nothing, because of data access or of what was published since. It has no url. */
   closed?: boolean;
+  /** It is closed because it has something of another customer now, until somebody saves it. */
+  waits?: boolean;
   hasPassword: boolean;
   /** YYYY-MM-DD, the last day in which it works. Over says that it passed. */
   lastDay: string | null;

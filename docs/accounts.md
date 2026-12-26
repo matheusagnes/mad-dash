@@ -1,7 +1,7 @@
 # Accounts: sessions, passwords and sign-ins
 
-What a person does with their own account is in **Settings › My account**, whatever their
-role. What an administrator sees of the team is in **Settings › Team and access** and
+What a person does with their own account is in **Settings › Account and sign-in**, whatever their
+role. What an administrator sees of the team is in **Settings › Team** and
 **Settings › Security**.
 
 This is about the studio. Embeds and public links have credentials of their own, which
@@ -102,7 +102,7 @@ many false ones.
 
 ## Two-step sign-in
 
-A person turns it on in **Settings › My account**: they scan a QR code with an authenticator
+A person turns it on in **Settings › Account and sign-in**: they scan a QR code with an authenticator
 app (any that follows RFC 6238) and type the first code. From then on, signing in with the
 password also asks for the code of the moment, and the other sessions of the account end,
 because they entered without one.
@@ -138,7 +138,7 @@ sign-in, so nothing changes for them.
 
 ### When somebody loses the phone and the codes
 
-An administrator resets it in **Settings › Team and access**, in the sessions of the member.
+An administrator resets it in **Settings › Team**, in the sessions of the member.
 The person gets an email, and the history says who did it. It is refused:
 
 - for an owner, unless another owner asks;
@@ -150,8 +150,8 @@ In those cases, somebody with access to the server runs `mad-dash:reset-second-f
 ## Passkeys
 
 A passkey opens the account with the fingerprint, the face or the code that unlocks a phone,
-a computer or a security key, in place of the password. People add theirs in **Settings › My
-account**, up to 20, and the button shows up on the sign-in page once anybody has one.
+a computer or a security key, in place of the password. People add theirs in **Settings › Account
+and sign-in**, up to 20, and the button shows up on the sign-in page once anybody has one.
 
 - **It is both steps.** Somebody needs the device and what unlocks it, and the device has to
   say that it checked. So no code is asked for, and it is enough where a second step is
@@ -214,7 +214,7 @@ API keys go on, and so do the agents that members connected. Revoke the ones tha
 
 ## Who signed in
 
-`Settings › My account` shows the sign-ins and the refused attempts of the person, and
+`Settings › Account and sign-in` shows the sign-ins and the refused attempts of the person, and
 `Settings › Security` those of every member, with the browser and the address. An
 administrator does not see what a member did before joining, nor the sign-ins at the SAML
 provider of another organization. They are kept for `MD_SIGN_IN_RETENTION_DAYS`.
