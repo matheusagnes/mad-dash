@@ -110,7 +110,7 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-81 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+83 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
@@ -122,6 +122,7 @@ person can bring it back.
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `list_figures`, `delete_widget` |
 | History | `list_versions`, `restore_version` |
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `duplicate_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
+| Comments | `list_comments`, `add_comment` |
 | Templates | `list_templates`, `get_template`, `apply_template` |
 | Collections | `list_collections`, `create_collection`, `update_collection`, `move_to_collection`, `delete_collection` |
 | Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event` |

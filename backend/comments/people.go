@@ -144,10 +144,10 @@ func (j Tell) Handle(ctx context.Context) error {
 		return err
 	}
 
-	return send(ctx, &comment, &board, member.User.Email)
+	return send(ctx, &comment, &board, &member)
 }
 
-func send(ctx context.Context, comment *models.Comment, board *models.Dashboard, address string) error {
+func send(ctx context.Context, comment *models.Comment, board *models.Dashboard, to *models.Membership) error {
 	customer, err := customers.Of(ctx, board.CollectionID)
 	if err != nil {
 		return err
@@ -164,11 +164,11 @@ func send(ctx context.Context, comment *models.Comment, board *models.Dashboard,
 		Kind: notify.Mentioned, Brand: brand, Envelope: envelope, Title: board.Name, Quote: comment.Text,
 		URL: services.From(ctx).Settings.StudioURL + "/dashboards/" + board.ULID + "?comment=" + comment.ULID,
 	}
-	if comment.Author != nil {
+	if comment.Author != nil && !to.External { // a customer is not told who works for the organization
 		message.By = comment.Author.Name
 	}
 	result := services.From(ctx).Sender.Send(ctx, notify.Channel{
-		Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: []string{address}},
+		Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: []string{to.User.Email}},
 	}, message)
 	if !result.OK {
 		slog.WarnContext(ctx, "somebody was not told of a comment", "comment", comment.ULID)

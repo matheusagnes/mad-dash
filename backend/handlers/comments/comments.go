@@ -26,7 +26,8 @@ const maxReplies = 200
 type comment struct {
 	ULID      string           `json:"ulid"`
 	Text      string           `json:"text"`
-	Author    *content.Person  `json:"author"`   // nil after they left
+	Author    *content.Person  `json:"author"`   // nil after they left, and for the customer when Team
+	Team      bool             `json:"team"`     // written by the organization, whose people a customer is not told
 	Mentions  []content.Person `json:"mentions"` // empty for the people of a customer
 	EditedAt  *string          `json:"editedAt"`
 	CreatedAt *string          `json:"createdAt"`
@@ -49,7 +50,7 @@ type thread struct {
 func Index(r *web.Request) *web.Response {
 	data, view, err := read(r,
 		input.F("resolved", "sometimes|boolean"),
-		input.F("about", "sometimes|string|max:64"),
+		input.F("about", "sometimes|nullable|string|max:64"),
 		input.F("comment", "sometimes|string|size:26"),
 		input.F("perPage", "sometimes|integer|between:1,100"),
 	)
@@ -109,7 +110,7 @@ func Index(r *web.Request) *web.Response {
 func Store(r *web.Request) *web.Response {
 	data, view, err := read(r,
 		input.F("text", "required|string|max:4000"),
-		input.F("about", "sometimes|string|max:64"),
+		input.F("about", "sometimes|nullable|string|max:64"),
 		input.F("replyTo", "sometimes|string|size:26"),
 		input.F("shared", "sometimes|boolean"),
 		input.F("mentions", "sometimes|array|max:20"),
@@ -264,7 +265,7 @@ func Destroy(r *web.Request) *web.Response {
 func People(r *web.Request) *web.Response {
 	data, view, err := read(r,
 		input.F("search", "sometimes|nullable|string|max:255"),
-		input.F("about", "sometimes|string|max:64"),
+		input.F("about", "sometimes|nullable|string|max:64"),
 		input.F("replyTo", "sometimes|string|size:26"),
 	)
 	if err != nil {
@@ -400,10 +401,22 @@ func present(ctx context.Context, view *comments.View, threads ...models.Comment
 	if err != nil {
 		return nil, err
 	}
+	ofCustomer, err := outsiders(ctx, view)
+	if err != nil {
+		return nil, err
+	}
+	named := func(user *models.User) *content.Person {
+		if user == nil || view.External && !slices.Contains(ofCustomer, user.ID) {
+			return nil
+		}
+
+		return person(user)
+	}
 	one := func(c *models.Comment) comment {
 		mine := isMine(ctx, c)
 		shown := comment{
-			ULID: c.ULID, Text: c.Text, Author: person(c.Author), Mentions: []content.Person{},
+			ULID: c.ULID, Text: c.Text, Author: named(c.Author), Mentions: []content.Person{},
+			Team:     c.AuthorID != nil && !slices.Contains(ofCustomer, *c.AuthorID),
 			EditedAt: api.Time(c.EditedAt), CreatedAt: api.Time(&c.CreatedAt), Mine: mine, Deletable: mine || view.Edits,
 		}
 		for _, ulid := range c.Mentions.V {
@@ -423,7 +436,7 @@ func present(ctx context.Context, view *comments.View, threads ...models.Comment
 		c := &threads[i]
 		shown[i] = thread{
 			comment: one(c), About: c.About, Gone: view.IsGone(c.About), Shared: view.IsShared(c),
-			ResolvedAt: api.Time(c.ResolvedAt), ResolvedBy: person(c.Resolver),
+			ResolvedAt: api.Time(c.ResolvedAt), ResolvedBy: named(c.Resolver),
 			Resolvable: view.Edits || isMine(ctx, c), Replies: answers[c.ID],
 		}
 		if shown[i].Replies == nil {
@@ -432,6 +445,15 @@ func present(ctx context.Context, view *comments.View, threads ...models.Comment
 	}
 
 	return shown, nil
+}
+
+// outsiders are the people of the customers.
+func outsiders(ctx context.Context, view *comments.View) ([]int64, error) {
+	if view.Customer == nil {
+		return nil, nil
+	}
+
+	return tenant.Query[models.Membership](ctx).WhereEq("external", true).Pluck[int64](ctx, "user_id")
 }
 
 // namesIn are the names of who was mentioned. A customer is not told them.

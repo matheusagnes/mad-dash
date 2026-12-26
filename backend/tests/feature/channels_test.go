@@ -1116,6 +1116,8 @@ func (m *market) agents(t *testing.T) {
 		"create_embed_token":      {{"dashboardUlid": board}},
 		"list_datasets":           {{}},
 		"get_glossary":            {{}, {"search": "a"}},
+		"list_comments":           {{"dashboardUlid": board}, {"dashboardUlid": board, "widgetUlid": m.cards["open"]}},
+		"add_comment":             {{"dashboardUlid": board, "text": "Look at this"}, {"dashboardUlid": board, "text": "Look at this", "widgetUlid": m.cards["open"]}},
 		"list_figures":            {{"widgetUlid": m.cards["persons"]}},
 		"list_goals":              {{}},
 		"get_goal":                {{"goalUlid": m.places["goal"]}},

@@ -95,6 +95,10 @@ A text that names a question that is gone cannot be published: the error is
 There may be 40 questions. A key without a point is a [filter](dashboard-filters.md), and one
 with a point is a number.
 
+## Comments
+
+People [comment](comments.md) on a document as on a dashboard, also on one of its texts.
+
 ## With an assistant
 
 An [agent](mcp.md) creates a document with `create_dashboard` and `form: "document"`, reads the

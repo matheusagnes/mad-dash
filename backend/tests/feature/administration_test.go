@@ -31,14 +31,14 @@ func TestAGroupLendsPartOfTheWorkOfAnAdministrator(t *testing.T) {
 	owner, editor, reader := w.client.WithToken(w.ana.Token), w.client.WithToken(w.eva.Token), w.client.WithToken(leo.Token)
 	enters := map[string]func(who string) int{
 		"settings": func(who string) int {
-			return w.client.WithToken(who).PatchJSON("/api/v1/organizations/current", map[string]any{"name": "North"}).StatusCode
+			return w.client.WithToken(who).PatchJSON("/api/v1/organizations/current", map[string]any{"name": "North"}).Status
 		},
-		"monitoring": func(who string) int { return w.client.WithToken(who).Get(center + "runs").StatusCode },
+		"monitoring": func(who string) int { return w.client.WithToken(who).Get(center + "runs").Status },
 		"deliveries": func(who string) int {
-			return w.client.WithToken(who).PostJSON(channels+"/"+w.channel+"/test", nil).StatusCode
+			return w.client.WithToken(who).PostJSON(channels+"/"+w.channel+"/test", nil).Status
 		},
 		"data": func(who string) int {
-			return w.client.WithToken(who).Get("/api/v1/metadata/datasources/" + w.source.ULID + "/tables").StatusCode
+			return w.client.WithToken(who).Get("/api/v1/metadata/datasources/" + w.source.ULID + "/tables").Status
 		},
 	}
 	for ability, enter := range enters {
@@ -68,11 +68,11 @@ func TestAGroupLendsPartOfTheWorkOfAnAdministrator(t *testing.T) {
 	// None of them gives what decides who may do what.
 	w.lend("Everything", []string{"settings", "monitoring", "deliveries", "data"}, w.eva)
 	for name, response := range map[string]int{
-		"group":    editor.PostJSON(groupsURL, map[string]any{"name": "Mine", "userIds": []string{}, "abilities": []string{"data"}}).StatusCode,
-		"role":     editor.PatchJSON("/api/v1/organizations/members/"+w.eva.User.ULID, map[string]any{"role": "admin"}).StatusCode,
-		"key":      editor.PostJSON("/api/v1/organizations/current/api-keys", map[string]any{"name": "k", "role": "admin"}).StatusCode,
-		"security": editor.Get(center + "security").StatusCode,
-		"rules":    editor.PutJSON("/api/v1/organizations/current/sign-in-rules", map[string]any{}).StatusCode,
+		"group":    editor.PostJSON(groupsURL, map[string]any{"name": "Mine", "userIds": []string{}, "abilities": []string{"data"}}).Status,
+		"role":     editor.PatchJSON("/api/v1/organizations/members/"+w.eva.User.ULID, map[string]any{"role": "admin"}).Status,
+		"key":      editor.PostJSON("/api/v1/organizations/current/api-keys", map[string]any{"name": "k", "role": "admin"}).Status,
+		"security": editor.Get(center + "security").Status,
+		"rules":    editor.PutJSON("/api/v1/organizations/current/sign-in-rules", map[string]any{}).Status,
 	} {
 		if response != http.StatusForbidden {
 			t.Errorf("%s: got %d", name, response)
@@ -187,7 +187,7 @@ func TestSnippetsAreSeenByWhoSeesTheirFolder(t *testing.T) {
 	eva.Get(snippets + "/" + made).AssertStatus(http.StatusNotFound)
 	eva.PatchJSON(snippets+"/"+made, map[string]any{"sql": "1"}).AssertStatus(http.StatusNotFound)
 	eva.Delete(snippets + "/" + made).AssertStatus(http.StatusNotFound)
-	if status := eva.PostJSON(snippets, map[string]any{"name": "Mine", "sql": "1", "collectionUlid": folder}).StatusCode; status < 400 {
+	if status := eva.PostJSON(snippets, map[string]any{"name": "Mine", "sql": "1", "collectionUlid": folder}).Status; status < 400 {
 		t.Errorf("Eva writes in a folder that she does not see: %d", status)
 	}
 	access("view")
