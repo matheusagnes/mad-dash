@@ -17,7 +17,7 @@ export type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
 export const ADMIN_ROLES: readonly OrganizationRole[] = ['admin', 'owner'];
 
 /** Parts of the work of an administrator that a group lends to its editors. */
-export const ABILITIES = ['settings', 'monitoring', 'deliveries', 'data'] as const;
+export const ABILITIES = ['settings', 'monitoring', 'deliveries', 'data', 'transforms'] as const;
 export type Ability = (typeof ABILITIES)[number];
 
 export interface OrganizationMember {

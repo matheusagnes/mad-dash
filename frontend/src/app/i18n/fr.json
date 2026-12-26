@@ -925,7 +925,8 @@
       "copy": "Copier le SQL",
       "copied": "Copié",
       "copyFailed": "Impossible de copier.",
-      "convert": "Convertir en analyse SQL"
+      "convert": "Convertir en analyse SQL",
+      "toTable": "Enregistrer comme table"
     }
   },
   "cache": {
@@ -1836,6 +1837,10 @@
           "data": {
             "name": "Données bien décrites",
             "hint": "Nomme les tables et les colonnes des connexions que la personne voit et indique ce à quoi on peut se fier."
+          },
+          "transforms": {
+            "name": "Tables générées",
+            "hint": "Crée des tables dans le lake à partir de requêtes, là où la personne voit déjà toutes les lignes."
           }
         },
         "analysts": {
@@ -5362,6 +5367,31 @@
       "permission_denied": "L’utilisateur de la connexion n’a pas le droit de lire l’une des tables.",
       "syntax_error": "La base de données n’a pas compris le SQL. Vérifiez son écriture.",
       "answer_too_large": "La réponse est trop volumineuse. Demandez moins de colonnes ou de lignes."
+    },
+    "transform": {
+      "invalid": "Un choix n’est pas possible. Revoyez la requête et réessayez.",
+      "running": "Cette table est en cours de génération. Attendez la fin, ou annulez.",
+      "in_use": "« {{label}} » est faite de cette table. Modifiez ou supprimez d’abord celle-là.",
+      "reasons": {
+        "name": "Dans le nom de la table, utilisez seulement des minuscules, des chiffres et _, en commençant par une lettre.",
+        "taken": "Le lake a déjà une table avec ce nom.",
+        "room": "Le lake de cette organisation a atteint le maximum de tables.",
+        "params": "La requête a un :paramètre, et personne n’est là pour le remplir quand la table est générée. Écrivez la valeur à sa place.",
+        "columns": "Deux colonnes du résultat ont le même nom, ou l’une n’en a pas. Nommez chacune avec AS.",
+        "missing": "Le résultat n’a pas la colonne qui montre ce qui a changé, ou celles qui identifient chaque ligne. Exécutez la requête et choisissez de nouveau.",
+        "cycle": "Cette table serait faite d’elle-même. Retirez de la requête la table qui dépend de celle-ci.",
+        "dataset": "Le modèle de cette table n’existe plus, ou il est d’une autre connexion.",
+        "calculated": "La question fait des calculs après la base, qui n’entrent pas dans la table. Retirez les calculs et réessayez.",
+        "engine": "Les tables ne sont générées que dans le lake.",
+        "per_customer": "Dans cette connexion chaque client a sa propre base, et une table ne peut pas encore être générée dans toutes.",
+        "mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre."
+      },
+      "no_source": "La connexion est dans la corbeille, ou ses lignes ont maintenant des règles d’accès.",
+      "too_many_rows": "Plus de lignes que ce qui tient en une fois",
+      "column_missing": "Le résultat n’a plus la colonne qui montre ce qui a changé ou celle qui identifie chaque ligne, ou deux ont le même nom. Modifiez la requête.",
+      "column_type": "Une colonne du résultat a un type qui ne peut pas être gardé. Convertissez-la en texte dans la requête.",
+      "no_space": "Le lake de l’organisation est plein. Un administrateur peut enlever ce que personne n’utilise.",
+      "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre."
     }
   },
   "assistant": {
@@ -5761,6 +5791,22 @@
         "cancel_lake_run": {
           "running": "Arrêt de la copie…",
           "done": "Copie arrêtée"
+        },
+        "list_transforms": {
+          "running": "Consultation des tables générées…",
+          "done": "Tables générées consultées"
+        },
+        "get_transform": {
+          "running": "Consultation de la table générée…",
+          "done": "Table générée consultée"
+        },
+        "create_transform": {
+          "running": "Création d’une table générée…",
+          "done": "Table générée créée"
+        },
+        "run_transform": {
+          "running": "Demande d’une nouvelle génération…",
+          "done": "Demande faite"
         }
       }
     },
@@ -7719,7 +7765,10 @@
       "lake_person_erased": "A effacé une personne du lake",
       "lake_plan_proposed": "A proposé un plan de copie vers le lake",
       "lake_plan_approved": "A approuvé un plan de copie vers le lake",
-      "lake_plan_refused": "A refusé un plan de copie vers le lake"
+      "lake_plan_refused": "A refusé un plan de copie vers le lake",
+      "transform_added": "A créé une table générée",
+      "transform_changed": "A modifié une table générée",
+      "transform_removed": "A supprimé une table générée"
     },
     "subjects": {
       "dashboard": "tableau de bord",
@@ -7734,7 +7783,8 @@
       "webhook": "webhook",
       "customer": "client",
       "study": "recherche",
-      "lake_plan": "plan de copie"
+      "lake_plan": "plan de copie",
+      "transform": "table générée"
     },
     "details": {
       "role": "rôle",
@@ -9747,6 +9797,128 @@
       "more_one": "{{count}} autre compte",
       "more_other": "{{count}} autres comptes",
       "nothing": "Aucun service avec ce nom."
+    }
+  },
+  "transforms": {
+    "nav": "Tables générées",
+    "title": "Tables générées",
+    "subtitle": "Des tables du lake faites d’une requête sur les autres. Le résultat est prêt, et les tableaux de bord ne refont pas le calcul.",
+    "add": "Nouvelle table générée",
+    "create": "Créer et générer maintenant",
+    "save": "Enregistrer",
+    "saved": "Table enregistrée",
+    "madeOf": "faite de {{tables}}",
+    "last": "Dernière fois",
+    "rows": "Lignes",
+    "label": "Le nom que les gens verront",
+    "name": "Nom de la table",
+    "nameHint": "Seulement des minuscules, des chiffres et _. Il ne change plus ensuite.",
+    "nameStays": "Le nom ne change pas, car d’autres requêtes utilisent la table par ce nom.",
+    "description": "À quoi elle sert (facultatif)",
+    "query": "Requête",
+    "queryHint": "Écrivez un SELECT sur les tables du lake. Chaque colonne du résultat a besoin de son propre nom. Exécutez-le pour voir les premières lignes.",
+    "ofQuestion": "Faite d’une question de l’explorateur sur un modèle. Les colonnes portent les noms de ses champs et de ses métriques.",
+    "openModel": "Ouvrir le modèle",
+    "reads": "Faite de",
+    "ready": "La table est prête pour des analyses et des modèles.",
+    "use": "Utiliser la table",
+    "whoSees": "Seules les personnes qui voient tout ce dont cette table est faite la voient.",
+    "limits": "Chaque fois peut apporter jusqu’à {{rows}} lignes et durer jusqu’à {{minutes}} min.",
+    "empty": {
+      "title": "Aucune table générée pour l’instant",
+      "description": "Joignez des tables du lake, résumez ou nettoyez les données une fois, et utilisez le résultat dans autant de tableaux de bord que vous voulez.",
+      "noLake": "Copiez d’abord une table dans le lake",
+      "noLakeHint": "Les tables générées sont faites de celles qui sont déjà dans le lake. Il n’y en a pas encore.",
+      "openLake": "Ouvrir le lake"
+    },
+    "states": {
+      "ok": "À jour",
+      "empty": "Sans données",
+      "running": "En cours",
+      "failed": "Échec"
+    },
+    "how": {
+      "title": "Comment elle est refaite",
+      "whole": "Toute la table, à chaque fois",
+      "wholeHint": "Simple et toujours juste. C’est le mieux quand la requête est rapide.",
+      "changed": "Seulement ce qui a changé",
+      "changedHint": "Lit les lignes les plus récentes, met à jour celles qui existent et ajoute les autres.",
+      "runFirst": "Exécutez la requête pour choisir cette option.",
+      "noDate": "Le résultat n’a pas de colonne de date ou de nombre qui montre ce qui est nouveau.",
+      "column": "Colonne qui montre ce qui a changé",
+      "overlap": "Relire les dernières (heures)",
+      "overlapNumber": "Relire les derniers (combien)",
+      "overlapHint": "Cela rattrape ce qui est arrivé en retard.",
+      "key": "Ce qui identifie chaque ligne",
+      "keyHint": "Une nouvelle ligne avec les mêmes valeurs ici prend la place de l’ancienne.",
+      "deleted": "Ce qui disparaît du résultat reste dans la table jusqu’à ce que vous refassiez tout.",
+      "says": "Seulement ce qui a changé, par {{column}}. Chaque ligne : {{key}}",
+      "short": {
+        "whole": "Entière",
+        "changed": "Seulement ce qui a changé"
+      }
+    },
+    "run": {
+      "now": "Générer maintenant",
+      "whole": "Tout refaire",
+      "cancel": "Annuler",
+      "waiting": "En attente de son tour.",
+      "reading": "Exécution de la requête.",
+      "publishing": "Remplacement des données de la table.",
+      "leave": "Vous pouvez quitter cette page."
+    },
+    "runs": {
+      "title": "Historique",
+      "none": "Elle n’a pas encore été générée.",
+      "asked": "demandée par quelqu’un",
+      "scheduled": "automatique",
+      "newer": "Plus récentes",
+      "older": "Plus anciennes",
+      "status": {
+        "waiting": "Dans la file",
+        "reading": "Requête en cours",
+        "publishing": "Publication",
+        "published": "Prête",
+        "failed": "Échec",
+        "cancelled": "Annulée"
+      }
+    },
+    "failed": {
+      "title": "La dernière fois n’a pas marché",
+      "other": "Un problème inattendu est survenu. Réessayez.",
+      "stays": "La table garde les données d’avant.",
+      "nothing": "La table n’a pas encore de données.",
+      "tryChanged": "Modifiez la table et choisissez « Seulement ce qui a changé », pour lire moins à chaque fois.",
+      "transform": {
+        "too_many_rows": "La requête apporte plus de {{rows}} lignes, le maximum pour une fois.",
+        "no_source": "La connexion est dans la corbeille, ou ses lignes ont maintenant des règles d’accès.",
+        "column_missing": "Le résultat n’a plus la colonne qui montre ce qui a changé ou celle qui identifie chaque ligne, ou deux ont le même nom. Modifiez la requête.",
+        "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre.",
+        "column_type": "Une colonne du résultat a un type qui ne peut pas être gardé. Convertissez-la en texte dans la requête.",
+        "no_space": "Le lake de l’organisation est plein. Un administrateur peut enlever ce que personne n’utilise."
+      },
+      "short": {
+        "transform": {
+          "too_many_rows": "Plus de lignes que ce qui tient en une fois",
+          "no_source": "La connexion ne peut plus être lue",
+          "column_missing": "Il manque une colonne dans le résultat",
+          "column_mark": "La colonne qui montre ce qui a changé ne convient pas",
+          "column_type": "Une colonne ne peut pas être gardée",
+          "no_space": "Le lake est plein"
+        },
+        "query": {
+          "timeout": "Trop long"
+        }
+      },
+      "query": {
+        "timeout": "La requête a dépassé {{minutes}} min, le maximum pour une fois."
+      }
+    },
+    "remove": {
+      "button": "Supprimer",
+      "title": "Supprimer « {{table}} » ?",
+      "description": "La table, ses données et son historique sont supprimés. Les analyses qui l’utilisent ne marcheront plus.",
+      "done": "Table supprimée"
     }
   }
 }

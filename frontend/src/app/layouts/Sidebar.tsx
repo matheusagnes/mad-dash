@@ -27,6 +27,7 @@ import {
   Settings,
   Target,
   Trash2,
+  Table2,
   Waves,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -36,6 +37,7 @@ import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useHasCustomers } from '@/features/customers/queries';
 import { BrandMark } from '@/features/brand/BrandMark';
 import { useCurrentRole } from '@/features/organizations/queries';
+import type { Ability } from '@/features/organizations/types';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useUiStore } from '@/app/ui-store';
@@ -69,15 +71,25 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
   { to: '/lake', labelKey: 'lake:nav', icon: Waves },
+  { to: '/transforms', labelKey: 'transforms:nav', icon: Table2 },
   { to: '/connectors', labelKey: 'connectors:nav', icon: Plug },
   { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
   { to: '/goals', labelKey: 'goals:nav', icon: Target },
   { to: '/lineage', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
-const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/lake', '/goals']);
+const CLOSED_IN_DEMO = new Set([
+  '/connections',
+  '/connectors',
+  '/glossary',
+  '/lake',
+  '/transforms',
+  '/goals',
+]);
 /** What only an editor may open. */
 const FOR_EDITORS = new Set(['/studies', '/lake']);
+/** What takes a permission that the role of an editor does not have. */
+const FOR_ABILITY: Partial<Record<string, Ability>> = { '/transforms': 'transforms' };
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },
@@ -116,10 +128,16 @@ function SidebarNav({
 
   const location = useLocation();
   const demo = useSessionStore((state) => state.user?.demo);
-  const { role } = useCurrentRole();
+  const { role, can } = useCurrentRole();
   const canAuthor = role !== null && role !== 'viewer';
-  const mayOpen = ({ to }: NavigationItem) =>
-    !(demo && CLOSED_IN_DEMO.has(to)) && (canAuthor || !FOR_EDITORS.has(to));
+  const mayOpen = ({ to }: NavigationItem) => {
+    const ability = FOR_ABILITY[to];
+    return (
+      !(demo && CLOSED_IN_DEMO.has(to)) &&
+      (canAuthor || !FOR_EDITORS.has(to)) &&
+      (ability === undefined || can(ability))
+    );
+  };
   const { external } = useOpenCustomer();
   const hasCustomers = useHasCustomers();
   const renderLink = ({ to, labelKey, icon: Icon }: NavigationItem) => {
