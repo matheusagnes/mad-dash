@@ -44,7 +44,7 @@ func Warm(ctx context.Context, board *models.Dashboard) (*Warmed, error) {
 
 	warmed := &Warmed{}
 	if board.PublishedVersionID != nil {
-		document, err := Open(ctx, board, false)
+		document, err := opened(ctx, board, false)
 		if err != nil {
 			return nil, err
 		}

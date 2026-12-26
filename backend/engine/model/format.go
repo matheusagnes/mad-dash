@@ -58,6 +58,21 @@ type Format struct {
 	NoSum bool `json:"noSum,omitzero"`
 	// Signed: it is a difference, which is better or worse than nothing.
 	Signed bool `json:"signed,omitzero"`
+	// Step is how far a range goes: 20 is from 20 to 30 when it is 10.
+	Step float64 `json:"step,omitzero"`
+}
+
+// Formats of numbers that stand for a name: 1 is Monday or January.
+const (
+	Hour    = "hour"
+	Weekday = "weekday"
+	Month   = "month"
+	Range   = "range"
+)
+
+// IsName tells whether the numbers are names for groups, and no amount.
+func (f *Format) IsName() bool {
+	return f != nil && (f.Kind == Hour || f.Kind == Weekday || f.Kind == Month || f.Kind == Range)
 }
 
 var formatKinds = map[string]string{

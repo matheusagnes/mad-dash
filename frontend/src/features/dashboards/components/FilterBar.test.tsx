@@ -21,13 +21,13 @@ beforeEach(() => {
 
 describe('FilterBar', () => {
   it('renders nothing without defs', () => {
-    const { container } = render(<FilterBar defs={[]} />);
+    const { container } = render(<FilterBar dashUlid="d1" defs={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it('renders a segmented control for selects with ≤3 options', async () => {
     const user = userEvent.setup();
-    render(<FilterBar defs={[selectDef(['BR', 'US', 'AR'])]} />);
+    render(<FilterBar dashUlid="d1" defs={[selectDef(['BR', 'US', 'AR'])]} />);
 
     const group = screen.getByRole('group', { name: 'Country' });
     const buttons = group.querySelectorAll('button');
@@ -39,14 +39,14 @@ describe('FilterBar', () => {
   });
 
   it('renders a select for more than 3 options', () => {
-    render(<FilterBar defs={[selectDef(['BR', 'US', 'AR', 'CL'])]} />);
+    render(<FilterBar dashUlid="d1" defs={[selectDef(['BR', 'US', 'AR', 'CL'])]} />);
     expect(screen.getByRole('combobox', { name: 'Country' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Country' })).not.toBeInTheDocument();
   });
 
   it('applies a search filter on Enter only', async () => {
     const user = userEvent.setup();
-    render(<FilterBar defs={[searchDef]} />);
+    render(<FilterBar dashUlid="d1" defs={[searchDef]} />);
 
     const input = screen.getByRole('textbox', { name: 'Search name' });
     await user.type(input, 'acme');
@@ -60,7 +60,7 @@ describe('FilterBar', () => {
   it('clear resets applied values', async () => {
     const user = userEvent.setup();
     useEditorStore.setState({ filterValues: { q: 'acme' } });
-    render(<FilterBar defs={[searchDef]} />);
+    render(<FilterBar dashUlid="d1" defs={[searchDef]} />);
 
     // the clear affordance only shows when something is applied
     const buttons = screen.getAllByRole('button');

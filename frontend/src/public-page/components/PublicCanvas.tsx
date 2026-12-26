@@ -8,11 +8,13 @@
 //
 // Draws the items of ONE tab (widget cells and markdown text cards); tab
 // selection lives in PublicApp above it.
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resolvedTabItems } from '@/shared/layout/responsive';
+import { hasNoRows } from '@/shared/blocks/card-style';
+import { resolvedTabItems, withoutCards } from '@/shared/layout/responsive';
 import { useResponsiveLayout } from '@/shared/layout/useResponsiveLayout';
-import { isTextItem, itemKey } from '../lib/layout';
+import { isTextItem, itemKey, widgetItems } from '../lib/layout';
+import { usePublicStore } from '../store';
 import type { PublicAnyItem, PublicLayoutDoc, PublicTab } from '../types';
 import { PublicTextCell } from './PublicTextCell';
 import { PublicWidgetCell } from './PublicWidgetCell';
@@ -27,8 +29,27 @@ export function PublicCanvas({ doc, tabId }: Props) {
   const { t } = useTranslation('pub');
   // ⚠️ the measured element must exist on EVERY render (empty tab included) —
   // see the note in EmbedCanvas.
+  // As one text, so that only a card that comes or goes draws the page again.
+  const empty = usePublicStore((s) =>
+    widgetItems(doc)
+      .filter(({ widget, style }) => {
+        const cell = s.cells[widget];
+        return style?.hideEmpty && cell?.status !== 'error' && hasNoRows(cell?.meta, cell?.reading);
+      })
+      .map((item) => item.widget)
+      .join(),
+  );
+  const shown = useMemo(
+    () =>
+      withoutCards<PublicAnyItem, PublicTab>(
+        doc,
+        itemKey,
+        new Set(empty === '' ? [] : empty.split(',')),
+      ),
+    [doc, empty],
+  );
   const { ref, layout, columns } = useResponsiveLayout<PublicAnyItem, PublicTab, HTMLDivElement>(
-    doc,
+    shown,
   );
   const cells = resolvedTabItems(layout, tabId);
 
@@ -36,7 +57,7 @@ export function PublicCanvas({ doc, tabId }: Props) {
     // `data-breakpoint`: see the note in EmbedCanvas.
     <div className="embed-canvas" data-breakpoint={layout.breakpoint} ref={ref}>
       {cells.length === 0 ? (
-        <p className="embed-empty">{t('canvas.empty')}</p>
+        <p className="embed-empty">{empty === '' ? t('canvas.empty') : t('filters:nothingLeft')}</p>
       ) : (
         <div className="embed-grid" style={{ '--embed-cols': columns } as CSSProperties}>
           {cells.map(({ item, x, y, w, h }) => (

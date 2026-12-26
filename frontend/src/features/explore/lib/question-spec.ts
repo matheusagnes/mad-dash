@@ -18,6 +18,7 @@ import {
   type Calculation,
   type CalculationContext,
 } from '@/features/widgets/lib/calculations';
+import { groupingOf } from '@/features/widgets/lib/grouping';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { compileFilter } from '@/features/widgets/lib/model-spec';
 import { PIVOT_OPTION_DEFAULTS } from '@/features/widgets/types';
@@ -145,7 +146,7 @@ function modelSpec(question: ExploreQuestion): ModelWidgetSpec {
     query: {
       dimensions: question.steps.filter(isGroupStep).map((s) => ({
         field: s.field,
-        ...(s.bucket !== undefined ? { bucket: s.bucket } : {}),
+        ...groupingOf(s),
       })),
       metrics: question.steps.filter(isAggregateStep).map((s) => s.metric),
       filters: questionFilters(question.steps),
@@ -175,7 +176,7 @@ function pivotSpec(question: ExploreQuestion): PivotWidgetSpec {
   const axis = (entries: typeof groups) =>
     entries.map((s) => ({
       field: s.field,
-      ...(s.bucket !== undefined ? { bucket: s.bucket } : {}),
+      ...groupingOf(s),
     }));
 
   return {

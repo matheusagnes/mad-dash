@@ -25,6 +25,7 @@ import (
 
 	"app/api"
 	"app/engine/failure"
+	"app/engine/locale"
 	"app/models"
 	"app/notify"
 	"app/services"
@@ -289,3 +290,6 @@ func (t *try[M]) sent(counts models.DeliveryCounts, stopped error, incomplete bo
 		t.state.Reason = "content"
 	}
 }
+
+// readerOf writes numbers and dates for whom the messages are for.
+func readerOf(ctx context.Context) *locale.Locale { return new(locale.Of(lang.Locale(ctx))) }

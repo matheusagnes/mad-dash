@@ -53,6 +53,13 @@ func contains(t *testing.T, body, want string) {
 	}
 }
 
+func lacks(t *testing.T, body, unwanted string) {
+	t.Helper()
+	if strings.Contains(body, unwanted) {
+		t.Errorf("there is %s in %s", unwanted, body)
+	}
+}
+
 func TestAModelIsAsHiddenAsWhatItReads(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)

@@ -101,7 +101,7 @@ func alert(t *testing.T) notify.Message {
 	}
 
 	return notify.NewAlert(sales, condition, "https://bi.example.com/widgets/01w", time.Date(2026, 7, 21, 12, 0, 0, 0, time.UTC).In(saoPaulo),
-		notify.About{Widget: &notify.Thing{ULID: "01w", Name: "Sales"}}, settings)
+		notify.About{Widget: &notify.Thing{ULID: "01w", Name: "Sales"}}, settings, nil)
 }
 
 func TestSlackGetsWhatPHPSentIt(t *testing.T) {
@@ -305,7 +305,7 @@ func TestADigest(t *testing.T) {
 	report := &notify.Report{Inspected: 1, Findings: []insight.Finding{{
 		Widget: "Daily", Metric: "sales", Kind: insight.Moved, At: "2026-07-21", Value: 205, Baseline: new(300.0), ComparedTo: "2026-07-14", Delta: new(-95.0), DeltaPct: new(-31.6667),
 	}}}
-	message := notify.NewDigest("Sales", widgets, report, []sheet.Format{sheet.CSV}, "https://bi.example.com/d/1", check.At, notify.About{}, settings)
+	message := notify.NewDigest("Sales", widgets, report, []sheet.Format{sheet.CSV}, "https://bi.example.com/d/1", check.At, notify.About{}, settings, nil)
 	if len(message.Files) != 1 || strings.Count(string(message.Files[0].Content), "\r\n") != 4 || !reflect.DeepEqual(message.Cut, []string{"Countries"}) {
 		t.Errorf("the files are %+v, cut %v", message.Files, message.Cut)
 	}

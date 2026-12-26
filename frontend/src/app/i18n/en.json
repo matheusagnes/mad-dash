@@ -728,7 +728,8 @@
       "desc": "Highest first",
       "asc": "Lowest first",
       "limitRows": "How many rows (max {{cap}})",
-      "addCalculation": "Calculate"
+      "addCalculation": "Calculate",
+      "filterAfter": "After summarizing"
     },
     "trail": {
       "label": "Question steps",
@@ -1343,7 +1344,8 @@
         "content": "The report has unavailable analyses, items beyond its limit or attachment warnings. Check the counts below.",
         "unpublished": "The dashboard does not have an available published version. Publish a version before the next delivery.",
         "no_destination": "The schedule has no recipients or channels. Edit it and save at least one destination.",
-        "disabled_channels": "One or more channels are disabled. Enable the desired channels or remove them from the schedule."
+        "disabled_channels": "One or more channels are disabled. Enable the desired channels or remove them from the schedule.",
+        "empty": "No card had results, and all of them hide when they are empty. There was nothing to send."
       }
     }
   },
@@ -3103,6 +3105,7 @@
         "singleMetric": "Takes a single metric.",
         "needTwoMetrics": "Needs at least two metrics.",
         "needTemporal": "Needs a date dimension.",
+        "needNumber": "Needs a number field.",
         "needTwoDimensions": "Needs two dimensions.",
         "needTask": "Needs a name and two dates, the start and the end."
       },
@@ -3112,6 +3115,7 @@
       "stages": "Stages",
       "showAll": "Show all visualizations",
       "showRecommended": "Show suggestions",
+      "histogram": "Histogram",
       "pie": "Pie",
       "waterfall": "Waterfall",
       "heatmap": "Heat map",
@@ -3317,7 +3321,12 @@
         "week": "Week",
         "month": "Month",
         "quarter": "Quarter",
-        "year": "Year"
+        "year": "Year",
+        "hour": "Hour",
+        "hour-of-day": "Hour of the day",
+        "day-of-week": "Day of the week",
+        "month-of-year": "Month of the year",
+        "range": "Ranges"
       },
       "sample": "e.g. {{sample}}",
       "sort": "Sort",
@@ -3328,7 +3337,12 @@
       "sortMetricAsc": "{{metric}} · lowest first",
       "topN": "Top N",
       "topNPlaceholder": "e.g. 10",
-      "topNHint": "Shows only the first N rows after sorting."
+      "topNHint": "Shows only the first N rows after sorting.",
+      "bucketNumbers": "Group numbers",
+      "none": "Not grouped",
+      "step": "Width of each range",
+      "stepAutomatic": "automatic",
+      "stepHint": "Leave it empty to choose it from the lowest and the highest number."
     },
     "metric": {
       "expression": "{{agg}} of {{field}}",
@@ -3694,7 +3708,8 @@
       "exportXlsx": "Export Excel",
       "layoutPublished": "Layout published on {{date}}",
       "publicationHint": "This date describes the dashboard layout, not when the source data changed.",
-      "resultTimesHint": "Result timestamps are available in each analysis’s Data information."
+      "resultTimesHint": "Result timestamps are available in each analysis’s Data information.",
+      "filtersNotKept": "The filters could not be kept for your next visit."
     },
     "text": {
       "text": "Text",
@@ -3717,7 +3732,10 @@
         "pos": "Positive",
         "warn": "Warning",
         "neg": "Critical"
-      }
+      },
+      "link": "Link",
+      "insertFilter": "Insert filter",
+      "insertFilterHint": "Shows the current value of the filter in the text"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -3773,7 +3791,7 @@
       "all": "All",
       "apply": "Apply",
       "applyIn": "Apply {{label}}",
-      "clear": "Clear filters",
+      "clear": "Back to default",
       "searchPlaceholder": "Search…",
       "from": "from",
       "to": "to",
@@ -3893,7 +3911,8 @@
         "date": "Date",
         "date_range": "Date range",
         "select": "Select",
-        "boolean": "Yes/No"
+        "boolean": "Yes/No",
+        "period": "Group dates by"
       },
       "optionsTitle": "Options",
       "optionsStatic": "Static",
@@ -3921,7 +3940,15 @@
         "labelRequired": "Enter a label.",
         "keyInvalid": "Use letters, numbers and _ (cannot start with a number).",
         "keyTaken": "A filter with this key already exists."
-      }
+      },
+      "units": "What people can choose",
+      "unitsHint": "It changes how the charts with dates group them. The ones without a date stay as they are.",
+      "byTitle": "Show fewer options according to other filters",
+      "byHint": "Choose the field of this model that each filter limits. For example, with State linked to the state field, the list only has the cities of that state.",
+      "byNone": "Does not depend",
+      "manual": "Apply the filters with a button",
+      "manualHint": "Readers change several filters and only then update the charts.",
+      "sourceSeen": "People with a link or on a site only see values from the cards of this model. If the filter only reaches cards of SQL or of another model, they see all of them."
     },
     "shareModal": {
       "title": "Share dashboard",
@@ -4014,7 +4041,9 @@
       "sparkArea": "Area",
       "sparkNone": "None",
       "columns": "Columns",
-      "hint": "Applies to this placement only — the widget itself is unchanged."
+      "hint": "Applies to this placement only — the widget itself is unchanged.",
+      "hideEmpty": "Hide without results",
+      "hideEmptyHint": "Readers do not see it while the query has no rows, and it comes back by itself. An error always shows."
     },
     "geometry": {
       "title": "Position and size",
@@ -4041,6 +4070,33 @@
         "collision": "This position overlaps another card on the same tab. Choose another position or place it at the bottom.",
         "changed": "This card or editing session changed. Close this panel and reopen it to use the current layout."
       }
+    },
+    "link": {
+      "new": "New link card",
+      "edit": "Edit link card",
+      "description": "Takes readers to another dashboard or to an address outside.",
+      "title": "Name",
+      "text": "Description (optional)",
+      "target": "Opens",
+      "toDashboard": "Another dashboard",
+      "toUrl": "Address on the web",
+      "dashboard": "Dashboard",
+      "pickDashboard": "Choose a dashboard",
+      "unknownDashboard": "A dashboard that you may not see",
+      "dashboardHint": "Those without access to it see the card but cannot open it.",
+      "noOther": "There is no other dashboard yet.",
+      "listFailed": "The list of dashboards did not load.",
+      "url": "Address",
+      "wrongUrl": "Use a full address that begins with https://"
+    },
+    "present": {
+      "start": "Full screen",
+      "stop": "Exit",
+      "stopHint": "Exit full screen (Esc)",
+      "turnLabel": "Change tabs by itself",
+      "noTurn": "Tabs: do not change",
+      "turnSeconds": "Change every {{count}}s",
+      "turnMinutes": "Change every {{count}}min"
     }
   },
   "embed": {

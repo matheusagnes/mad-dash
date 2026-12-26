@@ -12,6 +12,7 @@
 //   **bold** · *italic* / _italic_ · `code` · [text](http(s)://url)
 // No raw HTML is ever interpreted — the source only becomes React text nodes.
 import type { ReactNode } from 'react';
+import { type Fill, markAt } from '@/shared/filters/filters';
 
 type Inline = { text: string; bold?: boolean; italic?: boolean; code?: boolean; href?: string };
 
@@ -32,6 +33,13 @@ function parseInline(source: string): Inline[] {
 
   while (i < source.length) {
     const rest = source.slice(i);
+
+    const mark = markAt(rest);
+    if (mark) {
+      buffer += mark;
+      i += mark.length;
+      continue;
+    }
 
     const code = /^`([^`]+)`/.exec(rest);
     if (code) {
@@ -58,7 +66,7 @@ function parseInline(source: string): Inline[] {
       continue;
     }
 
-    const italic = /^\*([^*]+)\*/.exec(rest) ?? /^_([^_]+)_/.exec(rest);
+    const italic = /^\*([^*]+)\*/.exec(rest) ?? /^_((?:\{\{[^{}]*\}\}|[^_])+)_/.exec(rest);
     if (italic) {
       flush();
       runs.push({ text: italic[1], italic: true });
@@ -74,7 +82,7 @@ function parseInline(source: string): Inline[] {
   return runs;
 }
 
-function renderInline(source: string, keyPrefix: string): ReactNode[] {
+function renderInline(source: string, keyPrefix: string, fill: Fill): ReactNode[] {
   return parseInline(source).map((run, i) => {
     const key = `${keyPrefix}-${i}`;
     if (run.code) {
@@ -84,7 +92,7 @@ function renderInline(source: string, keyPrefix: string): ReactNode[] {
         </code>
       );
     }
-    let node: ReactNode = run.text;
+    let node: ReactNode = fill(run.text);
     if (run.bold) node = <strong key={`${key}b`}>{node}</strong>;
     if (run.italic) node = <em key={`${key}i`}>{node}</em>;
     if (run.href) {
@@ -98,8 +106,11 @@ function renderInline(source: string, keyPrefix: string): ReactNode[] {
   });
 }
 
-/** Markdown source → React nodes. Blank lines separate blocks. */
-export function renderMarkdown(source: string): ReactNode[] {
+/**
+ * Markdown source → React nodes. Blank lines separate blocks. The values of the filters go in
+ * after the text was read, so nothing in them is a style or a link.
+ */
+export function renderMarkdown(source: string, fill: Fill = (text) => text): ReactNode[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks: ReactNode[] = [];
 
@@ -111,7 +122,7 @@ export function renderMarkdown(source: string): ReactNode[] {
     blocks.push(
       <Tag key={`l${blocks.length}`} className="emd-list">
         {items.map((item, i) => (
-          <li key={i}>{renderInline(item, `l${blocks.length}-${i}`)}</li>
+          <li key={i}>{renderInline(item, `l${blocks.length}-${i}`, fill)}</li>
         ))}
       </Tag>,
     );
@@ -149,7 +160,7 @@ export function renderMarkdown(source: string): ReactNode[] {
       const Tag = `h${level}` as 'h1';
       blocks.push(
         <Tag key={`h${index}`} className={`emd-h emd-h${level}`}>
-          {renderInline(heading[2], `h${index}`)}
+          {renderInline(heading[2], `h${index}`, fill)}
         </Tag>,
       );
       continue;
@@ -159,13 +170,13 @@ export function renderMarkdown(source: string): ReactNode[] {
     if (quote) {
       blocks.push(
         <blockquote key={`q${index}`} className="emd-quote">
-          {renderInline(quote[1], `q${index}`)}
+          {renderInline(quote[1], `q${index}`, fill)}
         </blockquote>,
       );
       continue;
     }
 
-    blocks.push(<p key={`p${index}`}>{renderInline(line, `p${index}`)}</p>);
+    blocks.push(<p key={`p${index}`}>{renderInline(line, `p${index}`, fill)}</p>);
   }
 
   flushList();

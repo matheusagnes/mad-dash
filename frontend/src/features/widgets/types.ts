@@ -1,4 +1,5 @@
 import type { Calculation } from './lib/calculations';
+import type { Grouping } from './lib/grouping';
 import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend widgets contract.
@@ -38,6 +39,7 @@ export const BLOCK_TYPES = [
   'combo',
   'trend',
   'stages',
+  'histogram',
   'pie',
   'waterfall',
   'heatmap',
@@ -300,9 +302,6 @@ export interface SqlWidgetSpec {
 
 // ---- kind=model (semantic layer) ----
 
-export const DATE_BUCKETS = ['day', 'week', 'month', 'quarter', 'year'] as const;
-export type DateBucket = (typeof DATE_BUCKETS)[number];
-
 /**
  * Model-kind filter op allowlist (wire strings, engine/sqlgen side).
  * `in` takes an array value, `between` a [min,max] pair, `is_null` no value.
@@ -321,10 +320,9 @@ export const MODEL_FILTER_OPS = [
 ] as const;
 export type ModelFilterOp = (typeof MODEL_FILTER_OPS)[number];
 
-/** One query dimension: a dataset field ref (+ date bucket for temporal fields). */
-export interface ModelDimensionSpec {
+/** One query dimension: a dataset field ref, and how it is grouped. */
+export interface ModelDimensionSpec extends Grouping {
   field: string;
-  bucket?: DateBucket;
 }
 
 /** Value-backed OR param-backed filter (exactly one of value/param). */
@@ -369,10 +367,9 @@ export interface ModelWidgetSpec {
 
 // ---- kind=pivot (tabela dinâmica) ----
 
-/** One row/col axis entry: a dataset field ref (+ date bucket when temporal). */
-export interface PivotAxisFieldSpec {
+/** One row/col axis entry: a dataset field ref, and how it is grouped. */
+export interface PivotAxisFieldSpec extends Grouping {
   field: string;
-  bucket?: DateBucket;
 }
 
 /** One value: a named-metric name OR a numeric field ref (server default agg). */

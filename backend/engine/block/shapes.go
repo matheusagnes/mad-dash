@@ -136,12 +136,7 @@ func (b *builder) heatmap(m *widget.Map) (Block, error) {
 		cell := &block.Values[slices.Index(down, text(row[y]))][slices.Index(across, text(row[x]))]
 		*cell = Cell(b.both(float64(*cell), n, block.Format))
 	}
-	if isDate(b.Columns[x]) {
-		b.header.LabelFormat = b.format(x)
-	}
-	if isDate(b.Columns[y]) {
-		block.YFormat = b.format(y)
-	}
+	b.header.LabelFormat, block.YFormat = b.labelFormat(x), b.labelFormat(y)
 	var flat []float64
 	for _, line := range block.Values {
 		for _, cell := range line {
@@ -189,7 +184,7 @@ func (b *builder) shades(numbers []float64) []*Look {
 	return shades
 }
 
-// labelsOf has each label of a column once: dates in their order, and the others in the
+// labelsOf has each label of a column once: dates, and the days of a week, in their order, and the others in the
 // order of the answer, or the one that somebody chose.
 func (b *builder) labelsOf(column int) []string {
 	var labels []string
@@ -202,7 +197,17 @@ func (b *builder) labelsOf(column int) []string {
 	}
 	if isDate(b.Columns[column]) {
 		slices.Sort(labels)
-	} else if order := b.style.Order; len(order) > 0 {
+	} else if order := b.style.Order; len(order) == 0 && b.Columns[column].Format.IsName() {
+		slices.SortStableFunc(labels, func(one, other string) int {
+			first, isFirst := number(one)
+			second, isSecond := number(other)
+			if isFirst != isSecond { // the ones without a value go last
+				return map[bool]int{true: -1, false: 1}[isFirst]
+			}
+
+			return cmp.Compare(first, second)
+		})
+	} else if len(order) > 0 {
 		place := func(label string) int {
 			if i := slices.Index(order, label); i >= 0 {
 				return i
@@ -301,6 +306,8 @@ type Tree struct {
 	Title  string        `json:"title,omitzero"`
 	Unit   string        `json:"unit,omitzero"`
 	Format *model.Format `json:"format,omitzero"`
+	// LevelFormats are as LabelFormat, for each level under the first one.
+	LevelFormats []*model.Format `json:"levelFormats,omitzero"`
 	Shown
 }
 
@@ -326,11 +333,16 @@ func (b *builder) tree(m *widget.Map) (Block, error) {
 		return nil, nothing()
 	}
 	b.keep(value)
-	if isDate(b.Columns[levels[0]]) {
-		b.header.LabelFormat = b.format(levels[0])
+	under := make([]*model.Format, len(levels)-1)
+	for i := range under {
+		under[i] = b.labelFormat(levels[i+1])
 	}
+	if !slices.ContainsFunc(under, func(f *model.Format) bool { return f != nil }) {
+		under = nil
+	}
+	b.header.LabelFormat = b.labelFormat(levels[0])
 	groups := named{}
-	block := &Tree{Title: b.style.Title, Unit: b.style.Unit, Format: b.format(value), Shown: b.shown()}
+	block := &Tree{Title: b.style.Title, Unit: b.style.Unit, Format: b.format(value), Shown: b.shown(), LevelFormats: under}
 	for _, row := range b.Rows {
 		n, _ := number(row[value])
 		if n <= 0 { // it would have no area
@@ -383,6 +395,8 @@ type Sankey struct {
 	Title  string        `json:"title,omitzero"`
 	Unit   string        `json:"unit,omitzero"`
 	Format *model.Format `json:"format,omitzero"`
+	// ToFormat is how to write where the flows go to. LabelFormat is for where they come from.
+	ToFormat *model.Format `json:"toFormat,omitzero"`
 }
 
 type Link struct {
@@ -403,6 +417,14 @@ func (b *builder) sankey(m *widget.Map) (Block, error) {
 	}
 	b.keep(value)
 	block := &Sankey{Title: b.style.Title, Unit: b.style.Unit, Format: b.format(value)}
+	b.header.LabelFormat, block.ToFormat = b.labelFormat(from), b.labelFormat(to)
+	// 1 for Monday and 1 for January are not the same place.
+	kinds := [2]string{}
+	for i, format := range []*model.Format{b.header.LabelFormat, block.ToFormat} {
+		if format.IsName() {
+			kinds[i] = format.Kind + " "
+		}
+	}
 	next := map[string][]string{}
 	for _, row := range b.Rows {
 		link := Link{From: text(row[from]), To: text(row[to]), K: b.path(row, []int{from, to})}
@@ -419,11 +441,12 @@ func (b *builder) sankey(m *widget.Map) (Block, error) {
 			continue
 		}
 		// The chart goes one way. A flow that came back would have no place in it.
-		if reaches(next, link.To, link.From) {
+		start, end := kinds[0]+link.From, kinds[1]+link.To
+		if reaches(next, end, start) {
 			b.notice(Loop, link.From+" → "+link.To)
 			continue
 		}
-		next[link.From] = append(next[link.From], link.To)
+		next[start] = append(next[start], end)
 		block.Links = append(block.Links, link)
 	}
 	if len(block.Links) == 0 {
@@ -500,9 +523,7 @@ func (b *builder) boxPlot(m *widget.Map) (Block, error) {
 		box.Label, box.K = name, keys[name]
 		block.Boxes = append(block.Boxes, box)
 	}
-	if isDate(b.Columns[label]) {
-		b.header.LabelFormat = b.format(label)
-	}
+	b.header.LabelFormat = b.labelFormat(label)
 	block.Axes = b.measured(all)
 	block.Header = b.header
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"app/engine/insight"
+	"app/engine/locale"
 	"app/engine/sheet"
 )
 
@@ -94,12 +95,12 @@ type Rendered struct {
 }
 
 // NewAlert has the number that somebody waited for, and the rest of what the widget shows.
-func NewAlert(widget insight.Widget, condition Condition, url string, at time.Time, about About, settings Settings) Message {
+func NewAlert(widget insight.Widget, condition Condition, url string, at time.Time, about About, settings Settings, reader *locale.Locale) Message {
 	message := Message{Kind: Alert, Title: widget.Name, URL: url, At: at, About: about, Condition: &condition}
 	message.Headlines = slices.DeleteFunc(insight.Headlines([]insight.Widget{widget}, 4), func(h insight.Headline) bool {
 		return strings.EqualFold(h.Metric, condition.Rule.Metric)
 	})
-	if table, ok := sheet.Tabulate(widget.Block); ok {
+	if table, ok := sheet.Tabulate(widget.Block, reader); ok {
 		message.Tables = []Table{short(table, widget, settings)}
 	}
 
@@ -107,7 +108,7 @@ func NewAlert(widget insight.Widget, condition Condition, url string, at time.Ti
 }
 
 // NewDigest has every widget of a dashboard. The report is nil when nobody asked for one.
-func NewDigest(title string, widgets []Rendered, report *Report, formats []sheet.Format, url string, at time.Time, about About, settings Settings) Message {
+func NewDigest(title string, widgets []Rendered, report *Report, formats []sheet.Format, url string, at time.Time, about About, settings Settings, reader *locale.Locale) Message {
 	message := Message{Kind: Digest, Title: title, URL: url, At: at, About: about, Report: report, Limit: settings.FileBytes}
 	if report != nil {
 		message.Kind = Insights
@@ -120,7 +121,7 @@ func NewDigest(title string, widgets []Rendered, report *Report, formats []sheet
 			continue
 		}
 		shown = append(shown, widget.Widget)
-		table, _ := sheet.Tabulate(widget.Block)
+		table, _ := sheet.Tabulate(widget.Block, reader)
 		message.Tables = append(message.Tables, short(table, widget.Widget, settings))
 		table.Name = widget.Name
 		if len(table.Rows) > settings.FileRows || widget.Truncated {

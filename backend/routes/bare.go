@@ -36,6 +36,7 @@ func visitors(route *routing.Router) {
 		visitor := route.Middleware(access.Embed{}, access.ThrottleVisitors{})
 		visitor.Get("/dashboards/{dashboard}", outside.Dashboard).Name("dashboards.show")
 		visitor.Get("/dashboards/{dashboard}/assistant", outside.Ask).Name("assistant.ask")
+		visitor.Get("/dashboards/{dashboard}/filters/{key}/options", outside.Options).Name("filters.options")
 		visitor.Get("/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 		visitor.Get("/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
 	})
@@ -43,6 +44,7 @@ func visitors(route *routing.Router) {
 		Group(func(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
 			route.Get("/dashboards/{token}/assistant", outside.Ask).Name("assistant.ask")
+			route.Get("/dashboards/{token}/filters/{key}/options", outside.Options).Name("filters.options")
 			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 			route.Get("/dashboards/{token}/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
 		})

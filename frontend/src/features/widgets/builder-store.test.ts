@@ -287,7 +287,7 @@ describe('model kind: spec derivation', () => {
   });
 
   it('draftSpec emits the canonical query + display shape', () => {
-    store().addDimension('order_date', 'month');
+    store().addDimension('order_date', { bucket: 'month' });
     store().addDimension('country');
     store().addModelMetric('revenue');
     store().setModelOrderBy([{ ref: 'revenue', dir: 'desc' }]);

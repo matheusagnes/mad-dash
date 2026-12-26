@@ -41,7 +41,7 @@ beforeEach(() => {
 describe('FilterBar — phone sheet', () => {
   it('offers a summary row that opens the sheet', async () => {
     const user = userEvent.setup();
-    render(<FilterBar defs={defs} />);
+    render(<FilterBar dashUlid="d1" defs={defs} />);
 
     const trigger = screen.getByRole('button', { name: /Filtros/ });
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
@@ -53,7 +53,7 @@ describe('FilterBar — phone sheet', () => {
   });
 
   it('counts the active filters in the summary', async () => {
-    render(<FilterBar defs={defs} />);
+    render(<FilterBar dashUlid="d1" defs={defs} />);
 
     expect(screen.queryByText(/filtro/)).not.toBeInTheDocument();
 
@@ -66,7 +66,7 @@ describe('FilterBar — phone sheet', () => {
 
   it('applies a value picked inside the sheet', async () => {
     const user = userEvent.setup();
-    render(<FilterBar defs={defs} />);
+    render(<FilterBar dashUlid="d1" defs={defs} />);
 
     const sheet = await openSheet(user);
     await user.click(within(sheet).getByRole('button', { name: 'US' }));
@@ -77,7 +77,7 @@ describe('FilterBar — phone sheet', () => {
   it('closes on "Pronto" without touching the applied values', async () => {
     const user = userEvent.setup();
     useEditorStore.setState({ filterValues: { country: 'BR' } });
-    render(<FilterBar defs={defs} />);
+    render(<FilterBar dashUlid="d1" defs={defs} />);
 
     const sheet = await openSheet(user);
     await user.click(within(sheet).getByRole('button', { name: 'Pronto' }));
@@ -89,10 +89,10 @@ describe('FilterBar — phone sheet', () => {
   it('clears every filter from inside the sheet', async () => {
     const user = userEvent.setup();
     useEditorStore.setState({ filterValues: { country: 'BR' } });
-    render(<FilterBar defs={defs} />);
+    render(<FilterBar dashUlid="d1" defs={defs} />);
 
     const sheet = await openSheet(user);
-    await user.click(within(sheet).getByRole('button', { name: /Limpar/ }));
+    await user.click(within(sheet).getByRole('button', { name: /Voltar ao padrão/ }));
 
     expect(useEditorStore.getState().filterValues).toEqual({});
   });

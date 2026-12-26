@@ -4,29 +4,33 @@
 // query on the resolved params, so untouched widgets keep their cache.
 // Controls per type: select with ≤3 options becomes a segmented control;
 // text/number apply on Enter (or the button); boolean applies immediately; both
-// kinds of date use the one picker of the product. Selects without static
-// options resolve them from their dataset field source
-// (GET /datasets/{ulid}/field-values).
+// kinds of date use the one picker of the product. Options that come from the data
+// depend on the values of other filters (shared/filters).
 //
 // Below the `sm` breakpoint the bar is a SHEET: five filters wrapped across
 // four lines push the first card off a phone screen, so the bar collapses to
 // one row summarising how many filters are active and opens a bottom sheet
 // with the very same controls, stacked and thumb-sized.
 import { Search, SlidersHorizontal, X } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
-import { useDatasetFieldValues } from '@/features/datasets/queries';
 import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
+import { ApplyFilters, ChoiceSelect } from '@/shared/filters/ChoiceSelect';
+import { type AskChoices, isSourced, namedOptions, valueIn } from '@/shared/filters/filters';
+import { useFilterForm } from '@/shared/filters/useFilterForm';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
+import { dashboardsApi } from '../api';
 import { useEditorStore } from '../editor-store';
-import { defaultValueOf } from '../lib/params';
 import type { DashboardFilterDef, DashboardFilterOption } from '../types';
 
 interface Props {
+  dashUlid: string;
   defs: DashboardFilterDef[];
+  /** The filters are applied with a button. */
+  manual?: boolean;
 }
 
 interface ControlProps {
@@ -51,6 +55,7 @@ function Segmented({
         <button
           key={o.value === '' ? '__all' : o.value}
           type="button"
+          aria-pressed={current === o.value}
           className={cn(
             'border-l px-2.5 py-1 font-medium transition-colors first:border-l-0',
             current === o.value
@@ -66,32 +71,35 @@ function Segmented({
   );
 }
 
+const SELECT =
+  'h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
 /** ≤3 options → segmented control, otherwise a native select (+ "All"). */
 function SelectControl({
   def,
   current,
   onApply,
   options,
-}: ControlProps & { options: DashboardFilterOption[] }) {
-  const { t } = useTranslation('dash');
+  none,
+}: ControlProps & { options: DashboardFilterOption[]; none: string }) {
   if (options.length <= 3) {
     return (
       <Segmented
         def={def}
         current={current}
         onApply={onApply}
-        options={[{ value: '', label: t('filterbar.all') }, ...options]}
+        options={[{ value: '', label: none }, ...options]}
       />
     );
   }
   return (
     <select
       aria-label={def.label}
-      className="h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={SELECT}
       value={current}
       onChange={(e) => onApply(e.target.value)}
     >
-      <option value="">{t('filterbar.all')}</option>
+      <option value="">{none}</option>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
@@ -101,25 +109,17 @@ function SelectControl({
   );
 }
 
-/** Select whose options come from a dataset field (distinct values). */
-function SourcedSelectControl({ def, current, onApply }: ControlProps) {
-  const source = def.optionsSource;
-  const query = useDatasetFieldValues(
-    source?.dataset ?? null,
-    source?.field ?? null,
-    source?.limit,
-  );
-  const options: DashboardFilterOption[] = (query.data?.values ?? [])
-    .filter((v): v is string | number | boolean => v !== null)
-    .map((v) => ({ value: String(v), label: String(v) }));
-  return <SelectControl def={def} current={current} onApply={onApply} options={options} />;
-}
-
-export function FilterBar({ defs }: Props) {
-  const { t } = useTranslation('dash');
+export function FilterBar({ dashUlid, defs, manual = false }: Props) {
+  const { t, i18n } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
-  const setFilter = useEditorStore((s) => s.setFilter);
+  const setFilters = useEditorStore((s) => s.setFilters);
   const clearFilters = useEditorStore((s) => s.clearFilters);
+
+  const ask = useCallback<AskChoices>(
+    (key, asked) => dashboardsApi.choices(dashUlid, key, asked),
+    [dashUlid],
+  );
+  const form = useFilterForm({ defs, values: filterValues, manual, ask, onApply: setFilters });
 
   // Local draft for typed inputs — only applied on Enter/button.
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -127,8 +127,8 @@ export function FilterBar({ defs }: Props) {
 
   if (defs.length === 0) return null;
 
-  const valueOf = (def: DashboardFilterDef) => filterValues[def.key] ?? defaultValueOf(def);
-  const dirty = Object.keys(filterValues).length > 0;
+  const valueOf = (def: DashboardFilterDef) => valueIn(form.values, def);
+  const dirty = Object.keys(form.values).length > 0;
 
   const apply = (key: string, value: string) => {
     setDraft((d) => {
@@ -137,22 +137,33 @@ export function FilterBar({ defs }: Props) {
       delete rest[key];
       return rest;
     });
-    setFilter(key, value);
+    form.change(key, value);
   };
 
   const renderDef = (def: DashboardFilterDef) => {
     switch (def.type) {
-      case 'select': {
+      case 'select':
+      case 'period': {
         const onApply = (value: string) => apply(def.key, value);
-        if ((def.options?.length ?? 0) === 0 && def.optionsSource) {
-          return <SourcedSelectControl def={def} current={valueOf(def)} onApply={onApply} />;
+        if (isSourced(def)) {
+          return (
+            <ChoiceSelect
+              def={def}
+              values={form.values}
+              ask={ask}
+              onChange={onApply}
+              selectClass={SELECT}
+              inputClass={cn(SELECT, 'w-40')}
+            />
+          );
         }
         return (
           <SelectControl
             def={def}
             current={valueOf(def)}
             onApply={onApply}
-            options={def.options ?? []}
+            options={namedOptions(def, i18n)}
+            none={t(def.type === 'period' ? 'filters:asSaved' : 'filterbar.all')}
           />
         );
       }
@@ -215,10 +226,23 @@ export function FilterBar({ defs }: Props) {
 
   const clearAll = () => {
     setDraft({});
+    form.undo();
     clearFilters();
   };
 
   const activeCount = defs.filter((def) => (filterValues[def.key] ?? '') !== '').length;
+
+  const applyAll = (
+    <ApplyFilters
+      waiting={form.waiting}
+      checking={form.checking}
+      onApply={() => {
+        form.apply();
+        setSheetOpen(false);
+      }}
+      onUndo={form.undo}
+    />
+  );
 
   return (
     <>
@@ -262,6 +286,7 @@ export function FilterBar({ defs }: Props) {
                 </div>
               ))}
             </div>
+            {manual && applyAll}
             <div className="flex gap-2 pt-1">
               {dirty && (
                 <Button variant="outline" className="min-h-11 flex-1" onClick={clearAll}>
@@ -289,6 +314,7 @@ export function FilterBar({ defs }: Props) {
           </Fragment>
         ))}
         <span className="flex-1" />
+        {manual && applyAll}
         {dirty && (
           <button
             type="button"

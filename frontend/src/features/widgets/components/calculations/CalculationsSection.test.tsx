@@ -48,7 +48,7 @@ describe('calculations of a question', () => {
   });
 
   it('compares with last year, and names it in the language of the person', async () => {
-    store().addDimension('order_date', 'month');
+    store().addDimension('order_date', { bucket: 'month' });
     store().addModelMetric('revenue');
     const user = open();
     await user.click(screen.getByRole('button', { name: 'Adicionar cálculo' }));
@@ -81,7 +81,7 @@ describe('calculations of a question', () => {
   });
 
   it('tells which one the question no longer fits, and goes away with its metric', async () => {
-    store().addDimension('order_date', 'month');
+    store().addDimension('order_date', { bucket: 'month' });
     store().addModelMetric('revenue');
     store().setModelCalculations([
       { name: 'so_far', label: 'Acumulado', metric: 'revenue', kind: 'running_total' },

@@ -439,6 +439,33 @@ clickhouse: (`o`.`sold_at` < toDateTime64(?, 0, 'UTC')) <- ["9999-12-31 03:00:00
 bigquery: (`o`.`sold_at` < ?) <- ["9999-12-31 03:00:00"]
 snowflake: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
 
+bucket hour sold_at America/Sao_Paulo
+mysql: cast(date_format(coalesce(convert_tz(`o`.`sold_at`, 'UTC', 'America/Sao_Paulo'), convert_tz(`o`.`sold_at`, '+00:00', '-03:00')), '%Y-%m-%d %H:00:00') as datetime)
+pgsql: cast(date_trunc('hour', (to_timestamp(extract(epoch from "o"."sold_at")) at time zone 'America/Sao_Paulo')) as timestamp)
+sqlite: strftime('%Y-%m-%d %H:00:00', "o"."sold_at")
+sqlsrv: dateadd(hour, datepart(hour, (cast([o].[sold_at] as datetime2) at time zone 'UTC' at time zone 'E. South America Standard Time')), cast(cast((cast([o].[sold_at] as datetime2) at time zone 'UTC' at time zone 'E. South America Standard Time') as date) as datetime2(0)))
+clickhouse: toStartOfHour(toTimeZone(toDateTime(`o`.`sold_at`, 'UTC'), 'America/Sao_Paulo'))
+bigquery: datetime_trunc(datetime(datetime(timestamp(`o`.`sold_at`), 'America/Sao_Paulo')), hour)
+snowflake: date_trunc('hour', convert_timezone('UTC', 'America/Sao_Paulo', to_timestamp_ntz("o"."sold_at")))
+
+bucket day-of-week sold_at
+mysql: (weekday(`o`.`sold_at`) + 1)
+pgsql: cast(extract(isodow from "o"."sold_at") as integer)
+sqlite: ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7 + 1)
+sqlsrv: ((datediff(day, '19000101', [o].[sold_at]) % 7 + 7) % 7 + 1)
+clickhouse: toDayOfWeek(`o`.`sold_at`)
+bigquery: (mod(extract(dayofweek from `o`.`sold_at`) + 5, 7) + 1)
+snowflake: dayofweekiso("o"."sold_at")
+
+bucket month-of-year day
+mysql: extract(month from `o`.`day`)
+pgsql: cast(extract(month from "o"."day") as integer)
+sqlite: cast(strftime('%m', "o"."day") as integer)
+sqlsrv: datepart(month, [o].[day])
+clickhouse: toMonth(`o`.`day`)
+bigquery: extract(month from `o`.`day`)
+snowflake: extract(month from "o"."day")
+
 date_trunc(week, day)
 mysql: date_sub(date(cast(`o`.`day` as date)), interval weekday(cast(`o`.`day` as date)) day)
 pgsql: cast(date_trunc('week', cast("o"."day" as date)) as date)

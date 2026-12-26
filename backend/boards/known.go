@@ -6,8 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	"go.laravel.com/db"
-
+	"app/engine/dashboard"
 	enginemodel "app/engine/model"
 	"app/engine/sqlgen"
 	"app/engine/widget"
@@ -147,32 +146,53 @@ func (d *Document) Veil(ctx context.Context) (bool, error) {
 
 	d.Filters = slices.Clone(d.Filters)
 	for i := range d.Filters {
-		from := d.Filters[i].Source
-		if from == nil {
-			continue
-		}
-		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("ulid", from.Dataset).First(ctx)
-		if err != nil && !db.IsNotFound(err) {
+		source, whole, err := d.visible(ctx, d.Filters[i].Source)
+		if err != nil {
 			return false, err
 		}
-		if err == nil {
-			scopes, err := semantic.Scopes(ctx, dataset)
-			if err != nil {
-				return false, err
-			}
-			m, err := semantic.Open(&dataset)
-			if err != nil {
-				continue // it gives no options either
-			}
-			known, _ := semantic.Known(m, scopes[dataset.DataSourceID])
-			if slices.ContainsFunc(known.Fields, func(f enginemodel.Field) bool { return f.Name == from.Field }) || m.Field(from.Field) == nil {
-				continue
-			}
-		}
-		d.Filters[i].Source, veiled = nil, true
+		d.Filters[i].Source, veiled = source, veiled || !whole
 	}
 
 	return veiled, nil
+}
+
+// visible is where a filter reads its options from, without the fields that the member may not
+// know of. Nothing is left when it is one of them that it reads.
+func (d *Document) visible(ctx context.Context, from *dashboard.OptionsSource) (source *dashboard.OptionsSource, whole bool, err error) {
+	if from == nil || tenant.Role(ctx).Includes(models.Admin) {
+		return from, true, nil
+	}
+	dataset, err := d.Dataset(ctx, from.Dataset)
+	if err != nil {
+		return from, true, nil // it gives no options either
+	}
+	read, err := d.sourceOf(ctx, dataset)
+	if err != nil {
+		return from, true, nil
+	}
+	rows, err := rowaccess.Known(ctx, *read)
+	if err != nil {
+		return nil, false, err
+	}
+	m, err := semantic.Open(dataset)
+	if err != nil {
+		return from, true, nil
+	}
+	known, whole := semantic.Known(m, rows[read.ID])
+	if whole {
+		return from, true, nil
+	}
+	hidden := func(name string) bool {
+		return m.Field(name) != nil && !slices.ContainsFunc(known.Fields, func(f enginemodel.Field) bool { return f.Name == name })
+	}
+	if hidden(from.Field) {
+		return nil, false, nil
+	}
+	same := *from
+	same.By = maps.Clone(from.By)
+	maps.DeleteFunc(same.By, func(_, field string) bool { return hidden(field) })
+
+	return &same, len(same.By) == len(from.By), nil
 }
 
 // blank takes out of the snapshot of a version everything that names a field, for who has

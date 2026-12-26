@@ -270,6 +270,10 @@ func (r references) layout(written jsontext.Value) (any, error) {
 	}
 	for _, item := range items {
 		if inside(item, "kind") == "text" {
+			if err := change(item, "dashboard", r.boards, "layout"); err != nil {
+				return nil, err
+			}
+
 			continue
 		}
 		if inside(item, "widget") == nil {

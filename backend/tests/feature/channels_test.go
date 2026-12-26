@@ -153,7 +153,7 @@ func openMarket(t *testing.T) *market {
 		"paper": map[string]string{"target": "field", "field": "qxdoc", "op": "="},
 	}
 	owner.PatchJSON(m.board, map[string]any{"layout": layout, "filters": []any{
-		map[string]any{"key": "where", "label": "Where", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "place"}},
+		map[string]any{"key": "where", "label": "Where", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "place", "by": map[string]string{"paper": "qxdoc"}}},
 		map[string]any{"key": "paper", "label": "Paper", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "qxdoc"}},
 	}}).AssertOK()
 	owner.PostJSON(m.board+"/publish", nil).AssertOK()
@@ -300,7 +300,12 @@ func (m *market) fill(uri string) []string {
 		var filled []string
 		for _, value := range values {
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
-			filled = append(filled, strings.ReplaceAll(address, "{version}", "1"))
+			address = strings.ReplaceAll(address, "{version}", "1")
+			for _, filter := range []string{"where", "paper"} {
+				if one := strings.ReplaceAll(address, "{key}", filter); !slices.Contains(filled, one) {
+					filled = append(filled, one)
+				}
+			}
 		}
 
 		return filled
@@ -436,7 +441,7 @@ var writes = strings.Fields(`
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports
-	POST /api/v1/ai/chat`)
+	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
 	route, address string

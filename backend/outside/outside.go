@@ -205,6 +205,17 @@ func MayOffer(ctx context.Context, may *permissions.Permissions, document *board
 			return err
 		}
 	}
+	for i := range document.Filters {
+		from := document.Filters[i].Source
+		if from == nil {
+			continue
+		}
+		if dataset, err := document.Dataset(ctx, from.Dataset); err != nil {
+			return err
+		} else if dataset.ID != 0 && !may.SeeContent(boards.PlaceOf(dataset)) {
+			return api.NotFound()
+		}
+	}
 
 	return nil
 }

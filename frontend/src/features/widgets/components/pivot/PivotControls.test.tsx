@@ -50,7 +50,7 @@ const actions = (label: string) =>
 
 it('moves an axis by keyboard, retains its date bucket and restores focus in the destination', async () => {
   const user = userEvent.setup();
-  useBuilderStore.getState().addPivotAxisField('rows', 'order_date', 'month');
+  useBuilderStore.getState().addPivotAxisField('rows', 'order_date', { bucket: 'month' });
   mount();
   actions('Order date').focus();
   await user.keyboard('{Enter}');
@@ -147,7 +147,7 @@ it('uses keyboard-selectable date grouping and an explicit original-date option'
   await user.keyboard('{Enter}');
   expect(useBuilderStore.getState().draft.pivot.rows[0].bucket).toBe('month');
   await user.click(screen.getByRole('combobox'));
-  await user.click(screen.getByRole('option', { name: 'Datas originais (sem agrupar)' }));
+  await user.click(screen.getByRole('option', { name: 'Sem agrupar' }));
   expect(useBuilderStore.getState().draft.pivot.rows[0].bucket).toBeUndefined();
 });
 

@@ -259,7 +259,7 @@ func TestTheSheetsOfAWorkbook(t *testing.T) {
 }
 
 func TestWhatThisProductWritesCanBeReadBack(t *testing.T) {
-	table, _ := sheet.Tabulate(&block.Table{})
+	table, _ := sheet.Tabulate(&block.Table{}, nil)
 	table.Name, table.Headers = "Sales", []string{"name", "total"}
 	table.Rows = [][]sheet.Cell{{{Value: "=1+1"}, {Value: 10.5}}, {{Value: "a_x000A_b"}, {Value: int64(3)}}}
 	r, err := review(sheet.Workbook([]sheet.Table{table}), intake.XLSX, "Sales")

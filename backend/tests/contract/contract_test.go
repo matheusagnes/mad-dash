@@ -105,6 +105,7 @@ var better = map[string]string{
 	"Feature/StudioRowAccessTest/test-warm-schema-profiles-and-browse-estimates-do-not-leak-global-counts-68d071-04":                        "the member learns nothing of the tables that no rule opens to them",
 	"Feature/StudioRowAccessTest/test-warm-schema-profiles-and-browse-estimates-do-not-leak-global-counts-68d071-05":                        "the member learns nothing of the tables that no rule opens to them",
 
+	"Feature/WidgetTest/test-unknown-display-type-is-rejected-d2bc39-01":                                                                 "there is a type more, the histogram",
 	"Feature/TimelineTest/test-creating-an-all-day-event-anchors-it-in-the-organization-timezone-b7547d-01":                              "a whole day is a date, and PHP moved it to another one when the time zone changed",
 	"Feature/TimelineTest/test-an-event-can-be-moved-with-a-full-iso-instant-3d5ea5-01":                                                  "a whole day is a date, and PHP moved it to another one when the time zone changed",
 	"Feature/AccessGroupTest/test-group-access-flows-downstream-and-both-restrictions-must-be-satisfied-a051cf-09":                       "the widget has a kind of chart that does not exist, and cannot be stored now",
@@ -319,6 +320,11 @@ var unrecorded = map[string]string{
 	"DELETE /api/v1/organizations/members/{}/sessions":      since,
 	"DELETE /api/v1/organizations/members/{}/sessions/{}":   since,
 
+	"GET /api/v1/dashboards/{}/filters/{}/options":        since,
+	"GET /api/embed/v1/dashboards/{}/filters/{}/options":  since,
+	"GET /api/public/v1/dashboards/{}/filters/{}/options": since,
+	"PUT /api/v1/dashboards/{}/chosen-filters":            since,
+	"DELETE /api/v1/dashboards/{}/chosen-filters":         since,
 	"GET /api/v1/widgets/{}/summary":                      since,
 	"GET /api/embed/v1/widgets/{}/summary":                since,
 	"GET /api/public/v1/dashboards/{}/widgets/{}/summary": since,

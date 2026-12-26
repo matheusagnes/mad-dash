@@ -6,6 +6,7 @@
  * kind=sql widget has no semantic refs to chain steps over, so it returns
  * null and the caller says so instead of opening something half-broken.
  */
+import { groupingOf } from '@/features/widgets/lib/grouping';
 import {
   isModelSpec,
   isPivotSpec,
@@ -58,7 +59,7 @@ function fromModel(spec: ModelWidgetSpec, datasetUlid: string, id: () => string)
       id: id(),
       kind: 'group',
       field: dimension.field,
-      ...(dimension.bucket !== undefined ? { bucket: dimension.bucket } : {}),
+      ...groupingOf(dimension),
     })),
     ...(query.metrics ?? []).map((metric): ExploreStep => ({
       id: id(),
@@ -94,7 +95,7 @@ function fromPivot(spec: PivotWidgetSpec, datasetUlid: string, id: () => string)
       id: id(),
       kind: 'group',
       field: entry.field,
-      ...(entry.bucket !== undefined ? { bucket: entry.bucket } : {}),
+      ...groupingOf(entry),
     })),
     ...(pivot.values ?? []).map((value): ExploreStep => ({
       id: id(),

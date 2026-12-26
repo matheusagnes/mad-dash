@@ -544,6 +544,32 @@ export function resolvedTabItems<I extends LayoutGeometry, T extends LayoutTabLi
   return (match ?? resolved.tabs[0])?.items ?? [];
 }
 
+/**
+ * The document without some of its cards, by the key of each. The rows that only they had
+ * close, and the other empty rows, which the author left, stay.
+ */
+export function withoutCards<I extends LayoutGeometry, T extends LayoutTabLike>(
+  doc: { tabs: T[]; items: I[] },
+  keyOf: (item: I) => string,
+  gone: ReadonlySet<string>,
+): { tabs: T[]; items: I[] } {
+  if (gone.size === 0) return doc;
+  const ids = doc.tabs.length === 0 ? [null] : doc.tabs.map((tab) => tab.id);
+  const items = ids.flatMap((id) => {
+    const onTab = selectTabItems(doc.tabs, doc.items, id);
+    const left = onTab.filter((item) => !gone.has(keyOf(item)));
+    const rowsOf = (cards: I[]) =>
+      new Set(cards.flatMap((card) => Array.from({ length: card.h }, (_, i) => card.y + i)));
+    const kept = rowsOf(left);
+    const closed = [...rowsOf(onTab)].filter((row) => !kept.has(row));
+    return left.map((item) => ({
+      ...item,
+      y: item.y - closed.filter((row) => row < item.y).length,
+    }));
+  });
+  return { tabs: doc.tabs, items };
+}
+
 /** Pixel height of a cell spanning `rows` grid rows (RGL's own arithmetic). */
 export function rowsToPx(rows: number): number {
   return rows * GRID_ROW_HEIGHT + (rows - 1) * GRID_GAP;

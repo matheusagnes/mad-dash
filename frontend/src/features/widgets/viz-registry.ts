@@ -12,6 +12,7 @@ import {
   ChartArea,
   ChartBar,
   ChartColumn,
+  ChartColumnBig,
   ChartColumnStacked,
   ChartLine,
   ChartNoAxesCombined,
@@ -49,8 +50,8 @@ export interface VizMeta {
   dims: { min: number; max: number };
   /** Metric well arity; max null = unbounded. */
   metrics: { min: number; max: number | null };
-  /** The dimension must be date/datetime (trend compares periods). */
-  temporalDim?: boolean;
+  /** What the dimension must be: a date for a trend, a number for a histogram. */
+  dimension?: 'temporal' | 'number';
   /** Its calculations go under the number, and take no place among the metrics. */
   comparisons?: boolean;
   /** Style defaults applied when this type is picked. */
@@ -58,7 +59,7 @@ export interface VizMeta {
   accepts: (mapping: WellMapping, columns?: ResultColumn[]) => VizAccept;
 }
 
-function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'temporalDim' | 'comparisons'>) {
+function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'dimension' | 'comparisons'>) {
   return (mapping: WellMapping, columns: ResultColumn[] = []): VizAccept => {
     const dimCount = (mapping.labelCol ? 1 : 0) + (mapping.groupCols?.length ?? 0);
     const metricCount =
@@ -81,13 +82,17 @@ function arityAccepts(meta: Pick<VizMeta, 'dims' | 'metrics' | 'temporalDim' | '
     if (meta.metrics.max !== null && metricCount > meta.metrics.max) {
       return { ok: false, reasonKey: 'builder:viz.reasons.singleMetric' };
     }
-    if (meta.temporalDim === true) {
+    if (meta.dimension !== undefined) {
       // Mirror of engine/widget — the picker must
       // not offer a type the server would reject at save time. Columns are
       // unknown for a not-yet-run SQL query: stay permissive there.
       const dim = columns.find((c) => c.name === mapping.labelCol);
-      if (dim && dim.type !== 'date' && dim.type !== 'datetime') {
+      const temporal = dim?.type === 'date' || dim?.type === 'datetime';
+      if (dim && meta.dimension === 'temporal' && !temporal) {
         return { ok: false, reasonKey: 'builder:viz.reasons.needTemporal' };
+      }
+      if (dim && meta.dimension === 'number' && dim.type !== 'number') {
+        return { ok: false, reasonKey: 'builder:viz.reasons.needNumber' };
       }
     }
     return { ok: true };
@@ -100,10 +105,10 @@ function meta(
   dims: VizMeta['dims'],
   metrics: VizMeta['metrics'],
   defaults?: Partial<DisplayStyle>,
-  temporalDim?: boolean,
+  dimension?: VizMeta['dimension'],
 ): VizMeta {
   const comparisons = id === 'kpis' || id === 'trend';
-  const base = { dims, metrics, temporalDim, comparisons };
+  const base = { dims, metrics, dimension, comparisons };
   return {
     id,
     icon,
@@ -111,7 +116,7 @@ function meta(
     family: blockShape(id),
     dims,
     metrics,
-    temporalDim,
+    dimension,
     comparisons,
     defaults,
     accepts: arityAccepts(base),
@@ -150,11 +155,13 @@ export const VIZ_REGISTRY: readonly VizMeta[] = [
   // One metric becomes the bars, the rest overlay as lines.
   meta('combo', ChartNoAxesCombined, { min: 1, max: 1 }, { min: 2, max: null }),
   // A period-over-period delta only means something over a temporal axis.
-  meta('trend', TrendingUp, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, true),
+  meta('trend', TrendingUp, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, 'temporal'),
+  // Counts how many there are in each range of a number, also in the empty ones.
+  meta('histogram', ChartColumnBig, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, 'number'),
   meta('pie', ChartPie, { min: 1, max: 1 }, { min: 1, max: 1 }),
   meta('waterfall', SquareSplitVertical, { min: 1, max: 1 }, { min: 1, max: 1 }),
   meta('heatmap', Grid3x3, { min: 2, max: 2 }, { min: 1, max: 1 }),
-  meta('calendar', Calendar, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, true),
+  meta('calendar', Calendar, { min: 1, max: 1 }, { min: 1, max: 1 }, undefined, 'temporal'),
   meta('map_br', MapPinned, { min: 1, max: 1 }, { min: 1, max: 1 }),
   meta('radar', Radar, { min: 1, max: 1 }, { min: 1, max: null }),
   meta('treemap', LayoutDashboard, { min: 1, max: 4 }, { min: 1, max: 1 }),

@@ -13,6 +13,8 @@ class ResizeObserverStub {
   unobserve() {}
   disconnect() {}
 }
+Element.prototype.scrollIntoView ??= () => {};
+Element.prototype.hasPointerCapture ??= () => false;
 globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
 
 const dataset = makeModelDataset();
@@ -33,51 +35,62 @@ function addDimension(field: string): string {
 }
 
 describe('DimensionPopover', () => {
-  it('shows the bucket segmented control ONLY for date fields', () => {
+  it('offers the periods of a date, and what comes around', async () => {
+    const user = userEvent.setup();
     const id = addDimension('order_date');
     render(<DimensionPopover dimensionId={id} dataset={dataset} defaultOpen />);
 
-    const group = screen.getByRole('radiogroup', {
-      name: ptBR.builder.dimension.bucket,
-    });
-    for (const bucket of ['day', 'week', 'month', 'quarter', 'year']) {
-      expect(group.querySelector(`[data-bucket="${bucket}"]`)).toBeInTheDocument();
-    }
+    await user.click(screen.getByRole('combobox', { name: ptBR.builder.dimension.bucket }));
+    const offered = screen.getAllByRole('option').map((option) => option.textContent);
+    expect(offered).toEqual([
+      'Sem agrupar',
+      'Dia',
+      'Semana',
+      'Mês',
+      'Trimestre',
+      'Ano',
+      'Dia da semana',
+      'Mês do ano',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'Dia da semana' }));
+    expect(useBuilderStore.getState().draft.model.dimensions[0].bucket).toBe('day-of-week');
+    expect(document.querySelector('[data-bucket-sample]')).toHaveTextContent('quinta-feira');
   });
 
-  it('has no bucket control for a string field', () => {
+  it('has nothing to group in a text', () => {
     const id = addDimension('country');
     render(<DimensionPopover dimensionId={id} dataset={dataset} defaultOpen />);
 
     expect(
-      screen.queryByRole('radiogroup', { name: ptBR.builder.dimension.bucket }),
+      screen.queryByRole('combobox', { name: ptBR.builder.dimension.bucket }),
     ).not.toBeInTheDocument();
     // The rest of the popover still renders (label + sort + top-N).
     expect(screen.getByLabelText(ptBR.builder.dimension.label)).toBeInTheDocument();
   });
 
-  it('picking a bucket writes the draft and renders the live sample label', async () => {
+  it('groups a number by ranges, of a width or automatic', async () => {
     const user = userEvent.setup();
-    const id = addDimension('order_date');
+    const id = addDimension('total');
     render(<DimensionPopover dimensionId={id} dataset={dataset} defaultOpen />);
 
-    await user.click(screen.getByRole('radio', { name: ptBR.builder.dimension.buckets.month }));
-    expect(useBuilderStore.getState().draft.model.dimensions[0].bucket).toBe('month');
-
-    const sample = document.querySelector('[data-bucket-sample]');
-    expect(sample).toBeInTheDocument();
-    expect(sample?.textContent).toContain('2026'); // "ex.: mar/2026"
+    await user.click(screen.getByRole('combobox', { name: ptBR.builder.dimension.bucketNumbers }));
+    await user.click(screen.getByRole('option', { name: ptBR.builder.dimension.buckets.range }));
+    const dimension = () => useBuilderStore.getState().draft.model.dimensions[0];
+    expect(dimension()).toMatchObject({ bucket: 'range', step: undefined });
+    await user.type(screen.getByLabelText(ptBR.builder.dimension.step), '25');
+    expect(dimension().step).toBe(25);
+    await user.clear(screen.getByLabelText(ptBR.builder.dimension.step));
+    expect(dimension().step).toBeUndefined();
   });
 
-  it('clicking the active bucket clears it (back to raw dates)', async () => {
+  it('goes back to the dates as they are', async () => {
     const user = userEvent.setup();
     const id = addDimension('order_date');
     useBuilderStore.getState().updateDimension(id, { bucket: 'month' });
     render(<DimensionPopover dimensionId={id} dataset={dataset} defaultOpen />);
 
-    const month = screen.getByRole('radio', { name: ptBR.builder.dimension.buckets.month });
-    expect(month).toHaveAttribute('aria-checked', 'true');
-    await user.click(month);
+    await user.click(screen.getByRole('combobox', { name: ptBR.builder.dimension.bucket }));
+    await user.click(screen.getByRole('option', { name: ptBR.builder.dimension.none }));
     expect(useBuilderStore.getState().draft.model.dimensions[0].bucket).toBeUndefined();
     expect(document.querySelector('[data-bucket-sample]')).not.toBeInTheDocument();
   });
