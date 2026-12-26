@@ -263,10 +263,12 @@ func TestACardIsOfEverybodyWhoseThingsItReads(t *testing.T) {
 		contains(t, pia.Get(rendered(one.card, board)).AssertOK().Body, `"rows"`)
 
 		a.owner.PostJSON(board+"/subscriptions", map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"board@example.com"}}).AssertStatus(http.StatusCreated)
+		alert := ""
 		if one.filter == "" {
-			a.owner.PostJSON(widgets+"/"+one.card+"/alerts", map[string]any{
+			alert = widgets + "/" + one.card + "/alerts"
+			alert += "/" + ulidOf(t, a.owner.PostJSON(alert, map[string]any{
 				"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum", "recipients": []string{"board@example.com"},
-			}).AssertStatus(http.StatusCreated)
+			}).AssertStatus(http.StatusCreated).Body)
 		}
 		place(one.kind, one.of, a.zulu.collection)
 		a.client.Travel(61 * time.Second)
@@ -300,6 +302,9 @@ func TestACardIsOfEverybodyWhoseThingsItReads(t *testing.T) {
 
 		place(one.kind, one.of, nil)
 		a.owner.Delete(board).AssertNoContent()
+		if alert != "" { // the card is in more than one of them
+			a.owner.Delete(alert).AssertNoContent()
+		}
 	}
 }
 
@@ -616,4 +621,55 @@ func TestWhatWasPublishedIsOfWhomItReads(t *testing.T) {
 	a.silentAbout("Pia", a.as(a.pia).Get(rendered(card, board)).Body, "zulusouth")
 	a.owner.PostJSON(board+"/publish", nil).AssertOK()
 	a.owner.PostJSON(board+"/public-link", nil).AssertStatus(http.StatusCreated)
+}
+
+// TestADeliveryStopsWhenItHasSomethingOfAnotherCustomer, although it is of the house and may have it:
+// whoever chose the recipients did not know.
+func TestADeliveryStopsWhenItHasSomethingOfAnotherCustomer(t *testing.T) {
+	a := openClientele(t, nil)
+	common := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Everybody" })
+	_, sold := modeled(t, a.client, a.ana, common, sales())
+	question := a.made(widgets, map[string]any{"name": "Quiet question", "kind": "model", "datasetUlid": sold.ULID, "spec": tableOf("region", "revenue")})
+	card := a.made(widgets, map[string]any{"name": "Of the house", "kind": "model", "dataSourceUlid": common.ULID, "spec": about(question)})
+	board := arranged(t, a.client, a.ana, "House board", card)
+	a.owner.PostJSON(board+"/publish", nil).AssertOK()
+	outside := []string{"outside@example.com"}
+	subscription := map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": outside}
+	alert := map[string]any{"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum", "cooldownMinutes": 0, "recipients": outside}
+	subscriptions, alerts := board+"/subscriptions", widgets+"/"+card+"/alerts"
+	subscriptions += "/" + ulidOf(t, a.owner.PostJSON(subscriptions, subscription).AssertStatus(http.StatusCreated).Body)
+	alerts += "/" + ulidOf(t, a.owner.PostJSON(alerts, alert).AssertStatus(http.StatusCreated).Body)
+
+	sent := func() (outside, warned int) {
+		t.Helper()
+		before := len(a.mails.Emails())
+		a.client.Travel(25 * time.Hour)
+		a.owner = sessionBy(t, a.client, &a.ana.User, models.ByPassword)
+		a.client.Command("mad-dash:send-subscriptions").AssertSuccessful()
+		a.client.Command("mad-dash:check-alerts").AssertSuccessful()
+		for _, email := range a.mails.Emails()[before:] {
+			if email.HasTo("outside@example.com") {
+				outside++
+			} else if email.HasTo(a.ana.User.Email) {
+				warned++
+			}
+		}
+
+		return outside, warned
+	}
+	expect := func(when string, wantsOutside, wantsWarned int) {
+		t.Helper()
+		if outside, warned := sent(); outside != wantsOutside || warned != wantsWarned {
+			t.Errorf("%s: %d went out and %d warnings", when, outside, warned)
+		}
+	}
+	expect("all of the house", 2, 0)
+	a.owner.PatchJSON(widgets+"/"+question, map[string]any{"collectionUlid": a.zulu.collection}).AssertOK()
+	expect("a part is of Zulu", 0, 2)
+	expect("the next day", 0, 0)
+	a.owner.PatchJSON(subscriptions, map[string]any{}).AssertOK()
+	a.owner.PatchJSON(alerts, map[string]any{}).AssertOK()
+	expect("somebody saved them again", 2, 0)
+	a.owner.PatchJSON(widgets+"/"+question, map[string]any{"collectionUlid": nil}).AssertOK()
+	expect("nothing is of a customer any more", 2, 0)
 }
