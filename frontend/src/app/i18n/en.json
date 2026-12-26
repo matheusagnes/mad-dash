@@ -5727,6 +5727,10 @@
           "running": "Comparing customers…",
           "done": "Customers compared"
         },
+        "check_ad_account": {
+          "running": "Checking the ad account…",
+          "done": "Ad account checked"
+        },
         "list_post_profiles": {
           "running": "Looking at where to publish…",
           "done": "Pages read"

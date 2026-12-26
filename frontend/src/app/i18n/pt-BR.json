@@ -5727,6 +5727,10 @@
           "running": "Comparando clientes…",
           "done": "Clientes comparados"
         },
+        "check_ad_account": {
+          "running": "Conferindo a saúde da conta de anúncio…",
+          "done": "Conta de anúncio conferida"
+        },
         "list_post_profiles": {
           "running": "Vendo onde publicar…",
           "done": "Páginas lidas"

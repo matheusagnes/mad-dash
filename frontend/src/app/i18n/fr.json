@@ -5727,6 +5727,10 @@
           "running": "Comparaison des clients…",
           "done": "Clients comparés"
         },
+        "check_ad_account": {
+          "running": "Vérification du compte publicitaire…",
+          "done": "Compte publicitaire vérifié"
+        },
         "list_post_profiles": {
           "running": "Recherche des pages où publier…",
           "done": "Pages lues"
