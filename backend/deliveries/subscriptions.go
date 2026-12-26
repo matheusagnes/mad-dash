@@ -418,6 +418,10 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 		return nil, err
 	}
 	a.channels = channels
+	// Nobody reads here what the owner may not.
+	if err := boards.CloseLinks(owner.as(ctx), owner.may, &a.board.Layout); err != nil {
+		return nil, err
+	}
 
 	return a, owner.seal("subscription", s.ULID, version.ID, seen, to)
 }

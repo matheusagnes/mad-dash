@@ -5455,6 +5455,10 @@
           "running": "Leyendo datos del análisis…",
           "done": "Datos del análisis leídos"
         },
+        "list_figures": {
+          "running": "Leyendo los números del análisis…",
+          "done": "Números del análisis leídos"
+        },
         "update_dashboard": {
           "running": "Actualizando dashboard…",
           "done": "Dashboard actualizado"

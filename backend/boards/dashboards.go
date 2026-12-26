@@ -19,8 +19,8 @@ import (
 	"app/webhooks"
 )
 
-// Create stores a dashboard, with nothing on it when it has no layout. Its address comes from the name, when it has
-// none, and stays when the name changes.
+// Create stores a dashboard, with nothing on it when it has no layout. Its address comes from the
+// name, when it has none, and stays when the name changes.
 func Create(ctx context.Context, board *models.Dashboard) error {
 	board.CreatedBy, board.DraftUpdatedAt = tenant.Author(ctx), new(date.Now(ctx))
 	if board.Layout == "" {

@@ -4,6 +4,7 @@ package dashboard
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"net/url"
 	"regexp"
@@ -212,7 +213,7 @@ func (l *Layout) Append(ulid string) bool {
 	card := Item{Card: &Card{Widget: ulid}, W: halfWidth, H: halfHeight}
 	if l.Form == DocumentForm {
 		l.Items = append(l.Items, card)
-		l.flow()
+		l.settle()
 
 		return true
 	}
@@ -245,8 +246,11 @@ func (l *Layout) Remove(ulid string) bool {
 	return len(l.Items)+len(l.Figures) < before
 }
 
-// flow puts the items of a document one under the other, in the order that they have.
-func (l *Layout) flow() {
+// settle puts the items of a document one under the other, in the order that they have.
+func (l *Layout) settle() {
+	if l.Form != DocumentForm {
+		return
+	}
 	top := 0
 	for i := range l.Items {
 		item := &l.Items[i]
@@ -273,6 +277,13 @@ func (l *Layout) Cited() map[string][]string {
 	}
 
 	return names
+}
+
+// Unnamed are the keys that the texts take numbers from and that no figure has.
+func (l *Layout) Unnamed() []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(l.Cited())), func(key string) bool {
+		return slices.ContainsFunc(l.Figures, func(figure Figure) bool { return figure.Key == key })
+	})
 }
 
 // Only leaves the card of a widget, in the whole width, and tells whether there is one.
@@ -370,12 +381,10 @@ func ParseLayout(value any) (Layout, error) {
 		}
 		layout.Items = append(layout.Items, item)
 	}
-	if layout.Form == DocumentForm {
-		if len(layout.Cards()) > MaxItems {
-			return layout, tooMany("cards", "layout.items", MaxItems)
-		}
-		layout.flow()
+	if len(layout.Cards()) > MaxItems {
+		return layout, tooMany("cards", "layout.items", MaxItems)
 	}
+	layout.settle()
 
 	return layout, layout.parseFigures(object)
 }
@@ -525,7 +534,39 @@ func (l *Layout) Pictures() []string {
 
 // WithoutPictures is for a place that cannot have them.
 func (l *Layout) WithoutPictures() {
-	l.Items = slices.DeleteFunc(slices.Clone(l.Items), func(item Item) bool { return item.Note != nil && item.Picture != "" })
+	l.Items = slices.DeleteFunc(slices.Clone(l.Items), Item.isPicture)
+	l.settle()
+}
+
+// PicturesOf puts the pictures of another layout after what they were after in it.
+func (l *Layout) PicturesOf(other *Layout) {
+	for i, item := range other.Items {
+		if !item.isPicture() {
+			continue
+		}
+		if !l.hasTab(item.TabID) {
+			item.TabID = ""
+		}
+		at := 0
+		for _, before := range other.Items[:i] {
+			if place := slices.IndexFunc(l.Items, before.isSame); place >= at {
+				at = place + 1
+			}
+		}
+		l.Items = slices.Insert(l.Items, at, item)
+	}
+	l.settle()
+}
+
+func (i Item) isPicture() bool { return i.Note != nil && i.Picture != "" }
+
+// isSame tells whether both are the same card or the same note, wherever they are.
+func (i Item) isSame(other Item) bool {
+	if i.Card != nil && other.Card != nil {
+		return i.Card.Widget == other.Card.Widget
+	}
+
+	return i.Note != nil && other.Note != nil && i.Note.ID == other.Note.ID
 }
 
 // isSecure tells whether an address may be a link. One with a name and a password would send
@@ -564,6 +605,9 @@ func (l *Layout) CloseLinks(open func(ulid string) bool) {
 			}
 		}
 	}
+	// Nor the numbers that were in their names.
+	cited := l.Cited()
+	l.Figures = slices.DeleteFunc(slices.Clone(l.Figures), func(figure Figure) bool { return cited[figure.Key] == nil })
 }
 
 func parseStyle(item *ordered.Map) *CardStyle {

@@ -5455,6 +5455,10 @@
           "running": "Reading analysis data…",
           "done": "Analysis data read"
         },
+        "list_figures": {
+          "running": "Reading the numbers of the analysis…",
+          "done": "Read the numbers of the analysis"
+        },
         "update_dashboard": {
           "running": "Updating dashboard…",
           "done": "Dashboard updated"

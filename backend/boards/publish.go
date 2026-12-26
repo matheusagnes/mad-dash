@@ -253,10 +253,8 @@ func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
 
 // unnamed are the numbers of a text whose question is not in the layout.
 func unnamed(layout *dashboard.Layout) (issues []Issue) {
-	for _, key := range slices.Sorted(maps.Keys(layout.Cited())) {
-		if !slices.ContainsFunc(layout.Figures, func(figure dashboard.Figure) bool { return figure.Key == key }) {
-			issues = append(issues, Issue{Code: "layout.unknown_figure", Param: key, Message: "A text has a number of `" + key + "`, which is no question of the dashboard."})
-		}
+	for _, key := range layout.Unnamed() {
+		issues = append(issues, Issue{Code: "layout.unknown_figure", Param: key, Message: "A text has a number of `" + key + "`, which is no question of the dashboard."})
 	}
 
 	return issues
