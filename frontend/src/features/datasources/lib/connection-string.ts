@@ -3,10 +3,10 @@
  * leaves the browser: what it has of secret goes to the password field, and nowhere else.
  *
  * - URLs: postgres://user:password@host:5432/database?sslmode=require
- * - JDBC: jdbc:sqlserver://host:1433;databaseName=sales;encrypt=true
+ * - JDBC: jdbc:sybase:Tds:host:5000/database, jdbc:sqlserver://host:1433;databaseName=sales;encrypt=true
  * - pairs: Server=host,1433;Database=sales;User Id=reader;Password=… and host=… dbname=…
  */
-import type { ConnectionFormValues } from '../schemas';
+import { DRUID_DATABASE, type ConnectionFormValues } from '../schemas';
 import { SSL_MODES, type Engine, type SslMode } from '../types';
 
 export type ReadConnection = Partial<ConnectionFormValues> & { engine: Engine };
@@ -29,6 +29,7 @@ const SCHEMES: Record<string, Engine> = {
   mongodb: 'mongodb',
   'mongodb+srv': 'mongodb',
   hive2: 'spark',
+  vertica: 'vertica',
   sqlite: 'sqlite',
 };
 
@@ -37,6 +38,10 @@ export function readConnectionString(text: string): ReadConnection | null {
   const plain = whole.replace(/^jdbc:/i, '');
   const oracle = /^oracle:thin:(?:([^/@]*)\/([^@]*))?@(.+)$/i.exec(plain);
   if (oracle) return readOracle(oracle[3] ?? '', oracle[1], oracle[2]);
+  const sybase = /^(?:sybase:Tds|jtds:sybase):(?:\/\/)?(.+)$/i.exec(plain);
+  if (sybase) return readUrl(`sybase://${sybase[1]}`, 'sybase');
+  const druid = /^avatica:remote:(?:.*;)?url=(https?):\/\/([^/;]+)/i.exec(plain);
+  if (druid) return readUrl(`druid://${druid[2]}/${DRUID_DATABASE}?protocol=${druid[1]}`, 'druid');
   const scheme = /^([a-z][a-z0-9+]*):/i.exec(plain)?.[1]?.toLowerCase();
   if (scheme === 'sqlite') {
     const path = decode(plain.slice(7).replace(/^\/\/(?=\/)/, ''));
@@ -85,7 +90,7 @@ function addSettings(read: ReadConnection, settings: Map<string, string>, text: 
   const { engine } = read;
   const on = (...names: string[]) =>
     names.some((name) => /^(true|1)$/i.test(settings.get(name) ?? ''));
-  if (engine === 'pgsql' || engine === 'redshift' || engine === 'mysql') {
+  if (['pgsql', 'redshift', 'vertica', 'mysql'].includes(engine)) {
     const mode = (settings.get('sslmode') ?? settings.get('ssl-mode') ?? '')
       .toLowerCase()
       .replaceAll('_', '-');
@@ -105,7 +110,7 @@ function addSettings(read: ReadConnection, settings: Map<string, string>, text: 
     read.authDatabase = settings.get('authsource') ?? '';
     if (on('tls', 'ssl')) read.sslMode = 'verify-full';
   }
-  if (engine === 'clickhouse' || engine === 'trino' || engine === 'spark') {
+  if (engine === 'clickhouse' || engine === 'trino' || engine === 'spark' || engine === 'druid') {
     read.secure =
       on('ssl', 'secure') || /^clickhouses:/i.test(text) || settings.get('protocol') === 'https';
   }
@@ -114,6 +119,7 @@ function addSettings(read: ReadConnection, settings: Map<string, string>, text: 
     read.database = catalog;
     read.schema = schema;
   }
+  if (engine === 'sybase') read.encrypt = on('enable_ssl', 'ssl');
   if (engine === 'firebird' && settings.get('role')) read.role = settings.get('role');
 }
 

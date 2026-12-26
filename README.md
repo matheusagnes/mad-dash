@@ -35,16 +35,16 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Connect
 
-- **Sixteen engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+- **Nineteen engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
   **BigQuery**, **Snowflake**, **Oracle**, **Firebird**, **Redshift**, **Trino**, **Athena**,
-  **Databricks**, **Spark**, **MongoDB** and **MotherDuck**. All but the clouds and SQLite also
+  **Databricks**, **Spark**, **MongoDB**, **MotherDuck**, **Druid**, **Vertica** and **SAP ASE** (Sybase). All but the clouds and SQLite also
   connect through an **SSH tunnel**; SQLite is a local file, and BigQuery, Snowflake, Athena,
   Databricks and MotherDuck are services that need none.
 - **Read-only by design.** Every session is hardened as far as the engine allows
   (`READ ONLY` transactions on MySQL, PostgreSQL, Redshift, Oracle and Firebird, `readonly=1` plus per-request
   budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
   every statement passes a fail-closed SQL guard, and every execution lands in an audit
-  log. The five clouds, Trino and Spark have no server-side read-only mode, so there the guard runs on
+  log. The five clouds, Trino, Spark and Druid have no server-side read-only mode, so there the guard runs on
   *every* statement — including the ones mad-dash generates — and the setup guide walks
   through the read-only role that backs it up.
 - **BigQuery costs are capped, not monitored.** Every job carries a

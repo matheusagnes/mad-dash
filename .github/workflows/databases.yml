@@ -84,6 +84,27 @@ jobs:
           timeout 120 sh -c 'until docker exec oracle healthcheck.sh; do sleep 2; done'
       - run: go test ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
 
+  # Two that only one version of an image exists of, and one that wants the memory of a machine for itself.
+  rare:
+    if: github.event_name == 'push' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'databases')
+    strategy:
+      fail-fast: false
+      matrix: { database: [druid, vertica, sybase] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run: { working-directory: backend }
+    env:
+      MD_TEST_DRUID: ${{ matrix.database == 'druid' && 'http://127.0.0.1:8888/druid' || '' }}
+      MD_TEST_VERTICA: ${{ matrix.database == 'vertica' && 'vertica://dbadmin:secret@127.0.0.1:5433/test' || '' }}
+      MD_TEST_SYBASE: ${{ matrix.database == 'sybase' && 'http://tester:guest1234@127.0.0.1:5000/testdb' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - run: engine/dbtest/${{ matrix.database }}.sh
+      - run: go test -p 1 ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
+
   # The ones that ask many machines. Together with the others they are too many for one.
   engines:
     if: github.event_name == 'push' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'databases')

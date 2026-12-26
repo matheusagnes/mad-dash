@@ -35,6 +35,9 @@ const ENGINE_BADGE_CLASSES: Record<DataSource['engine'], string> = {
   spark: 'border-transparent bg-amber-500/15 text-amber-600 dark:text-amber-400',
   mongodb: 'border-transparent bg-lime-500/15 text-lime-700 dark:text-lime-400',
   motherduck: 'border-transparent bg-yellow-500/15 text-yellow-700 dark:text-yellow-400',
+  druid: 'border-transparent bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
+  vertica: 'border-transparent bg-blue-500/15 text-blue-600 dark:text-blue-400',
+  sybase: 'border-transparent bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
   lake: 'border-transparent bg-teal-500/15 text-teal-600 dark:text-teal-400',
 };
 

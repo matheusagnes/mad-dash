@@ -2251,6 +2251,9 @@
       "spark": "Apache Spark",
       "mongodb": "MongoDB",
       "motherduck": "MotherDuck",
+      "druid": "Apache Druid",
+      "vertica": "Vertica",
+      "sybase": "SAP ASE (Sybase)",
       "lake": "Lake"
     },
     "status": {
@@ -2277,6 +2280,8 @@
       "namePlaceholder": "Production · Boutique",
       "sqlitePathHint": "Chemin du fichier .sqlite sur le serveur, dans le dossier autorisé.",
       "sqlsrvOptionsHint": "TLS pour SQL Server. Ne faites confiance au certificat que si le serveur en utilise un autosigné sur un réseau que vous contrôlez.",
+      "sybaseOptionsHint": "TLS pour SAP ASE, qui l’attend sur un port à part. Sans lui, ce que la base répond traverse le réseau sans protection. Ne faites confiance au certificat que si le serveur en utilise un autosigné sur un réseau que vous contrôlez.",
+      "druidOptionsHint": "Druid n’a qu’une base et est accessible en HTTP, par son routeur. Il ne reçoit un mot de passe qu’avec HTTPS. Désactivez-le seulement sur un réseau de confiance, pour un Druid sans utilisateurs.",
       "clickhouseOptionsHint": "ClickHouse est accessible en HTTP. Activez HTTPS si le serveur expose un point d’accès TLS : le port par défaut passe de 8123 à 8443.",
       "warehouseReadOnlyHint": "BigQuery et Snowflake n’ont pas de mode lecture seule côté serveur : mad-dash bloque donc toute instruction autre qu’un SELECT, toujours, quel que soit le réglage ci-dessous. Utilisez aussi un compte en lecture seule.",
       "projectIdHint": "Laissez vide pour utiliser le projet du fichier d’identification.",
@@ -5188,7 +5193,7 @@
       "cost_limit": "La requête analyserait plus de données que cette connexion ne le permet. Restreignez la requête ou relevez la limite de la connexion.",
       "failed": "La base de données a refusé la requête.",
       "timeout": "La requête a dépassé le temps autorisé. Filtrez la table et réessayez.",
-      "engine_too_old": "Ce calcul demande une version plus récente de la base de données. Avec Firebird, à partir de la 3."
+      "engine_too_old": "Cette base ne fait pas ce calcul, ou demande une version plus récente pour le faire. Avec Firebird, à partir de la 3."
     },
     "sql": {
       "forbidden": "Seules les requêtes de lecture sont autorisées.",

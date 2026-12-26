@@ -1,7 +1,7 @@
 # Connectors
 
-mad-dash connects to fourteen engines. ClickHouse, Trino, BigQuery, Snowflake, Athena and Databricks
-are reached over HTTP;
+mad-dash connects to nineteen engines. ClickHouse, Trino, Druid, BigQuery, Snowflake, Athena and
+Databricks are reached over HTTP;
 the others speak the protocol of their database, with drivers written in Go: there is no
 client of the database to install. Everything above the transport —
 the semantic layer, the SQL guard, the row caps, the audit log — is identical for
@@ -19,6 +19,9 @@ all of them.
 | Redshift | the protocol of PostgreSQL | yes | `SET TRANSACTION READ ONLY` + statement guard |
 | **Trino**, Starburst | HTTP | yes | **statement guard only** + the rights of your user |
 | **Spark** | its Thrift server | yes | **statement guard only** + the rights of your user |
+| **Druid** | HTTP | yes | **statement guard only** + the rights of your user |
+| Vertica | its protocol | yes | a read-only session, which is not enough + statement guard + every query in a transaction that is undone |
+| SAP ASE (Sybase) | its protocol | yes | statement guard + every query in a transaction that is undone |
 | MongoDB | its protocol | yes | nothing but reading is ever asked + statement guard |
 | **BigQuery** | REST (Jobs API) | — | **statement guard only** + your IAM roles |
 | **Snowflake** | SQL REST API v2 | — | **statement guard only** + your Snowflake role |
@@ -32,7 +35,7 @@ The rows in bold are why this page exists.
 
 | Database | The automatic tests ask |
 |---|---|
-| MySQL, MariaDB, PostgreSQL, SQLite, ClickHouse, Oracle, Firebird, Trino, Spark, MongoDB | a real server |
+| MySQL, MariaDB, PostgreSQL, SQLite, ClickHouse, Oracle, Firebird, Trino, Spark, MongoDB, Druid, Vertica, SAP ASE | a real server |
 | SQL Server | a server only when somebody runs them with one, because they have none |
 | **Redshift** | a PostgreSQL that has its functions. **Never the service itself** |
 | **Athena, Databricks, Snowflake, BigQuery** | a server inside the test, which answers as the documentation says. **Never the service itself** |
@@ -48,7 +51,7 @@ connection, and tell us what differs.
 ## The read-only guarantee, and where it comes from
 
 Every other connector has a **server-side switch** that makes a write physically
-impossible, and mad-dash sets it. BigQuery, Snowflake, Trino, Athena, Databricks and Spark have no equivalent:
+impossible, and mad-dash sets it. BigQuery, Snowflake, Trino, Athena, Databricks, Spark and Druid have no equivalent:
 there is no read-only session, no read-only job flag, no read-only transaction
 mode. If the credentials may write, a statement that writes will write.
 
@@ -546,6 +549,114 @@ Databricks. The session does not take a name such as ``csv.`file` `` for a file 
 
 ---
 
+## Druid
+
+mad-dash asks the router or the broker, by its SQL over HTTP. The tests ask version 39. A Druid has one
+database, so the form does not ask which. What it shows are the datasources; `sys` and
+`INFORMATION_SCHEMA` can be read in a SQL widget.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Host, port | `host`, `port` | of the router. Blank is 8888, and 9088 with HTTPS |
+| Usar HTTPS | `options.secure` | a password is only sent over HTTPS |
+| Usuário, senha | `username`, `password` | of basic authentication. Leave them blank where there are no users |
+
+### A user that only reads
+
+There is no session that only reads. mad-dash only uses the service that answers questions, which has no
+way to write, and the guard refuses the functions that read files and addresses from inside a query
+(`EXTERN`, `HTTP`, `S3` and the like). Give the user only the `READ` of the datasources.
+
+### Known divergences
+
+- **Only `__time` is a date.** The others are texts or numbers: say how to read them in the model, or
+  they have no months nor weeks.
+- A flag is a number that is 0 or 1.
+- Unique counts are exact, and not the quick guess that Druid makes by itself. So are the median, the
+  percentiles and the standard deviation, which are calculated from the rows.
+- What needs the rows in an order, such as a list of records or a percentile, is a question inside
+  another one, and Druid holds up to 100,000 rows of those (`druid.server.http.maxSubqueryRows`). Filter
+  the period, or raise the limit.
+- There are no keys nor indexes in the list of tables.
+
+---
+
+## Vertica
+
+The tests ask version 25.3, and nobody has tried an older one yet.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Schema | `options.schema` | where the tables are. Blank is the default of the user, which is often `public` |
+| SSL | `options.ssl_mode`, `ssl_ca`, `ssl_cert` | as in PostgreSQL |
+
+Users enter with a name and a password. Kerberos and OAuth are not supported.
+
+### A user that only reads
+
+```sql
+CREATE USER mad_dash IDENTIFIED BY '…';
+GRANT USAGE ON SCHEMA mart TO mad_dash;
+GRANT SELECT ON ALL TABLES IN SCHEMA mart TO mad_dash;
+```
+
+The session is set to only read, but the tests saw Vertica take an `INSERT` in one. So the guard is asked
+about every statement too, and the transaction is undone. The guard also refuses what administers the
+database from inside a query, which in Vertica are functions: `DROP_PARTITIONS`, `EXPORT_OBJECTS`,
+`SET_CONFIG_PARAMETER` and the like.
+
+### Known divergences
+
+- The percentiles are calculated with windows, because Vertica only has them as such.
+- `ORDER BY` cannot say where the empty values go. mad-dash gives the rows a number in the right order
+  and sorts by it, which is more work for a long list.
+
+---
+
+## SAP ASE (Sybase)
+
+Adaptive Server Enterprise. The tests ask version 16.0, and nobody has tried an older one yet. The other databases that were called
+Sybase are other products: SQL Anywhere and IQ are not supported.
+
+### Connection fields
+
+| Field | Maps to | Notes |
+|---|---|---|
+| Criptografar conexão | `options.encrypt` | on by default. ASE listens for TLS on a port of its own, so the port has to be that one |
+| Confiar no certificado | `options.trust_server_certificate` | only for a certificate that the server signed by itself |
+
+Without TLS what the database answers crosses the network unprotected. The password is encrypted for
+the server when it knows how to, which the ones since version 15 do; an older one gets it as it is.
+
+### A user that only reads
+
+```sql
+sp_addlogin mad_dash, '…'
+sp_adduser mad_dash
+grant select on orders to mad_dash     -- one for each table
+```
+
+There is no session that only reads. Every query is in a transaction that is undone, and the guard refuses
+whatever is not a query, also when it comes after one without a semicolon, as ASE allows.
+
+### Known divergences
+
+- **There are no windows**: running totals, rankings, percentiles, shares of the total and comparisons with
+  the row before are refused with `query.engine_too_old`.
+- There is no `WITH`, so a SQL widget cannot read a model by its name.
+- **The first rows of a question cannot be read by another one**, as ASE takes no order inside. A
+  question that needs it is refused, and says so.
+- There is no function for JSON, so a field cannot come from inside of a column.
+- An empty text is one space, and a null in a text that is put together counts as nothing.
+- Upper and lower case are different in names and, in most servers, in texts too. The filters
+  that contain a text look at neither.
+
+---
+
 ## MongoDB
 
 MongoDB has no SQL, and mad-dash is made of it. So the documents that a question needs become
@@ -645,7 +756,7 @@ The form has a field for the address that a database or a hosting service shows,
 empties itself. The text is read in the browser: it is not sent to mad-dash, and the password only
 goes where a typed one would, to the field of the password.
 
-It knows the addresses of PostgreSQL, Redshift, MySQL, MariaDB, SQL Server, Oracle, ClickHouse, Trino,
+It knows the addresses of PostgreSQL, Redshift, Vertica, SAP ASE, Druid, MySQL, MariaDB, SQL Server, Oracle, ClickHouse, Trino,
 MongoDB (`mongodb://` and `mongodb+srv://`) and MotherDuck, the ones that begin with `jdbc:`, and the
 `Server=…;Database=…` of SQL Server. What an address asks that mad-dash does not have is left out.
 
@@ -657,7 +768,7 @@ Each connection may say, in *Tables* on its form:
 
 | Setting | In the API | What it does |
 |---|---|---|
-| Schema | `options.schema` | PostgreSQL and Redshift: the schema that names without one are looked for in. Blank is the default of the user |
+| Schema | `options.schema` | PostgreSQL, Redshift and Vertica: the schema that names without one are looked for in. Blank is the default of the user |
 | Show only these | `tables.only` | names, one in each line, where `*` is any text, as `sales_*`. In a database with schemas, `finance.*` is all of one |
 | Hide these | `tables.except` | the same, for what is left out |
 | When to read the list again | `sync` | every so many hours, once a day, once a week, or only when somebody asks. Blank is every 6 hours |
