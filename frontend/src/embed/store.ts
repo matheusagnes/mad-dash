@@ -23,6 +23,7 @@ import { applyPalette } from '@/shared/blocks/palette';
 import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
 import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
+import type { Writer } from '@/shared/writes/types';
 import { normalizeDoc, widgetItems } from './lib/layout';
 import {
   paramsForWidget,
@@ -92,6 +93,8 @@ interface EmbedState {
   ): Promise<Blob>;
   /** One of the pictures in the dashboard. */
   picture(ulid: string): Promise<Blob>;
+  /** For the cards that write. It is the same one until another dashboard comes. */
+  writer(): Writer | undefined;
   /** The numbers of a live card, by its id. */
   live(item: string, locale: string): Promise<LiveShown>;
   /** Rejects when the server does not let a file be made. */
@@ -112,6 +115,7 @@ interface EmbedState {
 // Keeping them out of the store means JSON.stringify(state) can never leak
 // the api's internals and tests can bind fakes.
 let api: EmbedApi | null = null;
+let writer: Writer | undefined;
 let emit: (msg: OutboundInput) => void = () => {};
 
 /** The language that the numbers in the texts were asked in. */
@@ -252,6 +256,11 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         () => useEmbedStore.getState().token,
         () => useEmbedStore.getState().locale,
       );
+      // Any card may show what was written.
+      writer = api.writer(() => {
+        for (const { widget } of widgetItems(get().dashboard?.layout))
+          void get().renderCell(widget);
+      });
       if (msg.theme) get().applyTheme(msg.theme);
     },
 
@@ -441,6 +450,10 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     async picture(ulid) {
       if (!api) throw new Error('There is no dashboard');
       return api.picture(get().dashboardUlid, ulid);
+    },
+
+    writer() {
+      return writer;
     },
 
     async live(item, locale) {

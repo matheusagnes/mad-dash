@@ -66,6 +66,14 @@ const (
 	CustomerDatabases     AuditAction = "customer_databases_changed"
 	OverviewChanged       AuditAction = "customer_overview_changed"
 
+	// WritingChanged is about the login that writes, and WriteTargetChanged about what it may
+	// write and who may ask it to.
+	WritingChanged     AuditAction = "writing_changed"
+	WriteTargetChanged AuditAction = "write_target_changed"
+	RowsWritten        AuditAction = "rows_written"
+	ProcedureCalled    AuditAction = "procedure_called"
+	WritingUndone      AuditAction = "writing_undone"
+
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
 	ThemeChanged AuditAction = "theme_changed"
@@ -110,6 +118,7 @@ var AuditActions = []AuditAction{
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, MailChanged, SignOnChanged,
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases, OverviewChanged,
+	WritingChanged, WriteTargetChanged, RowsWritten, ProcedureCalled, WritingUndone,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted, TranslationsChanged,
 	TemplateChosen, TemplateApplied, CommentShared,
 	AssistantChanged, ConversationRead,

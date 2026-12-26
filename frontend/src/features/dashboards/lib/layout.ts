@@ -192,6 +192,8 @@ const SIZES: Record<TextItem['variant'], { w: number; h: number }> = {
   callout: { w: 12, h: 2 },
   link: { w: 4, h: 1 },
   image: { w: 4, h: 3 },
+  action: { w: 3, h: 1 },
+  records: { w: 12, h: 6 },
   sheet: { w: 6, h: 4 },
   live: { w: 6, h: 3 },
 };
@@ -214,7 +216,16 @@ export function appendTextItem(
   tabId?: string | null,
   more: Pick<
     TextItem,
-    'tone' | 'title' | 'dashboard' | 'url' | 'picture' | 'sheet' | 'block' | 'live'
+    | 'tone'
+    | 'title'
+    | 'dashboard'
+    | 'url'
+    | 'picture'
+    | 'write'
+    | 'limits'
+    | 'sheet'
+    | 'block'
+    | 'live'
   > = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);

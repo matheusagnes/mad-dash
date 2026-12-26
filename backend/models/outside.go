@@ -29,13 +29,15 @@ type EmbedToken struct {
 	ThemeID    *int64             `json:"-"`                  // before the one of the dashboard
 	CustomerID *int64             `json:"-"`                  // who it is for, and whose databases it reads
 	// Customers are the ones that the dashboard had something of when it was made.
-	Customers  db.JSON[[]int64] `json:"-" db:"customers_json"`
-	StoppedAt  *time.Time       `json:"-"` // when somebody was told that no other is made
-	IssuedBy   *int64           `json:"-"`
-	ExpiresAt  time.Time        `json:"-"`
-	RevokedAt  *time.Time       `json:"-"`
-	LastUsedAt *time.Time       `json:"-"`
-	CreatedAt  time.Time        `json:"-"`
+	Customers db.JSON[[]int64] `json:"-" db:"customers_json"`
+	// Writes are the targets that the visitor may use.
+	Writes     db.JSON[[]string] `json:"-" db:"writes_json"`
+	StoppedAt  *time.Time        `json:"-"` // when somebody was told that no other is made
+	IssuedBy   *int64            `json:"-"`
+	ExpiresAt  time.Time         `json:"-"`
+	RevokedAt  *time.Time        `json:"-"`
+	LastUsedAt *time.Time        `json:"-"`
+	CreatedAt  time.Time         `json:"-"`
 
 	Dashboard *Dashboard        `json:"-" model:"belongs_to"`
 	Version   *DashboardVersion `json:"-" model:"belongs_to,foreign_key=dashboard_version_id"`

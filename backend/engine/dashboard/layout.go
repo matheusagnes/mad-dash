@@ -40,10 +40,15 @@ const (
 	LinkNote = "link"
 	// PictureNote shows a picture, which may take the reader somewhere too.
 	PictureNote = "image"
+	// ActionNote is a button that writes in a database, and RecordsNote a table to edit there.
+	ActionNote  = "action"
+	RecordsNote = "records"
 	// SheetNote is a small spreadsheet that somebody writes in the dashboard.
 	SheetNote = "sheet"
 	// LiveNote shows quotes or the weather, which come from who publishes them.
 	LiveNote = "live"
+
+	maxLimits = 20
 )
 
 // Layout is where the cards of a dashboard go. No tabs means a single one, without a bar.
@@ -104,15 +109,21 @@ type Note struct {
 	Kind    string `json:"kind"` // always text
 	ID      string `json:"id"`
 	Text    string `json:"text"`
-	Variant string `json:"variant"`        // text, heading, callout, link, image, sheet, live
+	Variant string `json:"variant"`        // text, heading, callout, link, image, action, records, sheet, live
 	Tone    string `json:"tone,omitzero"`  // of a callout: info, pos, warn, neg
-	Heading string `json:"title,omitzero"` // of a callout, a link, a sheet or a live card
+	Heading string `json:"title,omitzero"` // of a callout, a link, an action, records, a sheet or a live card
 	// Picture is the ULID of an attachment. The text says what is in it to who cannot see it.
 	Picture string `json:"picture,omitzero"`
 	// A link goes to another dashboard of the organization or to an https address.
 	Dashboard string `json:"dashboard,omitzero"`
 	URL       string `json:"url,omitzero"`
-	// Closed is for a link to a dashboard that the reader cannot open. It is never stored.
+	// Write is what an action or the records write in. The dashboard only has the place: who may use
+	// it is decided where it is set.
+	Write string `json:"write,omitzero"`
+	// Limits are columns that have the value of a filter, by the key of the filter.
+	Limits map[string]string `json:"limits,omitzero"`
+	// Closed is for a link to a dashboard that the reader cannot open, and for what they may not
+	// write. It is never stored.
 	Closed bool `json:"closed,omitzero"`
 	// Sheet is what somebody wrote. Whoever only looks has the Block, which is never stored.
 	Sheet *cells.Sheet `json:"sheet,omitzero"`
@@ -387,6 +398,9 @@ func ParseLayout(value any) (Layout, error) {
 			continue
 		}
 		seen[name] = true
+		if item.Note != nil && item.Write != "" && layout.Form == DocumentForm {
+			return layout, failure.New(failure.Invalid, "A document is for reading, and nothing in it writes in a database.", failure.Details("field", "layout.items.write"))
+		}
 		if item.Note != nil && item.Sheet != nil {
 			if sheets++; sheets > cells.MaxSheets {
 				return layout, tooMany("sheets", "layout.items", cells.MaxSheets)
@@ -496,7 +510,7 @@ func parseNote(object *ordered.Map, longest int) (*Note, error) {
 		Kind:    "text",
 		ID:      get[string](object, "id"),
 		Text:    cut(get[string](object, "text"), longest),
-		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote, SheetNote, LiveNote),
+		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote, ActionNote, RecordsNote, SheetNote, LiveNote),
 	}
 	switch note.Variant {
 	case "":
@@ -537,9 +551,52 @@ func parseNote(object *ordered.Map, longest int) (*Note, error) {
 			return nil, failure.New(failure.Invalid,
 				"A link needs a title, and either a dashboard or an address that begins with https://.", failure.Details("field", "layout.items.url"))
 		}
+	case ActionNote, RecordsNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		if note.Write = strings.ToLower(get[string](object, "write")); !ulid.MatchString(note.Write) {
+			return nil, failure.New(failure.Invalid, "Choose the table or the procedure to write.", failure.Details("field", "layout.items.write"))
+		}
+		limits, _ := object.Get("limits")
+		for key, column := range ordered.Entries(limits) {
+			column, _ := column.(string)
+			if len(note.Limits) == maxLimits || !clientID.MatchString(key) || !model.IsIdentifier(column) {
+				return nil, failure.New(failure.Invalid, "Each filter chooses one column.", failure.Details("field", "layout.items.limits"))
+			}
+			if note.Limits == nil {
+				note.Limits = map[string]string{}
+			}
+			note.Limits[key] = column
+		}
 	}
 
 	return note, nil
+}
+
+// Writes are the tables and procedures that its notes write in.
+func (l *Layout) Writes() []string {
+	var ulids []string
+	for _, item := range l.Items {
+		if item.Note != nil && item.Write != "" && !slices.Contains(ulids, item.Write) {
+			ulids = append(ulids, item.Write)
+		}
+	}
+
+	return ulids
+}
+
+// WithoutWrites is for a copy, which may be of the data of somebody else.
+func (l *Layout) WithoutWrites() {
+	l.Items = slices.DeleteFunc(slices.Clone(l.Items), func(item Item) bool { return item.Note != nil && item.Write != "" })
+}
+
+// CloseWrites leaves nothing about what somebody may not write.
+func (l *Layout) CloseWrites(open func(ulid string) bool) {
+	l.Items = slices.Clone(l.Items)
+	for i := range l.Items {
+		if note := l.Items[i].Note; note != nil && note.Write != "" && !open(note.Write) {
+			l.Items[i].Note = &Note{Kind: note.Kind, ID: note.ID, Variant: note.Variant, Closed: true}
+		}
+	}
 }
 
 func (n *Note) lead(object *ordered.Map) {
@@ -588,10 +645,10 @@ func (l *Layout) WithoutPictures() {
 	l.settle()
 }
 
-// PicturesOf puts the pictures of another layout after what they were after in it.
+// PicturesOf puts the pictures of another layout, and what writes, after what they were after in it.
 func (l *Layout) PicturesOf(other *Layout) {
 	for i, item := range other.Items {
-		if !item.isPicture() {
+		if !item.isPicture() && (item.Note == nil || item.Write == "") {
 			continue
 		}
 		if !l.hasTab(item.TabID) {

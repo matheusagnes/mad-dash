@@ -1,5 +1,6 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
+import { WriteCardDialog } from '../components/WriteCardDialog';
 import { LiveCardDialog } from '../components/LiveCardDialog';
 import { PictureCardDialog } from '../components/PictureCardDialog';
 import { SheetCardDialog } from '../components/SheetCardDialog';
@@ -99,8 +100,18 @@ function DashboardEditor() {
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [cacheOpen, setCacheOpen] = useState(false);
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
-  /** The link, the picture, the sheet or the live card in the dialog. */
-  const [link, setLink] = useState<TextItem | 'new' | 'picture' | 'sheet' | 'live' | null>(null);
+  /** The link, the picture, the sheet, the live card or what writes in the dialog. */
+  const [link, setLink] = useState<
+    TextItem | 'new' | 'picture' | 'action' | 'records' | 'sheet' | 'live' | null
+  >(null);
+  const writing =
+    link === 'action' || link === 'records'
+      ? link
+      : link !== null &&
+          typeof link === 'object' &&
+          (link.variant === 'action' || link.variant === 'records')
+        ? link.variant
+        : null;
   /** Device preview — narrows the canvas so the author sees the reflow. */
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
@@ -336,6 +347,12 @@ function DashboardEditor() {
                       <DropdownMenuItem onClick={() => setLink('live')}>
                         {t('text.live')}
                       </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setLink('action')}>
+                        {t('text.action')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setLink('records')}>
+                        {t('text.records')}
+                      </DropdownMenuItem>
                     </>
                   )}
                 </DropdownMenuContent>
@@ -453,6 +470,19 @@ function DashboardEditor() {
           dashboard feeds, and what it reads from. */}
         {inside === null && <LineagePanel node={`dashboard:${ulid}`} className="mt-6" />}
 
+        {writing && (
+          <WriteCardDialog
+            variant={writing}
+            item={typeof link === 'object' && link !== null ? link : undefined}
+            filters={dashboard.filters}
+            onSave={({ text, ...fields }) =>
+              typeof link === 'object' && link !== null
+                ? updateTextItem(link.id, { text, ...fields })
+                : addTextItem(writing, text, fields)
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
         {(link === 'sheet' || (typeof link === 'object' && link?.variant === 'sheet')) && (
           <SheetCardDialog
             item={link === 'sheet' ? undefined : link}

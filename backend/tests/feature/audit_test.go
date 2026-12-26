@@ -48,6 +48,7 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 // line.
 var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
+	models.WritingChanged, models.WriteTargetChanged, models.RowsWritten, models.ProcedureCalled, models.WritingUndone,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakePersonGone,
 	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
 	models.TransformAdded, models.TransformEdited, models.TransformRemoved,
@@ -540,6 +541,8 @@ var (
 	PUT /api/v1/customers/overview/indicators PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/customers/{ulid}/people DELETE /api/v1/customers/{ulid}/people/{userUlid}
 	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/copies
+	PUT /api/v1/datasources/{ulid}/writing POST /api/v1/writes PUT /api/v1/writes/{ulid} DELETE /api/v1/writes/{ulid}
+	POST /api/v1/writes/{ulid}/changes POST /api/v1/writes/{ulid}/calls POST /api/v1/writes/{ulid}/changes/{change}/undo
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
 	PUT /api/v1/datasources/{ulid}/row-policy PUT /api/v1/datasources/{ulid}/row-policy/protection
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads

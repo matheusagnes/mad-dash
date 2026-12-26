@@ -36,6 +36,7 @@ func sharingTables(ctx context.Context) error {
 			table.Timestamp("expires_at").Index()
 			table.Timestamp("revoked_at").Nullable()
 			table.Text("customers_json").Default("[]")
+			table.Text("writes_json").Default("[]")
 			table.Timestamp("stopped_at").Nullable()
 			table.Timestamp("last_used_at").Nullable()
 			table.Timestamp("created_at").Nullable()

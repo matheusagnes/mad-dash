@@ -55,7 +55,12 @@ export interface TextItem extends LayoutGeometry {
   id: string;
   /** Markdown source, capped at 4000 chars by the server. */
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet' | 'live';
+  variant:
+    'text' | 'heading' | 'callout' | 'link' | 'image' | 'action' | 'records' | 'sheet' | 'live';
+  /** action and records only: the table or the procedure that they write in. */
+  write?: string;
+  /** action and records only: which column has the value of each filter, by the key of the filter. */
+  limits?: Record<string, string>;
   /** live only: some quotes, or the number of a municipality for its weather. */
   live?: LiveChoice;
   /** sheet only: what somebody wrote. Whoever may not change the dashboard does not receive it. */
@@ -422,6 +427,8 @@ export interface EmbedTokenPayload {
   downloads?: boolean;
   /** Show the goals of the organization in the charts. */
   goals?: boolean;
+  /** The tables and procedures of the dashboard that the visitor may write in. */
+  writes?: string[];
   /** What else it lets the viewer or the page do. Nothing unless asked for. */
   can?: EmbedAbility[];
 }

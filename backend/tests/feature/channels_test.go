@@ -441,6 +441,7 @@ var loud = strings.Fields(`
 // quiet are the routes with a part to fill in that have nothing of the customers, or that
 // another part of the test looks at. A new route is tried by itself when it is about a
 // connection, a model, a card or a dashboard. Any other fails the test until it is here.
+// What is written needs a database that is a server: writes_test.go has the rules on one.
 var quiet = strings.Fields(`
 	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/ai/studies/{ulid} /api/v1/ai/studies/{ulid}/file
 	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file /api/v1/live
@@ -459,7 +460,8 @@ var quiet = strings.Fields(`
 	/api/v1/dashboards/{ulid}/pictures/{picture} /api/v1/dashboards/{ulid}/live/{item}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
 	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs
-	/api/v1/timelines/{ulid}/public-links`)
+	/api/v1/timelines/{ulid}/public-links
+	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
 // to read what has rules, nor copy it, a card in SQL asks nothing that the explorer knows, and
@@ -797,6 +799,8 @@ var writes = strings.Fields(`
 	POST /api/v1/lake/plans/{ulid}/refuse POST /api/v1/lake/plans/{ulid}/approve
 	POST /api/v1/lake/people/search POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
+	PUT /api/v1/datasources/{ulid}/writing POST /api/v1/datasources/{ulid}/writing/test POST /api/v1/writes PUT /api/v1/writes/{ulid}
+	POST /api/v1/writes/{ulid}/calls POST /api/v1/writes/{ulid}/changes POST /api/v1/writes/{ulid}/changes/{change}/undo
 	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
 	POST /api/v1/organizations/current/themes/check PUT /api/v1/organizations/current/themes/{theme}
