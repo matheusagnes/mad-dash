@@ -288,6 +288,14 @@ func (m *Mapper) cells(find func(Column) any) ([]any, error) {
 	return row, nil
 }
 
+// saw is for a column that the service has, with nothing in it.
+func (m *Mapper) saw(column string) {
+	if m.found == nil {
+		m.found = map[string]bool{}
+	}
+	m.found[column] = true
+}
+
 func (m *Mapper) zone() *time.Location {
 	if m.Zone == nil {
 		return time.UTC
@@ -300,7 +308,7 @@ func (m *Mapper) zone() *time.Location {
 func (m *Mapper) Missing() []string {
 	var missing []string
 	for _, column := range m.Columns {
-		if m.records > 0 && !m.found[column.Name] {
+		if m.records > 0 && !m.found[column.Name] && !column.Rare {
 			missing = append(missing, column.Name)
 		}
 	}

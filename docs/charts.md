@@ -123,6 +123,29 @@ says so. A [solution package](solution-packages.md) leaves these goals out.
 A goal may also be one [of the organization](goals.md), which has a value for each month, year or
 day.
 
+### A number made with other cards
+
+A scorecard may show one number that is **worked out with the ones of up to ten other cards**: what two
+networks spent together, or revenue divided by spend. In the preferences of the card, *Calculation with
+other cards* takes the cards and a formula, in the same language as a metric made of others. In the
+definition of the card it is in the style:
+
+```json
+{ "mix": { "formula": "revenue / spend", "cards": { "spend": "01J…" }, "label": "Return" } }
+```
+
+`revenue` is a metric (or a column) of the card itself. Every other card is drawn for whoever is
+reading, with the filters of the dashboard, and the number is the one that this reader sees there.
+
+- The numbers of the other cards are written under the result, so it says what is in it.
+- One that cannot be read, or that the reader does not see, is an empty number: the result is empty
+  too, and the card says how many are missing. `coalesce(spend, 0)` goes on without it, and the notice
+  stays. An alert does not trust a result with something missing.
+- A division by zero has no result.
+- Numbers in two currencies make no result, and the card says which currencies they are.
+- In a public link and in an embed the other cards have to be on the same dashboard.
+- A calculation reads no other calculation, takes no goals and is in no closed report.
+
 A trend line is the straight line closest to the points, by least squares. Over a stack it is the
 one of the sum.
 

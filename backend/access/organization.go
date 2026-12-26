@@ -23,7 +23,7 @@ type Organization struct{}
 func (o Organization) Handle(r *web.Request, next web.Next) *web.Response {
 	response := o.enter(r, next)
 	if user := r.User[models.User](); user.KeyID != 0 {
-		usage.CountKey(r, user, ScopeOf(r.Route().Name, r.Method), response.Status)
+		usage.CountKey(r, user, ScopeOf(r.Route().Name, r.Method), r.Header.Get(usage.CommandHeader), response.Status)
 	}
 
 	return response
@@ -51,10 +51,12 @@ func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	ctx := tenant.WithMembership(r.Context(), chosen)
+	as := seenAs
 	if chosen.External {
-		if ctx, err = asCustomer(r, ctx); err != nil {
-			return web.Fail(err)
-		}
+		as = asCustomer
+	}
+	if ctx, err = as(r, ctx); err != nil {
+		return web.Fail(err)
 	}
 
 	if err := inScope(r, user); err != nil {

@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"time"
 
 	"go.laravel.com/model"
@@ -19,6 +20,7 @@ type SQLSnippet struct {
 	Name           string     `json:"-"`
 	Description    *string    `json:"-"`
 	SQL            string     `json:"-" db:"sql"`
+	Params         string     `json:"-" db:"params_json"`
 	CreatedBy      *int64     `json:"-"`
 	CreatedAt      time.Time  `json:"-"`
 	UpdatedAt      time.Time  `json:"-"`
@@ -41,10 +43,12 @@ type SQLSnippetSummary struct {
 	Name        string  `json:"name"`
 	Description *string `json:"description"`
 	SQL         string  `json:"sql"`
-	CreatedAt   *string `json:"createdAt"`
-	UpdatedAt   *string `json:"updatedAt"`
+	// Params are the :names of the SQL that whoever uses the snippet fills in.
+	Params    jsontext.Value `json:"params"`
+	CreatedAt *string        `json:"createdAt"`
+	UpdatedAt *string        `json:"updatedAt"`
 }
 
 func (s *SQLSnippet) Summary() SQLSnippetSummary {
-	return SQLSnippetSummary{s.ULID, s.Name, s.Description, s.SQL, api.Time(&s.CreatedAt), api.Time(&s.UpdatedAt)}
+	return SQLSnippetSummary{s.ULID, s.Name, s.Description, s.SQL, jsontext.Value(s.Params), api.Time(&s.CreatedAt), api.Time(&s.UpdatedAt)}
 }

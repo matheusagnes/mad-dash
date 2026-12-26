@@ -909,6 +909,10 @@ type Explored struct {
 // Explore gives the question of the card with the filters of the dashboard and the clicks of
 // the reader written in it.
 func (c *Card) Explore(ctx context.Context, request *Request) (*Explored, error) {
+	ctx, err := c.reading(ctx, request.Dashboard)
+	if err != nil {
+		return nil, err
+	}
 	d, err := c.drawer(ctx, request)
 	if err != nil {
 		return nil, err

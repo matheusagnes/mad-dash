@@ -4,8 +4,15 @@ import "slices"
 
 // All are the connectors, in the order of the screen.
 var All = []Connector{
-	metaAds{}, googleAds{}, instagram{}, facebookPages{}, analytics{}, searchConsole{},
-	googleSheets{}, file{}, rest{},
+	metaAds{}, googleAds{}, instagram{}, facebookPages{}, analytics{}, searchConsole{}, businessProfile{}, localServices{},
+	youtube{}, threads{}, tiktokAds{}, tiktok, linkedinPages, linkedinAds{}, pinterestAds{}, pinterest,
+	microsoftAds{}, xAds{}, spotifyAds, chatgptAds, kwaiAds,
+	hotmart, kiwify, eduzz, shopify, woocommerce, nuvemshop, olist, magazord, cardapioWeb, repediu, ifood,
+	rdCRM, pipedrive, hubspot, kommo, highlevel,
+	callrail, twilio, ahrefs, keywordCom,
+	rdMarketing, activeCampaign, mailchimp, egoi, klaviyo, hubspotMarketing,
+	phonetrack, greatPages, namtab, leaper,
+	googleSheets{}, airtable{}, file{}, rest{},
 }
 
 // Find gives nil when there is none with the name.

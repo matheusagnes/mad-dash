@@ -25,14 +25,15 @@ type googleAds struct{}
 func (googleAds) Spec() *Spec {
 	// There is no permission only to read: https://developers.google.com/google-ads/api/docs/oauth/internals
 	login := google("https://www.googleapis.com/auth/adwords")
-	login.WritesToo, login.Asks = true, []Ask{
+	login.WritesToo = true
+	asks := []Ask{
 		{http.MethodGet, googleUserinfo, ""}, {http.MethodGet, googleAdsAPI, ":listAccessibleCustomers"}, {http.MethodPost, googleAdsAPI, "/*/googleAds:search"},
 	}
 
 	return &Spec{
 		Name: "google_ads", Title: "Google Ads", Category: Ads, Version: adsVersion,
 		Docs: "https://developers.google.com/google-ads/api/rest/common/search", Ends: "2027-11-30",
-		Auth:   Auth{OAuth: login},
+		Auth:   Auth{OAuth: login, Asks: asks},
 		Limits: []Limit{{Requests: 60, Per: time.Minute}}, Hours: 1,
 	}
 }
@@ -146,12 +147,19 @@ func (googleAds) Tables(*Account) ([]Table, error) {
 }
 
 func (g googleAds) Read(ctx context.Context, s *Session, r *Request, row func([]any) error) (*Next, error) {
+	return g.rows(ctx, s, r, fromAds[r.Table.Name], "segments.date BETWEEN '"+Day(r.Since)+"' AND '"+Day(r.Until.AddDate(0, 0, -1))+"'", row)
+}
+
+// rows gives what one of the tables of the service has.
+func (g googleAds) rows(ctx context.Context, s *Session, r *Request, from, where string, row func([]any) error) (*Next, error) {
 	names := make([]string, len(r.Columns))
 	for i, column := range r.Columns {
 		names[i] = underscored(column.From)
+		if whole, _, inside := strings.Cut(names[i], ".contact_details."); inside {
+			names[i] = whole + ".contact_details" // which is only given whole
+		}
 	}
-	query := "SELECT " + strings.Join(names, ", ") + " FROM " + fromAds[r.Table.Name] +
-		" WHERE segments.date BETWEEN '" + Day(r.Since) + "' AND '" + Day(r.Until.AddDate(0, 0, -1)) + "'"
+	query := "SELECT " + strings.Join(slices.Compact(names), ", ") + " FROM " + from + " WHERE " + where
 	mapper := &Mapper{Columns: r.Columns, Zone: r.Account.Zone()}
 	err := g.search(ctx, s, r.Account.ID, r.Account.Details["login"], query, func(records []any) error { return mapper.each(records, row) })
 

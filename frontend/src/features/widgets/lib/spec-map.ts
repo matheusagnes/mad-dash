@@ -25,12 +25,31 @@ export function groupsOf(mapping: WellMapping): string[] {
   return mapping.labelCol ? [mapping.labelCol, ...(mapping.groupCols ?? [])] : [];
 }
 
+/** What people call the columns whose names are not for reading. */
+export function labelsOf(map: WidgetMap | undefined): Record<string, string> {
+  return Object.fromEntries((map?.columns ?? []).map(({ key, label }) => [key, label]));
+}
+
 /** Derive spec.map for the given display type; undefined → backend auto-map. */
-export function deriveMap(type: BlockType, mapping: WellMapping): WidgetMap | undefined {
+export function deriveMap(
+  type: BlockType,
+  mapping: WellMapping,
+  labels: Record<string, string> = {},
+): WidgetMap | undefined {
+  const map = mapOf(type, mapping, labels);
+  const columns = Object.entries(labels).map(([key, label]) => ({ key, label }));
+  return columns.length > 0 ? { ...map, columns } : map;
+}
+
+function mapOf(
+  type: BlockType,
+  mapping: WellMapping,
+  labels: Record<string, string>,
+): WidgetMap | undefined {
   const label = mapping.labelCol;
   const values = mapping.valueCols;
   const groups = groupsOf(mapping);
-  const series = values.map((col) => ({ name: col, col }));
+  const series = values.map((col) => ({ name: labels[col] ?? col, col }));
   const split = groups[1] ? { splitCol: groups[1] } : {};
 
   switch (type) {
@@ -55,7 +74,7 @@ export function deriveMap(type: BlockType, mapping: WellMapping): WidgetMap | un
       return { xCol: label, ...split, series };
     case 'kpis':
       if (values.length === 0) return undefined;
-      return { items: values.map((col) => ({ label: col, col })) };
+      return { items: values.map((col) => ({ label: labels[col] ?? col, col })) };
     case 'gauge':
       if (values.length === 0) return undefined;
       return { valueCol: values[0] };

@@ -30,7 +30,8 @@ func (s *Spec) Refs() []string {
 	return refs
 }
 
-// RefsTo are the names of a source that the joins of the spec use.
+// RefsTo are the names of a source that the spec uses, whether it reads it in place of a model or
+// joins it.
 func (s *Spec) RefsTo(source sqlgen.Source) []string {
 	var refs []string
 	add := func(name string) {
@@ -39,6 +40,11 @@ func (s *Spec) RefsTo(source sqlgen.Source) []string {
 		}
 	}
 	for _, question := range s.Questions() {
+		if question.Source != nil && *question.Source == source {
+			for _, name := range refsOf(question) {
+				add(name)
+			}
+		}
 		for _, join := range question.Joins {
 			if join.Source != source {
 				continue

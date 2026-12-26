@@ -326,6 +326,11 @@ var newFields = map[string][]string{
 	"PATCH /api/v1/mcp/tokens/{}": {"mine", "scopes"},
 	// An account of a language model may have an address and a smaller model.
 	"PUT /api/v1/me/llm-keys/{}": {"asks", "inUse", "keyless", "listsModels", "place", "ready", "smallModel"},
+	// A snippet may have names for who inserts it to choose.
+	"GET /api/v1/snippets":      {"params"},
+	"POST /api/v1/snippets":     {"params"},
+	"GET /api/v1/snippets/{}":   {"params"},
+	"PATCH /api/v1/snippets/{}": {"params"},
 	// A widget may live only in one dashboard, out of the list of the library.
 	"GET /api/v1/widgets":      {"dashboard"},
 	"POST /api/v1/widgets":     {"dashboard"},
@@ -445,7 +450,7 @@ var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, map_points, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
 	`"snippet","term","goal","letterhead","region"`, `"snippet"`, "snippet,term,goal,letterhead,region,", "snippet,",
-	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,", "",
+	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,compare_customers,", "",
 )
 
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it

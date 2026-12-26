@@ -495,6 +495,10 @@ func (c *Card) begin(ctx context.Context, request *Request) (*drawer, error) {
 
 // Count tells how many rows the table has for who asks.
 func (c *Card) Count(ctx context.Context, request *Request) (int64, error) {
+	ctx, err := c.reading(ctx, request.Dashboard)
+	if err != nil {
+		return 0, err
+	}
 	d, err := c.begin(ctx, request)
 	if err != nil {
 		return 0, err
@@ -525,6 +529,9 @@ func (c *Card) TotalRow(ctx context.Context, request *Request) (block.Keys, erro
 // the conditions of who reads it. It says whether there were more than the most. They come
 // from the data source, even when the model has a copy.
 func (c *Card) Every(ctx context.Context, request *Request, most int, give func(*block.Table) error) (more bool, err error) {
+	if ctx, err = c.reading(ctx, request.Dashboard); err != nil {
+		return false, err
+	}
 	d, err := c.begin(ctx, request)
 	if err != nil {
 		return false, err
@@ -594,6 +601,10 @@ func (d *drawer) every(ctx context.Context, listing *sqlgen.Listing, most int, g
 
 // Summarize sums up one column of a table, over all the rows that the person reads in it.
 func (c *Card) Summarize(ctx context.Context, request *Request, name string) (*Column, error) {
+	ctx, err := c.reading(ctx, request.Dashboard)
+	if err != nil {
+		return nil, err
+	}
 	d, err := c.begin(ctx, request)
 	if err != nil {
 		return nil, err

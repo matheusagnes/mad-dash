@@ -323,7 +323,7 @@ func TestModelsAsFilesFromTheConsole(t *testing.T) {
 
 	write("in/models/sales.yaml", strings.Replace(salesFile("sales", ""), "field: total", "field: totl", 1))
 	client.CommandArgs([]string{"mad-dash:validate", in}).AssertExitCode(1).AssertErrorOutputContains("models/sales.yaml: Metric 'revenue'")
-	client.CommandArgs([]string{"mad-dash:validate", in, "--engine=oracle"}).AssertExitCode(2)
+	client.CommandArgs([]string{"mad-dash:validate", in, "--engine=db2"}).AssertExitCode(2)
 	client.CommandArgs([]string{"mad-dash:import", in, "--org=" + ana.Organization.Slug}).AssertExitCode(1).AssertOutputContains("conflict")
 	write("in/models/sales.yaml", salesFile("other", ""))
 	client.CommandArgs([]string{"mad-dash:validate", in, "--json"}).AssertSuccessful().AssertOutputContains(`"warnings": 1`)

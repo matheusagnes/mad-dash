@@ -23,6 +23,7 @@ import { GridFields } from './GridFields';
 import { RegionField } from './RegionField';
 import { ColumnFormats, FormatFields } from './FormatFields';
 import { GoalsEditor, GuideFields } from './GuideFields';
+import { MixEditor } from './MixEditor';
 
 const CHART_TYPES = [
   'bar',
@@ -579,6 +580,7 @@ export function PreferencesPanel({
       {CONDITION_TYPES.includes(type) && (
         <ConditionsEditor columns={shown} hasCells={type === 'table'} />
       )}
+      {type === 'kpis' && <MixEditor columns={shown} />}
       <GoalsEditor columns={shown} />
       {(type === 'map_br' || type === 'map_points') && (
         <RegionField

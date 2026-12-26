@@ -19,7 +19,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
  * The backend is canonical; nothing here invents shape.
  */
 import type { CollectionRef } from '@/features/collections/types';
-import type { CalculatedField, NamedMetric } from '@/features/datasets/types';
+import type { CalculatedField, FieldType, NamedMetric } from '@/features/datasets/types';
 import type { Axes, Block, BlockFormat, GoalKind, TableGrid, Tone } from '@/shared/blocks/types';
 
 export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
@@ -65,8 +65,11 @@ export type ComboRole = (typeof COMBO_ROLES)[number];
 export const PARAM_KINDS = ['search', 'select'] as const;
 export type ParamKind = (typeof PARAM_KINDS)[number];
 
-export const PARAM_TYPES = ['string', 'number', 'date', 'date_range'] as const;
+/** `table` chooses one of the tables of a list, and is only for SQL. */
+export const PARAM_TYPES = ['string', 'number', 'date', 'date_range', 'table'] as const;
 export type ParamType = (typeof PARAM_TYPES)[number];
+/** The types of a parameter that has a value. */
+export type ValueParamType = Exclude<ParamType, 'table'>;
 
 export type ParamDefault = string | number | boolean | null | Array<string | number | boolean>;
 
@@ -76,6 +79,7 @@ export const PARAM_OPS = {
   number: ['=', '!=', '>', '>=', '<', '<='],
   date: ['=', '!=', '>', '>=', '<', '<='],
   date_range: ['='],
+  table: [],
 } as const satisfies Record<ParamType, readonly string[]>;
 export type ParamOp = (typeof PARAM_OPS)[ParamType][number];
 
@@ -157,6 +161,14 @@ export interface GoalLine {
  * engine/block per type (title/unit/stacked/horizontal/max/…) and by the
  * client (format/legend/showValues).
  */
+export interface Mix {
+  formula: string;
+  /** The ULID of each other card, by its name in the formula. */
+  cards: Record<string, string>;
+  label?: string;
+  format?: FormatDescriptor;
+}
+
 export interface DisplayStyle {
   readerNotes?: { definition?: string; source?: string };
   title?: string;
@@ -175,6 +187,8 @@ export interface DisplayStyle {
   formats?: Record<string, FormatDescriptor>;
   conditions?: Condition[];
   goals?: GoalLine[];
+  /** kpis: one number made with the ones of other cards. */
+  mix?: Mix;
   trendLine?: boolean;
   /** line/bars: each year is a series. */
   byYear?: boolean;
@@ -379,10 +393,26 @@ export interface WidgetMap {
   levels?: string[];
 }
 
+/** A model, or a saved question, that SQL reads as `:name`. */
+export interface SqlRead {
+  name: string;
+  model?: string;
+  widget?: string;
+}
+
+export interface SqlColumn {
+  name: string;
+  type: FieldType;
+}
+
 /** Canonical widgets.spec for kind=sql (backend shape is the contract). */
 export interface SqlWidgetSpec {
   sql: string;
   params: WidgetParam[];
+  /** What the SQL reads by a `:name` besides the tables. */
+  reads?: SqlRead[];
+  /** What the SQL answered with, for a question to read. */
+  columns?: SqlColumn[];
   display: WidgetDisplay;
   map?: WidgetMap;
   limit?: number;

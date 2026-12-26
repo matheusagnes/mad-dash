@@ -153,7 +153,7 @@ func (w *writer) table(of *connector.Table, name string) *table {
 		case connector.Moment:
 			field.Type = model.Datetime
 		case connector.Boolean:
-			continue
+			field.Type = model.Boolean
 		default:
 			field.Type = model.String
 		}
@@ -169,8 +169,11 @@ func (w *writer) table(of *connector.Table, name string) *table {
 		t.definition.Metrics = append(t.definition.Metrics, metric)
 		t.metrics[field.Name] = &metric
 	}
+	rows := model.Metric{Name: "total_" + count, Label: connector.Title(of.Name, w.language), Agg: model.Count, Field: model.AllRows}
+	t.definition.Metrics = append(t.definition.Metrics, rows)
+	t.metrics[count] = &rows
 	for _, one := range ratios {
-		if of.Column(one.part) == nil || of.Column(one.whole) == nil {
+		if of.Column(one.part) == nil || of.Column(one.whole) == nil && one.whole != count || one.needs != "" && of.Column(one.needs) == nil {
 			continue
 		}
 		part := "total_" + one.part
@@ -207,8 +210,11 @@ func (w *writer) table(of *connector.Table, name string) *table {
 func (w *writer) card(t *table, of *card) (string, *widget.Spec) {
 	question := &sqlgen.Question{
 		Dimensions: []sqlgen.Dimension{}, OrderBy: []sqlgen.Order{}, Filters: []model.Filter{
-			{Field: day, Op: ">=", Param: periodFilter + "_from"}, {Field: day, Op: "<=", Param: periodFilter + "_to"},
+			{Field: of.day(), Op: ">=", Param: periodFilter + "_from"}, {Field: of.day(), Op: "<=", Param: periodFilter + "_to"},
 		},
+	}
+	if of.only != "" {
+		question.Filters = append(question.Filters, model.Filter{Field: of.only, Op: "=", Value: true})
 	}
 	spec := &widget.Spec{
 		Kind: widget.Model, Query: question, Map: &widget.Map{}, Display: widget.Display{Type: of.as},
@@ -217,7 +223,7 @@ func (w *writer) card(t *table, of *card) (string, *widget.Spec) {
 	for _, field := range of.by {
 		dimension := sqlgen.Dimension{Field: field}
 		if field == day {
-			dimension.Bucket = "day"
+			dimension = sqlgen.Dimension{Field: of.day(), Bucket: "day"}
 		}
 		question.Dimensions = append(question.Dimensions, dimension)
 	}
@@ -231,14 +237,14 @@ func (w *writer) card(t *table, of *card) (string, *widget.Spec) {
 		for _, number := range of.numbers {
 			metric := t.metrics[number]
 			change := "change_" + metric.Name
-			question.Calculations = append(question.Calculations, sqlgen.Calculation{Name: change, Metric: metric.Name, Kind: sqlgen.ChangePercent, Date: day})
+			question.Calculations = append(question.Calculations, sqlgen.Calculation{Name: change, Metric: metric.Name, Kind: sqlgen.ChangePercent, Date: of.day()})
 			spec.Map.Items = append(spec.Map.Items, widget.KPI{
 				Label: metric.Label, Col: metric.Name, Invert: t.lower[number], Comparisons: []widget.Comparison{{Col: change, Label: w.say(beforeWord)}},
 			})
 		}
 	case widget.Area, widget.Line:
-		question.OrderBy = []sqlgen.Order{{Ref: day}}
-		spec.Map.XCol = day
+		question.OrderBy = []sqlgen.Order{{Ref: of.day()}}
+		spec.Map.XCol = of.day()
 		spec.Map.Series = []widget.Series{{Col: first.Name, Name: first.Label}}
 		if len(of.by) > 1 {
 			spec.Map.SplitCol = of.by[1]
@@ -247,7 +253,7 @@ func (w *writer) card(t *table, of *card) (string, *widget.Spec) {
 		spec.Map = nil
 		question.OrderBy, question.Limit = []sqlgen.Order{{Ref: first.Name, Descending: true}}, 100
 		if of.by[0] == day {
-			question.OrderBy = []sqlgen.Order{{Ref: day, Descending: true}}
+			question.OrderBy = []sqlgen.Order{{Ref: of.day(), Descending: true}}
 		}
 	default:
 		spec.Map.LabelCol, spec.Map.ValueCol = of.by[0], first.Name
@@ -260,6 +266,15 @@ func (w *writer) card(t *table, of *card) (string, *widget.Spec) {
 }
 
 func (w *writer) named(t *table, of *card) string {
+	name := w.about(t, of)
+	if of.only != "" {
+		name += " (" + strings.ToLower(t.labels[of.only]) + ")"
+	}
+
+	return name
+}
+
+func (w *writer) about(t *table, of *card) string {
 	if of.as == widget.KPIs {
 		return w.say(summaryWord) + ": " + strings.ToLower(t.metrics[of.numbers[0]].Label)
 	}

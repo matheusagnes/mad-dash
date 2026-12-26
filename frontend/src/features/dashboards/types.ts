@@ -202,6 +202,10 @@ export interface Dashboard {
   publishedVersion?: number | null;
   /** The customer that its collection is of. */
   customer?: { ulid: string; name: string } | null;
+  /** Some card reads the database of each customer, so somebody chooses whose numbers to see. */
+  perCustomer?: boolean;
+  /** Copies of it are made for the customers. */
+  template?: boolean;
   draftUpdatedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
@@ -292,10 +296,14 @@ export interface DashboardShare {
  * has to guess where this install is served from.
  */
 export interface PublicLink {
+  /** Whose databases it reads, where each customer has its own. */
+  customer?: { ulid: string; name: string } | null;
   /** The only card that it opens, or null for the whole dashboard. */
   widget: string | null;
   /** It opens nothing, because of data access or of what was published since. It has no url. */
   closed?: boolean;
+  /** It is closed because it has something of another customer now, until somebody saves it. */
+  waits?: boolean;
   hasPassword: boolean;
   /** YYYY-MM-DD, the last day in which it works. Over says that it passed. */
   lastDay: string | null;
@@ -318,6 +326,7 @@ export interface PublicLink {
 /** POST /dashboards/{ulid}/public-link body. It also changes the link that there is. */
 export interface PublicLinkPayload {
   widget?: string | null;
+  customerUlid?: string;
   /** Null takes it away. */
   password?: string | null;
   lastDay?: string | null;
@@ -328,6 +337,7 @@ export interface PublicLinkPayload {
 
 export interface EmbedTokenSummary {
   jti: string;
+  customer?: { ulid: string; name: string } | null;
   widget?: string | null;
   subject: string | null;
   expiresAt: string | null;
@@ -340,6 +350,8 @@ export interface EmbedTokenSummary {
 
 /** POST /dashboards/{ulid}/embed-token body. */
 export interface EmbedTokenPayload {
+  /** Whose databases it reads. It is in the token, and the page that embeds cannot change it. */
+  customerUlid?: string;
   /** The only card that it opens. */
   widget?: string;
   ttl?: number;

@@ -79,17 +79,18 @@ func Connect(ctx context.Context, service connector.Connector, name string, fiel
 	if wrong := connector.Valid(spec, whole); wrong != "" {
 		return nil, invalid(wrong)
 	}
-	identity, err := service.Check(ctx, session(ctx, spec, whole))
+	identity, tokens, err := enters(ctx, service, whole)
 	if err != nil {
-		return nil, Explain(err)
+		return nil, err
 	}
-	sealed, err := (&secret{Fields: hidden}).seal(ctx)
+	shown, hidden = split(spec, whole)
+	sealed, err := (&secret{Fields: hidden, Access: tokens.Access}).seal(ctx)
 	if err != nil {
 		return nil, err
 	}
 	connection := &models.ConnectorConnection{
 		Connector: spec.Name, Name: titled(name, identity, spec), Identity: nullable(short(identity.Name, 255)), IdentityRef: nullable(short(identity.ID, 255)),
-		Fields: db.NewJSON(shown), Secret: sealed, Status: models.ConnectionActive, CreatedBy: tenant.Author(ctx),
+		Fields: db.NewJSON(shown), Secret: sealed, Status: models.ConnectionActive, AccessUntil: known(tokens.Until), CreatedBy: tenant.Author(ctx),
 	}
 
 	return connection, tenant.Create(ctx, connection)
@@ -158,17 +159,17 @@ func Edit(ctx context.Context, connection *models.ConnectorConnection, name *str
 		if wrong := connector.Valid(spec, whole); wrong != "" {
 			return invalid(wrong)
 		}
-		identity, err := service.Check(ctx, session(ctx, spec, whole))
+		identity, tokens, err := enters(ctx, service, whole)
 		if err != nil {
-			return Explain(err)
+			return err
 		}
 		shown, hidden := split(spec, whole)
-		sealed, err := (&secret{Fields: hidden}).seal(ctx)
+		sealed, err := (&secret{Fields: hidden, Access: tokens.Access}).seal(ctx)
 		if err != nil {
 			return err
 		}
 		values["fields"], values["secret"], values["identity"] = db.NewJSON(shown), sealed, nullable(short(identity.Name, 255))
-		values["status"], values["error"], values["error_reason"] = models.ConnectionActive, nil, nil
+		values["status"], values["error"], values["error_reason"], values["access_until"] = models.ConnectionActive, nil, nil, known(tokens.Until)
 	}
 	if len(values) == 0 {
 		return nil
@@ -216,8 +217,12 @@ func withdraw(ctx context.Context, connection *models.ConnectorConnection) {
 		return
 	}
 	kept, err := unseal(ctx, connection.Secret)
+	client := ""
+	if connection.ClientID != nil {
+		client = *connection.ClientID
+	}
 	if err == nil {
-		err = service.Spec().Auth.OAuth.Withdraw(ctx, session(ctx, service.Spec(), connection.Fields.V), &connector.Tokens{Access: kept.Access, Refresh: kept.Refresh})
+		err = service.Spec().Auth.OAuth.Withdraw(ctx, session(ctx, service.Spec(), connection.Fields.V), client, &connector.Tokens{Access: kept.Access, Refresh: kept.Refresh})
 	}
 	if err != nil {
 		slog.InfoContext(ctx, "A service was not told that a connection is over.", "connection", connection.ULID, "reason", err.Error())
@@ -326,6 +331,7 @@ func Finish(ctx context.Context, state, code string) (*models.ConnectorConnectio
 	if err != nil {
 		return nil, Explain(err)
 	}
+	maps.Copy(begun.Fields, tokens.Kept)
 	s.Token = tokens.Access
 	identity, err := service.Check(ctx, s)
 	if err != nil {
@@ -357,6 +363,6 @@ func Finish(ctx context.Context, state, code string) (*models.ConnectorConnectio
 
 	return &connection, model.Update(ctx, &connection, db.Values{
 		"secret": sealed, "own_app": own, "client_id": app.ClientID, "status": models.ConnectionActive, "error": nil, "error_reason": nil,
-		"access_until": known(tokens.Until), "renew_until": lasting(tokens), "renewed_at": now, "identity": nullable(short(identity.Name, 255)),
+		"access_until": known(tokens.Until), "renew_until": lasting(tokens), "renewed_at": now, "identity": nullable(short(identity.Name, 255)), "fields": db.NewJSON(begun.Fields),
 	})
 }

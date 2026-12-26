@@ -73,7 +73,7 @@ type Install struct {
 	Mapping map[string]any
 	// Key names the installation. The same package may be installed twice, with two keys.
 	Key string
-	// Collection is where what is new goes, or nil for none.
+	// Collection is where what it makes is filed, or nil for none. What it only changes stays where it is.
 	Collection *int64
 }
 
@@ -158,7 +158,7 @@ type work struct {
 	models    map[string]*target[models.Dataset]
 	widgets   map[string]*target[models.Widget]
 	boards    map[string]*target[models.Dashboard]
-	ulids     references
+	ulids     References
 }
 
 // Plan tells what installing would do. It writes nothing.
@@ -173,6 +173,22 @@ func (i Install) Plan(ctx context.Context, may *permissions.Permissions, secret 
 
 // Apply does what somebody reviewed, all of it or nothing.
 func (i Install) Apply(ctx context.Context, may *permissions.Permissions, secret []byte, reviewed string) (*Result, error) {
+	return i.put(ctx, may, secret, func(plan *Plan) error {
+		if !hmac.Equal([]byte(plan.ReviewToken), []byte(reviewed)) {
+			return refuse("review_stale", "")
+		}
+
+		return nil
+	})
+}
+
+// Put is Apply for what nobody has to review: it makes what is missing and changes what is still
+// as it was made. A plan with a conflict writes nothing.
+func (i Install) Put(ctx context.Context, may *permissions.Permissions) (*Result, error) {
+	return i.put(ctx, may, nil, func(*Plan) error { return nil })
+}
+
+func (i Install) put(ctx context.Context, may *permissions.Permissions, secret []byte, check func(*Plan) error) (*Result, error) {
 	var result *Result
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
@@ -182,8 +198,8 @@ func (i Install) Apply(ctx context.Context, may *permissions.Permissions, secret
 		if err != nil {
 			return err
 		}
-		if !hmac.Equal([]byte(w.plan.ReviewToken), []byte(reviewed)) {
-			return refuse("review_stale", "")
+		if err := check(w.plan); err != nil {
+			return err
 		}
 		if !w.plan.CanApply {
 			return refuse("package_conflicts", "")
@@ -193,7 +209,7 @@ func (i Install) Apply(ctx context.Context, may *permissions.Permissions, secret
 		}
 		result = &Result{Plan: w.plan, Applied: true, Dashboards: []Opened{}}
 		for _, board := range w.Document.Dashboards {
-			result.Dashboards = append(result.Dashboards, Opened{w.ulids.boards[board.Key], board.Name})
+			result.Dashboards = append(result.Dashboards, Opened{w.ulids.Boards[board.Key], board.Name})
 		}
 
 		return w.remember(ctx)
@@ -206,7 +222,7 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	w := &work{
 		Install: i, may: may, plan: &Plan{Key: i.Key, Name: i.Document.Name, Entries: []*Entry{}, CanApply: true},
 		models: map[string]*target[models.Dataset]{}, widgets: map[string]*target[models.Widget]{}, boards: map[string]*target[models.Dashboard]{},
-		ulids: references{models: map[string]string{}, widgets: map[string]string{}, boards: map[string]string{}},
+		ulids: References{Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}},
 	}
 	if err := w.connect(ctx, lock); err != nil {
 		return nil, err
@@ -234,16 +250,20 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	if err != nil {
 		return nil, err
 	}
+	// The plan says how each one differs from the package.
+	if err := knowAll(ctx, datasets, widgets); err != nil {
+		return nil, err
+	}
 	// Every ULID has to be known before the first thing is checked: dashboards lead to each
 	// other. What does not exist yet gets one that nothing has.
 	for n, entry := range i.Document.Models {
-		w.models[entry.Key], w.ulids.models[entry.Key] = place(datasets[entry.Key], func(d *models.Dataset) string { return d.ULID }, n)
+		w.models[entry.Key], w.ulids.Models[entry.Key] = place(datasets[entry.Key], func(d *models.Dataset) string { return d.ULID }, n)
 	}
 	for n, entry := range i.Document.Widgets {
-		w.widgets[entry.Key], w.ulids.widgets[entry.Key] = place(widgets[entry.Key], func(d *models.Widget) string { return d.ULID }, n)
+		w.widgets[entry.Key], w.ulids.Widgets[entry.Key] = place(widgets[entry.Key], func(d *models.Widget) string { return d.ULID }, n)
 	}
 	for n, entry := range i.Document.Dashboards {
-		w.boards[entry.Key], w.ulids.boards[entry.Key] = place(dashboards[entry.Key], func(d *models.Dashboard) string { return d.ULID }, n)
+		w.boards[entry.Key], w.ulids.Boards[entry.Key] = place(dashboards[entry.Key], func(d *models.Dashboard) string { return d.ULID }, n)
 	}
 
 	for _, entry := range i.Document.Models {
@@ -306,6 +326,31 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	w.plan.ReviewToken, err = w.sign(ctx, secret)
 
 	return w, err
+}
+
+// knowAll refuses who may not know of everything in what is installed. The rules about rows were asked
+// before, so it is about what others have in the lake.
+func knowAll(ctx context.Context, datasets map[string]*models.Dataset, widgets map[string]*models.Widget) error {
+	lake, err := rowaccess.LakeOfOthers(ctx)
+	if err != nil || lake == nil {
+		return err
+	}
+	for _, dataset := range datasets {
+		if dataset != nil && dataset.DataSourceID == lake.ID {
+			if err := semantic.MustKnowAll(ctx, lake, dataset); err != nil {
+				return err
+			}
+		}
+	}
+	for _, w := range widgets {
+		if w != nil && w.DataSourceID == lake.ID {
+			if err := mustKnow(ctx, w); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 // connect finds the connections that were chosen, one for each source of the package.
@@ -472,7 +517,7 @@ func (w *work) defineWidget(ctx context.Context, entry Widget) func(*models.Widg
 				return refuse("invalid_definition", "model") // the entry of the model says why
 			}
 		}
-		spec, err := w.ulids.spec(entry.Spec)
+		spec, err := w.ulids.Spec(entry.Spec)
 		if err != nil {
 			return err
 		}
@@ -484,7 +529,7 @@ func (w *work) defineWidget(ctx context.Context, entry Widget) func(*models.Widg
 func (w *work) defineBoard(entry Board) func(*models.Dashboard) error {
 	return func(board *models.Dashboard) error {
 		board.Name, board.Description, board.RefreshIntervalS = entry.Name, entry.Description, entry.RefreshIntervalS
-		written, err := w.ulids.layout(entry.Layout)
+		written, err := w.ulids.Layout(entry.Layout)
 		if err != nil {
 			return err
 		}
@@ -492,7 +537,7 @@ func (w *work) defineBoard(entry Board) func(*models.Dashboard) error {
 		if err != nil {
 			return err
 		}
-		chosen, err := w.ulids.filters(entry.Filters)
+		chosen, err := w.ulids.Filters(entry.Filters)
 		if err != nil {
 			return err
 		}
@@ -599,11 +644,11 @@ func (w *work) write(ctx context.Context) error {
 			continue
 		}
 		// The events to show are chosen in each organization.
-		created := models.Dashboard{Name: entry.Name, Description: entry.Description, Timelines: new("[]"), CollectionID: w.Collection}
+		created := models.Dashboard{Name: entry.Name, Description: entry.Description, Timelines: new("[]"), CollectionID: w.Collection, ThemeID: w.Document.themes[entry.Key]}
 		if err := boards.Create(ctx, &created); err != nil {
 			return err
 		}
-		to.now, to.next, w.ulids.boards[entry.Key] = &created, created, created.ULID
+		to.now, to.next, w.ulids.Boards[entry.Key] = &created, created, created.ULID
 	}
 	for _, entry := range w.Document.Models {
 		to := w.models[entry.Key]
@@ -612,7 +657,7 @@ func (w *work) write(ctx context.Context) error {
 		case Created:
 			to.next.CollectionID = w.Collection
 			err = semantic.Create(ctx, &to.next)
-			w.ulids.models[entry.Key] = to.next.ULID
+			w.ulids.Models[entry.Key] = to.next.ULID
 		case Updated:
 			err = semantic.Save(ctx, to.now, &to.next)
 		}
@@ -632,7 +677,7 @@ func (w *work) write(ctx context.Context) error {
 		if to.now == nil {
 			to.next.CollectionID = w.Collection
 			err = boards.CreateWidget(ctx, &to.next)
-			w.ulids.widgets[entry.Key] = to.next.ULID
+			w.ulids.Widgets[entry.Key] = to.next.ULID
 		} else {
 			err = boards.SaveWidget(ctx, to.now, &to.next)
 		}
@@ -668,21 +713,21 @@ func (w *work) remember(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		w.installed.Models[entry.Key] = resource{w.ulids.models[entry.Key], state}
+		w.installed.Models[entry.Key] = resource{w.ulids.Models[entry.Key], state}
 	}
 	for _, entry := range w.Document.Widgets {
 		state, err := stateOfWidget(&w.widgets[entry.Key].next)
 		if err != nil {
 			return err
 		}
-		w.installed.Widgets[entry.Key] = resource{w.ulids.widgets[entry.Key], state}
+		w.installed.Widgets[entry.Key] = resource{w.ulids.Widgets[entry.Key], state}
 	}
 	for _, entry := range w.Document.Dashboards {
 		state, err := stateOfBoard(&w.boards[entry.Key].next)
 		if err != nil {
 			return err
 		}
-		w.installed.Dashboards[entry.Key] = resource{w.ulids.boards[entry.Key], state}
+		w.installed.Dashboards[entry.Key] = resource{w.ulids.Boards[entry.Key], state}
 	}
 	written, err := json.Marshal(w.installed, json.Deterministic(true))
 	if err != nil {
@@ -837,4 +882,28 @@ func differences(now, next string, parts []string, rest string) ([]string, error
 	}
 
 	return changed, nil
+}
+
+// ModelKey is what a model is called in the packages that it is in.
+func ModelKey(dataset *models.Dataset) string { return short(dataset.Slug) }
+
+// ModelsOf are the ULIDs of the models that some installations made, by the key of each one.
+func ModelsOf(ctx context.Context, installations []string) (map[string]map[string]string, error) {
+	found, err := tenant.Query[models.SolutionInstallation](ctx).WhereIn("key", installations).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	made := map[string]map[string]string{}
+	for _, one := range found {
+		var installed resources
+		if err := json.Unmarshal([]byte(one.Resources), &installed); err != nil {
+			return nil, err
+		}
+		made[one.Key] = map[string]string{}
+		for key, model := range installed.Models {
+			made[one.Key][key] = model.ULID
+		}
+	}
+
+	return made, nil
 }

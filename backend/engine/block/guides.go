@@ -67,7 +67,11 @@ const (
 	OtherPeriod   = "other_period"
 	ManySeries    = "many_series"
 	NoGoal        = "no_goal"
-	CutBefore     = "cut_before"
+	// MissingCards: numbers of other cards that could not be read are not in this one.
+	MissingCards = "missing_cards"
+	// Currencies: numbers in different currencies make no other.
+	Currencies = "currencies"
+	CutBefore  = "cut_before"
 )
 
 const maxExamples = 5

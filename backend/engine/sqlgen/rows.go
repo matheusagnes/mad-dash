@@ -157,6 +157,26 @@ func (s *RowScope) hidesOf(schema, name, column string) bool {
 	return !s.every && columns != nil && !slices.Contains(columns, column)
 }
 
+// Confined are the only values that a field has in the rows of a model that the person reads. It
+// does not know when something else than that column decides which rows they are.
+func (s *RowScope) Confined(m *Model, name string) (values []any, isKnown bool) {
+	field := m.Field(name)
+	if s.every || field == nil || field.Column == "" {
+		return nil, false
+	}
+	for alias, table := range m.tables {
+		rows, isThere := s.tables[[2]string{table.Schema, table.Name}]
+		if !isThere || !rows.All && (alias != field.Table || rows.Column != field.Column) {
+			return nil, false
+		}
+		if !rows.All {
+			values, isKnown = rows.Values, true
+		}
+	}
+
+	return values, isKnown
+}
+
 // Visible tells whether the person may read anything of a table.
 func (s *RowScope) Visible(schema, name string) bool {
 	_, ok := s.tables[[2]string{schema, name}]

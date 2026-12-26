@@ -3,6 +3,7 @@ package notifications
 import (
 	"context"
 	"math"
+	"reflect"
 	"strconv"
 
 	"go.laravel.com/date"
@@ -13,6 +14,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
+	"app/customers"
 	"app/deliveries"
 	"app/engine/dashboard"
 	"app/engine/insight"
@@ -20,7 +22,6 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
-	"app/rowaccess"
 	"app/tenant"
 )
 
@@ -38,11 +39,12 @@ type alert struct {
 	LastTriggeredAt   *string                 `json:"lastTriggeredAt"`
 	Evaluation        *models.DeliveryOutcome `json:"evaluation"`
 	LastValue         *float64                `json:"lastValue"`
+	Customer          *customers.Name         `json:"customer,omitzero"` // whose databases it reads
 	CreatedAt         *string                 `json:"createdAt"`
 	UpdatedAt         *string                 `json:"updatedAt"`
 }
 
-func presentAlerts(ctx context.Context, rows ...models.WidgetAlert) ([]alert, error) {
+func presentAlerts(ctx context.Context, w *models.Widget, rows ...models.WidgetAlert) ([]alert, error) {
 	var ids, people []int64
 	for i := range rows {
 		ids = append(ids, rows[i].ID)
@@ -58,7 +60,15 @@ func presentAlerts(ctx context.Context, rows ...models.WidgetAlert) ([]alert, er
 	if err != nil {
 		return nil, err
 	}
-	enforced, err := rowaccess.Guarded(ctx)
+	guard, err := deliveries.GuardOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	of := make([]*int64, len(rows))
+	for i := range rows {
+		of[i] = rows[i].CustomerID
+	}
+	names, err := customers.Names(ctx, of)
 	if err != nil {
 		return nil, err
 	}
@@ -66,12 +76,15 @@ func presentAlerts(ctx context.Context, rows ...models.WidgetAlert) ([]alert, er
 	for i := range rows {
 		row := &rows[i]
 		to := destinations{channels: channels[row.ID]}
-		how := deliveries.ShowAlert(ctx, enforced, row)
+		how := deliveries.ShowAlert(ctx, guard.Alert(w), row)
 		shown[i] = alert{
 			ULID: row.ULID, MetricPath: row.MetricPath, Operator: row.Operator, Threshold: row.Threshold, Aggregation: row.Aggregation,
 			Recipients: append([]string{}, row.Recipients.V...), Channels: to.ulids(),
 			CooldownMinutes: row.CooldownMinutes, Enabled: row.Enabled, NeedsAccessReview: orphan(owners, row.RunAsUserID, row.ExecutionBound),
 			Evaluation: how.State, CreatedAt: api.Time(&row.CreatedAt), UpdatedAt: api.Time(&row.UpdatedAt),
+		}
+		if row.CustomerID != nil {
+			shown[i].Customer = names[*row.CustomerID]
 		}
 		if how.Reading {
 			shown[i].LastTriggeredAt, shown[i].LastValue = api.Time(row.LastTriggeredAt), row.LastValue
@@ -90,11 +103,11 @@ func IndexAlerts(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := tenant.Readable(r, tenant.Query[models.WidgetAlert](r).WhereEq("widget_id", w.ID).OrderByDesc("created_at").OrderByDesc("id"))
+	rows, err := tenant.Readable(r, customers.Known(r, tenant.Query[models.WidgetAlert](r).WhereEq("widget_id", w.ID)).OrderByDesc("created_at").OrderByDesc("id"))
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown, err := presentAlerts(r, rows...)
+	shown, err := presentAlerts(r, w, rows...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -143,11 +156,15 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 		append(destinationFields(r),
 			input.F("cooldownMinutes", "sometimes|integer|between:0,10080"), // zero is for every time it is looked at
 			input.F("enabled", "sometimes|boolean"),
+			input.F(customers.Field, "sometimes|nullable|string|max:26"),
 		)...)...)
 	if err != nil {
 		return web.Fail(err)
 	}
-	before := deliveries.RuleOf(row)
+	before, of := deliveries.RuleOf(row), row.CustomerID
+	if row.CustomerID, err = reader(r, data, of, w.CollectionID); err != nil {
+		return web.Fail(err)
+	}
 	if err := changeRule(data, row); err != nil {
 		return web.Fail(err)
 	}
@@ -161,9 +178,12 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 	if data.Has("enabled") {
 		row.Enabled = data.Bool("enabled")
 	}
-	if deliveries.RuleOf(row) != before {
-		// They are of the other condition: a percentage would be read as a value.
+	if deliveries.RuleOf(row) != before || !reflect.DeepEqual(row.CustomerID, of) {
+		// They are of the other condition, or of another customer: a percentage would be read as a value.
 		row.LastValue, row.LastValueScopeHash, row.LastTriggeredAt, row.LastState = nil, nil, nil, nil
+	}
+	if err := mayBeAbout(r, w); err != nil {
+		return web.Fail(err)
 	}
 	row.RunAsUserID, row.ExecutionBound, row.LastEvaluation = tenant.Author(r), true, nil
 	if row.Customers.V, err = deliveries.AlertIsOf(r, w); err != nil {
@@ -179,12 +199,27 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown, err := presentAlerts(r, *row)
+	shown, err := presentAlerts(r, w, *row)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return answer(shown[0])
+}
+
+// mayBeAbout says why an alert about the card would never be sent. One that cannot be read now may
+// be corrected later.
+func mayBeAbout(ctx context.Context, w *models.Widget) error {
+	customer, err := customers.Of(ctx, w.CollectionID)
+	if err != nil {
+		return err
+	}
+	card, err := boards.Live(ctx, w)
+	if err != nil {
+		return nil
+	}
+
+	return card.MayGoTo(ctx, customer)
 }
 
 func saveRow[M any, P interface {
@@ -295,7 +330,15 @@ func PreviewAlert(r *web.Request) *web.Response {
 	if !card.Sees(may) {
 		return web.Fail(boards.ErrFeed)
 	}
-	drawing, err := card.Draw(r, &boards.Request{
+	customer, err := customers.Reader(r, sent.String(customers.Field), w.CollectionID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ctx := r.Context()
+	if customer != nil {
+		ctx = tenant.WithDatabaseOf(ctx, customer.ID)
+	}
+	drawing, err := card.Draw(ctx, &boards.Request{
 		Access: dashboard.Access{Studio: true}, Origin: "render",
 		Fresh: asked, Live: row.Aggregation == string(insight.AgeHours),
 	})
@@ -315,12 +358,15 @@ func PreviewAlert(r *web.Request) *web.Response {
 		GeneratedAt    *string  `json:"generatedAt"`
 		MaterializedAt *string  `json:"materializedAt"`
 		Truncated      bool     `json:"truncated"`
+		// PerCustomer: each customer has its own numbers, so somebody chooses whose.
+		PerCustomer bool `json:"perCustomer,omitzero"`
 		*insight.Reading
 		ConditionMet *bool  `json:"conditionMet,omitzero"`
 		Reason       string `json:"reason,omitzero"`
 	}{
 		Metrics: append([]string{}, insight.Metrics(drawing.Block)...), DateMetrics: append([]string{}, insight.Dates(drawing.Block)...),
-		Status: "metrics", EvaluatedAt: api.Time(&now), GeneratedAt: drawing.Meta.GeneratedAt, Truncated: drawing.Meta.Truncated,
+		PerCustomer: card.Source.PerCustomer && tenant.IsStaff(r),
+		Status:      "metrics", EvaluatedAt: api.Time(&now), GeneratedAt: drawing.Meta.GeneratedAt, Truncated: drawing.Meta.Truncated,
 	}
 	if drawing.Meta.Prepared != nil {
 		shown.MaterializedAt = drawing.Meta.MaterializedAt
@@ -365,7 +411,7 @@ func findAlert(r *web.Request) (*models.WidgetAlert, *models.Widget, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	found, err := tenant.Query[models.WidgetAlert](r).WhereEq("widget_id", w.ID).WhereEq("ulid", r.PathValue("alert")).First(r)
+	found, err := customers.Known(r, tenant.Query[models.WidgetAlert](r)).WhereEq("widget_id", w.ID).WhereEq("ulid", r.PathValue("alert")).First(r)
 
 	return &found, w, err
 }

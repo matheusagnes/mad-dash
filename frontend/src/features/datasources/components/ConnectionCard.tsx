@@ -26,6 +26,8 @@ const ENGINE_BADGE_CLASSES: Record<DataSource['engine'], string> = {
   clickhouse: 'border-transparent bg-violet-500/15 text-violet-600 dark:text-violet-400',
   bigquery: 'border-transparent bg-blue-500/15 text-blue-600 dark:text-blue-400',
   snowflake: 'border-transparent bg-cyan-500/15 text-cyan-600 dark:text-cyan-400',
+  oracle: 'border-transparent bg-rose-500/15 text-rose-600 dark:text-rose-400',
+  firebird: 'border-transparent bg-orange-500/15 text-orange-600 dark:text-orange-400',
   lake: 'border-transparent bg-teal-500/15 text-teal-600 dark:text-teal-400',
 };
 

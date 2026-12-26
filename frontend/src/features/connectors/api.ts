@@ -12,6 +12,13 @@ export interface Field {
 }
 
 /** A service that can be connected. */
+/** Where one of the lists of a service is, to begin from. */
+export interface Sample {
+  name: string;
+  title: string;
+  options: Partial<TableOptions>;
+}
+
 export interface Service {
   name: string;
   title: string;
@@ -21,10 +28,13 @@ export interface Service {
   /** What has to be registered at the service first, or null for one with a key. */
   app: string | null;
   ready: boolean;
+  /** Whether there is a dashboard to make for its accounts. */
+  board: boolean;
   fields: Field[];
   options: Field[];
   /** The person says what its tables are. */
   explores: boolean;
+  samples: Sample[];
   /** Its only permission also lets somebody change things there. */
   writesToo: boolean;
   rhythms: number[];
@@ -36,6 +46,8 @@ export interface AppState {
   clientId: string;
   fields: string[];
   callback: string;
+  /** The apps of the service have no secret. */
+  public: boolean;
   connections: number;
 }
 

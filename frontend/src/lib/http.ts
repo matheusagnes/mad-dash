@@ -53,6 +53,7 @@ const REFUSALS: Record<string, string> = {
   source_broken: 'question.sourceBroken',
   source_cycle: 'question.sourceCycle',
   source_kind: 'question.sourceKind',
+  source_columns: 'question.sourceColumns',
   source_depth: 'question.sourceDepth',
   source_private: 'question.sourcePrivate',
   source_hidden: 'question.sourceHidden',
@@ -65,6 +66,8 @@ const REFUSALS: Record<string, string> = {
 /** The text of an error in the `errors` namespace. Some reasons have their own. */
 export function errorKey(error: ApiError): string {
   const reason = error.details?.reason;
+  if (error.details?.requiredPermission === 'sql') return 'refused.onlyBuilder';
+  if (error.details?.requiredPermission === 'builder') return 'refused.noQueries';
   return (typeof reason === 'string' && REFUSALS[reason]) || error.code;
 }
 
@@ -88,7 +91,7 @@ export function setOrganizationGetter(getter: TokenGetter): void {
   getOrganization = getter;
 }
 
-/** The customer that a person of more than one has open. */
+/** The customer that a person of more than one has open, or that somebody of the team sees as. */
 export function setCustomerGetter(getter: TokenGetter): void {
   getCustomer = getter;
 }

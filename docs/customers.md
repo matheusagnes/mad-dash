@@ -61,6 +61,14 @@ The **people of a customer** see less than any member:
 Somebody can be of more than one customer. They choose which one is open, and the lists, the logo and
 the color are the ones of it. Nobody is of the team and of the customer in the same organization.
 
+The same dashboard for each customer, with a copy of its own, is in [templates](templates.md).
+
+### The lake
+
+The [lake](lake.md#customers) is one data source for the whole organization, and each table of it is of
+the customer of the connection that it was copied from: only its team and its people see it, and it
+only goes out in a dashboard of that customer.
+
 ### A connection that everybody shares
 
 When one database has the rows of all the customers:
@@ -77,6 +85,44 @@ already have, or changes its rules to give them a whole table. What was confirme
 
 What is of one customer is never given to another. Something that goes to a customer, or stops being of one,
 loses what it had given to the others.
+
+### One database for each customer
+
+When each customer has its own database with the same tables, one model and one dashboard serve all of them:
+
+1. Create a **base** connection, of no customer, and draw the models and dashboards with it. It may be a
+   database with example rows.
+2. Create the connection of each customer, with the same kind of database.
+3. In the page of the base connection, turn on **One database for each customer** and choose which one
+   answers for each customer. Its people may see the connection from then on, and only through what is
+   published to them.
+
+The names, the [data access rules](studio-row-security.md) and the SQL are the ones of the base connection.
+Just before the query runs, the connection changes to the one of the customer. The answers that are kept, the
+history, the limits and the pool are the ones of that connection, so two customers never share an answer.
+[Copies and rollups](caching.md) are made of the base, and never answer for a customer.
+The [goals](goals.md#a-goal-for-each-one) are of the rows of the base too, so a card with the numbers of a customer only has a goal that was written for that customer.
+
+Whose database it is comes from who asks, and never from something that the browser may choose for
+itself:
+
+| Who | Reads |
+|---|---|
+| A person of one customer | The one of that customer |
+| A person of more than one | The one of the customer that is open (`X-Customer`), which has to be theirs |
+| A member of the organization | The base. In the dashboard they choose a customer that they know (`X-Customer`), to see what it sees |
+| Anybody, on a card or a dashboard that is of a customer | The one of that customer |
+| A public link or an embed token | The one that was chosen when it was made (`customerUlid`). Each customer has its own link |
+| An alert or a subscription | The one that was chosen in it, or the base. Who saved it must still work for that customer |
+| A file | The one of who asked for it, and it is not given any more when that changes |
+| A [closed report](reports.md) | The one that its file was read from. Only who may see the connection of that customer finds it |
+
+Who has no database gets `422 customer.no_database` in place of the numbers. It never answers with the rows of
+the base or of another customer. The same happens when the connection of a customer is deleted, goes to another
+customer or gets data access rules of its own, which nobody would apply here.
+
+Turning it off gives everybody the rows of the base, so it asks to be
+[confirmed](#a-connection-that-everybody-shares) like any connection that is shared.
 
 ### Signing in
 
@@ -96,6 +142,42 @@ the alerts and subscriptions: the page lists them, and somebody chooses which on
 
 A customer is deleted only when it has no connection and no collection, not even in the trash.
 
+## Side by side
+
+**Customers → Overview** has a row for each customer and a column for each number that the organization
+follows: what was spent, what was sold, what came back for it. The period is the last 7, 15 or 30 days,
+up to yesterday, and each number says how much it changed from the same number of days before.
+
+Administrators choose the indicators. One is either:
+
+- **a metric**, or the sum of several, as what was spent in each network. Each number says which models
+  are in it. Only sums and counts are added up;
+- **a formula** over the others, as `revenue / spend`, in the language of a metric made of others.
+
+The number of a customer comes from what is of that customer:
+
+| The model | What is read |
+|---|---|
+| is of a customer | that customer only |
+| is in a [template](templates.md) | the copy of each customer |
+| is over a connection with [one database for each customer](#one-database-for-each-customer) | the database of each one |
+| has the rows of all of them | the rows whose field has the **code** of the customer, which is in its page |
+
+One that has the rows of all of them and no field to tell them apart is refused. No two customers have
+the same code, however it is written.
+
+Everybody sees the customers that they work for, and the numbers that they would see in a card. The
+total is of those customers alone, in every page of the list:
+
+- a number that could not be read says so, and the total says how many are missing. It is never a zero;
+- one that has nothing to read, or that the person may not see, is empty. The answer does not say which;
+- amounts in two currencies are not added up: the total has one line for each;
+- a formula is worked out again from the totals, because the sum of some ratios is the ratio of nothing;
+- an average has no total.
+
+The list is also of who works for whom: choose somebody to see only their customers. Archived customers
+are not in it. More than 300 customers have no total.
+
 ## Outside
 
 A dashboard of a customer that has something of another one cannot have a public link nor an
@@ -107,25 +189,37 @@ A dashboard or a card of the house may have something of a customer, because it 
 becomes of a customer after somebody chose who receives a subscription or an alert, it is not sent any more, and
 that person is told by email. Saving it again says that the recipients may have it.
 
+It is the same for visitors. A public link and the embed tokens of that dashboard stop working, and whoever made
+them is told once. **Share → Public link** has a button to open it again at the same address. For the embed, a person has
+to make a token of the dashboard in the studio: until then a key of the API gets `422 validation.failed` with
+`{"reason":"new_customer"}`.
+
 The events of [timelines](timelines.md) that are about the whole organization are not drawn on the charts
 of a customer, unless the dashboard chooses them.
 
 ## API
 
 `X-Customer` with the `ulid` of a customer narrows the lists of dashboards, collections, search and
-the first page to it, for its people.
+the first page to it, for its people. From a member of the organization it only chooses
+[whose database](#one-database-for-each-customer) is read.
 
 | Method | Address | |
 |---|---|---|
 | GET | `/api/v1/customers`, `/api/v1/customers/{ulid}` | The ones that you may see |
-| POST | `/api/v1/customers` | `name`, and optionally `accent`, `logo` and `logoDark`, the `ulid` of files of the brand |
+| GET | `/api/v1/customers/overview` | `days` (`7`, `15` or `30`), `member` and `page` |
+| GET | `/api/v1/customers/overview/totals` | The same, without `page` |
+| GET, PUT | `/api/v1/customers/overview/indicators` | `indicators`, all of them: `key`, `name`, and `readings` (`dataset`, `metric`, `field`, `by`) or `formula` with `percent`. Only administrators |
+| POST | `/api/v1/customers` | `name`, and optionally `code`, `accent`, `logo` and `logoDark`, the `ulid` of files of the brand |
 | PATCH | `/api/v1/customers/{ulid}` | The same, and `downloads`: whether its people may take results out in files |
 | DELETE | `/api/v1/customers/{ulid}` | `409 customer.not_empty` while it has something |
 | PUT | `/api/v1/customers/{ulid}/team` | `userIds`, all of them |
 | POST | `/api/v1/customers/{ulid}/people` | `email`. `201` with the invitation, or `204` when they were already of another customer |
 | DELETE | `/api/v1/customers/{ulid}/people/{userUlid}` | |
+| GET | `/api/v1/datasources/{ulid}/databases` | Which database answers for each customer, and which ones could |
+| PUT | `/api/v1/datasources/{ulid}/databases` | `perCustomer`, and `databases`, all of them: `customerUlid` and `dataSourceUlid`. Only administrators |
 | POST | `/api/v1/customers/{ulid}/archive`, `/reopen` | |
 | POST | `/api/v1/customers/{ulid}/resume` | `chosen`: the `ulid` of the alerts and subscriptions that go on. The others are forgotten |
 
 `customerUlid` says whose a collection or a connection is, when it is created or changed. All but the
-reading is for administrators, and is in the [audit trail](audit.md). [Agents](mcp.md) have `list_customers`.
+reading is for administrators, and is in the [audit trail](audit.md). [Agents](mcp.md) have `list_customers` and
+`compare_customers`, which is the overview.

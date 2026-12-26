@@ -19,12 +19,12 @@ import { columnFormat, formatLabel } from './format';
 import type { BlockFormat, Look, PivotBlock } from './types';
 
 export type PivotCellKind =
-  | 'corner'          // row-field label in the header
-  | 'colgroup'        // column-axis header cell
-  | 'measure'         // measure label header cell
-  | 'totalhead'       // "Total" column header
-  | 'rowhead'         // row-axis header cell in the body
-  | 'value'           // data cell
+  | 'corner' // row-field label in the header
+  | 'colgroup' // column-axis header cell
+  | 'measure' // measure label header cell
+  | 'totalhead' // "Total" column header
+  | 'rowhead' // row-axis header cell in the body
+  | 'value' // data cell
   | 'subtotal-label'
   | 'subtotal-value'
   | 'total-label'
@@ -78,7 +78,10 @@ export function measureFormats(block: PivotBlock): Map<string, BlockFormat | und
   return new Map(
     block.measures.map((m, i) => [
       m.key,
-      columnFormat(rows.flatMap((row) => row.filter((_, at) => at % M === i)), m.format),
+      columnFormat(
+        rows.flatMap((row) => row.filter((_, at) => at % M === i)),
+        m.format,
+      ),
     ]),
   );
 }
@@ -108,7 +111,8 @@ export function buildPivotModel(
   // Degenerate 0-col pivot: exactly one implicit empty column group.
   const groups = block.colHeaders.length ? block.colHeaders : [[]];
   const G = groups.length;
-  const hasRowTotals = block.rowTotals !== undefined && block.rowTotals.length === block.rowHeaders.length;
+  const hasRowTotals =
+    block.rowTotals !== undefined && block.rowTotals.length === block.rowHeaders.length;
   const colCount = R + G * M + (hasRowTotals ? M : 0);
 
   /* ── header rows ─────────────────────────────────────────── */
@@ -120,7 +124,9 @@ export function buildPivotModel(
 
   // Corner: one sticky cell per rowField, spanning every header row.
   for (let d = 0; d < R; d++) {
-    headerRows[0].push(cell({ kind: 'corner', text: block.rowFields[d], rowSpan: headerRowCount, depth: d }));
+    headerRows[0].push(
+      cell({ kind: 'corner', text: block.rowFields[d], rowSpan: headerRowCount, depth: d }),
+    );
   }
 
   // Column-axis rows: run-length group adjacent equal prefixes at each depth.
@@ -131,15 +137,17 @@ export function buildPivotModel(
         continue;
       }
       const leaf = !hasMeasureRow && d === C - 1;
-      headerRows[d].push(cell({
-        kind: 'colgroup',
-        text: groups[g][d],
-        format: block.colFormats?.[d],
-        colSpan: M,
-        colPath: groups[g].slice(0, d + 1),
-        // Single-measure leaf: the leaf header IS the value-column header.
-        measure: leaf ? measures[0].key : undefined,
-      }));
+      headerRows[d].push(
+        cell({
+          kind: 'colgroup',
+          text: groups[g][d],
+          format: block.colFormats?.[d],
+          colSpan: M,
+          colPath: groups[g].slice(0, d + 1),
+          // Single-measure leaf: the leaf header IS the value-column header.
+          measure: leaf ? measures[0].key : undefined,
+        }),
+      );
     }
   }
 
@@ -156,7 +164,14 @@ export function buildPivotModel(
   // Row-totals column header.
   if (hasRowTotals) {
     if (M === 1) {
-      headerRows[0].push(cell({ kind: 'totalhead', text: 'Total', rowSpan: headerRowCount, measure: measures[0].key }));
+      headerRows[0].push(
+        cell({
+          kind: 'totalhead',
+          text: 'Total',
+          rowSpan: headerRowCount,
+          measure: measures[0].key,
+        }),
+      );
     } else if (C > 0) {
       headerRows[0].push(cell({ kind: 'totalhead', text: 'Total', colSpan: M, rowSpan: C }));
       const row = headerRows[headerRowCount - 1];
@@ -164,7 +179,8 @@ export function buildPivotModel(
     } else {
       // C === 0 with multi-measure: the single header row carries labeled totals.
       const row = headerRows[headerRowCount - 1];
-      for (const m of measures) row.push(cell({ kind: 'totalhead', text: `Total — ${m.label}`, measure: m.key }));
+      for (const m of measures)
+        row.push(cell({ kind: 'totalhead', text: `Total — ${m.label}`, measure: m.key }));
     }
   }
 
@@ -178,18 +194,25 @@ export function buildPivotModel(
   const open: Array<PivotModelCell | null> = Array.from({ length: R }, () => null);
   const nRows = Math.min(block.rowHeaders.length, block.cells.length);
 
-  const valueCells = (values: Array<number | null>, rowPath: string[], kind: 'value' | 'subtotal-value', looks?: Array<Look | null>): PivotModelCell[] => {
+  const valueCells = (
+    values: Array<number | null>,
+    rowPath: string[],
+    kind: 'value' | 'subtotal-value',
+    looks?: Array<Look | null>,
+  ): PivotModelCell[] => {
     const out: PivotModelCell[] = [];
     for (let g = 0; g < G; g++) {
       for (let m = 0; m < M; m++) {
-        out.push(cell({
-          kind,
-          value: values[g * M + m] ?? null,
-          look: looks?.[g * M + m],
-          rowPath,
-          colPath: groups[g],
-          measure: measures[m].key,
-        }));
+        out.push(
+          cell({
+            kind,
+            value: values[g * M + m] ?? null,
+            look: looks?.[g * M + m],
+            rowPath,
+            colPath: groups[g],
+            measure: measures[m].key,
+          }),
+        );
       }
     }
     return out;
@@ -211,7 +234,14 @@ export function buildPivotModel(
       if (i > 0 && openCell && samePrefix(path, block.rowHeaders[i - 1], d + 1)) {
         openCell.rowSpan += 1;
       } else {
-        const rh = cell({ kind: 'rowhead', text: path[d], format: block.rowFormats?.[d], depth: d, rowPath: path.slice(0, d + 1), isOpen: d < R - 1 ? true : undefined });
+        const rh = cell({
+          kind: 'rowhead',
+          text: path[d],
+          format: block.rowFormats?.[d],
+          depth: d,
+          rowPath: path.slice(0, d + 1),
+          isOpen: d < R - 1 ? true : undefined,
+        });
         cells.push(rh);
         open[d] = rh;
       }
@@ -235,7 +265,14 @@ export function buildPivotModel(
       );
       if (hasRowTotals) {
         for (let m = 0; m < M; m++) {
-          cells.push(cell({ kind: 'subtotal-value', value: total?.total?.[m] ?? null, rowPath: group, measure: measures[m].key }));
+          cells.push(
+            cell({
+              kind: 'subtotal-value',
+              value: total?.total?.[m] ?? null,
+              rowPath: group,
+              measure: measures[m].key,
+            }),
+          );
         }
       }
       bodyRows.push({ kind: 'subtotal', cells });
@@ -244,7 +281,14 @@ export function buildPivotModel(
 
       if (hasRowTotals) {
         for (let m = 0; m < M; m++) {
-          cells.push(cell({ kind: 'total-value', value: block.rowTotals![i][m] ?? null, rowPath: path, measure: measures[m].key }));
+          cells.push(
+            cell({
+              kind: 'total-value',
+              value: block.rowTotals![i][m] ?? null,
+              rowPath: path,
+              measure: measures[m].key,
+            }),
+          );
         }
       }
 
@@ -275,7 +319,14 @@ export function buildPivotModel(
       ];
       if (hasRowTotals) {
         for (let m = 0; m < M; m++) {
-          stCells.push(cell({ kind: 'subtotal-value', value: st.total?.[m] ?? null, rowPath: st.path, measure: measures[m].key }));
+          stCells.push(
+            cell({
+              kind: 'subtotal-value',
+              value: st.total?.[m] ?? null,
+              rowPath: st.path,
+              measure: measures[m].key,
+            }),
+          );
         }
       }
       bodyRows.push({ kind: 'subtotal', cells: stCells });
@@ -289,17 +340,25 @@ export function buildPivotModel(
     if (R > 0) row.push(cell({ kind: 'total-label', text: 'Total', colSpan: R, depth: 0 }));
     for (let g = 0; g < G; g++) {
       for (let m = 0; m < M; m++) {
-        row.push(cell({
-          kind: 'total-value',
-          value: block.colTotals?.[g * M + m] ?? null,
-          colPath: groups[g],
-          measure: measures[m].key,
-        }));
+        row.push(
+          cell({
+            kind: 'total-value',
+            value: block.colTotals?.[g * M + m] ?? null,
+            colPath: groups[g],
+            measure: measures[m].key,
+          }),
+        );
       }
     }
     if (hasRowTotals) {
       for (let m = 0; m < M; m++) {
-        row.push(cell({ kind: 'total-value', value: block.grandTotal?.[m] ?? null, measure: measures[m].key }));
+        row.push(
+          cell({
+            kind: 'total-value',
+            value: block.grandTotal?.[m] ?? null,
+            measure: measures[m].key,
+          }),
+        );
       }
     }
     footerRows.push(row);
@@ -310,7 +369,16 @@ export function buildPivotModel(
   if (!hasRowTotals && block.grandTotal !== undefined) {
     for (let m = 0; m < M; m++) {
       footerRows.push([
-        ...(colCount > 1 ? [cell({ kind: 'total-label', text: `Total — ${measures[m].label}`, colSpan: colCount - 1, depth: 0 })] : []),
+        ...(colCount > 1
+          ? [
+              cell({
+                kind: 'total-label',
+                text: `Total — ${measures[m].label}`,
+                colSpan: colCount - 1,
+                depth: 0,
+              }),
+            ]
+          : []),
         cell({ kind: 'total-value', value: block.grandTotal[m] ?? null, measure: measures[m].key }),
       ]);
     }

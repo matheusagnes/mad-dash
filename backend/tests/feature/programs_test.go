@@ -397,10 +397,69 @@ func TestAnAgentTellsPeopleAndKeepsTheirThings(t *testing.T) {
 	}
 }
 
+func TestAnAgentKeepsGoalsAndWebhooks(t *testing.T) {
+	w := tell(t, nil)
+	owner := w.client.WithToken(w.ana.Token)
+	agent := connected(t, w.client, w.ana, everything()...)
+
+	goal := agent.makes("goal", map[string]any{"datasetUlid": w.dated(), "name": "Team goal", "metric": "revenue", "field": "day"})
+	january := map[string]any{"goalUlid": goal, "values": []any{map[string]any{"unit": "month", "startsOn": "2027-01-01", "value": 310}}}
+	agent.must("set_goal_values", january)
+	agent.must("update_goal", map[string]any{"goalUlid": goal, "name": "Of everybody"})
+	kept, _ := json.Marshal(agent.must("get_goal", map[string]any{"goalUlid": goal}))
+	contains(t, string(kept), "Of everybody")
+	contains(t, string(kept), "310")
+	contains(t, owner.Get(goals+"/"+goal).AssertOK().Body, `"value":310`)
+
+	made := agent.ask("tools/call", map[string]any{"name": "create_webhook", "arguments": map[string]any{
+		"name": "Stock", "url": w.hook.url, "events": []string{"dashboard.published"},
+	}})
+	contains(t, made, "dashboard.published")
+	lacks(t, made, "mdwh_") // the secret is not for a model
+	webhook := agent.must("list_webhooks", nil)["webhooks"].([]any)[0].(map[string]any)["ulid"].(string)
+	agent.must("test_webhook", map[string]any{"webhookUlid": webhook})
+	agent.must("update_webhook", map[string]any{"webhookUlid": webhook, "enabled": false})
+	contains(t, owner.Get(hooks+"/"+webhook).AssertOK().Body, `"enabled":false`)
+
+	// An editor has no webhooks, whoever only reads changes no goal, and another organization has neither.
+	leo := tests.Join(t, w.client, "leo@example.com", models.Admin, &w.ana.Organization)
+	bia := tests.Join(t, w.client, "bia@example.com", models.Owner, nil)
+	now, stranger := connected(t, w.client, leo, everything()...), connected(t, w.client, bia, everything()...)
+	becomes := func(role string) {
+		owner.PatchJSON("/api/v1/organizations/members/"+leo.User.ULID, map[string]any{"role": role}).AssertOK()
+	}
+	becomes("editor")
+	for tool, arguments := range map[string]map[string]any{
+		"create_webhook": {"name": "Mine", "url": w.hook.url, "events": []string{"dashboard.published"}},
+		"update_webhook": {"webhookUlid": webhook, "enabled": true}, "test_webhook": {"webhookUlid": webhook},
+		"delete_webhook": {"webhookUlid": webhook, "confirm": true},
+	} {
+		now.fails("auth.forbidden", tool, arguments)
+		if tool != "create_webhook" {
+			stranger.fails("resource.not_found", tool, arguments)
+		}
+	}
+	now.fails("auth.forbidden", "list_webhooks", nil)
+	becomes("viewer")
+	for tool, arguments := range map[string]map[string]any{
+		"update_goal": {"goalUlid": goal, "name": "Mine"}, "set_goal_values": january, "delete_goal": {"goalUlid": goal, "confirm": true},
+	} {
+		now.fails("auth.forbidden", tool, arguments)
+		stranger.fails("resource.not_found", tool, arguments)
+	}
+	stranger.fails("resource.not_found", "get_goal", map[string]any{"goalUlid": goal})
+
+	agent.must("delete_goal", map[string]any{"goalUlid": goal, "confirm": true})
+	agent.must("delete_webhook", map[string]any{"webhookUlid": webhook, "confirm": true})
+	owner.Get(goals + "/" + goal).AssertStatus(http.StatusNotFound)
+	owner.Get(hooks + "/" + webhook).AssertStatus(http.StatusNotFound)
+}
+
 // Nothing that changes something is only for reading, in what the person agrees to.
 func TestEveryToolHasTheScopeOfWhatItDoes(t *testing.T) {
 	// They are for editors, and change nothing.
-	looks := []string{"run_sql", "test_data_source", "list_versions", "list_dashboard_versions", "list_notification_channels", "preview_alert"}
+	looks := []string{"run_sql", "test_data_source", "list_versions", "list_dashboard_versions", "list_notification_channels", "list_webhooks", "preview_alert",
+		"list_templates", "get_template", "read_content_files", "plan_content_files"}
 	for i := range tools.All {
 		tool := &tools.All[i]
 		reads := tool.Scope() == tools.ToRead

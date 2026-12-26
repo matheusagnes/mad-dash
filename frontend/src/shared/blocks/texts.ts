@@ -119,6 +119,11 @@ const pt = {
       n === 1
         ? '1 série menor ficou fora: o gráfico mostra as 50 maiores'
         : `${n} séries menores ficaram fora: o gráfico mostra as 50 maiores`,
+    missing_cards: (n: number) =>
+      n === 1
+        ? 'O número de 1 outro cartão não pôde ser lido e não entrou na conta'
+        : `Os números de ${n} outros cartões não puderam ser lidos e não entraram na conta`,
+    currencies: () => 'Há mais de uma moeda na conta: moedas diferentes não se somam',
     no_goal: () =>
       'Uma meta deste cartão não vale para o que está na tela, ou não tem valor neste período',
     other_period: () =>
@@ -245,6 +250,11 @@ const en: Texts = {
       n === 1
         ? '1 smaller series was left out: the chart shows the 50 largest'
         : `${n} smaller series were left out: the chart shows the 50 largest`,
+    missing_cards: (n) =>
+      n === 1
+        ? 'The number of 1 other card could not be read, and is not in the calculation'
+        : `The numbers of ${n} other cards could not be read, and are not in the calculation`,
+    currencies: () => 'There is more than one currency in the calculation: they are not added up',
     no_goal: () =>
       'A goal of this card is not about what is on the screen, or has no value for this period',
     other_period: () =>
@@ -369,6 +379,11 @@ const es: Texts = {
       n === 1
         ? '1 serie menor quedó fuera: el gráfico muestra las 50 mayores'
         : `${n} series menores quedaron fuera: el gráfico muestra las 50 mayores`,
+    missing_cards: (n) =>
+      n === 1
+        ? 'El número de 1 otra tarjeta no se pudo leer y no entró en la cuenta'
+        : `Los números de ${n} otras tarjetas no se pudieron leer y no entraron en la cuenta`,
+    currencies: () => 'Hay más de una moneda en la cuenta: monedas distintas no se suman',
     no_goal: () =>
       'Una meta de esta tarjeta no vale para lo que está en pantalla, o no tiene valor en este período',
     other_period: () =>

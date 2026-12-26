@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/background"
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/models"
@@ -83,11 +84,14 @@ func (d *Document) warm(ctx context.Context, ulid string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if card.Source != nil && card.Source.PerCustomer {
+		return false, nil
+	}
 	if restricted, err := rowaccess.Restricted(ctx, card.Source); err != nil || restricted {
 		return false, ignoreRefused(err)
 	}
 	_, err = card.Draw(ctx, &Request{
-		Board: d.Board, Dashboard: d.Dashboard, Access: dashboard.Access{Studio: true}, Origin: "render", Fresh: true, Table: FirstPage(),
+		Board: d.Board, Dashboard: d.Dashboard, Access: dashboard.Access{Studio: true}, Origin: "warm", Fresh: true, Table: FirstPage(),
 	})
 
 	return err == nil, err
@@ -133,7 +137,15 @@ func (j WarmDashboard) Handle(ctx context.Context) error {
 	if err != nil {
 		return ignoreMissing(err)
 	}
-	_, err = Warm(tenant.WithOrganization(ctx, &organization), &board)
+	ctx = tenant.WithOrganization(ctx, &organization)
+	run := background.Run{Task: models.WarmingTask, Kind: models.DashboardKind, SubjectID: board.ID, Began: date.Now(ctx), Status: background.Done}
+	warmed, err := Warm(ctx, &board)
+	if err != nil {
+		run.Status, run.Reason = background.Failed, background.Reason(err)
+	} else if warmed.Failed > 0 {
+		run.Status, run.Reason = background.Failed, "partial"
+	}
+	background.Note(ctx, run)
 
 	return err
 }

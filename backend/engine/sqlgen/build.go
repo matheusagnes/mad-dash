@@ -33,6 +33,8 @@ type Options struct {
 	Now      time.Time
 	// Params are the values of the :names in the SQL of a model, checked by ResolveParams.
 	Params map[string]any
+	// Whole: somebody reads the SQL, so it has no other limit than the one of the question.
+	Whole bool
 	// Listing, when not nil, reads the answer as a table with more rows than a page.
 	Listing *Listing
 }
@@ -92,6 +94,9 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		query.Limit = min(query.Limit, question.Limit)
 	}
 	rows.limit = query.Limit + 1
+	if options.Whole {
+		rows.limit = question.Limit
+	}
 	sql := w.selection(rows)
 	query.SQL, query.Args = sql.sql, sql.args
 
@@ -205,7 +210,7 @@ func (w *writer) answer(question Question) (*Query, selection, []sorting, error)
 		}
 		order, err := w.orders(question)
 		if rows.others != nil {
-			whole := selection{from: format("({0}) as {1}", w.rows(rows), raw(w.quote(derivedAlias)))}
+			whole := selection{from: w.aliased(format("({0})", w.rows(rows)), derivedAlias)}
 			for _, column := range query.Columns {
 				whole.columns = append(whole.columns, raw(w.quote(w.mark+column.Key)))
 			}
@@ -345,7 +350,7 @@ func (w *writer) total(p plan, query *Query, wheres []fragment) (fragment, error
 		return raw("max(" + w.quote(totalAlias, fmt.Sprintf("t%d", at[measure])) + ")")
 	}
 
-	return format("cross join ({0}) as {1}", w.selection(rows), raw(w.quote(totalAlias))), nil
+	return format("cross join {0}", w.aliased(format("({0})", w.selection(rows)), totalAlias)), nil
 }
 
 // Rows writes the query for the rows behind a model, with one column for each field. A
@@ -473,7 +478,7 @@ func (w *writer) derive(rows selection, dims []fragment, measures []*measure, wi
 	}
 	rows.columns = append(rows.columns, windows...)
 
-	outer := selection{from: format("({0}) as {1}", w.rows(rows), raw(w.quote(derivedAlias)))}
+	outer := selection{from: w.aliased(format("({0})", w.rows(rows)), derivedAlias)}
 
 	return outer, func(measure *measure) fragment { return measure.aggregate(w.one(measure, places[measure])) }
 }
@@ -513,7 +518,7 @@ func (w *writer) spread(rows selection, dims []fragment, measures []*measure) (s
 			}
 		}
 	}
-	outer := selection{from: format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias)))}
+	outer := selection{from: w.aliased(format("({0})", w.selection(rows)), derivedAlias)}
 
 	return outer, func(measure *measure) fragment {
 		column := func(prefix string) fragment {
@@ -569,7 +574,11 @@ func (w *writer) from(query *Query) (fragment, error) {
 		return w.table(w.model.tables[w.model.primary], w.options.Rows)
 	}
 	// Checked on every query: a SELECT that was stored is still something somebody wrote.
-	if err := w.model.definition.CheckSQL(w.name); err != nil {
+	definition := w.model.definition
+	if w.model.entire {
+		definition.Params = w.model.declared
+	}
+	if err := definition.CheckSQL(w.name); err != nil {
 		return fragment{}, err
 	}
 	sql, err := sqltext.TrimSemicolon(w.model.definition.SQL, w.name)

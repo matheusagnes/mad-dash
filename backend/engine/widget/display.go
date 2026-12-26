@@ -5,6 +5,7 @@ package widget
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"slices"
 
 	"app/engine/model"
@@ -100,8 +101,10 @@ type Style struct {
 	Formats    map[string]*model.Format `json:"formats,omitzero"`
 	Conditions []Condition              `json:"conditions,omitzero"`
 	Goals      []GoalLine               `json:"goals,omitzero"`
-	TrendLine  bool                     `json:"trendLine,omitzero"`
-	Axes       *Axes                    `json:"axes,omitzero"`
+	// Mix is for a number that is made with the ones of other widgets.
+	Mix       *Mix  `json:"mix,omitzero"`
+	TrendLine bool  `json:"trendLine,omitzero"`
+	Axes      *Axes `json:"axes,omitzero"`
 	// ByYear draws each year of a chart over time as a series.
 	ByYear bool `json:"byYear,omitzero"`
 	// Percent stacks the part that each series is of the whole.
@@ -176,6 +179,32 @@ func (g *Grid) Of(columns []string) *Grid {
 	grid.Widths = only(g.Widths, func(name string) bool { return !slices.Contains(columns, name) })
 
 	return &grid
+}
+
+// Mix makes one number with the ones that the card asks for and the ones that other widgets show.
+type Mix struct {
+	Formula string `json:"formula"` // in the language of a metric made of others
+	// Cards have the ULID of each other widget, by its name in the formula.
+	Cards  map[string]string `json:"cards"`
+	Label  string            `json:"label,omitzero"`
+	Format *model.Format     `json:"format,omitzero"`
+}
+
+// Borrowed are the ULIDs of the other widgets whose numbers the card shows, or makes one with.
+func (s *Style) Borrowed() []string {
+	var cards []string
+	for _, line := range s.Goals {
+		if line.Card != "" {
+			cards = append(cards, line.Card)
+		}
+	}
+	if s.Mix != nil {
+		for _, name := range slices.Sorted(maps.Keys(s.Mix.Cards)) {
+			cards = append(cards, s.Mix.Cards[name])
+		}
+	}
+
+	return cards
 }
 
 // Condition colors the numbers of a column.

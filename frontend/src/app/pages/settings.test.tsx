@@ -23,8 +23,8 @@ vi.mock('@/features/settings/components/OrganizationPanel', () => ({
 vi.mock('@/features/notifications/components/ChannelsPanel', () => ({
   ChannelsPanel: () => 'Delivery panel',
 }));
-vi.mock('@/features/settings/components/ModelsAsCodePanel', () => ({
-  ModelsAsCodePanel: () => 'Models code panel',
+vi.mock('@/features/content-code/ContentAsCodePanel', () => ({
+  ContentAsCodePanel: () => 'Content code panel',
 }));
 vi.mock('@/features/integrations/EmbedIntegrationPanel', () => ({
   EmbedIntegrationPanel: () => <div>Embed integration panel</div>,
@@ -95,12 +95,12 @@ describe('addressable settings', () => {
     expect(screen.getByRole('link', { name: 'Preferências' })).toBeInTheDocument();
   });
 
-  it('preserves models-as-code access for editors without exposing administrator integrations', async () => {
+  it('keeps the integrations of administrators, and the files of everything, from an editor', async () => {
     server.use(
       http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
     );
-    renderWithProviders(<SettingsPage />, { route: '/settings/models-as-code' });
-    expect(await screen.findByText('Models code panel')).toBeInTheDocument();
+    renderWithProviders(<SettingsPage />, { route: '/settings/packages' });
+    expect(await screen.findByText('Solution packages panel')).toBeInTheDocument();
     const menu = screen.getByRole('navigation', { name: 'Seções de configurações' });
     expect(
       within(menu)
@@ -110,7 +110,6 @@ describe('addressable settings', () => {
       'Conta e acesso',
       'Preferências',
       'Canais de entrega',
-      'Modelos como código',
       'Incorporar no seu produto',
       'Pacotes de solução',
     ]);

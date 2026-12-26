@@ -26,6 +26,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useDashboardList } from '@/features/dashboards/queries';
 import { useDatasets } from '@/features/datasets/queries';
 import { hrefForSubject } from '@/features/governance/types';
+import { when } from '@/features/account/when';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { useWidgets } from '@/features/widgets/queries';
@@ -501,7 +502,7 @@ function DeleteDialog({
 const PERIODS = [30, 90, 180, 365];
 
 function UnusedThings() {
-  const { t } = useTranslation('common');
+  const { t, i18n } = useTranslation('common');
   const [days, setDays] = useState(90);
   const unused = useUnused(days);
   const found = unused.data;
@@ -530,6 +531,8 @@ function UnusedThings() {
       <p className="text-sm text-muted-foreground">
         {t('collections.unused.hint')}
         {found && found.days < days && ` ${t('collections.unused.kept', { count: found.days })}`}
+        {found?.countedSince &&
+          ` ${t('collections.unused.countedSince', { at: when(found.countedSince, i18n.language) })}`}
       </p>
       <Rows
         rows={(found?.items ?? []).map(({ type, ulid, name, description, collection }) => ({

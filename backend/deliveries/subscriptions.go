@@ -144,6 +144,7 @@ func (j SendSubscription) Handle(ctx context.Context) error {
 	if err := t.finish(ctx, values); err != nil {
 		return err
 	}
+	t.note(ctx, models.ReportsTask, models.DashboardKind, subscription.DashboardID)
 
 	return t.warn(ctx, subscription.RunAsUserID, func() (name, path string, err error) {
 		board, err := tenant.Query[models.Dashboard](ctx).WhereEq("id", subscription.DashboardID).First(ctx)
@@ -299,7 +300,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	if err := t.record(ctx, db.Values{"last_sent_at": now}); err != nil {
 		return nil, err
 	}
-	customer, err := customers.Of(ctx, board.CollectionID)
+	customer, err := allowed.look(ctx, board.CollectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -353,6 +354,9 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	if !owner.may.EditContent(permissions.Place{Collection: board.CollectionID}) {
 		return nil, errDenied
 	}
+	if err := owner.attend(ctx, s.CustomerID, board.CollectionID); err != nil {
+		return nil, err
+	}
 	version, err := boards.Versions(&board).WhereEq("id", *board.PublishedVersionID).First(ctx)
 	if err != nil {
 		return nil, err
@@ -371,6 +375,9 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 		return nil, errDenied
 	}
 	if err := stillOf(ctx, board.CollectionID, parts, s.Customers.V); err != nil {
+		return nil, err
+	}
+	if err := a.board.MayGoOut(ctx); err != nil {
 		return nil, err
 	}
 	if s.Filters != nil {
@@ -399,7 +406,7 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 			continue
 		}
 		// All of them, even the ones that a message has no room for.
-		parts, err := owner.sees(ctx, card)
+		parts, err := owner.sees(ctx, &board, card)
 		if err != nil {
 			return nil, err
 		}
@@ -458,7 +465,13 @@ func (a *allowance) report(ctx context.Context, s *models.DashboardSubscription,
 	for _, w := range found {
 		names[w.ID], ids = w.ULID, append(ids, w.ID)
 	}
-	rows, err := tenant.Readable(ctx, tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).WhereIn("widget_id", ids).OrderBy("id"))
+	waiting := tenant.Query[models.WidgetAlert](ctx).WhereEq("enabled", true).WhereIn("widget_id", ids)
+	if s.CustomerID == nil {
+		waiting = waiting.WhereNull("customer_id")
+	} else {
+		waiting = waiting.WhereEq("customer_id", *s.CustomerID)
+	}
+	rows, err := tenant.Readable(ctx, waiting.OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -502,8 +515,8 @@ func (a *allowance) report(ctx context.Context, s *models.DashboardSubscription,
 }
 
 // ShowSubscription is for a subscription of the current member's organization.
-func ShowSubscription(ctx context.Context, enforced bool, s *models.DashboardSubscription) *models.DeliveryOutcome {
-	return show(ctx, enforced, s.RunAsUserID, s.LastDelivery, nil, func() string {
+func ShowSubscription(ctx context.Context, closed bool, s *models.DashboardSubscription) *models.DeliveryOutcome {
+	return show(ctx, closed, s.RunAsUserID, s.LastDelivery, nil, func() string {
 		allowed, err := allowSubscription(ctx, s)
 		if err != nil {
 			return hidden(ctx, err)

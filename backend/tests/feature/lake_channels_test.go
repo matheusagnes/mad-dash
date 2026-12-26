@@ -110,6 +110,26 @@ func inLines(file *sql.DB, query string, args []any) ([]any, error) {
 	return append(lines, map[string]any{}), rows.Err()
 }
 
+func asLake(source *models.DataSource) {
+	source.Name, source.Engine, source.Database = "Lake", models.LakeEngine, nil
+}
+
+// inLake is a table with a copy that is ready.
+func inLake(t *testing.T, client *laraveltest.Client, from models.DataSource, name string, fields ...lake.Field) (ulid string) {
+	t.Helper()
+	now := date.Now(client.Context())
+	table := models.LakeTable{
+		OrganizationID: from.OrganizationID, DataSourceID: from.ID, SourceTable: name, Name: name, Label: name, Mode: models.LakeWhole,
+		Columns: db.JSON[[]lake.Column]{V: []lake.Column{}}, Key: db.JSON[[]string]{V: []string{"id"}}, Checks: db.JSON[[]lake.Check]{V: []lake.Check{}},
+		PublishedAt: &now, Rows: new(int64(2)), Bytes: new(int64(900)), Fields: new(db.JSON[[]lake.Field]{V: fields}),
+	}
+	if err := model.Create(client.Context(), &table); err != nil {
+		t.Fatal(err)
+	}
+
+	return table.ULID
+}
+
 // lakeMarket is an organization with two tables in its lake. The one of the salaries came from a
 // data source that is only for Ana.
 func lakeMarket(t *testing.T) *market {
@@ -127,24 +147,9 @@ func lakeMarket(t *testing.T) *market {
 	m.leo = tests.Join(t, m.client, "leo@example.com", models.Viewer, &m.ana.Organization)
 	shop := connect(t, m.client, m.ana, nil)
 	payroll := connect(t, m.client, m.ana, func(source *models.DataSource) { source.Name, source.Restricted = "Qxpayroll", true })
-	m.source = connect(t, m.client, m.ana, func(source *models.DataSource) {
-		source.Name, source.Engine, source.Database = "Lake", models.LakeEngine, nil
-	})
-	keep := func(from models.DataSource, name string, fields ...lake.Field) string {
-		now := date.Now(m.client.Context())
-		table := models.LakeTable{
-			OrganizationID: m.ana.Organization.ID, DataSourceID: from.ID, SourceTable: name, Name: name, Label: name, Mode: models.LakeWhole,
-			Columns: db.JSON[[]lake.Column]{V: []lake.Column{}}, Key: db.JSON[[]string]{V: []string{"id"}}, Checks: db.JSON[[]lake.Check]{V: []lake.Check{}},
-			PublishedAt: &now, Rows: new(int64(2)), Bytes: new(int64(900)), Fields: new(db.JSON[[]lake.Field]{V: fields}),
-		}
-		if err := model.Create(m.client.Context(), &table); err != nil {
-			t.Fatal(err)
-		}
-
-		return table.ULID
-	}
-	keep(shop, "sales", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "place", Type: lake.Text}, lake.Field{Name: "total", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
-	copied := keep(payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
+	m.source = connect(t, m.client, m.ana, asLake)
+	inLake(t, m.client, shop, "sales", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "place", Type: lake.Text}, lake.Field{Name: "total", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
+	copied := inLake(t, m.client, payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
 
 	owner := m.client.WithToken(m.ana.Token)
 	home := tenant.WithOrganization(m.client.Context(), &m.ana.Organization)
@@ -215,6 +220,7 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 			"/api/v1/lineage/graph":                           {"node=dataset:" + m.boxes, "node=widget:" + m.cards["closed"], "node=datasource:" + source},
 			"/api/v1/lineage/impact":                          {"node=dataset:" + m.boxes},
 			"/api/v1/metadata/datasources/{ulid}/columns":     {"table=sales", "table=qxsalaries"},
+			"/api/v1/operations/content":                      {"problem=failing", "problem=duplicated", "problem=broken"},
 			"/api/v1/questions/joins":                         {"model=" + m.dataset, "model=" + m.boxes, "widget=" + m.cards["closed"]},
 			"/api/v1/questions/source":                        {"model=" + m.boxes, "widget=" + m.cards["closed"], "table=qxsalaries&dataSource=" + source},
 			"/api/v1/search":                                  {"q=qx", "q=sales"},

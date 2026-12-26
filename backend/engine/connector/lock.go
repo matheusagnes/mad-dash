@@ -13,21 +13,23 @@ type Ask struct {
 	Base, Path string
 }
 
-// Lock keeps the session to the requests that the service was declared with, when its permission
-// also lets somebody change things there.
+// Lock keeps the session to the requests that the service was declared with, if it has a list.
 func (s *Session) Lock(spec *Spec) {
-	if login := spec.Auth.OAuth; login != nil && login.WritesToo {
-		s.locked = login
+	if spec.Auth.Asks == nil {
+		return
+	}
+	s.asks = spec.Auth.Asks
+	if login := spec.Auth.OAuth; login != nil {
+		s.asks = append([]Ask{{http.MethodPost, login.Token, ""}, {http.MethodPost, login.Revoke, ""}}, s.asks...)
 	}
 }
 
 func (s *Session) allows(method string, to *url.URL) bool {
-	if s.locked == nil {
+	if s.asks == nil {
 		return true
 	}
-	asks := append([]Ask{{http.MethodPost, s.locked.Token, ""}, {http.MethodPost, s.locked.Revoke, ""}}, s.locked.Asks...)
 	address := to.Scheme + "://" + to.Host + to.EscapedPath()
-	for _, ask := range asks {
+	for _, ask := range s.asks {
 		if ask.Base == "" || ask.Method != method {
 			continue
 		}

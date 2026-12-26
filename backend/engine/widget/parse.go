@@ -126,6 +126,7 @@ func (n node) style() Style {
 		style.Conditions = append(style.Conditions, condition.condition())
 	}
 	borrowed := 0
+	style.Mix = n.at("mix").mix()
 	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label}, {set, label} or {card, label}.") {
 		style.Goals = append(style.Goals, goal.goalLine())
 		if style.Goals[len(style.Goals)-1].Card != "" {

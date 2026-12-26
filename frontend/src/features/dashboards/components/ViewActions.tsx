@@ -6,6 +6,7 @@ import {
   Download,
   FileText,
   History,
+  LayoutTemplate,
   Link2,
   Loader2,
   Mail,
@@ -38,6 +39,9 @@ interface Props {
   canDistribute?: boolean;
   canDownload?: boolean;
   hasVersions?: boolean;
+  /** Whether it is a template of the customers. Left out when there are no customers. */
+  template?: boolean;
+  onMakeTemplate?: () => void;
   onShare: () => void;
   onSubscribe: () => void;
   onEmbed: () => void;
@@ -63,6 +67,8 @@ export function ViewActions({
   canDistribute = true,
   canDownload = true,
   hasVersions = true,
+  template,
+  onMakeTemplate,
   onShare,
   onSubscribe,
   onEmbed,
@@ -182,6 +188,21 @@ export function ViewActions({
               </Link>
             </DropdownMenuItem>
           )}
+          {canEdit &&
+            template !== undefined &&
+            (template ? (
+              <DropdownMenuItem asChild>
+                <Link to={`/customers/templates/${dashboardUlid}`}>
+                  <LayoutTemplate className="h-4 w-4" />
+                  {t('templates:copiesOf')}
+                </Link>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={onMakeTemplate}>
+                <LayoutTemplate className="h-4 w-4" />
+                {t('templates:makeOne')}
+              </DropdownMenuItem>
+            ))}
         </DropdownMenuContent>
       </DropdownMenu>
       {canEdit && !isPhone && (
