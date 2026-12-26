@@ -187,4 +187,51 @@ describe('TimelinesPage', () => {
     expect(await screen.findByText('v4.2 no ar')).toBeInTheDocument();
     expect(eventCalls).toBe(1);
   });
+
+  it('shares a timeline with everybody, and tells its numbers only when somebody asks', async () => {
+    const user = userEvent.setup();
+    const sent: Record<string, unknown>[] = [];
+    let link: Record<string, unknown> | null = null;
+    server.use(
+      http.get('*/api/v1/timelines', () => HttpResponse.json({ data: [TIMELINE] })),
+      http.get('*/api/v1/customers', () => HttpResponse.json({ data: [] })),
+      http.get('*/api/v1/timelines/:ulid/public-links', () =>
+        HttpResponse.json({ data: link ? [link] : [] }),
+      ),
+      http.post('*/api/v1/timelines/:ulid/public-link', async ({ request }) => {
+        const terms = (await request.json()) as Record<string, unknown>;
+        sent.push(terms);
+        link = {
+          widget: null,
+          customer: null,
+          token: 'x',
+          url: 'https://bi.example.com/p/timeline/x',
+          hasPassword: false,
+          lastDay: null,
+          over: false,
+          visits: 0,
+          lastVisitedAt: null,
+          enabled: true,
+          ...link,
+          ...terms,
+        };
+        return HttpResponse.json({ data: link }, { status: 201 });
+      }),
+    );
+
+    renderPage(<TimelinesPage />);
+    await user.click(await screen.findByRole('button', { name: 'Compartilhar' }));
+    await user.click(await screen.findByRole('button', { name: 'Criar link público' }));
+
+    expect(await screen.findByLabelText('URL pública')).toHaveValue(
+      'https://bi.example.com/p/timeline/x',
+    );
+    expect(sent).toEqual([{ numbers: false }]);
+    expect(screen.queryByText('Visitantes podem baixar')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Mostrar os números' }));
+    await waitFor(() => expect(sent[1]).toEqual({ numbers: true }));
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Mostrar os números' })).toBeChecked(),
+    );
+  });
 });

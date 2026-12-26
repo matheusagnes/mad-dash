@@ -4833,7 +4833,10 @@
       "copy": "Copier",
       "copied": "Copié",
       "copyFailed": "Impossible de copier le lien.",
-      "warning": "Toute personne ayant le lien voit la version publiée.",
+      "warning": {
+        "dashboard": "Toute personne ayant le lien voit la version publiée.",
+        "timeline": "Toute personne ayant le lien voit les événements actuels et les suivants."
+      },
       "revoke": "Révoquer",
       "revoked": "Lien révoqué.",
       "revokeConfirm": {
@@ -4854,15 +4857,23 @@
       "lastDay": "Valable jusqu’au",
       "lastDayHint": "Après ce jour, le lien répond comme s’il n’existait pas. Vide, il n’expire jamais.",
       "over": "Ce lien est terminé. Choisissez un autre jour et il rouvre à la même adresse.",
-      "waits": "Ce lien est fermé : le tableau de bord contient maintenant quelque chose d’un client qui n’y était pas quand le lien a été enregistré. Vérifiez ce que les visiteurs verront avant de l’ouvrir.",
+      "waits": {
+        "dashboard": "Ce lien est fermé : le tableau de bord contient maintenant quelque chose d’un client qui n’y était pas quand le lien a été enregistré. Vérifiez ce que les visiteurs verront avant de l’ouvrir.",
+        "timeline": "Ce lien est fermé : la chronologie contient maintenant quelque chose d’un client qui n’y était pas quand le lien a été enregistré. Vérifiez ce que verront les visiteurs avant de l’ouvrir."
+      },
       "open": "Rouvrir aux visiteurs",
       "closed": "Ce lien n’ouvre plus rien, à cause des règles d’accès aux données ou de ce qui a été publié après.",
-      "warningPassword": "Toute personne ayant le lien et le mot de passe voit la version publiée.",
+      "warningPassword": {
+        "dashboard": "Toute personne ayant le lien et le mot de passe voit la version publiée.",
+        "timeline": "Toute personne ayant le lien et le mot de passe voit les événements actuels et les suivants."
+      },
       "noVisits": "Aucune visite pour l’instant",
       "visits_one": "{{count}} visite · dernière le {{date}}",
       "visits_other": "{{count}} visites · dernière le {{date}}",
       "goals": "Objectifs de l’organisation",
-      "goalsHint": "Les graphiques affichent les objectifs qu’ils utilisent. Désactivé, les personnes externes ne les voient pas et ignorent même qu’il y en a."
+      "goalsHint": "Les graphiques affichent les objectifs qu’ils utilisent. Désactivé, les personnes externes ne les voient pas et ignorent même qu’il y en a.",
+      "numbers": "Montrer les nombres",
+      "numbersHint": "Certains événements gardent le nombre d’une carte ou d’un objectif. Désactivé, seul ce qui a été écrit apparaît."
     },
     "embedModal": {
       "title": "Intégrer le tableau de bord",
@@ -5603,6 +5614,14 @@
           "running": "Révocation du lien public…",
           "done": "Lien public révoqué"
         },
+        "share_timeline": {
+          "running": "Création du lien de la chronologie…",
+          "done": "Lien de la chronologie créé"
+        },
+        "revoke_timeline_link": {
+          "running": "Révocation du lien de la chronologie…",
+          "done": "Lien de la chronologie révoqué"
+        },
         "create_embed_token": {
           "running": "Création du jeton d’intégration…",
           "done": "Jeton d’intégration créé"
@@ -6311,13 +6330,15 @@
       "newTimeline": "Nouvelle chronologie",
       "addEvent": "Événement",
       "import": "Importer un CSV",
+      "share": "Partager",
       "edit": "Modifier",
       "archive": "Archiver",
       "unarchive": "Désarchiver",
       "delete": "Supprimer",
       "deleteEvent": "Supprimer l’événement",
       "toggleEvents": "Voir les événements",
-      "markHere": "Noter un événement ici"
+      "markHere": "Noter un événement ici",
+      "markNumber": "Marquer ce nombre"
     },
     "empty": {
       "title": "Aucune chronologie pour l’instant",
@@ -6362,6 +6383,10 @@
       "descriptionField": "Détails",
       "descriptionPlaceholder": "Facultatif : le contexte qui explique le chiffre",
       "timeline": "Chronologie",
+      "number": "Nombre qui l’accompagne",
+      "noNumber": "Aucun",
+      "numberHint": "Il est gardé tel qu’il est maintenant, même si la carte change ensuite.",
+      "keepNumber": "Garder le nombre",
       "noTimeline": "Vous n’avez pas encore de chronologie pour garder cet événement.",
       "createTimeline": "Créer la première",
       "create": "Noter l’événement",
@@ -6382,6 +6407,12 @@
         "date_invalid": "format de date non reconnu",
         "title_missing": "titre manquant"
       }
+    },
+    "share": {
+      "title": "Partager « {{name}} »",
+      "description": "Une adresse qui montre les événements de cette chronologie sans connexion.",
+      "nobodyHint": "Seulement les événements sans nombres d’un client.",
+      "customerHint": "Les événements généraux et ceux qui ont des nombres de ce client."
     },
     "dashboard": {
       "button": "Événements",
@@ -7499,6 +7530,9 @@
     "byCustomer": "Client",
     "byHint": "Chaque agence, personne ou client peut avoir son objectif. Qui ne lit qu’une partie des données voit l’objectif de cette partie.",
     "byChanges": "À l’enregistrement, les valeurs actuelles de chacun sont effacées.",
+    "timeline": "Marquer la fin dans une chronologie",
+    "timelineNone": "Ne pas marquer",
+    "timelineHint": "À la fin de chaque mois et de chaque année avec une valeur, un événement dit si l’objectif a été tenu, avec le nombre. Qui voit la chronologie lit le résultat.",
     "forEach": "pour chaque {{name}}",
     "part": "De qui",
     "partOf": "Objectif de",

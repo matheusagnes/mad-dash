@@ -4833,7 +4833,10 @@
       "copy": "Copy",
       "copied": "Copied",
       "copyFailed": "Could not copy the link.",
-      "warning": "Anyone with the link sees the published version.",
+      "warning": {
+        "dashboard": "Anyone with the link sees the published version.",
+        "timeline": "Anyone with the link sees the events there are and the next ones."
+      },
       "revoke": "Revoke",
       "revoked": "Link revoked.",
       "revokeConfirm": {
@@ -4854,15 +4857,23 @@
       "lastDay": "Works until",
       "lastDayHint": "After that day the link answers as if it did not exist. Empty, it never ends.",
       "over": "This link is over. Choose another day and it opens again at the same address.",
-      "waits": "This link is closed: the dashboard now has something of a customer that was not in it when the link was saved. Check what visitors will see before you open it.",
+      "waits": {
+        "dashboard": "This link is closed: the dashboard now has something of a customer that was not in it when the link was saved. Check what visitors will see before you open it.",
+        "timeline": "This link is closed: the timeline now has something of a customer that was not in it when the link was saved. Check what visitors will see before opening it."
+      },
       "open": "Open to visitors again",
       "closed": "This link opens nothing now, because of the rules of data access or of what was published after it.",
-      "warningPassword": "Anyone with the link and the password sees the published version.",
+      "warningPassword": {
+        "dashboard": "Anyone with the link and the password sees the published version.",
+        "timeline": "Whoever has the link and the password sees the events there are and the next ones."
+      },
       "noVisits": "No visits yet",
       "visits_one": "{{count}} visit · last on {{date}}",
       "visits_other": "{{count}} visits · last on {{date}}",
       "goals": "Goals of the organization",
-      "goalsHint": "The charts show the goals that they use. When off, people outside do not see them, nor hear that there are any."
+      "goalsHint": "The charts show the goals that they use. When off, people outside do not see them, nor hear that there are any.",
+      "numbers": "Show the numbers",
+      "numbersHint": "Some events keep the number of a card or of a goal. When this is off, only what was written is shown."
     },
     "embedModal": {
       "title": "Embed dashboard",
@@ -5603,6 +5614,14 @@
           "running": "Revoking public link…",
           "done": "Public link revoked"
         },
+        "share_timeline": {
+          "running": "Creating the link of the timeline…",
+          "done": "Link of the timeline created"
+        },
+        "revoke_timeline_link": {
+          "running": "Revoking the link of the timeline…",
+          "done": "Link of the timeline revoked"
+        },
         "create_embed_token": {
           "running": "Creating embed token…",
           "done": "Embed token created"
@@ -6311,13 +6330,15 @@
       "newTimeline": "New timeline",
       "addEvent": "Event",
       "import": "Import CSV",
+      "share": "Share",
       "edit": "Edit",
       "archive": "Archive",
       "unarchive": "Unarchive",
       "delete": "Delete",
       "deleteEvent": "Delete event",
       "toggleEvents": "Show events",
-      "markHere": "Mark an event here"
+      "markHere": "Mark an event here",
+      "markNumber": "Mark this number"
     },
     "empty": {
       "title": "No timelines yet",
@@ -6362,6 +6383,10 @@
       "descriptionField": "Details",
       "descriptionPlaceholder": "Optional — the context that explains the number",
       "timeline": "Timeline",
+      "number": "Number that goes with it",
+      "noNumber": "None",
+      "numberHint": "It is kept as it is now, even if the card changes later.",
+      "keepNumber": "Keep the number",
       "noTimeline": "You have no timeline yet to keep this event on.",
       "createTimeline": "Create the first one",
       "create": "Mark event",
@@ -6382,6 +6407,12 @@
         "date_invalid": "unrecognized date format",
         "title_missing": "no title"
       }
+    },
+    "share": {
+      "title": "Share “{{name}}”",
+      "description": "An address that shows the events of this timeline without signing in.",
+      "nobodyHint": "Only the events without numbers of a customer.",
+      "customerHint": "The general events and the ones with numbers of this customer."
     },
     "dashboard": {
       "button": "Events",
@@ -7499,6 +7530,9 @@
     "byCustomer": "Customer",
     "byHint": "Each branch, person or customer may have its own goal. Whoever reads only a part of the data sees the goal of that part.",
     "byChanges": "Saving erases the values that each one has now.",
+    "timeline": "Mark how it ends in a timeline",
+    "timelineNone": "Do not mark",
+    "timelineHint": "At the end of each month and year with a value, an event says whether the goal was met, with the number. Whoever sees the timeline reads the result.",
     "forEach": "for each {{name}}",
     "part": "Whose",
     "partOf": "Goal of",

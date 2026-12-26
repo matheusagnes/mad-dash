@@ -13,9 +13,37 @@
 import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
-import type { Block } from '@/shared/blocks/types';
+import type { Block, EventNumber } from '@/shared/blocks/types';
 import type { Place } from '@/shared/filters/places';
 import type { AssistantFace, Brand, Look } from '@/shared/look';
+
+/** A timeline behind a link: GET /api/public/v1/timelines/{token}. */
+export interface PublicTimeline {
+  name: string;
+  description: string | null;
+  icon: string;
+  color: string;
+  /** From the last one. */
+  events: PublicEvent[];
+  /** There are older ones, which are not here. */
+  more: boolean;
+  locale: string | null;
+  timezone: string | null;
+  formats?: Formats;
+  brand?: Brand;
+  look?: Look;
+}
+
+export interface PublicEvent {
+  title: string;
+  description: string | null;
+  icon: string;
+  color: string;
+  /** YYYY-MM-DD, or YYYY-MM-DDTHH:mm, on the clock of the organization. */
+  at: string;
+  allDay: boolean;
+  number?: EventNumber;
+}
 
 /** Explicit filter→widget binding stored on a layout item. */
 export interface PublicLayoutBinding {

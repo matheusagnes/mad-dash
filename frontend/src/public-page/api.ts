@@ -12,7 +12,7 @@ import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/fil
 import type { FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
 import { validateBlock } from '@/shared/blocks/contract/validate';
-import type { PublicDashboard, PublicRenderResult } from './types';
+import type { PublicDashboard, PublicRenderResult, PublicTimeline } from './types';
 
 /** Typed error over the backend envelope `{error: {code, message, details}}`. */
 export class PublicApiError extends Error {
@@ -70,9 +70,13 @@ export class PublicApi {
   /** What the server gave for the password of the link. */
   private key: string;
 
-  constructor(apiBase: string, token: string) {
+  /** What the link opens, as it is called in the address. */
+  private readonly kind: 'dashboards' | 'timelines';
+
+  constructor(apiBase: string, token: string, kind: 'dashboards' | 'timelines' = 'dashboards') {
     this.apiBase = apiBase.replace(/\/+$/, '');
     this.token = token;
+    this.kind = kind;
     this.key = keptKey(token);
   }
 
@@ -103,7 +107,7 @@ export class PublicApi {
     let response: Response;
     try {
       response = await fetch(
-        `${this.apiBase}/dashboards/${encodeURIComponent(this.token)}${path}`,
+        `${this.apiBase}/${this.kind}/${encodeURIComponent(this.token)}${path}`,
         {
           method: body === undefined ? 'GET' : 'POST',
           body: body === undefined ? undefined : JSON.stringify(body),
@@ -170,6 +174,10 @@ export class PublicApi {
   async getDashboard(): Promise<PublicDashboard> {
     const { data, meta } = await this.get<PublicDashboard>('');
     return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
+  }
+
+  async getTimeline(): Promise<PublicTimeline> {
+    return (await this.get<PublicTimeline>('')).data;
   }
 
   /**
@@ -245,12 +253,14 @@ export class PublicApi {
 }
 
 /**
- * The link token out of the page's own path: `/p/{token}` (64 hex chars, the
- * shape the backend route pattern accepts). Returns '' for anything else, so
+ * The link token out of the page's own path: `/p/{token}` or `/p/timeline/{token}` (64 hex
+ * chars, the shape the backend route pattern accepts). It is '' for anything else, so
  * a truncated or hand-edited URL fails as "not found" rather than as a
  * request the server has to reject.
  */
 export function tokenFromLocation(pathname: string): string {
-  const match = /^\/p\/([0-9a-fA-F]{64})\/?$/.exec(pathname);
+  const match = /^\/p\/(?:timeline\/)?([0-9a-fA-F]{64})\/?$/.exec(pathname);
   return match ? match[1].toLowerCase() : '';
 }
+
+export const isTimeline = (pathname: string): boolean => pathname.startsWith('/p/timeline/');

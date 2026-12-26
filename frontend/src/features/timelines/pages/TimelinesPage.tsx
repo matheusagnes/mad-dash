@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Pencil,
   Plus,
+  Share2,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -26,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { cn } from '@/lib/cn';
+import { EventNumberText } from '@/shared/blocks/EventNumberText';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -34,6 +36,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { CsvImportDialog } from '../components/CsvImportDialog';
 import { EventFormDialog } from '../components/EventFormDialog';
+import { ShareTimelineDialog } from '../components/ShareTimelineDialog';
 import { TimelineFormDialog } from '../components/TimelineFormDialog';
 import { TimelineGlyph } from '../components/TimelineGlyph';
 import {
@@ -67,6 +70,7 @@ export function TimelinesPage() {
   const [eventOpen, setEventOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<TimelineEvent | undefined>(undefined);
   const [eventTimeline, setEventTimeline] = useState<string | undefined>(undefined);
+  const [sharing, setSharing] = useState<Timeline | null>(null);
   const [importFor, setImportFor] = useState<Timeline | null>(null);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
@@ -257,9 +261,12 @@ export function TimelinesPage() {
               setImportResult(null);
               setImportFor(timeline);
             }}
+            onShare={() => setSharing(timeline)}
           />
         ))}
       </div>
+
+      {sharing && <ShareTimelineDialog timeline={sharing} onClose={() => setSharing(null)} />}
 
       <TimelineFormDialog
         open={formOpen}
@@ -320,6 +327,7 @@ function TimelineRow({
   onEditEvent,
   onDeleteEvent,
   onImport,
+  onShare,
 }: {
   timeline: Timeline;
   canEdit: boolean;
@@ -333,6 +341,7 @@ function TimelineRow({
   onEditEvent: (event: TimelineEvent) => void;
   onDeleteEvent: (event: TimelineEvent) => void;
   onImport: () => void;
+  onShare: () => void;
 }) {
   const { t } = useTranslation('timelines');
   // The events of a timeline are only fetched once its row is opened — a page
@@ -401,6 +410,18 @@ function TimelineRow({
             >
               <Upload className="h-3.5 w-3.5" />
             </Button>
+            {/* An archived one opens nothing outside. */}
+            {!timeline.archived && (
+              <Button
+                variant="ghost"
+                size="icon"
+                title={t('actions.share')}
+                aria-label={t('actions.share')}
+                onClick={onShare}
+              >
+                <Share2 className="h-3.5 w-3.5" />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
@@ -436,7 +457,7 @@ function TimelineRow({
             {(events.data?.items ?? []).map((event) => (
               <li
                 key={event.ulid}
-                className="flex items-center gap-3 border-b border-border/60 py-1.5 last:border-0"
+                className="flex flex-wrap items-center gap-x-3 border-b border-border/60 py-1.5 last:border-0"
               >
                 <span className="w-28 shrink-0 text-xs tabular-nums text-muted-foreground">
                   {formatter.format(
@@ -444,6 +465,14 @@ function TimelineRow({
                   )}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm">{event.title}</span>
+                {event.number && (
+                  <span
+                    className="pl-31 order-last w-full truncate text-xs text-muted-foreground sm:order-none sm:w-auto sm:max-w-64 sm:pl-0"
+                    title={event.number.filters.join(' · ') || undefined}
+                  >
+                    <EventNumberText number={event.number} />
+                  </span>
+                )}
                 {event.description && (
                   <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
                     {event.description}

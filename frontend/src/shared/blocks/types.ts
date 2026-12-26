@@ -180,6 +180,17 @@ export interface BlockEvent {
   icon?: string;
   /** Name of the timeline the event belongs to (the card's caption). */
   timeline?: string;
+  /** Left out for who does not see the card or the goal that it came from. */
+  number?: EventNumber;
+}
+
+/** The number that something had when an event was marked. */
+export interface EventNumber {
+  label: string;
+  value: number;
+  format?: BlockFormat | null;
+  /** What was wanted of it, when it is of a goal that ended. */
+  target?: number | null;
 }
 
 /** Optional metadata present on any data-bearing block. */

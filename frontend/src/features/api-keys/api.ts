@@ -62,7 +62,7 @@ export function useCreateApiKey() {
 }
 
 export interface OpenedByKey {
-  publicLinks: { dashboard: string; name: string; createdAt: string }[];
+  publicLinks: { dashboard: string; timeline?: string; name: string; createdAt: string }[];
   embedTokens: number;
   embedTokensUntil: string | null;
 }
