@@ -1,0 +1,14 @@
+name: binary
+on: { push: { branches: ['ci/customers-binary'] } }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - run: CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o ../mad-dash .
+      - uses: actions/upload-artifact@v4
+        with: { name: mad-dash, path: mad-dash, retention-days: 1 }
