@@ -1,7 +1,7 @@
 import type { ResourcePermissions } from '@/features/access/permissions';
 // Dashboard feature types — mirrors the backend contract:
-//   Dashboard model  → app/Models/Dashboard.php (toApiArray/toSummaryArray)
-//   layout/filters   → app/Services/Dashboards/LayoutSanitizer.php
+//   Dashboard model  → backend-go/handlers/dashboards
+//   layout/filters   → backend-go/engine/dashboard
 //   widget endpoints → GET /api/v1/widgets, GET /api/v1/widgets/{ulid}/render
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { TabIcon } from '@/shared/icons/tab-icons';
@@ -50,7 +50,7 @@ export interface TextItem extends LayoutGeometry {
   kind: 'text';
   /** Client-minted id, unique within the document (the grid key). */
   id: string;
-  /** Markdown source, capped at 4000 chars by LayoutSanitizer. */
+  /** Markdown source, capped at 4000 chars by the server. */
   text: string;
   variant: 'text' | 'heading' | 'callout';
   /** callout only — defaulted to 'info' server-side, absent on other variants. */
@@ -151,7 +151,7 @@ export interface Dashboard {
   publishedAt: string | null;
   /**
    * The version NUMBER the resolution serves once published, null otherwise
-   * (Dashboard::toApiArray sends a bare integer — not an object).
+   * (the server sends a bare integer — not an object).
    */
   publishedVersion?: number | null;
   draftUpdatedAt: string | null;
@@ -222,7 +222,7 @@ export interface ShareMember {
 /**
  * GET/PUT /dashboards/{ulid}/share.
  *
- * These names are the SERVER's (see DashboardShareController::payload): the
+ * These names are the SERVER's: the
  * studio used to invent `{mode, allowedOrigins}` here, which made every read
  * hand the modal `undefined` and every write a no-op the API silently
  * discarded. Both fields are optional on the wire so a partial or older

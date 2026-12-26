@@ -1,6 +1,5 @@
 /**
- * Frontend mirror of the lineage contract
- * (App\Http\Controllers\Api\V1\LineageController):
+ * Frontend mirror of the lineage contract:
  *
  *   GET /api/v1/lineage/graph?node=&direction=&depth=
  *   GET /api/v1/lineage/impact?node=

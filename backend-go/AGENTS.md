@@ -53,6 +53,7 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.
 - `usage/`: counts what people look at.
+- `logs/`: hides secrets and addresses in every line of the log.
 - `timelines/`: the events that explain a chart, and who may see them.
 - `oidc/`: signing in at the provider of the whole installation.
 - `saml/`: checking what the provider of an organization signed.
@@ -79,8 +80,8 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
     repeat the key.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
-  `tests/docs/`: what the documents promise. `tests/browser/`: runs one alert or one
-  subscription at once, for the browser tests.
+  `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser
+  tests cannot wait for, like the hour of an alert.
 
 ## Commands
 

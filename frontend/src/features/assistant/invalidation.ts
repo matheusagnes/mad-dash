@@ -120,7 +120,7 @@ export function targetsFor(
       }
       if (deleting) {
         // Deleting a widget prunes it from every dashboard DRAFT layout
-        // server-side (WidgetWriter::delete), so documents, summaries and
+        // server-side (backend-go/boards), so documents, summaries and
         // version lists may all have moved. We cannot know WHICH dashboards
         // changed from the tool payload — invalidate the whole prefix.
         targets.push({ queryKey: dashboardKeys.all });

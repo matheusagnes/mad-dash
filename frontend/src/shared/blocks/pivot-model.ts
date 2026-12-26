@@ -1,7 +1,7 @@
 // Pure PivotBlock → table model for the hand-rolled pivot renderer.
 //
 // All aggregation (cells, subtotals, totals) happened server-side in
-// PivotBuilder — this module ONLY lays the dense matrix out as header/body/
+// engine/block — this module ONLY lays the dense matrix out as header/body/
 // footer rows with row/col spans. Never re-aggregate here: subtotals for avg
 // and countDistinct cannot be derived from the visible cells.
 //

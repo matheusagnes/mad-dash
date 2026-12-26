@@ -2,14 +2,14 @@ import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend widgets contract.
  *
- * - WidgetSummary / Widget    = WidgetController::serialize() (index omits spec,
+ * - WidgetSummary / Widget    = a widget of the API (index omits spec,
  *                               show/store/update include it)
  * - SqlWidgetSpec             = the canonical `widgets.spec` shape validated by
- *                               WidgetSpecValidator (SQL kind, M1)
+ *                               engine/widget (SQL kind, M1)
  * - ModelWidgetSpec           = kind=model spec: {query, params?, display}
  *                               compiled by the semantic layer (M2)
- * - SqlRunResult              = DataSourceQueryController::query() payload
- * - PreviewResult             = WidgetPreviewController::preview() payload
+ * - SqlRunResult              = what /datasources/{ulid}/query answers
+ * - PreviewResult             = what /widgets/preview answers
  *                               ({block, columns} + meta)
  *
  * The backend is canonical; nothing here invents shape.
@@ -20,7 +20,7 @@ import type { Block, BlockFormat } from '@/shared/blocks/types';
 export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
-/** BlockBuilder::TYPES — the 15 block types a widget display may target. */
+/** engine/block — the 15 block types a widget display may target. */
 export const BLOCK_TYPES = [
   'kpis',
   'bar',
@@ -40,7 +40,7 @@ export const BLOCK_TYPES = [
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
-/** BlockBuilder::COMBO_ROLES — which well a combo metric lands in. */
+/** engine/block — which well a combo metric lands in. */
 export const COMBO_ROLES = ['bar', 'line'] as const;
 export type ComboRole = (typeof COMBO_ROLES)[number];
 
@@ -50,7 +50,7 @@ export type ParamKind = (typeof PARAM_KINDS)[number];
 export const PARAM_TYPES = ['string', 'number', 'date'] as const;
 export type ParamType = (typeof PARAM_TYPES)[number];
 
-/** One declared `:placeholder` (WidgetSpecValidator::validateParams). */
+/** One declared `:placeholder` (engine/widget). */
 export interface WidgetParam {
   name: string;
   label?: string;
@@ -68,7 +68,7 @@ export interface WidgetParam {
  * kinds a user can pick in the preferences panel — `url`/`email` are link
  * intents that come from a dataset field's semantic type, never from a widget
  * style. Deriving it from BlockFormat keeps the two from drifting: what the
- * panel writes is exactly what BlockBuilder puts on the block and the
+ * panel writes is exactly what engine/block puts on the block and the
  * renderers format with.
  */
 export type FormatDescriptor = Omit<BlockFormat, 'kind'> & {
@@ -77,7 +77,7 @@ export type FormatDescriptor = Omit<BlockFormat, 'kind'> & {
 
 /**
  * display.style — opaque to the backend validator, interpreted by
- * BlockBuilder per type (title/unit/stacked/horizontal/max/…) and by the
+ * engine/block per type (title/unit/stacked/horizontal/max/…) and by the
  * client (format/legend/showValues).
  */
 export interface DisplayStyle {
@@ -172,7 +172,7 @@ export interface DrillTarget {
 }
 
 /**
- * spec.display.drill — mirror of WidgetSpecValidator::validateDrill.
+ * spec.display.drill — mirror of engine/widget.
  * emit defaults to every dimension for model/pivot; REQUIRED for sql.
  * Tier B: not part of the query-spec projections, so edits never refetch.
  */
@@ -190,7 +190,7 @@ export interface WidgetDisplay {
 }
 
 /**
- * spec.map — per-type column mapping consumed by BlockBuilder ([] → auto-map).
+ * spec.map — per-type column mapping consumed by engine/block ([] → auto-map).
  * The builder derives it from the two-well model (lib/spec-map.ts).
  */
 export interface WidgetMap {
@@ -230,7 +230,7 @@ export const DATE_BUCKETS = ['day', 'week', 'month', 'quarter', 'year'] as const
 export type DateBucket = (typeof DATE_BUCKETS)[number];
 
 /**
- * Model-kind filter op allowlist (wire strings, FilterCompiler side).
+ * Model-kind filter op allowlist (wire strings, engine/sqlgen side).
  * `in` takes an array value, `between` a [min,max] pair, `is_null` no value.
  */
 export const MODEL_FILTER_OPS = [
@@ -305,7 +305,7 @@ export interface PivotValueSpec {
   metric: string;
 }
 
-/** Subtotal/total toggles — all server-computed (PivotBuilder). */
+/** Subtotal/total toggles — all server-computed (engine/block). */
 export interface PivotOptions {
   rowTotals: boolean;
   colTotals: boolean;
@@ -321,7 +321,7 @@ export const PIVOT_OPTION_DEFAULTS: PivotOptions = {
   rowSubtotals: false,
 };
 
-/** spec.pivot — the PivotBuilder request. Filters ride INSIDE it, the same
+/** spec.pivot — the engine/block request. Filters ride INSIDE it, the same
  *  ModelFilterSpec wire shape the model kind puts in query.filters (and
  *  param-backed filters declare spec.params the same way). Caps are enforced
  *  server-side (≤3 rows / ≤2 cols / ≤5 values). */
@@ -334,7 +334,7 @@ export interface PivotQuery {
 }
 
 /** Canonical widgets.spec for kind=pivot. display carries no type (the block
- *  is always a PivotBlock emitted by the backend PivotBuilder) — it exists
+ *  is always a PivotBlock emitted by backend-go/engine/block) — it exists
  *  only for style passthrough and the drill config. */
 export interface PivotWidgetSpec {
   pivot: PivotQuery;

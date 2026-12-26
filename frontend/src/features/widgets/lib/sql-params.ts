@@ -1,6 +1,6 @@
 /**
  * Client-side `:placeholder` extraction — mirrors the backend
- * NamedParamBinder::placeholders() walker rule for rule so the params section
+ * engine/params walker rule for rule so the params section
  * can flag mismatches BEFORE save (the server re-checks with the same rules):
  *
  * - '…' / "…" / `…` literals are skipped (doubled-quote escaping only, no

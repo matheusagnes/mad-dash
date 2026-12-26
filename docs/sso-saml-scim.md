@@ -254,7 +254,7 @@ password, the provider of the installation or their own SAML connection.
 They **never** touch what the person created. Dashboards, models, collections,
 subscriptions and saved questions belong to the ORGANIZATION and survive
 untouched — HR closing a payroll record is not a reason for a quarterly report
-to disappear. `ScimProvisioningTest` pins exactly that.
+to disappear. `backend-go/tests/feature/scim_test.go` pins exactly that.
 
 Reactivating (`PATCH {"active": true}`) restores the membership. A `PUT` without `active`
 does not. The revoked credentials are not restored — the person signs in again.

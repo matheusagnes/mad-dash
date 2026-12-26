@@ -4,7 +4,6 @@ package datasets
 import (
 	"context"
 	"encoding/json/jsontext"
-	"net/http"
 
 	"go.laravel.com/date"
 	"go.laravel.com/web"
@@ -181,7 +180,7 @@ func show(r *web.Request, may *permissions.Permissions, dataset *models.Dataset,
 	}
 
 	if shown[0].Unreadable {
-		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "What is stored of this model cannot be read.", nil))
+		return web.Fail(semantic.ErrUnreadable)
 	}
 
 	return answer(shown[0])

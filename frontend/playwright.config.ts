@@ -12,20 +12,16 @@ export const isolatedSpecs = [
   '**/navigation-focus.spec.ts',
   '**/onboarding-intent.spec.ts',
   '**/operational-monitoring.spec.ts',
+  '**/overdue-routines.spec.ts',
+  '**/process-activity.spec.ts',
   '**/reader-info.spec.ts',
+  '**/recovery-status.spec.ts',
   '**/reduced-motion.spec.ts',
   '**/reflow.spec.ts',
 ];
 
 /** Needs a language model: run by playwright.assistant.config.ts. */
 export const assistantSpec = '**/assistant.spec.ts';
-
-/** Specs that drive a named Docker container: only through their own configs. */
-const containerSpecs = [
-  '**/overdue-routines.spec.ts',
-  '**/process-activity.spec.ts',
-  '**/recovery-status.spec.ts',
-];
 
 /**
  * E2E suite (`npm run test:e2e`) — runs against a LIVE stack:
@@ -51,7 +47,7 @@ const containerSpecs = [
  */
 export default defineConfig({
   testDir: './e2e',
-  testIgnore: ['**/demo-sessions.spec.ts', assistantSpec, ...isolatedSpecs, ...containerSpecs],
+  testIgnore: ['**/demo-sessions.spec.ts', assistantSpec, ...isolatedSpecs],
   globalSetup: './e2e/global-setup.ts',
   timeout: 30_000,
   fullyParallel: true,

@@ -1,5 +1,5 @@
 /**
- * Client-side mirror of the backend DatasetValidator (fast feedback only —
+ * Client-side mirror of backend-go/engine/model (fast feedback only —
  * the server re-validates everything, including expression parsing, which
  * the client cannot do). Built with a translator so messages are localized;
  * `t` must be bound to the 'models' namespace.
@@ -233,7 +233,7 @@ export function datasetDefinitionSchema(t: TFunction<'models'>) {
     name: z.string().min(1),
     schema: z.string().min(1).nullable().optional(),
     // Fan-out key: absent or a non-empty list of distinct columns (mirror of
-    // DatasetValidator::keyColumns).
+    // engine/model).
     key: z
       .array(z.string().min(1))
       .min(1, t('validation.keyRequired'))

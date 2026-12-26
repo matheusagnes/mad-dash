@@ -1,7 +1,7 @@
-// Wire types for timelines & events — mirrors App\Models\Timeline and
+// Wire types for timelines & events — mirrors engine/timeline and
 // App\Models\TimelineEvent `toApiArray()`.
 
-/** Marker glyphs a timeline may choose (mirror of Timeline::ICONS). */
+/** Marker glyphs a timeline may choose (mirror of engine/timeline). */
 export const TIMELINE_ICONS = [
   'flag',
   'rocket',

@@ -1,5 +1,5 @@
 /**
- * Frontend mirror of /api/v1/metadata (TableMetadataController).
+ * Frontend mirror of /api/v1/metadata.
  *
  * Table metadata is ADVISORY PRESENTATION. Everything here decides what a
  * human READS — a label instead of `cust_id_fk`, a currency instead of a bare
@@ -14,7 +14,7 @@
 
 /**
  * The presentation intent of a column, on top of its storage type. Same
- * vocabulary as a dataset field (DatasetValidator::SEMANTIC_TYPES) — there is
+ * vocabulary as a dataset field (engine/model) — there is
  * deliberately only ONE in the product.
  */
 export const SEMANTIC_TYPES = [

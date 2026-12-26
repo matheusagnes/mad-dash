@@ -3,7 +3,7 @@
  * filter rows (field/op/value). Field options depend on the aggregation:
  * sum/avg take numeric fields; min/max also dates; count/countDistinct any
  * field, and count alone offers the '*' pseudo-field (client mirror of the
- * DatasetValidator rule).
+ * engine/model rule).
  */
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';

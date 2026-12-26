@@ -311,7 +311,7 @@ Per engine:
 |---|---|---|
 | PostgreSQL | `(expr at time zone 'UTC') at time zone '<IANA>'` | DST-correct, no server setup. |
 | MySQL/MariaDB | `coalesce(convert_tz(expr,'UTC','<IANA>'), convert_tz(expr,'+00:00','<offset>'))` | The named zone is DST-correct but returns **NULL** unless the server loaded its timezone tables (`mysql_tzinfo_to_sql`). The `COALESCE` falls back to the zone's *current* fixed offset so an unloaded server still buckets near-correctly instead of NULLing the column — the fallback does not follow DST transitions. |
-| SQL Server | `cast(expr as datetime2) at time zone 'UTC' at time zone '<Windows name>'` | `AT TIME ZONE` only accepts `sys.time_zone_info` (Windows-style) names, so the IANA id is mapped first (`App\Support\Timezone::WINDOWS`, ~100 common zones). An **unmapped** zone falls back to UTC bucketing with a logged notice — an invalid name would make SQL Server raise and take down every dated widget at once. |
+| SQL Server | `cast(expr as datetime2) at time zone 'UTC' at time zone '<Windows name>'` | `AT TIME ZONE` only accepts `sys.time_zone_info` (Windows-style) names, so the IANA id is mapped first (`engine/timezone/windows.txt`). An **unmapped** zone falls back to UTC bucketing with a logged notice — an invalid name would make SQL Server raise and take down every dated widget at once. |
 | ClickHouse | `toTimeZone(toDateTime(expr,'UTC'), '<IANA>')` | DST-correct with **no server setup**: ClickHouse embeds its own tzdata and a `DateTime` stores an absolute instant (its declared zone is presentation only). The inner `toDateTime(…, 'UTC')` makes the fragment work for `Date` columns too and pins the UTC-storage assumption. |
 | BigQuery | `datetime(timestamp(expr), '<IANA>')` | DST-correct with no setup — BigQuery carries its own tzdata and accepts IANA ids directly. `timestamp()` pins the UTC-storage assumption for `DATETIME` columns. |
 | Snowflake | `convert_timezone('UTC', '<IANA>', to_timestamp_ntz(expr))` | DST-correct, IANA ids accepted natively. The `to_timestamp_ntz()` wrapper keeps the source and target zones explicit rather than depending on the session's `TIMEZONE` parameter. |
@@ -464,7 +464,7 @@ is no second query engine.
 ### How matching decides
 
 A query is answered from a rollup only when **every** rule below holds. The logic is one
-pure function (`RollupMatcher`) with an exhaustive test table, deliberately separate from
+pure function (`engine/rollup`) with an exhaustive test table, deliberately separate from
 the SQL builder, and every judgement call is biased toward refusing: a refusal costs a
 slower query, a wrong match costs a number that is wrong but plausible.
 
@@ -588,7 +588,7 @@ viewers to the library before the builder mounts. This is UI guidance based on
 the existing roles; the API's organization and resource scopes enforce access.
 The reading page does not establish a new data-redaction or row-security boundary.
 
-The named-metric editor uses `FilterCompiler`'s wire operators, including `=`,
+The named-metric editor uses the wire operators of filters, including `=`,
 `in`, `not_in`, `between`, `is_null`, `contains`, `starts_with` and `ends_with`.
 Lists have individual value inputs, so a value containing a comma stays one value.
 Ranges retain exactly two bounds. Null checks require no value. Empty lists are

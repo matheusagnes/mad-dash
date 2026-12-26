@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { metricsToken } from './e2e/instance';
 import base, { isolatedSpecs } from './playwright.config';
 
 const apiUrl = process.env.PLAYWRIGHT_API_URL || 'http://127.0.0.1:18773';
@@ -25,9 +26,10 @@ export default defineConfig({
   use: { ...base.use, baseURL: studioUrl, locale: 'pt-BR' },
   webServer: [
     {
-      command: `bash e2e/isolated-backend.sh ${new URL(apiUrl).port}`,
+      command: `bash e2e/backend.sh ${new URL(apiUrl).port} monitoring MD_METRICS_ENABLED=true MD_METRICS_TOKEN=${metricsToken} MD_METRICS_QUEUES=default,reports MD_RECOVERY_STATUS_FILE=recovery.json`,
       url: `${apiUrl}/api/v1/health`,
       reuseExistingServer: false,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
       timeout: 120_000,
     },
     {

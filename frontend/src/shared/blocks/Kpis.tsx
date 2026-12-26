@@ -4,7 +4,7 @@ import { formatNumber } from './format';
 import { InfoHint } from './InfoHint';
 
 /**
- * The server sends `value` as a CANONICAL, locale-free string (BlockBuilder
+ * The server sends `value` as a CANONICAL, locale-free string (engine/block
  * never locale-formats). When the item carries a descriptor and the value is
  * a plain number, re-render it in the viewer's locale; anything else — an
  * already-formatted string, a non-numeric value — passes through untouched.
@@ -19,7 +19,7 @@ import { InfoHint } from './InfoHint';
  * descriptor means "nothing here proves this is a measure", and the honest
  * rendering of that is the raw value.
  *
- * An EMPTY value is not a missing item: BlockBuilder emits '' for a null
+ * An EMPTY value is not a missing item: engine/block emits '' for a null
  * metric precisely so the box survives and can show a placeholder instead of
  * vanishing from the grid.
  */

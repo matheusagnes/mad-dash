@@ -6,13 +6,16 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/api"
 	"app/content"
 	enginemodel "app/engine/model"
 	"app/engine/phpjson"
@@ -21,11 +24,15 @@ import (
 	"app/tenant"
 )
 
+// ErrUnreadable is what whoever asks about one model hears when it cannot be read. The
+// reason is for the log.
+var ErrUnreadable = api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "What is stored of this model cannot be read.")
+
 // Open reads a stored model.
 func Open(dataset *models.Dataset) (*sqlgen.Model, error) {
 	stored, err := phpjson.Decode([]byte(dataset.Definition))
 	if err != nil {
-		return nil, fmt.Errorf("the model %d: %w", dataset.ID, err)
+		return nil, errors.Join(ErrUnreadable, fmt.Errorf("the model %d: %w", dataset.ID, err))
 	}
 	definition, err := enginemodel.Parse(stored)
 	if err != nil {

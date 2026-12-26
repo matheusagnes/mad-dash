@@ -19,10 +19,10 @@ import { adhocFieldType, humanize } from './catalog';
 import { questionKind, saveSpec } from './question-spec';
 import type { ExploreQuestion } from '../types';
 
-/** Mirror of DatasetValidator::IDENTIFIER. */
+/** Mirror of engine/model. */
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
-/** The alias AdhocDatasetFactory uses for the single table. */
+/** The alias engine/sqlgen uses for the single table. */
 const ALIAS = 't';
 
 /**

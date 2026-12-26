@@ -69,8 +69,7 @@ thing in an explored question and in a published dashboard.
 A table you have never modelled is still explorable. The server synthesizes a
 **transient model** over it — one field per column, plus a row count and
 `sum` / `avg` / `min` / `max` over every numeric column — runs the ordinary
-kind=model pipeline against it, and throws it away
-(`App\Services\Widgets\AdhocDatasetFactory`). Nothing is persisted, and the
+kind=model pipeline against it, and throws it away. Nothing is persisted, and the
 table name is matched against the connection's cached introspection rather than
 interpolated, so an unknown name is a 422 before any query is built.
 
@@ -90,7 +89,7 @@ identical catalog from the introspection it already holds:
 Every change recompiles the question into the **same widget spec the builder
 writes** (kind `model`, or `pivot` when the pivot viz is picked) and posts it to
 `POST /widgets/preview`. There is no explore-specific query path: the request
-goes through compile → `SqlGuard` → transport → blocks like everything else, and
+goes through compile → guard → transport → blocks like everything else, and
 the response carries rendered blocks only — never SQL.
 
 The runner in front of that endpoint is what makes the page feel like a

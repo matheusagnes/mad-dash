@@ -1,5 +1,5 @@
 /**
- * Widgets API — WidgetController CRUD (+ preview and the SQL studio run).
+ * Widgets API — CRUD (+ preview and the SQL studio run).
  * list() and preview() go through http() directly because the UI needs the
  * meta member (pagination / rowCount·execMs·truncated) next to the data.
  */

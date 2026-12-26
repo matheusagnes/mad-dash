@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"os"
 	"reflect"
 	"slices"
 	"strconv"
@@ -80,6 +81,23 @@ func TestEveryRecordedColor(t *testing.T) {
 	reference.Each(t, "CategoryColor.token", func(t *testing.T, c reference.Case) {
 		equal(t, colorOf(readText(t, c.In["label"])), c.Out)
 	})
+}
+
+// The studio paints what it draws by itself, and a chart cannot have two colors for a name.
+func TestTheStudioGivesTheSameColors(t *testing.T) {
+	content, err := os.ReadFile("../../../frontend/src/shared/blocks/category-color.vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors []struct{ Label, Token string }
+	if err := json.Unmarshal(content, &vectors, json.MatchCaseInsensitiveNames(true)); err != nil || len(vectors) == 0 {
+		t.Fatal(len(vectors), err)
+	}
+	for _, v := range vectors {
+		if got := colorOf(v.Label); got != v.Token {
+			t.Errorf("%q is %s here and %s there", v.Label, got, v.Token)
+		}
+	}
 }
 
 func TestEveryRecordedPivot(t *testing.T) {

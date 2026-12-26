@@ -9,10 +9,10 @@
  *
  * Why a curated allowlist and not an open string: every name needs hand-copied
  * path data, so an open set is physically impossible; and it bounds what
- * LayoutSanitizer accepts, which keeps a hostile layout_json from smuggling an
+ * the server accepts, which keeps a hostile layout_json from smuggling an
  * arbitrary string into an <svg> name lookup.
  *
- * MIRROR OF LayoutSanitizer::TAB_ICONS — same names, same order. A parity test
+ * MIRROR OF `Icons` in backend-go/engine/dashboard — same names, same order. A test
  * fails the build if the two drift.
  *
  * Paths are 24×24 stroke outlines in the lucide idiom (ISC). A glyph needing

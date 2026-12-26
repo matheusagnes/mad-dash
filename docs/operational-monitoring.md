@@ -165,12 +165,8 @@ or the portfolio navigation.
 
 ## Installation and API
 
-Apply migration `2026_09_09_150000_add_operational_monitoring_to_memberships.php`
-with the matching application release using the deployment's normal migration
-procedure. It adds an opt-in boolean plus grant actor/time metadata to existing
-memberships. It does not automatically authorize existing users. Run recovery and
-upgrade rehearsals as described in [self-hosting](self-hosting.md) and
-[recovery](recovery.md).
+The grant belongs to the membership, with who gave it and when. Nobody has it until an
+administrator gives it.
 
 - `GET /api/v1/operations/organizations?search=...&page=1` returns authorized
   organization IDs/names, aggregate counts and pagination metadata, including
@@ -191,22 +187,28 @@ Grant actor/time fields record the current grant, not a historical audit trail.
 
 ## Verification and reproduction
 
-`backend/tests/Feature/OperationalMonitoringTest.php` covers explicit grants,
-roles, restricted aggregate boundaries, cross-organization denial, search escaping,
-pagination, deactivation and signal classification. Frontend tests cover refresh
-failure/retry and selection cleanup, rejection and late-response isolation.
+`backend-go/tests/feature/monitoring_test.go` covers explicit grants, roles, restricted
+aggregate boundaries, cross-organization denial, search, pagination and signal
+classification, and the feature tests of deliveries when each routine is late. Frontend
+tests cover refresh failure/retry and selection cleanup, rejection and late-response
+isolation.
 
-The browser fixture is `backend/tests/fixtures/operational-monitoring.php`. It
-requires `APP_ENV=testing` and an isolated SQLite application database whose path
-contains `mad-dash-monitoring-`; never point it at an existing development or
-customer database. After migrating a fresh installation, execute the fixture from
-the backend working directory with that isolated environment. It creates two
-fictional organizations, an owner, a restricted viewer and sample business data.
-Its fixed credentials are disposable test credentials only.
+`npm run test:e2e:isolated` (from `frontend/`) is the browser suite, and what CI runs. It
+starts a server and a Studio of its own, with an empty database where the seeder
+`monitoring` creates two fictional organizations, an owner, a restricted viewer and sample
+business data. Everything is deleted at the end, and the credentials are only good there.
 
-`npm run test:e2e:isolated` (from `frontend/`) does all of this on its own and is
-what CI runs. To review a specific running instance instead, serve the compiled
-Studio and API from it and run from `frontend/`:
+- `operational-monitoring.spec.ts` grants access through the UI, verifies two independent
+  tabs, opens a named connection diagnostic, follows its resource link, checks
+  restricted-data denial, revokes authorization and audits desktop/mobile accessibility.
+  Then it opens the review dialogs of an alert and a report, and confirms that nothing was
+  evaluated or sent.
+- `overdue-routines.spec.ts` pretends that both last ran two days ago, and verifies the
+  diagnosis on a phone and that it goes away after a new run.
+- `process-activity.spec.ts` and `recovery-status.spec.ts` read the health of the
+  installation with the key of the metrics.
+
+To review an instance that is already running, with that content:
 
 ```sh
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:18773 \
@@ -214,21 +216,3 @@ PLAYWRIGHT_API_URL=http://127.0.0.1:18773 \
 PLAYWRIGHT_OPERATIONS_EXTERNAL_SERVER=1 \
 npx playwright test --config playwright.operations.config.ts
 ```
-
-The first journey resets only its fixture memberships' monitoring flags, grants
-access through the UI, verifies two independent tabs, opens a named connection
-diagnostic, follows its resource link, checks restricted-data denial, revokes
-authorization and audits desktop/mobile accessibility. A second journey creates
-disposable alert/report configurations through the real API, opens their review
-dialogs and confirms no evaluation or delivery was triggered. Its configurations
-are removed in cleanup. This is a separate configuration so it does not reseed
-the project's ordinary demo fixture.
-
-The separate `playwright.overdue.config.ts` journey requires the explicitly selected
-Docker fixture `PLAYWRIGHT_OVERDUE_FIXTURE_CONTAINER=mad-dash-operations-review`
-and both API/Studio URLs on loopback port 18773. It creates two temporary routines,
-stamps past/fresh metadata only in the guarded testing database, verifies the
-compiled mobile diagnosis and recovery, and removes the routines and its session.
-It does not execute or stop a real notification worker. Unit/API tests cover
-cooldown, grace boundaries, daily/weekly/monthly schedules, timezones/DST, creation,
-invalid metadata, disabled tasks, restricted status redaction and no queued jobs.

@@ -29,8 +29,8 @@ type measure struct {
 
 func (w *writer) measure(metric *model.Metric) (*measure, error) {
 	m := &measure{metric: metric, function: aggregates[metric.Agg]}
-	if metric.Agg == model.Avg && w.average != "" {
-		m.function = w.average
+	if function := w.aggregates[metric.Agg]; function != "" {
+		m.function = function
 	}
 	var conditions []fragment
 	for _, filter := range metric.Filter {

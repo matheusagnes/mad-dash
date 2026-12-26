@@ -6,7 +6,7 @@
 // the anonymous page receives carries blocks — never SQL.
 //
 // It runs same-origin: Vite proxies /api to the backend, mirroring the
-// production deploy where Laravel serves the SPA. `api/public/v1` deliberately
+// production deploy, where one server has both. `api/public/v1` deliberately
 // has no CORS layer, so a cross-origin dev setup would fail here — that is the
 // point of the assertion, not an accident of the harness.
 import { expect, test } from '@playwright/test';

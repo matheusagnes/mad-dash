@@ -25,6 +25,7 @@ import (
 	"app/jobs"
 	"app/lang"
 	"app/listeners"
+	"app/logs"
 	"app/resources"
 	"app/routes"
 	"app/scim"
@@ -34,8 +35,9 @@ import (
 
 func Options() laravel.Options {
 	options := OptionsFrom(config.ReadEnv(config.Root()))
-	if slices.Contains(os.Args, "key:generate") {
-		options.Register = nil // there is no key yet
+	// One makes the key, and the other only reads files, where there is no installation.
+	if slices.Contains(os.Args, "key:generate") || slices.Contains(os.Args, (&commands.ValidateModels{}).Name()) {
+		options.Register = nil
 	}
 
 	return options
@@ -46,9 +48,10 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 	env := environment(installation)
 
 	return laravel.Options{
-		Env:       env,
-		Configure: configure,
-		Register:  mayRun,
+		Env:        env,
+		LogHandler: logs.Private,
+		Configure:  configure,
+		Register:   mayRun,
 		Routes: laravel.Routes{
 			API:  routes.API,
 			Bare: routes.Bare(legacyURL(env)),

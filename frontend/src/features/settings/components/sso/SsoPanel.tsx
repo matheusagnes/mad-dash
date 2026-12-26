@@ -34,7 +34,7 @@ import { useGenerateSpKeypair, useSaveSsoConnection, useSsoOverview } from '../.
 
 /**
  * What a connection is still missing before `/login` will offer it — the same
- * three things SsoConnection::isUsable() checks, named for a human.
+ * three things the server checks, named for a human.
  */
 function missingRequirements(connection: SamlConnection): Array<'entityId' | 'ssoUrl' | 'certificate'> {
   const missing: Array<'entityId' | 'ssoUrl' | 'certificate'> = [];

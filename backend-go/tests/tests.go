@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/web"
 
 	"app/bootstrap"
 	"app/services"
@@ -68,10 +69,6 @@ func (i inside) RoundTrip(r *http.Request) (*http.Response, error) {
 	return i.next.RoundTrip(r)
 }
 
-// Options are the ones of the application for who only looks at it. They take nothing from
-// the settings of this machine.
-func Options() laravel.Options { return options("sqlite::memory:", nil) }
-
 func options(database string, variables map[string]string) laravel.Options {
 	return bootstrap.OptionsFrom(config.NewEnv(map[string]string{
 		"APP_ENV":          "testing",
@@ -83,6 +80,18 @@ func options(database string, variables map[string]string) laravel.Options {
 		"MAIL_MAILER":      "array",
 		"BCRYPT_ROUNDS":    "4",
 	}).With(variables))
+}
+
+// Routes are the ones of the application.
+func Routes(t testing.TB) []web.Route {
+	t.Helper()
+	app, err := laravel.New(options("sqlite::memory:", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Close()
+
+	return app.Routes()
 }
 
 type template struct {

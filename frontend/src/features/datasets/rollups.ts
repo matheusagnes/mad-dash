@@ -28,7 +28,7 @@ export type RollupGrain = (typeof ROLLUP_GRAINS)[number];
 
 /**
  * grain stored → buckets a query may ask for. Mirrors
- * RollupDefinition::COARSENING; the UI uses it only to explain what a rollup
+ * engine/rollup; the UI uses it only to explain what a rollup
  * will be able to answer, never to decide anything.
  */
 export const ROLLUP_COARSENING: Record<RollupGrain, RollupGrain[]> = {

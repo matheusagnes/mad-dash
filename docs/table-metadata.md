@@ -33,9 +33,8 @@ tables nobody has modelled yet.
 
 This is what makes the screen safe to hand to an admin: curating a customer's
 schema does not require auditing every dashboard first. The guarantee is pinned
-by a test that renders one saved widget before and after applying every kind of
-metadata at once and asserts the payload is identical
-(`TableMetadataTest::test_a_saved_widget_answers_identically_before_and_after_metadata_changes`).
+by a recorded case that renders one saved widget before and after applying every kind of
+metadata at once and asserts the payload is identical.
 
 The one place hiding *does* change an artefact is **creating** something new:
 "criar modelo a partir desta tabela" seeds the generated definition from the
@@ -75,7 +74,7 @@ country | url | email | identifier   (textual columns only)
 
 with `formatOptions {currency, decimals, compact}` under a numeric intent. The
 pairing is enforced at save time against the storage type mad-dash infers from
-the engine's native type (`ColumnTypes::fieldType`), which is exactly the type
+the engine's native type (`engine/meaning`), which is exactly the type
 the model builder will write when the table is seeded into a definition — so an
 intent that is accepted here is an intent the generated model can save.
 
@@ -130,8 +129,7 @@ A remap must never be the reason a table cannot be looked at.
 Target table / key / label are checked against the semantic layer's identifier
 rule at **write** time and again at **read** time, then quoted by the engine's
 own grammar; values travel as positional bindings. The statement goes through
-`SqlGuard` → `ResultLimiter` → `QueryRunner` like every other read, so it runs
-on the same read-only session and is audited.
+the package `sources` like every other read, so it runs on the same read-only session and is audited.
 
 ---
 
@@ -159,17 +157,10 @@ two bulk `UPDATE`s per table — never a query per column.
 
 ## 6. Performance
 
-- One connection's metadata loads in **one request** and is cached alongside the
-  schema cache (`md:metadata:{dataSourceId}`, `mad-dash.metadata.ttl`, default
-  300s). Every write forgets the key, so the TTL is a safety net rather than the
-  correctness mechanism.
-- Services receive an already-loaded `MetadataMap` and read **arrays**: applying
-  metadata to 200 columns costs zero extra queries.
-- The browse catalog spans several connections and loads all their maps in a
-  single query on a cold cache (`MetadataRepository::maps()`).
-- The column profile's cache key mixes the metadata **fingerprint**, so hiding a
-  column invalidates a profile computed before the change without a manual
-  flush.
+- One connection's metadata loads once in a request, with one query for its tables and one
+  for their columns, so applying it to 200 columns costs nothing more.
+- The key of a kept column profile has a fingerprint of the metadata, so hiding a column
+  leaves behind a profile computed before the change.
 
 ### Configuration
 
@@ -271,6 +262,4 @@ Refusals are `422 validation.failed` with `details.reason` one of
 `browse_tables`, which is a derived index fully rebuilt on every sync and would
 therefore destroy the rows that orphan-marking exists to survive.
 
-The boolean column is `is_hidden`, not `hidden`: Eloquent's `Model` already
-declares a `$hidden` property (the serialization blocklist), so an attribute of
-that name is unreadable from inside the model. The API spells it `hidden`.
+The boolean column is `is_hidden`. The API spells it `hidden`.

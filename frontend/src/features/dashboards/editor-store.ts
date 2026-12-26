@@ -313,13 +313,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
         const style: Record<string, unknown> = { ...item.style };
         for (const [key, value] of Object.entries(patch)) {
           // Deleting on undefined (rather than storing it) is what makes
-          // "reset" round-trip: an empty style is omitted by LayoutSanitizer,
+          // "reset" round-trip: an empty style is omitted by the server,
           // so the dashboard's content hash returns to its pre-override value.
           if (value === undefined) delete style[key];
           else style[key] = value;
         }
         // Rebuild without `style` so an emptied override leaves NO key behind:
-        // LayoutSanitizer omits it too, which is what lets the dashboard's
+        // the server omits it too, which is what lets the dashboard's
         // canonical content hash return to its pre-override value.
         const rest = { ...item };
         delete rest.style;

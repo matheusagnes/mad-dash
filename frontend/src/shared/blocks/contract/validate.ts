@@ -57,12 +57,12 @@ function tone(x: unknown): Tone | undefined {
 function arr(x: unknown): unknown[] {
   return Array.isArray(x) ? x : [];
 }
-/** One of a closed set, or undefined. Mirror of BlockValidator::enum(). */
+/** One of a closed set, or undefined. Mirror of engine/block. */
 function oneOf<T extends string>(x: unknown, allowed: readonly T[]): T | undefined {
   return typeof x === 'string' && (allowed as readonly string[]).includes(x) ? (x as T) : undefined;
 }
 /**
- * A CSS color a block may carry — mirror of BlockValidator::cssColor(). The
+ * A CSS color a block may carry — mirror of engine/block. The
  * allowlist exists because these values land in a `style` attribute and in
  * ECharts options: `url(...)`, `expression(...)` and anything else exotic must
  * never survive. `var(--token)` is the PREFERRED form (it re-themes with dark
@@ -77,7 +77,7 @@ function cssColor(x: unknown): string | undefined {
 }
 const FORMAT_KINDS = ['number', 'currency', 'percent', 'url', 'email'];
 /**
- * Presentation descriptor — mirror of BlockValidator::format().
+ * Presentation descriptor — mirror of engine/block.
  * An unknown/absent kind drops the WHOLE descriptor (a hint no renderer
  * understands is worse than none); each option degrades on its own, so a bad
  * `decimals` still leaves a usable kind.
@@ -107,7 +107,7 @@ function badge(x: unknown): BadgeItem | undefined {
 }
 
 /** One drill-key record: string keys → scalar values, everything else dropped.
- *  Mirror of BlockValidator::drillKeyRecord. */
+ *  Mirror of engine/block. */
 function drillKeyRecord(x: unknown): DrillKeyRecord {
   if (!isObj(x)) return {};
   const out: DrillKeyRecord = {};
@@ -122,7 +122,7 @@ function drillKeyRecord(x: unknown): DrillKeyRecord {
 /** Block-level drill-key list: must align 1:1 with the block's data axis or it
  *  is dropped entirely (a shifted key would filter the wrong value — worse
  *  than no drill). Invalid entries normalize to `{}` so alignment survives
- *  (PHP encodes an empty record as `[]`). Mirror of BlockValidator::drillKeyList. */
+ *  (one may come as `[]`). */
 function drillKeyList(x: unknown, len: number): DrillKeyRecord[] | undefined {
   if (!Array.isArray(x) || x.length !== len || len === 0) return undefined;
   return x.map(drillKeyRecord);
@@ -130,7 +130,7 @@ function drillKeyList(x: unknown, len: number): DrillKeyRecord[] | undefined {
 
 /** Pivot axis drill-key names: exactly `len` entries, each a string (`as`
  *  name) or null (dimension outside the emit plan). Mirror of
- *  BlockValidator::keyTuple. */
+ *  engine/block. */
 function keyTuple(x: unknown, len: number): Array<string | null> | undefined {
   if (!Array.isArray(x) || x.length !== len || len === 0) return undefined;
   const out: Array<string | null> = [];
@@ -249,7 +249,7 @@ function cellRow(x: unknown, len: number): Array<number | null> | null {
 }
 
 /**
- * Validate/normalize a pivot block (dense matrix from the backend PivotBuilder).
+ * Validate/normalize a pivot block (dense matrix from backend-go/engine/block).
  * The matrix is all-or-nothing: a misaligned axis/cells shape drops the whole
  * block (partial pivots would render lies). Optional totals/subtotals degrade
  * individually — an invalid one is dropped while the body still renders.
@@ -618,7 +618,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'stages': {
-      // Mirror of BlockValidator::build('stages'). Steps are a separate reader
+      // Mirror of engine/block. Steps are a separate reader
       // from labelValueList: they carry tone/format, and bar/donut/funnel
       // depend on that helper's exact drop semantics.
       const steps = arr(raw.steps)
@@ -874,7 +874,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
     }
 
     case 'trend': {
-      // Mirror of BlockValidator::build('trend'). `value` is the only hard
+      // Mirror of engine/block. `value` is the only hard
       // requirement — a single-bucket trend still renders the big number.
       const value = num(raw.value);
       if (value === undefined) return null;

@@ -1,5 +1,5 @@
 /**
- * Zod mirror of the backend DatasetValidator — the messages are produced
+ * Zod mirror of backend-go/engine/model — the messages are produced
  * through a key-echoing translator stub so assertions read as i18n keys.
  */
 import type { TFunction } from 'i18next';

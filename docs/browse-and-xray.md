@@ -12,7 +12,7 @@ dashboard before seeing a single number.
   always gives the same output.
 
 Both are ordinary read paths: every query against a customer database goes
-through `SqlGuard` → `ResultLimiter` → `QueryRunner`, which owns the read-only
+through the package `sources`, which has the guard of SQL and the limits, and owns the read-only
 session and writes the `query_runs` audit row.
 
 > **Names on these screens come from [table metadata](table-metadata.md).**
@@ -48,7 +48,7 @@ It is derived data: dropping the table costs nothing, the next sync rebuilds it.
 A connection with nothing indexed yet reports `cold: true`, and the UI shows
 **"Sincronizando o catálogo…"** with a *Sincronizar agora* button instead of an
 empty page. That button is `POST /browse/datasources/{ulid}/sync` — a live
-introspection through the normal `SchemaCache`, throttled on the same
+introspection through the normal cache of schemas, throttled on the same
 `md-introspect` bucket as the schema endpoint.
 
 ### Search
@@ -61,10 +61,10 @@ pass; the ordering promotes
 3. a **column-only** match.
 
 Typing `ped` therefore puts `pedidos` above `clientes (pedido_id)`. Which column
-matched is computed in PHP from the row already fetched — never a second query
+matched is computed from the row already fetched — never a second query
 per hit. Results are paginated (`browse.page_size`, 30 by default).
 
-Permissions ride on `AccessPolicy`: a restricted connection the member was not
+Permissions are the ones of `permissions`: a restricted connection the member was not
 granted contributes no connection entry and no table rows, and asking for one of
 its tables directly is a 404 — existence must not leak.
 
@@ -76,7 +76,7 @@ its tables directly is a 404 — existence must not leak.
 select * from "<table>"
 ```
 
-wrapped by `ResultLimiter` at `browse.preview_rows` (50; never above the global
+limited at `browse.preview_rows` (50; never above the global
 `limits.preview_rows`). The response carries the result columns with their
 normalized types, the rows, and the **row estimate** from introspection — flagged
 `estimated: true`, because it is whatever the engine reported (exact on SQLite,
@@ -154,7 +154,7 @@ too — with one deliberate escape: if *every* column of the table is hidden the
 are ignored rather than producing a model with no fields. A
 table whose own name is not identifier-shaped is refused with
 `validation.failed` + `details.reason = table_not_supported`. Anything this
-builder emits, `DatasetValidator` accepts.
+builder emits passes the same checks as one that a person wrote.
 
 > **SQLite note.** SQLite has no date type and stores ISO strings, and every CSV
 > upload lands there. For an *untyped* column only (`TEXT`, or no declaration at
@@ -175,7 +175,7 @@ or delete it like anything else.)
 first creates the model above, then profiles it (cached, sampled — and happily
 proceeds without a profile), then plans.
 
-The planner (`App\Services\Browse\XrayPlanner`) is a **pure function** from
+The planner (`engine/kit/xray.go`) is a **pure function** from
 (fields, metrics, profile) to a list of widget drafts. It is unit-tested without
 a database, which is also where these rules are pinned.
 
@@ -270,10 +270,9 @@ is a 422, never an empty dashboard.
 
 Ordinary objects, through the ordinary writers:
 
-- widgets via `WidgetWriter` — so `WidgetSpecValidator` runs on every one of
-  them, exactly as it would for a hand-built widget;
-- a dashboard draft via `DashboardService` — so `LayoutSanitizer` runs, and the
-  layout can never exceed `MAX_LAYOUT_ITEMS` (the planner caps at
+- widgets, whose specs are checked exactly as the ones of a hand-built widget;
+- a dashboard draft, whose layout is checked like any other, and can never have too
+  many items (the planner caps at
   `xray.max_widgets` = 8 long before that);
 - cards flow across the 12-column grid: the KPI row full width, the time series
   full width, breakdowns three-up, the sample full width.

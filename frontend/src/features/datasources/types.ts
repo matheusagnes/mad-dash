@@ -1,9 +1,9 @@
 import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend datasources contract:
- * - DataSource        = DataSource::toSafeArray() (secrets are never present,
+ * - DataSource        = handlers/datasources (secrets are never present,
  *                       only hasPassword/hasSshKey booleans)
- * - ConnectionTestResult = ConnectionTester::test() payload
+ * - ConnectionTestResult = handlers/datasources payload
  * - DataSourceSchemaPayload = ClientDbIntrospector schema JSON (+ meta from
  *                       SchemaCache: cached / introspectedAt / tablesCount)
  */
@@ -22,7 +22,7 @@ export type Engine = (typeof DATA_SOURCE_ENGINES)[number];
 export const DATA_SOURCE_MODES = ['direct', 'ssh'] as const;
 export type Mode = (typeof DATA_SOURCE_MODES)[number];
 
-/** Persisted by ConnectionTester after each test; new rows start 'unknown'. */
+/** Persisted by handlers/datasources after each test; new rows start 'unknown'. */
 export type DataSourceStatus = 'online' | 'offline' | 'unknown';
 
 /** The two cloud warehouses: no host:port, no SSH, a credential FILE instead. */
@@ -96,7 +96,7 @@ export interface DataSource {
 }
 
 /**
- * Create/update body (camelCase, per DataSourceController::validated()).
+ * Create/update body (camelCase).
  * Update semantics for secrets: key absent = keep current value, explicit
  * null = clear, string = replace.
  */

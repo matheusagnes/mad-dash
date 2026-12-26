@@ -49,7 +49,7 @@ export const cacheApi = {
   updateDashboard: (ulid: string, payload: CachePolicyPayload) =>
     api.put<CachePolicyState>(`${CACHE}/dashboards/${ulid}`, payload),
 
-  /** Runs inline and answers with the counts — see CachePolicyController. */
+  /** Runs inline and answers with the counts. */
   warmDashboard: (ulid: string) => api.post<WarmResult>(`${CACHE}/dashboards/${ulid}/warm`),
 };
 

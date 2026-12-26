@@ -15,7 +15,7 @@
 // The stated cost: `stages` is NOT PNG-exportable — isEChartable() already
 // gates that button, so it simply does not render (CSV/xlsx still work).
 //
-// The numbers on the annotation rows are computed SERVER-SIDE (BlockBuilder),
+// The numbers on the annotation rows are computed SERVER-SIDE (engine/block),
 // like TrendBlock.deltaPct: the figure on screen is the one the backend
 // measured, and alerts/CSV see the same block the viewer does.
 

@@ -1,6 +1,5 @@
 /**
- * Frontend mirror of the granular-permissions contract
- * (App\Http\Controllers\Api\V1\AccessController):
+ * Frontend mirror of the granular-permissions contract:
  *
  *   GET|PUT /api/v1/datasources/{ulid}/access
  *   GET|PUT /api/v1/collections/{ulid}/access

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
@@ -19,13 +18,8 @@ import (
 // lists are all the routes that show many things at once.
 func lists(t *testing.T) []string {
 	t.Helper()
-	app, err := laravel.New(tests.Options())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer app.Close()
 	var found []string
-	for _, route := range app.Routes() {
+	for _, route := range tests.Routes(t) {
 		if strings.HasPrefix(route.URI, "/api/v1/") && !strings.Contains(route.URI, "{") && route.Methods[0] == http.MethodGet {
 			found = append(found, route.URI)
 		}
@@ -145,6 +139,7 @@ func shownAsThat(t *testing.T, wreck string) {
 	whole(widgets, widget)
 	contains(t, owner.Get(inventory).AssertOK().Body, `"sqlBased":false,"tables":[],"unreadable":true`)
 	refused(t, owner.Get(model), http.StatusUnprocessableEntity, "validation.failed")
+	refused(t, owner.Get(model+"/rollups"), http.StatusUnprocessableEntity, "validation.failed")
 	refused(t, owner.Get(widgets+"/"+widget), http.StatusUnprocessableEntity, "validation.failed")
 
 	// The archive says what is missing, and a file cannot take the place of that model.

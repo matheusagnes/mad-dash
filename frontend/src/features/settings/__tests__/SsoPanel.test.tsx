@@ -116,7 +116,7 @@ describe('SsoPanel', () => {
   });
 
   it('reports the state /login is actually in, not the switch position', async () => {
-    // Enabled with zero certificates: SsoController filters this row OUT of
+    // Enabled with zero certificates: the server filters this row OUT of
     // the provider list, so a green "SAML ligado" badge would promise a
     // button nobody will ever see.
     handlers({ sso: connection({ enabled: true, usable: false, certificates: [] }) });

@@ -1,7 +1,7 @@
 /**
  * Settings › SSO — the shapes the SAML + SCIM panel talks in.
  *
- * They mirror `SsoConnection::toApiArray()` and `SsoAdminController` exactly.
+ * They mirror backend-go/handlers/sso exactly.
  * Nothing here ever carries a secret: the SP private key never leaves the
  * server, and a SCIM token's plaintext exists only in the one response that
  * mints it (`ScimTokenCreated`), never in the list.
@@ -25,7 +25,7 @@ export interface SamlConnection {
    * What `/login` will actually do with this row: enabled AND carrying the
    * three things without which an assertion cannot be validated (entity id,
    * SSO URL, at least one certificate). `enabled` on its own is a switch
-   * position — SsoController filters the provider list on THIS.
+   * position — the server filters the provider list on THIS.
    */
   usable: boolean;
   idpEntityId: string | null;

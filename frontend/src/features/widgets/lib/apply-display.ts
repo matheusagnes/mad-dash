@@ -2,20 +2,19 @@
  * Tier B of the 2-tier preview: pure, client-side display application on an
  * already-built block — zero network.
  *
- * convertBlockType() mirrors the backend WidgetDisplay::convertType()
- * semantics exactly (apply-display.test.ts pins fixtures against the PHP
- * behavior):
+ * convertBlockType() mirrors the semantics of the server exactly
+ * (apply-display.test.ts pins its answers):
  *  - label+value family: bar ↔ donut ↔ funnel ↔ progress
  *  - time-series family: line ↔ area, and (single-series only) → bar/donut
  *  - the rebuilt block goes through the SAME contract validator the server
- *    uses (validateBlock ≡ BlockValidator::build, byte-for-byte contract) —
+ *    uses (validateBlock, a byte-for-byte contract) —
  *    e.g. donut drops `unit`, area drops dashed/area flags, progress items
  *    gain max = max(values);
  *  - any impossible conversion (unknown family, multi-series → label+value)
  *    returns the original block untouched (fail-safe).
  *
  * applyDisplay() = convert + re-apply the style-derived block fields
- * (title/unit/stacked/…) the way BlockBuilder would on the next server build,
+ * (title/unit/stacked/…) the way engine/block would on the next server build,
  * so style edits reflect instantly without a refetch.
  */
 import { validateBlock } from '@/shared/blocks/contract/validate';
@@ -34,7 +33,7 @@ function isSeries(type: string): boolean {
   return (SERIES as readonly string[]).includes(type);
 }
 
-/** Mirror of WidgetDisplay::allowedTypes(). */
+/** Mirror of engine/block. */
 export function allowedDisplayTypes(baseType: string, block?: Block | null): string[] {
   if (isLabelValue(baseType)) return [...LABEL_VALUE];
   if (isSeries(baseType)) {
@@ -67,7 +66,7 @@ function seriesPairs(block: Block): LabelValuePair[] | null {
   return out.length ? out : null;
 }
 
-/** Mirror of WidgetDisplay::labelValuePairs(). */
+/** Mirror of engine/block. */
 function labelValuePairs(block: Block): LabelValuePair[] | null {
   let rows: unknown;
   switch (block.type) {
@@ -109,12 +108,12 @@ function labelValuePairs(block: Block): LabelValuePair[] | null {
 }
 
 /**
- * Between-step annotations, mirroring BlockBuilder::stageAnnotations exactly.
+ * Between-step annotations, mirroring backend-go/engine/block exactly.
  *
  * The server is the source of truth for what SHIPS in a block (so alerts and
  * CSV see the same numbers a viewer does); this re-derivation exists so a
  * live preview reflects an `annotate` change without a refetch. Same formula,
- * pinned against the PHP fixtures by apply-display.test.ts — if the two ever
+ * pinned by apply-display.test.ts — if the two ever
  * disagree, the same widget renders different numbers in the builder and on
  * the dashboard.
  *
@@ -173,13 +172,13 @@ function round(n: number, digits: number): number {
   return Math.round(n * f) / f;
 }
 
-/** Mirror of WidgetDisplay::inputFromPairs(). */
+/** Mirror of engine/block. */
 function inputFromPairs(target: string, pairs: LabelValuePair[]): Record<string, unknown> {
   switch (target) {
     case 'funnel':
       return { steps: pairs };
     // No annotations seeded here on purpose: they are a pure function of
-    // style.annotate (patchStyle re-derives them right after), and BlockBuilder
+    // style.annotate (patchStyle re-derives them right after), and engine/block
     // emits none when the style says nothing. Seeding would make a converted
     // block differ from the same widget's next server build. The registry sets
     // annotate:'ratio' when the type is PICKED, so a fresh stages widget still
@@ -208,7 +207,7 @@ function clean<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-/** Mirror of WidgetDisplay::convertType() — fail-safe, returns input on any miss. */
+/** Mirror of engine/block — fail-safe, returns input on any miss. */
 export function convertBlockType(block: Block, target: string): Block {
   const from = block.type;
   if (from === target || !allowedDisplayTypes(from).includes(target)) return block;
@@ -257,7 +256,7 @@ function isFormatDescriptor(x: unknown): x is FormatDescriptor {
 
 /**
  * Re-apply style-derived fields onto the (possibly converted) block, matching
- * what BlockBuilder would emit for the same style on the next Tier A build.
+ * what engine/block would emit for the same style on the next Tier A build.
  * Only keys the target type actually supports are touched.
  */
 function patchStyle(block: Block, style: DisplayStyle): Block {
@@ -278,7 +277,7 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
       typeof style.unit === 'string' ? style.unit.trim() || undefined : undefined,
     );
   }
-  // style.format is the user's explicit override, which BlockBuilder places
+  // style.format is the user's explicit override, which engine/block places
   // block-level on the single-value types (the multi-value ones carry a
   // descriptor per series/column, which only a rebuild can recompute).
   if (['bar', 'donut', 'funnel', 'gauge', 'progress', 'trend'].includes(type)) {
@@ -361,7 +360,7 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
     const fmt = isFormatDescriptor(style.format) ? style.format : undefined;
     setOrDelete(out, 'format', fmt);
     // The annotations are RE-DERIVED from the step values already in hand,
-    // with the same formula BlockBuilder::stageAnnotations uses. `style` is
+    // with the same formula engine/block uses. `style` is
     // outside the query projection, so without this an annotate change would
     // sit inert until something else forced a refetch.
     const annotations = stageAnnotations(
@@ -385,7 +384,7 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
 
   // style.colors is a palette, applied wherever the server would apply it:
   // per ITEM on the label+value family and on kpis, per SERIES elsewhere. The
-  // combo offset MUST match BlockBuilder::seriesFromDefs(colorOffset: count(bars)),
+  // combo offset MUST match engine/block,
   // or Tier A and Tier B disagree on the line colors.
   const colors = Array.isArray(style.colors)
     ? style.colors.filter((c): c is string => typeof c === 'string' && c !== '')

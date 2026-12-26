@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"bufio"
+	"bytes"
+	"log/slog"
 	"os"
 	"strings"
 	"testing"
@@ -64,6 +66,29 @@ func TestSettingsWithAnotherNameOrValueAreTranslated(t *testing.T) {
 	} {
 		if got := env.String(name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestTheLogOfAnInstallationHasNoSecrets(t *testing.T) {
+	var out bytes.Buffer
+	handler, err := OptionsFrom(config.NewEnv(nil)).LogHandler(slog.NewTextHandler(&out, nil), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slog.New(handler).Error("no mailbox for ana@example.com")
+	if strings.Contains(out.String(), "ana@") {
+		t.Error(out.String())
+	}
+}
+
+func TestFilesAreCheckedWithoutAnInstallation(t *testing.T) {
+	arguments := os.Args
+	t.Cleanup(func() { os.Args = arguments })
+	for command, free := range map[string]bool{"mad-dash:validate": true, "key:generate": true, "mad-dash:import": false} {
+		os.Args = []string{"app", command, "models"}
+		if got := Options().Register == nil; got != free {
+			t.Errorf("%s runs without a key: %v", command, got)
 		}
 	}
 }

@@ -343,7 +343,7 @@ describe('drill keys (k)', () => {
       type: 'line',
       xLabels: ['Jan', 'Feb'],
       series: [{ name: 'X', points: [1, 2] }],
-      k: [{ month: '2025-01' }, []], // PHP encodes an empty record as []
+      k: [{ month: '2025-01' }, []], // a snapshot may hold an empty record as []
     });
     expect(aligned?.type).toBe('line');
     if (aligned?.type === 'line') expect(aligned.k).toEqual([{ month: '2025-01' }, {}]);
@@ -394,8 +394,7 @@ describe('drill keys (k)', () => {
   });
 });
 
-// The PHP mirror of these rules lives in BlockValidator::build (backend
-// tests/Unit/Widgets/BlockValidatorTest.php) — the two must never diverge.
+// The mirror of these rules lives in backend-go/engine/block — the two must never diverge.
 describe('render contract — scatter', () => {
   it('keeps the optional point fields and drops unusable points', () => {
     const block = validateBlock({
@@ -516,10 +515,10 @@ describe('render contract — combo', () => {
 });
 
 /**
- * Format descriptors — the presentation channel BlockBuilder fills from a
+ * Format descriptors — the presentation channel the server fills from a
  * widget's display.style.format or a dataset field's semantic type. This suite
- * is the frontend half of a byte-for-byte mirror: the PHP twin lives in
- * backend/tests/Unit/Widgets/BlockFormatTest.php and must agree.
+ * is the frontend half of a byte-for-byte mirror: the twin lives in
+ * backend-go/engine/block and must agree.
  */
 describe('validateBlock — format descriptors', () => {
   const bar = (format: unknown) =>
@@ -618,7 +617,7 @@ describe('validateBlock — format descriptors', () => {
   });
 });
 
-describe('kpi-card presentation (BlockValidator parity)', () => {
+describe('kpi-card presentation (engine/block parity)', () => {
   it('trend carries info/caption/accent/variant/spark', () => {
     const b = validateBlock({
       type: 'trend',
@@ -698,7 +697,7 @@ describe('kpi-card presentation (BlockValidator parity)', () => {
   });
 });
 
-describe('stages (BlockValidator parity)', () => {
+describe('stages (engine/block parity)', () => {
   const steps = [
     { label: 'A', value: 10 },
     { label: 'B', value: 20 },

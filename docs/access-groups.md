@@ -37,7 +37,7 @@ Both restrictions apply to downstream content. An analysis filed in a restricted
 collection and using a restricted connection requires access to **both**. Missing
 access produces the same 404 as an absent resource; an inaccessible cell inside a
 visible dashboard retains the existing per-cell 403 behavior. All existing users
-of `AccessPolicy`, including readers, authoring APIs and AI tools, use the same
+of the package `permissions`, including readers, authoring APIs and AI tools, use the same
 combined direct/group decision.
 
 Saving an unrestricted resource from Studio retains the selected people and

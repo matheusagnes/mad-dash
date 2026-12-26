@@ -1,8 +1,8 @@
 # Laravel session broker and React integration
 
 Copyable integration files for an **existing authenticated Laravel application**.
-This is not a standalone ERP or a new login system. Verified with the repository's
-Laravel 13 / PHP 8.4 runtime. The host needs a session-backed `web` route and React.
+This is not a standalone ERP or a new login system. Verified with
+Laravel 13 / PHP 8.4. The host needs a session-backed `web` route and React.
 
 1. Copy `app/Services/MadDashEmbed.php`, the controller and `config/mad-dash.php`
    into the corresponding host directories. Merge the example route into
@@ -57,7 +57,7 @@ the host to retain and revoke token JTIs through mad-dash.
    response projection. Laravel's test environment bypasses CSRF; these tests do
    not certify browser CSRF behavior or the host's own login and account policy.
 
-The repository runs these exact tests through `LaravelEmbedExampleTest`. The
+These exact tests passed in Laravel 13 with PHP 8.4 on 2026-12-25. The
 complete two-customer fixture and SQL are in `docs/customer-embed.en.md` and
 `docs/customer-embed.pt-BR.md`. Expected paid totals: customer A **200**, customer
 B **100**. Declare and actually filter on `:customer` in every analysis. Verify

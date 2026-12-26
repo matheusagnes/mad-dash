@@ -8,7 +8,7 @@
  * - sql: ?tab= sql|fields|metrics|preview. Write the base SQL (+ :params) →
  *   probe ("Detectar campos") scaffolds the fields → metrics → preview.
  *
- * Save = client-side zod gate (mirror of DatasetValidator, rendered in the
+ * Save = client-side zod gate (mirror of engine/model, rendered in the
  * issues panel) then POST /datasets (create) or PATCH {name, description,
  * definition} (edit); the draft is projected to the wire definition of the
  * active mode (toWireDefinition). Server 422s (validation.failed /

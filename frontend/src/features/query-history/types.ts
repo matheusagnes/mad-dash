@@ -1,6 +1,5 @@
 /**
- * Frontend mirror of the query-history contract
- * (App\Http\Controllers\Api\V1\QueryRunController):
+ * Frontend mirror of the query-history contract:
  *
  *   GET /api/v1/query-runs         list — paginated, filtered, ordered
  *   GET /api/v1/query-runs/{id}    one run, statement included

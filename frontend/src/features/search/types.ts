@@ -1,5 +1,5 @@
 /**
- * Frontend mirror of GET /api/v1/search (SearchController).
+ * Frontend mirror of GET /api/v1/search.
  *
  * The envelope always carries all five groups — an empty group is an empty
  * list, never a missing key — so the palette can render stable sections.

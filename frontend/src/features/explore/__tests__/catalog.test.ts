@@ -1,6 +1,6 @@
 /**
  * The ad-hoc catalog is a CONTRACT with the backend: the client derives the
- * field and metric names that AdhocDatasetFactory synthesizes, so every ref
+ * field and metric names that engine/sqlgen synthesizes, so every ref
  * the UI offers is one the server resolves. These assertions pin the naming
  * rule on this side; AdhocExplorePreviewTest pins it on the other.
  */

@@ -176,6 +176,10 @@ jobs:
       - name: Run Playwright suite (assistant)
         working-directory: frontend
         run: npm run test:e2e:assistant
+      # The public demonstration, which has no accounts.
+      - name: Run Playwright suite (demonstration)
+        working-directory: frontend
+        run: npm run test:e2e:demo
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

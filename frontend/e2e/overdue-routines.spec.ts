@@ -1,16 +1,13 @@
-import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, request as createRequest, test } from '@playwright/test';
+import { tell } from './instance';
 
 test('missed routines show actionable diagnostics and recover after a new recorded run', async ({
   page,
   request,
 }, testInfo) => {
-  // Stamping past times is allowed only in this explicitly selected fictional instance.
-  expect(process.env.PLAYWRIGHT_OVERDUE_FIXTURE_CONTAINER).toBe('mad-dash-operations-review');
-  const api = process.env.PLAYWRIGHT_API_URL || 'http://127.0.0.1:18773';
-  expect(api).toBe('http://127.0.0.1:18773');
+  const api = process.env.PLAYWRIGHT_API_URL;
   const login = await request.post(`${api}/api/v1/auth/login`, {
     data: { email: 'monitor-owner@example.test', password: 'local-monitoring-demo' },
   });
@@ -53,43 +50,8 @@ test('missed routines show actionable diagnostics and recover after a new record
     const report = (await reportResponse.json()).data;
     cleanupUrls.push(`${api}/api/v1/dashboards/${dashboard.ulid}/subscriptions/${report.ulid}`);
 
-    const stamp = (fresh: boolean) => {
-      const script = `
-        if (getenv('APP_ENV') !== 'testing' || getenv('DB_DATABASE') !== '/data/mad-dash-monitoring-app.sqlite') { throw new RuntimeException('Isolated testing database required'); }
-        $db = new PDO('sqlite:/data/mad-dash-monitoring-app.sqlite');
-        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $fresh = $argv[3] === 'fresh';
-        $at = time() - ($fresh ? 0 : 172800);
-        $date = gmdate('Y-m-d H:i:s', $at);
-        $db->beginTransaction();
-        foreach ([['widget_alerts', 'last_evaluation', 'quiet', $argv[1]], ['dashboard_subscriptions', 'last_delivery', 'accepted', $argv[2]]] as [$table, $column, $status, $ulid]) {
-          $state = json_encode(['status' => $status, 'finishedAt' => gmdate('c', $at)]);
-          $sql = "UPDATE $table SET $column = ?, updated_at = ?, created_at = ?" . ($table === 'dashboard_subscriptions' ? ', last_sent_at = ?' : '') . " WHERE ulid = ? AND created_by IN (SELECT id FROM users WHERE email = 'monitor-owner@example.test') AND deleted_at IS NULL";
-          $values = [$state, $date, gmdate('Y-m-d H:i:s', time() - 259200)];
-          if ($table === 'dashboard_subscriptions') { $values[] = $date; }
-          $values[] = $ulid;
-          $q = $db->prepare($sql); $q->execute($values);
-          if ($q->rowCount() !== 1) { throw new RuntimeException('Owned fixture task missing'); }
-        }
-        $db->commit();
-        echo gmdate('c', $at);
-      `;
-      return execFileSync(
-        'docker',
-        [
-          'exec',
-          'mad-dash-operations-review',
-          'php',
-          '-r',
-          script,
-          alert.ulid,
-          report.ulid,
-          fresh ? 'fresh' : 'old',
-        ],
-        { encoding: 'utf8' },
-      );
-    };
-    const previousAttempt = stamp(false);
+    // Nobody can wait two days, so their last attempt was that long ago.
+    const previousAttempt = tell('attempted', '48h', alert.ulid, report.ulid);
     await page.addInitScript((token) => {
       sessionStorage.setItem('md.session.token', token);
       localStorage.setItem(
@@ -138,7 +100,7 @@ test('missed routines show actionable diagnostics and recover after a new record
     expect(
       reports.find((value: { ulid: string }) => value.ulid === report.ulid).delivery,
     ).toMatchObject({ status: 'accepted', finishedAt: previousAttempt });
-    stamp(true);
+    tell('attempted', '0s', alert.ulid, report.ulid);
     for (const [category, ulid] of [
       ['reports', report.ulid],
       ['alerts', alert.ulid],

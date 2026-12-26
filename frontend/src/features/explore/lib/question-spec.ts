@@ -37,7 +37,7 @@ import {
 /** Hard ceiling on preview rows — the server clamps to the same cap. */
 export const EXPLORE_ROW_CAP = 100;
 
-/** Server-side pivot caps (WidgetSpecValidator). */
+/** Server-side pivot caps (engine/widget). */
 export const PIVOT_CAPS = { rows: 3, cols: 2, values: 5 } as const;
 
 /** The block type a viz maps to (pivot has no display.type of its own). */

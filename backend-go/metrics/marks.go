@@ -44,12 +44,22 @@ func (b Beat) UniqueID() string { return b.Queue }
 func (Beat) JobOptions() queue.Options { return queue.Options{UniqueFor: time.Hour} }
 
 func (b Beat) Handle(ctx context.Context) error {
-	return cache.Put(ctx, worker+b.Queue, date.Now(ctx).Unix(), remember)
+	return WorkerSeen(ctx, b.Queue, date.Now(ctx))
+}
+
+// SchedulerSeen writes down when the scheduler was last working.
+func SchedulerSeen(ctx context.Context, at time.Time) error {
+	return cache.Put(ctx, scheduler, at.Unix(), remember)
+}
+
+// WorkerSeen writes down when somebody was last working on a queue.
+func WorkerSeen(ctx context.Context, queue string, at time.Time) error {
+	return cache.Put(ctx, worker+queue, at.Unix(), remember)
 }
 
 // SendBeats is called by the scheduler.
 func SendBeats(ctx context.Context, queues []string) error {
-	if err := cache.Put(ctx, scheduler, date.Now(ctx).Unix(), remember); err != nil {
+	if err := SchedulerSeen(ctx, date.Now(ctx)); err != nil {
 		return err
 	}
 	for _, name := range queues {

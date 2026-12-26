@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"app/engine/failure"
+	"app/engine/model"
 	"app/engine/timezone"
 )
 
@@ -44,9 +45,9 @@ type dialect struct {
 	divide string
 	// modulo also gives null for a zero divisor.
 	modulo string
-	// average is for a database where the average of integers is an integer.
-	average string
-	concat  string // between the parts, or the function when it ends in (
+	// aggregates replaces the usual functions that put rows together.
+	aggregates map[model.Aggregation]string
+	concat     string // between the parts, or the function when it ends in (
 	// functions that are not spelled name(arguments).
 	functions map[string]string
 
@@ -197,10 +198,15 @@ var dialects = map[string]*dialect{
 		extract: map[string]string{"": "datepart({1}, {0})"},
 		diffs:   map[string]string{"": "datediff({2}, {1}, {0})"},
 		divide:  guardedIntegerDivision,
-		// It also adds integers up in an integer, which is an error when they do not fit.
-		average: "avg({0} * 1.0)",
-		modulo:  fmt.Sprintf(guardedModulo, "decimal(32, 8)"),
-		concat:  " + ", // concat() reads null as an empty text
+		// The sum, the average and the count of an int are an int: 1.5 is 1, and more than
+		// 2,147,483,647 is an error. Adding zero, unlike multiplying by one, takes no decimals
+		// from a decimal(38, x).
+		aggregates: map[model.Aggregation]string{
+			model.Sum: "sum({0} + cast(0 as bigint))", model.Avg: "avg({0} + 0.0)",
+			model.Count: "count_big({0})", model.CountDistinct: "count_big(distinct {0})",
+		},
+		modulo: fmt.Sprintf(guardedModulo, "decimal(32, 8)"),
+		concat: " + ", // concat() reads null as an empty text
 		functions: map[string]string{
 			"ceil":    "ceiling({0})",
 			"length":  "len({0})",

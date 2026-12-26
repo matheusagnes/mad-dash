@@ -166,7 +166,7 @@ func compareQuery(t *testing.T, engine string, c reference.Case, query *Query, e
 	}
 	want := unmarshal[recordedQuery](t, c.Out)
 	want.SQL = withNullsPlaced(engine, want.SQL)
-	if (query.SQL != want.SQL || !slices.Equal(query.Args, []any(want.Bindings))) && !differences.accept(t, engine, query) {
+	if (asRecorded(engine, query.SQL) != want.SQL || !slices.Equal(query.Args, []any(want.Bindings))) && !differences.accept(t, engine, query) {
 		t.Errorf("%s\ngot  %s %#v\nwant %s %#v", engine, query.SQL, query.Args, want.SQL, want.Bindings)
 	}
 	if marks := strings.Count(query.SQL, "?"); marks != len(query.Args) {
@@ -191,6 +191,16 @@ func withNullsPlaced(engine, sql string) string {
 	}
 
 	return sql[:at] + strings.NewReplacer(" asc", " asc nulls first", " desc", " desc nulls last").Replace(sql[at:])
+}
+
+// asRecorded takes away the other difference that is in all of them: PHP added and counted
+// in SQL Server with an int, which has room for two billion, and gave averages without decimals.
+func asRecorded(engine, sql string) string {
+	if engine != SQLServer {
+		return sql
+	}
+
+	return strings.NewReplacer(" + cast(0 as bigint))", ")", " + 0.0)", ")", "count_big(", "count(").Replace(sql)
 }
 
 func refusedAsRecorded(t *testing.T, c reference.Case, err error) bool {
@@ -275,7 +285,7 @@ func (d differences) accept(t *testing.T, engine string, query *Query) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key := strings.Join([]string{engine, string(args), strings.Join(strings.Fields(query.SQL), " ")}, " | ")
+	key := strings.Join([]string{engine, string(args), strings.Join(strings.Fields(asRecorded(engine, query.SQL)), " ")}, " | ")
 	if _, ok := d[key]; !ok {
 		return false
 	}

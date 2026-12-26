@@ -1,6 +1,6 @@
 // The allowlist and the path table must stay in lockstep: a name with no path
 // data renders an invisible icon, and orphan path data is dead weight the
-// embed bundle pays for. The PHP side is pinned by TabIconParityTest.
+// embed bundle pays for. The server checks that its list is this one.
 import { describe, expect, it } from 'vitest';
 import { TAB_ICONS, TAB_ICON_PATHS, isTabIcon } from './tab-icons';
 

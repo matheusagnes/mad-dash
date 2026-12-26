@@ -1,7 +1,6 @@
 /**
  * Tier B parity tests. The expected blocks are FIXTURES of the backend
- * behavior: WidgetDisplay::convertType() piped through BlockValidator::build()
- * (read from the PHP sources) — if these fail, client-side conversion has
+ * behavior — if these fail, client-side conversion has
  * drifted from what the server would emit for the same display.
  */
 import { describe, expect, it } from 'vitest';
@@ -36,7 +35,7 @@ const multiLine = (): LineBlock => ({
   ],
 });
 
-describe('allowedDisplayTypes (WidgetDisplay::allowedTypes parity)', () => {
+describe('allowedDisplayTypes (engine/block parity)', () => {
   it('label+value family is mutually convertible', () => {
     const family = ['bar', 'donut', 'funnel', 'progress', 'stages'];
     for (const type of family) {
@@ -57,9 +56,9 @@ describe('allowedDisplayTypes (WidgetDisplay::allowedTypes parity)', () => {
   });
 });
 
-describe('convertBlockType (WidgetDisplay::convertType ∘ BlockValidator fixtures)', () => {
+describe('convertBlockType (engine/block fixtures)', () => {
   it('bar → donut: keeps title, DROPS unit and per-item colors (donut contract)', () => {
-    // PHP: labelValuePairs strips color; BlockValidator donut has no unit key.
+    // The server strips the color, and its donut has no unit key.
     expect(convertBlockType(barBlock(), 'donut')).toEqual({
       type: 'donut',
       title: 'Sales',
@@ -287,7 +286,7 @@ describe('applyDisplay — KPI-card style and the color palette are Tier B', () 
     expect(out.series.map((s) => s.color)).toEqual(['#111111', '#222222']);
   });
 
-  it('offsets combo lines after its bars — the offset MUST match BlockValidator::multiSeries', () => {
+  it('offsets combo lines after its bars — the offset MUST match engine/block', () => {
     const combo: Block = {
       type: 'combo',
       categories: ['Jan'],
@@ -314,7 +313,7 @@ describe('applyDisplay — KPI-card style and the color palette are Tier B', () 
   });
 });
 
-describe('applyDisplay — stages (pinned against BlockBuilder::stageAnnotations)', () => {
+describe('applyDisplay — stages (pinned against engine/block)', () => {
   const stages = (): Block =>
     ({
       type: 'stages',
@@ -381,7 +380,7 @@ describe('applyDisplay — stages (pinned against BlockBuilder::stageAnnotations
   });
 
   it('converts bar → stages, annotating only what the STYLE asks for', () => {
-    // Matching BlockBuilder: no annotate in the style, no annotations in the
+    // Matching engine/block: no annotate in the style, no annotations in the
     // block. The registry writes annotate:'ratio' when the type is picked, so
     // a fresh stages widget still reads correctly.
     const bare = applyDisplay(barBlock(), { type: 'stages', style: {} }) as Extract<
