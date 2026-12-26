@@ -122,7 +122,7 @@ opening the dialog never sends a report.
 | Sending accepted by destinations | All processed destinations accepted the message and no report/attachment omission was recorded. |
 | Partial sending or report | Some destinations failed or were disabled, or the accepted report has unavailable analyses, items beyond its widget cap or attachment warnings. |
 | Delivery attempt failed | Preparation/access failed, all attempted destinations failed, inline mail was interrupted, or the completion watermark could not be saved. Details distinguish these reasons. |
-| Sending skipped | The dashboard was unavailable/unpublished, no destination remained, or all selected channels were disabled. |
+| Sending skipped | The dashboard was unavailable/unpublished, no destination remained, all selected channels were disabled, or every card hides when it has no results and none had any. |
 
 Details include the published version, analysis counts and actual accepted/failed/
 skipped destination counts when known. A destination is one inline address or one
@@ -146,6 +146,10 @@ the dashboard is not published (`unpublished`) or when the person who saved it n
 longer has the access it needs (`access`). Those do not advance the watermark either.
 Access is checked again before each destination. **Next scheduled time** is a calendar
 calculation, not proof that a scheduler or worker is healthy.
+
+A card that [hides without results](dashboard-filters.md#cards-that-hide-without-results) is
+left out of a digest while it has none. When no card is left there is nothing to say, and
+the digest is skipped (reason `empty`). An error is never taken for an empty result.
 
 A monthly subscription can be on the 29th, 30th or 31st: in a shorter month it goes out
 on the last day.

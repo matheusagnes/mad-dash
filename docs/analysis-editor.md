@@ -175,6 +175,16 @@ promise to bypass cache or reload the source database. Existing automatic refres
 uses the same scope. The refresh button reports activity and prevents repeated
 clicks while results are loading.
 
+**Full screen** leaves only the dashboard, without menus or filters, for a wall or a
+meeting. There the person chooses how often it refreshes, and whether its tabs change by
+themselves every 10 seconds to 5 minutes. Both are for that visit only. Esc, or **Exit**,
+goes back. The filters stay as they were chosen before. Public links and embeds do not have
+it: the page around them decides their size.
+
+A **link** card opens another dashboard or an `https` address. Those who may not see the
+dashboard get a card that says so, without its name or address, and visitors of public
+links and embeds do not get the card at all.
+
 Each loaded analysis offers **Data information**, as a labeled menu action on touch
 and a clock action on hover/keyboard. The dialog shows calculation/copy timestamps
 and cached-result status from the render response. It identifies missing timestamps

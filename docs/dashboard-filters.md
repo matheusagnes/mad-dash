@@ -66,6 +66,76 @@ has for it. An end that is empty is `NULL`. The computed days are part of the ca
 so yesterday's answer is never read as today's. The date picker in
 `frontend/src/shared/period` shows the days with the same test cases as the server.
 
+## Options that depend on other filters
+
+The options of a select can be fixed, or the values of a field of a model. In the second
+case the author can say which other filters leave fewer of them, and the field that each
+one is about:
+
+```json
+{ "key": "city", "label": "City", "type": "select",
+  "optionsSource": { "dataset": "01…", "field": "city", "limit": 100, "by": { "state": "state" } } }
+```
+
+With SP chosen in the State filter, City only offers cities of SP. When the state changes, a city
+that is no longer an option goes away together with it, so each card is asked for once.
+
+```text
+GET /api/v1/dashboards/{dashboard}/filters/city/options?filters={"state":"SP"}&search=san
+```
+
+The answer has `values`, and `truncated` when there are more than the limit; `search` finds
+the others. The options are read with the access of who asks, with the
+rules for rows and the limits of any other question. Embeds and public links have the same
+route under their own prefix. There a filter only says that it has options (`choices`), and
+never the model or the field they are read from; a locked filter gives none.
+
+A visitor only gets values of rows that count in some card. When every card that City reaches is
+saved with `state = SP`, cities of other states are not in the list, also for who asks the
+route directly. This is worked out from the cards made with the same model as the options. A card
+of SQL, or of another model, does not say which rows it reads: when a filter reaches only
+cards like these, visitors get all the values of the field, so choose one that they may
+know, or write the options. Filters on metrics, as in "more than 5 orders", are not
+considered.
+
+## Applying with a button, and coming back
+
+**Apply the filters with a button**, in the filter manager, is for dashboards with slow
+cards (`manualFilters` in the layout). The person changes as many filters as they want, and
+the cards are asked for once.
+
+The studio opens a dashboard with the filters that the person left in it the last time, and
+**Back to default** forgets them. A click on a chart is not remembered, and a link that
+brings its own filters wins. Nothing is remembered for visitors of public links and embeds.
+
+## Dates by day, week or month
+
+A filter of the type `period` changes how the charts group their dates. Its options are
+some of `day`, `week`, `month`, `quarter` and `year`, and without a choice each chart stays as
+it was saved. It reaches every model or pivot card that is grouped by one of these periods,
+without a binding; a binding to a field picks one of the dates, and Ignore leaves a card
+alone. A card without such a date does not change. In SQL, bind it to a parameter and write
+what each value means:
+
+```sql
+SELECT date_trunc(:by, created_at) AS period, sum(total) FROM orders GROUP BY 1
+```
+
+Give the parameter a default, for whoever chooses nothing.
+
+## The value of a filter in a text
+
+In a text card, `{{state}}` is the current value of the filter with that key, as the
+filter bar shows it. It is always plain text: what somebody types in a filter cannot become
+formatting, a link or HTML. A mark that is no filter stays as it was written.
+
+## Cards that hide without results
+
+With **Hide without results**, in the style of a card, readers do not see it while its query
+has no rows, and the cards below go up. It comes back by itself when there are some. While it
+loads it stays as it was, and an error always shows. A number without groups always has a
+row, so it does not hide. The editor shows every card.
+
 ## API and version contract
 
 The render endpoints accept `filters`, a JSON object keyed by dashboard filter
