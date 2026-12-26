@@ -118,7 +118,7 @@ func TestAKeyIsShownOnceAndStopsAtOnce(t *testing.T) {
 // postsThatRead are the routes that change nothing, although what they need does not fit in an address.
 var postsThatRead = []string{
 	"POST /api/v1/downloads", "POST /api/v1/widgets/{ulid}/exports", "POST /api/v1/dashboards/{ulid}/exports",
-	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview",
+	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview", "POST /api/v1/formulas/check",
 }
 
 func TestAKeyThatReadsOnlyReads(t *testing.T) {
