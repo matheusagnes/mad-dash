@@ -1,5 +1,7 @@
 @import '../shared/period/period.css';
 @import '../shared/table/table.css';
+@import '../shared/filters/filters.css';
+@import '../shared/layout/link-card.css';
 @import '../shared/reduced-motion.css';
 @import '../shared/forced-colors.css';
 
@@ -335,6 +337,7 @@ body {
  * own markdown renderer (lib/markdown.tsx) lives here. */
 
 .etext {
+  box-sizing: border-box;
   padding: 10px 12px;
   overflow: auto;
 }
@@ -1693,7 +1696,7 @@ body {
   display: flex;
   flex-direction: column;
 }
-.cell-block > .block {
+:is(.cell-block, .cell-block > .block-noticed) > .block {
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -1703,21 +1706,21 @@ body {
   display: flex;
   flex-direction: column;
 }
-.cell-block > .block > .tbl-scroll,
-.cell-block > .block > .pvt-scroll {
+:is(.cell-block, .cell-block > .block-noticed) > .block > .tbl-scroll,
+:is(.cell-block, .cell-block > .block-noticed) > .block > .pvt-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
   max-height: none;
 }
-.cell-block > .block.block-chart .echart {
+:is(.cell-block, .cell-block > .block-noticed) > .block.block-chart .echart {
   min-height: 0;
 }
 .cell-block .kpis {
   padding: 2px 2px 4px;
 }
 /* Fill the cell instead of leaving dead white space under the last box. */
-.cell-block > .block > .kpis {
+:is(.cell-block, .cell-block > .block-noticed) > .block > .kpis {
   flex: 1;
   min-height: 0;
   grid-auto-rows: 1fr;

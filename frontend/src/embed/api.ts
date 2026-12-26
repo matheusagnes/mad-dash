@@ -7,6 +7,7 @@
 // host:token) and is read through a getter on every request — refreshes need
 // no re-wiring. The token NEVER appears in a URL; params travel as a single
 // `params` query arg (JSON), credentials only in the Authorization header.
+import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
 import type { ColumnSummary, Reading } from '@/shared/table/reading';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { EmbedDashboard, EmbedRenderResult } from './types';
@@ -135,6 +136,16 @@ export class EmbedApi {
   /** Asks before the browser makes a file of what is on the screen. The server may refuse. */
   async download(format: 'csv' | 'xlsx' | 'pdf', widget?: string): Promise<void> {
     await this.send(`/downloads`, { format, widget });
+  }
+
+  /** The options of a filter that are read from the data, for the values of the others. */
+  async choices(dashboard: string, key: string, asked: Asked): Promise<Choices> {
+    const search = new URLSearchParams(askedParams(asked));
+    return choicesFrom(
+      await this.get<{ values: unknown[] }>(
+        `/dashboards/${encodeURIComponent(dashboard)}/filters/${encodeURIComponent(key)}/options?${search}`,
+      ),
+    );
   }
 
   /** One column of a table, summed up over all its rows. */

@@ -172,7 +172,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	rows, told := 0, time.Now()
 	hasHeader, sums := false, &total{}
 	more, err := card.Every(ctx, request, settings.Rows, func(some *block.Table) error {
-		table, _ := sheet.Tabulate(some)
+		table, _ := sheet.Tabulate(some, reader)
 		if !hasHeader {
 			hasHeader = true
 			if err := to.Header(table.Headers); err != nil {

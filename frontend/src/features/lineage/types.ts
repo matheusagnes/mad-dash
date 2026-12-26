@@ -5,7 +5,6 @@
  *   GET /api/v1/lineage/impact?node=
  *   GET /api/v1/lineage/counts?type=
  *   GET /api/v1/lineage/overview
- *   GET /api/v1/lineage/datasets/{ulid}/usage
  *
  * The graph is DERIVED server-side from the stored definitions on every build,
  * so there is nothing to write and no write endpoint at all.
@@ -18,6 +17,7 @@ export const LINEAGE_TYPES = [
   'dataset',
   'field',
   'metric',
+  'segment',
   'widget',
   'dashboard',
   'subscription',
@@ -51,6 +51,7 @@ export type LineageEdgeKind =
   | 'reads'
   | 'usesField'
   | 'usesMetric'
+  | 'usesSegment'
   | 'defines'
   | 'places'
   | 'distributes';
@@ -102,12 +103,6 @@ export interface LineageOverview {
   nodes: LineageNode[];
   edges: LineageEdge[];
   truncated: boolean;
-}
-
-/** field name → widgets using it (same shape for metrics). */
-export interface LineageDatasetUsage {
-  fields: Record<string, LineageRef[]>;
-  metrics: Record<string, LineageRef[]>;
 }
 
 export type LineageCountType = 'dataset' | 'widget' | 'dashboard' | 'datasource';

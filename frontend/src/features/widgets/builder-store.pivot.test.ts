@@ -56,7 +56,7 @@ describe('zone actions', () => {
     state().addPivotAxisField('rows', 'country');
     state().addPivotAxisField('cols', 'country'); // already on an axis → no-op
     state().addPivotAxisField('rows', 'country'); // dup → no-op
-    state().addPivotAxisField('cols', 'order_date', 'month');
+    state().addPivotAxisField('cols', 'order_date', { bucket: 'month' });
     expect(pivot().rows.map((r) => r.field)).toEqual(['country']);
     expect(pivot().cols).toHaveLength(1);
     expect(pivot().cols[0]).toMatchObject({ field: 'order_date', bucket: 'month' });
@@ -95,7 +95,7 @@ describe('zone actions', () => {
   });
 
   it('moves between axes in ONE undo step, keeping the bucket', () => {
-    state().addPivotAxisField('rows', 'order_date', 'month');
+    state().addPivotAxisField('rows', 'order_date', { bucket: 'month' });
     const id = pivot().rows[0].id;
     const undoDepth = state().past.length;
     state().movePivotEntry('rows', 'cols', id);

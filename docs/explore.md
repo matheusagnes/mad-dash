@@ -125,6 +125,13 @@ dashboards, embed and public renderers already use; the preview spec simply
 declares `display.drill`, which is display-only and therefore free (it does not
 change the query hash, so it never causes a refetch).
 
+## Filtering before and after summarizing
+
+A filter on a field chooses rows before anything is added up. Under **After summarizing**,
+the same button has the metrics that the question already shows: *revenue greater than
+10,000* keeps the groups whose total is above it. It takes number comparisons, a list or a
+range, and goes in the link of the question and in what is saved, like any other step.
+
 ## The step trail
 
 The chain is drawn as a breadcrumb. Every chip can be **edited** in place,

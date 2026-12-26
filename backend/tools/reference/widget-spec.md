@@ -42,12 +42,21 @@ or two dates as in `2026-01-01..2026-01-31`.
 ```
 
 `field` and the names of metrics are the ones of the DATASET (see `get_dataset`), never
-columns of a table. A date takes `bucket`: day, week, month, quarter or year. Needs
-`datasetUlid`. `map` may be left out.
+columns of a table. Needs `datasetUlid`. `map` may be left out. A dimension takes `bucket`:
+
+- a date: `day`, `week`, `month`, `quarter` or `year`, and `hour` when it has a time;
+- a date too, for what comes around: `hour-of-day`, `day-of-week` (Monday is 1) or
+  `month-of-year`;
+- a number: `range`, with `step` for the width of each one, or without it for the server to
+  choose one.
 
 Filters are `{field, op, value}`, and all of them have to hold. `op` is one of:
 {{.Ops}}. `in` and `not_in` take a list, `between` takes two values, `is_null` and
 `is_not_null` take none. On a metric, only {{.MetricOps}}.
+
+`{"segment": "active_customer"}` is a filter too, when the dataset has a segment with that name:
+conditions that the organization keeps in one place. Prefer it to writing them again. It goes
+in `pivot.filters` as well.
 
 ### Calculations
 
@@ -127,6 +136,7 @@ two dates.
 | type | map |
 |---|---|
 | bar, donut, pie, funnel, progress, stages, waterfall | `{labelCol, valueCol, colorCol?}` |
+| histogram | none: only a dataset with ONE number field in `range` and one metric |
 | bars, combo, radar | `{labelCol, series: [{name, col}]}` |
 | line, area | `{xCol, series: [{name, col}]}` |
 | trend | `{xCol, valueCol, comparisons?: [{col, label?}]}`, where xCol is a date |

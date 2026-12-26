@@ -41,7 +41,7 @@ const customers = `CREATE TABLE customers (id INTEGER, place TEXT, person TEXT, 
 
 // secrets are what neither may ever get, and what each may not.
 var (
-	secrets = []string{"qxpay", "qxdoc", "qxvault", "qxmoney", "qxhalf", "qxcode", "secret label", "55100", "paper-", "western", "westside", "880088", "1650165"}
+	secrets = []string{"qxrich", "qxpaid", "qxgone", "qxpay", "qxdoc", "qxvault", "qxmoney", "qxhalf", "qxcode", "secret label", "55100", "paper-", "western", "westside", "880088", "1650165"}
 	ofSouth = []string{"southside", "southern", "110011", "220022", "330033"}
 	ofNorth = []string{"northside", "northern", "440044"}
 )
@@ -63,6 +63,11 @@ func customerModel() map[string]any {
 			map[string]any{"name": "revenue", "agg": "sum", "field": "total"},
 			map[string]any{"name": "people", "agg": "count", "field": "place"},
 			map[string]any{"name": "qxmoney", "agg": "sum", "field": "qxhalf"},
+			map[string]any{"name": "qxpaid", "agg": "count", "field": "place", "filter": []any{map[string]any{"segment": "qxrich"}}},
+		},
+		"segments": []any{
+			map[string]any{"name": "busy", "filter": []any{map[string]any{"field": "total", "op": ">", "value": 1}}},
+			map[string]any{"name": "qxrich", "filter": []any{map[string]any{"field": "qxpay", "op": ">", "value": 1}}},
 		},
 	}
 }
@@ -129,6 +134,15 @@ func openMarket(t *testing.T) *market {
 	card("open", "model", by("place", "revenue"))
 	card("persons", "model", by("person", "revenue"))
 	card("closed", "model", by("place", "qxmoney"))
+	card("rich", "model", tableOf("place", "revenue"))
+	owner.PatchJSON(widgets+"/"+m.cards["rich"], map[string]any{"spec": within("qxrich")}).AssertOK()
+	// What they were once has names that they do not have now.
+	card("changed", "model", by("place", "qxmoney"))
+	owner.PatchJSON(widgets+"/"+m.cards["changed"], map[string]any{"spec": within("busy")}).AssertOK()
+	once := customerModel()
+	once["metrics"] = append(once["metrics"].([]any), map[string]any{"name": "qxgone", "agg": "max", "field": "qxpay"})
+	owner.PatchJSON("/api/v1/datasets/"+m.dataset, map[string]any{"definition": once}).AssertOK()
+	owner.PatchJSON("/api/v1/datasets/"+m.dataset, map[string]any{"definition": customerModel()}).AssertOK()
 	// What it draws names columns that are not in its question any more.
 	styled := by("place", "revenue")
 	styled["display"] = map[string]any{"type": "table", "style": map[string]any{
@@ -147,13 +161,13 @@ func openMarket(t *testing.T) *market {
 	card("raw", "sql", map[string]any{"sql": "SELECT place, qxpay FROM customers", "display": map[string]any{"type": "table"}})
 
 	m.board = arranged(t, m.client, m.ana, "Customers")
-	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"])
+	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"], m.cards["rich"], m.cards["changed"])
 	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{
 		"where": map[string]string{"target": "field", "field": "place", "op": "="},
 		"paper": map[string]string{"target": "field", "field": "qxdoc", "op": "="},
 	}
 	owner.PatchJSON(m.board, map[string]any{"layout": layout, "filters": []any{
-		map[string]any{"key": "where", "label": "Where", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "place"}},
+		map[string]any{"key": "where", "label": "Where", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "place", "by": map[string]string{"paper": "qxdoc"}}},
 		map[string]any{"key": "paper", "label": "Paper", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "qxdoc"}},
 	}}).AssertOK()
 	owner.PostJSON(m.board+"/publish", nil).AssertOK()
@@ -233,7 +247,8 @@ func (m *market) people() []*tests.Person { return []*tests.Person{&m.ana, &m.ev
 var loud = strings.Fields(`
 	/api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile /api/v1/browse/business-kits/fields
 	/api/v1/dashboards/{ulid} /api/v1/dashboards/{ulid}/versions/{version} /api/v1/datasets /api/v1/datasets/{ulid}
-	/api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
+	/api/v1/datasets/{ulid}/versions /api/v1/datasets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/usage
+	/api/v1/widgets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
 	/api/v1/lineage/graph /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
 	/api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
 	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/datasources/{ulid}/row-policy`)
@@ -281,6 +296,39 @@ func (m *market) queries() map[string][]string {
 	}
 }
 
+// TestNobodyBringsBackWhatIsHiddenFromThem is about a model and a card that have nothing hidden
+// now, and had.
+func TestNobodyBringsBackWhatIsHiddenFromThem(t *testing.T) {
+	m := openMarket(t)
+	owner, eva := m.client.WithToken(m.ana.Token), m.client.WithToken(m.eva.Token)
+	was, is := customerModel(), customerModel()
+	was["fields"], was["metrics"], was["segments"] = was["fields"].([]any)[:5], []any{
+		was["metrics"].([]any)[0], map[string]any{"name": "qxsum", "agg": "sum", "field": "qxpay"},
+	}, was["segments"].([]any)[:1]
+	is["fields"], is["metrics"], is["segments"] = is["fields"].([]any)[:4], is["metrics"].([]any)[:1], is["segments"].([]any)[:1]
+	model := "/api/v1/datasets/" + ulidOf(t, owner.PostJSON("/api/v1/datasets", map[string]any{"name": "Small", "dataSourceUlid": m.source.ULID, "definition": was}).AssertStatus(http.StatusCreated).Body)
+	card := widgets + "/" + ulidOf(t, owner.PostJSON(widgets, map[string]any{
+		"name": "Small", "kind": "model", "datasetUlid": strings.TrimPrefix(model, "/api/v1/datasets/"), "spec": tableOf("place", "qxsum"),
+	}).AssertStatus(http.StatusCreated).Body)
+	owner.PatchJSON(card, map[string]any{"spec": tableOf("place", "revenue")}).AssertOK()
+	owner.PatchJSON(model, map[string]any{"definition": is}).AssertOK()
+
+	const code = "auth.forbidden"
+	for _, one := range []string{model, card} {
+		contains(t, eva.Get(one+"/versions/2").AssertOK().Body, "revenue")
+		refused(t, eva.Get(one+"/versions/1"), http.StatusForbidden, code)
+		refused(t, eva.PostJSON(one+"/versions/1/restore", map[string]any{"anyway": true}), http.StatusForbidden, code)
+		if body := eva.Get(one + "/versions").AssertOK().Body; strings.Contains(body, "qx") {
+			t.Errorf("the list of versions names what is hidden: %s", body)
+		}
+		contains(t, owner.Get(one+"/versions/1").AssertOK().Body, "qxsum")
+	}
+	contains(t, eva.Get(model+"/versions?name=qxsum").AssertOK().Body, `"total":0`)
+	contains(t, owner.Get(model+"/versions?name=qxsum").AssertOK().Body, `"total":1`)
+	refused(t, eva.PostJSON(model+"/versions/1/restore", map[string]any{"name": "qxsum", "anyway": true}), http.StatusForbidden, code)
+	eva.PostJSON(model+"/versions/2/restore", nil).AssertOK()
+}
+
 var toFill = regexp.MustCompile(`\{[^}]+\}`)
 
 // fill gives the addresses of a route: the one of each thing that it can be about.
@@ -300,7 +348,12 @@ func (m *market) fill(uri string) []string {
 		var filled []string
 		for _, value := range values {
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
-			filled = append(filled, strings.ReplaceAll(address, "{version}", "1"))
+			address = strings.ReplaceAll(address, "{version}", "1")
+			for _, filter := range []string{"where", "paper"} {
+				if one := strings.ReplaceAll(address, "{key}", filter); !slices.Contains(filled, one) {
+					filled = append(filled, one)
+				}
+			}
 		}
 
 		return filled
@@ -420,7 +473,7 @@ var writes = strings.Fields(`
 	POST /api/v1/collections PATCH /api/v1/collections/{ulid} PUT /api/v1/collections/{ulid}/access
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
 	PUT /api/v1/governance/verifications/{type}/{ulid} POST /api/v1/trash/{type}/{ulid}/restore
-	POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
+	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
@@ -436,7 +489,7 @@ var writes = strings.Fields(`
 
 	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports
-	POST /api/v1/ai/chat`)
+	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
 	route, address string
@@ -453,6 +506,14 @@ func tableOf(dimension, metric string) map[string]any {
 	return map[string]any{"query": query, "display": map[string]any{"type": "table"}}
 }
 
+// within asks for the rows of a segment.
+func within(segment string) map[string]any {
+	spec := tableOf("place", "revenue")
+	spec["query"].(map[string]any)["filters"] = []any{map[string]any{"segment": segment}}
+
+	return spec
+}
+
 func (m *market) questions(t *testing.T) {
 	source, dataset, board := m.source.ULID, "/api/v1/datasets/"+m.dataset, "/api/v1/dashboards/"+m.places["dashboard"]
 	table := map[string]any{"datasource": source, "table": "customers"}
@@ -461,6 +522,7 @@ func (m *market) questions(t *testing.T) {
 	}
 	visible := customerModel()
 	visible["fields"], visible["metrics"] = visible["fields"].([]any)[:4], visible["metrics"].([]any)[:2]
+	visible["segments"] = visible["segments"].([]any)[:1]
 	asked := []inquiry{
 		{"POST /api/v1/datasets/{ulid}/preview", dataset + "/preview", map[string]any{"query": tableOf("person", "revenue")["query"]}},
 		{"POST /api/v1/datasets/{ulid}/preview", dataset + "/preview", map[string]any{"query": tableOf("place", "people")["query"], "definition": visible}},
@@ -482,6 +544,8 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/browse/datasources/{ulid}/sync", "/api/v1/browse/datasources/" + source + "/sync", nil},
 		{"POST /api/v1/datasets", "/api/v1/datasets", map[string]any{"name": "Mine", "dataSourceUlid": source, "definition": visible}},
 		{"PATCH /api/v1/datasets/{ulid}", dataset, map[string]any{"name": "Customers"}},
+		{"POST /api/v1/datasets/{ulid}/versions/{version}/restore", dataset + "/versions/1/restore", nil},
+		{"POST /api/v1/widgets/{ulid}/versions/{version}/restore", "/api/v1/widgets/" + m.cards["persons"] + "/versions/1/restore", nil},
 		{"POST /api/v1/datasets/{ulid}/rollups", dataset + "/rollups", map[string]any{"name": "Other", "schedule": daily, "definition": map[string]any{
 			"dimensions": []string{"place"}, "metrics": []string{"revenue"}, "timeDimension": nil, "filters": []any{},
 		}}},
@@ -555,6 +619,7 @@ func (m *market) names(t *testing.T) {
 	defined := func(change func(definition map[string]any)) map[string]any {
 		definition := customerModel()
 		definition["fields"], definition["metrics"] = definition["fields"].([]any)[:3], definition["metrics"].([]any)[:1]
+		definition["segments"] = definition["segments"].([]any)[:1]
 		change(definition)
 
 		return map[string]any{"name": "Mine", "dataSourceUlid": source, "definition": definition}
@@ -570,13 +635,18 @@ func (m *market) names(t *testing.T) {
 	ordered := tableOf("place", "revenue")
 	ordered["query"].(map[string]any)["orderBy"] = []any{map[string]any{"ref": name, "dir": "asc"}}
 
-	columns, tables := []string{"qxpay", "qxdoc", "qxhalf", "qxmoney"}, []string{"qxvault"}
+	columns, tables, segments := []string{"qxpay", "qxdoc", "qxhalf", "qxmoney"}, []string{"qxvault"}, []string{"qxrich"}
 	for _, probe := range []struct {
 		method, address string
 		body            any
 		hidden          []string
 	}{
 		{"GET", dataset + "/field-values?field=" + name, nil, columns},
+		{"GET", dataset + "/versions?name=" + name, nil, append([]string{"qxgone", "qxrich"}, columns...)},
+		{"GET", "/api/v1/lineage/graph?node=segment:" + m.dataset + ":" + name, nil, segments},
+		{"POST", dataset + "/preview", map[string]any{"query": within(name)["query"]}, segments},
+		{"POST", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": within(name)}, segments},
+		{"POST", "/api/v1/widgets", map[string]any{"name": "Mine", "kind": "model", "datasetUlid": m.dataset, "spec": within(name)}, segments},
 		{"GET", card + "/summary" + board + "&reading={}&column=" + name, nil, columns},
 		{"GET", reading(`{"sort":{"column":"` + name + `","dir":"asc"}}`), nil, columns},
 		{"GET", reading(`{"where":[{"column":"` + name + `","op":">","value":1}]}`), nil, columns},
@@ -644,6 +714,7 @@ func (m *market) agents(t *testing.T) {
 	board, source := m.places["dashboard"], m.source.ULID
 	visible := customerModel()
 	visible["fields"], visible["metrics"] = visible["fields"].([]any)[:4], visible["metrics"].([]any)[:2]
+	visible["segments"] = visible["segments"].([]any)[:1]
 	sheet := tableOf("person", "revenue")
 	arguments := map[string][]map[string]any{
 		"whoami":                  {{}},
@@ -662,6 +733,10 @@ func (m *market) agents(t *testing.T) {
 		"share_dashboard":         {{"dashboardUlid": board}},
 		"create_embed_token":      {{"dashboardUlid": board}},
 		"list_datasets":           {{}},
+		"get_glossary":            {{}, {"search": "a"}},
+		"get_dataset_usage":       {{"datasetUlid": m.dataset}},
+		"list_versions":           {{"datasetUlid": m.dataset}, {"datasetUlid": m.dataset, "name": "qxpay"}, {"widgetUlid": m.cards["changed"]}},
+		"restore_version":         {{"datasetUlid": m.dataset, "version": 1}, {"widgetUlid": m.cards["persons"], "version": 1}},
 		"get_dataset":             {{"datasetUlid": m.dataset}},
 		"create_dataset":          {{"name": "Agent", "dataSourceUlid": source, "definition": visible}},
 		"update_dataset":          {{"datasetUlid": m.dataset, "name": "Customers"}},

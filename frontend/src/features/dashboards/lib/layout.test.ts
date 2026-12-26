@@ -165,7 +165,9 @@ describe('text items', () => {
   });
 
   it('a callout card defaults to the info tone; other variants carry none', () => {
-    const [warn] = appendTextItem(doc([]), 'callout', 'alerta', null, 'warn') as TextItem[];
+    const [warn] = appendTextItem(doc([]), 'callout', 'alerta', null, {
+      tone: 'warn',
+    }) as TextItem[];
     expect(warn.tone).toBe('warn');
 
     const [plain] = appendTextItem(doc([]), 'callout', 'alerta') as TextItem[];
@@ -173,7 +175,7 @@ describe('text items', () => {
 
     // tone is callout-only server-side — writing it elsewhere would just be
     // dropped on save and make the draft differ from what a reload returns.
-    const [note] = appendTextItem(doc([]), 'text', 'nota', null, 'warn') as TextItem[];
+    const [note] = appendTextItem(doc([]), 'text', 'nota', null, { tone: 'warn' }) as TextItem[];
     expect(note.tone).toBeUndefined();
   });
 

@@ -88,7 +88,19 @@ function cssColor(x: unknown): string | undefined {
   const c = x.trim();
   return CSS_COLOR.test(c) ? c : undefined;
 }
-const FORMAT_KINDS = ['number', 'currency', 'percent', 'duration', 'date', 'url', 'email'];
+const FORMAT_KINDS = [
+  'number',
+  'currency',
+  'percent',
+  'duration',
+  'date',
+  'url',
+  'email',
+  'weekday',
+  'month',
+  'hour',
+  'range',
+];
 const TIME_UNITS = ['milliseconds', 'seconds', 'minutes', 'hours', 'days'] as const;
 const DATE_STYLES = [
   'short',
@@ -113,6 +125,8 @@ function blockFormat(x: unknown): BlockFormat | undefined {
   if (kind === undefined || !FORMAT_KINDS.includes(kind)) return undefined;
   const currency = str(x.currency);
   const decimals = x.decimals;
+  const step = num(x.step);
+  if (kind === 'range' && !(step !== undefined && step > 0)) return undefined;
   return {
     kind: kind as BlockFormat['kind'],
     currency:
@@ -124,6 +138,7 @@ function blockFormat(x: unknown): BlockFormat | undefined {
     compact: x.compact === true ? true : undefined,
     noSum: x.noSum === true ? true : undefined,
     signed: x.signed === true ? true : undefined,
+    ...(kind === 'range' ? { step } : {}),
     prefix: str(x.prefix),
     suffix: str(x.suffix),
     scale: num(x.scale),
@@ -459,6 +474,17 @@ function cellRow(x: unknown, len: number): Array<number | null> | null {
   return x.map((v) => (v == null ? null : (num(v) ?? null)));
 }
 
+/** One format or null for each field of an axis; a list of another size is dropped. */
+function headerFormats(
+  raw: Record<string, unknown>,
+  key: 'rowFormats' | 'colFormats',
+  size: number,
+): Partial<Pick<PivotBlock, 'rowFormats' | 'colFormats'>> {
+  const list = raw[key];
+  if (!Array.isArray(list) || list.length !== size) return {};
+  return { [key]: list.map((format) => blockFormat(format) ?? null) };
+}
+
 /**
  * Validate/normalize a pivot block (dense matrix from backend/engine/block).
  * The matrix is all-or-nothing: a misaligned axis/cells shape drops the whole
@@ -541,6 +567,8 @@ export function validatePivot(raw: Record<string, unknown>): PivotBlock | null {
     title: str(raw.title),
     rowFields,
     colFields,
+    ...headerFormats(raw, 'rowFormats', rowFields.length),
+    ...headerFormats(raw, 'colFormats', colFields.length),
     rowHeaders,
     colHeaders,
     measures,
@@ -612,6 +640,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             unit: str(raw.unit),
             format: blockFormat(raw.format),
             horizontal: raw.horizontal === true,
+            ...(raw.histogram === true ? { histogram: true } : {}),
             data,
             ...guides(raw),
           }
@@ -1140,6 +1169,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             title: str(raw.title),
             unit: str(raw.unit),
             format: blockFormat(raw.format),
+            levelFormats: formats(raw.levelFormats, arr(raw.levelFormats).length),
             nodes,
             ...shown(raw),
           }
@@ -1160,6 +1190,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             title: str(raw.title),
             unit: str(raw.unit),
             format: blockFormat(raw.format),
+            toFormat: blockFormat(raw.toFormat),
             links,
           }
         : null;

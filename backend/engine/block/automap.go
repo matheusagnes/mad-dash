@@ -14,6 +14,11 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	var names, texts, dates, numbers []string
 	for _, column := range columns {
 		names = append(names, column.Name)
+		if column.Format.IsName() {
+			texts = append(texts, column.Name)
+
+			continue
+		}
 		switch column.Type {
 		case result.String, result.Boolean, result.JSON:
 			texts = append(texts, column.Name)
@@ -29,7 +34,7 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	switch t {
 	case widget.Heatmap, widget.Calendar, widget.Treemap, widget.Sunburst, widget.Sankey, widget.BoxPlot, widget.Gantt, widget.Brazil:
 		return grouped(t, columns)
-	case widget.Bar, widget.Donut, widget.Funnel, widget.Progress, widget.Stages, widget.Pie, widget.Waterfall:
+	case widget.Bar, widget.Histogram, widget.Donut, widget.Funnel, widget.Progress, widget.Stages, widget.Pie, widget.Waterfall:
 		return &widget.Map{LabelCol: label, ValueCol: valueFor(label, numbers, names)}
 	case widget.Bars, widget.Combo, widget.Radar:
 		return &widget.Map{LabelCol: label, Series: seriesFor(label, numbers, names, columns)}

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useUiStore } from '@/app/ui-store';
 import { DemoBanner, DemoWorkspaceOutlet } from '@/features/demo/DemoBanner';
 import { useSessionStore } from '@/features/auth/session-store';
 import { Sidebar, SidebarDrawer } from '@/app/layouts/Sidebar';
@@ -22,6 +23,7 @@ export function StudioLayout() {
     return () => applyPalette(null);
   }, [palette]);
   const canEdit = role !== null && role !== 'viewer';
+  const presenting = useUiStore((state) => state.presenting);
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       <RouteFocus />
@@ -44,11 +46,19 @@ export function StudioLayout() {
       {canEdit && <FirstRunGate />}
       {/* Two shapes of the same navigation: a rail from `lg` up, an overlay
           drawer below it (only one is ever visible). */}
-      <Sidebar />
-      <SidebarDrawer />
+      {!presenting && (
+        <>
+          <Sidebar />
+          <SidebarDrawer />
+        </>
+      )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
-        <DemoBanner />
+        {!presenting && (
+          <>
+            <Topbar />
+            <DemoBanner />
+          </>
+        )}
         <main
           id="main-content"
           tabIndex={-1}
@@ -60,7 +70,7 @@ export function StudioLayout() {
       {/* Right rail, mounted OUTSIDE the main column so it keeps its own
           full-height scroll and survives route changes with the chat intact.
           Below `lg` it takes over the whole viewport instead — see the dock. */}
-      {canEdit && !demo && <AssistantDock />}
+      {canEdit && !demo && !presenting && <AssistantDock />}
     </div>
   );
 }

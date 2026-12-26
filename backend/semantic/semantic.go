@@ -18,10 +18,12 @@ import (
 	"app/api"
 	"app/content"
 	enginemodel "app/engine/model"
+	"app/engine/modelcode"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/models"
 	"app/tenant"
+	"app/versions"
 )
 
 // ErrUnreadable is what whoever asks about one model hears when it cannot be read. The
@@ -99,18 +101,61 @@ func Create(ctx context.Context, dataset *models.Dataset) error {
 }
 
 func insert(ctx context.Context, dataset *models.Dataset) error {
-	dataset.Version, dataset.CreatedBy = 1, tenant.Author(ctx)
+	dataset.Version, dataset.CreatedBy, dataset.OwnerID = 1, tenant.Author(ctx), tenant.Author(ctx)
 
-	return tenant.Create(ctx, dataset)
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := tenant.Create(ctx, dataset); err != nil {
+			return err
+		}
+
+		return versions.Add(ctx, versionOf(dataset), nil)
+	})
+}
+
+func versionOf(dataset *models.Dataset) *models.ContentVersion {
+	return &models.ContentVersion{
+		SubjectType: models.DatasetKind, SubjectID: dataset.ID, Name: dataset.Name, Description: dataset.Description, Body: dataset.Definition,
+	}
+}
+
+// compare says which parts of a model are not the same. What cannot be read has no parts.
+func compare(ctx context.Context, before, after *models.Dataset) []modelcode.Change {
+	var files [2]modelcode.File
+	for i, dataset := range []*models.Dataset{before, after} {
+		files[i] = modelcode.File{Name: dataset.Name}
+		if dataset.Description != nil {
+			files[i].Description = *dataset.Description
+		}
+		stored, err := ordered.Decode([]byte(dataset.Definition))
+		if err == nil {
+			files[i].Definition, err = enginemodel.Parse(stored)
+		}
+		if err != nil {
+			tenant.Unreadable(ctx, "model", dataset.ID, err)
+		}
+	}
+
+	return modelcode.Compare(&files[0], &files[1])
 }
 
 // Save writes what is different in edited. A new definition makes a new version, takes the
 // badge of verified away, and forgets the copy of the rows, which has the old columns.
 func Save(ctx context.Context, dataset, edited *models.Dataset) error {
+	return save(ctx, dataset, edited, nil)
+}
+
+// Restore is Save for what a model was in a version.
+func Restore(ctx context.Context, dataset, edited *models.Dataset, version int64) error {
+	return save(ctx, dataset, edited, &version)
+}
+
+func save(ctx context.Context, dataset, edited *models.Dataset, restored *int64) error {
+	changes := compare(ctx, dataset, edited)
+
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		values := db.Values{
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
-			"status": edited.Status, "materialization": edited.Materialization, "definition": edited.Definition,
+			"owner_id": edited.OwnerID, "status": edited.Status, "materialization": edited.Materialization, "definition": edited.Definition,
 		}
 		unused := false // a table of the model
 		if edited.DefinitionHash != dataset.DefinitionHash {
@@ -132,8 +177,18 @@ func Save(ctx context.Context, dataset, edited *models.Dataset) error {
 		}
 
 		unused = unused || dataset.Materialization != nil
-		if err := model.Update(ctx, dataset, values); err != nil || !unused {
+		if err := model.Update(ctx, dataset, values); err != nil {
 			return err
+		}
+		if changes != nil {
+			version := versionOf(dataset)
+			version.RestoredFrom = restored
+			if err := versions.Add(ctx, version, changes); err != nil {
+				return err
+			}
+		}
+		if !unused {
+			return nil
 		}
 
 		return sweepLater(ctx)

@@ -54,6 +54,8 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'update_dataset',
   'probe_dataset_sql',
   'delete_dataset',
+  'get_dataset_usage',
+  'get_glossary',
   // Widgets
   'list_widgets',
   'get_widget',
@@ -74,6 +76,9 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'share_dashboard',
   'revoke_public_link',
   'create_embed_token',
+  // Models and widgets
+  'list_versions',
+  'restore_version',
   // Everything
   'search',
   'whoami',

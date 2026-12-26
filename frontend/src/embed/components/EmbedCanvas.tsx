@@ -12,11 +12,13 @@
 //
 // Draws the items of ONE tab (widget cells and markdown text cards); tab
 // selection lives in EmbedApp above it.
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resolvedTabItems } from '@/shared/layout/responsive';
+import { hasNoRows } from '@/shared/blocks/card-style';
+import { resolvedTabItems, withoutCards } from '@/shared/layout/responsive';
 import { useResponsiveLayout } from '@/shared/layout/useResponsiveLayout';
-import { isTextItem, itemKey } from '../lib/layout';
+import { isTextItem, itemKey, widgetItems } from '../lib/layout';
+import { useEmbedStore } from '../store';
 import type { EmbedAnyItem, EmbedLayoutDoc, EmbedTab } from '../types';
 import { EmbedTextCell } from './EmbedTextCell';
 import { EmbedWidgetCell } from './EmbedWidgetCell';
@@ -32,7 +34,28 @@ export function EmbedCanvas({ doc, tabId }: Props) {
   // ⚠️ the measured element must exist on EVERY render (empty tab included):
   // the ResizeObserver attaches on mount, so a ref that is null then would
   // never observe anything and the grid would stay stuck at the initial width.
-  const { ref, layout, columns } = useResponsiveLayout<EmbedAnyItem, EmbedTab, HTMLDivElement>(doc);
+  // As one text, so that only a card that comes or goes draws the page again.
+  const empty = useEmbedStore((s) =>
+    widgetItems(doc)
+      .filter(({ widget, style }) => {
+        const cell = s.cells[widget];
+        return style?.hideEmpty && cell?.status !== 'error' && hasNoRows(cell?.meta, cell?.reading);
+      })
+      .map((item) => item.widget)
+      .join(),
+  );
+  const shown = useMemo(
+    () =>
+      withoutCards<EmbedAnyItem, EmbedTab>(
+        doc,
+        itemKey,
+        new Set(empty === '' ? [] : empty.split(',')),
+      ),
+    [doc, empty],
+  );
+  const { ref, layout, columns } = useResponsiveLayout<EmbedAnyItem, EmbedTab, HTMLDivElement>(
+    shown,
+  );
   const cells = resolvedTabItems(layout, tabId);
 
   return (
@@ -40,7 +63,7 @@ export function EmbedCanvas({ doc, tabId }: Props) {
     // the width the RESOLVER measured — the container, not the viewport.
     <div className="embed-canvas" data-breakpoint={layout.breakpoint} ref={ref}>
       {cells.length === 0 ? (
-        <p className="embed-empty">{t('canvas.empty')}</p>
+        <p className="embed-empty">{empty === '' ? t('canvas.empty') : t('filters:nothingLeft')}</p>
       ) : (
         <div className="embed-grid" style={{ '--embed-cols': columns } as CSSProperties}>
           {cells.map(({ item, x, y, w, h }) => (

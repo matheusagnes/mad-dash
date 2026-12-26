@@ -20,6 +20,8 @@ type Definition struct {
 	Params  []Param  `json:"params,omitzero"`
 	Fields  []Field  `json:"fields"`
 	Metrics []Metric `json:"metrics"`
+	// Segments are conditions with a name, for the questions and the metrics to share.
+	Segments []Segment `json:"segments,omitzero"`
 }
 
 func (d *Definition) IsSQL() bool { return d.Base == "sql" }
@@ -89,6 +91,7 @@ const (
 type Field struct {
 	Name          string         `json:"name"`
 	Label         string         `json:"label"`
+	Description   string         `json:"description,omitzero"`
 	Type          FieldType      `json:"type"`
 	SemanticType  string         `json:"semanticType,omitzero"`
 	FormatOptions *FormatOptions `json:"formatOptions,omitzero"`
@@ -104,9 +107,10 @@ const AllRows = "*"
 // meet Filter. One with an Expression is calculated with other metrics instead, once they
 // have been put together.
 type Metric struct {
-	Name  string      `json:"name"`
-	Label string      `json:"label"`
-	Agg   Aggregation `json:"agg,omitzero"`
+	Name        string      `json:"name"`
+	Label       string      `json:"label"`
+	Description string      `json:"description,omitzero"`
+	Agg         Aggregation `json:"agg,omitzero"`
 	// Percentile is which one, between 0 and 100.
 	Percentile    float64        `json:"percentile,omitzero"`
 	Field         string         `json:"field,omitzero"`
@@ -114,6 +118,15 @@ type Metric struct {
 	Expression    string         `json:"expression,omitzero"`
 	SemanticType  string         `json:"semanticType,omitzero"`
 	FormatOptions *FormatOptions `json:"formatOptions,omitzero"`
+}
+
+// Segment is a group of rows that has a name, as the customers who are active: the ones that
+// meet every condition of Filter.
+type Segment struct {
+	Name        string   `json:"name"`
+	Label       string   `json:"label"`
+	Description string   `json:"description,omitzero"`
+	Filter      []Filter `json:"filter"`
 }
 
 // Param is a :name in the SQL of the model.
@@ -146,11 +159,13 @@ func Clashes(seen map[string]bool, name string, kind FieldType) bool {
 }
 
 // Filter is one condition as somebody wrote it. The value is checked against the type of
-// the field when the query is built.
+// the field when the query is built. One with a Segment is the conditions of it, and has
+// nothing else.
 type Filter struct {
-	Field string `json:"field"`
-	Op    string `json:"op"`
-	Value any    `json:"value,omitzero"`
+	Segment string `json:"segment,omitzero"`
+	Field   string `json:"field,omitzero"`
+	Op      string `json:"op,omitzero"`
+	Value   any    `json:"value,omitzero"`
 	// Param is where the value will come from, in a chart. Whoever asks the question
 	// replaces it by a value.
 	Param string `json:"param,omitzero"`
@@ -163,6 +178,9 @@ type Filter struct {
 func ParseFilter(value any) Filter {
 	var filter Filter
 	if object, ok := value.(*ordered.Map); ok {
+		if filter.Segment, _ = text(object, "segment"); filter.Segment != "" {
+			return filter
+		}
 		filter.Field, _ = text(object, "field")
 		filter.Op, _ = text(object, "op")
 		if filter.Param, _ = text(object, "param"); filter.Param == "" {
@@ -214,3 +232,26 @@ func IsIdentifier(name string) bool { return identifier.MatchString(name) }
 
 // IsName tells whether a text can name a field or a metric.
 func IsName(text string) bool { return identifier.MatchString(text) }
+
+// Take puts here the metric, the field or the segment that has the name in another definition,
+// in place of the one that there is. It is not ok when the other has none.
+func (d *Definition) Take(from *Definition, name string) (ok bool) {
+	return take(&d.Metrics, from.Metrics, func(m Metric) bool { return m.Name == name }) ||
+		take(&d.Fields, from.Fields, func(f Field) bool { return f.Name == name }) ||
+		take(&d.Segments, from.Segments, func(s Segment) bool { return s.Name == name })
+}
+
+func take[T any](to *[]T, from []T, is func(T) bool) bool {
+	i := slices.IndexFunc(from, is)
+	if i < 0 {
+		return false
+	}
+	*to = slices.Clone(*to)
+	if at := slices.IndexFunc(*to, is); at >= 0 {
+		(*to)[at] = from[i]
+	} else {
+		*to = append(*to, from[i])
+	}
+
+	return true
+}

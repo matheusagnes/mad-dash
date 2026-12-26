@@ -1,4 +1,6 @@
+import type { Owner } from '@/features/history/types';
 import type { Calculation } from './lib/calculations';
+import type { Grouping } from './lib/grouping';
 import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend widgets contract.
@@ -38,6 +40,7 @@ export const BLOCK_TYPES = [
   'combo',
   'trend',
   'stages',
+  'histogram',
   'pie',
   'waterfall',
   'heatmap',
@@ -300,9 +303,6 @@ export interface SqlWidgetSpec {
 
 // ---- kind=model (semantic layer) ----
 
-export const DATE_BUCKETS = ['day', 'week', 'month', 'quarter', 'year'] as const;
-export type DateBucket = (typeof DATE_BUCKETS)[number];
-
 /**
  * Model-kind filter op allowlist (wire strings, engine/sqlgen side).
  * `in` takes an array value, `between` a [min,max] pair, `is_null` no value.
@@ -321,19 +321,21 @@ export const MODEL_FILTER_OPS = [
 ] as const;
 export type ModelFilterOp = (typeof MODEL_FILTER_OPS)[number];
 
-/** One query dimension: a dataset field ref (+ date bucket for temporal fields). */
-export interface ModelDimensionSpec {
+/** One query dimension: a dataset field ref, and how it is grouped. */
+export interface ModelDimensionSpec extends Grouping {
   field: string;
-  bucket?: DateBucket;
 }
 
 /** Value-backed OR param-backed filter (exactly one of value/param). */
-export interface ModelFilterSpec {
+export interface FieldFilterSpec {
   field: string;
   op: ModelFilterOp;
   value?: unknown;
   param?: string;
 }
+
+/** A condition over a field, or the ones of a segment of the model. */
+export type ModelFilterSpec = FieldFilterSpec | { segment: string };
 
 export interface ModelOrderBy {
   /** A declared ref: dimension field name or metric name. */
@@ -369,10 +371,9 @@ export interface ModelWidgetSpec {
 
 // ---- kind=pivot (tabela dinâmica) ----
 
-/** One row/col axis entry: a dataset field ref (+ date bucket when temporal). */
-export interface PivotAxisFieldSpec {
+/** One row/col axis entry: a dataset field ref, and how it is grouped. */
+export interface PivotAxisFieldSpec extends Grouping {
   field: string;
-  bucket?: DateBucket;
 }
 
 /** One value: a named-metric name OR a numeric field ref (server default agg). */
@@ -467,6 +468,8 @@ export interface WidgetSummary {
   /** Governance: this user's star and the org-wide pin (see features/governance). */
   favorite?: boolean;
   pinned?: boolean;
+  /** Who answers for it. */
+  owner?: Owner | null;
 }
 
 export interface Widget extends WidgetSummary {
@@ -482,6 +485,8 @@ export interface WidgetPayload {
   datasetUlid?: string;
   kind: WidgetKind;
   spec: WidgetSpec;
+  /** `null` is nobody. */
+  ownerUlid?: string | null;
 }
 
 export interface PageMeta {

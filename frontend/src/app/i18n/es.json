@@ -48,7 +48,8 @@
       "fields": "campos",
       "metrics": "métricas",
       "params": "parámetros",
-      "materialization": "persistencia"
+      "materialization": "persistencia",
+      "segments": "segmentos"
     },
     "warnings": {
       "index_drift": "index.yaml lista un conjunto de modelos distinto al del paquete. Vuelve a generarlo con mad-dash:export.",
@@ -646,13 +647,18 @@
       "headline_other": "{{count}} objetos dependen de esto"
     },
     "saveGuard": {
-      "title": "Esto va a romper widgets",
-      "description_one": "1 referencia en uso desaparece con este cambio:",
-      "description_other": "{{count}} referencias en uso desaparecen con este cambio:",
+      "title": "Esto afecta a widgets",
+      "description_one": "1 parte en uso deja de existir o cambia con esta edición:",
+      "description_other": "{{count}} partes en uso dejan de existir o cambian con esta edición:",
       "field": "Campo “{{name}}”",
       "metric": "Métrica “{{name}}”",
       "cancel": "Cancelar",
-      "confirm": "Guardar de todos modos"
+      "confirm": "Guardar de todos modos",
+      "segment": "Segmento “{{name}}”",
+      "changed": "otros números",
+      "dataset": "Todo el modelo “{{name}}”",
+      "hidden_one": "1 más que no puede ver",
+      "hidden_other": "{{count}} más que no puede ver"
     },
     "graph": {
       "zoomIn": "Acercar",
@@ -691,7 +697,9 @@
       "embedToken_one": "Token de inserción",
       "embedToken_other": "Tokens de inserción",
       "share_one": "Uso compartido",
-      "share_other": "Usos compartidos"
+      "share_other": "Usos compartidos",
+      "segment_one": "Segmento",
+      "segment_other": "Segmentos"
     }
   },
   "explore": {
@@ -728,7 +736,9 @@
       "desc": "Mayor primero",
       "asc": "Menor primero",
       "limitRows": "Cuántas filas (máx. {{cap}})",
-      "addCalculation": "Calcular"
+      "addCalculation": "Calcular",
+      "segment": "Segmento",
+      "filterAfter": "Después de resumir"
     },
     "trail": {
       "label": "Pasos de la pregunta",
@@ -1343,7 +1353,8 @@
         "content": "El informe tiene análisis no disponibles, elementos fuera del límite o avisos en los adjuntos. Revisa los recuentos.",
         "unpublished": "El dashboard no tiene una versión publicada disponible. Publica una versión antes del próximo envío.",
         "no_destination": "La programación no tiene destinatarios ni canales. Edítala y guarda al menos un destino.",
-        "disabled_channels": "Uno o más canales están desactivados. Activa los canales deseados o elimínalos de la programación."
+        "disabled_channels": "Uno o más canales están desactivados. Activa los canales deseados o elimínalos de la programación.",
+        "empty": "Ninguna tarjeta tenía resultados, y todas se ocultan cuando están vacías. No había nada que enviar."
       }
     }
   },
@@ -2564,7 +2575,8 @@
       "fields": "Campos",
       "metrics": "Métricas",
       "preview": "Vista previa",
-      "sql": "SQL"
+      "sql": "SQL",
+      "segments": "Segmentos"
     },
     "fields": {
       "name": "Nombre",
@@ -2796,7 +2808,8 @@
       "didYouMean": "¿Quisiste decir “{{name}}”?",
       "expressionWrong": "Línea {{line}}, posición {{col}}: {{message}}",
       "percentile": "Percentil",
-      "percentileHelp": "El {{value}}% de los valores llega hasta este."
+      "percentileHelp": "El {{value}}% de los valores llega hasta este.",
+      "history": "Historial de {{name}}"
     },
     "previewTab": {
       "saveFirst": "Guarda el modelo para ejecutar la vista previa.",
@@ -2845,7 +2858,7 @@
       "unknownAlias": "El join hace referencia a una tabla que no está en el modelo: {{alias}}",
       "fieldTableUnknown": "El campo {{name}} hace referencia a una tabla que no está en el modelo",
       "metricFieldUnknown": "La métrica {{name}} hace referencia a un campo desconocido",
-      "filterFieldUnknown": "Un filtro de la métrica {{name}} hace referencia a un campo desconocido",
+      "filterFieldUnknown": "Una condición de {{name}} usa un campo que no existe",
       "starOnlyCount": "El campo * solo funciona con la agregación de conteo",
       "unjoinedTables": "Tablas no conectadas con la principal: {{aliases}}",
       "sqlRequired": "Escribe el SQL base del modelo",
@@ -2861,7 +2874,10 @@
       "keyRequired": "Elige al menos una columna para la clave",
       "keyTooWide": "La clave puede tener 8 columnas como máximo",
       "keyDuplicate": "La clave no puede repetir columnas",
-      "percentile": "Indica un número entre 0 y 100."
+      "percentile": "Indica un número entre 0 y 100.",
+      "segmentEmpty": "Agregue al menos una condición",
+      "duplicateSegment": "Nombre de segmento repetido: {{name}}",
+      "segmentUnknown": "La métrica {{name}} usa un segmento que no existe"
     },
     "modeChooser": {
       "title": "¿Cómo quieres construir el modelo?",
@@ -2902,12 +2918,34 @@
     },
     "reader": {
       "description": "Consulta la definición de los indicadores y los informes que usan este modelo. Las reglas describen el cálculo; no son resultados actualizados.",
-      "search": "Buscar campos y métricas",
+      "search": "Buscar campos, métricas y segmentos",
       "allRows": "Todas las filas",
       "conditions": "Solo cuando se cumplen todas estas condiciones:",
       "noMatches": "Ningún elemento coincide con la búsqueda.",
       "noMetrics": "Este modelo todavía no tiene métricas con nombre.",
-      "empty": "No hay modelos disponibles para ti. Pide a un editor que prepare un modelo o a un administrador que revise tu acceso."
+      "empty": "No hay modelos disponibles para ti. Pide a un editor que prepare un modelo o a un administrador que revise tu acceso.",
+      "segment": "Filas de “{{name}}”",
+      "owner": "Quién responde por él: {{name}}"
+    },
+    "meaning": {
+      "description": "Qué significa (opcional)",
+      "descriptionFor": "Qué significa {{name}}",
+      "placeholder": "Qué significa, para las personas y para el asistente"
+    },
+    "segmentsTab": {
+      "empty": "Un segmento es un grupo de filas con nombre, como “clientes activos”. Defínalo una vez y úselo en preguntas, métricas y filtros.",
+      "hint": "Cambiar un segmento cambia todas las preguntas y métricas que lo usan. Antes de guardar, verá cuáles son.",
+      "add": "Nuevo segmento",
+      "edit": "Editar segmento {{name}}",
+      "remove": "Quitar segmento {{name}} y las métricas hechas con él",
+      "createTitle": "Nuevo segmento",
+      "editTitle": "Editar segmento",
+      "description": "Un grupo de filas con nombre, para compartir entre preguntas y métricas.",
+      "labelPlaceholder": "Clientes activos",
+      "conditions": "Qué filas entran",
+      "conditionsHint": "Todas las condiciones deben cumplirse.",
+      "submitCreate": "Crear segmento",
+      "submitSave": "Guardar segmento"
     }
   },
   "builder": {
@@ -3108,6 +3146,7 @@
         "singleMetric": "Acepta solo una métrica.",
         "needTwoMetrics": "Necesita al menos dos métricas.",
         "needTemporal": "Necesita una dimensión de fecha.",
+        "needNumber": "Necesita un campo numérico.",
         "needTwoDimensions": "Necesita dos dimensiones.",
         "needTask": "Necesita un nombre y dos fechas, la de inicio y la de fin."
       },
@@ -3117,6 +3156,7 @@
       "stages": "Etapas",
       "showAll": "Ver todas las visualizaciones",
       "showRecommended": "Mostrar sugerencias",
+      "histogram": "Histograma",
       "pie": "Pastel",
       "waterfall": "Cascada",
       "heatmap": "Mapa de calor",
@@ -3322,7 +3362,12 @@
         "week": "Semana",
         "month": "Mes",
         "quarter": "Trimestre",
-        "year": "Año"
+        "year": "Año",
+        "hour": "Hora",
+        "hour-of-day": "Hora del día",
+        "day-of-week": "Día de la semana",
+        "month-of-year": "Mes del año",
+        "range": "Rangos"
       },
       "sample": "ej.: {{sample}}",
       "sort": "Ordenar",
@@ -3333,7 +3378,12 @@
       "sortMetricAsc": "{{metric}} · menor primero",
       "topN": "Top N",
       "topNPlaceholder": "ej.: 10",
-      "topNHint": "Muestra solo las primeras N filas después de ordenar."
+      "topNHint": "Muestra solo las primeras N filas después de ordenar.",
+      "bucketNumbers": "Agrupar números",
+      "none": "Sin agrupar",
+      "step": "Ancho de cada rango",
+      "stepAutomatic": "automático",
+      "stepHint": "Déjalo vacío para elegirlo según el número menor y el mayor."
     },
     "metric": {
       "expression": "{{agg}} de {{field}}",
@@ -3699,7 +3749,8 @@
       "exportXlsx": "Exportar Excel",
       "layoutPublished": "Diseño publicado el {{date}}",
       "publicationHint": "Esta fecha se refiere al diseño del dashboard, no a cambios en los datos de origen.",
-      "resultTimesHint": "Consulta los horarios de resultados en Información de los datos de cada análisis."
+      "resultTimesHint": "Consulta los horarios de resultados en Información de los datos de cada análisis.",
+      "filtersNotKept": "No se pudieron guardar los filtros para la próxima visita."
     },
     "text": {
       "text": "Texto",
@@ -3722,7 +3773,10 @@
         "pos": "Positivo",
         "warn": "Atención",
         "neg": "Crítico"
-      }
+      },
+      "link": "Enlace",
+      "insertFilter": "Insertar filtro",
+      "insertFilterHint": "Muestra en el texto el valor actual del filtro"
     },
     "tabs": {
       "label": "Pestañas del dashboard",
@@ -3778,7 +3832,7 @@
       "all": "Todos",
       "apply": "Aplicar",
       "applyIn": "Aplicar {{label}}",
-      "clear": "Limpiar filtros",
+      "clear": "Volver al predeterminado",
       "searchPlaceholder": "Buscar…",
       "from": "de",
       "to": "hasta",
@@ -3898,7 +3952,8 @@
         "date": "Fecha",
         "date_range": "Período",
         "select": "Selección",
-        "boolean": "Sí/No"
+        "boolean": "Sí/No",
+        "period": "Agrupar fechas por"
       },
       "optionsTitle": "Opciones",
       "optionsStatic": "Fijas",
@@ -3926,7 +3981,15 @@
         "labelRequired": "Ingresa una etiqueta.",
         "keyInvalid": "Usa letras, números y _ (no puede empezar con número).",
         "keyTaken": "Ya existe un filtro con esta clave."
-      }
+      },
+      "units": "Lo que la persona puede elegir",
+      "unitsHint": "Cambia cómo agrupan los gráficos con fechas. Los que no tienen fecha quedan igual.",
+      "byTitle": "Mostrar menos opciones según otros filtros",
+      "byHint": "Elija el campo de este modelo que cada filtro limita. Por ejemplo, con Estado vinculado al campo del estado, la lista solo trae sus ciudades.",
+      "byNone": "No depende",
+      "manual": "Aplicar los filtros con un botón",
+      "manualHint": "Quien lee cambia varios filtros y solo después actualiza los gráficos.",
+      "sourceSeen": "Quien abre por enlace o sitio solo ve valores de las tarjetas de este modelo. Si el filtro solo alcanza tarjetas de SQL o de otro modelo, ve todos."
     },
     "shareModal": {
       "title": "Compartir dashboard",
@@ -4025,7 +4088,9 @@
       "sparkArea": "Área",
       "sparkNone": "Ninguno",
       "columns": "Columnas",
-      "hint": "Solo para esta posición — el widget en sí no cambia."
+      "hint": "Solo para esta posición — el widget en sí no cambia.",
+      "hideEmpty": "Ocultar sin resultados",
+      "hideEmptyHint": "Quien lee no lo ve mientras la consulta no trae filas, y vuelve solo. Un error siempre aparece."
     },
     "geometry": {
       "title": "Posición y tamaño",
@@ -4052,6 +4117,33 @@
         "collision": "Esta posición se superpone a otra tarjeta de la misma pestaña. Elige otra posición o colócala al final.",
         "changed": "Esta tarjeta o la sesión de edición cambió. Cierra este panel y vuelve a abrirlo para usar el diseño actual."
       }
+    },
+    "link": {
+      "new": "Nueva tarjeta de enlace",
+      "edit": "Editar tarjeta de enlace",
+      "description": "Lleva a quien lee a otro tablero o a una dirección externa.",
+      "title": "Nombre",
+      "text": "Descripción (opcional)",
+      "target": "Abre",
+      "toDashboard": "Otro tablero",
+      "toUrl": "Dirección en internet",
+      "dashboard": "Tablero",
+      "pickDashboard": "Elija un tablero",
+      "unknownDashboard": "Un tablero que usted no puede ver",
+      "dashboardHint": "Quien no tiene acceso ve la tarjeta, pero no puede abrirla.",
+      "noOther": "Todavía no hay otro tablero.",
+      "listFailed": "La lista de tableros no cargó.",
+      "url": "Dirección",
+      "wrongUrl": "Use una dirección completa que empiece con https://"
+    },
+    "present": {
+      "start": "Pantalla completa",
+      "stop": "Salir",
+      "stopHint": "Salir de la pantalla completa (Esc)",
+      "turnLabel": "Cambiar de pestaña solo",
+      "noTurn": "Pestañas: no cambiar",
+      "turnSeconds": "Cambiar cada {{count}}s",
+      "turnMinutes": "Cambiar cada {{count}}min"
     }
   },
   "embed": {
@@ -4192,6 +4284,9 @@
       "sql": "Las consultas escritas en SQL no funcionan con las reglas de acceso a los datos. Usa un modelo o habla con quien administra.",
       "hiddenParts": "Una parte de esto está oculta para ti. Solo quien lo ve todo puede guardar o exportar.",
       "administrators": "Con las reglas de acceso activadas, solo quien administra la organización puede cambiar esto."
+    },
+    "version": {
+      "breaks": "Algo usa lo que esta versión no tiene."
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
@@ -4465,6 +4560,22 @@
         "whoami": {
           "running": "Comprobando tu acceso…",
           "done": "Acceso comprobado"
+        },
+        "get_glossary": {
+          "running": "Leyendo el glosario…",
+          "done": "Glosario leído"
+        },
+        "get_dataset_usage": {
+          "running": "Revisando qué usa el modelo…",
+          "done": "Uso del modelo revisado"
+        },
+        "list_versions": {
+          "running": "Leyendo el historial…",
+          "done": "Historial leído"
+        },
+        "restore_version": {
+          "running": "Volviendo a una versión…",
+          "done": "Versión restaurada"
         }
       }
     },
@@ -4581,7 +4692,8 @@
       "subscription": "Envíos programados",
       "channel": "Canales de notificación",
       "timeline": "Líneas de tiempo",
-      "event": "Eventos"
+      "event": "Eventos",
+      "term": "Glosario"
     },
     "deletedBy": "Eliminado por {{name}} · {{when}}",
     "deletedUnknown": "Eliminado {{when}}",
@@ -5592,6 +5704,74 @@
     "cancelNamed": "Cancelar {{name}}",
     "deleteNamed": "Eliminar {{name}}",
     "failed": "No se pudo hacer el archivo. Inténtalo de nuevo."
+  },
+  "history": {
+    "open": "Historial",
+    "title": "Historial de {{name}}",
+    "description": "Cada vez que alguien lo guardó. Volver crea una versión nueva y no se pierde nada.",
+    "back": "Volver",
+    "version": "Versión {{version}}",
+    "current": "Actual",
+    "from": "Igual a la versión {{version}}",
+    "nobody": "El sistema",
+    "created": "Creación.",
+    "changed": "Cambió: {{what}}",
+    "how": {
+      "added": "Se agregó a {{what}}:",
+      "changed": "Cambió en {{what}}:",
+      "removed": "Se quitó de {{what}}:"
+    },
+    "order": "el orden",
+    "onlyThis": "Ver solo el historial de {{name}}",
+    "only": "Solo lo que cambió",
+    "showAll": "Mostrar todo",
+    "restore": "Volver a esta",
+    "restoreLabel": "Volver a la versión {{version}}",
+    "restored": "Volvió a ser como en la versión {{version}}.",
+    "more": "Mostrar más antiguas",
+    "empty": "Aún no hay historial",
+    "emptyName": "{{name}} no ha cambiado desde que se creó",
+    "failed": "No se pudo cargar el historial.",
+    "sections": {
+      "question": "la pregunta",
+      "display": "la apariencia"
+    },
+    "confirm": {
+      "title": "¿Volver a la versión {{version}}?",
+      "titleOne": "¿Recuperar solo {{name}}, como en la versión {{version}}?",
+      "description": "Se crea una versión nueva y las demás siguen aquí. Lo que está abierto en el editor y no se guardó se pierde.",
+      "breaks": "Esto está en uso, y dejaría de existir o daría otros números:",
+      "action": "Volver",
+      "anyway": "Volver de todos modos"
+    },
+    "owner": {
+      "title": "Quién responde por esto",
+      "nobody": "Sin responsable",
+      "change": "Responsable: {{name}}. Cambiar",
+      "saved": "Responsable guardado.",
+      "failed": "No se pudo guardar el responsable."
+    }
+  },
+  "glossary": {
+    "nav": "Glosario",
+    "description": "Qué significan las palabras de su organización. El asistente lo usa para responder como ustedes hablan.",
+    "add": "Nuevo término",
+    "editTitle": "Editar término",
+    "formHint": "Escríbalo como se lo explicaría a alguien que acaba de llegar.",
+    "name": "Término",
+    "namePlaceholder": "Cliente activo",
+    "definition": "Qué significa",
+    "definitionPlaceholder": "Quien compró algo en los últimos 90 días.",
+    "search": "Buscar en el glosario",
+    "noMatches": "Ningún término coincide con la búsqueda.",
+    "empty": "Aún no hay términos",
+    "emptyHint": "Empiece por las palabras que más dudas generan.",
+    "emptyReader": "Un editor puede escribir los primeros.",
+    "saved": "Término guardado.",
+    "taken": "Ya existe un término con este nombre.",
+    "edit": "Editar {{name}}",
+    "remove": "Mover {{name}} a la papelera",
+    "removed": "{{name}} está en la papelera."
   },
   "audit": {
     "title": "Registro de auditoría",

@@ -63,6 +63,8 @@ type full struct {
 	// Withheld: some binding or filter reads a field hidden from the member, and does not say
 	// which. They cannot change the layout nor the filters.
 	Withheld bool `json:"withheld,omitzero"`
+	// Chosen are the filters that this person used the last time, when they only read.
+	Chosen map[string]any `json:"chosenFilters,omitzero"`
 	content.Marks
 }
 
@@ -119,13 +121,25 @@ func Show(r *web.Request) *web.Response {
 	if board.PublishedVersionID == nil && !tenant.Role(r).Includes(models.Editor) {
 		// They may know that it exists, and not what is being tried in it.
 		document = &boards.Document{Dashboard: board}
-	} else if document, err = boards.Open(r, board, r.URL.Query().Get("mode") == "draft"); err != nil {
+	} else if document, err = boards.Open(r, may, board, r.URL.Query().Get("mode") == "draft"); err != nil {
 		return web.Fail(err)
 	}
 	usage.Viewed(r, board, usage.Studio)
 	audit.Viewed(r, audit.OfDashboard(board), "")
+	if document.IsDraft() && r.URL.Query().Get("mode") == "draft" {
+		return show(r, may, document, api.OK)
+	}
+	chosen, err := chosenBy(r, document)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	return show(r, may, document, api.OK)
+	return show(r, may, document, func(shown any) *web.Response {
+		answer := shown.(full)
+		answer.Chosen = chosen
+
+		return api.OK(answer)
+	})
 }
 
 func Store(r *web.Request) *web.Response {

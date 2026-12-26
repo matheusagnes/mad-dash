@@ -18,11 +18,13 @@ import {
   isPivotSpec,
   PIVOT_OPTION_DEFAULTS,
   type BlockType,
+  type ModelFilterSpec,
   type ModelWidgetSpec,
   type PivotWidgetSpec,
   type SqlWidgetSpec,
   type WidgetParam,
   type WidgetSpec,
+  type PivotAxisFieldSpec,
 } from '../types';
 
 /** JSON stringify with recursively sorted object keys; undefined pruned. */
@@ -160,6 +162,11 @@ export function querySpecProjection(spec: SqlWidgetSpec): Record<string, unknown
   };
 }
 
+const filterProjection = (f: ModelFilterSpec) =>
+  'segment' in f
+    ? { segment: f.segment }
+    : { field: f.field, op: f.op, value: f.value ?? null, param: f.param ?? null };
+
 /**
  * Query-affecting projection of a model-kind spec: everything the semantic
  * layer compiles (dimensions+buckets, metrics, filters, orderBy, limit,
@@ -170,14 +177,13 @@ export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, 
   const { query } = spec;
   return {
     goal: spec.goal ?? null,
-    dimensions: query.dimensions.map((d) => ({ field: d.field, bucket: d.bucket ?? null })),
-    metrics: [...query.metrics],
-    filters: query.filters.map((f) => ({
-      field: f.field,
-      op: f.op,
-      value: f.value ?? null,
-      param: f.param ?? null,
+    dimensions: query.dimensions.map((d) => ({
+      field: d.field,
+      bucket: d.bucket ?? null,
+      step: d.step ?? null,
     })),
+    metrics: [...query.metrics],
+    filters: query.filters.map(filterProjection),
     orderBy: query.orderBy.map((o) => ({ ref: o.ref, dir: o.dir })),
     limit: query.limit ?? null,
     calculations: query.calculations ?? [],
@@ -202,8 +208,8 @@ export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, 
  */
 export function pivotQuerySpecProjection(spec: PivotWidgetSpec): Record<string, unknown> {
   const { pivot } = spec;
-  const axis = (entries: Array<{ field: string; bucket?: string }>) =>
-    entries.map((e) => ({ field: e.field, bucket: e.bucket ?? null }));
+  const axis = (entries: PivotAxisFieldSpec[]) =>
+    entries.map((e) => ({ field: e.field, bucket: e.bucket ?? null, step: e.step ?? null }));
   return {
     rows: axis(pivot.rows),
     cols: axis(pivot.cols),
@@ -211,12 +217,7 @@ export function pivotQuerySpecProjection(spec: PivotWidgetSpec): Record<string, 
     options: { ...PIVOT_OPTION_DEFAULTS, ...(pivot.options ?? {}) },
     calculations: pivot.calculations ?? [],
     style: serverStyleProjection(spec.display ?? {}),
-    filters: (pivot.filters ?? []).map((f) => ({
-      field: f.field,
-      op: f.op,
-      value: f.value ?? null,
-      param: f.param ?? null,
-    })),
+    filters: (pivot.filters ?? []).map(filterProjection),
     params: paramProjection(spec.params),
   };
 }

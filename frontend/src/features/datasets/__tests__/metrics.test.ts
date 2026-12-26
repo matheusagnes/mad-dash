@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { dropMetrics, putMetric } from '../lib/metrics';
-import type { NamedMetric } from '../types';
+import {
+  dropFields,
+  dropMetrics,
+  dropSegments,
+  putMetric,
+  putSegment,
+  renameField,
+} from '../lib/metrics';
+import type { NamedMetric, Segment } from '../types';
 
 const metrics: NamedMetric[] = [
   { name: 'revenue', label: 'Revenue', agg: 'sum', field: 'value' },
@@ -30,5 +37,45 @@ describe('metrics calculated with others', () => {
       'total',
       'other',
     ]);
+  });
+});
+
+describe('segments', () => {
+  const active: Segment = {
+    name: 'active',
+    label: 'Active',
+    filter: [{ field: 'status', op: '=', value: 'on' }],
+  };
+  const big: Segment = {
+    name: 'big',
+    label: 'Big',
+    filter: [{ field: 'value', op: '>', value: 9 }],
+  };
+  const meaning = {
+    segments: [active, big],
+    metrics: [
+      { name: 'people', label: 'P', agg: 'count', field: '*', filter: [{ segment: 'active' }] },
+      { name: 'all', label: 'A', agg: 'count', field: '*' },
+      { name: 'share', label: 'S', expression: 'people / all' },
+    ] as NamedMetric[],
+  };
+
+  it('take their new name into the metrics', () => {
+    const next = putSegment(meaning, 'active', { ...active, name: 'alive' });
+    expect(next.segments.map(({ name }) => name)).toEqual(['alive', 'big']);
+    expect(next.metrics[0]).toMatchObject({ filter: [{ segment: 'alive' }] });
+  });
+
+  it('follow a field that changes its name', () => {
+    const next = renameField(meaning, 'status', 'state');
+    expect(next.segments[0].filter[0].field).toBe('state');
+    expect(next.segments[1]).toEqual(big);
+    expect(next.metrics).toEqual(meaning.metrics);
+  });
+
+  it('take with them the metrics that were made of them', () => {
+    const left = { segments: [big], metrics: [meaning.metrics[1]] };
+    expect(dropSegments(meaning, ({ name }) => name === 'active')).toEqual(left);
+    expect(dropFields(meaning, ['status'])).toEqual(left);
   });
 });

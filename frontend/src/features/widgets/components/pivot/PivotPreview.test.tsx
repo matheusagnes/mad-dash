@@ -81,7 +81,7 @@ describe('pivot-kind Tier A preview', () => {
     // filter — every piece of the wire contract in one body.
     const store = useBuilderStore.getState();
     store.addPivotAxisField('rows', 'country');
-    store.addPivotAxisField('cols', 'order_date', 'quarter');
+    store.addPivotAxisField('cols', 'order_date', { bucket: 'quarter' });
     store.addPivotValue('revenue');
     store.setPivotOption('rowSubtotals', true);
     store.addPivotFilter('total', 'number');

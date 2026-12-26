@@ -56,7 +56,7 @@ describe('VizTypeSwitcher', () => {
       'true',
     );
     await userEvent.setup().click(screen.getByRole('button', { name: ptBR.builder.viz.showAll }));
-    expect(screen.getAllByRole('radio')).toHaveLength(VIZ_REGISTRY.length);
+    expect(screen.getAllByRole('radio')).toHaveLength(VIZ_REGISTRY.length - 1);
   });
 
   it('keeps recommendation order stable while navigating through multiple compatible types', async () => {
@@ -91,8 +91,23 @@ describe('VizTypeSwitcher', () => {
     // from the picker; BLOCK_TYPES mirrors engine/block.
     expect(VIZ_REGISTRY.map((v) => v.id).sort()).toEqual([...BLOCK_TYPES].sort());
     for (const viz of VIZ_REGISTRY) {
-      expect(document.querySelector(`[data-viz="${viz.id}"]`)).toBeInTheDocument();
+      // A SELECT has no fields to make the ranges of.
+      const offered = document.querySelector(`[data-viz="${viz.id}"]`) !== null;
+      expect(offered).toBe(viz.id !== 'histogram');
     }
+  });
+
+  it('groups the number by ranges when it becomes a histogram', async () => {
+    const state = useBuilderStore.getState();
+    state.init({ kind: 'model', datasetUlid: '01m' });
+    state.addDimension('total');
+    state.addModelMetric('orders');
+    renderGallery(<VizTypeSwitcher columns={[{ name: 'total', type: 'number' }]} />);
+    await userEvent.setup().click(screen.getByRole('radio', { name: ptBR.builder.viz.histogram }));
+    expect(useBuilderStore.getState().draft).toMatchObject({
+      display: { type: 'histogram' },
+      model: { dimensions: [{ field: 'total', bucket: 'range' }] },
+    });
   });
 
   it('offers the new chart types in the picker', () => {

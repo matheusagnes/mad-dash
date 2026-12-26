@@ -157,6 +157,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	t.state.DeliveryContents = contents
 	var rendered []notify.Rendered
 	var drawn []insight.Widget
+	hidden := 0
 	for _, card := range cards {
 		if card.card == nil {
 			contents.UnavailableWidgets++
@@ -172,12 +173,21 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		case err != nil: // a card with a hidden column is as empty as on the screen of its owner
 			contents.UnavailableWidgets++
 			slog.WarnContext(ctx, "a widget of a subscription was not drawn", "dashboard", allowed.board.Dashboard.ULID, "widget", card.ulid, "error", explain(err))
+		case drawing.Meta.RowCount == 0 && allowed.board.Layout.HidesEmpty(card.ulid):
+			hidden++
+
+			continue
 		default:
 			contents.RenderedWidgets++
 			shown.Answer, shown.Failed = drawing.Answer(), false
 			drawn = append(drawn, shown.Widget)
 		}
 		rendered = append(rendered, shown)
+	}
+	if hidden > 0 && hidden == len(cards) {
+		t.state.Status, t.state.Reason = "skipped", "empty"
+
+		return db.Values{"last_sent_at": date.Now(ctx)}, nil
 	}
 	if len(cards) > 0 && len(drawn) == 0 {
 		return nil, errNothing
@@ -205,7 +215,7 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		Dashboard:    &notify.Thing{ULID: board.ULID, Name: board.Name},
 		Subscription: &notify.Thing{ULID: s.ULID},
 		Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
-	}, settings.Notify)
+	}, settings.Notify, readerOf(ctx))
 	contents.AttachmentWarnings = len(message.TooLarge) + len(message.Cut)
 
 	still := func() error {

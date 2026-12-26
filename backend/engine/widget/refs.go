@@ -1,5 +1,11 @@
 package widget
 
+import (
+	"slices"
+
+	"app/engine/model"
+)
+
 // Refs are the names of the fields and the metrics of the model that the spec uses, each of
 // them once.
 func (s *Spec) Refs() []string {
@@ -56,4 +62,23 @@ func (s *Spec) Refs() []string {
 	}
 
 	return refs
+}
+
+// Segments are the names of the ones of the model that the spec filters by.
+func (s *Spec) Segments() []string {
+	var filters []model.Filter
+	if s.Query != nil {
+		filters = s.Query.Filters
+	}
+	if s.Pivot != nil {
+		filters = s.Pivot.Filters
+	}
+	var names []string
+	for _, filter := range filters {
+		if filter.Segment != "" && !slices.Contains(names, filter.Segment) {
+			names = append(names, filter.Segment)
+		}
+	}
+
+	return names
 }

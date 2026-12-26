@@ -230,6 +230,8 @@ func refusedAsRecorded(t *testing.T, c reference.Case, err error) bool {
 	if !errors.As(err, &refused) {
 		t.Fatalf("got %v, want %s", err, c.Error.Message)
 	}
+	// PHP had fewer buckets.
+	refused.Message = strings.Replace(refused.Message, strings.Join(buckets, ", "), strings.Join(Calendar, ", "), 1)
 	details := ""
 	if refused.Details != nil {
 		text, err := json.Marshal(refused.Details)

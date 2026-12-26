@@ -10,12 +10,15 @@ import (
 	"slices"
 	"strings"
 
+	"go.laravel.com/lang"
+
 	"app/api"
 	"app/boards"
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/insight"
 	"app/engine/llm"
+	"app/engine/locale"
 	"app/engine/ordered"
 	"app/engine/sheet"
 	"app/outside"
@@ -250,7 +253,7 @@ func (r *reader) read(ctx context.Context, ulid string, sent sent) (*reading, er
 		Rows: drawing.Meta.RowCount, Incomplete: answer.Truncated || answer.CellsCut,
 	}
 	read.Series, read.MoreSeries = insight.Read(drawing.Block, r.limits.Series, r.limits.Points)
-	if tabulated, ok := sheet.Tabulate(drawing.Block); ok {
+	if tabulated, ok := sheet.Tabulate(drawing.Block, new(locale.Of(lang.Locale(ctx)))); ok {
 		read.Table = r.table(&tabulated)
 	}
 

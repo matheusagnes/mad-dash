@@ -14,7 +14,7 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useModelStore } from '../model-store';
 import { isCalculatedField, type ColumnField } from '../types';
-import { CalculatedFieldsSection, SemanticTypeControls } from './FieldList';
+import { CalculatedFieldsSection, FieldDescription, SemanticTypeControls } from './FieldList';
 import type { ExpressionIssue } from './CalculatedFieldModal';
 
 export function SqlFieldList({ expressionIssue }: { expressionIssue: ExpressionIssue | null }) {
@@ -64,6 +64,7 @@ export function SqlFieldList({ expressionIssue }: { expressionIssue: ExpressionI
                   />
                   <Badge variant="secondary">{t(`types.${field.type}`)}</Badge>
                   <SemanticTypeControls field={field} />
+                  <FieldDescription field={field} />
                   <Button
                     variant="ghost"
                     size="sm"

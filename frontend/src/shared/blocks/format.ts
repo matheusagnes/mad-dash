@@ -119,6 +119,31 @@ function usesIntegerDefaults(f: BlockFormat): boolean {
   return !(f.kind === 'currency' && Boolean(f.currency));
 }
 
+type NameFormat = BlockFormat & { kind: 'weekday' | 'month' | 'hour' | 'range' };
+
+/** Numbers that stand for a name are labels, and never amounts. */
+export function isNameFormat(f: BlockFormat | null | undefined): f is NameFormat {
+  return f?.kind === 'weekday' || f?.kind === 'month' || f?.kind === 'hour' || f?.kind === 'range';
+}
+
+/** 1 → "segunda-feira" or "janeiro", 9 → "09:00", 20 → "20 – 30". */
+function formatName(value: number, f: NameFormat): string {
+  if (f.kind === 'hour') return `${String(value).padStart(2, '0')}:00`;
+  if (f.kind === 'range') {
+    const bound = (n: number) =>
+      new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }).format(n);
+    return `${bound(value)} – ${bound(value + (f.step ?? 0))}`;
+  }
+  const isMonth = f.kind === 'month';
+  if (!Number.isInteger(value) || value < 1 || value > (isMonth ? 12 : 7)) return String(value);
+  // January 2024 began on a Monday.
+  const date = new Date(Date.UTC(2024, isMonth ? value - 1 : 0, isMonth ? 1 : value));
+  return new Intl.DateTimeFormat(locale, {
+    ...(isMonth ? { month: 'long' } : { weekday: 'long' }),
+    timeZone: 'UTC',
+  }).format(date);
+}
+
 /**
  * Format a number for display. With no descriptor this is the historical
  * behaviour (integers unpadded, decimals to 2 places) in the active locale.
@@ -128,6 +153,7 @@ function usesIntegerDefaults(f: BlockFormat): boolean {
  */
 export function formatNumber(value: number, f?: BlockFormat): string {
   if (!Number.isFinite(value)) return '';
+  if (isNameFormat(f)) return formatName(value, f);
   // url/email are link intents, not number formats — a numeric cell under one
   // still needs to read as a number.
   if (!f) return written(value, undefined);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DateBucket } from '../types';
+import type { Bucket } from './grouping';
 import { makeModelDefinition } from '../__tests__/model-fixtures';
 import {
   calculationContext,
@@ -12,7 +12,7 @@ import {
 import { catalogFromDefinition } from './model-fields';
 
 const catalog = catalogFromDefinition(makeModelDefinition());
-const by = (bucket?: DateBucket) =>
+const by = (bucket?: Bucket) =>
   calculationContext(catalog, ['revenue'], [{ field: 'order_date', bucket }]);
 
 describe('calculations', () => {

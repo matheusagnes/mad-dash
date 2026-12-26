@@ -6,6 +6,7 @@
  * kind=sql widget has no semantic refs to chain steps over, so it returns
  * null and the caller says so instead of opening something half-broken.
  */
+import { groupingOf } from '@/features/widgets/lib/grouping';
 import {
   isModelSpec,
   isPivotSpec,
@@ -30,8 +31,9 @@ function filterSteps(
     (filters ?? [])
       // Param-backed filters have no value to show and no editor here; they are
       // a saved-widget concern, so exploring simply drops them.
-      .filter((filter) => filter.param === undefined)
+      .filter((filter) => 'segment' in filter || filter.param === undefined)
       .map((filter): ExploreStep => {
+        if ('segment' in filter) return { id: id(), kind: 'segment', segment: filter.segment };
         const draft = hydrateFilterDraft(filter);
         return {
           id: id(),
@@ -58,7 +60,7 @@ function fromModel(spec: ModelWidgetSpec, datasetUlid: string, id: () => string)
       id: id(),
       kind: 'group',
       field: dimension.field,
-      ...(dimension.bucket !== undefined ? { bucket: dimension.bucket } : {}),
+      ...groupingOf(dimension),
     })),
     ...(query.metrics ?? []).map((metric): ExploreStep => ({
       id: id(),
@@ -94,7 +96,7 @@ function fromPivot(spec: PivotWidgetSpec, datasetUlid: string, id: () => string)
       id: id(),
       kind: 'group',
       field: entry.field,
-      ...(entry.bucket !== undefined ? { bucket: entry.bucket } : {}),
+      ...groupingOf(entry),
     })),
     ...(pivot.values ?? []).map((value): ExploreStep => ({
       id: id(),

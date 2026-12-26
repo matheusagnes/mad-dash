@@ -35,6 +35,7 @@ func New(source Source, definition Definition) (*Rollup, error) {
 	if err != nil {
 		return nil, err
 	}
+	definition.Filters = source.Model.Conditions(definition.Filters)
 	r := &Rollup{table: common, definition: definition}
 	if err := r.group(); err != nil {
 		return nil, err
@@ -251,6 +252,7 @@ func (r *Rollup) Fill(rows int, now time.Time) (*sqlgen.Query, error) {
 // options are the ones for the source. The error is of the question, and the source gives
 // the same.
 func (r *Rollup) Ask(stored Stored, question sqlgen.Question, options sqlgen.Options) (*sqlgen.Query, Reason, error) {
+	question.Filters = r.Model.Conditions(question.Filters)
 	asked, reason, err := r.ask(stored, question, options)
 	if err != nil || reason != "" {
 		return nil, reason, err

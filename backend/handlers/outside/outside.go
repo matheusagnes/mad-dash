@@ -4,6 +4,7 @@ package outside
 import (
 	"errors"
 	"net/http"
+	"slices"
 
 	"go.laravel.com/web"
 
@@ -11,6 +12,7 @@ import (
 	"app/audit"
 	"app/boards"
 	"app/engine/dashboard"
+	"app/handlers/dashboards"
 	"app/handlers/downloads"
 	"app/handlers/widgets"
 	"app/input"
@@ -54,6 +56,11 @@ func Dashboard(r *web.Request) *web.Response {
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
 		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(),
 	}
+	// Whoever has no account cannot open another dashboard.
+	if err := boards.CloseLinks(r, nil, &answer.Layout); err != nil {
+		return web.Fail(err)
+	}
+	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
 	access := visit.Access(document)
 	meta := struct {
 		Allow *[]string `json:"allow,omitzero"`
@@ -128,6 +135,19 @@ func Download(r *web.Request) *web.Response {
 	}
 
 	return web.NoContent()
+}
+
+// Options lists what a filter may be set to.
+func Options(r *web.Request) *web.Response {
+	visit := outside.Of(r)
+	document, err := open(r, visit)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return dashboards.AnswerOptions(r, nil, document, &boards.Asking{
+		Access: visit.Access(document), Origin: string(visit.Channel), EmbedJTI: visit.EmbedJTI,
+	})
 }
 
 // asked finds the widget of a request in the dashboard that the credential opens.

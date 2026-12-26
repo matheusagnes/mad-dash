@@ -28,13 +28,18 @@ type Question struct {
 	// Calculations are more columns, made from the answers. Package calculation adds them:
 	// Build refuses a question that has some.
 	Calculations []Calculation `json:"calculations,omitzero"`
+	// Any keeps the rows that pass all the filters of one of its lists, besides Filters. No
+	// list is empty.
+	Any [][]model.Filter `json:"-"`
 }
 
-// Dimension groups by a field, or by the day, week, month, quarter or year of a date.
+// Dimension groups by a field, or by a bucket of a date or of a number.
 type Dimension struct {
 	Field  string `json:"field"`
 	Bucket string `json:"bucket,omitzero"`
-	Label  string `json:"label,omitzero"` // instead of the one of the field
+	// Step is how wide the ranges of a number are, zero to choose it from the numbers.
+	Step  float64 `json:"step,omitzero"`
+	Label string  `json:"label,omitzero"` // instead of the one of the field
 }
 
 // Order names a dimension or a metric of the same question.
@@ -72,7 +77,7 @@ func ParseQuestion(value any) (Question, error) {
 		dimension, ok := ParseDimension(item)
 		if !ok {
 			return Question{}, failure.New(failure.Invalid,
-				fmt.Sprintf("dimensions[%d] must be a field name or {field, bucket?}.", i), nil)
+				fmt.Sprintf("dimensions[%d] must be a field name or {field, bucket?, step?}.", i), nil)
 		}
 		q.Dimensions = append(q.Dimensions, dimension)
 	}
@@ -122,21 +127,30 @@ func ParseQuestion(value any) (Question, error) {
 	return q, err
 }
 
-// ParseDimension reads a field name or {field, bucket?, label?}.
+// ParseDimension reads a field name or {field, bucket?, step?, label?}.
 func ParseDimension(value any) (Dimension, bool) {
 	if name, ok := value.(string); ok {
 		return Dimension{Field: name}, true
 	}
 	field, ok := text(value, "field")
 	label, _ := text(value, "label")
-	bucket := ""
+	bucket, step := "", 0.0
 	if object, isObject := value.(*ordered.Map); isObject {
 		if written, _ := object.Get("bucket"); written != nil {
 			bucket = fmt.Sprint(written) // what is not a bucket is refused by name
 		}
+		if written, _ := object.Get("step"); written != nil {
+			switch number, _ := toNumber(written); n := number.(type) {
+			case int64:
+				step = float64(n)
+			case float64:
+				step = n
+			}
+			ok = ok && step > 0 && bucket == Range
+		}
 	}
 
-	return Dimension{field, bucket, label}, ok
+	return Dimension{field, bucket, step, label}, ok
 }
 
 // ParseFilters reads a list of {field, op, value?}. Nil is an empty one.

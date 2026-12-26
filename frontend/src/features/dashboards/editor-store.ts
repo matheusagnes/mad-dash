@@ -47,6 +47,8 @@ interface EditorState {
   draftLayout: AnyLayoutItem[] | null;
   /** Declared tabs; [] = one implicit tab (no tab bar). */
   draftTabs: DashboardTab[];
+  /** The reader applies the filters with a button. */
+  draftManualFilters: boolean;
   /** Tab the canvas is showing (null = the implicit single tab). */
   activeTabId: string | null;
   /** Snapshot taken on enterEdit — "Discard" restores (and persists) it. */
@@ -70,6 +72,9 @@ interface EditorState {
 
   /** Filters applied by drill-down clicks, in click order (breadcrumb chips). */
   drillStack: DrillCrumb[];
+
+  /** The filters of the last visit were put back, or something else came first. */
+  filtersStarted: boolean;
 
   /** Widget expanded fullscreen (null = closed). */
   fullscreenId: string | null;
@@ -97,16 +102,20 @@ interface EditorState {
     expected: { session: number; item: AnyLayoutItem },
   ) => GeometryError | null;
   /** Replaces the WHOLE item list (bindings editor, assistant re-seed). */
-  applyAllItems: (items: AnyLayoutItem[]) => void;
+  applyAllItems: (items: AnyLayoutItem[], manualFilters?: boolean) => void;
   addWidget: (widgetUlid: string) => void;
   removeWidget: (widgetUlid: string) => void;
   /** Merge a per-placement style patch; a key set to undefined is REMOVED. */
   updateWidgetStyle: (widgetUlid: string, patch: Partial<CardStyle>) => void;
 
-  addTextItem: (variant: TextItem['variant'], text: string, tone?: TextItem['tone']) => void;
+  addTextItem: (
+    variant: TextItem['variant'],
+    text: string,
+    more?: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url'>,
+  ) => void;
   updateTextItem: (
     id: string,
-    patch: Partial<Pick<TextItem, 'text' | 'variant' | 'tone' | 'title'>>,
+    patch: Partial<Pick<TextItem, 'text' | 'variant' | 'tone' | 'title' | 'dashboard' | 'url'>>,
   ) => void;
   removeTextItem: (id: string) => void;
 
@@ -124,8 +133,11 @@ interface EditorState {
   markSaved: (revision: number) => void;
   markSaveFailed: (operation?: 'save' | 'restore') => void;
 
-  setFilter: (key: string, value: string) => void;
+  /** Changes some filters together, so each card is asked for once. */
+  setFilters: (changes: Record<string, string>) => void;
   clearFilters: () => void;
+  /** What the person left the last time, once for each dashboard that is opened. */
+  startFilters: (values: Record<string, string>) => void;
 
   /** Apply a drill click: sets the filters AND pushes/refreshes their chips. */
   pushDrill: (crumbs: DrillCrumb[]) => void;
@@ -141,6 +153,7 @@ interface EditorState {
 
 const cloneItems = (items: AnyLayoutItem[]): AnyLayoutItem[] => items.map((item) => ({ ...item }));
 const cloneDoc = (doc: LayoutDoc): LayoutDoc => ({
+  ...doc,
   tabs: doc.tabs.map((tab) => ({ ...tab })),
   items: cloneItems(doc.items),
 });
@@ -157,12 +170,17 @@ export const useEditorStore = create<EditorState>((set, get) => {
     }));
 
   /** The current document, for the tab-aware helpers in lib/layout. */
-  const doc = (): LayoutDoc => ({ tabs: get().draftTabs, items: get().draftLayout ?? [] });
+  const doc = (): LayoutDoc => ({
+    tabs: get().draftTabs,
+    items: get().draftLayout ?? [],
+    ...(get().draftManualFilters ? { manualFilters: true } : {}),
+  });
 
   return {
     dashboardUlid: null,
     draftLayout: null,
     draftTabs: [],
+    draftManualFilters: false,
     activeTabId: null,
     editBackup: null,
     editSession: 0,
@@ -175,6 +193,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     filterValues: {},
     readings: {},
     drillStack: [],
+    filtersStarted: false,
     fullscreenId: null,
 
     bindDashboard: (ulid) => {
@@ -183,6 +202,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         dashboardUlid: ulid,
         draftLayout: null,
         draftTabs: [],
+        draftManualFilters: false,
         activeTabId: null,
         editBackup: null,
         editSession: get().editSession + 1,
@@ -195,16 +215,18 @@ export const useEditorStore = create<EditorState>((set, get) => {
         filterValues: {},
         readings: {},
         drillStack: [],
+        filtersStarted: false,
         fullscreenId: null,
       });
     },
 
     enterEdit: (ulid, layout) => {
       const next = normalizeDoc(layout);
+      get().bindDashboard(ulid);
       set({
-        dashboardUlid: ulid,
         draftLayout: cloneItems(next.items),
         draftTabs: next.tabs.map((tab) => ({ ...tab })),
+        draftManualFilters: next.manualFilters === true,
         activeTabId: next.tabs[0]?.id ?? null,
         editBackup: cloneDoc(next),
         editSession: get().editSession + 1,
@@ -236,6 +258,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       set({
         draftLayout: restored.items,
         draftTabs: restored.tabs,
+        draftManualFilters: restored.manualFilters === true,
         activeTabId: restored.tabs[0]?.id ?? null,
         editBackup: null,
         dirty: false,
@@ -246,7 +269,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
       return restored;
     },
 
-    draftDoc: () => ({ tabs: get().draftTabs, items: get().draftLayout ?? [] }),
+    draftDoc: doc,
 
     applyLayout: (items) => {
       if (get().draftLayout === null) return;
@@ -285,8 +308,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
       return null;
     },
 
-    applyAllItems: (items) => {
+    applyAllItems: (items, manualFilters) => {
       if (get().draftLayout === null) return;
+      if (manualFilters !== undefined) set({ draftManualFilters: manualFilters });
       commitLayout(items);
     },
 
@@ -305,9 +329,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
       commitLayout(draft.filter((c) => !(isWidgetItem(c) && c.widget === widgetUlid)));
     },
 
-    addTextItem: (variant, text, tone) => {
+    addTextItem: (variant, text, more) => {
       if (get().draftLayout === null) return;
-      commitLayout(appendTextItem(doc(), variant, text, get().activeTabId, tone));
+      commitLayout(appendTextItem(doc(), variant, text, get().activeTabId, more));
     },
 
     updateWidgetStyle: (widgetUlid, patch) => {
@@ -345,13 +369,13 @@ export const useEditorStore = create<EditorState>((set, get) => {
         if (item.kind !== 'text' || item.id !== id) return item;
         touched = true;
         const merged = { ...item, ...patch };
-        // tone/title are callout-only. The sanitizer would drop them anyway;
+        // tone is of a callout, and title of a link too. The sanitizer would drop them anyway;
         // dropping them here too keeps the draft byte-identical to what a
         // reload returns, so the dirty check does not flap.
-        if (merged.variant !== 'callout') {
-          delete merged.tone;
-          delete merged.title;
-        }
+        if (merged.variant !== 'callout') delete merged.tone;
+        if (merged.variant !== 'callout' && merged.variant !== 'link') delete merged.title;
+        if (merged.dashboard === undefined) delete merged.dashboard;
+        if (merged.url === undefined) delete merged.url;
         return merged;
       });
       if (!touched) return;
@@ -450,7 +474,10 @@ export const useEditorStore = create<EditorState>((set, get) => {
     markSaveFailed: (operation = 'save') =>
       set({ saving: false, dirty: true, saveError: operation }),
 
-    setFilter: (key, value) => set((s) => ({ filterValues: { ...s.filterValues, [key]: value } })),
+    setFilters: (changes) => set((s) => ({ filterValues: { ...s.filterValues, ...changes } })),
+
+    startFilters: (values) =>
+      set((s) => (s.filtersStarted ? s : { filterValues: values, filtersStarted: true })),
 
     clearFilters: () => set({ filterValues: {}, drillStack: [] }),
 
@@ -460,7 +487,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         // Re-drilling a key refreshes its chip in place (no duplicates).
         const drillStack = s.drillStack.filter((c) => !crumbs.some((n) => n.key === c.key));
         for (const crumb of crumbs) filterValues[crumb.key] = crumb.value;
-        return { filterValues, drillStack: [...drillStack, ...crumbs] };
+        return { filterValues, drillStack: [...drillStack, ...crumbs], filtersStarted: true };
       }),
 
     popDrill: (key) =>

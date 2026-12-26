@@ -36,7 +36,8 @@ type dialect struct {
 	quotes [2]string
 	escape *strings.Replacer
 
-	// buckets start a day, week (on Monday), month, quarter or year, always as a date.
+	// buckets start an hour, or a day, week (on Monday), month, quarter or year, always as a
+	// date. Units without a template here are extracted.
 	buckets map[string]string
 	casts   map[string]string
 	extract map[string]string // "" for a unit without its own template
@@ -111,6 +112,8 @@ var dialects = map[string]*dialect{
 			"month":   "date(date_format({0}, '%Y-%m-01'))",
 			"quarter": "date_add(makedate(year({0}), 1), interval (quarter({0}) - 1) quarter)",
 			"year":    "makedate(year({0}), 1)",
+			"hour":    "cast(date_format({0}, '%Y-%m-%d %H:00:00') as datetime)",
+			DayOfWeek: "(weekday({0}) + 1)",
 		},
 		// A decimal without precision has no decimals.
 		casts: map[string]string{"number": "cast({0} as decimal(32, 8))", "text": "cast({0} as char)", "date": "cast({0} as date)"},
@@ -139,11 +142,15 @@ var dialects = map[string]*dialect{
 		quotes:    doubleQuotes,
 		escape:    strings.NewReplacer(`"`, `""`),
 		buckets: map[string]string{
-			"day":     "cast(date_trunc('day', {0}) as date)",
-			"week":    "cast(date_trunc('week', {0}) as date)",
-			"month":   "cast(date_trunc('month', {0}) as date)",
-			"quarter": "cast(date_trunc('quarter', {0}) as date)",
-			"year":    "cast(date_trunc('year', {0}) as date)",
+			"day":       "cast(date_trunc('day', {0}) as date)",
+			"week":      "cast(date_trunc('week', {0}) as date)",
+			"month":     "cast(date_trunc('month', {0}) as date)",
+			"quarter":   "cast(date_trunc('quarter', {0}) as date)",
+			"year":      "cast(date_trunc('year', {0}) as date)",
+			"hour":      "cast(date_trunc('hour', {0}) as timestamp)",
+			DayOfWeek:   "cast(extract(isodow from {0}) as integer)",
+			HourOfDay:   "cast(extract(hour from {0}) as integer)",
+			MonthOfYear: "cast(extract(month from {0}) as integer)",
 		},
 		casts: map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as text)", "date": "cast({0} as date)"},
 		extract: map[string]string{
@@ -186,6 +193,8 @@ var dialects = map[string]*dialect{
 			"month":   "date({0}, 'start of month')",
 			"quarter": "date({0}, 'start of month', '-' || ((cast(strftime('%m', {0}) as integer) - 1) % 3) || ' months')",
 			"year":    "date({0}, 'start of year')",
+			"hour":    "strftime('%Y-%m-%d %H:00:00', {0})",
+			DayOfWeek: "((cast(strftime('%w', {0}) as integer) + 6) % 7 + 1)",
 		},
 		casts: map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as text)", "date": "date({0})"},
 		extract: map[string]string{
@@ -243,6 +252,8 @@ var dialects = map[string]*dialect{
 			"month":   "datefromparts(year({0}), month({0}), 1)",
 			"quarter": "datefromparts(year({0}), (datepart(quarter, {0}) - 1) * 3 + 1, 1)",
 			"year":    "datefromparts(year({0}), 1, 1)",
+			"hour":    "dateadd(hour, datepart(hour, {0}), cast(cast({0} as date) as datetime2(0)))",
+			DayOfWeek: "((datediff(day, '19000101', {0}) % 7 + 7) % 7 + 1)",
 		},
 		casts: map[string]string{"number": "cast({0} as decimal(32, 8))", "text": "cast({0} as nvarchar(max))", "date": "cast({0} as date)"},
 		extract: map[string]string{
@@ -294,6 +305,8 @@ var dialects = map[string]*dialect{
 			"month":   "toStartOfMonth({0})",
 			"quarter": "toStartOfQuarter({0})",
 			"year":    "toStartOfYear({0})",
+			"hour":    "toStartOfHour({0})",
+			DayOfWeek: "toDayOfWeek({0})",
 		},
 		aggregates: map[model.Aggregation]string{
 			model.StdDev:   "case when count({0}) > 1 then stddevSampStable(toFloat64({0})) end",
@@ -347,6 +360,8 @@ var dialects = map[string]*dialect{
 			"month":   "date_trunc(date({0}), month)",
 			"quarter": "date_trunc(date({0}), quarter)",
 			"year":    "date_trunc(date({0}), year)",
+			"hour":    "datetime_trunc(datetime({0}), hour)",
+			DayOfWeek: "(mod(extract(dayofweek from {0}) + 5, 7) + 1)",
 		},
 		casts: map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as string)", "date": "cast({0} as date)"},
 		diffs: map[string]string{"": "date_diff(date({0}), date({1}), {2})"},
@@ -376,6 +391,8 @@ var dialects = map[string]*dialect{
 			"month":   "to_date(date_trunc('month', to_date({0})))",
 			"quarter": "to_date(date_trunc('quarter', to_date({0})))",
 			"year":    "to_date(date_trunc('year', to_date({0})))",
+			"hour":    "date_trunc('hour', {0})",
+			DayOfWeek: "dayofweekiso({0})",
 		},
 		casts:      map[string]string{"number": "cast({0} as number(38, 8))", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
 		diffs:      map[string]string{"": "datediff('{2}', {1}, {0})"},

@@ -56,6 +56,19 @@ export function CardStylePopover({ style, blockType, onChange }: Props) {
           />
         </div>
 
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="cs-hide-empty">{t('cardStyle.hideEmpty')}</Label>
+          <Switch
+            id="cs-hide-empty"
+            aria-describedby="cs-hide-empty-hint"
+            checked={style?.hideEmpty === true}
+            onCheckedChange={(checked) => onChange({ hideEmpty: checked || undefined })}
+          />
+        </div>
+        <p id="cs-hide-empty-hint" className="-mt-2 text-[10px] text-muted-foreground">
+          {t('cardStyle.hideEmptyHint')}
+        </p>
+
         {(isTrend || isKpis) && (
           <div className="flex flex-col gap-1.5">
             <Label>{t('cardStyle.variant')}</Label>

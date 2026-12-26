@@ -230,7 +230,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	if err != nil {
 		return nil, err
 	}
-	document, err := Open(ctx, shown, draft)
+	document, err := opened(ctx, shown, draft)
 	if err != nil {
 		return nil, err
 	}
@@ -258,6 +258,7 @@ type drawer struct {
 	today    time.Time
 	emit     []widget.Emit
 	table    *table // when it is read as one
+	notices  []block.Notice
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -337,7 +338,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	d.values = maps.Clone(d.values)
 	maps.Copy(d.values, d.options.Params)
 
-	return d, nil
+	return d, d.regroup(ctx)
 }
 
 // veil leaves in the model of the card what the person may know of. Whoever is still writing
@@ -370,6 +371,12 @@ func (c *Card) reach() dashboard.Widget {
 	}
 	for _, param := range c.Spec.Params {
 		reached.Params[param.Name] = param.Default
+	}
+	for _, dimension := range c.Spec.Dimensions() {
+		// A calendar has a place for each day, and no other period fits in it.
+		if dimension.IsCalendar() && c.Spec.Display.Type != widget.Calendar {
+			reached.Periods = append(reached.Periods, dimension.Field)
+		}
 	}
 
 	return reached
@@ -740,6 +747,9 @@ func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 	if err != nil {
 		return nil, err
 	}
+	if pivot, isPivot := drawn.(*block.Pivot); isPivot {
+		pivot.Notices = d.notices
+	}
 	answer.noPeriod = plan.NoPeriod
 	drawing := &Drawing{Block: drawn, Columns: plan.Shown, Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit}
 	drawing.Meta.Warnings = append(drawing.Meta.Warnings, warnings...)
@@ -831,7 +841,7 @@ func (d *drawer) build(data block.Data, totals *block.Totals) (block.Block, erro
 	display := &d.Spec.Display
 
 	return block.Build(data, block.Spec{
-		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit, Totals: totals,
+		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit, Totals: totals, Notices: d.notices,
 	})
 }
 

@@ -11,11 +11,12 @@
  */
 import type { FieldType } from '@/features/datasets/types';
 import type { Calculation } from './calculations';
+import { groupingOf, type Grouping } from './grouping';
 import type {
   BlockType,
-  DateBucket,
   DisplayStyle,
   DrillConfig,
+  FieldFilterSpec,
   ModelFilterOp,
   ModelFilterSpec,
   ModelOrderBy,
@@ -26,11 +27,10 @@ import type {
 
 // ---- draft shapes ----
 
-export interface ModelDimensionDraft {
+export interface ModelDimensionDraft extends Grouping {
   /** Stable row id (drag/sort/popover identity — never on the wire). */
   id: string;
   field: string;
-  bucket?: DateBucket;
   /** Label override — emitted as display.style.labels[field], never in query. */
   label?: string;
 }
@@ -43,6 +43,8 @@ export interface ModelMetricDraft {
 
 export interface ModelFilterDraft {
   id: string;
+  /** A segment of the model. The rest of the row waits for a field. */
+  segment?: string;
   field: string;
   /** Snapshot of the field's type (drives op set + value coercion). */
   fieldType: FieldType;
@@ -98,6 +100,7 @@ const coerceScalar = (raw: string, type: FieldType): unknown => {
 
 /** Draft filter → wire filter; null when the row is still incomplete. */
 export function compileFilter(filter: ModelFilterDraft): ModelFilterSpec | null {
+  if (filter.segment !== undefined) return { segment: filter.segment };
   if (filter.field === '') return null;
   if (filter.useParam) {
     const param = filter.param.trim();
@@ -141,7 +144,7 @@ export function paramsFromFilterDrafts(filters: ModelFilterDraft[]): WidgetParam
   return [
     ...new Set(
       filters
-        .filter((f) => f.useParam && f.param.trim() !== '' && f.field !== '')
+        .filter((f) => !f.segment && f.useParam && f.param.trim() !== '' && f.field !== '')
         .map((f) => f.param.trim()),
     ),
   ].map((name): WidgetParam => ({ name }));
@@ -170,7 +173,7 @@ export function modelDraftSpec(
     query: {
       dimensions: model.dimensions.map((d) => ({
         field: d.field,
-        ...(d.bucket !== undefined ? { bucket: d.bucket } : {}),
+        ...groupingOf(d),
       })),
       metrics: model.metrics.map((m) => m.ref),
       filters: compileFilterDrafts(model.filters),
@@ -205,9 +208,12 @@ const wireValueToText = (value: unknown): string =>
   value === null || value === undefined ? '' : String(value);
 
 /** One wire filter → editable draft row (shared by model + pivot hydration). */
-export function hydrateFilterDraft(f: ModelFilterSpec): ModelFilterDraft {
+export function hydrateFilterDraft(filter: ModelFilterSpec): ModelFilterDraft {
+  const segment = 'segment' in filter ? filter.segment : undefined;
+  const f: FieldFilterSpec = 'segment' in filter ? { field: '', op: '=' } : filter;
   return {
     id: nextId('flt'),
+    ...(segment !== undefined ? { segment } : {}),
     field: f.field,
     fieldType: inferFieldType(f.value),
     op: f.op,
@@ -258,7 +264,7 @@ export function hydrateModelDraft(
       dimensions: (query.dimensions ?? []).map((d) => ({
         id: nextId('dim'),
         field: d.field,
-        ...(d.bucket !== undefined ? { bucket: d.bucket } : {}),
+        ...groupingOf(d),
         ...(typeof labels[d.field] === 'string' ? { label: labels[d.field] } : {}),
       })),
       metrics: (query.metrics ?? []).map((ref) => ({ id: nextId('met'), ref })),

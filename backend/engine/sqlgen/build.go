@@ -119,7 +119,7 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 
 	var wheres []fragment
 	var havings []model.Filter
-	for _, filter := range question.Filters {
+	for _, filter := range m.Conditions(question.Filters) {
 		if m.metrics[filter.Field] != nil {
 			if err := w.gather(filter.Field, groups, &used); err != nil {
 				return nil, err
@@ -134,6 +134,22 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		}
 		wheres = append(wheres, where.fragment)
 		used.reads(where.tables...)
+	}
+	if len(question.Any) > 0 {
+		var either []fragment
+		for _, filters := range question.Any {
+			var all []fragment
+			for _, filter := range m.Conditions(filters) {
+				where, err := w.where(filter)
+				if err != nil {
+					return nil, err
+				}
+				all = append(all, where.fragment)
+				used.reads(where.tables...)
+			}
+			either = append(either, format("({0})", joinAll(all, " and ")))
+		}
+		wheres = append(wheres, format("({0})", joinAll(either, " or ")))
 	}
 
 	p := m.plan(used.tables)
@@ -190,6 +206,14 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 			return nil, err
 		}
 		order = append(order, by)
+	}
+	if len(order) == 0 {
+		for i, dimension := range question.Dimensions {
+			// Nobody reads Friday before Monday, or 20 to 30 before 10 to 20.
+			if !dimension.IsValue() {
+				order = append(order, sorting{column: fmt.Sprintf("d%d", i)})
+			}
+		}
 	}
 
 	if options.Listing != nil {
@@ -439,24 +463,12 @@ func (w *writer) dimension(dimension Dimension) (operand, Column, error) {
 		return out, column, nil
 	}
 
-	template, ok := w.buckets[dimension.Bucket]
-	if !ok {
-		return operand{}, Column{}, refuse(name, "Unknown bucket '%s' (use: day, week, month, quarter, year).", dimension.Bucket)
+	bucketed, described, err := w.bucket(out.fragment, field, dimension)
+	if err != nil {
+		return operand{}, Column{}, err
 	}
-	switch field.Type {
-	case model.Date:
-		// A calendar date is the same day in every zone.
-	case model.Datetime:
-		if w.options.Timezone != "" {
-			if out.fragment, err = w.localTime(out.fragment, w.options.Timezone, w.options.Now); err != nil {
-				return operand{}, Column{}, err
-			}
-		}
-	default:
-		return operand{}, Column{}, refuse(name, "Bucket requires a date field ('%s' is %s).", name, field.Type)
-	}
-	out.fragment = format(template, out.fragment)
-	column.Type, column.Bucket = model.Date, dimension.Bucket
+	out.fragment = bucketed
+	column.Type, column.Bucket, column.Format = described.Type, described.Bucket, described.Format
 
 	return out, column, nil
 }

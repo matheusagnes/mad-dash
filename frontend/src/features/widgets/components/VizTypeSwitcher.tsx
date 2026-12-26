@@ -53,7 +53,10 @@ export function VizTypeSwitcher({ columns }: { columns: ResultColumn[] }) {
     const selected = VIZ_REGISTRY.find((viz) => viz.id === current);
     if (selected) recommended.splice(3, 1, selected);
   }
-  const visible = expanded ? VIZ_REGISTRY : recommended;
+  // The ranges of a histogram are made by the model.
+  const visible = expanded
+    ? VIZ_REGISTRY.filter((viz) => viz.id !== 'histogram' || kind === 'model')
+    : recommended;
 
   return (
     <TooltipProvider delayDuration={100}>

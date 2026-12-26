@@ -20,6 +20,12 @@ func (m *Model) For(rows *RowScope) *Model {
 	known := *m
 	known.definition.Fields = slices.DeleteFunc(slices.Clone(m.definition.Fields), func(f model.Field) bool { return slices.Contains(hidden, f.Name) })
 	known.definition.Metrics = slices.DeleteFunc(slices.Clone(m.definition.Metrics), func(f model.Metric) bool { return slices.Contains(hidden, f.Name) })
+	if segments := m.HiddenSegments(rows); segments != nil {
+		hides := func(name string) bool { return slices.Contains(segments, name) }
+		known.definition.Segments = slices.DeleteFunc(slices.Clone(m.definition.Segments), func(s model.Segment) bool { return hides(s.Name) })
+		known.segments = maps.Clone(m.segments)
+		maps.DeleteFunc(known.segments, func(name string, _ *model.Segment) bool { return hides(name) })
+	}
 	known.fields, known.nodes = maps.Clone(m.fields), maps.Clone(m.nodes)
 	known.metrics, known.formulas = maps.Clone(m.metrics), maps.Clone(m.formulas)
 	for _, name := range hidden {
@@ -37,7 +43,7 @@ func (m *Model) For(rows *RowScope) *Model {
 func (m *Model) Under(rows *RowScope) *Model {
 	known := m.For(rows)
 	if known != m {
-		known.veiled = m.Hidden(rows)
+		known.veiled, known.veiledSegments = m.Hidden(rows), m.HiddenSegments(rows)
 	}
 
 	return known
@@ -74,6 +80,23 @@ func (m *Model) Hidden(rows *RowScope) []string {
 	for _, name := range append(m.fieldNames(), m.metricNames()...) {
 		if hides(name) {
 			hidden = append(hidden, name)
+		}
+	}
+
+	return hidden
+}
+
+// HiddenSegments are the names of the segments with a condition on a hidden field. They are
+// not in Hidden: a segment and a field may have the same name.
+func (m *Model) HiddenSegments(rows *RowScope) []string {
+	if len(m.segments) == 0 {
+		return nil
+	}
+	fields := m.Hidden(rows)
+	var hidden []string
+	for _, segment := range m.definition.Segments {
+		if slices.ContainsFunc(segment.Filter, func(f model.Filter) bool { return slices.Contains(fields, f.Field) }) {
+			hidden = append(hidden, segment.Name)
 		}
 	}
 

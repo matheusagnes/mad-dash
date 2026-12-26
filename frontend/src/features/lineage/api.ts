@@ -2,7 +2,6 @@ import { api } from '@/lib/http';
 import type {
   LineageCountType,
   LineageCounts,
-  LineageDatasetUsage,
   LineageGraph,
   LineageImpact,
   LineageOverview,
@@ -24,7 +23,4 @@ export const lineageApi = {
   counts: (type: LineageCountType) => api.get<LineageCounts>(`/api/v1/lineage/counts?type=${type}`),
 
   overview: () => api.get<LineageOverview>('/api/v1/lineage/overview'),
-
-  datasetUsage: (ulid: string) =>
-    api.get<LineageDatasetUsage>(`/api/v1/lineage/datasets/${ulid}/usage`),
 };

@@ -21,6 +21,7 @@ import { Label } from '@/shared/ui/label';
 import { useModelStore } from '../model-store';
 import { calculatedFieldSchema } from '../schemas';
 import { FIELD_TYPES, type CalculatedField, type FieldType } from '../types';
+import { DescriptionField } from './DescriptionField';
 import { NativeSelect } from './NativeSelect';
 
 /** Server-reported expression problem (dataset.invalid_expression details). */
@@ -103,6 +104,7 @@ export function CalculatedFieldModal({
 
   const [name, setName] = useState('');
   const [label, setLabel] = useState('');
+  const [description, setDescription] = useState('');
   const [type, setType] = useState<FieldType>('number');
   const [expression, setExpression] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
@@ -114,6 +116,7 @@ export function CalculatedFieldModal({
     if (open) {
       setName(initial?.name ?? '');
       setLabel(initial?.label ?? '');
+      setDescription(initial?.description ?? '');
       setType(initial?.type ?? 'number');
       setExpression(initial?.expression ?? '');
       setErrors({});
@@ -124,6 +127,7 @@ export function CalculatedFieldModal({
     const candidate: CalculatedField = {
       name: name.trim(),
       label: label.trim(),
+      ...(description.trim() ? { description: description.trim() } : {}),
       type,
       expression: expression.trim(),
     };
@@ -154,7 +158,7 @@ export function CalculatedFieldModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{initial ? t('calc.editTitle') : t('calc.createTitle')}</DialogTitle>
           <DialogDescription>{t('calc.description')}</DialogDescription>
@@ -190,6 +194,8 @@ export function CalculatedFieldModal({
               )}
             </div>
           </div>
+
+          <DescriptionField id="calc-description" value={description} onChange={setDescription} />
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="calc-type">{t('fields.type')}</Label>

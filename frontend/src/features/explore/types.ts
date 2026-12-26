@@ -15,7 +15,8 @@
  */
 import type { FieldType } from '@/features/datasets/types';
 import type { Calculation } from '@/features/widgets/lib/calculations';
-import type { DateBucket, ModelFilterOp } from '@/features/widgets/types';
+import type { Grouping } from '@/features/widgets/lib/grouping';
+import type { ModelFilterOp } from '@/features/widgets/types';
 
 /** Where the question reads from. */
 export type ExploreSourceKind = 'dataset' | 'table';
@@ -48,6 +49,7 @@ export function isSourceReady(source: ExploreSource): boolean {
 
 export const EXPLORE_STEP_KINDS = [
   'filter',
+  'segment',
   'group',
   'aggregate',
   'calculate',
@@ -70,11 +72,17 @@ export interface ExploreFilterStep {
   value2: string;
 }
 
-export interface ExploreGroupStep {
+/** The conditions that the model has under a name. */
+export interface ExploreSegmentStep {
+  id: string;
+  kind: 'segment';
+  segment: string;
+}
+
+export interface ExploreGroupStep extends Grouping {
   id: string;
   kind: 'group';
   field: string;
-  bucket?: DateBucket;
 }
 
 /** One named metric of the source model (the semantic layer only aggregates
@@ -107,6 +115,7 @@ export interface ExploreLimitStep {
 
 export type ExploreStep =
   | ExploreFilterStep
+  | ExploreSegmentStep
   | ExploreGroupStep
   | ExploreAggregateStep
   | ExploreCalculateStep
@@ -117,6 +126,7 @@ export type ExploreStep =
  *  `Omit` over a union collapses to the keys they share. */
 export type ExploreStepInput =
   | Omit<ExploreFilterStep, 'id'>
+  | Omit<ExploreSegmentStep, 'id'>
   | Omit<ExploreGroupStep, 'id'>
   | Omit<ExploreAggregateStep, 'id'>
   | Omit<ExploreCalculateStep, 'id'>
@@ -126,6 +136,7 @@ export type ExploreStepInput =
 /** Editable fields of any step — the store keeps `id` and `kind` fixed. */
 export type ExploreStepPatch = Partial<
   Omit<ExploreFilterStep, 'id' | 'kind'> &
+    Omit<ExploreSegmentStep, 'id' | 'kind'> &
     Omit<ExploreGroupStep, 'id' | 'kind'> &
     Omit<ExploreAggregateStep, 'id' | 'kind'> &
     Omit<ExploreCalculateStep, 'id' | 'kind'> &
@@ -159,6 +170,10 @@ export const emptyQuestion = (): ExploreQuestion => ({
 
 export const isFilterStep = (step: ExploreStep): step is ExploreFilterStep =>
   step.kind === 'filter';
+export const isSegmentStep = (step: ExploreStep): step is ExploreSegmentStep =>
+  step.kind === 'segment';
+/** What chooses rows, which a new shape of the question keeps. */
+export const isConditionStep = (step: ExploreStep) => isFilterStep(step) || isSegmentStep(step);
 export const isGroupStep = (step: ExploreStep): step is ExploreGroupStep => step.kind === 'group';
 export const isAggregateStep = (step: ExploreStep): step is ExploreAggregateStep =>
   step.kind === 'aggregate';

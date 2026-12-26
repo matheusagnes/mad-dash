@@ -13,6 +13,7 @@ import (
 
 	"app/api"
 	"app/audit"
+	"app/boards"
 	"app/content"
 	"app/engine/calculation"
 	"app/engine/failure"
@@ -127,7 +128,7 @@ func Preview(r *web.Request) *web.Response {
 	}
 	stored := *dataset
 	if definition, ok := data.Get("definition"); ok {
-		if err := may.MustEditContent(place(dataset)); err != nil {
+		if err := may.MustEditContent(boards.PlaceOf(dataset)); err != nil {
 			return web.Fail(err)
 		}
 		source, err := readable(r, dataset)
@@ -224,14 +225,7 @@ func FieldValues(r *web.Request) *web.Response {
 	m = m.For(scopes[dataset.DataSourceID])
 
 	name := data.String("field")
-	question := sqlgen.Question{
-		Dimensions: []sqlgen.Dimension{{Field: name}},
-		Filters:    []model.Filter{{Field: name, Op: "is_not_null"}},
-		OrderBy:    []sqlgen.Order{{Ref: name}},
-	}
-	if field, search := m.Field(name), data.String("search"); search != "" && field != nil && field.Type == model.String {
-		question.Filters = append(question.Filters, model.Filter{Field: name, Op: "contains", Value: search})
-	}
+	question := boards.ValuesOf(m, name, data.String("search"))
 	limit := services.From(r).Settings.FieldValuesRows
 	if n := data.IntOrNil("limit"); n != nil {
 		limit = int(min(*n, int64(limit)))

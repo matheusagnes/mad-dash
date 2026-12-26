@@ -7,6 +7,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addTableTexts } from '@/shared/table/texts';
 
@@ -38,7 +39,6 @@ const resources = {
         active_one: '{{count}} filtro ativo',
         active_other: '{{count}} filtros ativos',
         locked: 'Filtro fixado pela incorporação',
-        perWidget: 'Definido por gráfico',
       },
       fs: {
         viz: 'Visualização',
@@ -116,7 +116,6 @@ const resources = {
         active_one: '{{count}} active filter',
         active_other: '{{count}} active filters',
         locked: 'Filter pinned by the embed',
-        perWidget: 'Defined per chart',
       },
       fs: {
         viz: 'Visualization',
@@ -193,7 +192,6 @@ const resources = {
         active_one: '{{count}} filtro activo',
         active_other: '{{count}} filtros activos',
         locked: 'Filtro fijado por la incrustación',
-        perWidget: 'Definido por gráfico',
       },
       fs: {
         viz: 'Visualización',
@@ -272,3 +270,4 @@ void embedI18n.use(initReactI18next).init({
 });
 addPeriodTexts(embedI18n);
 addTableTexts(embedI18n);
+addFilterTexts(embedI18n);

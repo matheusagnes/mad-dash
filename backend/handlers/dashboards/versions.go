@@ -76,7 +76,7 @@ func IndexVersions(r *web.Request) *web.Response {
 }
 
 func ShowVersion(r *web.Request) *web.Response {
-	board, _, err := find(r)
+	board, may, err := find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -89,7 +89,7 @@ func ShowVersion(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	shown := describe(board, found)
-	if shown.Snapshot, err = boards.Summary(r, found); err != nil {
+	if shown.Snapshot, err = boards.Summary(r, may, found); err != nil {
 		return web.Fail(err)
 	}
 

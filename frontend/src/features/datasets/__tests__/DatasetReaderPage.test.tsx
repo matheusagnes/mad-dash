@@ -72,7 +72,7 @@ describe('Model reading', () => {
     expect(screen.queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument();
     await userEvent
       .setup()
-      .type(screen.getByRole('textbox', { name: 'Buscar campos e métricas' }), 'country');
+      .type(screen.getByRole('textbox', { name: 'Buscar campos, métricas e segmentos' }), 'country');
     expect(screen.getByText('Country', { exact: true })).toBeVisible();
     expect(screen.queryByText('Total', { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Receita Brasil' })).not.toBeInTheDocument();
@@ -131,6 +131,6 @@ it('opens the dictionary for an editor with only view access to the collection',
     ),
   );
   renderPage();
-  expect(await screen.findByRole('textbox', { name: 'Buscar campos e métricas' })).toBeVisible();
+  expect(await screen.findByRole('textbox', { name: 'Buscar campos, métricas e segmentos' })).toBeVisible();
   expect(DatasetBuilderPage).not.toHaveBeenCalled();
 });

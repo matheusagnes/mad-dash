@@ -5,10 +5,8 @@
  * field, and count alone offers the '*' pseudo-field (client mirror of the
  * engine/model rule).
  */
-import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -23,17 +21,16 @@ import { Label } from '@/shared/ui/label';
 import { useModelStore } from '../model-store';
 import { namedMetricSchema } from '../schemas';
 import {
-  FILTER_OPS,
-  FILTER_OP_LABELS,
   METRIC_AGGS,
   isCalculatedMetric,
   type DatasetField,
   type FieldSemantics,
-  type FilterOp,
   type MetricAgg,
-  type MetricFilter,
+  type MetricCondition,
   type NamedMetric,
 } from '../types';
+import { ConditionRows } from './ConditionRows';
+import { DescriptionField } from './DescriptionField';
 import { MetricExpressionEditor } from './MetricExpressionEditor';
 import { MetricFormatControls } from './MetricFormatControls';
 import { MetricValuePreview } from './MetricValuePreview';
@@ -68,33 +65,24 @@ function fieldOptionsFor(agg: MetricAgg, fields: DatasetField[]): string[] {
   return fields.filter((field) => field.type === 'number').map((field) => field.name);
 }
 
-const VALUELESS_OPS: readonly FilterOp[] = ['is_null', 'is_not_null'];
-const LIST_OPS: readonly FilterOp[] = ['in', 'not_in', 'between'];
-
-function valueForOperator(op: FilterOp, value: unknown): unknown {
-  if (VALUELESS_OPS.includes(op)) return undefined;
-  const values = Array.isArray(value) ? value : [value ?? ''];
-  if (op === 'between') return [values[0] ?? '', values[1] ?? ''];
-  if (LIST_OPS.includes(op)) return values.length > 0 ? values : [''];
-  return values[0] ?? '';
-}
-
 export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricModalProps) {
   const { t } = useTranslation('models');
   const fields = useModelStore((state) => state.definition.fields);
   const metrics = useModelStore((state) => state.definition.metrics);
+  const segments = useModelStore((state) => state.definition.segments);
   const addMetric = useModelStore((state) => state.addMetric);
   const updateMetric = useModelStore((state) => state.updateMetric);
 
   const [name, setName] = useState('');
   const [label, setLabel] = useState('');
+  const [description, setDescription] = useState('');
   const [kind, setKind] = useState<Kind>('aggregated');
   const [expression, setExpression] = useState('');
   const [semantics, setSemantics] = useState<FieldSemantics>({});
   const [agg, setAgg] = useState<MetricAgg>('sum');
   const [field, setField] = useState('');
   const [percentile, setPercentile] = useState('90');
-  const [filter, setFilter] = useState<MetricFilter[]>([]);
+  const [filter, setFilter] = useState<MetricCondition[]>([]);
   const [errors, setErrors] = useState<FormErrors>({});
 
   // Derived-state reset on open (render-time adjustment, not an effect).
@@ -104,6 +92,7 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
     if (open) {
       setName(initial?.name ?? '');
       setLabel(initial?.label ?? '');
+      setDescription(initial?.description ?? '');
       const calculated = initial !== null && isCalculatedMetric(initial);
       const aggregated = initial !== null && !isCalculatedMetric(initial) ? initial : null;
       setKind(calculated ? 'calculated' : 'aggregated');
@@ -131,17 +120,10 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
     if (field === '*' && next !== 'count') setField('');
   };
 
-  /** A list of days is written one by one; every other value of a date is in the picker. */
-  const picksDates = (row: MetricFilter) => {
-    const type = fields.find((option) => option.name === row.field)?.type;
-    return (type === 'date' || type === 'datetime') && row.op !== 'in' && row.op !== 'not_in';
-  };
-  const setFilterRow = (index: number, patch: Partial<MetricFilter>) =>
-    setFilter((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-
   const candidate: NamedMetric = {
     name: name.trim(),
     label: label.trim(),
+    ...(description.trim() ? { description: description.trim() } : {}),
     ...(kind === 'calculated'
       ? { expression: expression.trim() }
       : {
@@ -229,6 +211,8 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
               )}
             </div>
           </div>
+
+          <DescriptionField id="metric-description" value={description} onChange={setDescription} />
 
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">{t('metricsTab.kind')}</legend>
@@ -331,140 +315,12 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium text-foreground">{t('metricsTab.filterTitle')}</p>
                 <p className="text-xs text-muted-foreground">{t('metricsTab.filterHint')}</p>
-                {filter.map((row, index) => (
-                  <div key={index} className="flex flex-wrap items-center gap-2">
-                    <NativeSelect
-                      aria-label={t('metricsTab.filterField')}
-                      value={row.field}
-                      onChange={(event) => setFilterRow(index, { field: event.target.value })}
-                    >
-                      <option value="">{t('metricsTab.pickField')}</option>
-                      {fields.map((option) => (
-                        <option key={option.name} value={option.name}>
-                          {option.name}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                    <NativeSelect
-                      aria-label={t('metricsTab.filterOp')}
-                      value={row.op}
-                      onChange={(event) => {
-                        const op = event.target.value as FilterOp;
-                        setFilterRow(index, { op, value: valueForOperator(op, row.value) });
-                      }}
-                    >
-                      {FILTER_OPS.map((op) => (
-                        <option key={op} value={op}>
-                          {t(`metricsTab.ops.${FILTER_OP_LABELS[op]}`)}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                    {picksDates(row) && !VALUELESS_OPS.includes(row.op) && (
-                      <DateFilterValue
-                        op={row.op}
-                        value={String([row.value].flat()[0] ?? '')}
-                        value2={String([row.value].flat()[1] ?? '')}
-                        label={t('metricsTab.filterValue')}
-                        onChange={({ op, value, value2 }) =>
-                          setFilterRow(index, {
-                            op,
-                            value: op === 'between' ? [value, value2] : value,
-                          })
-                        }
-                      />
-                    )}
-                    {!picksDates(row) && LIST_OPS.includes(row.op) && (
-                      <div className="flex w-full flex-col gap-2">
-                        {(Array.isArray(row.value) ? row.value : [row.value ?? '']).map(
-                          (value, valueIndex, values) => (
-                            <div key={valueIndex} className="flex items-center gap-2">
-                              <Input
-                                aria-label={t('metricsTab.listValue', {
-                                  condition: index + 1,
-                                  index: valueIndex + 1,
-                                })}
-                                value={String(value ?? '')}
-                                onChange={(event) =>
-                                  setFilterRow(index, {
-                                    value: values.map((entry, i) =>
-                                      i === valueIndex ? event.target.value : entry,
-                                    ),
-                                  })
-                                }
-                              />
-                              {row.op !== 'between' && (
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={t('metricsTab.removeValue', {
-                                    index: valueIndex + 1,
-                                  })}
-                                  onClick={() =>
-                                    setFilterRow(index, {
-                                      value: values.filter((_, i) => i !== valueIndex),
-                                    })
-                                  }
-                                >
-                                  <X aria-hidden className="h-4 w-4" />
-                                </Button>
-                              )}
-                            </div>
-                          ),
-                        )}
-                        {row.op !== 'between' && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="self-start"
-                            disabled={Array.isArray(row.value) && row.value.length >= 200}
-                            onClick={() =>
-                              setFilterRow(index, {
-                                value: [...(Array.isArray(row.value) ? row.value : []), ''],
-                              })
-                            }
-                          >
-                            {t('metricsTab.addValue')}
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                    {!picksDates(row) &&
-                      !VALUELESS_OPS.includes(row.op) &&
-                      !LIST_OPS.includes(row.op) && (
-                        <Input
-                          aria-label={t('metricsTab.filterValue')}
-                          value={
-                            typeof row.value === 'string' ? row.value : String(row.value ?? '')
-                          }
-                          onChange={(event) => setFilterRow(index, { value: event.target.value })}
-                          placeholder={t('metricsTab.valuePlaceholder')}
-                          className="w-40"
-                        />
-                      )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t('metricsTab.removeCondition')}
-                      onClick={() => setFilter((rows) => rows.filter((_, i) => i !== index))}
-                    >
-                      <X aria-hidden className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-                {errors.filter && (
-                  <p role="alert" className="text-xs text-destructive">
-                    {errors.filter}
-                  </p>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="self-start"
-                  onClick={() => setFilter((rows) => [...rows, { field: '', op: '=', value: '' }])}
-                >
-                  <Plus aria-hidden className="h-4 w-4" />
-                  {t('metricsTab.addCondition')}
-                </Button>
+                <ConditionRows
+                  rows={filter}
+                  onChange={setFilter}
+                  segments={segments}
+                  error={errors.filter}
+                />
               </div>
             </>
           )}

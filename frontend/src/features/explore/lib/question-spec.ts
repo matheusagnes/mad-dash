@@ -18,6 +18,7 @@ import {
   type Calculation,
   type CalculationContext,
 } from '@/features/widgets/lib/calculations';
+import { groupingOf } from '@/features/widgets/lib/grouping';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { compileFilter } from '@/features/widgets/lib/model-spec';
 import { PIVOT_OPTION_DEFAULTS } from '@/features/widgets/types';
@@ -35,6 +36,7 @@ import {
   isFilterStep,
   isGroupStep,
   isLimitStep,
+  isSegmentStep,
   isSortStep,
   isSourceReady,
   type ExploreGroupStep,
@@ -61,19 +63,10 @@ export function questionKind(question: ExploreQuestion): WidgetKind {
 /** Complete filter clauses only — a half-typed row never blocks the preview. */
 export function questionFilters(steps: ExploreStep[]): ModelFilterSpec[] {
   return steps
-    .filter(isFilterStep)
-    .map((step) =>
-      compileFilter({
-        id: step.id,
-        field: step.field,
-        fieldType: step.fieldType,
-        op: step.op,
-        value: step.value,
-        value2: step.value2,
-        useParam: false,
-        param: '',
-      }),
-    )
+    .map((step) => {
+      if (isSegmentStep(step)) return { segment: step.segment };
+      return isFilterStep(step) ? compileFilter({ ...step, useParam: false, param: '' }) : null;
+    })
     .filter((f): f is ModelFilterSpec => f !== null);
 }
 
@@ -145,7 +138,7 @@ function modelSpec(question: ExploreQuestion): ModelWidgetSpec {
     query: {
       dimensions: question.steps.filter(isGroupStep).map((s) => ({
         field: s.field,
-        ...(s.bucket !== undefined ? { bucket: s.bucket } : {}),
+        ...groupingOf(s),
       })),
       metrics: question.steps.filter(isAggregateStep).map((s) => s.metric),
       filters: questionFilters(question.steps),
@@ -175,7 +168,7 @@ function pivotSpec(question: ExploreQuestion): PivotWidgetSpec {
   const axis = (entries: typeof groups) =>
     entries.map((s) => ({
       field: s.field,
-      ...(s.bucket !== undefined ? { bucket: s.bucket } : {}),
+      ...groupingOf(s),
     }));
 
   return {

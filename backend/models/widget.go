@@ -23,6 +23,7 @@ type Widget struct {
 	Spec           string     `json:"-"` // JSON
 	SpecHash       string     `json:"-"`
 	CreatedBy      *int64     `json:"-"`
+	OwnerID        *int64     `json:"-"` // who answers for it
 	CreatedAt      time.Time  `json:"-"`
 	UpdatedAt      time.Time  `json:"-"`
 	DeletedAt      *time.Time `json:"-"`

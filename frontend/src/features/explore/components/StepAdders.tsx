@@ -17,19 +17,28 @@ import {
 } from '@/features/widgets/lib/model-fields';
 import { CalculationForm } from '@/features/widgets/components/calculations/CalculationForm';
 import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
-import { DATE_BUCKETS, type DateBucket, type ModelFilterOp } from '@/features/widgets/types';
+import { FilterTargets, SEGMENT } from '@/features/widgets/components/FilterTargets';
+import { GroupingField } from '@/features/widgets/components/GroupingField';
+import { groupingOf, type Grouping } from '@/features/widgets/lib/grouping';
+import type { ModelFilterOp } from '@/features/widgets/types';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/shared/ui/select';
 import { useExploreStore } from '../store';
 import { EXPLORE_ROW_CAP, declaredRefs, questionContext } from '../lib/question-spec';
 import { fieldTypeOf } from '../lib/catalog';
 import { sortedBy } from './StepTrail';
-import type { ExploreQuestion } from '../types';
-
-const NO_BUCKET = '__raw__';
+import { isAggregateStep, type ExploreQuestion } from '../types';
 
 interface AdderProps {
   question: ExploreQuestion;
@@ -66,28 +75,40 @@ function AdderPopover({
   );
 }
 
-function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
+function FilterAdder({ question, catalog }: AdderProps) {
   const { t } = useTranslation('explore');
   const { t: tb } = useTranslation('builder');
   const addStep = useExploreStore((s) => s.addStep);
   const [open, setOpen] = useState(false);
-  const [field, setField] = useState('');
+  /** The name of a field, or of a segment after its prefix. */
+  const [target, setTarget] = useState('');
   const [op, setOp] = useState<ModelFilterOp>('=');
   const [value, setValue] = useState('');
   const [value2, setValue2] = useState('');
 
   const fields = catalog.filter((item) => item.kind === 'field');
+  const segments = catalog.filter((item) => item.kind === 'segment');
+  const segment = target.startsWith(SEGMENT) ? target.slice(SEGMENT.length) : null;
+  const field = segment === null ? target : '';
+  /** What the question summarizes, whose numbers exist only after it is grouped. */
+  const summarized = new Set(question.steps.filter(isAggregateStep).map((step) => step.metric));
+  const metrics = catalog.filter((item) => item.kind === 'metric' && summarized.has(item.name));
+  const opsOf = (name: string) =>
+    opsForFieldType(fieldTypeOf(catalog, name)).filter(
+      (one) => one !== 'is_null' || !summarized.has(name),
+    );
   const fieldType = fieldTypeOf(catalog, field);
-  const ops = opsForFieldType(fieldType);
-  const needsValue = op !== 'is_null';
+  const ops = opsOf(field);
+  const needsValue = segment === null && op !== 'is_null';
   const temporal = isTemporal(fieldType);
   const complete =
-    field !== '' &&
-    (!needsValue || value.trim() !== '') &&
-    (op !== 'between' || value2.trim() !== '');
+    segment !== null ||
+    (field !== '' &&
+      (!needsValue || value.trim() !== '') &&
+      (op !== 'between' || value2.trim() !== ''));
 
   const reset = () => {
-    setField('');
+    setTarget('');
     setOp('=');
     setValue('');
     setValue2('');
@@ -107,42 +128,50 @@ function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
       <div className="flex flex-col gap-1.5">
         <Label>{tb('modelFilters.field')}</Label>
         <Select
-          value={field}
+          value={target}
           onValueChange={(next) => {
-            setField(next);
+            setTarget(next);
             setValue('');
             setValue2('');
-            setOp(opsForFieldType(fieldTypeOf(catalog, next))[0] ?? '=');
+            setOp(summarized.has(next) ? '>' : (opsOf(next)[0] ?? '='));
           }}
         >
           <SelectTrigger aria-label={tb('modelFilters.field')}>
             <SelectValue placeholder={tb('modelFilters.pickField')} />
           </SelectTrigger>
           <SelectContent>
-            {fields.map((item) => (
-              <SelectItem key={item.name} value={item.name}>
-                {item.label}
-              </SelectItem>
-            ))}
+            <FilterTargets fields={fields} segments={segments} />
+            {metrics.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>{t('steps.filterAfter')}</SelectLabel>
+                {metrics.map((item) => (
+                  <SelectItem key={item.name} value={item.name}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
           </SelectContent>
         </Select>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <Label>{tb('modelFilters.op')}</Label>
-        <Select value={op} onValueChange={(next) => setOp(next as ModelFilterOp)}>
-          <SelectTrigger aria-label={tb('modelFilters.op')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ops.map((entry) => (
-              <SelectItem key={entry} value={entry}>
-                {tb(`modelFilters.ops.${MODEL_FILTER_OP_KEYS[entry]}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {segment === null && (
+        <div className="flex flex-col gap-1.5">
+          <Label>{tb('modelFilters.op')}</Label>
+          <Select value={op} onValueChange={(next) => setOp(next as ModelFilterOp)}>
+            <SelectTrigger aria-label={tb('modelFilters.op')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ops.map((entry) => (
+                <SelectItem key={entry} value={entry}>
+                  {tb(`modelFilters.ops.${MODEL_FILTER_OP_KEYS[entry]}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {needsValue && temporal && (
         <div className="flex flex-col gap-1.5">
@@ -173,7 +202,7 @@ function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
           />
         </div>
       )}
-      {op === 'between' && !temporal && (
+      {needsValue && op === 'between' && !temporal && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="explore-filter-value2">{tb('modelFilters.valueTo')}</Label>
           <Input
@@ -189,7 +218,11 @@ function FilterAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
         size="sm"
         disabled={!complete}
         onClick={() => {
-          addStep({ kind: 'filter', field, fieldType, op, value, value2 });
+          addStep(
+            segment === null
+              ? { kind: 'filter', field, fieldType, op, value, value2 }
+              : { kind: 'segment', segment },
+          );
           setOpen(false);
           reset();
         }}
@@ -206,13 +239,13 @@ function GroupAdder({ question, catalog }: AdderProps) {
   const addStep = useExploreStore((s) => s.addStep);
   const [open, setOpen] = useState(false);
   const [field, setField] = useState('');
-  const [bucket, setBucket] = useState<string>(NO_BUCKET);
+  const [grouping, setGrouping] = useState<Grouping>({});
 
   const grouped = new Set(
     question.steps.filter((step) => step.kind === 'group').map((step) => step.field),
   );
   const fields = catalog.filter((item) => item.kind === 'field' && !grouped.has(item.name));
-  const temporal = field !== '' && isTemporal(fieldTypeOf(catalog, field));
+  const type = field === '' ? undefined : fieldTypeOf(catalog, field);
 
   return (
     <AdderPopover
@@ -224,13 +257,19 @@ function GroupAdder({ question, catalog }: AdderProps) {
         setOpen(next);
         if (!next) {
           setField('');
-          setBucket(NO_BUCKET);
+          setGrouping({});
         }
       }}
     >
       <div className="flex flex-col gap-1.5">
         <Label>{t('steps.groupField')}</Label>
-        <Select value={field} onValueChange={setField}>
+        <Select
+          value={field}
+          onValueChange={(next) => {
+            setField(next);
+            setGrouping({});
+          }}
+        >
           <SelectTrigger aria-label={t('steps.groupField')}>
             <SelectValue placeholder={tb('modelFilters.pickField')} />
           </SelectTrigger>
@@ -244,24 +283,7 @@ function GroupAdder({ question, catalog }: AdderProps) {
         </Select>
       </div>
 
-      {temporal && (
-        <div className="flex flex-col gap-1.5">
-          <Label>{tb('dimension.bucket')}</Label>
-          <Select value={bucket} onValueChange={setBucket}>
-            <SelectTrigger aria-label={tb('dimension.bucket')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_BUCKET}>{t('steps.rawValues')}</SelectItem>
-              {DATE_BUCKETS.map((entry: DateBucket) => (
-                <SelectItem key={entry} value={entry}>
-                  {tb(`dimension.buckets.${entry}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+      <GroupingField type={type} value={grouping} onChange={setGrouping} />
 
       <Button
         type="button"
@@ -271,11 +293,11 @@ function GroupAdder({ question, catalog }: AdderProps) {
           addStep({
             kind: 'group',
             field,
-            ...(temporal && bucket !== NO_BUCKET ? { bucket: bucket as DateBucket } : {}),
+            ...groupingOf(grouping),
           });
           setOpen(false);
           setField('');
-          setBucket(NO_BUCKET);
+          setGrouping({});
         }}
       >
         {t('steps.apply')}
@@ -463,7 +485,7 @@ function LimitAdder() {
 export function StepAdders({ question, catalog }: AdderProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <FilterAdder catalog={catalog} />
+      <FilterAdder question={question} catalog={catalog} />
       <GroupAdder question={question} catalog={catalog} />
       <AggregateAdder question={question} catalog={catalog} />
       <CalculationAdder question={question} catalog={catalog} />

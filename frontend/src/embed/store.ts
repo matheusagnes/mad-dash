@@ -12,6 +12,7 @@
 import { create } from 'zustand';
 import type { HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
+import type { Asked, Choices } from '@/shared/filters/filters';
 import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
@@ -66,7 +67,9 @@ interface EmbedState {
   wholeBlock(widgetUlid: string): Promise<Block | undefined>;
   /** Rejects when the server does not let a file be made. */
   askDownload(format: 'csv' | 'xlsx' | 'pdf', widgetUlid?: string): Promise<void>;
-  applyFilter(key: string, value: string): void;
+  /** Changes some filters together, so each card is asked for once. */
+  applyFilters(changes: FilterValues): void;
+  choices(key: string, asked: Asked): Promise<Choices>;
   clearFilters(): void;
   openFullscreen(widgetUlid: string): void;
   closeFullscreen(): void;
@@ -291,15 +294,23 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       return (await api.renderWidget(widgetUlid, params, filters, wholeOf(reading ?? {}))).block;
     },
 
-    applyFilter(key, value) {
+    applyFilters(changes) {
       const { dashboard, filterValues } = get();
-      const def = dashboard?.filters.find((f) => f.key === key);
-      if (!def || def.locked) return; // read-only under this token (pinned or outside allow[])
-      const next = { ...filterValues };
-      next[key] = value;
+      const allowed = Object.entries(changes).filter(([key]) => {
+        // Read-only under this token: pinned, or outside allow[].
+        const def = dashboard?.filters.find((f) => f.key === key);
+        return def && !def.locked;
+      });
+      if (allowed.length === 0) return;
+      const next = { ...filterValues, ...Object.fromEntries(allowed) };
       set({ filterValues: next });
       emit({ type: 'embed:filter', filters: next });
       rerenderChanged();
+    },
+
+    async choices(key, asked) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.choices(get().dashboardUlid, key, asked);
     },
 
     clearFilters() {

@@ -2,6 +2,7 @@ package sqlgen
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -23,6 +24,14 @@ var comparisons = map[string]string{"=": "=", "!=": "<>", ">": ">", ">=": ">=", 
 
 // where writes a condition on a field.
 func (w *writer) where(filter model.Filter) (operand, error) {
+	if filter.Segment != "" {
+		if slices.Contains(w.model.veiledSegments, filter.Segment) {
+			return operand{}, ErrHidden
+		}
+
+		return operand{}, failure.New(failure.UnknownField, fmt.Sprintf("Unknown segment '%s'.", filter.Segment),
+			failure.Details("segment", filter.Segment, "suggestion", model.Suggest(filter.Segment, slices.Collect(maps.Keys(w.model.segments)))))
+	}
 	field := w.model.fields[filter.Field]
 	if field == nil {
 		return operand{}, w.unknownField("Filter references unknown field '%s'.", filter.Field, w.model.fieldNames())

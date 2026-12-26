@@ -4,6 +4,8 @@
 @import './blocks-studio.css';
 @import '../shared/period/period.css';
 @import '../shared/table/table.css';
+@import '../shared/filters/filters.css';
+@import '../shared/layout/link-card.css';
 @import '../shared/reduced-motion.css';
 @import '../shared/forced-colors.css';
 

@@ -18,6 +18,7 @@ export const TRASH_TYPES = [
   'datasource',
   'collection',
   'snippet',
+  'term',
   'alert',
   'subscription',
   'channel',
@@ -87,6 +88,7 @@ const RESTORE_ROLE: Record<TrashType, 'admin' | 'editor'> = {
   datasource: 'admin',
   collection: 'admin',
   snippet: 'editor',
+  term: 'editor',
   alert: 'editor',
   subscription: 'editor',
   channel: 'admin',
@@ -117,6 +119,8 @@ export function trashItemHref(type: TrashType, ulid: string): string | null {
       return `/models/${ulid}`;
     case 'datasource':
       return `/connections/${ulid}`;
+    case 'term':
+      return '/glossary';
     case 'channel':
       return '/settings';
     case 'timeline':

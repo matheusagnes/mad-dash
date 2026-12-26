@@ -37,12 +37,19 @@ expression language.
     { "name": "order_date", "label": "Order date", "type": "date",
       "table": "o", "column": "created_at" },
     { "name": "country", "type": "string", "table": "c", "column": "country",
-      "semanticType": "country" },                              // presentation intent
+      "semanticType": "country",                                // presentation intent
+      "description": "Where the order was delivered" },         // for people and the assistant
     { "name": "amount", "type": "number", "table": "o", "column": "amount",
       "semanticType": "currency", "formatOptions": { "currency": "BRL" } },
     // calculated field (expression references other FIELDS, never raw columns)
     { "name": "amount_net", "type": "number",
       "expression": "amount - coalesce(discount, 0)" }
+  ],
+  // conditions with a name, for metrics and questions to share (see Segments)
+  "segments": [
+    { "name": "active_customer", "label": "Active customer",
+      "description": "Bought something and did not cancel",
+      "filter": [ { "field": "status", "op": "=", "value": "active" } ] }
   ],
   "metrics": [
     { "name": "revenue", "label": "Revenue", "agg": "sum", "field": "amount_net" },
@@ -55,6 +62,9 @@ expression language.
     { "name": "revenue_br_paid", "agg": "sum", "field": "amount_net",
       "filters": [ { "field": "country", "op": "=", "value": "BR" },
                    { "field": "status",  "op": "=", "value": "paid" } ] },
+    // a condition may be a segment
+    { "name": "active_customers", "agg": "count", "field": "*",
+      "filters": [ { "segment": "active_customer" } ] },
     // metric made of others → calculated again in every group, subtotal and total
     { "name": "ticket", "expression": "revenue / orders_count",
       "semanticType": "currency", "formatOptions": { "currency": "BRL" } }
@@ -293,6 +303,29 @@ only an approximate one, the query puts the values in order and calculates it.
 In the studio this is the section "Only the rows where…" of the metric editor: *sum if*
 and *count if* are a sum or a count with a condition.
 
+### Segments
+
+A segment is a condition with a name: "active customer", "large order". It is written once,
+in the **Segments** tab of the model, and used by name:
+
+- **in a metric**, as one of its conditions;
+- **in the filter of a question or a widget**, where it is one choice, without operator or
+  value: `{ "segment": "active_customer" }` in the `filters` of the query or of the pivot;
+- **by agents and the assistant**, who receive the segments of a model with their
+  descriptions, and use them in the same way.
+
+The conditions of a segment are the ones of the [filters](#filter-operators), and all of
+them have to be true. They are about fields, not about metrics nor other segments. A model
+has up to 50.
+
+Changing the conditions of a segment changes every metric and widget that uses it. Before
+saving, the editor [lists them and asks](history-and-glossary.md#what-asks-first). Another label or description changes no number, so
+it does not ask. In the API, `GET /api/v1/lineage/datasets/{ulid}/usage` answers who uses
+each one. Removing a segment removes the metrics made with it too, with the same warning.
+
+A dashboard filter does not take a segment, and there is no "not in the segment": write the
+opposite condition as another one.
+
 ### Metrics made of others
 
 A metric with an `expression` instead of `agg` and `field` is calculated with other
@@ -462,6 +495,30 @@ Per engine:
 
 Changing the timezone re-keys the query cache (the effective zone is part of every
 render's cache key), so buckets never come back from the previous zone.
+
+
+### What comes around, and ranges of numbers
+
+Other buckets group by something that is not a period of the calendar. Their values are
+numbers, so they sort as people expect in every language, and the format of the column
+says how to write them:
+
+| `bucket` | Of | Value |
+|---|---|---|
+| `hour` | a `datetime` | the hour of each day, a moment |
+| `hour-of-day` | a `datetime` | 0 to 23 |
+| `day-of-week` | a date | 1 for Monday to 7 for Sunday |
+| `month-of-year` | a date | 1 to 12 |
+| `range` | a number | where the range begins: with `step: 10`, 20 is from 20 until before 30 |
+
+Without a `step`, the server reads the lowest and the highest number of the card, with its
+filters and the rules for rows, and chooses a round one for about ten ranges: 1, 2, 2.5 or 5
+times a power of ten. A **histogram** is a chart of one number in ranges and one metric, and
+follows the same rule. It draws the ranges without rows as empty.
+
+A calculation that goes along time needs a period of the calendar. Grouped by the day of the
+week, or by the month of the year, a comparison is about the filter on the date, as in a
+question without dates.
 
 ## Semantic types
 

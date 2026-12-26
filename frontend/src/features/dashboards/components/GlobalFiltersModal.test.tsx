@@ -183,4 +183,61 @@ describe('GlobalFiltersModal', () => {
       { value: 'closed', label: 'closed' },
     ]);
   });
+
+  it('links a filter to another, and follows it when its key changes', async () => {
+    let body: DashboardUpdatePayload | undefined;
+    useDefaultHandlers((sent) => {
+      body = sent;
+    });
+    const user = userEvent.setup();
+    renderModal();
+    await user.click(screen.getByRole('button', { name: 'Adicionar filtro' }));
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'select');
+    await user.click(screen.getByRole('radio', { name: 'De um modelo' }));
+    await screen.findByRole('option', { name: 'Orders' });
+    await user.selectOptions(screen.getByLabelText('Modelo'), orders.ulid);
+    await waitFor(() =>
+      expect(within(screen.getByLabelText('Campo')).getAllByRole('option')).toHaveLength(3),
+    );
+    await user.selectOptions(screen.getByLabelText('Campo'), 'order_date');
+    await user.selectOptions(screen.getByLabelText('País'), 'country');
+
+    await user.click(screen.getByRole('button', { name: /^País/ }));
+    await user.clear(await screen.findByDisplayValue('country'));
+    await user.type(screen.getByLabelText('Chave'), 'pais');
+    await user.click(screen.getByRole('switch', { name: 'Aplicar os filtros com um botão' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body?.filters?.[1].optionsSource).toEqual({
+      dataset: orders.ulid,
+      field: 'order_date',
+      limit: 100,
+      by: { pais: 'country' },
+    });
+    expect(normalizeDoc(body?.layout ?? []).manualFilters).toBe(true);
+  });
+
+  it('chooses which periods the charts may be grouped by', async () => {
+    let body: DashboardUpdatePayload | undefined;
+    useDefaultHandlers((sent) => {
+      body = sent;
+    });
+    const user = userEvent.setup();
+    renderModal();
+    await user.click(screen.getByRole('button', { name: 'Adicionar filtro' }));
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'period');
+    await user.click(screen.getByRole('checkbox', { name: 'Dia' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Ano' }));
+    await user.selectOptions(screen.getByLabelText('Valor padrão'), 'Mês');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body?.filters?.[1]).toMatchObject({ type: 'period', default: 'month' });
+    expect(body?.filters?.[1].options?.map(({ value }) => value)).toEqual([
+      'week',
+      'month',
+      'year',
+    ]);
+  });
 });

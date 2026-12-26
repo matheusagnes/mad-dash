@@ -352,3 +352,75 @@ func TestEachYearIsASeries(t *testing.T) {
 		}
 	}
 }
+
+func TestNumbersThatStandForANameAreWrittenInEveryChart(t *testing.T) {
+	weekday, month, hour := &model.Format{Kind: model.Weekday}, &model.Format{Kind: model.Month}, &model.Format{Kind: model.Hour}
+	groups := func(rows [][]any, formats ...*model.Format) Data {
+		data := Data{Rows: rows}
+		for i, format := range formats {
+			data.Columns = append(data.Columns, Column{Name: string(rune('a' + i)), Type: result.Number, Format: format, Group: true})
+		}
+		data.Columns = append(data.Columns, Column{Name: "n", Type: result.Number})
+
+		return data
+	}
+	one := func(day int64) []any { return []any{day, 1.0} }
+	for name, c := range map[string]struct {
+		kind widget.Type
+		data Data
+		want []string
+	}{
+		"both sides, by their numbers": {
+			widget.Heatmap, groups([][]any{{int64(10), int64(7), 1.0}, {int64(9), int64(1), 2.0}, {nil, int64(2), 3.0}}, hour, weekday),
+			[]string{`"labelFormat":{"kind":"hour"}`, `"xLabels":["9","10",""]`, `"yLabels":["1","2","7"]`, `"yFormat":{"kind":"weekday"}`},
+		},
+		"the levels under the first": {
+			widget.Treemap, groups([][]any{{int64(1), int64(3), 1.0}}, month, weekday),
+			[]string{`"labelFormat":{"kind":"month"}`, `"levelFormats":[{"kind":"weekday"}]`},
+		},
+		"Monday to January is not a loop": {
+			widget.Sankey, groups([][]any{{int64(1), int64(1), 5.0}, {int64(2), int64(1), 4.0}}, weekday, month),
+			[]string{`"labelFormat":{"kind":"weekday"},"links":[{"from":"1","to":"1","value":5},{"from":"2","to":"1","value":4}]`, `"toFormat":{"kind":"month"}`},
+		},
+		"Monday to Monday is": {
+			widget.Sankey, groups([][]any{{int64(1), int64(1), 5.0}, {int64(2), int64(1), 4.0}}, weekday, weekday),
+			[]string{`"notices":[{"reason":"loop","count":1`, `"links":[{"from":"2","to":"1","value":4}]`},
+		},
+		"boxes":     {widget.BoxPlot, groups([][]any{one(7), one(1)}, weekday), []string{`"labelFormat":{"kind":"weekday"}`, `"boxes":[{"label":"1"`}},
+		"a radar":   {widget.Radar, groups([][]any{one(1), one(7)}, weekday), []string{`"labelFormat":{"kind":"weekday"},"categories":["1","7"]`}},
+		"steps":     {widget.Waterfall, groups([][]any{one(1)}, weekday), []string{`"labelFormat":{"kind":"weekday"},"steps":[{"label":"1"`}},
+		"slices":    {widget.Pie, groups([][]any{one(1)}, weekday), []string{`"labelFormat":{"kind":"weekday"},"data":[{"label":"1"`}},
+		"no levels": {widget.Sunburst, answer("a:string b:string n", []any{"x", "y", 1.0}), []string{`{"type":"sunburst","nodes":[{`}},
+	} {
+		block, err := Build(c.data, Spec{Type: c.kind})
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		got := string(marshal(t, block))
+		for _, want := range c.want {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s:\n got %s\nwant %s", name, got, want)
+			}
+		}
+	}
+}
+
+func TestWhatHasNoYearIsNotSplitByYears(t *testing.T) {
+	for name, column := range map[string]Column{
+		"months of any year": {Name: "at", Type: result.Number, Format: &model.Format{Kind: model.Month}},
+		"hours of a day":     {Name: "at", Type: result.Datetime, Bucket: "hour"},
+	} {
+		data := Data{
+			Columns: []Column{column, {Name: "n", Type: result.Number}},
+			Rows:    [][]any{{"2026-01-01 08:00:00", 1.0}, {"2026-01-01 09:00:00", 2.0}},
+		}
+		block, err := Build(data, Spec{Type: widget.Line, Style: widget.Style{ByYear: true}, Map: &widget.Map{XCol: "at", Series: []widget.Series{{Name: "n", Col: "n"}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line := block.(*Line); len(line.Series) != 1 || len(line.XLabels) != 2 {
+			t.Errorf("%s: %s", name, marshal(t, block))
+		}
+	}
+}

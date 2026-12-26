@@ -37,6 +37,22 @@ func TestBlocks(t *testing.T) {
 		spec Spec
 		want string
 	}{
+		"a histogram has the ranges without anything, and in order": {
+			Data{
+				Columns: []Column{{Name: "total", Type: result.Number, Format: &model.Format{Kind: model.Range, Step: 2.5}}, {Name: "n", Type: result.Number}},
+				Rows:    [][]any{{7.5, int64(1)}, {nil, int64(9)}, {int64(0), int64(4)}},
+			},
+			Spec{Type: widget.Histogram},
+			`{"type":"bar","labelFormat":{"kind":"range","step":2.5},"horizontal":false,"data":[{"label":"0","value":4},{"label":"2.5","value":0},{"label":"5","value":0},{"label":"7.5","value":1}],"histogram":true}`,
+		},
+		"days of the week keep their numbers, and say what they are": {
+			Data{
+				Columns: []Column{{Name: "day", Type: result.Number, Format: &model.Format{Kind: model.Weekday}}, {Name: "n", Type: result.Number}},
+				Rows:    [][]any{{int64(1), int64(4)}, {int64(7), int64(2)}},
+			},
+			Spec{Type: widget.Donut},
+			`{"type":"donut","labelFormat":{"kind":"weekday"},"data":[{"label":"1","value":4},{"label":"7","value":2}]}`,
+		},
 		"a value without a label is drawn": {
 			answer("country:string n", []any{nil, int64(4)}, []any{"BR", nil}, []any{"", "2.5"}),
 			Spec{Type: widget.Funnel},
