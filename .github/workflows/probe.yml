@@ -8,7 +8,7 @@ jobs:
     steps:
       - run: |
           docker run -d --name vertica --user root -p 5433:5433 --entrypoint sleep opentext/vertica-k8s:25.3.0-8 infinity
-          docker exec vertica bash -c 'ls -R /opt/vertica/config/licensing /opt/vertica/LICENSES | head -40; cat /etc/passwd | grep -i dbadmin; ls -la /home/dbadmin; /opt/vertica/bin/vcluster create_db --help 2>&1 | head -120; cat /opt/vertica/bin/manage_node_agent.sh | head -60'
+          docker exec vertica bash -c 'ls -R /opt/vertica/config/licensing /opt/vertica/LICENSES | head -40; cat /etc/passwd | grep -i dbadmin; ls -la /home/dbadmin; /opt/vertica/bin/timeout 90 vcluster create_db --help 2>&1 | head -120; cat /opt/vertica/bin/manage_node_agent.sh | head -60'
       - run: |
           mkdir /tmp/c; cd /tmp/c
           openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=ca -keyout ca.key -out rootca.pem -addext basicConstraints=critical,CA:TRUE 2>/dev/null
@@ -19,11 +19,11 @@ jobs:
           docker exec vertica bash -c 'groupadd -g 995 verticadba; useradd -u 997 -g 995 -d /home/dbadmin dbadmin; mkdir -p /data; chown -R dbadmin:verticadba /data /opt/vertica/config /opt/vertica/log /home/dbadmin; cat > /tmp/up.sh <<"SH"
           export PATH=$PATH:/opt/vertica/bin HOME=/home/dbadmin USER=dbadmin
           cd /tmp; (nohup /opt/vertica/bin/node_management_agent > /tmp/nma.log 2>&1 &); sleep 5; tail -5 /tmp/nma.log
-          vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret --license /opt/vertica/config/licensing/vertica_community_edition.license.key --skip-package-install --config /tmp/v.yaml --verbose 2>&1 | tail -60
+          timeout 90 vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret --license /opt/vertica/config/licensing/vertica_community_edition.license.key --skip-package-install --config /tmp/v.yaml --verbose 2>&1 | tail -60
           tail -20 /tmp/nma.log
           SH
           setpriv --reuid=997 --regid=995 --clear-groups bash /tmp/up.sh'
-          docker exec vertica bash -c '/opt/vertica/bin/vsql -h 127.0.0.1 -U dbadmin -w secret -c "select version()" -c "select * from license_status"'
+          docker exec vertica bash -c '/opt/vertica/bin/vsql -h 127.0.0.1 -U dbadmin -w secret -c "select version()"'
           cat > /tmp/v.sql <<'SQL'
           create table t (id int, a varchar(20), d date, dt timestamp, tz timestamptz, n numeric(10,2), b boolean, f float, u uuid, tm time, iv interval day to second, bin varbinary(10));
           insert into t values (1, 'x', '2026-01-05', '2026-01-05 10:20:30.5', '2026-01-05 10:20:30-03', 1.25, true, 1.5, null, '10:20', '1 day', null);
