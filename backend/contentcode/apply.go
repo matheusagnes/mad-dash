@@ -385,12 +385,15 @@ func (w *work) writeBoards(ctx context.Context) error {
 func (w *work) writeSnippets(ctx context.Context) error {
 	for _, name := range sorted(w.snippets.next) {
 		next, now := w.snippets.next[name], w.snippets.stored[name]
+		next.CollectionID = idOf(w.folders, next.collection)
 		var err error
 		if now == nil {
 			next.CreatedBy = tenant.Author(ctx)
-			err = tenant.Create(ctx, next)
+			err = tenant.Create(ctx, &next.SQLSnippet)
 		} else {
-			err = model.Update(ctx, now, db.Values{"description": next.Description, "sql": next.SQL})
+			err = w.moving(ctx, models.SnippetKind, now.ID, now.CollectionID, next.CollectionID, audit.OfSnippet(&now.SQLSnippet), func(ctx context.Context) error {
+				return model.Update(ctx, &now.SQLSnippet, db.Values{"description": next.Description, "sql": next.SQL, "collection_id": next.CollectionID})
+			})
 		}
 		if err != nil {
 			return err
@@ -461,7 +464,7 @@ func (w *work) removeOne(ctx context.Context, kind Kind, key string) error {
 
 		return timelines.Changed(ctx)
 	case Snippets:
-		return model.Update(ctx, w.snippets.stored[key], inTrash(ctx))
+		return model.Update(ctx, &w.snippets.stored[key].SQLSnippet, inTrash(ctx))
 	case Glossary:
 		return model.Update(ctx, w.terms.stored[key], inTrash(ctx))
 	default:

@@ -14,6 +14,7 @@ const (
 	WidgetKind     Kind = "widget"
 	DatasetKind    Kind = "dataset"
 	CollectionKind Kind = "collection"
+	SnippetKind    Kind = "snippet" // it only has a folder
 )
 
 var Kinds = []Kind{DashboardKind, WidgetKind, DatasetKind, CollectionKind}

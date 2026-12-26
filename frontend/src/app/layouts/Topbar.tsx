@@ -1,4 +1,3 @@
-import { sessionRevision } from '@/lib/session-lifecycle';
 import {
   Check,
   CircleHelp,
@@ -19,7 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { SUPPORTED_LOCALES, type Locale } from '@/app/i18n';
 import { useUiStore, type ThemePreference } from '@/app/ui-store';
-import { authApi } from '@/features/auth/api';
+import { leave } from '@/features/auth/leave';
 import { useSessionStore } from '@/features/auth/session-store';
 import { CustomerSwitcher } from '@/features/customers/CustomerSwitcher';
 import { useCurrentRole } from '@/features/organizations/queries';
@@ -50,6 +49,7 @@ const LOCALE_LABEL_KEYS: Record<Locale, string> = {
   'pt-BR': 'common:language.ptBR',
   en: 'common:language.en',
   es: 'common:language.es',
+  fr: 'common:language.fr',
 };
 
 const CHEAT_SHEET = shortcutById('cheatSheet');
@@ -69,7 +69,6 @@ export function Topbar() {
   const toggleAssistant = useUiStore((state) => state.toggleAssistant);
   const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen);
   const user = useSessionStore((state) => state.user);
-  const clearSession = useSessionStore((state) => state.clearSession);
 
   // The palette is mounted once, here: the topbar is the only chrome that
   // renders on every studio screen.
@@ -77,17 +76,6 @@ export function Topbar() {
   useCommandPaletteShortcut(useCallback(() => setPaletteOpen(true), []));
 
   const ThemeIcon = THEME_OPTIONS.find((option) => option.value === theme)?.icon ?? Monitor;
-
-  const handleLogout = async () => {
-    const revision = sessionRevision();
-    try {
-      await authApi.logout();
-    } catch {
-      // Session may already be invalid server-side — clearing locally anyway.
-    } finally {
-      if (sessionRevision() === revision) clearSession();
-    }
-  };
 
   return (
     <header className="shrink-0 bg-card">
@@ -240,7 +228,7 @@ export function Topbar() {
                 {t('common:user.account')}
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onSelect={() => void handleLogout()}>
+            <DropdownMenuItem onSelect={() => void leave()}>
               <LogOut className="h-4 w-4" />
               {t('common:user.logout')}
             </DropdownMenuItem>

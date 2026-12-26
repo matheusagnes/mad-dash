@@ -84,8 +84,11 @@ func provision(ctx context.Context, locale string, previous *models.DemoSession)
 			return err
 		}
 		name := "Visitante"
-		if locale == "en" {
+		switch locale {
+		case "en":
 			name = "Visitor"
+		case "fr":
+			name = "Visiteur"
 		}
 		user := &models.User{
 			Name: name, Email: identity + "@demo.invalid", Locale: locale,

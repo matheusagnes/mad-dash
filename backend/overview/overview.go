@@ -141,7 +141,7 @@ func Cells(ctx context.Context, may *permissions.Permissions, indicators []model
 	if err != nil {
 		return nil, err
 	}
-	read, err := readAll(ctx, may, indicators, of, today, days)
+	read, err := readAll(ctx, may, indicators, of, today.Time, days)
 	if err != nil {
 		return nil, err
 	}

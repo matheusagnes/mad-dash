@@ -106,7 +106,7 @@ func Overview(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	shown := table{Days: a.days, Indicators: []indicator{}, Rows: []row{}, Team: []customers.Name{}, Page: a.page, Total: len(a.found)}
-	shown.Period, shown.Before = overview.Periods(today, a.days)
+	shown.Period, shown.Before = overview.Periods(today.Time, a.days)
 	shown.Pages = max(1, (len(a.found)+overview.PageSize-1)/overview.PageSize)
 	for _, one := range a.indicators {
 		shown.Indicators = append(shown.Indicators, indicator{one.Key, one.Name})

@@ -1,3 +1,5 @@
+import { firstWeekday } from '../formats';
+
 /**
  * Periods that move with the calendar, like `last-30-days` — the studio's copy
  * of backend/engine/period, which documents the grammar. The server decides
@@ -92,7 +94,7 @@ function start(date: Date, unit: PeriodUnit | undefined): Date {
   const month = date.getUTCMonth();
   switch (unit) {
     case 'week':
-      return addDays(date, -((date.getUTCDay() + 6) % 7));
+      return addDays(date, -((date.getUTCDay() + 7 - firstWeekday()) % 7));
     case 'month':
       return utc(year, month, 1);
     case 'quarter':

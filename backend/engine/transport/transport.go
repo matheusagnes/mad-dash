@@ -40,6 +40,9 @@ type Source struct {
 	Username string
 	Password string // of the private key for Snowflake
 
+	// Identity is the cloud that vouches for this server, with no password, or empty.
+	Identity string
+
 	// ReadOnly makes the database itself refuse to write, whatever the query says. Four
 	// cannot, and need the guard and a login without the right to write: in SQL Server
 	// what a query writes is undone, unless the query commits. Oracle refuses to change rows,
@@ -91,6 +94,8 @@ type Settings struct {
 	Dial      DialFunc
 	// Allow is asked before a source is connected, and its error is the answer of the query.
 	Allow func(ctx context.Context, source Source) error
+	// Enter gives what goes in the place of the password for a source with an Identity.
+	Enter func(ctx context.Context, source Source) (token string, lasts time.Duration, err error)
 	// Rows is where ClickHouse, BigQuery and Snowflake stop sending. It is a second limit:
 	// each query has its own.
 	Rows int

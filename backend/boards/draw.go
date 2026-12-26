@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"golang.org/x/sync/errgroup"
 
@@ -21,6 +20,7 @@ import (
 	"app/engine/insight"
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/period"
 	"app/engine/pivot"
 	"app/engine/result"
 	"app/engine/rollup"
@@ -146,7 +146,7 @@ func (c *Card) open(spec string, find finder) error {
 		return err
 	}
 	// Only its fields matter until somebody asks, and no day changes them.
-	c.Model, err = c.view(time.Unix(0, 0), func(m *sqlgen.Model) *sqlgen.Model { return m })
+	c.Model, err = c.view(period.Day{Time: time.Unix(0, 0)}, func(m *sqlgen.Model) *sqlgen.Model { return m })
 
 	return err
 }
@@ -323,7 +323,7 @@ type drawer struct {
 	applied  *dashboard.Applied
 	values   map[string]any // of the parameters of the widget, and of the SQL of its model
 	options  sqlgen.Options // but for the rows, which depend on who answers
-	today    time.Time
+	today    period.Day
 	emit     []widget.Emit
 	drill    *widget.Drill
 	table    *table // when it is read as one
@@ -444,10 +444,8 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		d.keep.Fresh = request.Fresh
 	}
 
-	d.options.Now = date.Now(ctx)
-	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
-		d.options.Timezone = *chosen
-	}
+	clock := sources.Clock(ctx)
+	d.options.Now, d.options.Timezone, d.options.Week = clock.Now, clock.Timezone, clock.Week
 	if c.Kind == widget.SQL {
 		if request.Table != nil && request.Table.Path != nil {
 			return nil, noPoint()
@@ -1030,7 +1028,7 @@ func (d *drawer) read(ctx context.Context, rows int, listing *sqlgen.Listing, wr
 func (d *drawer) build(ctx context.Context, data block.Data, totals *block.Totals) (block.Block, error) {
 	display := &d.Spec.Display
 	spec := block.Spec{
-		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Today: d.today, Emit: d.emit, Totals: totals, Notices: d.notices,
+		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Today: d.today.Time, Emit: d.emit, Totals: totals, Notices: d.notices,
 	}
 	if d.drill != nil && d.drill.Columns != nil {
 		// A column that the table does not show is nobody's to click, or to know of.
@@ -1068,6 +1066,9 @@ func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer
 		if err := d.ranged(ctx); err != nil {
 			return nil, err
 		}
+	}
+	if !answer.Truncated && (d.table == nil || d.table.reading.Page <= 1) {
+		data.FirstDay()
 	}
 	built, err := d.build(ctx, data, totals)
 	if err != nil {

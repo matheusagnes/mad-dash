@@ -305,4 +305,41 @@ describe('the colors of the charts', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Adicionar cor' })).not.toBeInTheDocument();
   });
+
+  it('sends the formats together, without the ones left to the language', async () => {
+    baseHandlers();
+    const body = vi.fn();
+    server.use(
+      http.get(CURRENT, () =>
+        HttpResponse.json({
+          data: { ...makeOrganization(), formats: { firstWeekday: 0, dates: 'dmy' } },
+        }),
+      ),
+      http.patch(CURRENT, async ({ request }) => {
+        body(await request.json());
+        return HttpResponse.json({ data: makeOrganization() });
+      }),
+    );
+    renderWithProviders(<OrganizationPanel />);
+    const user = userEvent.setup();
+
+    const week = await screen.findByLabelText('A semana começa em');
+    expect(week).toHaveDisplayValue('domingo');
+    await user.selectOptions(screen.getByLabelText('Números'), '1.234,56');
+    await waitFor(() =>
+      expect(body).toHaveBeenLastCalledWith({
+        formats: { firstWeekday: 0, dates: 'dmy', numbers: 'point' },
+      }),
+    );
+    await waitFor(() => expect(week).toBeEnabled());
+    await user.selectOptions(week, 'segunda-feira');
+    await waitFor(() => expect(body.mock.lastCall?.[0].formats).not.toHaveProperty('firstWeekday'));
+  });
+
+  it('shows the formats to who may not change them', async () => {
+    baseHandlers({ role: 'viewer' });
+    renderWithProviders(<OrganizationPanel />);
+
+    expect(await screen.findByLabelText('Datas')).toBeDisabled();
+  });
 });

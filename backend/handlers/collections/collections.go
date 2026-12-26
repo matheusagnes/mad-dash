@@ -1,4 +1,4 @@
-// Package collections manages the folders of dashboards, widgets and models.
+// Package collections manages the folders of dashboards, widgets, models and snippets.
 package collections
 
 import (
@@ -281,7 +281,7 @@ func destroy(ctx context.Context, collection *models.Collection) error {
 		}
 		if !collection.Restricted {
 			for table, column := range map[string]string{
-				"dashboards": "collection_id", "widgets": "collection_id", "datasets": "collection_id", "collections": "parent_id",
+				"dashboards": "collection_id", "widgets": "collection_id", "datasets": "collection_id", "collections": "parent_id", "sql_snippets": "collection_id",
 			} {
 				_, err := db.Table(table).WhereEq("organization_id", tenant.Organization(ctx).ID).
 					WhereEq(column, collection.ID).Update(ctx, db.Values{column: collection.ParentID})

@@ -48,7 +48,7 @@ describe('HelpHint', () => {
   });
 
   it('carries a title and a real explanation for every concept, in every language', async () => {
-    for (const locale of ['pt-BR', 'en', 'es'] as const) {
+    for (const locale of ['pt-BR', 'en', 'es', 'fr'] as const) {
       await i18n.changeLanguage(locale);
       for (const concept of HELP_CONCEPTS) {
         const title = `help:concepts.${concept}.title`;

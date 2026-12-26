@@ -22,6 +22,8 @@ type AccessGroup struct {
 	// BlocksDownloads keeps its people from taking results out in a file, whatever their
 	// other groups say.
 	BlocksDownloads bool `json:"-"`
+	// Abilities are the parts of administration that its editors have.
+	Abilities *db.JSON[[]Ability] `json:"-"`
 	// AssistantMonthly is how many questions each of its people may ask the assistant in a month,
 	// or nil when the group does not say.
 	AssistantMonthly *int64 `json:"-"`
@@ -33,6 +35,9 @@ type AccessGroup struct {
 	Part      *string   `json:"-" db:"customer_part"`
 	CreatedAt time.Time `json:"-"`
 	UpdatedAt time.Time `json:"-"`
+
+	// Managers are the members who choose the others, once something asked for them.
+	Managers []int64 `json:"-" db:"-"`
 
 	Members []User `json:"-" model:"belongs_to_many,table=access_group_members,parent_column=access_group_id,related_column=user_id"`
 }
@@ -53,6 +58,7 @@ type AccessGroupSummary struct {
 	AssistantMonthly *int64 `json:"assistantMonthly"`
 	// AgentTools is null when the group does not choose what programs may do.
 	AgentTools *[]string `json:"agentTools"`
+	Abilities  []Ability `json:"abilities"`
 	// Part is team or people in the groups of a customer, which are changed with it.
 	Part    *string       `json:"part,omitzero"`
 	Members []GroupMember `json:"members"`
@@ -62,13 +68,15 @@ type GroupMember struct {
 	ULID  string `json:"ulid"`
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	// Manages is for the ones who choose the other members.
+	Manages bool `json:"manages"`
 }
 
 // Summary needs the members loaded.
 func (g *AccessGroup) Summary() AccessGroupSummary {
 	members := make([]GroupMember, len(g.Members))
 	for i, user := range g.Members {
-		members[i] = GroupMember{user.ULID, user.Name, user.Email}
+		members[i] = GroupMember{user.ULID, user.Name, user.Email, slices.Contains(g.Managers, user.ID)}
 	}
 	slices.SortStableFunc(members, func(a, b GroupMember) int { return cmp.Compare(a.Name, b.Name) })
 
@@ -77,7 +85,15 @@ func (g *AccessGroup) Summary() AccessGroupSummary {
 		tools = &g.AgentTools.V
 	}
 
-	return AccessGroupSummary{g.ULID, g.Name, g.Description, !g.BlocksDownloads, g.AssistantMonthly, tools, g.Part, members}
+	return AccessGroupSummary{g.ULID, g.Name, g.Description, !g.BlocksDownloads, g.AssistantMonthly, tools, g.Gives(), g.Part, members}
+}
+
+func (g *AccessGroup) Gives() []Ability {
+	if g.Abilities == nil {
+		return []Ability{}
+	}
+
+	return g.Abilities.V
 }
 
 func (g *AccessGroup) SetOrganization(id int64) { g.OrganizationID = id }

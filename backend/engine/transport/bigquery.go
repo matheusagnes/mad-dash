@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
@@ -54,12 +55,17 @@ type bigQuery struct {
 
 func openBigQuery(source Source, settings Settings) (engine, error) {
 	var account serviceAccount
-	if err := json.Unmarshal([]byte(source.Credentials), &account); err != nil || account.Type != "service_account" {
-		return nil, &ConnectError{errors.New("this is not the key file of a Google service account")}
-	}
-	key, err := readKey(account.Key, "")
-	if err != nil {
-		return nil, &ConnectError{err}
+	var key *rsa.PrivateKey
+	if source.Identity != "" {
+		account.Email = "the identity of this server"
+	} else {
+		if err := json.Unmarshal([]byte(source.Credentials), &account); err != nil || account.Type != "service_account" {
+			return nil, &ConnectError{errors.New("this is not the key file of a Google service account")}
+		}
+		var err error
+		if key, err = readKey(account.Key, ""); err != nil {
+			return nil, &ConnectError{err}
+		}
 	}
 	source.Project = cmp.Or(source.Project, account.Project)
 	switch {
@@ -76,6 +82,9 @@ func openBigQuery(source Source, settings Settings) (engine, error) {
 
 	b := &bigQuery{client: newClient(settings), source: source, email: account.Email, statement: settings.Statement, answer: settings.Answer}
 	b.token = &bearer{mint: func(ctx context.Context) (string, time.Duration, error) {
+		if source.Identity != "" {
+			return settings.Enter(ctx, source)
+		}
 		now := time.Now().Unix()
 		assertion, err := signToken(key, map[string]string{"kid": account.KeyID}, map[string]any{
 			"iss": account.Email, "scope": "https://www.googleapis.com/auth/bigquery",

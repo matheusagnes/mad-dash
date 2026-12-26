@@ -12,6 +12,7 @@
 // with `details.field`) rather than validation rule keys: the three types have
 // nothing in common, so the server names the offending key and the message is
 // rendered verbatim under it.
+import { refusedRecipients } from '../mail';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -103,7 +104,7 @@ export function ChannelForm({ channel, onSaved, onCancel }: Props) {
     if (error instanceof ApiError && error.code === 'notification.channel_invalid') {
       setFieldError({
         field: String(error.details?.field ?? ''),
-        message: error.message,
+        message: refusedRecipients(error, t) ?? error.message,
       });
       return;
     }
@@ -209,9 +210,7 @@ export function ChannelForm({ channel, onSaved, onCancel }: Props) {
           <Input
             id="channel-url"
             className="h-8 font-mono text-xs"
-            placeholder={
-              form.type === 'slack' ? 'https://hooks.slack.com/services/…' : 'https://…'
-            }
+            placeholder={form.type === 'slack' ? 'https://hooks.slack.com/services/…' : 'https://…'}
             value={form.url}
             onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
           />

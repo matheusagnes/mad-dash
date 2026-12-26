@@ -12,7 +12,7 @@ export function Detail({ block }: { block: DetailBlock }) {
         {block.items.map((it, i) => (
           <div className="dt-row" key={i}>
             <span className="dt-k">{it.label}</span>
-            <span className={'dt-v' + (it.tone ? ' tone-' + it.tone : '')}>{it.value}</span>
+            <span className={'dt-v' + (it.tone ? 'tone-' + it.tone : '')}>{it.value}</span>
           </div>
         ))}
       </div>

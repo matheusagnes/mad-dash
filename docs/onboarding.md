@@ -122,7 +122,7 @@ Sales count one row per order and exclude pending/cancelled orders. Sales are
 before costs and taxes, not profit. Receivables use remaining balances after
 partial payments; zero/negative balances and invoices due on/after the snapshot
 are excluded. Titles, metric labels and explanations are saved in Portuguese,
-English or Spanish according to the installing person's UI language. Reopening
+English, Spanish or French according to the installing person's UI language. Reopening
 in another language preserves the original saved content and user edits.
 
 New installations include **About this analysis** definitions on all six cards.

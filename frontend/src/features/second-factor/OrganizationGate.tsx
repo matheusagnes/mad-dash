@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { AuthShell } from '@/app/layouts/AuthLayout';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
-import { authApi } from '@/features/auth/api';
-import { useSessionStore } from '@/features/auth/session-store';
+import { leave } from '@/features/auth/leave';
 import { organizationsApi } from '@/features/organizations/api';
 import { MEMBERSHIP_STALE_MS, organizationKeys } from '@/features/organizations/queries';
 import { WorkspaceSwitcher } from '@/features/organizations/WorkspaceSwitcher';
@@ -28,7 +27,6 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('account');
   const client = useQueryClient();
   const navigate = useNavigate();
-  const clearSession = useSessionStore((state) => state.clearSession);
   const membership = useQuery({
     queryKey: organizationKeys.membership(),
     queryFn: () => organizationsApi.membership(),
@@ -39,13 +37,8 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
   const current = membership.data?.organizations.find((organization) => organization.current);
   if (!current?.secondFactorMissing && !current?.refusedBy) return children;
 
-  const leave = async () => {
-    try {
-      await authApi.logout();
-    } catch {
-      /* It ends by itself on the server. */
-    }
-    clearSession();
+  const out = async () => {
+    await leave();
     void navigate('/login', { replace: true });
   };
   const reason = current.refusedBy && reasons[current.refusedBy];
@@ -68,7 +61,7 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
             <Button
               className="self-start"
               disabled={membership.isFetching}
-              onClick={() => void (reason === 'sso' ? leave() : membership.refetch())}
+              onClick={() => void (reason === 'sso' ? out() : membership.refetch())}
             >
               {t(reason === 'sso' ? 'refused.sso.action' : 'common:retry')}
             </Button>
@@ -82,7 +75,7 @@ export function OrganizationGate({ children }: { children: ReactNode }) {
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             {(membership.data?.organizations.length ?? 0) > 1 ? <WorkspaceSwitcher /> : <span />}
-            <Button variant="ghost" onClick={() => void leave()}>
+            <Button variant="ghost" onClick={() => void out()}>
               {t('common:user.logout')}
             </Button>
           </div>

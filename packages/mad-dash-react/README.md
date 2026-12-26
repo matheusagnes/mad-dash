@@ -142,7 +142,7 @@ you only return a raw token string.
 | `params` | `Record<string, string>` | — | Locked parameters for this viewer. Passed to the token provider so they are minted **into** the token; changing them re-mints and re-initializes. |
 | `filters` | `Record<string, unknown>` | — | Values for the filters of the dashboard that the token allows (`allow`). Changing them does not load the iframe again. A key that leaves, or is `null`, goes back to what was published. A refused key comes back as `filter.refused`. |
 | `theme` | `{ mode?: 'light' \| 'dark', accent?: string }` | — | Pushed on init, re-pushed live on change. |
-| `locale` | `string` | — | `'en'`, `'pt-BR'` or `'es'`. Init-time only. |
+| `locale` | `string` | — | `'en'`, `'pt-BR'`, `'es'` or `'fr'`. Init-time only. |
 | `onReady` | `() => void` | — | Fired once the iframe booted and the handshake was answered. |
 | `onLoad` | `(dashboard: { name }) => void` | — | The dashboard is on the screen. |
 | `onError` | `(e: {code, message}) => void` | — | `embed:error` payloads plus SDK-side failures (`sdk.*`). |

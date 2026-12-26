@@ -65,7 +65,8 @@ export function ChannelsPanel() {
   const { t, i18n } = useTranslation('channels');
   const { t: tHelp } = useTranslation('help');
   const { t: tOnboarding } = useTranslation('onboarding');
-  const { isAdmin } = useCurrentRole();
+  const { can } = useCurrentRole();
+  const allowed = can('deliveries');
 
   const query = useChannels();
   const updateMutation = useUpdateChannel();
@@ -172,7 +173,7 @@ export function ChannelsPanel() {
           // A non-admin cannot create one, so they get the explanation without
           // a button that would only 403 — the same rule the footer follows.
           action={
-            isAdmin ? (
+            allowed ? (
               <Button onClick={() => setEditing('new')}>
                 <Plus className="h-4 w-4" /> {t('new')}
               </Button>
@@ -208,7 +209,7 @@ export function ChannelsPanel() {
                   <p className="truncate text-[11px] text-muted-foreground">{health(channel)}</p>
                 </div>
 
-                {isAdmin && (
+                {allowed && (
                   <>
                     <Switch
                       aria-label={t('toggle', { name: channel.name })}
@@ -290,7 +291,7 @@ export function ChannelsPanel() {
         />
       )}
 
-      {isAdmin ? (
+      {allowed ? (
         editing === null &&
         !emptyShown && (
           <Button

@@ -41,7 +41,7 @@ type layout struct {
 
 // layoutOf takes the brand of whose the dashboard is, or the card when it is read by itself.
 func layoutOf(ctx context.Context, card *boards.Card, from *models.Dashboard, title, language string) (*layout, error) {
-	l := &layout{words: said[language], lang: language[:2], title: title, reader: new(locale.Of(language))}
+	l := &layout{words: said[language], lang: language[:2], title: title, reader: new(tenant.Reader(ctx, language))}
 	if report := card.Spec.Display.Report; report != nil {
 		l.report = *report
 	}
