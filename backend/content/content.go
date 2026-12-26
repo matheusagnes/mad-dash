@@ -338,6 +338,9 @@ func Owned(ctx context.Context, data input.Data, from *int64) (*int64, error) {
 	if !data.Has("ownerUlid") {
 		return from, nil
 	}
+	if tenant.InPage(ctx) {
+		return nil, onlyInStudio()
+	}
 	ulid := data.String("ownerUlid")
 	if ulid == "" {
 		return nil, nil

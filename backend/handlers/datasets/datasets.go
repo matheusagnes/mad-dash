@@ -252,7 +252,11 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 
 			continue
 		}
-		if known, whole := semantic.Known(m, scopes[dataset.DataSourceID]); !whole {
+		known, whole := semantic.Known(m, scopes[dataset.DataSourceID])
+		if tenant.InPage(ctx) {
+			known, whole = semantic.Names(known), false
+		}
+		if !whole {
 			shown[i].Withheld = true
 			if shown[i].Definition, err = json.Marshal(known); err != nil {
 				return nil, err

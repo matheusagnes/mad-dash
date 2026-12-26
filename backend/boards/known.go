@@ -108,6 +108,9 @@ func (c *Card) hidden(ctx context.Context) (func(name string) bool, error) {
 
 // Conceals tells the same of a stored widget. One that cannot be read shows nothing.
 func Conceals(ctx context.Context, w *models.Widget) (bool, error) {
+	if tenant.InPage(ctx) && w.Kind == string(widget.SQL) {
+		return true, nil
+	}
 	if tenant.Role(ctx).Includes(models.Admin) {
 		return false, nil
 	}

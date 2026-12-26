@@ -195,9 +195,14 @@ func enter(r *web.Request, host *models.HostLogin, said *claims, into Audience) 
 		session := tokens.Session{Method: models.ByHost, OnlyIn: &host.OrganizationID, Host: &host.ID}
 		opened := &Session{Can: []string{}}
 		if into == Embed {
-			opened.Can = append(opened.Can, said.Can...)
+			member, err := tenant.Query[models.Membership](ctx).WhereEq("user_id", user.ID).First(ctx)
+			if err != nil {
+				return nil, err
+			}
+			opened.Can = (&models.Inside{Can: said.Can}).Given(&member)
 			opened.Until = new(now.Add(services.From(ctx).Settings.HostSession).UTC().Truncate(time.Second))
-			session.Can, session.Until = opened.Can, opened.Until
+			// All of it is kept, as what the person is here may change during the session.
+			session.Can, session.Until = append([]string{}, said.Can...), opened.Until
 			if customer != nil {
 				session.Customer = &customer.ID
 			}
