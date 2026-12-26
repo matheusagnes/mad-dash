@@ -29,7 +29,7 @@ mode. If the credentials may write, a statement that writes will write.
 
 That leaves exactly two fences, and **both are mandatory**:
 
-1. **The statement guard** (`WarehouseReadGuard`). Applied to every statement
+1. **The statement guard** (`engine/guard`). Applied to every statement
    mad-dash sends — including the ones it generates itself — and **not** tied to
    the connection's read-only switch, because there is no server switch that
    switch could ask for. It requires a single statement (no `;`), a leading
@@ -327,14 +327,14 @@ happen.
 
 The connectors' behaviour is pinned by unit and HTTP tests against recorded API
 payloads, which need no account. An **opt-in live run** exists for both and skips
-itself when the env vars are absent:
+itself when the env vars are absent. From `backend-go/`:
 
 ```bash
 # BigQuery
 MD_TEST_BIGQUERY_CREDENTIALS=/path/to/service-account.json \
 MD_TEST_BIGQUERY_DATASET=analytics \
 MD_TEST_BIGQUERY_LOCATION=US \
-  php artisan test --filter=BigQueryTransportTest
+  go test ./engine/sqlgen -run TestARealCloud -v
 
 # Snowflake
 MD_TEST_SNOWFLAKE_ACCOUNT=myorg-myaccount \
@@ -343,8 +343,9 @@ MD_TEST_SNOWFLAKE_KEY=/path/to/rsa_key.p8 \
 MD_TEST_SNOWFLAKE_DATABASE=ANALYTICS \
 MD_TEST_SNOWFLAKE_WAREHOUSE=BI_WH \
 MD_TEST_SNOWFLAKE_ROLE=MAD_DASH_READER \
-  php artisan test --filter=SnowflakeTransportTest
+  go test ./engine/sqlgen -run TestARealCloud -v
 ```
 
-Both run a parameterized query with a Monday-start week bucket, which is the one
-thing a recorded payload cannot prove.
+Both ask for the week of a Sunday with a filter, which no recorded payload can prove. They
+read no table. `MD_TEST_BIGQUERY_PROJECT`, `MD_TEST_SNOWFLAKE_SCHEMA` and
+`MD_TEST_SNOWFLAKE_PASSPHRASE`, of the key, are optional.
