@@ -77,7 +77,9 @@ export function ResultStage({
   }
 
   const error = preview.error instanceof ApiError ? preview.error : null;
-  const hint = typeof error?.details?.hint === 'string' ? error.details.hint : null;
+  const hint = error?.details?.hint
+    ? tErrors(`hints.${String(error.details.hint)}`, { defaultValue: '' })
+    : '';
 
   return (
     <div className="relative flex h-full min-h-0 flex-col gap-2">

@@ -9,7 +9,8 @@ Every mad-dash API error uses one envelope:
 `code` is a **stable, machine-readable, dot-namespaced identifier** — it doubles as
 the frontend's i18n key (`errors` namespace), so renaming one is a breaking API
 change. `message` is minimal English for logs; localize by `code`, not by `message`. A test
-asks for words in the three languages of the studio for every code (`error-text.test.ts`).
+asks for words in the three languages of the studio for every code (`error-text.test.ts`). Who writes a query also gets `details.driverMessage` below
+our words, when the server sends it.
 `details` carries structured extras per code (field maps, `line`/`col`, `hint`, …);
 raw driver errors appear only for owner/admin users in `details.driverMessage`.
 

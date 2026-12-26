@@ -20,7 +20,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { TableProperties } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { debounce } from '@/lib/debounce';
-import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { readRows } from '@/shared/blocks/read-rows';
@@ -30,6 +29,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { draftSpec, isModelRunnable, isPivotRunnable, useBuilderStore } from '../builder-store';
+import { QueryError } from './QueryError';
 import { applyDisplay } from '../lib/apply-display';
 import { querySpecHash } from '../lib/spec-hash';
 import { mappingSatisfies } from '../lib/spec-map';
@@ -152,7 +152,6 @@ export function PreviewStage({
   }
 
   const error = query.error instanceof ApiError ? query.error : null;
-  const hint = typeof error?.details?.hint === 'string' ? error.details.hint : null;
   const refused = error?.code === 'params.invalid' ? error.details?.param : undefined;
   // The one that is missing, or else the ones already given, to try others.
   const asked = typeof refused === 'string' ? [refused] : Object.keys(preview.testValues);
@@ -176,13 +175,7 @@ export function PreviewStage({
       ))}
 
       {query.isError && typeof refused !== 'string' && (
-        <div
-          role="alert"
-          className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
-        >
-          <p className="font-medium text-destructive">{errorText(error)}</p>
-          {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-        </div>
+        <QueryError error={query.error} className="mb-2" />
       )}
 
       <div

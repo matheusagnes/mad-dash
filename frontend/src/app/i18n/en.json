@@ -4551,6 +4551,12 @@
     },
     "timeline": {
       "import_invalid": "The file of events could not be read. Check the columns and the dates."
+    },
+    "hints": {
+      "unknown_column": "A column of the query does not exist. Check the names.",
+      "permission_denied": "The user of the connection may not read one of the tables.",
+      "syntax_error": "The database did not understand the SQL. Check how it is written.",
+      "answer_too_large": "The answer is too large. Ask for fewer columns or rows."
     }
   },
   "assistant": {

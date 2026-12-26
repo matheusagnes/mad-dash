@@ -4551,6 +4551,12 @@
     },
     "timeline": {
       "import_invalid": "No se pudo leer el archivo de eventos. Revisa las columnas y las fechas."
+    },
+    "hints": {
+      "unknown_column": "Una columna de la consulta no existe. Revisa los nombres.",
+      "permission_denied": "El usuario de la conexión no puede leer una de las tablas.",
+      "syntax_error": "La base no entendió el SQL. Revisa cómo está escrito.",
+      "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas."
     }
   },
   "assistant": {
