@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"app/commands"
+	"app/webhooks"
 )
 
 const root = "../../.."
@@ -180,7 +181,7 @@ func TestTheErrorCodesThatAreNamedExist(t *testing.T) {
 		t.Fatal(len(codes))
 	}
 	// Names of events and of files.
-	others := []string{"alert.triggered", "embed.html", "widget.render"}
+	others := append([]string{"embed.html", "widget.render"}, webhooks.Events...)
 	list := text(t, root+"/docs/api-errors.md")
 	for code := range codes {
 		if !strings.Contains(list, "`"+code+"`") {

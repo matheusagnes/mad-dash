@@ -129,7 +129,7 @@ func (s *source) operation(handler string) *operation {
 		return nil
 	}
 	o := &operation{comment: found.declaration.Doc.Text()}
-	w := &walk{source: s, into: o, seen: map[*function]bool{}, bound: map[types.Object][]string{}, entered: map[string]bool{}}
+	w := &walk{source: s, into: o, seen: map[*function]bool{}, bound: map[types.Object][]string{}, typed: map[types.Object]types.Type{}, entered: map[string]bool{}}
 	w.visit(found)
 	// What answers through a function that somebody gave it has the status of that one.
 	if len(w.given) == 0 {
@@ -152,6 +152,7 @@ type walk struct {
 	// bound are the texts of the parameters of the functions that are being read, and entered
 	// the calls that gave them.
 	bound   map[types.Object][]string
+	typed   map[types.Object]types.Type // the same for a parameter that takes anything
 	entered map[string]bool
 }
 
@@ -172,6 +173,9 @@ func (w *walk) visit(f *function) {
 		switch node := node.(type) {
 		case *ast.CallExpr:
 			called[ast.Unparen(node.Fun)] = true
+			if selector, ok := ast.Unparen(node.Fun).(*ast.SelectorExpr); ok {
+				called[selector.Sel] = true
+			}
 			w.call(f, node, status)
 		case *ast.Ident, *ast.SelectorExpr:
 			expression := node.(ast.Expr)
@@ -206,6 +210,9 @@ func (w *walk) follow(name string) {
 
 // isAbout tells whether a function says something of a request: it gives rules or an answer.
 func isAbout(name string, f *function) bool {
+	if strings.HasPrefix(name, apiPackage) || strings.HasPrefix(name, inputPackage) {
+		return false // call reads these by itself
+	}
 	if strings.Contains(name, "app/handlers/") || strings.Contains(name, "app/content.") {
 		return true
 	}
@@ -234,11 +241,43 @@ func (w *walk) enter(f *function, name string, call *ast.CallExpr) {
 			key, changed = key+"|"+strings.Join(values, ","), true
 		}
 	}
+	for i, given := range given(f.info, call) {
+		if i < parameters.Len() && types.TypeString(parameters.At(i).Type(), nil) == "any" {
+			w.typed[parameters.At(i)] = given
+			key, changed = key+"|"+types.TypeString(given, nil), true
+		}
+	}
 	if changed && !w.entered[key] {
 		w.entered[key] = true
 		delete(w.seen, next)
 	}
 	w.follow(name)
+}
+
+// given are the types of the arguments of a call, also when another call gives all of them.
+func given(info *types.Info, call *ast.CallExpr) []types.Type {
+	var all []types.Type
+	for _, argument := range call.Args {
+		if tuple, ok := info.TypeOf(argument).(*types.Tuple); ok {
+			for i := range tuple.Len() {
+				all = append(all, tuple.At(i).Type())
+			}
+
+			continue
+		}
+		all = append(all, typeOf(info, argument))
+	}
+
+	return all
+}
+
+// typeOf is the type of what a call answers with, or the one that was given to its function.
+func (w *walk) typeOf(f *function, expression ast.Expr) types.Type {
+	if name, ok := ast.Unparen(expression).(*ast.Ident); ok && w.typed[f.info.Uses[name]] != nil {
+		return w.typed[f.info.Uses[name]]
+	}
+
+	return typeOf(f.info, expression)
 }
 
 // unknown is in the place of a number that is only known while the server runs.
@@ -313,14 +352,14 @@ func (w *walk) call(f *function, call *ast.CallExpr, status map[*ast.CallExpr]in
 	case inputPackage + "F":
 		w.field(f, call)
 	case apiPackage + "OK", apiPackage + "Created", apiPackage + "WithMeta", apiPackage + "Page":
-		a := answer{status: http.StatusOK, page: name == apiPackage+"Page", data: typeOf(f.info, call.Args[0])}
+		a := answer{status: http.StatusOK, page: name == apiPackage+"Page", data: w.typeOf(f, call.Args[0])}
 		switch {
 		case name == apiPackage+"Created":
 			a.status = http.StatusCreated
 		case a.page:
-			a.data = typeOf(f.info, call.Args[1])
+			a.data = w.typeOf(f, call.Args[1])
 		case name == apiPackage+"WithMeta":
-			a.meta = typeOf(f.info, call.Args[1])
+			a.meta = w.typeOf(f, call.Args[1])
 		}
 		if given, ok := status[call]; ok {
 			a.status = given
@@ -328,7 +367,7 @@ func (w *walk) call(f *function, call *ast.CallExpr, status map[*ast.CallExpr]in
 		w.into.answers = append(w.into.answers, a)
 	case webPackage + "NoContent":
 		w.into.answers = append(w.into.answers, answer{status: http.StatusNoContent})
-	case webPackage + "Download", webPackage + "StreamDownload", webPackage + "File", webPackage + "Attachment":
+	case webPackage + "Download", webPackage + "StreamDownload", webPackage + "File", webPackage + "Attachment", webPackage + "Stream":
 		w.into.answers = append(w.into.answers, answer{status: http.StatusOK, file: true})
 	case "(*" + webPackage + "Response).WithStatus":
 		inner, isCall := ast.Unparen(call.Fun.(*ast.SelectorExpr).X).(*ast.CallExpr)
@@ -346,7 +385,7 @@ func (w *walk) call(f *function, call *ast.CallExpr, status map[*ast.CallExpr]in
 		}
 	case "":
 		if gives(f.info, call.Fun) {
-			w.late = append(w.late, answer{data: typeOf(f.info, call.Args[0])})
+			w.late = append(w.late, answer{data: w.typeOf(f, call.Args[0])})
 		}
 	default:
 		w.enter(f, name, call)
