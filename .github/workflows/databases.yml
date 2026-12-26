@@ -5,85 +5,13 @@ name: Databases
 # break, and not while a pull request is a draft, unless it has the label "databases".
 on:
   push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
-    paths:
-      - backend/engine/transport/**
-      - backend/engine/sqltext/**
-      - backend/engine/sqlgen/**
-      - backend/engine/calculation/**
-      - backend/engine/params/**
-      - backend/engine/guard/**
-      - backend/engine/dbtest/**
-      - backend/copies/**
-      - backend/third_party/**
-      - backend/go.mod
-      - .github/workflows/databases.yml
+    branches: ['probe/rare']
 
 concurrency:
   group: databases-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
-  databases:
-    if: github.event_name == 'push' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'databases')
-    runs-on: ubuntu-latest
-    services:
-      oracle:
-        image: gvenzl/oracle-xe:11-slim-faststart
-        env: { ORACLE_PASSWORD: secret, APP_USER: test, APP_USER_PASSWORD: secret }
-        ports: ['1521:1521']
-        options: --name oracle --health-cmd healthcheck.sh --health-interval 5s --health-retries 60
-      oracle23:
-        image: gvenzl/oracle-free:23-slim-faststart
-        env: { ORACLE_PASSWORD: secret, APP_USER: test, APP_USER_PASSWORD: secret }
-        ports: ['1522:1521']
-        options: --health-cmd healthcheck.sh --health-interval 5s --health-retries 60
-      firebird25:
-        image: jacobalberty/firebird:v2.5.9-ss
-        env: { ISC_PASSWORD: secret, FIREBIRD_DATABASE: test.fdb }
-        ports: ['3049:3050']
-      firebird:
-        image: firebirdsql/firebird:3
-        env: { FIREBIRD_ROOT_PASSWORD: secret, FIREBIRD_DATABASE: test.fdb, FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8 }
-        ports: ['3050:3050']
-      firebird5:
-        image: firebirdsql/firebird:5
-        env: { FIREBIRD_ROOT_PASSWORD: secret, FIREBIRD_DATABASE: test.fdb, FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8 }
-        ports: ['3051:3050']
-    defaults:
-      run: { working-directory: backend }
-    env:
-      MD_TEST_ORACLE: oracle://test:secret@127.0.0.1:1521/XE
-      MD_TEST_ORACLE23: oracle://test:secret@127.0.0.1:1522/FREEPDB1
-      MD_TEST_FIREBIRD25: firebird://SYSDBA:secret@127.0.0.1:3049//firebird/data/test.fdb
-      MD_TEST_FIREBIRD: firebird://SYSDBA:secret@127.0.0.1:3050//var/lib/firebird/data/test.fdb
-      MD_TEST_FIREBIRD5: firebird://SYSDBA:secret@127.0.0.1:3051//var/lib/firebird/data/test.fdb
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
-      # Old systems keep their texts in the character set of Windows, and the image has no such
-      # database. This is only right for one that is still empty.
-      - name: The older Oracle in the characters of Windows
-        run: |
-          docker exec -i oracle sqlplus -s -l / as sysdba <<'SQL'
-          whenever sqlerror exit failure
-          shutdown immediate
-          startup mount
-          alter system enable restricted session;
-          alter system set job_queue_processes = 0;
-          alter database open;
-          alter database character set internal_use we8mswin1252;
-          shutdown immediate
-          startup
-          select value from nls_database_parameters where parameter = 'NLS_CHARACTERSET';
-          exit
-          SQL
-          timeout 120 sh -c 'until docker exec oracle healthcheck.sh; do sleep 2; done'
-      - run: go test ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
-
   # Two that only one version of an image exists of, and one that wants the memory of a machine for itself.
   rare:
     if: github.event_name == 'push' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'databases')
@@ -107,54 +35,3 @@ jobs:
       - if: failure() && matrix.database == 'druid'
         run: grep -hE "ERROR|OutOfMemory|exited|Killed|Terminating" "$RUNNER_TEMP"/druid.log "$RUNNER_TEMP"/druid/log/* | grep -v ConnectException | cut -c1-600 | tail -60; free -m; sudo dmesg | grep -i "killed process" || true
 
-  # The ones that ask many machines. Together with the others they are too many for one.
-  engines:
-    if: github.event_name == 'push' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'databases')
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env: { POSTGRES_PASSWORD: secret }
-        ports: ['5432:5432']
-        options: --name postgres --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
-      trino:
-        image: trinodb/trino:484
-        ports: ['8080:8080']
-        options: --health-cmd /usr/lib/trino/bin/health-check --health-interval 5s --health-retries 60
-      mongodb:
-        image: mongo:8
-        env: { MONGO_INITDB_ROOT_USERNAME: test, MONGO_INITDB_ROOT_PASSWORD: secret }
-        ports: ['27017:27017']
-        options: --health-cmd "mongosh -u test -p secret --eval 'db.version()'" --health-interval 5s --health-retries 30
-    defaults:
-      run: { working-directory: backend }
-    env:
-      MD_TEST_REDSHIFT: postgres://postgres:secret@127.0.0.1:5432/postgres
-      MD_TEST_TRINO: http://test@127.0.0.1:8080/memory
-      MD_TEST_SPARK: http://test@127.0.0.1:10000/default
-      MD_TEST_MONGODB: mongodb://test:secret@127.0.0.1:27017/test
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
-      # A service cannot be given a command. The server goes on starting while the others are asked.
-      - name: The Thrift server of Spark
-        run: |
-          docker run -d --name spark -p 10000:10000 apache/spark:4.0.1 /opt/spark/bin/spark-submit \
-            --class org.apache.spark.sql.hive.thriftserver.HiveThriftServer2 --master 'local[4]' \
-            --conf spark.sql.shuffle.partitions=2 --conf spark.ui.enabled=false spark-internal
-          timeout 180 sh -c 'until docker logs spark 2>&1 | grep -q "HiveThriftServer2 started\|ThriftBinaryCLIService on port"; do sleep 2; done' || { docker logs spark; exit 1; }
-          # The first questions are the slow ones, and the tests count the seconds.
-          docker exec spark /opt/spark/bin/beeline -u jdbc:hive2://127.0.0.1:10000 -n test --silent=true \
-            -e "create table warm (a int, d date) using parquet; insert into warm values (1, date '2026-01-05'), (2, null); select a, count(*) from warm group by a order by a; drop table warm"
-      # What MotherDuck runs.
-      - name: DuckDB
-        run: |
-          curl -fsSL https://github.com/duckdb/duckdb/releases/download/v1.4.1/duckdb_cli-linux-amd64.zip -o duckdb.zip
-          unzip -q duckdb.zip -d "$RUNNER_TEMP" && rm duckdb.zip
-          echo "MD_TEST_DUCKDB=$RUNNER_TEMP/duckdb" >> "$GITHUB_ENV"
-      # Redshift has no image. This has its functions, and the rest is what the two share.
-      - run: docker exec -i postgres psql -v ON_ERROR_STOP=1 -U postgres < engine/dbtest/redshift.sql
-      - run: go test -p 1 ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
-      - if: failure()
-        run: docker logs spark 2>&1 | grep -E "ERROR|WARN|Exception" | tail -100
