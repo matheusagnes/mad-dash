@@ -57,6 +57,8 @@ type Settings struct {
 	// MD_BRAND_ORGANIZATION.
 	BrandOrganization string
 
+	SetupFile string // MD_SETUP_FILE, the organizations that are made when there are none with their names
+
 	URL       string // APP_URL
 	StudioURL string // MD_STUDIO_URL
 	AgentsURL string // MD_MCP_URL, where programs find this server
@@ -256,6 +258,8 @@ func settings(env *config.Env) Settings {
 		DemoStartsPerMinute: within(env.Int("MD_DEMO_STARTS_PER_MINUTE", 3), 1, 10),
 
 		BrandOrganization: strings.TrimSpace(env.String("MD_BRAND_ORGANIZATION")),
+
+		SetupFile: strings.TrimSpace(env.String("MD_SETUP_FILE")),
 
 		URL:       strings.TrimRight(address, "/"),
 		StudioURL: strings.TrimRight(env.String("MD_STUDIO_URL", address), "/"),

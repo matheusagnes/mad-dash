@@ -26,6 +26,11 @@ func (*Start) Run(ctx context.Context, c *console.Console) error {
 	if err := run(ctx, "migrate --force"); err != nil {
 		return err
 	}
+	if services.From(ctx).Settings.SetupFile != "" {
+		if err := run(ctx, "mad-dash:setup"); err != nil {
+			return err
+		}
+	}
 
 	// Each one finishes what it is doing when the context ends. When one stops by itself, the
 	// others stop too, for whoever started this to start it again.
