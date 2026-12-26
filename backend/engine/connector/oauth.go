@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -45,7 +46,15 @@ type OAuth struct {
 	// Longer trades a token that ends soon for one that lasts, in the services that have no
 	// other way to renew.
 	Longer func(ctx context.Context, s *Session, app *App, token string, now time.Time) (*Tokens, error)
+	// Again renews what Longer gave, when the service does it in another way.
+	Again func(ctx context.Context, s *Session, app *App, token string, now time.Time) (*Tokens, error)
+	// Trade takes the place of the exchange of the standard.
+	Trade func(ctx context.Context, s *Session, app *App, code string, now time.Time) (*Tokens, error)
+	// ClientName is what the service calls the client in a request, when it is not client_id.
+	ClientName string
 }
+
+func (o *OAuth) clientName() string { return cmp.Or(o.ClientName, "client_id") }
 
 // App is what somebody registered at the service.
 type App struct {
@@ -78,7 +87,7 @@ func (o *OAuth) Start(s *Session, app *App, callback, state, verifier string) st
 		separator = " "
 	}
 	query := url.Values{
-		"response_type": {"code"}, "client_id": {app.ClientID}, "redirect_uri": {callback}, "state": {state},
+		"response_type": {"code"}, o.clientName(): {app.ClientID}, "redirect_uri": {callback}, "state": {state},
 	}
 	if len(o.Scopes) > 0 {
 		query.Set("scope", strings.Join(o.Scopes, separator))
@@ -109,6 +118,9 @@ func (o *OAuth) at(s *Session, address string) string {
 
 // Finish trades the code that the browser came back with.
 func (o *OAuth) Finish(ctx context.Context, s *Session, app *App, callback, code, verifier string, now time.Time) (*Tokens, error) {
+	if o.Trade != nil {
+		return o.Trade(ctx, s, app, code, now)
+	}
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {callback}}
 	if o.PKCE {
 		form.Set("code_verifier", verifier)
@@ -130,6 +142,9 @@ func (o *OAuth) Finish(ctx context.Context, s *Session, app *App, callback, code
 // before does not work any more.
 func (o *OAuth) Renew(ctx context.Context, s *Session, app *App, had *Tokens, now time.Time) (*Tokens, error) {
 	if had.Refresh == "" {
+		if o.Again != nil {
+			return o.Again(ctx, s, app, had.Access, now)
+		}
 		if o.Longer != nil {
 			return o.Longer(ctx, s, app, had.Access, now)
 		}
@@ -154,7 +169,7 @@ func (o *OAuth) trade(ctx context.Context, s *Session, app *App, form url.Values
 			r.SetBasicAuth(url.QueryEscape(app.ClientID), url.QueryEscape(app.ClientSecret))
 		}
 	} else {
-		call.Form.Set("client_id", app.ClientID)
+		call.Form.Set(o.clientName(), app.ClientID)
 		call.Form.Set("client_secret", app.ClientSecret)
 	}
 	if o.JSON {
@@ -212,6 +227,9 @@ func TokensFrom(answer any, lasts time.Duration, now time.Time) (*Tokens, error)
 		return now.Add(time.Duration(seconds) * time.Second)
 	}
 	tokens.Until, tokens.RefreshUntil = until("expires_in"), until("refresh_token_expires_in")
+	if tokens.RefreshUntil.IsZero() {
+		tokens.RefreshUntil = until("refresh_expires_in")
+	}
 	if tokens.RefreshUntil.IsZero() && lasts > 0 && tokens.Refresh != "" {
 		tokens.RefreshUntil = now.Add(lasts)
 	}

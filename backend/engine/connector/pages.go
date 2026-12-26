@@ -30,6 +30,8 @@ type Paging struct {
 	// Next is where the cursor or the address is in the answer. The address may also be in the
 	// header Link.
 	Next string
+	// Number sends the cursor as a number, for a service that takes no text there.
+	Number bool
 	// More is where the answer says that there is another page.
 	More string
 	// Total is where the answer says how many pages there are.
@@ -171,7 +173,9 @@ func (s *Session) place(call *Call, paging Paging, at string) error {
 			set(call, paging.Param, offset)
 		}
 	case ByCursor, ByLastItem:
-		if at != "" {
+		if number, err := strconv.ParseInt(at, 10, 64); paging.Number && err == nil {
+			set(call, paging.Param, number)
+		} else if at != "" {
 			set(call, paging.Param, at)
 		}
 	case ByLink:

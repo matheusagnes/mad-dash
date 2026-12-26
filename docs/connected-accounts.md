@@ -15,11 +15,18 @@ use those tables like any others. This is about services; for databases, see
 | Google Ads | signing in to Google, only to read | the accounts, also the ones of a manager account |
 | Google Analytics | signing in to Google, only to read | the properties of Google Analytics 4 |
 | Google Search Console | signing in to Google, only to read | the sites |
+| YouTube | signing in to Google, only to read | the channel |
+| Threads | signing in to Threads, only to read | the profile |
+| TikTok, Pinterest | signing in there, only to read | the profile |
+| TikTok Ads, LinkedIn Ads, Pinterest Ads, X Ads | signing in there, only to read | the ad accounts |
+| ChatGPT Ads | a key that the person makes there, only to read | the ad account of the key |
 | Hotmart, Kiwify, Eduzz | keys that the person makes there | the account of the keys |
 | Shopify, WooCommerce | keys that the person makes in the store | the store |
 | Nuvemshop, Olist ERP | signing in there, only to read | the store or the company |
 | RD Station CRM, RD Station Marketing | signing in there | the account |
 | Pipedrive, HubSpot CRM, Kommo, GoHighLevel | a token that the person makes there, only to read | the account of the token |
+| CallRail, Twilio | a key that the person makes there | the account of the key |
+| Ahrefs, Keyword.com | a key that the person makes there | the projects |
 | Mailchimp, E-goi, Klaviyo, HubSpot Marketing | a key or a token that the person makes there | the account of the key |
 | ActiveCampaign | the address of its API and a key | the account of the key |
 | Magazord | the address, the user and the password that its support gives | where each list is, as in an API (JSON): the service has no public description of its API |
@@ -90,8 +97,8 @@ the period next to the ones of the period before, how they went by day, and what
 filter for the period and one for the account, and what it makes are common models, cards and a draft, to
 change and publish like any others. Another click opens the same one: what somebody changed is never written over.
 
-There is one for Meta Ads, Google Ads, Google Analytics, Search Console, Instagram and Facebook pages. The accounts of a service
-in the same data source share it. A rate is the sum of one column divided by the sum of the other, an average
+There is one for each service whose tables are always the same: all but the API (JSON), Magazord, the files, Google Sheets
+and Airtable. The accounts of a service in the same data source share it. A rate is the sum of one column divided by the sum of the other, an average
 position is weighed by the impressions, and what cannot be added up has a line for each account.
 
 It is a [package](solution-packages.md) as the ones that go in a file, made by `backend/ready`.
@@ -126,6 +133,12 @@ assistant of a public dashboard has the ones of its data sources.
   too much in "(other)" and hides what would show who somebody is. The `totals` of each one are whole, and the
   history of an account says in which readings that happened. Users are not added, like reach.
 - **Google Ads** answers through the project of the app, which needs production access there. Without it, only test accounts answer.
+- **YouTube, Threads, TikTok and Pinterest** count a post in two ways: `days` has what happened in each day, and `posts` the whole
+  life of each one, on the day when it was published. TikTok only has the second. YouTube rounds the followers.
+- **Pinterest** keeps 90 days. Connect it early: what was read before stays here.
+- **LinkedIn Ads** asks to sign in again every 60 days, unless LinkedIn gave the app the way to renew.
+- **X Ads** has no purchases: the documentation of X does not say how they come. The first reading brings 90 days.
+- **TikTok Ads** shows the accounts that the person marked while signing in. To add another one, connect again.
 - The days of a page and of a profile begin at midnight in Los Angeles, as at Meta. The ones of an ad account
   are in its own time zone.
 
@@ -171,6 +184,18 @@ assistant of a public dashboard has the ones of its data sources.
 - **E-goi** has no list with the numbers: there is a request for each email.
 - Nobody's address is read: these tables have no contacts.
 - **Airtable** gives a field by its id, so a new name there changes nothing here. A date with a time is in UTC.
+
+## Calls
+
+- **CallRail** has a row for each call. The name and the phone of who called, and who answered, are only read when somebody checks them.
+  Recordings and what was said are never read.
+- **Twilio** has what each day cost, whole and for the main services. No message, number or call is read. Its days are in GMT.
+
+## Positions in the search
+
+- **Ahrefs** is paid for in units of the plan of the customer: each request about a site takes at least 50. Each account asks for
+  three of them in each reading, once a day at most. The positions do not take any.
+- **Keyword.com** and the positions of Ahrefs are a photo of each day, which begins when the account is connected.
 
 ## Credentials and network
 

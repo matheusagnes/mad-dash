@@ -114,6 +114,16 @@ func mail(more ...card) []card {
 		summary("mailings", "recipients", "open_rate", "people_click_rate", "unsubscribe_rate"),
 		daily("mailings", 6, "recipients"), top("mailings", "mailing", 6, "unique_opens"),
 		list("mailings", []string{day, "mailing"}, "recipients", "delivered", "open_rate", "people_click_rate", "bounces", "unsubscribes"),
+		top("mailings", "mailing", 6, "unique_clicks"), daily("mailings", 6, "unsubscribes"),
+	}, more...)
+}
+
+// campaigns is for the networks of ads that are read by campaign.
+func campaigns(more ...card) []card {
+	return append([]card{
+		summary("totals", "spend", "impressions", "clicks", "click_through"),
+		daily("totals", 8, "spend"), share("by_campaign", "campaign", 4, "spend"),
+		top("by_campaign", "campaign", 6, "clicks"), daily("totals", 6, "clicks"),
 	}, more...)
 }
 
@@ -166,6 +176,65 @@ var recipes = map[string][]card{
 		share("posts", "format", 4, "views"), daily("days", 8, "new_followers"),
 		list("posts", []string{day, "post"}, "views", "likes", "comments", "saves", "shares"),
 		list("stories", []string{day}, "views", "replies", "shares"),
+	},
+	"youtube": {
+		summary("days", "views", "watch_minutes", "new_followers", "lost_followers"),
+		each("followers", 6, "followers"), daily("days", 6, "views"),
+		share("traffic", "source", 6, "views"), share("devices", "device", 6, "watch_minutes"),
+		list("posts", []string{day, "post"}, "views", "likes", "comments"),
+	},
+	"threads": {
+		summary("days", "views", "likes", "replies", "reposts"),
+		each("followers", 6, "followers"), daily("days", 6, "views"),
+		share("posts", "format", 4, "views"), daily("days", 8, "link_clicks"),
+		list("posts", []string{day, "post"}, "views", "likes", "replies", "reposts", "quotes", "shares"),
+	},
+	"tiktok": {
+		summary("posts", "views", "likes", "comments", "shares"),
+		each("followers", 6, "followers"), daily("posts", 6, "views"),
+		list("posts", []string{day, "post"}, "views", "likes", "comments", "shares"),
+	},
+	"pinterest": {
+		summary("days", "impressions", "engagement", "clicks", "link_clicks"),
+		each("followers", 6, "followers"), daily("days", 6, "impressions"), daily("days", 12, "saves"),
+		list("posts", []string{day, "post"}, "impressions", "clicks", "link_clicks", "reactions"),
+	},
+	"tiktok_ads": campaigns(
+		summary("totals", "conversions", "cost_per_conversion", "purchases", "purchase_return"), each("totals", 6, "reach"), daily("totals", 6, "video_views"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "leads", "purchases", "purchase_return"),
+	),
+	"linkedin_ads": campaigns(
+		summary("totals", "leads", "cost_per_lead", "conversions", "conversion_return"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "leads", "cost_per_lead", "conversions"),
+	),
+	"pinterest_ads": campaigns(
+		summary("totals", "purchases", "cost_per_purchase", "purchase_value", "purchase_return"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "leads", "purchases", "purchase_return"),
+	),
+	"x_ads": campaigns(
+		summary("totals", "link_clicks", "engagement", "video_views", "new_followers"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "link_clicks", "engagement", "video_views"),
+	),
+	"chatgpt_ads": campaigns(
+		summary("totals", "conversions", "cost_per_conversion", "purchase_value", "purchase_return"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "purchase_return"),
+	),
+	"callrail": {
+		summary("calls", count, "duration_seconds"), tile("calls", 6, count).when("is_answered"), tile("calls", 6, count).when("is_first_call"),
+		daily("calls", 8, count), share("calls", "direction", 4, count), top("calls", "source", 6, count), top("calls", "campaign", 6, count),
+		list("calls", []string{"source", "campaign"}, count, "duration_seconds"),
+	},
+	"twilio": {
+		summary("totals", "spend"), daily("totals", 8, "spend"), share("usage", "service", 4, "spend"),
+		list("usage", []string{"service"}, "uses", "spend"),
+	},
+	"ahrefs": {
+		each("search_traffic", 6, "organic_visits"), each("search_traffic", 6, "paid_visits"),
+		each("referring_sites", 6, "domains"), each("authority", 6, "domain_rating"),
+		list("keywords", []string{day}, "average_rank", "ranked"), list("mobile_keywords", []string{day}, "average_rank", "ranked"),
+	},
+	"keyword_com": {
+		list("keywords", []string{day}, "average_rank", "ranked"), list("keywords", []string{"keyword", "location"}, "average_rank"),
 	},
 	"shopify":     shop(share("orders", "sales_channel", 6, "total").when("is_paid"), top("order_items", "product", 6, "quantity").when("is_paid")),
 	"woocommerce": shop(),
@@ -240,6 +309,7 @@ var ratios = []ratio{
 	{name: "people_click_rate", part: "unique_clicks", whole: "delivered", is: "percent", titles: [3]string{"Click rate", "Taxa de cliques", "Tasa de clics"}},
 	{name: "unsubscribe_rate", part: "unsubscribes", whole: "delivered", is: "percent", lower: true, titles: [3]string{"Unsubscribe rate", "Taxa de descadastro", "Tasa de bajas"}},
 	{name: "visit_conversion", part: "conversions", whole: "visits", is: "percent", titles: [3]string{"Conversion rate", "Taxa de conversão", "Tasa de conversión"}},
+	{name: "average_rank", part: "rank", whole: "ranked", weigh: true, is: "quantity", lower: true, titles: [3]string{"Average position", "Posição média", "Posición media"}},
 	{name: "average_position", part: "position", whole: "impressions", weigh: true, is: "quantity", lower: true, titles: [3]string{"Average position", "Posição média", "Posición media"}},
 }
 

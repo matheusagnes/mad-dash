@@ -7000,7 +7000,8 @@
       "analytics": "Site and search",
       "sales": "Shops and sales",
       "crm": "CRM",
-      "email": "Email marketing"
+      "email": "Email marketing",
+      "calls": "Calls and messages"
     },
     "services": {
       "rest": "Any address that answers with JSON",
@@ -7012,6 +7013,15 @@
       "google_ads": "Spend and conversions by campaign, group and keyword",
       "google_analytics": "Visits, channels, pages and events of a site (GA4)",
       "google_search_console": "What people searched for at Google before coming to the site",
+      "youtube": "Views, minutes watched and videos of a channel",
+      "threads": "Views, followers and posts of a profile",
+      "tiktok": "Followers and videos of a profile",
+      "tiktok_ads": "Spend, conversions and campaigns",
+      "linkedin_ads": "Spend, leads and campaigns",
+      "pinterest": "Impressions, followers and pins of a profile",
+      "pinterest_ads": "Spend, purchases and campaigns",
+      "x_ads": "Spend, clicks and campaigns",
+      "chatgpt_ads": "Spend, conversions and campaigns",
       "hotmart": "Sales, subscriptions and what was left for you",
       "kiwify": "Sales, campaigns and products",
       "eduzz": "Sales, campaigns and products",
@@ -7025,6 +7035,10 @@
       "hubspot": "Deals, pipelines and contacts",
       "kommo": "Leads, pipelines and contacts",
       "gohighlevel": "Opportunities, pipelines and contacts of a location",
+      "callrail": "Calls, sources and leads",
+      "twilio": "What calls and messages cost",
+      "ahrefs": "Visits from Google, links and positions",
+      "keyword_com": "The position of each word in Google",
       "rd_marketing": "Emails, funnel and conversion pages",
       "activecampaign": "Emails, automations and deals",
       "mailchimp": "Emails sent and the size of the lists",
@@ -7079,7 +7093,9 @@
       "accountId": "Account ID",
       "token": "Access token",
       "workspace": "Workspace address",
-      "location": "Location ID"
+      "location": "Location ID",
+      "keySid": "SID of the API key",
+      "keySecret": "Secret of the API key"
     },
     "placeholders": {
       "url": "https://",
@@ -7092,7 +7108,8 @@
       "attribution": "How long after the ad a result still counts. Changing it later reads everything again.",
       "clientSecret": "It is encrypted and not shown again, not even to you.",
       "consumerSecret": "It is encrypted and not shown again, not even to you.",
-      "token": "It is encrypted and not shown again, not even to you."
+      "token": "It is encrypted and not shown again, not even to you.",
+      "keySecret": "It is encrypted and not shown again, not even to you."
     },
     "choices": {
       "auth": {
@@ -7292,7 +7309,7 @@
         "name": "Google",
         "steps": [
           "At console.cloud.google.com, create a project or choose one.",
-          "In \"APIs & Services\", enable the ones that you will use: Google Sheets API, Google Ads API, Google Analytics Data API with the Google Analytics Admin API, or Google Search Console API.",
+          "In \"APIs & Services\", enable the ones that you will use: Google Sheets API, Google Ads API, Google Analytics Data API with the Google Analytics Admin API, Google Search Console API, or YouTube Data API v3 with the YouTube Analytics API.",
           "For Google Ads, ask in the console for the production access of the project. Without it, Google only shows test accounts.",
           "In \"Google Auth Platform\", fill in the name of the app and the audience. With an external audience in testing, only the addresses that you list can sign in, and the access ends in 7 days.",
           "In \"Clients\", create one of the type \"Web application\" and paste the return address below in \"Authorized redirect URIs\".",
@@ -7342,6 +7359,62 @@
           "Paste the return address below in the field of callback URLs.",
           "Copy the Client ID and the Client Secret here.",
           "The statistics need the Pro or the Advanced plan in the account that will be read."
+        ]
+      },
+      "threads": {
+        "name": "Threads",
+        "steps": [
+          "At developers.facebook.com, create an app and choose to use the Threads API.",
+          "Add the permissions threads_basic and threads_manage_insights.",
+          "Paste the return address below into the redirect callback URLs of Threads.",
+          "While the app is in development, only the testers of Threads that you add to it get in. For others, Meta asks for a review of the app.",
+          "Copy the ID and the secret of the Threads app here. They are not the ones of the app of Meta."
+        ]
+      },
+      "tiktok": {
+        "name": "TikTok",
+        "steps": [
+          "At developers.tiktok.com, create an app and add the Login Kit.",
+          "Add the scopes user.info.basic, user.info.profile, user.info.stats and video.list.",
+          "Paste the return address below into the redirect URI of the Login Kit, for the web.",
+          "Send the app for the review of TikTok. Until then, only the accounts of its sandbox get in.",
+          "Copy the client key and the client secret here. The app of TikTok Ads is another one."
+        ]
+      },
+      "tiktok_ads": {
+        "name": "TikTok Ads",
+        "steps": [
+          "At business-api.tiktok.com, become a developer and create an app.",
+          "Among the permissions, mark only the ones to read the ad accounts, the campaigns and the reports.",
+          "Paste the return address below into the advertiser redirect URL.",
+          "Wait for TikTok to approve the app, and copy its ID and its secret here."
+        ]
+      },
+      "linkedin": {
+        "name": "LinkedIn",
+        "steps": [
+          "At linkedin.com/developers, create an app and link it to the page of your company.",
+          "In Products, ask for the Advertising API. LinkedIn reviews the request.",
+          "In Auth, paste the return address below into the authorized redirect URLs.",
+          "Copy the client ID and the primary client secret here."
+        ]
+      },
+      "pinterest": {
+        "name": "Pinterest",
+        "steps": [
+          "At developers.pinterest.com, with a business account, ask for an app.",
+          "Paste the return address below into the redirect URIs of the app.",
+          "With trial access the app already reads. Ask for standard access when more people will use it.",
+          "Copy the app ID and the app secret key here. The same app serves the ads."
+        ]
+      },
+      "x": {
+        "name": "X",
+        "steps": [
+          "At developer.x.com, create an app and ask X for access to the Ads API.",
+          "In the settings of user authentication, choose a web app, a confidential client, and paste the return address below into the callback URL.",
+          "Ask for the permission ads.read only.",
+          "Copy the client ID and the client secret of OAuth 2.0 here. They are not the API key."
         ]
       }
     },
@@ -7422,6 +7495,27 @@
         "In airtable.com/create/tokens, create a token.",
         "In the scopes, add data.records:read and schema.bases:read.",
         "In the access, choose the bases that can be read, and copy the token here."
+      ],
+      "chatgpt_ads": [
+        "In the Ads Manager of ChatGPT, open the settings of the ad account and create a key for the Advertiser API.",
+        "Choose the access only to read, and paste the key here. Each key is of one ad account."
+      ],
+      "callrail": [
+        "In CallRail, open Settings → Integrations → API Keys and create a key for API v3.",
+        "Paste the key here. It opens the accounts that its user sees."
+      ],
+      "twilio": [
+        "In the console of Twilio, copy the Account SID, which begins with AC.",
+        "Create an API key and copy its SID, which begins with SK, and its secret. The secret is shown only once.",
+        "mad-dash only asks for the usage of the account."
+      ],
+      "ahrefs": [
+        "In Ahrefs, the owner or an administrator opens Account settings → API keys and creates a key.",
+        "Paste the key here. Each reading uses units of your plan."
+      ],
+      "keyword_com": [
+        "In Keyword.com, open Settings → Account and copy the API token.",
+        "Paste it here. This service has no token only to read; mad-dash only asks for the positions."
       ]
     },
     "documentation": "Documentation of the service",
