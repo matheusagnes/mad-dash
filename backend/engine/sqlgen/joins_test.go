@@ -128,6 +128,8 @@ func TestNoJoinReadsAHiddenColumn(t *testing.T) {
 		`{` + onOrder + `,"metrics":["orders"],"filters":[{"field":"p__amount","op":">","value":1}]}`,
 		`{` + onOrder + `,"columns":[{"name":"x","type":"number","expression":"p__amount * 2"}],"dimensions":["x"]}`,
 		`{` + onOrder + `,"measures":[{"name":"x","agg":"sum","field":"p__amount"}],"metrics":["x"]}`,
+		`{` + onOrder + `,"measures":[{"name":"x","expression":"sum(p__amount)"}],"metrics":["x"]}`,
+		`{` + onOrder + `,"measures":[{"name":"x","expression":"sum(p__amount * 2)"}],"metrics":["x"]}`,
 	} {
 		m, last, err := Last(withSources(t, Shop(t), scope), ParseText(t, text), MySQL, nil)
 		if err == nil {

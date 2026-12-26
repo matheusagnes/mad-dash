@@ -87,12 +87,12 @@ func Annotate(ctx context.Context, b block.Block, dashboard *models.Dashboard, d
 	}
 	drawn := tenant.Query[models.Timeline](ctx).WhereEq("archived", false).
 		WhereGroup(func(q *model.Builder[models.Timeline]) *model.Builder[models.Timeline] {
-			q = q.WhereRaw("(dashboard_id IS NULL AND dataset_id IS NULL)")
 			if customer != nil {
 				// What happened to the organization, or to another customer, is not for this one
 				// unless somebody chose it for the dashboard.
 				return q.WhereEq("dashboard_id", dashboard.ID)
 			}
+			q = q.WhereRaw("(dashboard_id IS NULL AND dataset_id IS NULL)")
 			if dashboard != nil {
 				q = q.OrWhereEq("dashboard_id", dashboard.ID)
 			}

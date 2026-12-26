@@ -163,7 +163,7 @@ describe('ModelsAsCodePanel', () => {
 
     expect(await screen.findByText('vendas')).toBeInTheDocument();
     // The conflict keeps the error vocabulary the model builder uses.
-    expect(screen.getByText(/margem/)).toBeInTheDocument();
+    expect(screen.getByText(/^Esta expressão não é válida/)).toHaveTextContent('margem');
     expect(screen.getByRole('button', { name: 'Aplicar' })).toBeDisabled();
   });
 

@@ -1,11 +1,14 @@
-import { useTranslation } from 'react-i18next';
+import i18n from 'i18next';
 import { ApiError, errorKey } from './http';
 
-/** What went wrong, in the language of the reader. */
-export function useErrorText(): (error: unknown) => string {
-  const { t } = useTranslation('errors');
-  return (error) =>
+/**
+ * What to tell a person about an error, in their language. The message of the server is in
+ * English, for who writes programs: it never goes to the screen.
+ */
+export function errorText(error: unknown, fallback?: string): string {
+  const known =
     error instanceof ApiError
-      ? t(errorKey(error), { defaultValue: error.message })
-      : t('http.unexpected');
+      ? i18n.t(`errors:${errorKey(error)}`, { ...error.details, defaultValue: '' })
+      : '';
+  return known || fallback || i18n.t('errors:http.unexpected');
 }

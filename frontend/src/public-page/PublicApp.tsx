@@ -45,7 +45,6 @@ export function PublicApp() {
   const status = usePublicStore((s) => s.status);
   const dashboard = usePublicStore((s) => s.dashboard);
   const fullscreenId = usePublicStore((s) => s.fullscreenId);
-  const error = usePublicStore((s) => s.error);
   const pdf = usePublicStore((s) => s.pdf);
 
   /** Read-only tab selection (null = the document's first/implicit tab). */
@@ -133,7 +132,7 @@ export function PublicApp() {
     return (
       <div className="embed-state" role="alert">
         <h2 className="embed-state__title">{t('error')}</h2>
-        {error && <p className="embed-state__desc">{error.message}</p>}
+        <p className="embed-state__desc">{t('filters:boardFailed')}</p>
         <button
           type="button"
           className="embed-btn"

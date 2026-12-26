@@ -1,7 +1,7 @@
 /** Files things in a folder, all of them or none. It is mounted once, see move-store. */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useErrorText } from '@/lib/error-text';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -45,7 +45,6 @@ function MoveForm({
   onDone,
 }: NonNullable<ReturnType<typeof useMoving.getState>['moving']>) {
   const { t } = useTranslation('common');
-  const errorText = useErrorText();
   const [to, setTo] = useState<string | null | undefined>(from);
   const move = useMoveItems();
   const opens = openingOf(move.error);

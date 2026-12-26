@@ -115,6 +115,7 @@ func limits(o Options) []string {
 		"SET memory_limit = " + quoted(o.Memory),
 		"SET temp_directory = " + quoted(o.Temporary),
 		"SET max_temp_directory_size = " + quoted(o.Disk),
+		"SET TimeZone = 'UTC'",
 		"LOAD sqlite",
 		"LOAD ducklake",
 	}
@@ -153,23 +154,45 @@ func (r *Reader) Close() error {
 
 // Query runs one statement that only reads published tables, and gives up to limit rows. A
 // context that ends stops it.
-func (r *Reader) Query(ctx context.Context, statement string, params []any, limit int) (*Answer, error) {
+func (r *Reader) Query(ctx context.Context, statement string, params []any, limit int) (answer *Answer, err error) {
+	err = r.with(ctx, statement, func(tx *sql.Tx) (err error) {
+		answer, err = r.read(ctx, tx, statement, params, limit)
+
+		return err
+	})
+
+	return answer, err
+}
+
+// Each is Query for an answer that does not fit in memory: it gives the columns, and then each
+// row. It tells whether there were more than limit.
+func (r *Reader) Each(ctx context.Context, statement string, params []any, limit int, begin func([]Column) error, give func([]any) error) (more bool, err error) {
+	err = r.with(ctx, statement, func(tx *sql.Tx) (err error) {
+		more, err = each(ctx, tx, statement, params, limit, begin, give)
+
+		return err
+	})
+
+	return more, err
+}
+
+func (r *Reader) with(ctx context.Context, statement string, do func(*sql.Tx) error) error {
 	var conn *sql.Conn
 	select {
 	case conn = <-r.conns:
 		defer func() { r.conns <- conn }()
 	case <-time.After(r.wait):
-		return nil, ErrBusy
+		return ErrBusy
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return ctx.Err()
 	}
 	tx, err := ready(ctx, conn, statement)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer tx.Rollback()
 
-	return r.read(ctx, tx, statement, params, limit)
+	return do(tx)
 }
 
 // ready checks a statement, and begins a transaction where each table that it reads is a view
@@ -216,25 +239,52 @@ func show(ctx context.Context, tx *sql.Tx, statement string) error {
 }
 
 func (r *Reader) read(ctx context.Context, db database, statement string, params []any, limit int) (*Answer, error) {
-	rows, err := db.QueryContext(ctx, statement, params...)
+	answer, size := &Answer{Rows: [][]any{}}, 0
+	more, err := each(ctx, db, statement, params, limit, func(columns []Column) error {
+		answer.Columns = columns
+
+		return nil
+	}, func(row []any) error {
+		for _, cell := range row {
+			if text, ok := cell.(string); ok {
+				size += len(text)
+			}
+		}
+		if size += 8 * len(row); size > r.bytes {
+			return ErrTooLarge
+		}
+		answer.Rows = append(answer.Rows, row)
+
+		return nil
+	})
 	if err != nil {
 		return nil, err
+	}
+	answer.Truncated = more
+
+	return answer, nil
+}
+
+func each(ctx context.Context, db database, statement string, params []any, limit int, begin func([]Column) error, give func([]any) error) (more bool, err error) {
+	rows, err := db.QueryContext(ctx, statement, params...)
+	if err != nil {
+		return false, err
 	}
 	defer rows.Close()
 	types, err := rows.ColumnTypes()
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	answer := &Answer{Columns: make([]Column, len(types)), Rows: [][]any{}}
+	columns := make([]Column, len(types))
 	for i, one := range types {
-		answer.Columns[i] = Column{one.Name(), one.DatabaseTypeName()}
+		columns[i] = Column{one.Name(), one.DatabaseTypeName()}
 	}
-	size := 0
-	for rows.Next() {
-		if len(answer.Rows) == limit {
-			answer.Truncated = true
-
-			return answer, nil
+	if err := begin(columns); err != nil {
+		return false, err
+	}
+	for count := 0; rows.Next(); count++ {
+		if count == limit {
+			return true, nil
 		}
 		row := make([]any, len(types))
 		into := make([]any, len(types))
@@ -242,21 +292,17 @@ func (r *Reader) read(ctx context.Context, db database, statement string, params
 			into[i] = &row[i]
 		}
 		if err := rows.Scan(into...); err != nil {
-			return nil, err
+			return false, err
 		}
 		for i := range row {
 			row[i] = plain(row[i])
-			if text, ok := row[i].(string); ok {
-				size += len(text)
-			}
 		}
-		if size += 8 * len(row); size > r.bytes {
-			return nil, ErrTooLarge
+		if err := give(row); err != nil {
+			return false, err
 		}
-		answer.Rows = append(answer.Rows, row)
 	}
 
-	return answer, rows.Err()
+	return false, rows.Err()
 }
 
 // publishedTables is read for each query, because a publication does not restart the reader.

@@ -8,6 +8,7 @@
  */
 import { Pencil, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { isCalculatedMetric } from '@/features/datasets/types';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { isTemporal, MODEL_FILTER_OP_KEYS } from '@/features/widgets/lib/model-fields';
 import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
@@ -28,6 +29,7 @@ import { isCalculateStep, stagesOf, type ExploreQuestion, type ExploreStep } fro
 import { ColumnForm } from './ColumnForm';
 import { JoinForm } from './JoinForm';
 import { MeasureForm } from './MeasureForm';
+import { SummaryForm } from './SummaryForm';
 import { StagePreview } from './StagePreview';
 
 /** What a sort is by, which may be a calculation of the question. */
@@ -256,7 +258,14 @@ function StepEditor({
         />
       )}
 
-      {step.kind === 'measure' && (
+      {step.kind === 'measure' && isCalculatedMetric(step.measure) && (
+        <SummaryForm
+          value={step.measure}
+          catalog={catalog}
+          onSubmit={(measure) => store.updateStep(step.id, { measure })}
+        />
+      )}
+      {step.kind === 'measure' && !isCalculatedMetric(step.measure) && (
         <MeasureForm
           value={step.measure}
           catalog={catalog}

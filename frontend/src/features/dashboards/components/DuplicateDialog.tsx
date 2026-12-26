@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { CollectionPicker } from '@/features/collections/components/CollectionPicker';
 import { openingOf, OpensNotice } from '@/features/collections/components/OpensNotice';
-import { useErrorText } from '@/lib/error-text';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -30,7 +30,6 @@ export function DuplicateDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation('dash');
-  const errorText = useErrorText();
   const navigate = useNavigate();
   const from = dashboard.collection;
   const [name, setName] = useState(() =>

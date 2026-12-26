@@ -237,6 +237,46 @@ func TestAPublishedQuestionKeepsWhatItReads(t *testing.T) {
 	contains(t, answer.Body, "widget.missing_question_source")
 }
 
+// threeInARow publishes a card that reads a question about another question. Neither it nor the one
+// in the middle has a model.
+func threeInARow(t *testing.T, settings map[string]string) (r *reuse, second, third, board string) {
+	t.Helper()
+	r = reused(t, settings)
+	second = r.make(t, "Second", about(r.ofSales), nil)
+	third = r.make(t, "Third", about(second), nil)
+	board = arranged(t, r.client, r.ana, "Chain", third)
+	r.owner.PostJSON(board+"/publish", nil).AssertOK()
+
+	return r, second, third, board
+}
+
+func TestAQuestionAboutAQuestionAboutAnother(t *testing.T) {
+	r, second, third, board := threeInARow(t, nil)
+	contains(t, r.client.WithToken(r.leo.Token).Get(rendered(third, board)).AssertOK().Body, "south")
+	link, _ := (&told{t: t, client: r.client, ana: r.ana, board: board}).link()
+	contains(t, r.client.WithToken("").Get(public+link+"/widgets/"+third+"/render").AssertOK().Body, "south")
+	token, _ := issued(t, r.client, r.ana, strings.TrimPrefix(board, dashboards+"/"), nil)
+	contains(t, r.client.WithToken(token).Get(embed+"/widgets/"+third+"/render").AssertOK().Body, "south")
+
+	graph := r.owner.Get(maps + "graph?node=widget:" + third).AssertOK().Body
+	contains(t, graph, `"from":"widget:`+second+`","to":"widget:`+third+`","kind":"reads"`)
+	contains(t, graph, `"from":"widget:`+r.ofSales+`","to":"widget:`+second+`","kind":"reads"`)
+	// The table is of the model of the first one.
+	contains(t, r.owner.Get("/api/v1/organizations/current/data-access-inventory").AssertOK().Body, `"orders"`)
+}
+
+func TestAChainOfQuestionsInPages(t *testing.T) {
+	settings, seen := printer(t)
+	r, _, _, board := threeInARow(t, settings)
+	made := summaryOf(t, r.owner.PostJSON(board+"/exports", nil).AssertStatus(http.StatusAccepted).Body)
+	if made.Status != models.ExportReady {
+		t.Errorf("got %+v", made)
+	}
+	contains(t, seen(), "south")
+	_, exports := (&told{t: t, client: r.client, ana: r.ana, board: board}).link()
+	r.client.WithToken("").PostJSON(exports, nil).AssertStatus(http.StatusAccepted)
+}
+
 func TestACardThatIsOnlyOnItsDashboard(t *testing.T) {
 	r := reused(t, nil)
 	editor, reader, stranger := r.client.WithToken(r.eva.Token), r.client.WithToken(r.leo.Token), r.client.WithToken(r.bia.Token)

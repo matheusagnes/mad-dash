@@ -430,7 +430,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 		}
 	}
 
-	enforced, err := rowaccess.Enforced(ctx)
+	enforced, err := rowaccess.Guarded(ctx)
 	if err != nil {
 		return nil, err
 	}

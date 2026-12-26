@@ -9,6 +9,12 @@ use those tables like any others. This is about services; for databases, see
 |---|---|---|
 | API (JSON) | an address, with or without a key | where the list is, the columns, the pages |
 | CSV and XLSX at an address | an address, with or without a key | the sheet and the columns |
+| Meta Ads | signing in to Facebook, only to read | the ad accounts, and how purchases and leads are counted |
+| Instagram | signing in to Facebook, only to read | the professional profiles of the pages of the person |
+| Facebook | signing in to Facebook, only to read | the pages |
+| Google Ads | signing in to Google, only to read | the accounts, also the ones of a manager account |
+| Google Analytics | signing in to Google, only to read | the properties of Google Analytics 4 |
+| Google Search Console | signing in to Google, only to read | the sites |
 | Google Sheets | signing in to Google, only to read | the spreadsheet, the sheet and the columns |
 
 It is all tested against servers that imitate each service, with the answers of its own
@@ -57,11 +63,62 @@ middle goes on from the last part, without a row twice or missing. **Read a peri
 for days that the service corrected. A column that the service stops sending is empty, and not
 zero, and the screen says it.
 
+Some numbers cannot be added up. Reach counts a person once, so the reach of two days is not the sum of
+both, and a rate or a frequency of a month is not the average of its days. The [description of the
+column](table-metadata.md) says what to do in its place, and a model, an X-ray or a kit made from the table leaves
+them out of its sums and averages. Whoever writes a metric over one is not stopped.
+
 When a service asks to wait, the reading goes on later by itself. When it refuses the
 credential, the account shows **Needs to reconnect**, who connected it and the administrators
 get one email, and the rows that were read stay.
 
 An account that is removed takes its rows with it.
+
+## A dashboard for each service
+
+**Make dashboard**, in an account that was read already, makes the dashboard of its service: the numbers of
+the period next to the ones of the period before, how they went by day, and what they are made of. It has a
+filter for the period and one for the account, and what it makes are common models, cards and a draft, to
+change and publish like any others. Another click opens the same one: what somebody changed is never written over.
+
+There is one for Meta Ads, Google Ads, Google Analytics, Search Console, Instagram and Facebook pages. The accounts of a service
+in the same data source share it. A rate is the sum of one column divided by the sum of the other, an average
+position is weighed by the impressions, and what cannot be added up has a line for each account.
+
+It is a [package](solution-packages.md) as the ones that go in a file, made by `backend/ready`.
+
+## The accounts of a customer
+
+`customerUlid`, when an account is connected to a new data source, says which [customer](customers.md) it is of.
+The account, its tables and its dashboard are then of that customer: who does not work for it finds none of
+them, and its own people see the dashboard when it is published, and not the account. The dashboard goes to a
+collection of the customer.
+
+## The assistant
+
+The assistant and [agents](mcp.md) are told how each service counts: until when conversions arrive, what
+cannot be added up, and why the detailed tables have less than the totals. In the chat it goes with a message
+that speaks of a service that the person has an account of, `list_connected_accounts` has it in `guides`, and the
+assistant of a public dashboard has the ones of its data sources.
+
+## Advertising and social networks
+
+- **The last days change.** A network goes on counting purchases of an ad for weeks, so the last
+  days are read again each time: 28 or 30 of the ads, 12 of Google Analytics, and a few of the rest. `is_complete` is false
+  in the days whose numbers are not whole yet: leave them out of a comparison.
+- **A purchase is of one network.** The person chooses in how many days after the click or the view it still
+  counts. Two networks may count the same purchase, so their sum is not the sales of the shop.
+- **Reach is not added.** The same person is in two rows. `totals` has the reach of each day, and `performance` the one of each ad.
+- **What the network does not give back is kept.** The followers of each day and the stories, which are gone from the
+  network after a day, are read once a day or more: what happens while the account is paused is lost.
+- **One currency for each data source.** Accounts in another one go to a data source of their own.
+- **A number that the network took away is empty**, and not zero. The others go on, and the screen says which one is missing.
+- **The small tables have less than the totals.** Google leaves out rare searches, and Google Analytics groups what is
+  too much in "(other)" and hides what would show who somebody is. The `totals` of each one are whole, and the
+  history of an account says in which readings that happened. Users are not added, like reach.
+- **Google Ads** answers through the project of the app, which needs production access there. Without it, only test accounts answer.
+- The days of a page and of a profile begin at midnight in Los Angeles, as at Meta. The ones of an ad account
+  are in its own time zone.
 
 ## Credentials and network
 

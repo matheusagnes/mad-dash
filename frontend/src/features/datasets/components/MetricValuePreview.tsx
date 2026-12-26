@@ -2,7 +2,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
+import { ApiError } from '@/lib/http';
 import { formatNumber } from '@/shared/blocks/format';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { datasetsApi } from '../api';
@@ -22,7 +23,6 @@ export function MetricValuePreview({
   replaced: string | null;
 }) {
   const { t } = useTranslation('models');
-  const { t: tErrors } = useTranslation('errors');
   const ulid = useModelStore((state) => state.datasetUlid);
   const mode = useModelStore((state) => state.mode);
   const draft = useModelStore((state) => state.definition);
@@ -94,7 +94,7 @@ export function MetricValuePreview({
     if (typeof col === 'number') {
       return t('metricsTab.expressionWrong', { line, col, message: error.message });
     }
-    return tErrors(errorKey(error), { defaultValue: error.message });
+    return errorText(error);
   }
 
   return (

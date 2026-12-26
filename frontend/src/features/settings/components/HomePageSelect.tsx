@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useDashboardList } from '@/features/dashboards/queries';
 import { governanceKeys, useGovernanceHome } from '@/features/governance/queries';
-import { useErrorText } from '@/lib/error-text';
+import { errorText } from '@/lib/error-text';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useUpdateOrganization } from '../queries';
@@ -10,7 +10,6 @@ import { useUpdateOrganization } from '../queries';
 /** The dashboard that everybody begins with. */
 export function HomePageSelect() {
   const { t } = useTranslation('settings');
-  const errorText = useErrorText();
   const queryClient = useQueryClient();
   const home = useGovernanceHome();
   const dashboards = useDashboardList('');

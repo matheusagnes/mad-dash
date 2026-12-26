@@ -2,7 +2,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { openingOf, OpensNotice } from '@/features/collections/components/OpensNotice';
-import { useErrorText } from '@/lib/error-text';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -29,7 +29,6 @@ export function DuplicateTabDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation('dash');
-  const errorText = useErrorText();
   const cards = itemsForTab(useEditorStore.getState().draftDoc(), tab.id)
     .filter(isWidgetItem)
     .map(({ widget }) => widget);

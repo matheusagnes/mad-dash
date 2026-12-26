@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { AccessSection } from '@/features/access/components/AccessSection';
 import { CustomerField } from '@/features/customers/CustomerField';
 import { useCurrentRole } from '@/features/organizations/queries';
-import { useErrorText } from '@/lib/error-text';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -54,7 +54,6 @@ function CollectionForm({
   const [color, setColor] = useState<CollectionColor>(collection?.color ?? 'blue');
   const [isOfficial, setOfficial] = useState(collection?.official ?? false);
   const { isAdmin } = useCurrentRole();
-  const errorText = useErrorText();
 
   const pending = createMutation.isPending || updateMutation.isPending;
   const trimmed = name.trim();

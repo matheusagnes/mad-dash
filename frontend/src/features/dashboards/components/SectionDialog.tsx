@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
-import { useErrorText } from '@/lib/error-text';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -25,7 +25,6 @@ const NAMES = Object.keys(SECTIONS) as Section[];
 
 export function SectionDialog({ used, onClose }: { used: string[]; onClose: () => void }) {
   const { t } = useTranslation('dash');
-  const errorText = useErrorText();
   const [section, setSection] = useState<Section>('numbers');
   const [title, setTitle] = useState('');
   const [cards, setCards] = useState<(WidgetSummary | undefined)[]>([]);

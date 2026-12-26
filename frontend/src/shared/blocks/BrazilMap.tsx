@@ -1,4 +1,6 @@
 import type { CSSProperties } from 'react';
+import { BlockHead } from './BlockHead';
+import { looseUnit } from './unit';
 import type { MapBrBlock } from './types';
 import { type Drawing, placeId, placeName } from './brazil-map';
 import { dataActionLabel } from './accessibility';
@@ -18,10 +20,7 @@ export function BrazilMap({
   const texts = blockTexts();
   return (
     <div className="block-chart block-brazil block">
-      <div className="block-head">
-        <span className="block-title">{block.title}</span>
-        {block.unit && <span className="block-unit">{block.unit}</span>}
-      </div>
+      <BlockHead title={block.title} unit={looseUnit(block)} />
       {drawing ? (
         <Places block={block} drawing={drawing} onClick={onStateClick} />
       ) : (
@@ -70,7 +69,7 @@ function Places({
               d={path}
               className={
                 place
-                  ? `brazil-state look-${place.shade?.tone ?? 'size'}${click ? ' brazil-click' : ''}`
+                  ? `brazil-state look-${place.shade?.tone ?? 'size'}${click ? 'brazil-click' : ''}`
                   : 'brazil-state brazil-none'
               }
               style={place ? ({ '--look-mix': `${strength}%` } as CSSProperties) : undefined}

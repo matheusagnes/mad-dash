@@ -29,7 +29,7 @@ import { hrefForSubject } from '@/features/governance/types';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { useWidgets } from '@/features/widgets/queries';
-import { useErrorText } from '@/lib/error-text';
+import { errorText } from '@/lib/error-text';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -79,7 +79,6 @@ export function CollectionsPage() {
   const collections = useCollections();
   const navigate = useNavigate();
   const mine = useMyCollection();
-  const errorText = useErrorText();
   const here = collections.data?.find((one) => one.ulid === ulid);
 
   if (collections.isError || (ulid && collections.isSuccess && !here))
@@ -334,7 +333,6 @@ function Rows({
 }) {
   const { t } = useTranslation('common');
   const { isAdmin } = useCurrentRole();
-  const errorText = useErrorText();
   const [picked, pick] = useState<ReadonlySet<string>>(new Set());
   const [isDeleting, setDeleting] = useState(false);
 
@@ -458,7 +456,6 @@ function DeleteDialog({
   onDone: () => void;
 }) {
   const { t } = useTranslation('common');
-  const errorText = useErrorText();
   const trash = useTrashItems();
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>

@@ -5,14 +5,14 @@ name: Lake
 on:
   push:
     branches: [main]
-    paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, .github/workflows/lake.yml]
+    paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, .github/workflows/lake.yml]
   pull_request:
     paths: *paths
   schedule:
     - cron: '50 5 * * 1'
   workflow_dispatch:
     inputs:
-      only: { description: 'One job, or empty for all of them', type: choice, options: ['', engine, copies, large, fuzz] }
+      only: { description: 'One job, or empty for all of them', type: choice, options: ['', engine, copies, studio, large, fuzz] }
 
 permissions:
   contents: read
@@ -84,16 +84,21 @@ jobs:
         run: |
           go vet ./lakes ./engine/lake
           go build -o /tmp/app .
-          go test ./engine/lake && go vet ./lakes
-          go test -c -o /tmp/lakes.test ./lakes
+          go test ./engine/lake
+          for package in lakes engine/sqlgen engine/calculation; do
+            go test -c -o "/tmp/$(basename $package).test" "./$package"
+          done
       # As the user of the image of the server, which is the one of the engine too: nobody else
       # may open what they share.
-      - working-directory: backend/lakes
+      - working-directory: backend
         run: |
           chmod o+x "$HOME"
           sudo useradd --uid 10001 --groups docker mad
           export -p | grep ' MD_TEST_' > /tmp/variables
-          sudo -u mad bash -c '. /tmp/variables && HOME=/tmp /tmp/lakes.test -test.v -test.timeout 50m'
+          sudo -u mad bash -c '. /tmp/variables && export HOME=/tmp &&
+            (cd engine/sqlgen && /tmp/sqlgen.test -test.v -test.run "^TestEveryDatabase.*/lake$") &&
+            (cd engine/calculation && /tmp/calculation.test -test.v -test.run "^TestEveryDatabase.*/lake$") &&
+            cd lakes && /tmp/lakes.test -test.v -test.timeout 50m'
         env:
           MD_TEST_LAKE: /tmp/lake
           MD_TEST_LAKE_KILL: docker kill lake && docker start lake && sleep 1
@@ -105,6 +110,38 @@ jobs:
           MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
       - if: failure()
         run: docker logs lake
+
+  # The screens, from an empty lake to a table that people use, and what they say when something
+  # goes wrong. The server and the engine are the same user, as they have to be.
+  studio:
+    if: contains(fromJSON('["", "studio"]'), inputs.only || '')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: The engine that people install
+        run: |
+          docker build --target engine -t mad-lake:ci lake
+          install -d -m 700 /tmp/lake
+          docker run -d --name lake --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL \
+            --memory 3g --tmpfs /tmp:mode=1777,size=2g -v /tmp/lake:/data/lake mad-lake:ci
+      - working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e:lake
+        env:
+          PLAYWRIGHT_LAKE: /tmp/lake
+          PLAYWRIGHT_LAKE_STOP: docker stop lake
+          PLAYWRIGHT_LAKE_START: docker start lake
+      - if: failure()
+        run: docker logs lake
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: screens, path: frontend/test-results, retention-days: 3 }
 
   # What a large table costs. It takes long, so only in main, each week and when asked for.
   large:

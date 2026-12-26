@@ -53,16 +53,24 @@ func (j *job) describe(service connector.Connector, table *connector.Table) erro
 	if table.Mode == connector.Changed {
 		columns = append(columns, connector.Column{Name: connector.ReadAt})
 	}
+	if table.Settles > 0 {
+		columns = append(columns, connector.Column{Name: connector.IsComplete})
+	}
 	var patches []any
 	for _, column := range columns {
 		if !slices.Contains(seen, column.Name) || of.Column(j.table.Name, column.Name).ID != 0 {
 			continue
 		}
 		title := cmpOr(connector.Title(column.Name, language), column.Label)
-		if title == "" && !column.Money && !column.Percent {
+		alone := !isExplorer(service) && !column.Adds()
+		if title == "" && !column.Money && !column.Percent && !alone {
 			continue
 		}
 		patch := asked("column", column.Name)
+		if alone {
+			patch.Set("notAdditive", true)
+			patch.Set("description", connector.Note(column.Name, language))
+		}
 		if title != "" {
 			patch.Set("displayName", short(title, 255))
 		}
@@ -121,6 +129,9 @@ func (j *job) known() ([]string, error) {
 func (j *job) language() (string, error) {
 	return languageOf(j.ctx, j.account.CreatedBy)
 }
+
+// Language is the one that the member reads in.
+func Language(ctx context.Context) (string, error) { return languageOf(ctx, tenant.Author(ctx)) }
 
 func languageOf(ctx context.Context, person *int64) (string, error) {
 	if locale := tenant.Organization(ctx).Locale(); locale != nil {
