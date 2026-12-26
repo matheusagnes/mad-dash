@@ -159,6 +159,10 @@ func read(ctx context.Context, body io.Reader, take func([]transport.Column, []a
 			Done    *Done                     `json:"done"`
 		}
 		if err := json.Unmarshal(lines.Bytes(), &line); err != nil {
+			if lines.Err() != nil { // half of a line, as the connection was cut
+				break
+			}
+
 			return nil, nil, &Failure{Code: Shape, Message: "The answer cannot be read."}
 		}
 		switch {
