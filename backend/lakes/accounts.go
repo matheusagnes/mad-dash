@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
-	"app/api"
 	"app/engine/lake"
 	"app/models"
 	"app/services"
@@ -120,7 +119,8 @@ func beginArrivals(ctx context.Context) error {
 	}
 	waiting, err := tenant.Unscoped[models.LakeArrival]("the queue is of the whole installation, and each run is made in its organization").
 		Where("ready_at", "<=", date.Now(ctx)).
-		WhereNotExists(db.Table("lake_runs").WhereColumn("lake_runs.open_table_id", "=", "lake_arrivals.lake_table_id")).
+		WhereNotExists(db.Table("lake_runs").WhereColumn("lake_runs.organization_id", "=", "lake_arrivals.organization_id").
+			WhereColumn("lake_runs.open_table_id", "=", "lake_arrivals.lake_table_id")).
 		OrderBy("ready_at").OrderBy("id").Limit(1000).Get(ctx)
 	if err != nil {
 		return err
