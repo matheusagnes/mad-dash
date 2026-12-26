@@ -226,8 +226,8 @@ func (o Owner) File(ctx context.Context, ulid string) (path, name string, err er
 	return where(ctx, export.ULID), sheet.FileName(export.Title, sheet.Format(export.Format)), nil
 }
 
-// ready is an export that its owner may take, and the cards that it is of.
-type ready struct {
+// taken is an export that its owner may take, and the cards that it is of.
+type taken struct {
 	*models.Export
 	subject audit.Subject
 	board   *models.Dashboard // nil for a table by itself
@@ -236,7 +236,7 @@ type ready struct {
 
 // take gives a ready export. Who lost the access to what is in it since it was made does not
 // get it.
-func (o Owner) take(ctx context.Context, ulid string) (*ready, error) {
+func (o Owner) take(ctx context.Context, ulid string) (*taken, error) {
 	export, err := o.Find(ctx, ulid)
 	if err != nil {
 		return nil, err
@@ -266,7 +266,7 @@ func (o Owner) take(ctx context.Context, ulid string) (*ready, error) {
 		return nil, api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again.")
 	}
 
-	return &ready{export, subject, board, cards}, nil
+	return &taken{export, subject, board, cards}, nil
 }
 
 // mustDownload is about who takes the file: a member, by their groups, or a visitor, by what

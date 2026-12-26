@@ -364,9 +364,9 @@ func contentTables(ctx context.Context) error {
 		table{"template_copies", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
-			table.ForeignID("template_id").Constrained("dashboards").CascadeOnDelete()
+			table.ForeignID("template_id").References("dashboards").CascadeOnDelete()
 			table.ForeignID("customer_id").Constrained().CascadeOnDelete()
-			table.ForeignID("copy_id").Constrained("dashboards").CascadeOnDelete()
+			table.ForeignID("copy_id").References("dashboards").CascadeOnDelete()
 			table.String("key").Length(80)
 			table.JSON("sources")
 			table.String("contents").Length(64)

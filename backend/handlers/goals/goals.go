@@ -409,7 +409,7 @@ func UpdateValues(r *web.Request) *web.Response {
 		if goal.By != nil {
 			most = maxParts
 		}
-		if count > most {
+		if int64(count) > most {
 			return tooMany(int(most))
 		}
 

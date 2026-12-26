@@ -711,13 +711,6 @@ func (w *work) remember(ctx context.Context) error {
 	return model.Update(ctx, w.stored, db.Values{"resources": string(written)})
 }
 
-// Forget lets the same key make everything again. What it made stays.
-func Forget(ctx context.Context, key string) error {
-	_, err := tenant.Query[models.SolutionInstallation](ctx).WhereEq("key", key).Delete(ctx)
-
-	return err
-}
-
 // The state is of what a package writes and nothing more. Filing a dashboard in a
 // collection or copying a model is not an edit that the next version would undo.
 
