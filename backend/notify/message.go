@@ -39,6 +39,8 @@ const (
 	// LinkClosed tells whoever made a public link, or the embed tokens of a dashboard, that it opens
 	// nothing until somebody looks at it.
 	LinkClosed Kind = "link_closed"
+	// Mentioned tells a person that somebody called them in a comment.
+	Mentioned Kind = "mentioned"
 )
 
 // Message is what there is to tell, before it is written for a language and a channel.
@@ -66,6 +68,7 @@ type Message struct {
 	Cut       []string
 	PDFFailed bool
 	About     About
+	By, Quote string      // of a comment: who wrote it, and what
 	Brand     mails.Brand // of the emails
 	Envelope  Envelope
 }

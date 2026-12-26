@@ -25,6 +25,7 @@ var ForCustomers = []string{
 	"v1.dashboards.exports.store",
 	"v1.dashboards.chosen-filters.update",
 	"v1.dashboards.chosen-filters.destroy",
+	"v1.dashboards.comments.index", "v1.dashboards.comments.store", "v1.dashboards.comments.update", "v1.dashboards.comments.destroy",
 	"v1.widgets.render",
 	"v1.widgets.summary",
 	"v1.widgets.exports.store",

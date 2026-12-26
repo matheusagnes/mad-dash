@@ -1,0 +1,8 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+{{template "title" .Subject}}
+<p style="margin:12px 0 0;padding:8px 12px;border-left:3px solid #d1d5db;white-space:pre-wrap;overflow-wrap:anywhere;">{{.Quote}}</p>
+{{template "button" (list .URL (__ "Read and answer") .Brand)}}
+{{template "footer" (__ "You receive this because :author mentioned you in a comment." "author" .Author)}}
+{{end}}

@@ -44,6 +44,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   the people of a customer have.
 - `overview/`: the customers side by side: which model has the numbers of each one, and what adds up in
   the total. What it cannot tell whose it is, it leaves out.
+- `comments/`: what people write to each other about a dashboard, who reads each conversation, and the
+  emails to who was mentioned.
 - `content/`: what every kind of content has: lists, collections, stars, pins and badges.
 - `versions/`: each model and widget as it was every time it was saved. `semantic.Save` and
   `boards.SaveWidget` write them: nothing else changes the content of one.

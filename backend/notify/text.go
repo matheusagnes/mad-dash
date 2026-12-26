@@ -45,11 +45,22 @@ func (w writer) subject(m Message) string {
 		return title + " — " + w.text("dashboard digest")
 	case LinkClosed:
 		return w.text("Closed to visitors: :name", "name", title)
+	case Mentioned:
+		return w.text(":author mentioned you in :name", "author", w.author(m), "name", title)
 	case Stopped:
 		return w.text("Not sent any more: :name", "name", title)
 	}
 
 	return w.text(":name test notification", "name", m.Brand.Title())
+}
+
+// author is who wrote a comment, who may have left since.
+func (w writer) author(m Message) string {
+	if m.By == "" {
+		return w.text("Somebody")
+	}
+
+	return line(m.By)
 }
 
 var symbols = map[insight.Operator]string{
