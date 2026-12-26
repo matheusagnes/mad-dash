@@ -5,16 +5,20 @@ package boards
 import (
 	"cmp"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"reflect"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/content"
 	"app/engine/dashboard"
+	"app/engine/modelcode"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/engine/widget"
@@ -22,6 +26,7 @@ import (
 	"app/permissions"
 	"app/semantic"
 	"app/tenant"
+	"app/versions"
 )
 
 // Define puts in the widget a spec that somebody sent, after checking that it can be asked
@@ -65,13 +70,145 @@ func hash(stored []byte) (string, error) {
 	return ordered.Hash(value)
 }
 
+// CreateWidget stores a new widget.
+func CreateWidget(ctx context.Context, w *models.Widget) error {
+	w.CreatedBy, w.OwnerID = tenant.Author(ctx), tenant.Author(ctx)
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := tenant.Create(ctx, w); err != nil {
+			return err
+		}
+
+		return addVersion(ctx, w, nil, nil)
+	})
+}
+
 // SaveWidget writes what is different in edited.
 func SaveWidget(ctx context.Context, w, edited *models.Widget) error {
-	return model.Update(ctx, w, db.Values{
-		"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
-		"kind": edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash,
-		"dataset_id": edited.DatasetID, "data_source_id": edited.DataSourceID,
+	return saveWidget(ctx, w, edited, nil)
+}
+
+func saveWidget(ctx context.Context, w, edited *models.Widget, restored *int64) error {
+	changes, err := compare(w, edited)
+	if err != nil {
+		return err
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Update(ctx, w, db.Values{
+			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID, "owner_id": edited.OwnerID,
+			"kind": edited.Kind, "spec": edited.Spec, "spec_hash": edited.SpecHash,
+			"dataset_id": edited.DatasetID, "data_source_id": edited.DataSourceID,
+		}); err != nil || changes == nil {
+			return err
+		}
+
+		return addVersion(ctx, w, changes, restored)
 	})
+}
+
+// savedWidget is what a version keeps of a widget.
+type savedWidget struct {
+	Kind         string         `json:"kind"`
+	DatasetID    *int64         `json:"dataset"`
+	DataSourceID int64          `json:"source"`
+	Spec         jsontext.Value `json:"spec"`
+}
+
+func addVersion(ctx context.Context, w *models.Widget, changes []modelcode.Change, restored *int64) error {
+	body, err := json.Marshal(savedWidget{w.Kind, w.DatasetID, w.DataSourceID, jsontext.Value(w.Spec)})
+	if err != nil {
+		return err
+	}
+
+	return versions.Add(ctx, &models.ContentVersion{
+		SubjectType: models.WidgetKind, SubjectID: w.ID, Name: w.Name, Description: w.Description, Body: string(body), RestoredFrom: restored,
+	}, changes)
+}
+
+// compare says which parts of a widget are not the same.
+func compare(before, after *models.Widget) ([]modelcode.Change, error) {
+	var changes []modelcode.Change
+	add := func(changed bool, section string) {
+		if changed {
+			changes = append(changes, modelcode.Change{Section: section})
+		}
+	}
+	add(before.Name != after.Name, "name")
+	add(!reflect.DeepEqual(before.Description, after.Description), "description")
+	add(!reflect.DeepEqual(before.DatasetID, after.DatasetID) || before.DataSourceID != after.DataSourceID, "source")
+	if before.SpecHash == after.SpecHash && before.Kind == after.Kind {
+		return changes, nil
+	}
+	var questions, displays [2]string
+	for i, w := range []*models.Widget{before, after} {
+		stored, err := ordered.Decode([]byte(w.Spec))
+		if err != nil && i == 0 {
+			stored = nil // what cannot be read may be replaced
+		} else if err != nil {
+			return nil, err
+		}
+		question := &ordered.Map{}
+		for key, value := range ordered.Entries(stored) {
+			if key != "display" {
+				question.Set(key, value)
+
+				continue
+			}
+			if displays[i], err = ordered.Hash(value); err != nil {
+				return nil, err
+			}
+		}
+		if questions[i], err = ordered.Hash(question); err != nil {
+			return nil, err
+		}
+	}
+	add(questions[0] != questions[1] || before.Kind != after.Kind, "question")
+	add(displays[0] != displays[1], "display")
+
+	return changes, nil
+}
+
+// WidgetAt is the widget as it was in a version. Its model and its data source have to be
+// there still, and to have all that it used.
+func WidgetAt(ctx context.Context, may *permissions.Permissions, w *models.Widget, version *models.ContentVersion) (*models.Widget, error) {
+	edited := *w
+	edited.Name, edited.Description = version.Name, version.Description
+	var frozen savedWidget
+	if err := json.Unmarshal([]byte(version.Body), &frozen); err != nil {
+		return nil, err
+	}
+	gone := api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The model or the data source of this version is not there any more.",
+		map[string]string{"reason": "source_gone"})
+	source, err := content.Query[models.DataSource](ctx, may).WhereEq("id", frozen.DataSourceID).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, gone
+	}
+	if err != nil {
+		return nil, err
+	}
+	var dataset *models.Dataset
+	if frozen.DatasetID != nil {
+		found, err := content.Query[models.Dataset](ctx, may).WhereEq("id", *frozen.DatasetID).First(ctx)
+		if db.IsNotFound(err) {
+			return nil, gone
+		}
+		if err != nil {
+			return nil, err
+		}
+		dataset = &found
+	}
+	spec, err := ordered.Decode(frozen.Spec)
+	if err != nil {
+		return nil, err
+	}
+
+	return &edited, Define(&edited, frozen.Kind, spec, dataset, &source)
+}
+
+// RestoreWidget saves what WidgetAt gave.
+func RestoreWidget(ctx context.Context, w, edited *models.Widget, version int64) error {
+	return saveWidget(ctx, w, edited, &version)
 }
 
 // DeleteWidget moves a widget to the trash and takes it out of the drafts that show it.
@@ -211,4 +348,12 @@ func Params(w *models.Widget, dataset *models.Dataset) ([]Param, error) {
 	}
 
 	return params, nil
+}
+
+// SpecAt is the spec that a widget had in a version.
+func SpecAt(version *models.ContentVersion) (jsontext.Value, error) {
+	var frozen savedWidget
+	err := json.Unmarshal([]byte(version.Body), &frozen)
+
+	return frozen.Spec, err
 }

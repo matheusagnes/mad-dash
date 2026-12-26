@@ -131,6 +131,11 @@ func parseFilters(object *ordered.Map) ([]model.Filter, error) {
 	var filters []model.Filter
 	for i, item := range items {
 		filter := model.ParseFilter(item)
+		if filter.Segment != "" {
+			filters = append(filters, filter)
+
+			continue
+		}
 		if filter.Field == "" {
 			return nil, invalid(fmt.Sprintf("filters.%d.field", i), "Every baked-in filter needs a field.")
 		}

@@ -35,6 +35,9 @@ func Parse(value any) (Definition, error) {
 	}
 	d.Fields = list(r, object, "fields", "", r.field)
 	d.Metrics = list(r, object, "metrics", "", r.metric)
+	if given(object, "segments") {
+		d.Segments = list(r, object, "segments", "", r.segment)
+	}
 
 	return d, r.err
 }
@@ -126,6 +129,7 @@ func (r *reader) param(object *ordered.Map, at string) Param {
 func (r *reader) field(object *ordered.Map, at string) Field {
 	field := Field{
 		Name:         r.text(object, "name", at+".name"),
+		Description:  r.text(object, "description", at+".description"),
 		Type:         FieldType(r.text(object, "type", at+".type")),
 		SemanticType: r.text(object, "semanticType", at+".semanticType"),
 		Table:        r.text(object, "table", at+".table"),
@@ -220,6 +224,7 @@ func ParseFormatOptions(value any, semanticType string) (*FormatOptions, error) 
 func (r *reader) metric(object *ordered.Map, at string) Metric {
 	metric := Metric{
 		Name:         r.text(object, "name", at+".name"),
+		Description:  r.text(object, "description", at+".description"),
 		Agg:          Aggregation(r.text(object, "agg", at+".agg")),
 		Field:        r.text(object, "field", at+".field"),
 		Expression:   r.text(object, "expression", at+".expression"),
@@ -237,19 +242,34 @@ func (r *reader) metric(object *ordered.Map, at string) Metric {
 	}
 	metric.Label = label(object, metric.Name)
 	metric.FormatOptions = r.optionsOf(object, at, "metric", metric.Name)
-	filters, _ := object.Get("filter")
-	if _, one := filters.(*ordered.Map); one {
-		filters = []any{filters}
-	}
-	conditions, ok := filters.([]any)
-	if filters != nil && !ok {
-		r.refuse(failure.Details("metric", metric.Name), "%s.filter must be a list of {field, op, value?}.", at)
-	}
-	for _, condition := range conditions {
-		metric.Filter = append(metric.Filter, ParseFilter(condition))
-	}
+	metric.Filter = r.conditions(object, at, failure.Details("metric", metric.Name))
 
 	return metric
+}
+
+func (r *reader) segment(object *ordered.Map, at string) Segment {
+	segment := Segment{Name: r.text(object, "name", at+".name"), Description: r.text(object, "description", at+".description")}
+	segment.Label = label(object, segment.Name)
+	segment.Filter = r.conditions(object, at, failure.Details("segment", segment.Name))
+
+	return segment
+}
+
+func (r *reader) conditions(object *ordered.Map, at string, details *ordered.Map) []Filter {
+	written, _ := object.Get("filter")
+	if _, one := written.(*ordered.Map); one {
+		written = []any{written}
+	}
+	conditions, ok := written.([]any)
+	if written != nil && !ok {
+		r.refuse(details, "%s.filter must be a list of {field, op, value?}.", at)
+	}
+	var filters []Filter
+	for _, condition := range conditions {
+		filters = append(filters, ParseFilter(condition))
+	}
+
+	return filters
 }
 
 // label falls back to the name: every field and metric is shown somewhere.

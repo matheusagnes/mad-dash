@@ -51,6 +51,35 @@ it('writes a metric as a duration, and with a text around it', async () => {
   });
 });
 
+it('takes a segment as a condition, and keeps what the metric means', async () => {
+  const metric: AggregatedMetric = {
+    name: 'revenue',
+    label: 'Receita',
+    description: 'Sem os cancelados.',
+    agg: 'sum',
+    field: 'total',
+  };
+  const segment = {
+    name: 'active',
+    label: 'Clientes ativos',
+    filter: [{ field: 'country', op: '=' as const, value: 'BR' }],
+  };
+  useModelStore.getState().init({
+    dataset: makeDataset({
+      definition: makeDefinition({ metrics: [metric], segments: [segment] }),
+    }),
+  });
+  render(<NamedMetricModal open onOpenChange={vi.fn()} initial={metric} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Adicionar condição' }));
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Campo do filtro' }), [
+    'Clientes ativos',
+  ]);
+  expect(screen.queryByRole('combobox', { name: 'Operador' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Salvar métrica' }));
+  expect(saved()).toEqual({ ...metric, filter: [{ segment: 'active' }] });
+});
+
 describe('Metric conditions', () => {
   it('preserves list values and comma-containing strings when an existing metric is edited', async () => {
     const close = editMetric([{ field: 'country', op: 'in', value: ['São Paulo, SP', 'RJ'] }]);
@@ -61,7 +90,7 @@ describe('Metric conditions', () => {
     expect(screen.getByRole('textbox', { name: 'Valor 2 da condição 1' })).toHaveValue('RJ');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Salvar métrica' }));
     expect(close).toHaveBeenCalledWith(false);
-    expect(saved().filter?.[0].value).toEqual(['São Paulo, SP', 'RJ']);
+    expect(saved().filter?.[0]).toMatchObject({ value: ['São Paulo, SP', 'RJ'] });
   });
 
   it('changes a scalar condition to a list and then to a valueless check without stale values', async () => {
@@ -78,7 +107,7 @@ describe('Metric conditions', () => {
       field: 'country',
       op: 'is_null',
     });
-    expect(saved().filter?.[0].value).toBeUndefined();
+    expect(saved().filter?.[0]).toHaveProperty('value', undefined);
   });
 
   it('preserves numeric range bounds when saving without changing them', async () => {
@@ -87,7 +116,7 @@ describe('Metric conditions', () => {
     expect(screen.getByRole('textbox', { name: 'Valor 2 da condição 1' })).toHaveValue('20');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Salvar métrica' }));
     expect(close).toHaveBeenCalledWith(false);
-    expect(saved().filter?.[0].value).toEqual([10, 20]);
+    expect(saved().filter?.[0]).toMatchObject({ value: [10, 20] });
   });
 
   it('rejects an empty list rather than silently changing it to a scalar', async () => {

@@ -15,7 +15,7 @@ import {
 import { localizedMetricLabel } from '../lib/catalog';
 import { guidedPlan, type GuidedIntent, type GuidedSelection } from '../lib/guided-question';
 import { useExploreStore } from '../store';
-import type { ExploreQuestion } from '../types';
+import { isConditionStep, type ExploreQuestion } from '../types';
 
 const intents = ['total', 'trend', 'ranking'] as const;
 const icons = { total: Sigma, trend: ChartNoAxesCombined, ranking: ChartColumn };
@@ -47,7 +47,7 @@ export function GuidedQuestions({
   const selectedMetric = metrics.find((item) => item.name === selection.metric);
   const selectedField = availableFields.find((item) => item.name === selection.field);
   const plan = guidedPlan(selection, catalog);
-  const filters = question.steps.filter((step) => step.kind === 'filter').length;
+  const filters = question.steps.filter(isConditionStep).length;
   const choose = (intent: GuidedIntent, button: HTMLButtonElement) => {
     opener.current = button;
     setSelection({ intent, metric: '', field: '', bucket: 'month' });

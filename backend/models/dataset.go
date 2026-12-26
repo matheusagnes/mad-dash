@@ -28,6 +28,7 @@ type Dataset struct {
 	Status          string     `json:"-"`
 	Materialization *string    `json:"-"` // JSON
 	CreatedBy       *int64     `json:"-"`
+	OwnerID         *int64     `json:"-"` // who answers for it
 	CreatedAt       time.Time  `json:"-"`
 	UpdatedAt       time.Time  `json:"-"`
 	DeletedAt       *time.Time `json:"-"`

@@ -21,6 +21,7 @@ function question(overrides: Partial<ExploreQuestion> = {}): ExploreQuestion {
         value: 'BR',
         value2: '',
       },
+      { id: 'w', kind: 'segment', segment: 'active' },
       { id: 'y', kind: 'group', field: 'order_date', bucket: 'month' },
       { id: 'z', kind: 'aggregate', metric: 'revenue' },
       {

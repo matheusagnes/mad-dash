@@ -61,11 +61,13 @@ var (
 		{name: "tables", each: append(names("alias", "schema", "key"), key{name: "table", stored: "name"})},
 		{name: "joins", each: append(names("left", "right", "type", "cardinality"), key{name: "on", each: names("left", "right")})},
 	}
-	fieldKeys = append(names("name", "label", "type", "column", "expression"),
+	fieldKeys = append(names("name", "label", "description", "type", "column", "expression"),
 		key{name: "semantic_type", stored: "semanticType"}, key{name: "format", stored: "formatOptions"})
-	metricKeys = append(names("name", "label", "agg", "percentile", "field", "expression"),
+	filterKeys = names("segment", "field", "op", "value")
+	metricKeys = append(names("name", "label", "description", "agg", "percentile", "field", "expression"),
 		key{name: "semantic_type", stored: "semanticType"}, key{name: "format", stored: "formatOptions"},
-		key{name: "filters", stored: "filter", each: names("field", "op", "value")})
+		key{name: "filters", stored: "filter", each: filterKeys})
+	segmentKeys         = append(names("name", "label", "description"), key{name: "filters", stored: "filter", each: filterKeys})
 	materializationKeys = names("mode", "schedule")
 	scheduleKeys        = names("kind", "hour", "weekday", "monthday", "timezone")
 )
@@ -81,7 +83,7 @@ func Read(path, contents string) (*File, error) {
 		return nil, err
 	}
 
-	keys := append(slices.Clone(fileKeys), key{name: "metrics", each: metricKeys})
+	keys := append(slices.Clone(fileKeys), key{name: "metrics", each: metricKeys}, key{name: "segments", each: segmentKeys})
 	if base, _ := document.Get("base"); base == "sql" {
 		keys = append(append(keys, sqlKeys...), key{name: "fields", each: fieldKeys})
 	} else {
@@ -178,20 +180,25 @@ func (f *File) Write(header string) (string, error) {
 				"on", list(j.On, func(p model.Pair) *yaml.Node { return mapping("left", p.Left, "right", p.Right) }))
 		}),
 		"fields", list(d.Fields, func(f model.Field) *yaml.Node {
-			return mapping("name", f.Name, "label", unless(f.Name, f.Label), "type", string(f.Type), "table", f.Table,
+			return mapping("name", f.Name, "label", unless(f.Name, f.Label), "description", f.Description, "type", string(f.Type), "table", f.Table,
 				"column", f.Column, "expression", f.Expression, "semantic_type", f.SemanticType, "format", format(f.FormatOptions))
 		}),
 		"metrics", list(d.Metrics, func(m model.Metric) *yaml.Node {
-			return mapping("name", m.Name, "label", unless(m.Name, m.Label), "agg", string(m.Agg), "percentile", m.Percentile, "field", m.Field,
+			return mapping("name", m.Name, "label", unless(m.Name, m.Label), "description", m.Description, "agg", string(m.Agg), "percentile", m.Percentile, "field", m.Field,
 				"expression", m.Expression, "semantic_type", m.SemanticType, "format", format(m.FormatOptions),
-				"filters", list(m.Filter, func(f model.Filter) *yaml.Node {
-					return mapping("field", f.Field, "op", f.Op, "value", exact(f.Value))
-				}))
+				"filters", list(m.Filter, condition))
+		}),
+		"segments", list(d.Segments, func(s model.Segment) *yaml.Node {
+			return mapping("name", s.Name, "label", unless(s.Name, s.Label), "description", s.Description, "filters", list(s.Filter, condition))
 		}),
 		"materialization", f.Materialization.node(),
 	)
 
 	return dump(header, document)
+}
+
+func condition(f model.Filter) *yaml.Node {
+	return mapping("segment", f.Segment, "field", f.Field, "op", f.Op, "value", exact(f.Value))
 }
 
 func text(value string) *yaml.Node { return scalar(value) }

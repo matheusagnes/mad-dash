@@ -11,7 +11,6 @@ import (
 	"app/engine/kit"
 	"app/engine/ordered"
 	"app/models"
-	"app/tenant"
 )
 
 // Drawable leaves out the cards that cannot be saved over the model. Whoever wrote the
@@ -42,8 +41,7 @@ func Build(ctx context.Context, board *models.Dashboard, cards []kit.Card, datas
 		if err != nil {
 			return nil, err
 		}
-		w.CreatedBy = tenant.Author(ctx)
-		if err := tenant.Create(ctx, w); err != nil {
+		if err := CreateWidget(ctx, w); err != nil {
 			return nil, err
 		}
 		ulids[i] = w.ULID

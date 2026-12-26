@@ -39,11 +39,7 @@ func build(ctx context.Context) (*lineage.Graph, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &builder{
-		ctx: ctx, graph: &lineage.Graph{}, most: services.From(ctx).Settings.Lineage.Objects,
-		sources: map[int64]*models.DataSource{}, datasets: map[int64]*knownModel{},
-		widgets: map[int64]*models.Widget{}, dashboards: map[int64]*models.Dashboard{},
-	}
+	b := newBuilder(ctx)
 	sources, err := first(b, content.Query[models.DataSource](ctx, may))
 	if err != nil {
 		return nil, err
@@ -86,6 +82,14 @@ type builder struct {
 	datasets   map[int64]*knownModel
 	widgets    map[int64]*models.Widget
 	dashboards map[int64]*models.Dashboard
+}
+
+func newBuilder(ctx context.Context) *builder {
+	return &builder{
+		ctx: ctx, graph: &lineage.Graph{}, most: services.From(ctx).Settings.Lineage.Objects,
+		sources: map[int64]*models.DataSource{}, datasets: map[int64]*knownModel{},
+		widgets: map[int64]*models.Widget{}, dashboards: map[int64]*models.Dashboard{},
+	}
 }
 
 type knownModel struct {
@@ -168,6 +172,29 @@ func (b *builder) addDataset(dataset *models.Dataset) {
 			map[string]any{"ref": field.Name, "dataset": dataset.Name, "type": field.Type})
 		b.graph.Link(id, part, lineage.Defines, lineage.Certain)
 	}
+	for _, field := range definition.Fields {
+		if field.Expression == "" {
+			continue
+		}
+		expression, err := expr.Parse(field.Expression)
+		if err != nil {
+			b.unreadable("dataset", dataset.ID, err)
+
+			continue
+		}
+		for _, name := range expr.Fields(expression) {
+			b.graph.Link(lineage.ID(lineage.Field, dataset.ULID+":"+name), lineage.ID(lineage.Field, dataset.ULID+":"+field.Name),
+				lineage.UsesField, lineage.Certain)
+		}
+	}
+	for _, segment := range definition.Segments {
+		part := b.add(lineage.Segment, dataset.ULID+":"+segment.Name, nil, cmp.Or(segment.Label, segment.Name), href,
+			map[string]any{"ref": segment.Name, "dataset": dataset.Name})
+		b.graph.Link(id, part, lineage.Defines, lineage.Certain)
+		for _, filter := range segment.Filter {
+			b.graph.Link(lineage.ID(lineage.Field, dataset.ULID+":"+filter.Field), part, lineage.UsesField, lineage.Certain)
+		}
+	}
 	for _, metric := range definition.Metrics {
 		known.metrics[metric.Name] = true
 		part := b.add(lineage.Metric, dataset.ULID+":"+metric.Name, nil, cmp.Or(metric.Label, metric.Name), href,
@@ -177,6 +204,11 @@ func (b *builder) addDataset(dataset *models.Dataset) {
 			b.graph.Link(lineage.ID(lineage.Field, dataset.ULID+":"+metric.Field), part, lineage.UsesField, lineage.Certain)
 		}
 		for _, filter := range metric.Filter {
+			if filter.Segment != "" {
+				b.graph.Link(lineage.ID(lineage.Segment, dataset.ULID+":"+filter.Segment), part, lineage.UsesSegment, lineage.Certain)
+
+				continue
+			}
 			b.graph.Link(lineage.ID(lineage.Field, dataset.ULID+":"+filter.Field), part, lineage.UsesField, lineage.Certain)
 		}
 	}
@@ -231,6 +263,9 @@ func (b *builder) addWidget(w *models.Widget) {
 		} else if dataset.metrics[name] {
 			b.graph.Link(lineage.ID(lineage.Metric, dataset.ulid+":"+name), id, lineage.UsesMetric, lineage.Certain)
 		}
+	}
+	for _, name := range spec.Segments() {
+		b.graph.Link(lineage.ID(lineage.Segment, dataset.ulid+":"+name), id, lineage.UsesSegment, lineage.Certain)
 	}
 }
 

@@ -10,7 +10,7 @@
  *   from primary through the join graph
  * - unique aliases / field names / metric names
  * - agg enum; the '*' pseudo-field only with `count`
- * - caps: 32 tables / 200 fields / 100 metrics
+ * - caps: 32 tables / 200 fields / 100 metrics / 50 segments
  * Fan-out metadata is checked for SHAPE only (`key` is a non-empty list of
  * distinct columns, `cardinality` is one|many). A missing key is a warning
  * the Joins tab renders inline, never a save blocker: the server only
@@ -35,12 +35,21 @@ import {
   isCalculatedMetric,
   isNumericSemanticType,
 } from './types';
-import type { DatasetDefinition, FieldSemantics, FieldType, NamedMetric } from './types';
+import type { DatasetDefinition, FieldSemantics, FieldType, MetricCondition } from './types';
 
-export const DATASET_CAPS = { tables: 32, fields: 200, metrics: 100, keyColumns: 8 } as const;
+export const DATASET_CAPS = {
+  tables: 32,
+  fields: 200,
+  metrics: 100,
+  segments: 50,
+  keyColumns: 8,
+} as const;
+/** In characters, for what a field, a metric or a segment means. */
+export const DESCRIPTION_CAP = 1000;
 
 /** Optional display-semantics keys, identical on every field shape. */
 const semanticShape = {
+  description: z.string().max(DESCRIPTION_CAP).optional(),
   semanticType: z.enum(SEMANTIC_TYPES).optional(),
   formatOptions: z
     .object({
@@ -121,6 +130,48 @@ export function calculatedFieldSchema(t: TFunction<'models'>) {
     .superRefine((field, ctx) => refineSemantics(field, ctx, t));
 }
 
+/** One condition over a field. */
+function conditionSchema(t: TFunction<'models'>) {
+  return z
+    .object({
+      field: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+      op: z.enum(FILTER_OPS),
+      value: z.unknown().optional(),
+    })
+    .superRefine((row, ctx) => {
+      if (row.op === 'is_null' || row.op === 'is_not_null') return;
+      const list = ['in', 'not_in', 'between'].includes(row.op);
+      const values = list && Array.isArray(row.value) ? row.value : [row.value];
+      if (
+        (list && !Array.isArray(row.value)) ||
+        values.length === 0 ||
+        values.length > 200 ||
+        (row.op === 'between' && values.length !== 2) ||
+        values.some(
+          (value) =>
+            value === undefined ||
+            value === null ||
+            (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean'),
+        )
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['value'],
+          message: t('metricsTab.filterInvalid'),
+        });
+      }
+    });
+}
+
+export function segmentSchema(t: TFunction<'models'>) {
+  return z.object({
+    name: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+    label: z.string().trim().min(1, t('validation.labelRequired')),
+    description: z.string().max(DESCRIPTION_CAP).optional(),
+    filter: z.array(conditionSchema(t)).min(1, t('validation.segmentEmpty')),
+  });
+}
+
 export function namedMetricSchema(t: TFunction<'models'>) {
   return z
     .object({
@@ -133,39 +184,7 @@ export function namedMetricSchema(t: TFunction<'models'>) {
       // The server reads it: which metrics exist, and whether it ends.
       expression: z.string().optional(),
       filter: z
-        .array(
-          z
-            .object({
-              field: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
-              op: z.enum(FILTER_OPS),
-              value: z.unknown().optional(),
-            })
-            .superRefine((row, ctx) => {
-              if (row.op === 'is_null' || row.op === 'is_not_null') return;
-              const list = ['in', 'not_in', 'between'].includes(row.op);
-              const values = list && Array.isArray(row.value) ? row.value : [row.value];
-              if (
-                (list && !Array.isArray(row.value)) ||
-                values.length === 0 ||
-                values.length > 200 ||
-                (row.op === 'between' && values.length !== 2) ||
-                values.some(
-                  (value) =>
-                    value === undefined ||
-                    value === null ||
-                    (typeof value !== 'string' &&
-                      typeof value !== 'number' &&
-                      typeof value !== 'boolean'),
-                )
-              ) {
-                ctx.addIssue({
-                  code: 'custom',
-                  path: ['value'],
-                  message: t('metricsTab.filterInvalid'),
-                });
-              }
-            }),
-        )
+        .array(z.union([z.object({ segment: z.string().min(1) }), conditionSchema(t)]))
         .optional(),
     })
     .superRefine((metric, ctx) => {
@@ -207,13 +226,40 @@ function refineFieldNames(
   return fieldNames;
 }
 
-/** Metric rules shared by both bases: dup names, '*'-only-count, field refs. */
-function refineMetrics(
-  metrics: readonly NamedMetric[],
+type Meaning = Pick<DatasetDefinition, 'segments' | 'metrics'>;
+
+/** Rules of segments and metrics in both bases: dup names, '*'-only-count, refs. */
+function refineMeaning(
+  { segments = [], metrics }: Meaning,
   fieldNames: ReadonlySet<string>,
   ctx: z.RefinementCtx,
   t: TFunction<'models'>,
 ): void {
+  const segmentNames = new Set<string>();
+  const refineConditions = (of: string, rows: MetricCondition[], path: Array<string | number>) =>
+    rows.forEach((row, index) => {
+      if ('segment' in row ? segmentNames.has(row.segment) : fieldNames.has(row.field)) return;
+      ctx.addIssue({
+        code: 'custom',
+        path: [...path, 'filter', index, 'segment' in row ? 'segment' : 'field'],
+        message: t(
+          'segment' in row ? 'validation.segmentUnknown' : 'validation.filterFieldUnknown',
+          { name: of },
+        ),
+      });
+    });
+  segments.forEach((segment, index) => {
+    if (segmentNames.has(segment.name)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['segments', index, 'name'],
+        message: t('validation.duplicateSegment', { name: segment.name }),
+      });
+    }
+    segmentNames.add(segment.name);
+    refineConditions(segment.name, segment.filter, ['segments', index]);
+  });
+
   const metricNames = new Set<string>();
   metrics.forEach((metric, index) => {
     if (metricNames.has(metric.name)) {
@@ -242,15 +288,7 @@ function refineMetrics(
       });
     }
 
-    (metric.filter ?? []).forEach((row, rowIndex) => {
-      if (!fieldNames.has(row.field)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['metrics', index, 'filter', rowIndex, 'field'],
-          message: t('validation.filterFieldUnknown', { name: metric.name }),
-        });
-      }
-    });
+    refineConditions(metric.name, metric.filter ?? [], ['metrics', index]);
   });
 }
 
@@ -301,6 +339,7 @@ export function datasetDefinitionSchema(t: TFunction<'models'>) {
       tables: z.array(table).min(1, t('validation.tablesRequired')).max(DATASET_CAPS.tables),
       joins: z.array(join),
       fields: z.array(z.union([columnField, calculatedField])).max(DATASET_CAPS.fields),
+      segments: z.array(segmentSchema(t)).max(DATASET_CAPS.segments).optional(),
       metrics: z.array(namedMetricSchema(t)).max(DATASET_CAPS.metrics),
     })
     .superRefine((definition, ctx) => {
@@ -356,7 +395,7 @@ export function datasetDefinitionSchema(t: TFunction<'models'>) {
         }
       });
 
-      refineMetrics(definition.metrics as NamedMetric[], fieldNames, ctx, t);
+      refineMeaning(definition as Meaning, fieldNames, ctx, t);
     });
 }
 
@@ -398,6 +437,7 @@ export function sqlDatasetDefinitionSchema(t: TFunction<'models'>, engine?: stri
         .array(z.union([sqlColumnField, calculatedFieldSchema(t)]))
         .min(1, t('validation.sqlFieldsRequired'))
         .max(DATASET_CAPS.fields),
+      segments: z.array(segmentSchema(t)).max(DATASET_CAPS.segments).optional(),
       metrics: z.array(namedMetricSchema(t)).max(DATASET_CAPS.metrics),
     })
     .superRefine((definition, ctx) => {
@@ -432,6 +472,6 @@ export function sqlDatasetDefinitionSchema(t: TFunction<'models'>, engine?: stri
       }
 
       const fieldNames = refineFieldNames(definition.fields, ctx, t);
-      refineMetrics(definition.metrics as NamedMetric[], fieldNames, ctx, t);
+      refineMeaning(definition as Meaning, fieldNames, ctx, t);
     });
 }

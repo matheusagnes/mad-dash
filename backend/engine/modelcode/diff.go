@@ -16,6 +16,9 @@ type Change struct {
 	Changed []string `json:"changed,omitempty"`
 }
 
+// Order is what changed in a section that has the same parts in another order.
+const Order = "(order)"
+
 // Compare takes what is stored and what a checked file says.
 func Compare(stored, incoming *File) []Change {
 	var changes []Change
@@ -43,6 +46,7 @@ func Compare(stored, incoming *File) []Change {
 		compare("joins", a.Joins, b.Joins, func(j model.Join) string { return j.Left + "→" + j.Right }),
 		compare("fields", a.Fields, b.Fields, func(f model.Field) string { return f.Name }),
 		compare("metrics", a.Metrics, b.Metrics, func(m model.Metric) string { return m.Name }),
+		compare("segments", a.Segments, b.Segments, func(s model.Segment) string { return s.Name }),
 		compare("params", a.Params, b.Params, func(p model.Param) string { return p.Name }),
 	)...)
 	if !same(stored.Materialization, incoming.Materialization) {
@@ -76,7 +80,7 @@ func compare[T any](section string, stored, incoming []T, name func(T) string) [
 		if slices.EqualFunc(stored, incoming, func(a, b T) bool { return name(a) == name(b) }) {
 			return nil
 		}
-		change.Changed = []string{"(order)"} // the columns of a preview follow it
+		change.Changed = []string{Order} // the columns of a preview follow it
 	}
 
 	return []Change{change}

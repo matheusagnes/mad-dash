@@ -19,6 +19,7 @@ import (
 	"app/handlers/datasources"
 	"app/handlers/demo"
 	"app/handlers/exports"
+	"app/handlers/glossary"
 	"app/handlers/governance"
 	"app/handlers/grants"
 	"app/handlers/groups"
@@ -42,6 +43,7 @@ import (
 	"app/handlers/timelines"
 	"app/handlers/trash"
 	"app/handlers/uploads"
+	"app/handlers/versions"
 	"app/handlers/widgets"
 	"app/models"
 	"app/tokens"
@@ -111,6 +113,13 @@ func talks(signedIn, member *routing.Router) {
 	})
 }
 
+// pastOf holds the versions of a model or of a widget. They have its SQL, so they are for editors.
+func pastOf(editor *routing.Router, kind models.Kind) {
+	editor.Get("/{ulid}/versions", versions.Index(kind)).Name("versions.index")
+	editor.Get("/{ulid}/versions/{version}", versions.Show(kind)).Name("versions.show")
+	editor.Post("/{ulid}/versions/{version}/restore", versions.Restore(kind)).Name("versions.restore")
+}
+
 // connections holds the routes about data sources, and about who has access to what.
 func connections(route *routing.Router) {
 	route.Prefix("/uploads").Name("uploads.").Group(func(route *routing.Router) {
@@ -153,6 +162,7 @@ func connections(route *routing.Router) {
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasets.Destroy).Name("destroy")
 		askingEditor.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
+		pastOf(editor, models.DatasetKind)
 
 		route.Get("/{ulid}/materialization", caching.ShowCopy).Name("materialization.show")
 		editor.Put("/{ulid}/materialization", caching.UpdateCopy).Name("materialization.update")
@@ -224,6 +234,13 @@ func connections(route *routing.Router) {
 		editor.Post("/plan", solutions.Plan).Name("plan")
 		route.Middleware(access.Role{Minimum: models.Admin}).Post("/apply", solutions.Apply).Name("apply")
 	})
+	route.Prefix("/glossary").Name("glossary.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		route.Get("/", glossary.Index).Name("index")
+		editor.Post("/", glossary.Store).Name("store")
+		editor.Patch("/{ulid}", glossary.Update).Name("update")
+		editor.Delete("/{ulid}", glossary.Destroy).Name("destroy")
+	})
 	route.Prefix("/snippets").Name("snippets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", snippets.Index).Name("index")
@@ -268,6 +285,7 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", widgets.Show).Name("show")
 		editor.Patch("/{ulid}", widgets.Update).Name("update")
 		editor.Delete("/{ulid}", widgets.Destroy).Name("destroy")
+		pastOf(editor, models.WidgetKind)
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.Store).Name("exports.store")

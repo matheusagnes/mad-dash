@@ -37,6 +37,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
+import { WidgetMenu } from '@/features/history/SavedContentMenu';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -297,7 +298,8 @@ export function PivotBuilderShell() {
             {t(dirty ? 'save.unsaved' : 'save.clean')}
           </span>
         )}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {widgetUlid && <WidgetMenu ulid={widgetUlid} />}
           <Button
             variant="ghost"
             size="icon"

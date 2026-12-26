@@ -35,6 +35,8 @@ var demoRoutes = []string{
 	"v1.widgets.preview", "v1.widgets.render", "v1.widgets.summary",
 	"v1.datasets.index", "v1.datasets.store", "v1.datasets.show", "v1.datasets.update",
 	"v1.datasets.preview", "v1.datasets.probe", "v1.datasets.field-values",
+	"v1.datasets.versions.index", "v1.datasets.versions.show", "v1.datasets.versions.restore",
+	"v1.widgets.versions.index", "v1.widgets.versions.show", "v1.widgets.versions.restore",
 	"v1.datasets.materialization.show", "v1.datasets.rollups.index",
 	"v1.dashboards.index", "v1.dashboards.store", "v1.dashboards.show", "v1.dashboards.update", "v1.dashboards.publish",
 	"v1.dashboards.filters.options", "v1.dashboards.chosen-filters.update", "v1.dashboards.chosen-filters.destroy",
@@ -43,7 +45,7 @@ var demoRoutes = []string{
 	"v1.collections.index", "v1.collections.show", "v1.collections.store", "v1.collections.update",
 	"v1.search", "v1.governance.home", "v1.governance.favorites.index", "v1.governance.favorites.store", "v1.governance.favorites.destroy",
 	"v1.governance.recents.index", "v1.governance.pins.index", "v1.governance.verifications.show",
-	"v1.snippets.index", "v1.snippets.show",
+	"v1.snippets.index", "v1.snippets.show", "v1.glossary.index",
 	"v1.timelines.index", "v1.timelines.events.index", "v1.timelines.show",
 	"v1.lineage.graph", "v1.lineage.impact", "v1.lineage.counts", "v1.lineage.overview", "v1.lineage.datasets.usage",
 	"v1.cache.organization.show", "v1.cache.datasources.show", "v1.cache.dashboards.show",
@@ -59,7 +61,7 @@ const maxDemoBody = 256 << 10
 var maxDemoRows = []struct {
 	table string
 	rows  int
-}{{"widgets", 30}, {"datasets", 15}, {"dashboards", 10}, {"collections", 10}, {"dashboard_versions", 30}}
+}{{"widgets", 30}, {"datasets", 15}, {"dashboards", 10}, {"collections", 10}, {"dashboard_versions", 30}, {"content_versions", 200}}
 
 type demoKey struct{}
 

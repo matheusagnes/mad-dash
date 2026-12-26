@@ -4,7 +4,7 @@
  * TanStack Query). Definition mutations funnel through commit() (widgets
  * builder-store pattern): snapshot into `past` (cap 40), clear `future`,
  * optional keystroke coalescing; name/description are dirty-tracked but not
- * undo history. removeTable cascades joins + column fields + metrics that
+ * undo history. removeTable cascades joins + column fields + segments and metrics that
  * reference dropped fields, and the metrics calculated with those (calculated fields stay — server 422s dangling refs).
  *
  * BASE MODE ('tables' | 'sql'): chosen at creation and LOCKED afterwards —
@@ -29,8 +29,8 @@ import {
   mergeSqlFields,
   uniqueIdentifier,
 } from './lib/definition';
-import { dropMetrics, metricUsesField, putMetric } from './lib/metrics';
-import { definitionOf, isCalculatedField, isCalculatedMetric, isSqlDefinition } from './types';
+import { dropFields, dropMetrics, dropSegments, putMetric, putSegment, renameField } from './lib/metrics';
+import { definitionOf, isCalculatedField, isSqlDefinition } from './types';
 import type {
   AnyDatasetDefinition,
   Dataset,
@@ -41,6 +41,7 @@ import type {
   DatasetSqlParam,
   DatasetTable,
   NamedMetric,
+  Segment,
   SqlColumnField,
 } from './types';
 
@@ -73,6 +74,7 @@ export interface ModelDraft {
   tables: DatasetTable[];
   joins: DatasetJoin[];
   fields: DatasetField[];
+  segments: Segment[];
   metrics: NamedMetric[];
   sql: string;
   params: DatasetSqlParam[];
@@ -83,6 +85,7 @@ export const emptyDraft = (): ModelDraft => ({
   tables: [],
   joins: [],
   fields: [],
+  segments: [],
   metrics: [],
   sql: '',
   params: [],
@@ -90,6 +93,7 @@ export const emptyDraft = (): ModelDraft => ({
 
 /** Draft → the exact definition JSON the API persists for the given mode. */
 export function toWireDefinition(draft: ModelDraft, mode: DatasetMode): AnyDatasetDefinition {
+  const segments = draft.segments.length > 0 ? { segments: draft.segments } : {};
   if (mode === 'sql') {
     return {
       base: 'sql',
@@ -103,6 +107,7 @@ export function toWireDefinition(draft: ModelDraft, mode: DatasetMode): AnyDatas
           Object.entries(field).filter(([key]) => key !== 'table'),
         ) as SqlColumnField;
       }),
+      ...segments,
       metrics: draft.metrics,
     };
   }
@@ -111,6 +116,7 @@ export function toWireDefinition(draft: ModelDraft, mode: DatasetMode): AnyDatas
     tables: draft.tables,
     joins: draft.joins,
     fields: draft.fields,
+    ...segments,
     metrics: draft.metrics,
   };
 }
@@ -126,6 +132,7 @@ function draftFrom(definition: AnyDatasetDefinition | undefined): ModelDraft {
       fields: definition.fields.map((field) =>
         isCalculatedField(field) ? field : { ...field, table: '' },
       ),
+      segments: definition.segments ?? [],
       metrics: definition.metrics,
     };
   }
@@ -135,6 +142,7 @@ function draftFrom(definition: AnyDatasetDefinition | undefined): ModelDraft {
     tables: definition.tables,
     joins: definition.joins,
     fields: definition.fields,
+    segments: definition.segments ?? [],
     metrics: definition.metrics,
   };
 }
@@ -183,12 +191,16 @@ export interface ModelState {
   setTableKey: (alias: string, key: readonly string[]) => void;
   markSaved: () => void;
   addField: (field: DatasetField) => void;
-  /** Full replacement; renames cascade into metric references. */
+  /** Full replacement; renames cascade into the segments and metrics that read it. */
   updateField: (name: string, next: DatasetField, options?: CommitOptions) => void;
   removeField: (name: string) => void;
   addMetric: (metric: NamedMetric) => void;
   updateMetric: (name: string, next: NamedMetric) => void;
   removeMetric: (name: string) => void;
+  addSegment: (segment: Segment) => void;
+  updateSegment: (name: string, next: Segment) => void;
+  /** Also removes the metrics made of it. */
+  removeSegment: (name: string) => void;
   /** SQL mode. */
   setSql: (sql: string) => void;
   declareParam: (name: string, type?: DatasetSqlParam['type']) => void;
@@ -331,15 +343,13 @@ export const useModelStore = create<ModelState>()((set, get) => ({
       const fields = def.fields.filter(
         (field) => isCalculatedField(field) || field.table !== alias,
       );
-      const names = new Set(fields.map((field) => field.name));
+      const gone = def.fields.filter((field) => !fields.includes(field)).map(({ name }) => name);
       return {
         tables,
         primary: def.primary === alias ? (tables[0]?.alias ?? '') : def.primary,
         joins: def.joins.filter((join) => join.left !== alias && join.right !== alias),
         fields,
-        metrics: dropMetrics(def.metrics, (metric) =>
-          def.fields.some((field) => !names.has(field.name) && metricUsesField(metric, field.name)),
-        ),
+        ...dropFields(def, gone),
       };
     }),
 
@@ -394,31 +404,18 @@ export const useModelStore = create<ModelState>()((set, get) => ({
   addField: (field) => get().commit((def) => ({ fields: [...def.fields, field] })),
 
   updateField: (name, next, options) =>
-    get().commit((def) => {
-      const remap = (ref: string) => (ref === name ? next.name : ref);
-      return {
+    get().commit(
+      (def) => ({
         fields: def.fields.map((field) => (field.name === name ? next : field)),
-        metrics:
-          name === next.name
-            ? def.metrics
-            : def.metrics.map((m) =>
-                isCalculatedMetric(m)
-                  ? m
-                  : {
-                      ...m,
-                      field: remap(m.field),
-                      ...(m.filter
-                        ? { filter: m.filter.map((r) => ({ ...r, field: remap(r.field) })) }
-                        : {}),
-                    },
-              ),
-      };
-    }, options),
+        ...renameField(def, name, next.name),
+      }),
+      options,
+    ),
 
   removeField: (name) =>
     get().commit((def) => ({
       fields: def.fields.filter((field) => field.name !== name),
-      metrics: dropMetrics(def.metrics, (metric) => metricUsesField(metric, name)),
+      ...dropFields(def, [name]),
     })),
 
   addMetric: (metric) => get().commit((def) => ({ metrics: putMetric(def.metrics, null, metric) })),
@@ -430,6 +427,13 @@ export const useModelStore = create<ModelState>()((set, get) => ({
     get().commit((def) => ({
       metrics: dropMetrics(def.metrics, (metric) => metric.name === name),
     })),
+
+  addSegment: (segment) => get().commit((def) => putSegment(def, null, segment)),
+
+  updateSegment: (name, next) => get().commit((def) => putSegment(def, name, next)),
+
+  removeSegment: (name) =>
+    get().commit((def) => dropSegments(def, (segment) => segment.name === name)),
 
   setSql: (sql) => get().commit({ sql }, { coalesce: 'sql' }),
 

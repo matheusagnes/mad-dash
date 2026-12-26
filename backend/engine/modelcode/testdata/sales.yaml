@@ -45,6 +45,7 @@ fields:
     table: o
     column: created_at
   - name: status
+    description: paid, pending or canceled
     type: string
     table: o
     column: status
@@ -80,6 +81,7 @@ fields:
 metrics:
   - name: revenue
     label: Revenue
+    description: What customers paid, with taxes.
     agg: sum
     field: total
   - name: paid_revenue
@@ -97,6 +99,19 @@ metrics:
     label: Buyers
     agg: countDistinct
     field: country
+    filters:
+      - segment: paid
+segments:
+  - name: paid
+    label: Paid orders
+    description: What finance counts as a sale.
+    filters:
+      - field: status
+        op: '='
+        value: paid
+      - field: total
+        op: '>'
+        value: 0
 materialization:
   mode: table
   schedule:

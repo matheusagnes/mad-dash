@@ -14,10 +14,10 @@ var tables = map[models.Kind]string{
 	models.DatasetKind: "datasets", models.CollectionKind: "collections",
 }
 
-// Sweep removes the stars, pins and badges of what was erased. The database does not do
+// Sweep removes the stars, pins, badges and versions of what was erased. The database does not do
 // it, because one column points to several tables.
 func Sweep(ctx context.Context) error {
-	for _, marks := range []string{"favorites", "pinned_items", "verification_events"} {
+	for _, marks := range []string{"favorites", "pinned_items", "verification_events", "content_versions"} {
 		for _, kind := range models.Kinds {
 			_, err := db.Table(marks).WhereEq("organization_id", tenant.Organization(ctx).ID).
 				WhereEq("subject_type", kind).WhereNotIn("subject_id", db.Table(tables[kind]).Select("id")).Delete(ctx)

@@ -133,6 +133,8 @@ func (t *table) ask(stored Stored, question sqlgen.Question, options sqlgen.Opti
 		return nil, DefinitionChanged, nil
 	case !maps.EqualFunc(options.Params, t.params, func(a, b any) bool { return reflect.DeepEqual(a, b) }):
 		return nil, Params, nil
+	case len(question.Any) > 0:
+		return nil, FilterNotCovered, nil
 	}
 	query, err := sqlgen.Build(t.Model, question, t.Engine, options)
 	if err == nil && t.Engine == sqlgen.ClickHouse && len(question.Dimensions) == 0 {
