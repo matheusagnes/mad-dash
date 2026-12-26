@@ -14,6 +14,7 @@ import {
   BriefcaseBusiness,
   CalendarClock,
   ChevronDown,
+  Folder,
   CircleUser,
   House,
   Database,
@@ -54,6 +55,7 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
   { to: '/studies', labelKey: 'studies:nav', icon: FileSearch },
+  { to: '/colecoes', labelKey: 'common:collections.label', icon: Folder },
 ];
 const CUSTOMERS: NavigationItem = {
   to: '/customers',

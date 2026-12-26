@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -467,6 +468,52 @@ func TestAGoalOfACardThatTheReaderDoesNotSee(t *testing.T) {
 	reader.Get(plain(wanted)).AssertNotFound()
 	lacks(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
 	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+}
+
+func TestAGoalOfACardThatReadsWhatTheReaderDoesNotSee(t *testing.T) {
+	r := reused(t, nil)
+	sales := map[string]any{"datasetUlid": r.sales.ULID}
+	wanted := r.make(t, "Total", map[string]any{"display": map[string]any{"type": "kpis"}, "query": map[string]any{
+		"joins": []any{map[string]any{"name": "r", "type": "inner", "source": map[string]any{"widget": r.ofSales}, "on": []any{
+			map[string]any{"left": "region", "right": "region"},
+		}}}, "metrics": []string{"revenue"},
+	}}, sales)
+	table := bars("table")
+	table["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": wanted, "label": "Wanted"}}}
+	card := r.make(t, "Revenue", table, sales)
+	reader := r.client.WithToken(r.leo.Token)
+	var made struct{ Data models.ExportSummary }
+	body := reader.PostJSON(widgets+"/"+card+"/exports", map[string]any{"format": "csv"}).AssertStatus(http.StatusAccepted).Body
+	if err := json.Unmarshal([]byte(body), &made, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	file := files + "/" + made.Data.ULID + "/file"
+	contains(t, reader.Get(file).AssertOK().Body, "% Wanted")
+	theirs := ulidOf(t, r.owner.PostJSON(widgets+"/"+card+"/exports", map[string]any{"format": "csv"}).AssertStatus(http.StatusAccepted).Body)
+	refused(t, r.owner.PostJSON(files+"/"+theirs+"/close", map[string]any{"name": "March"}), http.StatusUnprocessableEntity, "report.borrows")
+	contains(t, reader.Get(plain(card)).AssertOK().Body, "% Wanted")
+
+	r.restrict()
+	refused(t, reader.Get(plain(wanted)), http.StatusForbidden, "auth.forbidden")
+	contains(t, reader.Get(plain(card)).AssertOK().Body, `"reason":"no_goal"`)
+	refused(t, reader.Get(file), http.StatusForbidden, "export.outdated")
+	contains(t, r.owner.Get(plain(card)).AssertOK().Body, "% Wanted")
+
+	// One that is only for a dashboard has a number there, and none in another place.
+	board := arranged(t, r.client, r.ana, "Together", card, wanted)
+	other := arranged(t, r.client, r.ana, "Apart", card)
+	place, err := model.Query[models.Dashboard]().WhereEq("ulid", strings.TrimPrefix(board, dashboards+"/")).First(r.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Query[models.Widget]().WhereEq("ulid", wanted).Update(r.client.Context(), db.Values{"dashboard_id": place.ID}); err != nil {
+		t.Fatal(err)
+	}
+	on := func(board string) string {
+		return r.owner.Get(plain(card) + "?dash=" + strings.TrimPrefix(board, dashboards+"/")).AssertOK().Body
+	}
+	contains(t, on(board), "% Wanted")
+	contains(t, on(other), `"reason":"no_goal"`)
 }
 
 func TestABorrowedGoalIsOfTheRowsOfWhoeverReads(t *testing.T) {

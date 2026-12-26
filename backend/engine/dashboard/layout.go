@@ -40,6 +40,9 @@ type Layout struct {
 	Items []Item `json:"items"`
 	// ManualFilters: nothing is asked again until the reader says that the filters are ready.
 	ManualFilters bool `json:"manualFilters,omitzero"`
+	// Width is fixed for a dashboard that does not get wider than a page, and empty for one that
+	// takes the whole screen.
+	Width string `json:"width,omitzero"`
 }
 
 type Tab struct {
@@ -135,6 +138,24 @@ func (l *Layout) Widgets() []string {
 	return ulids
 }
 
+// Showing is the layout with other cards in the places of some.
+func (l *Layout) Showing(others map[string]string) Layout {
+	changed := *l
+	changed.Items = slices.Clone(l.Items)
+	for i, item := range changed.Items {
+		if item.Card == nil {
+			continue
+		}
+		if other := others[item.Card.Widget]; other != "" {
+			card := *item.Card
+			card.Widget = other
+			changed.Items[i].Card = &card
+		}
+	}
+
+	return changed
+}
+
 // The size of a card that nobody placed: half of the width.
 const (
 	halfWidth  = 6
@@ -212,7 +233,7 @@ func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool
 // much: whoever wrote it has to know.
 func ParseLayout(value any) (Layout, error) {
 	object, ok := asObject(value)
-	layout := Layout{Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters")}
+	layout := Layout{Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters"), Width: oneOf(get[string](object, "width"), "fixed")}
 	if !ok {
 		return layout, failure.New(failure.Invalid, "The layout must be an object ({tabs, items}).", failure.Details("field", "layout"))
 	}

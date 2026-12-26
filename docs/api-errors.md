@@ -33,10 +33,11 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `invitation.invalid` | 404 | The invitation link is unusable — unknown, revoked, already accepted or past its expiry. All four are reported identically so the token cannot be probed. |
 | `resource.not_found` | 404 | No such resource in the current organization. Cross-tenant access is reported as not found — never as forbidden. |
 | `sso.disabled` | 404 | Single sign-on is not configured on this instance (`MD_OIDC_ISSUER`, `MD_OIDC_CLIENT_ID` and `MD_OIDC_CLIENT_SECRET` must all be set). |
+| `access.opens` | 409 | More people will see this where it is going. `details.everybody` says that the place has no rule, and `details.people` how many will have access that do not have it now. Nothing moved. Send the same request with `confirmAccess: true` to go on. |
 | `dashboard.not_published` | 409 | The operation requires a published dashboard (e.g. minting embed tokens). Publish first. |
 | `trash.purge_blocked` | 409 | The object cannot be erased while something still depends on it: a widget that a published dashboard shows, or a restricted collection with content inside, which would open to everybody. `details.reason` says which, and `details.count` how many. |
 | `trash.restore_blocked` | 409 | The object cannot be restored while the object it belongs to is still in the trash: a widget alert needs its widget back first, a dashboard subscription needs its dashboard. Restore the parent, then retry. |
-| `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table. |
+| `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table, or with `mode=append` to add the rows to it. |
 | `version.breaks` | 409 | Widgets would lose something or have other numbers, when a model goes back to a version or is saved with `anyway: false`. `details.consequences` lists each part with `kind` (`field`, `metric`, `segment`, or `dataset` for all of the model), `name`, `change` (`removed` or `changed`), `usedBy`, and `hidden`, the number of widgets that you may not see. Send `anyway: true` to go on. |
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
 | `connector.in_use` | 409 | Accounts are still read through the connection. Remove them first. |
@@ -101,11 +102,14 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `ai.limit_reached` | 429 | The questions that the account of the organization pays for this month are used; `details` has `limit`, `period` and `whose` (`person`, or `origin` for everybody in the studio). It clears when the month ends, when an administrator raises the limit, or when the person adds an account of their own. |
 | `ai.study_too_many` | 429 | The person already has two researches or presentations being made. Wait for one, or stop it. |
 | `ai.study_not_planned` | 409 | The research has no plan that waits for a person: it already started. |
+| `ai.study_unplanned` | 422 | The model answered without a plan that can be followed. Nothing was made: ask again, or say more about what you want to know. |
+| `ai.study_empty` | — | The research or the presentation ended with nothing to show. It is not the answer of a request: it is in the `error` of the research. |
 | `ai.not_verified` | 403 | The assistant of this organization only uses what is verified, and this is not. |
 | `ai.embed_limit_reached` | 429 | The organization has spent its monthly allowance of embedded-assistant questions: the limit that an administrator chose for embedded dashboards or public links, or `MD_AI_EMBED_MONTHLY`; `details.limit` and `details.period` say how many and for which month. Unlike a burst rate limit this does not clear on its own — it resets at the start of the next month, or when the cap is raised. The embedded UI renders it as a dedicated "limite atingido" state. |
 | `download.forbidden` | 403 | Taking results out in a file is turned off: for a [group](access-groups.md#downloads) of the person, or in the [embed token or public link](embedding.md) of the visitor. |
 | `export.outdated` | 403 | What the person may read changed after the file was made. Ask for the file again. |
 | `export.too_many` | 429 | The person already has three files waiting or being made, or the public link or the token of the embed has ten. Wait for one, or delete it. |
+| `report.borrows` | 422 | The table shows the number of another card as its goal, and not everybody who sees the table sees that card. Take the goal out, or type it, to keep the report. |
 | `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |

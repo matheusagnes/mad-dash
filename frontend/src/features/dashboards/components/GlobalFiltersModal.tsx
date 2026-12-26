@@ -43,7 +43,7 @@ import { toast } from '@/shared/ui/sonner';
 import { useEditorStore } from '../editor-store';
 import { isWidgetItem } from '../lib/layout';
 import { defaultValueOf } from '../lib/params';
-import { useUpdateDashboard, useWidgetLibrary } from '../queries';
+import { useUpdateDashboard, useWidgetsOf } from '../queries';
 import type {
   AnyLayoutItem,
   Dashboard,
@@ -206,7 +206,10 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const applyAllItems = useEditorStore((s) => s.applyAllItems);
 
   const queryClient = useQueryClient();
-  const libraryQuery = useWidgetLibrary('', open);
+  const libraryQuery = useWidgetsOf(
+    matrixItems.map((item) => item.widget),
+    open,
+  );
   const widgetsByUlid = useMemo(
     () => new Map((libraryQuery.data ?? []).map((w) => [w.ulid, w])),
     [libraryQuery.data],
@@ -463,6 +466,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
           layout: {
             tabs: doc.tabs,
             items: nextLayout,
+            ...(doc.width ? { width: doc.width } : {}),
             ...(isManual ? { manualFilters: true } : {}),
           },
         },

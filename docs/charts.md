@@ -74,7 +74,8 @@ A goal may also be **the number of another card**, for up to five goals of a cha
 gauge. It works in a query in SQL too, so the target may be in another database. Each person gets the
 number that they see in that card, with the filters of the dashboard when it is on the same one, and
 no goal when they may not see it. In a public link and in an embed the other card has to be on the
-published dashboard. When it is erased, or shows no number, the chart stays without that goal and
+published dashboard. So does one that was made only for a dashboard. A card of a
+[customer](customers.md) only takes numbers of cards of the same customer, or of its dashboard. When it is erased, or shows no number, the chart stays without that goal and
 says so. A [solution package](solution-packages.md) leaves these goals out.
 
 A goal may also be one [of the organization](goals.md), which has a value for each month, year or

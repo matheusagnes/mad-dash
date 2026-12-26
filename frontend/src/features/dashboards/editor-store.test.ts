@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useEditorStore } from './editor-store';
 import { isWidgetItem } from './lib/layout';
+import { sectionItems } from './lib/sections';
 import type { AnyLayoutItem, LayoutItem, TextItem } from './types';
 
 const layout: LayoutItem[] = [
@@ -338,9 +339,9 @@ describe('tabs', () => {
 
     // Editing tab two must not touch the two widgets sitting on tab one.
     useEditorStore.getState().setActiveTab(second.id);
-    useEditorStore.getState().applyLayout([
-      { widget: 'w3', x: 6, y: 9, w: 6, h: 4, tabId: second.id },
-    ]);
+    useEditorStore
+      .getState()
+      .applyLayout([{ widget: 'w3', x: 6, y: 9, w: 6, h: 4, tabId: second.id }]);
 
     const items = useEditorStore.getState().draftLayout ?? [];
     expect(widgetsOf(items)).toEqual(['w1', 'w2', 'w3']);
@@ -380,5 +381,64 @@ describe('updateWidgetStyle (per-placement override)', () => {
     const revision = useEditorStore.getState().revision;
     useEditorStore.getState().updateWidgetStyle('nope', { accent: '#fff' });
     expect(useEditorStore.getState().revision).toBe(revision);
+  });
+});
+
+describe('tabs with copies of cards', () => {
+  const bound: LayoutItem = {
+    widget: 'w1',
+    x: 0,
+    y: 0,
+    w: 6,
+    h: 4,
+    bindings: { region: { target: 'field', field: 'region' } },
+  };
+
+  it('duplicates a tab with new cards and notes, which keep their filters', () => {
+    const s = useEditorStore.getState();
+    s.enterEdit('d1', [bound, layout[1]!]);
+    s.addTab('Two', 'One');
+    s.setActiveTab(useEditorStore.getState().draftTabs[0]!.id);
+    s.addTextItem('text', 'note');
+    const [first] = useEditorStore.getState().draftTabs;
+    // The second card is not among the copies: the author may not know of it.
+    s.duplicateTab(first!.id, 'One again', { w1: 'copy' });
+
+    const { draftTabs, draftLayout, activeTabId } = useEditorStore.getState();
+    expect(draftTabs.map(({ title }) => title)).toEqual(['One', 'One again', 'Two']);
+    expect(activeTabId).toBe(draftTabs[1]!.id);
+    const there = draftLayout!.filter(({ tabId }) => tabId === activeTabId);
+    expect(there[0]).toMatchObject({ widget: 'copy', x: 0, y: 0, bindings: bound.bindings });
+    expect(there).toHaveLength(2);
+    expect(new Set(textCards(draftLayout).map(({ id }) => id)).size).toBe(2);
+  });
+
+  it('moves a card to the end of another tab with its filters', () => {
+    const s = useEditorStore.getState();
+    s.enterEdit('d1', [bound, layout[1]!]);
+    s.addTab('Two', 'One');
+    s.addWidget('w3');
+    const target = useEditorStore.getState().activeTabId!;
+    s.moveToTab('w1', target);
+    expect(
+      useEditorStore
+        .getState()
+        .draftLayout!.find((item) => isWidgetItem(item) && item.widget === 'w1'),
+    ).toEqual({ ...bound, tabId: target, y: 4 });
+  });
+
+  it('puts a section after what is in the tab, and keeps the width in the document', () => {
+    const s = useEditorStore.getState();
+    s.enterEdit('d1', layout);
+    s.addItems(sectionItems('compare', 'Regions', ['w3', undefined]));
+    s.setWidth('fixed');
+    const doc = useEditorStore.getState().draftDoc();
+    expect(doc.width).toBe('fixed');
+    expect(doc.items.slice(2)).toMatchObject([
+      { variant: 'heading', text: 'Regions', y: 4 },
+      { widget: 'w3', x: 0, y: 5, w: 6, h: 5 },
+    ]);
+    s.setWidth(undefined);
+    expect(useEditorStore.getState().draftDoc()).not.toHaveProperty('width');
   });
 });
