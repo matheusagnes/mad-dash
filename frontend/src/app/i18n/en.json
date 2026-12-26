@@ -5836,6 +5836,10 @@
           "running": "Reading analysis data…",
           "done": "Analysis data read"
         },
+        "list_figures": {
+          "running": "Reading the numbers of the analysis…",
+          "done": "Read the numbers of the analysis"
+        },
         "update_dashboard": {
           "running": "Updating dashboard…",
           "done": "Dashboard updated"
@@ -9925,6 +9929,107 @@
       "more_other": "{{count}} more accounts",
       "nothing": "No service has this name."
     }
+  },
+  "documents": {
+    "subtitle": "Editing — write, and put charts, tables and numbers in the middle of the text",
+    "empty": "Start writing. Charts, tables and numbers go in the middle of the text.",
+    "part": "Part {{at}} of {{of}}",
+    "actions": {
+      "edit": "Edit text",
+      "up": "Move up",
+      "down": "Move down",
+      "shorter": "Make it shorter",
+      "taller": "Make it taller",
+      "remove": "Remove"
+    },
+    "add": {
+      "label": "Add to the document",
+      "here": "Add here",
+      "text": "Text",
+      "analysis": "Saved analysis",
+      "callout": "Callout",
+      "image": "Image",
+      "link": "Link"
+    },
+    "tools": {
+      "label": "Formatting",
+      "heading": "Heading",
+      "subheading": "Subheading",
+      "bold": "Bold",
+      "italic": "Italic",
+      "list": "List",
+      "quote": "Quote",
+      "link": "Link",
+      "done": "Done"
+    },
+    "number": {
+      "action": "Number",
+      "title": "Put a number in the text",
+      "description": "The number comes from the analysis. It changes with the data, the filters and what the reader may see.",
+      "search": "Search analyses…",
+      "choose": "Choose the analysis that has the number.",
+      "none": "This analysis has no number that fits in a sentence.",
+      "sentences": "Ready sentences"
+    },
+    "names": {
+      "name": "Name",
+      "value": "Value",
+      "value_at": "Day or group of the value",
+      "total": "Total",
+      "average": "Average",
+      "min": "Smallest",
+      "min_at": "Day or group of the smallest",
+      "max": "Largest",
+      "max_at": "Day or group of the largest",
+      "first": "First",
+      "first_at": "Day of the first",
+      "last": "Last",
+      "last_at": "Day of the last",
+      "change": "Change",
+      "change_percent": "Change in %",
+      "point": "Point {{n}}",
+      "pointAt": "Day or group of point {{n}}"
+    },
+    "list": {
+      "form": "Type",
+      "all": "All",
+      "dashboard": "Dashboards",
+      "document": "Documents",
+      "badge": "Document",
+      "dashboardHint": "A grid of charts, tables and numbers.",
+      "documentHint": "A text with charts, tables and numbers in it.",
+      "grid": "Dashboard"
+    },
+    "sentences": [
+      "**[name]**: [value].",
+      "[name] is at **[value]**.",
+      "In [value.at], [name] was **[value]**.",
+      "**[name]**: [total] in total.",
+      "[name] added up to **[total]**, with an average of [average].",
+      "The average of [name] was **[average]**.",
+      "The total of [name] was **[total]**. The largest value was [max], in [max.at].",
+      "The largest value of [name] was **[max]**, in [max.at].",
+      "The smallest value of [name] was **[min]**, in [min.at].",
+      "[name] was between [min] ([min.at]) and [max] ([max.at]).",
+      "[max.at] leads [name], with **[max]**; [min.at] came last, with [min].",
+      "[max.at] made [max] of [name], against an average of [average].",
+      "The last value of [name] was **[last]**, in [last.at].",
+      "[name] ended at **[last]**, against an average of [average].",
+      "The last value of [name] was [last]. The record is [max], in [max.at].",
+      "[name] went from [first] ([first.at]) to **[last]** ([last.at]).",
+      "[name] changed **[change.percent]** between [first.at] and [last.at].",
+      "Between [first.at] and [last.at], [name] changed [change] ([change.percent]).",
+      "[name] went from [first] to [last], a change of **[change.percent]**. The total of the period was [total].",
+      "[name] added up to [total] and changed [change.percent] between [first.at] and [last.at]. The best moment was [max.at], with [max].",
+      "- Total: **[total]**\n- Average: **[average]**\n- Largest: **[max]** ([max.at])\n- Smallest: **[min]** ([min.at])",
+      "- Start: **[first]** ([first.at])\n- End: **[last]** ([last.at])\n- Change: **[change.percent]**",
+      "1. [p1.at]: **[p1]**\n2. [p2.at]: **[p2]**\n3. [p3.at]: **[p3]**",
+      "The first three of the list are [p1.at] ([p1]), [p2.at] ([p2]) and [p3.at] ([p3]).",
+      "[s1.name] added up to **[s1.total]** and [s2.name] to **[s2.total]**.",
+      "On average, [s1.name] made [s1.average] and [s2.name] made [s2.average].",
+      "[s1.name] changed [s1.change.percent] and [s2.name] changed [s2.change.percent].",
+      "At the end, [s1.name] was at **[s1.last]** and [s2.name] at **[s2.last]**."
+    ]
   },
   "tools": {
     "nav": "Tools",

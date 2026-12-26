@@ -12,6 +12,7 @@ import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/fil
 import type { FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
 import type { LiveShown } from '@/shared/layout/LiveCard';
+import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { PublicDashboard, PublicRenderResult } from './types';
 
@@ -218,6 +219,11 @@ export class PublicApi {
         `/filters/${encodeURIComponent(key)}/options?${search}`,
       ),
     );
+  }
+
+  /** The numbers in the texts. */
+  async figures(asked: Record<string, string>): Promise<Told> {
+    return (await this.get<Told>(`/figures?${new URLSearchParams(asked)}`)).data;
   }
 
   /** One column of a table, summed up over all its rows. */

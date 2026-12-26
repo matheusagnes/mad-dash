@@ -18,8 +18,9 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
   const loadPicture = useEmbedStore((s) => s.picture);
   const loadLive = useEmbedStore((s) => s.live);
   const values = useEmbedStore((s) => s.filterValues);
+  const figures = useEmbedStore((s) => s.figures);
   const defs = dashboard?.filters ?? [];
-  const fill = fillWith(defs, values, i18n, todayIn(dashboard?.timezone));
+  const fill = fillWith(defs, values, i18n, todayIn(dashboard?.timezone), figures);
   const url = item.url && fillAddress(item.url, defs, values);
   const filters = inCard(defs, item.id).length > 0 && <EmbedCardFilters at={item.id} />;
 
@@ -30,12 +31,7 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
 
   if (item.variant === 'image' && item.picture) {
     return (
-      <PictureCard
-        picture={item.picture}
-        text={fill(item.text)}
-        load={loadPicture}
-        url={url}
-      />
+      <PictureCard picture={item.picture} text={fill(item.text)} load={loadPicture} url={url} />
     );
   }
 

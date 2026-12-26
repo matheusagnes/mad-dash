@@ -119,7 +119,7 @@ person can bring it back.
 | Semantic models | `list_metrics`, `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Goals | `list_goals`, `get_goal`, `get_goal_progress`, `create_goal`, `update_goal`, `set_goal_values`, `delete_goal` |
 | Glossary | `create_term`, `update_term`, `delete_term` |
-| Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
+| Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `list_figures`, `delete_widget` |
 | History | `list_versions`, `restore_version` |
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `duplicate_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
 | Templates | `list_templates`, `get_template`, `apply_template` |

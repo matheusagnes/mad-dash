@@ -23,6 +23,7 @@ import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { useCurrentOrganization } from '@/features/settings/queries';
+import { figureParams } from '@/shared/notes/figures';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
 import { StaticGrid } from '@/shared/layout/StaticGrid';
 import {
@@ -35,6 +36,7 @@ import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { useEditorStore } from '../editor-store';
+import { useFigures } from '../queries';
 import {
   fromGridLayout,
   GRID_GAP,
@@ -48,10 +50,12 @@ import type {
   DashboardFilterDef,
   DashboardTab,
   LayoutDoc,
+  LayoutSource,
   TextItem,
 } from '../types';
 import { CardFilterControls } from './CardFilterControls';
 import { EmptyWatch } from './EmptyWatch';
+import { NumberDialog } from './NumberDialog';
 import { TextCell } from './TextCell';
 import { WidgetCell } from './WidgetCell';
 
@@ -85,6 +89,8 @@ interface Props {
   /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
   onArrange?: (item: AnyLayoutItem) => void;
+  /** Of a draft: what the server has, which is where the numbers in the texts come from. */
+  savedLayout?: LayoutSource;
 }
 
 export function Canvas({
@@ -105,11 +111,21 @@ export function Canvas({
   loadPicture,
   gap = GRID_GAP,
   onArrange,
+  savedLayout,
 }: Props) {
   const { t, i18n } = useTranslation('dash');
   const zone = useCurrentOrganization().data?.timezone;
   const filterValues = useEditorStore((s) => s.filterValues);
-  const fill = fillWith(filterDefs, filterValues, i18n, todayIn(zone));
+  const figures = useFigures(
+    dashUlid,
+    savedLayout ?? doc,
+    editMode ? 'draft' : undefined,
+    figureParams(filterDefs, filterValues, i18n.language),
+  );
+  const fill = fillWith(filterDefs, filterValues, i18n, todayIn(zone), figures);
+  const isDocument = doc.form === 'document';
+  /** What waits for a number, which the author is choosing. */
+  const [numberFor, setNumberFor] = useState<((text: string) => void) | null>(null);
   const { t: tHelp } = useTranslation('help');
 
   // measureBeforeMount: no first frame at initialWidth (1280) before measuring
@@ -175,6 +191,8 @@ export function Canvas({
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
         filterDefs={filterDefs}
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
+        isPassage={isDocument}
+        onNumber={editMode ? (insert) => setNumberFor(() => insert) : undefined}
       />
     ) : (
       <WidgetCell
@@ -225,6 +243,14 @@ export function Canvas({
           'bg-[radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:20px_20px]',
       )}
     >
+      {numberFor && (
+        <NumberDialog
+          dashUlid={dashUlid}
+          filterDefs={filterDefs}
+          onInsert={numberFor}
+          onClose={() => setNumberFor(null)}
+        />
+      )}
       {watched.map((item) => (
         <EmptyWatch
           key={item.widget}
@@ -259,12 +285,12 @@ export function Canvas({
         </>
       ) : (
         <>
-          {mounted && resolved.breakpoint === 'sm' && (
-            <StaticGrid cells={cells} keyOf={itemKey}>
+          {mounted && (isDocument || resolved.breakpoint === 'sm') && (
+            <StaticGrid cells={cells} keyOf={itemKey} isDocument={isDocument}>
               {draw}
             </StaticGrid>
           )}
-          {mounted && resolved.breakpoint !== 'sm' && (
+          {mounted && !isDocument && resolved.breakpoint !== 'sm' && (
             <GridLayout
               compactor={authoredCompactor}
               width={width}

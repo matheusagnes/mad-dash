@@ -479,6 +479,7 @@ mad-dash/
 | [goals](docs/goals.md) | what is wanted of each number by year, month or day, the pace, spreadsheets, alerts |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
+| [documents](docs/documents.md) | long texts with live charts, and numbers inside of a sentence |
 | [tv-mode](docs/tv-mode.md) | dashboards on a screen that nobody touches: rotation, refresh and what happens without a network |
 | [clicking on a number](docs/clicks.md) | records, other groups, levels and what a visitor may open |
 | [tables and pivots](docs/tables.md) | what a reader arranges for themselves, the layout of the author, links and pictures in cells |

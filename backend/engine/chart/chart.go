@@ -102,6 +102,8 @@ type Asking struct {
 	Filters any            `json:"filters"`
 	Values  map[string]any `json:"values"` // by the key of the filter
 	Texts   []Text         `json:"texts"`
+	// Figures are the numbers in the texts, by name. One that is not here has none for the reader.
+	Figures map[string]string `json:"figures,omitzero"`
 	// Conditions are the ones that somebody chose in a table: a list of label, type, op and value.
 	Conditions any `json:"conditions,omitzero"`
 	// Dress has the color of a callout.

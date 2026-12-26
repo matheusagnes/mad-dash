@@ -13,13 +13,14 @@
 import { create } from 'zustand';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import { readAddress } from '@/shared/filters/address';
-import type { Asked, Choices } from '@/shared/filters/filters';
+import type { Asked, Choices, Figures } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, type Reading } from '@/shared/table/reading';
 import { teamsHere } from '@/shared/team-browser';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block } from '@/shared/blocks/types';
 import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
+import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
 import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
 import { PublicApi, PublicApiError } from './api';
 import { normalizeDoc, widgetItems } from './lib/layout';
@@ -59,6 +60,8 @@ interface PublicState {
   dashboard: PublicDashboard | null;
   cells: Record<string, CellState>;
   filterValues: FilterValues;
+  /** The numbers in the texts. Undefined until they come. */
+  figures?: Figures;
   fullscreenId: string | null;
   error: { code: string; message: string } | null;
   /** The language of the organization, which a link says before it asks for its password. */
@@ -69,6 +72,8 @@ interface PublicState {
   /** Opens a link that has a password. Rejects when it is another one. */
   unlock(password: string): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
+  /** Brings the numbers in the texts, for the filters as they are. */
+  tellFigures(locale: string): Promise<void>;
   /** Sort, filter or turn the page of a table. */
   readTable(widgetUlid: string, reading: Reading): void;
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
@@ -99,6 +104,10 @@ interface PublicState {
 let api: PublicApi | null = null;
 /** Whether this page already said that somebody is here. */
 let isCounted = false;
+
+/** The language that the numbers in the texts were asked in. */
+let figuresIn = '';
+const takeFigures = lastOnly<Told>();
 
 /** Test seam: swap the API instance (store.test.ts binds a fake). */
 export function bindApi(instance: PublicApi | null): void {
@@ -270,6 +279,22 @@ export const usePublicStore = create<PublicState>((set, get) => {
       }
     },
 
+    async tellFigures(locale) {
+      const { dashboard, filterValues } = get();
+      if (!api || !dashboard) return;
+      figuresIn = locale;
+      if (!normalizeDoc(dashboard.layout).figures?.length) {
+        set({ figures: {} });
+        return;
+      }
+      const asked = figureParams(dashboard.filters, filterValues, locale);
+      await takeFigures(
+        // Without them the texts say that there is no number, and the cards are still right.
+        api.figures(asked).catch(() => ({ figures: {}, failed: {} })),
+        ({ figures }) => set({ figures }),
+      );
+    },
+
     readTable(widgetUlid, reading) {
       set((s) => ({
         cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], reading } },
@@ -339,6 +364,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
       // Never poll a dead link: a revoked token would just re-emit 404s.
       if (!dashboard || status !== 'ready') return;
       for (const item of widgetItems(dashboard.layout)) void get().renderCell(item.widget);
+      void get().tellFigures(figuresIn);
     },
   };
 });

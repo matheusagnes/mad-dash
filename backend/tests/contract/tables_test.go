@@ -48,7 +48,7 @@ var news = map[string][]string{
 	"user_llm_keys":               {"small_model", "place", "chosen_at"},
 	"organization_llm_keys":       {"small_model", "place", "chosen_at"},
 	"embed_tokens":                {"downloads_enabled", "widget_ulid", "theme_id", "goals_shown"},
-	"dashboards":                  {"theme_id"},
+	"dashboards":                  {"theme_id", "form"},
 	"public_links":                {"downloads_enabled", "widget_ulid", "password", "last_day", "visits", "last_visited_at", "goals_shown"},
 	"widget_alerts":               {"last_state"},
 	"users":                       {"service", "password_changed_at"},

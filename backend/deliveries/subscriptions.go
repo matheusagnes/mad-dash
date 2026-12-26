@@ -309,9 +309,10 @@ type drawing struct {
 
 // render draws the cards, as many as a message may have.
 func (a *allowance) render(ctx context.Context) (*drawing, error) {
-	cards := a.cards[:min(len(a.cards), max(1, services.From(ctx).Settings.Widgets))]
+	placed := slices.DeleteFunc(slices.Clone(a.cards), func(card frozen) bool { return !a.board.Has(card.ulid) })
+	cards := placed[:min(len(placed), max(1, services.From(ctx).Settings.Widgets))]
 	d := &drawing{cards: cards, outcomes: map[string]outcome{}}
-	d.OmittedWidgets, d.Version = len(a.cards)-len(cards), a.version
+	d.OmittedWidgets, d.Version = len(placed)-len(cards), a.version
 	for _, card := range cards {
 		if card.card == nil {
 			d.UnavailableWidgets++
@@ -487,6 +488,10 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	}
 	var to []any
 	if a.channels, a.groups, to, err = destinations(ctx, SubscriptionChannels, SubscriptionGroups, s.ID); err != nil {
+		return nil, err
+	}
+	// Nobody reads here what the owner may not.
+	if err := boards.CloseLinks(owner.as(ctx), owner.may, &a.board.Layout); err != nil {
 		return nil, err
 	}
 

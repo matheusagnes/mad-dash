@@ -14,3 +14,8 @@
 .phone-cell:focus-visible {
   outline: 2px solid var(--ring, var(--accent, currentColor));
 }
+.document {
+  max-width: 46rem;
+  margin-inline: auto;
+  row-gap: 1.5rem;
+}

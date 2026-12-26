@@ -50,6 +50,30 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
 `{{"{{"}}key{{"}}"}}` in a text, in a title too, becomes the value of the filter with that key.
 In a `url` too, after the site: `https://example.com/orders?state={{"{{"}}state{{"}}"}}`.
 
+## Numbers in a text
+
+A text tells the numbers of a saved widget by their names, and never has them typed in it: they
+change with the data, the filters and what the reader may see.
+
+```json
+{
+  "items": [{ "kind": "text", "id": "t1", "variant": "text", "x": 0, "y": 0, "w": 12, "h": 2,
+    "text": "We sold **{{"{{"}}revenue.s1.total{{"}}"}}**, and {{"{{"}}revenue.s1.max.at{{"}}"}} sold the most." }],
+  "figures": [{ "key": "revenue", "widget": "<ulid>" }]
+}
+```
+
+`figures` gives a key to each widget. After the key goes the name of a number, from
+`list_figures`. A figure may have `bindings`, like a card. The widget does not need to be on the
+dashboard too.
+
+## Documents
+
+A dashboard that was created with `form: "document"` is a text with cards in it, one under the
+other, in the order of `items`. Only `h` counts of the place of an item, and there are no tabs.
+Write the text in notes with `variant: "text"`, in Markdown with `##` titles, and put each card
+between the texts that talk about it.
+
 ## Style of one card: `items[].style`
 
 `{accent, variant, spark, columns, hideTitle, hideEmpty}` changes how the widget looks in this
@@ -86,3 +110,5 @@ With `manualFilters: true` in the layout nothing changes until the reader presse
 
 {{.MaxItems}} items, {{.MaxTabs}} tabs, {{.MaxFilters}} filters, and {{.MaxNote}} characters in a note. A sheet has {{.MaxColumns}} columns and
 {{.MaxRows}} rows, and a dashboard has {{.MaxSheets}} of them.
+A document has {{.MaxParts}} items, {{.MaxItems}} of them cards, and {{.MaxPassage}} characters in a text.
+There are {{.MaxFigures}} figures at most.

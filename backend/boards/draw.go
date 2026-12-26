@@ -231,9 +231,11 @@ type Drawing struct {
 	Drill *widget.Drill
 }
 
-// Answer is what an alert or a report may trust of it.
+// Answer is what an alert or a report may trust of it. A page of a table is not all of it.
 func (d *Drawing) Answer() insight.Answer {
-	return insight.Answer{Block: d.Block, Rows: d.Meta.RowCount, Truncated: d.Meta.Truncated, CellsCut: slices.Contains(d.Meta.Warnings, cellsCut)}
+	cut := d.Meta.Truncated || d.Meta.Table != nil && (d.Meta.Table.More || d.Meta.Table.Page > 1)
+
+	return insight.Answer{Block: d.Block, Rows: d.Meta.RowCount, Truncated: cut, CellsCut: slices.Contains(d.Meta.Warnings, cellsCut)}
 }
 
 type Meta struct {
@@ -287,6 +289,9 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	document, err := opened(ctx, shown, draft)
 	if err != nil {
 		return nil, err
+	}
+	if !document.IsDraft() && !document.Has(ulid) {
+		return nil, errNotPlaced
 	}
 	request.Dashboard, request.Board, request.Access = shown, document.Board, AccessOf(may, document)
 	card, err := document.Card(ctx, ulid)

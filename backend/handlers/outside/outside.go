@@ -77,10 +77,6 @@ func Dashboard(r *web.Request) *web.Response {
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
 		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(), Formats: tenant.Organization(r).Formats(),
 	}
-	// Whoever has no account cannot open another dashboard.
-	if err := boards.CloseLinks(r, nil, &answer.Layout); err != nil {
-		return web.Fail(err)
-	}
 	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
 	customer, err := visit.Customer(r)
 	if err != nil {
@@ -239,6 +235,19 @@ func Options(r *web.Request) *web.Response {
 	}
 
 	return dashboards.AnswerOptions(r, nil, document, &boards.Asking{
+		Access: visit.Access(document), Origin: string(visit.Channel), EmbedJTI: visit.EmbedJTI,
+	})
+}
+
+// Figures are the numbers in the texts.
+func Figures(r *web.Request) *web.Response {
+	visit := outside.Of(r)
+	document, err := open(r, visit)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return dashboards.AnswerFigures(r, nil, document, boards.Request{
 		Access: visit.Access(document), Origin: string(visit.Channel), EmbedJTI: visit.EmbedJTI,
 	})
 }

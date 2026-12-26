@@ -886,6 +886,27 @@
         ],
         "type": "object"
       },
+      "BoardsTold": {
+        "properties": {
+          "failed": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "figures": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "failed",
+          "figures"
+        ],
+        "type": "object"
+      },
       "BrandAccent": {
         "properties": {
           "dark": {
@@ -3873,6 +3894,9 @@
           "favorite": {
             "type": "boolean"
           },
+          "form": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -5484,6 +5508,27 @@
           "name",
           "references",
           "type"
+        ],
+        "type": "object"
+      },
+      "Figure": {
+        "properties": {
+          "bindings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Binding"
+            },
+            "type": "object"
+          },
+          "key": {
+            "type": "string"
+          },
+          "widget": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "widget"
         ],
         "type": "object"
       },
@@ -7446,7 +7491,16 @@
       },
       "Layout": {
         "properties": {
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "type": "array"
+          },
           "filterBar": {
+            "type": "string"
+          },
+          "form": {
             "type": "string"
           },
           "items": {
@@ -12950,6 +13004,28 @@
           "scope",
           "ulid",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "Told": {
+        "properties": {
+          "figures": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "key": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "figures",
+          "key",
+          "metric"
         ],
         "type": "object"
       },
@@ -18867,6 +18943,21 @@
           },
           {
             "in": "query",
+            "name": "form",
+            "schema": {
+              "enum": [
+                "dashboard",
+                "document",
+                null
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
             "name": "perPage",
             "schema": {
               "maximum": 100,
@@ -18969,6 +19060,16 @@
                   },
                   "description": {
                     "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "form": {
+                    "enum": [
+                      "document",
+                      null
+                    ],
                     "type": [
                       "string",
                       "null"
@@ -19767,6 +19868,92 @@
         ],
         "x-role": "viewer",
         "x-scope": "files:read"
+      }
+    },
+    "/api/v1/dashboards/{ulid}/figures": {
+      "get": {
+        "description": "Figures are the numbers in the texts of a dashboard, as who asks may read them.",
+        "operationId": "dashboardsFiguresIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filters",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/BoardsTold"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: dashboards, figures",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "viewer",
+        "x-scope": "dashboards:read"
       }
     },
     "/api/v1/dashboards/{ulid}/filters/{key}/options": {
@@ -37541,6 +37728,71 @@
         ],
         "x-role": "viewer",
         "x-scope": "files:read"
+      }
+    },
+    "/api/v1/widgets/{ulid}/figures": {
+      "get": {
+        "description": "Figures are the numbers that a text could tell of a widget, for who writes one to choose.",
+        "operationId": "widgetsFiguresIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Told"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: widgets, figures",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "viewer",
+        "x-scope": "widgets:read"
       }
     },
     "/api/v1/widgets/{ulid}/question": {

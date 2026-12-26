@@ -30,7 +30,7 @@ var dashboardTools = []Tool{{
 	Arguments:   paged,
 	run: func(c *call) (any, error) {
 		return c.index("dashboards", dashboards.Index, nil,
-			pick("ulid", "name", "description", "widgetsCount", "collection", "publishedAt", "draftUpdatedAt", "updatedAt"))
+			pick("ulid", "name", "description", "form", "widgetsCount", "collection", "publishedAt", "draftUpdatedAt", "updatedAt"))
 	},
 }, {
 	Name: "get_dashboard",
@@ -44,13 +44,17 @@ var dashboardTools = []Tool{{
 		return found.Data, err
 	},
 }, {
-	Name:        "create_dashboard",
-	Description: "Create an empty dashboard. Nobody but the editors sees it until publish_dashboard.",
-	Minimum:     models.Editor,
-	Writes:      true,
-	Arguments:   []Argument{{Name: "name", Type: text, Required: true}, description},
+	Name: "create_dashboard",
+	Description: "Create an empty dashboard, or a document: a text with cards in it, one under the other, for a report that people read. " +
+		"Nobody but the editors sees it until publish_dashboard.",
+	Minimum: models.Editor,
+	Writes:  true,
+	Arguments: []Argument{
+		{Name: "name", Type: text, Required: true}, description,
+		{Name: "form", Type: text, Description: "`document`, or nothing for a grid of cards. It does not change later."},
+	},
 	run: func(c *call) (any, error) {
-		return c.saved(request{handler: dashboards.Store, body: c.only("name", "description")}, "dashboard")
+		return c.saved(request{handler: dashboards.Store, body: c.only("name", "description", "form")}, "dashboard")
 	},
 }, {
 	Name: "duplicate_dashboard",
