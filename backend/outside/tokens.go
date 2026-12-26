@@ -80,7 +80,7 @@ type Token struct {
 
 // Issue makes a token for what was already offered, as it is published now.
 func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token, error) {
-	loose, err := unheld(document, terms.Params)
+	loose, err := unheld(document, terms.Params, terms.Writes)
 	if err != nil {
 		return nil, err
 	}

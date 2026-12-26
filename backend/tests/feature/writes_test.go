@@ -245,7 +245,7 @@ func TestRowsAreWrittenAndComeBack(t *testing.T) {
 
 			// Without a delete it does, to the last digit.
 			rows = l.records(l.owner, target, "")
-			made = l.sends(l.owner, address, edits(rows[0], map[string]any{"amount": "1", "note": nil}), adds(map[string]any{"region": "west"}))
+			made = l.sends(l.owner, address, edits(rows[0], map[string]any{"amount": "1", "note": nil}), adds(map[string]any{"region": "west", "note": "five"}))
 			contains(t, made.AssertStatus(http.StatusCreated).Body, `"undoable":true`)
 			change := ulidOf(t, made.Body)
 			l.owner.PostJSON(address+"/changes/"+change+"/undo", nil).AssertStatus(http.StatusCreated)
@@ -271,6 +271,14 @@ func TestRowsAreWrittenAndComeBack(t *testing.T) {
 			procedure := l.opened(map[string]any{"kind": "procedure", "subject": "close_" + strings.TrimPrefix(l.table, "orders_"), "name": "Close", "fields": []any{
 				column("p_region", "always", map[string]any{"kind": "text", "required": true}), column("p_by", "always", map[string]any{"kind": "text", "secret": true}),
 			}})
+			// What an administrator closes is closed.
+			closed := l.settings(map[string]any{"canDelete": false, "canCreate": false})
+			l.owner.PutJSON(address, closed).AssertOK()
+			for _, change := range []map[string]any{drops(l.records(l.owner, target, "")[0]), adds(map[string]any{"region": "west", "note": "six"})} {
+				if answer := l.sends(l.owner, address, change); answer.Status < 400 {
+					t.Errorf("%v was let through: %s", change["do"], answer.Body)
+				}
+			}
 			body := l.owner.PostJSON(writesURL+"/"+procedure+"/calls", map[string]any{"request": "the-first-of-the-calls", "values": map[string]any{"p_region": "north", "p_by": "hush-hush"}}).AssertStatus(http.StatusCreated).Body
 			lacks(t, body, "hush-hush")
 			contains(t, body, `"undoable":false`)
@@ -502,9 +510,11 @@ func TestTheRulesAboutRowsHoldForWriting(t *testing.T) {
 	leo := tests.Join(t, l.client, "leo@example.com", models.Viewer, &l.ana.Organization)
 	target := l.opened(map[string]any{"userIds": []string{leo.User.ULID}})
 	address := writesURL + "/" + target
-	policy{t, l.owner, "/api/v1/datasources/" + l.source.ULID + "/row-policy"}.save([]map[string]any{
+	rules := policy{t, l.owner, "/api/v1/datasources/" + l.source.ULID + "/row-policy"}
+	rules.save([]map[string]any{
 		{"name": l.table, "mode": "filter", "column": "region", "grants": []map[string]any{to("user", leo.User.ULID, "south")}},
 	})
+	l.owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
 	reader := l.client.WithToken(leo.Token)
 	all, theirs := l.records(l.owner, target, ""), l.records(reader, target, "")
 	if len(all) != 3 || len(theirs) != 2 {

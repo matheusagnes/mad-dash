@@ -153,7 +153,9 @@ func Save(ctx context.Context, target *models.WriteTarget, to People) error {
 			} else if err != nil {
 				return err
 			}
-		} else if err := model.Update(ctx, target, db.Values{
+		} else if stored, err := tenant.Query[models.WriteTarget](ctx).WhereEq("id", target.ID).First(ctx); err != nil {
+			return err
+		} else if err := model.Update(ctx, &stored, db.Values{ // target has the values already, and would save none
 			"name": target.Name, "description": target.Description, "fields": target.Fields,
 			"can_create": target.CanCreate, "can_update": target.CanUpdate, "can_delete": target.CanDelete, "embeds": target.Embeds, "most_rows": target.MostRows,
 		}); err != nil {
