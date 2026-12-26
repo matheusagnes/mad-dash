@@ -34,11 +34,11 @@ const list = async (path) => listOf(await send(demo, 'GET', path));
 const boards = await list('/dashboards');
 const cards = await list('/widgets');
 const models = await list('/datasets');
-const sources = await list('/data-sources');
+const sources = await list('/datasources');
 const customers = await list('/customers');
-const studies = await list('/studies');
 const goals = await list('/goals');
 const templates = await list('/templates');
+const tables = sources[0] ? await list(`/browse/tables?datasource=${sources[0].ulid}`) : [];
 const one = (all, before, after = '') => (all[0]?.ulid ? [`${before}/${all[0].ulid}${after}`] : []);
 
 const PLAIN = ['/home', '/getting-started', '/search', '/search?q=sales', '/collections', '/dashboards', '/customers', '/customers/overview', '/customers/templates',
@@ -47,7 +47,8 @@ const PLAIN = ['/home', '/getting-started', '/search', '/search?q=sales', '/coll
   '/lake', '/lake/new', '/lake/people', '/operations', '/operations/details', '/operations/content', '/operations/work', '/operations/runtime', '/connect', '/tv', '/nothing-here'];
 const FULL = [...boards.slice(0, 6).map((b) => `/dashboards/${b.ulid}`), ...one(boards, '/dashboards', '/edit'), ...one(boards, '/dashboards', '/versions'),
   ...one(cards, '/widgets'), ...one(cards, '/widgets', '/edit'), ...one(cards, '/widgets', '/versions'), ...one(models, '/models'), ...one(models, '/models', '/versions'),
-  ...one(sources, '/connections'), ...one(customers, '/customers'), ...one(studies, '/studies'), ...one(goals, '/goals'), ...one(templates, '/customers/templates')];
+  ...one(sources, '/connections'), ...one(customers, '/customers'), ...(sources[0] ? [`/dictionary?datasource=${sources[0].ulid}&table=${tables[0]?.name ?? 'orders'}`] : []),
+  ...(models[0] ? [`/explore?model=${models[0].ulid}`] : []), ...(cards[1] ? [`/widgets/${cards[1].ulid}`, `/widgets/${cards[1].ulid}/edit`] : []), ...one(goals, '/goals'), ...one(templates, '/customers/templates')];
 const OUTSIDE = ['/login', '/register', '/forgot-password', '/reset-password?token=x&email=a@example.test', '/invitations/none', '/connect-account/none', '/demo'];
 
 async function open(way, token) {
@@ -77,7 +78,7 @@ const go = async (page, path) => {
 /** What a person would see that is wrong, from inside of the page. */
 const look = () => {
   const wrong = [];
-  const seen = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && Number(s.opacity) > 0; };
+  const seen = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return e.checkVisibility() && r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && Number(s.opacity) > 0; };
   const text = document.body.innerText;
   if (text.trim().length < 20) wrong.push('blank page');
   for (const bad of [/Unexpected Application Error/i, /\bundefined\b/, /\bNaN\b/, /\[object Object\]/, /Invalid Date/, /\{\{\w+\}\}/]) {
@@ -110,7 +111,7 @@ const look = () => {
   if (!document.querySelector('h1')) wrong.push('no h1');
   for (const e of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea')) {
     if (!seen(e) || e.closest('[aria-hidden="true"]')) continue;
-    const name = e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.innerText?.trim() || e.title || e.labels?.[0]?.innerText || e.placeholder || e.querySelector('img[alt]')?.alt;
+    const name = e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.innerText?.trim() || e.textContent?.trim() || e.title || e.labels?.[0]?.textContent || e.placeholder || e.querySelector('img[alt]')?.alt;
     if (!name) wrong.push('no name: ' + e.outerHTML.slice(0, 120));
   }
   return { wrong, lines: [...new Set(text.split('\n').map((l) => l.trim()).filter((l) => l.split(/\s+/).length > 2))] };
@@ -131,7 +132,7 @@ async function tabs(page) {
       const s = getComputedStyle(e);
       const around = [e, e.parentElement, e.nextElementSibling].filter(Boolean).map((one) => getComputedStyle(one));
       const ring = around.some((c) => (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || c.boxShadow !== 'none') || e.closest('.cm-editor') !== null;
-      return { ok: ring && r.width > 0 && r.height > 0 && s.visibility !== 'hidden', ring, w: r.width, what: e.outerHTML.slice(0, 140) };
+      return { ok: ring && r.width > 0 && r.height > 0 && s.visibility !== 'hidden', ring, w: r.width, what: `${e.type ?? ''} ${e.getAttribute('aria-label') ?? ''} ${e.outerHTML.slice(0, 140)}` };
     });
     if (!now) { if (++lost > 1) break; continue; }
     if (!now.ok && !told.has(now.what)) { told.add(now.what); page.wrong.push(`focus ${now.ring ? 'on something without a size' : 'that is not seen'}: ${now.what}`); }
@@ -152,8 +153,14 @@ async function opens(page, path) {
     if (off || !name || names.has(name) || RISKY.test(name) || kind === 'submit' || tried >= 14) continue;
     names.add(name);
     tried++;
-    const button = page.locator('#main-content button, body:not(:has(#main-content)) button').nth(i);
     try {
+      const at = await page.evaluate(({ i, name }) => {
+        const all = [...(document.getElementById('main-content') ?? document.body).querySelectorAll('button')];
+        const is = (e) => (e?.getAttribute('aria-label') || e?.innerText || e?.title || '').trim().slice(0, 60) === name;
+        return is(all[i]) ? i : all.findIndex(is);
+      }, { i, name });
+      if (at < 0) continue;
+      const button = page.locator('#main-content button, body:not(:has(#main-content)) button').nth(at);
       await button.focus({ timeout: 1500 });
       await page.keyboard.press('Enter');
       await page.waitForTimeout(350);
@@ -213,7 +220,7 @@ for (const [name, way] of Object.entries(WAYS)) {
   await first.context().close();
   const paths = [...PLAIN, ...(way.empty ? [] : FULL), '/settings', ...settings];
   // Some at a time, each in a window of its own.
-  await Promise.all([0, 1, 2].map(async () => {
+  await Promise.all([0, 1].map(async () => {
     const page = await open(way, token);
     for (let path = paths.shift(); path; path = paths.shift()) await visit(way, name, page, path);
     await page.context().close();
