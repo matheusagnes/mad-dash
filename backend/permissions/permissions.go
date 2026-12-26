@@ -167,7 +167,7 @@ func (p *Permissions) Abilities(kind models.Subject, id int64) models.Abilities 
 // what their role allows.
 func (p *Permissions) Asks(source int64) string {
 	of := subject{models.DataSourceSubject, source}
-	if level := p.asks[source]; !p.all() && p.restricted[of] && level > 0 {
+	if level := p.asks[source]; p.restricted[of] && level > 0 {
 		return Queries[level-1]
 	}
 

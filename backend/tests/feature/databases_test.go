@@ -471,6 +471,33 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 	delete(give, "groupQueries")
 	contains(t, owner.PutJSON(access, give).AssertOK().Body, `"queries":"builder"`)
 	refused(t, owner.PutJSON(access, map[string]any{"restricted": true, "userIds": []string{eva.User.ULID}, "userQueries": map[string]string{eva.User.ULID: "all"}}), http.StatusUnprocessableEntity, "validation.failed")
-	// Who may open the connection to others does not need to be told what a collection may ask.
 	refused(t, editor.PutJSON(access, give), http.StatusForbidden, "auth.forbidden")
+
+	// The SQL that somebody else wrote in a model may stay, and not change.
+	bySQL := func(sql, label string) map[string]any {
+		return map[string]any{
+			"base": "sql", "sql": sql, "metrics": []any{},
+			"fields": []any{map[string]any{"name": "region", "label": label, "column": "region", "type": "string"}},
+		}
+	}
+	model := "/api/v1/datasets/" + ulidOf(t, owner.PostJSON("/api/v1/datasets", map[string]any{
+		"name": "By SQL", "dataSourceUlid": source.ULID, "definition": bySQL("SELECT region FROM orders", "Region"),
+	}).AssertStatus(http.StatusCreated).Body)
+	editor.PatchJSON(model, map[string]any{"definition": bySQL("SELECT region FROM orders", "Place")}).AssertOK()
+	refused(t, editor.PatchJSON(model, map[string]any{"definition": bySQL("SELECT 'x' AS region", "Place")}), http.StatusForbidden, "auth.forbidden")
+	asked := map[string]any{"query": map[string]any{"dimensions": []any{map[string]string{"field": "region"}}, "metrics": []any{}}}
+	editor.PostJSON(model+"/preview", asked).AssertOK()
+	asked["definition"] = bySQL("SELECT 'x' AS region", "Place")
+	refused(t, editor.PostJSON(model+"/preview", asked), http.StatusForbidden, "auth.forbidden")
+
+	// Administrators are above the grants, and nobody needs one in a connection that is open.
+	bob := tests.Join(t, client, "bob@example.com", models.Admin, &ana.Organization)
+	give["userIds"], give["userQueries"] = []string{eva.User.ULID, bob.User.ULID}, map[string]string{eva.User.ULID: "none", bob.User.ULID: "none"}
+	give["groupIds"] = []string{}
+	owner.PutJSON(access, give).AssertOK()
+	made(client.WithToken(bob.Token), "By Bob", typed()).AssertStatus(http.StatusCreated)
+	refused(t, made(editor, "Closed", built()), http.StatusForbidden, "auth.forbidden")
+	give["restricted"] = false
+	owner.PutJSON(access, give).AssertOK()
+	made(editor, "Open", typed()).AssertStatus(http.StatusCreated)
 }
