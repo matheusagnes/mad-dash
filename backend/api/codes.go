@@ -96,6 +96,7 @@ const (
 	LakeTooManyRows       = "lake.too_many_rows"
 	LakeTooLong           = "lake.too_long"
 	LakeNoSpace           = "lake.no_space"
+	LakeOutOfOrder        = "lake.out_of_order"  // the database gave a page that is not after the last one
 	LakeTypesChanged      = "lake.types_changed" // the columns do not fit in the published table
 	LakeEngineOff         = "lake.engine_off"
 	LakeEngineMemory      = "lake.engine_memory"

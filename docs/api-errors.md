@@ -105,6 +105,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.too_many_rows` | — | In a copy: more rows than `MD_LAKE_MAX_ROWS`. |
 | `lake.too_long` | — | In a copy: it read for longer than `MD_LAKE_MAX_MINUTES`. Copy only what changed. |
 | `lake.no_space` | — | In a copy: the organization has `MD_LAKE_MAX_GB` in the lake. |
+| `lake.out_of_order` | — | In a copy: the database gave rows that are not after the last ones, because it does not order the key of the table as it compares it. |
 | `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Copy the whole table again. |
 | `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
 | `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |

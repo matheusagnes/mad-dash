@@ -201,7 +201,7 @@ func discard(ctx context.Context, run *models.LakeRun) error {
 		return nil
 	}
 
-	return engine.Discard(tenant.Organization(ctx).ULID, run.ULID)
+	return discardFiles(engine, tenant.Organization(ctx).ULID, run.ULID)
 }
 
 // FindRun gives a run of a table.

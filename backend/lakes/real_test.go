@@ -181,7 +181,20 @@ func (p *place) copy(table models.LakeTableSummary, body map[string]any) models.
 	p.t.Helper()
 	p.as().PostJSON(tables+"/"+table.ULID+"/runs", body).AssertOK()
 
-	return p.show(table)
+	return p.finish(table)
+}
+
+// finish goes on with the copy of a table, one part after another.
+func (p *place) finish(table models.LakeTableSummary) models.LakeTableSummary {
+	p.t.Helper()
+	for range 100 {
+		if table = p.show(table); last(table) != "reading" {
+			break
+		}
+		wake(p.t, p.client)
+	}
+
+	return table
 }
 
 // The values where a type is most often lost on the way.
@@ -281,8 +294,9 @@ func TestOnlyWhatChangedOfARealDatabase(t *testing.T) {
 			}
 			d.run(t, "UPDATE lake_sales SET total = 7, updated_at = '2026-02-01 00:00:00' WHERE id % 1000 = 0",
 				"INSERT INTO lake_sales VALUES (90001, 1, 1, 'SP', '2026-02-01 00:00:00'), (90002, 1, 1, 'SP', '2026-02-01 00:00:00')",
+				"INSERT INTO lake_sales VALUES (90003, 1, 1, 'SP', NULL), (90004, 1, 1, NULL, NULL)",
 				"DELETE FROM lake_sales WHERE id % 777 = 0")
-			// After a week it also looks for what was deleted.
+			// After a week it also looks for what was deleted, and for what has no date.
 			p.client.Travel(8 * 24 * time.Hour)
 			table = p.copy(table, nil)
 			if got, want := p.query(sums+"lake_sales"), d.sums(t, "lake_sales"); last(table) != "published" || got != want {
@@ -292,6 +306,51 @@ func TestOnlyWhatChangedOfARealDatabase(t *testing.T) {
 			for _, run := range runs {
 				if run.Kind == models.LakeChanged && run.RowsRead > 5000 {
 					t.Errorf("it read %d rows to copy 62", run.RowsRead)
+				}
+			}
+		})
+	}
+}
+
+// Keys that a database orders in one way and compares in another, or that lose digits on the way.
+func TestNoPageSkipsARow(t *testing.T) {
+	const rows = 60
+	for _, d := range databases(t) {
+		t.Run(d.name, func(t *testing.T) {
+			tables := map[string]string{
+				"lake_big":     "(id BIGINT UNSIGNED PRIMARY KEY, v INT)",
+				"lake_decimal": "(id DECIMAL(20,0) PRIMARY KEY, v INT)",
+				"lake_kinds":   "(kind ENUM('z','a','m'), id BIGINT UNSIGNED, v INT, PRIMARY KEY (kind, id))",
+				"lake_words":   "(kind VARCHAR(10), id DECIMAL(20,0), v INT, PRIMARY KEY (kind, id))",
+			}
+			if d.engine == transport.Postgres {
+				d.run(t, "DROP TABLE IF EXISTS lake_kinds", "DROP TYPE IF EXISTS lake_kind", "CREATE TYPE lake_kind AS ENUM ('z', 'a', 'm')")
+				tables["lake_big"] = "(id NUMERIC(20,0) PRIMARY KEY, v INT)"
+				tables["lake_kinds"] = "(kind lake_kind, id NUMERIC(20,0), v INT, PRIMARY KEY (kind, id))"
+			}
+			for name, columns := range tables {
+				insert := "INSERT INTO " + name + " VALUES "
+				for i := range rows {
+					// The same number in floating point, two by two.
+					id := strconv.FormatUint(9223372036854775900+uint64(i), 10)
+					if i > 0 {
+						insert += ", "
+					}
+					if strings.Contains(columns, "kind") {
+						insert += fmt.Sprintf("('%s', %s, %d)", []string{"z", "a", "m"}[i%3], id, i)
+					} else {
+						insert += fmt.Sprintf("(%s, %d)", id, i)
+					}
+				}
+				d.run(t, "DROP TABLE IF EXISTS "+name, "CREATE TABLE "+name+" "+columns, insert)
+			}
+			p := settle(t, d, map[string]string{"MD_LAKE_PART_ROWS": "7"})
+			for name := range tables {
+				table := p.finish(p.make(name, nil))
+				const count = "SELECT COUNT(*), COUNT(DISTINCT v), CAST(SUM(id) AS DECIMAL(38,0)) FROM "
+				cells := d.run(t, count+name).Rows[0]
+				if got, want := p.query(count+name), fmt.Sprintf("%v|%v|%v", cells...); last(table) != "published" || got != want {
+					t.Errorf("%s: %s, with %s, and not %s", name, last(table), got, want)
 				}
 			}
 		})

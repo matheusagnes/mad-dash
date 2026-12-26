@@ -33,7 +33,17 @@ type Offer struct {
 	Key []string `json:"key"`
 	// Marks are the columns that can say what changed, the likely ones first.
 	Marks []string `json:"marks"`
+	// Notes are what to know about a column before choosing it.
+	Notes map[string][]Note `json:"notes"`
 }
+
+type Note string
+
+const (
+	// FreeText is what people write, where anything personal may be and nothing finds it.
+	FreeText Note = "free_text"
+	Rounded  Note = "rounded" // some of its digits may be lost
+)
 
 const sampleRows = 200
 
@@ -43,7 +53,7 @@ func Look(ctx context.Context, source *models.DataSource, name string) (*Offer, 
 	if err != nil {
 		return nil, err
 	}
-	offer := &Offer{Table: name, Rows: table.RowCount, Columns: []lake.Column{}, Left: []string{}, Key: []string{}, Marks: []string{}}
+	offer := &Offer{Table: name, Rows: table.RowCount, Columns: []lake.Column{}, Left: []string{}, Key: []string{}, Marks: []string{}, Notes: map[string][]Note{}}
 	for _, field := range table.Columns {
 		kind, ok := lake.TypeOf(source.Engine, field.Type)
 		if !ok {
@@ -56,7 +66,7 @@ func Look(ctx context.Context, source *models.DataSource, name string) (*Offer, 
 	if len(offer.Columns) == 0 {
 		return nil, refused("columns", "This table has no column that can be copied.")
 	}
-	offer.Key = keyOf(table, offer.Columns)
+	offer.Key = keyOf(source.Engine, table, offer.Columns)
 
 	sample := make([][]any, len(offer.Columns))
 	reading := lake.Table{Engine: source.Engine, Name: name, Columns: offer.Columns}
@@ -75,6 +85,12 @@ func Look(ctx context.Context, source *models.DataSource, name string) (*Offer, 
 		column := &offer.Columns[i]
 		column.Personal = lake.Detect(column.Name, sample[i])
 		column.Treatment = column.Personal.Suggested()
+		if column.Personal == "" && column.Type == lake.Text && lake.IsProse(column.Name, sample[i]) {
+			offer.Notes[column.Name] = append(offer.Notes[column.Name], FreeText)
+		}
+		if lake.Rounded(source.Engine, column.Native) {
+			offer.Notes[column.Name] = append(offer.Notes[column.Name], Rounded)
+		}
 		if lake.CanMark(column.Type) && column.Personal == "" {
 			offer.Marks = append(offer.Marks, column.Name)
 		}
@@ -114,11 +130,11 @@ func described(ctx context.Context, source *models.DataSource, name string, refr
 
 // keyOf are the columns that no two rows have the same values in: the primary key, or an index
 // that is as good as one.
-func keyOf(table *transport.Table, copied []lake.Column) []string {
+func keyOf(engine string, table *transport.Table, copied []lake.Column) []string {
 	may := func(name string) bool {
 		i := slices.IndexFunc(copied, func(column lake.Column) bool { return column.Name == name })
 
-		return i >= 0 && lake.CanOrder(copied[i].Type)
+		return i >= 0 && lake.CanOrder(engine, copied[i])
 	}
 	key := []string{}
 	for _, field := range table.Columns {
@@ -299,7 +315,7 @@ func Delete(ctx context.Context, table *models.LakeTable) error {
 		return err
 	}
 	for _, run := range runs {
-		if err := engine.Discard(home, run); err != nil {
+		if err := discardFiles(engine, home, run); err != nil {
 			return err
 		}
 	}
@@ -333,9 +349,15 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, table *models.
 		if column.Treatment = treatment; treatment != lake.LeaveOut {
 			kept++
 		}
-		if (found != "" || column.Personal != "") && treatment == lake.Keep && !tenant.Role(ctx).Includes(models.Admin) {
-			return api.Fail(http.StatusForbidden, api.AuthForbidden, fmt.Sprintf("The column %q has personal data. Only an administrator can copy it as it is.", column.Name),
-				map[string]string{"reason": "lake_personal_data", "field": column.Name})
+		// What was found counts too, or whoever may not would only have to call it something else.
+		for _, personal := range []lake.Personal{found, column.Personal} {
+			if !personal.Allows(treatment, true) {
+				return refused("columns", fmt.Sprintf("Even a part of the column %q would tell what it is. Leave it out.", column.Name))
+			}
+			if !personal.Allows(treatment, tenant.Role(ctx).Includes(models.Admin)) {
+				return api.Fail(http.StatusForbidden, api.AuthForbidden, fmt.Sprintf("The column %q has personal data. Only an administrator can copy it like this.", column.Name),
+					map[string]string{"reason": "lake_personal_data", "field": column.Name})
+			}
 		}
 		columns = append(columns, column)
 	}

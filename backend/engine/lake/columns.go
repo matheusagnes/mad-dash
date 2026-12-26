@@ -113,9 +113,30 @@ func TypeOf(engine, native string) (string, bool) {
 	return Text, true
 }
 
-// CanOrder tells whether the rows can be read in parts by a column of a type: its values
-// compare the same way in the database and as the text or number that comes from it.
-func CanOrder(kind string) bool { return kind != Double && kind != Boolean && kind != "" }
+// MySQL orders these by a number that nobody sees, or in another way than the text that comes
+// from them.
+var unordered = regexp.MustCompile(`^(enum|set|bit|time)\b`)
+
+// CanOrder tells whether the rows can be read in parts by a column: its values have the same order
+// in the database and as the text or number that comes from it.
+func CanOrder(engine string, c Column) bool {
+	if engine == transport.MySQL && unordered.MatchString(strings.ToLower(c.Native)) {
+		return false
+	}
+
+	return c.Type != Double && c.Type != Boolean && c.Type != ""
+}
+
+// Rounded tells whether a column may have numbers with more digits than the lake keeps.
+func Rounded(engine, native string) bool {
+	found := sized.FindStringSubmatch(strings.ToLower(strings.TrimSpace(native)))
+	if found == nil || found[1] != "decimal" && found[1] != "numeric" && found[1] != "dec" {
+		return false
+	}
+	digits, _ := strconv.Atoi(found[2])
+
+	return digits > 38 || digits == 0 && engine != transport.MySQL
+}
 
 // CanMark tells whether a column of a type can say what changed since the last time.
 func CanMark(kind string) bool {

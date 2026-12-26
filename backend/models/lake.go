@@ -93,12 +93,16 @@ type LakeProgress struct {
 	Planned bool          `json:"planned"`
 	Columns []lake.Column `json:"columns"`
 	Range   lake.Range    `json:"range"`
-	After   []lake.Mark   `json:"after"`
+	Walk    lake.Walk     `json:"walk"`
 	Files   []string      `json:"files"`
 	Seconds float64       `json:"seconds"` // spent reading
 	Ready   bool          `json:"ready"`   // to be published
 	// Until is the mark of the table when this is published.
 	Until *lake.Mark `json:"until"`
+	// Missing is how many keys were not in the lake, when a run of them goes on to bring their
+	// rows, and Fetched how many it has asked for.
+	Missing int64 `json:"missing"`
+	Fetched int   `json:"fetched"`
 }
 
 // LakeRun is one time that a table was copied, or is being.

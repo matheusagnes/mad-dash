@@ -71,7 +71,7 @@ const (
 	ModeAppend  = "append"
 	ModeUpdate  = "update"
 	ModeWindow  = "window" // the ones of a period
-	ModeKeep    = "keep" // the rows are the keys that still exist
+	ModeKeep    = "keep"   // the rows are the keys that still exist
 )
 
 type Delivery struct {
@@ -84,7 +84,9 @@ type Delivery struct {
 	Newest  string   `json:"newest,omitzero"`
 	Period  *Period  `json:"period,omitzero"`
 	Checks  []Check  `json:"checks"`
-	Anyway  bool     `json:"anyway"`
+	// Missing is for ModeKeep: the run that gets the keys that the lake does not have.
+	Missing string `json:"missing,omitzero"`
+	Anyway  bool   `json:"anyway"`
 }
 
 // Period has the rows with From <= Column < To. A row outside of it refuses the delivery.
@@ -121,6 +123,7 @@ type Receipt struct {
 	Arrived   int64     `json:"arrived"`
 	Older     int64     `json:"older"`
 	Removed   int64     `json:"removed"`
+	Missing   int64     `json:"missing"`
 	Bytes     int64     `json:"bytes"`
 	Checks    []Checked `json:"checks"`
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +62,71 @@ func TestPages(t *testing.T) {
 	table.Key, table.Engine = nil, transport.Postgres
 	if query, _ := table.Page(Range{}, nil, 0); query != `SELECT "id", "store", "flag", "updated_at" FROM "or`+"`"+`ders"` {
 		t.Errorf("without a key: %s", query)
+	}
+}
+
+func TestNumbersWithManyDigitsAreComparedExactly(t *testing.T) {
+	table := &Table{Engine: transport.MySQL, Name: "t", Key: []string{"id", "code"}, Columns: []Column{
+		{Name: "id", Native: "bigint(20) unsigned", Type: "DECIMAL(20,0)"}, {Name: "code", Native: "decimal(30,2)", Type: "DECIMAL(30,2)"},
+	}}
+	after := []Mark{{Text: "18446744073709551615", IsText: true}, {Text: "1.50", IsText: true}}
+	const want = "SELECT `id`, `code`, `id`, `code` FROM `t` WHERE `id` >= CAST(? AS UNSIGNED)" +
+		" AND (`id` > CAST(? AS UNSIGNED) OR `id` = CAST(? AS UNSIGNED) AND `code` > CAST(? AS DECIMAL(30,2))) ORDER BY `id`, `code` LIMIT 10"
+	if query, _ := table.Page(Range{}, after, 10); query != want {
+		t.Errorf("%s\n%s", query, want)
+	}
+	const rows = "SELECT `id`, `code` FROM `t` WHERE (`id` = CAST(? AS UNSIGNED) AND `code` = CAST(? AS DECIMAL(30,2))) OR (`id` = CAST(? AS UNSIGNED) AND `code` = CAST(? AS DECIMAL(30,2)))"
+	if query, args := table.Rows([][]Mark{after, after}); query != rows || len(args) != 4 {
+		t.Errorf("%s %v\n%s", query, args, rows)
+	}
+	table.Engine = transport.Postgres
+	if query, _ := table.Page(Range{}, after[:1], 10); strings.Contains(query, "CAST") {
+		t.Error(query)
+	}
+	for native, want := range map[string]bool{"enum('a','b')": false, "set('a')": false, "bit(1)": false, "time": false, "timestamp": true, "varchar(10)": true} {
+		kind, _ := TypeOf(transport.MySQL, native)
+		if CanOrder(transport.MySQL, Column{Native: native, Type: kind}) != want {
+			t.Errorf("a key of %s: %v", native, !want)
+		}
+	}
+}
+
+func TestACopyThatWalksInCirclesStops(t *testing.T) {
+	number := func(n int64) []Mark { return []Mark{{Number: n}} }
+	text := func(n int) []Mark { return []Mark{{Text: strconv.Itoa(n), IsText: true}} }
+	walk := Walk{}
+	for n := range int64(1000) {
+		if !walk.To(number(n)) {
+			t.Fatalf("it stopped at %d", n)
+		}
+	}
+	if walk.To(number(999)) || walk.To(number(500)) {
+		t.Error("it went back")
+	}
+	for size := range 40 {
+		walk, steps := Walk{}, 0
+		for ; walk.To(text(steps % (size + 1))); steps++ {
+			if steps > 1000 {
+				t.Fatalf("it never saw a circle of %d", size+1)
+			}
+		}
+	}
+}
+
+func TestNotes(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		value any
+		want  bool
+	}{
+		{"observacao", nil, true}, {"obsInterna", nil, true}, {"description", nil, true}, {"x", "ligou às 10 e pediu para Ana retornar", true}, {"cidade", "São Paulo", false}, {"obstaculo", nil, false},
+	} {
+		if IsProse(c.name, []any{c.value}) != c.want {
+			t.Errorf("%s with %v", c.name, c.value)
+		}
+	}
+	if !Rounded(transport.Postgres, "numeric") || Rounded(transport.Postgres, "numeric(20,2)") || !Rounded(transport.MySQL, "decimal(65,30)") || Rounded(transport.MySQL, "int") {
+		t.Error("the numbers that lose digits are others")
 	}
 }
 
@@ -119,8 +185,25 @@ func TestTreatments(t *testing.T) {
 	for text, want := range map[string]string{
 		"joana@example.com": "j***@example.com", "+55 (11) 91234-5678": "***5678", "529.982.247-25": "***4725", "Élida": "É***", "": "", "@home": "@***",
 	} {
-		if got := masked(text); got != want {
+		if got := masked("", text); got != want {
 			t.Errorf("%q is hidden as %q, and not %q", text, got, want)
+		}
+	}
+	for text, want := range map[string]string{"1990-12-31": "1990", "31/12/1990": "1990", "1990-12-31 00:00:00": "1990", "311290": "***", "19901231": "***"} {
+		if got := masked(Birth, text); got != want {
+			t.Errorf("born on %q is hidden as %q, and not %q", text, got, want)
+		}
+	}
+	for _, c := range []struct {
+		personal      Personal
+		treatment     Treatment
+		editor, admin bool
+	}{
+		{"", Keep, true, true}, {Email, Keep, false, true}, {Email, Mask, true, true}, {Health, Mask, false, false}, {Health, Code, true, true}, {Health, Keep, false, true},
+		{Secret, Mask, false, false}, {Secret, Code, false, true}, {Secret, LeaveOut, true, true},
+	} {
+		if c.personal.Allows(c.treatment, false) != c.editor || c.personal.Allows(c.treatment, true) != c.admin {
+			t.Errorf("%q with %q is for others than %v and %v", c.personal, c.treatment, c.editor, c.admin)
 		}
 	}
 	one, two := &Hider{[]byte("one")}, &Hider{[]byte("two")}

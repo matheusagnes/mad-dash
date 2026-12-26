@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -45,6 +46,21 @@ func (p Personal) Suggested() Treatment {
 	return LeaveOut
 }
 
+// Allows tells who may do what with a column. The start of the code of a disease already says
+// which kind it is, and the ends of a password are a part of it.
+func (p Personal) Allows(t Treatment, admin bool) bool {
+	switch {
+	case p == "" || t == LeaveOut:
+		return true
+	case t == Mask:
+		return p != Health && p != Secret
+	case t == Code:
+		return p != Secret || admin
+	}
+
+	return admin
+}
+
 // By the name of the column, in Portuguese, English and Spanish. The words are whole: cpf in
 // cpf_cliente, and not in cpfilter.
 var names = []struct {
@@ -66,6 +82,12 @@ func words(list string) *regexp.Regexp {
 }
 
 var wordStart = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+
+func plainName(name string) string {
+	plain := strings.ToLower(wordStart.ReplaceAllString(name, "${1}_$2"))
+
+	return strings.NewReplacer(" ", "_", "-", "_", ".", "_").Replace(plain)
+}
 
 // Detect looks at the name of a column and at some of its values. The values are only looked
 // at here: no one else gets them.
@@ -97,8 +119,7 @@ func Detect(name string, sample []any) Personal {
 			return kind.personal
 		}
 	}
-	plain := strings.ToLower(wordStart.ReplaceAllString(name, "${1}_$2"))
-	plain = strings.NewReplacer(" ", "_", "-", "_", ".", "_").Replace(plain)
+	plain := plainName(name)
 	for _, one := range names {
 		if one.words.MatchString(plain) {
 			return one.personal
@@ -106,6 +127,18 @@ func Detect(name string, sample []any) Personal {
 	}
 
 	return ""
+}
+
+var prose = words(`observa[cç][aã]o|observa[cç][oõ]es|obs|coment[aá]rios?|comments?|notas?|notes?|mensagem|mensagens|messages?|mensajes?|descri[cç][aã]o|description|descripci[oó]n|detalhes?|details?|anota[cç][oõ]es|motivo|reason|historico`)
+
+// IsProse tells whether a column has what people write, by its name or because some of its
+// values are whole sentences.
+func IsProse(name string, sample []any) bool {
+	return prose.MatchString(plainName(name)) || slices.ContainsFunc(sample, func(cell any) bool {
+		text, _ := cell.(string)
+
+		return len(strings.Fields(text)) >= 6
+	})
 }
 
 var email = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`)
@@ -201,7 +234,7 @@ func (h *Hider) treat(column Column, cell any) any {
 	}
 	switch column.Treatment {
 	case Mask:
-		return masked(fmt.Sprint(cell))
+		return masked(column.Personal, fmt.Sprint(cell))
 	case Code:
 		return h.Code(fmt.Sprint(cell))
 	}
@@ -217,8 +250,17 @@ func (h *Hider) Code(text string) string {
 	return hex.EncodeToString(made.Sum(nil)[:16])
 }
 
-func masked(text string) string {
+var year = regexp.MustCompile(`(?:^|\D)([0-9]{4})(?:\D|$)`)
+
+func masked(personal Personal, text string) string {
 	text = strings.TrimSpace(text)
+	if personal == Birth {
+		if found := year.FindStringSubmatch(text); found != nil {
+			return found[1]
+		}
+
+		return "***"
+	}
 	if name, domain, ok := strings.Cut(text, "@"); ok && name != "" {
 		return firstOf(name) + "***@" + domain
 	}

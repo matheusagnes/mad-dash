@@ -16,12 +16,16 @@ It is being built. For now the tables are copied and kept, through the API under
 
 - **All of it** each time, or **only what changed**: the rows whose date of change is newer than the
   last one copied. That needs a key, and a column that says when a row changed. A little of what
-  came before is read again, for whoever was still writing then. Once a week the keys are read, to
-  take away the rows that were deleted.
-- A table without a key is copied whole, up to a million rows.
+  came before is read again, for whoever was still writing then. Once a week all the keys are read:
+  the rows that were deleted go away, and the ones that are in your database and not in the lake
+  are brought by their keys. So a row without a date of change arrives within a week, and the run
+  says how many there were.
+- A table without a key is copied whole, up to a million rows. A key with an `ENUM`, `SET`, `BIT`
+  or `TIME` of MySQL is as none, because MySQL orders those in another way than it compares them.
 - Files, images and shapes are not copied. Times of the day, lists and documents are texts. A date
   that does not exist, as `0000-00-00`, is empty. A `numeric` of PostgreSQL that says no size keeps 28
-  digits before the point and 10 after it.
+  digits before the point and 10 after it, and a `decimal` with more than 38 digits keeps about 15
+  of them. What is said of a table before copying it marks these columns.
 - A new column in your table is not copied until somebody chooses it. One that goes away stays in
   the lake, empty in the rows that come from then on. When the table, its key or its date of change
   goes away, the copy stops with `lake.source_changed`, and what was there stays.
@@ -52,14 +56,16 @@ looked for by their names and by some of their values, which are not kept or sen
 | | What the lake has |
 |---|---|
 | Not copied | nothing. It is what is suggested for all of them |
-| Hidden | `j***@example.com`, `***5678` |
-| Code | a text that is always the same for the same value, to join tables by it. It is still personal data: who has the key of the server can find out whose it is |
+| Hidden | `j***@example.com`, `***5678`, and only the year of a birth. Not for health and passwords, where a part already tells too much |
+| Code | a text that is always the same for the same value, to join tables by it. It is still personal data: who has the key of the server can find out whose it is. For a password only an administrator can choose it |
 | As it is | only an administrator can choose it |
 
 It is done while reading, before anything is written to a file. When a column stops being copied, the
 table is copied again and the files of its old versions are deleted.
 
-Finding them is a help, and not a promise. Look at the list before you copy.
+Finding them is a help, and not a promise. Look at the list before you copy. **What people write by
+hand**, as notes and descriptions, can have anything about anybody, and nothing finds it there.
+Those columns are marked before you choose.
 
 ## Who may do what
 

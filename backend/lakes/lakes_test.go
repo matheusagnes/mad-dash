@@ -164,7 +164,11 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 			now = slices.AppendSeq(now, maps.Values(come))
 		}
 	}
-	receipt := &lake.Receipt{Published: true, Rows: int64(len(now)), Arrived: int64(len(arrived)), Bytes: 10}
+	missing := int64(0)
+	if d.Missing != "" {
+		missing = e.missing(home, d, had, arrived, keyOf)
+	}
+	receipt := &lake.Receipt{Published: true, Missing: missing, Rows: int64(len(now)), Arrived: int64(len(arrived)), Bytes: 10}
 	for _, check := range d.Checks {
 		ok := check.Kind != "drop" || int64(len(had)-len(now))*100 <= int64(len(had))*check.Limit
 		receipt.Checks = append(receipt.Checks, lake.Checked{ID: check.ID, OK: ok})
@@ -179,6 +183,39 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 }
 
 // has are the values of a column of a published table, in order.
+// missing leaves the keys that are not in the table, as the real one does.
+func (e *engine) missing(home string, d *lake.Delivery, had, arrived []map[string]any, keyOf func(map[string]any) string) (count int64) {
+	there := map[string]bool{}
+	for _, row := range had {
+		there[keyOf(row)] = true
+	}
+	folder := filepath.Join(e.root, home, "arrivals", d.Missing)
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		panic(err)
+	}
+	file, err := os.Create(filepath.Join(folder, lake.MissingFile))
+	if err != nil {
+		panic(err)
+	}
+	defer file.Close()
+	lines := gzip.NewWriter(file)
+	defer lines.Close()
+	for _, row := range arrived {
+		if there[keyOf(row)] {
+			continue
+		}
+		count++
+		key := map[string]string{}
+		for _, name := range d.Key {
+			key[name] = fmt.Sprint(row[name])
+		}
+		text, _ := json.Marshal(key)
+		lines.Write(append(text, '\n'))
+	}
+
+	return count
+}
+
 func (e *engine) has(home, table, column string) string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -334,19 +371,24 @@ func (s *shop) is(table models.LakeTableSummary, want string) {
 }
 
 // wake goes on with the runs that wait for a moment, as the worker does.
-func (s *shop) wake() {
-	s.t.Helper()
-	s.client.Travel(2 * time.Second)
-	ctx := s.client.Context()
+func wake(t *testing.T, client *laraveltest.Client) {
+	t.Helper()
+	client.Travel(2 * time.Second)
+	ctx := client.Context()
 	found, err := workflow.Runs(ctx, workflow.Filter{Status: workflow.Waiting})
 	if err != nil {
-		s.t.Fatal(err)
+		t.Fatal(err)
 	}
 	for _, one := range found {
 		if err := workflow.From(ctx).Advance(ctx, one.ID, nil); err != nil {
-			s.t.Fatal(err)
+			t.Fatal(err)
 		}
 	}
+}
+
+func (s *shop) wake() {
+	s.t.Helper()
+	wake(s.t, s.client)
 }
 
 func TestATableIsCopiedAndThenOnlyWhatChanged(t *testing.T) {
@@ -384,6 +426,46 @@ func TestATableIsCopiedAndThenOnlyWhatChanged(t *testing.T) {
 	}
 	if got := strings.Join(modes, " "); got != "replace update update keep replace" {
 		t.Errorf("the deliveries were %s", got)
+	}
+}
+
+// Whoever writes straight in the database often leaves the date of change empty.
+func TestARowWithoutADateArrivesWithinAWeek(t *testing.T) {
+	for what, change := range map[string]map[string]any{
+		"by its key": nil,
+		// With the codes of the lake nothing is found in the database, so everything comes again.
+		"with a key that is a code": {"columns": []any{
+			map[string]any{"name": "id", "treatment": "code", "personal": "document"}, map[string]any{"name": "customer", "treatment": "keep"}, map[string]any{"name": "updated_at", "treatment": "keep"},
+		}},
+	} {
+		t.Run(what, func(t *testing.T) {
+			s := open(t, map[string]string{"MD_LAKE_PART_ROWS": "2"})
+			finish := func(table models.LakeTableSummary) {
+				t.Helper()
+				for range 30 {
+					s.wake()
+				}
+				s.is(table, "published")
+			}
+			table := s.make(change)
+			finish(table)
+			s.exec(s.source, `INSERT INTO orders (id, customer, updated_at) VALUES (10, 'nobody', NULL), (11, 'noone', NULL), (12, 'none', NULL); DELETE FROM orders WHERE customer = 'Ana'`)
+			s.copy(table, nil)
+			finish(table)
+			s.has("customer", "<nil> Ana Bia")
+
+			s.client.Travel(8 * 24 * time.Hour)
+			s.copy(table, nil)
+			finish(table)
+			s.has("customer", "<nil> Bia nobody none noone")
+			if files := s.engine.files(); len(files) > 0 {
+				t.Errorf("there are files left: %v", files)
+			}
+			runs := data[[]models.LakeRunSummary](t, s.as(s.ana).Get(tables+"/"+table.ULID+"/runs").AssertOK())
+			if i := slices.IndexFunc(runs, func(run models.LakeRunSummary) bool { return run.Kind == models.LakeKeys }); i < 0 || runs[i].Receipt.Missing != 3 {
+				t.Errorf("nobody said how many were missing: %+v", runs)
+			}
+		})
 	}
 }
 
@@ -454,6 +536,17 @@ func TestNothingPersonalGetsToTheDisk(t *testing.T) {
 	if len(s.engine.got) != 0 {
 		t.Fatal("it was copied")
 	}
+
+	// What would tell too much even in part is for nobody, or only for administrators.
+	secret := func(personal, treatment string) map[string]any {
+		said := column("cpf", treatment)
+		said["personal"] = personal
+
+		return s.wish(map[string]any{"mode": "whole", "columns": []any{column("id", "keep"), said}})
+	}
+	s.as(s.ana).PostJSON(tables, secret("health", "mask")).AssertStatus(http.StatusUnprocessableEntity)
+	s.as(s.ana).PostJSON(tables, secret("secret", "mask")).AssertStatus(http.StatusUnprocessableEntity)
+	s.as(s.eva).PostJSON(tables, secret("secret", "code")).AssertStatus(http.StatusForbidden)
 
 	// A delivery that fails leaves its file, where the values can be looked for.
 	s.engine.refuse = []lake.Failure{{Code: lake.Busy}}

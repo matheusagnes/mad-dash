@@ -57,11 +57,12 @@ func (c Copy) Handle(run *workflow.Run) error {
 	for part := 1; ; part++ {
 		after, err := run.Step(fmt.Sprintf("read %d", part), c.read, workflow.Tries(5),
 			workflow.Backoff(10*time.Second, time.Minute, 5*time.Minute), workflow.Timeout(services.ExportJob))
-		switch {
-		case err != nil || after == nothing:
+		if err == nil && after == publish {
+			after, err = run.Step(fmt.Sprintf("publish %d", part), c.publish, workflow.Tries(5),
+				workflow.Backoff(10*time.Second, time.Minute, 5*time.Minute), workflow.Timeout(30*time.Minute))
+		}
+		if err != nil || after == nothing {
 			return err
-		case after == publish:
-			return run.Do("publish", c.publish, workflow.Tries(5), workflow.Backoff(10*time.Second, time.Minute, 5*time.Minute), workflow.Timeout(30*time.Minute))
 		}
 		// The worker takes something else in between.
 		if err := run.Sleep(time.Second); err != nil {
@@ -393,7 +394,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 		return nothing, err
 	}
 
-	folder := j.engine.Arrivals(home, j.run.ULID)
+	folder := j.engine.Arrivals(home, j.name())
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return nothing, err
 	}
@@ -406,7 +407,11 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	defer file.Discard()
 
 	started := time.Now()
-	after, done, err := j.pages(table, progress, file, &lake.Pace{PerSecond: int(pace.RowsPerSecond)})
+	read := j.pages
+	if progress.Missing > 0 {
+		read = j.missing
+	}
+	at, done, err := read(table, *progress, file, &lake.Pace{PerSecond: int(pace.RowsPerSecond)})
 	if err != nil {
 		if _, ok := errors.AsType[problem](err); !ok && j.ctx.Err() == nil {
 			// The next try sees the table as it is now.
@@ -417,6 +422,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 
 		return nothing, err
 	}
+	*progress = at
 	progress.Seconds += time.Since(started).Seconds()
 	switch rows := j.run.RowsRead + file.Rows; {
 	case rows > limits.Rows:
@@ -437,7 +443,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	} else if used > limits.Space {
 		return nothing, problem(api.LakeNoSpace)
 	}
-	progress.After, progress.Ready = after, done
+	progress.Ready = done
 
 	// Another server that went on from the same place does not count twice.
 	count, err := j.running().WhereEq("rows_read", j.run.RowsRead-file.Rows).Update(j.ctx, db.Values{
@@ -456,69 +462,116 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 }
 
 // pages reads until there is no more, or the part is large enough.
-func (j *job) pages(table *lake.Table, progress *models.LakeProgress, file *lake.File, pace *lake.Pace) (after []lake.Mark, done bool, err error) {
+func (j *job) pages(table *lake.Table, at models.LakeProgress, file *lake.File, pace *lake.Pace) (_ models.LakeProgress, done bool, err error) {
 	databases, partRows := services.From(j.ctx).Databases, services.From(j.ctx).Settings.Lake.PartRows
-	after = progress.After
-	limit, marks := min(pageRows, partRows), table.Marks(progress.Range)
+	limit, marks := min(pageRows, partRows), table.Marks(at.Range)
 	if marks == 0 {
 		limit = keylessRows + 1
 	}
 	for started := time.Now(); ; {
-		query, args := table.Page(progress.Range, after, limit)
+		query, args := table.Page(at.Range, at.Walk.After, limit)
 		count := 0
 		var last []lake.Mark
 		err := databases.Extract(j.ctx, j.source, query, args, func(row []any) error {
 			count++
 			var ok bool
-			if last, ok = table.MarksOf(progress.Range, row); !ok {
+			if last, ok = table.MarksOf(at.Range, row); !ok {
 				return problem(api.LakeNoKey)
 			}
 
 			return file.Add(row[marks:])
 		})
 		if err != nil {
-			return nil, false, err
+			return at, false, err
 		}
 		if marks == 0 {
 			if count > keylessRows {
-				return nil, false, problem(api.LakeNoKey)
+				return at, false, problem(api.LakeNoKey)
 			}
 
-			return nil, true, nil
+			return at, true, nil
 		}
-		if count > 0 {
-			after = last
+		if count > 0 && !at.Walk.To(last) {
+			return at, false, problem(api.LakeOutOfOrder)
 		}
 		if count < limit {
-			return after, true, nil
+			return at, true, nil
 		}
 		if err := pace.After(j.ctx, count); err != nil {
-			return nil, false, err
+			return at, false, err
 		}
 		if time.Since(started) > partTime || file.Rows >= int64(partRows) {
-			return after, false, nil
+			return at, false, nil
 		}
 	}
 }
 
-func (c Copy) publish(ctx context.Context) error {
-	j, err := c.open(ctx)
-	if err != nil || j == nil {
-		return err
-	}
-	if err := j.publish(); err != nil {
-		return j.fail(err)
-	}
+const missingRows = 500 // by one query, which says the key of each one
 
-	return nil
+// missing brings the rows of the keys that the lake did not have.
+func (j *job) missing(table *lake.Table, at models.LakeProgress, file *lake.File, pace *lake.Pace) (_ models.LakeProgress, done bool, err error) {
+	keys, err := lake.OpenMissing(filepath.Join(j.engine.Arrivals(tenant.Organization(j.ctx).ULID, j.name()), lake.MissingFile), table)
+	if err != nil {
+		return at, false, err
+	}
+	defer keys.Close()
+	if err := keys.Skip(at.Fetched); err != nil {
+		return at, false, err
+	}
+	databases, partRows := services.From(j.ctx).Databases, services.From(j.ctx).Settings.Lake.PartRows
+	for started := time.Now(); ; {
+		some, err := keys.Next(min(missingRows, partRows))
+		if err != nil || len(some) == 0 {
+			return at, true, err
+		}
+		query, args := table.Rows(some)
+		if err := databases.Extract(j.ctx, j.source, query, args, file.Add); err != nil {
+			return at, false, err
+		}
+		at.Fetched += len(some)
+		if err := pace.After(j.ctx, len(some)); err != nil {
+			return at, false, err
+		}
+		if time.Since(started) > partTime || file.Rows >= int64(partRows) {
+			return at, false, nil
+		}
+	}
 }
 
-func (j *job) publish() error {
+// name is the one of the delivery. A run of the keys may make two.
+func (j *job) name() string {
+	if j.run.Progress.V.Missing > 0 {
+		return j.run.ULID + rowsOfKeys
+	}
+
+	return j.run.ULID
+}
+
+const rowsOfKeys = "-rows"
+
+func discardFiles(engine *lake.Client, home, run string) error {
+	return errors.Join(engine.Discard(home, run), engine.Discard(home, run+rowsOfKeys))
+}
+
+func (c Copy) publish(ctx context.Context) (next, error) {
+	j, err := c.open(ctx)
+	if err != nil || j == nil {
+		return nothing, err
+	}
+	after, err := j.publish()
+	if err != nil {
+		return nothing, j.fail(err)
+	}
+
+	return after, nil
+}
+
+func (j *job) publish() (next, error) {
 	if j.engine == nil {
-		return problem(api.LakeEngineOff)
+		return nothing, problem(api.LakeEngineOff)
 	}
 	if count, err := j.running().Update(j.ctx, db.Values{"status": models.LakePublishing}); err != nil || count == 0 {
-		return err
+		return nothing, err
 	}
 	home, progress := tenant.Organization(j.ctx).ULID, j.run.Progress.V
 	receipt, err := j.engine.Deliver(j.ctx, home, j.delivery(&progress))
@@ -526,19 +579,25 @@ func (j *job) publish() error {
 		slog.WarnContext(j.ctx, "The lake refused a delivery.", "run", j.run.ULID, "code", said.Code, "message", said.Message)
 		switch said.Code {
 		case lake.Changed:
-			return problem(api.LakeTypesChanged)
+			return nothing, problem(api.LakeTypesChanged)
 		case lake.Memory:
-			return problem(api.LakeEngineMemory)
+			return nothing, problem(api.LakeEngineMemory)
 		}
 
-		return problem(api.LakeEngineFailed)
+		return nothing, problem(api.LakeEngineFailed)
 	}
 	if err != nil {
-		return err
+		return nothing, err
+	}
+	if progress.Missing > 0 {
+		receipt.Missing = progress.Missing
 	}
 	stored := new(db.NewJSON(*receipt))
 	if !receipt.Published {
-		return end(j.ctx, j.run, models.LakeHeld, db.Values{"receipt": stored, "error": nil})
+		return nothing, end(j.ctx, j.run, models.LakeHeld, db.Values{"receipt": stored, "error": nil})
+	}
+	if receipt.Missing > 0 && progress.Missing == 0 && !j.coded() {
+		return readMore, j.fetch(receipt.Missing)
 	}
 
 	now := date.Now(j.ctx)
@@ -554,27 +613,50 @@ func (j *job) publish() error {
 	}
 	if j.table.ForgetPast {
 		if err := j.engine.Tidy(j.ctx, home, lake.Tidying{Grace: int64(grace)}); err != nil {
-			return err
+			return nothing, err
 		}
 		values["forget_past"] = false
 	}
 	if err := model.Update(j.ctx, j.table, values); err != nil {
-		return err
+		return nothing, err
 	}
 	// What a person did not decide about is older than this now.
 	if err := forgetHeld(j.ctx, j.table); err != nil {
-		return err
+		return nothing, err
 	}
 	if err := end(j.ctx, j.run, models.LakePublished, db.Values{"receipt": stored, "error": nil}); err != nil {
-		return err
+		return nothing, err
+	}
+	switch {
+	case receipt.Missing > 0 && progress.Missing == 0:
+		return nothing, j.follow(models.LakeWhole)
+	case j.run.Kind == models.LakeChanged && (j.table.KeysCheckedAt == nil || now.Sub(*j.table.KeysCheckedAt) >= keysEvery):
+		return nothing, j.follow(models.LakeKeys)
 	}
 
-	return j.checkKeys(now)
+	return nothing, nil
+}
+
+// coded tells whether the keys of the lake are codes, by which the database finds nothing.
+func (j *job) coded() bool {
+	return slices.ContainsFunc(j.table.Columns.V, func(column lake.Column) bool {
+		return column.Treatment != lake.Keep && slices.Contains(j.table.Key.V, column.Name)
+	})
+}
+
+// fetch goes on with the rows that are in the database and not in the lake: the ones that were
+// written without a date of change, or by somebody who took long to finish.
+func (j *job) fetch(missing int64) error {
+	progress := &j.run.Progress.V
+	*progress = models.LakeProgress{Planned: true, Columns: progress.Columns, Seconds: progress.Seconds, Missing: missing}
+	_, err := j.running().Update(j.ctx, db.Values{"status": models.LakeReading, "progress": j.run.Progress, "error": nil})
+
+	return err
 }
 
 func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 	delivery := &lake.Delivery{
-		Run: j.run.ULID, Table: j.table.Name, Mode: lake.ModeReplace, Files: progress.Files, Key: j.table.Key.V,
+		Run: j.name(), Table: j.table.Name, Mode: lake.ModeReplace, Files: progress.Files, Key: j.table.Key.V,
 		Checks: j.table.Checks.V, Anyway: j.run.Anyway,
 	}
 	for _, column := range (&lake.Table{Columns: progress.Columns, Key: j.table.Key.V}).Copied(progress.Range) {
@@ -584,9 +666,12 @@ func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 	case models.LakeChanged:
 		delivery.Mode = lake.ModeUpdate
 	case models.LakeKeys:
-		delivery.Mode = lake.ModeKeep
+		delivery.Mode, delivery.Missing = lake.ModeKeep, j.run.ULID+rowsOfKeys
+		if progress.Missing > 0 {
+			delivery.Mode, delivery.Missing = lake.ModeUpdate, ""
+		}
 	}
-	if j.table.ChangedColumn != nil && j.run.Kind != models.LakeKeys {
+	if j.table.ChangedColumn != nil && delivery.Mode != lake.ModeKeep {
 		delivery.Newest = *j.table.ChangedColumn
 	}
 
@@ -610,18 +695,15 @@ func forgetHeld(ctx context.Context, table *models.LakeTable) error {
 	return nil
 }
 
-// checkKeys asks once a week which rows are not there any more: what was deleted does not say
-// that it changed.
-func (j *job) checkKeys(now time.Time) error {
-	if j.run.Kind != models.LakeChanged || j.table.KeysCheckedAt != nil && now.Sub(*j.table.KeysCheckedAt) < keysEvery {
-		return nil
-	}
+// follow asks for another run of the table after this one. The keys are looked at once a week:
+// what was deleted does not say that it changed, and neither does what has no date.
+func (j *job) follow(kind string) error {
 	err := db.Transaction(j.ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
 		}
 
-		return add(ctx, j.table, nil, models.LakeKeys)
+		return add(ctx, j.table, nil, kind)
 	})
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.LakeRunning {
 		return nil // somebody asked for another meanwhile, and the next one does it

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -141,7 +142,7 @@ func tidy(ctx context.Context) error {
 		return err
 	}
 	for _, run := range found {
-		if slices.Contains(needed, run) {
+		if slices.Contains(needed, strings.TrimSuffix(run, rowsOfKeys)) {
 			continue
 		}
 		if err := engine.Discard(home, run); err != nil {
