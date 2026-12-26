@@ -6286,6 +6286,10 @@
           "running": "Rédaction de la proposition…",
           "done": "Proposition prête à être confirmée par une personne"
         },
+        "propose_ad_boost": {
+          "running": "Rédaction de la proposition…",
+          "done": "Proposition prête à être confirmée par une personne"
+        },
         "list_ad_changes": {
           "running": "Lecture des modifications des publicités…",
           "done": "Modifications des publicités lues"
@@ -11557,7 +11561,7 @@
         "name": "Meta Ads (modifier les publicités)",
         "steps": [
           "Sur developers.facebook.com, créez une application de type « Entreprise » uniquement pour modifier les publicités, et ajoutez la Marketing API.",
-          "Demandez l’autorisation ads_management.",
+          "Demandez les autorisations ads_management, pages_show_list, pages_read_engagement et instagram_basic. Les trois dernières ne font que lire.",
           "Collez l’adresse de retour ci-dessous dans les adresses de redirection de l’application.",
           "Copiez ici l’identifiant et le secret du client."
         ]
@@ -11580,11 +11584,13 @@
     "confirmedBy": "confirmée par {{name}}",
     "gone": "Cette modification n’existe plus.",
     "kinds": {
+      "boost": "Booster la publication",
       "pause": "Mettre en pause",
       "resume": "Réactiver",
       "creative": "Changer la création"
     },
     "does": {
+      "boost": "Booster une publication de {{name}}",
       "pause": "Mettre en pause {{name}}",
       "resume": "Réactiver {{name}}",
       "creative": "Changer la création de {{name}}"
@@ -11623,8 +11629,34 @@
     "budgetLeft": "{{left}} jusqu’à la fin du budget",
     "budgetBoth": "{{daily}} par jour, et {{left}} de plus jusqu’à la fin du budget",
     "noBudget": "le réseau ne le dit pas",
+    "budgetBoost_one": "jusqu’à {{amount}}, en {{count}} jour",
+    "budgetBoost_other": "jusqu’à {{amount}}, en {{count}} jours",
+    "page": "Page",
+    "post": "Publication",
+    "period": "Période",
+    "days_one": "{{count}} jour, à partir de la confirmation",
+    "days_other": "{{count}} jours, à partir de la confirmation",
+    "who": "Qui la voit",
+    "ages": "de {{from}} à {{to}} ans",
+    "boost": {
+      "back": "Retour à la publication",
+      "hint": "Choisissez le montant et le public. Rien n’est dépensé avant que quelqu’un voie l’effet et confirme.",
+      "notOut": "Seule une publication déjà sur Facebook ou Instagram peut être boostée.",
+      "noAccount": "Aucun compte publicitaire de ce client n’est actif. Un administrateur en active un dans Publicités > Comptes publicitaires.",
+      "amount": "Montant total",
+      "amountIn": "Montant total ({{currency}})",
+      "days": "Jours (jusqu’à {{most}})",
+      "countries": "Pays",
+      "addCountry": "Ajouter un pays…",
+      "removeCountry": "Retirer {{name}}",
+      "ages": "Âge",
+      "from": "De",
+      "to": "À (65 inclut les plus âgés)",
+      "notFor": "Les publications sur le crédit, l’emploi, le logement, les élections ou la politique ont leurs propres règles. Boostez-les sur le réseau."
+    },
     "spendsNothing": "rien",
     "notes": {
+      "boost": "Le montant couvre tous les jours, et chaque jour peut en dépenser une part différente. Le réseau examine la publicité avant de la diffuser.",
       "pause": "Le réseau peut encore facturer ce qui a déjà été diffusé.",
       "creative": "Le budget ne change pas. Le réseau examine à nouveau la publicité, qui peut s’arrêter entre-temps."
     },
@@ -11640,6 +11672,7 @@
     },
     "confirm": "Confirmer la modification",
     "sure": {
+      "boost": "J’ai vérifié le compte, le montant, les jours et le public. Elle peut dépenser. La publication ne porte ni sur le crédit, ni sur l’emploi, le logement, les élections ou la politique.",
       "pause": "J’ai vérifié le compte et la campagne. Mettez en pause.",
       "resume": "J’ai vérifié le compte, la campagne et le montant. Elle peut de nouveau dépenser.",
       "creative": "J’ai vérifié le compte, la publicité et la nouvelle création. Changez-la."
@@ -11665,6 +11698,7 @@
       "no_budget": "Le réseau ne donne pas le budget, le plafond ne peut donc pas être vérifié. Réactivez-la là-bas."
     },
     "reasons": {
+      "not_prepared": "Le réseau n’a pas accepté la campagne. Rien n’a été dépensé. Une campagne en pause nommée « mad-dash » peut y être restée.",
       "late": "Le serveur était arrêté, et la modification n’a pas été faite en retard. Confirmez-la à nouveau.",
       "changed": "Quelque chose a changé sur le réseau après la confirmation. Vérifiez et confirmez à nouveau.",
       "archived": "Le client a été archivé.",

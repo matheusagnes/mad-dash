@@ -6286,6 +6286,10 @@
           "running": "Escrevendo a proposta…",
           "done": "Proposta pronta para uma pessoa confirmar"
         },
+        "propose_ad_boost": {
+          "running": "Escrevendo a proposta…",
+          "done": "Proposta pronta para uma pessoa confirmar"
+        },
         "list_ad_changes": {
           "running": "Lendo as mudanças dos anúncios…",
           "done": "Mudanças dos anúncios lidas"
@@ -11557,7 +11561,7 @@
         "name": "Meta Ads (mudar anúncios)",
         "steps": [
           "Em developers.facebook.com, crie um aplicativo do tipo \"Empresa\" só para mudar anúncios, e adicione a Marketing API.",
-          "Peça a permissão ads_management.",
+          "Peça as permissões ads_management, pages_show_list, pages_read_engagement e instagram_basic. As três últimas só leem.",
           "Cole o endereço de retorno abaixo nos endereços de redirecionamento do aplicativo.",
           "Copie o ID e o segredo do cliente para cá."
         ]
@@ -11580,11 +11584,13 @@
     "confirmedBy": "confirmada por {{name}}",
     "gone": "Esta mudança não existe mais.",
     "kinds": {
+      "boost": "Impulsionar o post",
       "pause": "Pausar",
       "resume": "Religar",
       "creative": "Trocar o criativo"
     },
     "does": {
+      "boost": "Impulsionar um post de {{name}}",
       "pause": "Pausar {{name}}",
       "resume": "Religar {{name}}",
       "creative": "Trocar o criativo de {{name}}"
@@ -11623,8 +11629,34 @@
     "budgetLeft": "{{left}} até acabar o orçamento",
     "budgetBoth": "{{daily}} por dia, e mais {{left}} até acabar o orçamento",
     "noBudget": "a rede não diz",
+    "budgetBoost_one": "até {{amount}}, em {{count}} dia",
+    "budgetBoost_other": "até {{amount}}, em {{count}} dias",
+    "page": "Página",
+    "post": "Post",
+    "period": "Período",
+    "days_one": "{{count}} dia, a partir da confirmação",
+    "days_other": "{{count}} dias, a partir da confirmação",
+    "who": "Quem vê",
+    "ages": "{{from}} a {{to}} anos",
+    "boost": {
+      "back": "Voltar ao post",
+      "hint": "Escolha o valor e quem vê. Nada é gasto até alguém ver o efeito e confirmar.",
+      "notOut": "Só um post que já está no Facebook ou no Instagram pode ser impulsionado.",
+      "noAccount": "Nenhuma conta de anúncio deste cliente está ligada. Um administrador liga em Anúncios > Contas de anúncio.",
+      "amount": "Valor total",
+      "amountIn": "Valor total ({{currency}})",
+      "days": "Dias (até {{most}})",
+      "countries": "Países",
+      "addCountry": "Adicionar um país…",
+      "removeCountry": "Tirar {{name}}",
+      "ages": "Idade",
+      "from": "De",
+      "to": "Até (65 inclui quem tem mais)",
+      "notFor": "Posts sobre crédito, emprego, moradia, eleições ou política têm regras próprias. Impulsione esses pela rede."
+    },
     "spendsNothing": "nada",
     "notes": {
+      "boost": "O valor é para todos os dias juntos, e cada dia pode gastar uma parte diferente. A rede analisa o anúncio antes de exibir.",
       "pause": "A rede ainda pode cobrar o que já foi exibido.",
       "creative": "O orçamento não muda. A rede analisa o anúncio de novo, e ele pode parar enquanto isso."
     },
@@ -11640,6 +11672,7 @@
     },
     "confirm": "Confirmar a mudança",
     "sure": {
+      "boost": "Conferi a conta, o valor, os dias e o público. Pode gastar. O post não é sobre crédito, emprego, moradia, eleições nem política.",
       "pause": "Conferi a conta e a campanha. Pode pausar.",
       "resume": "Conferi a conta, a campanha e o valor. Pode voltar a gastar.",
       "creative": "Conferi a conta, o anúncio e o novo criativo. Pode trocar."
@@ -11665,6 +11698,7 @@
       "no_budget": "A rede não diz o orçamento, então não dá para conferir o teto. Religue por lá."
     },
     "reasons": {
+      "not_prepared": "A rede não aceitou preparar a campanha. Nada foi gasto. Pode ter ficado lá uma campanha pausada com o nome \"mad-dash\".",
       "late": "O servidor estava fora do ar, e a mudança não foi feita atrasada. Confirme de novo.",
       "changed": "Algo mudou na rede depois da confirmação. Confira e confirme de novo.",
       "archived": "O cliente foi arquivado.",

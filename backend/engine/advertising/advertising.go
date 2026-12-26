@@ -9,6 +9,7 @@ package advertising
 import (
 	"context"
 	"slices"
+	"time"
 
 	"app/engine/connector"
 )
@@ -23,8 +24,10 @@ const (
 	Pause   Kind = "pause"
 	Resume  Kind = "resume"
 	Replace Kind = "creative" // the creative of an ad
+	Promote Kind = "boost"    // a post that is out, in a campaign of its own
 )
 
+// Kinds are the changes of what the account already has.
 var Kinds = []Kind{Pause, Resume, Replace}
 
 // Level is what is changed.
@@ -68,6 +71,25 @@ type Thing struct {
 
 // MostIn is the most that it may spend in some days, today included.
 func (t *Thing) MostIn(days int) Money { return t.Daily*Money(days) + t.Left }
+
+// MostDays is how long a post may be promoted from here.
+const MostDays = 30
+
+// Boost is a post that is out and what to spend on it. Amount is for all of its days: nothing here says
+// how much goes in each one.
+type Boost struct {
+	Place     string   `json:"place"`   // the network where the post is
+	Profile   string   `json:"profile"` // the page, by its id there
+	Post      string   `json:"post"`
+	Name      string   `json:"name"` // of the page
+	Text      string   `json:"text"`
+	URL       string   `json:"url"`
+	Amount    Money    `json:"amount"`
+	Days      int      `json:"days"`
+	Countries []string `json:"countries"`
+	AgeMin    int      `json:"ageMin"`
+	AgeMax    int      `json:"ageMax"`
+}
 
 // Creative is what an ad shows.
 type Creative struct {
@@ -123,6 +145,11 @@ type Network struct {
 	creatives func(ctx context.Context, s *connector.Session, account string) ([]Creative, error)
 	read      func(ctx context.Context, s *connector.Session, account *Account, level Level, id string) (*Thing, error)
 	send      func(ctx context.Context, s *connector.Session, change *Change) error
+
+	// Places are the networks whose posts it can promote.
+	Places []string
+	boost  func(ctx context.Context, s *connector.Session, account *Account, boost *Boost, name string, until time.Time) (string, error)
+	retire func(ctx context.Context, s *connector.Session, campaign string) error
 }
 
 // All are the networks whose ads can be changed.
@@ -176,6 +203,21 @@ func (n *Network) Read(ctx context.Context, s *connector.Session, account *Accou
 	}
 
 	return found, nil
+}
+
+// Boost makes a paused campaign for a post, and gives its id. It spends nothing: only turning it on
+// does. An answer that is lost may leave a paused one behind.
+func (n *Network) Boost(ctx context.Context, s *connector.Session, account *Account, boost *Boost, name string, until time.Time) (string, error) {
+	if !slices.Contains(n.Places, boost.Place) {
+		return "", connector.Fail(connector.Refused, "place")
+	}
+
+	return n.boost(ctx, s, account, boost, name, until)
+}
+
+// Retire puts a campaign away for good. It cannot be turned on any more.
+func (n *Network) Retire(ctx context.Context, s *connector.Session, campaign string) error {
+	return n.retire(ctx, s, campaign)
 }
 
 // Send changes it, and is never called twice for the same confirmation.

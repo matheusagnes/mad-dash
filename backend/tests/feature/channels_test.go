@@ -793,7 +793,7 @@ var writes = strings.Fields(`
 	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/confirm
 	POST /api/v1/campaigns/changes POST /api/v1/campaigns/changes/{change}/refresh POST /api/v1/campaigns/changes/{change}/confirm
 	POST /api/v1/campaigns/changes/{change}/look POST /api/v1/campaigns/changes/{change}/resolve
-	POST /api/v1/campaigns/accounts PATCH /api/v1/campaigns/accounts/{account}
+	POST /api/v1/campaigns/boosts POST /api/v1/campaigns/accounts PATCH /api/v1/campaigns/accounts/{account}
 	POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/look POST /api/v1/posts/{post}/places/{place}/resolve
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/links POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
@@ -1238,6 +1238,7 @@ func (m *market) agents(t *testing.T) {
 		"update_subscription":          {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
 
 		"list_ads": {{}, {"accountUlid": board}}, "list_ad_creatives": {{"accountUlid": board}}, "list_ad_changes": {{}},
+		"propose_ad_boost":  {{"accountUlid": board, "place": board, "amount": 1, "days": 1, "countries": []string{"BR"}}},
 		"propose_ad_change": {{"accountUlid": board, "kind": "pause", "level": "campaign", "id": "1"}},
 
 		"list_post_profiles": {{}}, "list_posts": {{}}, "list_post_snippets": {{}}, "create_post": {{"text": "By an agent"}}, "list_post_choices": {{"profileUlid": board}},

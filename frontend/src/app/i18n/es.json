@@ -6286,6 +6286,10 @@
           "running": "Escribiendo la propuesta…",
           "done": "Propuesta lista para que una persona la confirme"
         },
+        "propose_ad_boost": {
+          "running": "Escribiendo la propuesta…",
+          "done": "Propuesta lista para que una persona la confirme"
+        },
         "list_ad_changes": {
           "running": "Leyendo los cambios de los anuncios…",
           "done": "Cambios de los anuncios leídos"
@@ -11557,7 +11561,7 @@
         "name": "Meta Ads (cambiar anuncios)",
         "steps": [
           "En developers.facebook.com, crea una aplicación del tipo \"Empresa\" solo para cambiar anuncios, y agrega la Marketing API.",
-          "Pide el permiso ads_management.",
+          "Pide los permisos ads_management, pages_show_list, pages_read_engagement e instagram_basic. Los tres últimos solo leen.",
           "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
           "Copia aquí el ID y el secreto del cliente."
         ]
@@ -11580,11 +11584,13 @@
     "confirmedBy": "confirmado por {{name}}",
     "gone": "Este cambio ya no existe.",
     "kinds": {
+      "boost": "Impulsar la publicación",
       "pause": "Pausar",
       "resume": "Reactivar",
       "creative": "Cambiar el creativo"
     },
     "does": {
+      "boost": "Impulsar una publicación de {{name}}",
       "pause": "Pausar {{name}}",
       "resume": "Reactivar {{name}}",
       "creative": "Cambiar el creativo de {{name}}"
@@ -11623,8 +11629,34 @@
     "budgetLeft": "{{left}} hasta agotar el presupuesto",
     "budgetBoth": "{{daily}} al día, y {{left}} más hasta agotar el presupuesto",
     "noBudget": "la red no lo dice",
+    "budgetBoost_one": "hasta {{amount}}, en {{count}} día",
+    "budgetBoost_other": "hasta {{amount}}, en {{count}} días",
+    "page": "Página",
+    "post": "Publicación",
+    "period": "Período",
+    "days_one": "{{count}} día, desde la confirmación",
+    "days_other": "{{count}} días, desde la confirmación",
+    "who": "Quién lo ve",
+    "ages": "de {{from}} a {{to}} años",
+    "boost": {
+      "back": "Volver a la publicación",
+      "hint": "Elige el importe y quién lo ve. No se gasta nada hasta que alguien vea el efecto y confirme.",
+      "notOut": "Solo se puede impulsar una publicación que ya está en Facebook o Instagram.",
+      "noAccount": "Ninguna cuenta publicitaria de este cliente está activa. Un administrador la activa en Anuncios > Cuentas publicitarias.",
+      "amount": "Importe total",
+      "amountIn": "Importe total ({{currency}})",
+      "days": "Días (hasta {{most}})",
+      "countries": "Países",
+      "addCountry": "Agregar un país…",
+      "removeCountry": "Quitar {{name}}",
+      "ages": "Edad",
+      "from": "De",
+      "to": "Hasta (65 incluye a los mayores)",
+      "notFor": "Las publicaciones sobre crédito, empleo, vivienda, elecciones o política tienen reglas propias. Impúlsalas en la red."
+    },
     "spendsNothing": "nada",
     "notes": {
+      "boost": "El importe es para todos los días juntos, y cada día puede gastar una parte distinta. La red revisa el anuncio antes de mostrarlo.",
       "pause": "La red aún puede cobrar lo que ya se mostró.",
       "creative": "El presupuesto no cambia. La red revisa el anuncio de nuevo, y puede detenerse mientras tanto."
     },
@@ -11640,6 +11672,7 @@
     },
     "confirm": "Confirmar el cambio",
     "sure": {
+      "boost": "Revisé la cuenta, el importe, los días y el público. Puede gastar. La publicación no trata de crédito, empleo, vivienda, elecciones ni política.",
       "pause": "Revisé la cuenta y la campaña. Se puede pausar.",
       "resume": "Revisé la cuenta, la campaña y el importe. Puede volver a gastar.",
       "creative": "Revisé la cuenta, el anuncio y el nuevo creativo. Se puede cambiar."
@@ -11665,6 +11698,7 @@
       "no_budget": "La red no dice el presupuesto, así que no se puede comprobar el tope. Reactívala allí."
     },
     "reasons": {
+      "not_prepared": "La red no aceptó preparar la campaña. No se gastó nada. Puede haber quedado allí una campaña en pausa con el nombre \"mad-dash\".",
       "late": "El servidor estaba caído, y el cambio no se hizo tarde. Confírmalo de nuevo.",
       "changed": "Algo cambió en la red después de la confirmación. Revísalo y confirma de nuevo.",
       "archived": "El cliente fue archivado.",

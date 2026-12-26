@@ -58,6 +58,23 @@ var advertised = []Tool{{
 		return c.given("change", request{handler: ads.Store, limits: asksAds, body: c.only("accountUlid", "kind", "level", "id", "creativeId", "why")})
 	},
 }, {
+	Name: "propose_ad_boost",
+	Description: "Propose to spend money on a post that is out, so that more people see it. It spends NOTHING: a person opens the proposal in the studio, looks at the account, the amount, the days and who sees it, " +
+		"and confirms it there. You cannot do that for them. Say so when you finish, and never say that the post is being promoted. It is not for posts about credit, jobs, housing, elections or politics.",
+	Minimum: models.Editor,
+	Writes:  true,
+	Arguments: []Argument{
+		account, {Name: "place", Type: text, Required: true, Description: "The ulid of one of the places of a published post, as get_post gives it. Facebook or Instagram."},
+		{Name: "amount", Type: number, Required: true, Description: "For all of the days together, in the currency of the account."},
+		{Name: "days", Type: integer, Required: true, Description: "From 1 to 30."},
+		{Name: "countries", Type: list, Required: true, Description: "Codes of two letters, such as BR."},
+		{Name: "ageMin", Type: integer, Description: "From 18, which is also what is used without it."}, {Name: "ageMax", Type: integer, Description: "Up to 65, which means 65 or more."},
+		{Name: "why", Type: text, Description: "The reason in a sentence, with its numbers. The person reads it."},
+	},
+	run: func(c *call) (any, error) {
+		return c.given("change", request{handler: ads.StoreBoost, limits: asksAds, body: c.only("accountUlid", "place", "amount", "days", "countries", "ageMin", "ageMax", "why")})
+	},
+}, {
 	Name:        "list_ad_changes",
 	Description: "The changes of the ads that were proposed and made, the newest first, with who confirmed each one and what became of it.",
 	Minimum:     models.Editor,
@@ -68,7 +85,7 @@ var advertised = []Tool{{
 			query.Set("status", status)
 		}
 
-		return c.index("changes", ads.Index, query, pick("ulid", "accountName", "customer", "kind", "status", "found", "creative", "why", "error", "confirmedBy", "doneAt"))
+		return c.index("changes", ads.Index, query, pick("ulid", "accountName", "customer", "kind", "status", "found", "creative", "boost", "why", "error", "confirmedBy", "doneAt"))
 	},
 }}
 

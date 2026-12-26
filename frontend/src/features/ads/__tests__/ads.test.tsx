@@ -6,7 +6,9 @@ import { beforeAll, beforeEach, expect, it } from 'vitest';
 import i18n from '@/app/i18n';
 import { renderWithProviders } from '@/features/settings/__tests__/test-utils';
 import { setupTestServer } from '@/test/msw';
+import type { Post } from '@/features/posts/api';
 import { AdChangePage } from '../AdChangePage';
+import { BoostPage } from '../BoostPage';
 import { NewAdChangePage } from '../NewAdChangePage';
 import type { AdAccount, Thing, WholeChange } from '../api';
 
@@ -43,6 +45,7 @@ const change: WholeChange = {
   status: 'draft',
   found,
   creative: null,
+  boost: null,
   why: '',
   error: null,
   errorReason: null,
@@ -201,4 +204,98 @@ it('proposes what an alert opened, and changes nothing by itself', async () => {
     },
   ]);
   expect(asked).toEqual(['', '?campaign=7']);
+});
+
+it('says who sees a post and for how much before it is boosted', async () => {
+  open({
+    kind: 'boost',
+    maySpend: 300,
+    boost: {
+      network: 'instagram',
+      name: '@padaria',
+      text: 'Pão <b>fresco</b>',
+      url: 'javascript:alert(1)',
+      amount: 300,
+      days: 5,
+      countries: ['BR', 'PT'],
+      ageMin: 25,
+      ageMax: 65,
+    },
+  });
+  expect(await screen.findByText('@padaria (Instagram)')).toBeVisible();
+  expect(screen.getByText('Brasil, Portugal · 25 a 65+ anos')).toBeVisible();
+  expect(screen.getByText('5 dias, a partir da confirmação')).toBeVisible();
+  expect(screen.getByText(money('até R$ 300,00, em 5 dias'))).toBeVisible();
+  expect(screen.getByText(/^O valor é para todos os dias juntos/)).toBeVisible();
+  expect(screen.getByText('Pão <b>fresco</b>')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Ver na rede' })).toBeNull();
+  expect(button('Impulsionar o post')).toBeDisabled();
+});
+
+it('only offers the ad accounts of the customer of the post', async () => {
+  const user = userEvent.setup();
+  const kilo = { ulid: 'K', name: 'Kilo' };
+  const post = {
+    ulid: 'P1',
+    text: 'Pão',
+    customer: kilo,
+    places: [
+      {
+        ulid: 'T1',
+        network: 'facebook',
+        profileName: 'Padaria',
+        kind: 'feed',
+        status: 'published',
+        sentText: null,
+      },
+    ],
+  } as unknown as Post;
+  server.use(
+    http.get('*/api/v1/posts/P1', () => HttpResponse.json({ data: post })),
+    http.get('*/api/v1/campaigns/accounts', () =>
+      HttpResponse.json({
+        data: [
+          account,
+          { ...account, ulid: 'A2', name: 'Kilo Ads', customer: kilo },
+          { ...account, ulid: 'A3', name: 'Off', customer: kilo, enabled: false },
+        ],
+      }),
+    ),
+    http.post('*/api/v1/campaigns/boosts', async ({ request }) => {
+      sent.push({ path: 'boost', body: await request.json() });
+      return HttpResponse.json({ data: change }, { status: 201 });
+    }),
+  );
+  renderWithProviders(
+    <Routes>
+      <Route path="/posts/:ulid/boost/:place" element={<BoostPage />} />
+      <Route path="/campaigns/:ulid" element={<p>A mudança</p>} />
+    </Routes>,
+    { route: '/posts/P1/boost/T1' },
+  );
+  const accounts = await screen.findByLabelText('Conta de anúncio');
+  expect(
+    within(accounts)
+      .getAllByRole('option')
+      .map((one) => one.textContent),
+  ).toEqual(['Escolha…', 'Kilo Ads']);
+  await user.type(screen.getByLabelText('Valor total (BRL)'), '300');
+  expect(button('Ver o efeito')).toBeDisabled();
+  await user.selectOptions(screen.getByLabelText('Países'), 'BR');
+  await user.click(button('Ver o efeito'));
+  expect(await screen.findByText('A mudança')).toBeVisible();
+  expect(sent).toEqual([
+    {
+      path: 'boost',
+      body: {
+        accountUlid: 'A2',
+        place: 'T1',
+        amount: 300,
+        days: 7,
+        countries: ['BR'],
+        ageMin: 18,
+        ageMax: 65,
+      },
+    },
+  ]);
 });

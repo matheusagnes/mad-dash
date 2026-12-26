@@ -496,7 +496,7 @@ studio as its return address too. `MD_POSTS_LATE_MINUTES` is also for a change t
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_ADS_META_CLIENT_ID` / `MD_ADS_META_CLIENT_SECRET` | — | Meta Ads: an app at Meta with the permission `ads_management` |
+| `MD_ADS_META_CLIENT_ID` / `MD_ADS_META_CLIENT_SECRET` | — | Meta Ads: an app at Meta with the permission `ads_management`, and the ones that read pages to boost posts |
 
 ### Monitoring
 

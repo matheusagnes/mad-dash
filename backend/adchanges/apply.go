@@ -1,8 +1,10 @@
 package adchanges
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"time"
@@ -92,6 +94,11 @@ func apply(ctx context.Context, id int64) error {
 	in, err := enter(ctx, w.whole.Account)
 	if err != nil {
 		return w.notYet(ctx, in, err)
+	}
+	if w.whole.Boost != nil {
+		if isReady, err := w.prepare(ctx, in); err != nil || !isReady {
+			return err
+		}
 	}
 	if err := in.look(ctx, w.whole.AdChange); err != nil {
 		return w.notYet(ctx, in, err)
@@ -209,6 +216,53 @@ func (w *work) stops(ctx context.Context, now time.Time) (string, error) {
 	return "", nil
 }
 
+// prepare makes the campaign of a post, paused. Nothing is spent by it, so an answer that is lost here
+// ends in a failure: at most a paused campaign is left at the network. What one confirmation made is
+// put away before another one makes its own, so two of them never spend.
+func (w *work) prepare(ctx context.Context, in *entered) (bool, error) {
+	change := w.whole.AdChange
+	if change.Campaign != nil && !change.MadeAt.Before(*change.ConfirmedAt) {
+		return true, nil // the server ended after it was made
+	}
+	now := date.Now(ctx)
+	campaign, err := w.newCampaign(ctx, in, now)
+	ctx = context.WithoutCancel(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "The campaign of a post was not made.", "change", change.ULID, "network", change.Network, "reason", err.Error())
+		values := db.Values{"error": NotPrepared, "error_reason": nil}
+		if said := connector.FailureOf(err); said != nil {
+			values["error_reason"] = cmp.Or(said.Reason, said.Code)
+		}
+
+		return false, errors.Join(w.settle(ctx, models.AdFailed, values), posting.Problem(ctx, in.login, err))
+	}
+	count, err := w.mine(ctx).Update(ctx, db.Values{"campaign": campaign, "made_at": now})
+	change.Campaign, change.MadeAt = &campaign, &now
+
+	return count > 0, err
+}
+
+func (w *work) newCampaign(ctx context.Context, in *entered, now time.Time) (string, error) {
+	change := w.whole.AdChange
+	if change.Campaign != nil {
+		old, err := in.network.Read(ctx, in.session, in.at(), advertising.Campaign, *change.Campaign)
+		switch {
+		case connector.Is(err, connector.Missing):
+		case err != nil:
+			return "", err
+		case old.On:
+			return "", connector.Fail(connector.Refused, "already")
+		default:
+			if err := in.network.Retire(ctx, in.session, *change.Campaign); err != nil {
+				return "", err
+			}
+		}
+	}
+	boost := &change.Boost.V
+
+	return in.network.Boost(ctx, in.session, in.at(), boost, fmt.Sprintf("mad-dash · %s · %s", boost.Name, change.ULID), now.AddDate(0, 0, boost.Days))
+}
+
 // begin writes down that the network may have made the change from now on. Everything is looked at again,
 // with what the network just said of the ads and of the money.
 func (w *work) begin(ctx context.Context) error {
@@ -295,7 +349,7 @@ func (w *work) look(ctx context.Context) error {
 	in, err := enter(ctx, w.whole.Account)
 	var now *advertising.Thing
 	if err == nil {
-		now, err = in.network.Read(ctx, in.session, in.at(), change.Level, change.Reference)
+		now, err = in.read(ctx, change)
 	}
 	ctx = context.WithoutCancel(ctx)
 	if err == nil && wanted(change).IsDone(now) {

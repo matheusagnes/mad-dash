@@ -3,7 +3,9 @@ package ads
 
 import (
 	"context"
+	"net/http"
 	"regexp"
+	"strconv"
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -20,6 +22,8 @@ import (
 
 // isID accepts the ids of the network, which go in its addresses.
 var isID = input.Matching(regexp.MustCompile(`\A[0-9]+\z`).MatchString)
+
+var isCountry = input.Matching(regexp.MustCompile(`\A[A-Z]{2}\z`).MatchString)
 
 // shown writes money as people do. It leaves here as a number of the currency.
 func shown(money advertising.Money) float64 { return float64(money) / 100 }
@@ -51,6 +55,19 @@ func thingOf(t *advertising.Thing) thing {
 	return thing{t.Level, t.ID, t.Name, t.CampaignID, t.CampaignName, t.On, t.State, shown(t.Daily), shown(t.Left), t.CreativeID, t.CreativeName}
 }
 
+// boost is a post that is promoted, with money for all of its days.
+type boost struct {
+	Network   string   `json:"network"`
+	Name      string   `json:"name"`
+	Text      string   `json:"text"`
+	URL       string   `json:"url"`
+	Amount    float64  `json:"amount"`
+	Days      int      `json:"days"`
+	Countries []string `json:"countries"`
+	AgeMin    int      `json:"ageMin"`
+	AgeMax    int      `json:"ageMax"`
+}
+
 type change struct {
 	ULID        string                `json:"ulid"`
 	Network     string                `json:"network"`
@@ -62,6 +79,7 @@ type change struct {
 	Status      models.AdStatus       `json:"status"`
 	Found       thing                 `json:"found"`
 	Creative    *advertising.Creative `json:"creative"`
+	Boost       *boost                `json:"boost"`
 	Why         string                `json:"why"`
 	Error       *string               `json:"error"`
 	ErrorReason *string               `json:"errorReason"`
@@ -144,6 +162,10 @@ func list(ctx context.Context, found []models.AdChange) ([]change, error) {
 		}
 		if one.Creative != nil {
 			all[i].Creative = &one.Creative.V
+		}
+		if one.Boost != nil {
+			b := &one.Boost.V
+			all[i].Boost = &boost{b.Place, b.Name, b.Text, b.URL, shown(b.Amount), b.Days, b.Countries, b.AgeMin, b.AgeMax}
 		}
 		if one.CustomerID != nil {
 			all[i].Customer = names[*one.CustomerID]
@@ -235,6 +257,50 @@ func Store(r *web.Request) *web.Response {
 	made, err := adchanges.Propose(r, account, adchanges.Proposal{
 		Kind: advertising.Kind(data.String("kind")), Level: advertising.Level(data.String("level")), Reference: data.String("id"), Creative: data.String("creativeId"), Why: data.String("why"),
 	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return opened(r, made, api.Created)
+}
+
+// StoreBoost proposes to promote a post that is out. It makes nothing at the network.
+func StoreBoost(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r,
+		input.F("accountUlid", "required|string|max:26"),
+		input.F("place", "required|string|max:26"),
+		input.F("amount", "required|numeric|min:0.01|max:1000000000"),
+		input.F("days", "required|integer|min:1|max:"+strconv.Itoa(advertising.MostDays)),
+		input.F("countries", "required|array|min:1|max:25"),
+		input.F("countries.*", "required|string", isCountry),
+		input.F("ageMin", "sometimes|integer|min:18|max:65"),
+		input.F("ageMax", "sometimes|integer|min:18|max:65"),
+		input.F("why", "sometimes|nullable|string|max:500"),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	account, err := adchanges.FindAccount(r, data.String("accountUlid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	asked := adchanges.Promotion{
+		Place: data.String("place"), Amount: *money(data, "amount"), Days: int(*data.IntOrNil("days")), Countries: data.Strings("countries"), AgeMin: 18, AgeMax: 65, Why: data.String("why"),
+	}
+	if age := data.IntOrNil("ageMin"); age != nil {
+		asked.AgeMin = int(*age)
+	}
+	if age := data.IntOrNil("ageMax"); age != nil {
+		asked.AgeMax = int(*age)
+	}
+	if asked.AgeMin > asked.AgeMax {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The oldest is younger than the youngest.", map[string][]string{"ageMax": {"gte"}}))
+	}
+	made, err := adchanges.ProposeBoost(r, account, asked)
 	if err != nil {
 		return web.Fail(err)
 	}
