@@ -63,7 +63,7 @@ func Files(r *web.Request) *web.Response {
 }
 
 func written(ctx context.Context, existing modelcode.Files) (modelcode.Files, []string, error) {
-	if err := rowaccess.MustNotBeLimited(ctx); err != nil {
+	if err := rowaccess.MustNotBeRuled(ctx); err != nil {
 		return nil, nil, err
 	}
 	may, err := permissions.Of(ctx)
@@ -98,7 +98,7 @@ func plan(ctx context.Context, files modelcode.Files, prune bool) *web.Response 
 }
 
 func planOf(ctx context.Context, files modelcode.Files, prune bool) (*contentcode.Plan, error) {
-	if err := rowaccess.MustNotBeLimited(ctx); err != nil {
+	if err := rowaccess.MustNotBeRuled(ctx); err != nil {
 		return nil, err
 	}
 	may, err := permissions.Of(ctx)
@@ -125,7 +125,7 @@ func Import(r *web.Request) *web.Response {
 }
 
 func apply(ctx context.Context, files modelcode.Files, data input.Data) (*contentcode.Plan, error) {
-	if err := rowaccess.MustNotBeLimited(ctx); err != nil {
+	if err := rowaccess.MustNotBeRuled(ctx); err != nil {
 		return nil, err
 	}
 	may, err := permissions.Of(ctx)
