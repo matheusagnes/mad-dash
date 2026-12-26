@@ -17,7 +17,8 @@ COPY . ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=1 go build -trimpath -ldflags "-s -w" -o /out/mad-lake . \
  && CGO_ENABLED=1 go test -c -o /out/ ./engine ./keeper \
- && go run ./extensions /out/duckdb
+ && go run ./extensions /out/duckdb \
+ && mkdir -p /out/writable/data /out/writable/var/tmp && mkdir -m 700 /out/writable/data/lake /out/writable/var/tmp/lake
 
 # --------------------------------------------------------------- the image
 FROM gcr.io/distroless/cc-debian13 AS engine
@@ -25,6 +26,9 @@ FROM gcr.io/distroless/cc-debian13 AS engine
 COPY --from=build /out/mad-lake /usr/bin/mad-lake
 # Inside the image, so that nothing is ever downloaded.
 COPY --from=build /out/duckdb /opt/duckdb
+# A new volume takes its owner from here.
+COPY --from=build --chown=10001:10001 /out/writable/data/ /data/
+COPY --from=build --chown=10001:10001 /out/writable/var/tmp/lake/ /var/tmp/lake/
 USER 10001:10001
 ENTRYPOINT ["mad-lake"]
 CMD ["serve"]

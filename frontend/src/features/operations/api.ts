@@ -8,13 +8,14 @@ export interface OperationalHealth {
   issues: number;
   connections: { total: number; failed: number; unverified: number };
   localUpdates: { total: number; failed: number; stale: number; unverified: number };
+  lake: { total: number; needsReview: number; running: number; unverified: number };
   alerts: { total: number; needsReview: number; running: number; unverified: number };
   reports: { total: number; needsReview: number; running: number; unverified: number };
 }
 
 export const operationKeys = ['operational-monitoring'] as const;
 
-export const operationCategories = ['connections', 'localUpdates', 'alerts', 'reports'] as const;
+export const operationCategories = ['connections', 'localUpdates', 'lake', 'alerts', 'reports'] as const;
 export type OperationCategory = (typeof operationCategories)[number];
 export interface OperationalDiagnostic {
   ulid: string;

@@ -1,0 +1,92 @@
+{{- if .Values.lake.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mad-dash.fullname" . }}-lake
+  labels:
+    {{- include "mad-dash.labels" . | nindent 4 }}
+    app.kubernetes.io/component: lake
+spec:
+  # Only one may write in the folder.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "mad-dash.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: lake
+  template:
+    metadata:
+      labels:
+        {{- include "mad-dash.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: lake
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: lake
+          image: "{{ .Values.lake.image.repository }}:{{ default (default .Chart.AppVersion .Values.image.tag) .Values.lake.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve", "-temporary", "/var/tmp/lake", "-disk", "{{ .Values.lake.temporaryMegabytes }}"]
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.lake.resources | nindent 12 }}
+          volumeMounts:
+            - name: lake
+              mountPath: /data/lake
+            - name: temporary
+              mountPath: /var/tmp/lake
+      volumes:
+        - name: lake
+          persistentVolumeClaim:
+            claimName: {{ include "mad-dash.lakePvcName" . }}
+        - name: temporary
+          emptyDir: {}
+      {{- with .Values.lake.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.lake.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+# It answers on a socket, and has nothing to do in the network.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "mad-dash.fullname" . }}-lake
+  labels:
+    {{- include "mad-dash.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "mad-dash.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: lake
+  policyTypes: [Ingress, Egress]
+{{- if not .Values.lake.persistence.existingClaim }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "mad-dash.lakePvcName" . }}
+  labels:
+    {{- include "mad-dash.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.lake.persistence.size }}
+  {{- with .Values.lake.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+{{- end }}
+{{- end }}

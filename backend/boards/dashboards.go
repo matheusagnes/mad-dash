@@ -19,12 +19,12 @@ import (
 	"app/webhooks"
 )
 
-// Create stores a dashboard with nothing on it. Its address comes from the name, when it has
-// none, and stays when the name changes.
+// Create stores a dashboard, with nothing on it when it has no layout. Its address comes from the
+// name, when it has none, and stays when the name changes.
 func Create(ctx context.Context, board *models.Dashboard) error {
 	board.CreatedBy, board.DraftUpdatedAt = tenant.Author(ctx), new(date.Now(ctx))
 	if board.Layout == "" {
-		if err := Arrange(board, &dashboard.Layout{Tabs: []dashboard.Tab{}, Items: []dashboard.Item{}}, []dashboard.Filter{}); err != nil {
+		if err := Arrange(board, &dashboard.Layout{Tabs: []dashboard.Tab{}, Items: []dashboard.Item{}, Form: board.Form}, []dashboard.Filter{}); err != nil {
 			return err
 		}
 	}
@@ -62,7 +62,7 @@ func Arrange(board *models.Dashboard, layout *dashboard.Layout, filters []dashbo
 		if err != nil {
 			return err
 		}
-		board.Layout = string(stored)
+		board.Layout, board.Form = string(stored), layout.Form
 	}
 	if filters != nil {
 		stored, err := json.Marshal(filters)
@@ -79,7 +79,7 @@ func Arrange(board *models.Dashboard, layout *dashboard.Layout, filters []dashbo
 func Save(ctx context.Context, board, edited *models.Dashboard) error {
 	values := db.Values{
 		"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
-		"layout_json": edited.Layout, "filters_json": edited.Filters, "timelines_json": edited.Timelines,
+		"layout_json": edited.Layout, "form": edited.Form, "filters_json": edited.Filters, "timelines_json": edited.Timelines,
 		"refresh_interval_s": edited.RefreshIntervalS, "theme_id": edited.ThemeID,
 	}
 	// The rest is not in what is published.

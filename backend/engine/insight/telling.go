@@ -56,9 +56,11 @@ func FiguresOf(a Answer, reader locale.Locale, most, points int) []Told {
 		}
 		if len(s.values) == 1 {
 			say("value", s.values[0], 0)
-			told = append(told, one)
+			if !isList(a.Block, s) {
+				told = append(told, one)
 
-			continue
+				continue
+			}
 		}
 		if !a.Truncated {
 			sum, least, largest := 0.0, there[0], there[0]
@@ -97,6 +99,17 @@ func FiguresOf(a Answer, reader locale.Locale, most, points int) []Told {
 	}
 
 	return told
+}
+
+// isList tells whether a series could have more values, and has one because of a filter. What a
+// text says of a list has to have a number then too, and a card with one number has no total.
+func isList(b block.Block, s series) bool {
+	switch b.(type) {
+	case *block.Table, *block.Pivot:
+		return true
+	}
+
+	return s.labels != nil
 }
 
 var (

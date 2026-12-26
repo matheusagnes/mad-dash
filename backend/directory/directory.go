@@ -63,13 +63,17 @@ func Members(ctx context.Context) *model.Builder[models.Membership] {
 
 // Add puts somebody new in the organization.
 func Add(ctx context.Context, person Person, role models.Role, source models.Source) (*models.Membership, error) {
+	return add(ctx, person, role, source, false)
+}
+
+func add(ctx context.Context, person Person, role models.Role, source models.Source, external bool) (*models.Membership, error) {
 	user, err := adopt(ctx, person)
 	if err != nil {
 		return nil, err
 	}
 	now := date.Now(ctx)
 	membership := &models.Membership{
-		UserID: user.ID, Role: role, JoinedAt: &now, ProvisionSource: source, ExternalID: person.ExternalID, User: user,
+		UserID: user.ID, Role: role, External: external, JoinedAt: &now, ProvisionSource: source, ExternalID: person.ExternalID, User: user,
 	}
 
 	if err := tenant.Create(ctx, membership); err != nil {

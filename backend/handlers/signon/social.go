@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -21,6 +22,7 @@ import (
 	"app/handlers/accounts"
 	"app/models"
 	"app/oidc"
+	"app/referrals"
 	"app/services"
 	"app/signins"
 )
@@ -67,8 +69,9 @@ func RedirectSocial(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	referral := r.URL.Query().Get(referrals.Param)
 	if r.Hostname() != callback.Hostname() && !r.URL.Query().Has("here") {
-		return web.Redirect(strings.TrimSuffix(client.RedirectURI, "callback") + "redirect?here=1")
+		return web.Redirect(strings.TrimSuffix(client.RedirectURI, "callback") + "redirect?" + url.Values{"here": {"1"}, referrals.Param: {referral}}.Encode())
 	}
 
 	options := social.Options{Client: client}
@@ -77,7 +80,26 @@ func RedirectSocial(r *web.Request) *web.Response {
 		options.Params = url.Values{"prompt": {"select_account"}}
 	}
 
-	return social.RedirectWith(r, provider, options).WithHeader("Cache-Control", "no-store")
+	answer := social.RedirectWith(r, provider, options).WithHeader("Cache-Control", "no-store")
+	if referral != "" && len(referral) <= 64 && services.From(r).Settings.Referrals {
+		answer = answer.WithCookie(&http.Cookie{
+			Name: referralCookie, Value: referral, MaxAge: 3600, Path: callback.Path,
+			HttpOnly: true, Secure: callback.Scheme == "https", SameSite: http.SameSiteLaxMode,
+		})
+	}
+
+	return answer
+}
+
+// referralCookie keeps the code of who brought the person while they are at the provider.
+const referralCookie = "md_referral"
+
+type referralKey struct{}
+
+func referralOf(ctx context.Context) string {
+	code, _ := ctx.Value(referralKey{}).(string)
+
+	return code
 }
 
 var (
@@ -107,7 +129,7 @@ func CallbackSocial(r *web.Request) *web.Response {
 		linked           *models.User
 	}
 	opened, err := db.TransactionValue(r, func(ctx context.Context) (entrance, error) {
-		user, linked, err := socialAccount(ctx, method, profile)
+		user, linked, err := socialAccount(context.WithValue(ctx, referralKey{}, r.CookieValue(referralCookie)), method, profile)
 		if err != nil {
 			return entrance{}, err
 		}

@@ -319,12 +319,13 @@ func TestAPresentationHasTheNumbersOfItsDashboard(t *testing.T) {
 	}
 	lacks(t, a.mind.last(), "south") // the filter holds, and the empty card is not told
 
+	a.as.PutJSON(current+"/brand", map[string]any{"accent": "#c2410c"}).AssertOK()
 	file := a.as.Get(studied + "/" + made.ULID + "/file").AssertOK()
 	if file.Header.Get("Content-Type") != "application/pdf" || !strings.HasPrefix(file.Body, "%PDF") {
 		t.Errorf("got %s", file.Header.Get("Content-Type"))
 	}
 	page := seen()
-	for _, want := range []string{"5 in all.", "All of it", "Source: Revenue", "<img src=x onerror=alert()>"} {
+	for _, want := range []string{"5 in all.", "All of it", "Source: Revenue", "<img src=x onerror=alert()>", `"accent":"#c2410c"`} {
 		contains(t, page, want)
 	}
 	if got := lines(t, a.client, a.ana, "action=downloaded"); len(got) != 1 || got[0].Subject.Kind != "study" {

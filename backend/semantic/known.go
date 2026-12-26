@@ -52,6 +52,26 @@ func Known(m *sqlgen.Model, rows *sqlgen.RowScope) (definition enginemodel.Defin
 	return known, false
 }
 
+// Names is what a question needs to know of a model, without how it is made: no SQL, no tables, no
+// columns of the database, and no conditions.
+func Names(definition enginemodel.Definition) enginemodel.Definition {
+	named := enginemodel.Definition{
+		Tables: []enginemodel.Table{}, Joins: []enginemodel.Join{}, Params: definition.Params,
+		Fields: slices.Clone(definition.Fields), Metrics: slices.Clone(definition.Metrics), Segments: slices.Clone(definition.Segments),
+	}
+	for i := range named.Fields {
+		named.Fields[i].Table, named.Fields[i].Column, named.Fields[i].Expression = "", "", ""
+	}
+	for i := range named.Metrics {
+		named.Metrics[i].Filter = []enginemodel.Filter{}
+	}
+	for i := range named.Segments {
+		named.Segments[i].Filter = []enginemodel.Filter{}
+	}
+
+	return named
+}
+
 // MustKnowAll refuses to who has something of the model hidden from them, so that nobody
 // changes what they cannot see, or learns of it by writing it themselves.
 func MustKnowAll(ctx context.Context, source *models.DataSource, datasets ...*models.Dataset) error {

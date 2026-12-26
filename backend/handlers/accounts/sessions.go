@@ -3,10 +3,13 @@ package accounts
 import (
 	"slices"
 
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/api"
 	"app/factors"
+	"app/input"
 	"app/models"
 	"app/signins"
 	"app/tokens"
@@ -39,7 +42,25 @@ func ShowAccount(r *web.Request) *web.Response {
 		HasPassword       bool          `json:"hasPassword"`
 		CanChangePassword bool          `json:"canChangePassword"`
 		SecondFactor      any           `json:"secondFactor"`
-	}{user.Method, user.HasPassword(), mayDecide(user), second})
+		CommentEmails     bool          `json:"commentEmails"`
+	}{user.Method, user.HasPassword(), mayDecide(user), second, !user.QuietComments})
+}
+
+// UpdateEmails chooses which emails the person gets.
+func UpdateEmails(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("comments", "required|boolean")); err != nil {
+		return web.Fail(err)
+	}
+	user := r.User[models.User]()
+	if err := model.Update(r, user, db.Values{"quiet_comments": !data.Bool("comments")}); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
 }
 
 func IndexSessions(r *web.Request) *web.Response {

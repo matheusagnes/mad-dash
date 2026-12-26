@@ -24,6 +24,8 @@ import uuid
 FILES = ("runtime.json", "database.dump", "data.tar.gz")
 ROLES = {"app", "worker", "scheduler"}
 DATA = "/data"
+# The copies of the tables are in a volume of their own, that the engine of the lake has too.
+LAKE = DATA + "/lake"
 # The longest job takes ten minutes, and a worker finishes it before stopping.
 GRACE = 660
 
@@ -59,6 +61,10 @@ def volume(container, destination):
     if len(mounts) != 1 or mounts[0]["Type"] != "volume":
         raise RecoveryError(f"Expected a named volume at {destination}; custom deployments need their own procedure.")
     return mounts[0]["Name"]
+
+
+def lake_volume(container):
+    return volume(container, LAKE) if any(m["Destination"] == LAKE for m in container["Mounts"]) else None
 
 
 def save_json(path, value):
@@ -97,7 +103,7 @@ def verify(bundle):
             raise RecoveryError(f"Backup integrity failed: {name}.")
     validate_archive(bundle / "data.tar.gz")
     runtime = json.loads((bundle / "runtime.json").read_text())
-    for key in ("image", "database_image"):
+    for key in ("image", "database_image", *(["lake_image"] if "lake_image" in runtime else [])):
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", runtime[key]):
             raise RecoveryError("Backup image references must be immutable local image IDs.")
     return runtime
@@ -121,26 +127,29 @@ def backup(project, output):
         raise RecoveryError("Only the normal bundled PostgreSQL production stack is supported.")
     if app_env.get("DATABASE_URL", "").split("?")[0] != "postgres://{POSTGRES_USER}:{POSTGRES_PASSWORD}@db:5432/{POSTGRES_DB}".format(**db_env):
         raise RecoveryError("The application does not use the bundled PostgreSQL service.")
-    data = volume(app, DATA)
+    data, lake = volume(app, DATA), lake_volume(app)
+    engines = [c for c in containers if c["Config"]["Labels"].get("com.docker.compose.service") == "lake"]
+    if len(engines) > 1 or any(lake_volume(c) != lake for c in engines):
+        raise RecoveryError("The engine of the lake must be one, with the folder of the application.")
     root = PurePosixPath(app_env.get("MD_SQLITE_ROOT", DATA))
     if not root.is_relative_to(PurePosixPath(DATA)) or ".." in root.parts:
         raise RecoveryError("The SQLite root must be inside the backed-up volume.")
     running = []
     for container in containers:
         service = container["Config"]["Labels"].get("com.docker.compose.service")
-        if container["State"]["Running"] and service not in ROLES | {"db"}:
+        if container["State"]["Running"] and service not in ROLES | {"db", "lake"}:
             raise RecoveryError("Stop migration/one-off/custom project containers before taking a backup.")
         if service in ROLES:
             env = environment(container)
-            if (container["Image"] != app["Image"] or volume(container, DATA) != data
+            if (container["Image"] != app["Image"] or volume(container, DATA) != data or lake_volume(container) != lake
                     or any(env.get(k) != app_env.get(k) for k in ("APP_KEY", "DATABASE_URL", "MD_SQLITE_ROOT"))):
                 raise RecoveryError("Application roles must share the same image, key and volume.")
-            if container["State"]["Running"]:
-                running.append(container["Id"])
+        if container["State"]["Running"] and service in ROLES | {"lake"}:
+            running.append(container["Id"])
     # Reject additional Docker writers, including containers outside the project.
     for container in inspect(docker("ps", "-q").decode().split()):
         if container["Id"] not in running and container["Id"] != db["Id"] and any(
-            m.get("Name") == data and m.get("RW") for m in container["Mounts"]
+            m.get("Name") in {data, lake} - {None} and m.get("RW") for m in container["Mounts"]
         ):
             raise RecoveryError("Another running container can write to the application volume.")
     output.mkdir(mode=0o700, parents=False, exist_ok=False)
@@ -149,6 +158,8 @@ def backup(project, output):
     runtime = {"image": app["Image"], "database_image": db["Image"],
                "environment": {key: value for key, value in app_env.items() if defaults.get(key) != value},
                "database_environment": db_env, "source_project": project}
+    if engines:
+        runtime["lake_image"] = engines[0]["Image"]
     with tempfile.TemporaryDirectory(prefix="mad-dash-backup-preflight-") as temporary:
         env_file(Path(temporary) / "environment", app_env)
     save_json(output / "runtime.json", runtime)
@@ -165,7 +176,9 @@ def backup(project, output):
         with (output / "data.tar.gz").open("xb") as handle:
             docker("run", "--rm", "--network", "none", "--read-only", "--user", "10001:10001",
                    "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--entrypoint", "tar",
-                   "-v", f"{data}:/snapshot:ro", db["Image"], "czf", "-", "-C", "/snapshot", ".", stdout=handle)
+                   "-v", f"{data}:/snapshot:ro", *(["-v", f"{lake}:/snapshot/lake:ro"] if lake else []),
+                   # A socket is not data, and one is left behind by an engine that was killed.
+                   db["Image"], "czf", "-", "-C", "/snapshot", "--exclude", "./lake/engine.sock", ".", stdout=handle)
         validate_archive(output / "data.tar.gz")
         save_json(output / "manifest.json", {"format": 1, "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                   "sha256": {name: digest(output / name) for name in FILES}})
@@ -194,8 +207,8 @@ def compare_candidate(before, after):
     for table, count in before["records"].items():
         if after["records"].get(table, -1) < count:
             raise RecoveryError("Candidate reduced preserved application records; review the migration before upgrading.")
-    for key in ("encrypted_values_read", "sqlite_files_checked", "sqlite_tables", "sqlite_rows", "saved_local_connections_checked"):
-        if after.get(key, -1) < before[key]:
+    for key in ("encrypted_values_read", "sqlite_files_checked", "sqlite_tables", "sqlite_rows", "saved_local_connections_checked", "lake_tables_checked", "lake_rows"):
+        if after.get(key, -1) < before.get(key, 0):
             raise RecoveryError("Candidate reduced preserved credentials or local data; review the migration before upgrading.")
 
 
@@ -203,7 +216,7 @@ def drill(bundle, candidate, report):
     runtime = verify(bundle)
     if report.exists():
         raise RecoveryError("Report already exists; select a new path.")
-    images = [runtime["image"], runtime["database_image"]]
+    images = [runtime["image"], runtime["database_image"], *([runtime["lake_image"]] if "lake_image" in runtime else [])]
     if candidate:
         candidate = json.loads(docker("image", "inspect", candidate))[0]["Id"]
         images.append(candidate)
@@ -255,6 +268,11 @@ def drill(bundle, candidate, report):
                 docker("exec", "-i", database, "pg_restore", "--exit-on-error", "--no-owner", "--no-acl",
                        "-U", db_env["POSTGRES_USER"], "-d", db_env["POSTGRES_DB"], stdin=handle)
             result["checks"]["postgres_restore"] = True
+            if "lake_image" in runtime:
+                created_containers.append(name + "-lake")
+                docker("run", "-d", "--name", name + "-lake", "--network", "none", "--read-only", "--tmpfs", "/tmp",
+                       "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                       "--mount", f"type=volume,source={name}-data,target={DATA}", runtime["lake_image"])
             for phase, image in [("restored", runtime["image"])] + ([("candidate", candidate)] if candidate else []):
                 def command(step, *line):
                     container = f"{name}-{phase}-{step}"

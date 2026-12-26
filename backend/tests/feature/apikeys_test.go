@@ -158,7 +158,7 @@ func TestAKeyDoesNotDecideWhoEnters(t *testing.T) {
 			strings.HasSuffix(name, "/acs"), strings.HasSuffix(name, "/saml/{connection}/logout"), strings.Contains(name, "/demo/"), name == "GET /api/v1/organizations/members":
 			return
 		case strings.Contains(name, "/mcp/tokens"), strings.Contains(name, "/alerts"), strings.Contains(name, "/subscriptions"):
-			about = method != http.MethodGet && !strings.HasSuffix(name, "/preview")
+			about = method != http.MethodGet && !strings.HasSuffix(name, "/preview") && !strings.HasSuffix(name, "/subscriptions/summary")
 		}
 		if !about {
 			return

@@ -123,18 +123,25 @@ func (g *gateway) drop() {
 	g.clients = nil
 }
 
-// fallen waits until every tunnel knows that its server went away. The connections in it are
+// fall makes the server go away, and waits until every tunnel knows it. The connections in it are
 // closed then, and the drivers do not use them again.
-func fallen(t *testing.T, pools *Pools) {
+func (g *gateway) fall(t *testing.T, pools *Pools) {
 	t.Helper()
 	pools.mu.Lock()
 	defer pools.mu.Unlock()
+	before := map[*pool]*ssh.Client{}
 	for _, open := range pools.open {
+		open.tunnel.mu.Lock()
+		before[open] = open.tunnel.client
+		open.tunnel.mu.Unlock()
+	}
+	g.drop()
+	for open, gone := range before {
 		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
 			open.tunnel.mu.Lock()
 			client := open.tunnel.client
 			open.tunnel.mu.Unlock()
-			if client == nil {
+			if client != gone { // MongoDB is watched all the time, so there may be another already
 				break
 			}
 			if time.Now().After(deadline) {
@@ -174,8 +181,7 @@ func TestADatabaseBehindATunnel(t *testing.T) {
 				t.Errorf("nine queries opened %d tunnels", g.entries)
 			}
 
-			g.drop()
-			fallen(t, pools)
+			g.fall(t, pools)
 			run(t, pools, source, one(source.Engine))
 			if g.entries != 2 {
 				t.Errorf("after the tunnel fell there were %d entries", g.entries)

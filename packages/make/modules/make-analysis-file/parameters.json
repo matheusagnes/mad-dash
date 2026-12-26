@@ -1,0 +1,61 @@
+[
+  {
+    "name": "ulid",
+    "label": "Analysis",
+    "type": "select",
+    "required": true,
+    "options": "rpc://listAnalyses"
+  },
+  {
+    "name": "format",
+    "label": "Format",
+    "type": "select",
+    "required": true,
+    "default": "pdf",
+    "options": [
+      {
+        "label": "PDF",
+        "value": "pdf"
+      },
+      {
+        "label": "XLSX",
+        "value": "xlsx"
+      },
+      {
+        "label": "CSV",
+        "value": "csv"
+      },
+      {
+        "label": "HTML",
+        "value": "html"
+      },
+      {
+        "label": "JSON",
+        "value": "json"
+      }
+    ]
+  },
+  {
+    "name": "locale",
+    "label": "Language",
+    "type": "select",
+    "options": [
+      {
+        "label": "English",
+        "value": "en"
+      },
+      {
+        "label": "Español",
+        "value": "es"
+      },
+      {
+        "label": "Français",
+        "value": "fr"
+      },
+      {
+        "label": "Português (Brasil)",
+        "value": "pt-BR"
+      }
+    ]
+  }
+]

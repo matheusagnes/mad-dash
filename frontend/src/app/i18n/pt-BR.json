@@ -100,7 +100,14 @@
       "labelColumnNone": "Nenhuma",
       "labelColumnHint": "Usada quando outra tabela aponta para esta por chave estrangeira.",
       "hidden": "Ocultar esta tabela",
-      "hiddenHint": "Some das listas e dos seletores; análises existentes continuam iguais."
+      "hiddenHint": "Some das listas e dos seletores; análises existentes continuam iguais.",
+      "kind": "O que são as linhas",
+      "kindNone": "Não informado",
+      "owner": "Responsável",
+      "library": "Na biblioteca",
+      "libraryHint": "Aparece entre as tabelas que a organização recomenda.",
+      "internal": "Só para quem cria",
+      "internalHint": "Quem só lê não a encontra. As análises prontas continuam iguais."
     },
     "bulk": {
       "title": "Ações em massa",
@@ -143,7 +150,9 @@
       "fkLabel": "Coluna exibida",
       "fkLabelPlaceholder": "nome",
       "fkLabelFor": "Coluna exibida de {{column}}",
-      "fkHint": "Em branco, usa a coluna de rótulo da tabela de destino. Se não houver rótulo, mostramos o id."
+      "fkHint": "Em branco, usa a coluna de rótulo da tabela de destino. Se não houver rótulo, mostramos o id.",
+      "readAs": "Ler como",
+      "readAsFor": "Ler {{column}} como"
     },
     "preview": {
       "title": "Prévia do efeito",
@@ -158,7 +167,15 @@
       "email": "E-mail",
       "identifier": "Identificador"
     },
-    "physicalName": "Nome no banco: {{name}}"
+    "physicalName": "Nome no banco: {{name}}",
+    "kinds": {
+      "person": "Pessoas",
+      "product": "Produtos",
+      "transaction": "Transações",
+      "event": "Eventos",
+      "place": "Lugares",
+      "reference": "Apoio"
+    }
   },
   "governance": {
     "subjects": {
@@ -264,7 +281,7 @@
         "sampleDone": "Seu painel de exemplo está pronto.",
         "sampleAlready": "Abrindo seu painel de exemplo.",
         "sampleFailed": "Não deu para carregar os dados de exemplo.",
-        "csv": "Enviar planilha CSV ou XLSX"
+        "csv": "Enviar uma planilha: Excel, ODS ou CSV"
       },
       "dashboard": {
         "title": "Gere seu primeiro dashboard",
@@ -374,7 +391,7 @@
         "hint": "Uma conexão é o acesso de leitura ao seu banco. Ela fica guardada de forma criptografada e nunca é usada para escrever nada — tudo o que o mad-dash faz aqui é consultar."
       },
       "channels": {
-        "hint": "Um canal é para onde vão os alertas e os resumos agendados: um e-mail, um canal do Slack ou um webhook do seu sistema. Sem canal, os avisos ficam só dentro do mad-dash."
+        "hint": "Um canal é para onde vão os alertas e os resumos agendados: um e-mail, um chat do Slack, do Telegram ou do Discord ou um webhook do seu sistema. Sem canal, os avisos ficam só dentro do mad-dash."
       },
       "timelines": {
         "hint": "Uma linha do tempo marca datas importantes nos gráficos de tempo, para que uma queda apareça ao lado do deploy que a causou."
@@ -517,6 +534,22 @@
     },
     "palette": {
       "hint": "Ver tabelas e gerar um dashboard"
+    },
+    "dictionary": {
+      "nav": "Dicionário",
+      "columns": "Colunas",
+      "owner": "Responsável: {{name}}",
+      "key": "Chave da tabela",
+      "notAdditive": "Não se soma",
+      "pointsTo": "Aponta para {{table}}",
+      "questions": "Perguntas prontas",
+      "ready": {
+        "total": "Quantas linhas existem?",
+        "trend": "Quantas linhas por mês de {{by}}?",
+        "ranking": "Quais {{by}} têm mais linhas?",
+        "sum": "Qual a soma de {{of}} por mês de {{by}}?",
+        "sumBy": "Quais {{by}} somam mais {{of}}?"
+      }
     }
   },
   "xray": {
@@ -1234,7 +1267,7 @@
     "subscriptions": {
       "button": "Assinaturas",
       "title": "Assinaturas",
-      "description": "Envie este dashboard por e-mail, Slack ou webhook em uma programação.",
+      "description": "Envie este dashboard por e-mail, por um chat ou por webhook em uma programação.",
       "empty": "Nenhuma assinatura ainda.",
       "new": "Nova assinatura",
       "editTitle": "Editar assinatura",
@@ -1252,7 +1285,7 @@
       "sendNow": "Enviar agora",
       "sendNowNamed": "Enviar agora a assinatura {{schedule}}",
       "charts": "Mostrar os gráficos na mensagem",
-      "chartsHint": "No e-mail e no Slack. O que não é gráfico vai como tabela. Para o Slack, cada imagem fica 7 dias em um endereço secreto deste servidor.",
+      "chartsHint": "No e-mail e nos chats. O que não é gráfico vai como tabela. No webhook do Slack, cada imagem fica 1 dia em um endereço secreto deste servidor.",
       "onlyWithRows": "Não enviar quando estiver vazio",
       "onlyWithRowsHint": "Se nenhum cartão tiver linhas, nada é enviado e o motivo fica registrado aqui.",
       "subject": "Assunto do e-mail",
@@ -1272,8 +1305,8 @@
     "alerts": {
       "button": "Alertas",
       "title": "Alertas de limite",
-      "description": "Receba um e-mail quando esta análise cruzar um valor.",
-      "descriptionFor": "Receba um e-mail quando “{{widget}}” cruzar um valor.",
+      "description": "Receba um aviso quando esta análise cruzar um valor.",
+      "descriptionFor": "Receba um aviso quando “{{widget}}” cruzar um valor.",
       "empty": "Nenhum alerta ainda.",
       "new": "Novo alerta",
       "editTitle": "Editar alerta",
@@ -1294,7 +1327,7 @@
       "operatorLabel": "Condição",
       "thresholdLabel": "Limite",
       "cooldownLabel": "Intervalo mínimo (minutos)",
-      "cooldownHint": "Enquanto durar, uma condição que continua verdadeira não envia novo e-mail.",
+      "cooldownHint": "Enquanto durar, uma condição que continua verdadeira não envia novo aviso.",
       "percentThreshold": "Limite de variação (%)",
       "percentHint": "Compara os dois últimos dias ou meses consecutivos do resultado. De 100 para 75 é uma queda de 25%. Os períodos podem estar em andamento; ajuste o filtro de datas da análise se precisar de períodos encerrados.",
       "dropPreset": "Queda maior que 10%",
@@ -1333,7 +1366,10 @@
       "rowsHint": "Avisa pela quantidade de linhas do resultado. Com “maior que 0”, avisa quando houver qualquer resultado.",
       "goalChanges": "Quando a situação da meta mudar",
       "goalHint": "Avisa uma vez a cada mudança: abaixo do ritmo, meta atingida, limite que vai passar ou passou. Num período novo, só avisa se algo estiver ruim.",
-      "goalUnavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor."
+      "goalUnavailable": "Use uma análise de medidor com meta por período. O período de hoje precisa ter um valor.",
+      "once": "avisa uma vez",
+      "onceLabel": "Avisar uma vez só",
+      "onceHint": "Depois que alguém recebe, o alerta se desliga."
     },
     "schedule": {
       "kindLabel": "Frequência",
@@ -1346,12 +1382,21 @@
       "weeklyAt": "Toda {{day}} às {{hour}}",
       "monthlyAt": "Dia {{day}} de cada mês às {{hour}}",
       "kind": {
+        "minutes": "De minuto em minuto",
         "hourly": "De hora em hora",
         "daily": "Diária",
         "weekly": "Semanal",
-        "monthly": "Mensal"
+        "monthly": "Mensal",
+        "cron": "Personalizada (cron)"
       },
-      "everyHour": "De hora em hora"
+      "everyHour": "De hora em hora",
+      "everyLabel": "Intervalo",
+      "minutes_one": "A cada minuto",
+      "minutes_other": "A cada {{count}} minutos",
+      "everyMinutes_one": "A cada minuto",
+      "everyMinutes_other": "A cada {{count}} minutos",
+      "cronLabel": "Expressão cron",
+      "cronHint": "Minuto, hora, dia do mês, mês e dia da semana. “0 9 * * 1-5” é às 9h nos dias úteis."
     },
     "weekday": {
       "0": "domingo",
@@ -1391,7 +1436,7 @@
       "loadFailed": "Não foi possível carregar a lista.",
       "saveFailed": "Não foi possível salvar.",
       "noRecipients": "Adicione ao menos um destinatário.",
-      "noDestination": "Adicione ao menos um destinatário ou um canal.",
+      "noDestination": "Adicione ao menos um destinatário, um grupo ou um canal.",
       "noMetric": "Escolha a métrica a monitorar.",
       "badThreshold": "Informe um limite numérico."
     },
@@ -1468,15 +1513,70 @@
         "empty": "Nenhum cartão tinha resultado. Não havia o que enviar.",
         "filters": "O dashboard não tem mais um filtro que esta assinatura usa. Para não mandar dados a mais, nada é enviado: edite a assinatura."
       },
-      "pdfFailed": "O PDF não pôde ser feito desta vez. O resto foi enviado."
+      "pdfFailed": "O PDF não pôde ser feito desta vez. O resto foi enviado.",
+      "unsaid_one": "O resumo cita {{count}} nome que nada tinha.",
+      "unsaid_other": "O resumo cita {{count}} nomes que nada tinha."
+    },
+    "groups": {
+      "label": "Grupos",
+      "hint": "Quem estiver no grupo na hora do envio recebe por e-mail.",
+      "loadFailed": "Não foi possível carregar os grupos.",
+      "people_one": "{{count}} pessoa",
+      "people_other": "{{count}} pessoas",
+      "count_one": "{{count}} grupo",
+      "count_other": "{{count}} grupos"
+    },
+    "summary": {
+      "label": "Texto do resumo",
+      "placeholder": "Hoje vendemos {{Vendas}}.",
+      "hint": "Abre a mensagem, igual em todos os canais. Um nome entre chaves duplas vira o número na hora do envio.",
+      "preview": "Ver como fica",
+      "insert": "Inserir um número",
+      "failed": "Não foi possível montar o resumo.",
+      "noNumbers": "Agora não há número para mostrar.",
+      "missing": "Nada tem este nome, e sai “—” no lugar: {{names}}",
+      "needsCondition": "Complete a condição para ver os números."
+    },
+    "own": {
+      "title": "Meus avisos",
+      "hint": "Este painel vai para {{email}}, com o que você vê nele. Ninguém mais recebe.",
+      "hintShort": "Avisos deste painel, só para você.",
+      "button": "Avise-me",
+      "email": "Receber o painel por e-mail",
+      "filters_one": "Com {{count}} filtro escolhido",
+      "filters_other": "Com {{count}} filtros escolhidos",
+      "noFilters": "Com os filtros que o painel já tem",
+      "useFilters": "Usar os filtros da tela",
+      "clearFilters": "Tirar os filtros",
+      "files": "Arquivos junto com o e-mail",
+      "saved": "Aviso salvo",
+      "stop": "Parar de receber",
+      "start": "Começar a receber",
+      "numbers": "Avisar quando um número mudar",
+      "noNumbers": "Nenhum número acompanhado ainda.",
+      "when": "{{metric}} {{operator}} {{threshold}}",
+      "add": "Acompanhar um número",
+      "card": "Análise",
+      "chooseCard": "Escolha uma análise",
+      "number": "Número",
+      "noMetrics": "Esta análise não tem um número para acompanhar.",
+      "limit": "Valor",
+      "pause": "Avisar no máximo",
+      "pauses": {
+        "60": "uma vez por hora",
+        "1440": "uma vez por dia",
+        "10080": "uma vez por semana"
+      },
+      "publishedHint": "O número é o da versão publicada, com os filtros que o painel já tem.",
+      "create": "Criar aviso"
     }
   },
   "channels": {
     "title": "Notificações",
-    "subtitle": "Para onde as assinaturas e os alertas são enviados: e-mail, Slack ou um webhook seu.",
+    "subtitle": "Para onde as assinaturas e os alertas são enviados: e-mail, Slack, Telegram, Discord ou um webhook seu.",
     "empty": {
       "title": "Nenhum canal ainda",
-      "description": "Crie um para mandar alertas ao Slack, por e-mail ou para um sistema seu."
+      "description": "Crie um para mandar alertas ao Slack, ao Telegram, ao Discord, por e-mail ou para um sistema seu."
     },
     "loadFailed": "Não foi possível carregar os canais.",
     "saveFailed": "Não foi possível salvar o canal.",
@@ -1497,12 +1597,133 @@
     "type": {
       "email": "E-mail",
       "slack": "Slack",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "whatsapp": "WhatsApp",
+      "slack_app": "Slack (aplicativo)",
       "webhook": "Webhook"
     },
     "typeHint": {
       "email": "Uma lista de endereços reutilizável. Recebe o resumo em tabela e os anexos.",
       "slack": "Uma URL de incoming webhook do Slack. A mensagem leva os números principais e um link.",
+      "telegram": "Um robô seu escreve no chat. A mensagem leva os números, os gráficos e os arquivos.",
+      "discord": "Um webhook de um canal do Discord. A mensagem leva os números, os gráficos e os arquivos.",
+      "whatsapp": "A API oficial do WhatsApp. Só manda um modelo aprovado, para quem aceitou receber.",
+      "slack_app": "Um aplicativo seu no Slack. Além dos números, envia os gráficos e os arquivos direto, sem deixar imagens em um endereço público.",
       "webhook": "Um endpoint seu. Recebe um JSON assinado em HMAC-SHA256 no cabeçalho X-MadDash-Signature."
+    },
+    "chat": {
+      "keep": "Em branco, continua o que está guardado.",
+      "telegram": {
+        "token": {
+          "label": "Token do robô",
+          "hint": "No Telegram, fale com @BotFather, envie /newbot e copie o token.",
+          "wrong": "Isto não parece um token do @BotFather, como 123456789:AAH…"
+        },
+        "chat": {
+          "label": "Chat",
+          "hint": "Coloque o robô no grupo ou canal. Use o número do chat, que nos grupos começa com -, ou o @nome de um canal público.",
+          "wrong": "O chat é um número, como -1001234567890, ou o @nome de um canal público."
+        }
+      },
+      "discord": {
+        "url": {
+          "label": "URL do webhook",
+          "hint": "No Discord, abra Editar canal › Integrações › Webhooks, crie um e copie a URL.",
+          "wrong": "A URL de um webhook do Discord começa com https://discord.com/api/webhooks/."
+        }
+      },
+      "slack_app": {
+        "token": {
+          "label": "Token do robô",
+          "hint": "Em api.slack.com/apps, crie um aplicativo com os escopos chat:write e files:write, instale no seu Slack e copie o Bot User OAuth Token.",
+          "wrong": "O token do robô começa com xoxb-."
+        },
+        "chat": {
+          "label": "Canal",
+          "hint": "O #nome do canal ou o ID dele, como C0123456789. Antes, convide o aplicativo para o canal com /invite.",
+          "wrong": "O canal é um #nome ou um ID, como C0123456789."
+        }
+      }
+    },
+    "whatsapp": {
+      "cost": "A Meta cobra por mensagem, direto da sua conta do WhatsApp Business. O preço depende do país e da categoria do modelo.",
+      "limit_one": "Esta organização envia no máximo {{count}} mensagem por dia.",
+      "limit_other": "Esta organização envia no máximo {{count}} mensagens por dia.",
+      "number": {
+        "label": "ID do número de telefone",
+        "hint": "Em WhatsApp › Configuração da API, no painel do aplicativo. Não é o número em si."
+      },
+      "business": {
+        "label": "ID da conta do WhatsApp Business",
+        "hint": "Na mesma tela, logo abaixo."
+      },
+      "token": {
+        "label": "Token de um usuário do sistema",
+        "hint": "Em Configurações da empresa › Usuários do sistema, com whatsapp_business_messaging e whatsapp_business_management. O token provisório vale um dia."
+      },
+      "secret": {
+        "label": "Chave secreta do aplicativo",
+        "hint": "Em Configurações do app › Básico. Confere que cada aviso veio mesmo da Meta."
+      },
+      "template": {
+        "label": "Modelo de mensagem",
+        "hint": "O texto tem que dizer como parar, por exemplo “Responda SAIR para não receber mais”. Crie o modelo no Gerenciador do WhatsApp e espere a aprovação.",
+        "choose": "Escolha um modelo",
+        "read": "Buscar modelos",
+        "none": "Esta conta não tem nenhum modelo.",
+        "failed": "Não foi possível buscar os modelos."
+      },
+      "problem": {
+        "not_approved": "não aprovado",
+        "has_media": "com imagem, arquivo ou botão que não dá para preencher aqui",
+        "no_way_out": "não diz como parar",
+        "other_use": "só para códigos de acesso"
+      },
+      "fill": {
+        "title": "Nome do dashboard ou da análise",
+        "numbers": "Números principais ou a condição do alerta",
+        "date": "Data e hora",
+        "organization": "Nome da organização",
+        "link": "Link para abrir no estúdio"
+      },
+      "people": {
+        "label": "Quem recebe",
+        "hint": "Só quem aceitou. Escreva como cada pessoa aceitou: fica registrado com a data e com quem escreveu. Quem responder SAIR para de receber na hora, e só a própria pessoa volta, respondendo VOLTAR.",
+        "phone": "Número com o país",
+        "phoneExample": "+55 11 98765-4321",
+        "name": "Nome",
+        "nameExample": "Nome",
+        "how": "Como aceitou",
+        "howExample": "ex.: assinou o termo em 10/12",
+        "add": "Adicionar pessoa",
+        "remove": "Tirar {{who}}",
+        "stopped": "Pediu para parar"
+      },
+      "wrong": {
+        "number": "O ID do número só tem algarismos e não é o número de telefone.",
+        "business": "O ID da conta só tem algarismos.",
+        "token": "Isto não parece o token de um usuário do sistema.",
+        "secret": "A chave secreta do aplicativo tem 32 caracteres, de 0 a 9 e de a a f.",
+        "template": "Escolha um modelo aprovado que diga como parar.",
+        "values": "Escolha o que vai em cada variável do modelo.",
+        "people": "Escreva cada número com + e o código do país, uma vez só, e como a pessoa aceitou."
+      },
+      "setup": {
+        "title": "Falta ligar o WhatsApp a este servidor. Antes disso nada é enviado, porque ninguém conseguiria pedir para parar.",
+        "open": "No painel do aplicativo na Meta, abra WhatsApp › Configuração.",
+        "paste": "Em Webhook, cole a URL de retorno e o token de verificação abaixo.",
+        "subscribe": "Assine os campos messages e user_preferences.",
+        "test": "Volte aqui e envie um teste: vai para a primeira pessoa da lista.",
+        "url": "URL de retorno",
+        "token": "Token de verificação",
+        "copy": "Copiar {{what}}",
+        "again": "Conferir de novo",
+        "failed": "Não foi possível carregar os dados deste canal."
+      },
+      "today": "Hoje: {{sent}} de {{limit}} mensagens da organização.",
+      "stopped_one": "{{count}} pessoa pediu para parar",
+      "stopped_other": "{{count}} pessoas pediram para parar"
     },
     "urlLabel": "URL",
     "urlHintSlack": "Crie em api.slack.com › Incoming Webhooks. Começa com https://hooks.slack.com/services/.",
@@ -1526,7 +1747,7 @@
       "label": "Canais",
       "none": "Nenhum canal configurado. Crie um em Configurações › Canais de entrega.",
       "loadFailed": "Não foi possível carregar os canais.",
-      "delivery": "Slack e webhooks recebem os números principais e um link; os anexos vão só por e-mail.",
+      "delivery": "E-mail, Telegram, Discord e o aplicativo do Slack recebem os gráficos e os anexos. Webhooks, também os do Slack, recebem os números principais e um link.",
       "count_one": "{{count}} canal",
       "count_other": "{{count}} canais",
       "disabled": "Desativado"
@@ -1536,7 +1757,7 @@
       "pdf": "PDF — o dashboard inteiro, como na tela",
       "csv": "CSV — um arquivo por análise",
       "xlsx": "XLSX — uma planilha com uma aba por análise",
-      "hint": "Gerados no servidor e anexados só aos envios por e-mail. Se passarem do limite de tamanho, o e-mail chega com o link do dashboard no lugar do arquivo.",
+      "hint": "Gerados no servidor e enviados por e-mail e pelos chats, menos por webhook do Slack. Se passarem do limite de tamanho, a mensagem chega com o link do dashboard no lugar do arquivo.",
       "denied": "Você não pode baixar resultados, então a mensagem vai sem arquivos."
     },
     "mail": {
@@ -1874,7 +2095,9 @@
         "datasources": "Conexões",
         "collections": "Coleções"
       },
-      "withFilters": "Buscar com filtros"
+      "withFilters": "Buscar com filtros",
+      "records": "Registros",
+      "recordsPartly": "Alguns modelos demoraram e ficaram de fora."
     },
     "settings": {
       "title": "Configurações",
@@ -1946,7 +2169,25 @@
       "description": "Peça a um editor para criar ou compartilhar uma análise com sua equipe."
     },
     "skipToContent": "Pular para o conteúdo",
-    "withheld": "Parte disto está escondida de você pelas regras de acesso aos dados, por isso não dá para editar. Fale com quem administra a organização."
+    "withheld": "Parte disto está escondida de você pelas regras de acesso aos dados, por isso não dá para editar. Fale com quem administra a organização.",
+    "inside": {
+      "refused": "Não foi possível entrar",
+      "refusedHint": "Recarregue esta página. Se continuar, fale com quem cuida deste sistema.",
+      "back": "Voltar às pastas",
+      "nothing": "Escolha um painel nesta página.",
+      "path": "Caminho das pastas",
+      "title": "Painéis",
+      "search": "Buscar um painel",
+      "folders": "Pastas",
+      "notFound": "Nenhum painel com este nome.",
+      "empty": "Ainda não há painéis aqui.",
+      "more": "Mostrando {{shown}} de {{total}}. Busque pelo nome para achar os outros.",
+      "ask": "Nova pergunta",
+      "new": "Novo painel",
+      "newName": "Nome do painel",
+      "create": "Criar",
+      "backToDashboard": "Voltar ao painel"
+    }
   },
   "auth": {
     "login": {
@@ -2057,6 +2298,23 @@
     }
   },
   "connections": {
+    "tables": {
+      "section": "Tabelas: quais mostrar e quando atualizar a lista",
+      "tablesOnly": "Mostrar só estas",
+      "tablesOnlyExample": "vendas_*\nclientes",
+      "tablesExcept": "Esconder estas",
+      "tablesExceptExample": "*_tmp\nlog_*",
+      "hint": "Um nome por linha. O * vale por qualquer texto. Vazio mostra todas. Serve para organizar, não para proteger: quem escreve SQL ainda lê as escondidas.",
+      "when": "Quando ler a lista de tabelas de novo",
+      "manualHint": "Sem horário: a lista é lida quando alguém abre a conexão, no máximo uma vez por dia, ou quando clicam em atualizar."
+    },
+    "connectionString": {
+      "label": "Colar a string de conexão",
+      "hint": "Opcional. Preenche os campos abaixo e some daqui: a string não é guardada nem enviada.",
+      "fill": "Preencher",
+      "filled": "Campos preenchidos. Confira antes de salvar.",
+      "unknown": "Não entendi essa string. Preencha os campos abaixo."
+    },
     "title": "Conexões",
     "subtitle": "Bancos de dados conectados à sua organização",
     "new": "Nova conexão",
@@ -2066,8 +2324,8 @@
       "description": "Vire uma planilha em uma tabela consultável. O arquivo vai para a base \"Uploads\" da organização.",
       "dropzone": "Arraste o arquivo aqui ou escolha abaixo",
       "choose": "Escolher arquivo",
-      "fileLabel": "Arquivo CSV ou XLSX",
-      "limits": "CSV ou XLSX até 10 MB, 200.000 linhas e 200 colunas.",
+      "fileLabel": "Arquivo da planilha",
+      "limits": "Excel (.xlsx ou .xls), ODS ou CSV de até 10 MB, 200.000 linhas e 200 colunas.",
       "tooBig": "Arquivo maior que 10 MB. Divida o arquivo ou use uma conexão.",
       "tableLabel": "Nome da tabela",
       "tableHint": "Letras minúsculas, números e _ (até 40 caracteres).",
@@ -2109,7 +2367,9 @@
       "formulas_one": "{{count}} fórmula: será importado o resultado salvo no Excel. A fórmula não é recalculada.",
       "formulas_other": "{{count}} fórmulas: serão importados os resultados salvos no Excel. As fórmulas não são recalculadas.",
       "reasons": {
-        "invalid_file": "O arquivo não pôde ser lido. Use CSV em UTF-8 ou XLSX válido.",
+        "invalid_file": "Não foi possível ler o arquivo. Use uma planilha do Excel ou do LibreOffice, ou um CSV em UTF-8.",
+        "password": "A planilha tem senha. Salve sem senha e envie de novo.",
+        "old_version": "Esta planilha é de antes do Excel 97. Abra em um programa atual e salve como .xlsx.",
         "empty": "A planilha está vazia.",
         "sheet_missing": "A aba selecionada não existe mais. Escolha outra aba.",
         "too_many_sheets": "A planilha tem mais de 100 abas.",
@@ -2190,7 +2450,20 @@
       "sslKey": "Chave privada do cliente",
       "nameType": "Tipo do nome",
       "firebirdPath": "Caminho ou apelido do banco",
-      "charset": "Caracteres"
+      "charset": "Caracteres",
+      "addressType": "Tipo de endereço",
+      "authDatabase": "Banco do usuário",
+      "catalog": "Catálogo",
+      "region": "Região da AWS",
+      "workgroup": "Workgroup",
+      "results": "Pasta dos resultados no S3",
+      "accessKey": "ID da chave de acesso",
+      "secretKey": "Chave secreta",
+      "workspace": "Endereço do workspace",
+      "sqlWarehouse": "ID do SQL warehouse",
+      "clientId": "Client ID",
+      "token": "Token ou segredo",
+      "tls": "Usar TLS"
     },
     "test": "Testar conexão",
     "testing": "Testando…",
@@ -2212,6 +2485,13 @@
       "snowflake": "Snowflake",
       "oracle": "Oracle",
       "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst",
+      "athena": "Amazon Athena",
+      "databricks": "Databricks",
+      "spark": "Apache Spark",
+      "mongodb": "MongoDB",
+      "motherduck": "MotherDuck",
       "lake": "Lake"
     },
     "status": {
@@ -2279,11 +2559,26 @@
       "oracleService": "Serviço (service name)",
       "oracleSid": "SID",
       "nameTypeHint": "Bancos antigos costumam usar SID.",
+      "postgresSchemaHint": "Opcional. Vazio usa o esquema padrão do usuário, que costuma ser public.",
       "oracleSchemaHint": "De quem são as tabelas. Em branco, vale o esquema do próprio usuário.",
       "firebirdPathHint": "Como o servidor do Firebird enxerga o arquivo, ou o apelido dele em databases.conf (aliases.conf no 2.5).",
       "firebirdRoleHint": "Só se as permissões de leitura vêm de um papel (ROLE). Em branco, nenhum.",
       "charsetAuto": "Automático",
-      "charsetHint": "Automático pergunta ao banco. Escolha Windows-1252 se os acentos aparecem trocados."
+      "charsetHint": "Automático pergunta ao banco. Escolha Windows-1252 se os acentos aparecem trocados.",
+      "addressServer": "Um servidor",
+      "addressTypeHint": "Escolha mongodb+srv se o endereço que você recebeu começa assim, como no MongoDB Atlas.",
+      "authDatabaseHint": "O banco em que o usuário foi criado. Em branco, é o admin.",
+      "trinoSchemaHint": "Onde estão as tabelas. Em branco, vale o esquema default.",
+      "trinoOptionsHint": "O Trino e o Starburst são acessados por HTTP e só recebem senha com HTTPS. Desligue apenas em uma rede de confiança, para um usuário sem senha.",
+      "workgroupHint": "É ele que limita quantos dados cada consulta lê. Em branco, vale o primary.",
+      "resultsHint": "Só é preciso quando o workgroup não tem uma.",
+      "athenaHint": "O Athena cobra pelos dados que cada consulta lê. Defina no workgroup um limite por consulta. O mad-dash só envia consultas de leitura.",
+      "sqlWarehouseHint": "Está nos detalhes da conexão do warehouse, no fim do caminho HTTP.",
+      "clientIdHint": "Só para uma entidade de serviço. Em branco, o token é de uma pessoa.",
+      "databricksHint": "É preciso o Unity Catalog e um SQL warehouse, que liga quando alguém consulta. O mad-dash só envia consultas de leitura.",
+      "motherduckHint": "O MotherDuck não tem uma sessão só de leitura. O mad-dash desfaz o que uma consulta gravar e só envia SELECT, mas prefira o token de um usuário que só lê.",
+      "motherduckTokenHint": "Em Settings › Access Tokens, no MotherDuck.",
+      "sparkOptionsHint": "Sem TLS, o usuário e a senha passam pela rede sem proteção. Use assim apenas em uma rede de confiança ou por um túnel SSH."
     },
     "validation": {
       "nameRequired": "Informe um nome",
@@ -2308,7 +2603,13 @@
       "ssl_key_misplaced": "Há uma chave privada no campo de um certificado. Ela tem um campo próprio, onde nunca é mostrada de novo.",
       "ssl_key_missing": "Informe a chave privada do certificado.",
       "ssl_key_password": "Esta chave tem senha. Remova a senha da chave e envie de novo.",
-      "ssl_pair": "O certificado do cliente e esta chave não formam um par em formato PEM."
+      "ssl_pair": "O certificado do cliente e esta chave não formam um par em formato PEM.",
+      "regionRequired": "Informe a região",
+      "accessKeyRequired": "Informe o ID da chave de acesso",
+      "secretRequired": "Informe a chave secreta",
+      "workspaceRequired": "Informe o endereço do workspace",
+      "warehouseRequired": "Informe o ID do SQL warehouse",
+      "tokenRequired": "Informe o token"
     },
     "testHint": "Executa DNS, TCP, conexão e uma consulta trivial no banco.",
     "testSteps": {
@@ -2611,7 +2912,8 @@
         "sources": {
           "local": "Local",
           "saml": "SAML",
-          "scim": "SCIM"
+          "scim": "SCIM",
+          "host": "Seu sistema"
         },
         "page_one": "Página {{page}} de {{pages}} — {{count}} pessoa",
         "page_other": "Página {{page}} de {{pages}} — {{count}} pessoas",
@@ -2851,6 +3153,7 @@
       "assistant": "Assistente",
       "delivery": "Canais de entrega",
       "email": "E-mail",
+      "referrals": "Indicações",
       "team": "Equipe",
       "groups": "Grupos de acesso",
       "security": "Segurança",
@@ -2860,13 +3163,15 @@
       "metadata": "Metadados",
       "content-as-code": "Conteúdo como código",
       "embed": "Incorporar no seu produto",
+      "translations": "Traduções",
       "api-keys": "Chaves de API",
       "webhooks": "Webhooks",
       "mcp": "Agentes de IA (MCP)",
       "packages": "Pacotes de solução",
       "cache": "Cache",
       "usage": "Uso",
-      "performance": "Desempenho das consultas"
+      "performance": "Desempenho das consultas",
+      "own-systems": "Pessoas do seu sistema"
     },
     "dataAccess": {
       "description": "Decida quais linhas e colunas cada pessoa vê, e confira o que depende de cada conexão antes de mudar.",
@@ -3126,7 +3431,8 @@
         "scim": "SCIM",
         "saml": "SAML",
         "ldap": "LDAP",
-        "oidc": "OIDC"
+        "oidc": "OIDC",
+        "host": "seu sistema"
       },
       "nameHint": "O nome começa com letra e tem só letras minúsculas sem acento, números e _.",
       "twice": "O mesmo atributo está escrito duas vezes. Junte os valores em um só.",
@@ -3519,6 +3825,39 @@
       "conditionsHint": "Todas as condições precisam ser verdadeiras.",
       "submitCreate": "Criar segmento",
       "submitSave": "Salvar segmento"
+    },
+    "readings": {
+      "title": "Como ler os valores desta coluna",
+      "for": "Como ler {{name}}",
+      "open": "JSON: abrir em campos…",
+      "notRead": "Sem leitura: {{some}} dos primeiros {{all}} valores, como {{example}}. Eles ficam vazios. Se forem muitos, tente outro jeito.",
+      "epoch": "segundos desde 1970",
+      "epoch_ms": "milissegundos desde 1970",
+      "iso": "2026-12-31",
+      "dmy": "31/12/2026",
+      "mdy": "12/31/2026",
+      "ymd": "20261231",
+      "decimal_point": "1234.56",
+      "decimal_comma": "1.234,56"
+    },
+    "documents": {
+      "title": "Campos dentro de {{name}}",
+      "description": "Escolha o que está dentro do JSON desta coluna. Cada escolha vira um campo do modelo.",
+      "reading": "Lendo alguns valores da coluna…",
+      "saveFirst": "Salve o modelo para ver os campos que existem, ou escreva o caminho de um.",
+      "empty": "Nenhum campo foi encontrado nos valores lidos. Escreva o caminho de um, se souber.",
+      "path": "Caminho do campo",
+      "type": "Tipo do campo",
+      "pathHint": "Para um campo que não está na lista. O ponto separa os níveis.",
+      "pathWrong": "Escreva os nomes separados por ponto, como address.city. São até 6 níveis.",
+      "add": "Adicionar campos",
+      "fields": "Campos de dentro do JSON"
+    },
+    "searchField": {
+      "label": "Achar registros na busca",
+      "none": "Não procurar neste modelo",
+      "hint": "A busca geral olha este campo e mostra só o que cada pessoa pode ver.",
+      "saved": "Busca salva."
     }
   },
   "builder": {
@@ -3740,7 +4079,8 @@
       "waterfall": "Cascata",
       "heatmap": "Mapa de calor",
       "calendar": "Calendário",
-      "map_br": "Mapa do Brasil",
+      "map_br": "Mapa",
+      "map_points": "Mapa de pontos",
       "radar": "Radar",
       "treemap": "Blocos",
       "sunburst": "Anéis",
@@ -4291,7 +4631,50 @@
       "states": "Estados do Brasil",
       "cities": "Municípios de {{uf}}",
       "stateHint": "A sigla, o nome ou o código do IBGE de cada estado.",
-      "cityHint": "O nome de cada município, com ou sem o estado, ou o código do IBGE."
+      "cityHint": "O nome de cada município, com ou sem o estado, ou o código do IBGE.",
+      "auto": "Automático: Brasil ou o mundo",
+      "world": "Países do mundo",
+      "allMicro": "Microrregiões do Brasil",
+      "own": "Mapas da organização",
+      "gone": "Este mapa foi excluído",
+      "citiesGroup": "Municípios de um estado",
+      "microGroup": "Microrregiões de um estado",
+      "micro": "Microrregiões de {{uf}}",
+      "microHint": "O nome de cada microrregião, com ou sem o estado, ou o código do IBGE.",
+      "worldHint": "O nome de cada país em português, inglês, espanhol ou francês, ou a sigla dele.",
+      "ownHint": "O nome de cada lugar, como está no arquivo do mapa.",
+      "pointsHint": "Dê às colunas os nomes lat e lng, com graus, ou cep. Os pontos aparecem sobre este mapa.",
+      "failed": "Não foi possível carregar os mapas da organização.",
+      "new": "Enviar um mapa",
+      "edit": "Editar mapa",
+      "newHint": "Bairros, áreas de venda, filiais: os contornos vêm de um arquivo GeoJSON, e todos da organização podem usar o mapa.",
+      "editHint": "O que você mudar aqui muda em todas as análises que usam este mapa.",
+      "file": "Arquivo GeoJSON",
+      "fileHint": "Até 5 MB, com pontos em longitude e latitude. Guardamos só os contornos e os nomes.",
+      "property": "Nome de cada lugar",
+      "propertyHint": "O campo do arquivo que tem o mesmo nome dos seus dados.",
+      "name": "Nome do mapa",
+      "send": "Enviar mapa",
+      "sending": "Enviando…",
+      "places_one": "{{count}} lugar",
+      "places_other": "{{count}} lugares",
+      "deleted": "“{{name}}” foi para a lixeira.",
+      "taken": "Já existe um mapa com este nome.",
+      "cells": "Como mostrar os pontos",
+      "cellsHint": "Com quadrados, os pontos próximos viram um só, com a soma ou a quantidade deles.",
+      "pins": "Um marcador para cada ponto",
+      "across_one": "Quadrados: {{count}} na largura",
+      "across_other": "Quadrados: {{count}} na largura",
+      "wrong": {
+        "type": "Este arquivo não é um GeoJSON com uma lista de lugares.",
+        "count": "O mapa precisa ter de 1 a 1.500 lugares.",
+        "name": "Cada lugar precisa de um nome de até 120 letras. Este arquivo não tem um campo assim.",
+        "shape": "O arquivo só pode ter contornos (Polygon ou MultiPolygon).",
+        "projection": "Os pontos precisam estar em longitude e latitude (WGS 84).",
+        "size": "O mapa é grande demais. Simplifique os contornos e envie de novo.",
+        "tooMany_one": "A organização já tem {{count}} mapa, o máximo.",
+        "tooMany_other": "A organização já tem {{count}} mapas, o máximo."
+      }
     },
     "goals": {
       "title": "Metas",
@@ -4561,7 +4944,9 @@
       "link": "Link",
       "insertFilter": "Inserir filtro",
       "insertFilterHint": "Mostra no texto o valor atual do filtro",
-      "image": "Imagem"
+      "image": "Imagem",
+      "sheet": "Planilha",
+      "live": "Cotações e clima"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -4902,7 +5287,18 @@
       "downloads": "Quem vê pode baixar",
       "downloadsHint": "Planilha e CSV do que está na tela. Desligado, os botões somem e a API recusa.",
       "noDownloads": "sem baixar",
-      "readsOthers": "Os valores travados não filtram as outras fontes que estes cartões juntam ou leem: {{cards}}. Confira se nenhuma linha de outro cliente aparece, ou junte também pelo cliente."
+      "readsOthers": "Os valores travados não filtram as outras fontes que estes cartões juntam ou leem: {{cards}}. Confira se nenhuma linha de outro cliente aparece, ou junte também pelo cliente.",
+      "can": {
+        "title": "O que mais a página pode fazer",
+        "drill": "Detalhar qualquer ponto",
+        "drillHint": "Um clique abre os registros, outros agrupamentos e a comparação com o resto, mesmo onde o autor não deixou. Só nos cartões em que os valores travados escolhem as linhas.",
+        "explore": "Fazer outra pergunta",
+        "exploreHint": "Quem vê escolhe outros números, agrupamentos e condições do mesmo modelo. Só nos cartões em que os valores travados escolhem as linhas.",
+        "hooks": "Avisar a página dos cliques e links",
+        "hooksHint": "A sua página recebe cada clique, abre os links e escolhe o que mostrar em cartões sem dados.",
+        "translations": "Mostrar as traduções",
+        "translationsHint": "Os textos saem no idioma da página, como escritos em Configurações › Traduções."
+      }
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -5040,6 +5436,64 @@
     "width": {
       "full": "Largura toda",
       "hint": "Ligado, o dashboard ocupa a tela inteira. Desligado, fica na largura de uma página."
+    },
+    "sheet": {
+      "new": "Nova planilha",
+      "edit": "Editar planilha",
+      "description": "Metas, orçamentos e contas que não estão no banco de dados. Você também pode colar células de outra planilha.",
+      "title": "Título",
+      "cells": "Células",
+      "columnName": "Nome da coluna",
+      "nameOf": "Nome da coluna {{name}}",
+      "formatOf": "Formato da coluna {{name}}",
+      "formulaIn": "{{name}}, fórmula {{formula}}",
+      "formats": {
+        "plain": "Como foi escrito",
+        "number": "Número com 2 decimais",
+        "percent": "Porcentagem",
+        "currency": "Dinheiro ({{code}})"
+      },
+      "rows_one": "{{count}} linha",
+      "rows_other": "{{count}} linhas",
+      "columns_one": "{{count}} coluna",
+      "columns_other": "{{count}} colunas",
+      "fewer": {
+        "rows": "Tirar a última linha",
+        "columns": "Tirar a última coluna"
+      },
+      "more": {
+        "rows": "Mais uma linha",
+        "columns": "Mais uma coluna"
+      },
+      "help": "Uma fórmula começa com =, como =SOMA(B1:B3) ou =B1*1.1, com ponto nos decimais. Há também MÉDIA, MÍNIMO, MÁXIMO, CONTAR, SE, ARRED e ABS. Quem só vê o painel recebe os resultados, sem as fórmulas."
+    },
+    "live": {
+      "new": "Novas cotações e clima",
+      "edit": "Editar cotações e clima",
+      "description": "Números públicos, buscados de quem os publica. O cartão mostra a fonte e a data de cada um.",
+      "title": "Título (opcional)",
+      "kind": "O que mostrar",
+      "quotes": "Cotações e índices",
+      "weather": "Clima de uma cidade",
+      "which": "Quais",
+      "state": "Estado",
+      "chooseState": "Escolha o estado",
+      "city": "Cidade",
+      "cityChosen": "Cidade: {{city}}",
+      "citySearch": "Procurar cidade…",
+      "cityNone": "Nenhuma cidade com este nome.",
+      "citiesLoading": "Carregando as cidades…",
+      "citiesFailed": "As cidades não carregaram.",
+      "quote": {
+        "usd": "Dólar",
+        "eur": "Euro",
+        "gbp": "Libra",
+        "selic": "Selic (meta)",
+        "cdi": "CDI",
+        "ipca": "IPCA no mês",
+        "ipca12": "IPCA em 12 meses",
+        "igpm": "IGP-M no mês"
+      }
     }
   },
   "embed": {
@@ -5157,7 +5611,8 @@
       "not_verified": "Nesta organização o assistente só usa modelos e dashboards verificados, e este não é.",
       "unavailable": "O provedor do assistente não respondeu, ou recusou a chave. Confira a chave nas configurações.",
       "no_formula": "Não saiu uma fórmula disso. Diga com os nomes dos campos, ou escreva você.",
-      "no_sql": "Não saiu um SQL disso. Diga com os nomes das tabelas, ou escreva você."
+      "no_sql": "Não saiu um SQL disso. Diga com os nomes das tabelas, ou escreva você.",
+      "slack_refused": "O Slack não aceitou o token."
     },
     "rate": {
       "limited": "Muitas requisições. Aguarde um instante."
@@ -5198,8 +5653,13 @@
     "export": {
       "too_many": "Você já tem três arquivos sendo feitos. Espere um terminar ou cancele um.",
       "too_large": "É grande demais para um PDF. Use filtros, ou exporte as tabelas em Excel ou CSV.",
+      "too_wide": "Esta tabela tem mais colunas do que cabem neste tipo de arquivo. Escolha Excel ou CSV.",
       "no_pdf": "Esta instalação não faz PDF: falta o programa Typst no servidor. Escolha outro formato, ou peça a quem cuida da instalação.",
-      "outdated": "O que você pode ver mudou depois que este arquivo foi feito. Exporte de novo."
+      "outdated": "O que você pode ver mudou depois que este arquivo foi feito. Exporte de novo.",
+      "empty": "Não há linhas para fazer o documento. Mude os filtros.",
+      "no_converter": "Esta instalação não faz PDF de documentos do Word. Peça o arquivo do Word, ou peça o conversor a quem cuida do servidor.",
+      "converter_failed": "Não foi possível fazer o PDF do documento. Peça o arquivo do Word.",
+      "template": "O modelo pede colunas que esta tabela não tem ou que você não pode ver. Quem edita a tabela pode corrigir."
     },
     "version": {
       "breaks": "Algo usa o que esta versão não tem.",
@@ -5240,7 +5700,8 @@
         "schedule": "Reveja quando atualizar.",
         "hours": "Reveja os horários.",
         "dataSourceUlid": "Ainda não dá para copiar deste tipo de banco.",
-        "engine": "O lake não tem conexão para mudar. Para excluí-lo, pare antes de copiar as tabelas."
+        "engine": "O lake não tem conexão para mudar. Para excluí-lo, pare antes de copiar as tabelas.",
+        "places": "Uma destas colunas não diz de quem é a linha. Procure de novo e escolha outra."
       },
       "no_source": "A conexão foi para a lixeira, ou as linhas dela não podem ser copiadas.",
       "source_changed": "A tabela, a chave ou a data de alteração não existe mais no banco.",
@@ -5253,7 +5714,13 @@
       "engine_off": "O motor do lake não respondeu. Tente de novo em alguns minutos.",
       "engine_memory": "Faltou memória no motor do lake para esta cópia.",
       "engine_failed": "O motor do lake não conseguiu terminar a cópia.",
-      "other_customer": "Há aqui dados que vieram de outro cliente pelo lake. Eles só podem sair em painéis desse cliente."
+      "other_customer": "Há aqui dados que vieram de outro cliente pelo lake. Eles só podem sair em painéis desse cliente.",
+      "something_left": "Depois de apagar, ainda havia algo desta pessoa em algum arquivo do lake. Tente de novo; se continuar, avise quem cuida do servidor.",
+      "key_unknown": "Alguém foi apagado do lake quando o servidor usava outra APP_KEY, e sem ela a pessoa voltaria na cópia. Peça a quem cuida do servidor para pôr a chave anterior em APP_PREVIOUS_KEYS.",
+      "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo.",
+      "many_plans": "Já há 10 planos esperando uma decisão. Decida um deles antes.",
+      "plan_over": "Este plano já foi decidido, ou o prazo dele acabou.",
+      "plan_changed": "Alguma coisa mudou no banco ou na tabela, e o plano foi refeito. Leia de novo antes de aprovar."
     },
     "repository": {
       "invalid": "O repositório não pode ser usado assim.",
@@ -5301,7 +5768,9 @@
       "page": "A página do serviço não é um arquivo. Use o endereço de publicação ou de download.",
       "currency": "Esta conexão de dados já tem contas em outra moeda. Guarde esta em uma nova, para os valores não se somarem.",
       "dashboard_hidden": "Já existe um painel deste serviço, e você não tem acesso a ele. Peça a quem cuida dos painéis.",
-      "scope": "Uma das permissões ficou desmarcada na página do serviço. Conecte de novo e deixe todas marcadas."
+      "scope": "Uma das permissões ficou desmarcada na página do serviço. Conecte de novo e deixe todas marcadas.",
+      "link_over": "Este link não funciona mais. Peça outro a quem o mandou.",
+      "link_full": "Este link já conectou contas demais. Peça outro."
     },
     "question": {
       "sourceMissing": "O que esta pergunta lê não existe mais.",
@@ -5355,7 +5824,17 @@
       "unknown_column": "Uma coluna da consulta não existe. Confira os nomes.",
       "permission_denied": "O usuário da conexão não pode ler uma das tabelas.",
       "syntax_error": "O banco não entendeu o SQL. Confira a escrita.",
-      "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas."
+      "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas.",
+      "too_many_documents": "A pergunta lê documentos demais do MongoDB para este servidor. Leia uma visão com menos documentos ou peça a quem administra o servidor que aumente o limite."
+    },
+    "account": {
+      "device_unknown": "Este navegador não tem como receber avisos.",
+      "devices_full": "Você já tem 10 aparelhos. Remova um antes de ligar outro.",
+      "device_silent": "O aviso não chegou ao aparelho. Veja se ele tem internet ou ligue os avisos nele de novo."
+    },
+    "live": {
+      "off": "Esta instalação não busca cotações nem o clima.",
+      "unavailable": "A fonte destes números não respondeu. Tente de novo em alguns minutos."
     }
   },
   "assistant": {
@@ -5580,6 +6059,18 @@
           "running": "Lendo dados da análise…",
           "done": "Dados da análise lidos"
         },
+        "list_comments": {
+          "running": "Lendo os comentários…",
+          "done": "Comentários lidos"
+        },
+        "add_comment": {
+          "running": "Escrevendo o comentário…",
+          "done": "Comentário escrito"
+        },
+        "list_figures": {
+          "running": "Lendo os números da análise…",
+          "done": "Números da análise lidos"
+        },
         "update_dashboard": {
           "running": "Atualizando dashboard…",
           "done": "Dashboard atualizado"
@@ -5719,6 +6210,50 @@
         "compare_customers": {
           "running": "Comparando clientes…",
           "done": "Clientes comparados"
+        },
+        "list_lake_tables": {
+          "running": "Consultando as cópias do lake…",
+          "done": "Cópias do lake consultadas"
+        },
+        "get_lake_table": {
+          "running": "Vendo como está a cópia…",
+          "done": "Cópia consultada"
+        },
+        "inspect_lake_source": {
+          "running": "Vendo o que dá para copiar…",
+          "done": "Tabela de origem examinada"
+        },
+        "query_lake": {
+          "running": "Consultando o lake…",
+          "done": "Lake consultado"
+        },
+        "propose_lake_plan": {
+          "running": "Montando um plano de cópia…",
+          "done": "Plano de cópia pronto para a sua decisão"
+        },
+        "get_lake_plan": {
+          "running": "Vendo o que foi decidido…",
+          "done": "Plano consultado"
+        },
+        "cancel_lake_plan": {
+          "running": "Desistindo do plano…",
+          "done": "Plano retirado"
+        },
+        "run_lake_table": {
+          "running": "Pedindo uma cópia nova…",
+          "done": "Cópia nova pedida"
+        },
+        "cancel_lake_run": {
+          "running": "Parando a cópia…",
+          "done": "Cópia parada"
+        },
+        "list_metrics": {
+          "running": "Listando métricas…",
+          "done": "Métricas listadas"
+        },
+        "search_records": {
+          "running": "Procurando registros…",
+          "done": "Registros procurados"
         }
       }
     },
@@ -6070,7 +6605,8 @@
       "event": "Eventos",
       "term": "Glossário",
       "letterhead": "Papéis timbrados",
-      "goal": "Metas"
+      "goal": "Metas",
+      "region": "Mapas"
     },
     "deletedBy": "Excluído por {{name}} · {{when}}",
     "deletedUnknown": "Excluído {{when}}",
@@ -6163,6 +6699,9 @@
       "goal": {
         "cards": "Os gráficos que a usavam ficam sem a meta enquanto ela não volta.",
         "back": "Os gráficos que a usavam voltam a mostrar a meta."
+      },
+      "region": {
+        "cards": "As análises que o usavam avisam que o mapa não existe enquanto ele não volta."
       }
     },
     "empty": {
@@ -6230,6 +6769,7 @@
       "permission_denied": "Permissão negada",
       "syntax_error": "Erro de sintaxe",
       "answer_too_large": "Resposta grande demais",
+      "too_many_documents": "Documentos demais",
       "timeout": "Tempo esgotado"
     },
     "detail": {
@@ -6494,7 +7034,104 @@
     "readerSource": "Origem para os leitores (opcional)",
     "readerSourceExample": "Ex.: Vendas do ERP da empresa",
     "readerNotesHint": "As definições geradas e esta origem aparecerão nas análises, inclusive em embeds e links públicos quando você compartilhar. Revise os textos abaixo antes de criar.",
-    "readerSourceMissing": "Ainda não informada pelo autor"
+    "readerSourceMissing": "Ainda não informada pelo autor",
+    "invoicing": {
+      "title": "Faturamento",
+      "summary": "Notas emitidas, valor faturado e quem mais compra.",
+      "grain": "Use uma linha por nota emitida. Para deixar as canceladas de fora, configure o filtro de situação.",
+      "date": "Data de emissão",
+      "value": "Valor da nota",
+      "group": "Cliente, produto ou categoria",
+      "definition": "Notas = quantidade de linhas. Valor faturado = soma da coluna de valor. Valor médio = média por nota. Faturado não quer dizer recebido, e impostos e devoluções não são descontados.",
+      "labels": {
+        "count": "Notas",
+        "sum": "Valor faturado",
+        "avg": "Valor médio por nota",
+        "kpis": "Indicadores de faturamento",
+        "trend": "Valor faturado por mês",
+        "breakdown": "Valor faturado por grupo",
+        "detail": "Resumo mensal do faturamento"
+      }
+    },
+    "payables": {
+      "title": "Contas a pagar",
+      "summary": "O que falta pagar, a quem e quando vence.",
+      "grain": "Use uma linha por conta e uma coluna com o saldo que ainda falta pagar, já descontados os pagamentos.",
+      "date": "Data de vencimento",
+      "value": "Saldo a pagar",
+      "group": "Fornecedor ou categoria",
+      "definition": "Considera somente linhas com saldo maior que zero. Contas em aberto = quantidade dessas linhas. Saldo a pagar = soma dos saldos. A agenda agrupa pelo vencimento e não separa o que está atrasado.",
+      "labels": {
+        "count": "Contas em aberto",
+        "sum": "Saldo a pagar",
+        "avg": "Saldo médio",
+        "kpis": "Indicadores de contas a pagar",
+        "trend": "Saldo por mês de vencimento",
+        "breakdown": "Saldo por grupo",
+        "detail": "Agenda de vencimentos"
+      }
+    },
+    "cash": {
+      "title": "Fluxo de caixa",
+      "summary": "Entradas, saídas e o que sobrou em cada mês.",
+      "grain": "Use uma linha por movimento, com as saídas em valores negativos. Se a origem tem uma coluna de tipo, faça o sinal antes.",
+      "date": "Data do movimento",
+      "value": "Valor do movimento, com sinal",
+      "group": "Categoria ou conta",
+      "definition": "Entradas = soma dos valores acima de zero. Saídas = soma dos valores abaixo de zero, mostrada sem o sinal. Saldo do período = entradas menos saídas. Não inclui o saldo que já havia antes do primeiro movimento.",
+      "labels": {
+        "count": "Movimentos",
+        "sum": "Saldo do período",
+        "avg": "Movimento médio",
+        "in": "Entradas",
+        "out": "Saídas",
+        "kpis": "Indicadores de caixa",
+        "trend": "Entradas e saídas por mês",
+        "breakdown": "Saídas por categoria",
+        "detail": "Resumo mensal do caixa"
+      }
+    },
+    "tickets": {
+      "title": "Chamados",
+      "summary": "Quantos chegam, sobre o quê e quanto tempo levam.",
+      "grain": "Use uma linha por chamado e o tempo de solução na mesma unidade, por exemplo horas. Deixe vazio o tempo dos que ainda estão abertos.",
+      "date": "Data de abertura",
+      "value": "Tempo até resolver",
+      "group": "Assunto, equipe ou prioridade",
+      "definition": "Chamados = quantidade de linhas, contadas na data de abertura. Tempo médio = média dos tempos preenchidos, na unidade da origem: os chamados abertos contam na quantidade e não no tempo.",
+      "labels": {
+        "count": "Chamados",
+        "sum": "Tempo total",
+        "avg": "Tempo médio até resolver",
+        "kpis": "Indicadores de chamados",
+        "trend": "Chamados abertos por mês",
+        "breakdown": "Chamados por grupo",
+        "detail": "Resumo diário de chamados"
+      }
+    },
+    "people": {
+      "title": "Pessoas",
+      "summary": "Quantas pessoas, em que áreas, e a folha de salários.",
+      "grain": "Use uma linha por pessoa. Para contar só quem trabalha hoje, configure o filtro de situação.",
+      "date": "Data de admissão",
+      "value": "Salário",
+      "group": "Área, cargo ou unidade",
+      "definition": "Pessoas = quantidade de linhas. Folha = soma dos salários, sem encargos nem benefícios. Salário médio = média dos valores preenchidos. A tendência conta admissões, e não quantas pessoas havia em cada mês. Salários são dados pessoais: confira quem pode ver o dashboard.",
+      "labels": {
+        "count": "Pessoas",
+        "sum": "Folha de salários",
+        "avg": "Salário médio",
+        "kpis": "Indicadores de pessoas",
+        "trend": "Admissões por mês",
+        "breakdown": "Pessoas por grupo",
+        "detail": "Admissões e salários por mês"
+      }
+    },
+    "limitsMonthly": "Usa todo o histórico disponível. A tendência e a tabela agrupam por mês, até 24 meses com registros na tabela; o ranking mostra até 10 grupos. Médias e somas ignoram valores nulos.",
+    "example": "Ver um exemplo pronto",
+    "exampleHint": "Um dashboard deste kit com dados inventados, para você abrir e mudar à vontade.",
+    "exampleName": "{{kit}} · exemplo",
+    "exampleSource": "Dados inventados"
   },
   "solutions": {
     "title": "Pacotes de soluções",
@@ -6528,7 +7165,8 @@
     "kinds": {
       "models": "Modelo",
       "widgets": "Análise",
-      "dashboards": "Dashboard"
+      "dashboards": "Dashboard",
+      "maps": "Mapa"
     },
     "statuses": {
       "created": "Criar",
@@ -6557,7 +7195,11 @@
       "unknown_keys": "O pacote contém propriedades não suportadas.",
       "question_sources": "Uma pergunta deste dashboard junta ou consulta outras fontes, e o pacote ainda não leva isso. Tire a pergunta do dashboard primeiro.",
       "too_many_dependencies": "A solução excede o limite de dependências por pacote.",
-      "unsupported_version": "Esta versão de pacote não é suportada. Atualize o mad-dash antes de importar."
+      "unsupported_version": "Esta versão de pacote não é suportada. Atualize o mad-dash antes de importar.",
+      "map_gone": "Um cartão mostra um mapa da organização que não existe mais. Escolha outro mapa no cartão e exporte de novo.",
+      "map_in_trash": "O mapa está na lixeira do destino. Restaure ou apague, e revise de novo.",
+      "invalid_map": "O desenho deste mapa não é válido. Exporte a solução de novo.",
+      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa."
     },
     "changed": "Mudanças: {{fields}}",
     "fields": {
@@ -6701,7 +7343,8 @@
       "connections": "Conexões",
       "localUpdates": "Atualizações locais",
       "alerts": "Alertas",
-      "reports": "Relatórios"
+      "reports": "Relatórios",
+      "lake": "Cópias do lake"
     },
     "coverage_other": "{{count}} configurados · {{unknown}} sem verificação",
     "coverage_zero": "{{count}} configurados · {{unknown}} sem verificação",
@@ -6758,7 +7401,14 @@
         "alert_overdue": "A avaliação está atrasada em mais de 30 minutos, considerando o intervalo configurado entre alertas. Revise o agendador e a fila; o atraso não identifica qual processo parou.",
         "report_overdue": "Passaram mais de 30 minutos do horário previsto sem registro de envio correspondente. Revise o agendador, a fila e a configuração da rotina antes de repetir.",
         "delivery_paused": "Está pausado, então nada é enviado.",
-        "delivery_ownerless": "O dono saiu, então nada é enviado. Assuma para voltar a funcionar."
+        "delivery_ownerless": "O dono saiu, então nada é enviado. Assuma para voltar a funcionar.",
+        "lake_ok": "A última cópia deu certo e a próxima está no prazo.",
+        "lake_failed": "A última cópia falhou. Os dashboards continuam com a versão anterior. Abra a tabela para ver o motivo.",
+        "lake_key_unknown": "A cópia está parada: alguém foi apagado do lake com uma APP_KEY que o servidor não tem mais. Ponha a chave anterior em APP_PREVIOUS_KEYS.",
+        "lake_held": "Uma conferência segurou a cópia. Abra a tabela e decida se ela é publicada.",
+        "lake_late": "A cópia passou mais de 30 minutos da hora. Confira o agendador e a fila.",
+        "lake_running": "A tabela está sendo copiada.",
+        "lake_empty": "Nada foi copiado ainda."
       }
     },
     "runtime": {
@@ -7043,6 +7693,10 @@
         "encrypted_address": {
           "title": "O endereço usa HTTPS",
           "help": "Senhas e números podem ser lidos no caminho. Só quem cuida do servidor põe HTTPS na frente, e o endereço em APP_URL."
+        },
+        "systems_open_studio": {
+          "title": "Nenhum sistema de fora abre o estúdio",
+          "help": "Quem tiver o segredo de um sistema que abre o estúdio entra como qualquer pessoa, menos o dono, sem segundo passo. Desligue o que não usa."
         }
       }
     }
@@ -7107,7 +7761,8 @@
         "google": "Google",
         "microsoft": "Microsoft",
         "github": "GitHub",
-        "passkey": "chave de acesso"
+        "passkey": "chave de acesso",
+        "host": "sistema da organização"
       },
       "previous": "Mais recentes",
       "next": "Mais antigas",
@@ -7244,6 +7899,35 @@
       "removed": "Chave de acesso removida.",
       "already": "Este aparelho já tem uma chave de acesso da sua conta.",
       "stopped": "Nada foi confirmado no aparelho. Tente de novo, ou entre de outro jeito se ele não tem uma chave daqui."
+    },
+    "emails": {
+      "title": "Emails",
+      "comments": "Comentários dos painéis",
+      "hint": "Quando alguém menciona você ou escreve em uma conversa que você segue. No máximo um email a cada 10 minutos por conversa.",
+      "saved": "Salvo."
+    },
+    "devices": {
+      "title": "Aplicativo e avisos neste aparelho",
+      "hint": "Os alertas e os resumos que você recebe por e-mail também aparecem na tela do celular ou do computador, mesmo com o estúdio fechado. O aviso mostra o número, então ele fica visível para quem vê a sua tela.",
+      "apple": "No iPhone e no iPad, coloque antes o estúdio na tela de início: no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá e volte aqui para ligar os avisos.",
+      "unsupported": "Este navegador não mostra avisos, ou esta página não usa https.",
+      "add": "Avisar neste aparelho",
+      "install": "Instalar o aplicativo",
+      "waiting": "Esperando a sua permissão…",
+      "done": "Os avisos vão aparecer neste aparelho.",
+      "blocked": "O navegador não deixou. Libere as notificações deste endereço nas configurações do navegador e tente de novo.",
+      "failed": "Não foi possível ligar os avisos neste aparelho. Tente de novo.",
+      "here": "{{name}} (este aparelho)",
+      "unnamed": "Aparelho sem nome",
+      "added": "Ligado em {{at}}",
+      "sent": "Último aviso em {{at}}",
+      "lastFailed": "O último aviso não chegou",
+      "test": "Testar",
+      "testOne": "Testar os avisos em {{name}}",
+      "tested": "Aviso enviado. Ele aparece em alguns segundos.",
+      "remove": "Remover",
+      "removeOne": "Remover {{name}}",
+      "removed": "Este aparelho não recebe mais avisos."
     },
     "providers": {
       "title": "Entrar com outra conta",
@@ -7385,7 +8069,10 @@
       "csv": "CSV",
       "json": "JSON",
       "pdf": "PDF",
-      "html": "Página da web"
+      "html": "Página da web",
+      "ods": "OpenDocument (LibreOffice)",
+      "rtf": "Word (RTF)",
+      "xls": "Excel 97–2003"
     },
     "numbers": "Números",
     "shown": "Como na tela",
@@ -7431,6 +8118,108 @@
       "deleteText": "Ninguém mais poderá baixar este relatório, e ele não vai para a lixeira. Um relatório feito hoje pode trazer outros números.",
       "saved": "“{{name}}” foi guardado.",
       "filters": "Só com os filtros: {{filters}}"
+    },
+    "templates": {
+      "title": "Modelos de documento",
+      "description": "Um contrato, uma proposta ou etiquetas, preenchidos com as linhas desta tabela.",
+      "from": "A partir de um modelo",
+      "isWord": "Documento do Word",
+      "isLabels": "Etiquetas em PDF",
+      "asPdf": "Entregar em PDF",
+      "newWord": "Novo modelo do Word",
+      "newLabels": "Novo modelo de etiqueta",
+      "editNamed": "Mudar {{name}}",
+      "deleteText": "Quem vê esta tabela não poderá mais usar este modelo. Os arquivos já feitos continuam.",
+      "name": "Nome do modelo",
+      "nameExample": "Proposta comercial",
+      "save": "Salvar",
+      "file": "Arquivo do Word (.docx)",
+      "newFile": "Trocar o arquivo (.docx)",
+      "fileHint": "No Word, escreva o nome do campo entre chaves duplas no lugar do dado. Até 5 MB, sem macros.",
+      "starter": "Baixar um exemplo com os campos desta tabela",
+      "starterName": "modelo",
+      "copyFields": "Clique em um campo para copiar e cole no Word",
+      "copied": "{{text}} copiado. Cole no documento.",
+      "fields": "Campos da tabela",
+      "noFields": "Os campos não puderam ser lidos agora. Escreva o nome deles entre chaves duplas.",
+      "how": {
+        "row": {
+          "write": "<<cada>> … <<fim>>",
+          "is": "repete para cada linha. Em uma tabela, na primeira e na última célula da linha"
+        },
+        "group": {
+          "write": "<<cada: Pedido>> … <<fim>>",
+          "is": "repete para cada pedido, com as linhas dele dentro. Com “página” no lugar de “cada”, um por página"
+        },
+        "sum": {
+          "write": "<<soma: Total>>, <<média: Total>>, <<quantidade>>",
+          "is": "contas com as linhas"
+        },
+        "code": {
+          "write": "<<qr: Código>>, <<código de barras: Código>>",
+          "is": "um desenho no lugar do valor"
+        },
+        "all": {
+          "write": "<<data>>, <<organização>>, <<logo>>, <<número>>",
+          "is": "de fora da tabela"
+        }
+      },
+      "sheet": "Folha",
+      "sheets": {
+        "a4_24": "A4, 3 × 8 (63,5 × 33,9 mm)",
+        "a4_14": "A4, 2 × 7 (99,1 × 38,1 mm)",
+        "a4_65": "A4, 5 × 13 (38,1 × 21,2 mm)",
+        "letter_30": "Carta, 3 × 10 (66,7 × 25,4 mm)",
+        "letter_10": "Carta, 2 × 5 (101,6 × 50,8 mm)",
+        "roll_50": "Rolo de 50 × 30 mm",
+        "roll_100": "Rolo de 100 × 50 mm",
+        "custom": "Outras medidas"
+      },
+      "measures": "Medidas",
+      "paper": "Papel",
+      "papers": {
+        "a4": "A4",
+        "letter": "Carta",
+        "roll": "Rolo: uma etiqueta por página"
+      },
+      "sizes": {
+        "columns": "Colunas",
+        "rows": "Linhas",
+        "width": "Largura (mm)",
+        "height": "Altura (mm)",
+        "top": "Margem de cima",
+        "left": "Margem esquerda",
+        "gapX": "Espaço entre colunas",
+        "gapY": "Espaço entre linhas"
+      },
+      "lines": "O que está escrito",
+      "linesHint": "Uma linha da etiqueta em cada linha. A primeira sai em negrito.",
+      "code": "Código",
+      "codes": {
+        "none": "Nenhum",
+        "qr": "QR code",
+        "barcode": "Código de barras"
+      },
+      "of": "Valor do código",
+      "copies": "Quantas de cada",
+      "oneCopy": "Uma",
+      "size": "Tamanho da letra",
+      "center": "Centralizar o texto",
+      "border": "Contorno para recortar",
+      "reasons": {
+        "unknown_places": "Esta tabela não tem: {{places}}. Confira os nomes dos campos.",
+        "block": "Um trecho que repete não tem começo ou não tem fim. Cada <<cada>> precisa de um <<fim>>.",
+        "not_word": "Este arquivo não é um documento do Word que dê para ler. Salve de novo como .docx.",
+        "macro": "O documento tem macros. Salve como .docx, sem macros.",
+        "foreign_part": "O documento tem algo que não é texto nem figura, como uma planilha ou um gráfico dentro dele. Troque por uma figura.",
+        "external_link": "O documento busca algo fora dele, como uma figura da internet ou de outro computador. Insira a figura no próprio arquivo.",
+        "field": "O documento tem um campo automático do Word que não é aceito: {{field}}.",
+        "too_large": "O documento é grande demais. Diminua as figuras.",
+        "does_not_fit": "As etiquetas não cabem na folha com estas medidas.",
+        "name_unique": "Esta tabela já tem um modelo com este nome.",
+        "file_mimes": "Envie um arquivo .docx.",
+        "file_max": "O arquivo passa de 5 MB."
+      }
     }
   },
   "history": {
@@ -7675,6 +8464,7 @@
       "theme_created": "Criou um tema",
       "theme_changed": "Mudou um tema",
       "theme_deleted": "Excluiu um tema",
+      "translations_changed": "Mudou as traduções do conteúdo",
       "lake_table_added": "Começou a copiar uma tabela para o lake",
       "lake_table_changed": "Mudou o que é copiado para o lake",
       "lake_table_removed": "Parou de copiar uma tabela para o lake",
@@ -7700,8 +8490,13 @@
       "customer_databases_changed": "Mudou os bancos dos clientes",
       "template_chosen": "Escolheu um dashboard como modelo, ou deixou de usar",
       "template_applied": "Aplicou um modelo a um cliente",
+      "comment_shared": "Compartilhou uma conversa com um cliente, ou deixou de compartilhar",
       "customer_overview_changed": "Mudou os indicadores da visão geral de clientes",
-      "mail_changed": "Mudou o e-mail da organização"
+      "mail_changed": "Mudou o e-mail da organização",
+      "lake_person_erased": "Apagou uma pessoa do lake",
+      "lake_plan_proposed": "Propôs um plano de cópia para o lake",
+      "lake_plan_approved": "Aprovou um plano de cópia para o lake",
+      "lake_plan_refused": "Recusou um plano de cópia para o lake"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7715,7 +8510,8 @@
       "lake_table": "tabela do lake",
       "webhook": "webhook",
       "customer": "cliente",
-      "study": "pesquisa"
+      "study": "pesquisa",
+      "lake_plan": "plano de cópia"
     },
     "details": {
       "role": "papel",
@@ -8538,7 +9334,23 @@
     },
     "documentation": "Documentação do serviço",
     "sample": "Lista para começar",
-    "otherTable": "Outra"
+    "otherTable": "Outra",
+    "invited": {
+      "title": "Conectar suas contas",
+      "who": "{{organization}} vai ler os dados das contas que você escolher aqui. Nada é publicado nem alterado nelas, e você pode retirar o acesso no próprio serviço quando quiser.",
+      "choose": "O que você quer conectar?",
+      "another": "Conectar mais uma conta",
+      "connected": "Contas conectadas",
+      "back": "Voltar",
+      "close": "Tudo certo. Você já pode fechar esta página.",
+      "accounts": "Você entrou como {{identity}}. Escolha as contas que podem ser lidas.",
+      "again": "Escolher outra vez",
+      "notReady": "Este serviço ainda não foi preparado por {{organization}}. Avise quem mandou o link.",
+      "over": "Este link não funciona mais",
+      "overHint": "Ele venceu ou foi encerrado. Peça outro a quem mandou este.",
+      "failed": "A página não carregou",
+      "failedHint": "Confira a sua conexão e abra o link de novo."
+    }
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8566,6 +9378,7 @@
       "file_downloaded": "Arquivo baixado",
       "subscription_sent": "Assinatura enviada",
       "alert_triggered": "Alerta disparado",
+      "account_connected": "Conta conectada",
       "member_added": "Pessoa entrou",
       "member_removed": "Pessoa saiu"
     },
@@ -9175,7 +9988,9 @@
         "types_changed": "Uma coluna mudou de tipo na origem e não cabe mais na cópia. Reveja as colunas para copiar tudo de novo.",
         "engine_off": "O serviço do lake não respondeu.",
         "engine_memory": "Faltou memória no serviço do lake.",
-        "engine_failed": "O serviço do lake não conseguiu guardar a cópia."
+        "engine_failed": "O serviço do lake não conseguiu guardar a cópia.",
+        "key_unknown": "Alguém foi apagado do lake quando o servidor usava outra APP_KEY, e sem ela a pessoa voltaria na cópia. Peça a quem cuida do servidor para pôr a chave anterior em APP_PREVIOUS_KEYS.",
+        "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo."
       },
       "other": "A cópia não terminou por um motivo que não conhecemos. Um administrador encontra o motivo no log.",
       "datasource": {
@@ -9186,6 +10001,71 @@
       "query": {
         "failed": "O banco de origem recusou a leitura. Veja com quem cuida dele se o usuário desta conexão pode ler a tabela.",
         "timeout": "O banco de origem demorou demais para responder. Tente em outro horário, ou leia mais devagar."
+      }
+    },
+    "person": {
+      "link": "Apagar uma pessoa do lake",
+      "title": "Apagar uma pessoa",
+      "subtitle": "Quando alguém pede para ter os dados apagados. Tira a pessoa de todas as versões das tabelas do lake.",
+      "onlyAdmins": "Só um administrador pode apagar uma pessoa.",
+      "who": "O que identifica a pessoa",
+      "whoHelp": "Um por linha: e-mail, CPF, telefone ou o código dela no seu sistema. Quanto mais, melhor se encontra.",
+      "tooMany": "No máximo {{count}} linhas por vez.",
+      "look": "Procurar",
+      "looking": "Procurando…",
+      "nowhere": "Nenhuma tabela tem uma linha com isso. Confira se foi escrito como no seu sistema: uma coluna escondida, como j***@exemplo.com, não serve para encontrar ninguém.",
+      "found": "Onde a pessoa está",
+      "foundHelp": "As linhas inteiras são apagadas, não só o valor encontrado. Marque só as colunas que dizem de quem é a linha.",
+      "unsure": "pode ser coincidência: confira antes de marcar",
+      "mentions": "Também aparece no meio de textos. Essas linhas não são apagadas: corrija na origem, e a próxima cópia traz o texto certo.",
+      "erase": "Apagar para sempre",
+      "sureTitle": "Apagar esta pessoa do lake?",
+      "sureRows": "{{rows}} em {{columns}}. Não dá para desfazer.",
+      "sureVersions": "As versões antigas de todas as tabelas do lake são apagadas junto. Os dashboards continuam com a versão atual.",
+      "sureOrigin": "O seu banco não é alterado. Se a pessoa continuar nele, as próximas cópias a deixam de fora.",
+      "sureBackup": "Backups antigos e arquivos que alguém baixou ainda podem ter a pessoa.",
+      "began": "Apagando. O resultado aparece na lista.",
+      "before": "Pessoas apagadas",
+      "beforeHelp": "Aqui não aparece quem eram: isso não fica guardado.",
+      "none": "Ninguém foi apagado ainda.",
+      "again": "Tentar de novo",
+      "status": {
+        "erasing": "apagando",
+        "done": "apagada e conferida",
+        "failed": "não terminou"
+      }
+    },
+    "plan": {
+      "title": "Plano de cópia",
+      "subtitle": "Um assistente montou este plano. Nada é copiado enquanto uma pessoa não aprovar.",
+      "new": "Copiar a tabela {{table}}",
+      "change": "Mudar a cópia da tabela {{table}}",
+      "waiting_one": "Um plano espera a sua decisão",
+      "waiting_other": "{{count}} planos esperam a sua decisão",
+      "status": {
+        "waiting": "espera uma decisão",
+        "approved": "aprovado",
+        "refused": "recusado",
+        "expired": "o prazo acabou"
+      },
+      "by": "Pedido por um assistente em nome de {{person}}, {{when}}",
+      "decided": "Decidido por {{person}}, {{when}}",
+      "was": "hoje: {{value}}",
+      "reads": "O seu banco só é lido, nunca mudado.",
+      "until": "Dá para decidir até {{when}}.",
+      "approve": "Aprovar e copiar",
+      "approveChange": "Aprovar a mudança",
+      "refuse": "Recusar",
+      "did": {
+        "approve": "Aprovado. A cópia já vai começar.",
+        "refuse": "Recusado. Nada foi copiado."
+      },
+      "see": "Ver a cópia",
+      "checks": {
+        "unique": "sem valores repetidos em {{columns}}",
+        "filled": "{{columns}} sempre preenchidas",
+        "rows": "pelo menos {{limit}} linhas",
+        "drop": "não perder mais de {{limit}}% das linhas"
       }
     }
   },
@@ -9480,7 +10360,8 @@
       "glossary": "termo do glossário",
       "timelines": "linha do tempo",
       "cards": "cartão",
-      "dashboards": "dashboard"
+      "dashboards": "dashboard",
+      "maps": "mapa"
     },
     "parts": {
       "color": "cor",
@@ -9501,7 +10382,8 @@
       "filters": "filtros",
       "layout": "layout",
       "parent": "coleção em volta",
-      "official": "oficial"
+      "official": "oficial",
+      "drawing": "desenho"
     },
     "reasons": {
       "review_stale": "Algo mudou desde que você olhou. Veja as mudanças de novo.",
@@ -9527,7 +10409,8 @@
       "source_private": "Este cartão lê outro que é só de um dashboard. Leve o outro para a biblioteca.",
       "source_missing": "O modelo, o cartão ou a tabela que este cartão lê não existe nesta conexão.",
       "source_cycle": "Este cartão acaba lendo a própria resposta.",
-      "other": "O conteúdo do arquivo não é válido: {{message}}"
+      "other": "O conteúdo do arquivo não é válido: {{message}}",
+      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa."
     },
     "invalid": {
       "url": "Esse endereço não pode ser usado. Ele começa com https://, não leva usuário nem senha e não é de rede interna.",
@@ -9664,5 +10547,490 @@
       "more_other": "mais {{count}} contas",
       "nothing": "Nenhum serviço com este nome."
     }
+  },
+  "comments": {
+    "title": "Comentários",
+    "hint": "Quem abre este conteúdo lê os comentários. Digite @ para chamar alguém.",
+    "hintCustomer": "A equipe lê e responde o que você escrever aqui.",
+    "open": "Abertos",
+    "closed": "Resolvidos",
+    "show": "Quais conversas mostrar",
+    "whole": "Sobre tudo",
+    "part": "Sobre uma parte",
+    "about": "Sobre: {{place}}",
+    "all": "Ver todos",
+    "one": "Uma conversa",
+    "new": "Escreva um comentário",
+    "reply": "Responder",
+    "send": "Enviar",
+    "change": "Mudar o comentário",
+    "people": "Pessoas para mencionar",
+    "nobody": "Ninguém com esse nome pode abrir esta conversa.",
+    "failed": "Não foi possível salvar. Tente de novo.",
+    "none": "Nenhuma conversa aberta",
+    "noneClosed": "Nenhuma conversa resolvida",
+    "more": "Mostrar mais",
+    "by": "Comentário de {{name}}",
+    "options": "Opções do comentário de {{name}}",
+    "team": "Equipe",
+    "left": "Alguém que saiu",
+    "edited": "editado",
+    "replies": "Respostas",
+    "gone": "Não está mais aqui",
+    "shared": "Compartilhado com o cliente",
+    "sharedWith": "Compartilhado com {{name}}",
+    "go": "Ir para {{place}}",
+    "resolve": "Resolver",
+    "reopen": "Reabrir",
+    "resolved": "Resolvido",
+    "resolvedBy": "Resolvido por {{name}}",
+    "share": "Compartilhar com {{name}}",
+    "shareNew": "Mostrar também para as pessoas de {{name}}",
+    "shareHint": "As pessoas de {{name}} vão ler a conversa inteira, também o que já foi escrito, e poderão responder. Elas não veem quem da equipe escreveu.",
+    "shareYes": "Compartilhar",
+    "unshare": "Parar de compartilhar",
+    "customerReads": "As pessoas de {{name}} leem esta conversa.",
+    "removeOne": "Excluir o comentário?",
+    "removeOneHint": "Ele sai para todos e não volta.",
+    "removeAll": "Excluir a conversa?",
+    "removeAllHint": "O comentário e todas as respostas saem para todos e não voltam.",
+    "here": "Comentar aqui",
+    "countHere_one": "{{count}} conversa aqui",
+    "countHere_other": "{{count}} conversas aqui",
+    "button": "Comentários",
+    "buttonCount_one": "Comentários: {{count}} conversa aberta",
+    "buttonCount_other": "Comentários: {{count}} conversas abertas",
+    "follow": "Seguir",
+    "unfollow": "Deixar de seguir",
+    "followHint": "Receber um email quando alguém escrever aqui",
+    "unfollowHint": "Não receber mais emails desta conversa, a não ser que alguém mencione você",
+    "unfollowed": "Você não recebe mais emails desta conversa.",
+    "shareReplies_one": "Ela tem {{count}} resposta que eles também vão ler.",
+    "shareReplies_other": "Ela tem {{count}} respostas que eles também vão ler."
+  },
+  "translations": {
+    "title": "Traduções do conteúdo",
+    "hint": "Como os nomes de painéis, cartões, filtros e valores aparecem em outro idioma nos painéis incorporados em uma página. O token precisa permitir. No estúdio, em links públicos e em PDFs o texto continua como foi escrito.",
+    "failed": "Não foi possível ler as traduções.",
+    "language": "Código do idioma",
+    "open": "Abrir idioma",
+    "fromDashboard": "Trazer os textos de um painel",
+    "chooseDashboard": "Escolha um painel",
+    "bring": "Trazer textos",
+    "empty": "Nenhum texto neste idioma ainda. Traga os de um painel ou escreva um abaixo.",
+    "translationOf": "Tradução de {{text}}",
+    "remove": "Tirar {{text}}",
+    "newText": "Texto como está no painel, ou um valor dos dados",
+    "add": "Adicionar",
+    "fromSheet": "Colar de uma planilha",
+    "sheetHint": "Duas colunas: o texto original e a tradução.",
+    "saved": "Traduções salvas.",
+    "notSaved": "Não foi possível salvar as traduções.",
+    "missing_one": "{{count}} texto sem tradução não será salvo e aparece como foi escrito.",
+    "missing_other": "{{count}} textos sem tradução não serão salvos e aparecem como foram escritos."
+  },
+  "hostLogins": {
+    "title": "Pessoas do seu sistema",
+    "hint": "O seu sistema já sabe quem é cada pessoa. Ele assina um bilhete de poucos minutos, e a pessoa entra aqui sem outra senha: dentro da página do seu sistema ou no estúdio.",
+    "add": "Ligar um sistema",
+    "failed": "Não foi possível salvar. Tente de novo.",
+    "empty": "Nenhum sistema ligado",
+    "emptyHint": "Ligue o seu sistema para que as pessoas dele vejam os painéis sem entrar de novo.",
+    "turn": "{{name}} ligado",
+    "edit": "Editar {{name}}",
+    "delete": "Apagar {{name}}",
+    "deleteHint": "Quem entrou por ele sai agora, e ninguém mais entra por ele. As contas das pessoas continuam.",
+    "opensStudio": "Abre o estúdio",
+    "opensStudioHint": "A pessoa também entra no estúdio, com o papel que tem aqui.",
+    "opensStudioWarning": "Quem tiver o segredo entra como qualquer pessoa daqui, também como administrador, sem segundo passo. Só o dono fica de fora. Guarde o segredo no servidor, nunca na página. Para trocar, ligue o sistema de novo e apague este.",
+    "addsPeople": "Cria quem ainda não tem conta",
+    "addsPeopleHint": "A pessoa nova só lê, e é do cliente que o bilhete disser. Desligado, só entra quem já está aqui.",
+    "can": {
+      "browse": {
+        "title": "Navegar pelas pastas",
+        "hint": "A pessoa escolhe entre os painéis que ela vê aqui. Sem isso, só abre o painel que a página pedir."
+      },
+      "downloads": {
+        "title": "Baixar arquivos",
+        "hint": "Planilhas e PDF do que ela vê, se ela já pode baixar aqui."
+      },
+      "notices": {
+        "title": "Receber avisos",
+        "hint": "A pessoa pede o painel por e-mail e avisos de um número, só para o endereço dela."
+      },
+      "ask": {
+        "title": "Fazer as próprias perguntas",
+        "hint": "A pessoa escolhe um modelo e monta uma tabela ou um gráfico, sem SQL. Só para quem é da organização, nunca para as pessoas de um cliente."
+      },
+      "edit": {
+        "title": "Mudar painéis",
+        "hint": "Quem já é editor aqui também muda, publica e cria painéis lá. Compartilhar, mover e apagar continuam no estúdio."
+      }
+    },
+    "used": "Usado por último em {{date}}",
+    "neverUsed": "Ninguém entrou por ele ainda",
+    "refused": "Última recusa em {{date}}: {{reason}}",
+    "refusals": {
+      "unsigned": "a assinatura não confere com o segredo",
+      "expired": "o bilhete já venceu",
+      "too_long": "o bilhete vale por mais de 5 minutos",
+      "clock": "a hora do seu servidor está adiantada",
+      "used": "o bilhete já tinha sido usado",
+      "incomplete": "falta algo no bilhete",
+      "not_allowed": "o bilhete pede mais do que este sistema pode",
+      "customer": "o cliente não está no bilhete, ou não é o da pessoa",
+      "unknown": "a pessoa não está aqui",
+      "elsewhere": "a pessoa já tem uma conta: convide-a para a organização",
+      "refused": "a pessoa não pode entrar por este sistema"
+    },
+    "editorHint": "O que as pessoas deste sistema podem fazer. O bilhete de cada uma pode pedir menos, e nunca mais.",
+    "name": "Nome",
+    "nameExample": "Portal do cliente",
+    "mayInside": "Dentro da página do seu sistema",
+    "mayInsideHint": "Lá todo mundo só lê, também quem é administrador aqui, a não ser que você ligue “Mudar painéis”.",
+    "people": "Pessoas e estúdio",
+    "create": "Ligar",
+    "secret": "Guarde o segredo",
+    "secretHint": "Ele aparece só agora. Guarde no servidor do seu sistema, nunca na página: quem o tiver entra como as pessoas daqui.",
+    "kid": "Código do sistema (kid)",
+    "secretLabel": "Segredo",
+    "copy": "Copiar o segredo",
+    "kept": "Já guardei"
+  },
+  "documents": {
+    "subtitle": "Modo de edição — escreva e ponha gráficos, tabelas e números no meio do texto",
+    "empty": "Comece a escrever. Gráficos, tabelas e números entram no meio do texto.",
+    "part": "Parte {{at}} de {{of}}",
+    "actions": {
+      "edit": "Editar texto",
+      "up": "Subir",
+      "down": "Descer",
+      "shorter": "Diminuir a altura",
+      "taller": "Aumentar a altura",
+      "remove": "Remover"
+    },
+    "add": {
+      "label": "Adicionar ao documento",
+      "here": "Adicionar aqui",
+      "text": "Texto",
+      "analysis": "Análise salva",
+      "callout": "Aviso",
+      "image": "Imagem",
+      "link": "Link"
+    },
+    "tools": {
+      "label": "Formatação",
+      "heading": "Título",
+      "subheading": "Subtítulo",
+      "bold": "Negrito",
+      "italic": "Itálico",
+      "list": "Lista",
+      "quote": "Citação",
+      "link": "Link",
+      "done": "Pronto"
+    },
+    "number": {
+      "action": "Número",
+      "title": "Pôr um número no texto",
+      "description": "O número vem da análise e muda com os dados, os filtros e o acesso de quem lê.",
+      "search": "Buscar análises…",
+      "choose": "Escolha a análise que tem o número.",
+      "none": "Esta análise não tem um número que caiba em uma frase.",
+      "sentences": "Frases prontas"
+    },
+    "names": {
+      "name": "Nome",
+      "value": "Valor",
+      "value_at": "Dia ou grupo do valor",
+      "total": "Total",
+      "average": "Média",
+      "min": "Menor",
+      "min_at": "Dia ou grupo do menor",
+      "max": "Maior",
+      "max_at": "Dia ou grupo do maior",
+      "first": "Primeiro",
+      "first_at": "Dia do primeiro",
+      "last": "Último",
+      "last_at": "Dia do último",
+      "change": "Variação",
+      "change_percent": "Variação em %",
+      "point": "Ponto {{n}}",
+      "pointAt": "Dia ou grupo do ponto {{n}}"
+    },
+    "list": {
+      "form": "Tipo",
+      "all": "Todos",
+      "dashboard": "Dashboards",
+      "document": "Documentos",
+      "badge": "Documento",
+      "dashboardHint": "Uma grade de gráficos, tabelas e números.",
+      "documentHint": "Um texto com gráficos, tabelas e números no meio.",
+      "grid": "Dashboard"
+    },
+    "sentences": [
+      "**[name]**: [value].",
+      "[name] está em **[value]**.",
+      "Em [value.at], [name] foi de **[value]**.",
+      "**[name]**: [total] no total.",
+      "[name] somou **[total]**, com média de [average].",
+      "A média de [name] foi de **[average]**.",
+      "O total de [name] foi de **[total]**. O maior valor foi [max], em [max.at].",
+      "O maior valor de [name] foi **[max]**, em [max.at].",
+      "O menor valor de [name] foi **[min]**, em [min.at].",
+      "[name] ficou entre [min] ([min.at]) e [max] ([max.at]).",
+      "[max.at] lidera [name], com **[max]**; [min.at] ficou por último, com [min].",
+      "[max.at] fez [max] de [name], contra uma média de [average].",
+      "O último valor de [name] foi **[last]**, em [last.at].",
+      "[name] fechou em **[last]**, contra uma média de [average].",
+      "O último valor de [name] foi [last]. O recorde é [max], em [max.at].",
+      "[name] foi de [first] ([first.at]) para **[last]** ([last.at]).",
+      "[name] variou **[change.percent]** entre [first.at] e [last.at].",
+      "Entre [first.at] e [last.at], [name] variou [change] ([change.percent]).",
+      "[name] foi de [first] para [last], uma variação de **[change.percent]**. O total do período foi de [total].",
+      "[name] somou [total] e variou [change.percent] entre [first.at] e [last.at]. O melhor momento foi [max.at], com [max].",
+      "- Total: **[total]**\n- Média: **[average]**\n- Maior: **[max]** ([max.at])\n- Menor: **[min]** ([min.at])",
+      "- Começo: **[first]** ([first.at])\n- Fim: **[last]** ([last.at])\n- Variação: **[change.percent]**",
+      "1. [p1.at]: **[p1]**\n2. [p2.at]: **[p2]**\n3. [p3.at]: **[p3]**",
+      "Os três primeiros da lista são [p1.at] ([p1]), [p2.at] ([p2]) e [p3.at] ([p3]).",
+      "[s1.name] somou **[s1.total]** e [s2.name], **[s2.total]**.",
+      "Em média, [s1.name] fez [s1.average] e [s2.name], [s2.average].",
+      "[s1.name] variou [s1.change.percent] e [s2.name], [s2.change.percent].",
+      "No fim, [s1.name] estava em **[s1.last]** e [s2.name], em **[s2.last]**."
+    ]
+  },
+  "tools": {
+    "nav": "Ferramentas",
+    "title": "Ferramentas",
+    "subtitle": "Links de campanha e contas de quem anuncia. Tudo acontece no seu navegador: nada do que você escreve é guardado nem enviado.",
+    "wrong": "Escreva um número a partir de zero.",
+    "percent": "{{name}} (%)",
+    "units": {
+      "times": "{{value}}x",
+      "months": "{{value}} meses"
+    },
+    "utm": {
+      "title": "Link com UTM",
+      "hint": "As marcas dizem às suas métricas de onde veio cada visita. Use sempre as mesmas palavras: para o Analytics, \"Instagram\" e \"instagram\" são duas origens.",
+      "addresses": "Endereços, um por linha",
+      "wrong": "Não é endereço de um site: {{addresses}}",
+      "source": "Origem",
+      "medium": "Mídia",
+      "campaign": "Campanha",
+      "term": "Termo",
+      "content": "Conteúdo",
+      "optional": "{{name}} (opcional)",
+      "hints": {
+        "source": "Onde a pessoa estava: google, instagram, boletim.",
+        "medium": "O tipo de tráfego: cpc, email, social.",
+        "campaign": "O nome da ação: natal-2026. As marcas que o anúncio preenche, como {{open}}campaign.name{{close}}, ficam como estão.",
+        "term": "A palavra comprada, em anúncio de busca.",
+        "content": "O que diferencia dois anúncios da mesma campanha."
+      },
+      "tidy": "Padronizar: letras minúsculas, sem acento e com hífen no lugar do espaço",
+      "links": "Links prontos",
+      "copy_one": "Copiar link",
+      "copy_other": "Copiar {{count}} links",
+      "copied": "Copiado",
+      "notCopied": "O navegador não deixou copiar. Selecione o texto e copie.",
+      "waiting": "Preencha um endereço, a origem, a mídia e a campanha para ver o link."
+    },
+    "ads": {
+      "title": "Resultado de anúncios",
+      "hint": "Escreva o que você tem. Cada resultado aparece assim que os números de que ele precisa estiverem preenchidos."
+    },
+    "customer": {
+      "title": "Valor do cliente",
+      "hint": "Quanto custa trazer um cliente e quanto ele deixa enquanto compra de você."
+    },
+    "funnel": {
+      "title": "Funil ao contrário",
+      "hint": "Da receita que você quer até a verba, com as suas próprias taxas."
+    },
+    "limit": {
+      "title": "Limite por venda",
+      "hint": "O máximo que dá para gastar por venda sem ter prejuízo nela."
+    },
+    "fields": {
+      "spend": "Valor gasto",
+      "impressions": "Impressões",
+      "clicks": "Cliques",
+      "conversions": "Conversões",
+      "revenue": "Receita",
+      "investment": "Investimento em marketing e vendas",
+      "customers": "Clientes novos",
+      "ticket": "Valor médio da venda",
+      "purchases": "Compras por mês",
+      "stay": "Meses que o cliente fica",
+      "margin": "Margem",
+      "target": "Receita desejada",
+      "closing": "Leads que viram venda",
+      "leadRate": "Visitas que viram lead",
+      "clickCost": "Custo por clique"
+    },
+    "results": {
+      "cpm": "CPM",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "conversionRate": "Taxa de conversão",
+      "cpa": "CPA",
+      "roas": "ROAS",
+      "roi": "ROI",
+      "cac": "CAC",
+      "ltv": "LTV",
+      "ratio": "LTV sobre CAC",
+      "payback": "Retorno do CAC",
+      "sales": "Vendas",
+      "leads": "Leads",
+      "visits": "Visitas",
+      "budget": "Verba",
+      "expectedRoas": "ROAS esperado",
+      "maxCpa": "CPA máximo",
+      "minRoas": "ROAS mínimo"
+    },
+    "meanings": {
+      "cpm": "Custo de mil impressões",
+      "ctr": "Impressões que viraram clique",
+      "cpc": "Custo de cada clique",
+      "conversionRate": "Cliques que viraram conversão",
+      "cpa": "Custo de cada conversão",
+      "roas": "Receita para cada 1 gasto",
+      "roi": "Ganho sobre o que foi gasto, só com a verba como custo",
+      "cac": "Custo de trazer um cliente",
+      "ltv": "Margem que um cliente deixa",
+      "ratio": "Quantas vezes o cliente paga o que custou",
+      "payback": "Tempo até o cliente pagar o que custou",
+      "sales": "Para chegar à receita",
+      "leads": "Para chegar às vendas",
+      "visits": "Para chegar aos leads",
+      "budget": "Para pagar as visitas",
+      "expectedRoas": "Receita para cada 1 de verba",
+      "maxCpa": "Acima disso, cada venda dá prejuízo",
+      "minRoas": "Abaixo disso, o anúncio dá prejuízo"
+    }
+  },
+  "referrals": {
+    "title": "Indique e acompanhe",
+    "hint": "Quem criar uma organização pelo seu link fica registrado aqui. O pagamento ou desconto é combinado com quem cuida desta instalação.",
+    "start": "Criar meu link",
+    "link": "Seu link",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "empty": "Ninguém entrou pelo link ainda.",
+    "total_one": "{{count}} organização entrou pelo link",
+    "total_other": "{{count}} organizações entraram pelo link",
+    "joined": "Entrou em {{at}}",
+    "left": "Não existe mais",
+    "privacy": "Mostramos só a data, sem o nome de quem entrou.",
+    "failed": "Não foi possível carregar as indicações."
+  },
+  "slack": {
+    "title": "Assistente no Slack",
+    "hint": "Cada pessoa pergunta com o acesso que tem aqui. No Slack o assistente só lê: para criar ou mudar algo, use o estúdio.",
+    "failed": "Não foi possível carregar o Slack.",
+    "notSaved": "Não foi possível salvar. Tente de novo.",
+    "refused": "O Slack não aceitou o token ({{reason}}).",
+    "copyManifest": "Copiar manifesto",
+    "copied": "Copiado",
+    "token": "Token do bot",
+    "signingSecret": "Signing secret",
+    "connect": "Conectar",
+    "connecting": "Conectando…",
+    "connected": "Conectado a {{team}}. Cada pessoa se identifica em Configurações › Conta e acesso.",
+    "inChannels": "Responder em canais",
+    "inChannelsHint": "Todos no canal leem a resposta, que usa o acesso de quem perguntou. Desligado, só responde em mensagem direta.",
+    "remove": "Desconectar",
+    "removeHint": "O assistente para de responder no Slack e as pessoas precisam se identificar de novo.",
+    "steps": {
+      "manifest": "Copie o manifesto do aplicativo.",
+      "create": "Crie um aplicativo a partir de um manifesto em",
+      "install": "Instale no seu Slack e cole aqui o Bot User OAuth Token e o Signing Secret."
+    },
+    "mine": {
+      "title": "Slack",
+      "hint": "Pergunte sobre os seus dados no Slack de {{team}}. Gere um código e envie ao assistente em mensagem direta.",
+      "linked": "O assistente do Slack de {{team}} já sabe quem você é.",
+      "code": "Gerar código",
+      "another": "Gerar outro código",
+      "copy": "Copiar",
+      "send_one": "Envie ao assistente em mensagem direta no Slack de {{team}}. Vale por {{count}} minuto, uma vez. Não passe este código a ninguém.",
+      "send_other": "Envie ao assistente em mensagem direta no Slack de {{team}}. Vale por {{count}} minutos, uma vez. Não passe este código a ninguém.",
+      "leave": "Desvincular"
+    }
+  },
+  "metrics": {
+    "nav": "Métricas",
+    "description": "Os números dos modelos, com o que cada um significa e quem responde por ele.",
+    "palette": "Ver, comparar e entender os números",
+    "search": "Buscar métrica",
+    "empty": "Nenhuma métrica ainda",
+    "emptyHint": "As métricas são criadas dentro de um modelo.",
+    "noMatches": "Nenhuma métrica com esse nome.",
+    "more": "Mostrando {{shown}} de {{total}}. Busque pelo nome para achar as outras.",
+    "owner": "Responsável: {{name}}",
+    "back": "Voltar para as métricas",
+    "explore": "Explorar",
+    "calculated": "Como é calculada",
+    "noView": "Esta métrica não pode ser vista assim: falta uma data ou o campo escolhido.",
+    "view": {
+      "by": "Ver por",
+      "time": "Tempo",
+      "groups": "Campos",
+      "period": "Período"
+    },
+    "compare": {
+      "nav": "Comparar",
+      "title": "Comparar métricas",
+      "description": "Várias métricas no mesmo período e pelo mesmo campo, mesmo de modelos diferentes.",
+      "choose": "Escolher {{name}} para comparar",
+      "go_one": "Comparar {{count}} métrica",
+      "go_other": "Comparar {{count}} métricas",
+      "add": "Adicionar métrica",
+      "pick": "Escolha a métrica",
+      "remove": "Tirar {{name}}",
+      "together": "No mesmo gráfico",
+      "noGroups": "Estas métricas não têm um campo em comum, então só dá para compará-las no tempo."
+    },
+    "settings": {
+      "title": "Configurar",
+      "description": "Vale para todos que abrem esta métrica.",
+      "date": "Data",
+      "dateOfModel": "A primeira data do modelo",
+      "dimensions": "Ver por estes campos",
+      "dimensionsHint": "Os que fazem sentido para esta métrica. Sem nenhum marcado, valem todos do modelo.",
+      "library": "Na biblioteca",
+      "libraryHint": "Aparece primeiro na lista e na biblioteca da organização.",
+      "saved": "Métrica salva."
+    },
+    "library": {
+      "nav": "Biblioteca",
+      "description": "As métricas e tabelas que a organização recomenda.",
+      "empty": "A biblioteca está vazia",
+      "emptyHint": "Um administrador ou analista põe aqui uma métrica, em Configurar, ou uma tabela, nos metadados da conexão.",
+      "tables": "Tabelas"
+    }
+  },
+  "data": {
+    "nav": "Visão geral",
+    "title": "Dados",
+    "description": "O que a organização tem de dados, o que cada coisa significa e quem responde por ela.",
+    "about": {
+      "metrics": "Os números e como são calculados",
+      "library": "O que a organização recomenda",
+      "tables": "Cada tabela e as suas colunas",
+      "models": "Os campos e as métricas prontos para usar",
+      "relations": "O que usa o quê",
+      "glossary": "As palavras da empresa",
+      "goals": "O que se quer de cada número",
+      "connections": "De onde os dados vêm"
+    },
+    "models": "Modelos",
+    "noModels": "Nenhum modelo ainda.",
+    "owner": "Responsável: {{name}}",
+    "noOwner": "Sem responsável",
+    "changed": "Mudou em {{date}}",
+    "relations": "Relações",
+    "relationsOf": "Relações de {{name}}",
+    "history": "Histórico",
+    "historyOf": "Histórico de {{name}}"
   }
 }

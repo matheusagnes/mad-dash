@@ -4,7 +4,6 @@ package content
 
 import (
 	"context"
-	"net/http"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -271,6 +270,24 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 	return described, nil
 }
 
+// People are the ones, of some users, who are still in the organization. For the people of a
+// customer there is nobody.
+func People(ctx context.Context, users ...*int64) (map[int64]*Person, error) {
+	var ids []int64
+	for _, id := range users {
+		if id != nil && !tenant.External(ctx) {
+			ids = append(ids, *id)
+		}
+	}
+	found, err := people(ctx, ids)
+	shown := make(map[int64]*Person, len(found))
+	for id, member := range found {
+		shown[id] = &Person{member.User.ULID, member.User.Name}
+	}
+
+	return shown, err
+}
+
 // people finds the members who are still in the organization, by their user.
 func people(ctx context.Context, users []int64) (map[int64]*models.Membership, error) {
 	if len(users) == 0 {
@@ -337,6 +354,9 @@ func Revoke(ctx context.Context, kind models.Kind, id int64, badge models.Verifi
 func Owned(ctx context.Context, data input.Data, from *int64) (*int64, error) {
 	if !data.Has("ownerUlid") {
 		return from, nil
+	}
+	if tenant.InPage(ctx) {
+		return nil, onlyInStudio()
 	}
 	ulid := data.String("ownerUlid")
 	if ulid == "" {

@@ -1,0 +1,63 @@
+[
+  {
+    "name": "events",
+    "label": "Events",
+    "type": "select",
+    "multiple": true,
+    "required": true,
+    "options": [
+      {
+        "label": "An alert went off",
+        "value": "alert.triggered"
+      },
+      {
+        "label": "A report was sent",
+        "value": "subscription.sent"
+      },
+      {
+        "label": "A file is ready",
+        "value": "file.ready"
+      },
+      {
+        "label": "A file could not be made",
+        "value": "file.failed"
+      },
+      {
+        "label": "Somebody took a file",
+        "value": "file.downloaded"
+      },
+      {
+        "label": "A dashboard was made",
+        "value": "dashboard.created"
+      },
+      {
+        "label": "A dashboard was published",
+        "value": "dashboard.published"
+      },
+      {
+        "label": "Somebody saw a dashboard",
+        "value": "dashboard.viewed"
+      },
+      {
+        "label": "A dashboard was deleted",
+        "value": "dashboard.deleted"
+      },
+      {
+        "label": "A public link was opened",
+        "value": "dashboard.link_opened"
+      },
+      {
+        "label": "A public link was closed",
+        "value": "dashboard.link_closed"
+      },
+      {
+        "label": "A person joined",
+        "value": "member.added"
+      },
+      {
+        "label": "A person left",
+        "value": "member.removed"
+      }
+    ]
+  }
+]

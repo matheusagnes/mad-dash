@@ -201,6 +201,17 @@ func tabulate(b block.Block) (table Table, ok bool) {
 			table.add(place.Label(), Cell{place.Value, b.Format})
 		}
 		table.Headers = []string{cmp.Or(b.Region, "UF"), b.Unit}
+	case *block.PointsMap:
+		for _, pin := range b.Pins {
+			cell := Cell{Format: b.Format}
+			if pin.Value != nil {
+				cell.Value = *pin.Value
+			} else if pin.Count > 0 {
+				cell = Cell{Value: int64(pin.Count)}
+			}
+			table.add(pin.Label, cell)
+		}
+		table.Headers = []string{"", b.Unit}
 	case *block.Tree:
 		return tree(b), true
 	case *block.Sankey:

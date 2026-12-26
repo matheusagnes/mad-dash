@@ -23,6 +23,7 @@ var (
 	CacheDays = Record{"dashboard_cache_stats", "day", true}
 	KeyDays   = Record{"api_key_usage", "day", true}
 	Webhooks  = Record{"webhook_deliveries", "created_at", false}
+	WhatsApp  = Record{"whatsapp_messages", "created_at", false}
 	Tasks     = Record{"background_runs", "created_at", false}
 	Commands  = Record{"scheduled_runs", "created_at", false}
 )
