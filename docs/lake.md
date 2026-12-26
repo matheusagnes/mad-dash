@@ -218,7 +218,7 @@ A test copies a sales table with 10 million rows and 20 columns (2,074 MB in Pos
 product: the server, its queue and the engine. These numbers are from 26 December 2026, on a machine of
 GitHub Actions with 4 processors (AMD EPYC 7763) and 15 GB of memory, where PostgreSQL 17 ran too, as it comes. The
 engine was limited to 3 GB. Another machine of the same
-service took from a fifth to a third less time.
+service took up to a third less time.
 
 | Copying | Time | Memory of the engine | Memory of the server | Rows read |
 |---|---|---|---|---|
