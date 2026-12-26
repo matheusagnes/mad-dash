@@ -36,7 +36,19 @@ func (*PruneUsage) Description() string { return "Forget what people looked at l
 func (p *PruneUsage) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_USAGE_RETENTION_DAYS") }
 
 func (p *PruneUsage) Run(ctx context.Context, c *console.Console) error {
-	return p.run(ctx, c, services.From(ctx).Settings.Usage.Age, history.Usage, history.CacheDays)
+	return p.run(ctx, c, services.From(ctx).Settings.Usage.Age, history.Usage, history.CacheDays, history.KeyDays)
+}
+
+// PruneWebhooks forgets the events that were sent long ago.
+type PruneWebhooks struct{ prune }
+
+func (*PruneWebhooks) Name() string        { return "mad-dash:prune-webhooks" }
+func (*PruneWebhooks) Description() string { return "Forget the events sent to webhooks long ago" }
+
+func (p *PruneWebhooks) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_WEBHOOK_RETENTION_DAYS") }
+
+func (p *PruneWebhooks) Run(ctx context.Context, c *console.Console) error {
+	return p.run(ctx, c, services.From(ctx).Settings.WebhooksAge, history.Webhooks)
 }
 
 // PruneAgentCalls forgets what the agents asked for long ago.

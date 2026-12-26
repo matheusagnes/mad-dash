@@ -11,6 +11,7 @@ import (
 	"app/api"
 	"app/models"
 	"app/tenant"
+	"app/usage"
 )
 
 // Organization finds the organization a request works in: the one in X-Organization,
@@ -18,7 +19,16 @@ import (
 // known.
 type Organization struct{}
 
-func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
+func (o Organization) Handle(r *web.Request, next web.Next) *web.Response {
+	response := o.enter(r, next)
+	if user := r.User[models.User](); user.KeyID != 0 {
+		usage.CountKey(r, user, ScopeOf(r.Route().Name, r.Method), response.Status)
+	}
+
+	return response
+}
+
+func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 	user := r.User[models.User]()
 	if user.DeactivatedAt != nil {
 		return deactivated()
@@ -40,6 +50,10 @@ func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := inScope(r, user); err != nil {
+		return web.Fail(err)
+	}
+
 	// A person who only reads still has stars and first steps of their own. A key has not.
 	if user.Service && chosen.Role == models.Viewer && !reads(r) {
 		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "This API key only reads."))
@@ -52,8 +66,12 @@ func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 type Active struct{}
 
 func (Active) Handle(r *web.Request, next web.Next) *web.Response {
-	if r.User[models.User]().DeactivatedAt != nil {
+	user := r.User[models.User]()
+	if user.DeactivatedAt != nil {
 		return deactivated()
+	}
+	if err := inScope(r, user); err != nil {
+		return web.Fail(err)
 	}
 
 	return next(r)

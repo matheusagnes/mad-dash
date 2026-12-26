@@ -94,6 +94,7 @@ type Settings struct {
 	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
 	AuditAge        time.Duration // MD_AUDIT_RETENTION_DAYS, until a line of the audit trail is forgotten
 	CallsAge        time.Duration // MD_MCP_LOG_RETENTION_DAYS, until a call of an agent is forgotten
+	WebhooksAge     time.Duration // MD_WEBHOOK_RETENTION_DAYS, until an event that was sent is forgotten
 	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
@@ -295,6 +296,7 @@ func settings(env *config.Env) Settings {
 		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
 		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
 		AuditAge:    days(env, "MD_AUDIT_RETENTION_DAYS", 365),
+		WebhooksAge: days(env, "MD_WEBHOOK_RETENTION_DAYS", 30),
 		CallsAge:    days(env, "MD_MCP_LOG_RETENTION_DAYS", 90),
 		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{

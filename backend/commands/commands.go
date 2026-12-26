@@ -16,7 +16,7 @@ import (
 var All = []laravel.Command{
 	&Start{}, &Healthy{}, &CheckRecovery{},
 	&ExportModels{}, &ImportModels{}, &ValidateModels{}, &SetPassword{}, &ResetFactor{}, &AllowAnyAddress{}, &DisableSSO{}, &PruneTrash{}, &PruneExports{},
-	&CheckAlerts{}, &SendSubscriptions{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{},
+	&CheckAlerts{}, &SendSubscriptions{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{}, &SendWebhooks{}, &PruneWebhooks{},
 	&MaterializeDatasets{}, &RefreshRollups{}, &WarmCache{}, &SyncSchemas{}, &PruneDemos{},
 }
 

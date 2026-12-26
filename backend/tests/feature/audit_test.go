@@ -498,6 +498,7 @@ var (
 	PUT /api/v1/ai/org-keys/{provider} DELETE /api/v1/ai/org-keys/{provider}
 	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} DELETE /api/v1/mcp/tokens/{id}
 	POST /api/v1/organizations/current/api-keys DELETE /api/v1/organizations/current/api-keys/{id}
+	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} DELETE /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret
 	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid}
 	POST /api/v1/organizations/current/invitations DELETE /api/v1/organizations/current/invitations/{ulid}
 	PUT /api/v1/organizations/current/sign-in-rules DELETE /api/v1/organizations/current/row-security
@@ -516,6 +517,7 @@ var (
 		"/api/v1/auth/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
 		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
+		"/api/v1/webhooks/{ulid}/test", "/api/v1/webhooks/{ulid}/deliveries/",
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview",
 		// The content.
 		"/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",

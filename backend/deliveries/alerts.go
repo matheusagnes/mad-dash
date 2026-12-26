@@ -19,6 +19,7 @@ import (
 	"app/notify"
 	"app/services"
 	"app/tenant"
+	"app/webhooks"
 )
 
 // DueAlerts are the ones to look at now, of every organization.
@@ -182,6 +183,9 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 		// Nobody knows yet, so it does not rest.
 		return db.Values{"last_triggered_at": alert.LastTriggeredAt}, nil
 	}
+	webhooks.Emit(ctx, webhooks.AlertTriggered, webhooks.Subject{
+		Kind: "widget", ULID: card.Widget.ULID, Name: card.Name, URL: webhooks.Page(ctx, "/widgets/"+card.Widget.ULID),
+	}, map[string]any{"alert": alert.ULID})
 
 	return nil, nil
 }

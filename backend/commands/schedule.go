@@ -21,6 +21,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&CheckAlerts{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	answersAhead(s)
+	s.Command((&SendWebhooks{}).Name()).EveryMinute().OnOneRunner()
 	s.Command((&PruneDemos{}).Name()).EveryFiveMinutes().OnOneRunner()
 	s.Command((&PruneExports{}).Name()).Hourly().OnOneRunner()
 	// What is remembered of a source lasts longer than this.
@@ -31,6 +32,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&PruneQueryRuns{}).Name()).DailyAt("02:40").OnOneRunner()
 	s.Command((&PruneAgentCalls{}).Name()).DailyAt("03:00").OnOneRunner()
 	s.Command((&PruneSignIns{}).Name()).DailyAt("03:10").OnOneRunner()
+	s.Command((&PruneWebhooks{}).Name()).DailyAt("03:15").OnOneRunner()
 	s.Command((&PruneAudit{}).Name()).DailyAt("03:30").OnOneRunner()
 	s.Command((&PruneTrash{}).Name()).DailyAt("03:20").OnOneRunner()
 }

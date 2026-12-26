@@ -121,9 +121,14 @@ func values(row []sheet.Cell) []any {
 // webhookHeaders sign the body as it is sent. The time is inside of it, so whoever got one
 // cannot send it again later as if it were new.
 func webhookHeaders(kind Kind, body []byte, secret, id string, now time.Time) http.Header {
+	return Signed(events[kind], id, body, secret, now)
+}
+
+// Signed are the headers of anything that goes to a system of the customer.
+func Signed(event, id string, body []byte, secret string, now time.Time) http.Header {
 	header := http.Header{}
 	header.Set("User-Agent", "mad-dash-webhook/1")
-	header.Set("X-MadDash-Event", events[kind])
+	header.Set("X-MadDash-Event", event)
 	header.Set("X-MadDash-Delivery", id)
 	header.Set("X-MadDash-Timestamp", strconv.FormatInt(now.Unix(), 10))
 	if secret != "" {

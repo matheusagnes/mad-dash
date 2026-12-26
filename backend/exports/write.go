@@ -26,6 +26,7 @@ import (
 	"app/permissions"
 	"app/services"
 	"app/tenant"
+	"app/webhooks"
 )
 
 // Write makes the file of an export, as the person who asked for it.
@@ -80,9 +81,19 @@ func (j Write) Failed(ctx context.Context, err error) error {
 	if _, late := errors.AsType[*queue.TimeoutError](err); late {
 		code = api.QueryTimeout
 	}
-	_, err = tenant.Unscoped[models.Export]("a job only knows the id").WhereEq("id", j.ExportID).Update(ctx, db.Values{"status": models.ExportFailed, "error": code})
+	export, err := tenant.Unscoped[models.Export]("a job only knows the id").WhereEq("id", j.ExportID).First(ctx)
+	if err != nil {
+		return ignoreMissing(err)
+	}
+	if err := model.Update(ctx, &export, db.Values{"status": models.ExportFailed, "error": code}); err != nil {
+		return err
+	}
+	organization, err := model.Query[models.Organization]().WhereEq("id", export.OrganizationID).First(ctx)
+	if err == nil {
+		announce(tenant.WithOrganization(ctx, &organization), &export, code)
+	}
 
-	return err
+	return ignoreMissing(err)
 }
 
 func ignoreMissing(err error) error {
@@ -118,8 +129,32 @@ func write(ctx context.Context, owner Owner, export *models.Export) error {
 	if errors.Is(err, errDeleted) {
 		return discard(path)
 	}
+	if err == nil {
+		announce(ctx, export, values["error"])
+	}
 
 	return err
+}
+
+// announce tells the webhooks that the file of a member is there, or why it is not. The ones
+// of visitors are not work of the organization.
+func announce(ctx context.Context, export *models.Export, reason any) {
+	if export.UserID == nil {
+		return
+	}
+	event, details := webhooks.FileReady, map[string]any{"format": export.Format}
+	if export.WidgetULID != nil {
+		details["widget"] = *export.WidgetULID
+	} else {
+		details["dashboard"] = *export.DashboardULID
+	}
+	about := webhooks.Subject{Kind: "file", ULID: export.ULID, Name: export.Title}
+	if reason != nil {
+		event, details["error"] = webhooks.FileFailed, reason
+	} else {
+		about.URL = services.From(ctx).Settings.URL + "/api/v1/exports/" + export.ULID + "/file"
+	}
+	webhooks.Emit(ctx, event, about, details)
 }
 
 // known is the code of an error that a person can do something about, or "".
