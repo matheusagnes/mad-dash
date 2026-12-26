@@ -234,6 +234,10 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	if err != nil {
 		return nil, err
 	}
+	// The plan says how each one differs from the package.
+	if err := knowAll(ctx, datasets, widgets); err != nil {
+		return nil, err
+	}
 	// Every ULID has to be known before the first thing is checked: dashboards lead to each
 	// other. What does not exist yet gets one that nothing has.
 	for n, entry := range i.Document.Models {
@@ -306,6 +310,31 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 	w.plan.ReviewToken, err = w.sign(ctx, secret)
 
 	return w, err
+}
+
+// knowAll refuses who may not know of everything in what is installed. The rules about rows were asked
+// before, so it is about what others have in the lake.
+func knowAll(ctx context.Context, datasets map[string]*models.Dataset, widgets map[string]*models.Widget) error {
+	lake, err := rowaccess.LakeOfOthers(ctx)
+	if err != nil || lake == nil {
+		return err
+	}
+	for _, dataset := range datasets {
+		if dataset != nil && dataset.DataSourceID == lake.ID {
+			if err := semantic.MustKnowAll(ctx, lake, dataset); err != nil {
+				return err
+			}
+		}
+	}
+	for _, w := range widgets {
+		if w != nil && w.DataSourceID == lake.ID {
+			if err := mustKnow(ctx, w); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 // connect finds the connections that were chosen, one for each source of the package.

@@ -27,8 +27,10 @@ type offered struct {
 	Fields  []connector.Field `json:"fields"`
 	Options []connector.Field `json:"options"`
 	// Explores is whether the person says what the tables are.
-	Explores bool  `json:"explores"`
-	Rhythms  []int `json:"rhythms"`
+	Explores bool `json:"explores"`
+	// WritesToo is whether its permission also lets somebody change things there.
+	WritesToo bool  `json:"writesToo"`
+	Rhythms   []int `json:"rhythms"`
 }
 
 // Index lists what can be connected.
@@ -49,7 +51,7 @@ func Index(r *web.Request) *web.Response {
 			if err != nil {
 				return web.Fail(err)
 			}
-			one.App, one.Ready = &login.App, state.From != ""
+			one.App, one.Ready, one.WritesToo = &login.App, state.From != "", login.WritesToo
 		}
 		shown[i] = one
 	}

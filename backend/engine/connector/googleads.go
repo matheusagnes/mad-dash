@@ -23,10 +23,16 @@ const (
 type googleAds struct{}
 
 func (googleAds) Spec() *Spec {
+	// There is no permission only to read: https://developers.google.com/google-ads/api/docs/oauth/internals
+	login := google("https://www.googleapis.com/auth/adwords")
+	login.WritesToo, login.Asks = true, []Ask{
+		{http.MethodGet, googleUserinfo, ""}, {http.MethodGet, googleAdsAPI, ":listAccessibleCustomers"}, {http.MethodPost, googleAdsAPI, "/*/googleAds:search"},
+	}
+
 	return &Spec{
 		Name: "google_ads", Title: "Google Ads", Category: Ads, Version: adsVersion,
 		Docs: "https://developers.google.com/google-ads/api/rest/common/search", Ends: "2027-11-30",
-		Auth:   Auth{OAuth: google("https://www.googleapis.com/auth/adwords")},
+		Auth:   Auth{OAuth: login},
 		Limits: []Limit{{Requests: 60, Per: time.Minute}}, Hours: 1,
 	}
 }

@@ -119,7 +119,7 @@ for (const channel of ['embed', 'public'] as const) {
         }),
       );
       await dialog.getByRole('button', { name: 'Refresh', exact: true }).click();
-      await expect(dialog.getByRole('alert')).toContainText('temporarily unavailable');
+      await expect(dialog.getByRole('alert')).toHaveText('Could not draw the analysis.');
       await expect(dialog.getByRole('table')).toHaveCount(0);
       if (channel === 'embed') {
         await dialog.getByRole('button', { name: 'Downloads', exact: true }).click();

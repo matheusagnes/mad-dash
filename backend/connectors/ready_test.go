@@ -230,7 +230,8 @@ func TestAnAccountOfACustomer(t *testing.T) {
 	}
 	closed := data[struct {
 		ULID string `json:"ulid"`
-	}](t, a.as(a.ana).PostJSON("/api/v1/collections", map[string]any{"name": "Closed", "restricted": true}).AssertStatus(http.StatusCreated)).ULID
+	}](t, a.as(a.ana).PostJSON("/api/v1/collections", map[string]any{"name": "Closed"}).AssertStatus(http.StatusCreated)).ULID
+	a.as(a.ana).PutJSON("/api/v1/collections/"+closed+"/access", map[string]any{"restricted": true, "userIds": []string{}}).AssertOK()
 	a.as(a.ana).PatchJSON("/api/v1/dashboards/"+kept.ULID, map[string]any{"collectionUlid": closed}).AssertOK()
 	a.as(carl).Get("/api/v1/dashboards/" + kept.ULID).AssertNotFound()
 	hidden := a.as(carl).PostJSON(ofFree, nil)

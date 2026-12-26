@@ -33,7 +33,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `invitation.invalid` | 404 | The invitation link is unusable — unknown, revoked, already accepted or past its expiry. All four are reported identically so the token cannot be probed. |
 | `resource.not_found` | 404 | No such resource in the current organization. Cross-tenant access is reported as not found — never as forbidden. |
 | `sso.disabled` | 404 | Single sign-on is not configured on this instance (`MD_OIDC_ISSUER`, `MD_OIDC_CLIENT_ID` and `MD_OIDC_CLIENT_SECRET` must all be set). |
-| `access.opens` | 409 | More people will see this where it is going. `details.everybody` says that the place has no rule, and `details.people` how many will have access that do not have it now. Nothing moved. Send the same request with `confirmAccess: true` to go on. |
+| `access.opens` | 409 | More people will see this where it is going. `details.everybody` says that the place has no rule, and `details.people` how many of the organization will have access that do not have it now. `details.customers` counts the people of customers, and `details.shared` has the connections that they would read every row of. Nothing moved. Send the same request with `confirmAccess: true` to go on. |
 | `dashboard.not_published` | 409 | The operation requires a published dashboard (e.g. minting embed tokens). Publish first. |
 | `trash.purge_blocked` | 409 | The object cannot be erased while something still depends on it: a widget that a published dashboard shows, or a restricted collection with content inside, which would open to everybody. `details.reason` says which, and `details.count` how many. |
 | `trash.restore_blocked` | 409 | The object cannot be restored while the object it belongs to is still in the trash: a widget alert needs its widget back first, a dashboard subscription needs its dashboard. Restore the parent, then retry. |
@@ -59,6 +59,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `datasource.invalid` | 422 | The data source configuration is unusable: unsupported engine, blocked network target, SQLite path outside the allowed root, or a broken saved connection. |
 | `invitation.email_mismatch` | 422 | The signed-in account does not own the address the invitation was issued to. Sign in as that address (or accept it while signed out) — invitations are never transferable. |
 | `link.password_wrong` | 422 | This is not the password of the public link. |
+| `lake.other_customer` | 422 | It reads something that was [copied to the lake](lake.md#customers) from a customer, and only goes out in a dashboard of that customer. |
 | `customer.not_empty` | 409 | The [customer](customers.md#archive) still has collections or connections, maybe in the trash. Move them or erase them, or archive the customer. |
 | `theme.unreadable` | 422 | People could not read what is written with the colors of a [theme](brand-and-themes.md#themes) or of the brand. `details.problems` has each one: `mode`, `what` (`text` or `accent`), `on` (`card` or `page`), its `ratio` and the one that it `needs`. |
 | `materialization.disabled` | 422 | Dataset materialization is switched off on this instance (`MD_MATERIALIZE_ENABLED=false`). |
