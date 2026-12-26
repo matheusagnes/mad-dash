@@ -8,6 +8,7 @@ import (
 
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/period"
 )
 
 // harmless fails if the text of a user reached the SQL. What stays after removing the
@@ -112,7 +113,7 @@ func FuzzParams(f *testing.F) {
 	f.Fuzz(func(t *testing.T, sent string) {
 		m := &Model{definition: model.Definition{Params: []model.Param{{Name: "n", Type: model.Number}, {Name: "d", Type: model.Date}}}}
 		for _, name := range []string{"n", "d"} {
-			values, err := ResolveParams(m, map[string]any{name: sent}, time.Unix(0, 0).UTC())
+			values, err := ResolveParams(m, map[string]any{name: sent}, period.Day{Time: time.Unix(0, 0).UTC()})
 			if err != nil {
 				continue
 			}

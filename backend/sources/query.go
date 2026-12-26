@@ -30,7 +30,7 @@ type Origin struct {
 // Clock are the options of a query that somebody typed: what time it is, and the zone where
 // the days of the organization begin.
 func Clock(ctx context.Context) sqlgen.Options {
-	options := sqlgen.Options{Now: date.Now(ctx)}
+	options := sqlgen.Options{Now: date.Now(ctx), Week: tenant.Organization(ctx).Formats().Week()}
 	if chosen := tenant.Organization(ctx).Timezone; chosen != nil {
 		options.Timezone = *chosen
 	}

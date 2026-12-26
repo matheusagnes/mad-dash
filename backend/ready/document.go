@@ -121,7 +121,7 @@ type table struct {
 	lower      map[string]bool
 }
 
-func (w *writer) say(words [3]string) string { return connector.In(w.language, words) }
+func (w *writer) say(words [4]string) string { return connector.In(w.language, words) }
 
 func (w *writer) money() (string, *model.FormatOptions) {
 	if w.currency == "" {

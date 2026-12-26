@@ -16,6 +16,10 @@ export type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
 /** Roles that manage access grants (permissions). */
 export const ADMIN_ROLES: readonly OrganizationRole[] = ['admin', 'owner'];
 
+/** Parts of the work of an administrator that a group lends to its editors. */
+export const ABILITIES = ['settings', 'monitoring', 'deliveries', 'data'] as const;
+export type Ability = (typeof ABILITIES)[number];
+
 export interface OrganizationMember {
   ulid: string;
   name: string;
@@ -42,6 +46,8 @@ export interface OrganizationSummary {
   createdAt?: string | null;
   role: OrganizationRole;
   current: boolean;
+  /** What their groups lend them. Administrators have them all. */
+  abilities?: Ability[];
   /** False when a group of theirs keeps results from leaving in a file. */
   downloads?: boolean;
   /** Nothing in it opens until the person turns on a second factor. */

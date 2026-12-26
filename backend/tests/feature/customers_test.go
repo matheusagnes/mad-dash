@@ -1025,6 +1025,7 @@ func TestTheTrailSaysWhatWasDoneToACustomer(t *testing.T) {
 	a.owner.PostJSON(address+"/resume", map[string]any{"chosen": []string{}}).AssertOK()
 	a.owner.Delete(address + "/people/" + a.pia.User.ULID).AssertNoContent()
 	a.owner.Delete(clients + "/" + a.made(clients, map[string]any{"name": "Nobody"})).AssertNoContent()
+	a.owner.PutJSON(side+"/indicators", map[string]any{"indicators": []any{}}).AssertOK()
 	for _, action := range aboutCustomers {
 		contains(t, a.owner.Get(trail+"?action="+string(action)).AssertOK().Body, `"action":"`+string(action)+`"`)
 	}

@@ -56,10 +56,22 @@ var locales = map[string]words{
 		goal:   "Meta ilustrativa de %v del %s al %s, inclusive, usando %s.",
 		filter: "Los filtros activos pueden restringir las filas. Revisa esta definición si cambias el cálculo.",
 	},
+	"fr": {
+		metrics: map[model.Aggregation]string{
+			model.Count: "nombre de lignes après les filtres",
+			model.Sum:   "somme des valeurs non nulles de %s",
+			model.Avg:   "moyenne des valeurs non nulles de %s ; les valeurs nulles ne comptent ni dans la somme ni dans le nombre utilisés pour la moyenne",
+		},
+		group: "Regroupement par %s (%s)", category: "catégorie", buckets: map[string]string{"month": "mois", "day": "jour"},
+		include: "Inclure uniquement %s %s %s", everything: "Le kit n’applique aucun filtre fixe.",
+		largest: "Affiche jusqu’à %d groupes avec les plus grandes valeurs.", latest: "Affiche jusqu’à %d jours avec des enregistrements, du plus récent au plus ancien.",
+		goal:   "Objectif illustratif de %v du %s au %s inclus, d’après %s.",
+		filter: "Les filtres actifs peuvent restreindre les lignes. Relisez cette définition si vous modifiez le calcul.",
+	},
 }
 
 // Locales are the languages of the notes.
-var Locales = []string{"pt-BR", "en", "es"}
+var Locales = []string{"pt-BR", "en", "es", "fr"}
 
 // Explain tells the readers of a chart how its numbers are made, and who they come from.
 func Explain(spec *widget.Spec, definition *model.Definition, locale, source string) (*widget.ReaderNotes, error) {

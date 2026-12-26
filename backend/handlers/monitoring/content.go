@@ -54,6 +54,9 @@ func ShowContent(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if found, err = monitoring.Seen(r, found, func(f *monitoring.Finding) *monitoring.Subject { return &f.Subject }); err != nil {
+		return web.Fail(err)
+	}
 	const most = 500
 
 	meta.Total = len(found)
@@ -74,6 +77,9 @@ func IndexDeliveries(r *web.Request) *web.Response {
 	}
 	all, err := monitoring.ReadDeliveries(r)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if all, err = monitoring.Seen(r, all, func(d *monitoring.Delivery) *monitoring.Subject { return d.Resource }); err != nil {
 		return web.Fail(err)
 	}
 	kind, show, search := data.String("kind"), data.String("show"), strings.ToLower(strings.TrimSpace(data.String("search")))

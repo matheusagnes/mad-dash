@@ -65,7 +65,7 @@ var written = map[Kind][]string{
 	Collections: {"collection", "name", "description", "color", "parent", "official", "restricted"},
 	Themes:      {"name", "look"},
 	Maps:        {"name", "drawing"},
-	Snippets:    {"name", "description", "sql"},
+	Snippets:    {"name", "description", "collection", "sql"},
 	Glossary:    {"term", "definition"},
 	Timelines:   {"timeline", "name", "description", "icon", "color", "archived", "dashboard", "model", "events"},
 	Cards:       {"card", "name", "description", "collection", "dashboard", "kind", "model", "source", "spec"},
@@ -153,7 +153,7 @@ func prepare(ctx context.Context, may *permissions.Permissions, files modelcode.
 	if err := w.compareModels(ctx); err != nil {
 		return nil, err
 	}
-	if err := compare(w, w.snippets, func(it item, now *models.SQLSnippet) (*models.SQLSnippet, error) { return readSnippet(ctx, it, now) }); err != nil {
+	if err := compare(w, w.snippets, func(it item, now *snippet) (*snippet, error) { return w.readSnippet(ctx, it, now) }); err != nil {
 		return nil, err
 	}
 	if err := compare(w, w.terms, func(it item, now *models.GlossaryTerm) (*models.GlossaryTerm, error) { return readTerm(ctx, it, now) }); err != nil {

@@ -29,6 +29,18 @@ func openMySQL(source Source, settings Settings) (engine, error) {
 	configuration.TLS = encryption
 	configuration.AllowFallbackToPlaintext = source.TLS.mode() == Prefer
 	configuration.Logger = &mysql.NopLogger{}
+	if source.Identity != "" {
+		// The clouds ask for the token as it is, and it only goes through an encrypted connection.
+		configuration.AllowCleartextPasswords = true
+		err := configuration.Apply(mysql.BeforeConnect(func(ctx context.Context, each *mysql.Config) (err error) {
+			each.Passwd, _, err = settings.Enter(ctx, source)
+
+			return err
+		}))
+		if err != nil {
+			return nil, err
+		}
+	}
 	connector, err := mysql.NewConnector(configuration)
 	if err != nil {
 		return nil, err

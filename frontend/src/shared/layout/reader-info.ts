@@ -65,12 +65,36 @@ const es: Text = {
   sourceHint: 'Ejemplo: Ventas del ERP, actualizadas cada noche.',
   unitsHint: 'Los formatos describen la presentación; no convierten monedas ni validan el cálculo.',
 };
+const fr: Text = {
+  title: 'À propos de cette analyse',
+  definition: 'Définition',
+  source: 'Source décrite par l’auteur',
+  units: 'Unités et formats affichés',
+  missingDefinition: 'L’auteur n’a pas encore donné de définition.',
+  missingSource: 'L’auteur n’a pas encore décrit la source.',
+  unspecified: 'Unité non précisée',
+  number: 'Nombre',
+  duration: 'Durée',
+  date: 'Date',
+  percent: 'Pourcentage',
+  currency: 'Devise',
+  value: 'Valeur',
+  editTitle: 'Expliquez cette analyse',
+  editHint:
+    'Ces textes sont visibles par les lecteurs, y compris dans les tableaux de bord intégrés et les liens publics. Décrivez le calcul, les exclusions importantes et la source qu’ils doivent connaître.',
+  definitionHint: 'Exemple : somme des commandes payées, hors annulations et frais de port.',
+  sourceHint: 'Exemple : ventes de l’ERP, mises à jour chaque nuit.',
+  unitsHint:
+    'Les formats décrivent la présentation ; ils ne convertissent pas les devises et ne valident pas le calcul.',
+};
 export function readerInfoText(locale: string): Text {
   return locale.toLowerCase().startsWith('pt')
     ? pt
     : locale.toLowerCase().startsWith('es')
       ? es
-      : en;
+      : locale.toLowerCase().startsWith('fr')
+        ? fr
+        : en;
 }
 
 export function readerNotes(value: unknown): { definition?: string; source?: string } {

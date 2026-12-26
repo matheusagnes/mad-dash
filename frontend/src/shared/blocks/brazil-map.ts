@@ -30,7 +30,7 @@ export const STATES: Drawing = {
   })),
 };
 
-/** What the server has for each place: its code, name and outline, and the name of a country in English and in Spanish. */
+/** What the server has for each place: its code, name and outline, and the name of a country in English, Spanish and French. */
 export interface OutlineFile {
   view: string;
   places: string[][];
@@ -42,7 +42,7 @@ const VIEW = /^-?[\d.]+( -?[\d.]+){3}$/;
 /** The drawing of a map that somebody sent is in a block, so nothing but numbers goes on. */
 export const drawingOf = ({ view, places }: OutlineFile): Drawing => {
   const locale = getBlockLocale();
-  const other = locale.startsWith('en') ? 3 : locale.startsWith('es') ? 4 : 1;
+  const other = { en: 3, es: 4, fr: 7 }[locale.slice(0, 2)] ?? 1;
   return {
     view: VIEW.test(view) ? view : BRAZIL_VIEW,
     places: places.map((place) => ({

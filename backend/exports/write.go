@@ -259,7 +259,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	defer file.Close()
 	making := &making{export: export, card: card, request: request, filters: filters, size: &counted{to: file}, told: time.Now()}
 	if export.Locale != nil {
-		making.reader = new(locale.Of(*export.Locale))
+		making.reader = new(tenant.Reader(ctx, *export.Locale))
 	}
 	format := sheet.Format(export.Format)
 	// A machine wants only rows, whatever the pages are like.

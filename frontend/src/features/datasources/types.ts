@@ -54,6 +54,19 @@ export const sslUses = (mode: SslMode) => ({
   certificate: mode !== 'disable' && mode !== 'prefer',
 });
 
+/** The databases that each cloud lets this server enter with no password. */
+export const IDENTITIES = {
+  aws: ['pgsql', 'mysql'],
+  google: ['pgsql', 'mysql', 'bigquery'],
+  azure: ['pgsql', 'mysql', 'sqlsrv'],
+} as const satisfies Record<string, Engine[]>;
+export type CloudIdentity = keyof typeof IDENTITIES;
+
+export const identitiesOf = (engine: Engine) =>
+  (Object.keys(IDENTITIES) as CloudIdentity[]).filter((cloud) =>
+    (IDENTITIES[cloud] as readonly Engine[]).includes(engine),
+  );
+
 /**
  * Engine-specific extras stored in the free-form `options` json:
  * - sqlsrv: `encrypt` / `trust_server_certificate` ride the DSN (see SqlSrvDsn)
@@ -73,6 +86,7 @@ export const sslUses = (mode: SslMode) => ({
  * - firebird: `role`, and `charset`, what its texts are in. The database is asked when missing.
  */
 export interface DataSourceOptions {
+  cloud_identity?: CloudIdentity;
   ssl_mode?: SslMode;
   ssl_ca?: string;
   ssl_cert?: string;

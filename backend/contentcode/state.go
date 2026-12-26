@@ -63,6 +63,11 @@ type card struct {
 	dashboard                 string // the only one that it is for, and then its collection is the one of it
 }
 
+type snippet struct {
+	models.SQLSnippet
+	collection string
+}
+
 // folder is a collection, which may be inside of another one.
 type folder struct {
 	models.Collection
@@ -73,6 +78,7 @@ type board struct {
 	models.Dashboard
 	collection, theme string
 	timelines         []string // nil for all that apply
+	broken            error    // why the timelines that somebody chose cannot be read
 }
 
 type events struct {
@@ -109,7 +115,7 @@ type Content struct {
 	collections *shelf[folder]
 	themes      *shelf[models.Theme]
 	maps        *shelf[models.RegionMap]
-	snippets    *shelf[models.SQLSnippet]
+	snippets    *shelf[snippet]
 	terms       *shelf[models.GlossaryTerm]
 	timelines   *shelf[events]
 	cards       *shelf[card]
@@ -168,7 +174,9 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = each(ctx, tenant.WithTrash[models.SQLSnippet](ctx), func(one *models.SQLSnippet) { c.snippets.put(one.Name, one, one.DeletedAt) })
+	err = each(ctx, tenant.WithTrash[models.SQLSnippet](ctx), func(one *models.SQLSnippet) {
+		c.snippets.put(one.Name, &snippet{*one, c.folderOf(one.CollectionID)}, one.DeletedAt)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +204,6 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		return nil, err
 	}
 	boards := map[int64]string{}
-	var chosen error
 	timelinesOf := map[string]*board{}
 	err = each(ctx, tenant.WithTrash[models.Dashboard](ctx), func(one *models.Dashboard) {
 		boards[one.ID], c.slugs.Boards[one.ULID], c.ulids.Boards[one.Slug] = one.Slug, one.Slug, one.ULID
@@ -256,7 +263,7 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		}
 		var ulids []string
 		if err := json.Unmarshal([]byte(*one.Timelines), &ulids); err != nil {
-			chosen = cmp.Or(chosen, fmt.Errorf("the timelines of dashboard %d: %w", one.ID, err))
+			one.broken = fmt.Errorf("the timelines of dashboard %d: %w", one.ID, err)
 		}
 		if ulids != nil {
 			one.timelines = []string{}
@@ -268,7 +275,7 @@ func Read(ctx context.Context, may *permissions.Permissions) (*Content, error) {
 		}
 	}
 
-	return c, chosen
+	return c, nil
 }
 
 func (c *Content) folderOf(id *int64) string {
@@ -430,8 +437,8 @@ func writeMap(one *models.RegionMap) (*ordered.Map, error) {
 	return document("name", one.Name, "drawing", drawing), err
 }
 
-func writeSnippet(one *models.SQLSnippet) (*ordered.Map, error) {
-	return document("name", one.Name, "description", one.Description, "sql", one.SQL), nil
+func writeSnippet(one *snippet) (*ordered.Map, error) {
+	return document("name", one.Name, "description", one.Description, "collection", one.collection, "sql", one.SQL), nil
 }
 
 func writeTerm(one *models.GlossaryTerm) (*ordered.Map, error) {
@@ -461,6 +468,9 @@ func (c *Content) writeCard(one *card) (*ordered.Map, error) {
 }
 
 func (c *Content) writeBoard(one *board) (*ordered.Map, error) {
+	if one.broken != nil {
+		return nil, one.broken
+	}
 	written, err := withoutPictures(one.Layout)
 	if err != nil {
 		return nil, err

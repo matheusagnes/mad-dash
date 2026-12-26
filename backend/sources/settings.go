@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/v2"
 
+	"app/engine/transport"
 	"app/input"
 	"app/models"
 )
@@ -76,6 +77,12 @@ func Fill(ctx context.Context, source *models.DataSource, data input.Data) error
 				return err
 			}
 			source.Options = new(string(options))
+		}
+	}
+	if source.Option(identityOption) != nil {
+		source.Password = nil
+		if source.Engine == transport.BigQuery {
+			source.Credentials = nil
 		}
 	}
 	if HasSSLModes(source) && source.Option("ssl_cert") == nil {

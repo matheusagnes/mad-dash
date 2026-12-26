@@ -139,6 +139,7 @@ IN_BRAZIL = {
     "YE": "Iêmen",
     "SZ": "Essuatíni",
 }
+IN_FRENCH = {"CN": "Chine", "PN": "Îles Pitcairn", "SX": "Saint-Martin (Pays-Bas)"}
 
 
 def world():
@@ -149,7 +150,7 @@ def world():
     for feature in features:
         p = feature["properties"]
         code = p["ISO_A2_EH"] if p["ISO_A2_EH"] != "-99" else {"SOL": "XS", "CYN": "XN"}[p["ADM0_A3"]]
-        places.append([code, IN_BRAZIL.get(code, p["NAME_PT"]), outline(rings(feature["geometry"]), at, 0.6), p["NAME_EN"], p["NAME_ES"], p["ISO_A3_EH"].replace("-99", ""), p["NAME"]])
+        places.append([code, IN_BRAZIL.get(code, p["NAME_PT"]), outline(rings(feature["geometry"]), at, 0.6), p["NAME_EN"], p["NAME_ES"], p["ISO_A3_EH"].replace("-99", ""), p["NAME"], IN_FRENCH.get(code, p["NAME_FR"][0].upper() + p["NAME_FR"][1:])])
     write("world", 2000, round(140 * 2000 / 360 * 1.25), [round(v, 4) for v in at], sorted(places, key=lambda p: (p[0], p[1])))
 
 

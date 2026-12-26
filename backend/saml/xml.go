@@ -20,6 +20,8 @@ const (
 
 	redirectBinding = "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"
 	postBinding     = "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+
+	success = "urn:oasis:names:tc:SAML:2.0:status:Success"
 )
 
 // MaxBytes is the longest document that is read.

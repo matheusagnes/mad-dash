@@ -43,6 +43,7 @@ const (
 	DataRulesChanged   AuditAction = "data_rules_changed"
 	ProtectionChanged  AuditAction = "data_protection_changed"
 	SignInRulesChanged AuditAction = "sign_in_rules_changed"
+	MailChanged        AuditAction = "mail_changed"
 	SignOnChanged      AuditAction = "sign_on_changed"
 
 	// ContentApplied is a set of files that changed the content, and ContentProposed one that
@@ -93,7 +94,7 @@ var AuditActions = []AuditAction{
 	SignedInAction, ViewedAction, DownloadedAction, SentAction, PublishedAction,
 	LinkOpened, LinkChanged, LinkClosed, ShareChanged, TokenIssued, TokenRevoked,
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
-	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
+	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, MailChanged, SignOnChanged,
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases, OverviewChanged,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,

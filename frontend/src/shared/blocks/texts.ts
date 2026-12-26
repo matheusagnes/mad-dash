@@ -393,9 +393,145 @@ const es: Texts = {
   },
 };
 
+const fr: Texts = {
+  goal: 'Objectif',
+  reached: 'de l’objectif',
+  goalPeriod: (from, to) => `Période de l’objectif\u00a0: du ${from} au ${to}`,
+  goalProgress: (value, target, percent, kind) =>
+    `${value} sur ${target} · ${percent} ${{ reach: "de l'objectif", limit: 'de la limite', minimum: 'du minimum' }[kind]}`,
+  goalExpected: (value) => `attendu à ce jour\u00a0: ${value}`,
+  goalProjection: (value) => `à ce rythme\u00a0: ${value} à la fin`,
+  goalStates: {
+    not_started: 'Pas encore commencé',
+    reached: 'Objectif atteint',
+    on_pace: 'Dans le rythme',
+    behind: 'En retard sur le rythme',
+    missed: 'Objectif manqué',
+    within: 'Sous la limite',
+    at_risk: 'Va dépasser la limite',
+    exceeded: 'Limite dépassée',
+    above: 'Au minimum ou au-dessus',
+    below: 'Sous le minimum',
+  },
+  trend: 'Tendance',
+  trendOf: (name) => `Tendance de ${name}`,
+  total: 'Total',
+  noData: 'Aucune donnée',
+  mapLoading: 'Chargement de la carte…',
+  mapFailed: 'Impossible de charger la carte.',
+  retry: 'Réessayer',
+  offMap: 'Pas encore placés sur le dessin :',
+  largest: 'Les plus grands :',
+  zoom: 'Zoomer sur la carte',
+  closer: 'Zoomer',
+  farther: 'Dézoomer',
+  wholeMap: 'Carte entière',
+  points: (n) => (n === 1 ? '1 point' : `${formatNumber(n)} points`),
+  moreRows: (n) =>
+    n === null
+      ? 'Il y a d’autres lignes, qui ne tiennent pas ici'
+      : n === 1
+        ? 'Il y a 1 ligne de plus, qui ne tient pas ici'
+        : `Il y a ${formatNumber(n)} lignes de plus, qui ne tiennent pas ici`,
+  tooWide: (n) =>
+    `Le tableau a ${n} colonnes et ne tient pas dans la page\u00a0: exportez-le vers Excel pour tout voir`,
+  others: 'Autres valeurs',
+  openEnd: 'en cours',
+  from: 'de',
+  to: 'à',
+  rows: 'Lignes',
+  high: 'Maximum hors extrêmes',
+  q3: '75 % vont jusqu’à',
+  median: 'La moitié va jusqu’à',
+  q1: '25 % vont jusqu’à',
+  low: 'Minimum hors extrêmes',
+  outlier: 'Valeur extrême',
+  tones: { pos: 'Bon', warn: 'Attention', neg: 'Mauvais', neutral: 'Neutre' },
+  notices: {
+    unknown_state: (n) =>
+      n === 1
+        ? '1 ligne n’est pas un État du Brésil et a été écartée'
+        : `${n} lignes ne sont pas des États du Brésil et ont été écartées`,
+    repeated_state: (n) =>
+      n === 1
+        ? '1 ligne répète un État et a été écartée'
+        : `${n} lignes répètent un État et ont été écartées`,
+    unknown_city: (n) =>
+      n === 1
+        ? '1 ligne n’est pas une commune de cet État et a été écartée'
+        : `${n} lignes ne sont pas des communes de cet État et ont été écartées`,
+    repeated_city: (n) =>
+      n === 1
+        ? '1 ligne répète une commune et a été écartée'
+        : `${n} lignes répètent une commune et ont été écartées`,
+    unknown_place: (n) =>
+      n === 1
+        ? '1 ligne n’est pas un lieu de cette carte et a été écartée'
+        : `${n} lignes ne sont pas des lieux de cette carte et ont été écartées`,
+    repeated_place: (n) =>
+      n === 1
+        ? '1 ligne répète un lieu et a été écartée'
+        : `${n} lignes répètent un lieu et ont été écartées`,
+    no_place: (n) =>
+      n === 1
+        ? '1 ligne n’a pas de position et a été écartée'
+        : `${n} lignes n’ont pas de position et ont été écartées`,
+    outside_map: (n) =>
+      n === 1 ? '1 point est hors de cette carte' : `${n} points sont hors de cette carte`,
+    no_postal_codes: (n) =>
+      n === 1
+        ? '1 ligne n’a qu’un code postal, et cette installation n’en a pas la table'
+        : `${n} lignes n’ont qu’un code postal, et cette installation n’en a pas la table`,
+    many_points: (n) =>
+      n === 1
+        ? '1 point ne tenait pas\u00a0: voici les plus grands'
+        : `${n} points ne tenaient pas\u00a0: voici les plus grands`,
+    no_number: (n) =>
+      n === 1
+        ? '1 ligne n’a pas de nombre et a été écartée'
+        : `${n} lignes n’ont pas de nombre et ont été écartées`,
+    not_positive: (n) =>
+      n === 1
+        ? '1 valeur est négative et n’apparaît pas dans ce graphique'
+        : `${n} valeurs sont négatives et n’apparaissent pas dans ce graphique`,
+    no_dates: (n) =>
+      n === 1
+        ? '1 ligne n’a pas de dates valides et a été écartée'
+        : `${n} lignes n’ont pas de dates valides et ont été écartées`,
+    loop: (n) =>
+      n === 1
+        ? '1 lien revient au début et a été écarté'
+        : `${n} liens reviennent au début et ont été écartés`,
+    log_scale: () =>
+      'Une échelle logarithmique n’accepte ni zéro ni négatifs : le graphique utilise l’échelle normale',
+    many_series: (n) =>
+      n === 1
+        ? '1 série plus petite a été écartée : le graphique montre les 50 plus grandes'
+        : `${n} séries plus petites ont été écartées\u00a0: le graphique montre les 50 plus grandes`,
+    no_goal: () =>
+      'Un objectif de cette carte ne concerne pas ce qui est à l’écran, ou n’a pas de valeur pour cette période',
+    other_period: () =>
+      'Les objectifs et limites écrits pour une autre période ne valent pas pour ce regroupement et ont été écartés',
+    missing_cards: (n) =>
+      n === 1
+        ? 'Le nombre d’une autre carte n’a pas pu être lu et n’entre pas dans le calcul'
+        : `Les nombres de ${n} autres cartes n’ont pas pu être lus et n’entrent pas dans le calcul`,
+    currencies: () =>
+      'Il y a plusieurs devises dans le calcul\u00a0: des devises différentes ne s’additionnent pas',
+    cut_before: () =>
+      'Les étapes précédentes ne laissent qu’une partie des périodes : les comparaisons sans la période précédente sont vides, et les moyennes et cumuls commencent à la première période restante',
+  },
+};
+
 export function blockTexts(): Texts {
   const locale = getBlockLocale();
-  return locale.startsWith('en') ? en : locale.startsWith('es') ? es : pt;
+  return locale.startsWith('en')
+    ? en
+    : locale.startsWith('es')
+      ? es
+      : locale.startsWith('fr')
+        ? fr
+        : pt;
 }
 
 export function noticeText(notice: Notice): string | null {

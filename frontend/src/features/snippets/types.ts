@@ -19,6 +19,9 @@ export interface SqlSnippet {
   description: string | null;
   sql: string;
   params: SnippetParam[];
+  /** The folder that says who sees and who changes it. Null is for the whole organization. */
+  collection?: { ulid: string; name: string } | null;
+  canEdit?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -26,6 +29,9 @@ export interface SqlSnippet {
 export interface SqlSnippetPayload {
   name: string;
   description?: string | null;
+  collectionUlid?: string | null;
+  /** Yes to more people seeing it in the other folder. */
+  confirmAccess?: boolean;
   sql: string;
   params?: SnippetParam[];
 }

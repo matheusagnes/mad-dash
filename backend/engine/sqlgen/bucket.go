@@ -93,6 +93,9 @@ func (w *writer) bucket(read fragment, field *model.Field, dimension Dimension) 
 	}
 	if kind := kinds[dimension.Bucket]; kind != "" {
 		column.Format = &model.Format{Kind: kind, NoSum: true, Step: dimension.Step}
+		if kind == model.Weekday {
+			column.Format.First = int(w.options.Week)
+		}
 	}
 
 	if dimension.Bucket == Range {
@@ -122,12 +125,25 @@ func (w *writer) bucket(read fragment, field *model.Field, dimension Dimension) 
 	default:
 		return read, column, refuse(name, "Bucket requires a date field ('%s' is %s).", name, field.Type)
 	}
-	template, ok := w.buckets[dimension.Bucket]
-	if !ok {
+	if _, ok := w.buckets[dimension.Bucket]; !ok {
 		return w.extractUnit(extracted[dimension.Bucket], read), column, nil
 	}
 
-	return format(template, read), column, nil
+	return w.begin(dimension.Bucket, read), column, nil
+}
+
+// begin is where the period of a date begins. The databases know the weeks from Monday: any
+// other one is found by moving the days there and back.
+func (w *writer) begin(unit string, read fragment) fragment {
+	if unit != "week" || w.options.Week == 0 {
+		return format(w.buckets[unit], read)
+	}
+	move := func(date fragment, by int) fragment {
+		return format(w.buckets["day"], w.add("day", raw(strconv.Itoa(by)), date))
+	}
+	monday := format(w.buckets["week"], move(format(w.buckets["day"], read), -int(w.options.Week)))
+
+	return move(monday, int(w.options.Week))
 }
 
 // rangeOf is where the range of a number begins. A step such as 0.05 is a division by 20:

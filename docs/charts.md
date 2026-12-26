@@ -42,7 +42,7 @@ A map has the states of Brazil unless **What the map shows** says something else
 | states of Brazil | `SP`, `São Paulo` or `35` |
 | municipalities of a state | `Campinas`, `Campinas - SP`, `campinas/sp`, or the number of the IBGE, with seven digits or without the last one |
 | microregions of a state, or of the whole country | the name, with or without the state after it, or the number of the IBGE |
-| countries of the world | the name in Portuguese, English or Spanish, or its ISO code of two or three letters |
+| countries of the world | the name in Portuguese, English, Spanish or French, or its ISO code of two or three letters |
 | a [map of the organization](#maps-of-the-organization) | the name that is in its file |
 
 Rows of a place that is not on the map are counted under the chart, with some of their names. A

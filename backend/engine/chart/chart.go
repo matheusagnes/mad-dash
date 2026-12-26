@@ -19,6 +19,7 @@ import (
 
 	"app/engine/block"
 	"app/engine/font"
+	"app/engine/locale"
 	"app/engine/places"
 )
 
@@ -50,6 +51,7 @@ type Painter struct {
 type Dress struct {
 	Font    *font.Font
 	Palette []string // the first colors, from --c-1 on
+	Formats locale.Formats
 }
 
 func (d *Dress) letters() *font.Font {
@@ -204,7 +206,7 @@ func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, e
 		outlines = outlinesOf(b.Region)
 	}
 	err := p.ask(ctx, look.letters(), func(e *engine) goja.Callable { return e.card }, map[string]any{
-		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": look.theme(),
+		"block": b, "style": look.Style, "width": look.Width, "height": look.Height, "locale": look.Locale, "theme": look.theme(), "formats": look.Formats,
 		"maxPoints": p.limits.Points, "room": map[string]int{"cells": look.Cells, "rest": look.Rest},
 		"outlines": outlines,
 	}, &drawn)
@@ -234,8 +236,9 @@ func (p *Painter) Words(ctx context.Context, asking Asking) (*Words, error) {
 
 	return words, p.ask(ctx, asking.letters(), func(e *engine) goja.Callable { return e.words }, struct {
 		Asking
-		Theme map[string]string `json:"theme"`
-	}{asking, asking.theme()}, words)
+		Theme   map[string]string `json:"theme"`
+		Formats locale.Formats    `json:"formats"`
+	}{asking, asking.theme(), asking.Dress.Formats}, words)
 }
 
 func (p *Painter) ask(ctx context.Context, letters *font.Font, which func(*engine) goja.Callable, question, answer any) error {

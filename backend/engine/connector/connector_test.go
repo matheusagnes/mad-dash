@@ -574,10 +574,10 @@ func TestEveryConnectorSaysWhatItIs(t *testing.T) {
 				t.Errorf("%s.%s cannot be delivered", spec.Name, table.Name)
 			}
 			for _, column := range table.Columns {
-				if Title(column.Name, "en") == "" || Title(column.Name, "pt-BR") == "" || Title(column.Name, "es") == "" || SafeName(column.Name) != column.Name {
+				if Title(column.Name, "en") == "" || Title(column.Name, "pt-BR") == "" || Title(column.Name, "es") == "" || Title(column.Name, "fr") == "" || SafeName(column.Name) != column.Name {
 					t.Errorf("%s.%s.%s has no title in words.go", spec.Name, table.Name, column.Name)
 				}
-				if number := column.Type == Integer || column.Type == Number; !column.Adds() && (!number || column.Money || Note(column.Name, "pt-BR") == "" || Note(column.Name, "es") == "") {
+				if number := column.Type == Integer || column.Type == Number; !column.Adds() && (!number || column.Money || Note(column.Name, "pt-BR") == "" || Note(column.Name, "es") == "" || Note(column.Name, "fr") == "") {
 					t.Errorf("%s.%s.%s says that it does not add up", spec.Name, table.Name, column.Name)
 				}
 			}

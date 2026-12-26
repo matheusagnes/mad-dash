@@ -10,6 +10,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqltext"
 	"app/engine/timezone"
 )
@@ -31,6 +32,8 @@ type Options struct {
 	// MySQL without zone tables.
 	Timezone string
 	Now      time.Time
+	// Week is the day that weeks begin on, in groups, in filters and in formulas.
+	Week period.Week
 	// Params are the values of the :names in the SQL of a model, checked by ResolveParams.
 	Params map[string]any
 	// Whole: somebody reads the SQL, so it has no other limit than the one of the question.

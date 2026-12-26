@@ -12,9 +12,9 @@ import (
 
 // Service is what a provider has to know of this server.
 type Service struct {
-	EntityID, ACS, NameIDFormat string
-	Certificate                 *x509.Certificate // or nil
-	SignsRequests, WantsSigned  bool
+	EntityID, ACS, Logout, NameIDFormat string
+	Certificate                         *x509.Certificate // or nil
+	SignsRequests, WantsSigned          bool
 }
 
 // Metadata writes the document that is uploaded to the provider.
@@ -36,6 +36,8 @@ func (s Service) Metadata() string {
 <md:EntityDescriptor xmlns:md="` + metadataNS + `" entityID="` + escape(s.EntityID) + `">
   <md:SPSSODescriptor AuthnRequestsSigned="` + yes[s.SignsRequests] + `" WantAssertionsSigned="` + yes[s.WantsSigned] +
 		`" protocolSupportEnumeration="` + protocolNS + `">` + keys + `
+    <md:SingleLogoutService Binding="` + redirectBinding + `" Location="` + escape(s.Logout) + `"/>
+    <md:SingleLogoutService Binding="` + postBinding + `" Location="` + escape(s.Logout) + `"/>
     <md:NameIDFormat>` + escape(s.NameIDFormat) + `</md:NameIDFormat>
     <md:AssertionConsumerService Binding="` + postBinding + `" Location="` + escape(s.ACS) + `" index="0" isDefault="true"/>
   </md:SPSSODescriptor>

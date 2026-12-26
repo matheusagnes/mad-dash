@@ -173,7 +173,7 @@ func fields() []input.Field {
 		input.F("widgets.*.spec", "required|array"),
 		input.F("widgets.*.model", "nullable", isKey),
 		input.F("dashboards.*", "array:key,name,description,layout,filters,refreshIntervalS"),
-		input.F("dashboards.*.layout", "present|array:tabs,items"),
+		input.F("dashboards.*.layout", "present|array:tabs,items,manualFilters,width,filterBar"),
 		input.F("dashboards.*.layout.tabs", fmt.Sprintf("present|array|max:%d", maxTabs)),
 		input.F("dashboards.*.layout.tabs.*", "array"),
 		input.F("dashboards.*.layout.items", fmt.Sprintf("present|array|max:%d", maxItems)),

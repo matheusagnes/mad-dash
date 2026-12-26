@@ -60,6 +60,12 @@ Models, fields, metrics and segments take a description, up to 1,000 characters 
 three. People read it in the model, and the assistant and the
 [agents](mcp.md) receive it with the model.
 
+## Snippets
+
+A piece of SQL that the organization reuses may be in a collection. Whoever sees the collection
+sees it, whoever edits the collection changes it, and without one it is of everybody. Taking it to
+where more people see it asks for a yes first (`confirmAccess`, see [collections](governance.md)).
+
 ## Glossary
 
 **Data › Glossary** says what the words of the organization mean: "active customer", "net

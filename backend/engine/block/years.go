@@ -46,6 +46,9 @@ func (b *builder) years(label string, chosen []widget.Series) []widget.Series {
 			at.row = map[string]string{"01": "Q1", "04": "Q2", "07": "Q3", "10": "Q4"}[date[5:7]]
 		case "week":
 			day, _ := time.Parse(time.DateOnly, date)
+			for day.Weekday() != time.Monday { // the weeks of the calendar have a number from it
+				day = day.AddDate(0, 0, 1)
+			}
 			year, week := day.ISOWeek()
 			at = place{fmt.Sprintf("W%02d", week), strconv.Itoa(year)}
 		}

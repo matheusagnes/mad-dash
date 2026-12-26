@@ -37,7 +37,7 @@ func TestEveryWayToWriteAPlace(t *testing.T) {
 func TestCountriesAndMicroregions(t *testing.T) {
 	for key, places := range map[string]map[string]string{
 		World: {
-			"Brasil": "BR", "brazil": "BR", "BRA": "BR", "br": "BR", "EUA": "US", "United States": "US", "Estados Unidos": "US", "Irã": "IR", "Irão": "IR", "Vietnã": "VN", "Alemanha": "DE", "Germany": "DE",
+			"Brasil": "BR", "brazil": "BR", "BRA": "BR", "br": "BR", "EUA": "US", "United States": "US", "Estados Unidos": "US", "Irã": "IR", "Irão": "IR", "Vietnã": "VN", "Alemanha": "DE", "Germany": "DE", "Allemagne": "DE", "Pays-Bas": "NL",
 			"Reino Unido": "GB", "UK": "GB", "Holanda": "NL", "Coreia do Sul": "KR", "Cabo Verde": "CV", "Singapura": "SG", "Atlantis": "", "": "",
 		},
 		"SP-micro": {"Campinas": "35032", "campinas - SP": "35032", "35032": "35032", "Porto Velho": ""},
