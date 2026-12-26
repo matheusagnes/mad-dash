@@ -265,11 +265,11 @@ func (p *Pools) run(ctx context.Context, source Source, query string, args []any
 }
 
 // Explain returns how the database would run a query, in its own words. SQL Server and
-// Firebird only answer that outside of a query, and Oracle in a table that it writes, so they
-// get an empty result.
+// Firebird only answer that outside of a query, Oracle in a table that it writes, and the lake
+// never, so they get an empty result.
 func (p *Pools) Explain(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
 	switch source.Engine {
-	case SQLServer, Oracle, Firebird:
+	case SQLServer, Oracle, Firebird, Lake:
 		return &Result{}, nil
 	case SQLite:
 		return p.Run(ctx, source, "EXPLAIN QUERY PLAN "+query, args...)
@@ -429,6 +429,8 @@ func (p *Pools) connect(source Source) (*pool, error) {
 		open.engine, err = openOracle(source, settings)
 	case Firebird:
 		open.engine, err = openFirebird(source, settings)
+	case Lake:
+		open.engine, err = openLake(source, settings)
 	default:
 		err = fmt.Errorf("transport: %q is not a known engine", source.Engine)
 	}
@@ -445,7 +447,7 @@ func (s Source) address(port int) string {
 // Ports are the ones a server listens on when nobody says another.
 var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443, Oracle: 1521, Firebird: 3050}
 
-// Address is the host and port a connection goes to first, or empty for a file.
+// Address is the host and port a connection goes to first, or empty for a file and a socket.
 func (s Source) Address() string {
 	switch {
 	case s.Engine == SQLite, s.Engine == Lake:
