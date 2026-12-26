@@ -6381,6 +6381,11 @@
       "failed": "Falló",
       "cancelled": "Detenida"
     },
+    "runNotes": {
+      "grouped": "El servicio reunió los grupos más pequeños en “(other)”. Por eso la tabla detallada puede tener menos grupos que él.",
+      "hidden": "El servicio puede haber dejado fuera filas con pocas personas. Su suma puede ser menor que el total.",
+      "sampled": "El servicio estimó estos números a partir de una parte de los eventos."
+    },
     "kinds": {
       "scheduled": "Automática",
       "asked": "Pedida por alguien",

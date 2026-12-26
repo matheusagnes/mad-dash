@@ -239,6 +239,11 @@ func (j *job) part() (more bool, err error) {
 	if receipt.Arrived > 0 {
 		see(progress, next)
 	}
+	for _, note := range next.Notes {
+		if !slices.Contains(progress.Notes, note) {
+			progress.Notes = append(progress.Notes, note)
+		}
+	}
 	if err := j.keep(receipt.Arrived); err != nil {
 		return false, err
 	}

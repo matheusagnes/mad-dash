@@ -6381,6 +6381,11 @@
       "failed": "Failed",
       "cancelled": "Stopped"
     },
+    "runNotes": {
+      "grouped": "The service put the smallest groups together as “(other)”, so a detailed table may have fewer groups than it.",
+      "hidden": "The service may have left out rows with few people. Their sum can be lower than the total.",
+      "sampled": "The service estimated these numbers from a part of the events."
+    },
     "kinds": {
       "scheduled": "Automatic",
       "asked": "Asked by somebody",

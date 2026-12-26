@@ -216,7 +216,15 @@ type Next struct {
 	Missing []string
 	// New are the names of what the service gives now and nobody asked for.
 	New []string
+	// Notes say why the rows may not add up to what the service shows.
+	Notes []string
 }
+
+const (
+	Grouped = "grouped" // the smallest groups came as one, called "(other)"
+	Hidden  = "hidden"  // rows with few people may have been left out
+	Sampled = "sampled" // the numbers were estimated from a part of the events
+)
 
 // Preview is the beginning of a table, for a person to say what each column is.
 type Preview struct {

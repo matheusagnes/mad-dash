@@ -130,7 +130,7 @@ func TestGoogleAnalytics(t *testing.T) {
 			}
 			rows = append(rows, fmt.Sprintf(`{"dimensionValues": [%s], "metricValues": [%s]}`, strings.Join(dimensions, ","), strings.Join(values, ",")))
 		}
-		fmt.Fprintf(w, `{"rows": [%s], "rowCount": 3, "metadata": {"currencyCode": "BRL", "timeZone": "America/Sao_Paulo"}}`, strings.Join(rows, ","))
+		fmt.Fprintf(w, `{"rows": [%s], "rowCount": 3, "metadata": {"currencyCode": "BRL", "timeZone": "America/Sao_Paulo", "subjectToThresholding": true, "dataLossFromOtherRow": %t}}`, strings.Join(rows, ","), asked.Offset > 0)
 	})
 	accounts, err := analytics{}.Accounts(t.Context(), s)
 	if err != nil || len(accounts) != 2 || accounts[0].ID != "321" || accounts[1].Name != "Blog" {
@@ -139,9 +139,13 @@ func TestGoogleAnalytics(t *testing.T) {
 	if err := (analytics{}).Detail(t.Context(), s, &accounts[0]); err != nil || accounts[0].Currency != "BRL" || accounts[0].Timezone != "America/Sao_Paulo" {
 		t.Error(accounts[0], err)
 	}
-	rows, _, err := readTable(t, analytics{}, s, &accounts[0], "channels", "date", "channel", "source", "medium", "campaign", "sessions", "users")
+	rows, first, err := readTable(t, analytics{}, s, &accounts[0], "channels", "date", "channel", "source", "medium", "campaign", "sessions", "users")
 	if err != nil || len(rows) != 2 || rows[0] != "2026-01-05 (not set) (not set) (not set) (not set) 8 10" {
 		t.Errorf("%q %v", rows, err)
+	}
+	// The second page is the one that says that something was grouped.
+	if !slices.Contains(first.Notes, Hidden) || !slices.Contains(first.Notes, Grouped) || len(first.Notes) != 2 {
+		t.Error(first.Notes)
 	}
 	gone = "ecommercePurchases"
 	before := len(f.asked)

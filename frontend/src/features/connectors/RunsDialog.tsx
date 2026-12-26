@@ -50,6 +50,11 @@ export function RunsDialog({ account, onClose }: { account: Account; onClose: ()
                   {explain(run.error, run.errorReason, t)}
                 </span>
               )}
+              {run.notes.map((note) => (
+                <span key={note} className="text-xs text-muted-foreground">
+                  {t(`runNotes.${note}`)}
+                </span>
+              ))}
             </li>
           ))}
         </ul>

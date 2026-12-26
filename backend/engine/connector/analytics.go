@@ -119,10 +119,12 @@ func (a analytics) Read(ctx context.Context, s *Session, r *Request, row func([]
 			metrics = append(metrics, column.From)
 		}
 	}
+	var notes []string
 	read := func(metrics []string) (*Mapper, error) {
 		mapper := &Mapper{Columns: r.Columns, Zone: r.Account.Zone()}
 		paging := Paging{Kind: ByOffset, Param: "offset", SizeParam: "limit", Size: reportRows}
-		_, err := s.Each(ctx, a.report(s, r.Account.ID, r.Since, r.Until, dimensions, metrics), "rows", paging, "", func(_ any, records []any) (bool, error) {
+		_, err := s.Each(ctx, a.report(s, r.Account.ID, r.Since, r.Until, dimensions, metrics), "rows", paging, "", func(page any, records []any) (bool, error) {
+			notes = warnings(notes, At(page, "metadata"))
 			for _, record := range records {
 				dimension, _ := List(record, "dimensionValues")
 				metric, _ := List(record, "metricValues")
@@ -168,7 +170,22 @@ func (a analytics) Read(ctx context.Context, s *Session, r *Request, row func([]
 		return nil, err
 	}
 
-	return &Next{Missing: mapper.Missing()}, nil
+	return &Next{Missing: mapper.Missing(), Notes: notes}, nil
+}
+
+// warnings adds what a report says of itself: https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/ResponseMetaData
+func warnings(notes []string, metadata any) []string {
+	samples, _ := List(metadata, "samplingMetadatas")
+	for _, one := range []struct {
+		name string
+		is   bool
+	}{{Grouped, At(metadata, "dataLossFromOtherRow") == true}, {Hidden, At(metadata, "subjectToThresholding") == true}, {Sampled, len(samples) > 0}} {
+		if one.is && !slices.Contains(notes, one.name) {
+			notes = append(notes, one.name)
+		}
+	}
+
+	return notes
 }
 
 func isRejected(err error) bool { return Is(err, Rejected) }

@@ -68,6 +68,8 @@ export interface Run {
   readyAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** Why the rows may not add up to what the service shows. */
+  notes: ('grouped' | 'hidden' | 'sampled')[];
 }
 
 export interface AccountTable {

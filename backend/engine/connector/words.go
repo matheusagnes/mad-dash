@@ -107,10 +107,27 @@ var words = map[string][3]string{
 var notes = map[string][3]string{
 	"reach":            people,
 	"accounts_engaged": people,
-	"followers":        photo,
-	"following":        photo,
-	"page_likes":       photo,
-	"posts":            photo,
+	"users":            people,
+	"active_users":     people,
+	"session_seconds": {
+		"Already an average. For a period, weigh each day by its sessions, and do not add up the days.",
+		"Já é uma média. Para um período, pondere cada dia pelas sessões e não some os dias.",
+		"Ya es un promedio. Para un período, pondere cada día por sus sesiones y no sume los días.",
+	},
+	"click_rate": {
+		"Clicks divided by impressions. For a period, divide the sum of the clicks by the sum of the impressions.",
+		"Cliques divididos pelas impressões. Para um período, divida a soma dos cliques pela soma das impressões.",
+		"Clics divididos por las impresiones. Para un período, divida la suma de los clics por la suma de las impresiones.",
+	},
+	"position": {
+		"Already an average. For a period, weigh each row by its impressions, and do not add up the rows.",
+		"Já é uma média. Para um período, pondere cada linha pelas impressões e não some as linhas.",
+		"Ya es un promedio. Para un período, pondere cada fila por sus impresiones y no sume las filas.",
+	},
+	"followers":  photo,
+	"following":  photo,
+	"page_likes": photo,
+	"posts":      photo,
 	"frequency": {
 		"Impressions divided by reach. It cannot be added up nor averaged.",
 		"Impressões divididas pelo alcance. Não pode ser somada nem entrar em média.",

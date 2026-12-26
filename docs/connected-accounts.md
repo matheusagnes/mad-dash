@@ -87,7 +87,8 @@ An account that is removed takes its rows with it.
 - **One currency for each data source.** Accounts in another one go to a data source of their own.
 - **A number that the network took away is empty**, and not zero. The others go on, and the screen says which one is missing.
 - **The small tables have less than the totals.** Google leaves out rare searches, and Google Analytics groups what is
-  too much in "(other)" and hides what would show who somebody is. The `totals` of each one are whole. Users are not added, like reach.
+  too much in "(other)" and hides what would show who somebody is. The `totals` of each one are whole, and the
+  history of an account says in which readings that happened. Users are not added, like reach.
 - **Google Ads** answers through the project of the app, which needs production access there. Without it, only test accounts answer.
 - The days of a page and of a profile begin at midnight in Los Angeles, as at Meta. The ones of an ad account
   are in its own time zone.
