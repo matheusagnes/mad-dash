@@ -28,6 +28,17 @@ func (w writer) email(m Message) mail.Mailable {
 		return mails.ChannelCheck{Subject: w.subject(m), URL: m.URL, At: at, Brand: m.Brand}
 	case LinkClosed:
 		return mails.LinkClosed{Subject: w.subject(m), Name: line(m.Title), URL: m.URL, Brand: m.Brand}
+	case Mentioned, Commented:
+		said := make([]mails.Said, len(m.Said))
+		for i, one := range m.Said {
+			said[i] = mails.Said{By: w.author(one), Text: one.Text}
+		}
+		why := w.text("You receive this because you wrote in this conversation, follow it or take care of the dashboard.")
+		if m.Kind == Mentioned {
+			why = w.text("You receive this because :author mentioned you in a comment.", "author", said[m.Call].By)
+		}
+
+		return mails.Comments{Subject: w.subject(m), Said: said, Why: why, URL: m.URL, StopURL: m.StopURL, Brand: m.Brand}
 	case Stopped:
 		return mails.DeliveryStopped{Subject: w.subject(m), Name: line(m.Title), URL: m.URL, Brand: m.Brand}
 	}

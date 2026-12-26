@@ -5579,6 +5579,14 @@
           "running": "Reading analysis data…",
           "done": "Analysis data read"
         },
+        "list_comments": {
+          "running": "Reading the comments…",
+          "done": "Comments read"
+        },
+        "add_comment": {
+          "running": "Writing the comment…",
+          "done": "Comment written"
+        },
         "list_figures": {
           "running": "Reading the numbers of the analysis…",
           "done": "Read the numbers of the analysis"
@@ -7244,6 +7252,12 @@
       "removed": "Passkey removed.",
       "already": "This device already has a passkey of your account.",
       "stopped": "Nothing was confirmed on the device. Try again, or use another way if it has no passkey of this site."
+    },
+    "emails": {
+      "title": "Emails",
+      "comments": "Comments of the dashboards",
+      "hint": "When somebody mentions you or writes in a conversation that you follow. At most one email every 10 minutes for each conversation.",
+      "saved": "Saved."
     }
   },
   "apiKeys": {
@@ -7667,6 +7681,7 @@
       "customer_databases_changed": "Changed the databases of the customers",
       "template_chosen": "Chose a dashboard as a template, or stopped",
       "template_applied": "Applied a template to a customer",
+      "comment_shared": "Shared a conversation with a customer, or stopped",
       "customer_overview_changed": "Changed the indicators of the customer overview",
       "mail_changed": "Changed the email of the organization"
     },
@@ -9629,6 +9644,66 @@
       "more_other": "{{count}} more accounts",
       "nothing": "No service has this name."
     }
+  },
+  "comments": {
+    "title": "Comments",
+    "hint": "Whoever opens this reads the comments. Type @ to call somebody.",
+    "hintCustomer": "The team reads and answers what you write here.",
+    "open": "Open",
+    "closed": "Resolved",
+    "show": "Which conversations to show",
+    "whole": "About all of it",
+    "part": "About a part of it",
+    "about": "About: {{place}}",
+    "all": "See all",
+    "one": "One conversation",
+    "new": "Write a comment",
+    "reply": "Reply",
+    "send": "Send",
+    "change": "Change the comment",
+    "people": "People to mention",
+    "nobody": "Nobody with that name can open this conversation.",
+    "failed": "This could not be saved. Try again.",
+    "none": "No open conversations",
+    "noneClosed": "No resolved conversations",
+    "more": "Show more",
+    "by": "Comment by {{name}}",
+    "options": "Options of the comment by {{name}}",
+    "team": "Team",
+    "left": "Somebody who left",
+    "edited": "edited",
+    "replies": "Replies",
+    "gone": "Not here any more",
+    "shared": "Shared with the customer",
+    "sharedWith": "Shared with {{name}}",
+    "go": "Go to {{place}}",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "resolved": "Resolved",
+    "resolvedBy": "Resolved by {{name}}",
+    "share": "Share with {{name}}",
+    "shareNew": "Also show it to the people of {{name}}",
+    "shareHint": "The people of {{name}} will read the whole conversation, also what was already written, and may answer. They do not see who of the team wrote.",
+    "shareYes": "Share",
+    "unshare": "Stop sharing",
+    "customerReads": "The people of {{name}} read this conversation.",
+    "removeOne": "Delete the comment?",
+    "removeOneHint": "It goes away for everybody and does not come back.",
+    "removeAll": "Delete the conversation?",
+    "removeAllHint": "The comment and all of its replies go away for everybody and do not come back.",
+    "here": "Comment here",
+    "countHere_one": "{{count}} conversation here",
+    "countHere_other": "{{count}} conversations here",
+    "button": "Comments",
+    "buttonCount_one": "Comments: {{count}} open conversation",
+    "buttonCount_other": "Comments: {{count}} open conversations",
+    "follow": "Follow",
+    "unfollow": "Stop following",
+    "followHint": "Get an email when somebody writes here",
+    "unfollowHint": "Get no more emails about this conversation, unless somebody mentions you",
+    "unfollowed": "You get no more emails about this conversation.",
+    "shareReplies_one": "It has {{count}} reply that they will read too.",
+    "shareReplies_other": "It has {{count}} replies that they will read too."
   },
   "documents": {
     "subtitle": "Editing — write, and put charts, tables and numbers in the middle of the text",

@@ -21,6 +21,7 @@ import { type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { GridLayout, noCompactor, useContainerWidth, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
+import { CommentMark } from '@/features/comments/components/CommentMark';
 import { cn } from '@/lib/cn';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { figureParams } from '@/shared/notes/figures';
@@ -89,6 +90,9 @@ interface Props {
   /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
   onArrange?: (item: AnyLayoutItem) => void;
+  /** How many conversations go on about each card and text, for who may open them. */
+  comments?: Record<string, number>;
+  onComment?: (about: string) => void;
   /** Of a draft: what the server has, which is where the numbers in the texts come from. */
   savedLayout?: LayoutSource;
 }
@@ -112,6 +116,8 @@ export function Canvas({
   gap = GRID_GAP,
   onArrange,
   savedLayout,
+  comments,
+  onComment,
 }: Props) {
   const { t, i18n } = useTranslation('dash');
   const zone = useCurrentOrganization().data?.timezone;
@@ -177,7 +183,7 @@ export function Canvas({
     );
   };
 
-  const draw = (item: AnyLayoutItem) =>
+  const drawItem = (item: AnyLayoutItem) =>
     isTextItem(item) ? (
       <TextCell
         item={item}
@@ -205,6 +211,17 @@ export function Canvas({
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
       />
     );
+
+  const draw = (item: AnyLayoutItem) => {
+    if (!onComment) return drawItem(item);
+    const about = isTextItem(item) ? item.id : item.widget;
+    return (
+      <div className="group/comment relative h-full">
+        {drawItem(item)}
+        <CommentMark count={comments?.[about] ?? 0} onOpen={() => onComment(about)} />
+      </div>
+    );
+  };
 
   const addButtons = editMode && (onAddWidget || onAddText) && (
     <div className="mt-3 flex flex-col gap-3 sm:flex-row">

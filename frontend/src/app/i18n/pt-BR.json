@@ -5579,6 +5579,14 @@
           "running": "Lendo dados da análise…",
           "done": "Dados da análise lidos"
         },
+        "list_comments": {
+          "running": "Lendo os comentários…",
+          "done": "Comentários lidos"
+        },
+        "add_comment": {
+          "running": "Escrevendo o comentário…",
+          "done": "Comentário escrito"
+        },
         "list_figures": {
           "running": "Lendo os números da análise…",
           "done": "Números da análise lidos"
@@ -7244,6 +7252,12 @@
       "removed": "Chave de acesso removida.",
       "already": "Este aparelho já tem uma chave de acesso da sua conta.",
       "stopped": "Nada foi confirmado no aparelho. Tente de novo, ou entre de outro jeito se ele não tem uma chave daqui."
+    },
+    "emails": {
+      "title": "Emails",
+      "comments": "Comentários dos painéis",
+      "hint": "Quando alguém menciona você ou escreve em uma conversa que você segue. No máximo um email a cada 10 minutos por conversa.",
+      "saved": "Salvo."
     }
   },
   "apiKeys": {
@@ -7667,6 +7681,7 @@
       "customer_databases_changed": "Mudou os bancos dos clientes",
       "template_chosen": "Escolheu um dashboard como modelo, ou deixou de usar",
       "template_applied": "Aplicou um modelo a um cliente",
+      "comment_shared": "Compartilhou uma conversa com um cliente, ou deixou de compartilhar",
       "customer_overview_changed": "Mudou os indicadores da visão geral de clientes",
       "mail_changed": "Mudou o e-mail da organização"
     },
@@ -9629,6 +9644,66 @@
       "more_other": "mais {{count}} contas",
       "nothing": "Nenhum serviço com este nome."
     }
+  },
+  "comments": {
+    "title": "Comentários",
+    "hint": "Quem abre este conteúdo lê os comentários. Digite @ para chamar alguém.",
+    "hintCustomer": "A equipe lê e responde o que você escrever aqui.",
+    "open": "Abertos",
+    "closed": "Resolvidos",
+    "show": "Quais conversas mostrar",
+    "whole": "Sobre tudo",
+    "part": "Sobre uma parte",
+    "about": "Sobre: {{place}}",
+    "all": "Ver todos",
+    "one": "Uma conversa",
+    "new": "Escreva um comentário",
+    "reply": "Responder",
+    "send": "Enviar",
+    "change": "Mudar o comentário",
+    "people": "Pessoas para mencionar",
+    "nobody": "Ninguém com esse nome pode abrir esta conversa.",
+    "failed": "Não foi possível salvar. Tente de novo.",
+    "none": "Nenhuma conversa aberta",
+    "noneClosed": "Nenhuma conversa resolvida",
+    "more": "Mostrar mais",
+    "by": "Comentário de {{name}}",
+    "options": "Opções do comentário de {{name}}",
+    "team": "Equipe",
+    "left": "Alguém que saiu",
+    "edited": "editado",
+    "replies": "Respostas",
+    "gone": "Não está mais aqui",
+    "shared": "Compartilhado com o cliente",
+    "sharedWith": "Compartilhado com {{name}}",
+    "go": "Ir para {{place}}",
+    "resolve": "Resolver",
+    "reopen": "Reabrir",
+    "resolved": "Resolvido",
+    "resolvedBy": "Resolvido por {{name}}",
+    "share": "Compartilhar com {{name}}",
+    "shareNew": "Mostrar também para as pessoas de {{name}}",
+    "shareHint": "As pessoas de {{name}} vão ler a conversa inteira, também o que já foi escrito, e poderão responder. Elas não veem quem da equipe escreveu.",
+    "shareYes": "Compartilhar",
+    "unshare": "Parar de compartilhar",
+    "customerReads": "As pessoas de {{name}} leem esta conversa.",
+    "removeOne": "Excluir o comentário?",
+    "removeOneHint": "Ele sai para todos e não volta.",
+    "removeAll": "Excluir a conversa?",
+    "removeAllHint": "O comentário e todas as respostas saem para todos e não voltam.",
+    "here": "Comentar aqui",
+    "countHere_one": "{{count}} conversa aqui",
+    "countHere_other": "{{count}} conversas aqui",
+    "button": "Comentários",
+    "buttonCount_one": "Comentários: {{count}} conversa aberta",
+    "buttonCount_other": "Comentários: {{count}} conversas abertas",
+    "follow": "Seguir",
+    "unfollow": "Deixar de seguir",
+    "followHint": "Receber um email quando alguém escrever aqui",
+    "unfollowHint": "Não receber mais emails desta conversa, a não ser que alguém mencione você",
+    "unfollowed": "Você não recebe mais emails desta conversa.",
+    "shareReplies_one": "Ela tem {{count}} resposta que eles também vão ler.",
+    "shareReplies_other": "Ela tem {{count}} respostas que eles também vão ler."
   },
   "documents": {
     "subtitle": "Modo de edição — escreva e ponha gráficos, tabelas e números no meio do texto",

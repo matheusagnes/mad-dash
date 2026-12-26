@@ -92,6 +92,8 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'delete_dashboard',
   'publish_dashboard',
   'list_dashboard_versions',
+  'list_comments',
+  'add_comment',
   'list_templates',
   'get_template',
   'apply_template',

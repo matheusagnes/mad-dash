@@ -95,6 +95,13 @@ func (ThrottleFormulas) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(120).WithBucket("md-formula").Handle(r, next)
 }
 
+// ThrottleComments has room for a conversation, and not for filling the mailboxes of the others.
+type ThrottleComments struct{}
+
+func (ThrottleComments) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(20).WithBucket("md-comment").Handle(r, next)
+}
+
 // ThrottleQueries is for what somebody runs by hand.
 type ThrottleQueries struct{}
 

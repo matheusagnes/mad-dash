@@ -705,7 +705,7 @@ var writes = strings.Fields(`
 	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
-	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password POST /api/v1/me/second-factor
+	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
 	POST /api/v1/onboarding/start POST /api/v1/onboarding/steps/{step}
@@ -758,6 +758,7 @@ var writes = strings.Fields(`
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
 	POST /api/v1/formulas/check POST /api/v1/formulas/draft
+	POST /api/v1/dashboards/{ulid}/comments PATCH /api/v1/dashboards/{ulid}/comments/{comment}
 	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
@@ -1116,6 +1117,8 @@ func (m *market) agents(t *testing.T) {
 		"create_embed_token":      {{"dashboardUlid": board}},
 		"list_datasets":           {{}},
 		"get_glossary":            {{}, {"search": "a"}},
+		"list_comments":           {{"dashboardUlid": board}, {"dashboardUlid": board, "widgetUlid": m.cards["open"]}},
+		"add_comment":             {{"dashboardUlid": board, "text": "Look at this"}, {"dashboardUlid": board, "text": "Look at this", "widgetUlid": m.cards["open"]}},
 		"list_figures":            {{"widgetUlid": m.cards["persons"]}},
 		"list_goals":              {{}},
 		"get_goal":                {{"goalUlid": m.places["goal"]}},
