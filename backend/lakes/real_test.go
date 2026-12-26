@@ -271,7 +271,8 @@ func TestOnlyWhatChangedOfARealDatabase(t *testing.T) {
 			d.run(t, "UPDATE lake_sales SET total = 7, updated_at = '2026-02-01 00:00:00' WHERE id % 1000 = 0",
 				"INSERT INTO lake_sales VALUES (90001, 1, 1, 'SP', '2026-02-01 00:00:00'), (90002, 1, 1, 'SP', '2026-02-01 00:00:00')",
 				"DELETE FROM lake_sales WHERE id % 777 = 0")
-			// The first one of only what changed also looks for what was deleted.
+			// After a week it also looks for what was deleted.
+			p.client.Travel(8 * 24 * time.Hour)
 			table = p.copy(table, nil)
 			if got, want := p.query(sums+"lake_sales"), d.sums(t, "lake_sales"); last(table) != "published" || got != want {
 				t.Fatalf("%s: got %s, and not %s", last(table), got, want)

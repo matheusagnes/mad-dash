@@ -295,7 +295,6 @@ func read(r *web.Request, more ...input.Field) (input.Data, *lakes.Wish, error) 
 		input.F("checks.*.limit", "sometimes|integer|min:0"),
 		input.F("checks.*.holds", "sometimes|boolean"),
 		input.F("schedule", "sometimes|nullable|array"),
-		input.F("schedule.*", "sometimes"),
 	})...)
 	if err != nil {
 		return data, nil, err
