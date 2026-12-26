@@ -268,7 +268,7 @@ func read(r *web.Request, name string, more ...input.Field) (input.Data, error) 
 	}
 
 	return data.Validate(r, append(more,
-		input.F("name", name+"|string|max:100", input.Matching(appearance.OneLine), tenant.Unique(r, "customers", "name", except)),
+		input.F("name", name+"|string|max:100", input.Matching(input.OneLine), tenant.Unique(r, "customers", "name", except)),
 		input.F("accent", "sometimes|nullable|string", input.Matching(func(text string) bool { return text == "" || look.IsColor(text) })),
 		input.F("logo", "sometimes|nullable|string|max:26"),
 		input.F("logoDark", "sometimes|nullable|string|max:26"),
@@ -286,16 +286,9 @@ func dressed(ctx context.Context, brand models.Brand, data input.Data) (models.B
 		if !data.Has(field) {
 			continue
 		}
-		*file = nil
-		if ulid := data.String(field); ulid != "" {
-			found, err := appearance.File(ctx, ulid, false)
-			if err != nil {
-				return brand, err
-			}
-			if found == nil {
-				return brand, appearance.Missing(field)
-			}
-			*file = found
+		var err error
+		if *file, err = appearance.File(ctx, field, data.String(field)); err != nil {
+			return brand, err
 		}
 	}
 

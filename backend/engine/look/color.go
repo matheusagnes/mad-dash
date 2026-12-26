@@ -61,6 +61,15 @@ func Contrast(a, b string) float64 {
 	return (light + 0.05) / (dark + 0.05)
 }
 
+// InkOver is black or white, the one that is read better over a color.
+func InkOver(color string) string {
+	if IsColor(color) && Contrast("#ffffff", color) >= Contrast("#000000", color) {
+		return "#ffffff"
+	}
+
+	return "#000000"
+}
+
 // readable takes a color towards another one, only as far as it needs to be read on all of
 // the ones under it.
 func readable(color, towards string, needs float64, under ...string) string {

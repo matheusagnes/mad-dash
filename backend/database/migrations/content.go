@@ -206,6 +206,48 @@ func contentTables(ctx context.Context) error {
 			table.Unique("organization_id", "name")
 			table.Index("organization_id", "deleted_at")
 		}},
+		table{"letterheads", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(80)
+			table.JSON("header").Nullable()
+			table.JSON("footer").Nullable()
+			table.ForeignID("logo_id").Nullable().References("attachments").NullOnDelete()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Unique("organization_id", "name")
+			table.Index("organization_id", "deleted_at")
+		}},
+		table{"metric_goals", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dataset_id").Index().Constrained().CascadeOnDelete()
+			table.String("name").Length(120)
+			table.String("metric")
+			table.String("field")
+			table.String("kind").Length(10)
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Index("organization_id", "deleted_at")
+		}},
+		table{"goal_targets", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("goal_id").References("metric_goals").CascadeOnDelete()
+			table.String("unit").Length(5)
+			table.String("starts_on").Length(10)
+			table.Decimal("value", 20, 6)
+
+			table.Unique("goal_id", "unit", "starts_on")
+		}},
 		table{"reader_filters", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()

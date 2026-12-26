@@ -79,6 +79,10 @@ type staged struct {
 
 // stage writes the rows apart, for that is slow and only one can write in the file.
 func (f file) stage(ctx context.Context, columns []Column, rows iter.Seq2[[]any, error]) (*staged, error) {
+	return f.stageAs(ctx, columns, define(columns), rows)
+}
+
+func (f file) stageAs(ctx context.Context, columns []Column, definition string, rows iter.Seq2[[]any, error]) (*staged, error) {
 	const (
 		batchRows  = 200
 		batchCells = 30_000 // SQLite takes 32766
@@ -91,7 +95,7 @@ func (f file) stage(ctx context.Context, columns []Column, rows iter.Seq2[[]any,
 	if err != nil {
 		return nil, err
 	}
-	s := &staged{connection, done, define(columns)}
+	s := &staged{connection, done, definition}
 	fill := func() error {
 		if err := run(ctx, connection, "create temp table staged "+s.definition, "begin"); err != nil {
 			return err

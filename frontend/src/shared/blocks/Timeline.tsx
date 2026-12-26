@@ -1,10 +1,11 @@
 // Vertical event timeline. Good for status history, audit trail, order pipeline.
 
 import type { TimelineBlock } from './types';
+import { focusIfScrolls } from './focus-if-scrolls';
 
 export function Timeline({ block }: { block: TimelineBlock }) {
   return (
-    <div className="block">
+    <div className="block" ref={focusIfScrolls}>
       {block.title && (
         <div className="block-head"><span className="block-title">{block.title}</span></div>
       )}

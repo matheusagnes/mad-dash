@@ -116,3 +116,22 @@ func NewSignIn(ctx context.Context, from Brand, user *models.User, device, ip st
 		Brand:  from,
 	}.queue(ctx, user)
 }
+
+// ConnectionNeedsYou tells that an account of another service has to be connected again. The
+// brand is the one of the organization, whose name is in the text.
+func ConnectionNeedsYou(ctx context.Context, from Brand, user *models.User, organization string, connection *models.ConnectorConnection, studio string) error {
+	ctx = speaking(ctx, user)
+	subject := lang.Get(ctx, "Connect again: :name", "name", connection.Name)
+	text := lang.Get(ctx, "This connection of :organization does not work any more, so its numbers stopped being updated. What was already read is still there.", "organization", organization)
+	if connection.Status == models.ConnectionExpiring {
+		subject = lang.Get(ctx, "This connection ends soon: :name", "name", connection.Name)
+		text = lang.Get(ctx, "This connection of :organization ends in a few days, and only a person can renew it. Connect it again before that, and nothing stops.", "organization", organization)
+	}
+
+	return Account{
+		Subject: subject, Text: []string{text},
+		Action: lang.Get(ctx, "Open the connections"), URL: studio + "/connectors",
+		Ending: lang.Get(ctx, "You receive this because you made this connection, or because you are an administrator."),
+		Brand:  from,
+	}.queue(ctx, user)
+}

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { renderWithProviders } from '@/features/dashboards/__tests__/test-utils';
 import { setupTestServer } from '@/test/msw';
@@ -35,6 +35,10 @@ const asked = {
   reading: { sort: { column: 'total', dir: 'desc' as const } },
 };
 
+const shelf = '*/api/v1/widgets/w1/closed-reports';
+beforeEach(() => {
+  server.use(http.get(shelf, () => HttpResponse.json({ data: { reports: [], mayClose: false } })));
+});
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
 });
@@ -129,4 +133,62 @@ it('asks for a PDF without asking how the numbers are, and says when the server 
   await user.click(screen.getByRole('button', { name: 'Criar arquivo' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('falta o programa Typst');
   expect(sent).toMatchObject({ format: 'pdf', raw: false });
+});
+
+it('closes a file with a name, and deletes a closed one only after asking', async () => {
+  let files = [file, { ...file, ulid: 'e2', widgetUlid: 'w2', name: 'De outro widget' }];
+  let reports: unknown[] = [];
+  let sent: unknown;
+  server.use(
+    http.get('*/api/v1/exports', () => HttpResponse.json({ data: files })),
+    http.get(shelf, () => HttpResponse.json({ data: { reports, mayClose: true } })),
+    http.post('*/api/v1/exports/e1/close', async ({ request }) => {
+      sent = await request.json();
+      files = [];
+      reports = [
+        {
+          ...file,
+          name: 'Março',
+          filters: ['UF: SP', 'Cliente: contém <b>'],
+          closedBy: { ulid: 'u1', name: 'Ana' },
+          closedAt: '2027-01-13T12:00:00Z',
+        },
+      ];
+      return HttpResponse.json({ data: reports[0] }, { status: 201 });
+    }),
+    http.get(`${shelf}/e1/file`, () => new HttpResponse('a,b')),
+    http.delete(`${shelf}/e1`, () => {
+      reports = [];
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ExportModal asked={asked} onClose={() => {}} />);
+
+  await user.click(await screen.findByRole('button', { name: 'Guardar Vendas (CSV) como está' }));
+  expect(screen.queryByRole('button', { name: /^Guardar De outro widget/ })).toBeNull();
+  const name = screen.getByRole('textbox', { name: 'Nome do relatório fechado' });
+  await user.clear(name);
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+  await user.type(name, 'Março');
+  await user.click(screen.getByRole('button', { name: 'Guardar' }));
+
+  const closed = within(await screen.findByRole('region', { name: 'Relatórios fechados' }));
+  expect(sent).toEqual({ name: 'Março' });
+  expect(closed.getByText('2.500 linhas · fechado por Ana em 13/01/2027')).toBeVisible();
+  expect(closed.getByText('Só com os filtros: UF: SP · Cliente: contém <b>')).toBeVisible();
+  await user.click(closed.getByRole('button', { name: 'Baixar Março (CSV)' }));
+  await waitFor(() =>
+    expect(download).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.stringMatching(/^Março-.*\.csv$/),
+    ),
+  );
+
+  await user.click(closed.getByRole('button', { name: 'Excluir Março (CSV)' }));
+  expect(reports).toHaveLength(1);
+  await user.click(await screen.findByRole('button', { name: 'Excluir' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('region', { name: 'Relatórios fechados' })).toBeNull(),
+  );
 });

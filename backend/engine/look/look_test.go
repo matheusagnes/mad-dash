@@ -78,6 +78,20 @@ func TestWhatNobodyCouldReadIsTold(t *testing.T) {
 	}
 }
 
+func TestAPageIsWhiteWhateverTheThemeIs(t *testing.T) {
+	for name, theme := range map[string]Theme{
+		"a light accent":  {Mode: Light, Light: Colors{Accent: "#ffee00"}},
+		"on a dark card":  {Mode: Light, Light: Colors{Accent: "#ffee00", Card: "#101010", Text: "#ffffff"}},
+		"of the dark one": {Mode: Dark, Dark: Colors{Accent: "#ffee00"}},
+	} {
+		all, _ := theme.Resolve()
+		accent, text := all.OnPaper()
+		if accent != "#ffee00" || Contrast(text, "#ffffff") < 4.5 {
+			t.Errorf("%s: got %s, and %s for a text", name, accent, text)
+		}
+	}
+}
+
 func TestOnlyColorsAreColors(t *testing.T) {
 	for _, wrong := range []string{"", "#fff", "red", "#12345g", "#1234567", "#123456;", "#123456\n", "url(#a)"} {
 		if IsColor(wrong) {

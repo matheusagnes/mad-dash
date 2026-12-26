@@ -59,6 +59,8 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'delete_dataset',
   'get_dataset_usage',
   'get_glossary',
+  'list_goals',
+  'get_goal_progress',
   // Widgets
   'list_widgets',
   'get_widget',

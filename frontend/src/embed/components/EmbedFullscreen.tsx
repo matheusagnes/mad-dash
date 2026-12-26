@@ -26,6 +26,8 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
   const renderCell = useEmbedStore((s) => s.renderCell);
   const close = useEmbedStore((s) => s.closeFullscreen);
   const table = useTableReader(widgetUlid);
+  const applyFilters = useEmbedStore((s) => s.applyFilters);
+  const filterDefs = useEmbedStore((s) => s.dashboard?.filters);
   const mayDownload = useEmbedStore((s) => s.dashboard?.downloads !== false);
   const askDownload = useEmbedStore((s) => s.askDownload);
   const wholeBlock = useEmbedStore((s) => s.wholeBlock);
@@ -38,6 +40,8 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
       refresh={() => void renderCell(widgetUlid)}
       close={close}
       table={table}
+      onFilter={applyFilters}
+      filters={(filterDefs ?? []).filter((def) => def.locked !== true)}
       whole={() => wholeBlock(widgetUlid)}
       icons={{
         refresh: <EIcon name="refresh" />,
@@ -53,9 +57,7 @@ export function EmbedFullscreen({ widgetUlid }: { widgetUlid: string }) {
                 icon: <EIcon name="download" />,
                 run: async (data, title) => {
                   await askDownload('xlsx', widgetUlid);
-                  downloadXlsx(`${sheetName(title)}.xlsx`, [
-                    { name: sheetName(title), headers: data.headers, rows: data.rows },
-                  ]);
+                  downloadXlsx(`${sheetName(title)}.xlsx`, [{ name: sheetName(title), ...data }]);
                 },
               },
               {
