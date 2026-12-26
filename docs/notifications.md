@@ -3,14 +3,14 @@
 mad-dash pushes data out four ways: **scheduled dashboard digests**, **threshold
 alerts on a widget**, **PDF exports**, and the **CSV/XLSX download** on a single
 widget. The first two share one concept — a *notification channel*, the destination a
-message is delivered to; the last two are client-side and instant.
+message is delivered to; the last two are for who is looking at the dashboard.
 
 | | Where you create it | What it sends |
 |---|---|---|
 | Channels | Settings › Notificações | — (destinations, reused everywhere) |
 | Subscriptions | a dashboard → **Assinaturas** | the published dashboard, on a schedule |
 | Alerts | a widget → **Alertas** | a message when one number crosses a threshold |
-| PDF export | a dashboard → **Exportar PDF** | a multi-page PDF, right now, in your browser |
+| PDF export | a dashboard → **Exportar PDF** | the whole dashboard on pages, made by the server |
 | CSV / XLSX | a widget → fullscreen → **Exportar** | that widget's table, right now, in your browser |
 | Every row of a table | a widget → fullscreen → **Exportar todas as linhas** | a file that the queue makes, see [reading a table](analysis-editor.md#all-the-rows-in-a-file) |
 
@@ -41,7 +41,10 @@ execution failures are checked by the job and reported through existing job erro
 
 Runs recheck configuration and access after rendering and before dispatch. Changes
 to destinations, publication, connection settings or resolved row access invalidate
-an in-progress run. Dashboard digests use the published widget definitions and
+an in-progress run. When a delivery stops because the access is gone, or because the
+dashboard lost a filter that the subscription uses, the person who saved it is told by email,
+once; when they are not in the organization any more, its owners are. The delivery goes on by
+itself when the access is back. Dashboard digests use the published widget definitions and
 include widgets from tabbed layouts. Attachments reuse those rendered results;
 insight drill queries carry the same identity, with another access check before
 narration. Permission checks cannot recall a message already handed to a destination.
@@ -95,17 +98,57 @@ keeps `https://hooks.slack.com/[redacted]`.
 
 ## Subscriptions
 
-A subscription mails the **published** version of a dashboard on a cadence (daily,
-weekly, monthly, at an hour, in an IANA timezone). It can target:
+A subscription sends the **published** version of a dashboard on a cadence: every hour, or
+daily, weekly or monthly at an hour, in an IANA timezone. `hour` is only needed when it is not
+`hourly`. It can target:
 
 - **email recipients** typed inline — unchanged from before channels existed, and still
   the fastest path; and/or
 - **channels** — any mix of email/Slack/webhook.
 
 At least one destination is required (`notification.no_destination` otherwise). The
-message body is the same everywhere: one table per widget, capped at
-`MD_MAIL_MAX_ROWS` rows and `MD_MAIL_MAX_WIDGETS` widgets. Slack additionally receives
-the headline numbers as fields; a webhook receives the full JSON payload below.
+message has one part per widget, up to `MD_MAIL_MAX_WIDGETS`: the [picture of a
+chart](#charts-in-the-message), or a table of up to `MD_MAIL_MAX_ROWS` rows for what is not one.
+Slack additionally receives the headline numbers as fields; a webhook receives the full JSON
+payload below.
+
+These belong to one subscription, and are fields of
+`POST`/`PATCH /api/v1/dashboards/{ulid}/subscriptions` too:
+
+| Field | What it does |
+|---|---|
+| `filters` | Values of filters of the dashboard, by their keys, in place of its own: one subscription for each branch. `""` is for all of them. A period such as `last-30-days` is counted from the day of each delivery |
+| `onlyWithRows` | Nothing is sent while no card has rows (reason `empty`). A card with one number always has a row, even when it is zero |
+| `charts` | Charts go as pictures. It starts on |
+| `subject` | Of the email, in place of the name of the dashboard |
+| `replyTo` | Where the answers to the email go |
+
+A filter only narrows what the person who saved the subscription may see: rows that their
+access hides stay hidden, whatever the value. When the published dashboard does not have one of
+the filters any more, nothing is sent (reason `filters`), because without it more rows than
+intended would leave. The filters in effect are written in the email and on Slack, and a webhook
+gets the ones of the subscription in `filters`.
+
+**Send now**, in the list, sends one with the same data, format and access as the schedule would,
+even while it is paused (`POST /api/v1/dashboards/{ulid}/subscriptions/{ulid}/send`, for who may
+edit it, answers `202`). How it went is in the list like any other, and the next one of the
+schedule still goes out.
+
+### Charts in the message
+
+The same code that draws a chart on the screen draws it here, on white and with the colors of the
+organization. In an email the picture is inside of the message, so nothing is loaded from
+elsewhere. An incoming webhook of Slack takes no files, so Slack brings each picture from this
+server: `APP_URL` has to be reachable from the internet. The address,
+`/api/public/v1/pictures/{token}`, cannot be guessed, asks for no account, and stops working
+after a day, or after `MD_PICTURE_HOURS`: Slack brings it at once and keeps its own copy. Turn `charts` off when no
+picture may be at such an address. When Slack refuses the message because it could not read one,
+it is sent again without them.
+
+What is not a chart, such as a table or a number, stays as text. So does a chart that cannot be
+drawn, everything after the first 4 MB of pictures of a message, and every chart of an
+installation without [Typst](configuration.md) or the compiled frontend. A webhook gets
+no pictures.
 
 ### Latest subscription attempt
 
@@ -135,19 +178,22 @@ of the schedule. It is written *before* the first message leaves, in the transac
 that also checks that no other worker took the same subscription, so two runs at the
 same time never send twice and a server that stops in the middle does not start over.
 When **nobody** received the message, the watermark is taken back and the next tick
-tries again, for up to two hours after the scheduled time; after that the subscription
+tries again, for up to two hours after the scheduled time, or half an hour for one of every
+hour; after that the subscription
 waits for its next date. When at least one destination received it, the others are not
 tried again: the status says `partial`. Alerts work the same way with their cooldown.
 
 A digest is not sent when none of its analyses could be drawn (reason `report`), when
 the dashboard is not published (`unpublished`) or when the person who saved it no
-longer has the access it needs (`access`). Those do not advance the watermark either.
+longer has the access it needs (`access`), or when a filter of the subscription is gone
+(`filters`). Those do not advance the watermark either.
 Access is checked again before each destination. **Next scheduled time** is a calendar
 calculation, not proof that a scheduler or worker is healthy.
 
 A card that [hides without results](dashboard-filters.md#cards-that-hide-without-results) is
 left out of a digest while it has none. When no card is left there is nothing to say, and
-the digest is skipped (reason `empty`). An error is never taken for an empty result.
+the digest is skipped (reason `empty`). The same happens with `onlyWithRows` when no card has
+rows. An error is never taken for an empty result.
 
 A monthly subscription can be on the 29th, 30th or 31st: in a shorter month it goes out
 on the last day.
@@ -174,6 +220,7 @@ The optional `delivery` API field is null or a record such as:
   "unavailableWidgets": 1,
   "omittedWidgets": 0,
   "attachmentWarnings": 0,
+  "pdfFailed": true,
   "accepted": 1,
   "failed": 0,
   "skipped": 0
@@ -257,14 +304,20 @@ server-rendered string.
 
 ### Attachments
 
-A subscription may attach `csv`, `xlsx`, or both:
+A subscription may attach any of `pdf`, `csv` and `xlsx`:
 
 | Format | Shape | Filename |
 |---|---|---|
+| `pdf` | the **whole dashboard** on pages, as in [the PDF export](#pdf-export), with the filters of the subscription and every card, even the ones that the body has no room for | `{dashboard}-{YYYY-MM-DD}.pdf` |
 | `csv` | one file **per widget** (a CSV holds one table) | `{dashboard}-{widget}-{YYYY-MM-DD}.csv` |
 | `xlsx` | **one workbook**, one sheet per widget | `{dashboard}-{YYYY-MM-DD}.xlsx` |
 
-Both are generated server-side from the same tabulation the digest shows, but at
+The PDF needs [Typst](configuration.md) and the compiled frontend, which the image has: without
+them saving answers `export.no_pdf`. When it cannot be made at the hour of a delivery, or takes
+more than two minutes, the rest is sent, the email says so and links to the dashboard, and the
+status has `pdfFailed`.
+
+The other two are generated server-side from the same tabulation the digest shows, but at
 attachment depth (`MD_MAIL_ATTACHMENT_ROWS`, default 5000 rows — in practice bounded by
 the render limit `MD_RENDER_ROWS`) rather than the twenty rows an email body carries. Numeric columns become real numeric cells in the workbook,
 so Excel sums and filters them directly. CSV is UTF-8 with a BOM and CRLF endings, so
@@ -277,7 +330,7 @@ webhook receiver would rather have JSON.
 If a file exceeds `MD_MAIL_MAX_ATTACHMENT_KB` (or the running total does), it is
 **dropped** and the message says so, with a link to the dashboard instead. That is
 deliberate: an oversized email is rejected by the receiving MTA, which costs the entire
-digest, not just the spreadsheet.
+digest, not just the file.
 
 ---
 
@@ -291,6 +344,13 @@ from shouting every tick.
 Alerts target recipients and/or channels exactly like subscriptions. A Slack alert
 carries the crossed value as a field, the widget name in the header, the **threshold
 that fired** in the context line, and a button back to the widget.
+
+### When there are results
+
+Choose **number of rows** in Aggregation (`"aggregation": "rows"`) to be told by how many rows the
+analysis has, whatever is in them: with **greater than 0**, whenever there is any result. It asks
+for no metric, and the threshold cannot be negative. When rows were left out of the result, only
+a rule that already has enough of them can be met; any other is unavailable (`result_truncated`).
 
 ### Test a condition before saving
 
@@ -533,9 +593,10 @@ administrative process before rolling back. It never silently changes their mean
       "threshold": 1000,
       "value": 1234.5,
       "display": "1,234.5",             // in the language of the organization, as every text here
-      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours
+      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours | rows
       "text": "1,234.5 > 1,000"
     },
+    "filters": { "regiao": "sul" },     // only when the subscription has values of its own
     "tables": [
       {
         "name": "Receita por país",
@@ -648,34 +709,49 @@ followed: save the final address.
 
 ## PDF export
 
-**Exportar PDF** on a dashboard (studio and public `/p/{token}` pages) builds a
-multi-page PDF in the browser — nothing is sent to the server, and no headless browser
-is needed on the host.
+**Exportar PDF** on a dashboard, in the studio and on a public link, gives the whole dashboard
+on A4 pages, with the filters as they are on the screen. The server makes it in the queue, and
+the page tells how many cards are done and may stop it.
 
-What is in it:
+- The first page has the name, from when the data is and the filters in effect. Each tab starts
+  on a new page, and every page has its number.
+- The cards keep their places and say what the screen says: the same charts, colors, goals,
+  marks, totals and notices, because the same code draws them (`frontend/src/server`). Texts,
+  headings and callouts are there too. A card that hides without rows is hidden here.
+- The text can be searched and copied. A table goes on over the next pages with its header, up
+  to 250 rows and 30 columns; what stays out is written under it, and
+  [exporting the table](analysis-editor.md#all-the-rows-in-a-file) gives everything.
+- A card that cannot be drawn, or that the reader may not see, has a warning in its place and
+  does not keep the others from the file. Without a single card there is no file, and the
+  reason is told.
 
-- a cover header with the dashboard name, the generation timestamp in **your** timezone,
-  and the **active filter values**, so a PDF that circulates by email still says what it
-  was filtered to;
-- one section per tab, each starting on a new page;
-- charts rasterized from what is on screen;
-- tables as **real vector text** — so the PDF is searchable and selectable, not a stack
-  of screenshots.
+The file has what its reader may see when it is made: a member their rows and cards, a visitor
+what the public link shows, with the locks of the author. It is only of who asked, or of who has
+the link or the token of the [embed](embedding.md), and it is not handed over any more after the
+access is lost, what the person may read changes, the link or the token stops working, or
+[downloads](access-groups.md#downloads) are turned off. The one of a member stays for a day and is
+in the list of files; the one of a visitor for an hour. Visitors who ask for the same at the same
+time get the same file. One link or token has at most ten in the making, and one network, or one
+token, asks for at most six in a minute.
 
-Two honest limits. Only the tab you are looking at has mounted charts, so widgets on
-other tabs export as their (searchable) table rather than as a picture — the same rule
-the XLSX export already follows: whatever is loaded, no extra queries. And text cards
-are not drawn; the PDF carries widgets.
+The language is the one of the page, `pt-BR`, `en` or `es`.
 
-The export runs with a progress indicator and can be cancelled. If one chart cannot be
-rasterized it is skipped with a placeholder rather than failing the whole document. The
-PDF machinery is lazy-loaded: the code is downloaded the first time someone exports, and
-never ships in the embed bundle.
+```text
+POST /api/v1/dashboards/{dashboard}/exports        {"locale":"pt-BR","filters":{"country":"BR"}}
+GET  /api/v1/exports/{export}                      {"status":"running","rows":4,"total":9,…}
+GET  /api/v1/exports/{export}/file
 
-Scheduled PDF delivery by email is **not** implemented: rendering a dashboard
-server-side would require a headless browser on every self-hosted install, which is a
-dependency this project deliberately does not take. Subscriptions attach CSV/XLSX
-instead.
+POST /api/public/v1/dashboards/{token}/exports     {"locale":"pt-BR","filters":{…}}
+GET  /api/public/v1/dashboards/{token}/exports/{export}
+GET  /api/public/v1/dashboards/{token}/exports/{export}/file
+
+POST /api/embed/v1/exports                         {"locale":"pt-BR","filters":{…}}
+GET  /api/embed/v1/exports/{export}
+GET  /api/embed/v1/exports/{export}/file
+```
+
+`rows` and `total` count cards here. An editor may send `"mode":"draft"` for the draft. The
+programs and limits are in [configuration](configuration.md#files-with-all-the-rows-of-a-table).
 
 ---
 

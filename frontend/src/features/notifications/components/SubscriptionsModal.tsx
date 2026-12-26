@@ -1,4 +1,3 @@
-import { SubscriptionDeliveryStatus } from './SubscriptionDeliveryStatus';
 // Scheduled email digests for one dashboard.
 //
 // The dialog is a list + one inline form: existing subscriptions with their
@@ -9,7 +8,7 @@ import { SubscriptionDeliveryStatus } from './SubscriptionDeliveryStatus';
 // timezone) rather than as a cron expression, matching how the server stores
 // and evaluates it — "every Monday at 08:00 in São Paulo" survives DST
 // because the wall clock, not an offset, is what is persisted.
-import { Loader2, Mail, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Loader2, Mail, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
@@ -29,6 +28,7 @@ import { toast } from '@/shared/ui/sonner';
 import {
   useCreateSubscription,
   useDeleteSubscription,
+  useSendSubscription,
   useSubscriptions,
   useUpdateSubscription,
 } from '../queries';
@@ -44,6 +44,8 @@ import {
 import { AttachmentPicker } from './AttachmentPicker';
 import { ChannelPicker } from './ChannelPicker';
 import { RecipientsInput } from './RecipientsInput';
+import { SubscriptionDeliveryStatus } from './SubscriptionDeliveryStatus';
+import { SubscriptionFilters } from './SubscriptionFilters';
 
 const MAX_RECIPIENTS = 20;
 
@@ -67,6 +69,11 @@ interface FormState {
   recipients: string[];
   channels: string[];
   attachments: AttachmentFormat[];
+  filters: Record<string, string>;
+  charts: boolean;
+  onlyWithRows: boolean;
+  subject: string;
+  replyTo: string;
   scheduleKind: ScheduleKind;
   hour: number;
   weekday: number;
@@ -90,6 +97,11 @@ function seed(subscription: DashboardSubscription | null): FormState {
     recipients: subscription?.recipients ?? [],
     channels: subscription?.channels ?? [],
     attachments: subscription?.attachments ?? [],
+    filters: subscription?.filters ?? {},
+    charts: subscription?.charts ?? true,
+    onlyWithRows: subscription?.onlyWithRows ?? false,
+    subject: subscription?.subject ?? '',
+    replyTo: subscription?.replyTo ?? '',
     scheduleKind: subscription?.scheduleKind ?? 'daily',
     hour: subscription?.hour ?? 8,
     weekday: subscription?.weekday ?? 1,
@@ -108,6 +120,11 @@ function toPayload(form: FormState): SubscriptionPayload {
     recipients: form.recipients,
     channels: form.channels,
     attachments: form.attachments,
+    filters: form.filters,
+    charts: form.charts,
+    onlyWithRows: form.onlyWithRows,
+    subject: form.subject.trim() || null,
+    replyTo: form.replyTo.trim() || null,
     scheduleKind: form.scheduleKind,
     hour: form.hour,
     // Only the part that belongs to the kind is sent; the server nulls the rest.
@@ -125,6 +142,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
   const createMutation = useCreateSubscription(dashboardUlid);
   const updateMutation = useUpdateSubscription(dashboardUlid);
   const deleteMutation = useDeleteSubscription(dashboardUlid);
+  const sendMutation = useSendSubscription(dashboardUlid);
 
   // `null` = closed, `'new'` = create form, otherwise the ulid being edited.
   const [editing, setEditing] = useState<string | null>(null);
@@ -151,6 +169,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
     if (subscription.scheduleKind === 'monthly') {
       return t('schedule.monthlyAt', { day: subscription.monthday ?? 1, hour });
     }
+    if (subscription.scheduleKind === 'hourly') return t('schedule.everyHour');
     return t('schedule.dailyAt', { hour });
   };
 
@@ -168,6 +187,8 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
     if (subscription.attachments.length > 0) {
       parts.push(subscription.attachments.map((format) => format.toUpperCase()).join(' + '));
     }
+    const own = Object.keys(subscription.filters).length;
+    if (own > 0) parts.push(t('subscriptions.filters.count', { count: own }));
     return parts.join(' · ');
   };
 
@@ -204,6 +225,14 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
     });
   };
 
+  const sendNow = (subscription: DashboardSubscription) => {
+    sendMutation.mutate(subscription.ulid, {
+      onSuccess: () => toast.success(t('subscriptions.sending')),
+      onError: (error) =>
+        toast.error(error instanceof Error ? error.message : t('errors.saveFailed')),
+    });
+  };
+
   const toggle = (subscription: DashboardSubscription, enabled: boolean) => {
     updateMutation.mutate({ ulid: subscription.ulid, payload: { enabled } });
   };
@@ -218,9 +247,6 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           <p className="text-sm text-muted-foreground">{t('executionAccess')}</p>
-          <p className="rounded-md border bg-secondary/30 px-3 py-2 text-[11px] text-muted-foreground">
-            {t('subscriptions.tableOnlyNotice')}
-          </p>
 
           {listQuery.isPending && <Skeleton className="h-20" />}
 
@@ -278,6 +304,18 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                       checked={subscription.enabled}
                       onCheckedChange={(checked) => toggle(subscription, checked)}
                     />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      title={t('subscriptions.sendNow')}
+                      aria-label={t('subscriptions.sendNowNamed', {
+                        schedule: cadenceLabel(subscription),
+                      })}
+                      disabled={sendMutation.isPending}
+                      onClick={() => sendNow(subscription)}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -386,6 +424,73 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                 onChange={(attachments) => setForm((f) => ({ ...f, attachments }))}
               />
 
+              <div className="space-y-2">
+                <label className="flex items-start gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={form.charts}
+                    onChange={(e) => setForm((f) => ({ ...f, charts: e.target.checked }))}
+                  />
+                  <span>
+                    {t('subscriptions.charts')}
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                      {t('subscriptions.chartsHint')}
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={form.onlyWithRows}
+                    onChange={(e) => setForm((f) => ({ ...f, onlyWithRows: e.target.checked }))}
+                  />
+                  <span>
+                    {t('subscriptions.onlyWithRows')}
+                    <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                      {t('subscriptions.onlyWithRowsHint')}
+                    </span>
+                  </span>
+                </label>
+              </div>
+
+              <SubscriptionFilters
+                dashboardUlid={dashboardUlid}
+                value={form.filters}
+                onChange={(filters) => setForm((f) => ({ ...f, filters }))}
+              />
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="subscription-subject" className="text-xs">
+                    {t('subscriptions.subject')}
+                  </Label>
+                  <Input
+                    id="subscription-subject"
+                    className="h-8 text-xs"
+                    maxLength={200}
+                    placeholder={t('subscriptions.subjectDefault')}
+                    value={form.subject}
+                    onChange={(e) => setForm((f) => ({ ...f, subject: e.target.value }))}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="subscription-reply-to" className="text-xs">
+                    {t('subscriptions.replyTo')}
+                  </Label>
+                  <Input
+                    id="subscription-reply-to"
+                    type="email"
+                    className="h-8 text-xs"
+                    maxLength={255}
+                    placeholder={t('subscriptions.replyToDefault')}
+                    value={form.replyTo}
+                    onChange={(e) => setForm((f) => ({ ...f, replyTo: e.target.value }))}
+                  />
+                </div>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label htmlFor="subscription-kind" className="text-xs">
@@ -407,23 +512,25 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                   </select>
                 </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="subscription-hour" className="text-xs">
-                    {t('schedule.hourLabel')}
-                  </Label>
-                  <select
-                    id="subscription-hour"
-                    className={`${inputCls} w-full`}
-                    value={form.hour}
-                    onChange={(e) => setForm((f) => ({ ...f, hour: Number(e.target.value) }))}
-                  >
-                    {HOURS.map((hour) => (
-                      <option key={hour} value={hour}>
-                        {String(hour).padStart(2, '0')}:00
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {form.scheduleKind !== 'hourly' && (
+                  <div className="space-y-1">
+                    <Label htmlFor="subscription-hour" className="text-xs">
+                      {t('schedule.hourLabel')}
+                    </Label>
+                    <select
+                      id="subscription-hour"
+                      className={`${inputCls} w-full`}
+                      value={form.hour}
+                      onChange={(e) => setForm((f) => ({ ...f, hour: Number(e.target.value) }))}
+                    >
+                      {HOURS.map((hour) => (
+                        <option key={hour} value={hour}>
+                          {String(hour).padStart(2, '0')}:00
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {form.scheduleKind === 'weekly' && (
                   <div className="space-y-1">

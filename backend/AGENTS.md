@@ -54,7 +54,9 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `explainer/`: the assistant of visitors, who only read the dashboard that they see.
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.
-- `exports/`: the files with all the rows of a table, made in the queue for one person.
+- `exports/`: the files with all the rows of a table, or with a whole dashboard, made in the
+  queue for one person or one public link. `prints/`: a dashboard on pages, as its reader
+  sees it.
 - `usage/`: counts what people look at.
 - `logs/`: hides secrets and addresses in every line of the log.
 - `timelines/`: the events that explain a chart, and who may see them.

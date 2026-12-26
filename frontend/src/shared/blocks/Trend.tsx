@@ -23,7 +23,7 @@ import { collapseEventMarkers, markerBudget } from './annotations';
 import { LookChip } from './Look';
 import { Comparisons } from './Comparisons';
 import { EventCard } from './EventCard';
-import { formatNumber, getBlockLocale } from './format';
+import { formatNumber, formatPlain } from './format';
 import { gaps } from './gaps';
 import { InfoHint } from './InfoHint';
 
@@ -80,9 +80,7 @@ export function Trend({ block }: { block: TrendBlock }) {
   const deltaText =
     deltaPct === undefined
       ? '—'
-      : `${deltaPct > 0 ? '+' : ''}${deltaPct.toLocaleString(getBlockLocale(), {
-          maximumFractionDigits: 2,
-        })}%`;
+      : `${deltaPct > 0 ? '+' : ''}${formatPlain(deltaPct)}%`;
 
   const kpi = variant === 'kpi';
   const xy = points.length > 1 && spark !== 'none' ? sparkXY(gaps(points, block.missing)) : null;

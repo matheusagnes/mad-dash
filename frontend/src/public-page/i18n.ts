@@ -25,6 +25,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -34,8 +35,6 @@ import { setBlockLocale } from '@/shared/blocks/format';
 const resources = {
   'pt-BR': {
     pub: {
-      goalPeriod: 'Período da meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} da meta',
       loading: 'Carregando dashboard…',
       error: 'Não foi possível carregar o dashboard.',
       retry: 'Tentar novamente',
@@ -114,28 +113,12 @@ const resources = {
         version: 'versão publicada {{version}}',
         readonly: 'Visualização pública somente leitura',
       },
-      pdf: {
-        button: 'Exportar PDF',
-        progress: 'Gerando PDF… {{done}} de {{total}}',
-        cancel: 'Cancelar',
-        cancelled: 'Exportação cancelada.',
-        failed: 'Não foi possível gerar o PDF.',
-        generatedAt: 'Gerado em {{when}}',
-        filters: 'Filtros',
-        noFilters: 'Sem filtros aplicados',
-        chartFailed: 'Não foi possível desenhar este gráfico',
-        noData: 'Sem dados carregados',
-        page: 'Página {{page}} de {{total}}',
-        moreRows: '+{{count}} linhas não exibidas',
-      },
       // The one string a CHART draws by itself: the collapsed event marker.
       marker: { more: '+{{count}} eventos' },
     },
   },
   en: {
     pub: {
-      goalPeriod: 'Goal period: {{from}} to {{to}}',
-      goalProgress: '{{value}} of {{target}} · {{percent}} of goal',
       loading: 'Loading dashboard…',
       error: 'Could not load the dashboard.',
       retry: 'Try again',
@@ -214,27 +197,11 @@ const resources = {
         version: 'published version {{version}}',
         readonly: 'Read-only public view',
       },
-      pdf: {
-        button: 'Export PDF',
-        progress: 'Building PDF… {{done}} of {{total}}',
-        cancel: 'Cancel',
-        cancelled: 'Export cancelled.',
-        failed: 'Could not build the PDF.',
-        generatedAt: 'Generated {{when}}',
-        filters: 'Filters',
-        noFilters: 'No filters applied',
-        chartFailed: 'This chart could not be drawn',
-        noData: 'No data loaded',
-        page: 'Page {{page}} of {{total}}',
-        moreRows: '+{{count}} rows not shown',
-      },
       marker: { more: '+{{count}} events' },
     },
   },
   es: {
     pub: {
-      goalPeriod: 'Período de la meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} de la meta',
       loading: 'Cargando dashboard…',
       error: 'No se pudo cargar el dashboard.',
       retry: 'Intentar de nuevo',
@@ -313,20 +280,6 @@ const resources = {
         version: 'versión publicada {{version}}',
         readonly: 'Vista pública de solo lectura',
       },
-      pdf: {
-        button: 'Exportar PDF',
-        progress: 'Generando PDF… {{done}} de {{total}}',
-        cancel: 'Cancelar',
-        cancelled: 'Exportación cancelada.',
-        failed: 'No se pudo generar el PDF.',
-        generatedAt: 'Generado el {{when}}',
-        filters: 'Filtros',
-        noFilters: 'Sin filtros aplicados',
-        chartFailed: 'No se pudo dibujar este gráfico',
-        noData: 'Sin datos cargados',
-        page: 'Página {{page}} de {{total}}',
-        moreRows: '+{{count}} filas no mostradas',
-      },
       marker: { more: '+{{count}} eventos' },
     },
   },
@@ -402,6 +355,7 @@ void publicI18n.use(initReactI18next).init({
 addPeriodTexts(publicI18n);
 addTableTexts(publicI18n);
 addFilterTexts(publicI18n);
+addPdfTexts(publicI18n);
 
 /**
  * Adopt the workspace's publishing language once the snapshot names one.

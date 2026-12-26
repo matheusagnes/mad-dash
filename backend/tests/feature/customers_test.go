@@ -352,6 +352,11 @@ func TestPeopleOfACustomerOnlyCiteWhatTheySee(t *testing.T) {
 	refused(t, pia.Get(widgets+"/"+a.kilo.card+"/render"), http.StatusNotFound, "resource.not_found")
 	refused(t, pia.PostJSON(widgets+"/"+a.kilo.card+"/exports", map[string]any{"format": "csv"}), http.StatusNotFound, "resource.not_found")
 	pia.PostJSON(widgets+"/"+a.kilo.card+"/exports", map[string]any{"format": "csv", "dash": board}).AssertStatus(http.StatusAccepted)
+	// Without Typst there are no pages, but whoever may not know of a dashboard is not told that.
+	if answer := pia.PostJSON(a.kilo.board+"/exports", map[string]any{"locale": "en"}); answer.Status != http.StatusAccepted {
+		refused(t, answer, http.StatusUnprocessableEntity, "export.no_pdf")
+	}
+	refused(t, pia.PostJSON(a.zulu.board+"/exports", map[string]any{"locale": "en"}), http.StatusNotFound, "resource.not_found")
 	// Nothing that is being made, neither the draft nor what was never published.
 	a.owner.PatchJSON(a.kilo.board, map[string]any{"layout": map[string]any{"tabs": []any{}, "items": []any{}}}).AssertOK()
 	contains(t, pia.Get(a.kilo.board+"?mode=draft").AssertOK().Body, a.kilo.card)
@@ -500,8 +505,10 @@ func TestWhatIsArchivedClosesAtOnce(t *testing.T) {
 	a.client.Travel(31 * time.Minute)
 	a.client.Command("mad-dash:check-alerts").AssertSuccessful()
 	a.client.Command("mad-dash:send-subscriptions").AssertSuccessful()
-	if got := len(a.mails.Emails()); got != 0 {
-		t.Errorf("%d emails left after it was archived", got)
+	for _, email := range a.mails.Emails() { // who saved them may hear that they stopped
+		if email.HasTo("board@example.com") || email.HasTo("ops@example.com") || email.HasTo("boss@example.com") {
+			t.Errorf("%s left after it was archived", email.Subject)
+		}
 	}
 	if _, err := db.Table("dashboard_subscriptions").WhereNotNull("id").Update(a.client.Context(), db.Values{"enabled": false}); err != nil {
 		t.Fatal(err)

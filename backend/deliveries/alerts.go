@@ -97,8 +97,15 @@ func (j CheckAlert) Handle(ctx context.Context) error {
 	case err != nil:
 		t.fail(ctx, err, "query")
 	}
+	if err := t.finish(ctx, values); err != nil {
+		return err
+	}
 
-	return t.finish(ctx, values)
+	return t.warn(ctx, alert.RunAsUserID, func() (name, path string, err error) {
+		w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
+
+		return w.Name, "/widgets/" + w.ULID, err
+	})
 }
 
 // RuleOf is what the alert waits for.

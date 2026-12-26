@@ -316,9 +316,15 @@ var newFields = map[string][]string{
 	"GET /api/v1/dashboards/{}/public-link":  linkFields,
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
 	"GET /api/v1/embed-tokens":               {"widget"},
+
+	"GET /api/v1/dashboards/{}/subscriptions":      ofSubscriptions,
+	"POST /api/v1/dashboards/{}/subscriptions":     ofSubscriptions,
+	"PATCH /api/v1/dashboards/{}/subscriptions/{}": ofSubscriptions,
 }
 
 var linkFields = []string{"hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
+
+var ofSubscriptions = []string{"filters", "charts", "onlyWithRows", "subject", "replyTo"}
 
 // goneFields are the ones in data that PHP answered and Go does not, by the route.
 var goneFields = map[string][]string{
@@ -414,7 +420,7 @@ var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
 	`"snippet","term"`, `"snippet"`, "snippet,term,", "snippet,",
-	"get_glossary,get_dataset_usage,list_versions,restore_version,", "",
+	"get_glossary,get_dataset_usage,list_versions,restore_version,", "", "list_customers,", "",
 )
 
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it

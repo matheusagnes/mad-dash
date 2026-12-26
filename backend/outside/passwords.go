@@ -35,7 +35,7 @@ var (
 // Unlock gives the key that opens a link with a password. Changing the password ends every key
 // that was given for it.
 func Unlock(ctx context.Context, token, password, network string) (string, error) {
-	ctx, link, err := follow(ctx, token)
+	ctx, link, err := byToken(ctx, token)
 	if err != nil {
 		return "", err
 	}

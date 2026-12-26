@@ -1152,9 +1152,8 @@
     "executionReview": "Deliveries are awaiting access review. Edit, check the recipients and save to resume using your access.",
     "subscriptions": {
       "button": "Subscriptions",
-      "title": "Email subscriptions",
-      "description": "Send this dashboard by email on a schedule.",
-      "tableOnlyNotice": "Emails carry a table summary — charts are not rendered as images.",
+      "title": "Subscriptions",
+      "description": "Send this dashboard by email, Slack or webhook on a schedule.",
       "empty": "No subscriptions yet.",
       "new": "New subscription",
       "editTitle": "Edit subscription",
@@ -1167,7 +1166,27 @@
       "edit": "Edit subscription {{schedule}}",
       "delete": "Delete subscription {{schedule}}",
       "enabledLabel": "Active",
-      "paused": "Schedule paused"
+      "paused": "Schedule paused",
+      "sending": "It was asked for. The result shows up here in a moment.",
+      "sendNow": "Send now",
+      "sendNowNamed": "Send the subscription {{schedule}} now",
+      "charts": "Show the charts in the message",
+      "chartsHint": "In emails and on Slack. What is not a chart goes as a table. For Slack, each picture stays for 7 days at a secret address of this server.",
+      "onlyWithRows": "Do not send when it is empty",
+      "onlyWithRowsHint": "When no card has rows nothing is sent, and the reason is written here.",
+      "subject": "Subject of the email",
+      "subjectDefault": "Name of the dashboard",
+      "replyTo": "Reply to",
+      "replyToDefault": "Address that sends",
+      "filters": {
+        "title": "Filters of this subscription",
+        "hint": "Tick a filter to give it a value only here. A period such as “last 30 days” is counted from the day of each delivery.",
+        "count_one": "{{count}} filter of its own",
+        "count_other": "{{count}} filters of its own",
+        "lost": "The dashboard does not have the filter “{{key}}” any more. Nothing is sent until you remove this value.",
+        "remove": "Remove",
+        "failed": "The filters of the dashboard could not be loaded."
+      }
     },
     "alerts": {
       "button": "Alerts",
@@ -1227,7 +1246,10 @@
       "ageFuture": "The latest date is in the future. Check the selected column and its timezone before testing again.",
       "resultTruncated": "The result was truncated, so this number could be wrong. Use an analysis that calculates it in the database.",
       "sumUnavailable": "The numbers of this metric cannot be added up, like averages and ratios. Choose the first, the largest or the smallest value.",
-      "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again."
+      "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again.",
+      "anyRow": "When there are results",
+      "rowsAre": "Rows {{condition}}",
+      "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result."
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1240,10 +1262,12 @@
       "weeklyAt": "Every {{day}} at {{hour}}",
       "monthlyAt": "Day {{day}} of each month at {{hour}}",
       "kind": {
+        "hourly": "Every hour",
         "daily": "Daily",
         "weekly": "Weekly",
         "monthly": "Monthly"
-      }
+      },
+      "everyHour": "Every hour"
     },
     "weekday": {
       "0": "Sunday",
@@ -1267,7 +1291,8 @@
       "min": "minimum",
       "sum": "sum",
       "percent_change": "Percentage change",
-      "age_hours": "Time since latest date (hours)"
+      "age_hours": "Time since latest date (hours)",
+      "rows": "number of rows"
     },
     "recipients": {
       "label": "Recipients",
@@ -1354,8 +1379,10 @@
         "unpublished": "The dashboard does not have an available published version. Publish a version before the next delivery.",
         "no_destination": "The schedule has no recipients or channels. Edit it and save at least one destination.",
         "disabled_channels": "One or more channels are disabled. Enable the desired channels or remove them from the schedule.",
-        "empty": "No card had results, and all of them hide when they are empty. There was nothing to send."
-      }
+        "empty": "No card had a result. There was nothing to send.",
+        "filters": "The dashboard does not have a filter that this subscription uses any more. Nothing is sent, so that no more data than intended leaves: edit the subscription."
+      },
+      "pdfFailed": "The PDF could not be made this time. The rest was sent."
     }
   },
   "channels": {
@@ -1420,6 +1447,7 @@
     },
     "attachments": {
       "label": "Attachments",
+      "pdf": "PDF — the whole dashboard, as on the screen",
       "csv": "CSV — one file per widget",
       "xlsx": "XLSX — one workbook with a sheet per widget",
       "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so.",
@@ -1672,8 +1700,6 @@
       "description": "Ask an editor to create or share an analysis with your team."
     },
     "skipToContent": "Skip to content",
-    "goalPeriod": "Goal period: {{from}} to {{to}}",
-    "goalProgress": "{{value}} of {{target}} · {{percent}} of goal",
     "withheld": "The data access rules hide part of this from you, so you cannot edit it. Talk to an administrator of the organization."
   },
   "auth": {
@@ -3752,20 +3778,12 @@
     "exportFailed": "The export failed. Try again.",
     "pdf": {
       "button": "Export PDF",
-      "progress": "Building PDF… {{done}} of {{total}}",
+      "waiting": "PDF in the queue…",
+      "progress": "Building PDF… {{done}} of {{total}} cards",
       "cancel": "Cancel",
       "cancelled": "Export cancelled.",
       "done": "PDF ready.",
-      "failed": "Could not build the PDF.",
-      "chartsFailed_one": "{{count}} chart could not be drawn — the PDF shows a note instead.",
-      "chartsFailed_other": "{{count}} charts could not be drawn — the PDF shows a note instead.",
-      "generatedAt": "Generated {{when}}",
-      "filters": "Filters",
-      "noFilters": "No filters applied",
-      "chartFailed": "This chart could not be drawn",
-      "noData": "No data loaded",
-      "page": "Page {{page}} of {{total}}",
-      "moreRows": "+{{count}} rows not shown"
+      "failed": "Could not build the PDF."
     },
     "list": {
       "searchPlaceholder": "Search dashboards…",
@@ -4359,7 +4377,7 @@
     },
     "export": {
       "too_many": "You already have three files being made. Wait for one to finish, or cancel one.",
-      "too_large": "The table is too large for a PDF. Filter the rows, or export to Excel or CSV.",
+      "too_large": "It is too large for a PDF. Use filters, or export the tables in Excel or CSV.",
       "no_pdf": "This installation cannot make PDF files: the Typst program is missing on the server. Choose another format, or ask whoever runs the installation.",
       "outdated": "What you can see changed after this file was made. Export it again."
     },
@@ -5804,7 +5822,13 @@
     "downloadNamed": "Download {{name}}",
     "cancelNamed": "Cancel {{name}}",
     "deleteNamed": "Delete {{name}}",
-    "failed": "The file could not be made. Try again."
+    "failed": "The file could not be made. Try again.",
+    "cards": {
+      "running": "{{rows}} cards so far",
+      "runningOf": "{{rows}} of {{total}} cards",
+      "ready_one": "Dashboard with {{rows}} card · available until {{until}}",
+      "ready_other": "Dashboard with {{rows}} cards · available until {{until}}"
+    }
   },
   "history": {
     "open": "History",
@@ -5949,8 +5973,8 @@
       "customer_deliveries_resumed": "Turned deliveries of the customer on",
       "customer_deleted": "Deleted the customer",
       "customer_team_changed": "Changed the team of the customer",
-      "customer_person_added": "Let in a person of a customer",
-      "customer_person_removed": "Removed a person of a customer",
+      "customer_person_added": "Let somebody of a customer in",
+      "customer_person_removed": "Removed somebody of a customer",
       "customer_content_changed": "Changed whose customer it is of"
     },
     "subjects": {
