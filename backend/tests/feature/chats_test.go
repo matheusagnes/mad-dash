@@ -15,8 +15,8 @@ import (
 
 const telegramToken = "123456789:AAHthis-is-a-token_of-this-test-00"
 
-// chat is the service of a chat on this machine, in the place of the real one.
-type chat struct {
+// chatService is the service of a chat on this machine, in the place of the real one.
+type chatService struct {
 	lock     sync.Mutex
 	requests []chatRequest
 	answer   func(path string) (status int, body string)
@@ -44,9 +44,9 @@ func (t toChat) RoundTrip(r *http.Request) (*http.Response, error) {
 	return t.next.RoundTrip(to)
 }
 
-func (w *told) chat(answer string) *chat {
+func (w *told) chat(answer string) *chatService {
 	w.t.Helper()
-	c := &chat{answer: func(string) (int, string) { return http.StatusOK, answer }}
+	c := &chatService{answer: func(string) (int, string) { return http.StatusOK, answer }}
 	server := httptest.NewServer(http.HandlerFunc(func(out http.ResponseWriter, r *http.Request) {
 		one := chatRequest{host: r.Header.Get("X-Host"), path: r.URL.Path, authorization: r.Header.Get("Authorization"), fields: map[string]string{}}
 		if err := r.ParseMultipartForm(8 << 20); err == nil {
