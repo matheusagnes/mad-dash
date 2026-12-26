@@ -430,7 +430,7 @@ func (c *Content) writeBoard(one *board) (*ordered.Map, error) {
 		for _, slug := range one.timelines {
 			chosen = append(chosen, slug)
 		}
-		d.Set("timelines", chosen)
+		d.Set(string(Timelines), chosen)
 	}
 	d.Set("filters", filters)
 	d.Set("layout", layout)

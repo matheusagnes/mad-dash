@@ -2,9 +2,14 @@
 
 The command line of mad-dash, over its [public API](../../docs/api.md). It has no dependency.
 
-```bash
-npm install -g @mad-dash/cli
+It is not on npm yet. Until then, install it from the repository:
 
+```bash
+git clone https://github.com/matheusagnes/mad-dash
+cd mad-dash/packages/mad-dash-cli && npm ci && npm run build && npm install -g .
+```
+
+```bash
 mad-dash login                    # asks for the address and for an API key
 mad-dash export content           # dashboards, cards, models and the rest, as YAML files
 mad-dash plan content             # what the files would change. It writes nothing
@@ -18,7 +23,8 @@ mad-dash api GET /dashboards
 In a pipeline, set `MAD_DASH_URL` and `MAD_DASH_API_KEY` in place of `login`. The key needs the
 role of administrator and the limit `code` for the files, `dashboards` or `widgets` for reports.
 `mad-dash init` writes an example for GitHub Actions and a guide for the agents that work in the
-repository.
+repository. Both call `npx @mad-dash/cli`, which works once the package is on npm: until then,
+change it for the path of your build.
 
 - `login` keeps the key in `~/.config/mad-dash/config.json`, which only you can read. It is never an
   argument, because other programs can see the arguments of a command.

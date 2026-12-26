@@ -86,6 +86,11 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `appearance/`: how what an organization shows looks: its brand, themes, logos and the pictures
   of the cards. `engine/look` makes all the colors from a few, and `engine/media` cleans files.
 - `input/`, `api/`: what comes in and what goes out, in the shapes that the studio and the customers read.
+- `contentcode/`: the content of an organization as files: writing them, planning and applying.
+  What a file has of each kind is written in `state.go` and read in `read.go`.
+- `repository/`: reads and proposes those files in git, without running anything of it.
+- `setup/`: the first organizations of an installation, from a file.
+- `moving/`: makes the content of one connection read another one.
 - `solutions/`: dashboards in a file, with everything they need, for another organization.
 - `database/seeders/`: the content to develop and test with, as solution packages.
 - `demos/`: the organizations of the public demonstration, one for each visitor.

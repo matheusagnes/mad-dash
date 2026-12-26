@@ -1,0 +1,400 @@
+package feature_test
+
+import (
+	"crypto/rand"
+	"maps"
+	"net/http"
+	"net/http/cgi"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/contentcode"
+	"app/engine/modelcode"
+	"app/models"
+	"app/tests"
+)
+
+const contentCode = "/api/v1/content-code/"
+
+type contentPlan struct {
+	contentcode.Plan
+	Commit string `json:"commit"`
+}
+
+// written makes one thing of each kind and gives them as files.
+func written(t *testing.T, client *laraveltest.Client, as tests.Person, source models.DataSource) modelcode.Files {
+	t.Helper()
+	owner := client.WithToken(as.Token)
+	_, dataset := modeled(t, client, as, source, sales())
+	collection := ulidOf(t, owner.PostJSON("/api/v1/collections", map[string]any{"name": "North"}).AssertStatus(http.StatusCreated).Body)
+	card := drawn(t, client, as, dataset)
+	owner.PatchJSON(widgets+"/"+card, map[string]any{"collectionUlid": collection}).AssertOK()
+	board := arranged(t, client, as, "Sales", card)
+	owner.PostJSON("/api/v1/snippets", map[string]any{"name": "recent", "sql": "total > 1"}).AssertStatus(http.StatusCreated)
+	owner.PostJSON("/api/v1/glossary", map[string]any{"name": "Revenue", "definition": "What was paid.\nWithout taxes."}).AssertStatus(http.StatusCreated)
+	line := ulidOf(t, owner.PostJSON("/api/v1/timelines", map[string]any{"name": "Prices", "icon": "flag", "color": "#112233"}).AssertStatus(http.StatusCreated).Body)
+	owner.PostJSON("/api/v1/timelines/"+line+"/events", map[string]any{"title": "New prices", "occurredAt": "2026-02-03", "allDay": true}).AssertStatus(http.StatusCreated)
+	owner.PostJSON(board+"/publish", nil).AssertOK()
+
+	return asFiles(t, client, as)
+}
+
+func asFiles(t *testing.T, client *laraveltest.Client, as tests.Person) modelcode.Files {
+	t.Helper()
+
+	return data[struct{ Files modelcode.Files }](t, client.WithToken(as.Token).Get(contentCode+"files").AssertOK()).Files
+}
+
+func planned(t *testing.T, client *laraveltest.Client, as tests.Person, body map[string]any) contentPlan {
+	t.Helper()
+
+	return data[contentPlan](t, client.WithToken(as.Token).PostJSON(contentCode+"plan", body).AssertOK())
+}
+
+func TestTheContentGoesToAnotherOrganization(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	password := "the-password-" + rand.Text()
+	source := connect(t, client, ana, func(source *models.DataSource) { source.Password = &password })
+	connect(t, client, bia, nil)
+	files := written(t, client, ana, source)
+
+	for _, name := range []string{
+		"collections/north.yaml", "models/sales.yaml", "snippets/recent.yaml", "glossary/terms.yaml", "timelines/prices.yaml",
+		"cards/revenue.yaml", "dashboards/sales.yaml",
+	} {
+		if files[name] == "" {
+			t.Errorf("there is no %s in %v", name, slices.Sorted(maps.Keys(files)))
+		}
+	}
+	whole := strings.Join(slices.Collect(maps.Values(files)), "\n")
+	for _, secret := range []string{password, *source.Database, source.ULID, "ana@example.com"} {
+		if strings.Contains(whole, secret) {
+			t.Errorf("the files have %q", secret)
+		}
+	}
+	if again := asFiles(t, client, ana); !maps.Equal(again, files) {
+		t.Error("two exports with nothing changed are not the same")
+	}
+	archive := client.WithToken(ana.Token).Get(contentCode + "archive").AssertOK()
+	if inside, err := contentcode.Set.Unpack([]byte(archive.Body)); err != nil || !maps.Equal(inside, files) {
+		t.Errorf("the archive has other files (%v)", err)
+	}
+	if plan := planned(t, client, ana, map[string]any{"files": files}); plan.Counts["unchanged"] != len(plan.Entries) || !plan.CanApply {
+		t.Errorf("a plan of the same files says %+v", plan.Counts)
+	}
+
+	plan := planned(t, client, bia, map[string]any{"files": files})
+	if plan.Counts["created"] != len(plan.Entries) || !plan.CanApply {
+		t.Fatalf("got %+v", plan.Counts)
+	}
+	other := client.WithToken(bia.Token)
+	applied := data[contentPlan](t, other.PostJSON(contentCode+"import", map[string]any{"files": files, "review": plan.Review, "publish": true}).AssertOK())
+	if !applied.Applied || applied.Published != 1 {
+		t.Errorf("got %+v", applied.Plan)
+	}
+	if copied := asFiles(t, client, bia); !maps.Equal(copied, files) {
+		for name := range files {
+			if copied[name] != files[name] {
+				t.Errorf("%s is\n%s\nand was\n%s", name, copied[name], files[name])
+			}
+		}
+	}
+	// It works there, and nothing of it is shared.
+	card := client.WithToken(bia.Token).Get(widgets).AssertOK().Body
+	contains(t, other.Get(widgets+"/"+firstULID(t, card)+"/render").AssertOK().Body, `"type":"bar"`)
+	refused(t, client.WithToken(ana.Token).Get(widgets+"/"+firstULID(t, card)), http.StatusNotFound, "resource.not_found")
+	client.AssertDatabaseHas("audit_events", db.Values{"organization_id": bia.Organization.ID, "action": models.ContentApplied})
+}
+
+func firstULID(t *testing.T, list string) string {
+	t.Helper()
+	_, after, found := strings.Cut(list, `"ulid":"`)
+	if !found {
+		t.Fatalf("no ulid in %s", list)
+	}
+
+	return after[:26]
+}
+
+func TestAChangeInAFileIsOneChangeInAPlan(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	files := written(t, client, ana, connect(t, client, ana, nil))
+
+	// Only what is sent is looked at, and what it names may be here already.
+	renamed := modelcode.Files{"cards/revenue.yaml": strings.Replace(files["cards/revenue.yaml"], "name: Revenue", "name: Income", 1)}
+	plan := planned(t, client, ana, map[string]any{"files": renamed})
+	if plan.Counts["updated"] != 1 || plan.Counts["unmanaged"] == 0 || plan.Counts["removed"] != 0 {
+		t.Errorf("got %+v", plan.Counts)
+	}
+
+	// What somebody reviewed is what is applied.
+	owner.PostJSON("/api/v1/snippets", map[string]any{"name": "late", "sql": "1 = 1"}).AssertStatus(http.StatusCreated)
+	card := firstULID(t, owner.Get(widgets).Body)
+	owner.PatchJSON(widgets+"/"+card, map[string]any{"description": "Changed meanwhile"}).AssertOK()
+	stale := owner.PostJSON(contentCode+"import", map[string]any{"files": renamed, "review": plan.Review})
+	contains(t, stale.Body, `"reason":"review_stale"`)
+	refused(t, stale, http.StatusConflict, "version.conflict")
+
+	// One wrong file stops them all.
+	broken := maps.Clone(renamed)
+	broken["cards/lost.yaml"] = "version: 1\ncard: lost\nname: Lost\nkind: model\nmodel: nobody\nspec: {}\n"
+	plan = planned(t, client, ana, map[string]any{"files": broken})
+	if plan.CanApply || plan.Counts["conflict"] != 1 {
+		t.Errorf("got %+v", plan.Counts)
+	}
+	refused(t, owner.PostJSON(contentCode+"import", map[string]any{"files": broken}), http.StatusUnprocessableEntity, "validation.failed")
+	contains(t, owner.Get(widgets+"/"+card).AssertOK().Body, `"name":"Revenue"`)
+
+	// Pruning is only what somebody asked for, and it may be brought back.
+	delete(files, "snippets/recent.yaml")
+	owner.PostJSON(contentCode+"import", map[string]any{"files": files}).AssertOK()
+	contains(t, owner.Get("/api/v1/snippets").AssertOK().Body, `"recent"`)
+	owner.PostJSON(contentCode+"import", map[string]any{"files": files, "prune": true}).AssertOK()
+	if list := owner.Get("/api/v1/snippets").AssertOK().Body; strings.Contains(list, `"recent"`) || strings.Contains(list, `"late"`) {
+		t.Errorf("they are still in %s", list)
+	}
+}
+
+func TestOnlyAdministratorsWorkWithFiles(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	people := map[string]tests.Person{
+		"an editor": tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization),
+		"a reader":  tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization),
+	}
+	count := 0
+	eachRoute(t, "/api/v1/content-code/", func(name, method, address string) {
+		count++
+		for who, person := range people {
+			request, _ := http.NewRequest(method, address, nil)
+			if answer := client.WithToken(person.Token).Do(request); answer.Status != http.StatusForbidden {
+				t.Errorf("%s answers %d to %s", name, answer.Status, who)
+			}
+		}
+	})
+	if count != 10 {
+		t.Errorf("%d routes", count)
+	}
+
+	// A key for everything else does not take the content out.
+	content := limited(t, client, ana, models.Admin, "content:write", "models:write", "widgets:write", "dashboards:write")
+	refused(t, client.WithToken(content.Key).Get(contentCode+"files"), http.StatusForbidden, "auth.forbidden")
+	client.WithToken(limited(t, client, ana, models.Admin, "code:read").Key).Get(contentCode + "files").AssertOK()
+}
+
+func TestFilesOfSomebodyElseAreOnlyText(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	for name, body := range map[string]string{
+		"an alias that grows": "version: 1\ncollection: a\nname: &a [x,x]\ndescription: [*a,*a]\n",
+		"another version":     "version: 9\ncollection: a\nname: A\n",
+		"a key nobody knows":  "version: 1\ncollection: a\nname: A\nowner: ana\n",
+		"no slug":             "version: 1\ncollection: ../a\nname: A\n",
+	} {
+		plan := planned(t, client, ana, map[string]any{"files": modelcode.Files{"collections/a.yaml": body}})
+		if plan.CanApply {
+			t.Errorf("%s is applied: %+v", name, plan.Counts)
+		}
+	}
+	// Whatever is not in the folders of the content is not even read.
+	plan := planned(t, client, ana, map[string]any{"files": map[string]string{"../../etc/passwd": "x", "hooks/post.sh": "x", "README.md": "x"}})
+	if len(plan.Entries) != 0 {
+		t.Errorf("got %+v", plan.Entries)
+	}
+	owner.PostJSON(contentCode+"plan", map[string]any{"files": map[string]any{"cards/a.yaml": 1}}).AssertStatus(http.StatusUnprocessableEntity)
+}
+
+// forge is a git server with one repository, that asks for a token.
+type forge struct {
+	t      *testing.T
+	folder string // the repository, without files checked out
+	url    string
+	asked  []string // the credentials
+}
+
+func forged(t *testing.T) *forge {
+	t.Helper()
+	program, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("there is no git here")
+	}
+	root := t.TempDir()
+	f := &forge{t: t, folder: filepath.Join(root, "content.git")}
+	f.git(root, "init", "-q", "--bare", "-b", "main", f.folder)
+	f.git(f.folder, "config", "http.receivepack", "true")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, password, _ := r.BasicAuth()
+		f.asked = append(f.asked, password)
+		if password != "right" {
+			w.Header().Set("WWW-Authenticate", "Basic")
+			w.WriteHeader(http.StatusUnauthorized)
+
+			return
+		}
+		(&cgi.Handler{Path: program, Args: []string{"http-backend"}, Env: []string{
+			"GIT_PROJECT_ROOT=" + root, "GIT_HTTP_EXPORT_ALL=1", "REMOTE_USER=tester", "GIT_CONFIG_NOSYSTEM=1", "HOME=" + root,
+		}}).ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	f.url = server.URL + "/content.git"
+
+	return f
+}
+
+func (f *forge) git(in string, arguments ...string) string {
+	f.t.Helper()
+	command := exec.Command("git", append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"}, arguments...)...)
+	command.Dir = in
+	out, err := command.CombinedOutput()
+	if err != nil {
+		f.t.Fatalf("git %v: %v\n%s", arguments, err, out)
+	}
+
+	return strings.TrimSpace(string(out))
+}
+
+// commit writes files to main, as somebody who works there.
+func (f *forge) commit(files map[string]string, more func(folder string)) string {
+	f.t.Helper()
+	folder := f.t.TempDir()
+	f.git(folder, "clone", "-q", f.folder, ".")
+	f.git(folder, "checkout", "-q", "-B", "main")
+	for name, text := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(folder, name)), 0o755); err != nil {
+			f.t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(text), 0o644); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	if more != nil {
+		more(folder)
+	}
+	f.git(folder, "add", "-A")
+	f.git(folder, "commit", "-q", "-m", "By hand")
+	f.git(folder, "push", "-q", "origin", "main")
+
+	return f.git(folder, "rev-parse", "HEAD")
+}
+
+const collectionFile = "version: 1\ncollection: north\nname: North\n"
+
+func TestTheContentOfARepository(t *testing.T) {
+	server := forged(t)
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	repository := contentCode + "repository"
+	settings := func(change map[string]any) map[string]any {
+		all := map[string]any{"url": server.url, "branch": "main", "folder": "bi", "token": "right"}
+		maps.Copy(all, change)
+
+		return all
+	}
+	secret := filepath.Join(t.TempDir(), "secret.yaml")
+	if err := os.WriteFile(secret, []byte("version: 1\ncollection: stolen\nname: Stolen\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	contains(t, owner.PutJSON(repository, settings(nil)).AssertStatus(http.StatusBadGateway).Body, `"reason":"empty"`)
+	first := server.commit(map[string]string{"bi/collections/north.yaml": collectionFile, "bi/README.md": "Ours", "Makefile": "all:"}, func(folder string) {
+		if err := os.Symlink(secret, filepath.Join(folder, "bi/collections/stolen.yaml")); err != nil {
+			t.Fatal(err)
+		}
+	})
+	contains(t, owner.PutJSON(repository, settings(map[string]any{"token": "wrong"})).AssertStatus(http.StatusBadGateway).Body, `"reason":"refused"`)
+	contains(t, owner.PutJSON(repository, settings(map[string]any{"branch": "nope"})).AssertStatus(http.StatusBadGateway).Body, `"reason":"no_branch"`)
+	for _, wrong := range []map[string]any{
+		{"url": "file:///etc"}, {"url": "ssh://git@example.com/a"}, {"url": strings.Replace(server.url, "http://", "http://me:right@", 1)},
+		{"branch": "--upload-pack=x"}, {"branch": "a..b"}, {"folder": "../x"}, {"folder": "/etc"}, {"folder": "a/.git"},
+	} {
+		owner.PutJSON(repository, settings(wrong)).AssertStatus(http.StatusUnprocessableEntity)
+	}
+	contains(t, owner.Get(repository).AssertOK().Body, `"data":null`)
+
+	saved := owner.PutJSON(repository, settings(nil)).AssertOK().Body
+	contains(t, saved, `"hasToken":true`)
+	if strings.Contains(saved+owner.Get(repository).AssertOK().Body, "right") {
+		t.Error("the token comes back")
+	}
+	stored, err := model.Query[models.ContentRepository]().First(client.Context())
+	if err != nil || strings.Contains(*stored.Token, "right") {
+		t.Errorf("the token is stored as it is (%v)", err)
+	}
+	contains(t, client.WithToken(bia.Token).Get(repository).AssertOK().Body, `"data":null`)
+	refused(t, client.WithToken(bia.Token).PostJSON(repository+"/plan", nil), http.StatusNotFound, "resource.not_found")
+
+	// A link to another file is not a file.
+	plan := data[contentPlan](t, owner.PostJSON(repository+"/plan", nil).AssertOK())
+	if plan.Commit != first || len(plan.Entries) != 1 || plan.Entries[0].Key != "north" {
+		t.Fatalf("got %s %+v", plan.Commit, plan.Entries)
+	}
+	second := server.commit(map[string]string{"bi/collections/south.yaml": "version: 1\ncollection: south\nname: South\n"}, nil)
+	contains(t, owner.PostJSON(repository+"/import", map[string]any{"commit": first}).AssertStatus(http.StatusConflict).Body, "review_stale")
+	owner.PostJSON(repository+"/import", map[string]any{"commit": second}).AssertOK()
+	contains(t, owner.Get(repository).AssertOK().Body, `"appliedCommit":"`+second+`"`)
+	contains(t, owner.Get("/api/v1/collections").AssertOK().Body, `"South"`)
+
+	// A proposal is another branch over what was read. Everything that is not of the content stays.
+	contains(t, owner.PostJSON(repository+"/propose", map[string]any{"message": "Nothing"}).AssertStatus(http.StatusUnprocessableEntity).Body, "nothing_to_propose")
+	owner.PostJSON("/api/v1/collections", map[string]any{"name": "West"}).AssertStatus(http.StatusCreated)
+	refused(t, owner.PostJSON(repository+"/propose", map[string]any{"message": "West", "branch": "main"}), http.StatusUnprocessableEntity, "repository.invalid")
+	made := data[struct {
+		Branch, Commit string
+		Files          int
+	}](t, owner.PostJSON(repository+"/propose", map[string]any{"message": "Add the west"}).AssertStatus(http.StatusCreated))
+	if made.Files != 1 || !strings.HasPrefix(made.Branch, "mad-dash/") {
+		t.Errorf("got %+v", made)
+	}
+	if main := server.git(server.folder, "rev-parse", "main"); main != second {
+		t.Error("the branch that is read has changed")
+	}
+	if changed := server.git(server.folder, "diff", "--name-status", second, made.Commit); changed != "A\tbi/collections/west.yaml" {
+		t.Errorf("the proposal changes %q", changed)
+	}
+	if who := server.git(server.folder, "log", "-1", "--format=%ae %s", made.Branch); strings.Contains(who, "ana@example.com") || !strings.HasSuffix(who, " Add the west") {
+		t.Errorf("the commit is of %q", who)
+	}
+	server.git(server.folder, "fsck", "--strict")
+	refusedBranch := owner.PostJSON(repository+"/propose", map[string]any{"message": "Again", "branch": made.Branch})
+	if refusedBranch.Status == http.StatusCreated && server.git(server.folder, "rev-parse", made.Branch) != made.Commit {
+		t.Error("a branch that somebody had was changed")
+	}
+
+	// Another server never hears the token of this one.
+	thief := forged(t)
+	owner.PutJSON(repository, map[string]any{"url": thief.url, "branch": "main"}).AssertStatus(http.StatusBadGateway)
+	if slices.Contains(thief.asked, "right") {
+		t.Error("the token went to another server")
+	}
+	owner.Delete(repository).AssertNoContent()
+	client.AssertDatabaseCount("content_repositories", 0)
+}
+
+func TestARepositoryOfTheInternalNetworkIsNotRead(t *testing.T) {
+	server := forged(t)
+	client := tests.New(t, map[string]string{"MD_BLOCK_PRIVATE_NETWORKS": "true"})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	for _, address := range []string{server.url, strings.Replace(server.url, "http://", "https://", 1), "https://169.254.169.254/latest"} {
+		client.WithToken(ana.Token).PutJSON(contentCode+"repository", map[string]any{"url": address, "branch": "main", "token": "right"}).
+			AssertStatus(http.StatusUnprocessableEntity)
+	}
+	if len(server.asked) != 0 {
+		t.Error("it was asked all the same")
+	}
+}

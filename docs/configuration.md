@@ -310,6 +310,12 @@ In organizations that use row security, people who are not administrators do not
 or the errors of past runs, unless the connection was reviewed as unrestricted after them.
 See [data access rules](studio-row-security.md).
 
+### First organizations
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_SETUP_FILE` | *(empty)* | the path of a [setup file](content-as-code.md#a-new-installation-from-a-file), which `mad-dash:start` applies after the migrations. It makes the organizations that do not exist, and leaves the others alone |
+
 ### Brand
 
 How an organization looks to others: [brand-and-themes.md](brand-and-themes.md).

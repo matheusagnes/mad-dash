@@ -337,7 +337,7 @@ func Apply(ctx context.Context, from, to *models.DataSource, review string, brok
 		}
 
 		return audit.Record(ctx, models.SourceReplaced, audit.OfDataSource(from), audit.Details{
-			"to": to.Name, "models": w.plan.Models, "cards": w.plan.Cards, "dashboards": w.plan.Dashboards,
+			"to": to.Name, "models": w.plan.Models, "cards": w.plan.Cards, "published": w.plan.Dashboards,
 		})
 	})
 

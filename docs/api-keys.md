@@ -38,6 +38,7 @@ A key may also be limited to some parts of the API, each one to read or to read 
 | `models` | models, metrics, glossary, snippets and lineage |
 | `sources` | connections, spreadsheets and the data browser. **Reading includes asking a connection with SQL**, when the role is editor |
 | `content` | collections, search, stars, the trash and solution packages |
+| `code` | the [content as files](content-as-code.md): all of every kind, whatever the other limits are |
 | `sharing` | public links, embed tokens and who a dashboard is shared with |
 | `files` | exports, reports, letterheads and downloads |
 | `deliveries` | channels, alerts and subscriptions |
@@ -55,7 +56,8 @@ dashboards needs the role of editor and `sharing:write`.
 ## What each key asks for
 
 **Usage** has the requests of the last 30 days, by day and by part of the API: how many there
-were, how many were refused and how many failed. A key that nobody uses is one to revoke, and
+were, how many were refused and how many failed. The ones of the
+[command line](../packages/mad-dash-cli/README.md) are also counted by command. A key that nobody uses is one to revoke, and
 many refused requests are a server that needs something it was not given.
 
 Servers count in memory and write every 5 seconds and when they stop. One that dies takes those

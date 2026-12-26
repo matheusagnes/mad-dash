@@ -42,18 +42,13 @@ name: Sales
 collection: sales
 filters: []
 layout:
-  version: 2
-  tabs:
-    - id: main
-      name: Main
-      items:
-        - id: revenue
-          type: widget
-          widget: revenue-by-month
-          x: 0
-          y: 0
-          w: 12
-          h: 6
+  tabs: []
+  items:
+    - widget: revenue-by-month
+      x: 0
+      y: 0
+      w: 12
+      h: 6
 ```
 
 How to work:
