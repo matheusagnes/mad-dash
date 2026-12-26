@@ -1,3 +1,4 @@
+import type { Look } from '@/shared/look';
 import type { TableMeta } from '@/shared/table/reading';
 import type { ResourcePermissions } from '@/features/access/permissions';
 // Dashboard feature types — mirrors the backend contract:
@@ -53,7 +54,9 @@ export interface TextItem extends LayoutGeometry {
   id: string;
   /** Markdown source, capped at 4000 chars by the server. */
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image';
+  /** image only: the file, which who sees the dashboard may ask for. */
+  picture?: string;
   /** callout only — defaulted to 'info' server-side, absent on other variants. */
   tone?: TextTone;
   /** callout: an optional bold lead line. link: its name. Capped at 120 chars. */
@@ -166,6 +169,10 @@ export interface Dashboard {
   filters: DashboardFilterDef[];
   /** Viewer auto-refresh cadence in seconds; null = off. */
   refreshIntervalS?: number | null;
+  /** The name of the theme that was chosen for it. */
+  theme?: string | null;
+  /** What it is drawn with, absent when nobody chose anything. */
+  look?: Look;
   /** What the person left in the filters the last time. Not in the draft. */
   chosenFilters?: Record<string, string>;
   /** Timeline ulids annotating this dashboard's charts; null = all applicable. */

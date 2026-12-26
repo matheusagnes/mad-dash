@@ -99,6 +99,7 @@ func TestRules(t *testing.T) {
 		{SQL, bar(`"formats":{"a":{"kind":"money"}}`), "display.style.formats.a.kind", "spec.display.style.formats.a.kind must be one of: number, currency, percent, duration, date, url, email."},
 		{SQL, bar(`"goals":[{"label":"a"}]`), "display.style.goals.0", "spec.display.style.goals[0] must have one of value, col and set."},
 		{SQL, bar(`"goals":[{"value":1,"col":"a"}]`), "display.style.goals.0", "spec.display.style.goals[0] must have one of value, col and set."},
+		{SQL, bar(`"goals":[{"set":"01ARZ3NDEKTSV4RRFFQ69G5FAV"}]`), "display.style.goals", "A goal of the organization needs an analysis of a model."},
 		{SQL, bar(`"axes":{"min":2,"max":2}`), "display.style.axes.max", "spec.display.style.axes.max must be more than min."},
 		{SQL, bar(`"axes":{"scale":"log","min":0}`), "display.style.axes.min", "spec.display.style.axes.min must be more than zero on a logarithmic axis."},
 		{SQL, bar(`"axes":{"scale":"power"},"stacked":true`), "display.style.axes.scale", "spec.display.style.axes.scale does not go with a stack: its heights would not add up."},

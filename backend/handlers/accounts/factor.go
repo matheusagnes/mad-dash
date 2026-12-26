@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/engine/ordered"
 	"app/factors"
 	"app/input"
@@ -309,7 +310,12 @@ func factorChanged(r *web.Request, user *models.User, what models.Outcome) error
 		return err
 	}
 	if settings := services.From(r).Settings; settings.SendsEmail {
-		return mails.SecondFactor(r, user, what, settings.StudioURL)
+		from, err := appearance.DoorstepMail(r)
+		if err != nil {
+			return err
+		}
+
+		return mails.SecondFactor(r, from, user, what, settings.StudioURL)
 	}
 
 	return nil

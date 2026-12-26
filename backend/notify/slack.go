@@ -60,7 +60,7 @@ func (w writer) slack(m Message) slackMessage {
 		header, button = "📊 "+line(m.Title), w.text("Open the dashboard")
 		intro = w.text("Scheduled digest of :link.", "link", link)
 	default:
-		header, button = "✅ "+w.subject(m), w.text("Open mad-dash")
+		header, button = "✅ "+w.subject(m), w.text("Open :name", "name", m.Brand.Title())
 		intro = w.text("If you can read this, the channel is configured correctly.")
 	}
 	blocks := []slackBlock{{Type: "header", Text: &slackText{"plain_text", escape(header, 150), true}}, section(intro)}

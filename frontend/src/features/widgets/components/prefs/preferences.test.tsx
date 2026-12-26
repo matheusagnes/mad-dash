@@ -14,6 +14,7 @@ const goals = vi.hoisted((): Goal[] => [
     ulid: 'g1',
     name: 'Meta do time',
     metric: 'revenue',
+    metricLabel: 'Revenue',
     field: 'paid_at',
     kind: 'reach',
     dataset: { ulid: 'sales', name: 'Vendas' },

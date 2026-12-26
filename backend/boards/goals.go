@@ -10,6 +10,7 @@ import (
 	"app/api"
 	"app/engine/block"
 	"app/engine/calculation"
+	"app/engine/dashboard"
 	"app/engine/model"
 	"app/engine/result"
 	"app/engine/sqlgen"
@@ -97,6 +98,51 @@ func (d *drawer) period(ctx context.Context) error {
 	same.Spec.Query, same.Spec.Goal, same.Spec.Map, same.Spec.Display.Type = &asks, nil, nil, widget.KPIs
 
 	return nil
+}
+
+// GoalNow is how a goal is doing in the period that today is in.
+type GoalNow struct {
+	Unit  string      `json:"unit"`
+	Block block.Block `json:"block"`
+}
+
+// Now draws a gauge of a goal, of the month if it has one for this month, or of the year or the
+// day. It is nil when nothing is wanted now.
+func Now(ctx context.Context, goal *models.Goal, source *models.DataSource) (*GoalNow, error) {
+	m, err := openFor(ctx, goal.Dataset, source)
+	if err != nil {
+		return nil, err
+	}
+	metric := m.Metric(goal.Metric)
+	if metric == nil {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.WidgetInvalidSpec, "The model does not have the metric of this goal any more.",
+			map[string]string{"field": "metric", "reason": "metric_missing"})
+	}
+	values, err := GoalValues(ctx, goal.ID)
+	if err != nil {
+		return nil, err
+	}
+	today, err := tenant.Today(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, unit := range []string{"month", "year", "day"} {
+		if size, ok := values[goal.ID].For(unit, target.Of(unit, today).From, metric.Adds()); !ok || size <= 0 {
+			continue
+		}
+		card := &Card{Widget: &models.Widget{}, Kind: widget.Model, Dataset: goal.Dataset, Model: m, Source: source, Spec: &widget.Spec{
+			Kind: widget.Model, Query: &sqlgen.Question{Metrics: []string{goal.Metric}},
+			Goal: &widget.Goal{Set: goal.ULID, Unit: unit}, Display: widget.Display{Type: widget.Gauge},
+		}}
+		drawing, err := card.Draw(ctx, &Request{Origin: "render", Access: dashboard.Access{Studio: true}})
+		if err != nil {
+			return nil, err
+		}
+
+		return &GoalNow{unit, drawing.Block}, nil
+	}
+
+	return nil, nil
 }
 
 func (d *drawer) readGoals(ctx context.Context, ulids []string) error {

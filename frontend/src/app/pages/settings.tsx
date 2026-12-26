@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Navigate, NavLink, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Settings } from 'lucide-react';
+import { BrandPanel } from '@/features/brand/BrandPanel';
+import { ThemesPanel } from '@/features/brand/ThemesPanel';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { AccountPanels } from '@/features/account/AccountPanels';
 import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
@@ -43,6 +45,7 @@ const SECTIONS = [
   { id: 'audit', admin: true },
   { id: 'data-access', admin: true },
   { id: 'workspace', admin: false },
+  { id: 'appearance', admin: true },
   { id: 'delivery', admin: false },
   { id: 'integrations', admin: false },
   { id: 'operations', admin: true },
@@ -117,6 +120,12 @@ export function SettingsPage() {
               </>
             )}
             {current.id === 'workspace' && <OrganizationPanel />}
+            {current.id === 'appearance' && (
+              <>
+                <BrandPanel />
+                <ThemesPanel />
+              </>
+            )}
             {current.id === 'data-access' && <DataAccessInventoryPanel />}
             {current.id === 'delivery' && <ChannelsPanel />}
             {current.id === 'integrations' && (

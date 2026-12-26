@@ -64,7 +64,8 @@ type Terms struct {
 	AI      bool
 	// Downloads lets the visitor make files of what they see.
 	Downloads bool
-	Goals     bool // show the ones of the organization in the charts
+	Goals     bool   // show the ones of the organization in the charts
+	ThemeID   *int64 // before the one of the dashboard
 }
 
 type Token struct {
@@ -99,7 +100,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	allow := append([]string{}, terms.Allow...)
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
-		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
 	}
 	if !terms.Latest {
 		row.DashboardVersionID = board.PublishedVersionID
@@ -201,7 +202,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, err
 	}
-	visit.TokenID = row.ID
+	visit.TokenID, visit.ThemeID = row.ID, row.ThemeID
 	if row.LastUsedAt == nil || row.LastUsedAt.Before(now.Add(-time.Minute)) {
 		if _, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", row.ID).Update(ctx, db.Values{"last_used_at": now}); err != nil {
 			return nil, err
@@ -230,7 +231,7 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	if err != nil {
 		return nil, err
 	}
-	visit.TokenID = row.ID
+	visit.TokenID, visit.ThemeID = row.ID, row.ThemeID
 
 	return Enter(ctx, organization, visit), nil
 }

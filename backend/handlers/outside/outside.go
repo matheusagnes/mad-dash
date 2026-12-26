@@ -9,9 +9,12 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/audit"
 	"app/boards"
 	"app/engine/dashboard"
+	"app/engine/look"
+	pictures "app/handlers/appearance"
 	"app/handlers/dashboards"
 	"app/handlers/downloads"
 	"app/handlers/widgets"
@@ -41,6 +44,9 @@ type shown struct {
 	Timezone *string `json:"timezone"`
 	// Palette has the colors of the charts, and is left out for the ones of the product.
 	Palette []string `json:"palette,omitzero"`
+	// Brand and Look are left out when the organization chose nothing.
+	Brand *models.BrandSummary `json:"brand,omitzero"`
+	Look  *look.Look           `json:"look,omitzero"`
 }
 
 // Dashboard is what the page needs before it asks for each card.
@@ -70,6 +76,15 @@ func Dashboard(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
+	if answer.Look, err = appearance.Look(r, visit.ThemeID, visit.Dashboard.ThemeID); err != nil {
+		return web.Fail(err)
+	}
+	brand := tenant.Organization(r).Brand()
+	if visit.Channel == models.EmbedChannel {
+		// Inside of the page of somebody else, only the font matters.
+		brand = models.Brand{Font: brand.Font}
+	}
+	answer.Brand = brand.Summary()
 	access := visit.Access(document)
 	meta := struct {
 		Allow *[]string `json:"allow,omitzero"`
@@ -91,6 +106,17 @@ func Dashboard(r *web.Request) *web.Response {
 	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential())
 
 	return api.WithMeta(answer, meta)
+}
+
+// Picture gives one of the pictures that the visitor sees.
+func Picture(r *web.Request) *web.Response {
+	document, err := open(r, outside.Of(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	layout := document.Layout
+
+	return pictures.Picture(r, &layout, r.PathValue("picture"))
 }
 
 // Render draws one card.

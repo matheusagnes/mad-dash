@@ -47,8 +47,8 @@ Whatever people write comes out as text, whatever it looks like.
 A **letterhead** is a logo, a header and a footer with a name, which any report of the
 organization may use. Whoever may edit makes one in the **Pages** tab, and changing it changes
 every report that has it. A header or a footer that the report has of its own is used in place of
-the one of the letterhead. The logo is a PNG or a JPEG of up to 200 KB and 2,000 pixels on each
-side, and goes on the cover too. Deleting a letterhead leaves its reports with the usual header
+the one of the letterhead. The logo is a PNG, a JPEG or an SVG of up to 200 KB, and goes on the
+cover too. A letterhead without one has the logo of the [brand](brand-and-themes.md). Deleting a letterhead leaves its reports with the usual header
 and footer, and the trash brings it back.
 
 ## Files
@@ -59,12 +59,18 @@ for the unformatted CSV and the JSON, which are for other systems and have only 
 the files are made, who may have them and for how long is in
 [Reading a table](analysis-editor.md#all-the-rows-in-a-file).
 
+A file with only some of the rows says so: the filters of the dashboard that reach the table, the
+ones of its columns and the parameters that somebody chose are above the table in the PDF, the
+HTML page and the workbook for reading. The CSV has only the table. When a total cannot be worked
+out, as the average of a table with a limit of rows, it is blank and a note says why.
+
 ### Closed reports
 
 A **closed report** is a file kept as it was on the day it was made. The numbers in it do not
 change when the data, the model or the report changes, and it does not go away after a day.
 Whoever may edit the widget closes one of their ready files, in the same window, and gives it a
-name: *Closing of March*. Any format can be closed.
+name: *Closing of March*. Any format can be closed. The list says with which filters each one was made,
+whatever its format.
 
 Everybody who sees the widget finds it there, as long as they may read the same rows and columns
 as whoever closed it: somebody who reads every row sees all of them, and whoever has other

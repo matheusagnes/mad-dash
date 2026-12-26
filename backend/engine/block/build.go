@@ -847,8 +847,13 @@ func (b *builder) gauge(m *widget.Map, goal *widget.Goal, today time.Time) (Bloc
 	if most == nil {
 		return nil, refuse("gauge requires a maximum: set style.max or map.maxCol.")
 	}
+	if column < 0 {
+		return nil, nothing()
+	}
+	format := b.Columns[column].Format
+	adds := format == nil || !format.NoSum
 	value, ok := number(at(row, column))
-	if !ok {
+	if !ok && (goal == nil || !adds || at(row, column) != nil) { // the sum of a period without rows yet is zero
 		return nil, nothing()
 	}
 
@@ -862,8 +867,7 @@ func (b *builder) gauge(m *widget.Map, goal *widget.Goal, today time.Time) (Bloc
 		if err != nil {
 			return nil, err
 		}
-		format := b.Columns[column].Format
-		pace = new(target.Look(cmp.Or(goal.Kind, target.Reach), value, goal.Target, target.Span{From: from, To: to}, today, format == nil || !format.NoSum))
+		pace = new(target.Look(cmp.Or(goal.Kind, target.Reach), value, goal.Target, target.Span{From: from, To: to}, today, adds))
 	}
 
 	return &Gauge{

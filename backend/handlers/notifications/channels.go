@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/deliveries"
 	"app/input"
 	"app/models"
@@ -188,8 +189,12 @@ func TestChannel(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	from, err := appearance.Mail(r, organization)
+	if err != nil {
+		return web.Fail(err)
+	}
 	result := in.Sender.Check(deliveries.Speaking(r, organization), deliveries.OpenChannel(r, stored), notify.Message{
-		Kind: notify.Check, Title: organization.Name, URL: in.Settings.StudioURL + "/settings", At: date.Now(r).In(zone),
+		Kind: notify.Check, Brand: from, Title: organization.Name, URL: in.Settings.StudioURL + "/settings", At: date.Now(r).In(zone),
 		About: notify.About{Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name}},
 	})
 	if err := deliveries.Stamp(r, stored, result); err != nil {

@@ -27,6 +27,7 @@ type Line struct {
 	Name  sheet.Cell // of a Group and of a Total: what its rows have in common
 	Cells []sheet.Cell
 	Break bool
+	Blank bool // for a total without the number of some column, which nobody could ask for
 }
 
 // Level is one of the groups, from the outside.
@@ -101,7 +102,8 @@ func (o *Outline) End(grand bool) []Line {
 	}
 	lines := o.close(0)
 	if grand {
-		lines = append(lines, Line{Kind: Grand, Cells: o.total(len(o.Levels), nil)})
+		cells, blank := o.total(len(o.Levels), nil)
+		lines = append(lines, Line{Kind: Grand, Cells: cells, Blank: blank})
 	}
 
 	return lines
@@ -138,14 +140,15 @@ func (o *Outline) close(from int) []Line {
 		if o.Levels[i].NoTotal {
 			continue
 		}
-		lines = append(lines, Line{Kind: Total, Level: i, Name: o.now[o.Levels[i].Column], Cells: o.total(i, o.now)})
+		cells, blank := o.total(i, o.now)
+		lines = append(lines, Line{Kind: Total, Level: i, Name: o.now[o.Levels[i].Column], Cells: cells, Blank: blank})
 	}
 
 	return lines
 }
 
-// total has only the columns with one, and nothing for the ones that nobody knows.
-func (o *Outline) total(level int, row []sheet.Cell) []sheet.Cell {
+// total has only the columns with one, and tells when nobody knows the one of some column.
+func (o *Outline) total(level int, row []sheet.Cell) (cells []sheet.Cell, blank bool) {
 	var known []sheet.Cell
 	switch {
 	case o.Totals == nil:
@@ -154,17 +157,19 @@ func (o *Outline) total(level int, row []sheet.Cell) []sheet.Cell {
 	case o.of[level] != nil:
 		known = o.of[level][o.path(level, row)]
 	}
-	cells := make([]sheet.Cell, len(o.now))
+	cells = make([]sheet.Cell, len(o.now))
 	for _, sum := range o.Sums {
 		switch {
 		case known != nil:
 			cells[sum.Column] = sheet.Cell{Value: known[sum.Column].Value, Format: sum.Format}
 		case sum.Format == nil || !sum.Format.NoSum:
 			cells[sum.Column] = sheet.Cell{Value: result.Tidy(o.added[level][sum.Column]), Format: sum.Format}
+		default:
+			blank = true
 		}
 	}
 
-	return cells
+	return cells, blank
 }
 
 func (o *Outline) path(level int, row []sheet.Cell) string {

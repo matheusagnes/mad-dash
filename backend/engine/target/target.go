@@ -108,7 +108,8 @@ func (s State) IsBad() bool {
 type Progress struct {
 	State State `json:"state"`
 	// Expected is what there would be by now with the same every day, and Projection what there
-	// will be in the end at this pace. Only numbers that add up have them.
+	// will be in the end at this pace. Only numbers that add up have them, and a projection
+	// waits for some days.
 	Expected   *float64 `json:"expected,omitzero"`
 	Projection *float64 `json:"projection,omitzero"`
 }
@@ -121,9 +122,13 @@ func Look(kind Kind, value, target float64, span Span, today time.Time, adds boo
 	}
 	isOver := today.After(span.To)
 	var made Progress
-	if adds && kind != Minimum && !isOver {
+	isPaced := adds && kind != Minimum && !isOver
+	if isPaced {
 		made.Expected = new(target * float64(elapsed) / float64(days))
-		made.Projection = new(value / float64(elapsed) * float64(days))
+		// One expense on the first day says nothing about the others.
+		if elapsed >= max(3, (days+9)/10) {
+			made.Projection = new(value / float64(elapsed) * float64(days))
+		}
 	}
 	switch kind {
 	case Limit:
@@ -144,7 +149,8 @@ func Look(kind Kind, value, target float64, span Span, today time.Time, adds boo
 			made.State = Reached
 		case isOver:
 			made.State = Missed
-		case made.Expected != nil && value >= *made.Expected:
+		// Today is not over: a day that begins at zero is not behind.
+		case isPaced && value >= target*float64(elapsed-1)/float64(days):
 			made.State = OnPace
 		default:
 			made.State = Behind

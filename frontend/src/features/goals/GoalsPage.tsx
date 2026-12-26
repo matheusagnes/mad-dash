@@ -17,6 +17,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useGoals } from './api';
 import { GoalForm, useFailure } from './GoalForm';
+import { GoalNow } from './GoalNow';
 
 export function GoalsPage() {
   const { t } = useTranslation('goals');
@@ -67,18 +68,21 @@ export function GoalsPage() {
             <li key={goal.ulid}>
               <Link
                 to={`/metas/${goal.ulid}`}
-                className="flex items-center justify-between gap-3 p-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0">
                   <span className="block break-words font-medium">{goal.name}</span>
                   <span className="mt-0.5 block break-words text-sm text-muted-foreground">
-                    {goal.dataset.name} · {goal.metric}
+                    {goal.dataset.name} · {goal.metricLabel}
                   </span>
                 </span>
                 <Badge variant="outline" className="shrink-0">
                   {t(`kinds.${goal.kind}`)}
                 </Badge>
               </Link>
+              <div className="px-4 pb-4">
+                <GoalNow goal={goal} />
+              </div>
             </li>
           ))}
         </ul>

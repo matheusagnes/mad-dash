@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/appearance"
 	"app/directory"
 	"app/factors"
 	"app/input"
@@ -229,7 +230,12 @@ func passkeyChanged(r *web.Request, user *models.User, what models.Outcome, name
 		return err
 	}
 	if settings := services.From(r).Settings; settings.SendsEmail {
-		return mails.Passkey(r, user, what == models.PasskeyAdded, name, date.Now(r), settings.StudioURL)
+		from, err := appearance.DoorstepMail(r)
+		if err != nil {
+			return err
+		}
+
+		return mails.Passkey(r, from, user, what == models.PasskeyAdded, name, date.Now(r), settings.StudioURL)
 	}
 
 	return nil

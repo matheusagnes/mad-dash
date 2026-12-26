@@ -61,6 +61,7 @@ func historyTables(ctx context.Context) error {
 			table.Boolean("truncated").Default(false)
 			table.String("error").Length(60).Nullable()
 			table.Char("scope").Length(64).Nullable()
+			table.JSON("filters").Nullable() // in words
 			table.Timestamp("expires_at").Index()
 			table.Timestamps()
 
@@ -78,6 +79,7 @@ func historyTables(ctx context.Context) error {
 			table.BigInteger("bytes")
 			table.Boolean("truncated")
 			table.Char("scope").Length(64)
+			table.JSON("filters").Nullable()
 			table.ForeignID("closed_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 

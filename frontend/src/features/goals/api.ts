@@ -17,6 +17,8 @@ export interface Goal {
   ulid: string;
   name: string;
   metric: string;
+  /** How people know the metric. */
+  metricLabel: string;
   /** The date that says which period a row is of. */
   field: string;
   kind: GoalKind;
@@ -51,6 +53,14 @@ export const useGoals = () =>
 
 export const useGoal = (ulid: string) =>
   useQuery({ queryKey: goalKeys.one(ulid), queryFn: () => api.get<OpenGoal>(`${BASE}/${ulid}`) });
+
+/** What the data source says of the period that today is in, or nothing when it has no value. */
+export const useGoalNow = (ulid: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...goalKeys.one(ulid), 'now'],
+    queryFn: () => api.get<{ unit: GoalUnit; block: unknown } | null>(`${BASE}/${ulid}/now`),
+    enabled,
+  });
 
 function useWrite<T, R>(write: (value: T) => Promise<R>) {
   const client = useQueryClient();

@@ -3,6 +3,9 @@ package tools
 import (
 	"strconv"
 
+	"go.laravel.com/web"
+
+	"app/access"
 	"app/handlers/glossary"
 	"app/handlers/goals"
 	"app/handlers/lineage"
@@ -31,6 +34,19 @@ var meaning = []Tool{{
 		found, err := c.send(c, request{handler: goals.Index})
 
 		return map[string]any{"goals": found.Data}, err
+	},
+}, {
+	Name: "get_goal_progress",
+	Description: "How one goal of the organization is doing now: the value, the goal of this month (or year, or day), what is expected by today, " +
+		"the projection and the state. Null when nothing is wanted now.",
+	Minimum:   models.Viewer,
+	Arguments: []Argument{{Name: "goalUlid", Type: text, Required: true}},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{
+			handler: goals.Now, limits: []web.Middleware{access.ThrottleRenders{}}, path: map[string]string{"goal": c.text("goalUlid")},
+		})
+
+		return map[string]any{"now": found.Data}, err
 	},
 }, {
 	Name: "get_dataset_usage",

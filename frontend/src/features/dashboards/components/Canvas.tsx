@@ -36,7 +36,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { useEditorStore } from '../editor-store';
 import {
   fromGridLayout,
-  GRID_MARGIN,
+  GRID_GAP,
   GRID_ROW_HEIGHT,
   isTextItem,
   isWidgetItem,
@@ -76,7 +76,11 @@ interface Props {
   onRemove?: (widgetUlid: string) => void;
   onTextChange?: (id: string, patch: Partial<Pick<TextItem, 'text' | 'variant'>>) => void;
   onTextRemove?: (id: string) => void;
-  /** Opens the dialog of a card that is a link. */
+  /** Brings the picture of a card. It has to stay the same function. */
+  loadPicture?: (picture: string) => Promise<Blob>;
+  /** The pixels between two cards. */
+  gap?: number;
+  /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
   onArrange?: (item: AnyLayoutItem) => void;
 }
@@ -96,6 +100,8 @@ export function Canvas({
   onTextChange,
   onTextRemove,
   onLinkEdit,
+  loadPicture,
+  gap = GRID_GAP,
   onArrange,
 }: Props) {
   const { t, i18n } = useTranslation('dash');
@@ -230,7 +236,7 @@ export function Canvas({
               gridConfig={{
                 cols: resolved.columns,
                 rowHeight: GRID_ROW_HEIGHT,
-                margin: GRID_MARGIN,
+                margin: [gap, gap],
                 // flush with the toolbar/filter bar (the default inherits the
                 // margin → 12px inset)
                 containerPadding: [0, 0],
@@ -256,6 +262,7 @@ export function Canvas({
                       onChange={onTextChange}
                       onRemove={onTextRemove}
                       onLinkEdit={onLinkEdit}
+                      loadPicture={loadPicture}
                       fill={fill}
                       filterDefs={filterDefs}
                       onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
@@ -292,10 +299,10 @@ export function Canvas({
         style={{ maxWidth: previewWidth + 24 }}
         data-testid="viewport-preview-frame"
       >
-        {grid}
+        <div className="md-look">{grid}</div>
       </div>
     );
   }
 
-  return grid;
+  return <div className="md-look">{grid}</div>;
 }
