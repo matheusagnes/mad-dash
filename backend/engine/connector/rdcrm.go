@@ -48,7 +48,7 @@ var rdCRM = &lister{
 			{Name: "deal_id", Type: Text, From: "id"}, {Name: "created_at", Type: Moment}, {Name: "updated_at", Type: Moment}, {Name: "closed_at", Type: Moment},
 			{Name: "expected_close_date", Type: Date}, {Name: "status", Type: Text}, {Name: "is_won", Type: Boolean}, {Name: "is_lost", Type: Boolean},
 			{Name: "amount", Type: Number, Money: true, From: "total_price"}, {Name: "one_time_amount", Type: Number, Money: true, From: "one_time_price"},
-			{Name: "recurring_amount", Type: Number, Money: true, From: "recurrence_price"}, {Name: "rating", Type: Integer, From: "rating", Average: true},
+			{Name: "recurring_amount", Type: Number, Money: true, From: "recurrence_price"},
 			{Name: "pipeline", Type: Text}, {Name: "stage", Type: Text}, {Name: "owner", Type: Text}, {Name: "source", Type: Text}, {Name: "campaign", Type: Text},
 			{Name: "lost_reason", Type: Text}, {Name: "contact_id", Type: Text, From: "contact_ids.0"}, {Name: "company_id", Type: Text, From: "organization_id"},
 			{Name: "deal_name", Type: Text, From: "name", Personal: true},

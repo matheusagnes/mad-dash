@@ -22,6 +22,7 @@ import {
   type Connection,
   type Service,
 } from './api';
+import { goTo } from './login';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Fields, startingValues } from './Fields';
 
@@ -108,7 +109,7 @@ export function ConnectionRow({
     if (!byPage) return setOpen('key');
     login.mutate(
       { connector: connection.connector, connection: connection.ulid, fields: {} },
-      { ...failed, onSuccess: ({ url }) => window.location.assign(url) },
+      { ...failed, onSuccess: ({ url }) => goTo(url) },
     );
   };
 

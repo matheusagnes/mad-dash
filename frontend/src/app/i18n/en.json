@@ -6757,7 +6757,12 @@
       "woocommerce": "Orders, products and customers of a WordPress store",
       "nuvemshop": "Orders, products and customers of a store",
       "olist": "Orders, invoices, products and contacts of the ERP",
-      "magazord": "The lists that the API of your store has"
+      "magazord": "The lists that the API of your store has",
+      "rd_crm": "Deals, pipelines, sources and contacts",
+      "pipedrive": "Deals, pipelines and people",
+      "hubspot": "Deals, pipelines and contacts",
+      "kommo": "Leads, pipelines and contacts",
+      "gohighlevel": "Opportunities, pipelines and contacts of a location"
     },
     "steps": {
       "connect": "Connection",
@@ -6802,18 +6807,23 @@
       "clientSecret": "Client secret",
       "consumerKey": "Consumer key",
       "consumerSecret": "Consumer secret",
-      "accountId": "Account ID"
+      "accountId": "Account ID",
+      "token": "Access token",
+      "workspace": "Workspace address",
+      "location": "Location ID"
     },
     "placeholders": {
       "url": "https://",
-      "shop": "minha-loja.myshopify.com"
+      "shop": "minha-loja.myshopify.com",
+      "workspace": "minha-empresa.kommo.com"
     },
     "hints": {
       "url": "To change it to another server, the key is asked again.",
       "key": "It is encrypted and never shown again, not even to you.",
       "attribution": "How long after the ad a result still counts. Changing it later reads everything again.",
       "clientSecret": "It is encrypted and not shown again, not even to you.",
-      "consumerSecret": "It is encrypted and not shown again, not even to you."
+      "consumerSecret": "It is encrypted and not shown again, not even to you.",
+      "token": "It is encrypted and not shown again, not even to you."
     },
     "choices": {
       "auth": {
@@ -7040,6 +7050,14 @@
           "Tick only the permissions to read orders, products, contacts and invoices.",
           "Copy the client ID and the secret here. Olist ends an access that nobody renews in a day: if this installation stays off for longer, connect again."
         ]
+      },
+      "rd_crm": {
+        "name": "RD Station CRM",
+        "steps": [
+          "In appstore.rdstation.com, in the area of publishers, create an app for RD Station CRM. An app of RD Station Marketing does not serve.",
+          "Paste the return address below in the callback address.",
+          "Copy the client ID and the secret here. The account of the CRM has to be Basic, Pro or Advanced."
+        ]
       }
     },
     "callback": {
@@ -7072,6 +7090,25 @@
       "magazord": [
         "Ask the support of Magazord for access to the API: they give you the address, a user, a password and the manual.",
         "Type them here. Then, from the manual, say the path of each list that you want."
+      ],
+      "pipedrive": [
+        "In Pipedrive, open your name > Personal preferences > API.",
+        "Copy the token here. It sees what you see: use one of a person who may see every deal."
+      ],
+      "hubspot": [
+        "In HubSpot, as a super admin, open Development > Legacy apps and create a private one.",
+        "Give it only the scopes to read deals, contacts and owners: crm.objects.deals.read, crm.objects.contacts.read and crm.objects.owners.read.",
+        "Copy the access token here."
+      ],
+      "kommo": [
+        "In Kommo, as an administrator, open Settings > Integrations and create a private one.",
+        "In Keys and scopes, generate a long-lived token. It lasts for the time that you choose, and then this connection asks for another.",
+        "Type the address of the workspace and the token here."
+      ],
+      "gohighlevel": [
+        "In the location, open Settings > Private integrations and create one.",
+        "Tick only the scopes to read opportunities, contacts, users and locations.",
+        "Copy the token here, and the ID of the location, which is in Settings > Business profile."
       ]
     },
     "documentation": "Documentation of the service",

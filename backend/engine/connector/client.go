@@ -388,3 +388,8 @@ func (s *Session) Base(address string) string {
 
 // Bearer signs with the token.
 func (s *Session) Bearer(r *http.Request) { r.Header.Set("Authorization", "Bearer "+s.Token) }
+
+// bearer signs with a token that the person made at the service.
+func bearer(token string) func(*http.Request) {
+	return func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) }
+}

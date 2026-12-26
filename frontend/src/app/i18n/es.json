@@ -6757,7 +6757,12 @@
       "woocommerce": "Pedidos, productos y clientes de una tienda en WordPress",
       "nuvemshop": "Pedidos, productos y clientes de una tienda",
       "olist": "Pedidos, facturas, productos y contactos del ERP",
-      "magazord": "Las listas que tenga la API de su tienda"
+      "magazord": "Las listas que tenga la API de su tienda",
+      "rd_crm": "Negocios, embudos, fuentes y contactos",
+      "pipedrive": "Negocios, embudos y personas",
+      "hubspot": "Negocios, embudos y contactos",
+      "kommo": "Leads, embudos y contactos",
+      "gohighlevel": "Oportunidades, embudos y contactos de una subcuenta"
     },
     "steps": {
       "connect": "Conexión",
@@ -6802,18 +6807,23 @@
       "clientSecret": "Secreto del cliente",
       "consumerKey": "Consumer key",
       "consumerSecret": "Consumer secret",
-      "accountId": "ID de la cuenta"
+      "accountId": "ID de la cuenta",
+      "token": "Token de acceso",
+      "workspace": "Dirección de la cuenta",
+      "location": "ID de la subcuenta"
     },
     "placeholders": {
       "url": "https://",
-      "shop": "minha-loja.myshopify.com"
+      "shop": "minha-loja.myshopify.com",
+      "workspace": "minha-empresa.kommo.com"
     },
     "hints": {
       "url": "Para cambiarla a otro servidor, se pide la clave de nuevo.",
       "key": "Queda cifrada y no vuelve a mostrarse, ni siquiera a usted.",
       "attribution": "Cuánto tiempo después del anuncio cuenta un resultado. Cambiarlo después vuelve a leer todo.",
       "clientSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
-      "consumerSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted."
+      "consumerSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
+      "token": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted."
     },
     "choices": {
       "auth": {
@@ -7040,6 +7050,14 @@
           "Marque solo los permisos de lectura de pedidos, productos, contactos y facturas.",
           "Copie aquí el Client ID y el secreto. Olist termina el acceso que nadie renueva en un día: si esta instalación queda apagada por más tiempo, conéctela de nuevo."
         ]
+      },
+      "rd_crm": {
+        "name": "RD Station CRM",
+        "steps": [
+          "En appstore.rdstation.com, en el área de publicadores, cree una aplicación para RD Station CRM. Una de RD Station Marketing no sirve.",
+          "Pegue la dirección de retorno de abajo en la URL de callback.",
+          "Copie aquí el client ID y el secreto. La cuenta del CRM tiene que ser Basic, Pro o Advanced."
+        ]
       }
     },
     "callback": {
@@ -7072,6 +7090,25 @@
       "magazord": [
         "Pida al soporte de Magazord el acceso a la API: le dan la dirección, un usuario, una contraseña y el manual.",
         "Escríbalos aquí. Después, según el manual, indique la ruta de cada lista que quiere."
+      ],
+      "pipedrive": [
+        "En Pipedrive, abra su nombre > Preferencias personales > API.",
+        "Copie el token aquí. Ve lo mismo que usted: use el de una persona que pueda ver todos los negocios."
+      ],
+      "hubspot": [
+        "En HubSpot, como superadministrador, abra Desarrollo > Aplicaciones heredadas y cree una privada.",
+        "Dele solo los permisos de lectura de negocios, contactos y propietarios: crm.objects.deals.read, crm.objects.contacts.read y crm.objects.owners.read.",
+        "Copie aquí el token de acceso."
+      ],
+      "kommo": [
+        "En Kommo, como administrador, abra Ajustes > Integraciones y cree una privada.",
+        "En Claves y permisos, genere un token de larga duración. Vale por el tiempo que usted elija, y después esta conexión pide otro.",
+        "Escriba aquí la dirección de la cuenta y el token."
+      ],
+      "gohighlevel": [
+        "En la subcuenta, abra Settings > Private Integrations y cree una.",
+        "Marque solo los permisos de lectura de oportunidades, contactos, usuarios y subcuentas.",
+        "Copie aquí el token y el ID de la subcuenta, que está en Settings > Business Profile."
       ]
     },
     "documentation": "Documentación del servicio",

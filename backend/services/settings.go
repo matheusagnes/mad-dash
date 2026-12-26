@@ -649,6 +649,7 @@ func connectorSettings(env *config.Env) ConnectorSettings {
 			"meta":      app("MD_CONNECTOR_META_CLIENT_ID", "MD_CONNECTOR_META_CLIENT_SECRET"),
 			"nuvemshop": app("MD_CONNECTOR_NUVEMSHOP_CLIENT_ID", "MD_CONNECTOR_NUVEMSHOP_CLIENT_SECRET"),
 			"olist":     app("MD_CONNECTOR_OLIST_CLIENT_ID", "MD_CONNECTOR_OLIST_CLIENT_SECRET"),
+			"rd_crm":    app("MD_CONNECTOR_RD_CRM_CLIENT_ID", "MD_CONNECTOR_RD_CRM_CLIENT_SECRET"),
 		},
 		AtOnce: max(1, env.Int("MD_CONNECTORS_AT_ONCE", 3)),
 		Space:  int64(max(1, env.Int("MD_CONNECTORS_MAX_MB", 2048))) << 20,

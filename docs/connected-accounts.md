@@ -18,6 +18,8 @@ use those tables like any others. This is about services; for databases, see
 | Hotmart, Kiwify, Eduzz | keys that the person makes there | the account of the keys |
 | Shopify, WooCommerce | keys that the person makes in the store | the store |
 | Nuvemshop, Olist ERP | signing in there, only to read | the store or the company |
+| RD Station CRM | signing in there | the account |
+| Pipedrive, HubSpot CRM, Kommo, GoHighLevel | a token that the person makes there, only to read | the account of the token |
 | Magazord | the address, the user and the password that its support gives | where each list is, as in an API (JSON): the service has no public description of its API |
 | Google Sheets | signing in to Google, only to read | the spreadsheet, the sheet and the columns |
 
@@ -111,6 +113,18 @@ An account that is removed takes its rows with it.
 - **Shopify** only shows the orders of the last 60 days to an app without `read_all_orders`.
 - **Eduzz** keeps one access for each app, so an app used somewhere else too makes both fail in turns.
 - **Olist ERP** ends an access that nobody renews in a day. An installation that is off for longer has to connect again.
+
+## CRM
+
+- **`deals` and `contacts` are read by what changed.** A deal that was deleted there leaves here at the complete reading,
+  once a week. A stage, a pipeline or a person that got another name shows the old one in the deals that did not change until then.
+- **Names of people are off**, and so is the name of a deal, which is often the one of a customer. `owner` is
+  somebody of the team, and is read: turn the column off in the model when it must not be seen.
+- **`is_won` and `is_lost`** say the same in every CRM. `status` and `stage` have the words of each one.
+- **`closed_at` is empty in an open deal.** HubSpot keeps the plan and the fact in one field: here the plan is `expected_close_date`.
+- **The amounts of Pipedrive** are in the currency of each deal, in `currency`. HubSpot also gives them in the one of the
+  account, which is `amount`.
+- Pipedrive has a number of requests for each day. When they end, the reading goes on the day after.
 
 ## Credentials and network
 

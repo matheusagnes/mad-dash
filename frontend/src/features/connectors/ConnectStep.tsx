@@ -12,6 +12,7 @@ import {
 } from './api';
 import { AppDialog } from './AppDialog';
 import { Fields, startingValues } from './Fields';
+import { goTo } from './login';
 import { Steps } from './Steps';
 
 /** Connects to a service: by its own page, or with a key that is typed here. */
@@ -39,7 +40,7 @@ export function ConnectStep({
         event.preventDefault();
         const body = { connector: service.name, fields: values };
         if (byPage) {
-          login.mutate(body, { onSuccess: ({ url }) => window.location.assign(url) });
+          login.mutate(body, { onSuccess: ({ url }) => goTo(url) });
         } else connect.mutate(body, { onSuccess: onConnected });
       }}
     >
