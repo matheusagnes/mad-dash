@@ -206,7 +206,9 @@ function WidgetCard({
       <CardHeader className="flex flex-row items-start gap-3 space-y-0 pb-3">
         <Picture type={chart} />
         <div className="min-w-0 flex-1">
-          <CardTitle className="break-words text-base leading-snug">{widget.name}</CardTitle>
+          <CardTitle as="h2" className="break-words text-base leading-snug">
+            {widget.name}
+          </CardTitle>
           <p className="mt-1 truncate text-xs text-muted-foreground">
             {name}
             {from && ` · ${from}`}
