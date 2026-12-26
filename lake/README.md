@@ -82,7 +82,7 @@ What a delivery promises:
 
 `{"tidy": {"versions": …, "grace": …}}`, in nanoseconds, joins small files, forgets old versions
 and deletes the files that no version has. `grace` is how long a file waits after that, because a
-query that is running may still read it.
+query that is running may still read it. With `tables`, the ones that are not in it are dropped.
 
 `-disk` is how many megabytes all the engines may write in the temporary folder. Each one has the
 same part of it, `disk / (readers + writers)`, so together they cannot go over it. A query that

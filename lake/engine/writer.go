@@ -643,11 +643,27 @@ type Tidying struct {
 	Versions time.Duration `json:"versions"`
 	// Grace is for the queries that are still reading a version that went away.
 	Grace time.Duration `json:"grace"`
+	// Tables are the ones that somebody still has. The others go away. Without it none does.
+	Tables []string `json:"tables"`
 }
 
 // Tidy joins small files, and deletes the ones that no version needs. The rest of the lake
 // stays the same for who reads it.
 func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
+	if keep.Tables != nil {
+		tables, err := w.tables(ctx)
+		if err != nil {
+			return err
+		}
+		for _, table := range tables {
+			if slices.Contains(keep.Tables, table) {
+				continue
+			}
+			if err := w.Drop(ctx, table); err != nil {
+				return err
+			}
+		}
+	}
 	ago := func(d time.Duration) string { return fmt.Sprintf("now() - INTERVAL '%d seconds'", int64(d.Seconds())) }
 
 	return w.run(ctx,
@@ -659,4 +675,22 @@ func (w *Writer) Tidy(ctx context.Context, keep Tidying) error {
 		// What a process left behind when it died in the middle of writing.
 		"CALL ducklake_delete_orphaned_files('lake', older_than => "+ago(max(keep.Grace, time.Hour))+")",
 	)
+}
+
+func (w *Writer) tables(ctx context.Context) ([]string, error) {
+	rows, err := w.conn.QueryContext(ctx, "SELECT table_name FROM duckdb_tables() WHERE database_name = 'lake' AND schema_name = 'main'")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tables []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		tables = append(tables, name)
+	}
+
+	return tables, rows.Err()
 }

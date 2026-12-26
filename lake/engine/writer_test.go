@@ -489,7 +489,7 @@ func TestWhoReadsDoesNotSeeHalfOfADelivery(t *testing.T) {
 
 func TestDropTakesATableAway(t *testing.T) {
 	lake := lakeOf(t)
-	for _, table := range []string{"sales", "other"} {
+	for _, table := range []string{"sales", "other", "forgotten"} {
 		arrive(t, lake, table, "1.json.gz", "SELECT 1 AS id, 'x' AS state, NULL::DATE AS day")
 		if _, err := deliver(t, lake, Delivery{Run: table, Table: table, Mode: Append, Columns: sales, Files: []string{"1.json.gz"}}); err != nil {
 			t.Fatal(err)
@@ -498,9 +498,14 @@ func TestDropTakesATableAway(t *testing.T) {
 	if outcome := Carry(t.Context(), lake, writing(), Order{Drop: "sales"}); outcome.Failure != nil {
 		t.Fatalf("%+v", outcome.Failure)
 	}
+	if outcome := Carry(t.Context(), lake, writing(), Order{Tidy: &Tidying{Versions: time.Hour, Grace: time.Hour, Tables: []string{"other"}}}); outcome.Failure != nil {
+		t.Fatalf("%+v", outcome.Failure)
+	}
 	shows(t, lake, "SELECT count(*) FROM other", "[[1]]")
-	if _, err := open(t, func(o *Options) { o.Folder = lake.Published() }).Query(t.Context(), "SELECT * FROM sales", nil, 1); err == nil {
-		t.Error("the table is still there")
+	for _, gone := range []string{"sales", "forgotten"} {
+		if _, err := open(t, func(o *Options) { o.Folder = lake.Published() }).Query(t.Context(), "SELECT * FROM "+gone, nil, 1); err == nil {
+			t.Errorf("the table %s is still there", gone)
+		}
 	}
 }
 
