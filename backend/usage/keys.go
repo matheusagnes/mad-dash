@@ -75,6 +75,7 @@ func WriteKeys(ctx context.Context) error {
 	return err
 }
 
+// addKeys takes rows that have their organization_id.
 func addKeys(ctx context.Context, rows []db.Values) error {
 	if len(rows) == 0 {
 		return nil

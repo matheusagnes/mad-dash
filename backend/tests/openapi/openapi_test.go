@@ -106,7 +106,7 @@ func describe(t *testing.T) []byte {
 			"description": "Dashboards, models and data sources of an organization. Every request has an API key, " +
 				"which an administrator makes in Settings › Integrations. x-scope is what a key with limits needs, and x-role " +
 				"the smallest role that may do it.",
-			"license": map[string]any{"name": "MIT", "identifier": "MIT"},
+			"license": map[string]any{"name": "AGPL-3.0-or-later", "identifier": "AGPL-3.0-or-later"},
 		},
 		"servers":  []any{map[string]any{"url": "/", "description": "The address where mad-dash is installed."}},
 		"security": []any{map[string]any{"key": []string{}}},
@@ -187,7 +187,7 @@ func (o *operation) describe(t *testing.T, types *components, route web.Route, m
 		t.Errorf("%s: nothing says what %s answers with", route.Name, route.Handler)
 	}
 	for _, name := range o.dynamic {
-		t.Logf("%s: a field whose name is only known while the server runs: %s", route.Name, name)
+		t.Errorf("%s: a field whose name is only known while the server runs: %s", route.Name, name)
 	}
 	switch {
 	case method == http.MethodGet || method == http.MethodDelete:
