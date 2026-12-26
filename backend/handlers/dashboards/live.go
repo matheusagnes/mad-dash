@@ -1,7 +1,6 @@
 package dashboards
 
 import (
-	"cmp"
 	"errors"
 	"net/http"
 	"strings"
@@ -32,7 +31,11 @@ func Live(r *web.Request) *web.Response {
 
 // ShowLive answers with a card in the language that the reader asks for.
 func ShowLive(r *web.Request, card *engine.Card) *web.Response {
-	shown, err := live.Show(r, card, cmp.Or(r.URL.Query().Get("locale"), tenant.Organization(r).Locale()))
+	language := r.URL.Query().Get("locale")
+	if chosen := tenant.Organization(r).Locale(); language == "" && chosen != nil {
+		language = *chosen
+	}
+	shown, err := live.Show(r, card, language)
 	if err != nil {
 		return web.Fail(LiveFailure(err))
 	}

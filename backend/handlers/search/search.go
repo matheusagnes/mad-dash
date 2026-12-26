@@ -56,6 +56,8 @@ type asked struct {
 
 var (
 	types = []string{"dashboards", "widgets", "datasets", "datasources", "collections"}
+	// unverified are the ones that nobody answers for.
+	unverified = []string{"datasources", "collections"}
 	// written are the ones with SQL.
 	written = []string{"widgets", "datasets"}
 )
@@ -139,8 +141,8 @@ func (a *asked) wants(kind string) bool {
 	if a.types != nil && !slices.Contains(a.types, kind) {
 		return false
 	}
-	if a.verified && (kind == "datasources" || kind == "collections") {
-		return false // nobody answers for one of these
+	if a.verified && slices.Contains(unverified, kind) {
+		return false
 	}
 
 	return !a.inSQL || slices.Contains(written, kind)
