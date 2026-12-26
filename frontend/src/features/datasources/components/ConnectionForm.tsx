@@ -43,9 +43,11 @@ import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { useCreateDatasource, useUpdateDatasource } from '../queries';
 import { CloudFields } from './CloudFields';
+import { ConnectionStringField } from './ConnectionStringField';
 import { EngineFields } from './EngineFields';
 import { IdentityField } from './IdentityField';
 import { SslFields } from './SslFields';
+import { TablesFields } from './TablesFields';
 import { WarehouseFields } from './WarehouseFields';
 import {
   connectionFormSchema,
@@ -57,6 +59,7 @@ import {
   valuesFromDatasource,
   type ConnectionFormValues,
 } from '../schemas';
+import type { ReadConnection } from '../lib/connection-string';
 import {
   DATA_SOURCE_ENGINES,
   hasSslModes,
@@ -171,10 +174,22 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
     }
   };
 
+  const fill = ({ engine: next, ...read }: ReadConnection) => {
+    selectEngine(next);
+    form.setValue('port', read.port || defaultPortFor(next, read.secure));
+    for (const [name, value] of Object.entries(read)) {
+      if (name !== 'port' && value !== undefined && value !== '') {
+        form.setValue(name as keyof ReadConnection, value, { shouldDirty: true });
+      }
+    }
+  };
+
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
       const payload = toDatasourcePayload(values);
+      // Choosing it is what keeps the list from being read at another time.
+      if (form.formState.dirtyFields.sync) payload.sync = values.sync ?? { kind: 'manual' };
       if (customerUlid !== (dataSource?.customer?.ulid ?? '')) {
         payload.customerUlid = customerUlid || null;
       }
@@ -236,6 +251,8 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
           disabled={form.formState.isSubmitting}
           onChange={setCustomerUlid}
         />
+
+        <ConnectionStringField onRead={fill} />
 
         <FormField
           control={form.control}
@@ -605,6 +622,8 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
               )}
             </>
           ))}
+
+        <TablesFields form={form} />
 
         <FormField
           control={form.control}

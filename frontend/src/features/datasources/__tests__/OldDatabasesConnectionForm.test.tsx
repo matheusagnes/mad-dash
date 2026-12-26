@@ -127,6 +127,103 @@ describe('ConnectionForm — Athena, Databricks and Spark', () => {
   });
 });
 
+describe('ConnectionForm — the connection string', () => {
+  it('fills in the form, and does not stay on the screen', async () => {
+    const user = userEvent.setup();
+    const sent = takesTheConnection();
+    renderWithProviders(<ConnectionForm />);
+    const field = screen.getByLabelText('Colar a string de conexão');
+
+    await user.click(field);
+    await user.paste('jdbc:postgresql://ana:s3nha@db.acme.com/vendas?sslmode=require');
+    expect(field).toHaveValue('');
+    expect(screen.getByText(/Campos preenchidos/)).toBeInTheDocument();
+    expect(screen.queryByText(/s3nha/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Porta')).toHaveValue('5432');
+
+    await user.type(field, 'não é uma{Enter}');
+    expect(field).toHaveValue('');
+    expect(screen.getByText(/Não entendi/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Nome'), 'Loja');
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toMatchObject({
+      engine: 'pgsql',
+      host: 'db.acme.com',
+      port: 5432,
+      database: 'vendas',
+      username: 'ana',
+      password: 's3nha',
+      options: { ssl_mode: 'require' },
+    });
+    expect(JSON.stringify(sent.body)).not.toContain('jdbc');
+  });
+});
+
+describe('ConnectionForm — the tables', () => {
+  it('sends which ones to show, the schema of PostgreSQL and when to read them', async () => {
+    const user = userEvent.setup();
+    const sent = takesTheConnection();
+    renderWithProviders(<ConnectionForm />);
+
+    await user.click(screen.getByRole('radio', { name: 'PostgreSQL' }));
+    await user.type(screen.getByLabelText('Nome'), 'Loja');
+    await user.type(screen.getByLabelText('Host'), 'db.acme.com');
+    await user.type(screen.getByLabelText('Banco de dados'), 'erp');
+    await user.type(screen.getByLabelText('Usuário'), 'leitor');
+    await user.type(screen.getByLabelText('Schema'), 'vendas');
+    await user.click(screen.getByRole('button', { name: /Tabelas: quais mostrar/ }));
+    await user.type(screen.getByLabelText('Mostrar só estas'), 'vendas_*{Enter} clientes {Enter}');
+    await user.type(screen.getByLabelText('Esconder estas'), '*_tmp');
+    await user.selectOptions(screen.getByLabelText('Atualizar'), 'manual');
+    expect(screen.getByText(/Sem horário/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toMatchObject({
+      options: { schema: 'vendas' },
+      tables: { only: ['vendas_*', 'clientes'], except: ['*_tmp'] },
+      sync: { kind: 'manual' },
+    });
+  });
+
+  it('says nothing of the time when nobody chose it', async () => {
+    const user = userEvent.setup();
+    const sent = takesTheConnection();
+    renderWithProviders(<ConnectionForm />);
+
+    await user.click(screen.getByRole('radio', { name: 'SQLite' }));
+    await user.type(screen.getByLabelText('Nome'), 'Arquivo');
+    await user.type(screen.getByPlaceholderText('/data/analytics.sqlite'), '/data/a.sqlite');
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).not.toHaveProperty('sync');
+    expect(sent.body).toMatchObject({ tables: { only: [], except: [] } });
+  });
+});
+
+describe('ConnectionForm — MotherDuck', () => {
+  it('asks for the host, the database and the token', async () => {
+    const user = userEvent.setup();
+    const sent = takesTheConnection();
+    renderWithProviders(<ConnectionForm />);
+
+    await user.click(screen.getByRole('radio', { name: 'MotherDuck' }));
+    expect(screen.queryByLabelText('Usuário')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Nome'), 'Pato');
+    await user.type(screen.getByLabelText('Host'), 'pg.us-east-1-aws.motherduck.com');
+    await user.type(screen.getByLabelText('Banco de dados'), 'vendas');
+    await user.type(screen.getByLabelText('Token ou segredo'), 'segredo');
+    await user.click(screen.getByRole('button', { name: /Criar/ }));
+
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toMatchObject({ engine: 'motherduck', port: null, password: 'segredo' });
+  });
+});
+
 describe('ConnectionForm — MongoDB', () => {
   it('asks for no port when the DNS has the servers, and may have no user', async () => {
     const user = userEvent.setup();

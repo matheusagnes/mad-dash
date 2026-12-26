@@ -21,6 +21,7 @@
  * touches secrets present in the request body).
  */
 import type { TFunction } from 'i18next';
+import type { Rhythm } from '@/features/lake/types';
 import { z } from 'zod';
 import {
   DATA_SOURCE_ENGINES,
@@ -80,7 +81,7 @@ export interface ConnectionFormValues {
   location: string;
   /** bigquery only — options.max_bytes_billed, the per-query cost ceiling. */
   maxBytesBilled: string;
-  /** snowflake, oracle, trino and databricks — mapped onto options.schema. */
+  /** pgsql, redshift, snowflake, oracle, trino and databricks — mapped onto options.schema. */
   schema: string;
   /** snowflake, databricks and athena (its workgroup) — mapped onto options.warehouse. */
   warehouse: string;
@@ -96,6 +97,11 @@ export interface ConnectionFormValues {
   addressType: 'server' | 'srv';
   /** mongodb only — mapped onto options.auth_database. */
   authDatabase: string;
+  /** One name in each line, with * for any text. */
+  tablesOnly: string;
+  tablesExcept: string;
+  /** Null is only when somebody asks. */
+  sync: Rhythm | null;
 }
 
 export const DEFAULT_PORTS: Record<Engine, number | null> = {
@@ -234,6 +240,9 @@ export function connectionFormSchema(
       charset: z.enum(['auto', ...FIREBIRD_CHARSETS]),
       addressType: z.enum(['server', 'srv']),
       authDatabase: z.string(),
+      tablesOnly: z.string(),
+      tablesExcept: z.string(),
+      sync: z.custom<Rhythm | null>(() => true),
     })
     .superRefine((values, ctx) => {
       if (values.engine === 'sqlite') return;
@@ -382,8 +391,17 @@ export function emptyConnectionValues(): ConnectionFormValues {
     charset: 'auto',
     addressType: 'server',
     authDatabase: '',
+    tablesOnly: '',
+    tablesExcept: '',
+    sync: { kind: 'interval', minutes: 360 },
   };
 }
+
+const lines = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
 
 /** Edit-mode defaults — secrets always start blank ("keep current"). */
 export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValues {
@@ -427,6 +445,9 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
     charset: dataSource.options?.charset ?? 'auto',
     addressType: dataSource.options?.srv === true ? 'srv' : 'server',
     authDatabase: dataSource.options?.auth_database ?? '',
+    tablesOnly: dataSource.tables.only.join('\n'),
+    tablesExcept: dataSource.tables.except.join('\n'),
+    sync: dataSource.sync.kind === 'manual' ? null : dataSource.sync,
   };
 }
 
@@ -460,6 +481,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
           ? defaultPortNumberFor(values.engine, values.secure)
           : Number(values.port),
     username: hostless ? null : values.username.trim() || null,
+    tables: { only: lines(values.tablesOnly), except: lines(values.tablesExcept) },
   };
 
   // BigQuery authenticates with the key file alone; Snowflake keeps `password`
@@ -489,6 +511,9 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
       ...(shows ? { ssl_cert: values.sslCert.trim() } : {}),
       ...(values.engine === 'oracle'
         ? { name_type: values.nameType, schema: values.schema.trim() }
+        : {}),
+      ...(values.engine === 'pgsql' || values.engine === 'redshift'
+        ? { schema: values.schema.trim() }
         : {}),
       ...(values.engine === 'mongodb' ? { srv, auth_database: values.authDatabase.trim() } : {}),
     };

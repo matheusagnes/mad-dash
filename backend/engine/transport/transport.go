@@ -75,7 +75,7 @@ type Source struct {
 	MaxBytes int64  // what one query may read in BigQuery, which charges for it
 
 	Charset   string // in Firebird: one of FirebirdCharsets, and empty to ask the database
-	Schema    string // PUBLIC in Snowflake when empty, "default" in Trino and Databricks, and the one of the user in Oracle
+	Schema    string // the one that PostgreSQL and Redshift give to the user when empty, PUBLIC in Snowflake, "default" in Trino and Databricks, and the one of the user in Oracle
 	Warehouse string // in Snowflake and Databricks, and the workgroup of Athena
 	Results   string // where in S3 Athena leaves its answers, when the workgroup does not say
 	Role      string // in Snowflake and Firebird
