@@ -339,8 +339,9 @@ export function WidgetCell({
     editMode || isClosed || !isAlone || table.reading.path ? null : temporalAxisOf(block);
   const markPoint = (labels: string[], index: number) =>
     setMark({ at: eventDateAt(labels, index), index });
-  // A number is marked as it is now, today.
-  const ownNumbers = editMode || isClosed ? [] : cardNumbers(block);
+  // A number is marked as it is now, today. The server draws one analysis to find it, so a card with more
+  // than one only has its dates marked.
+  const ownNumbers = editMode || isClosed || !isAlone ? [] : cardNumbers(block);
   const markedCard = (): MarkedCard => ({
     ...(mark?.index === undefined ? { numbers: ownNumbers } : pointNumbers(block, mark.index)),
     asked: { widget: item.widget, dashboard: dashUlid, params, filters: dashboardFilters },
@@ -704,7 +705,7 @@ export function WidgetCell({
         )}
         <MarkEventLauncher
           at={mark?.at ?? null}
-          card={mark ? markedCard() : undefined}
+          card={mark && isAlone ? markedCard() : undefined}
           onClose={() => setMark(null)}
         />
         {query.data && shown && !query.isError && emptyReason === null && !editMode && (

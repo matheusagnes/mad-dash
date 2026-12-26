@@ -6528,8 +6528,8 @@
           "done": "Proposal ready for a person to confirm"
         },
         "propose_ad_boost": {
-          "running": "Writing the proposal…",
-          "done": "Proposal ready for a person to confirm"
+          "running": "Writing the boost proposal…",
+          "done": "Boost proposal ready for a person to confirm"
         },
         "list_ad_changes": {
           "running": "Reading the changes of the ads…",

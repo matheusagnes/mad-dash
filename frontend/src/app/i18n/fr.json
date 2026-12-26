@@ -6528,8 +6528,8 @@
           "done": "Proposition prête à être confirmée par une personne"
         },
         "propose_ad_boost": {
-          "running": "Rédaction de la proposition…",
-          "done": "Proposition prête à être confirmée par une personne"
+          "running": "Rédaction de la proposition de promotion…",
+          "done": "Proposition de promotion prête à être confirmée par une personne"
         },
         "list_ad_changes": {
           "running": "Lecture des modifications des publicités…",

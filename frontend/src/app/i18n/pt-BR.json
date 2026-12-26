@@ -6528,8 +6528,8 @@
           "done": "Proposta pronta para uma pessoa confirmar"
         },
         "propose_ad_boost": {
-          "running": "Escrevendo a proposta…",
-          "done": "Proposta pronta para uma pessoa confirmar"
+          "running": "Escrevendo a proposta de impulsionar…",
+          "done": "Proposta de impulsionar pronta para uma pessoa confirmar"
         },
         "list_ad_changes": {
           "running": "Lendo as mudanças dos anúncios…",
