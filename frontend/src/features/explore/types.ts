@@ -49,6 +49,7 @@ export function isSourceReady(source: ExploreSource): boolean {
 
 export const EXPLORE_STEP_KINDS = [
   'filter',
+  'segment',
   'group',
   'aggregate',
   'calculate',
@@ -69,6 +70,13 @@ export interface ExploreFilterStep {
   value: string;
   /** Second bound for `between`. */
   value2: string;
+}
+
+/** The conditions that the model has under a name. */
+export interface ExploreSegmentStep {
+  id: string;
+  kind: 'segment';
+  segment: string;
 }
 
 export interface ExploreGroupStep extends Grouping {
@@ -107,6 +115,7 @@ export interface ExploreLimitStep {
 
 export type ExploreStep =
   | ExploreFilterStep
+  | ExploreSegmentStep
   | ExploreGroupStep
   | ExploreAggregateStep
   | ExploreCalculateStep
@@ -117,6 +126,7 @@ export type ExploreStep =
  *  `Omit` over a union collapses to the keys they share. */
 export type ExploreStepInput =
   | Omit<ExploreFilterStep, 'id'>
+  | Omit<ExploreSegmentStep, 'id'>
   | Omit<ExploreGroupStep, 'id'>
   | Omit<ExploreAggregateStep, 'id'>
   | Omit<ExploreCalculateStep, 'id'>
@@ -126,6 +136,7 @@ export type ExploreStepInput =
 /** Editable fields of any step — the store keeps `id` and `kind` fixed. */
 export type ExploreStepPatch = Partial<
   Omit<ExploreFilterStep, 'id' | 'kind'> &
+    Omit<ExploreSegmentStep, 'id' | 'kind'> &
     Omit<ExploreGroupStep, 'id' | 'kind'> &
     Omit<ExploreAggregateStep, 'id' | 'kind'> &
     Omit<ExploreCalculateStep, 'id' | 'kind'> &
@@ -159,6 +170,10 @@ export const emptyQuestion = (): ExploreQuestion => ({
 
 export const isFilterStep = (step: ExploreStep): step is ExploreFilterStep =>
   step.kind === 'filter';
+export const isSegmentStep = (step: ExploreStep): step is ExploreSegmentStep =>
+  step.kind === 'segment';
+/** What chooses rows, which a new shape of the question keeps. */
+export const isConditionStep = (step: ExploreStep) => isFilterStep(step) || isSegmentStep(step);
 export const isGroupStep = (step: ExploreStep): step is ExploreGroupStep => step.kind === 'group';
 export const isAggregateStep = (step: ExploreStep): step is ExploreAggregateStep =>
   step.kind === 'aggregate';

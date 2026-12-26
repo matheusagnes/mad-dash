@@ -7,7 +7,7 @@
  * the same engine/widget over both.
  */
 import { describe, expect, it } from 'vitest';
-import { hydrateModelDraft } from '@/features/widgets/lib/model-spec';
+import { compileFilterDrafts, hydrateModelDraft } from '@/features/widgets/lib/model-spec';
 import { querySpecHash } from '@/features/widgets/lib/spec-hash';
 import {
   isModelSpec,
@@ -215,5 +215,30 @@ describe('the widget payload', () => {
     };
 
     expect(isQuestionRunnable(orphan)).toBe(false);
+  });
+});
+
+describe('a segment of the model', () => {
+  const steps: ExploreStepInput[] = [
+    { kind: 'segment', segment: 'active' },
+    { kind: 'group', field: 'country' },
+    { kind: 'aggregate', metric: 'revenue' },
+  ];
+
+  it('goes to the widget by its name, in both kinds, and comes back', () => {
+    const model = saveSpec(question(steps)) as ModelWidgetSpec;
+    expect(model.query.filters).toEqual([{ segment: 'active' }]);
+    const pivot = saveSpec(question(steps, 'pivot')) as PivotWidgetSpec;
+    expect(pivot.pivot.filters).toEqual([{ segment: 'active' }]);
+    expect(compileFilterDrafts(hydrateModelDraft(model, 'x').model.filters)).toEqual([
+      { segment: 'active' },
+    ]);
+  });
+
+  it('asks the server again when it is another one', () => {
+    const other = steps.map((s) => (s.kind === 'segment' ? { ...s, segment: 'lost' } : s));
+    expect(querySpecHash(saveSpec(question(steps)))).not.toBe(
+      querySpecHash(saveSpec(question(other))),
+    );
   });
 });

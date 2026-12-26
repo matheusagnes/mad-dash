@@ -82,7 +82,9 @@ func (c *Card) hidden(ctx context.Context) (func(name string) bool, error) {
 	if names == nil {
 		return nil, nil
 	}
-	asks := slices.ContainsFunc(c.Spec.Refs(), func(name string) bool { return slices.Contains(names, name) })
+	segments := c.Model.HiddenSegments(rows)
+	asks := slices.ContainsFunc(c.Spec.Refs(), func(name string) bool { return slices.Contains(names, name) }) ||
+		slices.ContainsFunc(c.Spec.Segments(), func(name string) bool { return slices.Contains(segments, name) })
 
 	return func(name string) bool { return name == "" && asks || slices.Contains(names, name) }, nil
 }
@@ -101,6 +103,48 @@ func Conceals(ctx context.Context, w *models.Widget) (bool, error) {
 	}
 
 	return card.Conceals(ctx)
+}
+
+// ConcealsAt tells it of a version of a widget, which may ask for what its model does not
+// have any more.
+func ConcealsAt(ctx context.Context, w *models.Widget, version *models.ContentVersion) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return false, nil
+	}
+	then := *w
+	var frozen savedWidget
+	if err := json.Unmarshal([]byte(version.Body), &frozen); err != nil {
+		return false, err
+	}
+	then.Kind, then.DatasetID, then.DataSourceID = frozen.Kind, frozen.DatasetID, frozen.DataSourceID
+	card, err := read(ctx, &then)
+	if err != nil {
+		return false, err
+	}
+	if card.Source == nil {
+		return rowaccess.Enforced(ctx) // what it read is gone, and its rules too
+	}
+	known, err := rowaccess.Known(ctx, *card.Source)
+	if err != nil {
+		return false, err
+	}
+	rows := known[card.Source.ID]
+	if rows == sqlgen.EveryRow {
+		return false, nil
+	}
+	if card.Dataset == nil {
+		return true, nil
+	}
+	past, err := semantic.PastOf(ctx, card.Dataset, rows)
+	if err != nil || past.Closed {
+		return true, err
+	}
+	var spec any
+	if err := json.Unmarshal(frozen.Spec, &spec); err != nil {
+		return false, err
+	}
+
+	return mentions(spec, func(name string) bool { return slices.Contains(past.Hidden, name) }), nil
 }
 
 // Veil takes out of the layout and the filters the names of the fields that the member may

@@ -74,15 +74,16 @@ SPA; it defaults to `APP_URL`. (`MD_STUDIO_URL` is deliberately **not** used her
 
 ## 3. What the agent can do
 
-29 tools. Roles are enforced per tool, so a `viewer` token reads and a token
+33 tools. Roles are enforced per tool, so a `viewer` token reads and a token
 whose owner is an `editor` can build and publish.
 
 | Group | Tools |
 |---|---|
-| Orientation | `whoami`, `search` |
+| Orientation | `whoami`, `search`, `get_glossary` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source` |
-| Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset` |
+| Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage` |
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
+| History | `list_versions`, `restore_version` |
 | Dashboards | `list_dashboards`, `get_dashboard`, `create_dashboard`, `update_dashboard`, `publish_dashboard`, `list_dashboard_versions`, `rollback_dashboard`, `delete_dashboard` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
 
@@ -157,4 +158,5 @@ count in the history and in the limits of the person.
 ## Related docs
 
 [Architecture](architecture.md) · [Embedding](embedding.md) ·
-[Semantic layer](semantic-layer.md) · [API error codes](api-errors.md)
+[Semantic layer](semantic-layer.md) ·
+[History and glossary](history-and-glossary.md) · [API error codes](api-errors.md)

@@ -15,7 +15,7 @@ var (
 
 var semantic = []Tool{{
 	Name: "list_datasets",
-	Description: "List semantic models (datasets) with the names of their fields and metrics. " +
+	Description: "List semantic models (datasets) with the names of their fields, metrics and segments. " +
 		"A widget of kind=model uses these names instead of raw SQL.",
 	Minimum:   models.Viewer,
 	Arguments: paged,
@@ -24,7 +24,7 @@ var semantic = []Tool{{
 	},
 }, {
 	Name:        "get_dataset",
-	Description: "One semantic model with its full definition (tables, joins, fields, metrics).",
+	Description: "One semantic model with its full definition (tables, joins, fields, metrics, segments).",
 	Minimum:     models.Viewer,
 	Arguments:   []Argument{dataset},
 	run: func(c *call) (any, error) {
@@ -38,6 +38,8 @@ var semantic = []Tool{{
 		"A metric is {name, label, agg, field, filter?} with agg sum, avg, count, countDistinct, min, max, median, stddev, variance " +
 		"or percentile (and percentile: 90), or {name, label, expression} to calculate with other metrics: " +
 		"\"revenue / orders\", or \"revenue / total(revenue)\" for the share of each group. " +
+		"`segments` are conditions with a name, [{name, label, description, filter}], that metrics and widgets use as the filter " +
+		"{\"segment\": \"active_customer\"}. Fields, metrics and segments may have a description. " +
 		"To see how a definition is written, read one with get_dataset.",
 	Minimum: models.Editor,
 	Arguments: []Argument{
@@ -52,7 +54,8 @@ var semantic = []Tool{{
 }, {
 	Name: "update_dataset",
 	Description: "Update a semantic model. What is left out stays as it is, but `definition` REPLACES the stored one: " +
-		"read it with get_dataset, edit it, and send it whole.",
+		"read it with get_dataset, edit it, and send it whole. Before you take away, rename or redefine a part, " +
+		"get_dataset_usage says what it would change.",
 	Minimum: models.Editor,
 	Arguments: []Argument{
 		dataset, {Name: "name", Type: text}, description,
@@ -79,7 +82,7 @@ var semantic = []Tool{{
 func briefDataset(from jsontext.Value) (jsontext.Value, error) {
 	var definition struct {
 		Definition struct {
-			Fields, Metrics []struct {
+			Fields, Metrics, Segments []struct {
 				Name string `json:"name"`
 			}
 		} `json:"definition"`
@@ -93,7 +96,7 @@ func briefDataset(from jsontext.Value) (jsontext.Value, error) {
 	}
 	for name, list := range map[string][]struct {
 		Name string `json:"name"`
-	}{"fields": definition.Definition.Fields, "metrics": definition.Definition.Metrics} {
+	}{"fields": definition.Definition.Fields, "metrics": definition.Definition.Metrics, "segments": definition.Definition.Segments} {
 		names := make([]string, len(list))
 		for i := range list {
 			names[i] = list[i].Name
@@ -105,7 +108,7 @@ func briefDataset(from jsontext.Value) (jsontext.Value, error) {
 		members[name] = written
 	}
 
-	return keep(members, []string{"ulid", "name", "description", "dataSource", "fields", "metrics", "version", "updatedAt"})
+	return keep(members, []string{"ulid", "name", "description", "dataSource", "fields", "metrics", "segments", "version", "updatedAt"})
 }
 
 // saved answers without the document, which the agent has just written.

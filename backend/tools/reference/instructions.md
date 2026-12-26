@@ -16,6 +16,10 @@ The reliable way to build something:
    only add a widget, pass `addWidgetUlid`.
 6. `share_dashboard` to get a link that anybody can open, when the person asked for one.
 
+`get_glossary` says what the words of this organization mean, and the segments of a dataset
+are conditions with a name to use as they are. Before you change a dataset,
+`get_dataset_usage` says which widgets it is in. `list_versions` and `restore_version` undo.
+
 Read `mad-dash://reference/widget-spec` before your first spec. Do not invent types of
 chart or keys: the list is finite, and it is there.
 

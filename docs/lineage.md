@@ -18,7 +18,7 @@ nothing to keep in sync, nothing to drift.
 | Model, connection and dashboard screens | An **Uso e dependências** panel: what is downstream ("Usado por") and upstream ("Depende de"), grouped by kind and collapsible. |
 | Model and widget cards | A **quem usa isto** badge with the downstream count, linking into the map. |
 | Every delete confirmation | An impact notice: *"4 objetos dependem disto — 2 widgets, 1 assinatura, 1 link público"*, with links. |
-| The model editor's save | A warning when the edit removes or renames a field/metric a saved widget still reads, naming the widgets, with a way to cancel. |
+| The model editor's save | A warning when the edit [changes the numbers of a widget](history-and-glossary.md#what-asks-first) or removes what it reads. It names the widgets, with a way to cancel. |
 | `/linhagem` | The whole workspace as one map: four layers, collapsible, searchable, zoomable. |
 
 The map is a hand-rolled SVG. It adds **no dependency** and is code-split
@@ -33,7 +33,7 @@ twice (route + canvas), so nothing about it reaches the studio's main chunk.
 | Layer | Types |
 |---|---|
 | `source` | `datasource`, `table` |
-| `model` | `dataset`, `field`, `metric` |
+| `model` | `dataset`, `field`, `segment`, `metric` |
 | `visual` | `widget`, `dashboard` |
 | `distribution` | `subscription`, `alert`, `publicLink`, `embedToken`, `share` |
 
@@ -45,6 +45,7 @@ table:01J8…:public.orders            table, scoped to its connection
 dataset:01J9…                        model
 field:01J9…:country                  field, scoped to its model
 metric:01J9…:revenue                 metric, scoped to its model
+segment:01J9…:active_customer        segment, scoped to its model
 widget:01JA…   dashboard:01JB…       saved visualization / dashboard
 subscription:01JC…  alert:01JD…      distribution
 publicLink:01JB…:0                   public link (no ulid of its own)
@@ -59,7 +60,7 @@ Edges always run **upstream → downstream** ("`from` feeds `to`"):
 |---|---|
 | `reads` | the target queries the source (`table → dataset`, `dataset → widget`, `datasource → widget`) |
 | `defines` | the source declares the target (`dataset → field`, `datasource → table`) |
-| `usesField` / `usesMetric` | a widget spec (or a metric) names that reference |
+| `usesField` / `usesMetric` / `usesSegment` | a widget spec, a metric, a segment or a calculated field names that reference |
 | `places` | a dashboard shows that widget |
 | `distributes` | a subscription/alert/link/token/share hangs off that dashboard or widget |
 
@@ -121,7 +122,7 @@ All read-only, all under `auth:sanctum` + `org`, available to every role
 | `GET /api/v1/lineage/impact?node=` | everything downstream, grouped by kind |
 | `GET /api/v1/lineage/counts?type=dataset\|widget\|dashboard\|datasource` | `{ulid: count}` for a whole list page, in one call |
 | `GET /api/v1/lineage/overview` | the whole workspace |
-| `GET /api/v1/lineage/datasets/{ulid}/usage` | which widgets read which field/metric |
+| `GET /api/v1/lineage/datasets/{ulid}/usage` | which widgets read which field, metric and segment. A segment also lists the metrics made with it |
 
 A node id that does not exist — or that resolves to something the caller may
 not see — answers `404 resource.not_found`, exactly like a cross-tenant ulid.
@@ -168,7 +169,7 @@ The impact payload is the same vocabulary, grouped:
 }
 ```
 
-`field`, `metric` and `table` are **traversed through** but never listed as
+`field`, `segment`, `metric` and `table` are **traversed through** but never listed as
 impact — they are structure, not something that "breaks".
 
 ---

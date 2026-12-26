@@ -84,8 +84,9 @@ func TestTheRoutesOfTheDemonstration(t *testing.T) {
 	client, _, _ := demonstration(t)
 	visited := strings.Fields(`
 		auth/me organizations/current organizations/timezones onboarding search
-		collections collections/{ulid} timelines timelines/{ulid} timelines/events snippets snippets/{ulid}
+		collections collections/{ulid} timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary
 		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary
+		widgets/{ulid}/versions widgets/{ulid}/versions/{version} datasets/{ulid}/versions datasets/{ulid}/versions/{version}
 		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
 		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
 		datasources datasources/{ulid} datasources/{ulid}/schema

@@ -20,7 +20,7 @@ import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { GroupingField } from '@/features/widgets/components/GroupingField';
-import { fieldTypeOf, labelOf } from '../lib/catalog';
+import { fieldTypeOf, labelOf, segmentLabel } from '../lib/catalog';
 import { useExploreStore } from '../store';
 import { questionContext } from '../lib/question-spec';
 import { isCalculateStep, type ExploreQuestion, type ExploreStep } from '../types';
@@ -60,6 +60,8 @@ export function stepSummary(
             ? `${step.value} – ${step.value2}`
             : step.value
       }`.trim();
+    case 'segment':
+      return segmentLabel(catalog, step.segment);
     case 'group':
       return step.bucket === undefined
         ? t('trail.groupBy', { field: labelOf(catalog, step.field) })
@@ -133,6 +135,29 @@ function StepEditor({
             </div>
           )}
         </>
+      )}
+
+      {step.kind === 'segment' && (
+        <div className="flex flex-col gap-1.5">
+          <Label>{t('steps.segment')}</Label>
+          <Select
+            value={step.segment}
+            onValueChange={(segment) => store.updateStep(step.id, { segment })}
+          >
+            <SelectTrigger aria-label={t('steps.segment')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {catalog
+                .filter((item) => item.kind === 'segment')
+                .map((item) => (
+                  <SelectItem key={item.name} value={item.name}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
       )}
 
       {step.kind === 'group' && (

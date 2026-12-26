@@ -2,12 +2,14 @@ package semantic
 
 import (
 	"context"
+	"slices"
 
 	enginemodel "app/engine/model"
 	"app/engine/sqlgen"
 	"app/models"
 	"app/rowaccess"
 	"app/tenant"
+	"app/versions"
 )
 
 // Known is what somebody may know of the definition of a model, and whether that is all of
@@ -38,6 +40,12 @@ func Known(m *sqlgen.Model, rows *sqlgen.RowScope) (definition enginemodel.Defin
 	for _, metric := range definition.Metrics {
 		if !hidden[metric.Name] {
 			known.Metrics = append(known.Metrics, metric)
+		}
+	}
+	segments := m.HiddenSegments(rows)
+	for _, segment := range definition.Segments {
+		if !slices.Contains(segments, segment.Name) {
+			known.Segments = append(known.Segments, segment)
 		}
 	}
 
@@ -76,4 +84,39 @@ func Scopes(ctx context.Context, datasets ...models.Dataset) (map[int64]*sqlgen.
 	}
 
 	return rowaccess.Known(ctx, sources...)
+}
+
+// Past is what somebody may know of all the versions of a model.
+type Past struct {
+	Whole  bool     // there is nothing that they may not know
+	Closed bool     // it was ever made of SQL, or cannot be read: nobody can tell what is hidden
+	Hidden []string // the names of fields, metrics and segments that they may not know
+}
+
+func PastOf(ctx context.Context, dataset *models.Dataset, rows *sqlgen.RowScope) (*Past, error) {
+	past := &Past{Whole: true}
+	if rows == sqlgen.EveryRow {
+		return past, nil
+	}
+	kept, err := versions.Of(ctx, models.DatasetKind, dataset.ID).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	bodies := []string{dataset.Definition}
+	for i := range kept {
+		bodies = append(bodies, kept[i].Body)
+	}
+	for _, body := range bodies {
+		m, err := Open(&models.Dataset{Definition: body})
+		if err != nil {
+			return &Past{Closed: true}, nil
+		}
+		if definition := m.Definition(); definition.IsSQL() {
+			return &Past{Closed: true}, nil
+		}
+		past.Whole = past.Whole && !m.Conceals(rows)
+		past.Hidden = append(append(past.Hidden, m.Hidden(rows)...), m.HiddenSegments(rows)...)
+	}
+
+	return past, nil
 }

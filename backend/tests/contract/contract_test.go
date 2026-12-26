@@ -333,6 +333,17 @@ var unrecorded = map[string]string{
 	"GET /api/v1/exports/{}":                              since,
 	"GET /api/v1/exports/{}/file":                         since,
 	"DELETE /api/v1/exports/{}":                           since,
+
+	"GET /api/v1/datasets/{}/versions":             since,
+	"GET /api/v1/datasets/{}/versions/{}":          since,
+	"POST /api/v1/datasets/{}/versions/{}/restore": since,
+	"GET /api/v1/widgets/{}/versions":              since,
+	"GET /api/v1/widgets/{}/versions/{}":           since,
+	"POST /api/v1/widgets/{}/versions/{}/restore":  since,
+	"GET /api/v1/glossary":                         since,
+	"POST /api/v1/glossary":                        since,
+	"PATCH /api/v1/glossary/{}":                    since,
+	"DELETE /api/v1/glossary/{}":                   since,
 }
 
 func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {

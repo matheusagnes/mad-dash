@@ -168,6 +168,12 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelViewPage }),
           },
           {
+            path: '/glossary',
+            lazy: async () => ({
+              Component: (await import('@/features/glossary/GlossaryPage')).GlossaryPage,
+            }),
+          },
+          {
             path: '/connections',
             lazy: async () => ({
               Component: (await import('@/app/pages/connections')).ConnectionListPage,
@@ -231,6 +237,18 @@ export const router = createBrowserRouter([
                 lazy: async () => ({
                   Component: (await import('@/features/business-kits/BusinessKitsPage'))
                     .BusinessKitsPage,
+                }),
+              },
+              {
+                path: '/models/:ulid/versions',
+                lazy: async () => ({
+                  Component: (await import('@/features/history/HistoryPage')).ModelHistoryPage,
+                }),
+              },
+              {
+                path: '/widgets/:ulid/versions',
+                lazy: async () => ({
+                  Component: (await import('@/features/history/HistoryPage')).WidgetHistoryPage,
                 }),
               },
               {

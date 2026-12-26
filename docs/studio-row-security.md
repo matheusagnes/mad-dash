@@ -84,7 +84,7 @@ When a person is in one group that sees it and another that does not, they do no
 
 To whoever a column is hidden from, it is not there: not in the lists of fields, answers,
 errors, files, options of a filter, lineage, what the assistant is told nor in MCP. What is
-made with it goes too: a metric, a calculated field, a join, a filter of a metric.
+made with it goes too: a metric, a calculated field, a join, a filter of a metric, a segment.
 
 - A model comes without those parts, marked `withheld`, and the person cannot save over
   what they do not see. The same goes for a widget or a dashboard that reads one of them.
@@ -92,11 +92,19 @@ made with it goes too: a metric, a calculated field, a join, a filter of a metri
   saying which column. The other cards of the dashboard work.
 - Asking for a hidden name gives the same answer as asking for one that never existed.
 
+- A filter of a dashboard whose options come from a hidden column has none, and one that
+  depends on it shows all the options that the person may read, without saying that there
+  was a relation.
+- The [history](history-and-glossary.md) of a model or a card leaves hidden names out of the list
+  of changes. A version with something hidden is not opened nor brought back, also when what
+  the model is now has nothing to hide.
+
 Deleting a group that columns are hidden from is refused, because it would open them.
 
 **Names that people write are not columns.** The name and the description of a card or of a
 dashboard are seen by whoever sees that content. A card called "Margin by product" says that
-there is a margin.
+there is a margin. So are the words of the glossary, which every member and every agent reads, and the
+filter values that a person chose before the rule: they are remembered for that person alone.
 
 ## What stops working for limited people
 

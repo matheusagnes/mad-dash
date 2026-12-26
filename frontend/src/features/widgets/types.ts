@@ -1,3 +1,4 @@
+import type { Owner } from '@/features/history/types';
 import type { Calculation } from './lib/calculations';
 import type { Grouping } from './lib/grouping';
 import type { ResourcePermissions } from '@/features/access/permissions';
@@ -326,12 +327,15 @@ export interface ModelDimensionSpec extends Grouping {
 }
 
 /** Value-backed OR param-backed filter (exactly one of value/param). */
-export interface ModelFilterSpec {
+export interface FieldFilterSpec {
   field: string;
   op: ModelFilterOp;
   value?: unknown;
   param?: string;
 }
+
+/** A condition over a field, or the ones of a segment of the model. */
+export type ModelFilterSpec = FieldFilterSpec | { segment: string };
 
 export interface ModelOrderBy {
   /** A declared ref: dimension field name or metric name. */
@@ -464,6 +468,8 @@ export interface WidgetSummary {
   /** Governance: this user's star and the org-wide pin (see features/governance). */
   favorite?: boolean;
   pinned?: boolean;
+  /** Who answers for it. */
+  owner?: Owner | null;
 }
 
 export interface Widget extends WidgetSummary {
@@ -479,6 +485,8 @@ export interface WidgetPayload {
   datasetUlid?: string;
   kind: WidgetKind;
   spec: WidgetSpec;
+  /** `null` is nobody. */
+  ownerUlid?: string | null;
 }
 
 export interface PageMeta {

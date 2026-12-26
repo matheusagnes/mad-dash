@@ -25,7 +25,6 @@ export const lineageKeys = {
   impact: (node: string) => [...lineageKeys.all, 'impact', node] as const,
   counts: (type: LineageCountType) => [...lineageKeys.all, 'counts', type] as const,
   overview: () => [...lineageKeys.all, 'overview'] as const,
-  datasetUsage: (ulid: string) => [...lineageKeys.all, 'datasetUsage', ulid] as const,
 };
 
 export function useLineageGraph(node: string, direction: LineageDirection = 'both', enabled = true) {
@@ -61,14 +60,5 @@ export function useLineageOverview(enabled = true) {
     queryFn: () => lineageApi.overview(),
     staleTime: STALE_MS,
     enabled,
-  });
-}
-
-export function useDatasetUsage(ulid: string | undefined, enabled = true) {
-  return useQuery({
-    queryKey: lineageKeys.datasetUsage(ulid ?? ''),
-    queryFn: () => lineageApi.datasetUsage(ulid as string),
-    staleTime: STALE_MS,
-    enabled: enabled && Boolean(ulid),
   });
 }

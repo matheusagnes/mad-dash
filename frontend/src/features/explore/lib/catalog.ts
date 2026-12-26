@@ -108,7 +108,15 @@ export function catalogFromTable(table: SchemaTable): CatalogItem[] {
 
 /** The catalog of a saved model. */
 export function catalogFromDataset(dataset: Dataset | null | undefined): CatalogItem[] {
-  return dataset ? catalogFromDefinition(dataset.definition) : [];
+  if (!dataset) return [];
+  const segments = (dataset.definition.segments ?? []).map((segment): CatalogItem => ({
+    kind: 'segment',
+    name: segment.name,
+    label: segment.label,
+    type: 'boolean',
+    origin: '__segments__',
+  }));
+  return [...catalogFromDefinition(dataset.definition), ...segments];
 }
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -137,13 +145,20 @@ export function localizedTableCatalog(items: CatalogItem[], t: Translate): Catal
 
 /** Catalog → result columns, so the viz registry can type-check a dimension. */
 export function catalogColumns(catalog: CatalogItem[]): ResultColumn[] {
-  return catalog.map((item) => ({ name: item.name, type: item.type }));
+  return catalog
+    .filter((item) => item.kind !== 'segment')
+    .map((item) => ({ name: item.name, type: item.type }));
 }
 
 /** Label for a ref, falling back to the ref itself (a stale link may hold one
  *  the source no longer declares). */
 export function labelOf(catalog: CatalogItem[], ref: string): string {
   return catalog.find((item) => item.name === ref)?.label ?? ref;
+}
+
+/** The label of a segment, whose name a field may also have. */
+export function segmentLabel(catalog: CatalogItem[], name: string): string {
+  return catalog.find((item) => item.kind === 'segment' && item.name === name)?.label ?? name;
 }
 
 /** The field type behind a ref — `string` when the catalog has not loaded. */

@@ -34,6 +34,7 @@ const (
 	SSODisabled                   = "sso.disabled"
 	DashboardNotPublished         = "dashboard.not_published"
 	VersionConflict               = "version.conflict"
+	VersionBreaks                 = "version.breaks"
 	UploadsTableExists            = "uploads.table_exists"
 	TrashRestoreBlocked           = "trash.restore_blocked"
 	TrashPurgeBlocked             = "trash.purge_blocked"

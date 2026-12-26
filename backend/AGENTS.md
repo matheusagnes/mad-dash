@@ -40,6 +40,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `boards/`: widgets and dashboards: saving, publishing and drawing them. What a reader gets
   comes from the published version, layout, filters and widgets alike.
 - `content/`: what every kind of content has: lists, collections, stars, pins and badges.
+- `versions/`: each model and widget as it was every time it was saved. `semantic.Save` and
+  `boards.SaveWidget` write them: nothing else changes the content of one.
 - `trash/`: what was deleted, bringing it back and erasing it. Something that may be deleted
   goes in its list of kinds, and what it would break when erased in its notes.
 - `tools/`: what an agent may do, through the handlers of the API as the person. The ones

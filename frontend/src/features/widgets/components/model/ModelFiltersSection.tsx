@@ -6,7 +6,7 @@
  * spec.params. Incomplete rows simply don't compile into the spec (never
  * block the preview). The store kind picks which draft slice (model.filters /
  * pivot.filters) and which actions the rows edit — same mechanism, same wire
- * shape.
+ * shape. A row may also be a segment of the model, which has its own conditions.
  */
 import { Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ import { compileFilter, useBuilderStore, type ModelFilterDraft } from '../../bui
 import { isTemporal, MODEL_FILTER_OP_KEYS, opsForFieldType } from '../../lib/model-fields';
 import type { ModelFilterOp } from '../../types';
 import { DateFilterValue } from '../DateFilterValue';
+import { FilterTargets, SEGMENT } from '../FilterTargets';
 
 /** The kind's filter slice + actions (model vs pivot — same draft shape). */
 function useFilterSlice() {
@@ -48,16 +49,23 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
   const store = useBuilderStore();
   const { remove, update } = useFilterSlice();
   const fields = dataset?.definition.fields ?? [];
+  const segments = dataset?.definition.segments ?? [];
   // A saved filter does not say the type of its field, and a period reads like a text.
   const fieldType = fields.find((f) => f.name === filter.field)?.type ?? filter.fieldType;
   const ops = opsForFieldType(fieldType);
   const incomplete = compileFilter(filter) === null;
 
-  const setField = (name: string) => {
+  const setField = (picked: string) => {
+    if (picked.startsWith(SEGMENT)) {
+      update(filter.id, { segment: picked.slice(SEGMENT.length) });
+      return;
+    }
+    const name = picked;
     const field = fields.find((f) => f.name === name);
     const fieldType: FieldType = field?.type ?? 'string';
     const nextOps = opsForFieldType(fieldType);
     update(filter.id, {
+      segment: undefined,
       field: name,
       fieldType,
       // An op the new type does not support resets to equality.
@@ -66,7 +74,9 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
   };
 
   const temporal = isTemporal(fieldType);
-  const needsValue = filter.op !== 'is_null' && !filter.useParam;
+  const isSegment = filter.segment !== undefined;
+  const picked = isSegment ? SEGMENT + filter.segment : filter.field || undefined;
+  const needsValue = !isSegment && filter.op !== 'is_null' && !filter.useParam;
 
   return (
     <div
@@ -76,33 +86,31 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
       )}
     >
       <div className="flex items-center gap-2">
-        <Select value={filter.field === '' ? undefined : filter.field} onValueChange={setField}>
+        <Select value={picked} onValueChange={setField}>
           <SelectTrigger aria-label={t('modelFilters.field')} className="h-8 flex-1">
             <SelectValue placeholder={t('modelFilters.pickField')} />
           </SelectTrigger>
           <SelectContent>
-            {fields.map((field) => (
-              <SelectItem key={field.name} value={field.name}>
-                {field.label}
-              </SelectItem>
-            ))}
+            <FilterTargets fields={fields} segments={segments} />
           </SelectContent>
         </Select>
-        <Select
-          value={filter.op}
-          onValueChange={(op) => update(filter.id, { op: op as ModelFilterOp })}
-        >
-          <SelectTrigger aria-label={t('modelFilters.op')} className="h-8 w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ops.map((op) => (
-              <SelectItem key={op} value={op}>
-                {t(`modelFilters.ops.${MODEL_FILTER_OP_KEYS[op]}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {isSegment ? null : (
+          <Select
+            value={filter.op}
+            onValueChange={(op) => update(filter.id, { op: op as ModelFilterOp })}
+          >
+            <SelectTrigger aria-label={t('modelFilters.op')} className="h-8 w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ops.map((op) => (
+                <SelectItem key={op} value={op}>
+                  {t(`modelFilters.ops.${MODEL_FILTER_OP_KEYS[op]}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <Button
           variant="ghost"
           size="icon"
@@ -154,7 +162,7 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
         />
       )}
 
-      {filter.op !== 'is_null' && (
+      {!isSegment && filter.op !== 'is_null' && (
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">{t('modelFilters.useParam')}</span>
           <Switch
@@ -164,7 +172,7 @@ function FilterRow({ filter, dataset }: { filter: ModelFilterDraft; dataset: Dat
           />
         </div>
       )}
-      {filter.useParam && filter.op !== 'is_null' && (
+      {!isSegment && filter.useParam && filter.op !== 'is_null' && (
         <Input
           className="h-8 font-mono"
           value={filter.param}

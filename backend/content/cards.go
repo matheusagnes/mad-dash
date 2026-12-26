@@ -39,7 +39,7 @@ type loader func(ctx context.Context, may *permissions.Permissions, column strin
 var loaders = map[models.Kind]loader{
 	models.DashboardKind: load(func(d *models.Dashboard) Subject {
 		return Subject{
-			Item: Item{d.ID, permissions.Place{Collection: d.CollectionID}, d.Verification},
+			Item: Item{d.ID, permissions.Place{Collection: d.CollectionID}, d.Verification, nil},
 			ULID: d.ULID, Name: d.Name, Description: d.Description,
 			Extra: struct {
 				Slug      string `json:"slug"`
@@ -55,7 +55,7 @@ var loaders = map[models.Kind]loader{
 	}),
 	models.DatasetKind: load(func(d *models.Dataset) Subject {
 		return Subject{
-			Item: Item{d.ID, permissions.Place{Collection: d.CollectionID, Source: &d.DataSourceID}, d.Verification},
+			Item: Item{d.ID, permissions.Place{Collection: d.CollectionID, Source: &d.DataSourceID}, d.Verification, nil},
 			ULID: d.ULID, Name: d.Name, Description: d.Description, Extra: map[string]string{"status": d.Status},
 		}
 	}),
