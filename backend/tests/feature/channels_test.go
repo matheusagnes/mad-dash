@@ -732,6 +732,7 @@ var writes = strings.Fields(`
 	POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
+	POST /api/v1/me/devices PUT /api/v1/me/devices/{id} POST /api/v1/me/devices/{id}/test POST /api/v1/sheets/calculate
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish

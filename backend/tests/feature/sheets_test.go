@@ -92,6 +92,6 @@ func TestASheetIsInTheFileOfItsDashboard(t *testing.T) {
 	owner.PostJSON(w.board+"/publish", nil).AssertOK()
 	owner.PostJSON(w.board+"/exports", nil).AssertStatus(http.StatusAccepted)
 	contains(t, seen(), `"title":"Goals"`)
-	contains(t, seen(), "30,00")
+	contains(t, seen(), "R$30.00")
 	lacks(t, seen(), "SUM(")
 }
