@@ -39,9 +39,28 @@ jobs:
           docker build --target engine -t mad-lake:ci lake
           docker build --target test -t mad-lake:test lake
           docker image ls mad-lake
-      - run: >
-          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges
-          --memory 2g --cpus 2 --tmpfs /tmp:mode=1777,size=1g mad-lake:test -test.v
+      - run: |
+          for tests in engine.test keeper.test; do
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+              --memory 3g --cpus 2 --tmpfs /tmp:mode=1777,size=2g mad-lake:test $tests -test.v
+          done
+
+  # What a large table costs. It takes long, so only in main, each week and when asked for.
+  large:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix: { machine: [ubuntu-latest, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target test -t mad-lake:test lake
+      - run: |
+          mkdir -m 1777 "$RUNNER_TEMP/large"
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --memory 3g --cpus 2 -v "$RUNNER_TEMP/large:/tmp" -e MD_LAKE_ROWS=50000000 -e MD_LAKE_TIMEOUT=2m \
+            mad-lake:test engine.test -test.v -test.run '^TestLarge$' -test.timeout 50m
 
   fuzz:
     runs-on: ubuntu-latest

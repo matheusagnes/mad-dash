@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -23,6 +24,9 @@ type process struct {
 	client  *http.Client
 }
 
+// reading is how long a query of these tests may take.
+var reading = cmp.Or(os.Getenv("MD_LAKE_TIMEOUT"), "2s")
+
 // start runs the engine that people install.
 func start(t *testing.T, folder string) *process {
 	t.Helper()
@@ -31,8 +35,8 @@ func start(t *testing.T, folder string) *process {
 		t.Skip("MD_LAKE_COMMAND is the engine")
 	}
 	socket := filepath.Join(t.TempDir(), "s")
-	command := exec.Command(program, "-folder", folder, "-socket", socket, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"),
-		"-temporary", t.TempDir(), "-disk", "128MB", "-timeout", "2s")
+	command := exec.Command(program, "read", "-folder", folder, "-socket", socket, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"),
+		"-temporary", t.TempDir(), "-disk", "128MB", "-timeout", reading)
 	command.Env = []string{} // it needs nothing from around it
 	command.Stderr = os.Stderr
 	if err := command.Start(); err != nil {

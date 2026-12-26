@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/duckdb/duckdb-go/v2"
@@ -21,7 +22,8 @@ type question struct {
 	Limit  int    `json:"limit"`
 }
 
-type failure struct {
+// Failure is why something was not done. The code is for programs, and the message for people.
+type Failure struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }
@@ -37,7 +39,7 @@ func Handler(reader *Reader, timeout time.Duration) http.Handler {
 		decoder.UseNumber()
 		var asked question
 		if err := decoder.Decode(&asked); err != nil {
-			write(w, http.StatusBadRequest, failure{"unreadable", err.Error()})
+			reply(w, http.StatusBadRequest, Failure{"unreadable", err.Error()})
 
 			return
 		}
@@ -46,14 +48,58 @@ func Handler(reader *Reader, timeout time.Duration) http.Handler {
 		answer, err := reader.Query(ctx, asked.SQL, bound(asked.Params), min(max(asked.Limit, 1), maxRows))
 		if err != nil {
 			status, code := kindOf(ctx, err)
-			write(w, status, failure{code, reader.hidden(err.Error())})
+			reply(w, status, Failure{code, reader.hidden(err.Error())})
 
 			return
 		}
-		write(w, http.StatusOK, answer)
+		reply(w, http.StatusOK, answer)
 	})
 
 	return mux
+}
+
+// Order is what a writer is asked to do: one of these.
+type Order struct {
+	Deliver *Delivery `json:"deliver,omitempty"`
+	Tidy    *Tidying  `json:"tidy,omitempty"`
+	Drop    string    `json:"drop,omitempty"`
+}
+
+// Outcome is what became of an order.
+type Outcome struct {
+	Status  int      `json:"status"` // of HTTP
+	Receipt *Receipt `json:"receipt,omitempty"`
+	Failure *Failure `json:"failure,omitempty"`
+}
+
+// Carry does an order. The failures are in the outcome.
+func Carry(ctx context.Context, lake Lake, o Options, order Order) Outcome {
+	receipt, err := carry(ctx, lake, o, order)
+	if err != nil {
+		status, code := kindOf(ctx, err)
+
+		return Outcome{Status: status, Failure: &Failure{code, strings.ReplaceAll(err.Error(), lake.Folder, "")}}
+	}
+
+	return Outcome{Status: http.StatusOK, Receipt: receipt}
+}
+
+func carry(ctx context.Context, lake Lake, o Options, order Order) (*Receipt, error) {
+	writer, err := OpenWriter(ctx, lake, o)
+	if err != nil {
+		return nil, err
+	}
+	defer writer.Close()
+	switch {
+	case order.Deliver != nil:
+		return writer.Deliver(ctx, order.Deliver)
+	case order.Tidy != nil:
+		return nil, writer.Tidy(ctx, *order.Tidy)
+	case order.Drop != "":
+		return nil, writer.Drop(ctx, order.Drop)
+	}
+
+	return nil, refuse("There is nothing to do.")
 }
 
 func kindOf(ctx context.Context, err error) (int, string) {
@@ -62,6 +108,8 @@ func kindOf(ctx context.Context, err error) (int, string) {
 	switch {
 	case errors.As(err, &refused):
 		return http.StatusUnprocessableEntity, "refused"
+	case errors.Is(err, ErrChanged):
+		return http.StatusUnprocessableEntity, "changed"
 	case errors.Is(err, ErrBusy):
 		return http.StatusServiceUnavailable, "busy"
 	case errors.Is(err, ErrTooLarge):
@@ -92,7 +140,7 @@ func bound(params []any) []any {
 	return values
 }
 
-func write(w http.ResponseWriter, status int, value any) {
+func reply(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(value)
