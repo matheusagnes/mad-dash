@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 
+	"app/engine/lake"
 	"app/engine/llm"
 	"app/engine/network"
 	"app/engine/paper"
@@ -40,6 +41,8 @@ type Services struct {
 	Metrics *metrics.Metrics
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
+	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
+	Lake *lake.Client
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -52,6 +55,10 @@ func New(env *config.Env, app *laravel.App) Services {
 	ofSources.Observe = counts.Queried
 	guard := &network.Guard{BlockPrivate: env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false)}
 	press, _ := paper.Find(read.Paper.Program, read.Paper.Limits) // who asks for a PDF is told
+	var ofLake *lake.Client
+	if read.Lake.Socket != "" {
+		ofLake = lake.Dial(read.Lake.Root, read.Lake.Socket)
+	}
 
 	return Services{
 		Settings:   read,
@@ -69,6 +76,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		),
 		Metrics: counts,
 		Paper:   press,
+		Lake:    ofLake,
 	}
 }
 

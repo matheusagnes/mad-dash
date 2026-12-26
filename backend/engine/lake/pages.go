@@ -16,7 +16,8 @@ type Mark struct {
 	IsText bool
 }
 
-func markOf(cell any) (Mark, bool) {
+// MarkOf is false for a cell that cannot be one, as an empty one.
+func MarkOf(cell any) (Mark, bool) {
 	switch cell := cell.(type) {
 	case int64:
 		return Mark{Number: cell}, true
@@ -161,7 +162,7 @@ func (t *Table) MarksOf(r Range, row []any) ([]Mark, bool) {
 	marks := make([]Mark, t.Marks(r))
 	for i := range marks {
 		var ok bool
-		if marks[i], ok = markOf(row[i]); !ok {
+		if marks[i], ok = MarkOf(row[i]); !ok {
 			return nil, false
 		}
 	}

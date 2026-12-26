@@ -5,6 +5,7 @@ import (
 	"app/boards"
 	"app/deliveries"
 	"app/exports"
+	"app/lakes"
 	"app/metrics"
 	"app/passwords"
 	"app/schemas"
@@ -14,3 +15,6 @@ var All = []any{
 	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{},
 	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{},
 }
+
+// Workflows are what goes on for hours, in many short jobs.
+var Workflows = []any{lakes.Copy{}}

@@ -38,6 +38,33 @@ func (c *Client) Arrivals(lake, run string) string {
 	return filepath.Join(c.Root, lake, "arrivals", run)
 }
 
+// Discard deletes the files of a run.
+func (c *Client) Discard(lake, run string) error { return os.RemoveAll(c.Arrivals(lake, run)) }
+
+// Runs are the ones that have files.
+func (c *Client) Runs(lake string) ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(c.Root, lake, "arrivals"))
+	names := make([]string, len(entries))
+	for i, entry := range entries {
+		names[i] = entry.Name()
+	}
+
+	return names, ignoreMissing(err)
+}
+
+// Lakes are the folders of the organizations.
+func (c *Client) Lakes() ([]string, error) {
+	entries, err := os.ReadDir(c.Root)
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			names = append(names, entry.Name())
+		}
+	}
+
+	return names, ignoreMissing(err)
+}
+
 // What a delivery does with the rows that are already there.
 const (
 	ModeReplace = "replace"
@@ -92,6 +119,8 @@ type Receipt struct {
 type Tidying struct {
 	Versions int64 `json:"versions"`
 	Grace    int64 `json:"grace"`
+	// Tables are the ones that stay. Without it all of them do.
+	Tables *[]string `json:"tables,omitzero"`
 }
 
 type order struct {
@@ -128,8 +157,9 @@ func (c *Client) Deliver(ctx context.Context, lake string, delivery *Delivery) (
 	return receipt, c.ask(ctx, lake, order{Deliver: delivery}, receipt)
 }
 
-func (c *Client) Tidy(ctx context.Context, lake string, versions, grace time.Duration) error {
-	return c.ask(ctx, lake, order{Tidy: &Tidying{int64(versions), int64(grace)}}, nil)
+// Tidy makes room. Tables are the ones that stay, or nil for all of them.
+func (c *Client) Tidy(ctx context.Context, lake string, versions, grace time.Duration, tables *[]string) error {
+	return c.ask(ctx, lake, order{Tidy: &Tidying{int64(versions), int64(grace), tables}}, nil)
 }
 
 func (c *Client) Drop(ctx context.Context, lake, table string) error {

@@ -85,5 +85,8 @@ const (
 	AIEmbedUnavailable            = "ai.embed_unavailable"
 	QueryTimeout                  = "query.timeout"
 	ServiceNotReady               = "service.not_ready"
+	LakeOff                       = "lake.off"
+	LakeInvalid                   = "lake.invalid"
+	LakeRunning                   = "lake.running"
 	MaterializationFailed         = "materialization.failed"
 )

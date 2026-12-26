@@ -1,0 +1,355 @@
+// Package lakes manages the tables that are copied to the lake.
+package lakes
+
+import (
+	"fmt"
+	"slices"
+
+	"go.laravel.com/web"
+
+	"app/api"
+	"app/engine/lake"
+	"app/input"
+	"app/lakes"
+	"app/models"
+	"app/permissions"
+	"app/services"
+	"app/tenant"
+)
+
+type state struct {
+	Enabled bool `json:"enabled"` // in this installation
+	Working bool `json:"working"`
+	// Bytes are the ones of the organization, and nil for who may not know.
+	Bytes    *int64 `json:"bytes"`
+	MaxBytes int64  `json:"maxBytes"`
+	Shortest int    `json:"shortestMinutes"`
+}
+
+// Show tells whether there is a lake, and how full it is.
+func Show(r *web.Request) *web.Response {
+	engine, settings := services.From(r).Lake, services.From(r).Settings.Lake
+	now := state{Enabled: engine != nil, MaxBytes: settings.Space, Shortest: lake.Shortest}
+	if engine == nil {
+		return api.OK(now)
+	}
+	now.Working = engine.Healthy(r) == nil
+	if tenant.Role(r).Includes(models.Admin) {
+		used, err := engine.Size(tenant.Organization(r).ULID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		now.Bytes = &used
+	}
+
+	return api.OK(now)
+}
+
+// Look tells what can be copied of a table of a source.
+func Look(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("table", "required|string|max:191")); err != nil {
+		return web.Fail(err)
+	}
+	source, err := source(r, r.PathValue("ulid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	offer, err := lakes.Look(r, source, data.String("table"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(offer)
+}
+
+func source(r *web.Request, ulid string) (*models.DataSource, error) {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return nil, err
+	}
+
+	return lakes.Source(r, may, ulid)
+}
+
+type pace struct {
+	RowsPerSecond int64        `json:"rowsPerSecond"`
+	Hours         *lake.Window `json:"hours"`
+}
+
+func paceOf(limits *models.LakeSource) pace {
+	made := pace{RowsPerSecond: limits.RowsPerSecond}
+	if limits.Hours != nil {
+		made.Hours = &limits.Hours.V
+	}
+
+	return made
+}
+
+// ShowPace tells how a source may be read.
+func ShowPace(r *web.Request) *web.Response {
+	source, err := source(r, r.PathValue("ulid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	limits, err := lakes.Of(r, source.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(paceOf(limits))
+}
+
+// UpdatePace changes how much the copies may ask of a source, and when.
+func UpdatePace(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r,
+		input.F("rowsPerSecond", "required|integer|min:0|max:1000000"),
+		input.F("hours", "sometimes|nullable|array"),
+		input.F("hours.from", "sometimes|integer|between:0,23"),
+		input.F("hours.to", "sometimes|integer|between:0,23"),
+		input.F("hours.timezone", "sometimes|string|max:64"),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	source, err := source(r, r.PathValue("ulid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	var hours *lake.Window
+	if chosen, _ := data.Get("hours"); chosen != nil {
+		hours = &lake.Window{From: number(data, "hours.from"), To: number(data, "hours.to"), Timezone: data.String("hours.timezone")}
+		if err := hours.Check(); err != nil {
+			return web.Fail(lakes.Invalid("hours", err))
+		}
+	}
+	limits, err := lakes.SaveSource(r, source.ID, int64(number(data, "rowsPerSecond")), hours)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(paceOf(limits))
+}
+
+func number(data input.Data, path string) int {
+	if value := data.IntOrNil(path); value != nil {
+		return int(*value)
+	}
+
+	return -1
+}
+
+func Index(r *web.Request) *web.Response {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	query, err := lakes.Tables(r, may)
+	if err != nil {
+		return web.Fail(err)
+	}
+	tables, err := query.OrderBy("label").OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shown, err := summaries(r, tables)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(shown)
+}
+
+func summaries(r *web.Request, tables []models.LakeTable) ([]models.LakeTableSummary, error) {
+	last, sources, err := lakes.Around(r, tables)
+	if err != nil {
+		return nil, err
+	}
+	shown := make([]models.LakeTableSummary, len(tables))
+	for i := range tables {
+		shown[i] = tables[i].Summary(sources[tables[i].DataSourceID], last[tables[i].ID])
+	}
+
+	return shown, nil
+}
+
+func answer(r *web.Request, table *models.LakeTable, created bool) *web.Response {
+	shown, err := summaries(r, []models.LakeTable{*table})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if created {
+		return api.Created(shown[0])
+	}
+
+	return api.OK(shown[0])
+}
+
+func ShowTable(r *web.Request) *web.Response {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, err := lakes.Find(r, may, r.PathValue("ulid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return answer(r, table, false)
+}
+
+func Store(r *web.Request) *web.Response {
+	data, wish, err := read(r, input.F("dataSourceUlid", "required|string"), input.F("sourceTable", "required|string|max:191"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	source, err := source(r, data.String("dataSourceUlid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, err := lakes.Create(r, source, data.String("sourceTable"), wish)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return answer(r, table, true)
+}
+
+// Update takes the whole choice, as Store does.
+func Update(r *web.Request) *web.Response {
+	_, wish, err := read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, source, err := change(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := lakes.Edit(r, source, table, wish); err != nil {
+		return web.Fail(err)
+	}
+
+	return answer(r, table, false)
+}
+
+// change gives a table that the member may change, and its source.
+func change(r *web.Request) (*models.LakeTable, *models.DataSource, error) {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	table, err := lakes.Change(r, may, r.PathValue("ulid"))
+	if err != nil {
+		return nil, nil, err
+	}
+	from, err := tenant.Query[models.DataSource](r).WhereEq("id", table.DataSourceID).First(r)
+	if err != nil {
+		return nil, nil, err
+	}
+	source, err := lakes.Source(r, may, from.ULID)
+
+	return table, source, err
+}
+
+func Destroy(r *web.Request) *web.Response {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, err := lakes.Change(r, may, r.PathValue("ulid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := lakes.Delete(r, table); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+// read takes how a table is to be copied.
+func read(r *web.Request, more ...input.Field) (input.Data, *lakes.Wish, error) {
+	data, err := input.Read(r)
+	if err != nil {
+		return data, nil, err
+	}
+	data, err = data.Validate(r, slices.Concat(more, []input.Field{
+		input.F("label", "required|string|max:120"),
+		input.F("columns", "required|list|max:500"),
+		input.F("columns.*.name", "required|string|max:191"),
+		input.F("columns.*.treatment", "required|string", input.In("keep", string(lake.LeaveOut), string(lake.Mask), string(lake.Code))),
+		input.F("columns.*.personal", "sometimes|nullable|string", input.In(personal()...)),
+		input.F("mode", "required|string", input.In(models.LakeWhole, models.LakeChanged)),
+		input.F("changedColumn", "sometimes|nullable|string|max:191"),
+		input.F("checks", "sometimes|nullable|list|max:20"),
+		input.F("checks.*.kind", "required|string", input.In("unique", "filled", "rows", "drop")),
+		input.F("checks.*.columns", "sometimes|list|max:20"),
+		input.F("checks.*.columns.*", "required|string|max:191"),
+		input.F("checks.*.limit", "sometimes|integer|min:0"),
+		input.F("checks.*.holds", "sometimes|boolean"),
+		input.F("schedule", "sometimes|nullable|array"),
+		input.F("schedule.*", "sometimes"),
+	})...)
+	if err != nil {
+		return data, nil, err
+	}
+	wish := &lakes.Wish{
+		Label: data.String("label"), Mode: data.String("mode"), ChangedColumn: data.String("changedColumn"),
+		Treatments: map[string]lake.Treatment{}, Personal: map[string]lake.Personal{},
+	}
+	for i := range length(data, "columns") {
+		at := fmt.Sprintf("columns.%d.", i)
+		name, treatment := data.String(at+"name"), data.String(at+"treatment")
+		if treatment == "keep" {
+			treatment = string(lake.Keep)
+		}
+		wish.Treatments[name] = lake.Treatment(treatment)
+		if said, ok := data.Get(at + "personal"); ok {
+			text, _ := said.(string)
+			wish.Personal[name] = lake.Personal(text)
+		}
+	}
+	if chosen, _ := data.Get("checks"); chosen != nil {
+		wish.Checks = []lake.Check{}
+		for i := range length(data, "checks") {
+			at := fmt.Sprintf("checks.%d.", i)
+			check := lake.Check{Kind: data.String(at + "kind"), Columns: data.Strings(at + "columns"), Holds: data.Bool(at + "holds")}
+			if limit := data.IntOrNil(at + "limit"); limit != nil {
+				check.Limit = *limit
+			}
+			wish.Checks = append(wish.Checks, check)
+		}
+	}
+	if chosen, _ := data.Get("schedule"); chosen != nil {
+		rhythm, err := lake.ParseRhythm(chosen)
+		if err != nil {
+			return data, nil, lakes.Invalid("schedule", err)
+		}
+		wish.Rhythm = &rhythm
+	}
+
+	return data, wish, nil
+}
+
+func length(data input.Data, path string) int {
+	value, _ := data.Get(path)
+	list, _ := value.([]any)
+
+	return len(list)
+}
+
+func personal() []string {
+	names := []string{""}
+	for _, one := range []lake.Personal{lake.Document, lake.Card, lake.Email, lake.Phone, lake.Address, lake.Birth, lake.Health, lake.Secret} {
+		names = append(names, string(one))
+	}
+
+	return names
+}
