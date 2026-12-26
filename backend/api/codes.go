@@ -5,6 +5,7 @@ package api
 const (
 	RequestMalformed              = "request.malformed"
 	AuthUnauthenticated           = "auth.unauthenticated"
+	CustomerWithoutDatabase       = "customer.no_database"
 	EmbedInvalidToken             = "embed.invalid_token"
 	SSOFailed                     = "sso.failed"
 	AuthForbidden                 = "auth.forbidden"

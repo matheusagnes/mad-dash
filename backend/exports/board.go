@@ -185,7 +185,7 @@ func fillBoard(ctx context.Context, owner Owner, export *models.Export, path str
 	if err != nil {
 		return nil, err
 	}
-	scope, err := scopeOf(ctx, cards)
+	scope, err := scopeOf(ctx, board.Document.Dashboard, cards)
 	if err != nil {
 		return nil, err
 	}

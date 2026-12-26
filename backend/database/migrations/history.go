@@ -49,6 +49,7 @@ func historyTables(ctx context.Context) error {
 			// Of a table, or of a whole dashboard.
 			table.String("widget_ulid").Length(26).Nullable()
 			table.String("dashboard_ulid").Length(26).Nullable()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.String("name").Length(200)
 			table.String("format").Length(8)
 			table.String("locale").Length(8).Nullable() // the numbers are written for a reader
@@ -73,6 +74,7 @@ func historyTables(ctx context.Context) error {
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("widget_id").Constrained().CascadeOnDelete()
 			table.ForeignID("data_source_id").Nullable().Index().Constrained().NullOnDelete()
+			table.ForeignID("answered_by").Nullable().Index().References("data_sources").NullOnDelete()
 			table.String("name").Length(200)
 			table.String("format").Length(8)
 			table.Integer("row_count")

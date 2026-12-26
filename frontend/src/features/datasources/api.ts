@@ -1,6 +1,8 @@
 import { api, http } from '@/lib/http';
 import type {
   ConnectionTestResult,
+  CustomerDatabases,
+  CustomerDatabasesPayload,
   DataSource,
   DataSourcePayload,
   DataSourceSchemaPayload,
@@ -21,6 +23,11 @@ export const datasourcesApi = {
     api.patch<DataSource>(`${BASE}/${ulid}`, payload),
 
   remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
+
+  databases: (ulid: string) => api.get<CustomerDatabases>(`${BASE}/${ulid}/databases`),
+
+  saveDatabases: (ulid: string, payload: CustomerDatabasesPayload) =>
+    api.put<CustomerDatabases>(`${BASE}/${ulid}/databases`, payload),
 
   /** POST …/test — multi-step connectivity check (dns → tcp → connect → query). */
   test: (ulid: string) => api.post<ConnectionTestResult>(`${BASE}/${ulid}/test`),

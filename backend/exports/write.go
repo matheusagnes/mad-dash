@@ -78,7 +78,10 @@ func (j Write) Handle(ctx context.Context) error {
 	}
 	membership.Organization = &organization
 
-	ctx = tenant.WithMembership(ctx, &membership)
+	ctx, err = as(tenant.WithMembership(ctx, &membership), &export)
+	if err != nil {
+		return j.over(ctx, err)
+	}
 
 	return write(ctx, Member(ctx), &export)
 }
@@ -227,7 +230,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if err != nil {
 		return nil, err
 	}
-	scope, err := scopeOf(ctx, cards)
+	scope, err := scopeOf(ctx, request.Dashboard, cards)
 	if err != nil {
 		return nil, err
 	}

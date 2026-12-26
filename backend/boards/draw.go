@@ -13,6 +13,7 @@ import (
 
 	"app/api"
 	"app/content"
+	"app/customers"
 	"app/engine/block"
 	"app/engine/calculation"
 	"app/engine/dashboard"
@@ -329,6 +330,7 @@ type drawer struct {
 	own      bool   // the model has something that is only in the question, so no copy of it answers
 	notices  []block.Notice
 	everyRow bool // whether the reader may see all the rows
+	scope    *sqlgen.RowScope
 	goals    map[string]*goal
 
 	// These are about the clicks of the reader: what the next one opens, or nil while nobody
@@ -344,6 +346,10 @@ type drawer struct {
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
 // kept.
 func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
+	ctx, err := c.reading(ctx, request.Dashboard)
+	if err != nil {
+		return nil, err
+	}
 	d, err := c.drawer(ctx, request)
 	if err != nil {
 		return nil, err
@@ -377,6 +383,30 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	}
 
 	return drawing, err
+}
+
+// Reads is the data source that answers to whoever reads the card on a dashboard, or by itself
+// with nil.
+func (c *Card) Reads(ctx context.Context, board *models.Dashboard) (*models.DataSource, error) {
+	ctx, err := c.reading(ctx, board)
+	if err != nil {
+		return nil, err
+	}
+
+	return sources.Answering(ctx, c.Source)
+}
+
+// reading is the context to ask the data source in, which may be another one for each customer.
+func (c *Card) reading(ctx context.Context, board *models.Dashboard) (context.Context, error) {
+	places := []*int64{c.Widget.CollectionID}
+	if board != nil {
+		places = []*int64{board.CollectionID, c.Widget.CollectionID}
+	}
+	if c.Dataset != nil {
+		places = append(places, c.Dataset.CollectionID)
+	}
+
+	return customers.ReadAs(ctx, c.Source, places...)
 }
 
 func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
@@ -457,7 +487,7 @@ func (d *drawer) veil(ctx context.Context) error {
 		return err
 	}
 	known := (*sqlgen.Model).Under
-	d.everyRow = rows == sqlgen.EveryRow
+	d.everyRow, d.scope = rows == sqlgen.EveryRow, rows
 	d.unveiled = d.Model
 	if d.Widget.ID == 0 {
 		known = (*sqlgen.Model).For
@@ -681,7 +711,7 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		return nil, err
 	}
 
-	if err := d.lines(question, &data); err != nil {
+	if err := d.lines(ctx, question, &data); err != nil {
 		return nil, err
 	}
 

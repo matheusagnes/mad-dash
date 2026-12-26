@@ -53,6 +53,7 @@ import (
 	"app/handlers/solutions"
 	"app/handlers/sso"
 	"app/handlers/studies"
+	"app/handlers/templates"
 	"app/handlers/timelines"
 	"app/handlers/trash"
 	"app/handlers/uploads"
@@ -229,6 +230,10 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/test", datasources.Test).Name("test")
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")
+
+		people := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+		people.Get("/{ulid}/databases", datasources.Databases).Name("databases.show")
+		people.Put("/{ulid}/databases", datasources.UpdateDatabases).Name("databases.update")
 
 		rows := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
 		rows.Get("/", rowpolicies.Show).Name("show")
@@ -465,6 +470,13 @@ func boards(route *routing.Router) {
 		editor.Get("/{ulid}/integration", dashboards.ShowIntegration).Name("integration")
 		route.Middleware(access.ThrottleEmbeds{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/embed-token", dashboards.StoreToken).Name("embed-token")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/integration-preview", dashboards.StorePreview).Name("integration-preview")
+	})
+	route.Prefix("/templates").Name("templates.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", templates.Index).Name("index")
+		route.Get("/{ulid}", templates.Show).Name("show")
+		route.Put("/{ulid}", templates.Update).Name("update")
+		route.Post("/{ulid}/plan", templates.Plan).Name("plan")
+		route.Post("/{ulid}/copies", templates.Apply).Name("copies.store")
 	})
 	route.Prefix("/embed-tokens").Name("embed-tokens.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
 		route.Get("/", dashboards.IndexTokens).Name("index")

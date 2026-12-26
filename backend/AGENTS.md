@@ -96,6 +96,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `input/`, `api/`: what comes in and what goes out, in the shapes that the studio and the customers read.
 - `solutions/`: dashboards in a file, with everything they need, for another organization.
 - `database/seeders/`: the content to develop and test with, as solution packages.
+- `templates/`: a dashboard copied for each customer, with `solutions/`, and brought up to date while nobody
+  changed the copy.
 - `demos/`: the organizations of the public demonstration, one for each visitor.
 - `onboarding/`: the first steps of a member. `samples/`: the example of a small business.
 - `handlers/goals/`: the goals of the organization. `boards/goals.go` puts them in the cards, and

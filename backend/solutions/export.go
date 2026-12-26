@@ -23,7 +23,9 @@ const maxDependencies = 360
 
 // graph is what a dashboard needs, by ULID.
 type graph struct {
-	may       *permissions.Permissions
+	may *permissions.Permissions
+	// inside is for a copy in the same organization, which has the pictures and the themes.
+	inside    bool
 	boards    map[string]*models.Dashboard
 	documents map[string]*boards.Document
 	widgets   map[string]*models.Widget
@@ -39,11 +41,45 @@ type graph struct {
 // click goes to as well. It needs all of it to be open to the member: half of a solution
 // would look like a whole one. The same content gives the same bytes.
 func Export(ctx context.Context, may *permissions.Permissions, dashboard string) (*Document, []byte, error) {
+	document, contents, err := newGraph(may, false).export(ctx, dashboard)
+	if err != nil {
+		return nil, nil, err
+	}
+	contents = append(contents, '\n')
+	// Nobody should find out in another installation that the file cannot be read.
+	_, err = Read(ctx, contents)
+
+	return document, contents, err
+}
+
+// Take is Export to make a copy in the same organization, with a hash of what it has. Sources are
+// the connections that it reads, by their key.
+func Take(ctx context.Context, may *permissions.Permissions, dashboard string) (document *Document, hash string, sources map[string]*models.DataSource, err error) {
+	g := newGraph(may, true)
+	document, contents, err := g.export(ctx, dashboard)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	sources = map[string]*models.DataSource{}
+	for ulid, source := range g.sources {
+		sources[opaque(sourceKind, ulid)] = source
+	}
+	sum := sha256.Sum256(contents)
+
+	return document, hex.EncodeToString(sum[:]), sources, nil
+}
+
+func newGraph(may *permissions.Permissions, inside bool) *graph {
 	g := &graph{
-		may: may, boards: map[string]*models.Dashboard{}, documents: map[string]*boards.Document{},
+		may: may, inside: inside, boards: map[string]*models.Dashboard{}, documents: map[string]*boards.Document{},
 		widgets: map[string]*models.Widget{}, models: map[string]*models.Dataset{}, sources: map[string]*models.DataSource{},
 	}
 	g.byID.models, g.byID.sources = map[int64]string{}, map[int64]string{}
+
+	return g
+}
+
+func (g *graph) export(ctx context.Context, dashboard string) (*Document, []byte, error) {
 	if err := g.follow(ctx, dashboard); err != nil {
 		return nil, nil, err
 	}
@@ -52,12 +88,6 @@ func Export(ctx context.Context, may *permissions.Permissions, dashboard string)
 		return nil, nil, err
 	}
 	contents, err := document.canonical()
-	if err != nil {
-		return nil, nil, err
-	}
-	contents = append(contents, '\n')
-	// Nobody should find out in another installation that the file cannot be read.
-	_, err = Read(ctx, contents)
 
 	return document, contents, err
 }
@@ -205,6 +235,7 @@ func (g *graph) document(root string) (*Document, error) {
 	document := &Document{
 		Format: Format, Version: Version, Name: g.boards[root].Name,
 		Sources: []Source{}, Models: []Model{}, Widgets: []Widget{}, Dashboards: []Board{},
+		themes: map[string]*int64{},
 	}
 	keys := references{sources: map[string]string{}, models: map[string]string{}, widgets: map[string]string{}, boards: map[string]string{}}
 	for ulid := range g.sources {
@@ -246,8 +277,12 @@ func (g *graph) document(root string) (*Document, error) {
 	}
 	for _, board := range oldest(g.boards, func(d *models.Dashboard) int64 { return d.ID }) {
 		draft := g.documents[board.ULID]
-		// A package is a text to read and compare, so the pictures stay.
-		draft.Layout.WithoutPictures()
+		if g.inside {
+			document.themes[keys.boards[board.ULID]] = board.ThemeID
+		} else {
+			// A package is a text to read and compare, so the pictures stay.
+			draft.Layout.WithoutPictures()
+		}
 		layout, err := json.Marshal(draft.Layout)
 		if err != nil {
 			return nil, err

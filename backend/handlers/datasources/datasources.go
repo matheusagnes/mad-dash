@@ -242,6 +242,8 @@ func Destroy(r *web.Request) *web.Response {
 type summary struct {
 	models.DataSourceSummary
 	Customer *customers.Name `json:"customer,omitzero"`
+	// PerCustomer: each customer reads its own database in place of this one.
+	PerCustomer bool `json:"perCustomer,omitzero"`
 }
 
 func summaries(ctx context.Context, may *permissions.Permissions, found ...models.DataSource) ([]summary, error) {
@@ -256,6 +258,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, found ...model
 	shown := make([]summary, len(found))
 	for i := range found {
 		shown[i].DataSourceSummary = found[i].Summary(may.Abilities(models.DataSourceSubject, found[i].ID))
+		shown[i].PerCustomer = found[i].PerCustomer
 		if of[i] != nil {
 			shown[i].Customer = names[*of[i]]
 		}

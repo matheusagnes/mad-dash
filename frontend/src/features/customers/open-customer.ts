@@ -9,6 +9,7 @@ import { organizationsApi } from '@/features/organizations/api';
 import { MEMBERSHIP_STALE_MS, organizationKeys } from '@/features/organizations/queries';
 import type { Membership, OpenCustomer } from '@/features/organizations/types';
 import { setCustomerGetter } from '@/lib/http';
+import { seenAs } from './seen-as';
 
 export const CUSTOMER_STORAGE_KEY = 'md.session.customer';
 
@@ -39,7 +40,7 @@ setCustomerGetter(
     openCustomer(
       queryClient.getQueryData<Membership>(organizationKeys.membership()),
       useChosen.getState().ulid,
-    )?.ulid ?? null,
+    )?.ulid ?? seenAs(),
 );
 
 export function chooseCustomer(ulid: string): void {

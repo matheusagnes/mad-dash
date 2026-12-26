@@ -24,6 +24,9 @@ line, and the application refuses to do either.
 | `sign_in_rules_changed`, `sign_on_changed` | how people enter |
 | `customer_created`, `customer_changed`, `customer_archived`, `customer_reopened`, `customer_deliveries_resumed`, `customer_deleted` | a [customer](customers.md), what changed of it, and how many deliveries went on |
 | `customer_team_changed`, `customer_person_added`, `customer_person_removed` | who works for a customer, and who is of it |
+| `customer_databases_changed` | which database [each customer reads](customers.md#one-database-for-each-customer) in place of a connection, and how many read the base again |
+| `template_chosen` | whether a dashboard is a [template](templates.md) |
+| `template_applied` | the customer, the template, and whether the copy was made or updated |
 | `customer_content_changed` | a collection or a connection is of another customer now, or of none |
 | `brand_changed`, `theme_created`, `theme_changed`, `theme_deleted` | how the organization [looks](brand-and-themes.md) to others: which parts changed, and not what is in the files |
 | `lake_table_added`, `lake_table_changed`, `lake_table_removed` | a table that is copied to the [lake](lake.md): how many columns, and how many of them are personal and go as they are |

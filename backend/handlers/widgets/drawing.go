@@ -53,6 +53,9 @@ func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 	if err != nil {
 		return nil, nil, data, err
 	}
+	if err := may.MustAsk(source.ID, data.String("kind") == string(widget.SQL)); err != nil {
+		return web.Fail(err)
+	}
 	if table := data.String("table"); dataset == nil && table != "" {
 		if dataset, err = boards.OfTable(r, source, table); err != nil {
 			return nil, nil, data, err

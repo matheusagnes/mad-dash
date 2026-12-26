@@ -50,6 +50,8 @@ export interface SubscriptionDelivery {
 }
 
 export interface DashboardSubscription {
+  /** Whose databases it reads, where each customer has its own. */
+  customer?: { ulid: string; name: string } | null;
   ulid: string;
   mode: SubscriptionMode;
   insight: InsightOptions;
@@ -85,6 +87,7 @@ export interface DashboardSubscription {
 }
 
 export interface SubscriptionPayload {
+  customerUlid?: string | null;
   mode?: SubscriptionMode;
   insight?: InsightOptions;
   recipients: string[];
@@ -131,6 +134,7 @@ export interface AlertEvaluation {
 }
 
 export interface WidgetAlert {
+  customer?: { ulid: string; name: string } | null;
   ulid: string;
   /** Result column (sql/model widgets) or chart series / KPI label. */
   metricPath: string;
@@ -151,6 +155,7 @@ export interface WidgetAlert {
 }
 
 export interface AlertPayload {
+  customerUlid?: string | null;
   metricPath: string;
   operator: AlertOperator;
   threshold: number;
@@ -163,7 +168,7 @@ export interface AlertPayload {
 
 export type AlertCondition = Pick<
   AlertPayload,
-  'metricPath' | 'aggregation' | 'operator' | 'threshold'
+  'metricPath' | 'aggregation' | 'operator' | 'threshold' | 'customerUlid'
 >;
 
 /** A goal in one period, as the server sees it now. */
@@ -175,6 +180,8 @@ export interface GoalStanding extends NonNullable<GaugeBlock['pace']> {
 }
 
 export interface AlertPreview {
+  /** Each customer has its own numbers. */
+  perCustomer?: boolean;
   goal?: GoalStanding;
   metrics: string[];
   dateMetrics?: string[];

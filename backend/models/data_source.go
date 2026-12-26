@@ -49,6 +49,7 @@ type DataSource struct {
 	LastCheckedAt             *time.Time `json:"-"`
 	Restricted                bool       `json:"-"`
 	CustomerID                *int64     `json:"-"` // restricted, when there is one
+	PerCustomer               bool       `json:"-"` // each customer reads its own database in place of it
 	RowSecurityEnabled        bool       `json:"-"` // whoever turns it on calls semantic.ForgetCopies
 	RowSecurityConnectionHash *string    `json:"-"`
 	CreatedBy                 *int64     `json:"-"`
@@ -94,6 +95,9 @@ func (d *DataSource) options() any {
 type Abilities struct {
 	Edit         bool `json:"canEdit"`
 	ManageAccess bool `json:"canManageAccess"`
+	// Queries is what the member may ask a connection by themselves, when it is less than their
+	// role allows: none or builder.
+	Queries string `json:"queries,omitzero"`
 }
 
 // DataSourceSummary is what the API shows of a data source. It says which secrets are

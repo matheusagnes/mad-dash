@@ -1787,6 +1787,13 @@
         "hint": "View allows reading. Edit allows changing the resource and its contents, publishing and configuring deliveries. Manage access also allows granting permissions. The highest applicable grant wins, within the organization role.",
         "for": "Permission for {{name}}",
         "sourceHint": "View allows querying data and using it in analyses. Edit allows changing the connection, its cache and imports. Manage access also allows granting permissions. Collections control content editing; the organization role remains the ceiling."
+      },
+      "queries": {
+        "hint": "The second field says what they may ask by themselves: with SQL, only with the builder, or nothing besides what others made. Whoever is in more than one group has the highest level.",
+        "for": "Queries of {{name}}",
+        "sql": "Asks with SQL",
+        "builder": "Only with the builder",
+        "none": "Makes no queries"
       }
     },
     "palette": {
@@ -2277,6 +2284,26 @@
     "lake": {
       "description": "This is the connection to the copies of the lake. It has no address or password to set.",
       "open": "Open the lake"
+    },
+    "perCustomer": {
+      "title": "One database for each customer",
+      "hint": "The models and dashboards of this connection serve everybody, and each customer reads its own database. The tables need the same names and columns.",
+      "of": "Database of {{name}}",
+      "none": "None: shows no numbers",
+      "noChoices": "Create a connection of this customer, with the same kind of database.",
+      "unfit": "{{name}} (no longer fits)",
+      "without_one": "{{count}} customer without a database. They see a notice in place of the numbers, and never the ones of another.",
+      "without_other": "{{count}} customers without a database. They see a notice in place of the numbers, and never the ones of another.",
+      "saved": "Databases of the customers saved.",
+      "failed": "The databases of the customers could not be loaded.",
+      "refused": {
+        "other_customer": "One of these databases is now of another customer. Reload the page.",
+        "engine": "The database of the customer must be of the same kind as this connection.",
+        "kind": "This connection cannot stand in place of another.",
+        "rules": "The database of the customer has row rules of its own, which would not apply here. Write the rules on this connection.",
+        "customer": "This connection is of a single customer.",
+        "uploads": "The spreadsheets of everybody are in one file, and cannot be separated by customer here."
+      }
     }
   },
   "settings": {
@@ -2799,7 +2826,8 @@
         "row_policy_every_has_values": "Whoever sees every row cannot have a list of values.",
         "row_policy_hidden_column_missing": "Choose a column of the table to hide.",
         "row_policy_hidden_column_twice": "The same column is hidden twice. Put it in one place.",
-        "row_policy_hidden_from_nobody": "Choose at least one group that does not see the column."
+        "row_policy_hidden_from_nobody": "Choose at least one group that does not see the column.",
+        "row_policy_chosen_has_column": "A whole table has no column nor attribute to filter by."
       },
       "preview": {
         "title": "See it as a person",
@@ -2821,7 +2849,8 @@
           "administrator": "This person is an administrator and sees every row and column.",
           "no_assignment": "This person sees no rows: nothing was allowed to them, or they do not have the attribute of the rule.",
           "no_resource_access": "This person cannot access the connection. Row rules do not grant that access.",
-          "no_column": "Every column of this table is hidden from this person."
+          "no_column": "Every column of this table is hidden from this person.",
+          "no_table": "This table is not for this person: to them, it does not exist."
         }
       },
       "attribute": "Attribute of the person (optional)",
@@ -2844,6 +2873,21 @@
         "fromEveryone": "Column {{column}}: hidden from everybody.",
         "exceptGroups": "Column {{column}}: hidden from everybody but {{groups}}.",
         "fromGroups": "Column {{column}}: hidden from {{groups}}."
+      },
+      "chosen": "The whole table, only for who I choose",
+      "chosenHint": "Whoever you mark sees the whole table. To the other members it does not exist.",
+      "chosenNobody": "Nobody chosen: the table stays closed.",
+      "chosenSummary": "The whole table, only for: {{names}}",
+      "addPerson": "Add a person…",
+      "removePerson": "Remove {{name}}",
+      "rest": {
+        "title_one": "Open the other table",
+        "title_other": "Open the other {{count}} tables",
+        "hint": "It makes a rule for each table that has none yet. A table created later in the database stays closed until somebody opens it.",
+        "for": "For whom",
+        "everybody": "Everybody who uses the connection",
+        "open": "Open",
+        "tooMany": "It goes over the limit of {{count}} rules for a connection. Open one table at a time."
       }
     },
     "protection": {
@@ -4566,6 +4610,8 @@
       "lastDay": "Works until",
       "lastDayHint": "After that day the link answers as if it did not exist. Empty, it never ends.",
       "over": "This link is over. Choose another day and it opens again at the same address.",
+      "waits": "This link is closed: the dashboard now has something of a customer that was not in it when the link was saved. Check what visitors will see before you open it.",
+      "open": "Open to visitors again",
       "closed": "This link opens nothing now, because of the rules of data access or of what was published after it.",
       "warningPassword": "Anyone with the link and the password sees the published version.",
       "noVisits": "No visits yet",
@@ -4924,7 +4970,9 @@
       "customers": "This dashboard is of an archived customer, or has something of another customer, so it cannot be shown outside.",
       "circle": "A collection cannot be inside itself.",
       "depth": "There are too many collections, one inside the other. The limit is 8.",
-      "personalFolder": "A personal collection cannot be moved, shared or deleted."
+      "personalFolder": "A personal collection cannot be moved, shared or deleted.",
+      "onlyBuilder": "With this connection you may use the builder, and not SQL. Talk to whoever manages its access.",
+      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -5019,7 +5067,8 @@
       "joinTwice": "Only one join of each step can keep every row of the other source."
     },
     "customer": {
-      "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too."
+      "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too.",
+      "no_database": "These numbers come from the database of each customer, and there is none set here. Choose the customer or talk to whoever manages the organization."
     },
     "access": {
       "opens": "More people would have access to this there. Confirm to go on."
@@ -5347,6 +5396,18 @@
         "duplicate_dashboard": {
           "running": "Duplicating dashboard…",
           "done": "Dashboard duplicated"
+        },
+        "list_templates": {
+          "running": "Listing dashboard templates…",
+          "done": "Dashboard templates listed"
+        },
+        "get_template": {
+          "running": "Opening dashboard template…",
+          "done": "Dashboard template opened"
+        },
+        "apply_template": {
+          "running": "Applying the template to the customers…",
+          "done": "Template applied"
         }
       }
     },
@@ -6837,6 +6898,19 @@
       "limit": "Expenses: it warns when the pace will pass the limit.",
       "minimum": "Stock, cash, a score: the number should never be below it."
     },
+    "by": "A value for each",
+    "byNothing": "One value for everything",
+    "byCustomer": "Customer",
+    "byHint": "Each branch, person or customer may have its own goal. Whoever reads only a part of the data sees the goal of that part.",
+    "byChanges": "Saving erases the values that each one has now.",
+    "forEach": "for each {{name}}",
+    "part": "Whose",
+    "partOf": "Goal of",
+    "whole": "Everything together",
+    "otherPart": "Not in the list",
+    "addPart": "Add",
+    "partHint": "The value of everything together is not the sum of the others: write it too, if the charts of the whole need it.",
+    "importParts": "A third column says whose each value is.",
     "empty": "No goals yet",
     "emptyHint": "Start with the number that the team follows every month.",
     "emptyReader": "An editor can create the first ones.",
@@ -6873,6 +6947,7 @@
     "reasons": {
       "period": "it is not a period",
       "number": "it is not a value, or it is negative",
+      "part": "nobody has this name here",
       "repeated": "the period was there before"
     },
     "leave": {
@@ -6892,6 +6967,9 @@
       "target": "Target",
       "expected": "Expected by now",
       "projection": "At this pace, in the end",
+      "parts": "{{late}} of {{count}} off the goal",
+      "partsTitle": "How each one is doing",
+      "state": "State",
       "none": "No value for the current period.",
       "failed": "It could not be worked out now."
     }
@@ -6981,7 +7059,10 @@
       "customer_team_changed": "Changed the team of the customer",
       "customer_person_added": "Let somebody of a customer in",
       "customer_person_removed": "Removed somebody of a customer",
-      "customer_content_changed": "Changed whose customer it is of"
+      "customer_content_changed": "Changed whose customer it is of",
+      "customer_databases_changed": "Changed the databases of the customers",
+      "template_chosen": "Chose a dashboard as a template, or stopped",
+      "template_applied": "Applied a template to a customer"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7692,6 +7773,19 @@
         "archived": "The customer is archived. Reopen it before you turn deliveries on.",
         "exists": "One of these deliveries does not exist anymore. Reload the page."
       }
+    },
+    "reader": {
+      "label": "Customer",
+      "for": "For which customer",
+      "nobody": "Nobody in particular",
+      "nobodyHint": "Each customer has its own database in this dashboard. Without choosing one, the cards that depend on it show no numbers.",
+      "linkHint": "The link shows the numbers of this customer, and whoever opens it cannot change that. Each customer has its own link.",
+      "embedHint": "The code shows the numbers of this customer, and the page it is in cannot change that.",
+      "sendHint": "It uses the numbers of this customer. Check that the recipients are theirs.",
+      "seeAs": "See with the numbers of",
+      "base": "Base database",
+      "failed": "The customers could not be loaded.",
+      "baseHint": "Each customer has its own database here. Without choosing one, it uses the numbers of the base database."
     }
   },
   "lake": {
@@ -8258,5 +8352,77 @@
       "date_alone": "The first or the last date has to be the whole formula, as in max(date)."
     },
     "names": "Fields and metrics"
+  },
+  "templates": {
+    "title": "Templates",
+    "subtitle": "One dashboard that becomes the one of each customer. The copy reads the connection of the customer, and follows the template until somebody changes the copy.",
+    "failed": "The templates could not be loaded.",
+    "failedOne": "This template could not be loaded.",
+    "notFound": "This template does not exist, or you do not see all of it.",
+    "failedAction": "It did not work. Try again.",
+    "readsOthers": "It cannot be copied: a card joins or asks other data. Take that card out of the dashboard first.",
+    "empty": "No templates yet",
+    "emptyHint": "Open a finished dashboard and choose “Use as a template” in the menu of more actions.",
+    "chooseOne": "See the dashboards",
+    "makeOne": "Use as a template",
+    "copiesOf": "Copies of the customers",
+    "copies_one": "{{count}} customer has it",
+    "copies_other": "{{count}} customers have it",
+    "oneHint": "Choose the customers who will have this dashboard. What you change in the template only gets to the copies when you update them here.",
+    "edit": "Edit template",
+    "stop": "No longer a template",
+    "stopped": "It is an ordinary dashboard again. The copies stay.",
+    "behind_one": "The template changed after the copy of {{count}} customer.",
+    "behind_other": "The template changed after the copies of {{count}} customers.",
+    "update_one": "Update {{count}} copy",
+    "update_other": "Update {{count}} copies",
+    "noCustomers": "No customer to have a copy",
+    "everybody": "All who have a connection chosen",
+    "review_one": "Review {{count}} customer",
+    "review_other": "Review {{count}} customers",
+    "state": {
+      "none": "No copy",
+      "current": "Up to date",
+      "behind": "Behind"
+    },
+    "open": "Open",
+    "openOf": "Open the one of {{name}}",
+    "source": "Connection in place of {{name}}",
+    "sourceOf": "Connection of {{customer}} in place of {{name}}",
+    "noSource": "This customer has no {{engine}} connection. Create one, or give one that exists to this customer.",
+    "choose": "Choose",
+    "shared": "{{name}} (the one of the template)",
+    "collection": "Collection",
+    "collectionOf": "Collection of {{customer}}",
+    "firstCollection": "The first one of the customer",
+    "reviewTitle": "What will happen",
+    "done": "Done",
+    "publish": "Publish the copies",
+    "publishHint": "The people of the customer see them. Without this, they are drafts for the team.",
+    "make_one": "Apply to {{count}} customer",
+    "make_other": "Apply to {{count}} customers",
+    "will": {
+      "created": "Will be created",
+      "updated": "Will be updated",
+      "unchanged": "Is up to date already",
+      "kept": "Stays as it is",
+      "refused": "Cannot be made"
+    },
+    "was": {
+      "created": "Created",
+      "updated": "Updated",
+      "unchanged": "Was up to date already",
+      "kept": "Stayed as it was",
+      "refused": "Was not made"
+    },
+    "keptHint": "Somebody changed or deleted this in the copy, so it is not updated:",
+    "reasons": {
+      "missing_source": "Choose the connection that this customer will read.",
+      "other_source": "The chosen connection is not of this customer.",
+      "other_collection": "The chosen collection is not of this customer.",
+      "source_change_unsupported": "The copy reads another connection already. Delete the copy to start again.",
+      "read_only": "You may only see the copy of this customer.",
+      "other": "Some part of the template does not fit the connection of this customer."
+    }
   }
 }

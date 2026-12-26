@@ -1787,6 +1787,13 @@
         "hint": "Visualizar permite consultar. Editar permite alterar o recurso e seus conteúdos, publicar e configurar envios. Gerenciar acesso também permite conceder permissões. O maior nível concedido prevalece, sempre limitado pelo papel na organização.",
         "for": "Permissão de {{name}}",
         "sourceHint": "Visualizar permite consultar os dados e usá-los em análises. Editar permite alterar a conexão, o cache e suas importações. Gerenciar acesso também permite conceder permissões. As coleções controlam a edição de seus conteúdos; o papel na organização continua sendo o limite."
+      },
+      "queries": {
+        "hint": "O segundo campo diz o que a pessoa pode perguntar sozinha: com SQL, só com o construtor, ou nada além do que os outros fizeram. Quem está em mais de um grupo fica com o maior nível.",
+        "for": "Consultas de {{name}}",
+        "sql": "Consulta com SQL",
+        "builder": "Só com o construtor",
+        "none": "Não cria consultas"
       }
     },
     "palette": {
@@ -2277,6 +2284,26 @@
     "lake": {
       "description": "Esta é a conexão com as cópias do lake. Ela não tem endereço nem senha para configurar.",
       "open": "Abrir o lake"
+    },
+    "perCustomer": {
+      "title": "Um banco para cada cliente",
+      "hint": "Os modelos e dashboards desta conexão servem a todos, e cada cliente lê o próprio banco. As tabelas precisam ter os mesmos nomes e colunas.",
+      "of": "Banco de {{name}}",
+      "none": "Nenhum: não mostra números",
+      "noChoices": "Crie uma conexão deste cliente, do mesmo tipo de banco.",
+      "unfit": "{{name}} (não serve mais)",
+      "without_one": "{{count}} cliente sem banco. Ele vê um aviso no lugar dos números, e nunca os de outro.",
+      "without_other": "{{count}} clientes sem banco. Eles veem um aviso no lugar dos números, e nunca os de outro.",
+      "saved": "Bancos dos clientes salvos.",
+      "failed": "Não foi possível carregar os bancos dos clientes.",
+      "refused": {
+        "other_customer": "Um destes bancos agora é de outro cliente. Recarregue a página.",
+        "engine": "O banco do cliente precisa ser do mesmo tipo desta conexão.",
+        "kind": "Esta conexão não pode ficar no lugar de outra.",
+        "rules": "O banco do cliente tem regras de linhas próprias, que não valeriam aqui. Escreva as regras nesta conexão.",
+        "customer": "Esta conexão é de um cliente só.",
+        "uploads": "As planilhas de todos ficam num arquivo só, e não dá para separar por cliente aqui."
+      }
     }
   },
   "settings": {
@@ -2799,7 +2826,8 @@
         "row_policy_every_has_values": "Quem vê todas as linhas não pode ter uma lista de valores.",
         "row_policy_hidden_column_missing": "Escolha uma coluna que exista na tabela para esconder.",
         "row_policy_hidden_column_twice": "A mesma coluna está escondida duas vezes. Junte em uma só.",
-        "row_policy_hidden_from_nobody": "Escolha ao menos um grupo que não vê a coluna."
+        "row_policy_hidden_from_nobody": "Escolha ao menos um grupo que não vê a coluna.",
+        "row_policy_chosen_has_column": "Uma tabela inteira não tem coluna nem atributo para filtrar."
       },
       "preview": {
         "title": "Ver como uma pessoa",
@@ -2821,7 +2849,8 @@
           "administrator": "Esta pessoa administra a organização e vê todas as linhas e colunas.",
           "no_assignment": "Esta pessoa não vê nenhuma linha: nada foi permitido a ela, ou ela não tem o atributo da regra.",
           "no_resource_access": "Esta pessoa não tem acesso à conexão. Regras de linhas não concedem esse acesso.",
-          "no_column": "Todas as colunas desta tabela estão escondidas desta pessoa."
+          "no_column": "Todas as colunas desta tabela estão escondidas desta pessoa.",
+          "no_table": "Esta tabela não é para esta pessoa: para ela, a tabela não existe."
         }
       },
       "attribute": "Atributo da pessoa (opcional)",
@@ -2844,6 +2873,21 @@
         "fromEveryone": "Coluna {{column}}: escondida de todos.",
         "exceptGroups": "Coluna {{column}}: escondida de todos, menos de {{groups}}.",
         "fromGroups": "Coluna {{column}}: escondida de {{groups}}."
+      },
+      "chosen": "Tabela inteira, só para quem eu escolher",
+      "chosenHint": "Quem você marcar vê a tabela inteira. Para os outros membros ela não existe.",
+      "chosenNobody": "Ninguém escolhido: a tabela fica fechada.",
+      "chosenSummary": "A tabela inteira, só para: {{names}}",
+      "addPerson": "Adicionar pessoa…",
+      "removePerson": "Remover {{name}}",
+      "rest": {
+        "title_one": "Abrir a outra tabela",
+        "title_other": "Abrir as outras {{count}} tabelas",
+        "hint": "Cria uma regra para cada tabela que ainda não tem. Uma tabela criada depois no banco fica fechada até alguém abrir.",
+        "for": "Para quem",
+        "everybody": "Todos que usam a conexão",
+        "open": "Abrir",
+        "tooMany": "Passa do limite de {{count}} regras por conexão. Abra uma tabela por vez."
       }
     },
     "protection": {
@@ -4566,6 +4610,8 @@
       "lastDay": "Funciona até",
       "lastDayHint": "Depois desse dia o link responde como se não existisse. Vazio, não vence.",
       "over": "O prazo deste link acabou. Escolha outro dia para ele voltar a abrir no mesmo endereço.",
+      "waits": "Este link está fechado: o painel agora tem algo de um cliente que não estava nele quando o link foi salvo. Confira o que os visitantes vão ver antes de abrir.",
+      "open": "Abrir de novo aos visitantes",
       "closed": "Este link não abre nada agora, por causa das regras de acesso aos dados ou do que foi publicado depois dele.",
       "warningPassword": "Quem tiver o link e a senha vê a versão publicada.",
       "noVisits": "Nenhuma visita ainda",
@@ -4924,7 +4970,9 @@
       "customers": "Este dashboard é de um cliente arquivado, ou tem algo de outro cliente, e por isso não pode sair daqui.",
       "circle": "Uma coleção não pode ficar dentro dela mesma.",
       "depth": "São coleções demais, uma dentro da outra. O limite é 8.",
-      "personalFolder": "A coleção pessoal não pode ser movida, compartilhada nem excluída."
+      "personalFolder": "A coleção pessoal não pode ser movida, compartilhada nem excluída.",
+      "onlyBuilder": "Nesta conexão você usa o construtor, e não SQL. Fale com quem administra o acesso a ela.",
+      "noQueries": "Nesta conexão você vê o que os outros fizeram, e não cria consultas. Fale com quem administra o acesso a ela."
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
@@ -5019,7 +5067,8 @@
       "joinTwice": "Só uma junção de cada etapa pode manter todas as linhas da outra fonte."
     },
     "customer": {
-      "not_empty": "Este cliente ainda tem conteúdo. Mova ou apague as coleções e conexões dele, também na lixeira."
+      "not_empty": "Este cliente ainda tem conteúdo. Mova ou apague as coleções e conexões dele, também na lixeira.",
+      "no_database": "Estes números vêm do banco de cada cliente, e aqui não há um banco definido. Escolha o cliente ou fale com quem administra a organização."
     },
     "access": {
       "opens": "Mais pessoas teriam acesso a isto lá. Confirme para continuar."
@@ -5347,6 +5396,18 @@
         "duplicate_dashboard": {
           "running": "Duplicando dashboard…",
           "done": "Dashboard duplicado"
+        },
+        "list_templates": {
+          "running": "Listando modelos de dashboard…",
+          "done": "Modelos de dashboard listados"
+        },
+        "get_template": {
+          "running": "Abrindo modelo de dashboard…",
+          "done": "Modelo de dashboard aberto"
+        },
+        "apply_template": {
+          "running": "Aplicando modelo aos clientes…",
+          "done": "Modelo aplicado"
         }
       }
     },
@@ -6837,6 +6898,19 @@
       "limit": "Gastos: avisa quando o ritmo vai passar do limite.",
       "minimum": "Estoque, caixa, nota: o número nunca deve ficar abaixo."
     },
+    "by": "Um valor para cada",
+    "byNothing": "Um valor para tudo",
+    "byCustomer": "Cliente",
+    "byHint": "Cada filial, pessoa ou cliente pode ter a sua meta. Quem lê só uma parte dos dados vê a meta dessa parte.",
+    "byChanges": "Ao salvar, os valores que cada um tem agora são apagados.",
+    "forEach": "para cada {{name}}",
+    "part": "De quem",
+    "partOf": "Meta de",
+    "whole": "Tudo junto",
+    "otherPart": "Não está na lista",
+    "addPart": "Adicionar",
+    "partHint": "O valor de tudo junto não é a soma dos outros: escreva também, se os gráficos do total precisarem dele.",
+    "importParts": "Uma terceira coluna diz de quem é cada valor.",
     "empty": "Nenhuma meta ainda",
     "emptyHint": "Comece pelo número que o time acompanha todo mês.",
     "emptyReader": "Um editor pode criar as primeiras.",
@@ -6873,6 +6947,7 @@
     "reasons": {
       "period": "não é um período",
       "number": "não é um valor, ou é negativo",
+      "part": "ninguém tem este nome aqui",
       "repeated": "o período já apareceu antes"
     },
     "leave": {
@@ -6892,6 +6967,9 @@
       "target": "Alvo",
       "expected": "Esperado até hoje",
       "projection": "Neste ritmo, no fim",
+      "parts": "{{late}} de {{count}} fora da meta",
+      "partsTitle": "Como cada um está",
+      "state": "Situação",
       "none": "Sem valor para o período de agora.",
       "failed": "Não foi possível calcular agora."
     }
@@ -6981,7 +7059,10 @@
       "customer_team_changed": "Mudou a equipe do cliente",
       "customer_person_added": "Deu acesso a alguém de um cliente",
       "customer_person_removed": "Tirou alguém de um cliente",
-      "customer_content_changed": "Mudou de qual cliente é"
+      "customer_content_changed": "Mudou de qual cliente é",
+      "customer_databases_changed": "Mudou os bancos dos clientes",
+      "template_chosen": "Escolheu um dashboard como modelo, ou deixou de usar",
+      "template_applied": "Aplicou um modelo a um cliente"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7692,6 +7773,19 @@
         "archived": "O cliente está arquivado. Reabra antes de religar os envios.",
         "exists": "Um destes envios não existe mais. Recarregue a página."
       }
+    },
+    "reader": {
+      "label": "Cliente",
+      "for": "Para qual cliente",
+      "nobody": "Nenhum em especial",
+      "nobodyHint": "Cada cliente tem o seu banco neste dashboard. Sem escolher um, os cards que dependem disso não mostram números.",
+      "linkHint": "O link mostra os números deste cliente, e quem abre não consegue trocar. Cada cliente tem o seu link.",
+      "embedHint": "O código mostra os números deste cliente, e a página onde ele fica não consegue trocar.",
+      "sendHint": "Usa os números deste cliente. Confira se os destinatários são dele.",
+      "seeAs": "Ver com os números de",
+      "base": "Banco modelo",
+      "failed": "Não foi possível carregar os clientes.",
+      "baseHint": "Cada cliente tem o seu banco aqui. Sem escolher um, usa os números do banco modelo."
     }
   },
   "lake": {
@@ -8258,5 +8352,77 @@
       "date_alone": "A menor ou a maior data tem que ser a fórmula inteira, como em max(data)."
     },
     "names": "Campos e métricas"
+  },
+  "templates": {
+    "title": "Modelos",
+    "subtitle": "Um dashboard que vira o de cada cliente. A cópia lê a conexão do cliente e acompanha o modelo até alguém mudar a cópia.",
+    "failed": "Não foi possível carregar os modelos.",
+    "failedOne": "Não foi possível carregar este modelo.",
+    "notFound": "Este modelo não existe, ou você não o vê por inteiro.",
+    "failedAction": "Não deu certo. Tente de novo.",
+    "readsOthers": "Não dá para copiar: um cartão junta ou consulta outros dados. Tire esse cartão do dashboard primeiro.",
+    "empty": "Nenhum modelo ainda",
+    "emptyHint": "Abra um dashboard pronto e escolha “Usar como modelo” no menu de mais ações.",
+    "chooseOne": "Ver os dashboards",
+    "makeOne": "Usar como modelo",
+    "copiesOf": "Cópias dos clientes",
+    "copies_one": "{{count}} cliente tem",
+    "copies_other": "{{count}} clientes têm",
+    "oneHint": "Marque os clientes que terão este dashboard. O que você mudar no modelo só chega às cópias quando você atualizar aqui.",
+    "edit": "Editar modelo",
+    "stop": "Deixar de ser modelo",
+    "stopped": "Voltou a ser um dashboard comum. As cópias ficam.",
+    "behind_one": "O modelo mudou depois da cópia de {{count}} cliente.",
+    "behind_other": "O modelo mudou depois das cópias de {{count}} clientes.",
+    "update_one": "Atualizar {{count}} cópia",
+    "update_other": "Atualizar {{count}} cópias",
+    "noCustomers": "Nenhum cliente para receber a cópia",
+    "everybody": "Todos os que já têm conexão escolhida",
+    "review_one": "Revisar {{count}} cliente",
+    "review_other": "Revisar {{count}} clientes",
+    "state": {
+      "none": "Sem cópia",
+      "current": "Em dia",
+      "behind": "Desatualizada"
+    },
+    "open": "Abrir",
+    "openOf": "Abrir o de {{name}}",
+    "source": "Conexão no lugar de {{name}}",
+    "sourceOf": "Conexão de {{customer}} no lugar de {{name}}",
+    "noSource": "Este cliente não tem conexão do tipo {{engine}}. Crie uma, ou passe uma que já existe para ele.",
+    "choose": "Escolha",
+    "shared": "{{name}} (a mesma do modelo)",
+    "collection": "Coleção",
+    "collectionOf": "Coleção de {{customer}}",
+    "firstCollection": "A primeira do cliente",
+    "reviewTitle": "O que vai acontecer",
+    "done": "Pronto",
+    "publish": "Publicar as cópias",
+    "publishHint": "As pessoas do cliente passam a ver. Sem isto, ficam em rascunho para a equipe.",
+    "make_one": "Aplicar em {{count}} cliente",
+    "make_other": "Aplicar em {{count}} clientes",
+    "will": {
+      "created": "Vai ser criada",
+      "updated": "Vai ser atualizada",
+      "unchanged": "Já está em dia",
+      "kept": "Fica como está",
+      "refused": "Não dá para criar"
+    },
+    "was": {
+      "created": "Criada",
+      "updated": "Atualizada",
+      "unchanged": "Já estava em dia",
+      "kept": "Ficou como estava",
+      "refused": "Não foi criada"
+    },
+    "keptHint": "Alguém mudou ou apagou isto na cópia, então ela não é atualizada:",
+    "reasons": {
+      "missing_source": "Escolha a conexão que este cliente vai ler.",
+      "other_source": "A conexão escolhida não é deste cliente.",
+      "other_collection": "A coleção escolhida não é deste cliente.",
+      "source_change_unsupported": "A cópia já lê outra conexão. Apague a cópia para começar de novo.",
+      "read_only": "Você só pode ver a cópia deste cliente.",
+      "other": "Alguma parte do modelo não serve para a conexão deste cliente."
+    }
   }
 }

@@ -83,6 +83,9 @@ func (d *Document) warm(ctx context.Context, ulid string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if card.Source != nil && card.Source.PerCustomer {
+		return false, nil
+	}
 	if restricted, err := rowaccess.Restricted(ctx, card.Source); err != nil || restricted {
 		return false, ignoreRefused(err)
 	}

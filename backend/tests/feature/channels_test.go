@@ -445,7 +445,7 @@ var quiet = strings.Fields(`
 	/api/v1/organizations/current/api-keys/{id}/usage /api/v1/webhooks/{ulid} /api/v1/webhooks/{ulid}/deliveries
 	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
 	/api/v1/organizations/members/{userUlid}/sessions
-	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/governance/verifications/{type}/{ulid}
+	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
 
@@ -721,6 +721,8 @@ var writes = strings.Fields(`
 	POST /api/v1/collections/mine POST /api/v1/collections/move POST /api/v1/collections/trash
 	POST /api/v1/customers PATCH /api/v1/customers/{ulid} POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen
 	POST /api/v1/customers/{ulid}/resume PUT /api/v1/customers/{ulid}/team POST /api/v1/customers/{ulid}/people
+	PUT /api/v1/datasources/{ulid}/databases
+	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/plan POST /api/v1/templates/{ulid}/copies
 	POST /api/v1/collections PATCH /api/v1/collections/{ulid} PUT /api/v1/collections/{ulid}/access
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
 	PUT /api/v1/governance/verifications/{type}/{ulid} POST /api/v1/trash/{type}/{ulid}/restore
@@ -1105,6 +1107,9 @@ func (m *market) agents(t *testing.T) {
 		"preview_widget":          {{"kind": "model", "datasetUlid": m.dataset, "spec": sheet}, {"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("qxpay", "revenue")}},
 		"create_term":             {{"name": "By an agent", "definition": "Something."}},
 		"update_term":             {{"termUlid": term, "definition": "Where they sell."}},
+		"list_templates":          {{}},
+		"get_template":            {{"dashboardUlid": board}},
+		"apply_template":          {{"dashboardUlid": board, "customers": []any{}, "dryRun": true}},
 		"list_collections":        {{}},
 		"create_collection":       {{"name": "By an agent"}},
 		"update_collection":       {{"collectionUlid": folder, "name": "Of agents"}},

@@ -87,6 +87,9 @@ func OnlyThere() error {
 // CreateWidget stores a new widget.
 func CreateWidget(ctx context.Context, w *models.Widget) error {
 	w.CreatedBy, w.OwnerID = tenant.Author(ctx), tenant.Author(ctx)
+	if err := permissions.MayAsk(ctx, w.DataSourceID, w.Kind == string(widget.SQL)); err != nil {
+		return err
+	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Create(ctx, w); err != nil {
@@ -106,6 +109,11 @@ func saveWidget(ctx context.Context, w, edited *models.Widget, restored *int64) 
 	changes, err := compare(w, edited)
 	if err != nil {
 		return err
+	}
+	if w.SpecHash != edited.SpecHash || w.Kind != edited.Kind || w.DataSourceID != edited.DataSourceID {
+		if err := permissions.MayAsk(ctx, edited.DataSourceID, edited.Kind == string(widget.SQL)); err != nil {
+			return err
+		}
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {

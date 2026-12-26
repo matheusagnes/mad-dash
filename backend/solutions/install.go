@@ -73,7 +73,7 @@ type Install struct {
 	Mapping map[string]any
 	// Key names the installation. The same package may be installed twice, with two keys.
 	Key string
-	// Collection is where what is new goes, or nil for none.
+	// Collection is where what it makes is filed, or nil for none. What it only changes stays where it is.
 	Collection *int64
 }
 
@@ -173,6 +173,22 @@ func (i Install) Plan(ctx context.Context, may *permissions.Permissions, secret 
 
 // Apply does what somebody reviewed, all of it or nothing.
 func (i Install) Apply(ctx context.Context, may *permissions.Permissions, secret []byte, reviewed string) (*Result, error) {
+	return i.put(ctx, may, secret, func(plan *Plan) error {
+		if !hmac.Equal([]byte(plan.ReviewToken), []byte(reviewed)) {
+			return refuse("review_stale", "")
+		}
+
+		return nil
+	})
+}
+
+// Put is Apply for what nobody has to review: it makes what is missing and changes what is still
+// as it was made. A plan with a conflict writes nothing.
+func (i Install) Put(ctx context.Context, may *permissions.Permissions) (*Result, error) {
+	return i.put(ctx, may, nil, func(*Plan) error { return nil })
+}
+
+func (i Install) put(ctx context.Context, may *permissions.Permissions, secret []byte, check func(*Plan) error) (*Result, error) {
 	var result *Result
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
@@ -182,8 +198,8 @@ func (i Install) Apply(ctx context.Context, may *permissions.Permissions, secret
 		if err != nil {
 			return err
 		}
-		if !hmac.Equal([]byte(w.plan.ReviewToken), []byte(reviewed)) {
-			return refuse("review_stale", "")
+		if err := check(w.plan); err != nil {
+			return err
 		}
 		if !w.plan.CanApply {
 			return refuse("package_conflicts", "")
@@ -628,7 +644,7 @@ func (w *work) write(ctx context.Context) error {
 			continue
 		}
 		// The events to show are chosen in each organization.
-		created := models.Dashboard{Name: entry.Name, Description: entry.Description, Timelines: new("[]"), CollectionID: w.Collection}
+		created := models.Dashboard{Name: entry.Name, Description: entry.Description, Timelines: new("[]"), CollectionID: w.Collection, ThemeID: w.Document.themes[entry.Key]}
 		if err := boards.Create(ctx, &created); err != nil {
 			return err
 		}

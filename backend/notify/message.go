@@ -34,6 +34,9 @@ const (
 	Check    Kind = "test"
 	// Stopped tells whoever saved a delivery that it cannot be sent any more.
 	Stopped Kind = "stopped"
+	// LinkClosed tells whoever made a public link, or the embed tokens of a dashboard, that it opens
+	// nothing until somebody looks at it.
+	LinkClosed Kind = "link_closed"
 )
 
 // Message is what there is to tell, before it is written for a language and a channel.

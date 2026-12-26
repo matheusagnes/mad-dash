@@ -51,10 +51,12 @@ func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(err)
 	}
 	ctx := tenant.WithMembership(r.Context(), chosen)
+	as := seenAs
 	if chosen.External {
-		if ctx, err = asCustomer(r, ctx); err != nil {
-			return web.Fail(err)
-		}
+		as = asCustomer
+	}
+	if ctx, err = as(r, ctx); err != nil {
+		return web.Fail(err)
 	}
 
 	if err := inScope(r, user); err != nil {

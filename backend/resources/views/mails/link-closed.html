@@ -1,0 +1,9 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+{{template "title" .Subject}}
+<p style="margin:12px 0 0;">{{__ ":name has something of a customer that was not in it when it was opened to visitors, so nobody outside sees it now." "name" .Name}}</p>
+<p style="margin:12px 0 0;">{{__ "If they may see it, open the sharing of the dashboard and confirm it, or make a new token there. If not, take that part out and publish."}}</p>
+{{template "button" (list .URL (__ "Open :name" "name" .Brand.Title) .Brand)}}
+{{template "footer" (__ "You receive this because you shared it, or because you own the organization. It is sent once.")}}
+{{end}}

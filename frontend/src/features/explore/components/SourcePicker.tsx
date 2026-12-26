@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Boxes, Cable, ChartColumn, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useReadableDatasets } from '@/features/datasets/queries';
-import { useDatasources } from '@/features/datasources/queries';
+import { askable, useDatasources } from '@/features/datasources/queries';
 import { useWidgets } from '@/features/widgets/queries';
 import { useExploreSchema } from '../queries';
 import { Button } from '@/shared/ui/button';
@@ -135,7 +135,7 @@ function TableList({ onPick }: { onPick: (source: ExploreSource) => void }) {
   const schema = useExploreSchema(dataSourceUlid);
 
   if (connections.isPending) return <Skeleton className="h-24" />;
-  const items = connections.data ?? [];
+  const items = askable(connections.data, 'builder');
   if (items.length === 0) {
     return (
       <EmptyState
