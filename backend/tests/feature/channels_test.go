@@ -1108,6 +1108,7 @@ func (m *market) agents(t *testing.T) {
 		"run_sql":                 {{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
 		"test_data_source":        {{"dataSourceUlid": source}},
 		"list_connected_accounts": {{}},
+		"check_ad_account":        {{"accountUlid": m.account}},
 		"sync_connected_account":  {{"accountUlid": m.account}},
 		"list_dashboards":         {{}},
 		"get_dashboard":           {{"dashboardUlid": board}},

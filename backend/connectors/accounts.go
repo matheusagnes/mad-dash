@@ -269,7 +269,7 @@ func want(ctx context.Context, service connector.Connector, connection *models.C
 			}
 			w.account.Options = w.chosen.Options
 		}
-		tables, err := service.Tables(&w.account)
+		tables, err := connector.Tables(service, &w.account)
 		if err != nil {
 			return nil, Explain(err)
 		}
@@ -453,7 +453,7 @@ func Described(account *models.ConnectorAccount) (map[string]connector.Table, er
 	if err != nil {
 		return nil, err
 	}
-	tables, err := service.Tables(engineOf(account))
+	tables, err := connector.Tables(service, engineOf(account))
 	if err != nil {
 		return nil, Explain(err)
 	}

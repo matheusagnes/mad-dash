@@ -150,6 +150,17 @@ var connectedAccounts = []Tool{{
 		return found, err
 	},
 }, {
+	Name: "check_ad_account",
+	Description: "The health of a connected ad account: a score from 0 to 100 that fixed rules give, and what they found in the last 28 days, each thing with its numbers and what to do. " +
+		"Explain it with these numbers and never give a score of your own. A score that is null means that there is too little to judge, and is not a zero. `checks` says which rules could not look, and why.",
+	Minimum:   models.Editor,
+	Arguments: []Argument{account},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: connectors.ShowHealth, path: map[string]string{"account": c.text("accountUlid")}})
+
+		return found.Data, err
+	},
+}, {
 	Name:        "sync_connected_account",
 	Description: "Read a connected account again now, instead of waiting for its time. It goes on after the answer: call list_connected_accounts to see when it ends.",
 	Minimum:     models.Editor,

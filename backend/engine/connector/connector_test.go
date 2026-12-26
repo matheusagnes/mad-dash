@@ -565,7 +565,7 @@ func TestEveryConnectorSaysWhatItIs(t *testing.T) {
 		if _, ok := service.(Explorer); ok {
 			continue
 		}
-		tables, err := service.Tables(&Account{ID: "1", Options: map[string]any{}})
+		tables, err := Tables(service, &Account{ID: "1", Options: map[string]any{}})
 		if err != nil || len(tables) == 0 {
 			t.Errorf("%s: %v", spec.Name, err)
 		}

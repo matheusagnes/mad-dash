@@ -130,6 +130,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `outline/`: the rows of a table in groups, with the total of each one.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
+  - `adhealth/`: the score of an ad account, by fixed rules. `connectors/health.go` gives it the days.
   - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
   - `target/`: how a number is doing against what is wanted of it in a period.
   - `dbtest/`: the real databases of the tests that compare answers.
