@@ -14822,6 +14822,12 @@
             },
             "type": "array"
           },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "datasetUlid": {
             "type": [
               "string",
@@ -14846,6 +14852,12 @@
               "null"
             ]
           },
+          "reads": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "sql": {
             "type": [
               "string",
@@ -14862,11 +14874,13 @@
         "required": [
           "changedColumn",
           "checks",
+          "code",
           "datasetUlid",
           "key",
           "mode",
           "overlap",
           "question",
+          "reads",
           "sql",
           "tags"
         ],
@@ -17336,6 +17350,12 @@
           "kind": {
             "type": "string"
           },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "rows": {
             "type": [
               "integer",
@@ -17368,6 +17388,7 @@
           "error",
           "finishedAt",
           "kind",
+          "output",
           "rows",
           "rowsRead",
           "scheduled",
@@ -17448,6 +17469,12 @@
               "$ref": "#/components/schemas/LakeCheck"
             },
             "type": "array"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "converts": {
             "anyOf": [
@@ -17568,6 +17595,7 @@
         "required": [
           "changedColumn",
           "checks",
+          "code",
           "converts",
           "createdAt",
           "dataSourceUlid",
@@ -17594,6 +17622,9 @@
       },
       "TransformsLimits": {
         "properties": {
+          "python": {
+            "$ref": "#/components/schemas/TransformsPython"
+          },
           "rows": {
             "type": "integer"
           },
@@ -17602,8 +17633,24 @@
           }
         },
         "required": [
+          "python",
           "rows",
           "seconds"
+        ],
+        "type": "object"
+      },
+      "TransformsPython": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "installed"
         ],
         "type": "object"
       },
@@ -45775,6 +45822,13 @@
                     "maxItems": 20,
                     "type": "array"
                   },
+                  "code": {
+                    "maxLength": 100000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "dataSourceUlid": {
                     "maxLength": 26,
                     "type": "string"
@@ -45822,13 +45876,15 @@
                     "type": "integer"
                   },
                   "question": {},
-                  "sql": {
-                    "maxLength": 65535,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                  "reads": {
+                    "items": {
+                      "maxLength": 63,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
                   },
+                  "sql": {},
                   "tags": {
                     "items": {
                       "maxLength": 40,
@@ -46334,6 +46390,13 @@
                     "maxItems": 20,
                     "type": "array"
                   },
+                  "code": {
+                    "maxLength": 100000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "datasetUlid": {
                     "maxLength": 26,
                     "type": [
@@ -46373,13 +46436,15 @@
                     "type": "integer"
                   },
                   "question": {},
-                  "sql": {
-                    "maxLength": 65535,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                  "reads": {
+                    "items": {
+                      "maxLength": 63,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
                   },
+                  "sql": {},
                   "tags": {
                     "items": {
                       "maxLength": 40,
