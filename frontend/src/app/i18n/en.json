@@ -7019,6 +7019,7 @@
       "tiktok_ads": "Spend, conversions and campaigns",
       "microsoft_ads": "Spend, results and campaigns of Bing and its partners",
       "spotify_ads": "Spend, results and campaigns of Spotify",
+      "linkedin_pages": "Reach, followers and engagement of a page",
       "linkedin_ads": "Spend, leads and campaigns",
       "pinterest": "Impressions, followers and pins of a profile",
       "pinterest_ads": "Spend, purchases and campaigns",
@@ -7431,6 +7432,15 @@
           "In the settings of user authentication, choose a web app, a confidential client, and paste the return address below into the callback URL.",
           "Ask for the permission ads.read only.",
           "Copy the client ID and the client secret of OAuth 2.0 here. They are not the API key."
+        ]
+      },
+      "linkedin_pages": {
+        "name": "LinkedIn pages",
+        "steps": [
+          "At linkedin.com/developers, create an app only for this and link it to the page of your company.",
+          "In \"Products\", ask for the Community Management API. It has to be the only product of the app, and LinkedIn reviews the request.",
+          "In \"Auth\", paste the return address below in the authorized redirect URLs.",
+          "Copy the client ID and the primary secret here."
         ]
       },
       "microsoft_ads": {

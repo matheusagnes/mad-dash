@@ -212,6 +212,11 @@ var recipes = map[string][]card{
 		summary("totals", "completes", "leads", "purchases", "purchase_value"),
 		list("by_campaign", []string{"campaign"}, "spend", "impressions", "completes", "clicks", "leads", "purchases"),
 	),
+	"linkedin_pages": {
+		summary("days", "impressions", "clicks", "likes", "comments", "shares"),
+		each("followers", 6, "followers"), each("days", 6, "reach"), daily("days", 6, "impressions"), daily("new_followers_by_day", 6, "organic_followers"),
+		list("days", []string{day}, "impressions", "clicks", "likes", "comments", "shares"),
+	},
 	"linkedin_ads": campaigns(
 		summary("totals", "leads", "cost_per_lead", "conversions", "conversion_return"),
 		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "leads", "cost_per_lead", "conversions"),

@@ -431,6 +431,7 @@ organization registers its own app there, in the studio.
 | `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. It serves YouTube too. Its return address is `/connectors/callback` in the studio |
 | `MD_CONNECTOR_META_CLIENT_ID` / `MD_CONNECTOR_META_CLIENT_SECRET` | — | the same for Facebook, Instagram and Meta Ads: the ID and the secret of an app at Meta |
 | `MD_CONNECTOR_LINKEDIN_CLIENT_ID` / `MD_CONNECTOR_LINKEDIN_CLIENT_SECRET` | — | the same for LinkedIn: an app with the Advertising API |
+| `MD_CONNECTOR_LINKEDIN_PAGES_CLIENT_ID` / `MD_CONNECTOR_LINKEDIN_PAGES_CLIENT_SECRET` | — | the same for the pages of LinkedIn: another app, with the Community Management API and nothing else |
 | `MD_CONNECTOR_MICROSOFT_ADS_CLIENT_ID` / `MD_CONNECTOR_MICROSOFT_ADS_CLIENT_SECRET` | — | the same for Microsoft Ads: an app of Microsoft Entra |
 | `MD_CONNECTOR_MICROSOFT_ADS_DEVELOPER_TOKEN` | — | the developer token of Microsoft Ads, which goes with that app |
 | `MD_CONNECTOR_SPOTIFY_CLIENT_ID` / `MD_CONNECTOR_SPOTIFY_CLIENT_SECRET` | — | the same for Spotify Ads |
