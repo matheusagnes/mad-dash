@@ -141,12 +141,11 @@ func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isT
 	if d.request.borrowed {
 		return 0, false, nil // two cards may name each other
 	}
-	other, err := d.beside(ctx, ulid)
+	other, request, err := d.beside(ctx, ulid)
 	if err == nil && other != nil {
-		request := *d.request
-		request.Table, request.borrowed = nil, true
+		request.borrowed = true
 		var drawing *Drawing
-		if drawing, err = other.Draw(ctx, &request); err == nil {
+		if drawing, err = other.Draw(ctx, request); err == nil {
 			switch b := drawing.Block.(type) {
 			case *block.Gauge:
 				return b.Value, true, nil
@@ -167,35 +166,38 @@ func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isT
 	return number, isThere, nil
 }
 
-// beside finds another card as the reader sees it: on the same dashboard or, for a member, by
-// itself. Visitors have only what was published.
-func (d *drawer) beside(ctx context.Context, ulid string) (*Card, error) {
+// beside finds another card as the reader sees it: on the same dashboard, with its filters, or by
+// itself, for a member. Visitors have only what was published.
+func (d *drawer) beside(ctx context.Context, ulid string) (*Card, *Request, error) {
 	isStudio := d.request.Access.Studio
 	if d.document != nil && slices.Contains(d.document.Layout.Widgets(), ulid) {
+		request := *d.request
+		request.Table = nil
 		card, err := d.document.Card(ctx, ulid)
 		if err != nil || !isStudio {
-			return card, err
+			return card, &request, err
 		}
 		may, err := permissions.Of(ctx)
 		if err != nil || !card.Seen(may) {
-			return nil, err
+			return nil, nil, err
 		}
 
-		return card, nil
+		return card, &request, nil
 	}
 	if !isStudio {
-		return nil, nil
+		return nil, nil, nil
 	}
 	may, err := permissions.Of(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	w, err := content.Find[models.Widget](ctx, may, ulid)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	card, err := Live(ctx, w)
 
-	return Live(ctx, w)
+	return card, &Request{Access: d.request.Access, Origin: d.request.Origin, Fresh: d.request.Fresh, Live: d.request.Live}, err
 }
 
 // GoalNow is how a goal is doing in the period that today is in.

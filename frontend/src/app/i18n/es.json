@@ -3746,7 +3746,14 @@
       "label": "Nombre",
       "labelPlaceholder": "Meta",
       "sets": "Metas de la organización",
-      "setHint": "Cada período usa el valor de la pantalla Metas."
+      "setHint": "Cada período usa el valor de la pantalla Metas.",
+      "cardSource": "El número de otra tarjeta",
+      "card": "Tarjeta",
+      "cardSearch": "Buscar tarjeta",
+      "cardNone": "Elija una tarjeta",
+      "cardUnknown": "Una tarjeta que usted no ve",
+      "cardFailed": "No se pudieron cargar las tarjetas.",
+      "cardHint": "Una tarjeta de número o un velocímetro. Cada persona tiene la meta que ve en ella. En enlaces públicos e incorporaciones, debe estar en el mismo panel."
     },
     "guides": {
       "percent": "Apilado al 100%",

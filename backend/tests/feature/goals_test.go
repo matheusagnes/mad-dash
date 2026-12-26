@@ -370,3 +370,78 @@ func TestPeopleOutsideSeeGoalsOnlyWhenTheAuthorSaysSo(t *testing.T) {
 	shows("token", w.client.WithToken(without), embed, false)
 	shows("token with goals", w.client.WithToken(with), embed, true)
 }
+
+func TestAGoalIsTheNumberOfAnotherCard(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	owner := w.client.WithToken(w.ana.Token)
+	w.exec("DELETE FROM days WHERE day > '2027-01-13'") // 91 in January, and 31,000 before
+	wanted := w.make(overDays(dataset, map[string]any{"field": "day", "op": ">=", "value": "2027-01-01"}))
+	line := []any{map[string]any{"card": wanted, "label": "Wanted"}}
+	aiming := func(kind string) string {
+		card := byMonth(dataset, "", kind)
+		card["spec"].(map[string]any)["display"].(map[string]any)["style"] = map[string]any{"goals": line}
+
+		return w.make(card)
+	}
+	bar, table := aiming("bar"), aiming("table")
+	const goal = `"goals":[{"label":"Wanted","value":91`
+	contains(t, owner.Get(plain(bar)).AssertOK().Body, goal)
+	contains(t, owner.Get(plain(table)).AssertOK().Body, `"label":"% Wanted"`)
+	typed := w.make(map[string]any{"name": "Typed", "kind": "sql", "dataSourceUlid": w.source.ULID, "spec": map[string]any{
+		"sql": "SELECT day, total FROM days", "display": map[string]any{"type": "bar", "style": map[string]any{"goals": line}},
+	}})
+	contains(t, owner.Get(plain(typed)).AssertOK().Body, goal)
+
+	// Two cards that name each other are drawn, each without the other.
+	first := owner.Get(widgets + "/" + wanted).AssertOK()
+	contains(t, first.Body, `"kpis"`)
+	circle := overDays(dataset)
+	circle["spec"].(map[string]any)["display"] = map[string]any{"type": "kpis", "style": map[string]any{"goals": []any{map[string]any{"card": bar}}}}
+	contains(t, owner.Get(plain(w.make(circle))).AssertOK().Body, `"reason":"no_goal"`)
+
+	// Visitors have only what was published with it.
+	visit := func(board string) string {
+		owner.PostJSON(board+"/publish", nil).AssertOK()
+		token := linked(t, owner.PostJSON(board+"/public-link", nil).AssertStatus(http.StatusCreated)).Token
+
+		return w.client.WithToken("").Get(public + token + "/widgets/" + bar + "/render").AssertOK().Body
+	}
+	lacks(t, visit(arranged(t, w.client, w.ana, "Alone", bar)), "Wanted")
+	contains(t, visit(arranged(t, w.client, w.ana, "Together", bar, wanted)), goal)
+
+	// Nor does a card of somebody else give its number.
+	other := tests.Join(t, w.client, "other@example.net", models.Owner, nil)
+	_, sold := modeled(t, w.client, other, connect(t, w.client, other, nil), sales())
+	stolen := map[string]any{"name": "Stolen", "kind": "model", "datasetUlid": sold.ULID, "spec": map[string]any{
+		"query":   map[string]any{"metrics": []string{"revenue"}, "dimensions": []any{map[string]any{"field": "region"}}},
+		"display": map[string]any{"type": "bar", "style": map[string]any{"goals": line}},
+	}}
+	theirs := w.client.WithToken(other.Token)
+	body := theirs.Get(plain(ulidOf(t, theirs.PostJSON(widgets, stolen).AssertStatus(http.StatusCreated).Body))).AssertOK().Body
+	lacks(t, body, "Wanted")
+	contains(t, body, `"reason":"no_goal"`)
+
+	owner.Delete(widgets + "/" + wanted)
+	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"reason":"no_goal"`)
+}
+
+func TestAGoalOfACardThatTheReaderDoesNotSee(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	owner := w.client.WithToken(w.ana.Token)
+	wanted := w.make(overDays(dataset))
+	card := byMonth(dataset, "", "bar")
+	card["spec"].(map[string]any)["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": wanted, "label": "Wanted"}}}
+	bar := w.make(card)
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
+	reader := w.client.WithToken(leo.Token)
+	contains(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+
+	private := filed(t, w.client, w.ana, "Private")
+	owner.PutJSON("/api/v1/collections/"+private+"/access", map[string]any{"restricted": true}).AssertOK()
+	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private}).AssertOK()
+	reader.Get(plain(wanted)).AssertNotFound()
+	lacks(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+}
