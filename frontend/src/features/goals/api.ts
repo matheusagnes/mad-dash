@@ -1,12 +1,17 @@
 /** The goals of the organization: one number of a model, with what is wanted of it in each period. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/http';
-import type { GoalKind } from '@/shared/blocks/types';
+import type { GoalKind, GoalState } from '@/shared/blocks/types';
 
 export const GOAL_UNITS = ['year', 'month', 'day'] as const;
 export type GoalUnit = (typeof GOAL_UNITS)[number];
 
+/** What a goal is by when each customer has its own database. No field has this name. */
+export const EACH_CUSTOMER = '@customer';
+
 export interface GoalValue {
+  /** Whose it is: a value of the field of `by`, or the ULID of a customer. Without it, of everything. */
+  part?: string;
   unit: GoalUnit;
   /** The first day of its period, as 2026-12-01. */
   startsOn: string;
@@ -22,6 +27,9 @@ export interface Goal {
   /** The date that says which period a row is of. */
   field: string;
   kind: GoalKind;
+  /** The field with the parts that have their own numbers, or EACH_CUSTOMER. */
+  by: string | null;
+  byLabel?: string;
   dataset: { ulid: string; name: string };
   canEdit: boolean;
   updatedAt: string | null;
@@ -29,9 +37,19 @@ export interface Goal {
 
 export interface OpenGoal extends Goal {
   values: GoalValue[];
+  /** The ones that a goal by customer may have numbers of. */
+  customers?: { ulid: string; name: string }[];
 }
 
-export type NewGoal = Pick<Goal, 'name' | 'metric' | 'field' | 'kind'> & { dataset: string };
+/** One of the parts in the period of now. */
+export interface PartNow {
+  part: string;
+  value: number;
+  target: number;
+  state: GoalState;
+}
+
+export type NewGoal = Pick<Goal, 'name' | 'metric' | 'field' | 'kind' | 'by'> & { dataset: string };
 
 /** What a spreadsheet has. Nothing of it is saved. */
 export interface ReadGoals {
@@ -58,7 +76,8 @@ export const useGoal = (ulid: string) =>
 export const useGoalNow = (ulid: string, enabled: boolean) =>
   useQuery({
     queryKey: [...goalKeys.one(ulid), 'now'],
-    queryFn: () => api.get<{ unit: GoalUnit; block: unknown } | null>(`${BASE}/${ulid}/now`),
+    queryFn: () =>
+      api.get<{ unit: GoalUnit; block: unknown; parts?: PartNow[] } | null>(`${BASE}/${ulid}/now`),
     enabled,
   });
 
@@ -99,11 +118,22 @@ export const useSaveValues = (ulid: string) =>
 
 export const useReadGoals = () =>
   useMutation({
-    mutationFn: ({ file, unit, locale }: { file: File; unit: GoalUnit; locale: string }) => {
+    mutationFn: ({
+      file,
+      unit,
+      locale,
+      parts,
+    }: {
+      file: File;
+      unit: GoalUnit;
+      locale: string;
+      parts: boolean;
+    }) => {
       const form = new FormData();
       form.append('file', file);
       form.append('unit', unit);
       form.append('locale', locale);
+      if (parts) form.append('parts', '1');
       return api.post<ReadGoals>(`${BASE}/spreadsheet`, form);
     },
   });

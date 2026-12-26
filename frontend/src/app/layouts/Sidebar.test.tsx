@@ -45,7 +45,9 @@ beforeAll(async () => {
 });
 
 const as = (role: 'viewer' | 'editor') =>
-  vi.mocked(useCurrentRole).mockReturnValue({ role, isAdmin: false, isPending: false });
+  vi
+    .mocked(useCurrentRole)
+    .mockReturnValue({ role, isAdmin: false, can: () => false, isPending: false });
 
 beforeEach(() => {
   as('editor');

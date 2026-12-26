@@ -2,7 +2,7 @@
 // immutable, so a dashboard published before tabs/text cards existed keeps
 // serving a bare item list forever — normalizeDoc + itemsForTab are the only
 // thing standing between that and a blank iframe.
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { embedI18n } from '../i18n';
@@ -119,6 +119,16 @@ describe('EmbedCanvas — layout shapes', () => {
     // The chart has the height of the layout, and the text the one of what it says.
     expect(cells[0].style.getPropertyValue('--phone-tall')).toBe('324px');
     expect(cells.map((cell) => cell.className)).toEqual(['phone-cell', 'phone-cell phone-fitted']);
+  });
+
+  it('keeps its cards, and the focus in them, when a phone is turned', () => {
+    const { container } = renderTab(tabbed, 'ov');
+    const expand = screen.getByRole('button', { name: 'Expandir' });
+    expand.focus();
+    setViewport(390);
+    act(() => void window.dispatchEvent(new Event('resize')));
+    expect(container.querySelector('.phone-grid')).toBeInTheDocument();
+    expect(expand).toHaveFocus();
   });
 
   it('keeps two half-width cards side by side on a tablet', () => {

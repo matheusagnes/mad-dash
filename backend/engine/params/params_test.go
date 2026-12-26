@@ -3,12 +3,14 @@ package params
 import (
 	"database/sql"
 	"encoding/json/v2"
+	"errors"
 	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"app/engine/failure"
 	"app/engine/ordered"
 	"app/engine/reference"
 	"app/engine/sqltext"
@@ -152,6 +154,7 @@ func TestNativeMarkers(t *testing.T) {
 		{"pgsql", "a ?? ? AND a ??| ? AND a ??& ?", 3, "a ? $1 AND a ?| $2 AND a ?& $3"},
 		{"pgsql", "LIMIT?OFFSET?", 2, "LIMIT $1 OFFSET $2"},
 		{"pgsql", "$?1", 1, "$ $1 1"},
+		{"oracle", `"?" = ? AND b = ?`, 2, `"?" = :1 AND b = :2`},
 		{"sqlsrv", "[?] = ? AND @? = ?", 3, "[?] = @p1 AND @ @p2 = @p3"},
 		{"mysql", "a = ? AND b = '?' # ?\n AND c = ?", 2, "a = ? AND b = '?' # ?\n AND c = ?"},
 		{"sqlite", "a = ?5", 1, "a = ? 5"},
@@ -171,7 +174,7 @@ func TestNativeMarkers(t *testing.T) {
 	}
 }
 
-var engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "bigquery", "snowflake"}
+var engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "bigquery", "snowflake", "oracle"}
 
 func FuzzEveryNameBecomesOneMarker(f *testing.F) {
 	for _, seed := range []string{
@@ -247,4 +250,22 @@ func code(pieces []sqltext.Piece) string {
 
 func carried(pieces []sqltext.Piece) []sqltext.Piece {
 	return slices.DeleteFunc(slices.Clone(pieces), func(piece sqltext.Piece) bool { return piece.Kind == sqltext.Code })
+}
+
+func TestTheMarkersOfFirebird(t *testing.T) {
+	got, err := Firebird("select ? from t where a = ? and b in (?, ?) and c = '?' and d = ?", []any{nil, "ação", int64(1), 1.5, true})
+	want := "select cast(? as varchar(1)) from t where a = cast(? as varchar(4)) and b in (cast(? as bigint), cast(? as double precision)) and c = '?' and d = cast(? as boolean)"
+	if got != want || err != nil {
+		t.Errorf("got %s, %v\nwant %s", got, err, want)
+	}
+	if _, err := Firebird("select ?", nil); err == nil {
+		t.Error("a marker without a value was accepted")
+	}
+	if _, err := Firebird("select ?", []any{strings.Repeat("ã", 8191)}); err != nil {
+		t.Error(err)
+	}
+	_, err = Firebird("select ?", []any{strings.Repeat("ã", 8192)})
+	if refused, ok := errors.AsType[*failure.Error](err); !ok || refused.Code != failure.InvalidParams {
+		t.Errorf("a text that does not fit gave %v", err)
+	}
 }

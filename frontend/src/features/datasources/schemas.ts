@@ -25,13 +25,16 @@ import { z } from 'zod';
 import {
   DATA_SOURCE_ENGINES,
   DATA_SOURCE_MODES,
+  FIREBIRD_CHARSETS,
   hasSslModes,
   isWarehouseEngine,
   SSL_MODES,
   sslUses,
+  type CloudIdentity,
   type DataSource,
   type DataSourcePayload,
   type Engine,
+  type FirebirdCharset,
   type SslMode,
 } from './types';
 
@@ -54,6 +57,8 @@ export interface ConnectionFormValues {
   /** '' on edit = keep the stored private key. */
   sshPrivateKey: string;
   readOnly: boolean;
+  /** '' enters with a password or a key. */
+  identity: CloudIdentity | '';
   /** pgsql/mysql only — options.ssl_mode, ssl_ca and ssl_cert. The key goes in credentials. */
   sslMode: SslMode;
   sslCa: string;
@@ -75,12 +80,16 @@ export interface ConnectionFormValues {
   location: string;
   /** bigquery only — options.max_bytes_billed, the per-query cost ceiling. */
   maxBytesBilled: string;
-  /** snowflake only — mapped onto options.schema. */
+  /** snowflake and oracle — mapped onto options.schema. */
   schema: string;
   /** snowflake only — mapped onto options.warehouse. */
   warehouse: string;
-  /** snowflake only — mapped onto options.role. */
+  /** snowflake and firebird — mapped onto options.role. */
   role: string;
+  /** oracle only — mapped onto options.name_type. */
+  nameType: 'service' | 'sid';
+  /** firebird only — mapped onto options.charset, which 'auto' leaves out. */
+  charset: 'auto' | FirebirdCharset;
 }
 
 export const DEFAULT_PORTS: Record<Engine, number | null> = {
@@ -93,6 +102,8 @@ export const DEFAULT_PORTS: Record<Engine, number | null> = {
   // so the form never shows one.
   bigquery: null,
   snowflake: null,
+  oracle: 1521,
+  firebird: 3050,
 };
 
 /** ClickHouse's https listener — the default port follows the `secure` switch. */
@@ -153,6 +164,7 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
       sshPassword: z.string(),
       sshPrivateKey: z.string(),
       readOnly: z.boolean(),
+      identity: z.enum(['', 'aws', 'google', 'azure']),
       sslMode: z.enum(SSL_MODES),
       sslCa: z.string(),
       sslCert: z.string(),
@@ -166,6 +178,8 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
       schema: z.string(),
       warehouse: z.string(),
       role: z.string(),
+      nameType: z.enum(['service', 'sid']),
+      charset: z.enum(['auto', ...FIREBIRD_CHARSETS]),
     })
     .superRefine((values, ctx) => {
       if (values.engine === 'sqlite') return;
@@ -173,7 +187,14 @@ export function connectionFormSchema(t: TFunction<'connections'>, hasStoredCrede
       if (values.engine === 'bigquery') {
         // The project may be omitted — the service-account key carries one —
         // but the dataset and the key itself cannot be guessed.
-        if (values.credentials.trim() === '' && !hasStoredCredentials) {
+        if (values.identity !== '' && !values.projectId.trim()) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['projectId'],
+            message: t('validation.projectRequired'),
+          });
+        }
+        if (values.identity === '' && values.credentials.trim() === '' && !hasStoredCredentials) {
           ctx.addIssue({
             code: 'custom',
             path: ['credentials'],
@@ -276,6 +297,7 @@ export function emptyConnectionValues(): ConnectionFormValues {
     sshPassword: '',
     sshPrivateKey: '',
     readOnly: true,
+    identity: '',
     sslMode: 'prefer',
     sslCa: '',
     sslCert: '',
@@ -289,6 +311,8 @@ export function emptyConnectionValues(): ConnectionFormValues {
     schema: '',
     warehouse: '',
     role: '',
+    nameType: 'service',
+    charset: 'auto',
   };
 }
 
@@ -311,7 +335,9 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
     sshPassword: '',
     sshPrivateKey: '',
     readOnly: dataSource.readOnly,
-    sslMode: dataSource.options?.ssl_mode ?? 'prefer',
+    identity: dataSource.options?.cloud_identity ?? '',
+    sslMode:
+      dataSource.options?.ssl_mode ?? (dataSource.engine === 'oracle' ? 'disable' : 'prefer'),
     sslCa: dataSource.options?.ssl_ca ?? '',
     sslCert: dataSource.options?.ssl_cert ?? '',
     encrypt: dataSource.options?.encrypt !== false,
@@ -327,6 +353,8 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
     schema: dataSource.options?.schema ?? '',
     warehouse: dataSource.options?.warehouse ?? '',
     role: dataSource.options?.role ?? '',
+    nameType: dataSource.options?.name_type ?? 'service',
+    charset: dataSource.options?.charset ?? 'auto',
   };
 }
 
@@ -339,7 +367,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
   const sqlite = values.engine === 'sqlite';
   const warehouse = isWarehouseEngine(values.engine);
   // No host to tunnel to on a cloud warehouse: both are public HTTPS APIs.
-  const ssh = !sqlite && !warehouse && values.mode === 'ssh';
+  const ssh = !sqlite && !warehouse && values.identity === '' && values.mode === 'ssh';
   // BigQuery is ONE global endpoint keyed by project; Snowflake keeps the
   // account identifier in `host` but has no configurable port.
   const hostless = sqlite || values.engine === 'bigquery';
@@ -347,7 +375,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
   const payload: DataSourcePayload = {
     name: values.name.trim(),
     engine: values.engine,
-    mode: sqlite || warehouse ? 'direct' : values.mode,
+    mode: ssh ? 'ssh' : 'direct',
     database: values.database.trim(),
     readOnly: values.readOnly,
     host: hostless ? null : values.host.trim() || null,
@@ -362,7 +390,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
 
   // BigQuery authenticates with the key file alone; Snowflake keeps `password`
   // for the PASSPHRASE of an encrypted private key.
-  if (!sqlite && values.engine !== 'bigquery' && values.password !== '') {
+  if (!sqlite && values.engine !== 'bigquery' && values.identity === '' && values.password !== '') {
     payload.password = values.password;
   }
 
@@ -372,7 +400,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
     hasSslModes(values.engine) &&
     sslUses(values.sslMode).certificate &&
     values.sslCert.trim() !== '';
-  if ((warehouse || shows) && values.credentials.trim() !== '') {
+  if (((warehouse && values.identity === '') || shows) && values.credentials.trim() !== '') {
     payload.credentials = values.credentials.trim();
   }
 
@@ -385,6 +413,14 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
         ? { ssl_ca: values.sslCa.trim() }
         : {}),
       ...(shows ? { ssl_cert: values.sslCert.trim() } : {}),
+      ...(values.engine === 'oracle'
+        ? { name_type: values.nameType, schema: values.schema.trim() }
+        : {}),
+    };
+  } else if (values.engine === 'firebird') {
+    payload.options = {
+      role: values.role.trim(),
+      ...(values.charset === 'auto' ? {} : { charset: values.charset }),
     };
   } else if (values.engine === 'sqlsrv') {
     payload.options = {
@@ -406,6 +442,10 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
       warehouse: values.warehouse.trim(),
       role: values.role.trim(),
     };
+  }
+
+  if (values.identity !== '') {
+    payload.options = { ...payload.options, cloud_identity: values.identity };
   }
 
   if (ssh) {

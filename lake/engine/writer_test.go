@@ -135,6 +135,94 @@ func TestDeliveries(t *testing.T) {
 	}
 }
 
+// Many accounts of the same service deliver to one table, each one its own rows.
+func TestADeliveryOnlyTouchesTheRowsOfItsOwner(t *testing.T) {
+	lake, times := lakeOf(t), 0
+	columns := []Field{{"account", "BIGINT"}, {"id", "BIGINT"}, {"day", "DATE"}}
+	send := func(owner, rows string, d Delivery) (*Receipt, error) {
+		t.Helper()
+		times++
+		d.Run, d.Table = fmt.Sprintf("run-%d", times), "costs"
+		if d.Of == nil {
+			d.Of = map[string]string{"Account": owner}
+		}
+		if d.Columns == nil {
+			d.Columns = columns
+		}
+		if rows != "" {
+			d.Files = []string{"1.json.gz"}
+			names := make([]string, len(d.Columns))
+			for i, column := range d.Columns {
+				names[i] = column.Name
+			}
+			arrive(t, lake, d.Run, "1.json.gz", "SELECT * FROM (VALUES "+rows+") v("+strings.Join(names, ", ")+")")
+		}
+
+		return deliver(t, lake, d)
+	}
+	has := func(want string) {
+		t.Helper()
+		shows(t, lake, "SELECT account, id, strftime(day, '%m-%d') FROM costs ORDER BY account, id", want)
+	}
+	done := func(receipt *Receipt, err error) *Receipt {
+		t.Helper()
+		if err != nil || !receipt.Published {
+			t.Fatalf("%+v, %v", receipt, err)
+		}
+
+		return receipt
+	}
+	period := &Period{"day", "2026-01-01", "2026-01-03"}
+
+	done(send("1", "(1, 1, DATE '2026-01-01'), (1, 2, DATE '2026-01-02')", Delivery{Mode: Replace}))
+	done(send("2", "(2, 1, DATE '2026-01-01'), (2, 2, DATE '2026-01-02')", Delivery{Mode: Replace}))
+	has("[[1 1 01-01] [1 2 01-02] [2 1 01-01] [2 2 01-02]]")
+	done(send("1", "(1, 3, DATE '2026-01-02')", Delivery{Mode: Window, Period: period}))
+	has("[[1 3 01-02] [2 1 01-01] [2 2 01-02]]")
+	done(send("2", "(2, 2)", Delivery{Mode: Keep, Key: []string{"account", "id"}, Columns: columns[:2]}))
+	has("[[1 3 01-02] [2 2 01-02]]")
+	done(send("2", "(2)", Delivery{Mode: Keep, Key: []string{"id"}, Columns: columns[1:2]}))
+	has("[[1 3 01-02] [2 2 01-02]]")
+	done(send("1", "(1, 3, DATE '2026-01-05'), (1, 4, DATE '2026-01-05')", Delivery{Mode: Update, Key: []string{"account", "id"}}))
+	has("[[1 3 01-05] [1 4 01-05] [2 2 01-02]]")
+	done(send("1", "(1, 2, DATE '2026-01-07')", Delivery{Mode: Update, Key: []string{"id"}})) // 2 has one with this key
+	has("[[1 2 01-07] [1 3 01-05] [1 4 01-05] [2 2 01-02]]")
+
+	// What was lost is told of the rows of the owner, and not of the ones of everybody.
+	receipt, err := send("2", "", Delivery{Mode: Replace, Checks: []Check{{ID: "size", Kind: "drop", Limit: 50, Holds: true}}})
+	if err != nil || receipt.Published || receipt.Removed != 1 {
+		t.Errorf("an owner that lost everything gave %+v, %v", receipt, err)
+	}
+	if receipt := done(send("2", "", Delivery{Mode: Replace})); receipt.Rows != 3 || receipt.Removed != 1 {
+		t.Errorf("%+v", receipt)
+	}
+
+	const left = "[[1 2 01-07] [1 3 01-05] [1 4 01-05]]"
+	has(left)
+	for _, mode := range []Mode{Replace, Append, Update, Window, Keep} {
+		for _, stranger := range []string{"2", "NULL::BIGINT"} {
+			_, err := send("1", "(1, 5, DATE '2026-01-01'), ("+stranger+", 6, DATE '2026-01-01')", Delivery{Mode: mode, Key: []string{"id"}, Period: period})
+			if refused := (*Refused)(nil); !errors.As(err, &refused) || !strings.Contains(err.Error(), "1 rows are of another Account") {
+				t.Errorf("%s with a row of %s gave %v", mode, stranger, err)
+			}
+		}
+	}
+	// The table is of the others too, so one of them does not change its types.
+	if _, err := send("1", "(1, 1, true)", Delivery{Mode: Replace, Columns: []Field{columns[0], columns[1], {"day", "BOOLEAN"}}}); !errors.Is(err, ErrChanged) {
+		t.Errorf("another type gave %v", err)
+	}
+	if _, err := send("1' OR true --", "", Delivery{Mode: Replace}); err == nil {
+		t.Error("a statement was taken as an owner")
+	}
+	for _, d := range []Delivery{{Mode: Replace}, {Mode: Keep, Key: []string{"id"}, Columns: columns[1:2]}} {
+		d.Of = map[string]string{"nothing": "1"}
+		if _, err := send("", "", d); !errors.As(err, new(*Refused)) {
+			t.Errorf("%s with an owner in a column that is not there gave %v", d.Mode, err)
+		}
+	}
+	has(left)
+}
+
 func TestTheSamePeriodAgainDoesNotRepeatRows(t *testing.T) {
 	lake := lakeOf(t)
 	send := func(run, from, to, rows string) error {

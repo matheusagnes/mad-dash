@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/background"
 	"app/boards"
 	"app/engine/block"
 	"app/engine/failure"
@@ -78,7 +79,10 @@ func (j Write) Handle(ctx context.Context) error {
 	}
 	membership.Organization = &organization
 
-	ctx = tenant.WithMembership(ctx, &membership)
+	ctx, err = as(tenant.WithMembership(ctx, &membership), &export)
+	if err != nil {
+		return j.over(ctx, err)
+	}
 
 	return write(ctx, Member(ctx), &export)
 }
@@ -128,7 +132,7 @@ func ignoreMissing(err error) error {
 }
 
 func write(ctx context.Context, owner Owner, export *models.Export) error {
-	path := where(ctx, export.ULID)
+	path, run := where(ctx, export.ULID), background.Run{Task: models.FilesTask, Began: date.Now(ctx)}
 	var values db.Values
 	var err error
 	if export.DashboardULID != nil {
@@ -148,6 +152,7 @@ func write(ctx context.Context, owner Owner, export *models.Export) error {
 		slog.WarnContext(ctx, "An export was not made.", "export", export.ULID, "reason", code)
 		values = db.Values{"error": code, "status": models.ExportFailed}
 	}
+	background.Ended(ctx, run, err)
 	err = tell(ctx, export, values)
 	if errors.Is(err, errDeleted) {
 		return discard(path)
@@ -227,7 +232,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	if err != nil {
 		return nil, err
 	}
-	scope, err := scopeOf(ctx, cards)
+	scope, err := scopeOf(ctx, request.Dashboard, cards)
 	if err != nil {
 		return nil, err
 	}
@@ -254,7 +259,7 @@ func fill(ctx context.Context, export *models.Export, path string) (db.Values, e
 	defer file.Close()
 	making := &making{export: export, card: card, request: request, filters: filters, size: &counted{to: file}, told: time.Now()}
 	if export.Locale != nil {
-		making.reader = new(locale.Of(*export.Locale))
+		making.reader = new(tenant.Reader(ctx, *export.Locale))
 	}
 	format := sheet.Format(export.Format)
 	// A machine wants only rows, whatever the pages are like.

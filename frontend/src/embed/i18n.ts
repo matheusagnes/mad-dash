@@ -244,6 +244,84 @@ const resources = {
       marker: { more: '+{{count}} eventos' },
     },
   },
+  fr: {
+    embed: {
+      connecting: 'Connexion…',
+      loading: 'Chargement du tableau de bord…',
+      error: 'Impossible de charger le tableau de bord.',
+      retry: 'Réessayer',
+      canvas: { empty: 'Ce tableau de bord n’a pas encore d’analyses.' },
+      widget: {
+        error: 'Impossible de dessiner l’analyse.',
+        refresh: 'Actualiser',
+        expand: 'Agrandir',
+        truncated: 'partiel',
+      },
+      filter: {
+        all: 'Tous',
+        yes: 'Oui',
+        no: 'Non',
+        from: 'de',
+        to: 'à',
+        apply: 'Appliquer',
+        clear: 'Effacer les filtres',
+        title: 'Filtres',
+        active_one: '{{count}} filtre actif',
+        active_other: '{{count}} filtres actifs',
+        locked: 'Filtre fixé par l’intégration',
+      },
+      fs: {
+        viz: 'Visualisation',
+        data: 'Données',
+        close: 'Fermer',
+        downloads: 'Téléchargements',
+        refreshing: 'Actualisation du résultat…',
+        dataFor: 'Données de {{name}}',
+        column: 'Colonne {{index}}',
+        export: 'Exporter en XLSX',
+        exportCsv: 'Exporter en CSV',
+      },
+      state: {
+        expiredTitle: 'Session expirée',
+        expiredDesc:
+          'L’accès à ce tableau de bord a expiré. La page qui l’intègre doit renouveler le jeton.',
+        siteTitle: 'Ce site ne peut pas afficher ce tableau de bord',
+        siteDesc:
+          'La personne qui a publié le tableau de bord doit autoriser l’adresse de ce site.',
+      },
+      assistant: {
+        title: 'Assistant',
+        launch: 'Ouvrir l’assistant du tableau de bord',
+        close: 'Fermer l’assistant',
+        transcript: 'Questions et réponses de l’assistant',
+        placeholder: 'Posez une question sur ces données…',
+        send: 'Demander',
+        thinking: 'Réflexion…',
+        retry: 'Réessayer',
+        emptyTitle: 'Posez toute question sur les chiffres de ce tableau de bord.',
+        suggestionsLabel: 'Suggestions de questions',
+        suggestion1: 'Quel a été le fait marquant de la période ?',
+        suggestion2: 'Qu’est-ce qui attire le plus l’attention dans ces chiffres ?',
+        suggestion3: 'Comment cela évolue-t-il par rapport à la période précédente ?',
+        scope:
+          'L’assistant ne lit que ce tableau de bord, avec les filtres que vous avez appliqués.',
+        usageLeft_one: 'Il reste {{count}} question ce mois-ci.',
+        usageLeft_other: 'Il reste {{count}} questions ce mois-ci.',
+        errorGeneric: 'Impossible de répondre pour le moment.',
+        errorUnavailable: 'L’assistant est indisponible pour le moment.',
+        errorRate: 'Trop de questions à la suite. Réessayez dans un instant.',
+        errorRateIn: 'Trop de questions à la suite. Réessayez dans {{seconds}} secondes.',
+        limitTitle: 'Limite de questions atteinte',
+        limitBody:
+          'Les questions de cette période sont épuisées. Le quota se renouvelle automatiquement à la période suivante.',
+        limitBodyCount:
+          'Vous avez utilisé les {{limit}} questions de ce {{period}}. Le quota se renouvelle automatiquement à la période suivante.',
+        period: { month: 'mois', day: 'jour', hour: 'créneau horaire' },
+      },
+      dev: { banner: 'Mode développement — session via l’URL (jamais en production)' },
+      marker: { more: '+{{count}} événements' },
+    },
+  },
 } as const;
 
 /**
@@ -255,6 +333,7 @@ export function resolveLocale(tag: string | null | undefined): keyof typeof reso
   const primary = (tag ?? '').toLowerCase();
   if (primary.startsWith('pt')) return 'pt-BR';
   if (primary.startsWith('es')) return 'es';
+  if (primary.startsWith('fr')) return 'fr';
   return 'en';
 }
 

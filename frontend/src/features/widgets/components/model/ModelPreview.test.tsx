@@ -127,9 +127,7 @@ describe('model-kind Tier A preview', () => {
     renderHarness();
 
     // The model empty state shows instead of a request.
-    expect(
-      await screen.findByText(ptBR.builder.preview.modelEmptyDescription),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(ptBR.builder.preview.modelEmptyDescription)).toBeInTheDocument();
     expect(called).toBe(false);
   });
 });
@@ -154,7 +152,10 @@ describe('a parameter that the analysis cannot be drawn without', () => {
           );
         }
         return HttpResponse.json({
-          data: { block: { type: 'kpis', items: [{ label: 'Assentos', value: '12' }] }, columns: [] },
+          data: {
+            block: { type: 'kpis', items: [{ label: 'Assentos', value: '12' }] },
+            columns: [],
+          },
           meta: {},
         });
       }),

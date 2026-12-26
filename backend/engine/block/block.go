@@ -286,6 +286,7 @@ type Table struct {
 	TotalRow     Keys          `json:"totalRow,omitzero"`
 	SubtotalRows []SubtotalRow `json:"subtotalRows,omitzero"`
 	Looks        []ColumnLooks `json:"looks,omitzero"`
+	Grid         *widget.Grid  `json:"grid,omitzero"`
 }
 
 // SubtotalRow is of the rows with one value of GroupBy.

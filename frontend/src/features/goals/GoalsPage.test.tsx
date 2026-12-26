@@ -37,6 +37,7 @@ const goal = (ulid: string, name: string): Goal => ({
   metricLabel: 'Receita',
   field: 'paid_at',
   kind: 'reach',
+  by: null,
   dataset: { ulid: 'd1', name: 'Pedidos' },
   canEdit: false,
   updatedAt: null,

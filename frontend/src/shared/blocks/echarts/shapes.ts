@@ -1,5 +1,6 @@
 // The charts whose shape is not a line of labels against numbers.
 
+import { firstWeekday } from '@/shared/formats';
 import type {
   BoxplotBlock,
   CalendarBlock,
@@ -124,7 +125,12 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
             itemStyle: { color: 'transparent', borderColor: t.grid, borderWidth: 1 },
             yearLabel: { show: years.length > 1, color: t.muted, fontSize: 12, margin: 22 },
             monthLabel: { nameMap: months, color: t.muted, fontSize: 11 },
-            dayLabel: { nameMap: weekdays, color: t.muted, fontSize: 10, firstDay: 0 },
+            dayLabel: {
+              nameMap: weekdays,
+              color: t.muted,
+              fontSize: 10,
+              firstDay: firstWeekday() % 7,
+            },
           };
         }),
         series: rows.map((days, i) => ({

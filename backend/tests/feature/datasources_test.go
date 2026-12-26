@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"database/sql"
 	"encoding/pem"
+	stdmaps "maps"
 	"math/big"
 	"net"
 	"net/http"
@@ -406,6 +407,17 @@ func TestProtectedRowsCloseEveryUnreviewedDataSource(t *testing.T) {
 	}
 }
 
+func TestTheEngineIsAKnownOne(t *testing.T) {
+	client := tests.New(t, nil)
+	owner := client.WithToken(tests.Join(t, client, "ana@example.com", models.Owner, nil).Token)
+	for engine, status := range map[string]int{"db2": http.StatusUnprocessableEntity, "Oracle": http.StatusUnprocessableEntity, "oracle": http.StatusCreated, "firebird": http.StatusCreated} {
+		body := map[string]any{"name": engine, "engine": engine, "host": "erp.example.com", "database": "x"}
+		if got := owner.PostJSON("/api/v1/datasources", body); got.Status != status {
+			t.Errorf("%s: %d %s", engine, got.Status, got.Body)
+		}
+	}
+}
+
 func TestADataSourceCannotReachTheServerItself(t *testing.T) {
 	root := t.TempDir()
 	client := tests.New(t, map[string]string{"MD_BLOCK_PRIVATE_NETWORKS": "true", "MD_SQLITE_ROOT": root})
@@ -443,6 +455,92 @@ func TestADataSourceCannotReachTheServerItself(t *testing.T) {
 	if !strings.Contains(body, `"ok":false`) || strings.Contains(body, "open") || strings.Contains(body, `"step":"tcp"`) {
 		t.Error(body)
 	}
+}
+
+// The identity of the server opens whatever the server may, so it is not for whoever writes the
+// name of a host.
+func TestTheIdentityOfTheServerIsOnlyForWhatTheInstallationChose(t *testing.T) {
+	client := tests.New(t, map[string]string{"MD_CLOUD_IDENTITY_HOSTS": "*.eu-west-1.rds.amazonaws.com, bigquery.googleapis.com"})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	const connections = "/api/v1/datasources"
+	body := func(change map[string]any) map[string]any {
+		body := map[string]any{
+			"name": "Shop", "engine": "pgsql", "host": "shop.abc.eu-west-1.rds.amazonaws.com", "database": "shop", "username": "reader", "password": "typed",
+			"options": map[string]any{"cloud_identity": "aws", "ssl_mode": "verify-full"},
+		}
+		stdmaps.Copy(body, change)
+
+		return body
+	}
+	owner, editor := client.WithToken(ana.Token), client.WithToken(eva.Token)
+	contains(t, owner.Get(connections+"/identity").AssertOK().Body, `"*.eu-west-1.rds.amazonaws.com"`)
+	refused(t, editor.Get(connections+"/identity"), http.StatusForbidden, "auth.forbidden")
+	refused(t, editor.PostJSON(connections, body(nil)), http.StatusForbidden, "auth.forbidden")
+	made := owner.PostJSON(connections, body(nil)).AssertStatus(http.StatusCreated).Body
+	contains(t, made, `"hasPassword":false`)
+	url := connections + "/" + ulidOf(t, made)
+
+	for reason, change := range map[string]map[string]any{
+		"identity_closed": {"host": "eu-west-1.rds.amazonaws.com.example.com"},
+		"identity_engine": {"engine": "sqlsrv", "options": map[string]any{"cloud_identity": "aws"}},
+		"identity_tls":    {"options": map[string]any{"cloud_identity": "aws", "ssl_mode": "require"}},
+		"identity_tunnel": {"mode": "ssh", "sshHost": "bastion.example.com", "sshUser": "x"},
+	} {
+		contains(t, owner.PostJSON(connections, body(change)).AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"`+reason+`"`)
+	}
+
+	// An editor may give it another name, and not another user.
+	editor.PatchJSON(url, map[string]any{"name": "The shop"}).AssertOK()
+	refused(t, editor.PatchJSON(url, map[string]any{"username": "admin"}), http.StatusForbidden, "auth.forbidden")
+	refused(t, editor.PatchJSON(url, map[string]any{"host": "bank.abc.eu-west-1.rds.amazonaws.com"}), http.StatusForbidden, "auth.forbidden")
+	owner.PatchJSON(url, map[string]any{"username": "admin"}).AssertOK()
+
+	none := tests.New(t, nil)
+	bia := tests.Join(t, none, "bia@example.com", models.Owner, nil)
+	contains(t, none.WithToken(bia.Token).PostJSON(connections, body(nil)).AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"identity_closed"`)
+}
+
+func TestTheIdentityOfTheServerIsOfOneOrganization(t *testing.T) {
+	const (
+		connections = "/api/v1/datasources"
+		hers, his   = "01JD000000000000000000HERS", "01JD0000000000000000000H1S"
+	)
+	client := tests.New(t, map[string]string{
+		"MD_CONNECT_TIMEOUT_MS":   "1000",
+		"MD_CLOUD_IDENTITY_HOSTS": "*.eu-west-1.rds.amazonaws.com, " + hers + "/*.eu-west-2.rds.amazonaws.com",
+	})
+	join := func(email, ulid string) *laraveltest.Client {
+		person := tests.Join(t, client, email, models.Owner, nil)
+		if err := model.Update(client.Context(), &person.Organization, db.Values{"ulid": ulid}); err != nil {
+			t.Fatal(err)
+		}
+
+		return client.WithToken(person.Token)
+	}
+	body := func(region string) map[string]any {
+		return map[string]any{
+			"name": region, "engine": "pgsql", "host": "shop.abc." + region + ".rds.amazonaws.com", "database": "shop", "username": "reader",
+			"options": map[string]any{"cloud_identity": "aws", "ssl_mode": "verify-full"},
+		}
+	}
+	const shared, owned = "eu-west-1", "eu-west-2"
+
+	ana := join("ana@example.com", hers)
+	made := connections + "/" + ulidOf(t, ana.PostJSON(connections, body(shared)).AssertStatus(http.StatusCreated).Body)
+	ana.PostJSON(connections, body(owned)).AssertStatus(http.StatusCreated)
+
+	bia := join("bia@example.net", his)
+	contains(t, bia.Get(connections+"/identity").AssertOK().Body, `"hosts":[]`)
+	for _, region := range []string{shared, owned} {
+		contains(t, bia.PostJSON(connections, body(region)).AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"identity_closed"`)
+	}
+
+	// What was of the only organization is of nobody now, and what it had stored does not enter either.
+	contains(t, ana.Get(connections+"/identity").AssertOK().Body, `"hosts":["*.eu-west-2.rds.amazonaws.com"]`)
+	change := map[string]any{"name": "Again", "username": "other"}
+	contains(t, ana.PatchJSON(made, change).AssertStatus(http.StatusUnprocessableEntity).Body, `"reason":"identity_closed"`)
+	contains(t, ana.PostJSON(made+"/query", map[string]any{"sql": "SELECT 1"}).AssertStatus(http.StatusUnprocessableEntity).Body, "identity_closed")
 }
 
 func TestTheConnectionTestStopsAtWhatHasToBeFixed(t *testing.T) {

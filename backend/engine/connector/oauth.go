@@ -1,6 +1,7 @@
 package connector
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -30,6 +31,11 @@ type OAuth struct {
 	Params    map[string]string
 	// Basic sends the client in the header, and not in the form.
 	Basic bool
+	// JSON sends the exchange as an object, and not as a form.
+	JSON bool
+	// Keep are the values of the answer that every request needs later, by the name of the field
+	// of the connection that has them.
+	Keep map[string]string
 	// AppFields are asked besides the client, such as a developer token.
 	AppFields []Field
 	// Granular is for a page where the person can say no to a part. The answer has the scopes
@@ -40,11 +46,20 @@ type OAuth struct {
 	// Longer trades a token that ends soon for one that lasts, in the services that have no
 	// other way to renew.
 	Longer func(ctx context.Context, s *Session, app *App, token string, now time.Time) (*Tokens, error)
+	// Again renews what Longer gave, when the service does it in another way.
+	Again func(ctx context.Context, s *Session, app *App, token string, now time.Time) (*Tokens, error)
+	// Trade takes the place of the exchange of the standard.
+	Trade func(ctx context.Context, s *Session, app *App, code string, now time.Time) (*Tokens, error)
+	// ClientName is what the service calls the client in a request, when it is not client_id.
+	ClientName string
+	// Public is for a service whose apps have no secret: the exchange is proved by PKCE alone.
+	Public bool
 	// WritesToo is for a service that has no permission only to read. The person is told so before
-	// the login, and nothing leaves but what is in Asks.
+	// the login, and a test asks for the list of the Auth.
 	WritesToo bool
-	Asks      []Ask
 }
+
+func (o *OAuth) clientName() string { return cmp.Or(o.ClientName, "client_id") }
 
 // App is what somebody registered at the service.
 type App struct {
@@ -67,6 +82,7 @@ type Tokens struct {
 	// Until and RefreshUntil are zero when they do not end, or nobody says when.
 	Until, RefreshUntil time.Time
 	Scopes              []string
+	Kept                map[string]string
 }
 
 // Start is where to send the browser.
@@ -76,7 +92,7 @@ func (o *OAuth) Start(s *Session, app *App, callback, state, verifier string) st
 		separator = " "
 	}
 	query := url.Values{
-		"response_type": {"code"}, "client_id": {app.ClientID}, "redirect_uri": {callback}, "state": {state},
+		"response_type": {"code"}, o.clientName(): {app.ClientID}, "redirect_uri": {callback}, "state": {state},
 	}
 	if len(o.Scopes) > 0 {
 		query.Set("scope", strings.Join(o.Scopes, separator))
@@ -90,7 +106,7 @@ func (o *OAuth) Start(s *Session, app *App, callback, state, verifier string) st
 		query.Set("code_challenge_method", "S256")
 	}
 
-	return o.at(s, o.Authorize) + "?" + query.Encode()
+	return strings.ReplaceAll(o.at(s, o.Authorize), "{client_id}", url.PathEscape(app.ClientID)) + "?" + query.Encode()
 }
 
 // at puts what the person typed in an address, for the services with one for each customer.
@@ -107,6 +123,9 @@ func (o *OAuth) at(s *Session, address string) string {
 
 // Finish trades the code that the browser came back with.
 func (o *OAuth) Finish(ctx context.Context, s *Session, app *App, callback, code, verifier string, now time.Time) (*Tokens, error) {
+	if o.Trade != nil {
+		return o.Trade(ctx, s, app, code, now)
+	}
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {callback}}
 	if o.PKCE {
 		form.Set("code_verifier", verifier)
@@ -128,6 +147,9 @@ func (o *OAuth) Finish(ctx context.Context, s *Session, app *App, callback, code
 // before does not work any more.
 func (o *OAuth) Renew(ctx context.Context, s *Session, app *App, had *Tokens, now time.Time) (*Tokens, error) {
 	if had.Refresh == "" {
+		if o.Again != nil {
+			return o.Again(ctx, s, app, had.Access, now)
+		}
 		if o.Longer != nil {
 			return o.Longer(ctx, s, app, had.Access, now)
 		}
@@ -152,8 +174,17 @@ func (o *OAuth) trade(ctx context.Context, s *Session, app *App, form url.Values
 			r.SetBasicAuth(url.QueryEscape(app.ClientID), url.QueryEscape(app.ClientSecret))
 		}
 	} else {
-		call.Form.Set("client_id", app.ClientID)
-		call.Form.Set("client_secret", app.ClientSecret)
+		call.Form.Set(o.clientName(), app.ClientID)
+		if !o.Public {
+			call.Form.Set("client_secret", app.ClientSecret)
+		}
+	}
+	if o.JSON {
+		body := map[string]any{}
+		for name := range call.Form {
+			body[name] = call.Form.Get(name)
+		}
+		call.Form, call.JSON = nil, body
 	}
 	// The one for the data has nothing to do here.
 	plainly := *s
@@ -172,12 +203,29 @@ func (o *OAuth) trade(ctx context.Context, s *Session, app *App, form url.Values
 		return nil, err
 	}
 
-	return TokensFrom(answer, o.Lasts, now)
+	tokens, err := TokensFrom(answer, o.Lasts, now)
+	if err != nil {
+		return nil, err
+	}
+	for path, name := range o.Keep {
+		if tokens.Kept == nil {
+			tokens.Kept = map[string]string{}
+		}
+		if tokens.Kept[name] = plain(At(answer, path)); tokens.Kept[name] == "" {
+			return nil, fail(Unexpected, path)
+		}
+	}
+
+	return tokens, nil
 }
 
 // TokensFrom reads the answer that the standard describes.
 func TokensFrom(answer any, lasts time.Duration, now time.Time) (*Tokens, error) {
 	tokens := &Tokens{Access: plain(At(answer, "access_token")), Refresh: plain(At(answer, "refresh_token"))}
+	expires := "expires_in"
+	if tokens.Access == "" {
+		tokens.Access, expires = plain(At(answer, "accessToken")), "expiresIn"
+	}
 	if tokens.Access == "" {
 		return nil, fail(Unexpected, "access_token")
 	}
@@ -189,7 +237,10 @@ func TokensFrom(answer any, lasts time.Duration, now time.Time) (*Tokens, error)
 
 		return now.Add(time.Duration(seconds) * time.Second)
 	}
-	tokens.Until, tokens.RefreshUntil = until("expires_in"), until("refresh_token_expires_in")
+	tokens.Until, tokens.RefreshUntil = until(expires), until("refresh_token_expires_in")
+	if tokens.RefreshUntil.IsZero() {
+		tokens.RefreshUntil = until("refresh_expires_in")
+	}
 	if tokens.RefreshUntil.IsZero() && lasts > 0 && tokens.Refresh != "" {
 		tokens.RefreshUntil = now.Add(lasts)
 	}
@@ -200,7 +251,7 @@ func TokensFrom(answer any, lasts time.Duration, now time.Time) (*Tokens, error)
 
 // Withdraw tells the service that nobody needs the access any more. A service without a way
 // to say it keeps it until the person takes it away there.
-func (o *OAuth) Withdraw(ctx context.Context, s *Session, tokens *Tokens) error {
+func (o *OAuth) Withdraw(ctx context.Context, s *Session, clientID string, tokens *Tokens) error {
 	if o.Revoke == "" {
 		return nil
 	}
@@ -208,9 +259,13 @@ func (o *OAuth) Withdraw(ctx context.Context, s *Session, tokens *Tokens) error 
 	if token == "" {
 		token = tokens.Access
 	}
+	form := url.Values{"token": {token}}
+	if o.Public {
+		form.Set(o.clientName(), clientID)
+	}
 	plainly := *s
 	plainly.Renew = nil
-	_, err := plainly.Do(ctx, &Call{URL: s.Base(o.Revoke), Form: url.Values{"token": {token}}})
+	_, err := plainly.Do(ctx, &Call{URL: s.Base(o.Revoke), Form: form})
 
 	return err
 }

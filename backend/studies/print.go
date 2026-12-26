@@ -32,6 +32,7 @@ var printed = map[string]words{
 	"pt-BR": {"Página {page} de {pages}", "Fonte: ", "verificada", "Nem todas as linhas estão aqui.", "Este gráfico não pôde ser desenhado."},
 	"en":    {"Page {page} of {pages}", "Source: ", "verified", "Not all of the rows are here.", "This chart could not be drawn."},
 	"es":    {"Página {page} de {pages}", "Fuente: ", "verificada", "No están todas las filas.", "No se pudo dibujar este gráfico."},
+	"fr":    {"Page {page} sur {pages}", "Source : ", "vérifiée", "Toutes les lignes ne sont pas ici.", "Impossible de dessiner ce graphique."},
 }
 
 // Print writes a PDF with the report first, and a page for each chart that the person may see.
@@ -79,7 +80,7 @@ func Print(ctx context.Context, study *models.Study, to io.Writer) error {
 		default:
 			card.Pieces, card.Unit = drawn.Pieces, drawn.Unit
 		}
-		source, err := plain(sourceOf(page, words, locale.Of(study.Locale), zone))
+		source, err := plain(sourceOf(page, words, tenant.Reader(ctx, study.Locale), zone))
 		if err != nil {
 			return err
 		}

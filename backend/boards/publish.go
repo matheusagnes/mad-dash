@@ -79,6 +79,63 @@ func Rollback(ctx context.Context, board *models.Dashboard, number int64) (*mode
 	return version, err
 }
 
+// Uses tells whether the last version of a dashboard reads a connection.
+func Uses(ctx context.Context, board *models.Dashboard, source *models.DataSource) (bool, error) {
+	shown, err := frozen(ctx, board)
+	if err != nil || shown == nil {
+		return false, err
+	}
+	_, reads := shown.DataSources[source.ULID]
+
+	return reads, nil
+}
+
+func frozen(ctx context.Context, board *models.Dashboard) (*snapshot, error) {
+	last, err := Versions(board).OrderByDesc("version").First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	shown := &snapshot{}
+
+	return shown, json.Unmarshal([]byte(last.Snapshot), shown)
+}
+
+// Repoint publishes the last version of a dashboard again, with another connection in place of
+// one. What is only in the draft stays there.
+func Repoint(ctx context.Context, board *models.Dashboard, from, to *models.DataSource) error {
+	return alone(ctx, board, func(ctx context.Context, last *models.DashboardVersion) error {
+		shown, err := frozen(ctx, board)
+		if err != nil || shown == nil {
+			return err
+		}
+		for _, w := range shown.Widgets {
+			if w.DataSource != nil && *w.DataSource == from.ULID {
+				w.DataSource = &to.ULID
+			}
+		}
+		for dataset, source := range shown.Options {
+			if source == from.ULID {
+				shown.Options[dataset] = to.ULID
+			}
+		}
+		delete(shown.DataSources, from.ULID)
+		shown.DataSources[to.ULID] = frozenSource{to.Name, to.Engine}
+		stored, err := json.Marshal(shown, json.Deterministic(true))
+		if err != nil {
+			return err
+		}
+		sum, err := hash(stored)
+		if err != nil {
+			return err
+		}
+
+		return add(ctx, board, last, &models.DashboardVersion{Snapshot: string(stored), ContentHash: sum, Source: "publish", Notes: new("connection replaced")}, nil)
+	})
+}
+
 // alone makes the ones who publish a dashboard at the same time wait for each other. Last
 // is nil when there is no version.
 func alone(ctx context.Context, board *models.Dashboard, fn func(ctx context.Context, last *models.DashboardVersion) error) error {

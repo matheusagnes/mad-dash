@@ -94,6 +94,8 @@ export interface Opening {
 
 export interface Unused {
   counting: boolean;
+  /** When it began. What was used only before is in the list too. */
+  countedSince: string | null;
   days: number;
   items: GovernanceCard[];
   more: boolean;

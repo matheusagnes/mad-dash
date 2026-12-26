@@ -13,6 +13,7 @@
  * admin, so it is mounted unconditionally here.
  */
 import { ArrowLeft, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
@@ -39,6 +40,9 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { toast } from '@/shared/ui/sonner';
 import { ConnectionForm } from '../components/ConnectionForm';
+import { CustomerDatabasesSection } from '../components/CustomerDatabasesSection';
+import { ReplaceConnectionDialog } from '../components/ReplaceConnectionDialog';
+import { SchemaDiagram } from '../components/SchemaDiagram';
 import { SchemaTree } from '../components/SchemaTree';
 import { TestConnectionPanel } from '../components/TestConnectionPanel';
 import { useDatasource, useDeleteDatasource } from '../queries';
@@ -49,16 +53,10 @@ export function DatasourceFormPage() {
   if (isPending) return <Skeleton className="h-40 w-full" />;
   const canEdit = role !== null && role !== 'viewer';
   if (!ulid && !canEdit) return <Navigate to="/connections" replace />;
-  return <DatasourceDetail canEdit={canEdit} canDelete={isAdmin} />;
+  return <DatasourceDetail canEdit={canEdit} isAdmin={isAdmin} />;
 }
 
-function DatasourceDetail({
-  canEdit: canAuthor,
-  canDelete,
-}: {
-  canEdit: boolean;
-  canDelete: boolean;
-}) {
+function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; isAdmin: boolean }) {
   const { ulid } = useParams<{ ulid: string }>();
   const isEdit = Boolean(ulid);
   const { t } = useTranslation('connections');
@@ -70,9 +68,10 @@ function DatasourceDetail({
   const detail = useDatasource(isEdit ? ulid : undefined);
   const canEdit = canAuthor && detail.data?.permissions?.canEdit !== false;
   const deleteMutation = useDeleteDatasource();
+  const [replacing, setReplacing] = useState(false);
 
   const onDelete = () => {
-    if (!ulid || !canDelete) return;
+    if (!ulid || !isAdmin) return;
     deleteMutation.mutate(ulid, {
       onSuccess: () => {
         toast.success(t('form.deleted'));
@@ -96,7 +95,15 @@ function DatasourceDetail({
           </Link>
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground">{title}</h1>
-        {canDelete && isEdit && detail.isSuccess && (
+        {isAdmin && isEdit && detail.isSuccess && (
+          <Button variant="outline" size="sm" onClick={() => setReplacing(true)}>
+            {t('replace.open')}
+          </Button>
+        )}
+        {replacing && detail.isSuccess && (
+          <ReplaceConnectionDialog source={detail.data} onClose={() => setReplacing(false)} />
+        )}
+        {isAdmin && isEdit && detail.isSuccess && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button
@@ -168,7 +175,18 @@ function DatasourceDetail({
             </Badge>
             <p className="w-full text-sm text-muted-foreground">{t('form.viewerDescription')}</p>
           </div>
-          <SchemaTree ulid={detail.data.ulid} name={detail.data.name} allowInsights={false} />
+          <Tabs defaultValue="schema">
+            <TabsList>
+              <TabsTrigger value="schema">{t('tabs.schema')}</TabsTrigger>
+              <TabsTrigger value="diagram">{t('tabs.diagram')}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="schema" className="mt-4">
+              <SchemaTree ulid={detail.data.ulid} name={detail.data.name} allowInsights={false} />
+            </TabsContent>
+            <TabsContent value="diagram" className="mt-4">
+              <SchemaDiagram ulid={detail.data.ulid} />
+            </TabsContent>
+          </Tabs>
           <LineagePanel node={`datasource:${detail.data.ulid}`} />
         </>
       )}
@@ -178,6 +196,7 @@ function DatasourceDetail({
           <TabsList>
             <TabsTrigger value="connection">{t('tabs.connection')}</TabsTrigger>
             <TabsTrigger value="schema">{t('tabs.schema')}</TabsTrigger>
+            <TabsTrigger value="diagram">{t('tabs.diagram')}</TabsTrigger>
           </TabsList>
           <TabsContent value="connection" className="mt-4 flex flex-col gap-6">
             {detail.data.engine === 'lake' ? (
@@ -191,6 +210,9 @@ function DatasourceDetail({
               <ConnectionForm key={detail.data.ulid} dataSource={detail.data} />
             )}
             <TestConnectionPanel ulid={detail.data.ulid} />
+            {isAdmin && !detail.data.customer && (
+              <CustomerDatabasesSection ulid={detail.data.ulid} />
+            )}
             {/* Caching is a property of the CONNECTION, not of the credentials:
                 one slow warehouse behind twenty dashboards is set once here. */}
             <DataSourceCacheSection dataSourceUlid={detail.data.ulid} />
@@ -203,6 +225,9 @@ function DatasourceDetail({
           </TabsContent>
           <TabsContent value="schema" className="mt-4">
             <SchemaTree ulid={detail.data.ulid} name={detail.data.name} />
+          </TabsContent>
+          <TabsContent value="diagram" className="mt-4">
+            <SchemaDiagram ulid={detail.data.ulid} />
           </TabsContent>
         </Tabs>
       )}

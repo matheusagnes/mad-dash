@@ -56,9 +56,7 @@ func PartsOf(ctx context.Context, cards ...string) (customers.Parts, error) {
 				continue // nobody can draw it
 			}
 			others := []string{}
-			for _, line := range spec.Display.Style.Goals {
-				others = append(others, line.Card)
-			}
+			others = append(others, spec.Display.Style.Borrowed()...)
 			for _, source := range spec.Sources() {
 				others = append(others, source.Widget)
 				if source.Model != "" {

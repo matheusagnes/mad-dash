@@ -29,6 +29,28 @@ existing groups in the resource panel; creating or changing organization groups
 remains administrator-only. Deletion retains each type's existing organization-role
 requirement. A manage grant does not turn an editor into an organization administrator.
 
+## What somebody may ask a connection
+
+Each person and group with access to a restricted connection also has a level for what they may
+ask it by themselves:
+
+| Level | May do |
+| --- | --- |
+| Asks with SQL (default) | What their role allows |
+| Only with the builder | Ask tables and models, make analyses and models of tables, see the rows of a table and make an X-ray. No SQL, in the studio, in the API, in the assistant or in MCP |
+| Makes no queries | See the analyses, dashboards and models that others made. Nothing new, not even a preview |
+
+The highest level that some grant gives wins, and the role is still the limit: a viewer with *Asks with SQL*
+still writes no SQL. An open connection has no grants, so the role decides. Administrators may always ask
+with SQL, and the people of a customer never ask anything by themselves, whatever is chosen here.
+
+The level is about writing a question, and not about reading its answer. What was saved with SQL is still
+shown to whoever may open it, and somebody with *Only with the builder* may rename it, move it and put it on a
+dashboard, but not change its question. A refusal is `403 auth.forbidden` with
+`requiredPermission`: `builder` or `sql`.
+
+Which tables they may ask is in the [data access rules](studio-row-security.md).
+
 Unrestricted resources remain editable by organization editors, preserving the
 existing behavior. Managing access still needs an explicit manage grant or the
 administrator/owner role, even when a resource is open.
@@ -86,9 +108,41 @@ answers for each of its people every month with the account of the organization.
 A group may choose which tools the programs of its people use through
 [MCP](mcp.md#what-each-group-may-use).
 
+## Who takes care of a group
+
+An administrator marks some people of a group as the ones who take care of it. In **Settings →
+Access groups** they see that group and choose who else is in it, and nothing more: the name, the
+access and the rest are still of administrators. They are in the group themselves, so nobody gets
+from them what they do not have.
+
+- They do not take out somebody else who takes care of it.
+- When the group keeps something from its people, such as downloads, a hidden column, the
+  questions of a month or the tools of an agent, only
+  administrators take somebody out of it: outside, the person would have more than before.
+- The groups of a [customer](customers.md) change with the customer, and not here.
+
+## Parts of the administration
+
+A group may lend its people a part of the work of administrators:
+
+| Part | What they do |
+| --- | --- |
+| `settings` | the name, the time zone, the formats, the look and the cache of the organization |
+| `monitoring` | see how the content goes, the background work, the queries and who uses what. The names of what is closed to them are not shown |
+| `deliveries` | the channels of notifications |
+| `data` | the group of analysts: describe the tables of the connections that they see, and verify content |
+
+The role is the ceiling: an editor gets it, and somebody who only reads does not. None of the
+parts decides who enters, what somebody may do or which rows they read, so nobody can use one to
+have more. Those stay with administrators, and so does the [server of emails](notifications.md#emails-of-the-organization),
+which has a password.
+
+To give somebody **one connection to take care of**, choose *Manage access* for it: that person
+describes its tables and gives access to it, and has nothing of the others.
+
 ## API
 
-All group endpoints require organization administrator or owner privileges:
+Most of the group endpoints require organization administrator or owner privileges:
 
 | Method | Endpoint | Behavior |
 | --- | --- | --- |
@@ -96,11 +150,12 @@ All group endpoints require organization administrator or owner privileges:
 | POST | `/api/v1/organizations/current/groups` | Create a group |
 | PUT | `/api/v1/organizations/current/groups/{ulid}` | Replace its name, description and membership |
 | DELETE | `/api/v1/organizations/current/groups/{ulid}` | Delete the group and its grants |
+| PUT | `/api/v1/organizations/current/groups/{ulid}/members` | Replace who is in it, with `userIds`. Also for who takes care of the group |
 
 Create/update accepts `downloads` (true when left out of a new group), `name` (unique within the organization, up to 160 characters),
-optional nullable `description` (up to 1,000 characters), optional nullable `assistantMonthly`, optional nullable `agentTools` (names of tools; `[]` is none and `null` does not choose), and `userIds` (an explicit
+optional nullable `description` (up to 1,000 characters), optional nullable `assistantMonthly`, optional `managerIds` (the ones in `userIds` who take care of it), optional `abilities` (`settings`, `monitoring`, `deliveries`, `data`), optional nullable `agentTools` (names of tools; `[]` is none and `null` does not choose), and `userIds` (an explicit
 array of active organization-member ULIDs, including an empty array). Responses
-include `ulid`, `name`, `description`, and `members: [{ulid, name, email}]`.
+include `ulid`, `name`, `description`, and `members: [{ulid, name, email, manages}]`.
 Unknown or inactive members fail with `validation.failed` before any group changes.
 A foreign group's URL returns 404. Membership and group references are additionally
 protected by composite organization foreign keys.
@@ -114,6 +169,11 @@ PUT accepts optional `groupIds: [ulid]` alongside
 omitting it preserves existing group grants for older API clients. Supplying an
 empty array clears the group selection. Unknown or foreign group IDs fail the
 entire update with `validation.failed`.
+
+For a connection, `userQueries` and `groupQueries` map the same ULIDs to `none`, `builder` or `sql`,
+and the answers have `queries` in each member and group. What is not sent stays as it is, and a new
+grant starts with `sql`. The connection itself says `permissions.queries` to whoever may ask
+less than SQL.
 
 Optional `userPermissions` and `groupPermissions` map selected ULIDs to `view`,
 `edit` or `manage`. An entry for an unselected identity or an unsupported level

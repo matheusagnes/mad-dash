@@ -10,9 +10,11 @@
 // Two deliberate absences versus the embed twin: there is no `locked` flag on
 // filters (a public link pins nothing — every published filter is adjustable)
 // and no dashboard ulid (the page addresses everything by token).
+import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
+import type { Place } from '@/shared/filters/places';
 import type { AssistantFace, Brand, Look } from '@/shared/look';
 
 /** Explicit filter→widget binding stored on a layout item. */
@@ -75,6 +77,8 @@ export interface PublicLayoutDoc {
   manualFilters?: boolean;
   /** Not wider than a page. Without it, as wide as the screen. */
   width?: 'fixed';
+  /** Where the filters are, when not in a bar over the cards. */
+  filterBar?: 'side' | 'floating';
 }
 
 /**
@@ -85,7 +89,7 @@ export interface PublicLayoutDoc {
 export type PublicLayoutSource = PublicLayoutDoc | PublicAnyItem[];
 
 export type PublicFilterType =
-  'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean' | 'period';
+  'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean' | 'period' | 'location' | 'id';
 
 export interface PublicFilterOption {
   value: string;
@@ -102,6 +106,10 @@ export interface PublicFilterDef {
   choices?: { by: string[] };
   default?: string | number | boolean | Array<string | number | boolean>;
   required?: boolean;
+  place?: Place;
+  group?: string;
+  /** The note or the widget that shows it. */
+  in?: string;
 }
 
 export interface PublicWidgetSummary {
@@ -129,6 +137,8 @@ export interface PublicDashboard {
   refreshIntervalS?: number | null;
   /** Where the days of the organization begin, or null for UTC. */
   timezone?: string | null;
+  /** Left out while dates and numbers follow the language. */
+  formats?: Formats;
   /** Left out when the organization chose nothing. */
   assistant?: AssistantFace;
   brand?: Brand;
@@ -136,7 +146,7 @@ export interface PublicDashboard {
   /** The colors of the organization for its charts, when it chose them. */
   palette?: string[];
   /**
-   * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es'), or
+   * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es' | 'fr'), or
    * null/absent when it never chose one. It outranks the visitor's browser —
    * see the precedence note in i18n.ts.
    */

@@ -12,8 +12,8 @@ import (
 	"app/appearance"
 	"app/audit"
 	"app/boards"
-	"app/customers"
 	"app/engine/dashboard"
+	"app/engine/locale"
 	"app/engine/look"
 	pictures "app/handlers/appearance"
 	"app/handlers/dashboards"
@@ -45,6 +45,9 @@ type shown struct {
 	Timezone *string `json:"timezone"`
 	// Palette has the colors of the charts, and is left out for the ones of the product.
 	Palette []string `json:"palette,omitzero"`
+	// Formats is how the organization writes dates and numbers, and is left out for the ways of
+	// the language.
+	Formats locale.Formats `json:"formats,omitzero"`
 	// Brand and Look are left out when the organization chose nothing.
 	Brand *models.BrandSummary `json:"brand,omitzero"`
 	Look  *look.Look           `json:"look,omitzero"`
@@ -72,14 +75,14 @@ func Dashboard(r *web.Request) *web.Response {
 		Name: published.Name, Description: published.Description, Version: published.Number, Single: document.Single() != "",
 		Layout: document.Layout, Filters: document.Filters, Widgets: published.Widgets,
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
-		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(),
+		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(), Formats: tenant.Organization(r).Formats(),
 	}
 	// Whoever has no account cannot open another dashboard.
 	if err := boards.CloseLinks(r, nil, &answer.Layout); err != nil {
 		return web.Fail(err)
 	}
 	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
-	customer, err := customers.Of(r, visit.Dashboard.CollectionID)
+	customer, err := visit.Customer(r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAnchoredPopover, useDismiss } from '../layout/useAnchoredPopover';
 import { chosenIn, type FilterLike } from './filters';
+import { sayPlace } from './places';
 
 interface Props {
   def: FilterLike;
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export function ManyChoice({ def, value, options, onChange, busy }: Props) {
-  const { t } = useTranslation('filters');
+  const { t, i18n } = useTranslation('filters');
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -24,7 +25,7 @@ export function ManyChoice({ def, value, options, onChange, busy }: Props) {
   const listed = [
     ...chosen
       .filter((one) => !options.some((option) => option.value === one))
-      .map((one) => ({ value: one, label: one })),
+      .map((one) => ({ value: one, label: sayPlace(one, def.place, i18n.language) })),
     ...options,
   ];
   const shown =

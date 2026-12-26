@@ -47,6 +47,20 @@ export function useUpdateSnippet() {
   });
 }
 
+export function useWriteSnippet() {
+  return useMutation({
+    mutationFn: ({
+      ulid,
+      dataSourceUlid,
+      names,
+    }: {
+      ulid: string;
+      dataSourceUlid: string;
+      names: Record<string, string>;
+    }) => snippetsApi.write(ulid, dataSourceUlid, names),
+  });
+}
+
 export function useDeleteSnippet() {
   const queryClient = useQueryClient();
   return useMutation({

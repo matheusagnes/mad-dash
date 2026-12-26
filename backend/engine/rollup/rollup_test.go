@@ -13,6 +13,7 @@ import (
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/period"
 	"app/engine/rollup"
 	"app/engine/sqlgen"
 )
@@ -404,11 +405,11 @@ func TestParametersHaveToBeTheOnesOfTheTable(t *testing.T) {
 	if moving.Model, err = sqlgen.Prepare(definition); err != nil {
 		t.Fatal(err)
 	}
-	moving.Today = time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)
+	moving.Today = period.Day{Time: time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)}
 	made := newCopy(t, moving).Fingerprint()
 	for days, want := range []rollup.Reason{"", rollup.DefinitionChanged} {
 		later, options := moving, over(moving)
-		later.Today = moving.Today.AddDate(0, 0, days)
+		later.Today.Time = moving.Today.AddDate(0, 0, days)
 		options.Params = map[string]any{"since": later.Today.AddDate(0, 0, -7).Format(time.DateOnly)}
 		_, reason, err := newCopy(t, later).Ask(rollup.Stored{Table: "mat_1", Fingerprint: made}, ask(t, `{"dimensions": ["status"]}`), options)
 		if reason != want || err != nil {
@@ -422,9 +423,14 @@ func TestParametersHaveToBeTheOnesOfTheTable(t *testing.T) {
 	})
 	aging.Today = moving.Today
 	made = newCopy(t, aging).Fingerprint()
-	aging.Today = moving.Today.AddDate(0, 0, 1)
+	aging.Today.Time = moving.Today.AddDate(0, 0, 1)
 	if newCopy(t, aging).Fingerprint() == made {
 		t.Error("a copy with the age of an order serves on another day")
+	}
+	sundays := aging
+	sundays.Week = 6
+	if newCopy(t, aging).Fingerprint() == newCopy(t, sundays).Fingerprint() {
+		t.Error("a copy with weeks from Monday serves who begins them on Sunday")
 	}
 
 	_, err = rollup.NewCopy(sql(true))

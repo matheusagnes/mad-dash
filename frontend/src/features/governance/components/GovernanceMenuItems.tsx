@@ -34,12 +34,12 @@ export function GovernanceMenuItems({
   collectionUlid?: string | null;
 }) {
   const { t } = useTranslation('governance');
-  const { role, isAdmin } = useCurrentRole();
+  const { role, can } = useCurrentRole();
   const setPinned = useSetPinned();
   const setVerified = useSetVerified();
 
   const canPin = role !== null && role !== 'viewer';
-  const canVerify = isAdmin && VERIFIABLE_SUBJECTS.includes(type);
+  const canVerify = can('data') && VERIFIABLE_SUBJECTS.includes(type);
   const verified = verification?.state === 'verified';
 
   const report = (error: unknown) => toast.error(errorText(error));

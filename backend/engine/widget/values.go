@@ -2,22 +2,36 @@ package widget
 
 import (
 	"fmt"
-	"time"
+	"slices"
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 )
 
 // Values gives each parameter of the widget the value somebody sent, or its default. Nil
 // stands for no filter.
-func (s *Spec) Values(sent map[string]any, today time.Time) (map[string]any, error) {
+func (s *Spec) Values(sent map[string]any, today period.Day) (map[string]any, error) {
 	values := map[string]any{}
 	for i := range s.Params {
 		param := &s.Params[i]
 		given, ok := sent[param.Name]
 		if !ok {
 			given = param.Default
+		}
+		if param.Type == ByTable {
+			name, _ := given.(string)
+			if name == "" {
+				name, _ = param.Default.(string)
+			}
+			if !slices.Contains(param.Options, any(name)) {
+				return nil, failure.New(failure.InvalidParams,
+					fmt.Sprintf(`Param "%s" is not one of the allowed options.`, param.Name), failure.Details("param", param.Name))
+			}
+			values[param.Name] = sqlgen.Table(name)
+
+			continue
 		}
 		filled, problem := sqlgen.FillParam(values, param.InSQL(), given, today)
 		switch {

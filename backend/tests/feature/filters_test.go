@@ -333,6 +333,39 @@ func TestAVisitorSeesNoOptionOfRowsThatNoCardReads(t *testing.T) {
 	contains(t, c.client.WithToken(embedded).Get(embed+"/dashboards/"+c.board+choices("city")).AssertOK().Body, `{"values":["Campinas","Santos"]}`)
 }
 
+func TestAPlaceAndACodeFilterForAVisitorToo(t *testing.T) {
+	c := chain(t, nil)
+	owner := c.client.WithToken(c.ana.Token)
+	filters := c.filters()
+	filters[0] = map[string]any{"key": "uf", "label": "State", "type": "location", "place": "state", "multiple": true, "in": c.card, "group": "Where", "session": true}
+	filters[1] = map[string]any{"key": "city", "label": "City", "type": "id", "multiple": true}
+	c.save(filters)
+	owner.PostJSON(dashboards+"/"+c.board+"/publish", nil).AssertOK()
+
+	read := func(terms map[string]any, sent string) string {
+		t.Helper()
+		token, _ := issued(t, c.client, c.ana, c.board, terms)
+		page := c.client.WithToken(token).Get(embed + "/dashboards/" + c.board).AssertOK().Body
+		for _, said := range []string{`"type":"location"`, `"place":"state"`, `"group":"Where"`, `"in":"` + c.card + `"`} {
+			contains(t, page, said)
+		}
+
+		return c.client.WithToken(token).Get(embed + "/widgets/" + c.card + "/render?filters=" + url.QueryEscape(sent)).AssertOK().Body
+	}
+	allowed := map[string]any{"allow": []string{"uf", "city"}}
+	if body := read(allowed, `{"city":"Santos,Rio"}`); !strings.Contains(body, "Santos") || !strings.Contains(body, "Rio") || strings.Contains(body, "Campinas") {
+		t.Errorf("two codes: got %s", body)
+	}
+	if body := read(allowed, `{"uf":"RJ"}`); !strings.Contains(body, "Niterói") || strings.Contains(body, "Santos") {
+		t.Errorf("one place: got %s", body)
+	}
+	// Being inside of a card opens nothing that the credential closed.
+	locked := map[string]any{"params": map[string]string{"uf": "SP"}, "allow": []string{"city"}}
+	if body := read(locked, `{"uf":"RJ","city":"Niterói,Santos"}`); !strings.Contains(body, "Santos") || strings.Contains(body, "Niterói") {
+		t.Errorf("a locked place: got %s", body)
+	}
+}
+
 func TestAReaderFindsTheFiltersTheyLeft(t *testing.T) {
 	c := chain(t, nil)
 	eva := tests.Join(t, c.client, "eva@example.com", models.Viewer, &c.ana.Organization)

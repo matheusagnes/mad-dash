@@ -10,7 +10,8 @@ import { Button } from '@/shared/ui/button';
 import { DialogFooter } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
-import { type Goal, type OpenGoal, useChangeGoal, useCreateGoal } from './api';
+import { useDatasources } from '@/features/datasources/queries';
+import { EACH_CUSTOMER, type Goal, type OpenGoal, useChangeGoal, useCreateGoal } from './api';
 
 const datesOf = (dataset?: Dataset) =>
   (dataset?.definition.fields ?? []).filter(({ type }) => type === 'date' || type === 'datetime');
@@ -36,6 +37,8 @@ export function GoalForm({
   const [metric, setMetric] = useState(goal?.metric ?? '');
   const [field, setField] = useState(goal?.field ?? '');
   const [kind, setKind] = useState<GoalKind>(goal?.kind ?? 'reach');
+  const [by, setBy] = useState(goal?.by ?? '');
+  const sources = useDatasources();
 
   // A model without a date or a number has nothing to compare.
   const usable = (datasets.data ?? []).filter(
@@ -44,6 +47,12 @@ export function GoalForm({
   const dataset = usable.find(({ ulid }) => ulid === model);
   const dates = datesOf(dataset);
   const chosenField = field || (dates[0]?.name ?? '');
+  const groups = (dataset?.definition.fields ?? []).filter(
+    ({ type }) => type === 'string' || type === 'number',
+  );
+  const ofCustomers = sources.data?.find(
+    ({ ulid }) => ulid === dataset?.dataSource.ulid,
+  )?.perCustomer;
 
   if (datasets.isSuccess && !goal && usable.length === 0) {
     return <p className="text-sm text-muted-foreground">{t('noModels')}</p>;
@@ -54,7 +63,7 @@ export function GoalForm({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        const sent = { name: name.trim(), metric, field: chosenField, kind };
+        const sent = { name: name.trim(), metric, field: chosenField, kind, by: by || null };
         if (goal) change.mutate({ ulid: goal.ulid, ...sent }, { onSuccess: onDone });
         else create.mutate({ ...sent, dataset: model }, { onSuccess: onDone });
       }}
@@ -81,6 +90,7 @@ export function GoalForm({
               setModel(event.target.value);
               setMetric('');
               setField('');
+              setBy('');
             }}
           >
             <option value="">{t('choose')}</option>
@@ -124,6 +134,29 @@ export function GoalForm({
             ))}
           </NativeSelect>
         </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-by`}>{t('by')}</Label>
+        <NativeSelect
+          id={`${id}-by`}
+          aria-describedby={`${id}-by-hint`}
+          value={by}
+          disabled={!dataset}
+          onChange={(event) => setBy(event.target.value)}
+        >
+          <option value="">{t('byNothing')}</option>
+          {(ofCustomers || by === EACH_CUSTOMER) && (
+            <option value={EACH_CUSTOMER}>{t('byCustomer')}</option>
+          )}
+          {groups.map((one) => (
+            <option key={one.name} value={one.name}>
+              {one.label || one.name}
+            </option>
+          ))}
+        </NativeSelect>
+        <p id={`${id}-by-hint`} className="text-xs text-muted-foreground">
+          {t(goal?.by && by !== goal.by ? 'byChanges' : 'byHint')}
+        </p>
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t('kind')}</legend>

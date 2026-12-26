@@ -138,6 +138,8 @@ cover the new section at two viewport sizes, not the entire application.
 
 ## Reading a saved analysis
 
+What each person can do to a table or a pivot while reading it is in [Tables and pivots](tables.md).
+
 `/widgets/{ulid}` reads a saved analysis through the existing render endpoint.
 It shows its name, description, safe parameter metadata, a refresh action and a
 result table when the block has a tabular representation. Filters are applied on

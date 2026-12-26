@@ -13,7 +13,8 @@ import { Fragment, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { ApplyFilters } from '@/shared/filters/ChoiceSelect';
-import type { AskChoices } from '@/shared/filters/filters';
+import { FilterFrame } from '@/shared/filters/FilterFrame';
+import { type AskChoices, groupsOf, isActive } from '@/shared/filters/filters';
 import { useFilterForm } from '@/shared/filters/useFilterForm';
 import { Button } from '@/shared/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
@@ -22,14 +23,28 @@ import { useEditorStore } from '../editor-store';
 import type { DashboardFilterDef } from '../types';
 import { FilterControl } from './FilterControl';
 
+/** The controls are the ones of a computer, for a finger: 44px tall and as wide as they can be. */
+const STACKED = cn(
+  'flex flex-col gap-4',
+  '[&_input:not([type=checkbox])]:h-11 [&_input:not([type=checkbox])]:w-full',
+  '[&_input]:text-sm [&_select]:h-11 [&_select]:w-full [&_select]:text-sm',
+  '[&_[role=group]>button]:flex-1 [&_[role=group]]:w-full [&_button]:min-h-11',
+  '[&_.relative]:w-full',
+);
+
 interface Props {
   dashUlid: string;
+  /** All the ones of the dashboard: some depend on others. */
   defs: DashboardFilterDef[];
+  /** The ones to show, without those that a card has. */
+  shown?: DashboardFilterDef[];
   /** The filters are applied with a button. */
   manual?: boolean;
+  /** Behind a button instead of over the cards. */
+  place?: 'side' | 'floating';
 }
 
-export function FilterBar({ dashUlid, defs, manual = false }: Props) {
+export function FilterBar({ dashUlid, defs, shown = defs, manual = false, place }: Props) {
   const { t } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
   const setFilters = useEditorStore((s) => s.setFilters);
@@ -45,7 +60,7 @@ export function FilterBar({ dashUlid, defs, manual = false }: Props) {
   const [round, setRound] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  if (defs.length === 0) return null;
+  if (shown.length === 0) return null;
 
   const dirty = Object.keys(form.values).length > 0;
   const renderDef = (def: DashboardFilterDef) => (
@@ -64,7 +79,8 @@ export function FilterBar({ dashUlid, defs, manual = false }: Props) {
     clearFilters();
   };
 
-  const activeCount = defs.filter((def) => (filterValues[def.key] ?? '') !== '').length;
+  const activeCount = shown.filter((def) => isActive(def, filterValues)).length;
+  const groups = groupsOf(shown);
 
   const applyAll = (
     <ApplyFilters
@@ -77,6 +93,41 @@ export function FilterBar({ dashUlid, defs, manual = false }: Props) {
       onUndo={form.undo}
     />
   );
+
+  const stack = (
+    <>
+      {groups.map((group) => (
+        <div
+          key={group.name}
+          className="flex flex-col gap-4"
+          {...(group.name ? { role: 'group', 'aria-label': group.name } : {})}
+        >
+          {group.name && <h3 className="text-sm font-semibold">{group.name}</h3>}
+          {group.defs.map((def) => (
+            <div key={def.key} className="flex flex-col gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">{def.label}</span>
+              {renderDef(def)}
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+
+  if (place) {
+    return (
+      <FilterFrame place={place} active={activeCount}>
+        <div className={STACKED}>{stack}</div>
+        {manual && applyAll}
+        {dirty && (
+          <Button variant="outline" onClick={clearAll}>
+            <X className="h-4 w-4" />
+            {t('filterbar.clear')}
+          </Button>
+        )}
+      </FilterFrame>
+    );
+  }
 
   return (
     <>
@@ -102,24 +153,7 @@ export function FilterBar({ dashUlid, defs, manual = false }: Props) {
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetContent side="bottom" className="gap-4 p-4" hideClose>
             <SheetTitle className="text-base font-semibold">{t('mobile:filters.title')}</SheetTitle>
-            {/* The controls are the desktop ones, re-sized for a finger:
-                44px tall and full width instead of the 32px inline chips. */}
-            <div
-              className={cn(
-                'flex flex-col gap-4',
-                '[&_input]:h-11 [&_input]:w-full [&_input]:text-sm',
-                '[&_select]:h-11 [&_select]:w-full [&_select]:text-sm',
-                '[&_[role=group]>button]:flex-1 [&_[role=group]]:w-full [&_button]:min-h-11',
-                '[&_.relative]:w-full',
-              )}
-            >
-              {defs.map((def) => (
-                <div key={def.key} className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium text-muted-foreground">{def.label}</span>
-                  {renderDef(def)}
-                </div>
-              ))}
-            </div>
+            <div className={STACKED}>{stack}</div>
             {manual && applyAll}
             <div className="flex gap-2 pt-1">
               {dirty && (
@@ -138,12 +172,20 @@ export function FilterBar({ dashUlid, defs, manual = false }: Props) {
 
       {/* Tablet and up: the controls inline, as authored. */}
       <div className="mb-3 hidden flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-3 py-2 shadow-sm sm:flex">
-        {defs.map((def, i) => (
-          <Fragment key={def.key}>
-            {i > 0 && <span className="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">{def.label}</span>
-              {renderDef(def)}
+        {groups.map((group, i) => (
+          <Fragment key={group.name}>
+            {i > 0 && <span className="h-5 w-px bg-border" aria-hidden="true" />}
+            <div
+              className="flex flex-wrap items-center gap-x-4 gap-y-2"
+              {...(group.name ? { role: 'group', 'aria-label': group.name } : {})}
+            >
+              {group.name && <span className="text-xs font-semibold">{group.name}</span>}
+              {group.defs.map((def) => (
+                <div key={def.key} className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">{def.label}</span>
+                  {renderDef(def)}
+                </div>
+              ))}
             </div>
           </Fragment>
         ))}

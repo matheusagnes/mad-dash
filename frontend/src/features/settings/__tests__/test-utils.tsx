@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
-import type { OrganizationRole } from '@/features/organizations/types';
+import type { Membership, OrganizationRole } from '@/features/organizations/types';
 import type { CurrentOrganization } from '../types';
 
 // jsdom ships neither of these; Radix and cmdk expect both.
@@ -47,7 +47,7 @@ export function makeOrganization(
 }
 
 /** GET /auth/me shape — the only endpoint that reports the caller's role. */
-export function makeMembership(role: OrganizationRole = 'admin') {
+export function makeMembership(role: OrganizationRole = 'admin'): Membership {
   return {
     user: { ulid: '01J0000000000000000000USR1', name: 'Ana', email: 'ana@example.com' },
     organizations: [

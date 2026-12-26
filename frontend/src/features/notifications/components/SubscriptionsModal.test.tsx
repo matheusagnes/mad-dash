@@ -348,7 +348,9 @@ describe('SubscriptionsModal', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Nova assinatura' }));
 
-    expect(await screen.findByText(/Crie um em Configurações › Canais de entrega/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Crie um em Configurações › Canais de entrega/),
+    ).toBeInTheDocument();
     // …and the delivery split is stated where the choice is made.
     expect(screen.getByText(/os anexos vão só por e-mail/)).toBeInTheDocument();
   });

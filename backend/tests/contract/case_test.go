@@ -326,6 +326,11 @@ var newFields = map[string][]string{
 	"PATCH /api/v1/mcp/tokens/{}": {"mine", "scopes"},
 	// An account of a language model may have an address and a smaller model.
 	"PUT /api/v1/me/llm-keys/{}": {"asks", "inUse", "keyless", "listsModels", "place", "ready", "smallModel"},
+	// A snippet may have names for who inserts it to choose.
+	"GET /api/v1/snippets":      {"params"},
+	"POST /api/v1/snippets":     {"params"},
+	"GET /api/v1/snippets/{}":   {"params"},
+	"PATCH /api/v1/snippets/{}": {"params"},
 	// A widget may live only in one dashboard, out of the list of the library.
 	"GET /api/v1/widgets":      {"dashboard"},
 	"POST /api/v1/widgets":     {"dashboard"},
@@ -431,6 +436,9 @@ var downloads = regexp.MustCompile(`,"downloads":(true|false)`)
 // for the person to say what they thought of it.
 var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,|"agentTools":null,`)
 
+// logouts are where a provider of SAML tells that somebody left everywhere.
+var logouts = regexp.MustCompile(`\s*<md:SingleLogoutService [^>]*/>`)
+
 var finished = regexp.MustCompile(`("type":"finish"),"messageId":"[^"]+"`)
 
 // dates are how the labels, the headers and the columns with dates are written, which PHP
@@ -443,16 +451,17 @@ var owned = regexp.MustCompile(`"owner":(?:null|\{"\w+":"[^"]*","\w+":"[^"]*"\})
 // more are the lists that have grown.
 var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
+	"in:pt-BR,en,es,fr", "in:pt-BR,en,es",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
 	`"snippet","term","goal","letterhead"`, `"snippet"`, "snippet,term,goal,letterhead,", "snippet,",
-	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,", "",
+	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,compare_customers,", "",
 )
 
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal, asked} {
+	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal, asked, logouts} {
 		got = added.ReplaceAllString(got, "")
 	}
 	got = finished.ReplaceAllString(owned.ReplaceAllString(more.Replace(got), ""), "$1")

@@ -125,9 +125,11 @@ func contentTables(ctx context.Context) error {
 			table.Timestamp("draft_updated_at").Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Integer("refresh_interval_s").Nullable()
+			table.Boolean("template").Default(false)
 			table.ForeignID("theme_id").Nullable().Constrained().NullOnDelete()
 			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
 			table.JSON("cache_policy").Nullable()
+			table.Timestamp("cache_cleared_at").Nullable()
 			table.Timestamp("cache_warmed_at").Nullable()
 			table.JSON("timelines_json").Nullable()
 			table.Timestamp("verified_at").Nullable()
@@ -152,6 +154,7 @@ func contentTables(ctx context.Context) error {
 			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
 			table.String("kind").Length(8)
 			table.String("name")
+			table.String("slug")
 			table.Text("description").Nullable()
 			table.JSON("spec")
 			table.Char("spec_hash").Length(40)
@@ -167,6 +170,7 @@ func contentTables(ctx context.Context) error {
 			table.Index("organization_id", "kind")
 			table.Index("organization_id", "deleted_at")
 			table.Index("dashboard_id")
+			table.Unique("organization_id", "slug")
 		}},
 		table{"dashboard_versions", func(table *schema.Blueprint) {
 			table.ID()
@@ -240,6 +244,7 @@ func contentTables(ctx context.Context) error {
 			table.String("metric")
 			table.String("field")
 			table.String("kind").Length(10)
+			table.String("by").Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()
@@ -251,11 +256,12 @@ func contentTables(ctx context.Context) error {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("goal_id").References("metric_goals").CascadeOnDelete()
+			table.String("part").Length(191).Default("")
 			table.String("unit").Length(5)
 			table.String("starts_on").Length(10)
 			table.Decimal("value", 20, 6)
 
-			table.Unique("goal_id", "unit", "starts_on")
+			table.Unique("goal_id", "part", "unit", "starts_on")
 		}},
 		table{"reader_filters", func(table *schema.Blueprint) {
 			table.ID()
@@ -310,6 +316,7 @@ func contentTables(ctx context.Context) error {
 			table.ULID("ulid").Unique()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.String("name")
+			table.String("slug")
 			table.String("description").Length(500).Nullable()
 			table.String("icon").Length(32).Default("flag")
 			table.String("color").Length(32).Default("var(--c-1)")
@@ -323,6 +330,7 @@ func contentTables(ctx context.Context) error {
 
 			table.Index("organization_id", "archived", "deleted_at")
 			table.Index("organization_id", "deleted_at")
+			table.Unique("organization_id", "slug")
 		}},
 		table{"timeline_events", func(table *schema.Blueprint) {
 			table.ID()
@@ -363,6 +371,25 @@ func contentTables(ctx context.Context) error {
 			table.Timestamps()
 
 			table.Unique("organization_id", "key")
+		}},
+		table{"template_copies", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("template_id").References("dashboards").CascadeOnDelete()
+			table.ForeignID("customer_id").Constrained().CascadeOnDelete()
+			table.ForeignID("copy_id").References("dashboards").CascadeOnDelete()
+			table.String("key").Length(80)
+			table.JSON("sources")
+			table.String("contents").Length(64)
+			table.Timestamps()
+
+			table.Unique("template_id", "customer_id")
+		}},
+		table{"customer_overviews", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Unique().Constrained().CascadeOnDelete()
+			table.JSON("indicators_json")
+			table.Timestamps()
 		}},
 	)
 	if err != nil {

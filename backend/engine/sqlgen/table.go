@@ -59,7 +59,7 @@ func Profile(rows *RowScope, table, engine string, columns []ProfileColumn, samp
 
 	profile := selection{
 		columns: []fragment{raw("count(*) as " + d.quote("md_rows"))},
-		from:    format("({0}) as {1}", d.selection(visible), raw(d.quote(sampleAlias))),
+		from:    d.aliased(format("({0})", d.selection(visible)), sampleAlias),
 		limit:   2,
 	}
 	for i, column := range columns {

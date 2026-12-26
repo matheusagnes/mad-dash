@@ -236,6 +236,9 @@ func (r Rule) read(a Answer, now time.Time) (Reading, error) {
 	if err != nil {
 		return Reading{}, err
 	}
+	if cards, ok := a.Block.(*block.KPIs); ok && slices.ContainsFunc(cards.Notices, func(n block.Notice) bool { return n.Reason == block.MissingCards }) {
+		return Reading{}, unavailable(ResultTruncated, "Numbers of other widgets could not be read, so this one is not of all of them.")
+	}
 	if r.Aggregation == First {
 		return Reading{Value: s.values[0]}, nil
 	}

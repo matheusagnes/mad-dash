@@ -218,6 +218,38 @@ func TestWhatIsZeroOrLeftOutForLackOfANumberIsKnown(t *testing.T) {
 	}
 }
 
+func TestTheDaysOfAWeekBeginWhereTheOrganizationChose(t *testing.T) {
+	week := func(rows ...[]any) Data {
+		data := answer("day total", rows...)
+		data.Columns[0].Format = &model.Format{Kind: model.Weekday, First: 5} // Saturday
+
+		return data
+	}
+	days := func(data Data) string {
+		data.FirstDay()
+		var days []any
+		for _, row := range data.Rows {
+			days = append(days, row[0])
+		}
+
+		return fmt.Sprint(days)
+	}
+	kept := week([]any{nil, 9}, []any{int64(1), 1}, []any{int64(2), 5}, []any{int64(6), 2}, []any{int64(7), 3})
+	for want, data := range map[string]Data{
+		"[<nil> 6 7 1 2]": kept,
+		"[2 1 7 6]":       week([]any{int64(7), 1}, []any{int64(6), 1}, []any{int64(2), 1}, []any{int64(1), 1}),
+		// By the total, and not by the day.
+		"[2 7 1]": week([]any{int64(2), 9}, []any{int64(7), 8}, []any{int64(1), 1}),
+	} {
+		if got := days(data); got != want {
+			t.Errorf("got %s instead of %s", got, want)
+		}
+	}
+	if kept.Rows[1][0] != int64(1) {
+		t.Error("the rows of an answer that others read were moved")
+	}
+}
+
 func TestRefusedMaps(t *testing.T) {
 	data := answer("a:string n", []any{"x", int64(1)})
 	texts := answer("a:string b:string", []any{"x", "y"})

@@ -19,8 +19,9 @@ type Locale struct {
 	decimal, thousand string
 	// alone is for languages that write 1234 without a separator.
 	alone bool
-	// after puts the symbols after the number.
+	// after puts the symbols after the number, and apart leaves a space when they are before it.
 	after   bool
+	apart   bool
 	symbols map[string]string
 	day     string
 	month   string
@@ -50,7 +51,7 @@ var (
 		quarter: "Q",
 	}
 	portuguese = Locale{
-		decimal: ",", thousand: ".",
+		decimal: ",", thousand: ".", apart: true,
 		symbols: map[string]string{
 			"USD": "US$", "BRL": "R$", "EUR": "€", "GBP": "£", "JPY": "JP¥", "CNY": "CN¥", "INR": "₹", "MXN": "MX$", "CAD": "CA$", "AUD": "AU$",
 		},
@@ -77,15 +78,32 @@ var (
 		},
 		quarter: "T",
 	}
+	french = Locale{
+		decimal: ",", thousand: "\u202f", after: true,
+		symbols: map[string]string{
+			"USD": "$US", "BRL": "R$", "EUR": "€", "GBP": "£GB", "INR": "₹", "MXN": "$MX", "CAD": "$CA", "AUD": "$AU", "XOF": "F\u202fCFA", "XAF": "FCFA",
+		},
+		day: "02/01/2006", month: "01/2006", moment: "02/01/2006 15:04",
+		months: strings.Fields("janvier février mars avril mai juin juillet août septembre octobre novembre décembre"),
+		days:   strings.Fields("lundi mardi mercredi jeudi vendredi samedi dimanche"),
+		short:  strings.Fields("janv févr mars avr mai juin juil août sept oct nov déc"),
+		styles: map[model.DateStyle]string{
+			"short": "02/01/2006", "medium": "2 %s 2006", "long": "2 %s 2006", "weekday": "%s. 02/01", "day_month": "02 %s",
+			"month": "%s 2006", "month_long": "%s 2006", "year": "2006",
+		},
+		quarter: "T",
+	}
 )
 
-// Of takes pt-BR or pt_BR, en or es. Any other is read as English.
+// Of takes pt-BR or pt_BR, en, es or fr. Any other is read as English.
 func Of(language string) Locale {
 	switch language, _, _ = strings.Cut(strings.ReplaceAll(language, "_", "-"), "-"); language {
 	case "pt":
 		return portuguese
 	case "es":
 		return spanish
+	case "fr":
+		return french
 	}
 
 	return english
@@ -180,7 +198,7 @@ func (l Locale) number(value float64, format model.Format) string {
 	if l.after {
 		return number + space + short
 	}
-	if !known || l.decimal == "," {
+	if !known || l.apart {
 		short += space
 	}
 	number, isNegative := strings.CutPrefix(number, "-")

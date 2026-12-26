@@ -45,6 +45,8 @@ func filled(t *testing.T, path string, tables []connector.Table) map[string]stri
 				kind, value = "INTEGER", "10 * g.id"
 			case connector.Number:
 				kind, value = "REAL", "2.5 * g.id"
+			case connector.Boolean:
+				kind, value = "BOOLEAN", "1"
 			case connector.Date, connector.Moment:
 				kind, value = "TEXT", "date('2026-01-10', '-' || d.value || ' days')"
 			}
@@ -99,7 +101,7 @@ func TestEveryServiceHasADashboardThatDraws(t *testing.T) {
 			names := filled(t, path, tables)
 
 			// As a file, for another organization, it is a package like any other.
-			for _, language := range []string{"en", "pt-BR", "es"} {
+			for _, language := range []string{"en", "pt-BR", "es", "fr"} {
 				document, err := ready.Document(name, names, language, "BRL")
 				if err != nil {
 					t.Fatal(err)

@@ -6,6 +6,8 @@ sqlsrv: ((([o].[total] + ?) * (-[i].[qty])) - ?) <- [2,1.5]
 clickhouse: (((`o`.`total` + ?) * (-`i`.`qty`)) - ?) <- [2,1.5]
 bigquery: (((`o`.`total` + ?) * (-`i`.`qty`)) - ?) <- [2,1.5]
 snowflake: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
+oracle: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
+firebird: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 lake: ((("o"."total" + ?) * (-"i"."qty")) - ?) <- [2,1.5]
 
 total % 7
@@ -16,6 +18,8 @@ sqlsrv: case when ? = 0 then null else (cast([o].[total] as decimal(32, 8)) % ca
 clickhouse: case when ? = 0 then null else (cast(`o`.`total` as Nullable(Decimal(32, 8))) % cast(? as Nullable(Decimal(32, 8)))) end <- [7,7]
 bigquery: case when ? = 0 then null else mod(cast(`o`.`total` as numeric), cast(? as numeric)) end <- [7,7]
 snowflake: case when ? = 0 then null else (cast("o"."total" as number(38, 8)) % cast(? as number(38, 8))) end <- [7,7]
+oracle: case when ? = 0 then null else mod("o"."total", ?) end <- [7,7]
+firebird: case when ? = 0 then null else ("o"."total" - ? * trunc(cast("o"."total" as double precision) / ?)) end <- [7,7,7]
 lake: case when ? = 0 then null else (cast("o"."total" as decimal(38, 8)) % cast(? as decimal(38, 8))) end <- [7,7]
 
 total / qty
@@ -26,6 +30,8 @@ sqlsrv: case when [i].[qty] = 0 then null else ([o].[total] * 1.0 / [i].[qty]) e
 clickhouse: case when `i`.`qty` = 0 then null else (toFloat64(`o`.`total`) / toFloat64(`i`.`qty`)) end
 bigquery: safe_divide(`o`.`total`, `i`.`qty`)
 snowflake: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
+oracle: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
+firebird: case when "i"."qty" = 0 then null else (cast("o"."total" as double precision) / "i"."qty") end
 lake: case when "i"."qty" = 0 then null else ("o"."total" / "i"."qty") end
 
 total / 3
@@ -36,6 +42,8 @@ sqlsrv: case when ? = 0 then null else ([o].[total] * 1.0 / ?) end <- [3,3]
 clickhouse: case when ? = 0 then null else (toFloat64(`o`.`total`) / toFloat64(?)) end <- [3,3]
 bigquery: safe_divide(`o`.`total`, ?) <- [3]
 snowflake: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
+oracle: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
+firebird: case when ? = 0 then null else (cast("o"."total" as double precision) / ?) end <- [3,3]
 lake: case when ? = 0 then null else ("o"."total" / ?) end <- [3,3]
 
 9999999999
@@ -46,16 +54,20 @@ sqlsrv: ? <- [9999999999]
 clickhouse: ? <- [9999999999]
 bigquery: ? <- [9999999999]
 snowflake: ? <- [9999999999]
+oracle: ? <- [9999999999]
+firebird: ? <- [9999999999]
 lake: ? <- [9999999999]
 
 case when total > 10 and not paid then 'big' when status in ('a', 'b''c') then status else null end
 mysql: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
 pgsql: (case when (("o"."total" > cast(? as integer)) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
 sqlite: (case when (("o"."total" > cast(? as numeric)) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
-sqlsrv: (case when (([o].[total] > ?) and (not [o].[paid])) then ? when ([o].[status] in (?, ?)) then [o].[status] else null end) <- [10,"big","a","b'c"]
+sqlsrv: (case when (([o].[total] > ?) and (not ([o].[paid] = 1))) then ? when ([o].[status] in (?, ?)) then [o].[status] else null end) <- [10,"big","a","b'c"]
 clickhouse: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
 bigquery: (case when ((`o`.`total` > ?) and (not `o`.`paid`)) then ? when (`o`.`status` in (?, ?)) then `o`.`status` else null end) <- [10,"big","a","b'c"]
 snowflake: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
+oracle: (case when (("o"."total" > ?) and (not ("o"."paid" = 1))) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
+firebird: (case when (("o"."total" > ?) and (not ("o"."paid" = ?))) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,true,"big","a","b'c"]
 lake: (case when (("o"."total" > ?) and (not "o"."paid")) then ? when ("o"."status" in (?, ?)) then "o"."status" else null end) <- [10,"big","a","b'c"]
 
 case when status like 'x%' or status not like '%y' then 1 end
@@ -66,36 +78,44 @@ sqlsrv: (case when (([o].[status] like ?) or ([o].[status] not like ?)) then ? e
 clickhouse: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then cast(? as Nullable(Decimal(32, 8))) end) <- ["x%","%y",1]
 bigquery: (case when ((`o`.`status` like ?) or (`o`.`status` not like ?)) then ? end) <- ["x%","%y",1]
 snowflake: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
+oracle: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
+firebird: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
 lake: (case when (("o"."status" like ?) or ("o"."status" not like ?)) then ? end) <- ["x%","%y",1]
 
 total is null or status is not null
 mysql: ((`o`.`total` is null) or (`o`.`status` is not null))
 pgsql: (("o"."total" is null) or ("o"."status" is not null))
 sqlite: (("o"."total" is null) or ("o"."status" is not null))
-sqlsrv: (([o].[total] is null) or ([o].[status] is not null))
+sqlsrv: (case when (([o].[total] is null) or ([o].[status] is not null)) then 1 when not (([o].[total] is null) or ([o].[status] is not null)) then 0 end)
 clickhouse: ((`o`.`total` is null) or (`o`.`status` is not null))
 bigquery: ((`o`.`total` is null) or (`o`.`status` is not null))
 snowflake: (("o"."total" is null) or ("o"."status" is not null))
+oracle: (case when (("o"."total" is null) or ("o"."status" is not null)) then 1 when not (("o"."total" is null) or ("o"."status" is not null)) then 0 end)
+firebird: (case when (("o"."total" is null) or ("o"."status" is not null)) then ? when not (("o"."total" is null) or ("o"."status" is not null)) then ? end) <- [true,false]
 lake: (("o"."total" is null) or ("o"."status" is not null))
 
 status not in ('a', 'b')
 mysql: (`o`.`status` not in (?, ?)) <- ["a","b"]
 pgsql: ("o"."status" not in (?, ?)) <- ["a","b"]
 sqlite: ("o"."status" not in (?, ?)) <- ["a","b"]
-sqlsrv: ([o].[status] not in (?, ?)) <- ["a","b"]
+sqlsrv: (case when ([o].[status] not in (?, ?)) then 1 when not ([o].[status] not in (?, ?)) then 0 end) <- ["a","b","a","b"]
 clickhouse: (`o`.`status` not in (?, ?)) <- ["a","b"]
 bigquery: (`o`.`status` not in (?, ?)) <- ["a","b"]
 snowflake: ("o"."status" not in (?, ?)) <- ["a","b"]
+oracle: (case when ("o"."status" not in (?, ?)) then 1 when not ("o"."status" not in (?, ?)) then 0 end) <- ["a","b","a","b"]
+firebird: (case when ("o"."status" not in (?, ?)) then ? when not ("o"."status" not in (?, ?)) then ? end) <- ["a","b",true,"a","b",false]
 lake: ("o"."status" not in (?, ?)) <- ["a","b"]
 
 paid = true and paid <> false
 mysql: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
 pgsql: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
 sqlite: (("o"."paid" = cast(? as numeric)) and ("o"."paid" <> cast(? as numeric))) <- [true,false]
-sqlsrv: (([o].[paid] = ?) and ([o].[paid] <> ?)) <- [true,false]
+sqlsrv: (case when (([o].[paid] = ?) and ([o].[paid] <> ?)) then 1 when not (([o].[paid] = ?) and ([o].[paid] <> ?)) then 0 end) <- [true,false,true,false]
 clickhouse: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
 bigquery: ((`o`.`paid` = ?) and (`o`.`paid` <> ?)) <- [true,false]
 snowflake: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
+oracle: (case when (("o"."paid" = ?) and ("o"."paid" <> ?)) then 1 when not (("o"."paid" = ?) and ("o"."paid" <> ?)) then 0 end) <- [true,false,true,false]
+firebird: (case when (("o"."paid" = ?) and ("o"."paid" <> ?)) then ? when not (("o"."paid" = ?) and ("o"."paid" <> ?)) then ? end) <- [true,false,true,true,false,false]
 lake: (("o"."paid" = ?) and ("o"."paid" <> ?)) <- [true,false]
 
 cast(status as number)
@@ -106,6 +126,8 @@ sqlsrv: cast([o].[status] as decimal(32, 8))
 clickhouse: cast(`o`.`status` as Nullable(Decimal(32, 8)))
 bigquery: cast(`o`.`status` as numeric)
 snowflake: cast("o"."status" as number(38, 8))
+oracle: cast("o"."status" as number)
+firebird: cast("o"."status" as double precision)
 lake: cast("o"."status" as decimal(38, 8))
 
 cast(total + 1 as text)
@@ -116,6 +138,8 @@ sqlsrv: cast(([o].[total] + ?) as nvarchar(max)) <- [1]
 clickhouse: cast((`o`.`total` + ?) as Nullable(String)) <- [1]
 bigquery: cast((`o`.`total` + ?) as string) <- [1]
 snowflake: cast(("o"."total" + ?) as varchar) <- [1]
+oracle: to_char(("o"."total" + ?)) <- [1]
+firebird: cast(("o"."total" + ?) as varchar(4000)) <- [1]
 lake: cast(("o"."total" + ?) as varchar) <- [1]
 
 cast(status as date)
@@ -126,6 +150,8 @@ sqlsrv: cast([o].[status] as date)
 clickhouse: cast(`o`.`status` as Nullable(Date))
 bigquery: cast(`o`.`status` as date)
 snowflake: cast("o"."status" as date)
+oracle: trunc(cast("o"."status" as date))
+firebird: cast("o"."status" as date)
 lake: cast("o"."status" as date)
 
 extract(year, sold_at)
@@ -136,6 +162,8 @@ sqlsrv: datepart(year, [o].[sold_at])
 clickhouse: toYear(`o`.`sold_at`)
 bigquery: extract(year from `o`.`sold_at`)
 snowflake: extract(year from "o"."sold_at")
+oracle: to_number(to_char("o"."sold_at", 'YYYY'))
+firebird: extract(year from "o"."sold_at")
 lake: extract(year from "o"."sold_at")
 
 extract(quarter, sold_at)
@@ -146,6 +174,8 @@ sqlsrv: datepart(quarter, [o].[sold_at])
 clickhouse: toQuarter(`o`.`sold_at`)
 bigquery: extract(quarter from `o`.`sold_at`)
 snowflake: extract(quarter from "o"."sold_at")
+oracle: to_number(to_char("o"."sold_at", 'Q'))
+firebird: ((extract(month from "o"."sold_at") + 2) / 3)
 lake: extract(quarter from "o"."sold_at")
 
 extract(month, sold_at)
@@ -156,6 +186,8 @@ sqlsrv: datepart(month, [o].[sold_at])
 clickhouse: toMonth(`o`.`sold_at`)
 bigquery: extract(month from `o`.`sold_at`)
 snowflake: extract(month from "o"."sold_at")
+oracle: to_number(to_char("o"."sold_at", 'MM'))
+firebird: extract(month from "o"."sold_at")
 lake: extract(month from "o"."sold_at")
 
 extract(day, sold_at)
@@ -166,6 +198,8 @@ sqlsrv: datepart(day, [o].[sold_at])
 clickhouse: toDayOfMonth(`o`.`sold_at`)
 bigquery: extract(day from `o`.`sold_at`)
 snowflake: extract(day from "o"."sold_at")
+oracle: to_number(to_char("o"."sold_at", 'DD'))
+firebird: extract(day from "o"."sold_at")
 lake: extract(day from "o"."sold_at")
 
 extract(hour, sold_at)
@@ -176,6 +210,8 @@ sqlsrv: datepart(hour, [o].[sold_at])
 clickhouse: toHour(`o`.`sold_at`)
 bigquery: extract(hour from `o`.`sold_at`)
 snowflake: extract(hour from "o"."sold_at")
+oracle: to_number(to_char("o"."sold_at", 'HH24'))
+firebird: extract(hour from "o"."sold_at")
 lake: extract(hour from "o"."sold_at")
 
 extract(minute, sold_at)
@@ -186,6 +222,8 @@ sqlsrv: datepart(minute, [o].[sold_at])
 clickhouse: toMinute(`o`.`sold_at`)
 bigquery: extract(minute from `o`.`sold_at`)
 snowflake: extract(minute from "o"."sold_at")
+oracle: to_number(to_char("o"."sold_at", 'MI'))
+firebird: extract(minute from "o"."sold_at")
 lake: extract(minute from "o"."sold_at")
 
 extract(second, sold_at)
@@ -196,6 +234,8 @@ sqlsrv: datepart(second, [o].[sold_at])
 clickhouse: toSecond(`o`.`sold_at`)
 bigquery: extract(second from `o`.`sold_at`)
 snowflake: extract(second from "o"."sold_at")
+oracle: to_number(to_char("o"."sold_at", 'SS'))
+firebird: floor(extract(second from "o"."sold_at"))
 lake: extract(second from "o"."sold_at")
 
 date_diff(day, sold_at, '2025-01-01')
@@ -206,6 +246,8 @@ sqlsrv: datediff(day, ?, [o].[sold_at]) <- ["2025-01-01"]
 clickhouse: dateDiff('day', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), day) <- ["2025-01-01"]
 snowflake: datediff('day', ?, "o"."sold_at") <- ["2025-01-01"]
+oracle: (trunc(cast("o"."sold_at" as date)) - trunc(cast(? as date))) <- ["2025-01-01"]
+firebird: datediff(day, cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 lake: date_diff('day', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 date_diff(month, sold_at, '2025-01-01')
@@ -216,6 +258,8 @@ sqlsrv: datediff(month, ?, [o].[sold_at]) <- ["2025-01-01"]
 clickhouse: dateDiff('month', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), month) <- ["2025-01-01"]
 snowflake: datediff('month', ?, "o"."sold_at") <- ["2025-01-01"]
+oracle: months_between(trunc(cast("o"."sold_at" as date), 'MM'), trunc(cast(? as date), 'MM')) <- ["2025-01-01"]
+firebird: datediff(month, cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 lake: date_diff('month', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 date_diff(year, sold_at, '2025-01-01')
@@ -226,6 +270,8 @@ sqlsrv: datediff(year, ?, [o].[sold_at]) <- ["2025-01-01"]
 clickhouse: dateDiff('year', toDate32(?), toDate32(`o`.`sold_at`)) <- ["2025-01-01"]
 bigquery: date_diff(date(`o`.`sold_at`), date(?), year) <- ["2025-01-01"]
 snowflake: datediff('year', ?, "o"."sold_at") <- ["2025-01-01"]
+oracle: (months_between(trunc(cast("o"."sold_at" as date), 'YYYY'), trunc(cast(? as date), 'YYYY')) / 12) <- ["2025-01-01"]
+firebird: datediff(year, cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 lake: date_diff('year', cast(? as date), cast("o"."sold_at" as date)) <- ["2025-01-01"]
 
 coalesce(total, qty, 0)
@@ -236,6 +282,8 @@ sqlsrv: coalesce([o].[total], [i].[qty], ?) <- [0]
 clickhouse: coalesce(cast(`o`.`total` as Nullable(Decimal(32, 8))), cast(`i`.`qty` as Nullable(Decimal(32, 8))), cast(? as Nullable(Decimal(32, 8)))) <- [0]
 bigquery: coalesce(`o`.`total`, `i`.`qty`, ?) <- [0]
 snowflake: coalesce("o"."total", "i"."qty", ?) <- [0]
+oracle: coalesce("o"."total", "i"."qty", ?) <- [0]
+firebird: coalesce("o"."total", "i"."qty", ?) <- [0]
 lake: coalesce("o"."total", "i"."qty", ?) <- [0]
 
 coalesce(status, country)
@@ -246,6 +294,8 @@ sqlsrv: coalesce([o].[status], [c].[country])
 clickhouse: coalesce(`o`.`status`, `c`.`country`)
 bigquery: coalesce(`o`.`status`, `c`.`country`)
 snowflake: coalesce("o"."status", "c"."country")
+oracle: coalesce("o"."status", "c"."country")
+firebird: coalesce("o"."status", "c"."country")
 lake: coalesce("o"."status", "c"."country")
 
 nullif(total, 0)
@@ -256,6 +306,8 @@ sqlsrv: nullif([o].[total], ?) <- [0]
 clickhouse: nullif(`o`.`total`, ?) <- [0]
 bigquery: nullif(`o`.`total`, ?) <- [0]
 snowflake: nullif("o"."total", ?) <- [0]
+oracle: nullif("o"."total", ?) <- [0]
+firebird: nullif("o"."total", ?) <- [0]
 lake: nullif("o"."total", ?) <- [0]
 
 abs(total)
@@ -266,6 +318,8 @@ sqlsrv: abs([o].[total])
 clickhouse: abs(`o`.`total`)
 bigquery: abs(`o`.`total`)
 snowflake: abs("o"."total")
+oracle: abs("o"."total")
+firebird: abs("o"."total")
 lake: abs("o"."total")
 
 round(total)
@@ -276,6 +330,8 @@ sqlsrv: round([o].[total], 0)
 clickhouse: round(`o`.`total`)
 bigquery: round(`o`.`total`)
 snowflake: round("o"."total")
+oracle: round("o"."total")
+firebird: round("o"."total")
 lake: round("o"."total")
 
 round(total / 3, 2)
@@ -286,6 +342,8 @@ sqlsrv: round(cast(case when ? = 0 then null else ([o].[total] * 1.0 / ?) end as
 clickhouse: round(cast(case when ? = 0 then null else (toFloat64(`o`.`total`) / toFloat64(?)) end as Nullable(Decimal(32, 8))), ?) <- [3,3,2]
 bigquery: round(cast(safe_divide(`o`.`total`, ?) as numeric), ?) <- [3,2]
 snowflake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as number(38, 8)), ?) <- [3,3,2]
+oracle: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as number), ?) <- [3,3,2]
+firebird: round(cast(case when ? = 0 then null else (cast("o"."total" as double precision) / ?) end as double precision), ?) <- [3,3,2]
 lake: round(cast(case when ? = 0 then null else ("o"."total" / ?) end as decimal(38, 8)), cast(? as integer)) <- [3,3,2]
 
 floor(total)
@@ -296,6 +354,8 @@ sqlsrv: floor([o].[total])
 clickhouse: floor(`o`.`total`)
 bigquery: floor(`o`.`total`)
 snowflake: floor("o"."total")
+oracle: floor("o"."total")
+firebird: floor("o"."total")
 lake: floor("o"."total")
 
 ceil(total)
@@ -306,6 +366,8 @@ sqlsrv: ceiling([o].[total])
 clickhouse: ceil(`o`.`total`)
 bigquery: ceil(`o`.`total`)
 snowflake: ceil("o"."total")
+oracle: ceil("o"."total")
+firebird: ceil("o"."total")
 lake: ceil("o"."total")
 
 concat(lower(status), ' - ', upper(trim(country)))
@@ -316,6 +378,8 @@ sqlsrv: (lower([o].[status]) + ? + upper(trim([c].[country]))) <- [" - "]
 clickhouse: concat(lowerUTF8(`o`.`status`), ?, upperUTF8(trim(`c`.`country`))) <- [" - "]
 bigquery: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
 snowflake: concat(lower("o"."status"), ?, upper(trim("c"."country"))) <- [" - "]
+oracle: case when lower("o"."status") is null or ? is null or upper(trim("c"."country")) is null then null else (lower("o"."status") || ? || upper(trim("c"."country"))) end <- [" - "," - "]
+firebird: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 lake: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 
 length(status)
@@ -326,6 +390,8 @@ sqlsrv: len([o].[status])
 clickhouse: char_length(`o`.`status`)
 bigquery: length(`o`.`status`)
 snowflake: length("o"."status")
+oracle: length("o"."status")
+firebird: char_length("o"."status")
 lake: length("o"."status")
 
 substr(status, 2)
@@ -336,6 +402,8 @@ sqlsrv: substring([o].[status], ?, len([o].[status])) <- [2]
 clickhouse: substringUTF8(`o`.`status`, ?) <- [2]
 bigquery: substr(`o`.`status`, ?) <- [2]
 snowflake: substr("o"."status", ?) <- [2]
+oracle: substr("o"."status", ?) <- [2]
+firebird: substring("o"."status" from ?) <- [2]
 lake: substr("o"."status", ?) <- [2]
 
 substr(status, 2, 3)
@@ -346,6 +414,8 @@ sqlsrv: substring([o].[status], ?, ?) <- [2,3]
 clickhouse: substringUTF8(`o`.`status`, ?, ?) <- [2,3]
 bigquery: substr(`o`.`status`, ?, ?) <- [2,3]
 snowflake: substr("o"."status", ?, ?) <- [2,3]
+oracle: substr("o"."status", ?, ?) <- [2,3]
+firebird: substring("o"."status" from ? for ?) <- [2,3]
 lake: substr("o"."status", ?, ?) <- [2,3]
 
 bucket day day America/Sao_Paulo
@@ -356,6 +426,8 @@ sqlsrv: cast([o].[day] as date)
 clickhouse: toDate(`o`.`day`)
 bigquery: date(`o`.`day`)
 snowflake: to_date("o"."day")
+oracle: trunc("o"."day")
+firebird: cast("o"."day" as date)
 lake: cast(date_trunc('day', "o"."day") as date)
 
 bucket day sold_at America/Sao_Paulo
@@ -366,6 +438,8 @@ sqlsrv: cast((cast([o].[sold_at] as datetime2) at time zone 'UTC' at time zone '
 clickhouse: toDate(toTimeZone(toDateTime(`o`.`sold_at`, 'UTC'), 'America/Sao_Paulo'))
 bigquery: date(datetime(timestamp(`o`.`sold_at`), 'America/Sao_Paulo'))
 snowflake: to_date(convert_timezone('UTC', 'America/Sao_Paulo', to_timestamp_ntz("o"."sold_at")))
+oracle: trunc((cast(sys_extract_utc(cast("o"."sold_at" as timestamp with time zone)) as date) + (case when "o"."sold_at" < timestamp '2015-10-18 03:00:00' then -180 when "o"."sold_at" < timestamp '2016-02-21 02:00:00' then -120 when "o"."sold_at" < timestamp '2016-10-16 03:00:00' then -180 when "o"."sold_at" < timestamp '2017-02-19 02:00:00' then -120 when "o"."sold_at" < timestamp '2017-10-15 03:00:00' then -180 when "o"."sold_at" < timestamp '2018-02-18 02:00:00' then -120 when "o"."sold_at" < timestamp '2018-11-04 03:00:00' then -180 when "o"."sold_at" < timestamp '2019-02-17 02:00:00' then -120 else -180 end) / 1440))
+firebird: cast(dateadd(minute, case when "o"."sold_at" < timestamp '2015-10-18 03:00:00' then -180 when "o"."sold_at" < timestamp '2016-02-21 02:00:00' then -120 when "o"."sold_at" < timestamp '2016-10-16 03:00:00' then -180 when "o"."sold_at" < timestamp '2017-02-19 02:00:00' then -120 when "o"."sold_at" < timestamp '2017-10-15 03:00:00' then -180 when "o"."sold_at" < timestamp '2018-02-18 02:00:00' then -120 when "o"."sold_at" < timestamp '2018-11-04 03:00:00' then -180 when "o"."sold_at" < timestamp '2019-02-17 02:00:00' then -120 else -180 end, cast("o"."sold_at" as timestamp)) as date)
 lake: cast(date_trunc('day', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as date)
 
 bucket day sold_at
@@ -376,6 +450,8 @@ sqlsrv: cast([o].[sold_at] as date)
 clickhouse: toDate(`o`.`sold_at`)
 bigquery: date(`o`.`sold_at`)
 snowflake: to_date("o"."sold_at")
+oracle: trunc("o"."sold_at")
+firebird: cast("o"."sold_at" as date)
 lake: cast(date_trunc('day', "o"."sold_at") as date)
 
 bucket week sold_at
@@ -386,6 +462,8 @@ sqlsrv: dateadd(day, -(datediff(day, '19000101', [o].[sold_at]) % 7), cast([o].[
 clickhouse: toStartOfWeek(`o`.`sold_at`, 1)
 bigquery: date_trunc(date(`o`.`sold_at`), week(monday))
 snowflake: dateadd(day, -(dayofweekiso(to_date("o"."sold_at")) - 1), to_date("o"."sold_at"))
+oracle: trunc("o"."sold_at", 'IW')
+firebird: dateadd(day, -mod(extract(weekday from "o"."sold_at") + 6, 7), cast("o"."sold_at" as date))
 lake: cast(date_trunc('week', "o"."sold_at") as date)
 
 bucket month sold_at
@@ -396,6 +474,8 @@ sqlsrv: datefromparts(year([o].[sold_at]), month([o].[sold_at]), 1)
 clickhouse: toStartOfMonth(`o`.`sold_at`)
 bigquery: date_trunc(date(`o`.`sold_at`), month)
 snowflake: to_date(date_trunc('month', to_date("o"."sold_at")))
+oracle: trunc("o"."sold_at", 'MM')
+firebird: dateadd(day, 1 - extract(day from "o"."sold_at"), cast("o"."sold_at" as date))
 lake: cast(date_trunc('month', "o"."sold_at") as date)
 
 bucket quarter sold_at
@@ -406,6 +486,8 @@ sqlsrv: datefromparts(year([o].[sold_at]), (datepart(quarter, [o].[sold_at]) - 1
 clickhouse: toStartOfQuarter(`o`.`sold_at`)
 bigquery: date_trunc(date(`o`.`sold_at`), quarter)
 snowflake: to_date(date_trunc('quarter', to_date("o"."sold_at")))
+oracle: trunc("o"."sold_at", 'Q')
+firebird: dateadd(month, -mod(extract(month from "o"."sold_at") - 1, 3), dateadd(day, 1 - extract(day from "o"."sold_at"), cast("o"."sold_at" as date)))
 lake: cast(date_trunc('quarter', "o"."sold_at") as date)
 
 bucket year sold_at
@@ -416,6 +498,8 @@ sqlsrv: datefromparts(year([o].[sold_at]), 1, 1)
 clickhouse: toStartOfYear(`o`.`sold_at`)
 bigquery: date_trunc(date(`o`.`sold_at`), year)
 snowflake: to_date(date_trunc('year', to_date("o"."sold_at")))
+oracle: trunc("o"."sold_at", 'YYYY')
+firebird: dateadd(month, 1 - extract(month from "o"."sold_at"), dateadd(day, 1 - extract(day from "o"."sold_at"), cast("o"."sold_at" as date)))
 lake: cast(date_trunc('year', "o"."sold_at") as date)
 
 filter {"field":"sold_at","op":"<=","value":"2018-11-03"} America/Sao_Paulo
@@ -426,6 +510,8 @@ sqlsrv: ([o].[sold_at] < ?) <- ["2018-11-04T03:00:00"]
 clickhouse: (`o`.`sold_at` < toDateTime(?, 'UTC')) <- ["2018-11-04 03:00:00"]
 bigquery: (`o`.`sold_at` < ?) <- ["2018-11-04 03:00:00"]
 snowflake: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
+oracle: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
+firebird: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
 lake: ("o"."sold_at" < ?) <- ["2018-11-04 03:00:00"]
 
 filter {"field":"sold_at","op":"between","value":["2018-11-04","2018-11-04"]} America/Sao_Paulo
@@ -436,6 +522,8 @@ sqlsrv: ([o].[sold_at] >= ? and [o].[sold_at] < ?) <- ["2018-11-04T03:00:00","20
 clickhouse: (`o`.`sold_at` >= toDateTime(?, 'UTC') and `o`.`sold_at` < toDateTime(?, 'UTC')) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 bigquery: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 snowflake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
+oracle: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
+firebird: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 lake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2018-11-04 03:00:00","2018-11-05 02:00:00"]
 
 filter {"field":"sold_at","op":"=","value":"2025-07-01T09:30"} Europe/Lisbon
@@ -446,6 +534,8 @@ sqlsrv: ([o].[sold_at] = ?) <- ["2025-07-01T08:30:00"]
 clickhouse: (`o`.`sold_at` = toDateTime(?, 'UTC')) <- ["2025-07-01 08:30:00"]
 bigquery: (`o`.`sold_at` = ?) <- ["2025-07-01 08:30:00"]
 snowflake: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
+oracle: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
+firebird: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
 lake: ("o"."sold_at" = ?) <- ["2025-07-01 08:30:00"]
 
 filter {"field":"sold_at","op":"not_in","value":["2025-07-01"]} UTC
@@ -456,6 +546,8 @@ sqlsrv: (not (([o].[sold_at] >= ? and [o].[sold_at] < ?))) <- ["2025-07-01T00:00
 clickhouse: (not ((`o`.`sold_at` >= toDateTime(?, 'UTC') and `o`.`sold_at` < toDateTime(?, 'UTC')))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 bigquery: (not ((`o`.`sold_at` >= ? and `o`.`sold_at` < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 snowflake: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
+oracle: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
+firebird: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 lake: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 
 filter {"field":"sold_at","op":"=","value":"last-7-days-with-current"} 
@@ -466,6 +558,8 @@ sqlsrv: ([o].[sold_at] >= ? and [o].[sold_at] < ?) <- ["2025-06-25","2025-07-02"
 clickhouse: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2025-06-25","2025-07-02"]
 bigquery: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2025-06-25","2025-07-02"]
 snowflake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
+oracle: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
+firebird: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 lake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 
 filter {"field":"day","op":"=","value":"last-2-days-with-current"} Pacific/Auckland
@@ -476,6 +570,8 @@ sqlsrv: ([o].[day] between ? and ?) <- ["2025-06-30","2025-07-01"]
 clickhouse: (`o`.`day` between ? and ?) <- ["2025-06-30","2025-07-01"]
 bigquery: (`o`.`day` between ? and ?) <- ["2025-06-30","2025-07-01"]
 snowflake: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
+oracle: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
+firebird: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
 lake: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
 
 filter {"field":"sold_at","op":"<","value":"9999-12-31"} America/Sao_Paulo
@@ -486,6 +582,8 @@ sqlsrv: ([o].[sold_at] < ?) <- ["9999-12-31T03:00:00"]
 clickhouse: (`o`.`sold_at` < toDateTime64(?, 0, 'UTC')) <- ["9999-12-31 03:00:00"]
 bigquery: (`o`.`sold_at` < ?) <- ["9999-12-31 03:00:00"]
 snowflake: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
+oracle: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
+firebird: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
 lake: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
 
 bucket hour sold_at America/Sao_Paulo
@@ -496,6 +594,8 @@ sqlsrv: dateadd(hour, datepart(hour, (cast([o].[sold_at] as datetime2) at time z
 clickhouse: toStartOfHour(toTimeZone(toDateTime(`o`.`sold_at`, 'UTC'), 'America/Sao_Paulo'))
 bigquery: datetime_trunc(datetime(datetime(timestamp(`o`.`sold_at`), 'America/Sao_Paulo')), hour)
 snowflake: date_trunc('hour', convert_timezone('UTC', 'America/Sao_Paulo', to_timestamp_ntz("o"."sold_at")))
+oracle: cast(trunc((cast(sys_extract_utc(cast("o"."sold_at" as timestamp with time zone)) as date) + (case when "o"."sold_at" < timestamp '2015-10-18 03:00:00' then -180 when "o"."sold_at" < timestamp '2016-02-21 02:00:00' then -120 when "o"."sold_at" < timestamp '2016-10-16 03:00:00' then -180 when "o"."sold_at" < timestamp '2017-02-19 02:00:00' then -120 when "o"."sold_at" < timestamp '2017-10-15 03:00:00' then -180 when "o"."sold_at" < timestamp '2018-02-18 02:00:00' then -120 when "o"."sold_at" < timestamp '2018-11-04 03:00:00' then -180 when "o"."sold_at" < timestamp '2019-02-17 02:00:00' then -120 else -180 end) / 1440), 'HH24') as timestamp)
+firebird: dateadd(hour, extract(hour from dateadd(minute, case when "o"."sold_at" < timestamp '2015-10-18 03:00:00' then -180 when "o"."sold_at" < timestamp '2016-02-21 02:00:00' then -120 when "o"."sold_at" < timestamp '2016-10-16 03:00:00' then -180 when "o"."sold_at" < timestamp '2017-02-19 02:00:00' then -120 when "o"."sold_at" < timestamp '2017-10-15 03:00:00' then -180 when "o"."sold_at" < timestamp '2018-02-18 02:00:00' then -120 when "o"."sold_at" < timestamp '2018-11-04 03:00:00' then -180 when "o"."sold_at" < timestamp '2019-02-17 02:00:00' then -120 else -180 end, cast("o"."sold_at" as timestamp))), cast(cast(dateadd(minute, case when "o"."sold_at" < timestamp '2015-10-18 03:00:00' then -180 when "o"."sold_at" < timestamp '2016-02-21 02:00:00' then -120 when "o"."sold_at" < timestamp '2016-10-16 03:00:00' then -180 when "o"."sold_at" < timestamp '2017-02-19 02:00:00' then -120 when "o"."sold_at" < timestamp '2017-10-15 03:00:00' then -180 when "o"."sold_at" < timestamp '2018-02-18 02:00:00' then -120 when "o"."sold_at" < timestamp '2018-11-04 03:00:00' then -180 when "o"."sold_at" < timestamp '2019-02-17 02:00:00' then -120 else -180 end, cast("o"."sold_at" as timestamp)) as date) as timestamp))
 lake: cast(date_trunc('hour', timezone('America/Sao_Paulo', to_timestamp(epoch("o"."sold_at")))) as timestamp)
 
 bucket day-of-week sold_at
@@ -506,6 +606,8 @@ sqlsrv: ((datediff(day, '19000101', [o].[sold_at]) % 7 + 7) % 7 + 1)
 clickhouse: toDayOfWeek(`o`.`sold_at`)
 bigquery: (mod(extract(dayofweek from `o`.`sold_at`) + 5, 7) + 1)
 snowflake: dayofweekiso("o"."sold_at")
+oracle: (trunc("o"."sold_at") - trunc("o"."sold_at", 'IW') + 1)
+firebird: (mod(extract(weekday from "o"."sold_at") + 6, 7) + 1)
 lake: isodow("o"."sold_at")
 
 bucket month-of-year day
@@ -516,6 +618,8 @@ sqlsrv: datepart(month, [o].[day])
 clickhouse: toMonth(`o`.`day`)
 bigquery: extract(month from `o`.`day`)
 snowflake: extract(month from "o"."day")
+oracle: to_number(to_char("o"."day", 'MM'))
+firebird: extract(month from "o"."day")
 lake: extract(month from "o"."day")
 
 date_trunc(week, day)
@@ -526,6 +630,8 @@ sqlsrv: dateadd(day, -(datediff(day, '19000101', cast([o].[day] as date)) % 7), 
 clickhouse: toStartOfWeek(cast(`o`.`day` as Nullable(Date)), 1)
 bigquery: date_trunc(date(cast(`o`.`day` as date)), week(monday))
 snowflake: dateadd(day, -(dayofweekiso(to_date(cast("o"."day" as date))) - 1), to_date(cast("o"."day" as date)))
+oracle: trunc(trunc(cast("o"."day" as date)), 'IW')
+firebird: dateadd(day, -mod(extract(weekday from cast("o"."day" as date)) + 6, 7), cast(cast("o"."day" as date) as date))
 lake: cast(date_trunc('week', cast("o"."day" as date)) as date)
 
 date_add(month, 1, sold_at)
@@ -536,6 +642,8 @@ sqlsrv: dateadd(month, cast(round(?, 0) as int), cast([o].[sold_at] as date)) <-
 clickhouse: addMonths(cast(`o`.`sold_at` as Nullable(Date)), toInt32(round(?))) <- [1]
 bigquery: date_add(cast(`o`.`sold_at` as date), interval cast(? as int64) month) <- [1]
 snowflake: dateadd('month', round(?), cast("o"."sold_at" as date)) <- [1]
+oracle: least(add_months(trunc(trunc(cast("o"."sold_at" as date)), 'MM'), round(?)) + to_number(to_char(trunc(cast("o"."sold_at" as date)), 'DD')) - 1, last_day(add_months(trunc(trunc(cast("o"."sold_at" as date)), 'MM'), round(?)))) <- [1,1]
+firebird: dateadd(month, cast(? as integer), cast("o"."sold_at" as date)) <- [1]
 lake: cast(cast("o"."sold_at" as date) + to_months(cast(? as integer)) as date) <- [1]
 
 date_add(quarter, 1, day)
@@ -546,6 +654,8 @@ sqlsrv: dateadd(quarter, cast(round(?, 0) as int), cast([o].[day] as date)) <- [
 clickhouse: addQuarters(cast(`o`.`day` as Nullable(Date)), toInt32(round(?))) <- [1]
 bigquery: date_add(cast(`o`.`day` as date), interval cast(? as int64) quarter) <- [1]
 snowflake: dateadd('quarter', round(?), cast("o"."day" as date)) <- [1]
+oracle: least(add_months(trunc(trunc(cast("o"."day" as date)), 'MM'), 3 * round(?)) + to_number(to_char(trunc(cast("o"."day" as date)), 'DD')) - 1, last_day(add_months(trunc(trunc(cast("o"."day" as date)), 'MM'), 3 * round(?)))) <- [1,1]
+firebird: dateadd(month, 3 * cast(? as integer), cast("o"."day" as date)) <- [1]
 lake: cast(cast("o"."day" as date) + to_quarters(cast(? as integer)) as date) <- [1]
 
 extract(week, day)
@@ -556,6 +666,8 @@ sqlsrv: datepart(iso_week, [o].[day])
 clickhouse: toISOWeek(`o`.`day`)
 bigquery: extract(isoweek from `o`.`day`)
 snowflake: weekiso("o"."day")
+oracle: to_number(to_char("o"."day", 'IW'))
+firebird: extract(week from "o"."day")
 lake: extract(week from "o"."day")
 
 extract(weekday, sold_at)
@@ -566,6 +678,8 @@ sqlsrv: ((datediff(day, '19000101', [o].[sold_at]) % 7 + 7) % 7 + 1)
 clickhouse: toDayOfWeek(`o`.`sold_at`)
 bigquery: (mod(extract(dayofweek from `o`.`sold_at`) + 5, 7) + 1)
 snowflake: dayofweekiso("o"."sold_at")
+oracle: (trunc("o"."sold_at") - trunc("o"."sold_at", 'IW') + 1)
+firebird: (mod(extract(weekday from "o"."sold_at") + 6, 7) + 1)
 lake: isodow("o"."sold_at")
 
 replace(status, 'a', 'b')
@@ -576,6 +690,8 @@ sqlsrv: replace([o].[status] collate Latin1_General_BIN2, ?, ?) <- ["a","b"]
 clickhouse: replace(`o`.`status`, ?, ?) <- ["a","b"]
 bigquery: replace(`o`.`status`, ?, ?) <- ["a","b"]
 snowflake: replace("o"."status", ?, ?) <- ["a","b"]
+oracle: replace("o"."status", ?, ?) <- ["a","b"]
+firebird: replace("o"."status", ?, ?) <- ["a","b"]
 lake: replace("o"."status", ?, ?) <- ["a","b"]
 
 left(status, 2)
@@ -586,6 +702,8 @@ sqlsrv: left([o].[status], ?) <- [2]
 clickhouse: leftUTF8(`o`.`status`, ?) <- [2]
 bigquery: left(`o`.`status`, ?) <- [2]
 snowflake: left("o"."status", ?) <- [2]
+oracle: substr("o"."status", 1, ?) <- [2]
+firebird: left("o"."status", ?) <- [2]
 lake: left("o"."status", cast(? as integer)) <- [2]
 
 right(status, 2)
@@ -596,36 +714,44 @@ sqlsrv: right([o].[status], ?) <- [2]
 clickhouse: rightUTF8(`o`.`status`, ?) <- [2]
 bigquery: right(`o`.`status`, ?) <- [2]
 snowflake: right("o"."status", ?) <- [2]
+oracle: substr("o"."status", greatest(length("o"."status") - ?, 0) + 1) <- [2]
+firebird: right("o"."status", ?) <- [2]
 lake: right("o"."status", cast(? as integer)) <- [2]
 
 contains(status, 'x')
 mysql: (locate(lower(?), lower(`o`.`status`)) > 0) <- ["x"]
 pgsql: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
 sqlite: (instr(lower("o"."status"), lower(?)) > 0) <- ["x"]
-sqlsrv: (charindex(lower(?), lower([o].[status])) > 0) <- ["x"]
+sqlsrv: (case when (charindex(lower(?), lower([o].[status])) > 0) then 1 when not (charindex(lower(?), lower([o].[status])) > 0) then 0 end) <- ["x","x"]
 clickhouse: (positionUTF8(lowerUTF8(`o`.`status`), lowerUTF8(?)) > 0) <- ["x"]
 bigquery: (strpos(lower(`o`.`status`), lower(?)) > 0) <- ["x"]
 snowflake: (charindex(lower(?), lower("o"."status")) > 0) <- ["x"]
+oracle: (case when (instr(lower("o"."status"), lower(?)) > 0) then 1 when not (instr(lower("o"."status"), lower(?)) > 0) then 0 end) <- ["x","x"]
+firebird: (case when (position(lower(?) in lower("o"."status")) > 0) then ? when not (position(lower(?) in lower("o"."status")) > 0) then ? end) <- ["x",true,"x",false]
 lake: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
 
 starts_with(status, 'x')
 mysql: (locate(lower(?), lower(`o`.`status`)) = 1) <- ["x"]
 pgsql: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
 sqlite: (instr(lower("o"."status"), lower(?)) = 1) <- ["x"]
-sqlsrv: (charindex(lower(?), lower([o].[status])) = 1) <- ["x"]
+sqlsrv: (case when (charindex(lower(?), lower([o].[status])) = 1) then 1 when not (charindex(lower(?), lower([o].[status])) = 1) then 0 end) <- ["x","x"]
 clickhouse: (positionUTF8(lowerUTF8(`o`.`status`), lowerUTF8(?)) = 1) <- ["x"]
 bigquery: (strpos(lower(`o`.`status`), lower(?)) = 1) <- ["x"]
 snowflake: (charindex(lower(?), lower("o"."status")) = 1) <- ["x"]
+oracle: (case when (instr(lower("o"."status"), lower(?)) = 1) then 1 when not (instr(lower("o"."status"), lower(?)) = 1) then 0 end) <- ["x","x"]
+firebird: (case when (position(lower(?) in lower("o"."status")) = 1) then ? when not (position(lower(?) in lower("o"."status")) = 1) then ? end) <- ["x",true,"x",false]
 lake: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
 
 ends_with(status, 'x')
 mysql: (lower(right(`o`.`status`, char_length(?))) = lower(?)) <- ["x","x"]
 pgsql: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
 sqlite: (lower(case when length(?) > 0 then substr("o"."status", -length(?)) else '' end) = lower(?)) <- ["x","x","x"]
-sqlsrv: (lower(right([o].[status], len(?))) = lower(?)) <- ["x","x"]
+sqlsrv: (case when (lower(right([o].[status], len(?))) = lower(?)) then 1 when not (lower(right([o].[status], len(?))) = lower(?)) then 0 end) <- ["x","x","x","x"]
 clickhouse: (lowerUTF8(rightUTF8(`o`.`status`, char_length(?))) = lowerUTF8(?)) <- ["x","x"]
 bigquery: (lower(right(`o`.`status`, length(?))) = lower(?)) <- ["x","x"]
 snowflake: (lower(right("o"."status", length(?))) = lower(?)) <- ["x","x"]
+oracle: (case when (lower(substr("o"."status", greatest(length("o"."status") - length(?), 0) + 1)) = lower(?)) then 1 when not (lower(substr("o"."status", greatest(length("o"."status") - length(?), 0) + 1)) = lower(?)) then 0 end) <- ["x","x","x","x"]
+firebird: (case when (lower(right("o"."status", char_length(?))) = lower(?)) then ? when not (lower(right("o"."status", char_length(?))) = lower(?)) then ? end) <- ["x","x",true,"x","x",false]
 lake: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
 
 sqrt(total)
@@ -636,6 +762,8 @@ sqlsrv: case when [o].[total] >= 0 then sqrt([o].[total]) end
 clickhouse: case when `o`.`total` >= 0 then sqrt(toFloat64(`o`.`total`)) end
 bigquery: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
 snowflake: case when "o"."total" >= 0 then sqrt("o"."total") end
+oracle: case when "o"."total" >= 0 then sqrt("o"."total") end
+firebird: case when "o"."total" >= 0 then sqrt("o"."total") end
 lake: case when "o"."total" >= 0 then sqrt("o"."total") end
 
 power(total, 2)
@@ -646,6 +774,8 @@ sqlsrv: case when [o].[total] > 0 or [o].[total] = 0 and ? >= 0 or [o].[total] <
 clickhouse: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then pow(toFloat64(`o`.`total`), toFloat64(?)) end <- [2,2,2,2]
 bigquery: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then power(`o`.`total`, ?) end <- [2,2,2,2]
 snowflake: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
+oracle: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
+firebird: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
 lake: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
 
 ln(total)
@@ -656,6 +786,8 @@ sqlsrv: case when [o].[total] > 0 then log([o].[total]) end
 clickhouse: case when `o`.`total` > 0 then log(toFloat64(`o`.`total`)) end
 bigquery: case when `o`.`total` > 0 then ln(`o`.`total`) end
 snowflake: case when "o"."total" > 0 then ln("o"."total") end
+oracle: case when "o"."total" > 0 then ln("o"."total") end
+firebird: case when "o"."total" > 0 then ln("o"."total") end
 lake: case when "o"."total" > 0 then ln("o"."total") end
 
 log10(total)
@@ -666,6 +798,8 @@ sqlsrv: case when [o].[total] > 0 then log10([o].[total]) end
 clickhouse: case when `o`.`total` > 0 then log10(toFloat64(`o`.`total`)) end
 bigquery: case when `o`.`total` > 0 then log10(`o`.`total`) end
 snowflake: case when "o"."total" > 0 then log(10, "o"."total") end
+oracle: case when "o"."total" > 0 then log(10, "o"."total") end
+firebird: case when "o"."total" > 0 then log10("o"."total") end
 lake: case when "o"."total" > 0 then log10("o"."total") end
 
 least(total, rate)
@@ -676,6 +810,8 @@ sqlsrv: (case when (([o].[total] is null) or ([o].[rate] is null)) then null whe
 clickhouse: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then cast(null as Nullable(Decimal(32, 8))) when (`o`.`total` <= `o`.`rate`) then cast(`o`.`total` as Nullable(Decimal(32, 8))) when (`o`.`rate` <= `o`.`total`) then cast(`o`.`rate` as Nullable(Decimal(32, 8))) end)
 bigquery: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null when (`o`.`total` <= `o`.`rate`) then `o`.`total` when (`o`.`rate` <= `o`.`total`) then `o`.`rate` end)
 snowflake: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+oracle: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+firebird: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
 lake: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
 
 today()
@@ -686,4 +822,6 @@ sqlsrv: cast(? as date) <- ["2025-07-01"]
 clickhouse: cast(? as Nullable(Date)) <- ["2025-07-01"]
 bigquery: cast(? as date) <- ["2025-07-01"]
 snowflake: cast(? as date) <- ["2025-07-01"]
+oracle: trunc(cast(? as date)) <- ["2025-07-01"]
+firebird: cast(? as date) <- ["2025-07-01"]
 lake: cast(? as date) <- ["2025-07-01"]

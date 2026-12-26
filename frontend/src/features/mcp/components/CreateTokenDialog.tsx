@@ -81,8 +81,11 @@ export function CreateTokenDialog({ open, onOpenChange }: Props) {
 
         {secret !== null ? (
           <div className="flex flex-col gap-3">
-            <div className="flex items-start gap-2 rounded-md border border-[var(--warn)] bg-[var(--warn)]/10 p-3 text-xs">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn)]" aria-hidden="true" />
+            <div className="bg-[var(--warn)]/10 flex items-start gap-2 rounded-md border border-[var(--warn)] p-3 text-xs">
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warn)]"
+                aria-hidden="true"
+              />
               <span>{t('mcp.secretWarning')}</span>
             </div>
             <div className="flex items-center gap-2">
@@ -127,7 +130,7 @@ export function CreateTokenDialog({ open, onOpenChange }: Props) {
                     <span className="min-w-0">
                       <span className="font-mono">{tool.name}</span>
                       {tool.destructive && (
-                        <span className="ml-1 rounded bg-[var(--neg)]/15 px-1 text-[10px] font-semibold text-[var(--neg)]">
+                        <span className="bg-[var(--neg)]/15 ml-1 rounded px-1 text-[10px] font-semibold text-[var(--neg)]">
                           {t('mcp.destructive')}
                         </span>
                       )}

@@ -296,7 +296,13 @@ func TestTheFirstPageOfTheOrganization(t *testing.T) {
 	contains(t, vic.Get(home).AssertOK().Body, begins)
 	c.close(closed, map[string]string{})
 	lacks(t, vic.Get(home).AssertOK().Body, board)
+
+	// Who only has the settings does not learn of a dashboard by choosing it, and still changes the rest.
+	owner.PostJSON(groupsURL, map[string]any{"name": "Settings", "userIds": []string{c.eva.User.ULID}, "abilities": []string{"settings"}}).AssertStatus(http.StatusCreated)
+	eva := c.WithToken(c.eva.Token)
+	eva.PatchJSON(settings, map[string]any{"name": "North", "homeDashboardUlid": board}).AssertOK()
 	owner.PatchJSON(settings, map[string]any{"homeDashboardUlid": nil}).AssertOK()
+	refused(t, eva.PatchJSON(settings, map[string]any{"homeDashboardUlid": board}), http.StatusNotFound, "resource.not_found")
 	lacks(t, owner.Get(home).AssertOK().Body, begins)
 }
 

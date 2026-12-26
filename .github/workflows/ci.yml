@@ -140,6 +140,9 @@ jobs:
       - name: Create and read a dashboard with the client of the public API
         working-directory: packages/mad-dash-api
         run: npm ci && MAD_DASH_TEST_URL=http://localhost:8000 npm test
+      - name: Take the content out and put it back with the command line
+        working-directory: packages/mad-dash-cli
+        run: npm ci && MAD_DASH_TEST_URL=http://localhost:8000 npm test
       - name: Run Playwright suite
         working-directory: frontend
         run: npx playwright test
@@ -208,6 +211,9 @@ jobs:
       - name: Verify the client of the public API
         working-directory: packages/mad-dash-api
         run: npm ci && npm test && npm run typecheck && npm run build
+      - name: Verify the command line
+        working-directory: packages/mad-dash-cli
+        run: npm ci && npm test && npm run typecheck && npm run build && node dist/cli.js --help
       - name: Verify customer portal example
         working-directory: examples/customer-portal
         run: npm ci && npm test && npm run build

@@ -260,10 +260,15 @@ func (d *Document) Frozen() []Frozen {
 		if spec, err := specOf(w.Kind, string(w.Spec)); err == nil { // or it is told by whoever opens the card
 			if read, err := feedsOf(spec, sqlgen.Source{Widget: ulid}, w.Name, d.frozenFeeds()); err == nil {
 				for _, source := range read.order {
-					// A question about another one has no model: the one of that other is in the order too.
-					if dataset := read.of[source].Dataset; dataset != nil {
-						one.Feeds = append(one.Feeds, jsontext.Value(dataset.Definition))
+					switch feed := read.of[source]; {
+					case feed.Dataset != nil:
+						one.Feeds = append(one.Feeds, jsontext.Value(feed.Dataset.Definition))
+					case feed.model != nil: // a SELECT that somebody saved
+						if definition, err := json.Marshal(feed.model.Definition()); err == nil {
+							one.Feeds = append(one.Feeds, definition)
+						}
 					}
+					// A question about another one has no model: the one of that other is in the order too.
 				}
 			}
 		}

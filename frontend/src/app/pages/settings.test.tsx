@@ -23,8 +23,9 @@ vi.mock('@/features/settings/components/OrganizationPanel', () => ({
 vi.mock('@/features/notifications/components/ChannelsPanel', () => ({
   ChannelsPanel: () => 'Delivery panel',
 }));
-vi.mock('@/features/settings/components/ModelsAsCodePanel', () => ({
-  ModelsAsCodePanel: () => 'Models code panel',
+vi.mock('@/features/notifications/components/MailPanel', () => ({ MailPanel: () => 'Mail panel' }));
+vi.mock('@/features/content-code/ContentAsCodePanel', () => ({
+  ContentAsCodePanel: () => 'Content code panel',
 }));
 vi.mock('@/features/integrations/EmbedIntegrationPanel', () => ({
   EmbedIntegrationPanel: () => <div>Embed integration panel</div>,
@@ -95,12 +96,12 @@ describe('addressable settings', () => {
     expect(screen.getByRole('link', { name: 'Preferências' })).toBeInTheDocument();
   });
 
-  it('preserves models-as-code access for editors without exposing administrator integrations', async () => {
+  it('keeps the integrations of administrators, and the files of everything, from an editor', async () => {
     server.use(
       http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
     );
-    renderWithProviders(<SettingsPage />, { route: '/settings/models-as-code' });
-    expect(await screen.findByText('Models code panel')).toBeInTheDocument();
+    renderWithProviders(<SettingsPage />, { route: '/settings/packages' });
+    expect(await screen.findByText('Solution packages panel')).toBeInTheDocument();
     const menu = screen.getByRole('navigation', { name: 'Seções de configurações' });
     expect(
       within(menu)
@@ -110,7 +111,6 @@ describe('addressable settings', () => {
       'Conta e acesso',
       'Preferências',
       'Canais de entrega',
-      'Modelos como código',
       'Incorporar no seu produto',
       'Pacotes de solução',
     ]);
@@ -151,5 +151,49 @@ describe('addressable settings', () => {
     expect(pages).toHaveValue('team');
     await userEvent.setup().selectOptions(pages, 'Login único (SSO)');
     expect(await screen.findByText('SSO panel')).toBeInTheDocument();
+  });
+
+  it('opens to an editor only what their groups lend them', async () => {
+    const me = makeMembership('editor');
+    me.organizations[0]!.abilities = ['monitoring'];
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: me })),
+      http.get('*/api/v1/datasources', () =>
+        HttpResponse.json({
+          data: [
+            { ulid: 'ds', name: 'Loja', permissions: { canEdit: true, canManageAccess: true } },
+          ],
+        }),
+      ),
+      http.get('*/api/v1/organizations/current/groups', () => HttpResponse.json({ data: [] })),
+    );
+    renderWithProviders(<SettingsPage />, { route: '/settings/usage' });
+    expect(await screen.findByText(/Usage panel/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Metadados' })).toBeInTheDocument();
+    for (const name of [
+      'Equipe',
+      'Grupos de acesso',
+      'Aparência',
+      'Segurança',
+      'Auditoria',
+      'Cache',
+    ])
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+  });
+
+  it('shows the groups, and no more of the team, to whoever takes care of one', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
+      http.get('*/api/v1/datasources', () => HttpResponse.json({ data: [] })),
+      http.get('*/api/v1/organizations/current/groups', () =>
+        HttpResponse.json({
+          data: [{ ulid: 'g', name: 'Vendas', description: null, members: [] }],
+        }),
+      ),
+    );
+    renderWithProviders(<SettingsPage />, { route: '/settings/groups' });
+    expect(await screen.findByText(/Groups panel/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Equipe' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Metadados' })).not.toBeInTheDocument();
   });
 });

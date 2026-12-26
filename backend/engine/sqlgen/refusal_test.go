@@ -12,6 +12,7 @@ import (
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/period"
 )
 
 func TestFilterValues(t *testing.T) {
@@ -210,7 +211,7 @@ func TestMistakesOfTheServer(t *testing.T) {
 	total := Question{Dimensions: []Dimension{{Field: "total"}}}
 	scope := &RowScope{}
 	for name, err := range map[string]error{
-		"engine":  second(Build(Shop(t), day, "oracle", Options{Rows: EveryRow})),
+		"engine":  second(Build(Shop(t), day, "db2", Options{Rows: EveryRow})),
 		"zone":    second(Build(Shop(t), day, MySQL, Options{Rows: EveryRow, Timezone: "Mars/Base') --"})),
 		"windows": second(Build(Shop(t), day, SQLServer, Options{Rows: EveryRow, Timezone: "Antarctica/Troll"})),
 		"no now": second(Build(Shop(t), Question{Metrics: []string{"orders"}, Filters: []model.Filter{
@@ -219,7 +220,7 @@ func TestMistakesOfTheServer(t *testing.T) {
 		"unlisted": second(Preview(scope, "orders", MySQL, 5)),
 		"profile":  second(Profile(scope, "orders", MySQL, nil, 5)),
 		"labels":   second(Labels(scope, "orders", MySQL, "id", "name", nil)),
-		"preview":  second(Preview(scope, "orders", "oracle", 5)),
+		"preview":  second(Preview(scope, "orders", "db2", 5)),
 	} {
 		if err == nil {
 			t.Errorf("%s: it was accepted", name)
@@ -317,7 +318,7 @@ func TestParams(t *testing.T) {
 	} {
 		test.param.Name = "p"
 		m := &Model{definition: model.Definition{Params: []model.Param{test.param}}}
-		values, err := ResolveParams(m, map[string]any{"p": test.sent, "other": "ignored"}, time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC))
+		values, err := ResolveParams(m, map[string]any{"p": test.sent, "other": "ignored"}, period.Day{Time: time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC)})
 		got := values["p"]
 		if err != nil {
 			got = refusal(t, err).Message
@@ -351,7 +352,7 @@ func TestARangeFillsTwoNames(t *testing.T) {
 		{int64(7), false, wrong},
 	} {
 		m := &Model{definition: model.Definition{Params: []model.Param{{Name: "p", Type: model.DateRange, Required: test.required}}}}
-		values, err := ResolveParams(m, map[string]any{"p": test.sent}, time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC))
+		values, err := ResolveParams(m, map[string]any{"p": test.sent}, period.Day{Time: time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC)})
 		got := fmt.Sprint(values["p_from"], " ", values["p_to"])
 		if err != nil {
 			got = refusal(t, err).Message

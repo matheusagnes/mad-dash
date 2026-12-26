@@ -211,7 +211,7 @@ func TestAQuestionDoesNotReadItself(t *testing.T) {
 		"name": "SQL", "kind": "sql", "dataSourceUlid": r.source.ULID,
 		"spec": map[string]any{"sql": "SELECT 1 AS n", "display": map[string]any{"type": "table"}},
 	}).AssertStatus(http.StatusCreated).Body)
-	contains(t, r.owner.PatchJSON(widgets+"/"+third, map[string]any{"spec": about(written)}).Body, `"reason":"source_kind"`)
+	contains(t, r.owner.PatchJSON(widgets+"/"+third, map[string]any{"spec": about(written)}).Body, `"reason":"source_columns"`)
 }
 
 // What is published goes on as it was, and the draft tells what is missing.
@@ -248,7 +248,7 @@ func TestAQuestionSaysNothingOfTheOneThatItReads(t *testing.T) {
 	ask := func(widget string) map[string]any {
 		return map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": about(widget)}
 	}
-	contains(t, reader.PostJSON(widgets+"/preview", ask(secret)).Body, `"reason":"source_kind"`)
+	contains(t, reader.PostJSON(widgets+"/preview", ask(secret)).Body, `"reason":"source_columns"`)
 	r.restrict()
 	answer := reader.PostJSON(widgets+"/preview", ask(secret))
 	refused(t, answer, http.StatusForbidden, "auth.forbidden")

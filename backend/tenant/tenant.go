@@ -5,13 +5,13 @@ package tenant
 import (
 	"context"
 	"reflect"
-	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/log"
 	"go.laravel.com/model"
 
+	"app/engine/locale"
 	"app/engine/period"
 	"app/models"
 )
@@ -49,17 +49,25 @@ func Organization(ctx context.Context) *models.Organization {
 }
 
 // Today is the day it is for the organization, which periods like "last-30-days" count from.
-func Today(ctx context.Context) (time.Time, error) {
+func Today(ctx context.Context) (period.Day, error) {
 	zone, err := Organization(ctx).Clock()
 	if err != nil {
-		return time.Time{}, err
+		return period.Day{}, err
 	}
 
-	return period.Today(date.Now(ctx), zone), nil
+	return period.Day{Time: period.Today(date.Now(ctx), zone), Week: Organization(ctx).Formats().Week()}, nil
+}
+
+// Reader writes numbers and dates for people of the organization who read a language.
+func Reader(ctx context.Context, language string) locale.Locale {
+	return locale.Of(language).With(Organization(ctx).Formats())
 }
 
 // Role is what the member may do in the current organization.
 func Role(ctx context.Context) models.Role { return membership(ctx).Role }
+
+// Can tells whether the member may do a part of the work of an administrator.
+func Can(ctx context.Context, ability models.Ability) bool { return membership(ctx).Can(ability) }
 
 // External tells whether the member is of a customer, and not of the organization.
 func External(ctx context.Context) bool { return membership(ctx).External }
@@ -76,6 +84,28 @@ func Customer(ctx context.Context) int64 {
 	customer, _ := ctx.Value(customerKey{}).(int64)
 
 	return customer
+}
+
+type databaseKey struct{}
+
+// WithDatabaseOf says which customer a connection is read for, where each one has its own
+// database. It comes from who reads, and never from what they send.
+func WithDatabaseOf(ctx context.Context, customer int64) context.Context {
+	return context.WithValue(ctx, databaseKey{}, customer)
+}
+
+// DatabaseOf is the one of WithDatabaseOf, or 0.
+func DatabaseOf(ctx context.Context) int64 {
+	customer, _ := ctx.Value(databaseKey{}).(int64)
+
+	return customer
+}
+
+// IsStaff tells whether a member of the organization is reading, and not a customer or a visitor.
+func IsStaff(ctx context.Context) bool {
+	m := membership(ctx)
+
+	return m.UserID != 0 && !m.External
 }
 
 // UserID is who the member is.
@@ -133,10 +163,25 @@ func present[M any]() *model.Builder[M] {
 	return query
 }
 
+// SameMoment is the updated_at of what nobody changed, like the hour of a copy. The moment that the
+// row has would not do: an update leaves out what is the same, and says that it was changed now.
+var SameMoment = db.Raw("updated_at")
+
 // Lock makes changes that would not be right together wait for each other, until the
 // transaction ends. It is for the ones that look at many rows of the organization.
 func Lock(ctx context.Context) error {
-	_, err := model.Query[models.Organization]().WhereEq("id", Organization(ctx).ID).LockForUpdate().First(ctx)
+	return Hold(ctx, "organizations", Organization(ctx).ID)
+}
+
+// Hold keeps others from changing a row until the transaction ends. What only points at it is
+// stored meanwhile: with LockForUpdate, whoever changed a card and then keeps its version
+// would wait for the holder of the organization, who may be waiting for the card.
+func Hold(ctx context.Context, table string, id int64) error {
+	query := "SELECT id FROM " + table + " WHERE id = ?"
+	if db.From(ctx).Dialect() == db.Postgres {
+		query += " FOR NO KEY UPDATE"
+	}
+	_, err := db.SelectOne[struct{ ID int64 }](ctx, query, id)
 
 	return err
 }

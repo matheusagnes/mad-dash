@@ -26,17 +26,20 @@ const OPERATORS: Record<Exclude<ColumnType, ''>, string[]> = {
   datetime: NUMBERS,
   boolean: ['=', 'is_null', 'is_not_null'],
 };
+const PLACES = { before: 'moveBefore', after: 'moveAfter', hide: 'hideColumn' } as const;
 const ALONE = ['is_null', 'is_not_null'];
 
 interface Props {
   column: TableColumn;
   type: Exclude<ColumnType, ''>;
   reader: TableReader;
+  /** Puts it a place before or after, or hides it. Undefined where there is no such place. */
+  onMove: Record<'before' | 'after' | 'hide', (() => void) | undefined>;
   trigger: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }
 
-export function ColumnMenu({ column, type, reader, trigger, onClose }: Props) {
+export function ColumnMenu({ column, type, reader, onMove, trigger, onClose }: Props) {
   const { t } = useTranslation('table');
   const panel = useAnchoredPopover(trigger);
   const { reading, onRead } = reader;
@@ -83,6 +86,29 @@ export function ColumnMenu({ column, type, reader, trigger, onClose }: Props) {
           read(filtered(reading, column.key, next && { column: column.key, ...next }))
         }
       />
+      <div className="tblm-sort tblm-place">
+        {(['before', 'after', 'hide'] as const).map((where) => (
+          <button
+            key={where}
+            type="button"
+            className="tblm-btn"
+            aria-label={t(PLACES[where], { column: label })}
+            title={t(PLACES[where], { column: label })}
+            disabled={!onMove[where]}
+            onClick={() => {
+              onClose();
+              trigger.current?.focus();
+              onMove[where]?.();
+            }}
+          >
+            {where === 'hide' ? (
+              t('hide')
+            ) : (
+              <span aria-hidden="true">{where === 'before' ? '←' : '→'}</span>
+            )}
+          </button>
+        ))}
+      </div>
       <Summary column={column} reader={reader} />
     </div>
   );

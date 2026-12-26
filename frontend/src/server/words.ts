@@ -2,8 +2,15 @@
 import type { i18n as I18n } from 'i18next';
 import { mix } from '@/shared/blocks/color';
 import { resolveTheme } from '@/shared/blocks/echarts/theme';
+import { separated } from '@/shared/formats';
 import type { Tone } from '@/shared/blocks/types';
-import { defaultValueOf, type FilterLike, fillWith, sayFilter } from '@/shared/filters/filters';
+import {
+  defaultValueOf,
+  type FilterLike,
+  fillAddress,
+  fillWith,
+  sayFilter,
+} from '@/shared/filters/filters';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { type Paragraph, readMarkdown } from '@/shared/notes/read';
 import { addPeriodTexts } from '@/shared/period/texts';
@@ -24,14 +31,20 @@ export interface AskedWords {
   filters: FilterLike[];
   /** The values that somebody chose, by the key of the filter. */
   values: Record<string, unknown>;
-  texts: Array<{ title?: string; text: string; tone?: Tone | 'info' }>;
+  texts: Array<{ title?: string; text: string; tone?: Tone | 'info'; url?: string }>;
   conditions?: ChosenCondition[];
 }
 
 export interface BoardWords {
   filters: Array<{ label: string; value: string }>;
   /** The color and the ground are the ones of its tone. */
-  texts: Array<{ title: string; paragraphs: Paragraph[]; color: string; fill: string }>;
+  texts: Array<{
+    title: string;
+    paragraphs: Paragraph[];
+    color: string;
+    fill: string;
+    url: string;
+  }>;
 }
 
 /** The little of i18next that these words need. */
@@ -59,8 +72,9 @@ function wordsIn(language: string): I18n {
 function sayCondition({ type, op, value }: ChosenCondition, i18n: I18n, today: string): string {
   // All its digits: a condition is not rounded.
   const numbers = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 15 });
+  const mark = numbers.format(1.5).slice(1, 2);
   const one = (item: unknown): string => {
-    if (typeof item === 'number') return numbers.format(item);
+    if (typeof item === 'number') return separated(numbers.format(item), mark);
     const kind = type === 'date' || type === 'datetime' ? 'date_range' : type;
     return sayFilter({ key: '', label: '', type: kind }, String(item), i18n, today, {
       withDates: true,
@@ -101,12 +115,13 @@ export function boardWords({
   }));
   return {
     filters: [...ofBoard, ...ofTable],
-    texts: texts.map(({ title = '', text, tone }) => {
+    texts: texts.map(({ title = '', text, tone, url = '' }) => {
       const theme = resolveTheme();
       const color = !tone || tone === 'info' ? theme.palette[0] : theme.tones[tone];
       return {
         title: fill(title),
         paragraphs: readMarkdown(text, fill),
+        url: fillAddress(url, filters, chosen),
         color,
         fill: mix(color, '#ffffff', 0.08),
       };

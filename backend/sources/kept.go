@@ -16,6 +16,7 @@ import (
 	"app/engine/ordered"
 	"app/models"
 	"app/rowaccess"
+	"app/tenant"
 )
 
 type stored struct {
@@ -39,7 +40,7 @@ func (d *Databases) kept(ctx context.Context, source *models.DataSource, query a
 		return nil, err
 	}
 	if !keep.Fresh {
-		if answer := again(ctx, key); answer != nil {
+		if answer := again(ctx, key); answer != nil && !cleared(answer, keep.After, source.CacheClearedAt, tenant.Organization(ctx).CacheClearedAt) {
 			return answer, nil
 		}
 	}
@@ -47,11 +48,29 @@ func (d *Databases) kept(ctx context.Context, source *models.DataSource, query a
 	return d.together.ask(ctx, key, func(ctx context.Context) (*Answer, error) {
 		answer, err := d.answer(ctx, source, query, origin)
 		if err == nil {
-			keepAnswer(ctx, key, answer, keep.For)
+			keepAnswer(ctx, key, answer, keep.age(answer.Took))
 		}
 
 		return answer, err
 	})
+}
+
+func (k Keep) age(took time.Duration) time.Duration {
+	if k.Times == 0 {
+		return k.For
+	}
+
+	return min(took*time.Duration(k.Times), k.For)
+}
+
+func cleared(answer *Answer, moments ...*time.Time) bool {
+	for _, at := range moments {
+		if at != nil && !answer.At.After(*at) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // keepKey names an answer by all that decides it: the connection, and the query with its
@@ -115,6 +134,9 @@ func again(ctx context.Context, key string) *Answer {
 }
 
 func keepAnswer(ctx context.Context, key string, answer *Answer, age time.Duration) {
+	if age < time.Second {
+		return // the cache counts in seconds
+	}
 	rows, err := json.Marshal(answer.Rows)
 	if err == nil {
 		err = cache.Put(ctx, key, stored{answer.Columns, rows, answer.Truncated, answer.Capped, answer.Took.Milliseconds(), answer.At}, age)

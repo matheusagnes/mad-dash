@@ -27,11 +27,11 @@ func (p *Plan) before(c *sqlgen.Calculation, filters []model.Filter, options sql
 		}
 		from, to := ends(moved, c.Date)
 		switch {
-		case from.IsZero() && (to.IsZero() || c.Unit == ""), !from.IsZero() && to.IsZero() && from.After(today):
+		case from.IsZero() && (to.IsZero() || c.Unit == ""), !from.IsZero() && to.IsZero() && from.After(today.Time):
 			return nil, false, nil
 		case to.IsZero():
 			// Until today, and the period before ends before it too.
-			to = today
+			to = today.Time
 			moved = append(moved, model.Filter{Field: c.Date, Op: "<=", Value: to.Format(time.DateOnly)})
 		}
 		if c.Unit == "" {
@@ -43,9 +43,9 @@ func (p *Plan) before(c *sqlgen.Calculation, filters []model.Filter, options sql
 			moved[i] = each(filter, func(day time.Time, last bool) time.Time {
 				out := period.Add(day, c.Unit, -c.Back)
 				// The month before one of 28 days ends on the 31st.
-				if ends := period.Add(period.Start(day, "month"), "month", 1).AddDate(0, 0, -1); last && day.Equal(ends) &&
+				if ends := period.Add(period.Week(0).Start(day, "month"), "month", 1).AddDate(0, 0, -1); last && day.Equal(ends) &&
 					c.Unit != "day" && c.Unit != "week" {
-					out = period.Add(period.Start(out, "month"), "month", 1).AddDate(0, 0, -1)
+					out = period.Add(period.Week(0).Start(out, "month"), "month", 1).AddDate(0, 0, -1)
 				}
 
 				return out

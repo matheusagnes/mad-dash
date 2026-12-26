@@ -274,6 +274,18 @@ func (p *proposal) check(entry any, field string, tables []transport.Table, impo
 		return rule, 0, nil
 	}
 
+	if rule.Mode == "chosen" {
+		if data.Has("column") || data.Has("attribute") {
+			return refuse("", "chosen_has_column")
+		}
+		reason := p.choose(&rule, data)
+		if reason != "" {
+			return refuse(".grants", reason)
+		}
+
+		return rule, 0, nil
+	}
+
 	if tables[at].Type != "table" {
 		return refuse(".name", "filtered_view_unsupported")
 	}
@@ -326,6 +338,27 @@ func (p *proposal) check(entry any, field string, tables []transport.Table, impo
 	}
 
 	return rule, total, nil
+}
+
+// choose reads who a whole table is for. It returns why they cannot be.
+func (p *proposal) choose(rule *rowaccess.Rule, data input.Data) string {
+	sent, _ := data.Get("grants")
+	rule.Grants = []rowaccess.Grant{}
+	for _, entry := range list(sent) {
+		grant, _, reason := p.reader(raw(entry).StringOrNil("user"), raw(entry).StringOrNil("group"))
+		switch {
+		case reason != "":
+			return reason
+		case len(values(raw(entry))) > 0:
+			return "every_has_values"
+		case slices.ContainsFunc(rule.Grants, func(g rowaccess.Grant) bool { return same(g.User, grant.User) && same(g.Group, grant.Group) }):
+			return "duplicate_assignment"
+		}
+		grant.Every, grant.Values = true, []any{}
+		rule.Grants = append(rule.Grants, grant)
+	}
+
+	return ""
 }
 
 // hide reads the columns that a rule hides. It returns why they cannot be.
