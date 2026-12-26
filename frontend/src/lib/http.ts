@@ -42,6 +42,8 @@ const REFUSALS: Record<string, string> = {
   row_scope_not_copied: 'refused.closed',
   row_scope_sql_base: 'refused.sql',
   row_scope_prepared_query_required: 'refused.sql',
+  row_scope_role_missing: 'refused.noRole',
+  row_scope_role_writes: 'refused.roleWrites',
   row_scope_hidden_parts: 'refused.hiddenParts',
   row_scope_connection_administration: 'refused.administrators',
   row_scope_connected_accounts: 'refused.connectedAccounts',

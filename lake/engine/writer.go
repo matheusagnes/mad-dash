@@ -24,6 +24,9 @@ var ErrChanged = errors.New("the columns do not fit in the published table")
 // ErrRepeated is when a delivery that is Strict has rows that its key does not tell apart.
 var ErrRepeated = errors.New("the key is not of one row")
 
+// ErrGone is when a table should be as it was at a time that is not kept any more.
+var ErrGone = errors.New("that version is not in the lake any more")
+
 // Lake is the folder of one organization. The published tables are in Published, which is all
 // that a reader is given, and what is on the way in Arrivals.
 type Lake struct{ Folder string }
@@ -42,6 +45,7 @@ const (
 	Update  Mode = "update"  // these take the place of the ones with the same key
 	Window  Mode = "window"  // these take the place of the ones of a period
 	Keep    Mode = "keep"    // these are the keys that still exist: the others go away
+	Back    Mode = "back"    // there are none: the table is again as another delivery left it
 )
 
 // Delivery is some rows for one table. Either all of them are published, or nothing changes.
@@ -64,7 +68,8 @@ type Delivery struct {
 	// Strict is for a key that somebody chose, and that no database enforces: two rows with the
 	// same one, or a row without it, refuse the delivery.
 	Strict bool `json:"strict"`
-	// Period is for Window: the rows with From <= Column < To. All that come have to be in it.
+	// Period is for Window: the rows with From <= Column < To. All that come have to be in it. With a
+	// Key, they also take the place of the ones that are out of it by now.
 	Period *Period `json:"period"`
 	// Of is whose rows these are, by column, in a table that has the ones of others too. All that
 	// come have to be theirs, and only theirs are taken away.
@@ -73,6 +78,8 @@ type Delivery struct {
 	// Missing is for Keep: the run that gets the keys that the table does not have, so that
 	// whoever delivers can send their rows. They are texts, in MissingFile.
 	Missing string `json:"missing"`
+	// Version is for Back: the run of the other delivery.
+	Version string `json:"version"`
 	// Anyway publishes what a check has held.
 	Anyway bool `json:"anyway"`
 }
@@ -261,6 +268,10 @@ func (d *Delivery) check() error {
 		return refuse("The missing keys cannot go to %q.", d.Missing)
 	}
 	switch d.Mode {
+	case Back:
+		if !safeRun.MatchString(d.Version) || len(d.Files) > 0 || len(d.Of) > 0 {
+			return refuse("Going back takes another delivery, and no rows.")
+		}
 	case Replace, Append, Window:
 	case Update, Keep:
 		if len(d.Key) == 0 {
@@ -323,7 +334,11 @@ func (w *Writer) publish(ctx context.Context, d *Delivery) (*Receipt, error) {
 	}
 	defer tx.Rollback()
 	target := &target{tx: tx, Delivery: d, name: "lake.main." + identifier(d.Table), lake: w.lake, arrivals: w.lake.Arrivals(d.Run)}
-	receipt, err := target.write(ctx)
+	write := target.write
+	if d.Mode == Back {
+		write = target.back
+	}
+	receipt, err := write(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -344,8 +359,15 @@ func (w *Writer) publish(ctx context.Context, d *Delivery) (*Receipt, error) {
 		return nil, err
 	}
 
+	// So that somebody can go back to it.
+	if _, err := tx.ExecContext(ctx, "CALL lake.set_commit_message("+quoted(author)+", "+quoted(d.Run)+", extra_info => "+quoted(d.Table)+")"); err != nil {
+		return nil, err
+	}
+
 	return receipt, tx.Commit()
 }
+
+const author = "mad-dash"
 
 // target is the table of a delivery, inside its transaction.
 type target struct {
@@ -422,7 +444,12 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 		if outside > 0 {
 			return nil, refuse("%d rows are not in the period.", outside)
 		}
-		if err = t.exec(ctx, "DELETE FROM "+t.name+" WHERE "+in+" AND "+t.theirs("")); err == nil {
+		err = t.exec(ctx, "DELETE FROM "+t.name+" WHERE "+in+" AND "+t.theirs(""))
+		switch {
+		case err != nil:
+		case len(t.Key) > 0:
+			err = t.merge(ctx, rows) // one of them may have been in another period
+		default:
 			err = t.insert(ctx, rows)
 		}
 	case Replace:
@@ -458,6 +485,40 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 		}
 		receipt.Checks = append(receipt.Checks, one)
 	}
+
+	return receipt, nil
+}
+
+// back writes the table again as another delivery left it.
+func (t *target) back(ctx context.Context) (*Receipt, error) {
+	before, err := t.columns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(before) == 0 {
+		return nil, refuse("There is no published table %q.", t.Table)
+	}
+	had, err := t.count(ctx, "SELECT count(*) FROM "+t.name)
+	if err != nil {
+		return nil, err
+	}
+	// Only a delivery of this table: another one says nothing of how it was.
+	version, err := t.count(ctx, "SELECT coalesce(max(snapshot_id), -1)::BIGINT FROM ducklake_snapshots('lake') WHERE author = "+quoted(author)+" AND commit_message = "+quoted(t.Version)+
+		" AND commit_extra_info = "+quoted(t.Table))
+	if err != nil {
+		return nil, err
+	}
+	if version < 0 {
+		return nil, ErrGone
+	}
+	if err := t.exec(ctx, fmt.Sprintf("CREATE OR REPLACE TABLE %s AS SELECT * FROM %[1]s AT (VERSION => %d)", t.name, version)); err != nil {
+		return nil, err
+	}
+	receipt := &Receipt{}
+	if receipt.Rows, err = t.count(ctx, "SELECT count(*) FROM "+t.name); err != nil {
+		return nil, err
+	}
+	receipt.Removed = max(0, had-receipt.Rows)
 
 	return receipt, nil
 }

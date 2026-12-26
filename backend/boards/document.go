@@ -18,6 +18,7 @@ import (
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
+	"app/owncode"
 	"app/permissions"
 	"app/services"
 	"app/tenant"
@@ -120,6 +121,13 @@ func CloseLinks(ctx context.Context, may *permissions.Permissions, layout *dashb
 			}
 		}
 		layout.CloseWrites(func(ulid string) bool { return slices.Contains(writable, ulid) })
+	}
+	if codes := layout.Codes(); codes != nil {
+		running, err := owncode.Running(ctx, codes...)
+		if err != nil {
+			return err
+		}
+		layout.CloseCodes(func(code string) bool { return running[code] })
 	}
 	links := layout.Links()
 	if links == nil {

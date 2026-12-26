@@ -63,11 +63,14 @@ type DataSource struct {
 	PerCustomer               bool                  `json:"-"` // each customer reads its own database in place of it
 	RowSecurityEnabled        bool                  `json:"-"` // whoever turns it on calls semantic.ForgetCopies
 	RowSecurityConnectionHash *string               `json:"-"`
-	CreatedBy                 *int64                `json:"-"`
-	CreatedAt                 time.Time             `json:"-"`
-	UpdatedAt                 time.Time             `json:"-"`
-	DeletedAt                 *time.Time            `json:"-"`
-	DeletedBy                 *int64                `json:"-"`
+	// RoleAttribute says which attribute of a member has their role in the database. With it, the
+	// database decides what each one reads, and the rules here are not used.
+	RoleAttribute *string    `json:"-"`
+	CreatedBy     *int64     `json:"-"`
+	CreatedAt     time.Time  `json:"-"`
+	UpdatedAt     time.Time  `json:"-"`
+	DeletedAt     *time.Time `json:"-"`
+	DeletedBy     *int64     `json:"-"`
 }
 
 // Manual is the kind of a rhythm that never comes: the tables are only read when somebody asks.
@@ -95,6 +98,9 @@ func (d *DataSource) Filter() TableFilter {
 
 	return filter
 }
+
+// ByRole tells whether each member reads with a role of the database.
+func (d *DataSource) ByRole() bool { return d.RowSecurityEnabled && d.RoleAttribute != nil }
 
 // HasCopies tells whether the results of its models may be kept apart. A copy has every row, and
 // the lake is one already.

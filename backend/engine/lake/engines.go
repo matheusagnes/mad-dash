@@ -109,10 +109,10 @@ func (d *dialect) latest(kind native, column, table string) string {
 // mark is a column that says where a page ended.
 func (t *Table) mark(name string) string {
 	if own := dialects[t.Engine]; own != nil {
-		return own.mark(nativeOf(t.Engine, t.column(name).Native), quoted(t.Engine, name))
+		return own.mark(nativeOf(t.Engine, t.column(name).Native), t.sql(name))
 	}
 
-	return quoted(t.Engine, name)
+	return t.sql(name)
 }
 
 // copied is param for a value that comes from the lake.

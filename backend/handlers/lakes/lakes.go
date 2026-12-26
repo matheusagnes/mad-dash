@@ -266,6 +266,30 @@ func Update(r *web.Request) *web.Response {
 	return answer(r, table, false)
 }
 
+// Settle takes what a person decided about a column that changed in the source.
+func Settle(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("column", "required|string|max:191"), input.F("decision", "required|string", input.In(lakes.Decisions...))); err != nil {
+		return web.Fail(err)
+	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	table, source, err := change(r, may, r.PathValue("ulid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := lakes.Settle(r, source, table, data.String("column"), data.String("decision")); err != nil {
+		return web.Fail(err)
+	}
+
+	return answer(r, table, false)
+}
+
 // change gives a table that the member may change, and its source.
 func change(r *web.Request, may *permissions.Permissions, ulid string) (*models.LakeTable, *models.DataSource, error) {
 	table, err := lakes.Change(r, may, ulid)

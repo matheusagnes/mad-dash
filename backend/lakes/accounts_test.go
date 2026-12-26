@@ -51,7 +51,7 @@ func (s *shop) leaves(account string) {
 	}
 }
 
-func (s *shop) arrivals(want int64) {
+func (s *shop) arrivals(want int) {
 	s.t.Helper()
 	if count, err := model.Query[models.LakeArrival]().Count(s.client.Context()); err != nil || count != want {
 		s.t.Errorf("%d arrivals wait, and not %d (%v)", count, want, err)
@@ -202,4 +202,22 @@ func TestAColumnThatIsNotReadAnyMoreLeavesTheLake(t *testing.T) {
 		}
 	}
 	s.holds("spent", "account_name", "<nil> <nil> <nil>")
+}
+
+// Without accounts in it, a table loses the column itself. Whoever chose that does not have to decide
+// it again, and the other columns stay.
+func TestAColumnThatLeftItsTableWaitsForNobody(t *testing.T) {
+	s := open(t, nil)
+	s.exec(s.source, spent)
+	table := s.spending(nil)
+	s.exec(s.source, `ALTER TABLE spent DROP COLUMN account_name`)
+	if err := lakes.ColumnGone(s.inside(), s.source.ID, "spent", "account_name"); err != nil {
+		t.Fatal(err)
+	}
+	s.holds("spent", "account_name", "<nil> <nil> <nil>")
+	s.holds("spent", "clicks", "5 6 7")
+	s.waits(table)
+	s.is(s.later(table, `UPDATE spent SET clicks = clicks + 5`), "published")
+	s.holds("spent", "clicks", "10 11 12")
+	s.waits(table)
 }

@@ -1,5 +1,5 @@
 import { Plug, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { LoadFailed } from '@/features/account/LoadFailed';
@@ -22,6 +22,12 @@ export function AccountsPage() {
   const services = useServices();
   const accounts = useAccounts();
   const connections = useConnections(canEdit);
+  // A reading finds out that a connection stopped, and only the accounts are asked for while they are read.
+  const states = accounts.data?.map((account) => account.connection.status).join();
+  const { refetch } = connections;
+  useEffect(() => {
+    if (canEdit && states?.includes('reconnect')) void refetch();
+  }, [canEdit, states, refetch]);
   const apps = useApps(isAdmin);
   const hidden =
     accounts.error instanceof ApiError && accounts.error.status === 403 ? accounts.error : null;

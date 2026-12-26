@@ -46,6 +46,7 @@ func sourceTables(ctx context.Context) error {
 			table.Timestamp("cache_cleared_at").Nullable()
 			table.Text("credentials").Nullable()
 			table.Boolean("row_security_enabled").Default(false)
+			table.String("role_attribute").Length(64).Nullable()
 			table.Char("row_security_connection_hash").Length(64).Nullable()
 			table.Timestamps()
 			table.SoftDeletes()

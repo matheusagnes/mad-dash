@@ -436,7 +436,7 @@ var loud = strings.Fields(`
 	/api/v1/connectors/accounts /api/v1/connectors/accounts/{account} /api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
 	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/widgets/{ulid}/question /api/v1/datasources/{ulid}/row-policy
 	/api/v1/goals /api/v1/goals/{goal} /api/v1/goals/{goal}/now
-	/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/lake/tables/{ulid}/runs`)
+	/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/lake/tables/{ulid}/runs /api/v1/lake/tables/{ulid}/period`)
 
 // quiet are the routes with a part to fill in that have nothing of the customers, or that
 // another part of the test looks at. A new route is tried by itself when it is about a
@@ -762,7 +762,7 @@ var writes = strings.Fields(`
 	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
-	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question POST /api/v1/me/providers/{provider} PUT /api/v1/me/password PUT /api/v1/me/emails POST /api/v1/me/second-factor
+	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question POST /api/v1/me/providers/{provider} PUT /api/v1/me/password PUT /api/v1/me/emails PUT /api/v1/me/language POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
 	POST /api/v1/browse/business-kits/example
@@ -770,6 +770,8 @@ var writes = strings.Fields(`
 	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/api-keys/{id}/secret POST /api/v1/organizations/current/groups
 	PUT /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members POST /api/v1/organizations/current/invitations
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
+	POST /api/v1/spaces POST /api/v1/spaces/{ulid}/enter POST /api/v1/spaces/{ulid}/plan POST /api/v1/spaces/{ulid}/bring
+	PUT /api/v1/organizations/current/own-code POST /api/v1/organizations/current/own-code/asked POST /api/v1/organizations/current/own-code/allowed
 	PUT /api/v1/organizations/current/mail POST /api/v1/organizations/current/mail/test
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
@@ -804,10 +806,11 @@ var writes = strings.Fields(`
 	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link}
 	POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/look POST /api/v1/posts/{post}/places/{place}/resolve
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/links POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
-	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
+	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/changes POST /api/v1/lake/tables/{ulid}/runs
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
-	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
+	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard POST /api/v1/lake/tables/{ulid}/runs/{run}/back
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel
+	POST /api/v1/transforms/flow POST /api/v1/transforms/flow/sql
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} POST /api/v1/transform-schedules/{ulid}/runs
 	POST /api/v1/datasets/{ulid}/tests PUT /api/v1/datasets/{ulid}/tests/{test} POST /api/v1/datasets/{ulid}/tests/{test}/runs

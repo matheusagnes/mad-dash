@@ -49,6 +49,11 @@ func (j *job) reads(progress *models.LakeProgress) error {
 		return err
 	}
 	progress.Reading = readingOf(j.source.Engine, table)
+	for i, name := range progress.Reading.Order {
+		if at := slices.IndexFunc(progress.Columns, func(column lake.Column) bool { return column.Source() == name }); at >= 0 {
+			progress.Reading.Order[i] = progress.Columns[at].Name
+		}
+	}
 	progress.Strict = lake.KeyIsFree(j.source.Engine) && len(j.table.Key.V) > 0 && j.run.Kind == models.LakeWhole
 
 	return nil

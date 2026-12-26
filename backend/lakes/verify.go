@@ -63,6 +63,10 @@ func answers(ctx context.Context, engine *lake.Client) error {
 }
 
 func count(ctx context.Context, table *models.LakeTable) (int64, error) {
+	return countWhere(ctx, table, "")
+}
+
+func countWhere(ctx context.Context, table *models.LakeTable, where string, args ...any) (int64, error) {
 	home, err := Home(ctx)
 	if err != nil {
 		return 0, err
@@ -71,7 +75,7 @@ func count(ctx context.Context, table *models.LakeTable) (int64, error) {
 		return 0, errors.New("lakes: there are tables and no source to read them")
 	}
 	counted, ok := int64(0), false
-	err = services.From(ctx).Databases.Extract(ctx, home, "SELECT count(*) FROM "+quoted(table.Name), nil, func(row []any) error {
+	err = services.From(ctx).Databases.Extract(ctx, home, "SELECT count(*) FROM "+quoted(table.Name)+where, args, func(row []any) error {
 		counted, ok = row[0].(int64)
 
 		return nil

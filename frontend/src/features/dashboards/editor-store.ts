@@ -141,7 +141,17 @@ interface EditorState {
     text: string,
     more?: Pick<
       TextItem,
-      'tone' | 'title' | 'dashboard' | 'url' | 'write' | 'limits' | 'sheet' | 'block' | 'live'
+      | 'tone'
+      | 'title'
+      | 'dashboard'
+      | 'url'
+      | 'write'
+      | 'limits'
+      | 'sheet'
+      | 'block'
+      | 'live'
+      | 'html'
+      | 'cards'
     >,
   ) => void;
   updateTextItem: (
@@ -160,6 +170,8 @@ interface EditorState {
         | 'sheet'
         | 'block'
         | 'live'
+        | 'html'
+        | 'cards'
       >
     >,
   ) => void;

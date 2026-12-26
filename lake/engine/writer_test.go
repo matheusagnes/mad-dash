@@ -250,6 +250,115 @@ func TestTheSamePeriodAgainDoesNotRepeatRows(t *testing.T) {
 	shows(t, lake, all, want)
 }
 
+func TestARowThatCameToAPeriodIsNotInTheOneOfBefore(t *testing.T) {
+	lake := lakeOf(t)
+	for _, c := range []struct {
+		run, rows string
+		mode      Mode
+		want      string
+	}{
+		{"first", "(1, 'a', DATE '2026-01-01'), (2, 'b', DATE '2026-01-02'), (3, 'c', DATE '2026-02-01')", Update, "[[1 a 01-01] [2 b 01-02] [3 c 02-01]]"},
+		{"again", "(1, 'moved', DATE '2026-02-02'), (3, 'c', DATE '2026-02-01')", Window, "[[1 moved 02-02] [2 b 01-02] [3 c 02-01]]"},
+		{"before", "", Window, "[[1 moved 02-02] [3 c 02-01]]"},
+	} {
+		d := Delivery{Run: c.run, Table: "sales", Mode: c.mode, Key: []string{"id"}, Newest: "day", Columns: sales}
+		if c.rows != "" {
+			d.Files = []string{"1.json.gz"}
+			arrive(t, lake, c.run, "1.json.gz", "SELECT * FROM (VALUES "+c.rows+") v(id, state, day)")
+		}
+		if d.Period = (&Period{"day", "2026-02-01", "2026-03-01"}); c.run == "before" {
+			d.Period = &Period{"day", "2026-01-01", "2026-02-01"}
+		}
+		if _, err := deliver(t, lake, d); err != nil {
+			t.Fatal(c.run, err)
+		}
+		shows(t, lake, all, c.want)
+	}
+}
+
+func TestATableGoesBackToHowItWas(t *testing.T) {
+	lake := lakeOf(t)
+	send := func(d Delivery, rows string) (*Receipt, error) {
+		t.Helper()
+		if d.Columns == nil {
+			d.Columns = sales
+		}
+		if rows != "" {
+			d.Files = []string{"1.json.gz"}
+			arrive(t, lake, d.Run, "1.json.gz", rows)
+		}
+
+		return deliver(t, lake, d)
+	}
+	must := func(d Delivery, rows string) *Receipt {
+		t.Helper()
+		receipt, err := send(d, rows)
+		if err != nil || !receipt.Published {
+			t.Fatalf("%s: %+v, %v", d.Run, receipt, err)
+		}
+
+		return receipt
+	}
+	must(Delivery{Run: "one", Table: "sales", Mode: Update, Key: []string{"id"}}, "SELECT 1 AS id, 'a' AS state, DATE '2026-01-01' AS day")
+	must(Delivery{Run: "two", Table: "sales", Mode: Update, Key: []string{"id"}}, "SELECT 2 AS id, 'b' AS state, DATE '2026-01-02' AS day")
+	must(Delivery{Run: "other", Table: "other", Mode: Replace}, "SELECT 9 AS id, 'z' AS state, DATE '2026-01-09' AS day")
+	// It is another table now, with one column less.
+	must(Delivery{Run: "three", Table: "sales", Mode: Replace, Columns: []Field{{"id", "BIGINT"}}}, "SELECT 3 AS id")
+	must(Delivery{Run: "four", Table: "sales", Mode: Update, Key: []string{"id"}, Columns: []Field{{"id", "BIGINT"}}}, "SELECT 4 AS id")
+
+	back := Delivery{Run: "back", Table: "sales", Mode: Back, Version: "two"}
+	for i := range 2 {
+		if receipt, err := deliver(t, lake, back); err != nil || !receipt.Published || receipt.Rows != 2 || receipt.Repeated != (i > 0) || receipt.Bytes == 0 {
+			t.Fatalf("%+v, %v", receipt, err)
+		}
+		shows(t, lake, all, "[[1 a 01-01] [2 b 01-02]]")
+	}
+	shows(t, lake, "SELECT id FROM other", "[[9]]")
+	if receipt := must(Delivery{Run: "further", Table: "sales", Mode: Back, Version: "one"}, ""); receipt.Removed != 1 {
+		t.Errorf("%+v", receipt)
+	}
+	shows(t, lake, all, "[[1 a 01-01]]")
+	must(Delivery{Run: "undone", Table: "sales", Mode: Back, Version: "back"}, "")
+	shows(t, lake, all, "[[1 a 01-01] [2 b 01-02]]")
+	// The rows that come next go to it as to any other.
+	must(Delivery{Run: "next", Table: "sales", Mode: Update, Key: []string{"id"}}, "SELECT 2 AS id, 'c' AS state, DATE '2026-01-03' AS day")
+	shows(t, lake, all, "[[1 a 01-01] [2 c 01-03]]")
+
+	for what, d := range map[string]Delivery{
+		"nobody delivered it":     {Run: "x1", Table: "sales", Mode: Back, Version: "nothing"},
+		"it was to another table": {Run: "x2", Table: "sales", Mode: Back, Version: "other"},
+	} {
+		if _, err := deliver(t, lake, d); !errors.Is(err, ErrGone) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	var refused *Refused
+	for what, d := range map[string]Delivery{
+		"without saying where to": {Run: "x3", Table: "sales", Mode: Back},
+		"with rows":               {Run: "x4", Table: "sales", Mode: Back, Version: "one", Files: []string{"1.json.gz"}},
+		"a table that is not":     {Run: "x5", Table: "nothing", Mode: Back, Version: "one"},
+	} {
+		if _, err := deliver(t, lake, d); !errors.As(err, &refused) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+
+	// What was tidied away does not come back.
+	writer, err := OpenWriter(t.Context(), lake, writing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = writer.Tidy(t.Context(), Tidying{})
+	writer.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := deliver(t, lake, Delivery{Run: "late", Table: "sales", Mode: Back, Version: "one"}); !errors.Is(err, ErrGone) {
+		t.Errorf("a version that is not kept gave %v", err)
+	}
+	shows(t, lake, all, "[[1 a 01-01] [2 c 01-03]]")
+}
+
 func TestADeliveryIsWrittenOnce(t *testing.T) {
 	lake := lakeOf(t)
 	d := Delivery{Run: "one", Table: "sales", Mode: Append, Columns: sales, Files: []string{"1.json.gz"}}

@@ -343,7 +343,7 @@ func edit(ctx context.Context, source *models.DataSource, table *models.LakeTabl
 	same := table.Mode == edited.Mode && equal(table.ChangedColumn, edited.ChangedColumn) &&
 		slices.Equal(table.Key.V, edited.Key.V) && slices.Equal(copied(table), copied(&edited))
 	values := db.Values{
-		"label": edited.Label, "columns": edited.Columns, "checks": edited.Checks, "rhythm": edited.Rhythm, "next_at": edited.NextAt,
+		"label": edited.Label, "columns": edited.Columns, "changes": edited.Changes, "checks": edited.Checks, "rhythm": edited.Rhythm, "next_at": edited.NextAt,
 	}
 	if !same {
 		values["key"], values["mode"], values["changed_column"], values["mark"] = edited.Key, edited.Mode, edited.ChangedColumn, nil
@@ -459,6 +459,7 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, table *models.
 	if err != nil {
 		return err
 	}
+	offer.as(table.Columns.V)
 	var columns []lake.Column
 	kept := 0
 	for _, column := range offer.Columns {
@@ -487,6 +488,17 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, table *models.
 			}
 		}
 		columns = append(columns, column)
+	}
+	// The ones that are not in the source any more stay, unless somebody takes them out.
+	for _, column := range table.Columns.V {
+		if there := func(one lake.Column) bool { return one.Name == column.Name }; column.Treatment == lake.LeaveOut || slices.ContainsFunc(columns, there) {
+			continue
+		}
+		if treatment, said := w.Treatments[column.Name]; !said || treatment != lake.LeaveOut {
+			columns = append(columns, column)
+		} else {
+			delete(w.Treatments, column.Name)
+		}
 	}
 	for name := range w.Treatments {
 		if !slices.ContainsFunc(columns, func(column lake.Column) bool { return column.Name == name }) {
@@ -523,6 +535,11 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, table *models.
 	}
 	table.Label, table.Mode = w.Label, w.Mode
 	table.Columns, table.Key, table.Checks = db.NewJSON(columns), db.NewJSON(key), db.NewJSON(checks)
+	fields := map[string]*transport.Field{}
+	for _, column := range offer.Columns {
+		fields[column.Source()] = &transport.Field{Name: column.Source(), Type: column.Native}
+	}
+	table.Changes = noted(differences(source.Engine, table, fields))
 	table.Rhythm, table.NextAt = nil, nil
 	if w.Rhythm != nil {
 		next, err := w.Rhythm.Next(date.Now(ctx))

@@ -33,6 +33,16 @@ func enters(r *web.Request, user *models.User, m *models.Membership) error {
 // Refusal is which rule of the organization keeps a member out now, or "".
 func Refusal(r *web.Request, user *models.User, m *models.Membership) (string, error) {
 	organization, owner := m.Organization, m.Role == models.Owner
+	if organization.SpaceOf != nil {
+		first, err := tenant.Unscoped[models.Membership]("whoever enters a space enters the organization that it is of").
+			WhereEq("organization_id", *organization.SpaceOf).WhereEq("user_id", user.ID).With("organization").First(r)
+		if err != nil {
+			return "", err
+		}
+		if code, err := Refusal(r, user, &first); code != "" || err != nil {
+			return code, err
+		}
+	}
 	if !organization.OpensFrom(r.IP()) {
 		return api.AuthNetworkRefused, nil
 	}

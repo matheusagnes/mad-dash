@@ -93,6 +93,9 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 		opened.before = []string{"BEGIN"}
 		connection.RuntimeParams["options"] = "--attach_mode=single"
 	}
+	if source.As != "" {
+		opened.before = append(opened.before, "SET LOCAL ROLE "+doubleQuoted(source.As))
+	}
 	if source.Identity != "" {
 		configuration.BeforeConnect = func(ctx context.Context, each *pgx.ConnConfig) (err error) {
 			each.Password, _, err = settings.Enter(ctx, source)

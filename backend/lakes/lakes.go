@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -192,7 +193,7 @@ func otherCodes(ctx context.Context, table *models.LakeTable) bool {
 // Forget is for a source that is not the same database any more, or whose rows nobody may
 // copy: the next copy of its tables is a whole one.
 func Forget(ctx context.Context, source *models.DataSource) error {
-	values := db.Values{"mark": nil}
+	values := db.Values{"mark": nil, "past_from": date.Now(ctx)}
 	if source.RowSecurityEnabled {
 		// The next tidying deletes the tables that were never published.
 		values["published_at"], values["rows"], values["bytes"], values["fields"] = nil, nil, nil, nil

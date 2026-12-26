@@ -72,7 +72,7 @@ export function RunNotice({ table, isAdmin }: { table: LakeTable; isAdmin: boole
   // One that is going on may have failed a moment ago, and is trying again.
   if (run.error === null || run.status === 'published') return null;
   const trying = run.status !== 'failed';
-  const connection = /^(datasource|query)\.|^lake\.no_source$/.test(run.error);
+  const connection = /^(datasource|query)\.|^lake\.(no_source|table_gone)$/.test(run.error);
   return (
     <section
       role={trying ? 'status' : 'alert'}

@@ -7,6 +7,7 @@ import { useDownloadContent } from './api';
 import { problemOf } from './problem';
 import { RepositoryBlock } from './RepositoryBlock';
 import { ReviewContent } from './ReviewContent';
+import { SpacesBlock } from './SpacesBlock';
 
 /** The content as files: out, in, and in a git repository. For administrators only. */
 export function ContentAsCodePanel() {
@@ -67,6 +68,9 @@ export function ContentAsCodePanel() {
           {file !== null && (
             <ReviewContent key={picked} origin={file} onDone={() => setFile(null)} />
           )}
+        </Block>
+        <Block title={t('spaces.title')} hint={t('spaces.hint')}>
+          <SpacesBlock />
         </Block>
         <Block title={t('repositoryTitle')} hint={t('repositoryHint')}>
           <RepositoryBlock />

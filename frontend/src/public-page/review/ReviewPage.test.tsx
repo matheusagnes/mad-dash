@@ -86,6 +86,20 @@ it('approves what is on the screen, with a name that it keeps', async () => {
   expect(screen.getByText(/Respondendo como Zoe/)).toBeInTheDocument();
 });
 
+it('says the time on the clock of the organization, or on the one of the reader when it has none', async () => {
+  const clock = (timeZone?: string) =>
+    new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short', timeZone }).format(
+      new Date(post.publishAt!),
+    );
+  fetched.mockImplementationOnce(says(200, { data: page() }));
+  const { unmount } = open();
+  expect(await screen.findByText(new RegExp(clock('America/Sao_Paulo')))).toBeInTheDocument();
+  unmount();
+  fetched.mockImplementationOnce(says(200, { data: { ...page(), timezone: null } }));
+  open();
+  expect(await screen.findByText(new RegExp(clock()))).toBeInTheDocument();
+});
+
 it('shows the post again when it changed, and does not send an empty request', async () => {
   localStorage.setItem('md.reviewer', 'Zoe');
   fetched.mockImplementationOnce(says(200, { data: page() }));

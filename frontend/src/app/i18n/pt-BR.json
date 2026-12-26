@@ -962,6 +962,11 @@
       "copyFailed": "Não foi possível copiar.",
       "convert": "Converter em análise SQL",
       "toTable": "Salvar como tabela"
+    },
+    "table": {
+      "changing": "Você está mudando a pergunta de uma tabela gerada. Ela só muda quando você salvar a tabela.",
+      "use": "Usar na tabela",
+      "leave": "Voltar sem mudar"
     }
   },
   "cache": {
@@ -1609,6 +1614,7 @@
       "removeTitle": "Excluir o envio {{name}}?",
       "removeHint": "Nada mais é enviado. O que já está em {{service}} continua lá.",
       "reasons": {
+        "unauthorized": "O serviço recusou o acesso. Reconecte em Dados > Contas conectadas.",
         "access": "Quem salvou o envio não pode mais ver tudo isto. Revise e salve de novo.",
         "query": "Não foi possível ler a tabela. Abra a análise e confira.",
         "too_many": "A tabela tem mais linhas do que um envio leva. Filtre a análise: uma parte nunca é enviada como se fosse tudo.",
@@ -2761,7 +2767,8 @@
         "same_source": "Já lê desta conexão.",
         "other_customer": "A outra conexão é de um cliente, e esta não é dele: quem vê os painéis leria os números de outra pessoa.",
         "unprotected": "Na outra conexão as pessoas leriam mais do que podem. Ajuste as regras de linhas dela primeiro.",
-        "review_stale": "Algo mudou desde que você conferiu. Confira de novo."
+        "review_stale": "Algo mudou desde que você conferiu. Confira de novo.",
+        "roles": "Em uma das duas conexões é o banco que decide o que cada pessoa lê, então não dá para dizer o que mudaria para cada uma."
       },
       "access": {
         "title": "As regras de linhas da outra conexão não são as mesmas:",
@@ -3458,6 +3465,14 @@
         "label": "Só o que as regras permitem",
         "hint": "Cada pessoa vê as linhas e as colunas das regras desta conexão.",
         "confirm": "Proteger com as regras"
+      },
+      "roles": {
+        "label": "O que o banco deixa cada um ler",
+        "hint": "Cada pessoa lê com o seu próprio papel no banco, que decide sobre tabelas, colunas e linhas. As regras daqui não valem.",
+        "confirm": "Proteger com os papéis",
+        "attribute": "Atributo com o nome do papel",
+        "attributeHint": "Cada pessoa precisa deste atributo com um papel nele, e a conta desta conexão tem de ser membro de todos os papéis. Quem não tem nenhum não lê nada.",
+        "effects": "Análises em SQL continuam abrindo, com o papel de cada pessoa. Links públicos e incorporações param de mostrar estes dados, e só quem administra escreve neles. Os nomes de todas as tabelas ainda aparecem para quem pode usar a conexão."
       },
       "open": {
         "label": "Tudo",
@@ -5043,7 +5058,8 @@
       "sheet": "Planilha",
       "live": "Cotações e clima",
       "action": "Botão que grava",
-      "records": "Tabela para editar"
+      "records": "Tabela para editar",
+      "html": "Código próprio"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -5866,7 +5882,9 @@
       "depth": "São coleções demais, uma dentro da outra. O limite é 8.",
       "personalFolder": "A coleção pessoal não pode ser movida, compartilhada nem excluída.",
       "onlyBuilder": "Nesta conexão você usa o construtor, e não SQL. Fale com quem administra o acesso a ela.",
-      "noQueries": "Nesta conexão você vê o que os outros fizeram, e não cria consultas. Fale com quem administra o acesso a ela."
+      "noQueries": "Nesta conexão você vê o que os outros fizeram, e não cria consultas. Fale com quem administra o acesso a ela.",
+      "noRole": "Você não tem um papel para ler estes dados. Fale com quem administra.",
+      "roleWrites": "Estes dados não podem ser alterados com o seu acesso."
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
@@ -5890,10 +5908,15 @@
         "hours": "Reveja os horários.",
         "dataSourceUlid": "Ainda não dá para copiar deste tipo de banco.",
         "engine": "O lake não tem conexão para mudar. Para excluí-lo, pare antes de copiar as tabelas.",
-        "places": "Uma destas colunas não diz de quem é a linha. Procure de novo e escolha outra."
+        "places": "Uma destas colunas não diz de quem é a linha. Procure de novo e escolha outra.",
+        "column": "Esta coluna já foi decidida, ou mudou de novo. Atualize a página e veja como ela está.",
+        "decision": "Isso não dá para fazer com esta coluna. Reveja as colunas da tabela.",
+        "personal": "Esta coluna tem dado pessoal. Escolha como copiar na lista de colunas.",
+        "period": "Escolha uma coluna com data e um período em que o fim não venha antes do começo."
       },
       "no_source": "A conexão foi para a lixeira, ou as linhas dela não podem ser copiadas.",
-      "source_changed": "A tabela, a chave ou a data de alteração não existe mais no banco.",
+      "source_changed": "A chave ou a data de alteração da tabela não existe mais no banco.",
+      "table_gone": "A tabela não existe mais no banco, ou esta conexão não pode mais ler ela.",
       "no_key": "Uma tabela sem chave só pode ser copiada com menos linhas. Escolha uma chave.",
       "too_many_rows": "A tabela tem mais linhas do que se pode copiar.",
       "too_long": "A cópia demorou mais do que pode e parou.",
@@ -5913,7 +5936,8 @@
       "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo.",
       "many_plans": "Já há 10 planos esperando uma decisão. Decida um deles antes.",
       "plan_over": "Este plano já foi decidido, ou o prazo dele acabou.",
-      "plan_changed": "Alguma coisa mudou no banco ou na tabela, e o plano foi refeito. Leia de novo antes de aprovar."
+      "plan_changed": "Alguma coisa mudou no banco ou na tabela, e o plano foi refeito. Leia de novo antes de aprovar.",
+      "version_gone": "Esta versão não está mais guardada. Copie a tabela de novo."
     },
     "repository": {
       "invalid": "O repositório não pode ser usado assim.",
@@ -5935,6 +5959,7 @@
       "forbidden": "Quem se conectou não tem permissão para ler isto no serviço.",
       "limited": "O serviço pediu para esperar.",
       "unavailable": "O serviço não respondeu. Tentamos de novo sozinhos.",
+      "no_answer": "O serviço não respondeu. Tente de novo daqui a pouco.",
       "address": "Este endereço não pode ser usado.",
       "rejected": "O serviço não aceitou o pedido. Confira as opções.",
       "missing": "Isto não existe mais no serviço, ou a conexão não alcança.",
@@ -7795,6 +7820,7 @@
         "lake_key_unknown": "A cópia está parada: alguém foi apagado do lake com uma APP_KEY que o servidor não tem mais. Ponha a chave anterior em APP_PREVIOUS_KEYS.",
         "lake_held": "Uma conferência segurou a cópia. Abra a tabela e decida se ela é publicada.",
         "lake_late": "A cópia passou mais de 30 minutos da hora. Confira o agendador e a fila.",
+        "lake_kept": "Alguém voltou a tabela a uma versão anterior, e a agenda espera. Quando a origem estiver certa, volte a copiar.",
         "lake_running": "A tabela está sendo copiada.",
         "lake_empty": "Nada foi copiado ainda.",
         "transform_ok": "A última vez deu certo.",
@@ -8878,6 +8904,7 @@
       "lake_table_removed": "Parou de copiar uma tabela para o lake",
       "lake_copy_published": "Mostrou uma cópia que não passou na conferência",
       "lake_copy_discarded": "Descartou uma cópia que não passou na conferência",
+      "lake_table_went_back": "Voltou uma tabela do lake a uma versão anterior",
       "assistant_changed": "Mudou o assistente",
       "conversation_read": "Leu uma conversa com o assistente",
       "agent_acted": "Um programa mudou algo",
@@ -8931,6 +8958,9 @@
       "rows_written": "Gravou linhas no banco",
       "procedure_called": "Executou um procedimento",
       "writing_undone": "Desfez uma gravação",
+      "space_created": "Criou um espaço de desenvolvimento",
+      "space_brought": "Levou mudanças de um espaço de desenvolvimento",
+      "space_erased": "Apagou um espaço de desenvolvimento",
       "transform_added": "Criou uma tabela gerada",
       "transform_changed": "Mudou uma tabela gerada",
       "transform_removed": "Excluiu uma tabela gerada",
@@ -10212,7 +10242,8 @@
       "running": "atualizando",
       "held": "espera sua decisão",
       "late": "atrasada",
-      "failed": "não atualizou"
+      "failed": "não atualizou",
+      "kept": "em uma versão anterior"
     },
     "empty": {
       "title": "Deixe seus dashboards rápidos sem pesar no seu banco",
@@ -10304,7 +10335,9 @@
       "treatment": "O que fazer",
       "personal": "Que dado é este",
       "askAdmin": "Só um administrador pode copiar este dado como está.",
-      "left": "Não dá para copiar arquivos e imagens: {{columns}}."
+      "left": "Não dá para copiar arquivos e imagens: {{columns}}.",
+      "gone": "não existe mais na origem",
+      "sourceName": "na origem: {{name}}"
     },
     "treatments": {
       "keep": "Copiar como está",
@@ -10398,7 +10431,9 @@
         "changed": "só o que mudou",
         "keys": "conferência do que foi apagado",
         "account": "uma conta conectada",
-        "left": "linhas retiradas"
+        "left": "linhas retiradas",
+        "period": "alguns dias",
+        "back": "volta a uma versão"
       }
     },
     "pace": {
@@ -10499,6 +10534,77 @@
       "newer": "Mais novas",
       "older": "Mais antigas"
     },
+    "versions": {
+      "back": "Voltar a esta versão",
+      "backTo": "Voltar à versão de {{when}}",
+      "title": "Voltar à versão de {{when}}?",
+      "says": "A tabela volta a ter o que tinha naquele momento ({{rows}}). Nada é lido do seu banco.",
+      "stops": "A agenda para até você pedir uma cópia, senão os dados de agora entrariam de novo.",
+      "stays": "Ela fica assim até você pedir uma cópia.",
+      "asked": "Certo. A versão entra no ar em instantes.",
+      "kept": "Esta tabela está na versão de {{when}}",
+      "keptSays": "Ela não é copiada pela agenda. Quando a origem estiver certa, volte a copiar: a tabela inteira é lida de novo.",
+      "go": "Voltar a copiar",
+      "from": "da cópia de {{when}}"
+    },
+    "again": {
+      "button": "Copiar de novo…",
+      "title": "Copiar {{table}} de novo",
+      "hint": "Para quando algo foi corrigido na origem sem mudar a data da linha, ou quando faltam linhas.",
+      "what": "O que copiar",
+      "some": "Só alguns dias",
+      "all": "Tudo",
+      "noDates": "Nenhuma coluna copiada tem data, então só dá para copiar tudo.",
+      "column": "Coluna com a data",
+      "from": "Do dia",
+      "to": "Ao dia",
+      "rows": "No lake, este período tem hoje: {{rows}}. Elas são trocadas pelo que a origem tiver.",
+      "allSays": "No lake há {{rows}}. Todas são lidas de novo.",
+      "go": "Copiar de novo",
+      "asked": "Certo. A cópia começou.",
+      "of": "só um período, pela coluna {{column}}"
+    },
+    "changes": {
+      "waiting_one": "1 coluna para decidir",
+      "waiting_other": "{{count}} colunas para decidir",
+      "title_one": "Uma coluna mudou na origem",
+      "title_other": "{{count}} colunas mudaram na origem",
+      "subtitle": "Escolha o que fazer. Até lá, os dashboards seguem com o que já está no lake.",
+      "running": "A tabela está sendo copiada. Dá para escolher assim que a cópia terminar.",
+      "new": "A coluna {{column}} é nova na origem ({{type}}) e não está sendo copiada.",
+      "personal": "Pelo nome, ela pode ter dado pessoal: {{personal}}.",
+      "gone": "A coluna {{column}} não existe mais na origem, então a cópia parou.",
+      "goneNeeded": "A coluna {{column}} não existe mais na origem. A cópia depende dela para saber quais linhas são novas, então parou.",
+      "like": "Parece que agora ela se chama {{like}}.",
+      "type": "A coluna {{column}} era {{was}} e agora é {{type}} ({{native}}). Os valores novos não cabem na cópia, então ela parou.",
+      "typeOut": "A coluna {{column}} agora é {{native}}, que não dá para copiar. A cópia parou.",
+      "types": {
+        "BOOLEAN": "sim ou não",
+        "INTEGER": "número inteiro",
+        "BIGINT": "número inteiro",
+        "DECIMAL": "número com casas decimais",
+        "DOUBLE": "número",
+        "VARCHAR": "texto",
+        "DATE": "data",
+        "TIMESTAMP": "data e hora",
+        "TIMESTAMP WITH TIME ZONE": "data e hora com fuso"
+      },
+      "decisions": {
+        "copy": "Copiar também",
+        "leave_out": "Não copiar",
+        "keep": "Manter no lake",
+        "keepEmpty": "Manter a coluna, vazia",
+        "remove": "Tirar do lake",
+        "join": "É a mesma, com outro nome",
+        "accept": "Aceitar o novo tipo"
+      },
+      "choose": "Rever as colunas",
+      "removeTitle": "Tirar {{column}} do lake?",
+      "removeSays": "O que já foi copiado desta coluna some do lake, e os dashboards que a usam deixam de funcionar.",
+      "removeForGood": "Ela não existe mais na origem, então não dá para copiar de novo.",
+      "done": "Pronto.",
+      "again": "Pronto. A tabela vai ser copiada inteira de novo."
+    },
     "remove": {
       "button": "Parar de copiar",
       "title": "Parar de copiar “{{table}}”?",
@@ -10516,7 +10622,8 @@
     "problems": {
       "lake": {
         "no_source": "A conexão de origem foi apagada, ou não permite mais cópias.",
-        "source_changed": "A tabela mudou na origem: ela mesma, a coluna que identifica cada linha ou a data de mudança não existe mais.",
+        "source_changed": "A tabela mudou na origem: uma coluna que esta cópia usa não existe mais.",
+        "table_gone": "A tabela não existe mais na origem, ou esta conexão não pode mais ler ela. Os dados que já estavam no lake continuam lá.",
         "no_key": "A tabela não tem nada que identifique cada linha e é grande demais para copiar assim.",
         "too_many_rows": "A tabela tem mais linhas do que este servidor aceita copiar de uma vez. Copie só o que mudou, ou peça um limite maior.",
         "too_long": "A cópia passou do tempo permitido. Aumente a velocidade da leitura, ou copie só o que mudou.",
@@ -10531,7 +10638,8 @@
         "engine_memory": "Faltou memória no serviço do lake.",
         "engine_failed": "O serviço do lake não conseguiu guardar a cópia.",
         "key_unknown": "Alguém foi apagado do lake quando o servidor usava outra APP_KEY, e sem ela a pessoa voltaria na cópia. Peça a quem cuida do servidor para pôr a chave anterior em APP_PREVIOUS_KEYS.",
-        "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo."
+        "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo.",
+        "version_gone": "Esta versão não está mais guardada. Copie a tabela de novo."
       },
       "other": "A cópia não terminou por um motivo que não conhecemos. Um administrador encontra o motivo no log.",
       "datasource": {
@@ -10951,7 +11059,10 @@
       "source_missing": "O modelo, o cartão ou a tabela que este cartão lê não existe nesta conexão.",
       "source_cycle": "Este cartão acaba lendo a própria resposta.",
       "other": "O conteúdo do arquivo não é válido: {{message}}",
-      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa."
+      "too_many_maps": "O destino já tem o máximo de mapas. Apague um que ninguém usa.",
+      "too_many_spaces": "Já existem 10 espaços. Apague um primeiro.",
+      "space_in_space": "Isto já é um espaço.",
+      "space_unreadable": "Algo no conteúdo não pode ser lido. Conserte ou apague esse item e tente de novo."
     },
     "invalid": {
       "url": "Esse endereço não pode ser usado. Ele começa com https://, não leva usuário nem senha e não é de rede interna.",
@@ -10985,7 +11096,37 @@
     "proposed_one": "{{count}} arquivo no branch {{branch}}",
     "proposed_other": "{{count}} arquivos no branch {{branch}}",
     "cliTitle": "Pela linha de comando",
-    "cliHint": "Para uma automação, ou para um agente que trabalha com os arquivos. Usa uma chave de API de administrador."
+    "cliHint": "Para uma automação, ou para um agente que trabalha com os arquivos. Usa uma chave de API de administrador.",
+    "spaces": {
+      "title": "Espaços de desenvolvimento",
+      "hint": "Uma cópia do conteúdo para mexer sem ninguém ver. Quando estiver pronto, traga as mudanças. Só administradores entram.",
+      "none": "Nenhum espaço ainda.",
+      "failed": "Não foi possível carregar os espaços.",
+      "name": "Nome do novo espaço",
+      "nameHint": "As conexões vão junto, com os mesmos bancos e senhas, sem o usuário que grava. Alertas e envios agendados não saem de um espaço.",
+      "create": "Criar espaço",
+      "made": "Criado por {{name}}, {{at}}",
+      "somebody": "alguém que saiu",
+      "leftOut_one": "{{count}} item não foi copiado",
+      "leftOut_other": "{{count}} itens não foram copiados",
+      "leftOutHint": "Planilhas enviadas, contas de outros serviços e o lago ficam só na organização, com tudo o que lê deles. Também fica de fora o que não pôde ser lido.",
+      "enter": "Entrar",
+      "bringHome": "Trazer mudanças",
+      "bringCopy": "Atualizar o espaço",
+      "erase": "Apagar",
+      "eraseTitle": "Apagar o espaço {{name}}?",
+      "eraseHint": "Tudo o que está nele some, também o que ainda não foi trazido. Não dá para desfazer.",
+      "homeHint": "O que mudou no espaço vem para a organização.",
+      "copyHint": "O que mudou na organização desde então vai para o espaço.",
+      "conflicts_one": "{{count}} arquivo mudou nos dois lados",
+      "conflicts_other": "{{count}} arquivos mudaram nos dois lados",
+      "conflictsHome": "Marque os que devem ficar como estão no espaço. Os outros ficam como estão na organização.",
+      "conflictsCopy": "Marque os que devem ficar como estão na organização. Os outros ficam como estão no espaço.",
+      "inside": "Você está em um espaço de desenvolvimento. Ninguém fora dele vê o que muda aqui.",
+      "leave": "Voltar para a organização",
+      "insideHint": "Isto já é um espaço. Volte para a organização para trazer as mudanças.",
+      "nothing": "Nada mudou."
+    }
   },
   "search": {
     "title": "Buscar",
@@ -11620,6 +11761,8 @@
     "text": "Texto",
     "where": "Onde publicar",
     "noProfile": "Nenhuma página ligada aqui. Um administrador liga em Contas de publicação.",
+    "noProfileHere": "As páginas ligadas são de clientes. Escolha o cliente do post.",
+    "noProfileOfCustomer": "As páginas ligadas não são deste cliente. Escolha outro, ou peça a um administrador para ligar uma dele em Contas de publicação.",
     "at": "Quando",
     "atHint": "Horário de {{zone}}. Sem data, sai na hora em que alguém confirmar.",
     "noTime": "Tirar a data",
@@ -12342,6 +12485,51 @@
       "engine": "Este tipo de banco é só para leitura."
     }
   },
+  "owncode": {
+    "failed": "Não deu certo. Tente de novo.",
+    "panel": {
+      "title": "Código nos cartões",
+      "name": "Deixar os cartões rodarem código próprio",
+      "hint": "Quem edita pode desenhar um cartão com HTML e JavaScript. O código roda fechado: sem rede, sem a sessão de quem lê e só com os dados do cartão. Mesmo assim, ele escreve o que quiser dentro do cartão: ligue só se você confia em quem edita.",
+      "on": "Os cartões agora podem rodar código.",
+      "off": "Nenhum cartão roda mais código."
+    },
+    "sign": {
+      "by": "Código liberado por {{name}} em {{date}}",
+      "waiting": "Este código espera que uma pessoa o libere",
+      "off": "O código próprio está desligado nesta organização"
+    },
+    "dialog": {
+      "hint": "HTML com estilos e scripts, num só texto. Ele não acessa a internet: imagens e bibliotecas vão dentro do próprio texto.",
+      "off": "O código próprio está desligado. Um administrador liga em Configurações, Segurança.",
+      "code": "Código",
+      "file": "Abrir arquivo",
+      "long": "O código passou de 100 mil bytes.",
+      "preview": "Prévia",
+      "try": "Testar",
+      "untried": "Clique em Testar para ver como fica.",
+      "save": "Liberar e usar"
+    },
+    "table": {
+      "title": "Desenho próprio",
+      "hint": "Um código seu desenha as linhas no lugar da tabela. Arquivos e alertas continuam com a tabela.",
+      "write": "Escrever código",
+      "change": "Mudar código",
+      "remove": "Voltar à tabela"
+    },
+    "card": {
+      "title": "Cartão com código próprio",
+      "name": "Nome do cartão",
+      "nameHint": "É lido por quem usa leitor de tela.",
+      "cards": "Cartões que o código pode ler",
+      "cardsHint": "O código recebe as linhas destes cartões, com os filtros de quem está vendo.",
+      "short": "Nome no código",
+      "card": "Cartão",
+      "remove": "Tirar",
+      "add": "Incluir cartão",
+      "wrongName": "Use só letras sem acento, números, - e _, sem repetir."
+    }
+  },
   "transforms": {
     "nav": "Tabelas geradas",
     "title": "Tabelas geradas",
@@ -12555,6 +12743,188 @@
         "drop": "A tabela perderia {{found}} linhas de uma vez, mais de {{limit}}%.",
         "unique": "Linhas repetidas em {{columns}}: {{found}}.",
         "filled": "Linhas sem valor em {{columns}}: {{found}}."
+      }
+    },
+    "flow": {
+      "views": "Como ver a consulta",
+      "view": {
+        "drawing": "Desenho",
+        "sql": "SQL"
+      },
+      "hint": "Monte a tabela em blocos: comece por uma tabela do lake e acrescente um passo depois do outro. O último bloco vira a tabela.",
+      "behind": "O desenho tem um bloco por terminar. O SQL abaixo é o de antes dele. Se você mudar o SQL, o desenho é refeito a partir dele.",
+      "map": "Desenho da tabela",
+      "list": "Passos da tabela",
+      "empty": "Escolha uma tabela para começar.",
+      "noTables": "O lake ainda não tem tabela que você possa ler.",
+      "addTable": "Trazer uma tabela",
+      "choose": "Escolha",
+      "chooseColumn": "Escolha a coluna",
+      "gone": "{{column}} (não está mais lá)",
+      "drag": "Ou arraste um passo para cima de um bloco:",
+      "dragLink": "Arraste até o bloco que vai ler este",
+      "run": "Ver o resultado",
+      "isResult": "Vira a tabela",
+      "isUnfinished": "Falta terminar",
+      "readsFrom": "Lê de: {{what}}.",
+      "edit": "Editar {{block}}",
+      "editShort": "Editar",
+      "see": "Ver",
+      "remove": "Tirar {{block}}",
+      "removeShort": "Tirar",
+      "addAfter": "Acrescentar um passo depois de {{block}}",
+      "addShort": "Acrescentar",
+      "makeResult": "Usar como resultado",
+      "block": "Bloco {{block}}",
+      "name": "Nome do bloco",
+      "nameInText": "O SQL de outro bloco usa este nome. Para trocar, mude primeiro aquele SQL.",
+      "nameTaken": "Escolha um nome que nenhum outro bloco tenha.",
+      "reads": "Lê de",
+      "joinsWith": "Junta com",
+      "columnsAre": "Colunas: {{what}}",
+      "inExplorer": "Mudar no Explorar",
+      "model": "Modelo",
+      "and": "e",
+      "or": "ou",
+      "loose_one": "{{what}} não entra na tabela. Ligue este bloco a outro ou tire-o.",
+      "loose_other": "Estes blocos não entram na tabela: {{what}}. Ligue-os a outro ou tire-os.",
+      "ids": {
+        "filter": "filtro",
+        "columns": "colunas",
+        "calculate": "calculo",
+        "join": "juncao",
+        "group": "resumo",
+        "sql": "consulta"
+      },
+      "kinds": {
+        "table": "Tabela",
+        "filter": "Filtrar",
+        "columns": "Escolher colunas",
+        "calculate": "Calcular",
+        "join": "Juntar",
+        "group": "Agrupar",
+        "sql": "SQL"
+      },
+      "says": {
+        "table": "Tabela do lake",
+        "model": "Modelo de dados",
+        "filter": "Fica com as linhas em que {{what}}",
+        "columns": "Fica só com {{what}}",
+        "calculate": "Calcula {{what}}",
+        "left": "Traz o que {{what}} tem, por {{by}}",
+        "inner": "Fica com o que também está em {{what}}, por {{by}}",
+        "group": "Uma linha para cada {{by}}, com {{what}}",
+        "total": "Uma linha só, com {{what}}",
+        "sql": "SQL sobre {{what}}"
+      },
+      "ops": {
+        "=": "é igual a",
+        "!=": "é diferente de",
+        ">": "é maior que",
+        ">=": "é maior ou igual a",
+        "<": "é menor que",
+        "<=": "é menor ou igual a",
+        "in": "é um destes",
+        "not_in": "não é nenhum destes",
+        "between": "está entre",
+        "contains": "contém",
+        "starts_with": "começa com",
+        "ends_with": "termina com",
+        "is_null": "está vazio",
+        "is_not_null": "está preenchido"
+      },
+      "units": {
+        "day": "Por dia",
+        "week": "Por semana",
+        "month": "Por mês",
+        "quarter": "Por trimestre",
+        "year": "Por ano"
+      },
+      "functions": {
+        "count": "Quantas linhas",
+        "count_distinct": "Quantos diferentes",
+        "sum": "Soma",
+        "avg": "Média",
+        "min": "Menor",
+        "max": "Maior",
+        "median": "Mediana"
+      },
+      "filter": {
+        "which": "Quais linhas ficam",
+        "all": "As que passam em todas as condições",
+        "any": "As que passam em pelo menos uma",
+        "add": "Acrescentar condição",
+        "addExpression": "Escrever a condição em SQL",
+        "remove": "Tirar a condição {{n}}",
+        "column": "Coluna da condição {{n}}",
+        "op": "Comparação da condição {{n}}",
+        "value": "Valor da condição {{n}}",
+        "until": "Até, na condição {{n}}",
+        "list": "Valores da condição {{n}}, separados por vírgula",
+        "expression": "Condição {{n}} em SQL"
+      },
+      "columns": {
+        "column": "Coluna {{n}}",
+        "as": "Nome novo da coluna {{n}}",
+        "add": "Acrescentar coluna",
+        "addAll": "Acrescentar as outras {{count}}",
+        "remove": "Tirar a coluna {{column}}"
+      },
+      "calculate": {
+        "as": "Nome do cálculo {{n}}",
+        "name": "Nome da coluna",
+        "expression": "Fórmula do cálculo {{n}}",
+        "hint": "A fórmula é escrita em SQL do lake e usa as colunas pelo nome.",
+        "add": "Acrescentar cálculo",
+        "remove": "Tirar o cálculo {{n}}"
+      },
+      "join": {
+        "which": "Quais linhas ficam",
+        "left": "Todas de antes, com o que houver do outro lado",
+        "inner": "Só as que têm par dos dois lados",
+        "on": "O que liga os dois lados",
+        "leftColumn": "Coluna de antes, par {{n}}",
+        "rightColumn": "Coluna do outro lado, par {{n}}",
+        "add": "Acrescentar par",
+        "remove": "Tirar o par {{n}}",
+        "brings": "Colunas que vêm do outro lado"
+      },
+      "group": {
+        "by": "Uma linha para cada",
+        "column": "Agrupar por, {{n}}",
+        "unit": "Período do grupo {{n}}",
+        "asIs": "Como está",
+        "as": "Nome do grupo {{n}}",
+        "addBy": "Acrescentar grupo",
+        "removeBy": "Tirar o grupo {{n}}",
+        "summaries": "Com estes números",
+        "function": "Conta do número {{n}}",
+        "of": "Coluna do número {{n}}",
+        "summaryAs": "Nome do número {{n}}",
+        "addSummary": "Acrescentar número",
+        "removeSummary": "Tirar o número {{n}}"
+      },
+      "sql": {
+        "label": "SQL do bloco",
+        "hint": "Um SELECT sobre as tabelas do lake ou sobre outros blocos, pelo nome deles."
+      },
+      "problems": {
+        "from": "Escolha de onde o bloco “{{block}}” lê.",
+        "missing": "O bloco “{{block}}” lê de um bloco que não existe mais.",
+        "cycle": "O bloco “{{block}}” acabaria lendo dele mesmo. Mude de onde ele lê.",
+        "repeated": "Há dois blocos com o nome “{{block}}”.",
+        "name": "Um bloco está sem nome, ou com um nome longo demais.",
+        "result": "Escolha qual bloco vira a tabela.",
+        "many": "São blocos ou partes demais. Divida em duas tabelas.",
+        "long": "A consulta ficou longa demais. Divida em duas tabelas.",
+        "condition": "Falta terminar uma condição de “{{block}}”.",
+        "columns": "Escolha as colunas de “{{block}}”, cada uma com um nome só dela.",
+        "calculation": "Falta terminar um cálculo de “{{block}}”.",
+        "on": "Escolha as colunas que ligam os dois lados de “{{block}}”.",
+        "by": "Escolha por que “{{block}}” agrupa.",
+        "summary": "Falta terminar um número de “{{block}}”.",
+        "sql": "O SQL de “{{block}}” não é uma consulta inteira.",
+        "other": "O bloco “{{block}}” não está certo."
       }
     },
     "inspect": {

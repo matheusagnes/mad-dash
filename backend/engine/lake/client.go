@@ -84,6 +84,7 @@ const (
 	ModeUpdate  = "update"
 	ModeWindow  = "window" // the ones of a period
 	ModeKeep    = "keep"   // the rows are the keys that still exist
+	ModeBack    = "back"   // there are no rows: the table is again as another delivery left it
 )
 
 type Delivery struct {
@@ -101,6 +102,7 @@ type Delivery struct {
 	Of map[string]string `json:"of,omitzero"`
 	// Missing is for ModeKeep: the run that gets the keys that the lake does not have.
 	Missing string `json:"missing,omitzero"`
+	Version string `json:"version,omitzero"` // for ModeBack: the run of the other delivery
 	Anyway  bool   `json:"anyway"`
 }
 
@@ -208,6 +210,7 @@ const (
 	Busy     = "busy"
 	Empty    = "empty"
 	Left     = "left" // something of a person who was erased is still there
+	Gone     = "gone" // the version of a ModeBack
 )
 
 // Passing tells whether trying later may work.
