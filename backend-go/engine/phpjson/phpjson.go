@@ -1,6 +1,5 @@
-// Package phpjson reads and writes JSON the way PHP does. Content hashes stored in
-// the database are the sha1 of what PHP wrote, so one different character makes an
-// unchanged definition look changed.
+// Package phpjson reads JSON the way PHP does, which has one type for lists and objects, and
+// gives a hash to what it read. A hash that is stored tells whether something changed.
 package phpjson
 
 import (
@@ -10,10 +9,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
-	"fmt"
 	"io"
-	"math"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -54,7 +50,6 @@ func (m *Map) All() func(yield func(string, any) bool) {
 	}
 }
 
-// isList tells whether PHP writes the map as [...]: its keys count up from zero.
 // MarshalJSONTo keeps the order of the keys.
 func (m *Map) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	if err := encoder.WriteToken(jsontext.BeginObject); err != nil {
@@ -72,6 +67,7 @@ func (m *Map) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	return encoder.WriteToken(jsontext.EndObject)
 }
 
+// isList tells whether PHP reads the map as a list: its keys count up from zero.
 func (m *Map) isList() bool {
 	for i, key := range m.keys {
 		if key != strconv.Itoa(i) {
@@ -216,142 +212,18 @@ func Hash(value any) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// Canonical writes value with the keys of every object sorted, so that the order they
-// were sent in does not matter. The order of a list does.
+// Canonical writes value as RFC 8785 says, with the keys of every object sorted, so that the
+// order they were sent in does not matter. The order of a list does. Whole numbers keep all
+// of their digits, which the RFC would round.
 func Canonical(value any) ([]byte, error) {
-	return appendCanonical(nil, value)
+	written, err := json.Marshal(value, jsontext.AllowInvalidUTF8(true))
+	if err != nil {
+		return nil, err
+	}
+	canonical := jsontext.Value(written)
+
+	return canonical, canonical.Canonicalize(jsontext.CanonicalizeRawInts(false))
 }
 
-func appendCanonical(out []byte, value any) ([]byte, error) {
-	var err error
-	switch value := value.(type) {
-	case nil:
-		return append(out, "null"...), nil
-	case bool:
-		return strconv.AppendBool(out, value), nil
-	case int:
-		return strconv.AppendInt(out, int64(value), 10), nil
-	case int64:
-		return strconv.AppendInt(out, value, 10), nil
-	case float64:
-		if math.IsInf(value, 0) || math.IsNaN(value) {
-			return nil, errors.New("phpjson: Inf and NaN cannot be written")
-		}
-
-		return append(out, FormatFloat(value)...), nil
-	case string:
-		return appendString(out, value), nil
-	case []any:
-		out = append(out, '[')
-		for i, item := range value {
-			if i > 0 {
-				out = append(out, ',')
-			}
-			if out, err = appendCanonical(out, item); err != nil {
-				return nil, err
-			}
-		}
-
-		return append(out, ']'), nil
-	case *Map:
-		sorted := &Map{keys: slices.Clone(value.keys), values: value.values}
-		slices.SortStableFunc(sorted.keys, compareKeys)
-		if sorted.isList() {
-			return appendCanonical(out, sorted.simplify())
-		}
-		out = append(out, '{')
-		for i, key := range sorted.keys {
-			if i > 0 {
-				out = append(out, ',')
-			}
-			out = append(appendString(out, key), ':')
-			if out, err = appendCanonical(out, value.values[key]); err != nil {
-				return nil, err
-			}
-		}
-
-		return append(out, '}'), nil
-	}
-
-	return nil, fmt.Errorf("phpjson: cannot write a %T", value)
-}
-
-// appendString escapes what json_encode does with JSON_UNESCAPED_SLASHES and
-// JSON_UNESCAPED_UNICODE.
-func appendString(out []byte, s string) []byte {
-	out = append(out, '"')
-	for _, r := range s {
-		switch {
-		case r == '"' || r == '\\':
-			out = append(out, '\\', byte(r))
-		case r == '\b':
-			out = append(out, `\b`...)
-		case r == '\f':
-			out = append(out, `\f`...)
-		case r == '\n':
-			out = append(out, `\n`...)
-		case r == '\r':
-			out = append(out, `\r`...)
-		case r == '\t':
-			out = append(out, `\t`...)
-		case r < ' ' || r == '\u2028' || r == '\u2029':
-			out = fmt.Appendf(out, `\u%04x`, r)
-		default:
-			out = append(out, string(r)...)
-		}
-	}
-
-	return append(out, '"')
-}
-
-// FormatFloat writes the shortest text that reads back as f, in PHP's layout: 10 for
-// 10.0, 1.0e+25 where Go writes 1e+25.
-func FormatFloat(f float64) string {
-	text := strconv.FormatFloat(f, 'e', -1, 64)
-	mantissa, exponent, _ := strings.Cut(text, "e")
-	power, _ := strconv.Atoi(exponent)
-	if power > -5 && power < 17 {
-		return strconv.FormatFloat(f, 'f', -1, 64)
-	}
-	if !strings.Contains(mantissa, ".") {
-		mantissa += ".0"
-	}
-
-	return fmt.Sprintf("%se%+d", mantissa, power)
-}
-
-// compareKeys is the order of ksort: numbers by value, anything else by bytes.
-// With "9", "10" and "10+" that order is circular, so the result depends on how the
-// sort proceeds and may differ from PHP's. The effect is one unchanged definition
-// shown as changed.
-func compareKeys(a, b string) int {
-	x, xNumeric := numeric(a)
-	y, yNumeric := numeric(b)
-	if !xNumeric || !yNumeric {
-		return strings.Compare(a, b)
-	}
-
-	m, mErr := strconv.ParseInt(strings.TrimSpace(a), 10, 64)
-	n, nErr := strconv.ParseInt(strings.TrimSpace(b), 10, 64)
-	switch {
-	case mErr == nil && nErr == nil && m < n, (mErr != nil || nErr != nil) && x < y:
-		return -1
-	case mErr == nil && nErr == nil && m > n, (mErr != nil || nErr != nil) && x > y:
-		return 1
-	case math.IsInf(x, 0):
-		return strings.Compare(a, b)
-	}
-
-	return 0
-}
-
-// numeric tells whether PHP reads s as a number: decimal, with optional blanks around.
-func numeric(s string) (float64, bool) {
-	s = strings.Trim(s, " \t\n\r\v\f")
-	if s == "" || strings.Trim(s, "0123456789+-.eE") != "" {
-		return 0, false
-	}
-	f, err := strconv.ParseFloat(s, 64)
-
-	return f, err == nil || errors.Is(err, strconv.ErrRange)
-}
+// FormatFloat writes the shortest text that reads back as f, as JSON does: 10 for 10.0.
+func FormatFloat(f float64) string { return jsontext.Float(f).String() }
