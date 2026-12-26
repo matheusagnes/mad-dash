@@ -29,6 +29,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"app/audit"
 	"app/engine/lake"
 	"app/lakes"
 	"app/models"
@@ -698,6 +699,47 @@ func TestAPersonDecidesAboutWhatACheckHeld(t *testing.T) {
 	s.has("id", "7 8")
 	if files := s.engine.files(); len(files) != 0 {
 		t.Errorf("there are files left: %v", files)
+	}
+}
+
+// Whose numbers everybody reads, and what of people is in them, is a choice that has a name.
+func TestTheTrailTellsWhoChoseWhatIsCopied(t *testing.T) {
+	s := open(t, nil)
+	table := s.make(map[string]any{"mode": "whole", "changedColumn": nil, "checks": []any{map[string]any{"kind": "rows", "limit": 3, "holds": true}}})
+	s.exec(s.source, "DELETE FROM orders WHERE id = 1")
+	for _, decision := range []string{"discard", "publish"} {
+		held := s.show(s.copy(table, nil))
+		s.as(s.ana).PostJSON(tables+"/"+table.ULID+"/runs/"+held.LastRun.ULID+"/"+decision, nil).AssertOK()
+	}
+	at := tables + "/" + table.ULID
+	s.as(s.eva).PutJSON(at, s.wish(map[string]any{"label": "What was sold", "columns": []any{map[string]any{"name": "id", "treatment": "keep"}, map[string]any{"name": "updated_at", "treatment": "keep"}}})).
+		AssertOK()
+	s.as(s.ana).PutJSON(at, s.wish(map[string]any{"columns": []any{
+		map[string]any{"name": "id", "treatment": "keep"}, map[string]any{"name": "updated_at", "treatment": "keep"},
+		map[string]any{"name": "customer", "treatment": "keep", "personal": "document"},
+	}})).AssertOK()
+	s.as(s.eva).PutJSON(at, s.wish(map[string]any{"label": ""})).AssertStatus(http.StatusUnprocessableEntity)
+	s.as(s.ana).Delete(at).AssertStatus(http.StatusNoContent)
+
+	events, err := model.Query[models.AuditEvent]().WhereEq("subject_kind", audit.LakeTable).OrderBy("id").Get(s.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, event := range events {
+		details := ""
+		if event.Details != nil {
+			details = " " + *event.Details
+		}
+		got = append(got, fmt.Sprint(*event.UserName, " ", event.Action, " ", *event.SubjectName, details))
+	}
+	want := []string{
+		`Ana lake_table_added Orders {"columns":4,"personal":0}`, "Ana lake_copy_discarded Orders", "Ana lake_copy_published Orders",
+		`Eva lake_table_changed What was sold {"columns":2,"personal":0}`, `Ana lake_table_changed Orders {"columns":3,"personal":1}`,
+		"Ana lake_table_removed Orders",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got\n%s\nand not\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 

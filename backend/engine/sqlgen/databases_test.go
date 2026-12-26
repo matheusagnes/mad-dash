@@ -89,7 +89,7 @@ type question struct {
 
 func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 	prefix := "md" + strconv.FormatInt(time.Now().UnixNano(), 36) + "_"
-	questions := slices.Concat(shopQuestions(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
+	questions := slices.Concat(shopQuestions(t, prefix), inSteps(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
 		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix))
 
 	answers := ask(t, dbtest.All[0], prefix, questions)
@@ -333,6 +333,69 @@ func shopQuestions(t *testing.T, prefix string) []question {
 		questions = append(questions, question{
 			name: q.text, build: asked(t, m, q.text, sqlgen.Options{Rows: q.rows}), want: q.want, ordered: q.ordered, divides: q.divides,
 		})
+	}
+
+	return questions
+}
+
+// inSteps ask about the answers of other questions.
+func inSteps(t *testing.T, prefix string) []question {
+	onlyFirst, err := sqlgen.NewRowScope([]sqlgen.TableRows{
+		{Name: prefix + "orders", Column: "customer_id", Values: []any{int64(1)}}, {Name: prefix + "customers", All: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := shop(t, prefix)
+	const byCountry = `"dimensions":["country"],"metrics":["revenue","orders"]`
+	const all = `"measures":[{"name":"all","agg":"sum","field":"revenue"}],"metrics":["all"]`
+	var questions []question
+	for _, q := range []struct {
+		text, want string
+		rows       *sqlgen.RowScope
+		zone       string
+		ordered    bool
+	}{
+		{text: `{` + byCountry + `,"steps":[{"filters":[{"field":"revenue","op":">","value":30}]}]}`, want: "\nBR | 93.75 | 3\nnull | 50 | 2"},
+		{text: `{` + byCountry + `,"steps":[{"measures":[{"name":"mean","agg":"avg","field":"revenue"},{"name":"groups","agg":"count","field":"*"},` +
+			`{"name":"middle","agg":"median","field":"revenue"}],"metrics":["mean","groups","middle"]}]}`, want: "\n57.083333 | 3 | 50"},
+		{text: `{` + byCountry + `,"steps":[{"columns":[{"name":"kind","type":"string","expression":"case when revenue > 40 then 'high' else 'low' end"}],` +
+			`"dimensions":["kind"],` + all + `}]}`, want: "\nhigh | 143.75\nlow | 27.5"},
+		{text: `{` + byCountry + `,"steps":[{"columns":[{"name":"kind","type":"string","expression":"case when revenue > 40 then 'high' else 'low' end"}],` +
+			`"dimensions":["kind"],` + all + `},{"columns":[{"name":"half","type":"number","expression":"all / 2"}],"filters":[{"field":"all","op":">","value":100}]}]}`,
+			want: "\nhigh | 143.75 | 71.875"},
+		// The groups that a step leaves out are not in the next one.
+		{text: `{` + byCountry + `,"orderBy":[{"ref":"revenue","dir":"desc"}],"limit":2,"steps":[{` + all + `}]}`, want: "\n143.75"},
+		{text: `{` + byCountry + `,"steps":[{"orderBy":[{"ref":"orders","dir":"desc"},{"ref":"revenue"}],"limit":1}]}`, ordered: true, want: "\nBR | 93.75 | 3\nPT | 27.5 | 2"},
+		{text: `{"dimensions":["country","product"],"metrics":["sold"],"steps":[{"dimensions":["country"],` +
+			`"measures":[{"name":"all","agg":"sum","field":"sold"}],"metrics":["all"]}]}`, want: "\nBR | 10\nPT | 1\nnull | null"},
+		{text: `{"dimensions":[{"field":"day","bucket":"month"}],"metrics":["revenue"],"steps":[{"dimensions":[{"field":"day","bucket":"year"}],` + all + `}]}`,
+			want: "\n2024-01-01 | 12.75\n2025-01-01 | 157.5\nnull | 1"},
+		{text: `{"dimensions":["country"],"measures":[{"name":"last","agg":"max","field":"day"}],"metrics":["last"],"steps":[{"dimensions":[{"field":"last","bucket":"year"}],` +
+			`"measures":[{"name":"groups","agg":"count","field":"*"}],"metrics":["groups"]}]}`, want: "\n2025-01-01 | 3"},
+		{text: `{"columns":[{"name":"double","type":"number","expression":"total * 2"}],"dimensions":["double"],"filters":[{"field":"double","op":">","value":50}]}`,
+			want: "\n100\n200"},
+		{text: `{` + byCountry + `,"steps":[{` + all + `}]}`, rows: onlyFirst, want: "\n93.75"},
+		{text: `{` + byCountry + `,"steps":[{` + all + `},{}]}`, rows: onlyFirst, want: "\n93.75"},
+		// The hours of the first step are on the clocks of the organization already.
+		{text: `{"dimensions":[{"field":"sold_at","bucket":"hour"}],"metrics":["orders"],"filters":[{"field":"id","op":"=","value":1}],"steps":[` +
+			`{"dimensions":[{"field":"sold_at","bucket":"hour-of-day"}],"measures":[{"name":"all","agg":"sum","field":"orders"}],"metrics":["all"],` +
+			`"filters":[{"field":"sold_at","op":"=","value":"2024-12-31"}]}]}`, zone: "America/Sao_Paulo", want: "\n23 | 1"},
+	} {
+		options := sqlgen.Options{MaxRows: 1000, Rows: cmp.Or(q.rows, sqlgen.EveryRow), Timezone: q.zone, Now: time.Date(2025, 3, 1, 2, 0, 0, 0, time.UTC)}
+		text := sqlgen.ParseText(t, q.text)
+		one := question{name: q.text + " " + q.zone, want: q.want, ordered: q.ordered, close: true, build: func(engine string) (*sqlgen.Query, error) {
+			last, question, err := sqlgen.Last(m.For(options.Rows), text, engine, nil)
+			if err != nil {
+				return nil, err
+			}
+
+			return sqlgen.Build(last, question, engine, options)
+		}}
+		if q.zone != "" {
+			one.skip = map[string]string{sqlgen.SQLite: "it has no zones"}
+		}
+		questions = append(questions, one)
 	}
 
 	return questions

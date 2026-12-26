@@ -13,10 +13,10 @@
  * transient model over that table — so BOTH cases are kind=model downstream
  * and the client still never sees SQL.
  */
-import type { FieldType } from '@/features/datasets/types';
+import type { CalculatedField, FieldType, NamedMetric } from '@/features/datasets/types';
 import type { Calculation } from '@/features/widgets/lib/calculations';
 import type { Grouping } from '@/features/widgets/lib/grouping';
-import type { ModelFilterOp } from '@/features/widgets/types';
+import type { ModelFilterOp, WidgetParam } from '@/features/widgets/types';
 
 /** Where the question reads from. */
 export type ExploreSourceKind = 'dataset' | 'table';
@@ -55,6 +55,9 @@ export const EXPLORE_STEP_KINDS = [
   'calculate',
   'sort',
   'limit',
+  'column',
+  'measure',
+  'next',
 ] as const;
 export type ExploreStepKind = (typeof EXPLORE_STEP_KINDS)[number];
 
@@ -70,6 +73,8 @@ export interface ExploreFilterStep {
   value: string;
   /** Second bound for `between`. */
   value2: string;
+  /** Of a saved widget: a filter of the dashboard gives the value. */
+  param?: WidgetParam;
 }
 
 /** The conditions that the model has under a name. */
@@ -113,6 +118,26 @@ export interface ExploreLimitStep {
   n: number;
 }
 
+/** A field that only this question has. */
+export interface ExploreColumnStep {
+  id: string;
+  kind: 'column';
+  column: CalculatedField;
+}
+
+/** A metric that only this question has. */
+export interface ExploreMeasureStep {
+  id: string;
+  kind: 'measure';
+  measure: NamedMetric;
+}
+
+/** From here on, the question is about the answer so far. */
+export interface ExploreNextStep {
+  id: string;
+  kind: 'next';
+}
+
 export type ExploreStep =
   | ExploreFilterStep
   | ExploreSegmentStep
@@ -120,7 +145,10 @@ export type ExploreStep =
   | ExploreAggregateStep
   | ExploreCalculateStep
   | ExploreSortStep
-  | ExploreLimitStep;
+  | ExploreLimitStep
+  | ExploreColumnStep
+  | ExploreMeasureStep
+  | ExploreNextStep;
 
 /** A step before the store mints its id. Spelled out per member because
  *  `Omit` over a union collapses to the keys they share. */
@@ -131,7 +159,10 @@ export type ExploreStepInput =
   | Omit<ExploreAggregateStep, 'id'>
   | Omit<ExploreCalculateStep, 'id'>
   | Omit<ExploreSortStep, 'id'>
-  | Omit<ExploreLimitStep, 'id'>;
+  | Omit<ExploreLimitStep, 'id'>
+  | Omit<ExploreColumnStep, 'id'>
+  | Omit<ExploreMeasureStep, 'id'>
+  | Omit<ExploreNextStep, 'id'>;
 
 /** Editable fields of any step — the store keeps `id` and `kind` fixed. */
 export type ExploreStepPatch = Partial<
@@ -141,7 +172,9 @@ export type ExploreStepPatch = Partial<
     Omit<ExploreAggregateStep, 'id' | 'kind'> &
     Omit<ExploreCalculateStep, 'id' | 'kind'> &
     Omit<ExploreSortStep, 'id' | 'kind'> &
-    Omit<ExploreLimitStep, 'id' | 'kind'>
+    Omit<ExploreLimitStep, 'id' | 'kind'> &
+    Omit<ExploreColumnStep, 'id' | 'kind'> &
+    Omit<ExploreMeasureStep, 'id' | 'kind'>
 >;
 
 // ---- visualization ----
@@ -158,6 +191,8 @@ export interface ExploreQuestion {
   source: ExploreSource;
   steps: ExploreStep[];
   viz: ExploreViz;
+  /** The saved widget that it came from, which it can be saved over. */
+  widget?: string;
 }
 
 export const emptyQuestion = (): ExploreQuestion => ({
@@ -181,3 +216,17 @@ export const isCalculateStep = (step: ExploreStep): step is ExploreCalculateStep
   step.kind === 'calculate';
 export const isSortStep = (step: ExploreStep): step is ExploreSortStep => step.kind === 'sort';
 export const isLimitStep = (step: ExploreStep): step is ExploreLimitStep => step.kind === 'limit';
+export const isColumnStep = (step: ExploreStep): step is ExploreColumnStep =>
+  step.kind === 'column';
+export const isMeasureStep = (step: ExploreStep): step is ExploreMeasureStep =>
+  step.kind === 'measure';
+
+/** The steps of each question of the chain. There is always a first one. */
+export function stagesOf(steps: ExploreStep[]): ExploreStep[][] {
+  const stages: ExploreStep[][] = [[]];
+  for (const step of steps) {
+    if (step.kind === 'next') stages.push([]);
+    else stages[stages.length - 1].push(step);
+  }
+  return stages;
+}

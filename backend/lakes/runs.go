@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/workflow"
 
 	"app/api"
+	"app/audit"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -240,25 +241,28 @@ func Decide(ctx context.Context, table *models.LakeTable, run *models.LakeRun, p
 	if run.Status != models.LakeHeld {
 		return over(run)
 	}
-	if !publish {
-		_, err := tenant.Query[models.LakeRun](ctx).WhereEq("id", run.ID).WhereEq("status", models.LakeHeld).Update(ctx, db.Values{"status": models.LakeDiscarded})
-		if err != nil {
-			return err
+	action, values := models.LakeTurnedAway, db.Values{"status": models.LakeDiscarded}
+	if publish {
+		action, values = models.LakeLetIn, db.Values{
+			"status": models.LakeWaiting, "anyway": true, "ready_at": date.Now(ctx), "finished_at": nil, "open_table_id": table.ID,
+		}
+	}
+	err := audit.Change(ctx, action, audit.OfLakeTable(table), nil, func(ctx context.Context) error {
+		count, err := tenant.Query[models.LakeRun](ctx).WhereEq("id", run.ID).WhereEq("status", models.LakeHeld).Update(ctx, values)
+		if db.IsUniqueViolation(err) {
+			return api.Fail(http.StatusConflict, api.LakeRunning, "This table is already being copied.")
+		}
+		if err == nil && count == 0 {
+			return over(run)
 		}
 
-		return discard(ctx, run)
-	}
-	count, err := tenant.Query[models.LakeRun](ctx).WhereEq("id", run.ID).WhereEq("status", models.LakeHeld).Update(ctx, db.Values{
-		"status": models.LakeWaiting, "anyway": true, "ready_at": date.Now(ctx), "finished_at": nil, "open_table_id": table.ID,
+		return err
 	})
-	if db.IsUniqueViolation(err) {
-		return api.Fail(http.StatusConflict, api.LakeRunning, "This table is already being copied.")
-	}
 	if err != nil {
 		return err
 	}
-	if count == 0 {
-		return over(run)
+	if !publish {
+		return discard(ctx, run)
 	}
 
 	return StartWaiting(ctx)
