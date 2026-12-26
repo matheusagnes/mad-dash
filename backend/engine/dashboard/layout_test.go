@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -305,5 +306,46 @@ func TestAPictureKeepsWhatItShowsWhenItLeadsNowhere(t *testing.T) {
 	layout.WithoutPictures()
 	if len(layout.Items) != 0 {
 		t.Errorf("got %+v", layout.Items)
+	}
+}
+
+func TestACardWritesOnlyWhereItSays(t *testing.T) {
+	parse := func(item string) (dashboard.Layout, error) {
+		return dashboard.ParseLayout(decode(t, `{"tabs":[],"items":[{"kind":"text","id":"w","x":0,"y":0,"w":4,"h":4,`+item+`}]}`))
+	}
+	many := make([]string, 21)
+	for i := range many {
+		many[i] = fmt.Sprintf(`"k%d":"region"`, i)
+	}
+	for name, wrong := range map[string]string{
+		"nowhere":          `"variant":"action"`,
+		"a name":           `"variant":"action","write":"orders"`,
+		"not a column":     `"variant":"records","write":"` + first + `","limits":{"place":"region; DROP TABLE x"}`,
+		"a list":           `"variant":"records","write":"` + first + `","limits":{"place":["region"]}`,
+		"too many filters": `"variant":"records","write":"` + first + `","limits":{` + strings.Join(many, ",") + `}`,
+	} {
+		if _, err := parse(wrong); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if layout, err := parse(`"variant":"text","text":"x","write":"` + first + `"`); err != nil || len(layout.Writes()) != 0 {
+		t.Errorf("a text writes in %v: %v", layout.Writes(), err)
+	}
+
+	layout, err := parse(`"variant":"records","title":"Orders","write":"` + first + `","limits":{"place":"region"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note := layout.Items[0].Note; !slices.Equal(layout.Writes(), []string{first}) || note.Limits["place"] != "region" {
+		t.Fatalf("got %+v", note)
+	}
+	seen, copied := layout, layout
+	seen.CloseWrites(func(string) bool { return false })
+	if note := seen.Items[0].Note; !note.Closed || note.Write != "" || note.Limits != nil || note.Heading != "" {
+		t.Errorf("a closed one still says %+v", note)
+	}
+	copied.WithoutWrites()
+	if len(copied.Items) != 0 || len(layout.Writes()) != 1 {
+		t.Errorf("got %+v, from %+v", copied.Items, layout.Items)
 	}
 }

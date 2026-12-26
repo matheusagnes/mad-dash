@@ -42,13 +42,19 @@ func (d *Databases) writer(ctx context.Context, source *models.DataSource) (tran
 		return transport.Source{}, api.Fail(http.StatusUnprocessableEntity, api.WriteUnavailable,
 			"Nothing is written in this data source.", map[string]string{"reason": reason})
 	}
+
+	return d.as(ctx, source, source.WriteUsername, source.WritePassword)
+}
+
+// as is how to enter where the source is with another login, which may write.
+func (d *Databases) as(ctx context.Context, source *models.DataSource, username, password *string) (transport.Source, error) {
 	to, err := d.connection(ctx, source)
 	if err != nil {
 		return to, err
 	}
 	// The cloud vouches for this server whatever the login, so with it the one that reads would write.
-	to.Username, to.Identity, to.ReadOnly = text(source.WriteUsername), "", false
-	to.Password, err = Open(ctx, source.WritePassword)
+	to.Username, to.Identity, to.ReadOnly = text(username), "", false
+	to.Password, err = Open(ctx, password)
 
 	return to, err
 }
