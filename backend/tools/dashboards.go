@@ -56,6 +56,7 @@ var dashboardTools = []Tool{{
 	Description: "Make a draft like a dashboard, which nobody else sees until publish_dashboard. Its links, subscriptions and versions are not copied. " +
 		"With copyCards each card is a new one, that changes by itself. Without it both dashboards show the same cards.",
 	Minimum: models.Editor,
+	Writes:  true,
 	Arguments: []Argument{
 		board, {Name: "name", Type: text, Description: "Of the new one.", Required: true}, {Name: "copyCards", Type: boolean},
 	},

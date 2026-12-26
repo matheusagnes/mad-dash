@@ -2,6 +2,7 @@ package ready
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -67,6 +68,9 @@ func Make(ctx context.Context, may *permissions.Permissions, of *models.DataSour
 		if err != nil {
 			return err
 		}
+		if !plan.CanApply {
+			return fmt.Errorf("the dashboard of %s is wrong: %s", service, wrongIn(plan))
+		}
 		result, err := install.Apply(ctx, may, secret, plan.ReviewToken)
 		if err == nil {
 			made = &result.Dashboards[0]
@@ -76,6 +80,17 @@ func Make(ctx context.Context, may *permissions.Permissions, of *models.DataSour
 	})
 
 	return made, err
+}
+
+func wrongIn(plan *solutions.Plan) string {
+	var wrong []string
+	for _, entry := range plan.Entries {
+		if entry.Status == solutions.Conflict {
+			wrong = append(wrong, entry.Key+" "+*entry.Reason)
+		}
+	}
+
+	return strings.Join(wrong, ", ")
 }
 
 // folder is a collection of the customer, because the people of a customer see nothing that is in none.
