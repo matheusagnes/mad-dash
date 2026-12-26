@@ -7,6 +7,7 @@ import (
 	"app/engine/result"
 	"app/engine/transport"
 	"app/models"
+	"app/rowaccess"
 )
 
 // Give takes some rows of an answer. The columns are always the ones of the first call,
