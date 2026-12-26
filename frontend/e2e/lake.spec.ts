@@ -46,6 +46,15 @@ async function press(page: Page, target: Locator, key = 'Enter'): Promise<void> 
   await page.keyboard.press(key);
 }
 
+/** Tab gets to the first origin, and the arrows go from one to another. */
+async function pick(page: Page, name: RegExp): Promise<void> {
+  const wanted = page.getByRole('radio', { name });
+  await press(page, page.getByRole('radio').first(), 'Space');
+  for (let i = 0; i < 10 && !(await wanted.isChecked()); i++)
+    await page.keyboard.press('ArrowDown');
+  await expect(wanted).toBeChecked();
+}
+
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const question = (page: Page, name: string) => page.getByRole('heading', { name, level: 2 });
 
@@ -87,7 +96,7 @@ test('a connection that does not open stops at the first step', async ({ page })
   renameSync(shop, `${shop}.away`);
   try {
     await page.goto('/lake/new');
-    await press(page, page.getByRole('radio', { name: /Shop/ }), 'Space');
+    await pick(page, /Shop/);
     await press(page, button(page, 'Continue'));
     await expect(page.getByRole('alert')).toContainText('I could not get into Shop.');
     await expect(page.getByRole('link', { name: 'Fix the connection' })).toBeVisible();
@@ -100,7 +109,7 @@ test('a connection that does not open stops at the first step', async ({ page })
 test('from an empty lake to a table that people can use', async ({ page }) => {
   await page.goto('/lake');
   await press(page, page.getByRole('link', { name: 'Create my lake' }));
-  await press(page, page.getByRole('radio', { name: /Shop/ }), 'Space');
+  await pick(page, /Shop/);
   await press(page, button(page, 'Continue'));
 
   await expect(question(page, 'Which tables do you want to copy?')).toBeFocused();
