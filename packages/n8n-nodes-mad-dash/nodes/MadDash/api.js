@@ -16,6 +16,14 @@ const EVENTS = {
   'dashboard.link_closed': 'A Public Link Was Closed',
   'member.added': 'A Person Joined',
   'member.removed': 'A Person Left',
+  'account.connected': 'An Account of Another Service Was Connected',
+  'post.created': 'A Post Was Made',
+  'post.changed': 'A Post Was Changed',
+  'post.approved': 'A Post Was Approved',
+  'post.scheduled': 'A Person Confirmed that a Post Goes Out',
+  'post.published': 'A Post Was Published',
+  'post.failed': 'A Post Did Not Go Out, or Nobody Knows',
+  'post.deleted': 'A Post Was Deleted',
 };
 
 /** Asks the API with the credentials of the node. The key goes to no other address. */
