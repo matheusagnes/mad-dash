@@ -20,6 +20,8 @@ layout it is a text item with `variant: "live"` and `live: {"quotes": ["usd"]}` 
 assistant write it too.
 
 A visitor of an embed or a link receives the live cards of that dashboard, and cannot ask for others.
+The same holds for the people of a [customer](customers.md) and for the
+[pages in your system](host-login.md).
 
 ## How the server asks
 
@@ -35,8 +37,8 @@ Stocks and agricultural prices are not here: their sources need a contract to sh
 
 ## Licenses
 
-| Source | License |
-|---|---|
-| [Banco Central do Brasil](https://dadosabertos.bcb.gov.br/) | ODbL |
-| [MET Norway](https://api.met.no/doc/License) | CC BY 4.0 and NLOD 2.0 |
+| Source                                                                                       | License                   |
+| -------------------------------------------------------------------------------------------- | ------------------------- |
+| [Banco Central do Brasil](https://dadosabertos.bcb.gov.br/)                                  | ODbL                      |
+| [MET Norway](https://api.met.no/doc/License)                                                 | CC BY 4.0 and NLOD 2.0    |
 | [IBGE](https://servicodados.ibge.gov.br/api/docs/malhas?versao=3), the centers of the cities | free use, with the source |

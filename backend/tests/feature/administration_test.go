@@ -40,6 +40,7 @@ func TestAGroupLendsPartOfTheWorkOfAnAdministrator(t *testing.T) {
 		"data": func(who string) int {
 			return w.client.WithToken(who).Get("/api/v1/metadata/datasources/" + w.source.ULID + "/tables").Status
 		},
+		"transforms": func(who string) int { return w.client.WithToken(who).Get("/api/v1/transforms").Status },
 	}
 	for ability, enter := range enters {
 		if got := enter(w.eva.Token); got != http.StatusForbidden {
@@ -66,7 +67,7 @@ func TestAGroupLendsPartOfTheWorkOfAnAdministrator(t *testing.T) {
 	contains(t, reader.Get("/api/v1/auth/me").AssertOK().Body, `"abilities":[]`)
 
 	// None of them gives what decides who may do what.
-	w.lend("Everything", []string{"settings", "monitoring", "deliveries", "data"}, w.eva)
+	w.lend("Everything", []string{"settings", "monitoring", "deliveries", "data", "transforms"}, w.eva)
 	for name, response := range map[string]int{
 		"group":    editor.PostJSON(groupsURL, map[string]any{"name": "Mine", "userIds": []string{}, "abilities": []string{"data"}}).Status,
 		"role":     editor.PatchJSON("/api/v1/organizations/members/"+w.eva.User.ULID, map[string]any{"role": "admin"}).Status,

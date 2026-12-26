@@ -13,6 +13,38 @@ import (
 type Shown struct {
 	Legend     string `json:"legend,omitzero"`
 	ShowValues bool   `json:"showValues,omitzero"`
+	// Panels is for charts with series: each one in its own.
+	Panels bool `json:"panels,omitzero"`
+}
+
+// Extra is a column that is only written in the tooltip, with a number for each label.
+type Extra struct {
+	Name   string        `json:"name"`
+	Values []Cell        `json:"values"`
+	Format *model.Format `json:"format,omitzero"`
+}
+
+// extras are none when a label has many rows, which would each have their own number.
+func (b *builder) extras(labels int) []Extra {
+	if labels != len(b.Rows) {
+		return nil
+	}
+	var extras []Extra
+	for _, name := range b.style.Tooltip {
+		column := b.find(name)
+		if column < 0 {
+			continue
+		}
+		extra := Extra{Name: labelOf(name, b.Columns), Values: empty(labels), Format: b.format(column)}
+		for i, row := range b.Rows {
+			if n, ok := number(row[column]); ok {
+				extra.Values[i] = Cell(n)
+			}
+		}
+		extras = append(extras, extra)
+	}
+
+	return extras
 }
 
 // Guides are what a chart is read against.
@@ -89,7 +121,7 @@ func (b *builder) notice(reason, example string) {
 	}
 }
 
-func (b *builder) shown() Shown { return Shown{b.style.Legend, b.style.ShowValues} }
+func (b *builder) shown() Shown { return Shown{b.style.Legend, b.style.ShowValues, b.style.Panels} }
 
 // guides are the ones of a chart with these series.
 func (b *builder) guides(all []series, stacked bool) Guides {

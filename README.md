@@ -35,16 +35,16 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Connect
 
-- **Sixteen engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+- **Nineteen engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
   **BigQuery**, **Snowflake**, **Oracle**, **Firebird**, **Redshift**, **Trino**, **Athena**,
-  **Databricks**, **Spark**, **MongoDB** and **MotherDuck**. All but the clouds and SQLite also
+  **Databricks**, **Spark**, **MongoDB**, **MotherDuck**, **Druid**, **Vertica** and **SAP ASE** (Sybase). All but the clouds and SQLite also
   connect through an **SSH tunnel**; SQLite is a local file, and BigQuery, Snowflake, Athena,
   Databricks and MotherDuck are services that need none.
 - **Read-only by design.** Every session is hardened as far as the engine allows
   (`READ ONLY` transactions on MySQL, PostgreSQL, Redshift, Oracle and Firebird, `readonly=1` plus per-request
   budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
   every statement passes a fail-closed SQL guard, and every execution lands in an audit
-  log. The five clouds, Trino and Spark have no server-side read-only mode, so there the guard runs on
+  log. The five clouds, Trino, Spark and Druid have no server-side read-only mode, so there the guard runs on
   *every* statement — including the ones mad-dash generates — and the setup guide walks
   through the read-only role that backs it up.
 - **BigQuery costs are capped, not monitored.** Every job carries a
@@ -476,8 +476,12 @@ mad-dash/
 | [caching](docs/caching.md) | cache policies, copies of models and pre-aggregations |
 | [guided recovery](docs/recovery.md) | consistent Compose backups, isolated restore and migration rehearsals, recovery checklist |
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
+| [social posts](docs/social-posts.md) | a calendar of posts for eight networks, which a person confirms before they go out |
+| [changes of ads](docs/ad-changes.md) | pausing campaigns, turning them on and changing a creative, which a person confirms, with a limit for each month |
 | [writing-a-connector](docs/writing-a-connector.md) | what a new database needs to be one of the engines |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
+| [a Google spreadsheet as a table](docs/connected-accounts.md#use-a-google-spreadsheet-as-a-table) | choose a sheet, and it is read again on a schedule |
+| [tables in a spreadsheet or in BigQuery](docs/sending-tables.md) | the rows of a card, kept in Google Sheets or BigQuery on a schedule |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
 | [spaces](docs/spaces.md) | a copy of the content to change apart, and bringing the changes back |
 | [content-as-code](docs/content-as-code.md) | dashboards, cards and the rest as files, git, the command line, a setup file, replacing a connection |
@@ -491,6 +495,7 @@ mad-dash/
 | [goals](docs/goals.md) | what is wanted of each number by year, month or day, the pace, spreadsheets, alerts |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
+| [dashboard cards](docs/dashboard-cards.md) | another look in one dashboard, several analyses in one card, numbers over a picture, pages of other sites, scenarios |
 | [documents](docs/documents.md) | long texts with live charts, and numbers inside of a sentence |
 | [comments](docs/comments.md) | conversations about a dashboard, its cards and its texts, and who is told of them |
 | [tv-mode](docs/tv-mode.md) | dashboards on a screen that nobody touches: rotation, refresh and what happens without a network |

@@ -30,7 +30,7 @@ func built(t *testing.T) (directory string, server *httptest.Server) {
 	io.WriteString(writer, script)
 	writer.Close()
 	for name, text := range map[string]string{
-		"index.html": "the studio", "embed.html": "the embed", "inside.html": "the pages", "frame.html": "the frame", "public.html": "the link", "favicon.svg": "<svg/>",
+		"index.html": "the studio", "embed.html": "the embed", "inside.html": "the pages", "frame.html": "the frame", "code.html": "the code", "public.html": "the link", "favicon.svg": "<svg/>",
 		"assets/app-1.js": script, "assets/app-1.js.gz": smaller.String(), "../secret.txt": "a secret",
 	} {
 		path := filepath.Join(directory, name)
@@ -87,7 +87,7 @@ func TestEachAddressGetsItsPage(t *testing.T) {
 	_, server := built(t)
 	for path, want := range map[string]string{
 		"/": "the studio", "/index.html": "the studio", "/dashboards/12/edit": "the studio", "/p": "the studio",
-		"/embed.html": "the embed", "/inside.html": "the pages", "/p/a-token": "the link", "/p/a-token/": "the link", "/public.html": "the link",
+		"/embed.html": "the embed", "/inside.html": "the pages", "/p/a-token": "the link", "/p/a-token/": "the link", "/p/posts/a-token": "the link", "/public.html": "the link",
 		"/favicon.svg": "<svg/>", "/assets/app-1.js": script,
 		"/../secret.txt": "the studio", "/%2e%2e/secret.txt": "the studio", "/assets/..%2f..%2fsecret.txt": "the studio",
 	} {
@@ -101,12 +101,15 @@ func TestEachAddressGetsItsPage(t *testing.T) {
 	}
 }
 
-func TestPicturesComeFromTheAllowedSitesOnly(t *testing.T) {
+func TestPicturesAndPagesComeFromTheAllowedSitesOnly(t *testing.T) {
 	_, server := built(t)
 	for _, path := range []string{"/", "/embed.html", "/p/a-token"} {
 		response, _ := get(t, server, path)
 		if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "; img-src 'self' data: blob: https://cdn.example.com; ") {
 			t.Errorf("%s: %s", path, policy)
+		}
+		if _, frames, _ := strings.Cut(response.Header.Get("Content-Security-Policy"), "frame-src "); !strings.Contains(frames, ".html https://cdn.example.com; ") {
+			t.Errorf("%s: frames of %s", path, frames)
 		}
 	}
 }
@@ -116,25 +119,30 @@ func TestTheCodeOfACardStaysInItsFrame(t *testing.T) {
 	_, server := built(t)
 	host := strings.TrimPrefix(server.URL, "http://")
 	for path, want := range map[string]string{
-		"/":           "; frame-src " + host + "/frame.html localhost:8000/frame.html " + host + "/embed.html localhost:8000/embed.html; ",
-		"/embed.html": "; frame-src " + host + "/frame.html localhost:8000/frame.html; ",
-		"/p/a-token":  "; frame-src " + host + "/frame.html localhost:8000/frame.html; ",
+		"/":           "; frame-src " + host + "/frame.html localhost:8000/frame.html " + host + "/embed.html localhost:8000/embed.html https://cdn.example.com; ",
+		"/embed.html": "; frame-src " + host + "/frame.html localhost:8000/frame.html https://cdn.example.com; ",
+		"/p/a-token":  "; frame-src " + host + "/frame.html localhost:8000/frame.html https://cdn.example.com; ",
 	} {
 		response, _ := get(t, server, path)
 		if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, want) {
 			t.Errorf("%s: %s", path, policy)
 		}
 	}
-	response, body := get(t, server, "/frame.html")
-	policy := response.Header.Get("Content-Security-Policy")
-	if body != "the frame" || !strings.HasPrefix(policy, "sandbox allow-scripts; default-src 'none'; ") || strings.Contains(policy, "allow-same-origin") ||
-		!strings.Contains(policy, "require-trusted-types-for 'script'; trusted-types default") ||
-		strings.Contains(policy, "http") || strings.Contains(policy, "'self'") {
-		t.Errorf("got %q with %s", body, policy)
-	}
-	for name, want := range map[string]string{"X-DNS-Prefetch-Control": "off", "Referrer-Policy": "no-referrer", "X-Frame-Options": "", "Set-Cookie": ""} {
-		if got := response.Header.Get(name); got != want {
-			t.Errorf("%s is %q", name, got)
+	for path, want := range map[string]string{
+		"/frame.html": "frame-src " + host + "/code.html localhost:8000/code.html",
+		"/code.html":  "require-trusted-types-for 'script'; trusted-types default",
+	} {
+		response, body := get(t, server, path)
+		policy := response.Header.Get("Content-Security-Policy")
+		if body != "the "+strings.TrimSuffix(path[1:], ".html") || !strings.HasPrefix(policy, "sandbox allow-scripts; default-src 'none'; ") ||
+			!strings.HasSuffix(policy, "; "+want) || strings.Contains(policy, "allow-same-origin") || strings.Contains(policy, "http") ||
+			strings.Contains(policy, "example.com") || strings.Contains(policy, "'self'") {
+			t.Errorf("%s: got %q with %s", path, body, policy)
+		}
+		for name, want := range map[string]string{"X-DNS-Prefetch-Control": "off", "Referrer-Policy": "no-referrer", "X-Frame-Options": "", "Set-Cookie": ""} {
+			if got := response.Header.Get(name); got != want {
+				t.Errorf("%s: %s is %q", path, name, got)
+			}
 		}
 	}
 }

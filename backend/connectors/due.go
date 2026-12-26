@@ -175,13 +175,20 @@ func keepOneAlive(ctx context.Context, connection *models.ConnectorConnection, n
 
 // tell writes to who made a connection and to the administrators that it needs one of them.
 func tell(ctx context.Context, connection *models.ConnectorConnection) error {
+	return toPeople(ctx, connection.CreatedBy, func(brand mails.Brand, user *models.User) error {
+		return mails.ConnectionNeedsYou(ctx, brand, user, tenant.Organization(ctx).Name, connection, services.From(ctx).Settings.StudioURL)
+	})
+}
+
+// toPeople sends a message to who made something and to the administrators.
+func toPeople(ctx context.Context, by *int64, send func(mails.Brand, *models.User) error) error {
 	members, err := tenant.People(ctx).Get(ctx)
 	if err != nil {
 		return err
 	}
 	var people []int64
 	for _, member := range members {
-		if member.Role.Includes(models.Admin) || connection.CreatedBy != nil && *connection.CreatedBy == member.UserID {
+		if member.Role.Includes(models.Admin) || by != nil && *by == member.UserID {
 			people = append(people, member.UserID)
 		}
 	}
@@ -198,7 +205,7 @@ func tell(ctx context.Context, connection *models.ConnectorConnection) error {
 	}
 	var failed []error
 	for i := range users {
-		failed = append(failed, mails.ConnectionNeedsYou(ctx, brand, &users[i], tenant.Organization(ctx).Name, connection, services.From(ctx).Settings.StudioURL))
+		failed = append(failed, send(brand, &users[i]))
 	}
 
 	return errors.Join(failed...)

@@ -234,6 +234,456 @@
         ],
         "type": "object"
       },
+      "AdsAccount": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "monthlyCap": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "works": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "currency",
+          "customer",
+          "enabled",
+          "monthlyCap",
+          "name",
+          "network",
+          "ulid",
+          "works"
+        ],
+        "type": "object"
+      },
+      "AdsBoost": {
+        "properties": {
+          "ageMax": {
+            "type": "integer"
+          },
+          "ageMin": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "countries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ageMax",
+          "ageMin",
+          "amount",
+          "countries",
+          "days",
+          "name",
+          "network",
+          "text",
+          "url"
+        ],
+        "type": "object"
+      },
+      "AdsChange": {
+        "properties": {
+          "accountName": {
+            "type": "string"
+          },
+          "accountUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "boost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdsBoost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "creative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Creative"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "doneAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errorReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "found": {
+            "$ref": "#/components/schemas/AdsThing"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "proposedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountName",
+          "accountUlid",
+          "boost",
+          "confirmedAt",
+          "confirmedBy",
+          "createdAt",
+          "creative",
+          "currency",
+          "customer",
+          "doneAt",
+          "error",
+          "errorReason",
+          "found",
+          "kind",
+          "network",
+          "proposedBy",
+          "status",
+          "ulid",
+          "why"
+        ],
+        "type": "object"
+      },
+      "AdsThing": {
+        "properties": {
+          "campaignId": {
+            "type": "string"
+          },
+          "campaignName": {
+            "type": "string"
+          },
+          "creativeId": {
+            "type": "string"
+          },
+          "creativeName": {
+            "type": "string"
+          },
+          "daily": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "left": {
+            "type": "number"
+          },
+          "level": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaignId",
+          "campaignName",
+          "creativeId",
+          "creativeName",
+          "daily",
+          "id",
+          "left",
+          "level",
+          "name",
+          "on",
+          "state"
+        ],
+        "type": "object"
+      },
+      "AdsWhole": {
+        "properties": {
+          "accountName": {
+            "type": "string"
+          },
+          "accountUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asking": {
+            "type": "boolean"
+          },
+          "boost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdsBoost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canConfirm": {
+            "type": "boolean"
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "counted": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "creative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Creative"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest": {
+            "type": "string"
+          },
+          "doneAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errorReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "found": {
+            "$ref": "#/components/schemas/AdsThing"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "maySpend": {
+            "type": "number"
+          },
+          "monthlyCap": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "network": {
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "proposedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountName",
+          "accountUlid",
+          "asking",
+          "boost",
+          "canConfirm",
+          "confirmedAt",
+          "confirmedBy",
+          "counted",
+          "createdAt",
+          "creative",
+          "currency",
+          "customer",
+          "digest",
+          "doneAt",
+          "error",
+          "errorReason",
+          "found",
+          "kind",
+          "maySpend",
+          "monthlyCap",
+          "network",
+          "problems",
+          "proposedBy",
+          "readAt",
+          "spent",
+          "status",
+          "ulid",
+          "why"
+        ],
+        "type": "object"
+      },
       "AgentTokenSummary": {
         "properties": {
           "allowedTools": {
@@ -1084,6 +1534,12 @@
           "columns": {
             "items": {
               "$ref": "#/components/schemas/WidgetColumn"
+            },
+            "type": "array"
+          },
+          "extras": {
+            "items": {
+              "$ref": "#/components/schemas/Extra"
             },
             "type": "array"
           },
@@ -1938,7 +2394,40 @@
           "hideTitle": {
             "type": "boolean"
           },
+          "horizontal": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "legend": {
+            "type": "string"
+          },
+          "panels": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "showValues": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "spark": {
+            "type": "string"
+          },
+          "stacked": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
             "type": "string"
           },
           "variant": {
@@ -2708,6 +3197,9 @@
       },
       "Condition": {
         "properties": {
+          "card": {
+            "type": "string"
+          },
           "col": {
             "type": "string"
           },
@@ -2991,6 +3483,9 @@
           "default": {
             "type": "string"
           },
+          "long": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -3005,6 +3500,7 @@
           "address",
           "choices",
           "default",
+          "long",
           "name",
           "required",
           "secret"
@@ -3225,6 +3721,185 @@
         ],
         "type": "object"
       },
+      "ConnectorsCampaign": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ConnectorsCheck": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "looks": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "looks",
+          "result",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ConnectorsFigure": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "name",
+          "text",
+          "unit",
+          "value"
+        ],
+        "type": "object"
+      },
+      "ConnectorsFinding": {
+        "properties": {
+          "advice": {
+            "type": "string"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorsCampaign"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorsFigure"
+            },
+            "type": "array"
+          },
+          "fix": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "advice",
+          "campaign",
+          "code",
+          "evidence",
+          "fix",
+          "points",
+          "severity",
+          "since",
+          "title",
+          "until"
+        ],
+        "type": "object"
+      },
+      "ConnectorsHealth": {
+        "properties": {
+          "adAccountUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorsCheck"
+            },
+            "type": "array"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorsFinding"
+            },
+            "type": "array"
+          },
+          "grade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "since": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "adAccountUlid",
+          "checks",
+          "currency",
+          "findings",
+          "grade",
+          "score",
+          "since",
+          "until"
+        ],
+        "type": "object"
+      },
       "ConnectorsLink": {
         "properties": {
           "connectors": {
@@ -3408,6 +4083,9 @@
             },
             "type": "array"
           },
+          "takes": {
+            "type": "boolean"
+          },
           "title": {
             "type": "string"
           },
@@ -3428,6 +4106,7 @@
           "ready",
           "rhythms",
           "samples",
+          "takes",
           "title",
           "writesToo"
         ],
@@ -3743,6 +4422,25 @@
         "required": [
           "downstream",
           "upstream"
+        ],
+        "type": "object"
+      },
+      "Creative": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "text"
         ],
         "type": "object"
       },
@@ -4129,6 +4827,23 @@
         ],
         "type": "object"
       },
+      "DashboardSource": {
+        "properties": {
+          "bindings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Binding"
+            },
+            "type": "object"
+          },
+          "widget": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "widget"
+        ],
+        "type": "object"
+      },
       "DashboardsAuthor": {
         "properties": {
           "name": {
@@ -4364,7 +5079,7 @@
         ],
         "type": "object"
       },
-      "DashboardsListed": {
+      "DashboardsListedLink": {
         "properties": {
           "ai": {
             "type": "boolean"
@@ -4409,6 +5124,12 @@
           "lastVisitedAt": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "numbers": {
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -4503,6 +5224,12 @@
           "lastVisitedAt": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "numbers": {
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -5046,6 +5773,95 @@
           "ulid",
           "updatedAt",
           "username"
+        ],
+        "type": "object"
+      },
+      "DataTestSummary": {
+        "properties": {
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "least": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "metric": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "most": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "nextAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rhythm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "segment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "checkedAt",
+          "error",
+          "least",
+          "metric",
+          "most",
+          "name",
+          "nextAt",
+          "schedule",
+          "segment",
+          "status",
+          "ulid",
+          "value"
         ],
         "type": "object"
       },
@@ -6259,6 +7075,32 @@
         ],
         "type": "object"
       },
+      "Extra": {
+        "properties": {
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "values": {
+            "items": {},
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "values"
+        ],
+        "type": "object"
+      },
       "Facts": {
         "properties": {
           "hasDashboard": {
@@ -6849,6 +7691,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "timeline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalsNamed"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ulid": {
             "type": "string"
@@ -7868,6 +8720,12 @@
           "kind": {
             "type": "string"
           },
+          "limits": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "live": {
             "anyOf": [
               {
@@ -7890,6 +8748,12 @@
                 "type": "null"
               }
             ]
+          },
+          "spots": {
+            "items": {
+              "$ref": "#/components/schemas/Spot"
+            },
+            "type": "array"
           },
           "style": {
             "anyOf": [
@@ -7923,6 +8787,15 @@
             "type": "integer"
           },
           "widget": {
+            "type": "string"
+          },
+          "with": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardSource"
+            },
+            "type": "array"
+          },
+          "write": {
             "type": "string"
           },
           "x": {
@@ -8023,6 +8896,12 @@
           },
           "emptyText": {
             "type": "string"
+          },
+          "extras": {
+            "items": {
+              "$ref": "#/components/schemas/Extra"
+            },
+            "type": "array"
           },
           "items": {
             "items": {
@@ -8650,6 +9529,12 @@
           "manualFilters": {
             "type": "boolean"
           },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/Scenario"
+            },
+            "type": "array"
+          },
           "tabs": {
             "items": {
               "$ref": "#/components/schemas/Tab"
@@ -8737,6 +9622,45 @@
           "remaining",
           "used",
           "whose"
+        ],
+        "type": "object"
+      },
+      "Limits": {
+        "properties": {
+          "alt": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "longest": {
+            "type": "number"
+          },
+          "narrowest": {
+            "type": "number"
+          },
+          "shortest": {
+            "type": "number"
+          },
+          "widest": {
+            "type": "number"
+          },
+          "width": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alt",
+          "bytes",
+          "height",
+          "longest",
+          "narrowest",
+          "shortest",
+          "widest",
+          "width"
         ],
         "type": "object"
       },
@@ -10001,6 +10925,12 @@
           "status": {
             "type": "string"
           },
+          "tests": {
+            "$ref": "#/components/schemas/Deliveries"
+          },
+          "transforms": {
+            "$ref": "#/components/schemas/Deliveries"
+          },
           "ulid": {
             "type": "string"
           }
@@ -10421,6 +11351,137 @@
         ],
         "type": "object"
       },
+      "NotificationsOutlet": {
+        "properties": {
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NotificationsThrough"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connector": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeliveryOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hour": {
+            "type": "integer"
+          },
+          "lastSentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "monthday": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "needsAccessReview": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scheduleKind": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "table": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weekday": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "connection",
+          "connector",
+          "createdAt",
+          "delivery",
+          "enabled",
+          "hour",
+          "lastSentAt",
+          "monthday",
+          "name",
+          "needsAccessReview",
+          "rows",
+          "scheduleKind",
+          "service",
+          "table",
+          "timezone",
+          "ulid",
+          "updatedAt",
+          "url",
+          "weekday"
+        ],
+        "type": "object"
+      },
       "NotificationsSubscription": {
         "properties": {
           "attachments": {
@@ -10584,6 +11645,21 @@
           "ulid",
           "updatedAt",
           "weekday"
+        ],
+        "type": "object"
+      },
+      "NotificationsThrough": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
         ],
         "type": "object"
       },
@@ -11231,6 +12307,648 @@
           "schedule",
           "source",
           "ttlS"
+        ],
+        "type": "object"
+      },
+      "PostMedia": {
+        "properties": {
+          "alt": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "alt",
+          "file"
+        ],
+        "type": "object"
+      },
+      "PostsFile": {
+        "properties": {
+          "bytes": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "customerUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "height": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "number"
+          },
+          "type": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bytes",
+          "createdAt",
+          "customerUlid",
+          "height",
+          "kind",
+          "name",
+          "origin",
+          "seconds",
+          "type",
+          "ulid",
+          "width"
+        ],
+        "type": "object"
+      },
+      "PostsNote": {
+        "properties": {
+          "author": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "viaLink": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "author",
+          "createdAt",
+          "current",
+          "kind",
+          "shared",
+          "text",
+          "ulid",
+          "viaLink"
+        ],
+        "type": "object"
+      },
+      "PostsOffered": {
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "approval": {
+            "type": "boolean"
+          },
+          "docs": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SocialField"
+            },
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/Rules"
+            },
+            "type": "array"
+          },
+          "library": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "perDay": {
+            "type": "integer"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "app",
+          "approval",
+          "docs",
+          "fields",
+          "kinds",
+          "library",
+          "name",
+          "perDay",
+          "ready",
+          "title"
+        ],
+        "type": "object"
+      },
+      "PostsPlace": {
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errorReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "profileUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "error",
+          "errorReason",
+          "held",
+          "kind",
+          "network",
+          "profileName",
+          "profileUlid",
+          "publishedAt",
+          "status",
+          "ulid",
+          "url"
+        ],
+        "type": "object"
+      },
+      "PostsProfile": {
+        "properties": {
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "loginUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "perDay": {
+            "type": "integer"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "works": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customer",
+          "enabled",
+          "loginUlid",
+          "name",
+          "network",
+          "perDay",
+          "ulid",
+          "works"
+        ],
+        "type": "object"
+      },
+      "PostsSnippet": {
+        "properties": {
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer",
+          "kind",
+          "name",
+          "text",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "PostsSummary": {
+        "properties": {
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PostMedia"
+            },
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PostsPlace"
+            },
+            "type": "array"
+          },
+          "publishAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "customer",
+          "files",
+          "places",
+          "publishAt",
+          "review",
+          "status",
+          "text",
+          "title",
+          "ulid",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "PostsWhole": {
+        "properties": {
+          "canConfirm": {
+            "type": "boolean"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "digest": {
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/PostMedia",
+              "properties": {
+                "alt": {
+                  "maxLength": 2000,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "file": {
+                  "maxLength": 26,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "file"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/PostsFile"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PostsNote"
+            },
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PostsWholePlace",
+              "properties": {
+                "kind": {
+                  "maxLength": 16,
+                  "type": "string"
+                },
+                "options": {
+                  "items": {
+                    "maxLength": 2048,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                },
+                "profileUlid": {
+                  "maxLength": 26,
+                  "type": "string"
+                },
+                "text": {
+                  "maxLength": 65000,
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "profileUlid",
+                "kind"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "publishAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "canConfirm",
+          "customer",
+          "digest",
+          "files",
+          "media",
+          "notes",
+          "places",
+          "publishAt",
+          "review",
+          "status",
+          "text",
+          "title",
+          "ulid",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "PostsWholePlace": {
+        "properties": {
+          "asking": {
+            "type": "boolean"
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "digest": {
+            "type": "string"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errorReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finalText": {
+            "type": "string"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/SocialProblem"
+            },
+            "type": "array"
+          },
+          "profileName": {
+            "type": "string"
+          },
+          "profileUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "asking",
+          "confirmedAt",
+          "confirmedBy",
+          "digest",
+          "error",
+          "errorReason",
+          "finalText",
+          "held",
+          "kind",
+          "network",
+          "options",
+          "problems",
+          "profileName",
+          "profileUlid",
+          "publishedAt",
+          "sentText",
+          "status",
+          "text",
+          "ulid",
+          "url"
         ],
         "type": "object"
       },
@@ -12349,6 +14067,83 @@
         ],
         "type": "object"
       },
+      "Rules": {
+        "properties": {
+          "fetches": {
+            "type": "boolean"
+          },
+          "hashtags": {
+            "type": "integer"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "least": {
+            "type": "integer"
+          },
+          "links": {
+            "type": "integer"
+          },
+          "mixed": {
+            "type": "boolean"
+          },
+          "most": {
+            "type": "integer"
+          },
+          "mostVideos": {
+            "type": "integer"
+          },
+          "needsText": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Limits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wordless": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fetches",
+          "hashtags",
+          "image",
+          "kind",
+          "least",
+          "links",
+          "mixed",
+          "most",
+          "mostVideos",
+          "needsText",
+          "text",
+          "unit",
+          "video",
+          "wordless"
+        ],
+        "type": "object"
+      },
       "SQLSnippetSummary": {
         "properties": {
           "canEdit": {
@@ -12428,6 +14223,92 @@
           "missing",
           "text",
           "tokens"
+        ],
+        "type": "object"
+      },
+      "Saved": {
+        "properties": {
+          "changedColumn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/LakeCheck"
+            },
+            "type": "array"
+          },
+          "datasetUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "overlap": {
+            "type": "integer"
+          },
+          "question": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sql": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "changedColumn",
+          "checks",
+          "datasetUlid",
+          "key",
+          "mode",
+          "overlap",
+          "question",
+          "sql",
+          "tags"
+        ],
+        "type": "object"
+      },
+      "Scenario": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "values"
         ],
         "type": "object"
       },
@@ -12851,6 +14732,59 @@
         ],
         "type": "object"
       },
+      "SocialField": {
+        "properties": {
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "max": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "choices",
+          "kind",
+          "live",
+          "max",
+          "name",
+          "required"
+        ],
+        "type": "object"
+      },
+      "SocialProblem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "file": {
+            "type": "integer"
+          },
+          "limit": {}
+        },
+        "required": [
+          "code",
+          "field"
+        ],
+        "type": "object"
+      },
       "SolutionsCounts": {
         "properties": {
           "dashboards": {
@@ -13092,6 +15026,40 @@
         "required": [
           "display",
           "params"
+        ],
+        "type": "object"
+      },
+      "Spot": {
+        "properties": {
+          "bindings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Binding"
+            },
+            "type": "object"
+          },
+          "label": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          },
+          "widget": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number"
+          },
+          "y": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "widget",
+          "x",
+          "y"
         ],
         "type": "object"
       },
@@ -13670,6 +15638,9 @@
             },
             "type": "array"
           },
+          "panels": {
+            "type": "boolean"
+          },
           "percent": {
             "type": "boolean"
           },
@@ -13719,8 +15690,17 @@
               "null"
             ]
           },
+          "template": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
+          },
+          "tooltip": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "totalLabel": {
             "type": "string"
@@ -14264,6 +16244,16 @@
               "null"
             ]
           },
+          "number": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimelinesNumber"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "timeline": {
             "$ref": "#/components/schemas/TimelinesNamed"
           },
@@ -14307,6 +16297,53 @@
         "required": [
           "name",
           "ulid"
+        ],
+        "type": "object"
+      },
+      "TimelinesNumber": {
+        "properties": {
+          "filters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "filters",
+          "format",
+          "label",
+          "state",
+          "target",
+          "value"
         ],
         "type": "object"
       },
@@ -14452,6 +16489,476 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "TransformCheck": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "found": {
+            "type": "integer"
+          },
+          "holds": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "found",
+          "holds",
+          "id",
+          "kind",
+          "limit",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "TransformFrom": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "TransformOpening": {
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whole": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "whole"
+        ],
+        "type": "object"
+      },
+      "TransformRound": {
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "made": {
+            "type": "integer"
+          },
+          "open": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "failed",
+          "made",
+          "open"
+        ],
+        "type": "object"
+      },
+      "TransformRunSummary": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/TransformCheck"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "driverMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "rowsRead": {
+            "type": "integer"
+          },
+          "scheduled": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "checks",
+          "createdAt",
+          "driverMessage",
+          "error",
+          "finishedAt",
+          "kind",
+          "rows",
+          "rowsRead",
+          "scheduled",
+          "startedAt",
+          "status",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "TransformScheduleSummary": {
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransformRound"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "nextAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rhythm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/TransformFrom"
+            },
+            "type": "array"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "last",
+          "name",
+          "nextAt",
+          "schedule",
+          "tables",
+          "tags",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "TransformSummary": {
+        "properties": {
+          "changedColumn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/LakeCheck"
+            },
+            "type": "array"
+          },
+          "converts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransformFrom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataSourceUlid": {
+            "type": "string"
+          },
+          "datasetUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "items": {
+              "$ref": "#/components/schemas/TransformFrom"
+            },
+            "type": "array"
+          },
+          "key": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "lastRun": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransformRunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opening": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TransformOpening"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overlap": {
+            "type": "integer"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {},
+          "reads": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sql": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "changedColumn",
+          "checks",
+          "converts",
+          "createdAt",
+          "dataSourceUlid",
+          "datasetUlid",
+          "description",
+          "from",
+          "key",
+          "label",
+          "lastRun",
+          "mode",
+          "name",
+          "opening",
+          "overlap",
+          "publishedAt",
+          "question",
+          "reads",
+          "rows",
+          "sql",
+          "tags",
+          "ulid",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TransformsLimits": {
+        "properties": {
+          "rows": {
+            "type": "integer"
+          },
+          "seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "TransformsVersion": {
+        "properties": {
+          "changes": {},
+          "content": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Saved"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "restoredFrom": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changes",
+          "content",
+          "createdAt",
+          "createdBy",
+          "description",
+          "label",
+          "restoredFrom",
+          "version"
+        ],
         "type": "object"
       },
       "TrashDeleted": {
@@ -14889,7 +17396,14 @@
                 "alert.triggered",
                 "account.connected",
                 "member.added",
-                "member.removed"
+                "member.removed",
+                "post.created",
+                "post.changed",
+                "post.approved",
+                "post.scheduled",
+                "post.published",
+                "post.failed",
+                "post.deleted"
               ],
               "type": "string"
             },
@@ -14977,7 +17491,14 @@
                 "alert.triggered",
                 "account.connected",
                 "member.added",
-                "member.removed"
+                "member.removed",
+                "post.created",
+                "post.changed",
+                "post.approved",
+                "post.scheduled",
+                "post.published",
+                "post.failed",
+                "post.deleted"
               ],
               "type": "string"
             },
@@ -15430,16 +17951,30 @@
       },
       "Zone": {
         "properties": {
+          "card": {
+            "type": "string"
+          },
+          "col": {
+            "type": "string"
+          },
+          "share": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "tone": {
             "type": "string"
           },
           "upTo": {
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
-          "tone",
-          "upTo"
+          "tone"
         ],
         "type": "object"
       }
@@ -18073,6 +20608,581 @@
         "x-scope": "operation:write"
       }
     },
+    "/api/v1/campaigns/accounts": {
+      "get": {
+        "operationId": "campaignsAccountsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AdsAccount"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: campaigns, accounts",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:read"
+      }
+    },
+    "/api/v1/campaigns/accounts/{account}/campaigns": {
+      "get": {
+        "description": "IndexCampaigns asks the network for the campaigns that can be changed, or for the ads of one of them.",
+        "operationId": "campaignsAccountsCampaigns",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "campaign",
+            "schema": {
+              "maxLength": 40,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AdsThing"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Campaigns, accounts, campaigns",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:read"
+      }
+    },
+    "/api/v1/campaigns/accounts/{account}/creatives": {
+      "get": {
+        "description": "IndexCreatives asks the network for what the ads of the account may show.",
+        "operationId": "campaignsAccountsCreatives",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Creative"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Campaigns, accounts, creatives",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:read"
+      }
+    },
+    "/api/v1/campaigns/boosts": {
+      "post": {
+        "description": "StoreBoost proposes to promote a post that is out. It makes nothing at the network.",
+        "operationId": "campaignsBoostsStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "accountUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "ageMax": {
+                    "maximum": 65,
+                    "minimum": 18,
+                    "type": "integer"
+                  },
+                  "ageMin": {
+                    "maximum": 65,
+                    "minimum": 18,
+                    "type": "integer"
+                  },
+                  "amount": {
+                    "maximum": 1000000000,
+                    "minimum": 0.01,
+                    "type": "number"
+                  },
+                  "countries": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 25,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "days": {},
+                  "place": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "why": {
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "accountUlid",
+                  "place",
+                  "amount",
+                  "countries"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AdsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: campaigns, boosts",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:write"
+      }
+    },
+    "/api/v1/campaigns/changes": {
+      "get": {
+        "description": "Index lists the changes, the newest first.",
+        "operationId": "campaignsChangesIndex",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AdsChange"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "perPage": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "perPage",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: campaigns, changes",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:read"
+      },
+      "post": {
+        "description": "Store proposes a change. It changes nothing at the network.",
+        "operationId": "campaignsChangesStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "accountUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "creativeId": {
+                    "maxLength": 40,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "level": {
+                    "type": "string"
+                  },
+                  "why": {
+                    "maxLength": 500,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "accountUlid",
+                  "kind",
+                  "level",
+                  "id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AdsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: campaigns, changes",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:write"
+      }
+    },
+    "/api/v1/campaigns/changes/{change}": {
+      "delete": {
+        "operationId": "campaignsChangesDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: campaigns, changes",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:write"
+      },
+      "get": {
+        "operationId": "campaignsChangesShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AdsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: campaigns, changes",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:read"
+      }
+    },
+    "/api/v1/campaigns/changes/{change}/refresh": {
+      "post": {
+        "description": "Refresh looks at the network again, so that a person confirms what is there now.",
+        "operationId": "campaignsChangesRefresh",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AdsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Campaigns, changes, refresh",
+        "tags": [
+          "campaigns"
+        ],
+        "x-role": "editor",
+        "x-scope": "campaigns:read"
+      }
+    },
     "/api/v1/collections": {
       "get": {
         "operationId": "collectionsIndex",
@@ -19250,6 +22360,65 @@
         ],
         "x-role": "editor",
         "x-scope": "dashboards:write"
+      }
+    },
+    "/api/v1/connectors/accounts/{account}/health": {
+      "get": {
+        "description": "ShowHealth is for editors: it has what the account spends, whatever the dashboards show of it.",
+        "operationId": "connectorsAccountsHealth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ConnectorsHealth"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Connectors, accounts, health",
+        "tags": [
+          "connectors"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:read"
       }
     },
     "/api/v1/connectors/accounts/{account}/redo": {
@@ -21932,6 +25101,15 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "writes": {
+                    "items": {
+                      "maxLength": 26,
+                      "minLength": 26,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
                   }
                 },
                 "type": "object"
@@ -22006,7 +25184,7 @@
     },
     "/api/v1/dashboards/{ulid}/exports": {
       "post": {
-        "description": "StoreBoard asks for a whole dashboard in PDF, with the filters as the person has them.",
+        "description": "StoreBoard asks for a whole dashboard in PDF, or as a workbook with a sheet for each card, with the filters as the person has them.",
         "operationId": "dashboardsExportsStore",
         "parameters": [
           {
@@ -22024,6 +25202,17 @@
               "schema": {
                 "properties": {
                   "filters": {},
+                  "format": {
+                    "enum": [
+                      "pdf",
+                      "xlsx",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "locale": {
                     "type": [
                       "string",
@@ -22427,6 +25616,87 @@
         "x-scope": "sharing:write"
       }
     },
+    "/api/v1/dashboards/{ulid}/live/{item}": {
+      "get": {
+        "description": "LiveCard gives a card to who reads the dashboard that it is in.",
+        "operationId": "dashboardsLiveShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Shown"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: dashboards, live",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "viewer",
+        "x-scope": "dashboards:read"
+      }
+    },
     "/api/v1/dashboards/{ulid}/pictures/{picture}": {
       "get": {
         "description": "Picture gives one of the pictures of a dashboard to who sees it there.",
@@ -22768,7 +26038,7 @@
                   "properties": {
                     "data": {
                       "items": {
-                        "$ref": "#/components/schemas/DashboardsListed"
+                        "$ref": "#/components/schemas/DashboardsListedLink"
                       },
                       "type": "array"
                     }
@@ -24754,6 +28024,389 @@
         "x-scope": "models:write"
       }
     },
+    "/api/v1/datasets/{ulid}/tests": {
+      "get": {
+        "operationId": "datasetsTestsIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/DataTestSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: datasets, tests",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:read"
+      },
+      "post": {
+        "operationId": "datasetsTestsStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "least": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "metric": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Rhythm"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "segment": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DataTestSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: datasets, tests",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      }
+    },
+    "/api/v1/datasets/{ulid}/tests/{test}": {
+      "delete": {
+        "operationId": "datasetsTestsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "test",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: datasets, tests",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      },
+      "put": {
+        "description": "Update takes the whole test, as Store does.",
+        "operationId": "datasetsTestsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "test",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "least": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "metric": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "most": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Rhythm"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "segment": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DataTestSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: datasets, tests",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      }
+    },
+    "/api/v1/datasets/{ulid}/tests/{test}/runs": {
+      "post": {
+        "description": "Start looks at the number now, and answers with what it found.",
+        "operationId": "datasetsTestsRunsStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "test",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DataTestSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: datasets, tests, runs",
+        "tags": [
+          "datasets"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:write"
+      }
+    },
     "/api/v1/datasets/{ulid}/versions": {
       "get": {
         "description": "Index lists the versions, the last one first. With a name, only the ones that changed the metric, the field or the segment that has it.",
@@ -25069,7 +28722,10 @@
                       "databricks",
                       "spark",
                       "mongodb",
-                      "motherduck"
+                      "motherduck",
+                      "druid",
+                      "vertica",
+                      "sybase"
                     ],
                     "type": "string"
                   },
@@ -25419,7 +29075,10 @@
                       "databricks",
                       "spark",
                       "mongodb",
-                      "motherduck"
+                      "motherduck",
+                      "druid",
+                      "vertica",
+                      "sybase"
                     ],
                     "type": "string"
                   },
@@ -27996,6 +31655,14 @@
                   "name": {
                     "maxLength": 120,
                     "type": "string"
+                  },
+                  "timeline": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -28265,6 +31932,14 @@
                   "name": {
                     "maxLength": 120,
                     "type": "string"
+                  },
+                  "timeline": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
@@ -31523,7 +35198,7 @@
     },
     "/api/v1/live": {
       "get": {
-        "description": "Live gives a card that somebody is choosing or looks at in the studio. The numbers are public and the same for everybody, so it does not ask in which dashboard they are.",
+        "description": "Live gives a card that somebody is choosing in the studio. The numbers are public and the same for everybody, so it does not ask in which dashboard they are.",
         "operationId": "liveShow",
         "parameters": [
           {
@@ -33446,6 +37121,7 @@
             "schema": {
               "enum": [
                 "alert",
+                "outlet",
                 "report",
                 null
               ],
@@ -34485,6 +38161,8 @@
                 "connections",
                 "localUpdates",
                 "lake",
+                "transforms",
+                "tests",
                 "alerts",
                 "reports"
               ],
@@ -35494,6 +39172,1315 @@
         ],
         "x-role": "viewer",
         "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/posts": {
+      "get": {
+        "description": "Index lists the posts of a period, or all of them from the newest.",
+        "operationId": "postsIndex",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "customerUlid",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "maxLength": 40,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "network",
+            "schema": {
+              "maxLength": 40,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 120,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "maxLength": 40,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "undated",
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/PostsSummary"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "perPage": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "perPage",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: posts",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:read"
+      },
+      "post": {
+        "operationId": "postsStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "files": {
+                    "items": {
+                      "$ref": "#/components/schemas/PostMedia",
+                      "properties": {
+                        "alt": {
+                          "maxLength": 2000,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "file": {
+                          "maxLength": 26,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 35,
+                    "type": "array"
+                  },
+                  "places": {
+                    "items": {
+                      "$ref": "#/components/schemas/PostsWholePlace",
+                      "properties": {
+                        "kind": {
+                          "maxLength": 16,
+                          "type": "string"
+                        },
+                        "options": {
+                          "items": {
+                            "maxLength": 2048,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": [
+                            "array",
+                            "null"
+                          ]
+                        },
+                        "profileUlid": {
+                          "maxLength": 26,
+                          "type": "string"
+                        },
+                        "text": {
+                          "maxLength": 65000,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "profileUlid",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 30,
+                    "type": "array"
+                  },
+                  "publishAt": {
+                    "maxLength": 40,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "maxLength": 65000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PostsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: posts",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      }
+    },
+    "/api/v1/posts/caption": {
+      "post": {
+        "description": "Caption writes what a post could say, for a person to choose. It goes nowhere by itself.",
+        "operationId": "postsCaption",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ask": {
+                    "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "networks": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "text": {
+                    "maxLength": 10000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "ask"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "captions": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "captions"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Posts, caption",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:read"
+      }
+    },
+    "/api/v1/posts/files": {
+      "get": {
+        "operationId": "postsFilesIndex",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "customerUlid",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/PostsFile"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "perPage": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "perPage",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: posts, files",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:read"
+      },
+      "post": {
+        "operationId": "postsFilesStore",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "file": {}
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PostsFile"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: posts, files",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      }
+    },
+    "/api/v1/posts/files/{file}": {
+      "delete": {
+        "operationId": "postsFilesDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: posts, files",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      }
+    },
+    "/api/v1/posts/files/{file}/content": {
+      "get": {
+        "description": "File gives a picture or a video to who writes the posts.",
+        "operationId": "postsFilesContent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Posts, files, content",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:read"
+      }
+    },
+    "/api/v1/posts/networks": {
+      "get": {
+        "description": "Networks are the places to publish, with what each one takes, and the libraries of files.",
+        "operationId": "postsNetworks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/PostsOffered"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Posts, networks",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:read"
+      }
+    },
+    "/api/v1/posts/profiles": {
+      "get": {
+        "operationId": "postsProfilesIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/PostsProfile"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: posts, profiles",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:read"
+      }
+    },
+    "/api/v1/posts/snippets": {
+      "get": {
+        "operationId": "postsSnippetsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/PostsSnippet"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: posts, snippets",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:read"
+      },
+      "post": {
+        "operationId": "postsSnippetsStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "hashtags",
+                      "signature",
+                      "variable"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name",
+                  "text"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PostsSnippet"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: posts, snippets",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      }
+    },
+    "/api/v1/posts/snippets/{snippet}": {
+      "delete": {
+        "operationId": "postsSnippetsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snippet",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: posts, snippets",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      },
+      "patch": {
+        "operationId": "postsSnippetsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snippet",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "hashtags",
+                      "signature",
+                      "variable"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 60,
+                    "type": "string"
+                  },
+                  "text": {
+                    "maxLength": 5000,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PostsSnippet"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: posts, snippets",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      }
+    },
+    "/api/v1/posts/{post}": {
+      "delete": {
+        "operationId": "postsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: posts",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      },
+      "get": {
+        "operationId": "postsShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PostsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: posts",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:read"
+      },
+      "patch": {
+        "operationId": "postsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "files": {
+                    "items": {
+                      "$ref": "#/components/schemas/PostMedia",
+                      "properties": {
+                        "alt": {
+                          "maxLength": 2000,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "file": {
+                          "maxLength": 26,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "file"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 35,
+                    "type": "array"
+                  },
+                  "places": {
+                    "items": {
+                      "$ref": "#/components/schemas/PostsWholePlace",
+                      "properties": {
+                        "kind": {
+                          "maxLength": 16,
+                          "type": "string"
+                        },
+                        "options": {
+                          "items": {
+                            "maxLength": 2048,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": [
+                            "array",
+                            "null"
+                          ]
+                        },
+                        "profileUlid": {
+                          "maxLength": 26,
+                          "type": "string"
+                        },
+                        "text": {
+                          "maxLength": 65000,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "profileUlid",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 30,
+                    "type": "array"
+                  },
+                  "publishAt": {
+                    "maxLength": 40,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "maxLength": 65000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "title": {
+                    "maxLength": 200,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PostsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: posts",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      }
+    },
+    "/api/v1/posts/{post}/cancel": {
+      "post": {
+        "operationId": "postsCancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PostsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Posts, cancel",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
+      }
+    },
+    "/api/v1/posts/{post}/notes": {
+      "post": {
+        "operationId": "postsNotesStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "digest": {
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "asked",
+                      "approved",
+                      "changes",
+                      "comment"
+                    ],
+                    "type": "string"
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  },
+                  "text": {
+                    "maxLength": 5000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PostsWhole"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: posts, notes",
+        "tags": [
+          "posts"
+        ],
+        "x-role": "editor",
+        "x-scope": "posts:write"
       }
     },
     "/api/v1/query-runs": {
@@ -38319,6 +43306,12 @@
                   "title": {
                     "maxLength": 255,
                     "type": "string"
+                  },
+                  "widget": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
@@ -38595,6 +43588,21 @@
                       "null"
                     ]
                   },
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "dashboard": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "description": {
                     "maxLength": 1000,
                     "type": [
@@ -38602,6 +43610,7 @@
                       "null"
                     ]
                   },
+                  "filters": {},
                   "icon": {
                     "enum": [
                       "flag",
@@ -38619,9 +43628,32 @@
                       "null"
                     ]
                   },
+                  "metric": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "params": {},
+                  "point": {
+                    "maxLength": 64,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "title": {
                     "maxLength": 255,
                     "type": "string"
+                  },
+                  "widget": {
+                    "maxLength": 26,
+                    "minLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -38756,6 +43788,1669 @@
         ],
         "x-role": "editor",
         "x-scope": "dashboards:write"
+      }
+    },
+    "/api/v1/timelines/{ulid}/links": {
+      "get": {
+        "description": "IndexLinks has the public links of a timeline, one for each customer and one for anybody.",
+        "operationId": "timelinesPublicLinkIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/DashboardsListedLink"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: timelines, public link",
+        "tags": [
+          "timelines"
+        ],
+        "x-role": "editor",
+        "x-scope": "sharing:read"
+      }
+    },
+    "/api/v1/timelines/{ulid}/links/public": {
+      "delete": {
+        "description": "DestroyLink ends the one for the customer in the query, or for anybody.",
+        "operationId": "timelinesPublicLinkDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "customerUlid",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: timelines, public link",
+        "tags": [
+          "timelines"
+        ],
+        "x-role": "editor",
+        "x-scope": "sharing:write"
+      },
+      "post": {
+        "description": "StoreLink makes the public link of a timeline, or changes the one there is.",
+        "operationId": "timelinesPublicLinkStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastDay": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "numbers": {
+                    "type": "boolean"
+                  },
+                  "password": {
+                    "minLength": 6,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/DashboardsPublicLink"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/DashboardsPublicLink"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: timelines, public link",
+        "tags": [
+          "timelines"
+        ],
+        "x-role": "editor",
+        "x-scope": "sharing:write"
+      }
+    },
+    "/api/v1/transform-schedules": {
+      "get": {
+        "description": "Schedules are when the tables are made by themselves.",
+        "operationId": "transformsSchedulesIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TransformScheduleSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: transforms, schedules",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      },
+      "post": {
+        "operationId": "transformsSchedulesStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Rhythm"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformScheduleSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformScheduleSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: transforms, schedules",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transform-schedules/{ulid}": {
+      "delete": {
+        "operationId": "transformsSchedulesDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: transforms, schedules",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      },
+      "put": {
+        "operationId": "transformsSchedulesUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "schedule": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Rhythm"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformScheduleSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformScheduleSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: transforms, schedules",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transform-schedules/{ulid}/runs": {
+      "post": {
+        "description": "StartSchedule makes the tables of a schedule now.",
+        "operationId": "transformsSchedulesRunsStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformScheduleSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: transforms, schedules, runs",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transforms": {
+      "get": {
+        "operationId": "transformsIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TransformSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: transforms",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      },
+      "post": {
+        "operationId": "transformsStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "changedColumn": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checks": {
+                    "items": {
+                      "properties": {
+                        "columns": {
+                          "items": {
+                            "maxLength": 191,
+                            "type": "string"
+                          },
+                          "maxItems": 20,
+                          "type": "array"
+                        },
+                        "holds": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "enum": [
+                            "unique",
+                            "filled",
+                            "rows",
+                            "drop"
+                          ],
+                          "type": "string"
+                        },
+                        "limit": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "dataSourceUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "datasetUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "key": {
+                    "items": {
+                      "maxLength": 191,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "label": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "whole",
+                      "changed"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 63,
+                    "type": "string"
+                  },
+                  "overlap": {
+                    "maximum": 1000000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "question": {},
+                  "sql": {
+                    "maxLength": 65535,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "label",
+                  "mode",
+                  "dataSourceUlid",
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: transforms",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transforms/from-model": {
+      "post": {
+        "description": "Convert writes a table with the rows of a model.",
+        "operationId": "transformsConvert",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "datasetUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "label": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 63,
+                    "type": "string"
+                  },
+                  "tags": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "datasetUlid",
+                  "name",
+                  "label"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Transforms, convert",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transforms/limits": {
+      "get": {
+        "description": "Limits tells how much one time may bring.",
+        "operationId": "transformsLimits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformsLimits"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Transforms, limits",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/transforms/{ulid}": {
+      "delete": {
+        "operationId": "transformsDestroy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Delete: transforms",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      },
+      "get": {
+        "operationId": "transformsShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: transforms",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      },
+      "put": {
+        "description": "Update takes the whole choice, as Store does. The table keeps its name.",
+        "operationId": "transformsUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "changedColumn": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checks": {
+                    "items": {
+                      "properties": {
+                        "columns": {
+                          "items": {
+                            "maxLength": 191,
+                            "type": "string"
+                          },
+                          "maxItems": 20,
+                          "type": "array"
+                        },
+                        "holds": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "enum": [
+                            "unique",
+                            "filled",
+                            "rows",
+                            "drop"
+                          ],
+                          "type": "string"
+                        },
+                        "limit": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "datasetUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "description": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "key": {
+                    "items": {
+                      "maxLength": 191,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
+                  "label": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "whole",
+                      "changed"
+                    ],
+                    "type": "string"
+                  },
+                  "overlap": {
+                    "maximum": 1000000000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "question": {},
+                  "sql": {
+                    "maxLength": 65535,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tags": {
+                    "items": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "label",
+                  "mode"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: transforms",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transforms/{ulid}/model": {
+      "post": {
+        "description": "UseInModel makes the model that a table was written from read the table.",
+        "operationId": "transformsModel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Transforms, model",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transforms/{ulid}/runs": {
+      "get": {
+        "description": "Runs are the times that a table was made, the last first.",
+        "operationId": "transformsRunsIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TransformRunSummary"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "perPage": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "perPage",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: transforms, runs",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      },
+      "post": {
+        "description": "Start makes a table now. With whole, all of it again, and with anyway, whatever its checks find.",
+        "operationId": "transformsRunsStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "anyway": {
+                    "type": "boolean"
+                  },
+                  "whole": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: transforms, runs",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transforms/{ulid}/runs/{run}/cancel": {
+      "post": {
+        "operationId": "transformsRunsCancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Transforms, runs, cancel",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/transforms/{ulid}/versions": {
+      "get": {
+        "description": "Versions are what a table was made of each time somebody saved it, the last first.",
+        "operationId": "transformsVersionsIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TransformsVersion"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "perPage": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "perPage",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: transforms, versions",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/transforms/{ulid}/versions/{version}/restore": {
+      "post": {
+        "description": "Restore saves a version again, as a new one.",
+        "operationId": "transformsVersionsRestore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TransformSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Transforms, versions, restore",
+        "tags": [
+          "transforms"
+        ],
+        "x-role": "admin",
+        "x-scope": "organization:write"
       }
     },
     "/api/v1/trash": {
@@ -39612,7 +46307,14 @@
                         "alert.triggered",
                         "account.connected",
                         "member.added",
-                        "member.removed"
+                        "member.removed",
+                        "post.created",
+                        "post.changed",
+                        "post.approved",
+                        "post.scheduled",
+                        "post.published",
+                        "post.failed",
+                        "post.deleted"
                       ],
                       "type": "string"
                     },
@@ -39797,7 +46499,14 @@
                         "alert.triggered",
                         "account.connected",
                         "member.added",
-                        "member.removed"
+                        "member.removed",
+                        "post.created",
+                        "post.changed",
+                        "post.approved",
+                        "post.scheduled",
+                        "post.published",
+                        "post.failed",
+                        "post.deleted"
                       ],
                       "type": "string"
                     },
@@ -42472,6 +49181,60 @@
         ],
         "x-role": "editor",
         "x-scope": "files:read"
+      }
+    },
+    "/api/v1/widgets/{widget}/outlets": {
+      "get": {
+        "operationId": "widgetsOutletsIndex",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "widget",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/NotificationsOutlet"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: widgets, outlets",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "deliveries:read"
       }
     }
   },

@@ -134,6 +134,27 @@ func Native(sql, engine string, arguments int) (string, error) {
 	return native, nil
 }
 
+// Written puts the values, already as the database writes them, in the place of the markers of a query.
+func Written(sql, engine string, values []string) (string, error) {
+	count := 0
+	written, err := rewrite(sql, engine, nil, func() string {
+		count++
+		if count > len(values) {
+			return "?"
+		}
+
+		return values[count-1]
+	})
+	if err != nil {
+		return "", err
+	}
+	if count != len(values) {
+		return "", fmt.Errorf("params: the SQL has %d markers for %d values", count, len(values))
+	}
+
+	return written, nil
+}
+
 // firebirdText is how many letters fit in a VARCHAR, where each may take four bytes.
 const firebirdText = 8191
 

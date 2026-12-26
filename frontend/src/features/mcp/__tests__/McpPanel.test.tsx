@@ -19,9 +19,27 @@ const ENDPOINT = 'https://bi.example.com/mcp/v1';
 
 const CATALOG_BODY = {
   tools: [
-    { name: 'whoami', description: 'Who you are.', minimumRole: 'viewer', destructive: false, scope: 'read' },
-    { name: 'run_sql', description: 'Read-only SELECT.', minimumRole: 'editor', destructive: false, scope: 'read' },
-    { name: 'delete_widget', description: 'Delete a widget.', minimumRole: 'editor', destructive: true, scope: 'delete' },
+    {
+      name: 'whoami',
+      description: 'Who you are.',
+      minimumRole: 'viewer',
+      destructive: false,
+      scope: 'read',
+    },
+    {
+      name: 'run_sql',
+      description: 'Read-only SELECT.',
+      minimumRole: 'editor',
+      destructive: false,
+      scope: 'read',
+    },
+    {
+      name: 'delete_widget',
+      description: 'Delete a widget.',
+      minimumRole: 'editor',
+      destructive: true,
+      scope: 'delete',
+    },
   ],
   defaultAllowed: ['whoami', 'run_sql'],
 };
@@ -118,8 +136,7 @@ describe('McpPanel', () => {
     renderWithProviders(<McpPanel />);
 
     await user.click(await screen.findByRole('button', { name: /Novo token/ }));
-    await user.type(await screen.findByLabelText('Nome'), 'Claude Code');
-    await user.click(screen.getByRole('button', { name: 'Criar token' }));
+    await user.type(await screen.findByLabelText('Nome'), 'Claude Code{Enter}');
 
     expect(await screen.findByDisplayValue(secret)).toBeInTheDocument();
     expect(screen.getByText(/único momento/)).toBeInTheDocument();

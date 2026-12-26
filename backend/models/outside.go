@@ -7,15 +7,16 @@ import (
 	"go.laravel.com/model"
 )
 
-// EmbedToken is the record of a token that a site embeds a dashboard with. The token
-// itself is not stored.
+// EmbedToken is the record of a token that a site embeds a dashboard with, or a timeline. The
+// token itself is not stored.
 type EmbedToken struct {
 	model.Model
 
 	ID                 int64   `json:"-"`
 	JTI                string  `json:"-" db:"jti"`
 	OrganizationID     int64   `json:"-"`
-	DashboardID        int64   `json:"-"`
+	DashboardID        *int64  `json:"-"`
+	TimelineID         *int64  `json:"-"` // what it opens when it is not a dashboard
 	DashboardVersionID *int64  `json:"-"` // nil follows what is published
 	Subject            *string `json:"-"`
 	Params             string  `json:"-" db:"params_json"`
@@ -23,6 +24,7 @@ type EmbedToken struct {
 	AIEnabled          bool    `json:"-" db:"ai_enabled"`
 	DownloadsEnabled   bool    `json:"-"`
 	GoalsShown         bool    `json:"-"`
+	NumbersShown       bool    `json:"-"` // of the events of a timeline
 	// Can has the names of outside.Abilities that it was given.
 	Can        *db.JSON[[]string] `json:"-" db:"can_json"`
 	WidgetULID *string            `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
@@ -40,6 +42,7 @@ type EmbedToken struct {
 	CreatedAt  time.Time         `json:"-"`
 
 	Dashboard *Dashboard        `json:"-" model:"belongs_to"`
+	Timeline  *Timeline         `json:"-" model:"belongs_to"`
 	Version   *DashboardVersion `json:"-" model:"belongs_to,foreign_key=dashboard_version_id"`
 }
 
@@ -52,13 +55,15 @@ type PublicLink struct {
 
 	ID             int64  `json:"-"`
 	OrganizationID int64  `json:"-"`
-	DashboardID    int64  `json:"-"`
+	DashboardID    *int64 `json:"-"`
+	TimelineID     *int64 `json:"-"` // what it opens when it is not a dashboard
 	Token          string `json:"-"` // stored as it is, because the studio shows it again
 	Enabled        bool   `json:"-"`
 	AIEnabled      bool   `json:"-" db:"ai_enabled"`
 	// DownloadsEnabled lets the page make files of what it shows.
 	DownloadsEnabled bool    `json:"-"`
 	GoalsShown       bool    `json:"-"`                  // the ones of the organization, in its charts
+	NumbersShown     bool    `json:"-"`                  // the ones of the events, in a timeline
 	WidgetULID       *string `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
 	Password         *string `json:"-"`                  // hashed
 	// LastDay is the last one in which it works, in the time zone of the organization.

@@ -2,11 +2,13 @@ package models
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 )
@@ -27,8 +29,11 @@ type User struct {
 	DeactivatedAt         *time.Time `json:"-"`
 	DemoExpiresAt         *time.Time `json:"-"`
 	QuietComments         bool       `json:"-"` // no emails about comments
-	CreatedAt             time.Time  `json:"-"`
-	UpdatedAt             time.Time  `json:"-"`
+	// RefusedProviders are the ones that the person does not want to open the account. Without
+	// it, the next sign-in there would link the same address again.
+	RefusedProviders *db.JSON[[]Method] `json:"-"`
+	CreatedAt        time.Time          `json:"-"`
+	UpdatedAt        time.Time          `json:"-"`
 
 	// The next ones are about the session of the request. OnlyIn is the one organization it
 	// works in, or zero for all the ones of the person but EndedIn.
@@ -62,6 +67,10 @@ func (u *User) SetPassword(ctx context.Context, password string) (err error) {
 // HasPassword is false for whoever only signs in at a provider. No password is the same as
 // an empty hash.
 func (u *User) HasPassword() bool { return u.Password != "" }
+
+func (u *User) Refuses(provider Method) bool {
+	return u.RefusedProviders != nil && slices.Contains(u.RefusedProviders.V, provider)
+}
 
 func (u *User) Creating(ctx context.Context) error {
 	u.ULID = newULID(ctx)

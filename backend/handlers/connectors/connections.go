@@ -33,6 +33,8 @@ type offered struct {
 	// Explores is whether the person says what the tables are.
 	Explores bool     `json:"explores"`
 	Samples  []sample `json:"samples"`
+	// Takes is whether it takes the rows of a card, and gives none.
+	Takes bool `json:"takes"`
 	// WritesToo is whether its permission also lets somebody change things there.
 	WritesToo bool  `json:"writesToo"`
 	Rhythms   []int `json:"rhythms"`
@@ -47,7 +49,7 @@ type sample struct {
 
 // Index lists what can be connected.
 func Index(r *web.Request) *web.Response {
-	shown, err := offer(r, connector.All)
+	shown, err := offer(r, connector.Every())
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -68,6 +70,7 @@ func offer(ctx context.Context, services []connector.Connector) ([]offered, erro
 			Rhythms: slices.DeleteFunc(slices.Clone(connectors.Rhythms), func(hours int) bool { return hours < spec.Hours }),
 		}
 		_, one.Explores = service.(connector.Explorer)
+		_, one.Takes = service.(connector.Destination)
 		one.Samples = make([]sample, len(spec.Samples))
 		for i, given := range spec.Samples {
 			one.Samples[i] = sample{given.Name, connector.Title(given.Name, language), given.Options}
@@ -102,7 +105,7 @@ func fields(list []connector.Field) []connector.Field {
 // IndexApps lists what the organization can register at the services.
 func IndexApps(r *web.Request) *web.Response {
 	shown := []*connectors.AppState{}
-	for _, service := range connector.All {
+	for _, service := range connector.Every() {
 		login := service.Spec().Auth.OAuth
 		if login == nil || slices.ContainsFunc(shown, func(s *connectors.AppState) bool { return s.App == login.App }) {
 			continue

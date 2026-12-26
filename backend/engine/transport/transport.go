@@ -35,7 +35,10 @@ const (
 	Spark      = "spark"
 	MongoDB    = "mongodb"
 	MotherDuck = "motherduck"
-	Lake       = "lake" // the copies that the product keeps
+	Druid      = "druid"
+	Vertica    = "vertica"
+	Sybase     = "sybase" // SAP ASE
+	Lake       = "lake"   // the copies that the product keeps
 )
 
 // Source is where a database is and how to enter.
@@ -52,17 +55,18 @@ type Source struct {
 	Identity string
 
 	// ReadOnly makes the database itself refuse to write, whatever the query says. Some
-	// cannot, and need the guard and a login without the right to write: in SQL Server
-	// what a query writes is undone, unless the query commits. Oracle refuses to change rows,
-	// and the guard is asked here about the rest. BigQuery, Snowflake, Trino, Athena, Databricks
-	// and Spark have nothing of the kind, and what is asked of MongoDB can only read.
+	// cannot, and need the guard and a login without the right to write: in SQL Server and SAP ASE
+	// what a query writes is undone, unless the query commits. Oracle and Vertica refuse to change
+	// rows, and the guard is asked here about the rest. BigQuery, Snowflake, Trino, Athena, Databricks,
+	// Spark and Druid have nothing of the kind, and what is asked of MongoDB can only read.
 	ReadOnly bool
 
-	// PlainText and AnyCertificate are for SQL Server, and the first for ClickHouse, Trino and Spark too.
+	// PlainText and AnyCertificate are for SQL Server and SAP ASE, and the first for ClickHouse, Trino,
+	// Spark and Druid too.
 	// They are encrypted and checked unless told otherwise.
 	PlainText      bool
 	AnyCertificate bool
-	TLS            TLS // for PostgreSQL, Redshift, MySQL, Oracle and MongoDB
+	TLS            TLS // for PostgreSQL, Redshift, MySQL, Oracle, MongoDB and Vertica
 
 	SSH *SSH
 
@@ -79,7 +83,7 @@ type Source struct {
 	As string
 
 	Charset   string // in Firebird: one of FirebirdCharsets, and empty to ask the database
-	Schema    string // the one that PostgreSQL and Redshift give to the user when empty, PUBLIC in Snowflake, "default" in Trino and Databricks, and the one of the user in Oracle
+	Schema    string // the one that PostgreSQL, Redshift and Vertica give to the user when empty, PUBLIC in Snowflake, "default" in Trino and Databricks, and the one of the user in Oracle
 	Warehouse string // in Snowflake and Databricks, and the workgroup of Athena
 	Results   string // where in S3 Athena leaves its answers, when the workgroup does not say
 	Role      string // in Snowflake and Firebird
@@ -303,8 +307,10 @@ func (p *Pools) run(ctx context.Context, source Source, query string, args []any
 // and MongoDB never, so they get an empty result.
 func (p *Pools) Explain(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
 	switch source.Engine {
-	case SQLServer, Oracle, Firebird, Lake, MongoDB:
+	case SQLServer, Oracle, Firebird, Sybase, Lake, MongoDB:
 		return &Result{}, nil
+	case Druid:
+		return p.Run(ctx, source, "EXPLAIN PLAN FOR "+query, args...)
 	case SQLite:
 		return p.Run(ctx, source, "EXPLAIN QUERY PLAN "+query, args...)
 	case Snowflake:
@@ -473,6 +479,12 @@ func (p *Pools) connect(source Source) (*pool, error) {
 		open.engine, err = openSpark(source, settings)
 	case MongoDB:
 		open.engine, err = openMongoDB(source, settings)
+	case Druid:
+		open.engine, err = openDruid(source, settings)
+	case Vertica:
+		open.engine, err = openVertica(source, settings)
+	case Sybase:
+		open.engine, err = openSybase(source, settings)
 	case Lake:
 		open.engine, err = openLake(source, settings)
 	default:
@@ -489,7 +501,7 @@ func (s Source) address(port int) string {
 }
 
 // Ports are the ones a server listens on when nobody says another.
-var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443, Oracle: 1521, Firebird: 3050, Redshift: 5439, Trino: 8443, Spark: 10000, MongoDB: 27017, MotherDuck: 5432}
+var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443, Oracle: 1521, Firebird: 3050, Redshift: 5439, Trino: 8443, Spark: 10000, MongoDB: 27017, MotherDuck: 5432, Druid: 9088, Vertica: 5433, Sybase: 5000}
 
 // Tunnels tells whether an engine can be behind an SSH server. A file has no address, and the
 // services of a cloud are reached by a name that their certificate has.
@@ -516,6 +528,8 @@ func (s Source) Address() string {
 		return s.address(8123)
 	case s.Engine == Trino && s.PlainText:
 		return s.address(8080)
+	case s.Engine == Druid && s.PlainText:
+		return s.address(8888)
 	}
 
 	return s.address(Ports[s.Engine])

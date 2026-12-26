@@ -58,7 +58,7 @@ export function InvitedPage() {
   });
   const login = useMutation({
     mutationFn: (body: object) => api.post<{ url: string }>(`${base}/logins`, body),
-    onSuccess: ({ url }) => goTo(url, token),
+    onSuccess: ({ url }) => goTo(url, { link: token }),
   });
   const available = useQuery({
     queryKey: ['connect-account', token, way?.ulid],

@@ -26,6 +26,27 @@ import 'monaco-editor/languages/definitions/sql/register.js';
 import EditorWorker from 'monaco-editor/editor/editor.worker.js?worker';
 import * as monaco from 'monaco-editor/editor/editor.api.js';
 
+// The words and the texts of SQL are hard to read over the background of its own themes.
+monaco.editor.defineTheme('md-light', {
+  base: 'vs',
+  inherit: true,
+  colors: {},
+  rules: [
+    { token: 'operator.sql', foreground: '5b6776' },
+    { token: 'string.sql', foreground: 'b91c1c' },
+    { token: 'predefined.sql', foreground: 'a21caf' },
+  ],
+});
+monaco.editor.defineTheme('md-dark', {
+  base: 'vs-dark',
+  inherit: true,
+  colors: {},
+  rules: [
+    { token: 'operator.sql', foreground: 'a3b1c2' },
+    { token: 'string.sql', foreground: 'f19999' },
+  ],
+});
+
 window.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
 export { monaco };

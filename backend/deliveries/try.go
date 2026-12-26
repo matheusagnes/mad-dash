@@ -48,12 +48,14 @@ const (
 func options() queue.Options { return queue.Options{Timeout: timeout, UniqueFor: time.Hour} }
 
 type delivery interface {
-	models.WidgetAlert | models.DashboardSubscription
+	models.WidgetAlert | models.DashboardSubscription | models.WidgetOutlet
 }
+
+type owned interface{ delivery | models.Goal }
 
 // inside gives the context of the organization that a delivery belongs to, in its language,
 // or nil when there is nothing left to do.
-func inside[M delivery](ctx context.Context, id int64) (context.Context, error) {
+func inside[M owned](ctx context.Context, id int64) (context.Context, error) {
 	of, err := tenant.Unscoped[M]("a job only knows the id, and works in the organization of the row").
 		WhereEq("id", id).Pluck[int64](ctx, "organization_id")
 	if err != nil || len(of) == 0 {
@@ -94,7 +96,8 @@ type try[M delivery] struct {
 	column string
 	of     func(*M) *db.JSON[models.DeliveryState]
 	state  models.DeliveryState
-	before string // the reason of the one before
+	before string        // the reason of the one before
+	lease  time.Duration // in the place of the usual one, for what takes longer
 	began  time.Time
 }
 
@@ -109,7 +112,7 @@ func (t *try[M]) begin(ctx context.Context, ready func(*M) (bool, error)) (*M, e
 		}
 		now := date.Now(ctx)
 		if last := t.of(row); last != nil && last.V.Status == "started" {
-			if since, err := time.Parse(time.RFC3339, last.V.StartedAt); err == nil && now.Sub(since) < lease {
+			if since, err := time.Parse(time.RFC3339, last.V.StartedAt); err == nil && now.Sub(since) < cmp.Or(t.lease, lease) {
 				return nil
 			}
 		}

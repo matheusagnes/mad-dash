@@ -21,7 +21,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { PdfProgress } from '@/features/exports/useDashboardPdf';
+import type { DashboardFormat } from '@/features/exports/api';
+import type { FileProgress } from '@/features/exports/useDashboardFile';
 import { PHONE, useMediaQuery } from '@/lib/use-media-query';
 import { Button } from '@/shared/ui/button';
 import {
@@ -46,8 +47,7 @@ interface Props {
   onShare: () => void;
   onSubscribe: () => void;
   onEmbed: () => void;
-  onExportXlsx: () => void;
-  onExportPdf: () => void;
+  onExport: (format: DashboardFormat) => void;
   /** These three have no place in the page of another system. */
   onPresent?: () => void;
   onTv?: () => void;
@@ -60,8 +60,8 @@ interface Props {
   onDuplicate?: () => void;
   onRefresh: () => void;
   refreshing: boolean;
-  pdfProgress: PdfProgress | null;
-  onCancelPdf: () => void;
+  fileProgress: FileProgress | null;
+  onCancelFile: () => void;
 }
 
 export function ViewActions({
@@ -76,8 +76,7 @@ export function ViewActions({
   onShare,
   onSubscribe,
   onEmbed,
-  onExportXlsx,
-  onExportPdf,
+  onExport,
   onPresent,
   onTv,
   onCopyAddress,
@@ -86,8 +85,8 @@ export function ViewActions({
   onDuplicate,
   onRefresh,
   refreshing,
-  pdfProgress,
-  onCancelPdf,
+  fileProgress,
+  onCancelFile,
 }: Props) {
   const { t } = useTranslation('dash');
   const isPhone = useMediaQuery(PHONE);
@@ -169,13 +168,16 @@ export function ViewActions({
             {canDownload && (
               <>
                 <DropdownMenuLabel>{t('view.downloads')}</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={onExportXlsx}>
+                <DropdownMenuItem
+                  onSelect={() => onExport('xlsx')}
+                  disabled={fileProgress !== null}
+                >
                   <Download className="h-4 w-4" />
                   {t('view.exportXlsx')}
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={onExportPdf} disabled={pdfProgress !== null}>
+                <DropdownMenuItem onSelect={() => onExport('pdf')} disabled={fileProgress !== null}>
                   <FileText className="h-4 w-4" />
-                  {t('pdf.button')}
+                  {t('view.exportPdf')}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
@@ -238,14 +240,14 @@ export function ViewActions({
           </Link>
         </Button>
       )}
-      {pdfProgress && (
+      {fileProgress && (
         <div className="flex flex-wrap items-center gap-2" role="status" aria-live="polite">
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
           <span className="text-xs text-muted-foreground">
-            {pdfProgress.total > 0 ? t('pdf.progress', { ...pdfProgress }) : t('pdf.waiting')}
+            {t(fileProgress.total > 0 ? 'file.progress' : 'file.waiting', { ...fileProgress })}
           </span>
-          <Button variant="ghost" size="sm" onClick={onCancelPdf}>
-            {t('pdf.cancel')}
+          <Button variant="ghost" size="sm" onClick={onCancelFile}>
+            {t('file.cancel')}
           </Button>
         </div>
       )}

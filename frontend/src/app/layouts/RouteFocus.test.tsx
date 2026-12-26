@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router';
+import { Link, MemoryRouter, Navigate, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { RouteFocus } from './RouteFocus';
 
@@ -12,9 +12,11 @@ function Fixture({ autofocus = false }: { autofocus?: boolean }) {
   return (
     <>
       <RouteFocus />
+      {pathname === '/old' && <Navigate to="/home" replace />}
       <nav>
         <Link to="/next">Next</Link>
         <Link to="?filter=paid">Filter</Link>
+        <Link to="/old">Old address</Link>
         <button onClick={() => void navigate(-1)}>Back</button>
         <button
           onClick={() => {
@@ -45,9 +47,9 @@ function Fixture({ autofocus = false }: { autofocus?: boolean }) {
   );
 }
 
-function setup(autofocus = false) {
+function setup(autofocus = false, opened = '/home') {
   render(
-    <MemoryRouter initialEntries={['/home']}>
+    <MemoryRouter initialEntries={[opened]}>
       <Fixture autofocus={autofocus} />
     </MemoryRouter>,
   );
@@ -68,6 +70,18 @@ describe('RouteFocus', () => {
     await user.tab();
     expect(screen.getByRole('button', { name: 'Content action' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  });
+
+  it('leaves the focus alone when the address that was opened led to another one', async () => {
+    const user = setup(false, '/old');
+    await nextFrame();
+    expect(screen.getByRole('heading', { name: '/home' })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+    await user.click(screen.getByRole('link', { name: 'Next' }));
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    await user.click(screen.getByRole('link', { name: 'Old address' }));
+    expect(await screen.findByRole('heading', { name: '/home' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
   });
 

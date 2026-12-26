@@ -1,9 +1,10 @@
 /**
- * `<mad-dash>`: a dashboard, or one card, in a page of any kind. The server gives this file as
+ * `<mad-dash>`: a dashboard, one card or a timeline, in a page of any kind. The server gives this file as
  * /embed.js:
  *
  *   <script src="https://dash.example.com/embed.js" async></script>
  *   <mad-dash dashboard="01J…" token-url="/analytics/token"></mad-dash>
+ *   <mad-dash timeline="01J…" token-url="/analytics/token"></mad-dash>
  *
  * `<mad-dash-pages>` is all that one person sees, with folders:
  *
@@ -19,6 +20,7 @@ import type {
   MadDashTheme,
 } from '../../../packages/mad-dash-react/src/protocol';
 import type {
+  MadDashTimelineTokenProvider,
   MadDashTokenProvider,
   MadDashTokenResult,
 } from '../../../packages/mad-dash-react/src/token';
@@ -69,6 +71,7 @@ const baseOf = (element: HTMLElement): string =>
 export class MadDashElement extends HTMLElement {
   static observedAttributes = [
     'dashboard',
+    'timeline',
     'widget',
     'token',
     'token-url',
@@ -197,17 +200,26 @@ export class MadDashElement extends HTMLElement {
     const accent = this.getAttribute('accent') ?? undefined;
     const url = this.getAttribute('token-url');
     const widget = this.getAttribute('widget') ?? undefined;
-    const provider: MadDashTokenProvider = ({ dashboard }) =>
-      ask<string | MadDashTokenResult>(url ?? '', { dashboard, widget });
+    const timeline = this.getAttribute('timeline') || undefined;
+    const provider = (about: { dashboard: string } | { timeline: string }) =>
+      ask<string | MadDashTokenResult>(
+        url ?? '',
+        'timeline' in about ? about : { dashboard: about.dashboard, widget },
+      );
+    const token = this.token ?? (url ? provider : '');
     const theme: MadDashTheme = {};
     if (mode === 'light' || mode === 'dark') theme.mode = mode;
     if (accent) theme.accent = accent;
     return {
       baseUrl: this.base,
-      dashboard: this.getAttribute('dashboard') ?? '',
-      // Another card needs another token.
-      params: widget === undefined ? undefined : { widget },
-      token: this.token ?? (url ? provider : ''),
+      ...(timeline === undefined
+        ? {
+            dashboard: this.getAttribute('dashboard') ?? '',
+            // Another card needs another token.
+            params: widget === undefined ? undefined : { widget },
+            token,
+          }
+        : { timeline, token: token as string | MadDashTimelineTokenProvider }),
       theme: Object.keys(theme).length > 0 ? theme : undefined,
       locale: this.getAttribute('locale') ?? undefined,
       filters: this.filters,

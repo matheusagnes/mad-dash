@@ -17,7 +17,7 @@ func (w writer) email(m Message) mail.Mailable {
 		alert := mails.WidgetAlert{
 			Subject: w.subject(m), Widget: line(m.Title), URL: m.URL, At: at,
 			Metric: w.watched(c.Rule), Aggregation: w.aggregation(c.Rule.Aggregation),
-			Value: w.amount(c.Reading.Value, c.Rule.Aggregation), Condition: w.condition(c), Brand: m.Brand,
+			Value: w.amount(c.Reading.Value, c.Rule.Aggregation), Condition: w.condition(c), Ads: m.Ads, Brand: m.Brand,
 			Summary: m.Summary, Files: m.Files, Notes: w.notes(m),
 		}
 		if len(m.Tables) > 0 {

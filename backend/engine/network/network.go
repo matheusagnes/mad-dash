@@ -63,6 +63,12 @@ func (g *Guard) DialContext(ctx context.Context, network, address string) (net.C
 	return dialer.DialContext(ctx, network, address)
 }
 
+// DialPlain is DialContext for a connection without TLS that carries a secret: it stays inside of
+// the private network.
+func (g *Guard) DialPlain(ctx context.Context, network, address string) (net.Conn, error) {
+	return g.withoutTLS().DialContext(ctx, network, address)
+}
+
 func (g *Guard) check(ip netip.Addr) error {
 	if isMetadata(ip) || g.BlockPrivate && isPrivate(ip) {
 		return ErrPrivate

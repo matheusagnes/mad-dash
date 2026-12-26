@@ -5,7 +5,8 @@
 // {filterKey: {target: 'field'|'param'|'ignore', field?, op?, param?}}
 // instead of on the filter def.
 import { defaultValueOf, type FilterValues } from '@/shared/filters/filters';
-import type { DashboardFilterDef, LayoutItem, WidgetParamDef } from '../types';
+import type { Source } from '@/shared/layout/sources';
+import type { DashboardFilterDef, LayoutBinding, LayoutItem, WidgetParamDef } from '../types';
 
 export { defaultValueOf };
 export type { FilterValues };
@@ -58,7 +59,7 @@ export function effectiveFilterDefs(
 export function paramsForWidget(
   defs: DashboardFilterDef[],
   filterValues: FilterValues,
-  item: LayoutItem,
+  item: Source<LayoutBinding>,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const def of defs) {
@@ -105,7 +106,7 @@ export function filterTargetsWidget(
 export function activeFilterKeysForWidget(
   defs: DashboardFilterDef[],
   filterValues: FilterValues,
-  item: LayoutItem,
+  item: Source<LayoutBinding>,
 ): string[] {
   const keys: string[] = [];
   for (const def of defs) {
@@ -133,7 +134,7 @@ export function stableParamsKey(params: Record<string, string>): string {
 export function dashboardFiltersForWidget(
   defs: DashboardFilterDef[],
   filterValues: FilterValues,
-  item: LayoutItem,
+  item: Source<LayoutBinding>,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const def of defs) {

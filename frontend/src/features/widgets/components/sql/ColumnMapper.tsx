@@ -38,6 +38,8 @@ import { MappingWells } from '../wells/MappingWells';
 function SourceChip({ column, mapped }: { column: ResultColumn; mapped: boolean }) {
   const drag = useDraggable({ id: `col:${column.name}` });
   const store = useBuilderStore();
+  const { t } = useTranslation('browse');
+  const type = t(`types.${column.type}`);
 
   return (
     <button
@@ -51,10 +53,10 @@ function SourceChip({ column, mapped }: { column: ResultColumn; mapped: boolean 
         mapped && 'border-primary/40 bg-primary/10',
         drag.isDragging && 'opacity-40',
       )}
-      title={column.type}
+      title={type}
     >
       <span className="truncate">{column.label ?? column.name}</span>
-      <span className="text-[10px] text-muted-foreground">{column.type}</span>
+      <span className="text-[10px]">{type}</span>
     </button>
   );
 }

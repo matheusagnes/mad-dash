@@ -546,9 +546,9 @@
       "ready": {
         "total": "¿Cuántas filas hay?",
         "trend": "¿Cuántas filas por mes de {{by}}?",
-        "ranking": "¿Qué {{by}} tienen más filas?",
+        "ranking": "¿Qué valores de {{by}} tienen más filas?",
         "sum": "¿Cuál es la suma de {{of}} por mes de {{by}}?",
-        "sumBy": "¿Qué {{by}} suman más {{of}}?"
+        "sumBy": "¿Qué valores de {{by}} suman más {{of}}?"
       }
     }
   },
@@ -675,7 +675,9 @@
       "share_one": "Uso compartido",
       "share_other": "Usos compartidos",
       "segment_one": "Segmento",
-      "segment_other": "Segmentos"
+      "segment_other": "Segmentos",
+      "outlet_one": "Envío a planilla o BigQuery",
+      "outlet_other": "Envíos a planilla o BigQuery"
     }
   },
   "explore": {
@@ -958,7 +960,8 @@
       "copy": "Copiar SQL",
       "copied": "Copiado",
       "copyFailed": "No se pudo copiar.",
-      "convert": "Convertir en análisis SQL"
+      "convert": "Convertir en análisis SQL",
+      "toTable": "Guardar como tabla"
     }
   },
   "cache": {
@@ -1369,7 +1372,9 @@
       "goalUnavailable": "Use un medidor con meta por período. El período de hoy necesita un valor.",
       "once": "avisa una vez",
       "onceLabel": "Avisar una sola vez",
-      "onceHint": "Cuando alguien lo recibe, la alerta se desactiva."
+      "onceHint": "Cuando alguien lo recibe, la alerta se desactiva.",
+      "ofGoalHint": "100% es toda la meta. \"Menor que 100\" avisa por debajo de la meta.",
+      "ofGoalThreshold": "Límite (% de la meta)"
     },
     "schedule": {
       "kindLabel": "Frecuencia",
@@ -1422,7 +1427,8 @@
       "percent_change": "Variación porcentual",
       "age_hours": "Tiempo desde la última fecha (horas)",
       "rows": "número de filas",
-      "goal": "situación de la meta"
+      "goal": "situación de la meta",
+      "of_goal": "porcentaje de la meta"
     },
     "recipients": {
       "label": "Destinatarios",
@@ -1477,7 +1483,7 @@
         "data_age_unavailable": "La columna no contiene una fecha utilizable. Revisa su nombre, el formato de fecha y si hay resultados.",
         "data_age_future": "La fecha más reciente está en el futuro. Revisa la columna y su zona horaria.",
         "data_age_truncated": "El resultado se truncó. Usa un análisis que devuelva la fecha máxima de los registros deseados.",
-        "goal_unavailable": "Use un medidor con meta por período. El período de hoy necesita un valor."
+        "goal_unavailable": "Este número no tiene meta ahora. El estado de la meta pide un medidor con meta por período y un valor para hoy. El porcentaje de la meta pide una tarjeta con una meta que el autor de la alerta pueda ver."
       }
     },
     "deliveryHealth": {
@@ -1569,6 +1575,49 @@
       },
       "publishedHint": "El número es el de la versión publicada, con los filtros que el panel ya trae.",
       "create": "Crear aviso"
+    },
+    "outlets": {
+      "button": "Enviar a una planilla",
+      "title": "Enviar a una planilla o a BigQuery",
+      "description": "Todas las filas de esta tabla quedan en una planilla de Google o en una tabla de BigQuery, y se cambian por las actuales a la hora elegida. Looker Studio lee las dos.",
+      "empty": "Esta tabla todavía no se envía a ningún lugar.",
+      "add": "Nuevo envío",
+      "service": "A dónde",
+      "connection": "Con qué conexión",
+      "name": "Nombre del envío",
+      "spreadsheetName": "Nombre de la planilla",
+      "table": "Tabla en BigQuery",
+      "tableHint": "Solo letras sin acento, números y _. Una tabla que ya existe allí y no es de este envío nunca se reemplaza.",
+      "startOver": "Crear otra planilla en el próximo envío. La actual queda como está.",
+      "whoSeesSpreadsheet": "La planilla nace solo suya, en su Google Drive. Quien pueda abrirla ve todas las filas, aunque aquí vea menos.",
+      "whoSeesTable": "Quien puede leer el conjunto de datos en BigQuery ve todas las filas, aunque aquí vea menos.",
+      "saved": "Envío guardado.",
+      "never": "Todavía no se envió.",
+      "sent_one": "{{count, number}} fila enviada el {{at}}",
+      "sent_other": "{{count, number}} filas enviadas el {{at}}",
+      "sending": "Enviando…",
+      "hidden": "El último envío usó un acceso distinto del actual.",
+      "failed": "Falló el {{at}}.",
+      "paused": "En pausa",
+      "toggle": "Enviar {{name}} a su hora",
+      "sendNow": "Enviar ahora",
+      "sendNowNamed": "Enviar {{name}} ahora",
+      "asked": "Envío pedido.",
+      "edit": "Editar {{name}}",
+      "remove": "Eliminar {{name}}",
+      "open": "Abrir en {{service}}",
+      "removeTitle": "¿Eliminar el envío {{name}}?",
+      "removeHint": "No se envía nada más. Lo que ya está en {{service}} sigue allí.",
+      "reasons": {
+        "access": "Quien guardó el envío ya no puede ver todo esto. Revíselo y guárdelo de nuevo.",
+        "query": "No se pudo leer la tabla. Abra el análisis y revíselo.",
+        "too_many": "La tabla tiene más filas de las que lleva un envío. Filtre el análisis: una parte nunca se envía como si fuera todo.",
+        "cells": "La tabla no cabe en una planilla de Google. Fíltrela, quite columnas o use BigQuery.",
+        "spreadsheet": "La planilla fue borrada o se quitó el acceso a ella. Edite el envío y pida crear otra.",
+        "dataset": "El conjunto de datos no existe, o la cuenta de servicio no llega a él.",
+        "table_taken": "BigQuery ya tiene una tabla con este nombre que no es de este envío. Elija otro nombre."
+      },
+      "access": "Las filas se leen con el acceso de quien guardó por última vez. Si esa persona lo pierde, el envío se detiene."
     }
   },
   "channels": {
@@ -2057,6 +2106,10 @@
           "data": {
             "name": "Datos bien descritos",
             "hint": "Da nombre a tablas y columnas de las conexiones que la persona ve y marca lo que es confiable."
+          },
+          "transforms": {
+            "name": "Tablas generadas",
+            "hint": "Crea tablas en el lake a partir de consultas, donde la persona ya ve todas las filas."
           }
         },
         "analysts": {
@@ -2404,11 +2457,13 @@
       "missingColumns": "Faltan en el archivo",
       "extraColumns": "La tabla no tiene",
       "repeated": "Este mismo archivo ya entró en esta tabla. Si lo envías otra vez, sus filas quedarán repetidas.",
-      "appendReview": "La tabla tiene {{before}} filas. Con {{more}} más, tendrá {{after}}."
+      "appendReview": "La tabla tiene {{before}} filas. Con {{more}} más, tendrá {{after}}.",
+      "atAddress": "¿El archivo está en un sitio, FTP o SFTP?",
+      "readAddress": "Leerlo de su dirección, cada cierto tiempo"
     },
     "empty": {
       "title": "Sin conexiones",
-      "description": "Conecta MySQL, PostgreSQL o SQLite para empezar a consultar tus datos.",
+      "description": "Conecta tu base de datos, o sube una hoja de cálculo, para empezar a consultar.",
       "action": "Conectar base de datos",
       "viewerDescription": "No hay conexiones disponibles para ti. Pide a un administrador que conecte los datos o revise tu acceso."
     },
@@ -2492,6 +2547,9 @@
       "spark": "Apache Spark",
       "mongodb": "MongoDB",
       "motherduck": "MotherDuck",
+      "druid": "Apache Druid",
+      "vertica": "Vertica",
+      "sybase": "SAP ASE (Sybase)",
       "lake": "Lake"
     },
     "status": {
@@ -2519,6 +2577,8 @@
       "namePlaceholder": "Producción · Tienda",
       "sqlitePathHint": "Ruta del archivo .sqlite en el servidor, dentro del directorio permitido.",
       "sqlsrvOptionsHint": "TLS de SQL Server. Confía en el certificado solo cuando el servidor usa un certificado autofirmado en una red que tú controlas.",
+      "sybaseOptionsHint": "TLS de SAP ASE, que atiende en un puerto propio. Sin él, lo que responde la base pasa por la red sin protección. Confía en el certificado solo cuando el servidor usa un certificado autofirmado en una red que tú controlas.",
+      "druidOptionsHint": "Druid tiene una sola base y se accede por HTTP, a través de su router. Solo recibe una contraseña con HTTPS. Desactívalo solo en una red de confianza, para un Druid sin usuarios.",
       "clickhouseOptionsHint": "A ClickHouse se accede por HTTP. Activa HTTPS cuando el servidor expone un endpoint TLS — el puerto predeterminado cambia de 8123 a 8443.",
       "warehouseReadOnlyHint": "BigQuery y Snowflake no tienen modo de solo lectura en el servidor, así que mad-dash bloquea cualquier sentencia que no sea un SELECT — siempre, sin importar el interruptor de abajo. Usa además una cuenta de solo lectura.",
       "projectIdHint": "En blanco usa el proyecto del archivo de credencial.",
@@ -2742,6 +2802,27 @@
         "customer": "Esta conexión es de un solo cliente.",
         "uploads": "Las hojas de todos están en un solo archivo, y no se pueden separar por cliente aquí."
       }
+    },
+    "sent": {
+      "title": "Hojas de cálculo enviadas",
+      "subtitle": "Las tablas que vinieron de hojas de cálculo, y qué usa cada una.",
+      "empty": "Aún no hay hojas de cálculo",
+      "emptyHint": "Envía una hoja de cálculo y se convierte en una tabla para consultar.",
+      "rows_one": "{{rows}} fila",
+      "rows_other": "{{rows}} filas",
+      "last": "{{file}}, el {{date}}",
+      "usedBy": "La usan:",
+      "unused": "Nada usa esta tabla.",
+      "copy": "Copia en el lake",
+      "more_one": "y {{count}} más",
+      "more_other": "y {{count}} más",
+      "hidden_one": "{{count}} que no puedes ver",
+      "hidden_other": "{{count}} que no puedes ver",
+      "remove": "Eliminar",
+      "ask": "¿Eliminar la tabla {{table}}?",
+      "askHint": "Sus datos y el historial de envíos se borran para siempre. No se puede deshacer.",
+      "stops": "Dejará de funcionar:",
+      "removed": "Tabla {{table}} eliminada."
     }
   },
   "settings": {
@@ -2956,7 +3037,8 @@
         "names": {
           "pt-BR": "Portugués (Brasil)",
           "en": "Inglés",
-          "es": "Español"
+          "es": "Español",
+          "fr": "Francés"
         }
       },
       "palette": {
@@ -3525,7 +3607,8 @@
       "redo": "Rehacer",
       "issuesTitle": "Corrige esto antes de guardar",
       "serverErrorTitle": "El servidor rechazó el modelo",
-      "expressionAt": "línea {{line}}, columna {{col}}"
+      "expressionAt": "línea {{line}}, columna {{col}}",
+      "tests": "Pruebas"
     },
     "tables": {
       "available": "Tablas del esquema",
@@ -4117,7 +4200,6 @@
       "params_one": "{{count}} parámetro",
       "params_other": "{{count}} parámetros",
       "notReady": "Ejecuta el SQL y mapea las columnas para armar el análisis.",
-      "aggOf": "{{agg}} de {{metric}}",
       "byDimensionOnly": "por {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filtro",
@@ -4156,8 +4238,8 @@
       "invert": "La caída es positiva",
       "invertHint": "Para métricas en las que subir es malo (costo, churn).",
       "zones": "Bandas del medidor",
-      "zoneWarn": "Umbral de atención",
-      "zoneGood": "Umbral bueno",
+      "zoneWarn": "Rojo hasta",
+      "zoneGood": "Amarillo hasta",
       "groupBy": "Agrupar por",
       "groupByNone": "Sin agrupación",
       "totals": "Subtotales (sumar columna)",
@@ -4203,7 +4285,10 @@
       "stageNote": "Leyenda entre {{from}} y {{to}}",
       "stageNotePlaceholder": "de la base histórica…",
       "advanced": "Más opciones de visualización",
-      "advancedHint": "Etiquetas, leyendas, ejes, colores de las series y límite de filas."
+      "advancedHint": "Etiquetas, leyendas, ejes, colores de las series y límite de filas.",
+      "zoneNone": "Sin límite",
+      "zoneShare": "Una parte de la meta",
+      "zonePercent": "Porcentaje de la meta"
     },
     "params": {
       "detected": "Detectados en el SQL (haz clic para declarar):",
@@ -4853,6 +4938,15 @@
       "unused": "Use {{name}} en la cuenta, o quite la tarjeta.",
       "most": "Como máximo 10 tarjetas.",
       "unknown": "Una tarjeta que usted no ve"
+    },
+    "extras": {
+      "panels": "Un gráfico por serie",
+      "panelsHint": "Cada serie tiene su gráfico y su escala, con las mismas fechas o categorías. No aparecen metas ni líneas de tendencia.",
+      "tooltip": "Columnas solo en la ayuda emergente",
+      "tooltipHint": "Aparecen cuando alguien señala el gráfico, y no se dibujan.",
+      "template": "Plantilla de cada elemento",
+      "templateHint": "Escriba en Markdown. Las marcas se vuelven los valores de la fila. Vacía, la lista queda como siempre.",
+      "place": "Posición"
     }
   },
   "dash": {
@@ -4884,16 +4978,14 @@
       "title": "¿Eliminar dashboard?",
       "description": "Las versiones publicadas y las incrustaciones dejarán de funcionar."
     },
-    "exportEmpty": "No hay análisis cargados para exportar.",
     "exportFailed": "La exportación falló. Inténtalo de nuevo.",
-    "pdf": {
-      "button": "Exportar PDF",
-      "waiting": "PDF en la cola…",
-      "progress": "Generando PDF… {{done}} de {{total}} tarjetas",
+    "file": {
+      "waiting": "{{kind}} en la cola…",
+      "progress": "Generando {{kind}}… {{done}} de {{total}} tarjetas",
       "cancel": "Cancelar",
       "cancelled": "Exportación cancelada.",
-      "done": "PDF generado.",
-      "failed": "No se pudo generar el PDF."
+      "done": "{{kind}} generado.",
+      "failed": "No se pudo generar el {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -4920,8 +5012,9 @@
       "refreshing": "Actualizando resultados…",
       "refreshHint": "Recarga los resultados siguiendo la configuración de caché y actualización de la conexión.",
       "distribution": "Envíos e integración",
-      "downloads": "Descargar resultados cargados",
+      "downloads": "Descargar el panel",
       "exportXlsx": "Exportar Excel",
+      "exportPdf": "Exportar PDF",
       "layoutPublished": "Diseño publicado el {{date}}",
       "publicationHint": "Esta fecha se refiere al diseño del dashboard, no a cambios en los datos de origen.",
       "filtersNotKept": "No se pudieron guardar los filtros para la próxima visita.",
@@ -4955,6 +5048,7 @@
       "insertFilter": "Insertar filtro",
       "insertFilterHint": "Muestra en el texto el valor actual del filtro",
       "image": "Imagen",
+      "page": "Página de otro sitio",
       "sheet": "Hoja de cálculo",
       "live": "Cotizaciones y clima",
       "action": "Botón que escribe",
@@ -5092,7 +5186,9 @@
       "filter_removed": "Filtro eliminado: {{key}}",
       "filter_changed": "Filtro modificado: {{key}}",
       "filter_changed_widget": "Se modificó el binding del filtro {{key}} en {{name}}",
-      "none": "Sin cambios desde la última versión."
+      "none": "Sin cambios desde la última versión.",
+      "widget_changed": "Aspecto modificado: {{name}}",
+      "scenarios_changed": "Escenarios modificados"
     },
     "publishModal": {
       "title": "Publicar dashboard",
@@ -5231,7 +5327,10 @@
       "copy": "Copiar",
       "copied": "Copiado",
       "copyFailed": "No se pudo copiar el enlace.",
-      "warning": "Cualquier persona con el enlace ve la versión publicada.",
+      "warning": {
+        "dashboard": "Cualquier persona con el enlace ve la versión publicada.",
+        "timeline": "Cualquier persona con el enlace ve los eventos actuales y los próximos."
+      },
       "revoke": "Revocar",
       "revoked": "Enlace revocado.",
       "revokeConfirm": {
@@ -5252,15 +5351,23 @@
       "lastDay": "Funciona hasta",
       "lastDayHint": "Después de ese día el enlace responde como si no existiera. Vacío, no vence.",
       "over": "El plazo de este enlace terminó. Elige otro día y volverá a abrir en la misma dirección.",
-      "waits": "Este enlace está cerrado: el panel ahora tiene algo de un cliente que no estaba cuando se guardó el enlace. Revise lo que verán los visitantes antes de abrirlo.",
+      "waits": {
+        "dashboard": "Este enlace está cerrado: el panel ahora tiene algo de un cliente que no estaba cuando se guardó el enlace. Revise lo que verán los visitantes antes de abrirlo.",
+        "timeline": "Este enlace está cerrado: la línea de tiempo ahora tiene algo de un cliente que no estaba en ella cuando se guardó el enlace. Revisa lo que verán los visitantes antes de abrirlo."
+      },
       "open": "Abrir de nuevo a los visitantes",
       "closed": "Este enlace no abre nada ahora, por las reglas de acceso a los datos o por lo que se publicó después.",
-      "warningPassword": "Quien tenga el enlace y la contraseña ve la versión publicada.",
+      "warningPassword": {
+        "dashboard": "Quien tenga el enlace y la contraseña ve la versión publicada.",
+        "timeline": "Quien tenga el enlace y la contraseña ve los eventos actuales y los próximos."
+      },
       "noVisits": "Ninguna visita todavía",
       "visits_one": "{{count}} visita · última el {{date}}",
       "visits_other": "{{count}} visitas · última el {{date}}",
       "goals": "Metas de la organización",
-      "goalsHint": "Los gráficos muestran las metas que usan. Apagado, quien está fuera no las ve ni se entera de ellas."
+      "goalsHint": "Los gráficos muestran las metas que usan. Apagado, quien está fuera no las ve ni se entera de ellas.",
+      "numbers": "Mostrar los números",
+      "numbersHint": "Algunos eventos guardan el número de una tarjeta o de una meta. Desactivado, solo aparece lo que se escribió, y nada dice cómo terminó una meta."
     },
     "embedModal": {
       "title": "Incrustar dashboard",
@@ -5315,7 +5422,10 @@
       "writes": "Quien lo abre puede escribir en",
       "writesHint": "El visitante escribe en la base real, dentro de los valores fijados arriba.",
       "writesUnavailable": "Este token no puede escribir ahí. Revisa que se pueda incrustar y que cada valor fijado tenga un campo en la tarjeta.",
-      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas."
+      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas.",
+      "tokensFailed": "No se pudieron cargar los tokens.",
+      "revokeError": "No se pudo revocar el token.",
+      "withNumbers": "con números"
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -5339,7 +5449,32 @@
       "columns": "Columnas",
       "hint": "Solo para esta posición — el análisis en sí no cambia.",
       "hideEmpty": "Ocultar sin resultados",
-      "hideEmptyHint": "Quien lee no lo ve mientras la consulta no trae filas, y vuelve solo. Un error siempre aparece."
+      "hideEmptyHint": "Quien lee no lo ve mientras la consulta no trae filas, y vuelve solo. Un error siempre aparece.",
+      "name": "Título en este panel",
+      "type": "Gráfico",
+      "asIs": "Como en el análisis",
+      "legend": "Leyenda",
+      "legends": {
+        "auto": "Arriba",
+        "bottom": "Abajo",
+        "right": "A la derecha",
+        "off": "Sin leyenda"
+      },
+      "showValues": "Valores escritos",
+      "stacked": "Apilado",
+      "horizontal": "Barras horizontales",
+      "panels": "Un gráfico por serie",
+      "yes": "Sí",
+      "no": "No",
+      "types": {
+        "bar": "Barras",
+        "donut": "Anillo",
+        "pie": "Torta",
+        "funnel": "Embudo",
+        "bars": "Barras por serie",
+        "line": "Líneas",
+        "area": "Áreas"
+      }
     },
     "geometry": {
       "title": "Posición y tamaño",
@@ -5453,6 +5588,50 @@
     "width": {
       "full": "Ancho completo",
       "hint": "Activado, el dashboard ocupa toda la pantalla. Desactivado, queda del ancho de una página."
+    },
+    "together": {
+      "title": "Juntar análisis",
+      "description": "Dibuja otros análisis en el mismo gráfico. Cada uno conserva su permiso y sus filtros.",
+      "add": "Agregar al gráfico",
+      "hint": "Los números van con números, y los gráficos por categoría o por fecha van entre sí.",
+      "full": "Una tarjeta tiene como máximo {{count}} análisis además del primero.",
+      "remove": "Quitar {{name}}"
+    },
+    "picker": {
+      "loading": "Cargando los análisis…",
+      "failed": "Los análisis no se cargaron. Cierre y abra de nuevo."
+    },
+    "page": {
+      "new": "Página de otro sitio",
+      "edit": "Editar la página",
+      "description": "Muestra una página dentro del panel.",
+      "hint": "Solo aparecen los sitios que la instalación permite."
+    },
+    "spots": {
+      "add": "Agregar un número sobre la imagen",
+      "hint": "Elija un análisis que muestre un número. Haga clic en la imagen para cambiar su lugar.",
+      "remove": "Quitar {{name}}",
+      "label": "Texto sobre el número",
+      "x": "Desde la izquierda (%)",
+      "y": "Desde arriba (%)",
+      "size": "Tamaño",
+      "small": "Pequeño",
+      "medium": "Mediano",
+      "large": "Grande",
+      "tone": "Fondo",
+      "light": "Claro",
+      "dark": "Oscuro",
+      "accent": "Color principal"
+    },
+    "scenarios": {
+      "title": "Escenarios",
+      "hint": "Un nombre para valores de los filtros que van juntos. Quien lee elige el escenario en la barra de filtros.",
+      "name": "Nombre del escenario",
+      "unnamed": "Escenario {{at}}",
+      "remove": "Quitar el escenario {{name}}",
+      "add": "Agregar escenario",
+      "asIs": "No cambia",
+      "range": "2026-01-01..2026-01-31"
     },
     "sheet": {
       "new": "Nueva hoja de cálculo",
@@ -5572,7 +5751,7 @@
       "cost_limit": "La consulta leería más datos de los que permite el límite de esta conexión. Filtra la consulta o aumenta el límite en la conexión.",
       "failed": "La base de datos rechazó la consulta.",
       "timeout": "La consulta tardó más de lo permitido. Filtra la tabla e inténtalo de nuevo.",
-      "engine_too_old": "Este cálculo necesita una versión más nueva de la base de datos. En Firebird, a partir de la 3."
+      "engine_too_old": "Esta base no hace este cálculo, o necesita una versión más nueva para hacerlo. En Firebird, a partir de la 3."
     },
     "sql": {
       "forbidden": "Solo se permiten consultas de lectura.",
@@ -5595,7 +5774,8 @@
     "uploads": {
       "disabled": "La subida de CSV está desactivada en este servidor.",
       "too_large": "El archivo excede el límite de filas o de columnas.",
-      "table_exists": "Ya existe una tabla con ese nombre. Elige otro nombre o reemplaza la tabla."
+      "table_exists": "Ya existe una tabla con ese nombre. Elige otro nombre o reemplaza la tabla.",
+      "table_in_use": "Algo usa esta tabla y dejaría de funcionar. Mira qué es antes de eliminarla."
     },
     "plan": {
       "upgrade_required": "Esta función requiere un plan superior."
@@ -5651,7 +5831,8 @@
       "cancelled": "Cancelaste la entrada en el proveedor.",
       "no_account": "Nadie aquí usa este correo. Pide una invitación al administrador.",
       "email_unverified": "El proveedor no confirma que este correo es tuyo. Confírmalo allí o entra de otra forma.",
-      "use_organization": "Tu empresa decide cómo entras. Usa su botón."
+      "use_organization": "Tu empresa decide cómo entras. Usa su botón.",
+      "provider_refused": "Desvinculaste este proveedor de tu cuenta. Entra de otra forma y permítelo en Mi cuenta."
     },
     "semantic": {
       "fanout_key_missing": "Define la clave de la tabla para sumar sin duplicar en joins de varias filas.",
@@ -5766,7 +5947,7 @@
       "missing": "Esto ya no existe en el servicio, o la conexión no lo alcanza.",
       "unexpected": "La respuesta del servicio no fue la esperada.",
       "too_large": "El archivo o la respuesta es demasiado grande.",
-      "values": "Un valor no coincide con el tipo de la columna.",
+      "values": "Un valor de la columna “{{column}}” no coincide con su tipo.",
       "no_app": "Falta registrar esta instalación en el servicio.",
       "needs_login": "Este servicio se conecta por su propia página.",
       "needs_key": "Este servicio se conecta con una clave.",
@@ -5781,7 +5962,7 @@
       "running": "Esta cuenta ya se está leyendo.",
       "no_source": "La conexión de datos de esta cuenta fue borrada.",
       "no_space": "Se acabó el espacio para cuentas conectadas.",
-      "insecure": "Una clave solo se envía por https.",
+      "insecure": "Una clave o contraseña solo se envía cifrada: https, SFTP o FTPS.",
       "private": "Esta dirección es de la red interna, y esta instalación no lo permite.",
       "not_yours": "Solo quien hizo la conexión, o un administrador, cambia lo que se lee por ella.",
       "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga.",
@@ -5789,7 +5970,14 @@
       "dashboard_hidden": "Ya existe un panel de este servicio y usted no tiene acceso a él. Pídalo a quien cuida de los paneles.",
       "scope": "Uno de los permisos quedó sin marcar en la página del servicio. Conecte de nuevo y deje todos marcados.",
       "link_over": "Este enlace ya no funciona. Pida otro a quien se lo envió.",
-      "link_full": "Este enlace ya conectó demasiadas cuentas. Pida otro."
+      "link_full": "Este enlace ya conectó demasiadas cuentas. Pida otro.",
+      "not_source": "Este servicio recibe filas, y no tiene nada que leer.",
+      "sending": "Elimine antes los envíos de tablas que usan esta conexión.",
+      "columns": "El archivo ya no tiene la columna “{{column}}”. Lo que se leyó antes sigue aquí. Revisa las columnas para volver a leer.",
+      "host_key": "El servidor mostró una clave distinta de la guardada. Confírmalo con quien lo administra antes de aceptar la nueva.",
+      "private_key": "No se pudo leer esta clave privada. Pega la clave completa, sin contraseña propia.",
+      "certificate": "El certificado del servidor no es válido.",
+      "empty": "El archivo llegó sin filas. Lo que se leyó antes sigue aquí. Si de verdad debe quedar vacío, usa “Leer un período de nuevo”."
     },
     "question": {
       "sourceMissing": "Lo que esta pregunta lee ya no existe.",
@@ -5855,6 +6043,21 @@
       "off": "Esta instalación no trae cotizaciones ni el clima.",
       "unavailable": "La fuente de estos números no respondió. Inténtelo de nuevo en unos minutos."
     },
+    "post": {
+      "profile_in_use": "Aún hay publicaciones esperando salir por aquí. Cancélalas antes.",
+      "is_out": "Esta publicación ya salió, está saliendo o puede haber salido. Queda como está.",
+      "changed": "La publicación cambió después de que la abriste. Cierra, revisa e inténtalo de nuevo.",
+      "not_ready": "Alguna red no aceptaría esta publicación así. Mira qué falta.",
+      "needs_person": "Solo una persona, aquí en el estudio, publica.",
+      "no_space": "Se acabó el espacio para fotos y videos. Elimina los que nadie usa."
+    },
+    "ad": {
+      "needs_person": "Solo una persona, aquí en el estudio, cambia anuncios.",
+      "changed": "La red o la cuenta ya no está como en la pantalla. No se hizo nada. Mira qué cambió y confirma de nuevo.",
+      "is_out": "Este cambio ya se confirmó, u otro de la misma campaña está en camino.",
+      "not_ready": "Este cambio no se puede hacer ahora. Mira el motivo en la pantalla.",
+      "account_in_use": "Hay cambios en camino en esta cuenta, o uno que alguien debe comprobar."
+    },
     "write": {
       "unavailable": "No se puede escribir en esta conexión.",
       "refused": "La base no aceptó el cambio y no se guardó nada.",
@@ -5862,6 +6065,60 @@
       "repeated": "Este cambio ya se había enviado.",
       "unknown": "La base no confirmó si guardó. Mira las filas antes de intentarlo de nuevo.",
       "failed": "El procedimiento falló, y puede haber cambiado algo antes. Mira las filas antes de intentarlo de nuevo."
+    },
+    "transform": {
+      "invalid": "Alguna elección no es posible. Revisa la consulta e inténtalo de nuevo.",
+      "running": "Esta tabla se está generando. Espera a que termine, o cancela.",
+      "in_use": "“{{label}}” está hecha de esta tabla. Cambia o elimina esa primero.",
+      "reasons": {
+        "name": "En el nombre de la tabla usa solo letras minúsculas, números y _, empezando por una letra.",
+        "taken": "El lake ya tiene una tabla con este nombre.",
+        "room": "El lake de esta organización llegó al máximo de tablas.",
+        "params": "La consulta tiene un :parámetro, y no hay nadie para llenarlo cuando se genera la tabla. Escribe el valor en su lugar.",
+        "columns": "Dos columnas del resultado tienen el mismo nombre, o una no tiene nombre. Nombra cada una con AS.",
+        "missing": "El resultado no tiene la columna que muestra lo que cambió, o las que identifican cada fila. Ejecuta la consulta y elige de nuevo.",
+        "cycle": "Esta tabla estaría hecha de sí misma. Quita de la consulta la tabla que depende de esta.",
+        "dataset": "El modelo de esta tabla ya no existe, o es de otra conexión.",
+        "calculated": "La pregunta hace cuentas después de la base, que no entran en la tabla. Quita los cálculos e inténtalo de nuevo.",
+        "engine": "Las tablas se generan solo en el lake.",
+        "per_customer": "En esta conexión cada cliente tiene su propia base, y aún no se puede generar una tabla en todas.",
+        "mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+        "tags": "Usa como máximo 20 etiquetas, de hasta 40 letras cada una.",
+        "schedules": "Esta organización llegó al máximo de horarios.",
+        "schedule": "Este horario no es posible. Revisa los campos.",
+        "empty": "La tabla aún no tiene datos. Genérala primero.",
+        "model_gone": "El modelo ya no existe, o ya lee esta tabla.",
+        "model_changed": "El modelo cambió después de crear la tabla a partir de él. Conviértelo de nuevo.",
+        "model_params": "El modelo tiene parámetros que llenar, y una tabla no tiene quien los llene.",
+        "model_joins": "Una unión del modelo repite o quita filas, y los números cambiarían en una sola tabla. Indica en el modelo que cada fila encuentra como máximo una, o escribe la consulta a mano.",
+        "model_empty": "El modelo no lee ninguna columna.",
+        "checks": "Una comprobación habla de una columna que el resultado no tiene, o está incompleta.",
+        "changed": "La tabla cambió hace un momento. Mira qué tiene antes de abrirla."
+      },
+      "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
+      "too_many_rows": "Más filas de las que caben en una vez",
+      "column_missing": "El resultado ya no tiene la columna que muestra lo que cambió o la que identifica cada fila, o hay dos con el mismo nombre. Edita la consulta.",
+      "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
+      "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
+      "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+      "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez.",
+      "check_failed": "Las filas nuevas no pasaron la comprobación."
+    },
+    "data_test": {
+      "invalid": "Esta prueba no es posible. Revisa los campos.",
+      "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
+      "no_number": "La respuesta no es un número que se pueda comparar.",
+      "rules": "Las filas de esta conexión tienen reglas de acceso, así que el número cambia según la persona y no se puede probar.",
+      "reasons": {
+        "metric": "El modelo ya no tiene esta métrica.",
+        "segment": "El modelo ya no tiene este segmento.",
+        "limits": "Indica el mínimo o el máximo, con el mínimo menor que el máximo.",
+        "params": "El modelo pide un valor para leerse, y una prueba no tiene quien lo llene.",
+        "schedule": "Este horario no es posible. Revisa los campos.",
+        "room": "El modelo llegó al máximo de pruebas.",
+        "no_source": "La conexión de este modelo ya no existe.",
+        "per_customer": "En esta conexión cada cliente tiene su propia base, así que no hay un número de todos."
+      }
     }
   },
   "assistant": {
@@ -6122,6 +6379,18 @@
           "running": "Revocando enlace público…",
           "done": "Enlace público revocado"
         },
+        "share_timeline": {
+          "running": "Creando el enlace de la línea de tiempo…",
+          "done": "Enlace de la línea de tiempo creado"
+        },
+        "revoke_timeline_link": {
+          "running": "Revocando el enlace de la línea de tiempo…",
+          "done": "Enlace de la línea de tiempo revocado"
+        },
+        "create_timeline_embed_token": {
+          "running": "Creando el token de la línea de tiempo…",
+          "done": "Token de la línea de tiempo creado"
+        },
         "create_embed_token": {
           "running": "Creando token de inserción…",
           "done": "Token de inserción creado"
@@ -6281,6 +6550,86 @@
         "search_records": {
           "running": "Buscando registros…",
           "done": "Registros buscados"
+        },
+        "check_ad_account": {
+          "running": "Revisando la salud de la cuenta publicitaria…",
+          "done": "Cuenta publicitaria revisada"
+        },
+        "list_ads": {
+          "running": "Leyendo los anuncios…",
+          "done": "Anuncios leídos"
+        },
+        "list_ad_creatives": {
+          "running": "Leyendo los creativos…",
+          "done": "Creativos leídos"
+        },
+        "propose_ad_change": {
+          "running": "Escribiendo la propuesta…",
+          "done": "Propuesta lista para que una persona la confirme"
+        },
+        "propose_ad_boost": {
+          "running": "Escribiendo la propuesta de promoción…",
+          "done": "Propuesta de promoción lista para que una persona la confirme"
+        },
+        "list_ad_changes": {
+          "running": "Leyendo los cambios de los anuncios…",
+          "done": "Cambios de los anuncios leídos"
+        },
+        "list_post_profiles": {
+          "running": "Mirando dónde publicar…",
+          "done": "Páginas leídas"
+        },
+        "list_post_choices": {
+          "running": "Leyendo las opciones de la página…",
+          "done": "Opciones leídas"
+        },
+        "list_post_snippets": {
+          "running": "Leyendo los textos listos…",
+          "done": "Textos listos leídos"
+        },
+        "list_posts": {
+          "running": "Leyendo las publicaciones…",
+          "done": "Publicaciones leídas"
+        },
+        "get_post": {
+          "running": "Leyendo la publicación…",
+          "done": "Publicación leída"
+        },
+        "create_post": {
+          "running": "Escribiendo el borrador…",
+          "done": "Borrador creado"
+        },
+        "update_post": {
+          "running": "Cambiando el borrador…",
+          "done": "Borrador cambiado"
+        },
+        "comment_on_post": {
+          "running": "Comentando la publicación…",
+          "done": "Comentario enviado"
+        },
+        "delete_post": {
+          "running": "Eliminando la publicación…",
+          "done": "Publicación eliminada"
+        },
+        "list_transforms": {
+          "running": "Viendo las tablas generadas…",
+          "done": "Tablas generadas consultadas"
+        },
+        "get_transform": {
+          "running": "Viendo la tabla generada…",
+          "done": "Tabla generada consultada"
+        },
+        "inspect_transform": {
+          "running": "Inspeccionando la tabla generada…",
+          "done": "Tabla generada inspeccionada"
+        },
+        "create_transform": {
+          "running": "Creando una tabla generada…",
+          "done": "Tabla generada creada"
+        },
+        "run_transform": {
+          "running": "Pidiendo generarla de nuevo…",
+          "done": "Pedido hecho"
         }
       }
     },
@@ -6879,13 +7228,15 @@
       "newTimeline": "Nueva línea de tiempo",
       "addEvent": "Evento",
       "import": "Importar CSV",
+      "share": "Compartir",
       "edit": "Editar",
       "archive": "Archivar",
       "unarchive": "Desarchivar",
       "delete": "Eliminar",
       "deleteEvent": "Eliminar evento",
       "toggleEvents": "Ver eventos",
-      "markHere": "Marcar un evento aquí"
+      "markHere": "Marcar un evento aquí",
+      "markNumber": "Marcar este número"
     },
     "empty": {
       "title": "Todavía no hay líneas de tiempo",
@@ -6930,6 +7281,10 @@
       "descriptionField": "Detalles",
       "descriptionPlaceholder": "Opcional — el contexto que explica el número",
       "timeline": "Línea de tiempo",
+      "number": "Número que lo acompaña",
+      "noNumber": "Ninguno",
+      "numberHint": "Se guarda como está ahora, aunque la tarjeta cambie después.",
+      "keepNumber": "Conservar el número",
       "noTimeline": "Todavía no tienes ninguna línea de tiempo donde guardar este evento.",
       "createTimeline": "Crear la primera",
       "create": "Marcar evento",
@@ -6950,6 +7305,17 @@
         "date_invalid": "formato de fecha desconocido",
         "title_missing": "sin título"
       }
+    },
+    "share": {
+      "title": "Compartir “{{name}}”",
+      "description": "Muestra los eventos de esta línea de tiempo a quien no tiene acceso: con una dirección o dentro de otro sitio.",
+      "nobodyHint": "Solo los eventos sin números de un cliente.",
+      "customerHint": "Los eventos generales y los que tienen números de este cliente.",
+      "link": "Enlace público",
+      "embed": "Incrustar",
+      "sitesHint": "Sitios que pueden mostrar esta línea de tiempo. Vale de inmediato. Sin ninguno, vale la lista de la instalación.",
+      "sitesFailed": "No se pudieron cargar los sitios permitidos.",
+      "sitesError": "No se pudieron guardar los sitios. Usa solo la dirección, sin página: https://app.ejemplo.com"
     },
     "dashboard": {
       "button": "Eventos",
@@ -7371,7 +7737,9 @@
       "localUpdates": "Actualizaciones locales",
       "alerts": "Alertas",
       "reports": "Informes",
-      "lake": "Copias del lake"
+      "lake": "Copias del lake",
+      "transforms": "Tablas generadas",
+      "tests": "Pruebas de los modelos"
     },
     "coverage_other": "{{count}} configurados · {{unknown}} sin verificar",
     "coverage_zero": "{{count}} configurados · {{unknown}} sin verificar",
@@ -7435,7 +7803,15 @@
         "lake_held": "Una comprobación retuvo la copia. Abra la tabla y decida si se publica.",
         "lake_late": "La copia lleva más de 30 minutos de retraso. Revise el programador y la cola.",
         "lake_running": "La tabla se está copiando.",
-        "lake_empty": "Todavía no se copió nada."
+        "lake_empty": "Todavía no se copió nada.",
+        "transform_ok": "La última vez funcionó.",
+        "transform_failed": "La tabla no se generó la última vez. Los paneles siguen con los datos anteriores. Abre la tabla para ver el motivo.",
+        "transform_running": "La tabla se está generando.",
+        "transform_empty": "La tabla aún no tiene datos.",
+        "test_ok": "El número está como se esperaba.",
+        "test_broken": "El número no está como se esperaba. Revísalo antes de confiar en los paneles que usan el modelo.",
+        "test_failed": "No se pudo leer el número. Abre la prueba para ver el motivo.",
+        "test_unverified": "Aún no se ha probado."
       }
     },
     "runtime": {
@@ -7569,9 +7945,10 @@
     "deliveries": {
       "kind": "Tipo",
       "kinds": {
-        "all": "Alertas e informes",
+        "all": "Alertas, informes y envíos de tablas",
         "alert": "Alerta",
-        "report": "Informe"
+        "report": "Informe",
+        "outlet": "Envío de tabla"
       },
       "show": "Mostrar",
       "shows": {
@@ -7581,7 +7958,7 @@
         "paused": "En pausa"
       },
       "search": "Buscar por nombre",
-      "empty": "No hay alertas ni informes aquí.",
+      "empty": "No hay alertas, informes ni envíos aquí.",
       "paused": "En pausa",
       "ownerless": "Sin dueño",
       "owner": "Dueño: {{name}}",
@@ -7599,7 +7976,8 @@
       "ownHelp": "Desde ahora se envía con tu acceso: quien lo recibe ve los números que tú puedes ver.",
       "deleteNamed": "Eliminar el de {{name}}",
       "deleteTitle": "¿Eliminar el de {{name}}?",
-      "deleteHelp": "Nadie lo recibirá más. Puedes recuperarlo desde la papelera."
+      "deleteHelp": "Nadie lo recibirá más. Puedes recuperarlo desde la papelera.",
+      "deleteHelpOutlet": "No se envía nada más. Lo que ya está en el otro servicio sigue allí."
     },
     "work": {
       "title": "Trabajo en segundo plano",
@@ -7623,7 +8001,9 @@
         "copies": "Copia de un modelo",
         "rollups": "Resumen preparado",
         "warming": "Precarga",
-        "tables": "Lectura de las tablas"
+        "tables": "Lectura de las tablas",
+        "outlets": "Envío de tabla",
+        "goals": "Final de una meta"
       },
       "statuses": {
         "done": "Hecho",
@@ -7772,7 +8152,10 @@
         "factor_off": "Desactivó el segundo paso",
         "factor_reset": "Segundo paso restablecido",
         "passkey_added": "Añadió una llave de acceso",
-        "passkey_removed": "Quitó una llave de acceso"
+        "passkey_removed": "Quitó una llave de acceso",
+        "provider_linked": "Se vinculó una cuenta",
+        "provider_refused": "Desvinculó un proveedor",
+        "provider_allowed": "Permitió un proveedor"
       },
       "methods": {
         "password": "contraseña",
@@ -7952,6 +8335,24 @@
       "remove": "Quitar",
       "removeOne": "Quitar {{name}}",
       "removed": "Este dispositivo ya no recibe avisos."
+    },
+    "providers": {
+      "title": "Entrar con otra cuenta",
+      "hint": "Las cuentas de fuera que abren tu cuenta de aquí. Desvincula las que no uses.",
+      "company": "Tu empresa se encarga de cómo entras, así que aquí no se pueden usar estas cuentas.",
+      "linked": "Vinculada {{at}}",
+      "byAddress": "Abre tu cuenta cuando el correo de allí es el mismo que el de aquí.",
+      "refused": "Desvinculada: no abre tu cuenta.",
+      "refuse": "Desvincular",
+      "refuseOne": "Desvincular {{name}}",
+      "refuseTitle": "¿Desvincular {{name}}?",
+      "refuseHint": "Deja de abrir tu cuenta, y las sesiones que abrió terminan, menos esta. Solo vuelve si la permites de nuevo.",
+      "done": "Proveedor desvinculado.",
+      "onlyWayIn": "Es tu única forma de entrar. Antes, crea una contraseña desde la página de entrada (Olvidé mi contraseña) o añade una llave de acceso.",
+      "allow": "Permitir de nuevo",
+      "allowOne": "Permitir {{name}} de nuevo",
+      "allowHint": "La cuenta de {{name}} con tu correo abrirá tu cuenta de aquí. Confirma antes que eres tú.",
+      "allowed": "{{name}} puede abrir tu cuenta de nuevo."
     }
   },
   "apiKeys": {
@@ -8028,7 +8429,9 @@
       "organization": "Ajustes de la organización",
       "assistant": "Asistente",
       "operation": "Uso, historial y caché",
-      "code": "Contenido como archivos"
+      "code": "Contenido como archivos",
+      "posts": "Borradores de publicaciones",
+      "campaigns": "Propuestas de cambio en anuncios"
     },
     "requests_one": "{{count}} petición en 30 días",
     "requests_other": "{{count}} peticiones en 30 días",
@@ -8048,7 +8451,22 @@
     },
     "scopeReadsSQL": "Leer, y consultar con SQL",
     "usageCommand": "Comando",
-    "usageCommands": "Por comando de la línea de comandos"
+    "usageCommands": "Por comando de la línea de comandos",
+    "renew": "Cambiar",
+    "renewNamed": "Cambiar el secreto de la clave {{name}}",
+    "renewHint": "Crea un secreto nuevo para la misma clave. El rol, los límites, los grupos y lo que creó quedan como están.",
+    "keep": "El secreto actual",
+    "keeps": {
+      "24": "Vale 24 horas más",
+      "1": "Vale 1 hora más",
+      "0": "Deja de funcionar ahora"
+    },
+    "keepHint": "Tiempo para poner el nuevo en el servidor sin detener nada.",
+    "keepNoneHint": "Elígelo si puede estar en malas manos. Lo que lo usa se detiene hasta recibir el nuevo.",
+    "sameEnd": "La misma: {{at}}",
+    "previousUntil": "El secreto anterior vale hasta {{at}}",
+    "previousWorks": "El secreto anterior también funciona hasta {{at}}.",
+    "previousEnded": "El secreto anterior ya no funciona."
   },
   "exports": {
     "open": "Exportar todas las filas…",
@@ -8316,6 +8734,9 @@
     "byCustomer": "Cliente",
     "byHint": "Cada sucursal, persona o cliente puede tener su meta. Quien lee solo una parte de los datos ve la meta de esa parte.",
     "byChanges": "Al guardar se borran los valores que cada uno tiene ahora.",
+    "timeline": "Marcar el final en una línea de tiempo",
+    "timelineNone": "No marcar",
+    "timelineHint": "Al final de cada mes y de cada año con valor, un evento dice si se cumplió la meta, con el número. Solo quien puede ver la meta ve ese evento.",
     "forEach": "para cada {{name}}",
     "part": "De quién",
     "partOf": "Meta de",
@@ -8456,6 +8877,9 @@
       "theme_changed": "Cambió un tema",
       "theme_deleted": "Eliminó un tema",
       "translations_changed": "Cambió las traducciones del contenido",
+      "outlet_created": "Empezó a enviar las filas de una tarjeta a otro servicio",
+      "outlet_changed": "Cambió el envío de las filas de una tarjeta",
+      "outlet_deleted": "Eliminó el envío de las filas de una tarjeta",
       "lake_table_added": "Empezó a copiar una tabla al lake",
       "lake_table_changed": "Cambió lo que se copia al lake",
       "lake_table_removed": "Dejó de copiar una tabla al lake",
@@ -8488,6 +8912,27 @@
       "lake_plan_proposed": "Propuso un plan de copia al lake",
       "lake_plan_approved": "Aprobó un plan de copia al lake",
       "lake_plan_refused": "Rechazó un plan de copia al lake",
+      "uploaded_table_deleted": "Eliminó una tabla que vino de una hoja de cálculo",
+      "post_confirmed": "Confirmó una publicación",
+      "post_cancelled": "Canceló una publicación",
+      "post_published": "La publicación salió",
+      "post_failed": "La publicación no salió",
+      "post_unknown": "Publicación sin respuesta de la red",
+      "post_resolved": "Dijo si la publicación salió",
+      "post_reviewed": "Revisó una publicación",
+      "post_account_changed": "Cambió una cuenta de publicación",
+      "post_profile_changed": "Cambió una página de publicación",
+      "post_link_opened": "Abrió un enlace de aprobación",
+      "post_link_changed": "Cambió un enlace de aprobación",
+      "post_link_closed": "Cerró un enlace de aprobación",
+      "ad_change_proposed": "Propuso un cambio en anuncios",
+      "ad_change_confirmed": "Confirmó un cambio en anuncios",
+      "ad_changed": "Cambio en anuncios hecho",
+      "ad_change_failed": "El cambio en anuncios no se hizo",
+      "ad_change_unknown": "Cambio en anuncios sin respuesta de la red",
+      "ad_change_resolved": "Dijo si un cambio en anuncios se hizo",
+      "ad_change_discarded": "Descartó un cambio en anuncios",
+      "ad_account_changed": "Cambió una cuenta publicitaria",
       "writing_changed": "Cambió el usuario que escribe",
       "write_target_changed": "Cambió lo que se puede escribir",
       "rows_written": "Escribió filas en la base",
@@ -8495,7 +8940,13 @@
       "writing_undone": "Deshizo un cambio en la base",
       "space_created": "Creó un espacio de desarrollo",
       "space_brought": "Llevó cambios de un espacio de desarrollo",
-      "space_erased": "Borró un espacio de desarrollo"
+      "space_erased": "Borró un espacio de desarrollo",
+      "transform_added": "Creó una tabla generada",
+      "transform_changed": "Cambió una tabla generada",
+      "transform_removed": "Eliminó una tabla generada",
+      "transform_opened": "Abrió una tabla generada a más personas",
+      "transform_closed": "Volvió a restringir una tabla generada",
+      "transform_schedule_changed": "Cambió un horario de tablas generadas"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8510,7 +8961,14 @@
       "webhook": "webhook",
       "customer": "cliente",
       "study": "investigación",
-      "lake_plan": "plan de copia"
+      "lake_plan": "plan de copia",
+      "post": "publicación",
+      "post_profile": "página de publicación",
+      "post_link": "enlace de aprobación",
+      "ad_account": "cuenta publicitaria",
+      "ad_change": "cambio en anuncios",
+      "timeline": "Línea de tiempo",
+      "transform": "tabla generada"
     },
     "details": {
       "role": "rol",
@@ -8560,7 +9018,10 @@
       "server": "servidor",
       "domains": "dominios",
       "abilities": "ayuda a administrar",
-      "managers": "quién cuida"
+      "managers": "quién cuida",
+      "service": "servicio",
+      "renewed": "secreto cambiado",
+      "keepHours": "el anterior vale por (horas)"
     },
     "values": {
       "viewer": "lector",
@@ -8590,7 +9051,12 @@
       "readable": "lectura de conversaciones",
       "limits": "límites",
       "look": "marca",
-      "downloads": "descargas"
+      "downloads": "descargas",
+      "destination": "destino",
+      "runsAs": "con el acceso de quién",
+      "enabled": "activado o en pausa",
+      "schedule": "horario",
+      "customer": "cliente"
     }
   },
   "brand": {
@@ -8721,7 +9187,7 @@
     },
     "services": {
       "rest": "Cualquier dirección que responda en JSON",
-      "file": "Un archivo CSV o XLSX publicado en una dirección",
+      "file": "Un archivo CSV, XLSX, ODS o XLS en un sitio, FTP, FTPS o SFTP",
       "google_sheets": "Una hoja de una planilla de Google",
       "meta_ads": "Inversión, resultados y campañas de Facebook e Instagram",
       "instagram": "Alcance, seguidores, publicaciones e historias de un perfil profesional",
@@ -8774,7 +9240,9 @@
       "phonetrack": "Las listas que le dé su API",
       "greatpages": "Las listas que le dé su API",
       "namtab": "Las listas que le dé su API",
-      "leaper": "Las listas que le dé su API"
+      "leaper": "Las listas que le dé su API",
+      "google_sheets_out": "Una planilla en el Google Drive de quien se conecte",
+      "bigquery": "Una tabla en Google Cloud"
     },
     "steps": {
       "connect": "Conexión",
@@ -8834,12 +9302,18 @@
       "developerToken": "Token de desarrollador",
       "refreshToken": "Refresh token",
       "corpId": "ID de la empresa (corp ID)",
-      "agentId": "ID de la agencia (agent ID)"
+      "agentId": "ID de la agencia (agent ID)",
+      "keyFile": "Archivo de clave de la cuenta de servicio (JSON)",
+      "dataset": "Conjunto de datos",
+      "project": "Proyecto",
+      "privateKey": "Clave privada",
+      "hostKey": "Clave del servidor (huella digital)"
     },
     "placeholders": {
       "url": "https://",
       "shop": "minha-loja.myshopify.com",
-      "workspace": "minha-empresa.kommo.com"
+      "workspace": "minha-empresa.kommo.com",
+      "hostKey": "SHA256:…"
     },
     "hints": {
       "url": "Para cambiarla a otro servidor, se pide la clave de nuevo.",
@@ -8848,7 +9322,12 @@
       "clientSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
       "consumerSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
       "token": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
-      "keySecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted."
+      "keySecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
+      "keyFile": "Abra el archivo y pegue todo aquí. Queda cifrado y no vuelve a mostrarse.",
+      "dataset": "Solo el nombre, sin el del proyecto.",
+      "project": "Solo si el conjunto de datos es de otro proyecto que el de la clave.",
+      "privateKey": "Pega la clave completa, en formato OpenSSH o PEM y sin contraseña propia. Queda cifrada y no vuelve a mostrarse.",
+      "hostKey": "Déjalo vacío para guardar la que el servidor muestre ahora. Si un día cambia, la lectura se detiene. Bórrala para aceptar la nueva."
     },
     "choices": {
       "auth": {
@@ -8856,7 +9335,8 @@
         "bearer": "Clave de acceso (Bearer)",
         "header": "Clave en un encabezado",
         "query": "Clave en la dirección",
-        "basic": "Usuario y contraseña"
+        "basic": "Usuario y contraseña",
+        "sshKey": "Usuario y clave privada (SSH)"
       },
       "attribution": {
         "account": "Como está en la cuenta publicitaria",
@@ -8948,7 +9428,8 @@
     "runNotes": {
       "grouped": "El servicio reunió los grupos más pequeños en “(other)”. Por eso la tabla detallada puede tener menos grupos que él.",
       "hidden": "El servicio puede haber dejado fuera filas con pocas personas. Su suma puede ser menor que el total.",
-      "sampled": "El servicio estimó estos números a partir de una parte de los eventos."
+      "sampled": "El servicio estimó estos números a partir de una parte de los eventos.",
+      "same": "El archivo no cambió desde la última lectura, así que no se escribió nada."
     },
     "kinds": {
       "scheduled": "Automática",
@@ -9327,6 +9808,16 @@
         "Pida al soporte del servicio el acceso a su API: la dirección, la clave y las listas que tiene. No lo publica.",
         "Escriba la dirección y elija el tipo de acceso que le indicaron.",
         "Luego añada una tabla para cada lista, con la dirección que le dio el servicio."
+      ],
+      "bigquery": [
+        "En Google Cloud, cree un conjunto de datos para recibir las tablas.",
+        "En IAM > Cuentas de servicio, cree una cuenta. Dele \"Editor de datos de BigQuery\" en el conjunto de datos y \"Usuario de trabajo de BigQuery\" en el proyecto.",
+        "En la cuenta creada, en Claves, cree una clave JSON y pegue el archivo aquí."
+      ],
+      "file": [
+        "Pega la dirección del archivo: https://, sftp://, ftps:// o ftp://, con la ruta completa.",
+        "En FTP y FTPS la ruta empieza en la carpeta del usuario. En SFTP empieza en la raíz del servidor, o en /~/ para la carpeta del usuario.",
+        "Elige cómo entrar. La contraseña solo se envía cifrada, así que el FTP común sirve para archivos abiertos."
       ]
     },
     "documentation": "Documentación del servicio",
@@ -9347,7 +9838,43 @@
       "overHint": "Venció o fue cerrado. Pida otro a quien se lo envió.",
       "failed": "La página no cargó",
       "failedHint": "Revise su conexión y abra el enlace de nuevo."
-    }
+    },
+    "health": {
+      "open": "Salud",
+      "title": "Salud de la cuenta",
+      "of": "Salud de {{name}}",
+      "hint": "Reglas fijas miran los últimos 28 días de la cuenta y muestran los números detrás de cada hallazgo.",
+      "score": "Nota",
+      "none": "Aún sin nota",
+      "noneHint": "Se necesitan al menos 14 días leídos, con anuncios en los últimos 28.",
+      "period": "{{from}} a {{to}}",
+      "grades": {
+        "good": "Buena",
+        "fair": "Requiere atención",
+        "poor": "Mala"
+      },
+      "findings": "Qué revisar",
+      "allWell": "Nada que revisar",
+      "allWellHint": "Ninguna regla encontró un problema.",
+      "campaign": "Campaña: {{name}}",
+      "severities": {
+        "high": "Alta",
+        "medium": "Media",
+        "low": "Baja"
+      },
+      "points_one": "−{{count}} punto",
+      "points_other": "−{{count}} puntos",
+      "rules": "Cómo se hace la nota",
+      "rulesHint": "Empieza en 100. Alta quita 25 puntos, media 12 y baja 5, hasta 30 por regla. Un resultado es una conversión, o un lead o compra cuando la red no cuenta conversiones.",
+      "results": {
+        "found": "Encontrado",
+        "passed": "Todo bien",
+        "not_given": "La red no lo informa, o no se lee",
+        "few_data": "Poco para comparar"
+      }
+    },
+    "loginHintTakes": "Irá a la página de {{service}} y volverá aquí. Solo pedimos acceso a los archivos que mad-dash cree, y su contraseña nunca pasa por aquí.",
+    "reviewColumns": "Revisar las columnas"
   },
   "webhooks": {
     "title": "Webhooks",
@@ -9377,7 +9904,14 @@
       "alert_triggered": "Saltó una alerta",
       "account_connected": "Cuenta conectada",
       "member_added": "Entró una persona",
-      "member_removed": "Salió una persona"
+      "member_removed": "Salió una persona",
+      "post_created": "Publicación creada",
+      "post_changed": "Publicación modificada",
+      "post_approved": "Publicación aprobada",
+      "post_scheduled": "Publicación confirmada",
+      "post_published": "Publicación publicada",
+      "post_failed": "La publicación no salió",
+      "post_deleted": "Publicación eliminada"
     },
     "eventCount_one": "{{count}} evento",
     "eventCount_other": "{{count}} eventos",
@@ -9521,7 +10055,8 @@
       "alert": "alerta",
       "subscription": "suscripción",
       "resume": "Reactivar los marcados",
-      "forget": "Dejar todos apagados"
+      "forget": "Dejar todos apagados",
+      "outlet": "envío de tabla"
     },
     "shared": {
       "title": "Las personas del cliente verán todas las filas",
@@ -9858,7 +10393,9 @@
       "short": {
         "whole": "tabla entera",
         "changed": "solo lo que cambió",
-        "keys": "revisión de lo que se borró"
+        "keys": "revisión de lo que se borró",
+        "account": "una cuenta conectada",
+        "left": "filas retiradas"
       }
     },
     "pace": {
@@ -11063,6 +11600,655 @@
     "history": "Historial",
     "historyOf": "Historial de {{name}}"
   },
+  "posts": {
+    "nav": "Publicaciones",
+    "subtitle": "Lo que va a las redes sociales. Nada sale sin que una persona lo confirme.",
+    "new": "Nueva publicación",
+    "newOn": "Nueva publicación el {{day}}",
+    "nowhere": "Ninguna página está activada para publicar. Pídeselo a un administrador.",
+    "nowhereAdmin": "Ninguna página está activada para publicar.",
+    "before": "Período anterior",
+    "after": "Período siguiente",
+    "today": "Hoy",
+    "views": "Cómo ver",
+    "month": "Mes",
+    "week": "Semana",
+    "list": "Lista",
+    "undated": "Sin fecha",
+    "more_one": "{{count}} más",
+    "more_other": "{{count}} más",
+    "customer": "Cliente",
+    "anyCustomer": "Todos los clientes",
+    "network": "Red",
+    "anyNetwork": "Todas las redes",
+    "status": "Estado",
+    "anyStatus": "Cualquier estado",
+    "empty": "Aún no hay publicaciones aquí",
+    "emptyHint": "Escribe un borrador, mira cómo queda en cada red y elige cuándo sale.",
+    "nothingFound": "No se encontró nada",
+    "nothingFoundHint": "Cambia los filtros o el período.",
+    "zone": "Horarios de {{zone}}.",
+    "untitled": "Sin título",
+    "statuses": {
+      "draft": "Borrador",
+      "in_review": "En revisión",
+      "approved": "Aprobada",
+      "scheduled": "Programada",
+      "held": "En espera",
+      "publishing": "Publicando",
+      "published": "Publicada",
+      "failed": "No salió",
+      "unknown": "Hay que verificar"
+    },
+    "content": "Contenido",
+    "title": "Título",
+    "titleHint": "Solo para el calendario",
+    "text": "Texto",
+    "where": "Dónde publicar",
+    "noProfile": "Ninguna página activada aquí. Un administrador la activa en Cuentas de publicación.",
+    "at": "Cuándo",
+    "atHint": "Horario de {{zone}}. Sin fecha, sale cuando alguien la confirme.",
+    "noTime": "Quitar la fecha",
+    "save": "Guardar borrador",
+    "saving": "Guardando…",
+    "notSaved": "No se pudo guardar.",
+    "schedule": "Programar…",
+    "publishNow": "Publicar…",
+    "cancel": "Cancelar el envío",
+    "cancelled": "Cancelado. La publicación volvió a ser borrador.",
+    "confirmedFor": "Confirmada para {{at}}. Si cambias el contenido o el horario, alguien debe confirmarla de nuevo.",
+    "held": "Pidieron un cambio después de la confirmación, así que no sale el {{at}}. Lee lo que pidieron. Luego cambia la publicación o confírmala de nuevo como está.",
+    "confirmedAndChanging": "Confirmada para {{at}}. Al guardar estos cambios, la confirmación deja de valer.",
+    "inEach": "En cada red",
+    "chooseFirst": "Elige dónde publicar para ver cómo queda.",
+    "goneProfile": "{{name}}: esta página fue retirada.",
+    "deleteTitle": "¿Eliminar esta publicación?",
+    "deleteHint": "Sale del calendario y no vuelve. Lo que ya salió sigue en las redes.",
+    "leaveTitle": "¿Salir sin guardar?",
+    "leaveHint": "Se perderá lo que cambiaste en esta publicación.",
+    "leave": "Salir sin guardar",
+    "onlyHere": "Solo en {{name}}",
+    "kind": "Tipo",
+    "kinds": {
+      "feed": "Publicación",
+      "reel": "Reel",
+      "story": "Historia",
+      "photos": "Fotos",
+      "tiktok_feed": "Video"
+    },
+    "counted": "{{size}} de {{most}} caracteres",
+    "countedAlone": "{{size}} caracteres",
+    "tooLong": "Supera el límite: {{size}} de {{most}} caracteres",
+    "checkedOnSave": "Las reglas de esta red se revisan al guardar.",
+    "adjust": "Ajustar para esta red",
+    "fewer": "Cerrar ajustes",
+    "ownText": "Usar otro texto aquí",
+    "textIn": "Texto en {{name}}",
+    "choose": "Elige",
+    "noChoices": "La red no indicó las opciones de esta página.",
+    "seeThere": "Ver en la red",
+    "seeMore": "más",
+    "previewEmpty": "Nada que mostrar aún",
+    "previewHint": "Aproximado: cada red puede cortarla distinto.",
+    "fields": {
+      "title": "Título",
+      "tiktok_title": "Título de las fotos",
+      "privacy": "Quién puede verla",
+      "madeForKids": "¿Es para niños?",
+      "board": "Tablero",
+      "link": "Enlace",
+      "button": "Botón",
+      "comments": "Permitir comentarios",
+      "duet": "Permitir dúo",
+      "stitch": "Permitir Stitch",
+      "ownBrand": "Promociona tu propia marca",
+      "paidPartnership": "Es una colaboración pagada",
+      "text": "Texto",
+      "files": "Archivos",
+      "profile": "Página",
+      "kind": "Tipo"
+    },
+    "choices": {
+      "public": "Público",
+      "unlisted": "No listado",
+      "private": "Privado",
+      "PUBLIC_TO_EVERYONE": "Todos",
+      "MUTUAL_FOLLOW_FRIENDS": "Amigos",
+      "FOLLOWER_OF_CREATOR": "Seguidores",
+      "SELF_ONLY": "Solo tú",
+      "BOOK": "Reservar",
+      "ORDER": "Pedir en línea",
+      "SHOP": "Comprar",
+      "LEARN_MORE": "Más información",
+      "SIGN_UP": "Registrarse",
+      "CALL": "Llamar",
+      "true": "Sí",
+      "false": "No"
+    },
+    "problems": {
+      "required": "Falta completar: {{field}}.",
+      "long": "{{field}}: como máximo {{limit}} caracteres.",
+      "no_text": "Este tipo de publicación no lleva texto. Déjalo vacío aquí.",
+      "hashtags": "Como máximo {{limit}} hashtags.",
+      "links": "Como máximo {{limit}} enlaces.",
+      "few": "Necesita al menos {{limit}} archivo(s).",
+      "many": "Como máximo {{limit}} archivo(s).",
+      "videos": "Como máximo {{limit}} video(s).",
+      "mixed": "Aquí no van juntas fotos y videos.",
+      "no_image": "No acepta imágenes.",
+      "no_video": "No acepta videos.",
+      "heavy": "Supera {{limit}} MB.",
+      "small": "Necesita al menos {{limit}} píxeles.",
+      "narrow": "Demasiado estrecha: el ancho debe ser al menos {{limit}} del alto.",
+      "wide": "Demasiado ancha: el ancho puede ser como máximo {{limit}} del alto.",
+      "short": "Dura menos de {{limit}} segundos.",
+      "lasting": "Dura más de {{limit}} segundos.",
+      "alt": "Descripción de como máximo {{limit}} caracteres.",
+      "choice": "Elige una opción en {{field}}.",
+      "link": "El enlace debe empezar con https://.",
+      "unknown": "Esta red no tiene la opción {{field}}.",
+      "reel": "Un video solo sale como Reel. Cambia el tipo a Reel.",
+      "angles": "No se pueden usar los signos < y >.",
+      "button": "Elige un botón para el enlace, o quítalo.",
+      "partnership": "Una colaboración pagada no puede ser visible solo para ti.",
+      "with_files": "El enlace solo va en una publicación sin fotos ni videos.",
+      "kind": "Esta red no tiene este tipo de publicación.",
+      "network": "Esta red ya no existe aquí.",
+      "gone": "Esta página fue retirada.",
+      "off": "Esta página está desactivada. Un administrador la activa en Cuentas de publicación.",
+      "customer": "Esta página es de otro cliente.",
+      "variable": "No hay valor para {{limit}}.",
+      "missing": "Un archivo ya no existe.",
+      "not_reachable": "Esta red busca los archivos en la dirección de mad-dash, que no está en internet con https.",
+      "other": "La red no aceptaría esta publicación así."
+    },
+    "problemOfFile": "Archivo {{number}}: {{text}}",
+    "reasons": {
+      "late": "El servidor no estaba disponible a esa hora, y una publicación atrasada no sale sola. Elige otra fecha y confirma.",
+      "changed": "El contenido cambió después de la confirmación. Revisa y confirma de nuevo.",
+      "asked_to_change": "Pidieron un cambio después de la confirmación. Lee lo que pidieron y confírmala de nuevo si todavía la quieres como está.",
+      "archived": "El cliente fue archivado.",
+      "off": "La página fue desactivada o retirada.",
+      "reconnect": "Hay que volver a conectar la cuenta.",
+      "person": "Quien confirmó ya no puede publicar aquí. Otra persona debe confirmar.",
+      "per_day": "La página ya llegó al límite de publicaciones del día.",
+      "not_sent": "La publicación no está en la red. Puedes confirmarla de nuevo.",
+      "no_answer": "La red no respondió.",
+      "network_unauthorized": "La red ya no aceptó el acceso. Un administrador debe volver a conectar la cuenta.",
+      "network_forbidden": "La red dice que esta cuenta no puede publicar esto.",
+      "network_limited": "La red no acepta más publicaciones por ahora. Inténtalo más tarde.",
+      "network_unavailable": "La red no estaba disponible. La publicación no se envió.",
+      "network_rejected": "La red rechazó la publicación. Revisa el texto y los archivos.",
+      "network_missing": "La red no encontró la página o algo que usa la publicación.",
+      "other": "La publicación no salió."
+    },
+    "unknown": {
+      "title": "No sabemos si esta publicación salió",
+      "asking": "Se envió, y la respuesta se perdió. Estamos preguntando a la red. Nada se envía de nuevo.",
+      "hint": "La red no lo dijo. Abre {{name}}, mira si la publicación está ahí y responde aquí.",
+      "isOut": "Está ahí",
+      "notOut": "No está ahí",
+      "ask": "Preguntar de nuevo a la red"
+    },
+    "publish": {
+      "schedule": "¿Programar esta publicación?",
+      "scheduleHint": "Sale sola el {{at}}, exactamente así. Si algo cambia, alguien debe confirmar de nuevo.",
+      "now": "¿Publicar ahora?",
+      "nowHint": "Sale ahora, exactamente así. Después, solo se puede borrar en la propia red.",
+      "onlyFiles_one": "{{count}} archivo, sin texto",
+      "onlyFiles_other": "{{count}} archivos, sin texto",
+      "nowhere": "No hay dónde publicar.",
+      "over": "Este horario ya pasó. Elige otro, o quita la fecha para publicar ahora.",
+      "failed": "No se pudo confirmar.",
+      "scheduled": "Programada.",
+      "sent": "Confirmada. La red está recibiendo la publicación.",
+      "doing": "Confirmando…",
+      "yesSchedule_one": "Programar en {{count}} página",
+      "yesSchedule_other": "Programar en {{count}} páginas",
+      "yesNow_one": "Publicar en {{count}} página",
+      "yesNow_other": "Publicar en {{count}} páginas",
+      "tiktok": "Al publicar en TikTok, aceptas su Confirmación de uso de música."
+    },
+    "notes": {
+      "title": "Conversación y revisión",
+      "empty": "Nadie comentó aún.",
+      "kinds": {
+        "asked": "pidió revisión",
+        "approved": "aprobó",
+        "changes": "pidió un cambio",
+        "comment": "comentó"
+      },
+      "before": "sobre una versión anterior",
+      "write": "Escribe un comentario",
+      "saveFirst": "Guarda el borrador antes de comentar: la conversación es sobre lo guardado.",
+      "failed": "No se pudo enviar.",
+      "comment": "Comentar",
+      "ask": "Pedir revisión",
+      "approve": "Aprobar el contenido",
+      "change": "Pedir un cambio",
+      "viaLink": "por el enlace",
+      "wasShared": "el cliente también lo lee",
+      "share": "Mostrar este mensaje también a quien tiene el enlace"
+    },
+    "caption": {
+      "open": "Sugerir texto",
+      "title": "Sugerir texto",
+      "hint": "El asistente escribe tres opciones. Tú eliges, cambias o ignoras.",
+      "ask": "¿De qué trata la publicación?",
+      "example": "Ej.: pan caliente a las 7, tono ligero, con invitación a tomar café",
+      "suggest": "Sugerir",
+      "writing": "Escribiendo…",
+      "failed": "El asistente no pudo sugerir ahora.",
+      "use": "Usar este texto",
+      "replace": "Reemplazar el texto por este",
+      "useNumber": "Usar la opción {{number}}"
+    },
+    "snippets": {
+      "title": "Textos listos",
+      "hint": "Hashtags, firmas y variables para reutilizar. Una variable se reemplaza por el valor de cada cliente.",
+      "empty": "Aún no hay textos listos.",
+      "insert": "Insertar",
+      "kinds": {
+        "hashtags": "Hashtags",
+        "signature": "Firmas",
+        "variable": "Variables"
+      },
+      "one": {
+        "hashtags": "Conjunto de hashtags",
+        "signature": "Firma",
+        "variable": "Variable"
+      },
+      "kind": "Tipo",
+      "name": "Nombre",
+      "text": "Texto",
+      "value": "Valor",
+      "add": "Agregar",
+      "edit": "Editar {{name}}",
+      "delete": "Eliminar {{name}}",
+      "failed": "No se pudo guardar. Revisa si el nombre ya existe."
+    },
+    "media": {
+      "title": "Fotos y videos",
+      "upload": "Subir",
+      "sending_one": "Subiendo {{count}} archivo…",
+      "sending_other": "Subiendo {{count}} archivos…",
+      "choose": "Elegir archivo",
+      "chooseHint": "Lo que eliges se copia aquí. Cambiar el original no cambia la publicación.",
+      "here": "Ya subidos",
+      "failed": "No se pudo usar este archivo. Usa JPEG, PNG, WebP, GIF, MP4 o MOV.",
+      "gone": "Archivo eliminado",
+      "alt": "Descríbelo para quien no ve",
+      "altOf": "Descripción de {{name}}",
+      "earlier": "Mover {{name}} antes",
+      "later": "Mover {{name}} después",
+      "remove": "Quitar {{name}} de la publicación",
+      "empty": "Aún no hay archivos.",
+      "nothing": "No se encontró nada aquí.",
+      "use": "Usar",
+      "inUse": "En la publicación",
+      "useNamed": "Usar {{name}}",
+      "deleteNamed": "Eliminar {{name}}",
+      "signIn": "Conecta tu {{name}} para elegir archivos.",
+      "signInHint": "Solo tú ves lo que hay en tu cuenta. Guarda el borrador antes: saldrás de esta página.",
+      "noApp": "Falta registrar esta instalación en {{name}}. Pídeselo a un administrador.",
+      "connect": "Conectar {{name}}",
+      "searchIn": "Buscar en {{name}}",
+      "bring": {
+        "image": "Usar como imagen",
+        "video": "Usar como video"
+      },
+      "bringNamed": {
+        "image": "Usar {{name}} como imagen",
+        "video": "Usar {{name}} como video"
+      },
+      "bringing": "Copiando el archivo…",
+      "next": "Página siguiente"
+    },
+    "accounts": {
+      "nav": "Cuentas de publicación",
+      "title": "Cuentas de publicación",
+      "hint": "Dónde publica esta organización. Son otras cuentas, separadas de las que solo leen datos, y cada página empieza desactivada.",
+      "onlyAdmin": "Solo los administradores conectan redes y activan páginas. Aquí conectas tus propios archivos.",
+      "pages": "Páginas",
+      "noPages": "Aún no hay páginas. Conecta una cuenta abajo y agrega sus páginas.",
+      "logins": "Cuentas conectadas",
+      "loginsHint": "Entra con quien administra la página en la red.",
+      "loginsMine": "Tus bibliotecas de archivos. Nadie más ve lo que hay en ellas.",
+      "connectTo": "Conectar",
+      "connect": "Conectar cuenta",
+      "fetches": "Para fotos y videos, esta red busca los archivos en la dirección de mad-dash, que debe estar en internet con https.",
+      "states": {
+        "reconnect": "Acceso terminado",
+        "expiring": "Vence pronto"
+      },
+      "again": "Volver a conectar",
+      "addPages": "Agregar páginas",
+      "disconnect": "Desconectar",
+      "disconnectNamed": "¿Desconectar {{name}}?",
+      "disconnectHint": "Las páginas de esta cuenta salen de aquí. Lo publicado sigue en la red.",
+      "disconnectLibrary": "Los archivos ya copiados siguen en las publicaciones.",
+      "nothingThere": "Esta cuenta no administra ninguna página que pueda publicar.",
+      "notAdded": "No se pudo agregar. La página puede ser ya de otro cliente.",
+      "added": "Agregada",
+      "add": "Agregar",
+      "addNamed": "Agregar {{name}}",
+      "whose": "De quién es {{name}}",
+      "ofTheHouse": "De la organización",
+      "perDay": "Publicaciones por día",
+      "on": "Activada",
+      "off": "Desactivada",
+      "turnNamed": "Permitir publicar en {{name}}",
+      "remove": "Quitar",
+      "removeNamed": "¿Quitar {{name}}?",
+      "removeHint": "Nadie más publica ahí desde aquí. Lo que ya salió sigue en la red.",
+      "apps": "Registros en las redes",
+      "appsHint": "El registro para publicar es otro, distinto del que lee datos."
+    },
+    "approval": {
+      "instagram": "Hasta que Meta apruebe la aplicación, solo se conectan las personas registradas en ella.",
+      "facebook": "Hasta que Meta apruebe la aplicación, solo se conectan las personas registradas en ella.",
+      "threads": "Hasta que Meta apruebe la aplicación, solo se conectan las personas registradas en ella.",
+      "tiktok": "Hasta que TikTok audite la aplicación, las publicaciones solo las ve quien las hizo.",
+      "linkedin": "LinkedIn solo permite publicar en páginas a las aplicaciones con la Community Management API aprobada.",
+      "youtube": "Hasta que Google audite el proyecto, los videos quedan privados.",
+      "pinterest": "Con el acceso de prueba de Pinterest, solo quien publicó ve el pin.",
+      "google_business": "Google solo habilita esta API después de una solicitud."
+    },
+    "apps": {
+      "meta_posts": {
+        "name": "Meta (Instagram y Facebook)",
+        "steps": [
+          "En developers.facebook.com, crea una aplicación de tipo \"Empresa\" solo para publicar.",
+          "Pide los permisos instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, pages_manage_posts.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "threads_posts": {
+        "name": "Threads",
+        "steps": [
+          "En developers.facebook.com, crea una aplicación con la API de Threads solo para publicar.",
+          "Pide los permisos threads_basic, threads_content_publish.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia el ID y la clave de Threads. No son los de la aplicación de Meta."
+        ]
+      },
+      "tiktok_posts": {
+        "name": "TikTok",
+        "steps": [
+          "En developers.tiktok.com, crea una aplicación con Login Kit y la Content Posting API, con \"Direct Post\" activado.",
+          "Pide los permisos user.info.basic, video.publish.",
+          "Para fotos, verifica el dominio de mad-dash en \"URL properties\".",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "linkedin_posts": {
+        "name": "LinkedIn",
+        "steps": [
+          "En linkedin.com/developers, crea una aplicación vinculada a la página de tu empresa.",
+          "En \"Products\", pide la Community Management API. Debe ser el único producto de la aplicación.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "google_posts": {
+        "name": "Google (YouTube y Perfil de Empresa)",
+        "steps": [
+          "En console.cloud.google.com, crea un proyecto solo para publicar.",
+          "Activa la YouTube Data API v3. Para el Perfil de Empresa, pide acceso a sus API.",
+          "En \"Google Auth Platform\" > \"Clientes\", crea uno de tipo \"Aplicación web\".",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "pinterest_posts": {
+        "name": "Pinterest",
+        "steps": [
+          "En developers.pinterest.com, con una cuenta de empresa, pide una aplicación solo para publicar.",
+          "Pide el acceso estándar para que todos vean los pines.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "google_drive": {
+        "name": "Google Drive",
+        "steps": [
+          "En console.cloud.google.com, crea o elige un proyecto y activa la Google Drive API.",
+          "En \"Google Auth Platform\" > \"Clientes\", crea uno de tipo \"Aplicación web\".",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "canva": {
+        "name": "Canva",
+        "steps": [
+          "En canva.com/developers, crea una integración de tipo Connect.",
+          "Marca los permisos design:meta:read y design:content:read.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "meta_ads_changes": {
+        "name": "Meta Ads (cambiar anuncios)",
+        "steps": [
+          "En developers.facebook.com, crea una aplicación del tipo \"Empresa\" solo para cambiar anuncios, y agrega la Marketing API.",
+          "Pide los permisos ads_management, pages_show_list, pages_read_engagement e instagram_basic. Los tres últimos solo leen.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      }
+    },
+    "links": {
+      "nav": "Enlaces de aprobación",
+      "title": "Enlaces de aprobación",
+      "hint": "Quien tiene el enlace ve las publicaciones elegidas, aprueba, pide un cambio o comenta, sin cuenta. Aprobar no publica: confirma el equipo.",
+      "empty": "Aún no hay enlaces.",
+      "new": "Nuevo enlace",
+      "editing": "Cambiar {{name}}",
+      "name": "Nombre",
+      "nameHint": "El cliente lee este nombre en lo alto de la página.",
+      "usualName": "Publicaciones para aprobar",
+      "customer": "Cliente",
+      "house": "De la organización",
+      "posts": "Publicaciones",
+      "postsHint": "Las que están ahora en el calendario y aún no salieron. Cambia el período para elegir otras.",
+      "noPosts": "No hay publicaciones de este período que aún no hayan salido.",
+      "others_one": "{{count}} más, fuera de este período, sigue en el enlace.",
+      "others_other": "{{count}} más, fuera de este período, siguen en el enlace.",
+      "lastDay": "Vale hasta",
+      "lastDayHint": "Vacío: hasta que alguien lo cierre.",
+      "password": "Contraseña (opcional)",
+      "passwordHint": "Al menos 6 letras. Envíala por otro medio.",
+      "passwordKept": "Este enlace tiene contraseña. Escribe otra para cambiarla.",
+      "dropPassword": "Quitar la contraseña",
+      "create": "Crear enlace",
+      "save": "Guardar",
+      "back": "Volver",
+      "failed": "No se pudo guardar el enlace.",
+      "copy": "Copiar la dirección de {{name}}",
+      "copied": "Dirección copiada.",
+      "copyFailed": "No se pudo copiar. Selecciona la dirección y cópiala.",
+      "edit": "Cambiar {{name}}",
+      "end": "Cerrar {{name}}",
+      "endTitle": "¿Cerrar este enlace?",
+      "endHint": "Quien tiene la dirección ya no abre nada. Las respuestas que llegaron siguen en la conversación.",
+      "endYes": "Cerrar",
+      "cancel": "Cancelar",
+      "count_one": "{{count}} publicación",
+      "count_other": "{{count}} publicaciones",
+      "until": "hasta {{day}}",
+      "locked": "con contraseña",
+      "ended": "venció",
+      "closed": "cerrado: tiene algo de otro cliente. Elige las publicaciones de nuevo.",
+      "send": "Enviar al cliente"
+    }
+  },
+  "ads": {
+    "nav": "Anuncios",
+    "subtitle": "Pausar, reactivar y cambiar el creativo. Nada cambia sin que una persona lo confirme aquí.",
+    "new": "Nuevo cambio",
+    "newHint": "Elige qué cambiar. Antes de cambiar, ves el efecto y el costo, y confirmas.",
+    "closed": "Ninguna cuenta publicitaria se puede cambiar desde aquí. Un administrador la activa en Cuentas publicitarias.",
+    "closedAdmin": "Ninguna cuenta publicitaria se puede cambiar desde aquí. Conecta y activa una en Cuentas publicitarias.",
+    "status": "Estado",
+    "all": "Todos",
+    "empty": "Ningún cambio",
+    "emptyHint": "Lo que se propone y se confirma aparece aquí.",
+    "more": "Mostrar más",
+    "proposedBy": "propuesto por {{name}}",
+    "confirmedBy": "confirmado por {{name}}",
+    "gone": "Este cambio ya no existe.",
+    "kinds": {
+      "boost": "Impulsar la publicación",
+      "pause": "Pausar",
+      "resume": "Reactivar",
+      "creative": "Cambiar el creativo"
+    },
+    "does": {
+      "boost": "Impulsar una publicación de {{name}}",
+      "pause": "Pausar {{name}}",
+      "resume": "Reactivar {{name}}",
+      "creative": "Cambiar el creativo de {{name}}"
+    },
+    "statuses": {
+      "draft": "Propuesto",
+      "confirmed": "Confirmado",
+      "sending": "Enviando",
+      "done": "Hecho",
+      "failed": "No se hizo",
+      "unknown": "Hay que comprobarlo"
+    },
+    "account": "Cuenta publicitaria",
+    "customer": "Cliente",
+    "what": "Qué hacer",
+    "campaign": "Campaña",
+    "ad": "Anuncio",
+    "creative": "Creativo",
+    "wholeCampaign": "Toda la campaña",
+    "choose": "Elige…",
+    "asking": "Consultando la red…",
+    "nothingThere": "La red no tiene nada aquí.",
+    "review": "Ver el efecto",
+    "currency": "Moneda",
+    "proposed": "Propuesto por",
+    "confirmed": "Confirmado por",
+    "why": "Motivo",
+    "on": "activa",
+    "off": "en pausa",
+    "state": "Estado",
+    "costs": "Puede gastar",
+    "effect": "Antes y después",
+    "before": "Antes",
+    "after": "Después",
+    "budgetDaily": "{{daily}} al día",
+    "budgetLeft": "{{left}} hasta agotar el presupuesto",
+    "budgetBoth": "{{daily}} al día, y {{left}} más hasta agotar el presupuesto",
+    "noBudget": "la red no lo dice",
+    "budgetBoost_one": "hasta {{amount}}, en {{count}} día",
+    "budgetBoost_other": "hasta {{amount}}, en {{count}} días",
+    "page": "Página",
+    "post": "Publicación",
+    "period": "Período",
+    "days_one": "{{count}} día, desde la confirmación",
+    "days_other": "{{count}} días, desde la confirmación",
+    "who": "Quién lo ve",
+    "ages": "de {{from}} a {{to}} años",
+    "boost": {
+      "back": "Volver a la publicación",
+      "hint": "Elige el importe y quién lo ve. No se gasta nada hasta que alguien vea el efecto y confirme.",
+      "notOut": "Solo se puede impulsar una publicación que ya está en Facebook o Instagram.",
+      "noAccount": "Ninguna cuenta publicitaria de este cliente está activa. Un administrador la activa en Anuncios > Cuentas publicitarias.",
+      "amount": "Importe total",
+      "amountIn": "Importe total ({{currency}})",
+      "days": "Días (hasta {{most}})",
+      "countries": "Países",
+      "addCountry": "Agregar un país…",
+      "removeCountry": "Quitar {{name}}",
+      "ages": "Edad",
+      "from": "De",
+      "to": "Hasta (65 incluye a los mayores)",
+      "notFor": "Las publicaciones sobre crédito, empleo, vivienda, elecciones o política tienen reglas propias. Impúlsalas en la red."
+    },
+    "spendsNothing": "nada",
+    "notes": {
+      "boost": "El importe es para todos los días juntos, y cada día puede gastar una parte distinta. La red revisa el anuncio antes de mostrarlo.",
+      "pause": "La red aún puede cobrar lo que ya se mostró.",
+      "creative": "El presupuesto no cambia. La red revisa el anuncio de nuevo, y puede detenerse mientras tanto."
+    },
+    "month": {
+      "title": "Este mes, de hoy al último día",
+      "spent": "La cuenta ya gastó",
+      "counted": "Otras reactivadas desde aquí aún pueden gastar",
+      "maySpend": "Esta puede gastar",
+      "sum": "Total posible",
+      "cap": "Tope del mes",
+      "noCap": "sin definir",
+      "hint": "El tope solo decide qué se puede reactivar desde aquí. No detiene las campañas activas, y un día la red puede superar un poco el presupuesto."
+    },
+    "confirm": "Confirmar el cambio",
+    "sure": {
+      "boost": "Revisé la cuenta, el importe, los días y el público. Puede gastar. La publicación no trata de crédito, empleo, vivienda, elecciones ni política.",
+      "pause": "Revisé la cuenta y la campaña. Se puede pausar.",
+      "resume": "Revisé la cuenta, la campaña y el importe. Puede volver a gastar.",
+      "creative": "Revisé la cuenta, el anuncio y el nuevo creativo. Se puede cambiar."
+    },
+    "refresh": "Leer la red de nuevo",
+    "discard": "Descartar",
+    "readAt": "Leído de la red el {{at}}. Al confirmar se lee de nuevo: si algo cambió, no se hace nada.",
+    "notYours": "Solo una persona en el estudio confirma este cambio.",
+    "onItsWay": "Confirmado. Lo estamos enviando a la red, una sola vez.",
+    "unknown": {
+      "title": "No sabemos si el cambio se hizo",
+      "asking": "Lo enviamos, y la respuesta se perdió. Estamos consultando la red. Nada se envía de nuevo.",
+      "hint": "La red no lo dijo. Abre {{name}} en el administrador de anuncios, mira cómo está y responde aquí.",
+      "isDone": "Se hizo",
+      "notDone": "No se hizo",
+      "ask": "Consultar la red de nuevo"
+    },
+    "problems": {
+      "off": "La cuenta publicitaria se desactivó o se retiró de aquí.",
+      "already": "Ya está así en la red.",
+      "no_cap": "La cuenta no tiene tope del mes. Un administrador lo define en Cuentas publicitarias.",
+      "over_cap": "Superaría el tope del mes.",
+      "no_budget": "La red no dice el presupuesto, así que no se puede comprobar el tope. Reactívala allí."
+    },
+    "reasons": {
+      "not_prepared": "La red no aceptó preparar la campaña. No se gastó nada. Puede haber quedado allí una campaña en pausa con el nombre \"mad-dash\".",
+      "late": "El servidor estaba caído, y el cambio no se hizo tarde. Confírmalo de nuevo.",
+      "changed": "Algo cambió en la red después de la confirmación. Revísalo y confirma de nuevo.",
+      "archived": "El cliente fue archivado.",
+      "off": "La cuenta publicitaria se desactivó o se retiró.",
+      "reconnect": "Hay que conectar la cuenta de nuevo.",
+      "person": "Quien confirmó ya no puede cambiar anuncios aquí. Otra persona debe confirmar.",
+      "not_done": "La red lo muestra como antes. Puedes confirmar de nuevo.",
+      "no_answer": "La red no respondió.",
+      "network_unauthorized": "La red ya no aceptó el acceso. Un administrador debe conectar la cuenta de nuevo.",
+      "network_forbidden": "La red dice que esta cuenta no puede cambiar esto.",
+      "network_limited": "La red no acepta más solicitudes por ahora. Inténtalo más tarde.",
+      "network_unavailable": "La red estaba caída. No se envió nada.",
+      "network_rejected": "La red rechazó el cambio.",
+      "network_missing": "La campaña, el anuncio o el creativo ya no existe en la red.",
+      "other": "El cambio no se hizo."
+    },
+    "accounts": {
+      "title": "Cuentas publicitarias",
+      "hint": "Dónde las personas pueden cambiar anuncios, y cuánto. El acceso es otro, separado del que solo lee datos, y cada cuenta empieza desactivada. Sin un tope del mes, no se puede reactivar nada en ella.",
+      "onlyAdmin": "Solo los administradores conectan y activan cuentas, y definen el tope.",
+      "list": "Cuentas",
+      "none": "Aún no hay cuentas. Conecta un acceso abajo y agrega sus cuentas.",
+      "cap": "Tope por mes ({{currency}})",
+      "capSaved": "Tope guardado.",
+      "turnNamed": "Permitir cambiar anuncios en {{name}}",
+      "removeHint": "Nadie más cambia sus anuncios desde aquí. Lo que está activo en la red sigue activo.",
+      "loginsHint": "Entra con quien administra los anuncios en la red.",
+      "add": "Agregar cuentas",
+      "disconnectHint": "Las cuentas publicitarias de este acceso salen de aquí. Lo que está activo en la red sigue activo.",
+      "approval": "Mientras Meta no apruebe la aplicación, solo se conectan las personas registradas en ella.",
+      "nothingThere": "Este acceso no administra ninguna cuenta publicitaria.",
+      "notAdded": "No se pudo agregar la cuenta."
+    }
+  },
   "writing": {
     "login": {
       "title": "Usuario que escribe",
@@ -11226,5 +12412,329 @@
       "add": "Agregar tarjeta",
       "wrongName": "Usa solo letras sin acento, números, - y _, sin repetir."
     }
+  },
+  "transforms": {
+    "nav": "Tablas generadas",
+    "title": "Tablas generadas",
+    "subtitle": "Tablas del lake hechas de una consulta sobre las otras. El resultado queda listo, y los paneles no rehacen la cuenta.",
+    "add": "Nueva tabla generada",
+    "create": "Crear y generar ahora",
+    "save": "Guardar",
+    "saved": "Tabla guardada",
+    "madeOf": "hecha de {{tables}}",
+    "last": "Última vez",
+    "rows": "Filas",
+    "label": "Cómo la llamarán las personas",
+    "name": "Nombre de la tabla",
+    "nameHint": "Solo letras minúsculas, números y _. No cambia después.",
+    "nameStays": "El nombre no cambia, porque otras consultas usan la tabla por él.",
+    "description": "Para qué sirve (opcional)",
+    "query": "Consulta",
+    "queryHint": "Escribe un SELECT sobre las tablas del lake. Cada columna del resultado necesita un nombre propio. Ejecútalo para ver las primeras filas.",
+    "ofQuestion": "Hecha de una pregunta del explorador sobre un modelo. Las columnas tienen los nombres de sus campos y métricas.",
+    "openModel": "Abrir el modelo",
+    "reads": "Hecha de",
+    "ready": "La tabla está lista para análisis y modelos.",
+    "use": "Usar la tabla",
+    "whoSees": "Solo ve esta tabla quien ve todo de lo que está hecha.",
+    "limits": "Cada vez puede traer hasta {{rows}} filas y tardar hasta {{minutes}} min.",
+    "empty": {
+      "title": "Aún no hay tablas generadas",
+      "description": "Une tablas del lake, resume o limpia los datos una vez, y usa el resultado en todos los paneles que quieras.",
+      "noLake": "Copia primero una tabla al lake",
+      "noLakeHint": "Las tablas generadas se hacen de las que ya están en el lake. Aún no hay ninguna.",
+      "openLake": "Abrir el lake"
+    },
+    "states": {
+      "ok": "Al día",
+      "empty": "Sin datos",
+      "running": "Generando",
+      "failed": "Falló"
+    },
+    "how": {
+      "title": "Cómo se rehace",
+      "whole": "La tabla entera, cada vez",
+      "wholeHint": "Simple y siempre correcto. Es lo mejor cuando la consulta es rápida.",
+      "changed": "Solo lo que cambió",
+      "changedHint": "Lee las filas más nuevas, actualiza las que ya existen y agrega el resto.",
+      "runFirst": "Ejecuta la consulta para elegir esta opción.",
+      "noDate": "El resultado no tiene una columna de fecha o de número que muestre lo que es nuevo.",
+      "column": "Columna que muestra lo que cambió",
+      "overlap": "Releer las últimas (horas)",
+      "overlapNumber": "Releer los últimos (cantidad)",
+      "overlapHint": "Recoge lo que llegó tarde.",
+      "key": "Lo que identifica cada fila",
+      "keyHint": "Una fila nueva con los mismos valores aquí reemplaza a la antigua.",
+      "deleted": "Lo que desaparezca del resultado sigue en la tabla hasta que rehagas todo.",
+      "says": "Solo lo que cambió, por {{column}}. Cada fila: {{key}}",
+      "short": {
+        "whole": "Entera",
+        "changed": "Solo lo que cambió"
+      }
+    },
+    "run": {
+      "now": "Generar ahora",
+      "whole": "Rehacer todo",
+      "cancel": "Cancelar",
+      "waiting": "Esperando su turno.",
+      "reading": "Ejecutando la consulta.",
+      "publishing": "Cambiando los datos de la tabla.",
+      "leave": "Puedes salir de esta página."
+    },
+    "runs": {
+      "title": "Historial",
+      "none": "Aún no se ha generado.",
+      "asked": "pedida por alguien",
+      "scheduled": "automática",
+      "newer": "Más nuevas",
+      "older": "Más antiguas",
+      "status": {
+        "waiting": "En la cola",
+        "reading": "Consultando",
+        "publishing": "Publicando",
+        "published": "Lista",
+        "failed": "Falló",
+        "cancelled": "Cancelada"
+      }
+    },
+    "failed": {
+      "title": "La última vez no funcionó",
+      "other": "Ocurrió algo inesperado. Inténtalo de nuevo.",
+      "stays": "La tabla sigue con los datos de antes.",
+      "nothing": "La tabla aún no tiene datos.",
+      "tryChanged": "Edita la tabla y elige “Solo lo que cambió”, para leer menos cada vez.",
+      "transform": {
+        "too_many_rows": "La consulta trae más de {{rows}} filas, el máximo de una vez.",
+        "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
+        "column_missing": "El resultado ya no tiene la columna que muestra lo que cambió o la que identifica cada fila, o hay dos con el mismo nombre. Edita la consulta.",
+        "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+        "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
+        "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
+        "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez, así que quedó como estaba. Mira la otra primero.",
+        "check_failed": "Las filas nuevas no pasaron la comprobación, así que no se publicaron."
+      },
+      "short": {
+        "transform": {
+          "too_many_rows": "Más filas de las que caben en una vez",
+          "no_source": "La conexión ya no se puede leer",
+          "column_missing": "Falta una columna en el resultado",
+          "column_mark": "La columna que muestra lo que cambió no sirve",
+          "column_type": "Una columna no se puede guardar",
+          "no_space": "El lake está lleno",
+          "origin_failed": "Esperaba una tabla que falló",
+          "check_failed": "No pasó la comprobación"
+        },
+        "query": {
+          "timeout": "Tardó demasiado"
+        }
+      },
+      "query": {
+        "timeout": "La consulta pasó de {{minutes}} min, el máximo de una vez."
+      }
+    },
+    "remove": {
+      "button": "Eliminar",
+      "title": "¿Eliminar “{{table}}”?",
+      "description": "Se borran la tabla, sus datos y su historial. Los análisis que la usan dejan de funcionar.",
+      "done": "Tabla eliminada"
+    },
+    "tags": {
+      "label": "Etiquetas (opcional)",
+      "hint": "Un horario genera a la vez las tablas con sus etiquetas. Pulsa Enter para añadir.",
+      "placeholder": "Ej.: cada noche",
+      "add": "Añadir la etiqueta {{tag}}",
+      "remove": "Quitar la etiqueta {{tag}}"
+    },
+    "times": {
+      "title": "Horarios",
+      "subtitle": "Cuándo se generan solas las tablas. Las que dependen de otra la esperan.",
+      "add": "Nuevo horario",
+      "none": "Aún no hay horarios: las tablas solo se rehacen cuando alguien lo pide.",
+      "all": "todas las tablas",
+      "edit": "Editar el horario {{name}}",
+      "editTitle": "Editar horario",
+      "remove": "Eliminar el horario {{name}}",
+      "removeTitle": "¿Eliminar el horario “{{name}}”?",
+      "removeHint": "Las tablas y sus datos se quedan. Solo dejan de rehacerse en este horario.",
+      "next": "próxima vez {{at}}",
+      "tables": "Genera: {{tables}}",
+      "noTables": "Ninguna tabla tiene estas etiquetas.",
+      "running_one": "Generando. Falta {{count}} tabla.",
+      "running_other": "Generando. Faltan {{count}} tablas.",
+      "last": "Última vez {{at}}. Listas: {{made}}. No hechas: {{failed}}.",
+      "dialogHint": "Si una tabla falla, los administradores y quien la creó reciben un correo.",
+      "name": "Nombre",
+      "tags": "Tablas con estas etiquetas",
+      "tagsHint": "Sin etiqueta, genera todas. Las tablas de las que dependen se generan antes, aunque no tengan etiqueta."
+    },
+    "model": {
+      "offer": "Esta tabla se hizo del modelo",
+      "keeps": "El modelo puede pasar a leer la tabla, y los análisis siguen iguales. Se puede volver atrás en el historial del modelo.",
+      "use": "Usar en el modelo",
+      "done": "El modelo ahora lee esta tabla"
+    },
+    "convert": {
+      "button": "Convertir en tabla",
+      "title": "Convertir el modelo en tabla",
+      "hint": "Una tabla generada guarda las filas del modelo, una columna por campo. El modelo sigue igual hasta que elijas usar la tabla en él."
+    },
+    "opening": {
+      "title": "Quién la ve",
+      "open": "Todos los que ven el lake, aunque no vean de dónde vinieron los datos.",
+      "by": "Decisión de {{name}}, {{at}}",
+      "partly": "Una conexión de donde vienen los datos recibió reglas después de la decisión. Quien no ve esa conexión no tiene acceso hasta que un administrador decida de nuevo.",
+      "button": "Abrir a más personas",
+      "close": "Volver a restringir",
+      "ask": "¿Abrir “{{table}}” a más personas?",
+      "askHint": "Todos los que ven el lake verán todas las filas y columnas de esta tabla, incluso quien no ve las conexiones de donde vinieron. La decisión queda en la auditoría y vale para la consulta de ahora: si cambia, la tabla se cierra de nuevo."
+    },
+    "versions": {
+      "title": "Versiones",
+      "one": "Versión {{number}}",
+      "current": "la de ahora",
+      "first": "creada",
+      "restored": "igual a la versión {{number}}",
+      "restore": "Volver a esta",
+      "restoreOne": "Volver a la versión {{number}}",
+      "done": "Versión recuperada. La tabla se está rehaciendo.",
+      "see": "Ver la consulta",
+      "parts": {
+        "label": "nombre",
+        "description": "descripción",
+        "query": "consulta",
+        "mode": "cómo se rehace",
+        "tags": "etiquetas",
+        "checks": "comprobaciones"
+      }
+    },
+    "checks": {
+      "title": "Comprobar antes de publicar (opcional)",
+      "hint": "Lo que debe ser cierto en las filas nuevas.",
+      "rows": "La tabla tiene un mínimo de filas",
+      "rowsLimit": "Mínimo",
+      "drop": "La tabla no pierde muchas filas de una vez",
+      "dropLimit": "Máximo (%)",
+      "unique": "No hay dos filas con los mismos valores en:",
+      "filled": "Estas columnas nunca vienen vacías:",
+      "fails": "Si algo no está bien",
+      "holds": "Mantener los datos de antes y esperar mi decisión",
+      "anyway": "Publicar de todos modos y avisar aquí",
+      "letIn": "Generar de nuevo y publicar de todos modos",
+      "warns": "Publicada, pero algo no está como esperabas",
+      "found": {
+        "rows": "Pocas filas: {{found}}, y el mínimo es {{limit}}.",
+        "drop": "La tabla perdería {{found}} filas de una vez, más del {{limit}}%.",
+        "unique": "Filas repetidas en {{columns}}: {{found}}.",
+        "filled": "Filas sin valor en {{columns}}: {{found}}."
+      }
+    },
+    "inspect": {
+      "open": "Inspeccionar",
+      "title": "¿“{{table}}” salió bien?",
+      "subtitle": "De dónde vino, qué encontró cada unión y qué hay en cada columna.",
+      "notMade": "Esta tabla todavía no se generó. Cuando tenga filas, aparecerán aquí.",
+      "looking": "Mirando las tablas. La primera vez puede tardar unos segundos.",
+      "again": "Intentar de nuevo lo que faltó",
+      "slow": "Tardó más de lo que puede una inspección. Lo que ya se leyó queda guardado: inténtalo de nuevo para seguir desde ahí.",
+      "failed": "No se pudieron leer los números ahora.",
+      "attention": {
+        "title": "Vale la pena revisar",
+        "none": "Nada aquí llamó la atención.",
+        "changed": "La consulta cambió, y las filas todavía son de la anterior. Lo que depende de la consulta aparece después de generar la tabla de nuevo.",
+        "unread": "La consulta ya no se puede leer, así que no se dice nada de sus uniones ni de dónde vinieron las columnas.",
+        "repeats": "{{rows}} de {{left}} encontraron más de una en {{right}}, hasta {{most}}. Se repiten, y una suma sobre ellas cuenta más de lo debido. Son {{after}} después de la unión.",
+        "noPairs": "Ninguna fila de {{left}} encontró par en {{right}}. Revisa las columnas comparadas.",
+        "allEmpty": "La columna {{column}} está vacía en todas las filas.",
+        "newer": "{{table}} cambió después de generar esta tabla. Sus números son los de ahora."
+      },
+      "tables": {
+        "title": "De dónde vino y qué salió",
+        "columns": "Columnas",
+        "none": "La consulta no lee ninguna tabla del lake."
+      },
+      "joins": {
+        "title": "Uniones",
+        "hint": "Contadas en las tablas enteras, antes de las condiciones de la consulta.",
+        "none": "La consulta no une tablas.",
+        "others_one": "Hay 1 unión más en una parte de la consulta que no se lee aquí, como dentro de una condición. No se sabe nada de ella.",
+        "others_other": "Hay {{count}} uniones más en partes de la consulta que no se leen aquí, como dentro de una condición. No se sabe nada de ellas.",
+        "kind": {
+          "inner": "{{left}} con {{right}}, solo las filas con par",
+          "left": "Todo de {{left}}, con lo que haya de {{right}}",
+          "right": "Todo de {{right}}, con lo que haya de {{left}}",
+          "full": "Todo de {{left}} y todo de {{right}}"
+        },
+        "repeats": "Esta unión repite filas: {{many}} encontraron más de una. Eran {{before}}, y son {{after}} después de ella.",
+        "matched": "Encontró par",
+        "aloneStays": "Sin par: queda, sin nada de la otra",
+        "aloneLeaves": "Sin par: queda fuera",
+        "empty": "Sin valor para comparar",
+        "most": "cada una aparece hasta {{most}} veces",
+        "after": "Después de la unión: {{rows}}.",
+        "sampled": "Estimado con 1 de cada {{count}} valores.",
+        "unknown": {
+          "cross": "Esta une cada fila con todas las de la otra, así que no hay pares que contar.",
+          "part": "Uno de los lados es una consulta dentro de esta, y no una tabla. No se sabe cuántas filas encontraron par.",
+          "condition": "La condición no es solo de columnas iguales, o no está claro de qué tabla son. No se sabe cuántas filas encontraron par.",
+          "kind": "Las uniones de este tipo no se cuentan aquí.",
+          "hidden": "Una columna de esta unión está oculta en el catálogo, así que no hay números.",
+          "types": "Las columnas son de tipos distintos y se convierten para comparar. No se sabe cuántas filas encontraron par.",
+          "many": "La consulta tiene muchas uniones, y solo se cuentan las primeras."
+        }
+      },
+      "columns": {
+        "title": "Qué hay en cada columna",
+        "sampled": "Los números son de una muestra de {{rows}} filas, tomada de toda la tabla.",
+        "more_one": "1 columna más no está aquí.",
+        "more_other": "{{count}} columnas más no están aquí.",
+        "hidden_one": "1 columna está oculta en el catálogo.",
+        "hidden_other": "{{count}} columnas están ocultas en el catálogo.",
+        "empty": "Vacío",
+        "distinct": "Distintos",
+        "min": "Menor",
+        "max": "Mayor",
+        "blank": "(texto en blanco)",
+        "origin": "Vino de",
+        "originUnread": "No se pudieron leer ahora los números de donde vino."
+      }
+    }
+  },
+  "dataTests": {
+    "title": "Pruebas de {{model}}",
+    "subtitle": "Lo que se espera de los números de este modelo. Cuando uno cambia sin motivo, te enteras antes que quien abre el panel.",
+    "add": "Nueva prueba",
+    "edit": "Editar prueba",
+    "empty": "Aún no hay pruebas",
+    "emptyHint": "Por ejemplo: la facturación nunca es menor que cero, o ningún pedido queda sin cliente.",
+    "dialogHint": "Cuando empieza a fallar, los administradores y quien la creó reciben un correo.",
+    "name": "Nombre",
+    "namePlaceholder": "Ej.: ningún pedido sin cliente",
+    "number": "Número",
+    "rows": "Cantidad de filas",
+    "segment": "Solo en el segmento",
+    "everything": "Todo",
+    "least": "Como mínimo",
+    "most": "Como máximo",
+    "limitsHint": "Rellena uno o ambos. Para “ninguna fila”, usa 0 como máximo.",
+    "between": "entre {{least}} y {{most}}",
+    "atLeast": "como mínimo {{least}}",
+    "atMost": "como máximo {{most}}",
+    "inSegment": "{{number}} en {{segment}}",
+    "found": "Encontrado: {{value}}",
+    "noAnswer": "No se pudo leer el número.",
+    "next": "próxima vez {{at}}",
+    "run": "Probar ahora",
+    "running": "Probando…",
+    "editOne": "Editar la prueba {{name}}",
+    "removeOne": "Eliminar la prueba {{name}}",
+    "removeTitle": "¿Eliminar la prueba “{{name}}”?",
+    "removeHint": "Nadie más recibirá avisos sobre este número. El modelo y los datos no cambian.",
+    "states": {
+      "passed": "Como se esperaba",
+      "broken": "Fuera de lo esperado",
+      "failed": "Sin respuesta",
+      "none": "Aún sin probar"
+    },
+    "when": "Cuándo probar"
   }
 }

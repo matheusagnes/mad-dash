@@ -26,6 +26,9 @@ export const DATA_SOURCE_ENGINES = [
   'spark',
   'mongodb',
   'motherduck',
+  'druid',
+  'vertica',
+  'sybase',
 ] as const;
 export type Engine = (typeof DATA_SOURCE_ENGINES)[number];
 
@@ -48,12 +51,12 @@ export function isWarehouseEngine(engine: Engine): boolean {
   return (WAREHOUSE_ENGINES as readonly string[]).includes(engine);
 }
 
-/** Of PostgreSQL, Redshift, MySQL, Oracle and MongoDB, from the weakest to the strongest. */
+/** Of PostgreSQL, Redshift, MySQL, Oracle, MongoDB and Vertica, from the weakest to the strongest. */
 export const SSL_MODES = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'] as const;
 export type SslMode = (typeof SSL_MODES)[number];
 
 export const hasSslModes = (engine: Engine) =>
-  ['pgsql', 'redshift', 'mysql', 'oracle', 'mongodb'].includes(engine);
+  ['pgsql', 'redshift', 'mysql', 'oracle', 'mongodb', 'vertica'].includes(engine);
 
 /** Oracle encrypts on another port, so there is nothing to prefer on this one. */
 export const sslModesOf = (engine: Engine): readonly SslMode[] =>
@@ -83,7 +86,7 @@ export const identitiesOf = (engine: Engine) =>
 
 /**
  * Engine-specific extras stored in the free-form `options` json:
- * - sqlsrv: `encrypt` / `trust_server_certificate` ride the DSN (see SqlSrvDsn)
+ * - sqlsrv and sybase: `encrypt` / `trust_server_certificate` ride the DSN (see SqlSrvDsn)
  *   and default to an encrypted, certificate-validating connection.
  * - pgsql/mysql: `ssl_mode` (prefer when missing), and the certificates `ssl_ca` and
  *   `ssl_cert`. The private key of the second is in `credentials`, and never comes back.
@@ -98,6 +101,8 @@ export const identitiesOf = (engine: Engine) =>
  * - oracle: `name_type` says whether the database is a service or an old SID, and `schema` whose
  *   tables to read, the ones of the user when missing.
  * - firebird: `role`, and `charset`, what its texts are in. The database is asked when missing.
+ * - vertica: `schema`, and the ones of the certificates as in pgsql.
+ * - druid: `secure` as in clickhouse.
  * - trino: `secure` as in clickhouse, and `schema`, where the tables without one are.
  * - athena: `location` (the region), `warehouse` (the workgroup) and `results`, the folder of S3
  *   for the answers when the workgroup has none. The access key is the username.

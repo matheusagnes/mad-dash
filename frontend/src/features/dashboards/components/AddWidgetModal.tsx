@@ -17,13 +17,12 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useOwnWidgets, useWidgetLibrary } from '../queries';
-import type { LayoutItem } from '../types';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   dashboard: string;
-  layout: LayoutItem[];
+  layout: Array<{ widget: string }>;
   onAdd: (widgetUlids: string[]) => void;
 }
 
@@ -106,7 +105,7 @@ export function AddWidgetModal({ open, onOpenChange, dashboard, layout, onAdd }:
                   {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {w.kind}
+                  {t(`builder:kinds.${w.kind}`)}
                   {w.own ? ` · ${t('modal.own')}` : ''}
                   {used ? ` · ${t('modal.inUse')}` : ''}
                 </span>

@@ -101,6 +101,10 @@ const (
 	FactorReset    Outcome = "factor_reset"
 	PasskeyAdded   Outcome = "passkey_added"
 	PasskeyRemoved Outcome = "passkey_removed"
+	// The next ones are about the account of a person at Google, Microsoft or GitHub.
+	ProviderLinked  Outcome = "provider_linked"
+	ProviderRefused Outcome = "provider_refused"
+	ProviderAllowed Outcome = "provider_allowed"
 )
 
 // Refused are the attempts that did not open anything.
@@ -134,6 +138,7 @@ type SocialAccount struct {
 	UserID     int64
 	Provider   Method
 	ProviderID string
+	Email      *string // the address there when it was linked, to tell which one it is
 	CreatedAt  time.Time
 
 	User *User `model:"belongs_to"`

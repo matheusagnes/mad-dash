@@ -49,7 +49,7 @@ var aims = []Tool{{
 	Writes:      true,
 	Arguments:   append([]Argument{{Name: "datasetUlid", Type: text, Required: true}}, aiming(true)...),
 	run: func(c *call) (any, error) {
-		body := c.only(goalFields...)
+		body := c.goalFields()
 		body["dataset"] = c.sent["datasetUlid"]
 
 		return c.given("goal", request{handler: goals.Store, body: body})
@@ -61,7 +61,7 @@ var aims = []Tool{{
 	Writes:      true,
 	Arguments:   append([]Argument{goalUlid}, aiming(false)...),
 	run: func(c *call) (any, error) {
-		return c.given("goal", request{handler: goals.Update, path: c.goalPath(), body: c.only(goalFields...)})
+		return c.given("goal", request{handler: goals.Update, path: c.goalPath(), body: c.goalFields()})
 	},
 }, {
 	Name: "set_goal_values",
@@ -89,12 +89,22 @@ var aims = []Tool{{
 
 var goalFields = []string{"name", "metric", "field", "kind"}
 
+func (c *call) goalFields() arguments {
+	body := c.only(goalFields...)
+	if place := c.sent["timelineUlid"]; place != nil {
+		body["timeline"] = place
+	}
+
+	return body
+}
+
 func aiming(required bool) []Argument {
 	return []Argument{
 		{Name: "name", Type: text, Required: required},
 		{Name: "metric", Type: text, Description: "The name of a metric of the model.", Required: required},
 		{Name: "field", Type: text, Description: "The date of the model that says which period a row is in.", Required: required},
 		{Name: "kind", Type: text, Description: "reach is a number to get to, limit one not to pass, minimum one not to fall below. reach by default.", Enum: names(target.Kinds)},
+		{Name: "timelineUlid", Type: text, Description: "Where to write an event at the end of each month and year of the goal, met or missed, with the number. Empty for nowhere."},
 	}
 }
 

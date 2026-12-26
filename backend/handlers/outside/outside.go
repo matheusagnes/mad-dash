@@ -63,13 +63,8 @@ func Dashboard(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if host := r.URL.Query().Get("host"); host != "" && visit.Channel == models.EmbedChannel {
-		// The page of the embed tells who shows it, which its requests do not.
-		if welcome, err := visit.Welcomes(r, outside.Origin(host)); err != nil {
-			return web.Fail(err)
-		} else if !welcome {
-			return web.Fail(api.Fail(http.StatusForbidden, api.EmbedSiteNotAllowed, "This site may not show the dashboard."))
-		}
+	if err := mustWelcome(r, visit); err != nil {
+		return web.Fail(err)
 	}
 	published := document.Published()
 	answer := shown{
@@ -86,12 +81,7 @@ func Dashboard(r *web.Request) *web.Response {
 	if answer.Look, err = appearance.Look(r, customer, visit.ThemeID, visit.Dashboard.ThemeID); err != nil {
 		return web.Fail(err)
 	}
-	brand := appearance.Brand(r, customer)
-	if visit.Channel == models.EmbedChannel {
-		// Inside of the page of somebody else, only the font matters.
-		brand = models.Brand{Font: brand.Font}
-	}
-	answer.Brand = brand.Summary()
+	answer.Brand = brandFor(r, visit, customer)
 	access := visit.Access(document)
 	meta := struct {
 		Allow *[]string `json:"allow,omitzero"`
@@ -111,6 +101,7 @@ func Dashboard(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	answer.Layout.Tell(func(key string) bool { return document.MayChange(key, access) })
 	if meta.AI {
 		of := tenant.Organization(r).Assistant()
 		answer.Assistant = of.Face()
@@ -119,6 +110,30 @@ func Dashboard(r *web.Request) *web.Response {
 	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential(), nil)
 
 	return said(r, api.WithMeta(answer, meta))
+}
+
+// mustWelcome refuses the site that shows an embed, when it is not one of the allowed.
+func mustWelcome(r *web.Request, visit *outside.Visit) error {
+	// The page of the embed tells who shows it, which its requests do not.
+	host := r.URL.Query().Get("host")
+	if host == "" || visit.Channel != models.EmbedChannel {
+		return nil
+	}
+	if welcome, err := visit.Welcomes(r, outside.Origin(host)); err != nil || welcome {
+		return err
+	}
+
+	return api.Fail(http.StatusForbidden, api.EmbedSiteNotAllowed, "This site may not show it.")
+}
+
+func brandFor(r *web.Request, visit *outside.Visit, customer *models.Customer) *models.BrandSummary {
+	brand := appearance.Brand(r, customer)
+	if visit.Channel == models.EmbedChannel {
+		// Inside of the page of somebody else, only the font matters.
+		brand = models.Brand{Font: brand.Font}
+	}
+
+	return brand.Summary()
 }
 
 // Picture gives one of the pictures that the visitor sees.

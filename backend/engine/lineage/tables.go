@@ -41,7 +41,7 @@ func Tables(sql, engine string) []string {
 	if err != nil {
 		return nil
 	}
-	r := &tableReader{tokens: whole(tokens), stringQuotes: "'"}
+	r := &tableReader{tokens: Whole(tokens), stringQuotes: "'"}
 	if engine == "mysql" || engine == "bigquery" {
 		r.stringQuotes = `'"`
 	}
@@ -49,9 +49,9 @@ func Tables(sql, engine string) []string {
 	return r.read()
 }
 
-// whole puts together again a word with letters outside ASCII, which are symbols of their
+// Whole puts together again a word with letters outside ASCII, which are symbols of their
 // own to who looks for keywords.
-func whole(tokens []sqltext.Token) []sqltext.Token {
+func Whole(tokens []sqltext.Token) []sqltext.Token {
 	var joined []sqltext.Token
 	for _, token := range tokens {
 		letter, _ := utf8.DecodeRuneInString(token.Text)

@@ -252,6 +252,9 @@ func TestOnlyAdministratorsAndTheirKeysMakeLinks(t *testing.T) {
 		sent[field] = wrong
 		a.as(a.ana).PostJSON(links, sent).AssertStatus(http.StatusUnprocessableEntity)
 	}
+	sends := maps.Clone(body)
+	sends["connectors"] = []string{"bigquery"} // it has nothing to read
+	a.as(a.ana).PostJSON(links, sends).AssertStatus(http.StatusUnprocessableEntity)
 
 	const keys = "/api/v1/organizations/current/api-keys"
 	key := func(more map[string]any) (address, secret string) {

@@ -382,6 +382,23 @@ func isScalar(value any) bool {
 	return false
 }
 
+// Unended tells whether a gauge has no number to end at.
+func (s *Spec) Unended() bool {
+	style := &s.Display.Style
+
+	return s.Display.Type == Gauge && s.Goal == nil && style.Max == nil && len(style.Goals) == 0 && (s.Map == nil || s.Map.MaxCol == "")
+}
+
+// ShowNumber makes a gauge the number that it points at.
+func (s *Spec) ShowNumber() {
+	s.Display.Type = KPIs
+	if s.Map != nil && s.Map.ValueCol != "" {
+		s.Map = &Map{Items: []KPI{{Col: s.Map.ValueCol}}}
+	} else {
+		s.Map = nil
+	}
+}
+
 // checkDisplay is about what each type of chart needs from the question.
 func (s *Spec) checkDisplay(root node) {
 	display := root.at("display")

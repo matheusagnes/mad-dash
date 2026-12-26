@@ -27,6 +27,7 @@ export function EmbedFilterBar({ doc }: { doc: EmbedLayoutDoc }) {
       onClear={clear}
       manual={doc.manualFilters}
       place={doc.filterBar}
+      scenarios={doc.scenarios}
     />
   );
 }

@@ -65,8 +65,14 @@ void i18n
       'connections',
       // Copies of whole tables: /lake and its assistant.
       'lake',
+      // The tables of it that are made of a query.
+      'transforms',
       // The accounts of other services that are read on a schedule.
       'connectors',
+      // What is written for the social networks, and who confirms it.
+      'posts',
+      // Pausing campaigns, turning them on and changing a creative.
+      'ads',
       'models',
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.

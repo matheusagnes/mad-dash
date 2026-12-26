@@ -38,6 +38,7 @@ import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { useEditorStore } from '../editor-store';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import { useFigures } from '../queries';
 import {
   fromGridLayout,
@@ -52,6 +53,7 @@ import type {
   DashboardFilterDef,
   DashboardTab,
   LayoutDoc,
+  LayoutItem,
   LayoutSource,
   TextItem,
 } from '../types';
@@ -62,6 +64,7 @@ import { StudioOwnCard } from '@/features/owncode/StudioOwnCard';
 import { studioWriter } from '@/features/writes/api';
 import { NumberDialog } from './NumberDialog';
 import { TextCell } from './TextCell';
+import { LiveSpots } from './LiveSpots';
 import { WidgetCell } from './WidgetCell';
 
 const authoredCompactor = { ...noCompactor, preventCollision: true };
@@ -89,11 +92,15 @@ interface Props {
   onTextRemove?: (id: string) => void;
   /** Brings the picture of a card. It has to stay the same function. */
   loadPicture?: (picture: string) => Promise<Blob>;
+  /** Brings a live card by its id, for who only reads the ones of this dashboard. */
+  loadLive?: (item: string, locale: string) => Promise<LiveShown>;
   /** The pixels between two cards. */
   gap?: number;
   /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
+  isInside?: boolean;
   onArrange?: (item: AnyLayoutItem) => void;
+  onCombine?: (item: LayoutItem) => void;
   /** How many conversations go on about each card and text, for who may open them. */
   comments?: Record<string, number>;
   onComment?: (about: string) => void;
@@ -117,8 +124,11 @@ export function Canvas({
   onTextRemove,
   onLinkEdit,
   loadPicture,
+  loadLive,
+  isInside,
   gap = GRID_GAP,
   onArrange,
+  onCombine,
   savedLayout,
   comments,
   onComment,
@@ -195,14 +205,27 @@ export function Canvas({
       <TextCell
         // The page of another system does not write.
         item={inside !== null && item.write ? { ...item, closed: true } : item}
-        editMode={interactive}
+        editMode={editMode}
+        canDrag={interactive}
         onChange={onTextChange}
         onRemove={onTextRemove}
         onLinkEdit={onLinkEdit}
         loadPicture={loadPicture}
+        loadLive={loadLive}
+        isInside={isInside}
         fill={fill}
         url={item.url && fillAddress(item.url, filterDefs, filterValues)}
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
+        over={
+          item.spots?.length ? (
+            <LiveSpots
+              spots={item.spots}
+              dashUlid={dashUlid}
+              defs={filterDefs}
+              mode={editMode ? 'draft' : undefined}
+            />
+          ) : undefined
+        }
         filterDefs={filterDefs}
         filterValues={filterValues}
         writer={writer}
@@ -233,6 +256,7 @@ export function Canvas({
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
         comments={comments?.[item.widget]}
         onComment={onComment && (() => onComment(item.widget))}
+        onCombine={onCombine}
       />
     );
 

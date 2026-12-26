@@ -148,3 +148,33 @@ func TestSettingsThatWouldNotWork(t *testing.T) {
 		t.Errorf("with StartTLS: %v", err)
 	}
 }
+
+func TestReadingPeopleAgain(t *testing.T) {
+	off, locked := somebody("bia", map[string][]string{"userAccountControl": {"66050"}}), somebody("caio", map[string][]string{"nsAccountLock": {"TRUE"}})
+	on := somebody("ana", map[string][]string{"userAccountControl": {"512"}, "memberOf": {"cn=BI Admins,ou=groups,dc=example,dc=com"}, "employeeNumber": {"42"}})
+	twice := somebody("dora", nil)
+	twice.DN = "uid=dora,ou=old,ou=people,dc=example,dc=com"
+	server := ldaptest.New(t, finder, on, off, locked, somebody("dora", nil), twice)
+	asks := settings(server)
+	asks.Attributes = "seller_code=employeeNumber"
+	found, err := New(asks).Look([]string{"ana@example.com", "bia@example.com", "caio@example.com", "dora@example.com", "gone@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ana := found["ana@example.com"]
+	if ana == nil || !slices.Contains(ana.Groups, "BI Admins") || !slices.Equal(ana.Attributes["seller_code"], []string{"42"}) {
+		t.Errorf("read %+v", ana)
+	}
+	for _, name := range []string{"bia", "caio", "gone"} {
+		if person, said := found[name+"@example.com"]; person != nil || !said {
+			t.Errorf("%s: %+v, %v", name, person, said)
+		}
+	}
+	if person, said := found["dora@example.com"]; said {
+		t.Errorf("two people with one address say %+v", person)
+	}
+	server.Break(true)
+	if found, err := New(asks).Look([]string{"ana@example.com"}); err == nil {
+		t.Errorf("a directory that does not work says %v", found)
+	}
+}

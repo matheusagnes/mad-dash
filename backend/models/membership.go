@@ -17,10 +17,13 @@ type Membership struct {
 	Role           Role  `json:"-"`
 	// External is for the people of the customers, who only read what is of their customers.
 	// The groups of the customers say which ones.
-	External              bool       `json:"-"`
-	InvitedAt             *time.Time `json:"-"`
-	JoinedAt              *time.Time `json:"-"`
-	DeactivatedAt         *time.Time `json:"-"`
+	External      bool       `json:"-"`
+	InvitedAt     *time.Time `json:"-"`
+	JoinedAt      *time.Time `json:"-"`
+	DeactivatedAt *time.Time `json:"-"`
+	// AwaitsDirectory is for whom the directory itself took the access away, and so may give it
+	// back. Nobody else does.
+	AwaitsDirectory       bool       `json:"-"`
 	OperationalMonitoring bool       `json:"-"`
 	MonitoringGrantedAt   *time.Time `json:"-"`
 	MonitoringGrantedBy   *int64     `json:"-"`
@@ -82,9 +85,11 @@ const (
 	DeliveriesAbility Ability = "deliveries"
 	// DataAbility is the one of analysts: to describe the tables and to verify content.
 	DataAbility Ability = "data"
+	// TransformsAbility is to make tables of others, where they may already read every row.
+	TransformsAbility Ability = "transforms"
 )
 
-var LentAbilities = []Ability{SettingsAbility, MonitoringAbility, DeliveriesAbility, DataAbility}
+var LentAbilities = []Ability{SettingsAbility, MonitoringAbility, DeliveriesAbility, DataAbility, TransformsAbility}
 
 // Can tells whether the member has an ability. The role is the ceiling: whoever only reads
 // gets none, whatever their groups say.

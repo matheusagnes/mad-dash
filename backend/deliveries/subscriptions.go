@@ -74,12 +74,16 @@ func QueueSubscriptions(ctx context.Context) (int, error) {
 
 // ScheduleOf is when a subscription is sent.
 func ScheduleOf(s *models.DashboardSubscription) schedule.Schedule {
-	when := schedule.Schedule{Kind: schedule.Kind(s.ScheduleKind), Hour: int(s.Hour), Timezone: s.Timezone}
-	if s.Weekday != nil {
-		when.Weekday = new(time.Weekday(*s.Weekday))
+	return scheduleOf(s.ScheduleKind, s.Hour, s.Weekday, s.Monthday, s.Timezone)
+}
+
+func scheduleOf(kind string, hour int64, weekday, monthday *int64, timezone string) schedule.Schedule {
+	when := schedule.Schedule{Kind: schedule.Kind(kind), Hour: int(hour), Timezone: timezone}
+	if weekday != nil {
+		when.Weekday = new(time.Weekday(*weekday))
 	}
-	if s.Monthday != nil {
-		when.Monthday = new(int(*s.Monthday))
+	if monthday != nil {
+		when.Monthday = new(int(*monthday))
 	}
 
 	return when

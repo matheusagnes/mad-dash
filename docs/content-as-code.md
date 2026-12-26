@@ -36,6 +36,10 @@ The [goals](goals.md) of the organization are not in the files, because their nu
 business. A card that is drawn against one says its name, as `sales/Revenue of the year`, and is
 only accepted where that goal exists.
 
+The numbers that some [events](timelines.md#numbers) keep are not in the files either. Applying a file
+leaves them in the events that did not change. The events that goals write are not in the files, and stay
+as they are.
+
 A card over a map of the organization says `region: maps/Sales areas`, with the name of the map, so it
 is not taken for a state.
 

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -104,6 +105,7 @@ func referralOf(ctx context.Context) string {
 var (
 	errUnverified = errors.New("the provider does not say that the address is of this person")
 	errManaged    = errors.New("the organization of this person decides how they sign in")
+	errUnlinked   = errors.New("this person does not want this provider to open the account")
 )
 
 // CallbackSocial receives the browser back.
@@ -122,9 +124,12 @@ func CallbackSocial(r *web.Request) *web.Response {
 	}
 
 	method := methods[provider]
-	type entrance struct{ token, challenge string }
+	type entrance struct {
+		token, challenge string
+		linked           *models.User
+	}
 	opened, err := db.TransactionValue(r, func(ctx context.Context) (entrance, error) {
-		user, err := socialAccount(context.WithValue(ctx, referralKey{}, r.CookieValue(referralCookie)), method, profile)
+		user, linked, err := socialAccount(context.WithValue(ctx, referralKey{}, r.CookieValue(referralCookie)), method, profile)
 		if err != nil {
 			return entrance{}, err
 		}
@@ -135,8 +140,11 @@ func CallbackSocial(r *web.Request) *web.Response {
 			return entrance{challenge: challenge}, err
 		}
 		token, err := signins.Start(r, user, method, nil)
+		if err != nil || !linked {
+			return entrance{token: token}, err
+		}
 
-		return entrance{token: token}, err
+		return entrance{token, "", user}, signins.Record(r, &user.ID, method, models.ProviderLinked, nil)
 	})
 	switch {
 	case errors.Is(err, errStranger):
@@ -145,10 +153,17 @@ func CallbackSocial(r *web.Request) *web.Response {
 		return back(r, "error", api.SSOEmailUnverified)
 	case errors.Is(err, errManaged):
 		return back(r, "error", api.SSOUseOrganization)
+	case errors.Is(err, errUnlinked):
+		return back(r, "error", api.SSOProviderRefused)
 	case err != nil:
 		return failed(r, err)
 	case opened.challenge != "":
 		return back(r, "challenge", opened.challenge)
+	case opened.linked != nil:
+		// They are in already, so an email that could not be asked for must not say otherwise.
+		if err := tellProvider(r, opened.linked, provider, true, profile.VerifiedEmail()); err != nil {
+			slog.ErrorContext(r, "Nobody was told that an account was linked.", "error", err)
+		}
 	}
 
 	return back(r, "token", opened.token)
@@ -156,43 +171,50 @@ func CallbackSocial(r *web.Request) *web.Response {
 
 // socialAccount finds the person by their id at the provider. The first time it goes by the
 // address, which only counts when the provider checked it: otherwise anybody could write
-// the address of somebody else there.
-func socialAccount(ctx context.Context, method models.Method, profile *social.Profile) (*models.User, error) {
+// the address of somebody else there. Linked is true when an account that was here already opens
+// with this one from now on.
+func socialAccount(ctx context.Context, method models.Method, profile *social.Profile) (user *models.User, linked bool, err error) {
 	known, err := model.Query[models.SocialAccount]().WhereEq("provider", method).WhereEq("provider_id", profile.ID).With("user").First(ctx)
 	if err == nil {
 		if known.User.DeactivatedAt != nil || known.User.DemoExpiresAt != nil || known.User.Service {
-			return nil, errRefused
+			return nil, false, errRefused
 		}
 
-		return known.User, managed(ctx, known.User)
+		return known.User, false, allowed(ctx, known.User, method)
 	}
 	if !db.IsNotFound(err) {
-		return nil, err
+		return nil, false, err
 	}
 
 	email := strings.ToLower(profile.VerifiedEmail())
 	if email == "" || profile.ID == "" {
-		return nil, errUnverified
+		return nil, false, errUnverified
 	}
-	if user, err := halfway(ctx, email); user != nil || err != nil {
-		return user, err
+	if user, err := halfway(ctx, email, method); user != nil || err != nil {
+		return user, false, err
+	}
+	linked, err = model.Query[models.User]().WhereRaw("LOWER(email) = ?", email).Exists(ctx)
+	if err != nil {
+		return nil, false, err
 	}
 	name := []rune(cmp.Or(strings.TrimSpace(profile.Name), profile.Nickname, strings.Split(email, "@")[0]))
-	user, err := account(ctx, oidc.Identity{Email: email, Name: string(name[:min(len(name), 255)])}, services.From(ctx).Settings.SocialSignUp)
+	user, err = account(ctx, oidc.Identity{Email: email, Name: string(name[:min(len(name), 255)])}, services.From(ctx).Settings.SocialSignUp)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	if err := managed(ctx, user); err != nil {
-		return nil, err
+	if err := allowed(ctx, user, method); err != nil {
+		return nil, false, err
 	}
 
-	return user, model.Create(ctx, &models.SocialAccount{UserID: user.ID, Provider: method, ProviderID: profile.ID, CreatedAt: date.Now(ctx)})
+	return user, linked, model.Create(ctx, &models.SocialAccount{
+		UserID: user.ID, Provider: method, ProviderID: profile.ID, Email: &email, CreatedAt: date.Now(ctx),
+	})
 }
 
 // halfway finds who still has to give the code of their second factor. Until then nothing
 // changes in the account: who only reads the emails of somebody must not take their password
 // away, nor leave an account of their own linked to it.
-func halfway(ctx context.Context, email string) (*models.User, error) {
+func halfway(ctx context.Context, email string, method models.Method) (*models.User, error) {
 	found, err := model.Query[models.User]().WhereRaw("LOWER(email) = ?", email).Limit(2).Get(ctx)
 	if err != nil || len(found) != 1 {
 		return nil, err
@@ -206,14 +228,20 @@ func halfway(ctx context.Context, email string) (*models.User, error) {
 		return nil, errRefused
 	}
 
-	return user, managed(ctx, user)
+	return user, allowed(ctx, user, method)
 }
 
-func managed(ctx context.Context, user *models.User) error {
+// allowed tells whether a provider may open the account of a person.
+func allowed(ctx context.Context, user *models.User, method models.Method) error {
 	found, err := directory.Manages(ctx, user.ID)
-	if found {
+	switch {
+	case err != nil:
+		return err
+	case found:
 		return errManaged
+	case user.Refuses(method):
+		return errUnlinked
 	}
 
-	return err
+	return nil
 }

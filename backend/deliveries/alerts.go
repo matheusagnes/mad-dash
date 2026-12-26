@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 
+	"app/adchanges"
 	"app/boards"
 	"app/customers"
 	"app/engine/dashboard"
@@ -232,6 +233,9 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 		}, settings.Notify, readerOf(ctx))
+	if message.Ads, err = adchanges.PageOf(owner.as(ctx), card.Source); err != nil {
+		return nil, err
+	}
 	var unsaid []string
 	if alert.Summary != nil {
 		unsaid = message.Say(ctx, *alert.Summary)
@@ -295,47 +299,7 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*watch, error) 
 	if alert.Personal {
 		return allowPersonal(ctx, alert)
 	}
-	owner, err := become(ctx, alert.RunAsUserID, alert.ExecutionBound, false)
-	if err != nil {
-		return nil, err
-	}
-	w, err := tenant.Query[models.Widget](ctx).WhereEq("id", alert.WidgetID).First(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !owner.may.EditContent(place(&w)) {
-		return nil, errDenied
-	}
-	if err := owner.attend(ctx, alert.CustomerID, w.CollectionID); err != nil {
-		return nil, err
-	}
-	card, err := boards.Live(ctx, &w)
-	if err != nil {
-		return nil, err
-	}
-	parts, err := boards.PartsOf(ctx, w.ULID)
-	if err != nil {
-		return nil, err
-	}
-	if card.Source != nil {
-		parts.Sources = []string{card.Source.ULID}
-	}
-	if closed, err := customers.Closed(ctx, w.CollectionID, parts); err != nil {
-		return nil, err
-	} else if closed {
-		return nil, errDenied
-	}
-	if err := stillOf(ctx, w.CollectionID, parts, alert.Customers.V); err != nil {
-		return nil, err
-	}
-	customer, err := customers.Of(ctx, w.CollectionID)
-	if err != nil {
-		return nil, err
-	}
-	if err := card.MayGoTo(ctx, customer); err != nil {
-		return nil, err
-	}
-	seen, err := owner.sees(ctx, nil, card)
+	owner, card, seen, err := allowCard(ctx, alert.WidgetID, alert.RunAsUserID, alert.ExecutionBound, alert.CustomerID, alert.Customers.V)
 	if err != nil {
 		return nil, err
 	}
@@ -349,6 +313,54 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*watch, error) 
 	}
 
 	return allowed, owner.seal("alert", alert.ULID, seen, to, []any{alert.MetricPath, alert.Aggregation, alert.Operator, alert.Threshold, allowed.downloads})
+}
+
+// allowCard gives the card of a delivery to whoever saved it, if they may still have it sent, and
+// what decides its rows. The customers are the ones that it had something of when they saved it.
+func allowCard(ctx context.Context, widget int64, saved *int64, bound bool, customer *int64, agreed []int64) (*permit, *boards.Card, []any, error) {
+	owner, err := become(ctx, saved, bound, false)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	w, err := tenant.Query[models.Widget](ctx).WhereEq("id", widget).First(ctx)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if !owner.may.EditContent(place(&w)) {
+		return nil, nil, nil, errDenied
+	}
+	if err := owner.attend(ctx, customer, w.CollectionID); err != nil {
+		return nil, nil, nil, err
+	}
+	card, err := boards.Live(ctx, &w)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	parts, err := boards.PartsOf(ctx, w.ULID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if card.Source != nil {
+		parts.Sources = []string{card.Source.ULID}
+	}
+	if closed, err := customers.Closed(ctx, w.CollectionID, parts); err != nil {
+		return nil, nil, nil, err
+	} else if closed {
+		return nil, nil, nil, errDenied
+	}
+	if err := stillOf(ctx, w.CollectionID, parts, agreed); err != nil {
+		return nil, nil, nil, err
+	}
+	of, err := customers.Of(ctx, w.CollectionID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := card.MayGoTo(ctx, of); err != nil {
+		return nil, nil, nil, err
+	}
+	seen, err := owner.sees(ctx, nil, card)
+
+	return owner, card, seen, err
 }
 
 // allowPersonal is allowAlert for who only reads, on the dashboard where they see the card. It has
