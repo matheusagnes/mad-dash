@@ -655,6 +655,18 @@ func TestAPartThatFailsIsReadAgain(t *testing.T) {
 	s.has("id", "1 2 3")
 }
 
+func TestTheDateOfChangeGoesAway(t *testing.T) {
+	s := open(t, nil)
+	table := s.make(nil)
+	s.exec(s.source, "ALTER TABLE orders DROP COLUMN updated_at")
+	table = s.copy(table, nil)
+	s.is(table, "reading query.failed")
+	s.client.Travel(time.Minute)
+	s.wake()
+	s.is(table, "failed lake.source_changed")
+	s.has("id", "1 2 3")
+}
+
 func TestAPersonDecidesAboutWhatACheckHeld(t *testing.T) {
 	s := open(t, nil)
 	table := s.make(map[string]any{"mode": "whole", "changedColumn": nil})

@@ -277,6 +277,8 @@ func (j *job) plan(progress *models.LakeProgress) error {
 	// What is written from here on is for the next time.
 	latest, err := j.latest()
 	if err != nil {
+		j.look(err)
+
 		return err
 	}
 	progress.Until = latest
@@ -338,6 +340,16 @@ func (j *job) described() (map[string]*transport.Field, error) {
 	}
 
 	return columns, err
+}
+
+// look is for after a reading that failed: the next try sees the table as it is now.
+func (j *job) look(failure error) {
+	if _, ok := errors.AsType[problem](failure); ok || j.ctx.Err() != nil {
+		return
+	}
+	if err := services.From(j.ctx).Databases.Remember(j.ctx, j.source); err != nil {
+		slog.WarnContext(j.ctx, "The tables of a source could not be read.", "source", j.source.ULID, "error", err)
+	}
 }
 
 func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error) {
@@ -414,12 +426,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	}
 	at, done, err := read(table, *progress, file, &lake.Pace{PerSecond: int(pace.RowsPerSecond)})
 	if err != nil {
-		if _, ok := errors.AsType[problem](err); !ok && j.ctx.Err() == nil {
-			// The next try sees the table as it is now.
-			if err := services.From(j.ctx).Databases.Remember(j.ctx, j.source); err != nil {
-				slog.WarnContext(j.ctx, "The tables of a source could not be read.", "source", j.source.ULID, "error", err)
-			}
-		}
+		j.look(err)
 
 		return nothing, err
 	}
