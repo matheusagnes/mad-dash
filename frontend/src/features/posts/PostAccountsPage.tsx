@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { LoadFailed } from '@/features/account/LoadFailed';
+import { ADS_APP, ADS_SERVICE } from '@/features/ads/api';
 import { ConfirmDialog } from '@/features/connectors/ConfirmDialog';
 import { goTo } from '@/features/connectors/login';
 import { useCustomers } from '@/features/customers/queries';
@@ -22,7 +23,6 @@ import {
   useAddProfile,
   useApps,
   useChangeProfile,
-  useDisconnect,
   useLogins,
   useNetworks,
   usePages,
@@ -30,6 +30,7 @@ import {
   useRemoveProfile,
   useStartLogin,
 } from './api';
+import { LoginRow } from './LoginRow';
 import { NetworkMark, TITLES } from './Mark';
 import { PostAppDialog } from './PostAppDialog';
 import { choose } from './styles';
@@ -43,6 +44,8 @@ export function PostAccountsPage() {
   const logins = useLogins();
   const apps = useApps(isAdmin);
   const [app, setApp] = useState<string | null>(null);
+  // The ones that change ads have a page of their own.
+  const mine = logins.data?.filter((one) => one.service !== ADS_SERVICE) ?? [];
 
   return (
     <div className="relative mx-auto flex w-full max-w-4xl flex-col gap-8">
@@ -98,10 +101,17 @@ export function PostAccountsPage() {
             }}
           />
         )}
-        {logins.data !== undefined && logins.data.length > 0 && (
+        {mine.length > 0 && (
           <ul className="divide-y divide-border rounded-lg border">
-            {logins.data.map((login) => (
-              <LoginRow key={login.ulid} login={login} />
+            {mine.map((login) => (
+              <LoginRow
+                key={login.ulid}
+                login={login}
+                add={t('accounts.addPages')}
+                hint={t(login.library ? 'accounts.disconnectLibrary' : 'accounts.disconnectHint')}
+              >
+                {login.library ? undefined : <Pages login={login} />}
+              </LoginRow>
             ))}
           </ul>
         )}
@@ -126,24 +136,26 @@ export function PostAccountsPage() {
           {apps.isError && <LoadFailed retry={() => void apps.refetch()} />}
           {apps.data !== undefined && (
             <ul className="divide-y divide-border rounded-lg border">
-              {apps.data.map((one) => (
-                <li key={one.app} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <span className="min-w-0 flex-1 text-sm font-medium">
-                    {t(`apps.${one.app}.name`)}
-                  </span>
-                  <Badge variant={one.from === '' ? 'outline' : 'secondary'}>
-                    {t(`connectors:appStates.${one.from || 'none'}`)}
-                  </Badge>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={t('connectors:setNamed', { app: t(`apps.${one.app}.name`) })}
-                    onClick={() => setApp(one.app)}
-                  >
-                    {t('connectors:app.set')}
-                  </Button>
-                </li>
-              ))}
+              {apps.data
+                .filter((one) => one.app !== ADS_APP)
+                .map((one) => (
+                  <li key={one.app} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <span className="min-w-0 flex-1 text-sm font-medium">
+                      {t(`apps.${one.app}.name`)}
+                    </span>
+                    <Badge variant={one.from === '' ? 'outline' : 'secondary'}>
+                      {t(`connectors:appStates.${one.from || 'none'}`)}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={t('connectors:setNamed', { app: t(`apps.${one.app}.name`) })}
+                      onClick={() => setApp(one.app)}
+                    >
+                      {t('connectors:app.set')}
+                    </Button>
+                  </li>
+                ))}
             </ul>
           )}
         </section>
@@ -223,75 +235,6 @@ function Connect({
         </p>
       )}
     </div>
-  );
-}
-
-function LoginRow({ login }: { login: Login }) {
-  const { t } = useTranslation('posts');
-  const start = useStartLogin();
-  const disconnect = useDisconnect();
-  const [isOpen, setIsOpen] = useState(false);
-  const [isLeaving, setIsLeaving] = useState(false);
-  const name = login.identity ? `${login.title} · ${login.identity}` : login.title;
-  return (
-    <li className="flex flex-col gap-3 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 basis-40 break-words text-sm font-medium">{name}</span>
-        {login.status !== 'active' && (
-          <Badge variant={login.status === 'reconnect' ? 'destructive' : 'outline'}>
-            {t(`accounts.states.${login.status}`)}
-          </Badge>
-        )}
-        {login.status !== 'active' && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={start.isPending}
-            onClick={() =>
-              start.mutate(
-                { service: login.service, login: login.ulid },
-                {
-                  onSuccess: ({ url }) => goTo(url),
-                  onError: (error) => toast.error(errorText(error)),
-                },
-              )
-            }
-          >
-            {t('accounts.again')}
-          </Button>
-        )}
-        {!login.library && login.status !== 'reconnect' && (
-          <Button
-            size="sm"
-            variant="outline"
-            aria-expanded={isOpen}
-            onClick={() => setIsOpen(!isOpen)}
-          >
-            {t('accounts.addPages')}
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label={t('accounts.disconnectNamed', { name })}
-          onClick={() => setIsLeaving(true)}
-        >
-          {t('accounts.disconnect')}
-        </Button>
-      </div>
-      {isOpen && <Pages login={login} />}
-      {isLeaving && (
-        <ConfirmDialog
-          title={t('accounts.disconnectNamed', { name })}
-          hint={t(login.library ? 'accounts.disconnectLibrary' : 'accounts.disconnectHint')}
-          action={t('accounts.disconnect')}
-          busy={disconnect.isPending}
-          error={disconnect.error}
-          onClose={() => setIsLeaving(false)}
-          onConfirm={() => disconnect.mutate(login.ulid, { onSuccess: () => setIsLeaving(false) })}
-        />
-      )}
-    </li>
   );
 }
 

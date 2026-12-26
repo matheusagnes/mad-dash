@@ -209,6 +209,52 @@ export const useRuns = (account: string) =>
     staleTime: 0,
   });
 
+export interface HealthFinding {
+  code: string;
+  severity: 'high' | 'medium' | 'low';
+  points: number;
+  title: string;
+  advice: string;
+  /** Null for something about the whole account. */
+  campaign: { id: string; name: string } | null;
+  evidence: { name: string; label: string; value: number; unit: string; text: string }[];
+  since: string;
+  until: string;
+  /** What mends it, when it can be done from here. */
+  fix: '' | 'pause' | 'resume' | 'creative';
+}
+
+export interface HealthCheck {
+  code: string;
+  title: string;
+  looks: string;
+  result: 'found' | 'passed' | 'not_given' | 'few_data';
+}
+
+/** The words come from the server, in the language of the person. */
+export interface Health {
+  /** Null when there is too little to judge. */
+  score: number | null;
+  grade: 'good' | 'fair' | 'poor' | null;
+  since: string;
+  until: string;
+  currency: string | null;
+  /** The same ad account, when people may change its ads from here. */
+  adAccountUlid: string | null;
+  findings: HealthFinding[];
+  checks: HealthCheck[];
+}
+
+/** Only an ad account has it. */
+export const hasHealth = (account: Account) =>
+  account.tables.some((table) => table.stream === 'health');
+
+export const useHealth = (account: string) =>
+  useQuery({
+    queryKey: [...key, 'health', account],
+    queryFn: () => api.get<Health>(`${base}/accounts/${account}/health`),
+  });
+
 /** What the connection opens is asked to the service, so it is not asked again by itself. */
 export const useAvailable = (connection: string, enabled: boolean) =>
   useQuery({

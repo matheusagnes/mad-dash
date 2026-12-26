@@ -462,6 +462,7 @@ var quiet = strings.Fields(`
 	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs
 	/api/v1/timelines/{ulid}/public-links
 	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes
+	/api/v1/connectors/accounts/{account}/health /api/v1/campaigns/changes/{change} /api/v1/campaigns/accounts/{account}/campaigns /api/v1/campaigns/accounts/{account}/creatives /api/v1/campaigns/logins/{login}/accounts
 	/api/v1/posts/{post} /api/v1/posts/files/{file}/content /api/v1/posts/logins/{login}/profiles /api/v1/posts/logins/{login}/files /api/v1/posts/profiles/{profile}/choices
 	/api/v1/transforms/{ulid}/versions`)
 
@@ -797,6 +798,9 @@ var writes = strings.Fields(`
 	POST /api/v1/posts PATCH /api/v1/posts/{post} POST /api/v1/posts/caption POST /api/v1/posts/snippets PATCH /api/v1/posts/snippets/{snippet}
 	POST /api/v1/posts/files POST /api/v1/posts/logins POST /api/v1/posts/logins/finish POST /api/v1/posts/logins/{login}/files PUT /api/v1/posts/apps/{app}
 	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/confirm
+	POST /api/v1/campaigns/changes POST /api/v1/campaigns/changes/{change}/refresh POST /api/v1/campaigns/changes/{change}/confirm
+	POST /api/v1/campaigns/changes/{change}/look POST /api/v1/campaigns/changes/{change}/resolve
+	POST /api/v1/campaigns/boosts POST /api/v1/campaigns/accounts PATCH /api/v1/campaigns/accounts/{account}
 	POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/look POST /api/v1/posts/{post}/places/{place}/resolve
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/links POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
@@ -1198,6 +1202,7 @@ func (m *market) agents(t *testing.T) {
 		"run_sql":                 {{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
 		"test_data_source":        {{"dataSourceUlid": source}},
 		"list_connected_accounts": {{}},
+		"check_ad_account":        {{"accountUlid": m.account}},
 		"sync_connected_account":  {{"accountUlid": m.account}},
 		"list_dashboards":         {{}},
 		"get_dashboard":           {{"dashboardUlid": board}},
@@ -1261,6 +1266,10 @@ func (m *market) agents(t *testing.T) {
 		"preview_subscription_summary": {{"dashboardUlid": board}, {"dashboardUlid": board, "summary": "{{revenue}}"}},
 		"create_subscription":          {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
 		"update_subscription":          {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
+
+		"list_ads": {{}, {"accountUlid": board}}, "list_ad_creatives": {{"accountUlid": board}}, "list_ad_changes": {{}},
+		"propose_ad_boost":  {{"accountUlid": board, "place": board, "amount": 1, "days": 1, "countries": []string{"BR"}}},
+		"propose_ad_change": {{"accountUlid": board, "kind": "pause", "level": "campaign", "id": "1"}},
 
 		"list_post_profiles": {{}}, "list_posts": {{}}, "list_post_snippets": {{}}, "create_post": {{"text": "By an agent"}}, "list_post_choices": {{"profileUlid": board}},
 		"get_post": {{"postUlid": board}}, "update_post": {{"postUlid": board, "text": "By an agent"}}, "comment_on_post": {{"postUlid": board, "kind": "comment", "text": "Hi"}},

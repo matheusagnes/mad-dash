@@ -462,7 +462,8 @@ func TestEveryToolHasTheScopeOfWhatItDoes(t *testing.T) {
 		"list_recipient_groups", "preview_subscription_summary",
 		"list_templates", "get_template", "read_content_files", "plan_content_files",
 		"list_lake_tables", "get_lake_table", "inspect_lake_source", "query_lake", "get_lake_plan",
-		"list_post_profiles", "list_posts", "get_post", "list_post_snippets", "list_post_choices"}
+		"list_post_profiles", "list_posts", "get_post", "list_post_snippets", "list_post_choices",
+		"check_ad_account", "list_ads", "list_ad_creatives", "list_ad_changes"}
 	for i := range tools.All {
 		tool := &tools.All[i]
 		reads := tool.Scope() == tools.ToRead

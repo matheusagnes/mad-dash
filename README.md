@@ -474,6 +474,7 @@ mad-dash/
 | [guided recovery](docs/recovery.md) | consistent Compose backups, isolated restore and migration rehearsals, recovery checklist |
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
 | [social posts](docs/social-posts.md) | a calendar of posts for eight networks, which a person confirms before they go out |
+| [changes of ads](docs/ad-changes.md) | pausing campaigns, turning them on and changing a creative, which a person confirms, with a limit for each month |
 | [writing-a-connector](docs/writing-a-connector.md) | what a new database needs to be one of the engines |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
 | [a Google spreadsheet as a table](docs/connected-accounts.md#use-a-google-spreadsheet-as-a-table) | choose a sheet, and it is read again on a schedule |

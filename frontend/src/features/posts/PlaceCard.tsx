@@ -1,7 +1,9 @@
-import { ExternalLink, RefreshCw } from 'lucide-react';
+import { ExternalLink, Megaphone, RefreshCw } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { toast } from 'sonner';
+import { BOOST_PLACES } from '@/features/ads/api';
 import { errorText } from '@/lib/error-text';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
@@ -279,18 +281,30 @@ function Outcome({ post, place }: { post: Post; place: Place }) {
   const resolve = useResolve(post.ulid);
   const failed = { onError: (error: Error) => void toast.error(errorText(error)) };
   const busy = look.isPending || resolve.isPending;
-  if (place.status === 'published' && place.url) {
+  const canBoost = BOOST_PLACES.includes(place.network) && place.kind !== 'story';
+  if (place.status === 'published' && (place.url || canBoost)) {
     return (
-      <p className="border-b px-3 py-2 text-sm">
-        <a
-          href={place.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 underline"
-        >
-          <ExternalLink aria-hidden className="h-3.5 w-3.5" />
-          {t('seeThere')}
-        </a>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-2 text-sm">
+        {place.url && (
+          <a
+            href={place.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 underline"
+          >
+            <ExternalLink aria-hidden className="h-3.5 w-3.5" />
+            {t('seeThere')}
+          </a>
+        )}
+        {canBoost && (
+          <Link
+            to={`/posts/${post.ulid}/boost/${place.ulid}`}
+            className="inline-flex items-center gap-1.5 underline"
+          >
+            <Megaphone aria-hidden className="h-3.5 w-3.5" />
+            {t('ads:kinds.boost')}…
+          </Link>
+        )}
       </p>
     );
   }

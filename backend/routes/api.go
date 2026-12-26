@@ -8,6 +8,7 @@ import (
 
 	"app/access"
 	"app/handlers/accounts"
+	"app/handlers/ads"
 	"app/handlers/agents"
 	"app/handlers/apikeys"
 	"app/handlers/appearance"
@@ -115,6 +116,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		boards(member)
 		notices(member)
 		networks(member.Prefix("/posts").Name("posts."))
+		advertising(member.Prefix("/campaigns").Name("campaigns."))
 		tokensOfAgents(member)
 		clients(member)
 		invitesOthers(member)
@@ -254,6 +256,7 @@ func accountsOfOthers(route *routing.Router) {
 	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
 	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")
 	editor.Get("/accounts/{account}/runs", connectors.IndexRuns).Name("accounts.runs")
+	editor.Get("/accounts/{account}/health", connectors.ShowHealth).Name("accounts.health")
 }
 
 // networks holds the routes about the posts of the social networks. What publishes is only for a person,
@@ -971,4 +974,32 @@ func inside(route *routing.Router) {
 		people.Put("/current/groups/{ulid}", groups.Update).Name("groups.update")
 		people.Delete("/current/groups/{ulid}", groups.Destroy).Name("groups.destroy")
 	})
+}
+
+// advertising holds the routes that change the ads of an account. Anybody who edits may propose a change,
+// also through a key. Only a person confirms one, and package adchanges says so too. The addresses do not have
+// the word ads: what blocks advertisements in a browser would take them for one.
+func advertising(route *routing.Router) {
+	editor := route.Middleware(access.Role{Minimum: models.Editor})
+	asking := route.Middleware(access.ThrottleAds{}, access.Role{Minimum: models.Editor})
+	person := route.Middleware(access.ThrottleAds{}, access.Person{}, access.Role{Minimum: models.Editor})
+	admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+
+	editor.Get("/accounts", ads.IndexAccounts).Name("accounts.index")
+	asking.Get("/accounts/{account}/campaigns", ads.IndexCampaigns).Name("accounts.campaigns")
+	asking.Get("/accounts/{account}/creatives", ads.IndexCreatives).Name("accounts.creatives")
+	admin.Middleware(access.ThrottleAds{}).Get("/logins/{login}/accounts", ads.Available).Name("logins.accounts")
+	admin.Middleware(access.ThrottleAds{}).Post("/accounts", ads.StoreAccount).Name("accounts.store")
+	admin.Patch("/accounts/{account}", ads.UpdateAccount).Name("accounts.update")
+	admin.Delete("/accounts/{account}", ads.DestroyAccount).Name("accounts.destroy")
+
+	editor.Get("/changes", ads.Index).Name("changes.index")
+	asking.Post("/changes", ads.Store).Name("changes.store")
+	asking.Post("/boosts", ads.StoreBoost).Name("boosts.store")
+	editor.Get("/changes/{change}", ads.Show).Name("changes.show")
+	asking.Post("/changes/{change}/refresh", ads.Refresh).Name("changes.refresh")
+	editor.Delete("/changes/{change}", ads.Destroy).Name("changes.destroy")
+	person.Post("/changes/{change}/confirm", ads.Confirm).Name("changes.confirm")
+	person.Post("/changes/{change}/look", ads.Look).Name("changes.look")
+	person.Post("/changes/{change}/resolve", ads.Resolve).Name("changes.resolve")
 }

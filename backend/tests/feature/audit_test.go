@@ -58,6 +58,7 @@ var elsewhere = append([]models.AuditAction{
 	models.TransformOpened, models.TransformClosed, models.TimesChanged,
 	models.TemplateChosen, models.TemplateApplied, models.TranslationsChanged, models.CommentShared,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
+	models.AdProposed, models.AdConfirmed, models.AdDiscarded, models.AdChanged, models.AdNotChanged, models.AdInDoubt, models.AdResolved, models.AdAccountChanged,
 }, aboutCustomers...)
 
 var aboutCustomers = []models.AuditAction{

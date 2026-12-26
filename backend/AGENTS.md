@@ -128,6 +128,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
   The services that take rows are its `Destinations`.
+- `adchanges/`: pausing campaigns and ads, turning them on, changing their creative and boosting posts. As in `posting/`, only
+  a person confirms one, and what spends is checked against the most of the month. `engine/advertising` has the networks.
 - `posting/`: the posts for the social networks. Only `Confirm` lets one go out, and only a person in the
   studio may call it; only `publish.go` sends one, once. A lost answer is asked about, never sent again.
   `engine/social` has one file for each network, and its logins are not the ones of `connectors/`.
@@ -144,6 +146,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
     list of parts is refused.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
+  - `adhealth/`: the score of an ad account, by fixed rules. `connectors/health.go` gives it the days.
   - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
   - `target/`: how a number is doing against what is wanted of it in a period.
   - `dbtest/`: the real databases of the tests that compare answers.

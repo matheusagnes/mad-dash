@@ -1,4 +1,4 @@
-import { LayoutDashboard, MoreHorizontal, RefreshCw } from 'lucide-react';
+import { HeartPulse, LayoutDashboard, MoreHorizontal, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -14,6 +14,7 @@ import {
 import { toast } from '@/shared/ui/sonner';
 import {
   explain,
+  hasHealth,
   isOpen,
   problem,
   useMakeDashboard,
@@ -77,6 +78,17 @@ export function AccountCard({ account, service }: { account: Account; service: s
               : t('updated', { at: when(updated, i18n.language) })}
           </p>
         </div>
+        {account.canEdit && updated !== null && hasHealth(account) && (
+          <Button asChild size="sm" variant="outline">
+            <Link
+              to={`/connectors/${account.ulid}/health`}
+              aria-label={t('health.of', { name: account.name })}
+            >
+              <HeartPulse aria-hidden className="h-4 w-4" />
+              {t('health.open')}
+            </Link>
+          </Button>
+        )}
         {account.dashboard !== null && (
           <Button asChild size="sm" variant="outline">
             <Link

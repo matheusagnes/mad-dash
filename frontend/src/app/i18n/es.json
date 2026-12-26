@@ -6015,6 +6015,13 @@
       "needs_person": "Solo una persona, aquí en el estudio, publica.",
       "no_space": "Se acabó el espacio para fotos y videos. Elimina los que nadie usa."
     },
+    "ad": {
+      "needs_person": "Solo una persona, aquí en el estudio, cambia anuncios.",
+      "changed": "La red o la cuenta ya no está como en la pantalla. No se hizo nada. Mira qué cambió y confirma de nuevo.",
+      "is_out": "Este cambio ya se confirmó, u otro de la misma campaña está en camino.",
+      "not_ready": "Este cambio no se puede hacer ahora. Mira el motivo en la pantalla.",
+      "account_in_use": "Hay cambios en camino en esta cuenta, o uno que alguien debe comprobar."
+    },
     "write": {
       "unavailable": "No se puede escribir en esta conexión.",
       "refused": "La base no aceptó el cambio y no se guardó nada.",
@@ -6503,6 +6510,30 @@
         "search_records": {
           "running": "Buscando registros…",
           "done": "Registros buscados"
+        },
+        "check_ad_account": {
+          "running": "Revisando la salud de la cuenta publicitaria…",
+          "done": "Cuenta publicitaria revisada"
+        },
+        "list_ads": {
+          "running": "Leyendo los anuncios…",
+          "done": "Anuncios leídos"
+        },
+        "list_ad_creatives": {
+          "running": "Leyendo los creativos…",
+          "done": "Creativos leídos"
+        },
+        "propose_ad_change": {
+          "running": "Escribiendo la propuesta…",
+          "done": "Propuesta lista para que una persona la confirme"
+        },
+        "propose_ad_boost": {
+          "running": "Escribiendo la propuesta…",
+          "done": "Propuesta lista para que una persona la confirme"
+        },
+        "list_ad_changes": {
+          "running": "Leyendo los cambios de los anuncios…",
+          "done": "Cambios de los anuncios leídos"
         },
         "list_post_profiles": {
           "running": "Mirando dónde publicar…",
@@ -8350,7 +8381,8 @@
       "assistant": "Asistente",
       "operation": "Uso, historial y caché",
       "code": "Contenido como archivos",
-      "posts": "Borradores de publicaciones"
+      "posts": "Borradores de publicaciones",
+      "campaigns": "Propuestas de cambio en anuncios"
     },
     "requests_one": "{{count}} petición en 30 días",
     "requests_other": "{{count}} peticiones en 30 días",
@@ -8840,6 +8872,14 @@
       "post_reviewed": "Revisó una publicación",
       "post_account_changed": "Cambió una cuenta de publicación",
       "post_profile_changed": "Cambió una página de publicación",
+      "ad_change_proposed": "Propuso un cambio en anuncios",
+      "ad_change_confirmed": "Confirmó un cambio en anuncios",
+      "ad_changed": "Cambio en anuncios hecho",
+      "ad_change_failed": "El cambio en anuncios no se hizo",
+      "ad_change_unknown": "Cambio en anuncios sin respuesta de la red",
+      "ad_change_resolved": "Dijo si un cambio en anuncios se hizo",
+      "ad_change_discarded": "Descartó un cambio en anuncios",
+      "ad_account_changed": "Cambió una cuenta publicitaria",
       "writing_changed": "Cambió el usuario que escribe",
       "write_target_changed": "Cambió lo que se puede escribir",
       "rows_written": "Escribió filas en la base",
@@ -8868,6 +8908,8 @@
       "lake_plan": "plan de copia",
       "post": "publicación",
       "post_profile": "página de publicación",
+      "ad_account": "cuenta publicitaria",
+      "ad_change": "cambio en anuncios",
       "timeline": "Línea de tiempo",
       "transform": "tabla generada"
     },
@@ -9739,6 +9781,40 @@
       "overHint": "Venció o fue cerrado. Pida otro a quien se lo envió.",
       "failed": "La página no cargó",
       "failedHint": "Revise su conexión y abra el enlace de nuevo."
+    },
+    "health": {
+      "open": "Salud",
+      "title": "Salud de la cuenta",
+      "of": "Salud de {{name}}",
+      "hint": "Reglas fijas miran los últimos 28 días de la cuenta y muestran los números detrás de cada hallazgo.",
+      "score": "Nota",
+      "none": "Aún sin nota",
+      "noneHint": "Se necesitan al menos 14 días leídos, con anuncios en los últimos 28.",
+      "period": "{{from}} a {{to}}",
+      "grades": {
+        "good": "Buena",
+        "fair": "Requiere atención",
+        "poor": "Mala"
+      },
+      "findings": "Qué revisar",
+      "allWell": "Nada que revisar",
+      "allWellHint": "Ninguna regla encontró un problema.",
+      "campaign": "Campaña: {{name}}",
+      "severities": {
+        "high": "Alta",
+        "medium": "Media",
+        "low": "Baja"
+      },
+      "points_one": "−{{count}} punto",
+      "points_other": "−{{count}} puntos",
+      "rules": "Cómo se hace la nota",
+      "rulesHint": "Empieza en 100. Alta quita 25 puntos, media 12 y baja 5, hasta 30 por regla. Un resultado es una conversión, o un lead o compra cuando la red no cuenta conversiones.",
+      "results": {
+        "found": "Encontrado",
+        "passed": "Todo bien",
+        "not_given": "La red no lo informa, o no se lee",
+        "few_data": "Poco para comparar"
+      }
     },
     "loginHintTakes": "Irá a la página de {{service}} y volverá aquí. Solo pedimos acceso a los archivos que mad-dash cree, y su contraseña nunca pasa por aquí.",
     "reviewColumns": "Revisar las columnas"
@@ -11854,7 +11930,181 @@
           "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
           "Copia aquí el ID y el secreto del cliente."
         ]
+      },
+      "meta_ads_changes": {
+        "name": "Meta Ads (cambiar anuncios)",
+        "steps": [
+          "En developers.facebook.com, crea una aplicación del tipo \"Empresa\" solo para cambiar anuncios, y agrega la Marketing API.",
+          "Pide los permisos ads_management, pages_show_list, pages_read_engagement e instagram_basic. Los tres últimos solo leen.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
       }
+    }
+  },
+  "ads": {
+    "nav": "Anuncios",
+    "subtitle": "Pausar, reactivar y cambiar el creativo. Nada cambia sin que una persona lo confirme aquí.",
+    "new": "Nuevo cambio",
+    "newHint": "Elige qué cambiar. Antes de cambiar, ves el efecto y el costo, y confirmas.",
+    "closed": "Ninguna cuenta publicitaria se puede cambiar desde aquí. Un administrador la activa en Cuentas publicitarias.",
+    "closedAdmin": "Ninguna cuenta publicitaria se puede cambiar desde aquí. Conecta y activa una en Cuentas publicitarias.",
+    "status": "Estado",
+    "all": "Todos",
+    "empty": "Ningún cambio",
+    "emptyHint": "Lo que se propone y se confirma aparece aquí.",
+    "more": "Mostrar más",
+    "proposedBy": "propuesto por {{name}}",
+    "confirmedBy": "confirmado por {{name}}",
+    "gone": "Este cambio ya no existe.",
+    "kinds": {
+      "boost": "Impulsar la publicación",
+      "pause": "Pausar",
+      "resume": "Reactivar",
+      "creative": "Cambiar el creativo"
+    },
+    "does": {
+      "boost": "Impulsar una publicación de {{name}}",
+      "pause": "Pausar {{name}}",
+      "resume": "Reactivar {{name}}",
+      "creative": "Cambiar el creativo de {{name}}"
+    },
+    "statuses": {
+      "draft": "Propuesto",
+      "confirmed": "Confirmado",
+      "sending": "Enviando",
+      "done": "Hecho",
+      "failed": "No se hizo",
+      "unknown": "Hay que comprobarlo"
+    },
+    "account": "Cuenta publicitaria",
+    "customer": "Cliente",
+    "what": "Qué hacer",
+    "campaign": "Campaña",
+    "ad": "Anuncio",
+    "creative": "Creativo",
+    "wholeCampaign": "Toda la campaña",
+    "choose": "Elige…",
+    "asking": "Consultando la red…",
+    "nothingThere": "La red no tiene nada aquí.",
+    "review": "Ver el efecto",
+    "currency": "Moneda",
+    "proposed": "Propuesto por",
+    "confirmed": "Confirmado por",
+    "why": "Motivo",
+    "on": "activa",
+    "off": "en pausa",
+    "state": "Estado",
+    "costs": "Puede gastar",
+    "effect": "Antes y después",
+    "before": "Antes",
+    "after": "Después",
+    "budgetDaily": "{{daily}} al día",
+    "budgetLeft": "{{left}} hasta agotar el presupuesto",
+    "budgetBoth": "{{daily}} al día, y {{left}} más hasta agotar el presupuesto",
+    "noBudget": "la red no lo dice",
+    "budgetBoost_one": "hasta {{amount}}, en {{count}} día",
+    "budgetBoost_other": "hasta {{amount}}, en {{count}} días",
+    "page": "Página",
+    "post": "Publicación",
+    "period": "Período",
+    "days_one": "{{count}} día, desde la confirmación",
+    "days_other": "{{count}} días, desde la confirmación",
+    "who": "Quién lo ve",
+    "ages": "de {{from}} a {{to}} años",
+    "boost": {
+      "back": "Volver a la publicación",
+      "hint": "Elige el importe y quién lo ve. No se gasta nada hasta que alguien vea el efecto y confirme.",
+      "notOut": "Solo se puede impulsar una publicación que ya está en Facebook o Instagram.",
+      "noAccount": "Ninguna cuenta publicitaria de este cliente está activa. Un administrador la activa en Anuncios > Cuentas publicitarias.",
+      "amount": "Importe total",
+      "amountIn": "Importe total ({{currency}})",
+      "days": "Días (hasta {{most}})",
+      "countries": "Países",
+      "addCountry": "Agregar un país…",
+      "removeCountry": "Quitar {{name}}",
+      "ages": "Edad",
+      "from": "De",
+      "to": "Hasta (65 incluye a los mayores)",
+      "notFor": "Las publicaciones sobre crédito, empleo, vivienda, elecciones o política tienen reglas propias. Impúlsalas en la red."
+    },
+    "spendsNothing": "nada",
+    "notes": {
+      "boost": "El importe es para todos los días juntos, y cada día puede gastar una parte distinta. La red revisa el anuncio antes de mostrarlo.",
+      "pause": "La red aún puede cobrar lo que ya se mostró.",
+      "creative": "El presupuesto no cambia. La red revisa el anuncio de nuevo, y puede detenerse mientras tanto."
+    },
+    "month": {
+      "title": "Este mes, de hoy al último día",
+      "spent": "La cuenta ya gastó",
+      "counted": "Otras reactivadas desde aquí aún pueden gastar",
+      "maySpend": "Esta puede gastar",
+      "sum": "Total posible",
+      "cap": "Tope del mes",
+      "noCap": "sin definir",
+      "hint": "El tope solo decide qué se puede reactivar desde aquí. No detiene las campañas activas, y un día la red puede superar un poco el presupuesto."
+    },
+    "confirm": "Confirmar el cambio",
+    "sure": {
+      "boost": "Revisé la cuenta, el importe, los días y el público. Puede gastar. La publicación no trata de crédito, empleo, vivienda, elecciones ni política.",
+      "pause": "Revisé la cuenta y la campaña. Se puede pausar.",
+      "resume": "Revisé la cuenta, la campaña y el importe. Puede volver a gastar.",
+      "creative": "Revisé la cuenta, el anuncio y el nuevo creativo. Se puede cambiar."
+    },
+    "refresh": "Leer la red de nuevo",
+    "discard": "Descartar",
+    "readAt": "Leído de la red el {{at}}. Al confirmar se lee de nuevo: si algo cambió, no se hace nada.",
+    "notYours": "Solo una persona en el estudio confirma este cambio.",
+    "onItsWay": "Confirmado. Lo estamos enviando a la red, una sola vez.",
+    "unknown": {
+      "title": "No sabemos si el cambio se hizo",
+      "asking": "Lo enviamos, y la respuesta se perdió. Estamos consultando la red. Nada se envía de nuevo.",
+      "hint": "La red no lo dijo. Abre {{name}} en el administrador de anuncios, mira cómo está y responde aquí.",
+      "isDone": "Se hizo",
+      "notDone": "No se hizo",
+      "ask": "Consultar la red de nuevo"
+    },
+    "problems": {
+      "off": "La cuenta publicitaria se desactivó o se retiró de aquí.",
+      "already": "Ya está así en la red.",
+      "no_cap": "La cuenta no tiene tope del mes. Un administrador lo define en Cuentas publicitarias.",
+      "over_cap": "Superaría el tope del mes.",
+      "no_budget": "La red no dice el presupuesto, así que no se puede comprobar el tope. Reactívala allí."
+    },
+    "reasons": {
+      "not_prepared": "La red no aceptó preparar la campaña. No se gastó nada. Puede haber quedado allí una campaña en pausa con el nombre \"mad-dash\".",
+      "late": "El servidor estaba caído, y el cambio no se hizo tarde. Confírmalo de nuevo.",
+      "changed": "Algo cambió en la red después de la confirmación. Revísalo y confirma de nuevo.",
+      "archived": "El cliente fue archivado.",
+      "off": "La cuenta publicitaria se desactivó o se retiró.",
+      "reconnect": "Hay que conectar la cuenta de nuevo.",
+      "person": "Quien confirmó ya no puede cambiar anuncios aquí. Otra persona debe confirmar.",
+      "not_done": "La red lo muestra como antes. Puedes confirmar de nuevo.",
+      "no_answer": "La red no respondió.",
+      "network_unauthorized": "La red ya no aceptó el acceso. Un administrador debe conectar la cuenta de nuevo.",
+      "network_forbidden": "La red dice que esta cuenta no puede cambiar esto.",
+      "network_limited": "La red no acepta más solicitudes por ahora. Inténtalo más tarde.",
+      "network_unavailable": "La red estaba caída. No se envió nada.",
+      "network_rejected": "La red rechazó el cambio.",
+      "network_missing": "La campaña, el anuncio o el creativo ya no existe en la red.",
+      "other": "El cambio no se hizo."
+    },
+    "accounts": {
+      "title": "Cuentas publicitarias",
+      "hint": "Dónde las personas pueden cambiar anuncios, y cuánto. El acceso es otro, separado del que solo lee datos, y cada cuenta empieza desactivada. Sin un tope del mes, no se puede reactivar nada en ella.",
+      "onlyAdmin": "Solo los administradores conectan y activan cuentas, y definen el tope.",
+      "list": "Cuentas",
+      "none": "Aún no hay cuentas. Conecta un acceso abajo y agrega sus cuentas.",
+      "cap": "Tope por mes ({{currency}})",
+      "capSaved": "Tope guardado.",
+      "turnNamed": "Permitir cambiar anuncios en {{name}}",
+      "removeHint": "Nadie más cambia sus anuncios desde aquí. Lo que está activo en la red sigue activo.",
+      "loginsHint": "Entra con quien administra los anuncios en la red.",
+      "add": "Agregar cuentas",
+      "disconnectHint": "Las cuentas publicitarias de este acceso salen de aquí. Lo que está activo en la red sigue activo.",
+      "approval": "Mientras Meta no apruebe la aplicación, solo se conectan las personas registradas en ella.",
+      "nothingThere": "Este acceso no administra ninguna cuenta publicitaria.",
+      "notAdded": "No se pudo agregar la cuenta."
     }
   },
   "writing": {

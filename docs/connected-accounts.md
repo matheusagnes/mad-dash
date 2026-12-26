@@ -210,6 +210,44 @@ assistant of a public dashboard has the ones of its data sources.
 - The days of a page and of a profile begin at midnight in Los Angeles, as at Meta. The ones of an ad account
   are in its own time zone.
 
+## The health of an ad account
+
+Each ad account has a score from 0 to 100, made again after each reading. Fixed rules give it, and no language
+model takes part: the same numbers always give the same score. **Connected accounts → Health** shows it with what each
+rule found, the numbers behind it, the days that they are of, what to do, and which rules could not look and why.
+
+| Rule | When it finds something | Severity |
+|---|---|---|
+| No ad is running | the account spent in the last 28 days, and nothing in the last 3 | high |
+| The network counts no result | there is spend, a campaign that is after results, and none in 56 days | medium |
+| The results stopped arriving | none in 7 days, at least 10 in the 21 before, and at least half of the usual spend | high |
+| A campaign spends and brings no result | it spent what 3 results of the account cost | high |
+| Each result costs more than before | 30% more than in the 28 days before, with 10 results in each period | medium, and high from 60% on |
+| The results of a campaign cost twice the ones of the account | with at least 5 results and 10% of the spend | medium |
+| Each click costs more than before | 40% more, with 100 clicks in each period, only in an account without results | medium |
+| Fewer people click on a campaign | 30% fewer clicks per impression than in the 14 days before, with 5,000 impressions in each period and 10% of the spend | low |
+| The results are worth less than the spend | with at least 10 results in 28 days | medium |
+| The account spends much more than usual | 50% more in 7 days than in a week of the 3 before | low |
+
+The score begins at 100. High takes 25 points away, medium 12 and low 5, up to 30 for each rule. **Too little to judge
+is no score**, and not a zero: it takes 14 days read, with ads in the last 28. Only days whose numbers are whole count.
+
+- **A result** is a conversion. When the network counted none in the period, it is a lead or a purchase. Messages and calls that
+  the network does not count as one of these are not seen.
+- **A campaign that is only after being seen**, by the objective that the network gives, is not judged by its results. Google, Microsoft, Kwai and Spotify give no
+  objective, so all of their campaigns are.
+- **X Ads** has no results, so only the rules about spend and clicks look at it.
+- The score is in the tables too: `health` has the one of each day, and `health_findings` what is wrong now, in the
+  language of the organization. Dashboards, PDFs, embeds, links, subscriptions, alerts and models use them like
+  any others, and the dashboard of the service has both. Scores of two days or accounts are never added up.
+- **Health** is for who may edit the content and see the account. `GET /api/v1/connectors/accounts/{account}/health` gives the same, and `check_ad_account` gives
+  it to the assistant and to [agents](mcp.md), which explain it and never give the score.
+
+- **What it finds may be mended from there**, in the accounts whose ads an administrator let people
+  [change](ad-changes.md): the button opens a proposal, and a person confirms it.
+
+Local Services has no totals by day, so it has no score.
+
 ## Shops and sales
 
 - **`is_paid` says which sales count.** Each service has its own words for a sale that is paid, refunded or waiting,

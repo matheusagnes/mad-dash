@@ -21,7 +21,7 @@ var All = []laravel.Command{
 	&MaterializeDatasets{}, &RefreshRollups{}, &WarmCache{}, &SyncSchemas{}, &PruneDemos{},
 	&SyncAccounts{}, &PruneReadings{}, &ListReferrals{},
 	&CopyTables{}, &TidyLakes{}, &MakeTables{}, &PruneTables{}, &ListErasures{}, &RepeatErasures{},
-	&PublishPosts{}, &PrunePosts{},
+	&PublishPosts{}, &ApplyAdChanges{}, &PrunePosts{},
 	&CheckModels{},
 }
 
