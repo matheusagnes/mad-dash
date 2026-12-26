@@ -4813,6 +4813,7 @@
     },
     "question": {
       "sourceMissing": "What this question reads is not there any more.",
+      "sourceBroken": "A saved question that this one reads cannot be answered any more. Open that question to see why.",
       "sourceCycle": "A question cannot read its own answer: {{path}}.",
       "sourceKind": "The answer of that analysis cannot be read by another question: it is SQL, a pivot table, or has calculations.",
       "sourceDepth": "This question reads too many others. Join fewer sources.",

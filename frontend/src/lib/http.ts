@@ -47,6 +47,7 @@ const REFUSALS: Record<string, string> = {
   row_scope_connected_accounts: 'refused.connectedAccounts',
   row_scope_acceleration_admin: 'refused.administrators',
   source_missing: 'question.sourceMissing',
+  source_broken: 'question.sourceBroken',
   source_cycle: 'question.sourceCycle',
   source_kind: 'question.sourceKind',
   source_depth: 'question.sourceDepth',

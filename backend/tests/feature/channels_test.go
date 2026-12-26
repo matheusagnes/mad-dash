@@ -104,6 +104,7 @@ func TestNoChannelGivesWhatARuleHides(t *testing.T) {
 	t.Run("reads", m.reads)
 	t.Run("questions", m.questions)
 	t.Run("names", m.names)
+	t.Run("saved questions", m.readers)
 	t.Run("tools", m.agents)
 	t.Run("assistant", m.assistant)
 	t.Run("deliveries", m.deliveries)
@@ -212,14 +213,14 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	card("closed in the last step", "model", inSteps("qxdoc", "total", map[string]any{}, map[string]any{
 		"columns": []any{map[string]any{"name": "z", "type": "string", "expression": "upper(qxdoc)"}},
 	}))
-	joined := func(source map[string]any, right, field string) map[string]any {
+	joined := func(source map[string]any, by, field string) map[string]any {
 		return map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
-			"joins":      []any{map[string]any{"name": "o", "source": source, "on": []any{map[string]any{"left": "place", "right": right}}}},
+			"joins":      []any{map[string]any{"name": "o", "source": source, "on": []any{map[string]any{"left": by, "right": by}}}},
 			"dimensions": []string{"o__" + field}, "metrics": []string{"revenue"},
 		}}
 	}
 	card("joined", "model", joined(map[string]any{"table": "customers"}, "place", "person"))
-	card("joined to an answer", "model", joined(map[string]any{"widget": m.cards["persons"]}, "person", "revenue"))
+	card("joined to an answer", "model", joined(map[string]any{"widget": m.cards["persons"]}, "person", "person"))
 	card("joined to what is hidden", "model", joined(map[string]any{"table": "customers"}, "place", "qxdoc"))
 	card("joined to a hidden answer", "model", joined(map[string]any{"widget": m.cards["closed"]}, "place", "qxmoney"))
 	card("rich", "model", tableOf("place", "revenue"))
@@ -470,7 +471,7 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
 		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
-		"/api/v1/questions/joins":                     {"model=" + m.dataset, "model=" + m.boxes},
+		"/api/v1/questions/joins":                     {"model=" + m.dataset, "model=" + m.boxes, "widget=" + m.cards["closed"]},
 		"/api/v1/questions/source":                    {"model=" + m.dataset, "widget=" + m.cards["closed"], "widget=" + m.cards["persons"], "table=customers&dataSource=" + m.source.ULID},
 		"/api/v1/search":                              {"q=qx", "q=customers"},
 		"/api/v1/solution-packages/export":            {"dashboard=" + m.packed},
@@ -1008,6 +1009,25 @@ func (m *market) names(t *testing.T) {
 				if got := ask(person, hidden); got != nothing {
 					t.Errorf("%s %s %s: %s hears of %s\n\t%s\nand of nothing\n\t%s", probe.method, probe.address, written, person.User.Name, hidden, got, nothing)
 				}
+			}
+		}
+	}
+}
+
+// readers asks with a saved question that has what is hidden, whose names they did not write.
+func (m *market) readers(t *testing.T) {
+	for _, name := range []string{"closed", "closed steps", "joined to what is hidden", "joined to a hidden answer"} {
+		of := map[string]any{"widget": m.cards[name]}
+		for _, person := range []*tests.Person{&m.eva, &m.leo} {
+			for _, query := range []map[string]any{
+				{"source": of, "dimensions": []string{"place"}},
+				{"joins": []any{map[string]any{"name": "o", "source": of, "on": []any{map[string]any{"left": "place", "right": "place"}}}}, "metrics": []string{"revenue"}},
+			} {
+				answer := m.send(person, http.MethodPost, "/api/v1/widgets/preview", map[string]any{
+					"kind": "model", "datasetUlid": m.dataset, "spec": map[string]any{"display": map[string]any{"type": "table"}, "query": query},
+				})
+				m.check(t, "a question about "+name, person, answer.Body)
+				refused(t, answer, http.StatusForbidden, "auth.forbidden")
 			}
 		}
 	}
