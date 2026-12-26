@@ -1,0 +1,19 @@
+{
+  "url": "/dashboards",
+  "qs": {
+    "perPage": 100
+  },
+  "pagination": {
+    "qs": {
+      "page": "{{pagination.page}}"
+    },
+    "condition": "{{length(body.data) = 100}}"
+  },
+  "response": {
+    "iterate": "{{body.data}}",
+    "output": {
+      "label": "{{item.name}}",
+      "value": "{{item.ulid}}"
+    }
+  }
+}

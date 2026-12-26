@@ -490,6 +490,7 @@ mad-dash/
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
 | [api](docs/api.md) | the public API: its OpenAPI description, clients, a report ready to send |
 | [webhooks](docs/webhooks.md) | tells other systems what happens: events, signature, attempts |
+| [automation](docs/automation.md) | the connectors of Zapier, Make and n8n |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
 | [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
 | [templates](docs/templates.md) | one dashboard copied for each customer, and brought up to date |

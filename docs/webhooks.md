@@ -5,8 +5,9 @@ published, a file is ready, an alert went off. Administrators make them in **Set
 Webhooks**, and so may an [API key](api-keys.md) with the role of administrator.
 
 This is not the webhook of a [notification channel](notifications.md), which receives the
-numbers of an alert or of a subscription. The messages here have names and never a value of
-the data.
+numbers of an alert or of a subscription. For Zapier, Make and n8n there are
+[connectors](automation.md), which make the webhook by themselves. The messages
+here have names and never a value of the data.
 
 ## Events
 

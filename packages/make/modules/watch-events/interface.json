@@ -1,0 +1,105 @@
+[
+  {
+    "name": "id",
+    "label": "ID of the message",
+    "type": "text"
+  },
+  {
+    "name": "event",
+    "label": "Event",
+    "type": "text"
+  },
+  {
+    "name": "createdAt",
+    "label": "When",
+    "type": "date"
+  },
+  {
+    "name": "organization",
+    "label": "Organization",
+    "type": "collection",
+    "spec": [
+      {
+        "name": "ulid",
+        "label": "ID",
+        "type": "text"
+      },
+      {
+        "name": "name",
+        "label": "Name",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "name": "by",
+    "label": "By",
+    "type": "collection",
+    "spec": [
+      {
+        "name": "kind",
+        "label": "Kind",
+        "type": "text"
+      },
+      {
+        "name": "ulid",
+        "label": "ID",
+        "type": "text"
+      },
+      {
+        "name": "name",
+        "label": "Name",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "name": "subject",
+    "label": "Subject",
+    "type": "collection",
+    "spec": [
+      {
+        "name": "kind",
+        "label": "Kind",
+        "type": "text"
+      },
+      {
+        "name": "ulid",
+        "label": "ID",
+        "type": "text"
+      },
+      {
+        "name": "name",
+        "label": "Name",
+        "type": "text"
+      },
+      {
+        "name": "url",
+        "label": "Address",
+        "type": "url"
+      }
+    ]
+  },
+  {
+    "name": "customer",
+    "label": "Customer",
+    "type": "collection",
+    "spec": [
+      {
+        "name": "ulid",
+        "label": "ID",
+        "type": "text"
+      },
+      {
+        "name": "name",
+        "label": "Name",
+        "type": "text"
+      }
+    ]
+  },
+  {
+    "name": "details",
+    "label": "Details",
+    "type": "collection"
+  }
+]
