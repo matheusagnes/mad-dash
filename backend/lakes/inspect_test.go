@@ -159,13 +159,14 @@ func TestAnInspectionOfALargeTableSaysThatItIsASample(t *testing.T) {
 	if few.SampledRows != nil {
 		t.Errorf("all of the rows were read, and it says %d", *few.SampledRows)
 	}
-	day := columnOf(t, few, "code")
-	rows := int64(0)
-	for _, part := range day.Spread {
-		rows += part.Rows
+	code := columnOf(t, few, "code")
+	if len(code.Spread) != 12 || code.Spread[0].From != 1.0 || code.Spread[11].To != 60.0 {
+		t.Fatalf("code is spread as %+v", code.Spread)
 	}
-	if rows != 60 || day.Spread[0].From != 1.0 || day.Spread[11].To != 60.0 || day.Spread[11].Rows != 6 {
-		t.Errorf("code is spread as %+v", day.Spread)
+	for at, part := range code.Spread {
+		if part.Rows != 5 { // the highest value is in the last part, and not in one of its own
+			t.Errorf("part %d has %d rows", at, part.Rows)
+		}
 	}
 }
 
