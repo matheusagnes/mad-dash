@@ -186,6 +186,10 @@ func present[M any]() *model.Builder[M] {
 	return query
 }
 
+// SameMoment is the updated_at of what nobody changed, like the hour of a copy. The moment that the
+// row has would not do: an update leaves out what is the same, and says that it was changed now.
+var SameMoment = db.Raw("updated_at")
+
 // Lock makes changes that would not be right together wait for each other, until the
 // transaction ends. It is for the ones that look at many rows of the organization.
 func Lock(ctx context.Context) error {

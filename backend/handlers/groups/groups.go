@@ -119,9 +119,11 @@ func UpdateMembers(r *web.Request) *web.Response {
 		if g, err = query.With("members").First(ctx); err != nil {
 			return err
 		}
-		if err := findManagers(ctx, []models.AccessGroup{g}); err != nil {
+		known := []models.AccessGroup{g}
+		if err := findManagers(ctx, known); err != nil {
 			return err
 		}
+		g = known[0]
 		chosen, err := permissions.Members(ctx, data.Strings("userIds"))
 		if err != nil {
 			return err
