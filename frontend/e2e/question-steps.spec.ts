@@ -37,7 +37,7 @@ test('a summary is summarized again, with a column of the question, and saved ov
   await expect(result).toContainText('6.400');
 
   await page.getByRole('button', { name: 'Prévia da etapa 1' }).click();
-  const first = page.getByRole('dialog');
+  const first = page.getByRole('dialog', { name: 'Prévia da etapa 1' });
   await expect(first).toContainText('Bruno');
   await expect(first.getByRole('row')).toHaveCount(4);
   await page.keyboard.press('Escape');
@@ -46,15 +46,16 @@ test('a summary is summarized again, with a column of the question, and saved ov
   await page.getByRole('button', { name: 'Etapa 1', exact: true }).click();
   await page.getByRole('button', { name: 'Coluna', exact: true }).click();
   await page.getByLabel('Nome da coluna').fill('Com taxa');
-  await page.getByLabel('Fórmula').fill('total * 1.1');
+  await page.getByRole('textbox', { name: 'Fórmula' }).fill('total * 1.1');
   await page.getByRole('button', { name: 'Aplicar' }).click();
   await page.getByRole('button', { name: 'Resumir', exact: true }).click();
   await choose(page, 'Métrica', 'Outro cálculo…');
   await choose(page, 'Resumir', 'Com taxa');
   await page.getByRole('button', { name: 'Aplicar' }).click();
   await page.getByRole('button', { name: 'Prévia da etapa 1' }).click();
-  await expect(page.getByRole('dialog')).toContainText('7.095');
+  await expect(first).toContainText('7.095');
   await page.keyboard.press('Escape');
+  await expect(first).toHaveCount(0);
 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('steps-desktop.png'), fullPage: true });
