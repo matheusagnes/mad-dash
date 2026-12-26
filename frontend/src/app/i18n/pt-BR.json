@@ -4678,6 +4678,11 @@
       "conversation_not_found": "Conversa não encontrada.",
       "stream_failed": "A resposta do assistente foi interrompida.",
       "limit_reached": "As perguntas da organização acabaram neste mês. Elas voltam no mês que vem, ou quando um administrador aumentar o limite. Você também pode usar uma conta de IA sua.",
+      "study_too_many": "Você já tem duas em andamento. Espere uma terminar, ou pare uma.",
+      "study_not_planned": "Este plano já começou, ou foi excluído.",
+      "study_empty": "Nenhum gráfico respondeu à pergunta. Tente perguntar de outro jeito.",
+      "study_unplanned": "O modelo não conseguiu montar um plano. Tente perguntar de outro jeito, ou escolha outro modelo.",
+      "not_verified": "Nesta organização o assistente só usa modelos e dashboards verificados, e este não é.",
       "unavailable": "O provedor do assistente não respondeu, ou recusou a chave. Confira a chave nas configurações.",
       "no_formula": "Não saiu uma fórmula disso. Diga com os nomes dos campos, ou escreva você."
     },
@@ -5233,7 +5238,13 @@
         "visitorsOff": "Esta instalação não oferece o assistente a visitantes."
       },
       "sharesKey": "Deixar quem não tem conta usar a da organização",
-      "sharesKeyHint": "Editores e administradores perguntam no estúdio sem chave própria, e a organização paga."
+      "sharesKeyHint": "Editores e administradores perguntam no estúdio sem chave própria, e a organização paga.",
+      "verified": {
+        "title": "Dados verificados",
+        "hint": "De onde o assistente tira os números.",
+        "only": "Usar só modelos verificados",
+        "onlyHint": "Vale para o estúdio, as pesquisas e os programas conectados por MCP. Ele deixa de escrever SQL. O assistente de visitantes já responde só com o painel que eles veem."
+      }
     },
     "usage": {
       "title": "Uso",
@@ -5283,6 +5294,27 @@
       "why": "O que estava errado? (opcional)",
       "send": "Enviar",
       "failed": "Sua avaliação não foi salva."
+    },
+    "channels": {
+      "label": "Assunto da conversa",
+      "traffic": {
+        "name": "Tráfego pago",
+        "result": "Quanto gastamos em anúncios e o que voltou?",
+        "compare": "Compare as campanhas deste mês com as do mês passado",
+        "attention": "Que campanhas precisam de atenção?"
+      },
+      "social": {
+        "name": "Redes sociais",
+        "result": "Como foi o alcance deste mês?",
+        "compare": "Que tipo de publicação teve mais engajamento?",
+        "attention": "O que mudou nos seguidores?"
+      },
+      "email": {
+        "name": "E-mail",
+        "result": "Como foram os últimos envios?",
+        "compare": "Que campanha teve mais cliques?",
+        "attention": "Os descadastros aumentaram?"
+      }
     }
   },
   "sql": {
@@ -6700,7 +6732,8 @@
       "theme": "tema",
       "lake_table": "tabela do lake",
       "webhook": "webhook",
-      "customer": "cliente"
+      "customer": "cliente",
+      "study": "pesquisa"
     },
     "details": {
       "role": "papel",
@@ -7352,6 +7385,103 @@
       "chosen": {
         "archived": "O cliente está arquivado. Reabra antes de religar os envios.",
         "exists": "Um destes envios não existe mais. Recarregue a página."
+      }
+    }
+  },
+  "studies": {
+    "nav": "Pesquisas",
+    "description": "O assistente olha os seus dados sozinho e volta com gráficos e um texto. Todo número vem de uma consulta, com o que você pode ver. Só você vê o que está aqui.",
+    "ask": {
+      "label": "O que você quer descobrir?",
+      "placeholder": "Por que as vendas caíram no último trimestre?",
+      "hint": "Primeiro ele mostra um plano, que você pode mudar. A consulta aos dados só começa depois que você concordar.",
+      "start": "Montar o plano"
+    },
+    "empty": "Nada por aqui ainda",
+    "emptyHint": "Faça uma pergunta acima. Para criar uma apresentação, abra um dashboard e use o menu de mais ações.",
+    "kind": {
+      "research": "Pesquisa",
+      "presentation": "Apresentação"
+    },
+    "status": {
+      "planning": "Montando o plano",
+      "planned": "Espera por você",
+      "running": "Em andamento",
+      "ready": "Pronta",
+      "failed": "Não deu certo",
+      "stopping": "Parando…"
+    },
+    "remove": {
+      "of": "Excluir {{title}}",
+      "title": "Excluir de vez?",
+      "description": "“{{title}}” não volta depois de excluída."
+    },
+    "present": "Apresentar",
+    "pdf": "Baixar PDF",
+    "stop": "Parar",
+    "report": "Relatório",
+    "working": {
+      "planning": "Vendo que dados existem para responder…",
+      "research": "Pesquisando. Você pode sair desta página.",
+      "presentation": "Criando a apresentação. Você pode sair desta página.",
+      "spent_one": "{{queries}} de {{limit}} consultas, {{count}} achado",
+      "spent_other": "{{queries}} de {{limit}} consultas, {{count}} achados"
+    },
+    "plan": {
+      "title": "O plano",
+      "hint": "Cada linha vira um ou dois gráficos. Mude, tire ou acrescente o que quiser.",
+      "step": "Pergunta {{number}}",
+      "up": "Subir a pergunta {{number}}",
+      "down": "Descer a pergunta {{number}}",
+      "remove": "Tirar a pergunta {{number}}",
+      "add": "Acrescentar pergunta",
+      "limits": "No máximo {{queries}} consultas e {{minutes}} minutos. Você pode parar a qualquer momento.",
+      "start": "Começar a pesquisa"
+    },
+    "cut": {
+      "stopped": "Você parou antes do fim.",
+      "time": "O tempo máximo acabou antes do fim.",
+      "queries": "O limite de consultas acabou antes do fim.",
+      "tokens": "O limite de uso do modelo acabou antes do fim.",
+      "limit": "As perguntas deste mês acabaram antes do fim."
+    },
+    "kept": "O que foi achado até ali está abaixo.",
+    "withheld": "Uma parte não aparece porque o que você pode ver mudou, ou porque o gráfico foi excluído. Os textos saíram junto, porque podiam falar dela.",
+    "score": "{{score}} de 10",
+    "source": {
+      "from": "Fonte:",
+      "verified": "Verificada",
+      "incomplete": "Nem todas as linhas estão aqui",
+      "go": "Ir para o gráfico {{page}}"
+    },
+    "slides": {
+      "previous": "Anterior",
+      "next": "Próximo",
+      "at": "{{at}} de {{total}}"
+    },
+    "presenting": {
+      "button": "Criar apresentação com IA",
+      "title": "Criar uma apresentação",
+      "description": "O assistente escolhe os gráficos deste dashboard, com os filtros como estão, e escreve o que cada um mostra.",
+      "wish": "Sobre o que ela deve ser? (opcional)",
+      "wishPlaceholder": "O resultado do mês, para a diretoria",
+      "start": "Criar"
+    },
+    "problem": {
+      "other": "Não foi possível terminar. Tente de novo.",
+      "key_refused": "O provedor de IA recusou a chave. Confira a conta nas configurações do assistente.",
+      "no_credit": "A conta de IA está sem crédito.",
+      "model_unavailable": "O modelo escolhido não existe mais no provedor. Escolha outro nas configurações do assistente.",
+      "too_many_requests": "O provedor de IA está recebendo pedidos demais desta conta. Espere um pouco.",
+      "too_long": "Ficou longo demais para o modelo. Faça uma pergunta mais específica, ou escolha outro modelo.",
+      "refused": "O provedor de IA não aceitou o pedido. Outro modelo pode funcionar.",
+      "timeout": "O provedor de IA demorou demais.",
+      "no_answer": "O modelo não respondeu. Tente de novo, ou escolha outro.",
+      "declined": "O modelo se recusou a responder. Pergunte de outro jeito, ou escolha outro modelo.",
+      "no_model_chosen": "Escolha um modelo nas configurações do assistente.",
+      "unavailable": "O provedor de IA não respondeu agora. Tente de novo mais tarde.",
+      "resource": {
+        "not_found": "Não foi encontrado, ou não é seu."
       }
     }
   },

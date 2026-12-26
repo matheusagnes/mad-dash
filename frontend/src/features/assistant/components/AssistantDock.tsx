@@ -23,7 +23,7 @@ import { useLocation } from 'react-router';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
-import type { ChatContext } from '../api';
+import { CHANNELS, type ChatContext } from '../api';
 import { useChatStore } from '../chat-store';
 import { readStoredConversationId } from '../conversation-storage';
 import { preloadMarkdown } from '../lib/markdown';
@@ -48,11 +48,13 @@ export function contextFromPathname(pathname: string): ChatContext {
 }
 
 /** Empty-state prompts. `needsDashboard` ones only make sense in context. */
-const SUGGESTIONS = [
+const SUGGESTIONS: { key: string; needsDashboard: boolean }[] = [
   { key: 'connectors', needsDashboard: false },
   { key: 'widget', needsDashboard: false },
   { key: 'summarize', needsDashboard: true },
-] as const;
+];
+/** For a conversation about a channel. */
+const OF_CHANNEL = ['result', 'compare', 'attention'];
 
 export function AssistantDock() {
   const { t, i18n } = useTranslation();
@@ -77,6 +79,8 @@ export function AssistantDock() {
   const newConversation = useChatStore((state) => state.newConversation);
   const bindQueryClient = useChatStore((state) => state.bindQueryClient);
   const setContext = useChatStore((state) => state.setContext);
+  const channel = useChatStore((state) => state.channel);
+  const setChannel = useChatStore((state) => state.setChannel);
 
   const { canAsk, isPending: accountsPending } = useCanAsk(open);
   const about = useAssistantInfo(open);
@@ -117,9 +121,11 @@ export function AssistantDock() {
   if (!open) return null;
 
   const empty = messages.length === 0 && pendingApprovals.length === 0;
-  const suggestions = SUGGESTIONS.filter(
-    (suggestion) => !suggestion.needsDashboard || context?.dashboardUlid !== undefined,
-  );
+  const suggestions = channel
+    ? OF_CHANNEL.map((key) => `channels.${channel}.${key}`)
+    : SUGGESTIONS.filter(
+        ({ needsDashboard }) => !needsDashboard || context?.dashboardUlid !== undefined,
+      ).map(({ key }) => `suggestions.${key}`);
 
   return (
     <aside
@@ -185,12 +191,30 @@ export function AssistantDock() {
             <>
               <p className="text-sm font-semibold">{t('assistant:empty.title')}</p>
               <p className="text-xs text-muted-foreground">{t('assistant:empty.description')}</p>
+              <div
+                role="group"
+                aria-label={t('assistant:channels.label')}
+                className="flex flex-wrap justify-center gap-1"
+              >
+                {CHANNELS.map((name) => (
+                  <Button
+                    key={name}
+                    size="sm"
+                    variant={channel === name ? 'secondary' : 'ghost'}
+                    aria-pressed={channel === name}
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setChannel(channel === name ? null : name)}
+                  >
+                    {t(`assistant:channels.${name}.name`)}
+                  </Button>
+                ))}
+              </div>
               <div className="flex flex-wrap justify-center gap-1.5" data-testid="suggestions">
                 {suggestions.map((suggestion) => {
-                  const label = t(`assistant:suggestions.${suggestion.key}`);
+                  const label = t(`assistant:${suggestion}`);
                   return (
                     <button
-                      key={suggestion.key}
+                      key={suggestion}
                       type="button"
                       disabled={about.isPending}
                       className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"

@@ -52,6 +52,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   asks a person before it runs them.
 - `oauth/`: programs that people connect to their account through MCP.
 - `conversations/`: the chat of the studio: turns, history and approvals.
+- `studies/`: what the assistant does by itself: researches and presentations. Every number in
+  them comes from a query, and `engine/insight` puts it in the text.
 - `explainer/`: the assistant of visitors, who only read the dashboard that they see.
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
   ones of an organization are spent on.

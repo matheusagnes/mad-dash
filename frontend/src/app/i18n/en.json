@@ -4678,6 +4678,11 @@
       "conversation_not_found": "Conversation not found.",
       "stream_failed": "The assistant response was interrupted.",
       "limit_reached": "The organization has no questions left this month. They come back next month, or when an administrator raises the limit. You can also use an AI account of your own.",
+      "study_too_many": "You already have two in progress. Wait for one to finish, or stop one.",
+      "study_not_planned": "This plan already started, or was deleted.",
+      "study_empty": "No chart answered the question. Try asking in another way.",
+      "study_unplanned": "The model could not make a plan. Try asking in another way, or choose another model.",
+      "not_verified": "In this organization the assistant only uses verified models and dashboards, and this is not one.",
       "unavailable": "The provider of the assistant did not answer, or refused the key. Check the key in the settings.",
       "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself."
     },
@@ -5233,7 +5238,13 @@
         "visitorsOff": "This installation does not offer the assistant to visitors."
       },
       "sharesKey": "Let people without an account use the one of the organization",
-      "sharesKeyHint": "Editors and administrators ask in the studio without a key of their own, and the organization pays."
+      "sharesKeyHint": "Editors and administrators ask in the studio without a key of their own, and the organization pays.",
+      "verified": {
+        "title": "Verified data",
+        "hint": "Where the assistant gets its numbers.",
+        "only": "Use only verified models",
+        "onlyHint": "For the studio, the researches and the programs connected through MCP. It stops writing SQL. The assistant of visitors already answers only with the dashboard they see."
+      }
     },
     "usage": {
       "title": "Use",
@@ -5283,6 +5294,27 @@
       "why": "What was wrong? (optional)",
       "send": "Send",
       "failed": "Your opinion was not saved."
+    },
+    "channels": {
+      "label": "Subject of the conversation",
+      "traffic": {
+        "name": "Paid traffic",
+        "result": "How much did we spend on ads, and what came back?",
+        "compare": "Compare the campaigns of this month with last month",
+        "attention": "Which campaigns need attention?"
+      },
+      "social": {
+        "name": "Social media",
+        "result": "How was our reach this month?",
+        "compare": "Which kind of post had more engagement?",
+        "attention": "What changed in our followers?"
+      },
+      "email": {
+        "name": "Email",
+        "result": "How did the last sends go?",
+        "compare": "Which campaign had more clicks?",
+        "attention": "Did unsubscriptions grow?"
+      }
     }
   },
   "sql": {
@@ -6700,7 +6732,8 @@
       "theme": "theme",
       "lake_table": "table of the lake",
       "webhook": "webhook",
-      "customer": "customer"
+      "customer": "customer",
+      "study": "research"
     },
     "details": {
       "role": "role",
@@ -7352,6 +7385,103 @@
       "chosen": {
         "archived": "The customer is archived. Reopen it before you turn deliveries on.",
         "exists": "One of these deliveries does not exist anymore. Reload the page."
+      }
+    }
+  },
+  "studies": {
+    "nav": "Research",
+    "description": "The assistant looks at your data by itself and comes back with charts and a text. Every number comes from a query, with what you may see. Only you see what is here.",
+    "ask": {
+      "label": "What do you want to find out?",
+      "placeholder": "Why did sales fall in the last quarter?",
+      "hint": "First it shows a plan, which you can change. It only asks the databases after you agree.",
+      "start": "Make a plan"
+    },
+    "empty": "Nothing here yet",
+    "emptyHint": "Ask a question above. For a presentation, open a dashboard and use the menu with more actions.",
+    "kind": {
+      "research": "Research",
+      "presentation": "Presentation"
+    },
+    "status": {
+      "planning": "Making a plan",
+      "planned": "Waits for you",
+      "running": "In progress",
+      "ready": "Ready",
+      "failed": "Did not work",
+      "stopping": "Stopping…"
+    },
+    "remove": {
+      "of": "Delete {{title}}",
+      "title": "Delete for good?",
+      "description": "“{{title}}” cannot be brought back."
+    },
+    "present": "Present",
+    "pdf": "Download PDF",
+    "stop": "Stop",
+    "report": "Report",
+    "working": {
+      "planning": "Looking at which data can answer…",
+      "research": "Doing the research. You can leave this page.",
+      "presentation": "Making the presentation. You can leave this page.",
+      "spent_one": "{{queries}} of {{limit}} queries, {{count}} finding",
+      "spent_other": "{{queries}} of {{limit}} queries, {{count}} findings"
+    },
+    "plan": {
+      "title": "The plan",
+      "hint": "Each line becomes one or two charts. Change, remove or add what you want.",
+      "step": "Question {{number}}",
+      "up": "Move question {{number}} up",
+      "down": "Move question {{number}} down",
+      "remove": "Remove question {{number}}",
+      "add": "Add a question",
+      "limits": "At most {{queries}} queries and {{minutes}} minutes. You can stop at any time.",
+      "start": "Start the research"
+    },
+    "cut": {
+      "stopped": "You stopped it before the end.",
+      "time": "The time ran out before the end.",
+      "queries": "The limit of queries ran out before the end.",
+      "tokens": "The limit of the model ran out before the end.",
+      "limit": "The questions of this month ran out before the end."
+    },
+    "kept": "What was found until then is below.",
+    "withheld": "A part is not shown, because what you may see has changed or the chart was deleted. The texts left with it, because they could mention it.",
+    "score": "{{score}} of 10",
+    "source": {
+      "from": "Source:",
+      "verified": "Verified",
+      "incomplete": "Not all of the rows are here",
+      "go": "Go to chart {{page}}"
+    },
+    "slides": {
+      "previous": "Previous",
+      "next": "Next",
+      "at": "{{at}} of {{total}}"
+    },
+    "presenting": {
+      "button": "Create a presentation with AI",
+      "title": "Create a presentation",
+      "description": "The assistant chooses charts of this dashboard, with the filters as they are, and writes what each one shows.",
+      "wish": "What should it be about? (optional)",
+      "wishPlaceholder": "The results of the month, for the board",
+      "start": "Create"
+    },
+    "problem": {
+      "other": "It could not be finished. Try again.",
+      "key_refused": "The AI provider refused the key. Check the account in the assistant settings.",
+      "no_credit": "The AI account has no credit left.",
+      "model_unavailable": "The provider no longer has the chosen model. Choose another in the assistant settings.",
+      "too_many_requests": "The AI provider is receiving too many requests from this account. Wait a moment.",
+      "too_long": "It became too long for the model. Ask something more specific, or choose another model.",
+      "refused": "The AI provider did not accept the request. Another model may work.",
+      "timeout": "The AI provider took too long.",
+      "no_answer": "The model did not answer. Try again, or choose another.",
+      "declined": "The model declined to answer. Ask in another way, or choose another model.",
+      "no_model_chosen": "Choose a model in the assistant settings.",
+      "unavailable": "The AI provider did not answer now. Try again later.",
+      "resource": {
+        "not_found": "It was not found, or it is not yours."
       }
     }
   },

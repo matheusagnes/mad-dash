@@ -149,6 +149,7 @@ const (
 	Customer   = "customer"
 	LakeTable  = "lake_table"
 	Home       = "organization"
+	Study      = "study"
 )
 
 func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }

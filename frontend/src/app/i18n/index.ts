@@ -74,6 +74,8 @@ void i18n
       'embed',
       'errors',
       'assistant',
+      // What the assistant does by itself: researches and presentations.
+      'studies',
       'notifications',
       // Notification CHANNELS (settings panel + the pickers inside the
       // subscription/alert dialogs) — separate from `notifications`, which is

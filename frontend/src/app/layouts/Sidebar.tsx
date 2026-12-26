@@ -17,6 +17,7 @@ import {
   CircleUser,
   House,
   Database,
+  FileSearch,
   LayoutDashboard,
   Network,
   PanelLeft,
@@ -32,6 +33,7 @@ import { NavLink, useLocation } from 'react-router';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useHasCustomers } from '@/features/customers/queries';
 import { BrandMark } from '@/features/brand/BrandMark';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useUiStore } from '@/app/ui-store';
@@ -50,6 +52,7 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/home', labelKey: 'common:nav.home', icon: House },
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
+  { to: '/studies', labelKey: 'studies:nav', icon: FileSearch },
 ];
 const CUSTOMERS: NavigationItem = {
   to: '/customers',
@@ -69,6 +72,8 @@ const DATA_ITEMS: NavigationItem[] = [
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
 const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/metas']);
+/** The assistant works for whoever edits. */
+const FOR_EDITORS = new Set(['/studies']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },
@@ -107,6 +112,7 @@ function SidebarNav({
 
   const location = useLocation();
   const demo = useSessionStore((state) => state.user?.demo);
+  const { role } = useCurrentRole();
   const { external } = useOpenCustomer();
   const hasCustomers = useHasCustomers();
   const renderLink = ({ to, labelKey, icon: Icon }: NavigationItem) => {
@@ -207,7 +213,9 @@ function SidebarNav({
       aria-label={t('common:nav.main')}
       className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
     >
-      {MAIN_ITEMS.map(renderLink)}
+      {MAIN_ITEMS.filter(
+        ({ to }) => !FOR_EDITORS.has(to) || (!demo && !external && role !== null && role !== 'viewer'),
+      ).map(renderLink)}
       {hasCustomers && renderLink(CUSTOMERS)}
       {group(
         'common:nav.data',
