@@ -43,7 +43,10 @@ test('one date picker reads the same days in the studio, a public link and an em
     await send('post', `/dashboards/${dashboard.ulid}/publish`, {});
 
     const reads = async (root: Page | FrameLocator, first: string, last: string) => {
-      await expect(root.getByRole('cell', { name: first, exact: true }).first()).toBeVisible();
+      // The first cell of a row also has the button that opens the record.
+      await expect(
+        root.getByRole('cell', { name: new RegExp(`^${first}( Open record 1)?$`) }).first(),
+      ).toBeVisible();
       await expect(root.getByRole('cell', { name: last, exact: true }).first()).toBeVisible();
     };
     const choose = async (root: Page | FrameLocator, channel: string) => {
