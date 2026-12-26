@@ -111,8 +111,8 @@ func TestACopyIsMadeWithTheCopiesOfTheCards(t *testing.T) {
 	lacks(t, file, other)
 
 	found := false
-	for _, ulid := range anyULID.FindAllString(copied, -1) {
-		if made := owner.Get(widgets + "/" + ulid).Body; strings.Contains(made, `"mix"`) {
+	for _, ulid := range anyULID.FindAllString(strings.ToUpper(copied), -1) {
+		if made := owner.Get(widgets + "/" + strings.ToLower(ulid)).Body; strings.Contains(made, `"mix"`) {
 			found = true
 			lacks(t, made, other)
 		}
