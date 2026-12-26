@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sync"
+	"syscall"
 	"time"
 
 	"lake/engine"
@@ -60,6 +61,12 @@ type Keeper struct {
 func New(settings Settings) *Keeper {
 	ctx, stop := context.WithCancel(context.Background())
 	k := &Keeper{settings: settings, writers: make(chan struct{}, settings.Writers), stop: stop, readers: map[string]*reader{}, turns: map[string]chan struct{}{}}
+	if room, err := k.room(); err != nil {
+		slog.Error("The free space of the temporary disk is not known.", "error", err)
+	} else if !room.Enough {
+		slog.Warn("The temporary disk has less space than the engines may use together. It may fill up before they reach their limit: give it more, or lower -disk.",
+			"free_mb", room.Free, "disk_mb", room.Limit)
+	}
 	k.sweeping.Go(func() {
 		tick := time.NewTicker(max(settings.Idle/4, 10*time.Millisecond))
 		defer tick.Stop()
@@ -95,7 +102,17 @@ var lakeName = regexp.MustCompile(`^[0-9A-Za-z]{26}$`)
 // Handler answers POST /lakes/{lake}/query, as an engine does, and /order, with what became of it.
 func (k *Keeper) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthy", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("GET /healthy", func(w http.ResponseWriter, r *http.Request) {
+		room, err := k.room()
+		if err != nil {
+			slog.Error("The free space of the temporary disk is not known.", "error", err)
+			fail(w, http.StatusServiceUnavailable, "stopped", "The temporary disk cannot be read.")
+
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]Room{"temporary": room})
+	})
 	take := func(do func(http.ResponseWriter, *http.Request, string, []byte)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			name := r.PathValue("lake")
@@ -266,6 +283,23 @@ func (k *Keeper) sweep(before time.Time) {
 
 func (k *Keeper) lake(name string) engine.Lake {
 	return engine.Lake{Folder: filepath.Join(k.settings.Root, name)}
+}
+
+// Room is what there is for large queries to write, in megabytes.
+type Room struct {
+	Limit  int  `json:"limit"` // for all the engines together
+	Free   int  `json:"free"`
+	Enough bool `json:"enough"`
+}
+
+func (k *Keeper) room() (Room, error) {
+	var disk syscall.Statfs_t
+	if err := syscall.Statfs(k.settings.Temporary, &disk); err != nil {
+		return Room{}, err
+	}
+	free := int(disk.Bavail * uint64(disk.Bsize) >> 20)
+
+	return Room{Limit: k.settings.Disk, Free: free, Enough: free >= k.settings.Disk}, nil
 }
 
 func (k *Keeper) share() string {

@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 # A push replaces the run of the one before it. In main each commit has its own.
-concurrency: { group: "lake-${{ github.event.pull_request.number || github.sha }}", cancel-in-progress: true }
+concurrency: { group: "lake-${{ github.event.pull_request.number || github.sha }}-${{ inputs.only }}", cancel-in-progress: true }
 
 jobs:
   # In the image that people install, as its user, without a network and without writing

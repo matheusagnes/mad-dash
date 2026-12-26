@@ -28,7 +28,7 @@ Whoever can open the socket can ask:
 - `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}`, `{"drop": "<table>"}` and
   `{"clear": true}`, which drops every table. There is one order at a time in each lake, and the
   ones that wait do not keep the other lakes from writing.
-- `GET /healthy` gives 204.
+- `GET /healthy` gives `{"temporary": {"limit", "free", "enough"}}`, in megabytes.
 
 What was not done gives `{"code", "message"}`:
 
@@ -101,7 +101,8 @@ An empty list is `refused`.
 same part of it, `disk / (readers + writers)`, so together they cannot go over it. A query that
 needs more gives `memory`. With 256 MB of memory, grouping 50 million rows by a column with
 millions of values writes 1.4 GB, and that is why the default is 12288, which gives 1.5 GB to each
-one of 8. Put the folder on a disk, and not in memory.
+one of 8. Put the folder on a disk, and not in memory. When it has less free space than that, the
+log says so when the program starts, and so does `/healthy`: give it more, or lower `-disk`.
 
 The folder of a lake can be copied to another place or machine, and opens there. Copy it while
 nobody writes, with `catalog.sqlite-wal` if it is there.

@@ -263,6 +263,24 @@ func TestTheDiskIsDivided(t *testing.T) {
 	i.asks(t, one, "SELECT count(*) FROM range(1000000000) a, range(1000000000) b WHERE a.range * b.range = 7", 422, `"memory"`)
 }
 
+func TestALackOfTemporaryDiskIsTold(t *testing.T) {
+	for limit, enough := range map[int]bool{8: true, 1 << 40: false} {
+		i := install(t, func(s *Settings) { s.Disk = limit })
+		response, err := http.Get(i.url + "/healthy")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		var said struct{ Temporary Room }
+		if err := json.NewDecoder(response.Body).Decode(&said); err != nil {
+			t.Fatal(err)
+		}
+		if room := said.Temporary; response.StatusCode != 200 || room.Limit != limit || room.Free == 0 || room.Enough != enough {
+			t.Errorf("with a limit of %d it said %d %+v", limit, response.StatusCode, room)
+		}
+	}
+}
+
 // Nothing is left running when the program is killed, however it is.
 func TestEnginesEndWithTheProgram(t *testing.T) {
 	i := install(t)
