@@ -151,7 +151,7 @@ func fill(there context.Context, files modelcode.Files) error {
 	if err != nil {
 		return err
 	}
-	for {
+	for len(files) > 0 {
 		plan, err := contentcode.NewPlan(there, may, files, false)
 		if err != nil {
 			return err
@@ -171,6 +171,8 @@ func fill(there context.Context, files modelcode.Files) error {
 			return refuse("space_unreadable", "Something in the content cannot be copied.")
 		}
 	}
+
+	return nil
 }
 
 // written gives the content as files, and the ones that cannot be written.

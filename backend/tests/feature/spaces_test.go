@@ -41,7 +41,10 @@ func TestChangesGoFromASpaceAndBack(t *testing.T) {
 	modeled(t, client, ana, source, sales())
 	home := client.WithToken(ana.Token)
 	card := func(as *laraveltest.Client, name, region string) string {
-		return ulidOf(t, as.PostJSON(widgets, map[string]any{"name": name, "kind": "sql", "dataSourceUlid": source.ULID, "spec": map[string]any{
+		t.Helper()
+		sources := inData[[]struct{ ULID string }](t, as.Get("/api/v1/datasources").AssertOK()) // a space has its own
+
+		return ulidOf(t, as.PostJSON(widgets, map[string]any{"name": name, "kind": "sql", "dataSourceUlid": sources[0].ULID, "spec": map[string]any{
 			"sql": "SELECT '" + region + "' AS region", "display": map[string]any{"type": "table"},
 		}}).AssertStatus(http.StatusCreated).Body)
 	}
