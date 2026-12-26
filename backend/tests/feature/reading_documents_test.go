@@ -237,14 +237,15 @@ func TestTheNumberInTheNameOfAClosedLinkIsNotTold(t *testing.T) {
 
 func TestTheNumberOfAnotherCustomerIsInNoDocument(t *testing.T) {
 	a := openClientele(t, nil)
-	address, cited := reported(t, a.client, a.ana, models.Dataset{ULID: a.zulu.dataset})
+	address, _ := reported(t, a.client, a.ana, models.Dataset{ULID: a.zulu.dataset})
 	a.owner.PatchJSON(address, map[string]any{"collectionUlid": a.kilo.collection, "confirmAccess": true}).AssertOK()
 	a.owner.PostJSON(address+"/publish", nil).AssertOK()
 	pia := a.as(a.pia)
 	if answer := pia.Get(address + "/figures" + inEnglish); answer.Status == http.StatusOK {
 		numbersOf(t, answer).expect(t, "Pia", map[string]string{})
 	}
-	lacks(t, pia.Get(address).Body, cited)
+	// The layout has the id of what is refused, as it has of a card, and nothing else about it.
+	a.silentAbout("the document", pia.Get(address).Body, "zulu", "the source of it")
 	refused(t, a.owner.PostJSON(address+"/public-link", nil), http.StatusUnprocessableEntity, "validation.failed")
 }
 
