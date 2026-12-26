@@ -36,6 +36,7 @@ import {
 } from './parts';
 import { shapeToOption, type ShapeBlock } from './shapes';
 import { lines, tip, tooltipOf } from './tip';
+import { namedByUnit } from '../unit';
 import { baseOption, fmtBR, resolveColor, resolveTheme, type ResolvedTheme } from './theme';
 
 export type EChartableBlock =
@@ -190,7 +191,7 @@ export function blockToOption(
   /** Collapsed event markers to draw (see shared/blocks/annotations.ts). */
   markers: EventMarker[] = [],
 ): Record<string, unknown> {
-  const block = withSeriesNames(given);
+  const block = namedByUnit(withSeriesNames(given));
   const t = resolveTheme();
   const base = baseOption(t);
   const tooltip = base.tooltip as object;
@@ -396,7 +397,7 @@ export function blockToOption(
         tooltip: tooltipOf(
           base,
           ({ name, value }: { name: string; value: number }) =>
-            tip`${name}<br/><b>${fmtBR(value, block.format)}</b> (${share(value)})`,
+            tip`${name}<br/><b>${money(block.unit, block.format)(value)}</b> (${share(value)})`,
           { trigger: 'item' },
         ),
         legend: {
@@ -468,8 +469,7 @@ export function blockToOption(
               color: t.ink,
               fontSize: 20,
               fontWeight: 700,
-              formatter: (v: number) =>
-                `${fmtBR(v, block.format)}${block.unit && block.format?.kind !== 'currency' ? ` ${block.unit}` : ''}`,
+              formatter: money(block.unit, block.format),
             },
             data: [{ value: block.value, name: block.label ?? '' }],
           },

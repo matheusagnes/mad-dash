@@ -1,4 +1,6 @@
 import type { CSSProperties } from 'react';
+import { BlockHead } from './BlockHead';
+import { looseUnit } from './unit';
 import type { MapBrBlock } from './types';
 import { BRAZIL_STATES, BRAZIL_VIEW } from './brazil-states';
 import { dataActionLabel } from './accessibility';
@@ -20,10 +22,7 @@ export function BrazilMap({
   const unit = block.unit ? ` ${block.unit}` : '';
   return (
     <div className="block-chart block-brazil block">
-      <div className="block-head">
-        <span className="block-title">{block.title}</span>
-        {block.unit && <span className="block-unit">{block.unit}</span>}
-      </div>
+      <BlockHead title={block.title} unit={looseUnit(block)} />
       <svg className="brazil" viewBox={BRAZIL_VIEW} role="group" aria-label={block.title}>
         {Object.entries(BRAZIL_STATES).map(([uf, [outline]]) => {
           const state = byState.get(uf);

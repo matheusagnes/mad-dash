@@ -4,6 +4,7 @@ import { asHtml, asText, selectedCells } from '../table/copy';
 import { type ColumnType, isPart, type TableReader } from '../table/reading';
 import { SortableHeader } from '../table/SortableHeader';
 import { TablePager } from '../table/TablePager';
+import { BlockHead } from './BlockHead';
 import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { BadgeItem, TableBlock, TableColumn } from './types';
 import { Icon } from './Icon';
@@ -165,9 +166,7 @@ export function DataTable({
 
   return (
     <div className="block">
-      <div className="block-head">
-        <span className="block-title">{block.title}</span>
-      </div>
+      <BlockHead title={block.title} />
       <div
         ref={region}
         className={reader?.busy ? 'tbl-scroll tbl-busy' : 'tbl-scroll'}
