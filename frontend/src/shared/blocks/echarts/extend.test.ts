@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Block } from '../types';
+import { echarts } from './core';
 import { blockToOption, heightFor, type EChartableBlock } from './options';
 
 type Option = Record<string, never> & {
@@ -46,6 +47,19 @@ describe('columns that are only in the tooltip', () => {
 });
 
 describe('panels', () => {
+  it('have the names of their series written, as text', () => {
+    const series = [
+      { name: 'Lojas', color: '', values: [1, 2] },
+      { ...bars.series[1], name: '<b>' },
+    ];
+    const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 400, height: 300 });
+    chart.setOption(draw({ ...bars, series, panels: true }));
+    const drawn = chart.renderToSVGString();
+    chart.dispose();
+    expect(drawn).toContain('Lojas');
+    expect(drawn).toContain('&lt;b&gt;');
+  });
+
   it('have one chart for each series, each on its own scale', () => {
     const { series, grid, xAxis, yAxis, title } = draw({ ...bars, stacked: true, panels: true });
     expect(grid).toHaveLength(2);

@@ -52,8 +52,10 @@ func TestTheOthersOfACard(t *testing.T) {
 	for name, there := range map[string]struct {
 		client   *laraveltest.Client
 		page, at string
+		gone     int
 	}{
-		"a link": {c.client.WithToken(""), public + link, public + link + "/widgets/"}, "a token": {c.client.WithToken(token), embed + "/dashboards/" + c.board, embed + "/widgets/"},
+		"a link":  {c.client.WithToken(""), public + link, public + link + "/widgets/", http.StatusNotFound},
+		"a token": {c.client.WithToken(token), embed + "/dashboards/" + c.board, embed + "/widgets/", http.StatusForbidden},
 	} {
 		page := there.client.Get(there.page).AssertOK().Body
 		if isTold := strings.Contains(page, "Only São Paulo"); isTold != (name == "a link") {
@@ -66,11 +68,11 @@ func TestTheOthersOfACard(t *testing.T) {
 				t.Errorf("%s: the filter does not hold %s: %s", name, ulid, body)
 			}
 		}
-		there.client.Get(there.at + elsewhere + "/render").AssertNotFound()
+		there.client.Get(there.at + elsewhere + "/render").AssertStatus(there.gone)
 	}
 	c.client.WithToken("").Get(public + single + "/widgets/" + other + "/render").AssertOK()
 	c.client.WithToken("").Get(public + single + "/widgets/" + spot + "/render").AssertNotFound()
-	c.client.WithToken(bia.Token).Get(rendered(other, c.board)).AssertNotFound()
+	c.client.WithToken(bia.Token).Get(rendered(other, address)).AssertNotFound()
 
 	// Who may not read one of them still has the others.
 	reader := c.client.WithToken(leo.Token)

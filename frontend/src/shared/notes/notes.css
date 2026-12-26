@@ -26,6 +26,15 @@
 .note-table th {
   font-weight: 600;
 }
+/* The rows of a list with a template. */
+.lst-ranking {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lst-ranking p {
+  margin: 0;
+}
 .note-picture {
   display: block;
   max-width: 100%;
