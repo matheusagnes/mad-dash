@@ -15,6 +15,7 @@ import (
 
 	"app/api"
 	"app/engine/connector"
+	"app/mails"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -164,7 +165,36 @@ func (j *job) fail(err error) error {
 		return err
 	}
 
-	return end(j.ctx, j.run, models.RunFailed, db.Values{"error": code, "error_reason": nullable(reason)})
+	if err := end(j.ctx, j.run, models.RunFailed, db.Values{"error": code, "error_reason": nullable(reason)}); err != nil {
+		return err
+	}
+	// Who asked for it sees it, and a credential that ended has a message of its own.
+	if j.run.Kind != models.RunScheduled || connector.Is(err, connector.Unauthorized) {
+		return nil
+	}
+
+	return j.tell(code)
+}
+
+// tell writes once to who connected an account, and to the administrators, that it is not being read. Its
+// tables are read together, so one message is about all of them.
+func (j *job) tell(code string) error {
+	now := date.Now(j.ctx)
+	mine := func() *model.Builder[models.ConnectorTable] {
+		return tenant.Query[models.ConnectorTable](j.ctx).WhereEq("connector_account_id", j.account.ID)
+	}
+	count, err := mine().WhereEq("id", j.table.ID).WhereNull("told_at").Update(j.ctx, db.Values{"told_at": now})
+	if err != nil || count == 0 {
+		return err
+	}
+	told, err := mine().Where("id", "<>", j.table.ID).Where("told_at", ">", now.Add(-time.Duration(j.account.EveryHours)*time.Hour)).Exists(j.ctx)
+	if err != nil || told {
+		return err
+	}
+
+	return toPeople(j.ctx, j.account.CreatedBy, func(brand mails.Brand, user *models.User) error {
+		return mails.ReadingStopped(j.ctx, brand, user, tenant.Organization(j.ctx).Name, j.account.Name, code == api.ConnectorColumns || code == api.ConnectorValues, services.From(j.ctx).Settings.StudioURL)
+	})
 }
 
 func (j *job) reading() *model.Builder[models.ConnectorRun] {
@@ -203,6 +233,9 @@ func (j *job) part() (more bool, err error) {
 	request := &connector.Request{
 		Account: engineOf(j.account), Table: table, Columns: columnsRead(service, table, j.table.Personal.V),
 		Page: progress.Page, Now: date.Now(j.ctx).In(engineOf(j.account).Zone()),
+	}
+	if j.table.Version != nil && j.run.Kind != models.RunAgain {
+		request.Version = *j.table.Version
 	}
 	delivery := j.delivery(service, table, request.Columns)
 	switch table.Mode {
@@ -252,7 +285,7 @@ func (j *job) part() (more bool, err error) {
 		return true, nil
 	}
 
-	return false, j.finish(service, table, receipt.Rows)
+	return false, j.finish(service, table, receipt.Rows, next.Version)
 }
 
 // see keeps the columns that no part had: one that is there on some days is not gone.
@@ -357,7 +390,10 @@ func (j *job) delivery(service connector.Connector, table *connector.Table, colu
 	return delivery
 }
 
-var errStop = errors.New("connectors: the delivery stopped")
+var (
+	errStop = errors.New("connectors: the delivery stopped")
+	errSame = errors.New("connectors: nothing changed")
+)
 
 // deliver sends the rows to the table while they are read. Nobody sees any before all of them
 // are there.
@@ -402,6 +438,9 @@ func (j *job) deliver(service connector.Connector, session *connector.Session, r
 		if next = found; err != nil && !errors.Is(err, errStop) {
 			yield(nil, err)
 		}
+		if err == nil && found.Same {
+			yield(nil, errSame)
+		}
 		// An empty answer is more likely a service that is not well than one without anything.
 		if err == nil && progress.Whole && !request.Table.Keeps && next.Page == "" && arrived > 0 {
 			delivery.Stale = &uploads.Stale{Column: connector.ReadAt, Before: readAt}
@@ -410,15 +449,22 @@ func (j *job) deliver(service connector.Connector, session *connector.Session, r
 	}
 	store := &uploads.Store{Databases: services.From(j.ctx).Databases}
 	receipt, err := store.Deliver(j.ctx, j.source, delivery, rows)
+	if errors.Is(err, errSame) {
+		next.Notes = append(next.Notes, connector.Same)
+		receipt, err = &uploads.Receipt{}, nil
+		if j.table.Rows != nil {
+			receipt.Rows = *j.table.Rows
+		}
+	}
 
 	return next, receipt, err
 }
 
 // finish moves the mark. Everything before it was already delivered.
-func (j *job) finish(service connector.Connector, table *connector.Table, rows int64) error {
+func (j *job) finish(service connector.Connector, table *connector.Table, rows int64, version string) error {
 	progress := &j.run.Progress.V
 	now := date.Now(j.ctx)
-	values := db.Values{"rows": rows, "synced_at": now}
+	values := db.Values{"rows": rows, "synced_at": now, "version": nullable(version), "told_at": nil}
 	switch {
 	case table.Mode == connector.Window:
 		// The last day is not over, so it is read again.

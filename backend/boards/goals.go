@@ -145,35 +145,38 @@ func (d *drawer) fromZero(ctx context.Context, question sqlgen.Question, data *b
 	return nil
 }
 
-// borrow puts the number of another card in the place of its name. It is the number that this
-// reader sees there, so a card that they do not see gives none.
+// borrow puts the numbers of other cards in the places of their names: in a goal, in a band of a
+// gauge and in a rule of color. They are the numbers that this reader sees there, so a card that
+// they do not see gives none.
 func (d *drawer) borrow(ctx context.Context) error {
-	style := d.Spec.Display.Style
-	if !slices.ContainsFunc(style.Goals, func(line widget.GoalLine) bool { return line.Card != "" }) {
+	cards := d.Spec.Display.Style.Limits()
+	if len(cards) == 0 {
 		return nil
 	}
-	kept, left := []widget.GoalLine{}, 0
-	for _, line := range style.Goals {
-		if line.Card != "" {
-			number, err := d.numberOf(ctx, line.Card)
-			if err != nil {
-				return err
-			}
-			if number == nil {
-				left++
-				continue
-			}
-			line.Card, line.Value = "", &number.Value
+	numbers := map[string]float64{}
+	for _, card := range cards {
+		number, err := d.numberOf(ctx, card)
+		if err != nil {
+			return err
 		}
-		kept = append(kept, line)
+		if number != nil {
+			numbers[card] = number.Value
+		}
 	}
 	same := *d.Card
 	same.Spec = new(*d.Spec)
-	same.Spec.Display.Style.Goals = kept
 	d.Card = &same
-	d.withoutGoal(left)
+	d.leftOut(same.Spec.Display.Style.Settle(numbers))
 
 	return nil
+}
+
+// leftOut says how many goals were, and gives the number of a gauge that has nowhere to end now.
+func (d *drawer) leftOut(count int) {
+	if count > 0 && d.Spec.Unended() {
+		d.Spec.ShowNumber()
+	}
+	d.withoutGoal(count)
 }
 
 // numberOf is the number that this reader sees in another card, or nil.
@@ -468,8 +471,8 @@ func (d *drawer) lines(ctx context.Context, question sqlgen.Question, data *bloc
 		line.Set, line.Col, line.Of = "", name, set.Metric
 		kept = append(kept, line)
 	}
-	d.withoutGoal(left)
 	style.Goals, data.Rows = kept, rows
+	d.leftOut(left)
 
 	return nil
 }

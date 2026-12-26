@@ -976,10 +976,41 @@ func (b *builder) gauge(m *widget.Map, goal *widget.Goal, today time.Time) (Bloc
 		pace = new(target.Look(cmp.Or(goal.Kind, target.Reach), value, goal.Target, target.Span{From: from, To: to}, today, adds))
 	}
 
+	zones := b.zones(row, *most)
+
 	return &Gauge{
 		Header: b.header, Value: value, Max: *most, Min: limit, Title: b.style.Title, Unit: b.style.Unit,
-		Label: b.style.Label, Format: b.format(column), Zones: b.style.Zones, Goal: goal, Pace: pace,
+		Label: b.style.Label, Format: b.format(column), Zones: zones, Goal: goal, Pace: pace,
 	}, nil
+}
+
+// zones are the bands with their numbers, or none when one is not known: the next band would take
+// its place, with the color of something else. One that ends before the band under it is empty.
+func (b *builder) zones(row []any, most float64) []Zone {
+	var zones []Zone
+	for _, zone := range b.style.Zones {
+		var end float64
+		switch {
+		case zone.UpTo != nil:
+			end = *zone.UpTo
+		case zone.Share != nil:
+			end = result.Tidy(*zone.Share * most)
+		default:
+			n, ok := number(at(row, b.find(zone.Col)))
+			if !ok {
+				b.notice(NoGoal, "")
+
+				return nil
+			}
+			end = n
+		}
+		if len(zones) > 0 {
+			end = max(end, zones[len(zones)-1].UpTo)
+		}
+		zones = append(zones, Zone{end, zone.Tone})
+	}
+
+	return zones
 }
 
 func (b *builder) table(m *widget.Map) (Block, error) {

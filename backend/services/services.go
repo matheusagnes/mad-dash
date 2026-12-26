@@ -64,7 +64,8 @@ type Services struct {
 // Accounts is how to reach other services. A test puts its own server in the place of theirs.
 type Accounts struct {
 	HTTP    *http.Client
-	Secrets *http.Client // for a request with a credential
+	Secrets *http.Client   // for a request with a credential
+	Guard   *network.Guard // for what does not go over HTTP
 	Bases   map[string]string
 	Sleep   func(context.Context, time.Duration) error
 }
@@ -76,7 +77,7 @@ func accounts(private bool, most int64) *Accounts {
 
 	guard := &network.Guard{BlockPrivate: !private}
 
-	return &Accounts{HTTP: network.ClientFor(guard, patience, most), Secrets: network.ClientForSecrets(guard, patience, most)}
+	return &Accounts{HTTP: network.ClientFor(guard, patience, most), Secrets: network.ClientForSecrets(guard, patience, most), Guard: guard}
 }
 
 func New(env *config.Env, app *laravel.App) Services {

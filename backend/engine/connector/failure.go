@@ -20,7 +20,8 @@ const (
 	Missing      = "missing"    // there is no such thing
 	Unexpected   = "unexpected" // the answer is not what the documentation says
 	TooLarge     = "too_large"
-	Values       = "values" // a value does not fit in the type of its column
+	Values       = "values"  // a value does not fit in the type of its column
+	Columns      = "columns" // a column that somebody chose is gone
 )
 
 // Failure never has the address or the answer of the service, where the secrets are.

@@ -1370,7 +1370,9 @@
       "goalUnavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur.",
       "once": "prévient une fois",
       "onceLabel": "Prévenir une seule fois",
-      "onceHint": "Dès que quelqu’un l’a reçue, l’alerte se désactive."
+      "onceHint": "Dès que quelqu’un l’a reçue, l’alerte se désactive.",
+      "ofGoalHint": "100 % représente tout l’objectif. « Inférieur à 100 » prévient en dessous de l’objectif.",
+      "ofGoalThreshold": "Seuil (% de l’objectif)"
     },
     "schedule": {
       "kindLabel": "Fréquence",
@@ -1423,7 +1425,8 @@
       "percent_change": "Variation en pourcentage",
       "age_hours": "Temps depuis la date la plus récente (heures)",
       "rows": "nombre de lignes",
-      "goal": "état de l’objectif"
+      "goal": "état de l’objectif",
+      "of_goal": "pourcentage de l’objectif"
     },
     "recipients": {
       "label": "Destinataires",
@@ -1478,7 +1481,7 @@
         "data_age_unavailable": "La colonne n’a aucune date utilisable. Vérifiez son nom, le format des dates et que l’analyse a des résultats.",
         "data_age_future": "La date la plus récente est dans le futur. Vérifiez la colonne et son fuseau horaire.",
         "data_age_truncated": "Le résultat a été tronqué. Utilisez une analyse qui renvoie la date maximale des enregistrements voulus.",
-        "goal_unavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur."
+        "goal_unavailable": "Ce nombre n’a pas d’objectif pour le moment. L’état de l’objectif demande une jauge avec un objectif de période et une valeur pour aujourd’hui. Le pourcentage de l’objectif demande une carte avec un objectif que l’auteur de l’alerte peut voir."
       }
     },
     "deliveryHealth": {
@@ -2409,7 +2412,9 @@
       "missingColumns": "Absentes du fichier",
       "extraColumns": "Absentes de la table",
       "repeated": "Ce même fichier a déjà été ajouté à cette table. Si vous l’envoyez à nouveau, ses lignes y figureront deux fois.",
-      "appendReview": "La table a {{before}} lignes. Avec {{more}} de plus, elle en aura {{after}}."
+      "appendReview": "La table a {{before}} lignes. Avec {{more}} de plus, elle en aura {{after}}.",
+      "atAddress": "Le fichier est sur un site, FTP ou SFTP ?",
+      "readAddress": "Le lire à son adresse, régulièrement"
     },
     "empty": {
       "title": "Aucune connexion",
@@ -4151,8 +4156,8 @@
       "invert": "Une baisse est positive",
       "invertHint": "Pour les métriques où une hausse est mauvaise (coût, attrition).",
       "zones": "Zones de la jauge",
-      "zoneWarn": "Seuil d’attention",
-      "zoneGood": "Bon seuil",
+      "zoneWarn": "Rouge jusqu’à",
+      "zoneGood": "Jaune jusqu’à",
       "groupBy": "Grouper par",
       "groupByNone": "Sans groupement",
       "totals": "Sous-totaux (colonne de somme)",
@@ -4198,7 +4203,10 @@
       "stageNote": "Légende entre {{from}} et {{to}}",
       "stageNotePlaceholder": "de la base de référence…",
       "advanced": "Plus d’options d’affichage",
-      "advancedHint": "Étiquettes, légendes, axes, couleurs des séries et limite de lignes."
+      "advancedHint": "Étiquettes, légendes, axes, couleurs des séries et limite de lignes.",
+      "zoneNone": "Aucune limite",
+      "zoneShare": "Une part de l’objectif",
+      "zonePercent": "Pourcentage de l’objectif"
     },
     "params": {
       "detected": "Détectés dans le SQL (cliquez pour déclarer) :",
@@ -5764,7 +5772,7 @@
       "missing": "Ceci n’est plus dans le service, ou la connexion n’y accède pas.",
       "unexpected": "La réponse du service n’est pas celle attendue.",
       "too_large": "Le fichier ou la réponse est trop volumineux.",
-      "values": "Une valeur ne correspond pas au type de sa colonne.",
+      "values": "Une valeur de la colonne « {{column}} » ne correspond pas à son type.",
       "no_app": "Cette installation n’est pas encore enregistrée auprès du service.",
       "needs_login": "Ce service se connecte via sa propre page.",
       "needs_key": "Ce service se connecte avec une clé.",
@@ -5779,7 +5787,7 @@
       "running": "Ce compte est déjà en cours de lecture.",
       "no_source": "La connexion de données de ce compte a été supprimée.",
       "no_space": "L’espace réservé aux comptes connectés est épuisé.",
-      "insecure": "Une clé n’est envoyée que via https.",
+      "insecure": "Une clé ou un mot de passe n’est envoyé que chiffré : https, SFTP ou FTPS.",
       "private": "Cette adresse appartient au réseau interne, et cette installation ne l’autorise pas.",
       "not_yours": "Seule la personne qui a fait la connexion, ou un administrateur, change ce qui est lu par elle.",
       "page": "La page du service n’est pas un fichier. Utilisez l’adresse de publication ou de téléchargement.",
@@ -5787,7 +5795,12 @@
       "dashboard_hidden": "Il existe déjà un tableau de bord pour ce service, et vous n’y avez pas accès. Demandez à la personne qui s’occupe des tableaux de bord.",
       "scope": "L’une des autorisations a été écartée sur la page du service. Reconnectez-vous et autorisez-les toutes.",
       "link_over": "Ce lien ne fonctionne plus. Demandez-en un autre à la personne qui l’a envoyé.",
-      "link_full": "Ce lien a déjà connecté trop de comptes. Demandez-en un autre."
+      "link_full": "Ce lien a déjà connecté trop de comptes. Demandez-en un autre.",
+      "columns": "Le fichier n’a plus la colonne « {{column}} ». Ce qui a été lu avant est toujours là. Vérifiez les colonnes pour reprendre la lecture.",
+      "host_key": "Le serveur a montré une autre clé que celle gardée. Demandez à la personne qui s’en occupe avant d’accepter la nouvelle.",
+      "private_key": "Cette clé privée n’a pas pu être lue. Collez la clé entière, sans mot de passe propre.",
+      "certificate": "Le certificat du serveur n’est pas valide.",
+      "empty": "Le fichier est arrivé sans lignes. Ce qui a été lu avant est toujours là. S’il doit vraiment être vide, utilisez « Relire une période »."
     },
     "question": {
       "sourceMissing": "Ce que lit cette question n’existe plus.",
@@ -8811,7 +8824,7 @@
     },
     "services": {
       "rest": "Toute adresse qui répond en JSON",
-      "file": "Un fichier CSV ou XLSX publié à une adresse",
+      "file": "Un fichier CSV, XLSX, ODS ou XLS sur un site, FTP, FTPS ou SFTP",
       "google_sheets": "Une feuille d’un classeur Google",
       "meta_ads": "Dépenses, résultats et campagnes de Facebook et Instagram",
       "instagram": "Portée, abonnés, publications et stories d’un profil professionnel",
@@ -8924,12 +8937,15 @@
       "developerToken": "Jeton de développeur",
       "refreshToken": "Jeton d’actualisation",
       "corpId": "ID de l’entreprise (corp ID)",
-      "agentId": "ID de l’agence (agent ID)"
+      "agentId": "ID de l’agence (agent ID)",
+      "privateKey": "Clé privée",
+      "hostKey": "Clé du serveur (empreinte)"
     },
     "placeholders": {
       "url": "https://",
       "shop": "ma-boutique.myshopify.com",
-      "workspace": "mon-entreprise.kommo.com"
+      "workspace": "mon-entreprise.kommo.com",
+      "hostKey": "SHA256:…"
     },
     "hints": {
       "url": "Changer d’adresse vers un autre serveur redemande la clé.",
@@ -8938,7 +8954,9 @@
       "clientSecret": "Il est chiffré et ne s’affiche plus, même pour vous.",
       "consumerSecret": "Il est chiffré et ne s’affiche plus, même pour vous.",
       "token": "Il est chiffré et ne s’affiche plus, même pour vous.",
-      "keySecret": "Il est chiffré et n’est plus jamais affiché, même à vous."
+      "keySecret": "Il est chiffré et n’est plus jamais affiché, même à vous.",
+      "privateKey": "Collez la clé entière, au format OpenSSH ou PEM et sans mot de passe propre. Elle est chiffrée et n’est plus jamais affichée.",
+      "hostKey": "Laissez vide pour garder celle que le serveur montre maintenant. Si elle change un jour, la lecture s’arrête. Effacez-la pour accepter la nouvelle."
     },
     "choices": {
       "auth": {
@@ -8946,7 +8964,8 @@
         "bearer": "Clé d’accès (Bearer)",
         "header": "Clé dans un en-tête",
         "query": "Clé dans l’adresse",
-        "basic": "Utilisateur et mot de passe"
+        "basic": "Utilisateur et mot de passe",
+        "sshKey": "Utilisateur et clé privée (SSH)"
       },
       "attribution": {
         "account": "Comme le compte publicitaire",
@@ -9038,7 +9057,8 @@
     "runNotes": {
       "grouped": "Le service a regroupé les plus petits groupes sous « (other) » : un tableau détaillé peut donc avoir moins de groupes que lui.",
       "hidden": "Le service a pu omettre des lignes concernant peu de personnes. Leur somme peut être inférieure au total.",
-      "sampled": "Le service a estimé ces chiffres à partir d’une partie des événements."
+      "sampled": "Le service a estimé ces chiffres à partir d’une partie des événements.",
+      "same": "Le fichier n’a pas changé depuis la dernière lecture : rien n’a été écrit."
     },
     "kinds": {
       "scheduled": "Automatique",
@@ -9417,6 +9437,11 @@
         "Demandez au support du service un accès à son API : l’adresse, la clé et les listes qu’elle a. Il ne les publie pas.",
         "Écrivez l’adresse et choisissez le type d’accès qu’on vous a indiqué.",
         "Ajoutez ensuite une table pour chaque liste, avec l’adresse que le service a donnée."
+      ],
+      "file": [
+        "Collez l’adresse du fichier : https://, sftp://, ftps:// ou ftp://, avec son chemin complet.",
+        "En FTP et en FTPS, le chemin commence au dossier de l’utilisateur. En SFTP, il commence à la racine du serveur, ou à /~/ pour le dossier de l’utilisateur.",
+        "Choisissez comment vous connecter. Un mot de passe n’est envoyé que chiffré : le FTP simple sert donc aux fichiers ouverts."
       ]
     },
     "documentation": "Documentation du service",
@@ -9437,7 +9462,8 @@
       "overHint": "Il a expiré ou a été fermé. Demandez-en un autre à la personne qui l’a envoyé.",
       "failed": "La page n’a pas pu être chargée",
       "failedHint": "Vérifiez votre connexion et rouvrez le lien."
-    }
+    },
+    "reviewColumns": "Vérifier les colonnes"
   },
   "webhooks": {
     "title": "Webhooks",

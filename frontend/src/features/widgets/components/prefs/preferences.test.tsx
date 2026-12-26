@@ -128,6 +128,46 @@ describe('preferences that the server draws with', () => {
     expect(JSON.parse(JSON.stringify(style().goals))).toEqual([{ value: 0, label: 'Meta' }]);
   });
 
+  it('compares a rule with the number of another card', async () => {
+    const user = open('kpis');
+    await user.click(screen.getByText('Cores por regra'));
+    await user.click(screen.getByRole('button', { name: 'Adicionar cor' }));
+    const [rule] = style().conditions!;
+    await user.selectOptions(screen.getByLabelText('Comparar com'), 'O número de outro cartão');
+    expect(style().conditions).toEqual([rule]);
+    await user.selectOptions(
+      within(screen.getByRole('group', { name: 'Regra 1' })).getByLabelText('Cartão'),
+      'Meta do ano',
+    );
+    const kept = () => JSON.parse(JSON.stringify(style().conditions));
+    expect(kept()).toEqual([{ col: 'total', kind: 'rule', op: '<', card: 'c2', tone: 'neg' }]);
+    expect(screen.queryByLabelText('Valor')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Quando o valor'), 'é maior que');
+    expect(kept()).toEqual([{ col: 'total', kind: 'rule', op: '>', card: 'c2', tone: 'neg' }]);
+    await user.selectOptions(screen.getByLabelText('Quando o valor'), 'está entre');
+    expect(kept()[0]).not.toHaveProperty('card');
+  });
+
+  it('ends the bands of a gauge at a part of the goal, a column or another card', async () => {
+    const user = open('gauge');
+    const kept = () => JSON.parse(JSON.stringify(style().zones ?? null));
+    await user.selectOptions(screen.getByLabelText('Vermelho até'), 'Uma parte da meta');
+    const end = { share: 1, tone: 'pos' };
+    expect(kept()).toEqual([{ share: 0.7, tone: 'neg' }, end]);
+    const percent = screen.getByLabelText('Porcentagem da meta');
+    await user.clear(percent);
+    await user.type(percent, '55');
+    expect(kept()[0].share).toBe(0.55);
+    await user.selectOptions(screen.getByLabelText('Amarelo até'), 'Alvo');
+    expect(kept()).toEqual([{ share: 0.55, tone: 'neg' }, { col: 'target', tone: 'warn' }, end]);
+    await user.selectOptions(screen.getByLabelText('Amarelo até'), 'O número de outro cartão');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Cartão' }), 'Meta do ano');
+    expect(kept()[1]).toEqual({ card: 'c2', tone: 'warn' });
+    await user.selectOptions(screen.getByLabelText('Vermelho até'), 'Sem limite');
+    await user.selectOptions(screen.getByLabelText('Amarelo até'), 'Sem limite');
+    expect(kept()).toBeNull();
+  });
+
   it('takes a goal of the organization, for the number that it is of', async () => {
     const user = userEvent.setup();
     useBuilderStore.getState().init({ kind: 'model', datasetUlid: 'sales' });

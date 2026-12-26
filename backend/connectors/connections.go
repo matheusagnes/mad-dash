@@ -149,6 +149,9 @@ func Edit(ctx context.Context, connection *models.ConnectorConnection, name *str
 				whole[field.Name] = strings.TrimSpace(value)
 			}
 		}
+		if moved && whole[connector.HostKey] == connection.Fields.V[connector.HostKey] {
+			delete(whole, connector.HostKey) // the one of the server from before
+		}
 		for _, field := range spec.Auth.Fields {
 			value := strings.TrimSpace(fields[field.Name])
 			switch {

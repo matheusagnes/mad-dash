@@ -304,11 +304,6 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
       out.max = block.goal.target;
     }
     setOrDelete(out, 'label', style.label);
-    setOrDelete(
-      out,
-      'zones',
-      Array.isArray(style.zones) && style.zones.length ? style.zones : undefined,
-    );
   }
   if (type === 'table') {
     setOrDelete(out, 'note', style.note);

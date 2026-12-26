@@ -319,9 +319,8 @@ func (r References) Spec(written jsontext.Value) (any, error) {
 	if r.Goals == nil {
 		return withoutGoals(tree), nil
 	}
-	lines := ordered.Entries(inside(inside(inside(tree, "display"), "style"), "goals"))
-	for _, goal := range lines {
-		if err := errors.Join(change(goal, "set", r.Goals, "goal"), change(goal, "card", r.Widgets, "goal")); err != nil {
+	for _, limit := range limits(tree) {
+		if err := errors.Join(change(limit, "set", r.Goals, "goal"), change(limit, "card", r.Widgets, "goal")); err != nil {
 			return nil, err
 		}
 	}
@@ -350,18 +349,57 @@ func mixed(written jsontext.Value) []string {
 	return all
 }
 
-// withoutGoals takes out the goals of the organization, and the ones of other cards, which may
-// not be in the file. A gauge that had only one of them to end at shows its number.
-func withoutGoals(tree any) any {
-	if inside(inside(tree, "goal"), "set") != nil {
-		tree = without(tree, "goal")
-		if display, ok := inside(tree, "display").(*ordered.Map); ok {
-			display.Set("type", string(widget.KPIs))
+// limits are what the numbers of a widget are read against: its goals, the bands of a gauge and the
+// rules of color. Each of them may name another widget.
+func limits(spec any) []any {
+	style := inside(inside(spec, "display"), "style")
+	var all []any
+	for _, name := range []string{"goals", "zones", "conditions"} {
+		for _, limit := range ordered.Entries(inside(style, name)) {
+			all = append(all, limit)
 		}
 	}
-	style, _ := inside(inside(tree, "display"), "style").(*ordered.Map)
-	if lines, ok := inside(style, "goals").([]any); ok {
-		style.Set("goals", slices.DeleteFunc(lines, func(line any) bool { return inside(line, "set") != nil || inside(line, "card") != nil }))
+
+	return all
+}
+
+// withoutGoals takes out the goals of the organization, and what comes from other cards, which may
+// not be in the file. A gauge that had only one of them to end at shows its number.
+func withoutGoals(tree any) any {
+	display, _ := inside(tree, "display").(*ordered.Map)
+	isGauge := inside(display, "type") == string(widget.Gauge)
+	isElsewhere := func(limit any) bool { return inside(limit, "set") != nil || inside(limit, "card") != nil }
+	if inside(inside(tree, "goal"), "set") != nil && display != nil {
+		tree = without(tree, "goal")
+		display.Set("type", string(widget.KPIs))
+	}
+	style, _ := inside(display, "style").(*ordered.Map)
+	if goals, ok := inside(style, "goals").([]any); ok {
+		left := slices.DeleteFunc(slices.Clone(goals), isElsewhere)
+		style.Set("goals", left)
+		hasEnd := inside(style, "max") != nil || inside(inside(tree, "map"), "maxCol") != nil || inside(tree, "goal") != nil
+		if isGauge && len(goals) > 0 && len(left) == 0 && !hasEnd {
+			display.Set("type", string(widget.KPIs))
+			if value, _ := inside(inside(tree, "map"), "valueCol").(string); value != "" {
+				item, shown := &ordered.Map{}, &ordered.Map{}
+				item.Set("col", value)
+				shown.Set("items", []any{item})
+				tree.(*ordered.Map).Set("map", shown)
+			}
+		}
+	}
+	// Without one of them, the next band and the next rule would take its place.
+	if zones, ok := inside(style, "zones").([]any); ok && slices.ContainsFunc(zones, isElsewhere) {
+		style.Set("zones", []any{})
+	}
+	if rules, ok := inside(style, "conditions").([]any); ok {
+		var gone []any
+		for _, rule := range rules {
+			if isElsewhere(rule) {
+				gone = append(gone, inside(rule, "col"))
+			}
+		}
+		style.Set("conditions", slices.DeleteFunc(slices.Clone(rules), func(rule any) bool { return slices.Contains(gone, inside(rule, "col")) }))
 	}
 
 	return tree
@@ -393,7 +431,7 @@ func sources(question any) []any {
 }
 
 // CardsRead are the ones that a spec leads to by the names of a file: Answers, which its
-// questions and its formula read, and Goals, whose numbers it draws as goals.
+// questions and its formula read, and Goals, whose numbers its own are read against.
 func CardsRead(spec any) (answers, goals []string) {
 	for _, source := range slices.Concat(sources(inside(spec, "query")), sources(inside(spec, "pivot"))) {
 		if name, _ := inside(source, "widget").(string); name != "" {
@@ -405,8 +443,8 @@ func CardsRead(spec any) (answers, goals []string) {
 			answers = append(answers, name)
 		}
 	}
-	for _, goal := range ordered.Entries(inside(inside(inside(spec, "display"), "style"), "goals")) {
-		if name, _ := inside(goal, "card").(string); name != "" {
+	for _, limit := range limits(spec) {
+		if name, _ := inside(limit, "card").(string); name != "" {
 			goals = append(goals, name)
 		}
 	}

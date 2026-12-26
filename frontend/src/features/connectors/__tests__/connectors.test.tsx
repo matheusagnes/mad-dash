@@ -27,6 +27,7 @@ const field = (name: string, change = {}) => ({
   required: false,
   choices: [],
   default: '',
+  long: false,
   ...change,
 });
 const services: Service[] = [
@@ -197,7 +198,9 @@ it('says how each account is, in words, and shows what a service sends as text',
   expect(screen.getByText('Em dia')).toBeInTheDocument();
   expect(screen.getByText(/O serviço pediu para esperar\. Continua em/)).toBeInTheDocument();
   expect(screen.getByText('Precisa reconectar')).toBeInTheDocument();
-  expect(screen.getByText('Uma chave só é enviada por https.')).toBeInTheDocument();
+  expect(
+    screen.getByText('Uma chave ou senha só é enviada com criptografia: https, SFTP ou FTPS.'),
+  ).toBeInTheDocument();
   expect(screen.getByText(/deixou de enviar: total/)).toBeInTheDocument();
   expect(document.body.textContent).not.toContain('never-shown');
   expect(screen.getByRole('button', { name: 'Atualizar Folha agora' })).toBeDisabled();
@@ -304,6 +307,101 @@ it('lets an editor stop personal data and not begin, nor change what is read', a
   await user.click(dialog.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ hours: 24, enabled: true, personal: { orders: [] } });
+});
+
+it('asks for what each kind of server of files needs', async () => {
+  given('editor', []);
+  const file: Service = {
+    ...services[0]!,
+    name: 'file',
+    title: 'CSV, XLSX',
+    fields: [
+      field('url', { address: true, required: true }),
+      field('auth', { choices: ['none', 'bearer', 'basic', 'sshKey'], default: 'none' }),
+      field('username'),
+      field('key', { secret: true }),
+      field('privateKey', { secret: true, long: true }),
+      field('hostKey'),
+    ],
+  };
+  let sent: unknown;
+  server.use(
+    http.get(base, () => HttpResponse.json({ data: [file] })),
+    http.post(`${base}/connections`, async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'connector.unauthorized',
+            message: '',
+            details: { reason: 'private_key' },
+          },
+        },
+        { status: 422 },
+      );
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<NewAccountPage />);
+  await user.click(await screen.findByRole('button', { name: /CSV, XLSX/ }));
+  const address = await screen.findByLabelText('Endereço');
+  const ways = () =>
+    within(screen.getByLabelText('Acesso'))
+      .getAllByRole<HTMLOptionElement>('option')
+      .map((option) => option.value);
+  await user.type(address, 'https://loja.example/vendas.csv');
+  expect(ways()).toEqual(['none', 'bearer', 'basic']);
+  expect(screen.queryByLabelText(/Chave do servidor/)).toBeNull();
+  await user.selectOptions(screen.getByLabelText('Acesso'), 'bearer');
+
+  await user.clear(address);
+  await user.type(address, 'ftp://loja.example/vendas.csv');
+  expect(ways()).toEqual(['none', 'basic']);
+  expect(screen.getByLabelText('Acesso')).toHaveValue('none');
+
+  await user.clear(address);
+  await user.type(address, 'sftp://loja.example/vendas.csv');
+  expect(ways()).toEqual(['basic', 'sshKey']);
+  expect(screen.getByLabelText('Chave ou senha')).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText('Acesso'), 'sshKey');
+  expect(screen.queryByLabelText('Chave ou senha')).toBeNull();
+  await user.type(screen.getByLabelText('Usuário'), 'ana');
+  await user.type(screen.getByLabelText('Chave privada'), 'linha 1{Enter}linha 2');
+  expect(screen.getByLabelText(/Chave do servidor/)).toHaveValue('');
+  await user.click(screen.getByRole('button', { name: 'Conectar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Esta chave privada não pôde ser lida',
+  );
+  expect(sent).toMatchObject({
+    connector: 'file',
+    fields: { auth: 'sshKey', username: 'ana', privateKey: 'linha 1\nlinha 2' },
+  });
+});
+
+it('asks somebody to confirm the columns when the file lost one', async () => {
+  const stopped = account({
+    connector: 'file',
+    canChange: true,
+    connection: { ulid: 'C1', name: 'Loja', status: 'active' },
+    options: { table: 'orders', columns: [] },
+    tables: [
+      table({
+        lastRun: run({
+          status: 'failed',
+          error: 'connector.columns',
+          errorReason: 'valor_total',
+        }),
+      }),
+    ],
+  });
+  given('editor', [stopped, account({ ...stopped, ulid: 'A2', name: 'Outra', canChange: false })]);
+  const user = userEvent.setup();
+  renderWithProviders(<AccountsPage />);
+  expect(await screen.findAllByText(/não tem mais a coluna “valor total”/)).toHaveLength(2);
+  // Only who may choose what is read is offered to.
+  await user.click(screen.getByRole('button', { name: 'Conferir as colunas' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('button', { name: 'Ver os dados' })).toBeInTheDocument();
 });
 
 it('connects an API, from its address to the first reading', async () => {

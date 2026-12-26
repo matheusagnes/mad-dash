@@ -8,7 +8,7 @@ use those tables like any others. This is about services; for databases, see
 | Service | How it connects | What a person chooses |
 |---|---|---|
 | API (JSON) | an address, with or without a key | where the list is, the columns, the pages |
-| CSV and XLSX at an address | an address, with or without a key | the sheet and the columns |
+| CSV, XLSX, ODS and XLS at an address | [an address](#a-spreadsheet-at-an-address) of `https`, `http`, `sftp`, `ftps` or `ftp`, with or without a key | the sheet and the columns |
 | Meta Ads | signing in to Facebook, only to read | the ad accounts, and how purchases and leads are counted |
 | Instagram | signing in to Facebook, only to read | the professional profiles of the pages of the person |
 | Facebook | signing in to Facebook, only to read | the pages |
@@ -99,7 +99,38 @@ When a service asks to wait, the reading goes on later by itself. When it refuse
 credential, the account shows **Needs to reconnect**, who connected it and the administrators
 get one email, and the rows that were read stay.
 
+When a reading of the schedule fails for any other reason, who connected the account and the administrators get
+one email too, and another one only if it stops again after it worked.
+
 An account that is removed takes its rows with it.
+
+## A spreadsheet at an address
+
+The connector **CSV, XLSX, ODS, XLS** reads a file from time to time, as the [spreadsheets that people send](spreadsheet-imports.md)
+are read, with the same limits of size, rows and columns. A file has two minutes to come.
+
+| Address | How to sign in | The path |
+|---|---|---|
+| `https://`, `http://` | open, or with a key, as in an API | as in a browser |
+| `sftp://` | a user with a password or with a private key | from the root of the server; `/~/` is the folder of the user |
+| `ftps://` | open, or a user with a password | from the folder of the user; two bars (`ftps://server//data`) are for the root |
+| `ftp://` | open. With a password, only inside of the network of the installation, when that is allowed | as in `ftps://` |
+
+`ftps://` begins without encryption and asks for it before the password (`AUTH TLS`), or is encrypted from the start at
+port 990. The certificate has to be valid. FTP only works in passive mode, and always with the server of the address, whatever
+other one it names.
+
+**The key of an SFTP server is kept the first time**, and is in the field of the connection. When the server shows another
+one, nothing is sent to it, the reading stops and the account shows **Needs to reconnect**. Whoever knows that the server
+changed erases the field, and the new key is kept. A new address of another server does that by itself. A private key cannot have a password of its own.
+
+**A file that did not change is not read again.** The server says it by the `ETag`, or by the date and the size, and when it
+says nothing the content is compared. The history of the account shows those readings with a note.
+
+**What a file loses waits for a person.** A column that is gone, a value that does not fit in the type of its column and a
+file without rows stop the reading, and the table stays as it was. **Check the columns**, in the account, shows the ones that
+the file has now: saving them is the confirmation, and only then the old column goes away. A file that should be empty is read with
+**Read a period again**. New columns are only listed, and stop nothing.
 
 ## A dashboard for each service
 
@@ -228,8 +259,8 @@ What a service says about an error is never repeated: only its code is. To
 change the address of a connection to another server, the key is asked again.
 
 Addresses of the internal network are refused, also after a redirect and when a name changes
-to one. `MD_CONNECTORS_PRIVATE_NETWORKS=true` allows them. A key is only sent through `https`,
-except to an internal address that was allowed.
+to one. `MD_CONNECTORS_PRIVATE_NETWORKS=true` allows them. A key or a password is only sent through `https`,
+SFTP or FTPS, except to an internal address that was allowed.
 
 Google Ads and Local Services, Microsoft Ads, Spotify Ads, the pages of LinkedIn, Google Business Profile, RD Station and Cardápio Web have no
 permission only to read: the one that they give also lets things be changed there. mad-dash only reads. The

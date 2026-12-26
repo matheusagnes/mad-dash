@@ -93,6 +93,10 @@
     "This connection of :organization ends in a few days, and only a person can renew it. Connect it again before that, and nothing stops.": "Cette connexion de :organization expire dans quelques jours, et seule une personne peut la renouveler. Reconnectez-la avant, et rien ne s’arrêtera.",
     "Open the connections": "Ouvrir les connexions",
     "You receive this because you made this connection, or because you are an administrator.": "Vous recevez ce message parce que vous avez créé cette connexion, ou parce que vous êtes administrateur.",
+    "The last reading of this account of :organization failed, so its numbers stopped being updated. What was already read is still there.": "La dernière lecture de ce compte de :organization a échoué, et ses chiffres ne sont plus mis à jour. Ce qui a déjà été lu est toujours là.",
+    "A column is gone, or its values are of another type. Nothing is changed before somebody looks at the columns and confirms them.": "Une colonne a disparu, ou ses valeurs ont changé de type. Rien ne change avant que quelqu’un regarde les colonnes et les confirme.",
+    "Not updated: :name": "Pas à jour : :name",
+    "You receive this because you connected this account, or because you are an administrator.": "Vous recevez ceci parce que vous avez connecté ce compte ou parce que vous êtes administrateur.",
     "Closed to visitors: :name": "Fermé aux visiteurs : :name",
     ":name has something of a customer that was not in it when it was opened to visitors, so nobody outside sees it now.": ":name contient quelque chose d’un client qui n’y était pas quand il a été ouvert aux visiteurs. Personne de l’extérieur ne le voit donc plus.",
     "If they may see it, open its sharing and confirm it, or make a new token there. If not, take that part out, and publish a dashboard again.": "S’ils peuvent le voir, ouvrez son partage et confirmez, ou créez-y un nouveau jeton. Sinon, retirez cette partie et, pour un tableau de bord, publiez-le à nouveau.",
@@ -120,6 +124,7 @@
         "other": ":count lignes"
     },
     "goal": "objectif",
+    "part of the goal": "part de l’objectif",
     ":value of :target": ":value sur :target",
     ":expected expected by now": ":expected attendus à ce jour",
     ":projection at this pace": ":projection à ce rythme",

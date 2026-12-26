@@ -1370,7 +1370,9 @@
       "goalUnavailable": "Use un medidor con meta por período. El período de hoy necesita un valor.",
       "once": "avisa una vez",
       "onceLabel": "Avisar una sola vez",
-      "onceHint": "Cuando alguien lo recibe, la alerta se desactiva."
+      "onceHint": "Cuando alguien lo recibe, la alerta se desactiva.",
+      "ofGoalHint": "100% es toda la meta. \"Menor que 100\" avisa por debajo de la meta.",
+      "ofGoalThreshold": "Límite (% de la meta)"
     },
     "schedule": {
       "kindLabel": "Frecuencia",
@@ -1423,7 +1425,8 @@
       "percent_change": "Variación porcentual",
       "age_hours": "Tiempo desde la última fecha (horas)",
       "rows": "número de filas",
-      "goal": "situación de la meta"
+      "goal": "situación de la meta",
+      "of_goal": "porcentaje de la meta"
     },
     "recipients": {
       "label": "Destinatarios",
@@ -1478,7 +1481,7 @@
         "data_age_unavailable": "La columna no contiene una fecha utilizable. Revisa su nombre, el formato de fecha y si hay resultados.",
         "data_age_future": "La fecha más reciente está en el futuro. Revisa la columna y su zona horaria.",
         "data_age_truncated": "El resultado se truncó. Usa un análisis que devuelva la fecha máxima de los registros deseados.",
-        "goal_unavailable": "Use un medidor con meta por período. El período de hoy necesita un valor."
+        "goal_unavailable": "Este número no tiene meta ahora. El estado de la meta pide un medidor con meta por período y un valor para hoy. El porcentaje de la meta pide una tarjeta con una meta que el autor de la alerta pueda ver."
       }
     },
     "deliveryHealth": {
@@ -2409,7 +2412,9 @@
       "missingColumns": "Faltan en el archivo",
       "extraColumns": "La tabla no tiene",
       "repeated": "Este mismo archivo ya entró en esta tabla. Si lo envías otra vez, sus filas quedarán repetidas.",
-      "appendReview": "La tabla tiene {{before}} filas. Con {{more}} más, tendrá {{after}}."
+      "appendReview": "La tabla tiene {{before}} filas. Con {{more}} más, tendrá {{after}}.",
+      "atAddress": "¿El archivo está en un sitio, FTP o SFTP?",
+      "readAddress": "Leerlo de su dirección, cada cierto tiempo"
     },
     "empty": {
       "title": "Sin conexiones",
@@ -4151,8 +4156,8 @@
       "invert": "La caída es positiva",
       "invertHint": "Para métricas en las que subir es malo (costo, churn).",
       "zones": "Bandas del medidor",
-      "zoneWarn": "Umbral de atención",
-      "zoneGood": "Umbral bueno",
+      "zoneWarn": "Rojo hasta",
+      "zoneGood": "Amarillo hasta",
       "groupBy": "Agrupar por",
       "groupByNone": "Sin agrupación",
       "totals": "Subtotales (sumar columna)",
@@ -4198,7 +4203,10 @@
       "stageNote": "Leyenda entre {{from}} y {{to}}",
       "stageNotePlaceholder": "de la base histórica…",
       "advanced": "Más opciones de visualización",
-      "advancedHint": "Etiquetas, leyendas, ejes, colores de las series y límite de filas."
+      "advancedHint": "Etiquetas, leyendas, ejes, colores de las series y límite de filas.",
+      "zoneNone": "Sin límite",
+      "zoneShare": "Una parte de la meta",
+      "zonePercent": "Porcentaje de la meta"
     },
     "params": {
       "detected": "Detectados en el SQL (haz clic para declarar):",
@@ -5764,7 +5772,7 @@
       "missing": "Esto ya no existe en el servicio, o la conexión no lo alcanza.",
       "unexpected": "La respuesta del servicio no fue la esperada.",
       "too_large": "El archivo o la respuesta es demasiado grande.",
-      "values": "Un valor no coincide con el tipo de la columna.",
+      "values": "Un valor de la columna “{{column}}” no coincide con su tipo.",
       "no_app": "Falta registrar esta instalación en el servicio.",
       "needs_login": "Este servicio se conecta por su propia página.",
       "needs_key": "Este servicio se conecta con una clave.",
@@ -5779,7 +5787,7 @@
       "running": "Esta cuenta ya se está leyendo.",
       "no_source": "La conexión de datos de esta cuenta fue borrada.",
       "no_space": "Se acabó el espacio para cuentas conectadas.",
-      "insecure": "Una clave solo se envía por https.",
+      "insecure": "Una clave o contraseña solo se envía cifrada: https, SFTP o FTPS.",
       "private": "Esta dirección es de la red interna, y esta instalación no lo permite.",
       "not_yours": "Solo quien hizo la conexión, o un administrador, cambia lo que se lee por ella.",
       "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga.",
@@ -5787,7 +5795,12 @@
       "dashboard_hidden": "Ya existe un panel de este servicio y usted no tiene acceso a él. Pídalo a quien cuida de los paneles.",
       "scope": "Uno de los permisos quedó sin marcar en la página del servicio. Conecte de nuevo y deje todos marcados.",
       "link_over": "Este enlace ya no funciona. Pida otro a quien se lo envió.",
-      "link_full": "Este enlace ya conectó demasiadas cuentas. Pida otro."
+      "link_full": "Este enlace ya conectó demasiadas cuentas. Pida otro.",
+      "columns": "El archivo ya no tiene la columna “{{column}}”. Lo que se leyó antes sigue aquí. Revisa las columnas para volver a leer.",
+      "host_key": "El servidor mostró una clave distinta de la guardada. Confírmalo con quien lo administra antes de aceptar la nueva.",
+      "private_key": "No se pudo leer esta clave privada. Pega la clave completa, sin contraseña propia.",
+      "certificate": "El certificado del servidor no es válido.",
+      "empty": "El archivo llegó sin filas. Lo que se leyó antes sigue aquí. Si de verdad debe quedar vacío, usa “Leer un período de nuevo”."
     },
     "question": {
       "sourceMissing": "Lo que esta pregunta lee ya no existe.",
@@ -8811,7 +8824,7 @@
     },
     "services": {
       "rest": "Cualquier dirección que responda en JSON",
-      "file": "Un archivo CSV o XLSX publicado en una dirección",
+      "file": "Un archivo CSV, XLSX, ODS o XLS en un sitio, FTP, FTPS o SFTP",
       "google_sheets": "Una hoja de una planilla de Google",
       "meta_ads": "Inversión, resultados y campañas de Facebook e Instagram",
       "instagram": "Alcance, seguidores, publicaciones e historias de un perfil profesional",
@@ -8924,12 +8937,15 @@
       "developerToken": "Token de desarrollador",
       "refreshToken": "Refresh token",
       "corpId": "ID de la empresa (corp ID)",
-      "agentId": "ID de la agencia (agent ID)"
+      "agentId": "ID de la agencia (agent ID)",
+      "privateKey": "Clave privada",
+      "hostKey": "Clave del servidor (huella digital)"
     },
     "placeholders": {
       "url": "https://",
       "shop": "minha-loja.myshopify.com",
-      "workspace": "minha-empresa.kommo.com"
+      "workspace": "minha-empresa.kommo.com",
+      "hostKey": "SHA256:…"
     },
     "hints": {
       "url": "Para cambiarla a otro servidor, se pide la clave de nuevo.",
@@ -8938,7 +8954,9 @@
       "clientSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
       "consumerSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
       "token": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
-      "keySecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted."
+      "keySecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
+      "privateKey": "Pega la clave completa, en formato OpenSSH o PEM y sin contraseña propia. Queda cifrada y no vuelve a mostrarse.",
+      "hostKey": "Déjalo vacío para guardar la que el servidor muestre ahora. Si un día cambia, la lectura se detiene. Bórrala para aceptar la nueva."
     },
     "choices": {
       "auth": {
@@ -8946,7 +8964,8 @@
         "bearer": "Clave de acceso (Bearer)",
         "header": "Clave en un encabezado",
         "query": "Clave en la dirección",
-        "basic": "Usuario y contraseña"
+        "basic": "Usuario y contraseña",
+        "sshKey": "Usuario y clave privada (SSH)"
       },
       "attribution": {
         "account": "Como está en la cuenta publicitaria",
@@ -9038,7 +9057,8 @@
     "runNotes": {
       "grouped": "El servicio reunió los grupos más pequeños en “(other)”. Por eso la tabla detallada puede tener menos grupos que él.",
       "hidden": "El servicio puede haber dejado fuera filas con pocas personas. Su suma puede ser menor que el total.",
-      "sampled": "El servicio estimó estos números a partir de una parte de los eventos."
+      "sampled": "El servicio estimó estos números a partir de una parte de los eventos.",
+      "same": "El archivo no cambió desde la última lectura, así que no se escribió nada."
     },
     "kinds": {
       "scheduled": "Automática",
@@ -9417,6 +9437,11 @@
         "Pida al soporte del servicio el acceso a su API: la dirección, la clave y las listas que tiene. No lo publica.",
         "Escriba la dirección y elija el tipo de acceso que le indicaron.",
         "Luego añada una tabla para cada lista, con la dirección que le dio el servicio."
+      ],
+      "file": [
+        "Pega la dirección del archivo: https://, sftp://, ftps:// o ftp://, con la ruta completa.",
+        "En FTP y FTPS la ruta empieza en la carpeta del usuario. En SFTP empieza en la raíz del servidor, o en /~/ para la carpeta del usuario.",
+        "Elige cómo entrar. La contraseña solo se envía cifrada, así que el FTP común sirve para archivos abiertos."
       ]
     },
     "documentation": "Documentación del servicio",
@@ -9437,7 +9462,8 @@
       "overHint": "Venció o fue cerrado. Pida otro a quien se lo envió.",
       "failed": "La página no cargó",
       "failedHint": "Revise su conexión y abra el enlace de nuevo."
-    }
+    },
+    "reviewColumns": "Revisar las columnas"
   },
   "webhooks": {
     "title": "Webhooks",

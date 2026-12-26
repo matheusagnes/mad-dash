@@ -218,8 +218,8 @@ is for one column each.
   name of the metric.
   - `{col, kind: "rule", op, value, tone: pos|warn|neg|neutral, label?}` colors what follows
     the rule. `op` is =, !=, >, >=, <, <=, between (with `to`), contains, is_null or
-    is_not_null. `valueCol` compares with another column instead of `value`. The first rule
-    that fits wins. `label` says what the color means, such as "Below target".
+    is_not_null. `valueCol` compares with another column instead of `value`, and `card: ulid` with the
+    number of another widget (not with between nor contains). The first rule that fits wins. `label` says what the color means, such as "Below target".
   - `{col, kind: "scale", scale: intensity|good_bad, min?, max?, middle?, invert?}` (table,
     pivot) colors all of them by their size.
   - `{col, kind: "bar", min?, max?}` (table, pivot) draws a bar in the cell.
@@ -238,7 +238,8 @@ is for one column each.
   each year, month or day of the query gets its own number. It is for the metric that the goal is
   of, and is left out when the query is not by one of those periods.
 - `{card: ulid, label}` is the number of another widget, a kpis or a gauge, as each reader sees it there.
-  Visitors only get it when that widget is on the same published dashboard. At most 5 for each widget.
+  Visitors only get it when that widget is on the same published dashboard. At most 5 other widgets for each
+  one, with the ones of `zones` and `conditions`.
 - A **gauge** of one metric and no dimensions takes `goal` beside `query`: `{set, unit: year|month|day}`
   for the period of today, or `{field, from, to, target, kind?: reach|limit|minimum}` for fixed
   dates. It says how much was expected by now, and where the pace leads.
@@ -265,7 +266,9 @@ is for one column each.
 - **table**: `groupBy`, `totals: [col]`, `grandTotal`, `align: {col: left|right}`, `grid: {freeze: 0 to 5
   columns, stripes, numbers, wrap, list (each row as a card), widths: {col: 48 to 800 pixels}}`. A column whose format has
   `kind: image` holds the https address of a picture.
-- **bars**: `stacked`, `horizontal`. **gauge**: `min`, `max`, `zones`.
+- **bars**: `stacked`, `horizontal`. **gauge**: `min`, `max`, `zones: [{upTo, tone}]` in ascending order.
+  Instead of `upTo`, `share` is a part of the end of the gauge (0.7 is 70% of the goal), `col` a column of the
+  answer and `card` another widget.
 - **combo**: `comboRoles: {col: bar|line}`, `dualAxis`.
 - Where there are several items or series: `colors: ["var(--c-1)", …]`.
 

@@ -86,6 +86,9 @@ type Field struct {
 	Required bool     `json:"required"`
 	Choices  []string `json:"choices"`
 	Default  string   `json:"default"`
+	Long     bool     `json:"long"` // it has many lines, as a file does
+	// Schemes are the ones that an address may have, when they are not only the ones of the web.
+	Schemes []string `json:"-"`
 }
 
 // Limit is how many requests fit in a time.
@@ -208,6 +211,8 @@ type Request struct {
 	Since, Until time.Time
 	// Page is where the last reading stopped, or empty.
 	Page string
+	// Version is the one of Next, of the last reading that ended. It is empty to read anyway.
+	Version string
 	// Now is in the time zone of the account.
 	Now time.Time
 }
@@ -228,12 +233,17 @@ type Next struct {
 	New []string
 	// Notes say why the rows may not add up to what the service shows.
 	Notes []string
+	// Version tells what was read from what comes later, for the connectors that can.
+	Version string
+	// Same is for a table that is as it was in the version of the request, so there are no rows.
+	Same bool
 }
 
 const (
 	Grouped = "grouped" // the smallest groups came as one, called "(other)"
 	Hidden  = "hidden"  // rows with few people may have been left out
 	Sampled = "sampled" // the numbers were estimated from a part of the events
+	Same    = "same"    // nothing changed since the last reading, so nothing was written
 )
 
 // Preview is the beginning of a table, for a person to say what each column is.
