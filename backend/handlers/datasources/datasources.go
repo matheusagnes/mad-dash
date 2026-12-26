@@ -22,6 +22,7 @@ import (
 	"app/services"
 	"app/sources"
 	"app/tenant"
+	"app/writes"
 )
 
 func Index(r *web.Request) *web.Response {
@@ -167,6 +168,9 @@ func save(ctx context.Context, source, edited *models.DataSource) error {
 		"ssh_password": edited.SSHPassword, "ssh_private_key": edited.SSHPrivateKey, "ssh_use_key": edited.SSHUseKey,
 		"read_only": edited.ReadOnly, "options": edited.Options,
 	}
+	if sources.WritesElsewhere(source, edited) {
+		values["write_username"], values["write_password"] = nil, nil
+	}
 	if err := customers.Moved(ctx, models.DataSourceSubject, source.ID, audit.OfDataSource(source), source.CustomerID, edited.CustomerID, values); err != nil {
 		return err
 	}
@@ -223,6 +227,9 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := permissions.Forget(ctx, models.DataSourceSubject, source.ID); err != nil {
+			return err
+		}
+		if err := writes.Close(ctx, source); err != nil {
 			return err
 		}
 		if err := semantic.ForgetCopies(ctx, source); err != nil {

@@ -2147,7 +2147,8 @@
     "tabs": {
       "connection": "Conexão",
       "schema": "Esquema",
-      "diagram": "Diagrama"
+      "diagram": "Diagrama",
+      "writing": "Gravação"
     },
     "form": {
       "createTitle": "Nova conexão",
@@ -4434,7 +4435,9 @@
       "link": "Link",
       "insertFilter": "Inserir filtro",
       "insertFilterHint": "Mostra no texto o valor atual do filtro",
-      "image": "Imagem"
+      "image": "Imagem",
+      "action": "Botão que grava",
+      "records": "Tabela para editar"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -4751,7 +4754,10 @@
       "downloads": "Quem vê pode baixar",
       "downloadsHint": "Planilha e CSV do que está na tela. Desligado, os botões somem e a API recusa.",
       "noDownloads": "sem baixar",
-      "readsOthers": "Os valores travados não filtram as outras fontes que estes cartões juntam ou leem: {{cards}}. Confira se nenhuma linha de outro cliente aparece, ou junte também pelo cliente."
+      "readsOthers": "Os valores travados não filtram as outras fontes que estes cartões juntam ou leem: {{cards}}. Confira se nenhuma linha de outro cliente aparece, ou junte também pelo cliente.",
+      "writes": "Quem abre pode gravar em",
+      "writesHint": "O visitante grava com o banco de verdade, dentro dos valores travados acima.",
+      "writesUnavailable": "Isto não pode ser gravado por este token. Confira a permissão para incorporar e se cada valor travado tem um campo no cartão."
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -5204,6 +5210,13 @@
       "permission_denied": "O usuário da conexão não pode ler uma das tabelas.",
       "syntax_error": "O banco não entendeu o SQL. Confira a escrita.",
       "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas."
+    },
+    "write": {
+      "unavailable": "Não dá para gravar nesta conexão.",
+      "refused": "O banco não aceitou a mudança, e nada foi gravado.",
+      "conflict": "A linha mudou ou não existe mais. Carregue de novo.",
+      "repeated": "Esta mudança já tinha sido enviada.",
+      "unknown": "O banco não confirmou se gravou. Veja as linhas antes de tentar de novo."
     }
   },
   "assistant": {
@@ -7465,7 +7478,12 @@
       "source_replaced": "Trocou uma conexão no conteúdo",
       "customer_databases_changed": "Mudou os bancos dos clientes",
       "template_chosen": "Escolheu um dashboard como modelo, ou deixou de usar",
-      "template_applied": "Aplicou um modelo a um cliente"
+      "template_applied": "Aplicou um modelo a um cliente",
+      "writing_changed": "Mudou o usuário que grava",
+      "write_target_changed": "Mudou o que pode ser gravado",
+      "rows_written": "Gravou linhas no banco",
+      "procedure_called": "Executou um procedimento",
+      "writing_undone": "Desfez uma gravação"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -9121,6 +9139,124 @@
       "source_change_unsupported": "A cópia já lê outra conexão. Apague a cópia para começar de novo.",
       "read_only": "Você só pode ver a cópia deste cliente.",
       "other": "Alguma parte do modelo não serve para a conexão deste cliente."
+    }
+  },
+  "writing": {
+    "login": {
+      "title": "Usuário que grava",
+      "hint": "Para gravar neste banco, o mad-dash entra com outro usuário, só para isto. Sem ele, ninguém grava nada. Crie no banco um usuário que só mexa nas tabelas que você vai abrir aqui.",
+      "engine": "Este tipo de banco é só para leitura. Dá para gravar em PostgreSQL, MySQL e SQL Server.",
+      "username": "Usuário",
+      "password": "Senha",
+      "kept": "Guardada. Deixe em branco para manter.",
+      "same": "Use um usuário diferente do que lê esta conexão.",
+      "saved": "Usuário de gravação salvo.",
+      "works": "O usuário conseguiu entrar.",
+      "test": "Testar",
+      "turnOff": "Desligar a gravação",
+      "customers": "Cada cliente tem o próprio banco, e cada banco precisa do seu usuário de gravação.",
+      "on": "pode gravar",
+      "off": "ainda não grava"
+    },
+    "targets": {
+      "title": "O que pode ser gravado",
+      "hint": "Só o que está nesta lista muda, e só pelas pessoas que você escolher. Quem não vê uma linha ou uma coluna também não a muda.",
+      "empty": "Nada foi aberto ainda.",
+      "table": "Tabela",
+      "procedure": "Procedimento",
+      "people_one": "{{count}} pessoa ou grupo",
+      "people_other": "{{count}} pessoas ou grupos",
+      "addTable": "Abrir uma tabela",
+      "addProcedure": "Registrar um procedimento",
+      "remove": "Fechar \"{{name}}\"?",
+      "removeHint": "Os cartões que usam isto param de gravar, e o histórico do que foi gravado por aqui é apagado. A tabela no banco continua como está."
+    },
+    "target": {
+      "edit": "Mudar o que pode ser gravado",
+      "tableHint": "Só tabelas com chave primária aparecem: é ela que diz qual linha muda.",
+      "procedureHint": "As pessoas preenchem os parâmetros e o banco executa o procedimento. O que ele faz por dentro não é desfeito por aqui.",
+      "table": "Tabela",
+      "procedure": "Procedimento no banco",
+      "pickTable": "Escolha uma tabela",
+      "name": "Nome para as pessoas",
+      "description": "Descrição (opcional)",
+      "allows": "As pessoas podem",
+      "canCreate": "Criar linhas",
+      "canUpdate": "Mudar linhas",
+      "canDelete": "Apagar linhas",
+      "mostRows": "Linhas por vez, no máximo",
+      "fields": "Campos",
+      "fieldsHint": "O que aparece e o que pode ser mudado. As outras colunas não aparecem.",
+      "parameters": "Parâmetros",
+      "parametersHint": "Com o mesmo nome e na mesma ordem do banco.",
+      "addField": "Adicionar um campo",
+      "addParameter": "Adicionar um parâmetro",
+      "people": "Quem usa",
+      "peopleHint": "Administradores sempre podem. As outras pessoas precisam também ver esta conexão.",
+      "groups": "Grupos",
+      "noGroups": "Nenhum grupo ainda.",
+      "members": "Pessoas",
+      "embeds": "Pode ser usado em painéis incorporados",
+      "embedsHint": "Só quando o token do site disser o nome disto. Links públicos nunca gravam."
+    },
+    "field": {
+      "column": "Coluna",
+      "parameter": "Parâmetro",
+      "label": "Nome",
+      "change": "Pode ser preenchido",
+      "never": "Só aparece",
+      "create": "Ao criar a linha",
+      "always": "Sempre",
+      "kind": "Tipo",
+      "key": "chave",
+      "remove": "Tirar {{name}}",
+      "limits": "Limites e ajuda",
+      "min": "Menor valor",
+      "max": "Maior valor",
+      "maxLength": "Tamanho do texto",
+      "help": "Ajuda para quem preenche",
+      "options": "Só estas opções, uma por linha",
+      "required": "Obrigatório",
+      "secret": "Secreto: não fica no histórico"
+    },
+    "kind": {
+      "text": "Texto",
+      "integer": "Número inteiro",
+      "number": "Número",
+      "boolean": "Sim ou não",
+      "date": "Data",
+      "datetime": "Data e hora",
+      "moment": "Data e hora com fuso",
+      "time": "Hora",
+      "uuid": "UUID",
+      "json": "JSON"
+    },
+    "card": {
+      "action": "Botão que grava",
+      "records": "Tabela para editar",
+      "hint": "Quem não tem permissão vê o painel sem isto.",
+      "target": "Onde grava",
+      "pick": "Escolha",
+      "none": "Um administrador precisa abrir uma tabela em Conexões, na aba Gravação.",
+      "unknown": "Algo que você não pode usar",
+      "button": "Texto do botão",
+      "title": "Título (opcional)",
+      "text": "Descrição (opcional)",
+      "limits": "Filtros do painel",
+      "limitsHint": "O valor do filtro escolhe as linhas e já vem preenchido. Num painel incorporado, cada valor travado pelo token precisa de um campo aqui.",
+      "noLimit": "Não usa"
+    },
+    "refused": {
+      "taken": "Isto já está aberto nesta conexão.",
+      "name": "Use só letras, números e _ nos nomes, sem repetir.",
+      "table": "Esta tabela não existe nesta conexão.",
+      "key": "A tabela precisa de chave primária, e a chave não pode ser mudada depois que a linha existe.",
+      "column": "Uma das colunas não existe mais na tabela.",
+      "kind": "Uma das colunas é de um tipo que não dá para preencher aqui.",
+      "range": "O menor valor é maior do que o maior.",
+      "max": "São campos ou opções demais.",
+      "nothing": "Escolha o que as pessoas podem fazer.",
+      "engine": "Este tipo de banco é só para leitura."
     }
   }
 }

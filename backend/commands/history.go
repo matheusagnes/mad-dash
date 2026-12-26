@@ -90,7 +90,7 @@ func (*PruneAudit) Description() string { return "Forget the oldest lines of the
 func (p *PruneAudit) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_AUDIT_RETENTION_DAYS") }
 
 func (p *PruneAudit) Run(ctx context.Context, c *console.Console) error {
-	return p.run(ctx, c, services.From(ctx).Settings.AuditAge, history.Audit)
+	return p.run(ctx, c, services.From(ctx).Settings.AuditAge, history.Audit, history.Written)
 }
 
 // PruneSignIns forgets who signed in long ago, and the sessions and links that are over.

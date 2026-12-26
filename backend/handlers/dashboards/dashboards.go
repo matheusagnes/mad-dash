@@ -30,6 +30,7 @@ import (
 	"app/rowaccess"
 	"app/tenant"
 	"app/usage"
+	"app/writes"
 )
 
 type summary struct {
@@ -283,6 +284,15 @@ func Update(r *web.Request) *web.Response {
 				return web.Fail(err)
 			}
 			if err := appearance.CheckPictures(r, &written.Layout, &layout); err != nil {
+				return web.Fail(err)
+			}
+		}
+		if layout.Writes() != nil {
+			written, err := boards.Draft(board)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if err := writes.CheckPlaces(r, may, &written.Layout, &layout); err != nil {
 				return web.Fail(err)
 			}
 		}

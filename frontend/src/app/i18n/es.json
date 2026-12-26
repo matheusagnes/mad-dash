@@ -2147,7 +2147,8 @@
     "tabs": {
       "connection": "Conexión",
       "schema": "Esquema",
-      "diagram": "Diagrama"
+      "diagram": "Diagrama",
+      "writing": "Escritura"
     },
     "form": {
       "createTitle": "Nueva conexión",
@@ -4434,7 +4435,9 @@
       "link": "Enlace",
       "insertFilter": "Insertar filtro",
       "insertFilterHint": "Muestra en el texto el valor actual del filtro",
-      "image": "Imagen"
+      "image": "Imagen",
+      "action": "Botón que escribe",
+      "records": "Tabla para editar"
     },
     "tabs": {
       "label": "Pestañas del dashboard",
@@ -4751,7 +4754,10 @@
       "downloads": "Quien lo ve puede descargar",
       "downloadsHint": "Hoja de cálculo y CSV de lo que está en pantalla. Si está desactivado, los botones desaparecen y la API lo rechaza.",
       "noDownloads": "sin descargas",
-      "readsOthers": "Los valores bloqueados no filtran las otras fuentes que estas tarjetas unen o leen: {{cards}}. Comprueba que no aparezca ninguna fila de otro cliente, o une también por el cliente."
+      "readsOthers": "Los valores bloqueados no filtran las otras fuentes que estas tarjetas unen o leen: {{cards}}. Comprueba que no aparezca ninguna fila de otro cliente, o une también por el cliente.",
+      "writes": "Quien lo abre puede escribir en",
+      "writesHint": "El visitante escribe en la base real, dentro de los valores fijados arriba.",
+      "writesUnavailable": "Este token no puede escribir ahí. Revisa que se pueda incrustar y que cada valor fijado tenga un campo en la tarjeta."
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -5204,6 +5210,13 @@
       "permission_denied": "El usuario de la conexión no puede leer una de las tablas.",
       "syntax_error": "La base no entendió el SQL. Revisa cómo está escrito.",
       "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas."
+    },
+    "write": {
+      "unavailable": "No se puede escribir en esta conexión.",
+      "refused": "La base no aceptó el cambio y no se guardó nada.",
+      "conflict": "La fila cambió o ya no existe. Cárgala de nuevo.",
+      "repeated": "Este cambio ya se había enviado.",
+      "unknown": "La base no confirmó si guardó. Mira las filas antes de intentarlo de nuevo."
     }
   },
   "assistant": {
@@ -7465,7 +7478,12 @@
       "source_replaced": "Reemplazó una conexión en el contenido",
       "customer_databases_changed": "Cambió las bases de los clientes",
       "template_chosen": "Eligió un dashboard como modelo, o dejó de usarlo",
-      "template_applied": "Aplicó un modelo a un cliente"
+      "template_applied": "Aplicó un modelo a un cliente",
+      "writing_changed": "Cambió el usuario que escribe",
+      "write_target_changed": "Cambió lo que se puede escribir",
+      "rows_written": "Escribió filas en la base",
+      "procedure_called": "Ejecutó un procedimiento",
+      "writing_undone": "Deshizo un cambio en la base"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -9121,6 +9139,124 @@
       "source_change_unsupported": "La copia ya lee otra conexión. Borre la copia para empezar de nuevo.",
       "read_only": "Usted solo puede ver la copia de este cliente.",
       "other": "Alguna parte del modelo no sirve para la conexión de este cliente."
+    }
+  },
+  "writing": {
+    "login": {
+      "title": "Usuario que escribe",
+      "hint": "Para escribir en esta base, mad-dash entra con otro usuario, solo para esto. Sin él, nadie escribe nada. Crea en la base un usuario que solo toque las tablas que vas a abrir aquí.",
+      "engine": "Este tipo de base es solo de lectura. Se puede escribir en PostgreSQL, MySQL y SQL Server.",
+      "username": "Usuario",
+      "password": "Contraseña",
+      "kept": "Guardada. Déjala vacía para mantenerla.",
+      "same": "Usa un usuario distinto del que lee esta conexión.",
+      "saved": "Usuario de escritura guardado.",
+      "works": "El usuario pudo entrar.",
+      "test": "Probar",
+      "turnOff": "Desactivar la escritura",
+      "customers": "Cada cliente tiene su propia base, y cada base necesita su usuario de escritura.",
+      "on": "puede escribir",
+      "off": "todavía no escribe"
+    },
+    "targets": {
+      "title": "Lo que se puede escribir",
+      "hint": "Solo cambia lo que está en esta lista, y solo por las personas que elijas. Quien no ve una fila o una columna tampoco la cambia.",
+      "empty": "Todavía no hay nada abierto.",
+      "table": "Tabla",
+      "procedure": "Procedimiento",
+      "people_one": "{{count}} persona o grupo",
+      "people_other": "{{count}} personas o grupos",
+      "addTable": "Abrir una tabla",
+      "addProcedure": "Registrar un procedimiento",
+      "remove": "¿Cerrar \"{{name}}\"?",
+      "removeHint": "Las tarjetas que lo usan dejan de escribir y se borra el historial de lo que se escribió por aquí. La tabla en la base queda como está."
+    },
+    "target": {
+      "edit": "Cambiar lo que se puede escribir",
+      "tableHint": "Solo aparecen tablas con clave primaria: la clave dice qué fila cambia.",
+      "procedureHint": "Las personas completan los parámetros y la base ejecuta el procedimiento. Lo que hace por dentro no se deshace desde aquí.",
+      "table": "Tabla",
+      "procedure": "Procedimiento en la base",
+      "pickTable": "Elige una tabla",
+      "name": "Nombre para las personas",
+      "description": "Descripción (opcional)",
+      "allows": "Las personas pueden",
+      "canCreate": "Crear filas",
+      "canUpdate": "Cambiar filas",
+      "canDelete": "Eliminar filas",
+      "mostRows": "Filas a la vez, como máximo",
+      "fields": "Campos",
+      "fieldsHint": "Lo que aparece y lo que se puede cambiar. Las otras columnas no aparecen.",
+      "parameters": "Parámetros",
+      "parametersHint": "Con los mismos nombres y en el mismo orden que en la base.",
+      "addField": "Agregar un campo",
+      "addParameter": "Agregar un parámetro",
+      "people": "Quién lo usa",
+      "peopleHint": "Los administradores siempre pueden. Las demás personas también necesitan ver esta conexión.",
+      "groups": "Grupos",
+      "noGroups": "Todavía no hay grupos.",
+      "members": "Personas",
+      "embeds": "Se puede usar en tableros incrustados",
+      "embedsHint": "Solo cuando el token del sitio lo nombra. Los enlaces públicos nunca escriben."
+    },
+    "field": {
+      "column": "Columna",
+      "parameter": "Parámetro",
+      "label": "Nombre",
+      "change": "Se puede completar",
+      "never": "Solo aparece",
+      "create": "Al crear la fila",
+      "always": "Siempre",
+      "kind": "Tipo",
+      "key": "clave",
+      "remove": "Quitar {{name}}",
+      "limits": "Límites y ayuda",
+      "min": "Valor mínimo",
+      "max": "Valor máximo",
+      "maxLength": "Largo del texto",
+      "help": "Ayuda para quien completa",
+      "options": "Solo estas opciones, una por línea",
+      "required": "Obligatorio",
+      "secret": "Secreto: no queda en el historial"
+    },
+    "kind": {
+      "text": "Texto",
+      "integer": "Número entero",
+      "number": "Número",
+      "boolean": "Sí o no",
+      "date": "Fecha",
+      "datetime": "Fecha y hora",
+      "moment": "Fecha y hora con zona",
+      "time": "Hora",
+      "uuid": "UUID",
+      "json": "JSON"
+    },
+    "card": {
+      "action": "Botón que escribe",
+      "records": "Tabla para editar",
+      "hint": "Quien no tiene permiso ve el tablero sin esto.",
+      "target": "Dónde escribe",
+      "pick": "Elige",
+      "none": "Un administrador tiene que abrir una tabla en Conexiones, en la pestaña Escritura.",
+      "unknown": "Algo que no puedes usar",
+      "button": "Texto del botón",
+      "title": "Título (opcional)",
+      "text": "Descripción (opcional)",
+      "limits": "Filtros del tablero",
+      "limitsHint": "El valor del filtro elige las filas y ya viene completado. En un tablero incrustado, cada valor fijado por el token necesita un campo aquí.",
+      "noLimit": "No se usa"
+    },
+    "refused": {
+      "taken": "Esto ya está abierto en esta conexión.",
+      "name": "Usa solo letras, números y _ en los nombres, sin repetir.",
+      "table": "Esta tabla no está en esta conexión.",
+      "key": "La tabla necesita clave primaria, y la clave no se puede cambiar después de que la fila existe.",
+      "column": "Una de las columnas ya no está en la tabla.",
+      "kind": "Una de las columnas es de un tipo que no se puede completar aquí.",
+      "range": "El valor mínimo es mayor que el máximo.",
+      "max": "Hay demasiados campos u opciones.",
+      "nothing": "Elige lo que las personas pueden hacer.",
+      "engine": "Este tipo de base es solo de lectura."
     }
   }
 }

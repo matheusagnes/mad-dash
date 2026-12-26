@@ -42,6 +42,13 @@ var ForCustomers = []string{
 	"v1.governance.favorites.store",
 	"v1.governance.favorites.destroy",
 	"v1.governance.pins.index",
+	// Each of them takes a grant of its own.
+	"v1.writes.show",
+	"v1.writes.records",
+	"v1.writes.calls.store",
+	"v1.writes.changes.store",
+	"v1.writes.changes.index",
+	"v1.writes.changes.undo",
 }
 
 // oneCustomer are the lists that X-Customer narrows to one of the customers of the person. A

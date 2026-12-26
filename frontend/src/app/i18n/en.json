@@ -2147,7 +2147,8 @@
     "tabs": {
       "connection": "Connection",
       "schema": "Schema",
-      "diagram": "Diagram"
+      "diagram": "Diagram",
+      "writing": "Writing"
     },
     "form": {
       "createTitle": "New connection",
@@ -4434,7 +4435,9 @@
       "link": "Link",
       "insertFilter": "Insert filter",
       "insertFilterHint": "Shows the current value of the filter in the text",
-      "image": "Picture"
+      "image": "Picture",
+      "action": "Button that writes",
+      "records": "Table to edit"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -4751,7 +4754,10 @@
       "downloads": "Viewers may download",
       "downloadsHint": "Spreadsheet and CSV of what is on the screen. When off, the buttons are gone and the API refuses.",
       "noDownloads": "no downloads",
-      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too."
+      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too.",
+      "writes": "Whoever opens it can write in",
+      "writesHint": "The visitor writes in the real database, inside of the values locked above.",
+      "writesUnavailable": "This token cannot write there. Check that it can be embedded and that each locked value has a field in the card."
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -5204,6 +5210,13 @@
       "permission_denied": "The user of the connection may not read one of the tables.",
       "syntax_error": "The database did not understand the SQL. Check how it is written.",
       "answer_too_large": "The answer is too large. Ask for fewer columns or rows."
+    },
+    "write": {
+      "unavailable": "This connection cannot be written.",
+      "refused": "The database did not accept the change, and nothing was saved.",
+      "conflict": "The row changed or is no longer there. Load it again.",
+      "repeated": "This change was already sent.",
+      "unknown": "The database did not confirm that it saved. Look at the rows before you try again."
     }
   },
   "assistant": {
@@ -7465,7 +7478,12 @@
       "source_replaced": "Replaced a connection in the content",
       "customer_databases_changed": "Changed the databases of the customers",
       "template_chosen": "Chose a dashboard as a template, or stopped",
-      "template_applied": "Applied a template to a customer"
+      "template_applied": "Applied a template to a customer",
+      "writing_changed": "Changed the login that writes",
+      "write_target_changed": "Changed what can be written",
+      "rows_written": "Wrote rows in the database",
+      "procedure_called": "Ran a procedure",
+      "writing_undone": "Undid a change in the database"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -9121,6 +9139,124 @@
       "source_change_unsupported": "The copy reads another connection already. Delete the copy to start again.",
       "read_only": "You may only see the copy of this customer.",
       "other": "Some part of the template does not fit the connection of this customer."
+    }
+  },
+  "writing": {
+    "login": {
+      "title": "Login that writes",
+      "hint": "To write in this database, mad-dash enters with another login, only for this. Without one, nobody writes anything. Create in the database a login that only touches the tables you will open here.",
+      "engine": "This kind of database is only read. You can write in PostgreSQL, MySQL and SQL Server.",
+      "username": "Login",
+      "password": "Password",
+      "kept": "Stored. Leave it empty to keep it.",
+      "same": "Use a login that is not the one that reads this connection.",
+      "saved": "Login that writes saved.",
+      "works": "The login got in.",
+      "test": "Test",
+      "turnOff": "Turn writing off",
+      "customers": "Each customer has its own database, and each database needs its own login to write.",
+      "on": "can write",
+      "off": "does not write yet"
+    },
+    "targets": {
+      "title": "What can be written",
+      "hint": "Only what is in this list changes, and only by the people you choose. Whoever does not see a row or a column does not change it either.",
+      "empty": "Nothing is open yet.",
+      "table": "Table",
+      "procedure": "Procedure",
+      "people_one": "{{count}} person or group",
+      "people_other": "{{count}} people or groups",
+      "addTable": "Open a table",
+      "addProcedure": "Register a procedure",
+      "remove": "Close \"{{name}}\"?",
+      "removeHint": "The cards that use it stop writing, and the history of what was written through it is erased. The table in the database stays as it is."
+    },
+    "target": {
+      "edit": "Change what can be written",
+      "tableHint": "Only tables with a primary key are listed: the key says which row changes.",
+      "procedureHint": "People fill in the parameters and the database runs the procedure. What it does inside is not undone from here.",
+      "table": "Table",
+      "procedure": "Procedure in the database",
+      "pickTable": "Choose a table",
+      "name": "Name for people",
+      "description": "Description (optional)",
+      "allows": "People can",
+      "canCreate": "Create rows",
+      "canUpdate": "Change rows",
+      "canDelete": "Delete rows",
+      "mostRows": "Rows at a time, at most",
+      "fields": "Fields",
+      "fieldsHint": "What is shown and what can be changed. The other columns are not shown.",
+      "parameters": "Parameters",
+      "parametersHint": "With the same names and in the same order as in the database.",
+      "addField": "Add a field",
+      "addParameter": "Add a parameter",
+      "people": "Who uses it",
+      "peopleHint": "Administrators always can. The other people also need to see this connection.",
+      "groups": "Groups",
+      "noGroups": "No groups yet.",
+      "members": "People",
+      "embeds": "Can be used in embedded dashboards",
+      "embedsHint": "Only when the token of the site names it. Public links never write."
+    },
+    "field": {
+      "column": "Column",
+      "parameter": "Parameter",
+      "label": "Name",
+      "change": "Can be filled in",
+      "never": "Only shown",
+      "create": "When the row is created",
+      "always": "Always",
+      "kind": "Kind",
+      "key": "key",
+      "remove": "Remove {{name}}",
+      "limits": "Limits and help",
+      "min": "Smallest value",
+      "max": "Largest value",
+      "maxLength": "Length of the text",
+      "help": "Help for who fills it in",
+      "options": "Only these options, one per line",
+      "required": "Required",
+      "secret": "Secret: it is not kept in the history"
+    },
+    "kind": {
+      "text": "Text",
+      "integer": "Whole number",
+      "number": "Number",
+      "boolean": "Yes or no",
+      "date": "Date",
+      "datetime": "Date and time",
+      "moment": "Date and time with zone",
+      "time": "Time",
+      "uuid": "UUID",
+      "json": "JSON"
+    },
+    "card": {
+      "action": "Button that writes",
+      "records": "Table to edit",
+      "hint": "Whoever has no permission sees the dashboard without it.",
+      "target": "Where it writes",
+      "pick": "Choose",
+      "none": "An administrator has to open a table in Connections, in the Writing tab.",
+      "unknown": "Something that you may not use",
+      "button": "Text of the button",
+      "title": "Title (optional)",
+      "text": "Description (optional)",
+      "limits": "Filters of the dashboard",
+      "limitsHint": "The value of the filter chooses the rows and is already filled in. In an embedded dashboard, each value that the token locks needs a field here.",
+      "noLimit": "Not used"
+    },
+    "refused": {
+      "taken": "This is already open in this connection.",
+      "name": "Use only letters, numbers and _ in the names, without repeating.",
+      "table": "This table is not in this connection.",
+      "key": "The table needs a primary key, and the key cannot be changed after the row exists.",
+      "column": "One of the columns is no longer in the table.",
+      "kind": "One of the columns is of a kind that cannot be filled in here.",
+      "range": "The smallest value is larger than the largest.",
+      "max": "There are too many fields or options.",
+      "nothing": "Choose what people can do.",
+      "engine": "This kind of database is only read."
     }
   }
 }

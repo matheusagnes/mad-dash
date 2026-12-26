@@ -61,6 +61,11 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `link.password_wrong` | 422 | This is not the password of the public link. |
 | `lake.other_customer` | 422 | It reads something that was [copied to the lake](lake.md#customers) from a customer, and only goes out in a dashboard of that customer. |
 | `customer.no_database` | 422 | [Each customer has its own database](customers.md#one-database-for-each-customer) here, and there is none for who asks: no customer was chosen, or the one of theirs has no connection. Nothing of another customer is given in its place. |
+| `write.unavailable` | 422 | Nothing is [written](writing.md) there. `details.reason` is `login` (the connection has no login that writes), `engine` (it is only read), `same_login` (the one that writes cannot be the one that reads), or `undo_kind`, `undo_status` and `undo_columns` for what cannot be undone. |
+| `write.refused` | 422 | The database did not accept the changes, and nothing changed. `details.reason` may say why: `unique`, `value_missing`, `reference`, `check`, `value_invalid`, `busy`, `refused`, `outside` (the row would not be one that this person sees) or `key`. Whoever does not see every row is not always told. |
+| `write.conflict` | 409 | The row is not as it was read: `details.reason` is `changed` or `gone`, and `details.change` the place of the change in the request. Nothing changed. Read the row again. |
+| `write.repeated` | 409 | A change with this `request` was already sent. `details.status` says how it ended. |
+| `write.unknown` | 502 | The connection was lost while the database was saving. Look at the rows before sending anything again. |
 | `customer.not_empty` | 409 | The [customer](customers.md#archive) still has collections or connections, maybe in the trash. Move them or erase them, or archive the customer. |
 | `theme.unreadable` | 422 | People could not read what is written with the colors of a [theme](brand-and-themes.md#themes) or of the brand. `details.problems` has each one: `mode`, `what` (`text` or `accent`), `on` (`card` or `page`), its `ratio` and the one that it `needs`. |
 | `materialization.disabled` | 422 | Dataset materialization is switched off on this instance (`MD_MATERIALIZE_ENABLED=false`). |

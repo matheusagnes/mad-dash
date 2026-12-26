@@ -74,7 +74,7 @@ func Dashboard(r *web.Request) *web.Response {
 		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(),
 	}
 	// Whoever has no account cannot open another dashboard.
-	if err := boards.CloseLinks(r, nil, &answer.Layout); err != nil {
+	if err := boards.CloseLinks(r, nil, &answer.Layout, visit.Writable()...); err != nil {
 		return web.Fail(err)
 	}
 	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })

@@ -3,7 +3,7 @@ import { rowsToPx, type LayoutGeometry, type ResolvedItem } from './responsive';
 import './phone-grid.css';
 
 const isFitted = ({ kind, variant }: LayoutGeometry) =>
-  kind === 'text' && variant !== 'image' && variant !== 'link';
+  kind === 'text' && variant !== 'image' && variant !== 'link' && variant !== 'records';
 
 /**
  * The cards of a phone, for the studio, the embed and the public page. A chart or a table keeps

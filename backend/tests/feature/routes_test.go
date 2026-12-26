@@ -131,6 +131,8 @@ var theirs = []string{
 	"POST /api/v1/trash/{type}/{ulid}/restore", "POST /api/v1/browse/datasources/{ulid}/sync",
 	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview", "POST /api/v1/formulas/check",
 	"PUT /api/v1/dashboards/{ulid}/chosen-filters", "DELETE /api/v1/dashboards/{ulid}/chosen-filters",
+	// With a grant of their own, whatever the role.
+	"POST /api/v1/writes/{ulid}/changes", "POST /api/v1/writes/{ulid}/calls", "POST /api/v1/writes/{ulid}/changes/{change}/undo",
 	"POST /api/v1/downloads", "POST /api/v1/widgets/{ulid}/exports", "POST /api/v1/dashboards/{ulid}/exports", "DELETE /api/v1/exports/{ulid}",
 }
 

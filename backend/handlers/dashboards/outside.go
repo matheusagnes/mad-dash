@@ -266,6 +266,8 @@ func StoreToken(r *web.Request) *web.Response {
 		input.F("ai", "sometimes|boolean"),
 		input.F("downloads", "sometimes|boolean"),
 		input.F("goals", "sometimes|boolean"),
+		input.F("writes", "sometimes|array|list|max:20"),
+		input.F("writes.*", "string|size:26"),
 		// The name of one. Any other is the one of the dashboard.
 		input.F("theme", "sometimes|nullable|string|max:60"),
 	)
@@ -278,7 +280,7 @@ func StoreToken(r *web.Request) *web.Response {
 	}
 	terms := outside.Terms{
 		Subject: data.StringOrNil("subject"), Params: data.Map("params"), Allow: distinct(data.Strings("allow")),
-		Latest: data.Bool("latest"), AI: data.Bool("ai"), Goals: data.Bool("goals"),
+		Latest: data.Bool("latest"), AI: data.Bool("ai"), Goals: data.Bool("goals"), Writes: distinct(data.Strings("writes")),
 	}
 	if terms.Customer, err = customers.Reader(r, data.String(customers.Field), document.Dashboard.CollectionID); err != nil {
 		return web.Fail(err)

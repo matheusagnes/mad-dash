@@ -406,7 +406,8 @@ func (w *work) readBoard(ctx context.Context, it item, now *board) (*board, erro
 }
 
 // layout reads where the cards go. Reading leaves out what makes no sense, and whoever wrote
-// the file has to know of it. The pictures of now stay where they are.
+// the file has to know of it. The pictures of now stay where they are,
+// and so does what writes.
 func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layout, error) {
 	sent, _ := data.Get("layout")
 	whole := &ordered.Map{}
@@ -443,6 +444,9 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	if len(layout.Items) != len(list) {
 		return nil, lost("layout")
 	}
+	if layout.Writes() != nil {
+		return nil, refuse("A file does not say what writes in a database. Put it on the dashboard in the studio.", "reason", "write_in_file", "field", "layout")
+	}
 	if now == nil {
 		if slices.ContainsFunc(layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Picture != "" }) {
 			return nil, refuse("A file has no pictures. Put them on the dashboard in the studio.", "reason", "picture_in_file", "field", "layout")
@@ -459,7 +463,7 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 		return nil, err
 	}
 	for _, item := range before.Items {
-		if item.Note == nil || item.Picture == "" {
+		if item.Note == nil || item.Picture == "" && item.Write == "" {
 			continue
 		}
 		if !slices.ContainsFunc(layout.Tabs, func(tab dashboard.Tab) bool { return tab.ID == item.TabID }) {

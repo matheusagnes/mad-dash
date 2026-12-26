@@ -1,5 +1,6 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
+import { WriteCardDialog } from '../components/WriteCardDialog';
 import { PictureCardDialog } from '../components/PictureCardDialog';
 import { errorText } from '@/lib/error-text';
 import { useDashboardLook } from '@/features/brand/studio-look';
@@ -92,7 +93,17 @@ function DashboardEditor() {
   const [cacheOpen, setCacheOpen] = useState(false);
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
   /** The link or the picture in the dialog. */
-  const [link, setLink] = useState<TextItem | 'new' | 'picture' | null>(null);
+  const [link, setLink] = useState<TextItem | 'new' | 'picture' | 'action' | 'records' | null>(
+    null,
+  );
+  const writing =
+    link === 'action' || link === 'records'
+      ? link
+      : link !== null &&
+          typeof link === 'object' &&
+          (link.variant === 'action' || link.variant === 'records')
+        ? link.variant
+        : null;
   /** Device preview — narrows the canvas so the author sees the reflow. */
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
@@ -284,6 +295,12 @@ function DashboardEditor() {
               <DropdownMenuItem onClick={() => setLink('picture')}>
                 {t('text.image')}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLink('action')}>
+                {t('text.action')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLink('records')}>
+                {t('text.records')}
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
@@ -361,7 +378,20 @@ function DashboardEditor() {
           dashboard feeds, and what it reads from. */}
         <LineagePanel node={`dashboard:${ulid}`} className="mt-6" />
 
-        {link !== null && (link === 'picture' || (link !== 'new' && link.variant === 'image')) && (
+        {writing && (
+          <WriteCardDialog
+            variant={writing}
+            item={typeof link === 'object' && link !== null ? link : undefined}
+            filters={dashboard.filters}
+            onSave={({ text, ...fields }) =>
+              typeof link === 'object' && link !== null
+                ? updateTextItem(link.id, { text, ...fields })
+                : addTextItem(writing, text, fields)
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
+        {(link === 'picture' || (typeof link === 'object' && link?.variant === 'image')) && (
           <PictureCardDialog
             dashUlid={ulid}
             item={link === 'picture' ? undefined : link}
@@ -374,7 +404,7 @@ function DashboardEditor() {
             onClose={() => setLink(null)}
           />
         )}
-        {link !== null && link !== 'picture' && (link === 'new' || link.variant === 'link') && (
+        {(link === 'new' || (typeof link === 'object' && link?.variant === 'link')) && (
           <LinkCardDialog
             dashUlid={ulid}
             item={link === 'new' ? undefined : link}

@@ -116,11 +116,16 @@ interface EditorState {
   addTextItem: (
     variant: TextItem['variant'],
     text: string,
-    more?: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url'>,
+    more?: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'write' | 'limits'>,
   ) => void;
   updateTextItem: (
     id: string,
-    patch: Partial<Pick<TextItem, 'text' | 'variant' | 'tone' | 'title' | 'dashboard' | 'url'>>,
+    patch: Partial<
+      Pick<
+        TextItem,
+        'text' | 'variant' | 'tone' | 'title' | 'dashboard' | 'url' | 'write' | 'limits'
+      >
+    >,
   ) => void;
   removeTextItem: (id: string) => void;
 

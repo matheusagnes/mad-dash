@@ -19,6 +19,7 @@ import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
 import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
+import type { Writer } from '@/shared/writes/types';
 import { widgetItems } from './lib/layout';
 import {
   paramsForWidget,
@@ -77,6 +78,8 @@ interface EmbedState {
   ): Promise<Blob>;
   /** One of the pictures in the dashboard. */
   picture(ulid: string): Promise<Blob>;
+  /** For the cards that write. It is the same one until another dashboard comes. */
+  writer(): Writer | undefined;
   /** Rejects when the server does not let a file be made. */
   askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
@@ -95,6 +98,7 @@ interface EmbedState {
 // Keeping them out of the store means JSON.stringify(state) can never leak
 // the api's internals and tests can bind fakes.
 let api: EmbedApi | null = null;
+let writer: Writer | undefined;
 let emit: (msg: OutboundInput) => void = () => {};
 
 /** Wired by the app once the host bridge exists (embed:error / embed:filter). */
@@ -217,6 +221,11 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         locale: msg.locale ?? get().locale,
       });
       api = new EmbedApi(apiBase, () => useEmbedStore.getState().token);
+      // Any card may show what was written.
+      writer = api.writer(() => {
+        for (const { widget } of widgetItems(get().dashboard?.layout))
+          void get().renderCell(widget);
+      });
       if (msg.theme) get().applyTheme(msg.theme);
     },
 
@@ -362,6 +371,10 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     async picture(ulid) {
       if (!api) throw new Error('There is no dashboard');
       return api.picture(get().dashboardUlid, ulid);
+    },
+
+    writer() {
+      return writer;
     },
 
     async askDownload(format, widgetUlid) {

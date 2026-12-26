@@ -42,6 +42,7 @@ type Visit struct {
 	versionID *int64 // nil follows what is published
 	card      string // the only one that it opens, or empty for the whole dashboard
 	allowed   []string
+	writes    []string
 	locked    map[string]any
 	agreed    []int64 // the customers that it had something of
 	told      bool    // somebody knows already that it is closed

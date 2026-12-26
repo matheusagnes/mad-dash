@@ -139,7 +139,8 @@ Three of these carry most of the weight:
   "send me a test link" in one call.
 
 An agent does not create or edit a **connection**, nor a **channel** of notifications: they have
-secrets, which do not travel through an agent. A person makes them once in the studio.
+secrets, which do not travel through an agent. A person makes them once in the studio. Nor does it
+[write in your databases](writing.md): a person confirms each change on the screen.
 
 ### Charts inside the program
 

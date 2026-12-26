@@ -46,7 +46,11 @@ export interface EmbedTextItem extends EmbedGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'action' | 'records';
+  /** action and records only: the table or the procedure that they write in. */
+  write?: string;
+  /** action and records only: which column has the value of each filter, by the key of the filter. */
+  limits?: Record<string, string>;
   /** image only: the file, asked for with the dashboard. */
   picture?: string;
   /** callout only. Absent in snapshots frozen before callout cards existed. */

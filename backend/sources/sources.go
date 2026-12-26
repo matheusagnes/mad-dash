@@ -56,6 +56,7 @@ type Databases struct {
 	pools    *transport.Pools
 	ours     *transport.Pools // for the files of the copies, which no source may be in
 	files    *transport.Pools // for the queries of the files, which take longer
+	writers  *transport.Pools // for the login that writes, apart from everything that reads
 	rows     int              // where some databases stop
 	together flights
 }
@@ -76,7 +77,9 @@ func New(settings Settings) *Databases {
 	d.ours = transport.NewPools(limits)
 	limits.Dial, limits.Allow = d.guard.DialContext, d.allow
 	d.pools = transport.NewPools(limits)
-	limits.Statement, limits.Open = settings.Export, 2
+	limits.Open = 2
+	d.writers = transport.NewPools(limits)
+	limits.Statement = settings.Export
 	d.files = transport.NewPools(limits)
 
 	return d
@@ -87,6 +90,7 @@ func (d *Databases) Close() {
 	d.pools.Close()
 	d.ours.Close()
 	d.files.Close()
+	d.writers.Close()
 }
 
 // Check refuses a source that would not be connected to, before it is stored.

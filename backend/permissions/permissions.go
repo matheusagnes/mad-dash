@@ -250,6 +250,12 @@ func MayAsk(ctx context.Context, source int64, sql bool) error {
 	return p.MustAsk(source, sql)
 }
 
+// Writes tells whether the member may use something that writes. It takes a grant of its own, which
+// any role may have: nobody writes because of what they may see or edit.
+func (p *Permissions) Writes(target int64) bool {
+	return p.all() || p.granted[subject{models.WritingSubject, target}] > 0
+}
+
 // Hidden lists what the member may not know that exists, to leave out of a query.
 func (p *Permissions) Hidden(kind models.Subject) []int64 {
 	hidden := []int64{}

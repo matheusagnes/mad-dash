@@ -51,6 +51,8 @@ import type {
   TextItem,
 } from '../types';
 import { EmptyWatch } from './EmptyWatch';
+import { useQueryClient } from '@tanstack/react-query';
+import { studioWriter } from '@/features/writes/api';
 import { TextCell } from './TextCell';
 import { WidgetCell } from './WidgetCell';
 
@@ -108,6 +110,8 @@ export function Canvas({
   const { t, i18n } = useTranslation('dash');
   const zone = useCurrentOrganization().data?.timezone;
   const filterValues = useEditorStore((s) => s.filterValues);
+  const client = useQueryClient();
+  const writer = useMemo(() => studioWriter(client, dashUlid), [client, dashUlid]);
   const fill = fillWith(filterDefs, filterValues, i18n, todayIn(zone));
   const { t: tHelp } = useTranslation('help');
 
@@ -170,6 +174,8 @@ export function Canvas({
         loadPicture={loadPicture}
         fill={fill}
         filterDefs={filterDefs}
+        filterValues={filterValues}
+        writer={writer}
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
       />
     ) : (

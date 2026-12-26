@@ -1,0 +1,293 @@
+/* What writes in a database, the same in the studio and in the iframe. */
+.wr-card {
+  display: flex;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  margin: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  color: var(--ink);
+  font: 13px/1.45 var(--font-sans);
+}
+.wr-closed {
+  align-items: center;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md);
+  color: var(--muted);
+}
+.wr-records {
+  align-items: stretch;
+  justify-content: flex-start;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.wr-card p,
+.wr-sheet p {
+  margin: 0;
+}
+.wr-title {
+  margin: 0;
+  font: 600 14px/1.3 var(--font-sans);
+}
+.wr-text {
+  overflow-wrap: anywhere;
+}
+.wr-hint,
+.wr-help {
+  color: var(--muted);
+  font-size: 12px;
+}
+.wr-help {
+  display: block;
+}
+.wr-error,
+.wr-wrong {
+  color: var(--neg);
+}
+.wr-said {
+  color: var(--pos);
+}
+.wr-wrong {
+  display: block;
+  font-size: 12px;
+}
+.wr-space {
+  flex: 1;
+}
+
+.wr-btn,
+.wr-icon {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 13px/1.3 var(--font-sans);
+  cursor: pointer;
+}
+.wr-icon {
+  width: 32px;
+  padding: 0;
+}
+.wr-btn:hover:not(:disabled),
+.wr-icon:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.wr-main {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+.wr-main:hover:not(:disabled) {
+  background: var(--ink);
+  opacity: 0.88;
+}
+.wr-danger {
+  color: var(--neg);
+}
+.wr-btn:disabled,
+.wr-icon:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.wr-btn:focus-visible,
+.wr-icon:focus-visible,
+.wr-input:focus-visible,
+.wr-scroll:focus-visible,
+.wr-table button:focus-visible {
+  outline: 2px solid var(--c-1);
+  outline-offset: 1px;
+}
+.wr-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  color-scheme: inherit;
+  font: 13px/1.4 var(--font-sans);
+}
+.wr-input[aria-invalid] {
+  border-color: var(--neg);
+}
+
+.wr-tools,
+.wr-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wr-scroll {
+  min-height: 80px;
+  flex: 1;
+  overflow: auto;
+}
+.wr-table,
+.wr-diff {
+  width: 100%;
+  border-collapse: collapse;
+}
+.wr-table th,
+.wr-table td,
+.wr-diff th,
+.wr-diff td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: middle;
+}
+.wr-table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wr-table thead button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.wr-table td {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+.wr-table td .wr-input {
+  min-width: 130px;
+}
+.wr-row-new,
+.wr-row-open {
+  background: var(--surface-2);
+}
+.wr-row-gone td:not(.wr-row-tools) {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.wr-row-tools {
+  white-space: nowrap;
+}
+.wr-row-tools .wr-btn + .wr-btn {
+  margin-inline-start: 6px;
+}
+
+.wr-sheet {
+  box-sizing: border-box;
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  margin: auto;
+  background: var(--surface);
+  color: var(--ink);
+  font: 13px/1.45 var(--font-sans);
+}
+.wr-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.wr-sheet::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+.wr-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.wr-sheet h2 {
+  margin: 0;
+  font: 600 16px/1.3 var(--font-sans);
+}
+.wr-sheet > .wr-hint {
+  padding: 0 16px 8px;
+}
+.wr-sheet-body {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  padding: 4px 16px 16px;
+}
+.wr-sheet-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+.wr-form,
+.wr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wr-field {
+  gap: 4px;
+}
+.wr-field label {
+  font-weight: 500;
+}
+.wr-required {
+  color: var(--muted);
+  font-weight: 400;
+}
+.wr-changes,
+.wr-past {
+  display: flex;
+  padding: 0;
+  margin: 0;
+  flex-direction: column;
+  gap: 16px;
+  list-style: none;
+}
+.wr-changes h3 {
+  margin: 0 0 4px;
+  font: 600 13px/1.3 var(--font-sans);
+}
+.wr-gone {
+  margin-inline-start: 8px;
+  color: var(--neg);
+}
+.wr-diff thead th {
+  color: var(--muted);
+  font-size: 12px;
+}
+.wr-diff td,
+.wr-diff th {
+  overflow-wrap: anywhere;
+}
+.wr-before {
+  color: var(--muted);
+}
+.wr-past > li {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.wr-past-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

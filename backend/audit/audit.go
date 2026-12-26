@@ -150,6 +150,7 @@ const (
 	LakeTable  = "lake_table"
 	Home       = "organization"
 	Study      = "study"
+	Writing    = "writing"
 )
 
 func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }
@@ -162,6 +163,8 @@ func OfGroup(g *models.AccessGroup) Subject     { return Subject{Group, g.ULID, 
 func OfCustomer(c *models.Customer) Subject     { return Subject{Customer, c.ULID, c.Name} }
 func OfTheme(t *models.Theme) Subject           { return Subject{Theme, t.ULID, t.Name} }
 func OfLakeTable(t *models.LakeTable) Subject   { return Subject{LakeTable, t.ULID, t.Label} }
+
+func OfWriting(t *models.WriteTarget) Subject { return Subject{Writing, t.ULID, t.Name} }
 
 func OfOrganization(ctx context.Context) Subject {
 	home := tenant.Organization(ctx)

@@ -49,6 +49,7 @@ type claims struct {
 	AI           bool           `json:"ai"`
 	Downloads    bool           `json:"dl"`
 	Goals        bool           `json:"goals,omitzero"`
+	Writes       []string       `json:"writes,omitzero"`
 	EndUser      *string        `json:"eu"`
 	IssuedAt     int64          `json:"iat"`
 	Expires      int64          `json:"exp"`
@@ -65,6 +66,7 @@ type Terms struct {
 	// Downloads lets the visitor make files of what they see.
 	Downloads bool
 	Goals     bool             // show the ones of the organization in the charts
+	Writes    []string         // what the visitor may write in, of what is on the dashboard
 	ThemeID   *int64           // before the one of the dashboard
 	Customer  *models.Customer // who it is for, and whose databases it reads
 }
@@ -97,6 +99,11 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 				"Connect every locked filter to a field of the card, or keep only the rows of the question in the join.",
 			map[string][]string{"cards": open})
 	}
+	for _, ulid := range terms.Writes {
+		if err := mayGiveWriting(ctx, document, terms.Params, ulid); err != nil {
+			return nil, err
+		}
+	}
 	if err := agree(ctx, document); err != nil {
 		return nil, err
 	}
@@ -119,7 +126,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
 		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
-		Customers: db.JSON[[]int64]{V: theirs},
+		Customers: db.JSON[[]int64]{V: theirs}, Writes: db.JSON[[]string]{V: append([]string{}, terms.Writes...)},
 	}
 	if terms.Customer != nil {
 		row.CustomerID = &terms.Customer.ID
@@ -136,7 +143,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	payload, err := json.Marshal(claims{
 		Issuer: issuer, Audience: audience, Subject: subject + board.ULID, ID: row.JTI,
 		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Card: document.Single(), Version: row.DashboardVersionID,
-		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, Goals: terms.Goals, EndUser: terms.Subject,
+		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, Goals: terms.Goals, Writes: terms.Writes, EndUser: terms.Subject,
 		IssuedAt: now.Unix(), Expires: row.ExpiresAt.Unix(),
 	})
 	if err != nil {
@@ -158,7 +165,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	}
 
 	// Who it is for and what it locks are of the customer who asks, and stay out of the trail.
-	details := audit.Details{"token": row.JTI, "ai": terms.AI, "downloads": terms.Downloads, "goals": terms.Goals}
+	details := audit.Details{"token": row.JTI, "ai": terms.AI, "downloads": terms.Downloads, "goals": terms.Goals, "writes": len(terms.Writes)}
 	if terms.Customer != nil {
 		details["customer"] = terms.Customer.Name
 	}
@@ -249,7 +256,7 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := claims{ID: row.JTI, Card: text(row.WidgetULID), Version: row.DashboardVersionID, Params: jsontext.Value(row.Params), AI: row.AIEnabled, Downloads: row.DownloadsEnabled, Goals: row.GoalsShown}
+	c := claims{ID: row.JTI, Card: text(row.WidgetULID), Version: row.DashboardVersionID, Params: jsontext.Value(row.Params), AI: row.AIEnabled, Downloads: row.DownloadsEnabled, Goals: row.GoalsShown, Writes: row.Writes.V}
 	if err := json.Unmarshal([]byte(row.Allow), &c.Allow); err != nil {
 		return nil, err
 	}
@@ -269,7 +276,7 @@ func (c *claims) visit(board *models.Dashboard) (*Visit, error) {
 	}
 	visit := &Visit{
 		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads, Goals: c.Goals,
-		versionID: c.Version, card: c.Card, allowed: c.Allow, locked: map[string]any{},
+		versionID: c.Version, card: c.Card, allowed: c.Allow, writes: c.Writes, locked: map[string]any{},
 	}
 	for name, value := range ordered.Entries(params) {
 		visit.locked[name] = value
