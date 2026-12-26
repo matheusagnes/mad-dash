@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/api"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/model"
 	"app/engine/sqlgen"

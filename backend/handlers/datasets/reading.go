@@ -13,6 +13,7 @@ import (
 	"app/audit"
 	"app/boards"
 	"app/content"
+	"app/customers"
 	"app/engine/calculation"
 	"app/engine/ordered"
 	"app/engine/result"
