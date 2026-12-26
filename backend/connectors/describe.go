@@ -62,10 +62,15 @@ func (j *job) describe(service connector.Connector, table *connector.Table) erro
 			continue
 		}
 		title := cmpOr(connector.Title(column.Name, language), column.Label)
-		if title == "" && !column.Money && !column.Percent {
+		alone := !isExplorer(service) && !column.Adds()
+		if title == "" && !column.Money && !column.Percent && !alone {
 			continue
 		}
 		patch := asked("column", column.Name)
+		if alone {
+			patch.Set("notAdditive", true)
+			patch.Set("description", connector.Note(column.Name, language))
+		}
 		if title != "" {
 			patch.Set("displayName", short(title, 255))
 		}

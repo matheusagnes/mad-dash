@@ -577,6 +577,9 @@ func TestEveryConnectorSaysWhatItIs(t *testing.T) {
 				if Title(column.Name, "en") == "" || Title(column.Name, "pt-BR") == "" || Title(column.Name, "es") == "" || SafeName(column.Name) != column.Name {
 					t.Errorf("%s.%s.%s has no title in words.go", spec.Name, table.Name, column.Name)
 				}
+				if number := column.Type == Integer || column.Type == Number; !column.Adds() && (!number || column.Money || Note(column.Name, "pt-BR") == "" || Note(column.Name, "es") == "") {
+					t.Errorf("%s.%s.%s says that it does not add up", spec.Name, table.Name, column.Name)
+				}
 			}
 			if Title(table.Name, "en") == "" {
 				t.Errorf("%s.%s has no title in words.go", spec.Name, table.Name)

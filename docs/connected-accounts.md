@@ -63,6 +63,11 @@ middle goes on from the last part, without a row twice or missing. **Read a peri
 for days that the service corrected. A column that the service stops sending is empty, and not
 zero, and the screen says it.
 
+Some numbers cannot be added up. Reach counts a person once, so the reach of two days is not the sum of
+both, and a rate or a frequency of a month is not the average of its days. The [description of the
+column](table-metadata.md) says what to do in its place, and a model, an X-ray or a kit made from the table leaves
+them out of its sums and averages. Whoever writes a metric over one is not stopped.
+
 When a service asks to wait, the reading goes on later by itself. When it refuses the
 credential, the account shows **Needs to reconnect**, who connected it and the administrators
 get one email, and the rows that were read stay.

@@ -111,6 +111,61 @@ func TestAdsOfTwoCurrenciesAndADayThatIsNotOver(t *testing.T) {
 	}
 }
 
+// The people of two days are not the ones of the two together, so no number made by itself says that.
+func TestPeopleOfTwoDaysAreNotAddedUp(t *testing.T) {
+	a := open(t, nil)
+	connection := network(t, a, "meta_ads", func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/me/adaccounts":
+			fmt.Fprint(w, `{"data": [{"account_id": "10", "name": "Loja", "currency": "BRL", "timezone_name": "America/Sao_Paulo"}]}`)
+		case strings.HasSuffix(r.URL.Path, "/insights") && r.FormValue("level") == "account":
+			fmt.Fprint(w, `{"data": [{"date_start": "2026-01-09", "spend": "10.50", "reach": "100", "frequency": "1.2"}]}`)
+		default:
+			fmt.Fprint(w, `{"data": []}`)
+		}
+	})
+	account := data[[]models.ConnectorAccountSummary](t, a.as(a.ana).PostJSON(accounts, map[string]any{
+		"connection": connection.ULID, "hours": 24, "dataSourceName": "Clients",
+		"accounts": []any{map[string]any{"reference": "10", "options": map[string]any{"attribution": "account"}}},
+	}).AssertStatus(http.StatusCreated))[0]
+	table := map[string]any{"datasource": account.DataSource.ULID, "table": "meta_ads_totals"}
+
+	made := data[struct {
+		Definition struct {
+			Fields  []struct{ Name, Description string }
+			Metrics []struct{ Agg, Field string }
+		}
+	}](t, a.as(a.ana).PostJSON("/api/v1/browse/models", table).AssertStatus(http.StatusCreated)).Definition
+	added := map[string]bool{}
+	for _, metric := range made.Metrics {
+		added[metric.Field] = true
+	}
+	if !added["spend"] || added["reach"] || added["frequency"] {
+		t.Errorf("%+v", made.Metrics)
+	}
+	for _, field := range made.Fields {
+		if (field.Name == "reach" || field.Name == "frequency") && field.Description == "" {
+			t.Errorf("%s does not say why", field.Name)
+		}
+	}
+
+	// Looking at the table has the highest and the lowest day, and no sum.
+	ask := func(metric string) map[string]any {
+		return map[string]any{
+			"dataSourceUlid": account.DataSource.ULID, "table": "meta_ads_totals", "kind": "model",
+			"spec": map[string]any{"query": map[string]any{"metrics": []string{metric}, "dimensions": []any{}}, "display": map[string]any{"type": "table"}},
+		}
+	}
+	a.as(a.ana).PostJSON("/api/v1/widgets/preview", ask("max_reach")).AssertOK()
+	a.as(a.ana).PostJSON("/api/v1/widgets/preview", ask("sum_spend")).AssertOK()
+	a.as(a.ana).PostJSON("/api/v1/widgets/preview", ask("sum_reach")).AssertStatus(http.StatusUnprocessableEntity)
+	a.as(a.ana).PostJSON("/api/v1/widgets/preview", ask("avg_frequency")).AssertStatus(http.StatusUnprocessableEntity)
+
+	kit := map[string]any{"kit": "sales", "name": "Reach", "mapping": map[string]any{"date": "date", "value": "reach"}}
+	kit["datasource"], kit["table"] = account.DataSource.ULID, "meta_ads_totals"
+	refused(t, a.as(a.ana).PostJSON("/api/v1/browse/business-kits/preview", kit), 422, "validation.failed")
+}
+
 // The network forgets a story after a day.
 func TestAStoryThatIsGoneStaysHere(t *testing.T) {
 	a := open(t, nil)

@@ -102,6 +102,48 @@ var words = map[string][3]string{
 	"queries":     {"Searches", "Pesquisas", "Búsquedas"},
 }
 
+// notes say why the numbers of a column cannot be added up, and what to do in its place, in the same
+// languages. A day of reach added to the next counts the same people twice.
+var notes = map[string][3]string{
+	"reach":            people,
+	"accounts_engaged": people,
+	"followers":        photo,
+	"following":        photo,
+	"page_likes":       photo,
+	"posts":            photo,
+	"frequency": {
+		"Impressions divided by reach. It cannot be added up nor averaged.",
+		"Impressões divididas pelo alcance. Não pode ser somada nem entrar em média.",
+		"Impresiones divididas por el alcance. No se puede sumar ni promediar.",
+	},
+	"watch_ms": {
+		"Already an average of each post. Weigh it by the views, and do not add it up.",
+		"Já é a média de cada publicação. Pondere pelas visualizações e não some.",
+		"Ya es el promedio de cada publicación. Pondérelo por las visualizaciones y no lo sume.",
+	},
+}
+
+var (
+	people = [3]string{
+		"Each person counts once, so the numbers of two days or of two rows cannot be added up nor averaged.",
+		"Cada pessoa conta uma vez, então os números de dois dias ou de duas linhas não podem ser somados nem entrar em média.",
+		"Cada persona cuenta una vez, así que los números de dos días o de dos filas no se pueden sumar ni promediar.",
+	}
+	photo = [3]string{
+		"How it was on that day. For a period, take its last day, and do not add up the days.",
+		"Como estava naquele dia. Para um período, use o último dia e não some os dias.",
+		"Cómo estaba ese día. Para un período, use el último día y no sume los días.",
+	}
+)
+
+// Adds tells whether the numbers of two rows put together are the number of both.
+func (c Column) Adds() bool { return notes[c.Name] == [3]string{} }
+
+// Note is what somebody has to know of a column before they use it, or empty.
+func Note(name, language string) string {
+	return notes[name][languages[language[:min(2, len(language))]]]
+}
+
 var languages = map[string]int{"en": 0, "pt": 1, "es": 2}
 
 // Title is the name of a column or of a table for people, or empty.
