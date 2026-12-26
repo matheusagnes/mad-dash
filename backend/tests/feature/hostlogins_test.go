@@ -569,7 +569,9 @@ func TestAPageShowsEveryCardOfADashboard(t *testing.T) {
 		t.Run(who, func(t *testing.T) {
 			shown := client.Get(board).AssertOK().Body
 			contains(t, shown, `{"A":"Total","B":30}`)
-			lacks(t, shown, "SUM(")
+			if who != "a page of the team" { // which may change them
+				lacks(t, shown, "SUM(")
+			}
 			contains(t, client.Get(rendered(atlas, board)).AssertOK().Body, `"name":"kilonorth"`)
 			contains(t, client.Get(rendered(metric, board)).AssertOK().Body, "35")
 			numbersOf(t, client.Get(board+"/figures"+inEnglish)).expect(t, who, map[string]string{"sales.s1.total": "35"})

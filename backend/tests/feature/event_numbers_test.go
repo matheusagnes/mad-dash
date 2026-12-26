@@ -42,7 +42,7 @@ func TestAnEventKeepsTheNumberOfThatMoment(t *testing.T) {
 	contains(t, list(w.ana), `"number":{"label":"Revenue","value":5,`)
 	w.exec("INSERT INTO orders (region, total) VALUES ('north', 100)")
 	contains(t, list(w.ana), `"value":5,`)
-	w.client.Travel(2 * time.Minute) // the card keeps its answer for one
+	w.client.Travel(time.Hour) // the card shows the answer from before for some minutes, and so does the event
 
 	// The number is of the card, with the filters of the dashboard, and never one that was typed.
 	board := strings.TrimPrefix(w.board, dashboards+"/")

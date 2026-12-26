@@ -502,7 +502,7 @@ func TestALimitIsTheNumberOfAnotherCard(t *testing.T) {
 	// The copy of a dashboard reads its own cards.
 	board := arranged(t, w.client, w.ana, "Both", gauge, wanted)
 	owner.PostJSON(board+"/copies", map[string]any{"name": "Copy", "copyCards": true}).AssertStatus(http.StatusCreated)
-	found, err := model.Query[models.Widget]().Where("spec", "like", "%"+wanted+"%").Count(w.client.Context())
+	found, err := model.Query[models.Widget]().WhereRaw("CAST(spec AS TEXT) LIKE ?", "%"+wanted+"%").Count(w.client.Context())
 	if err != nil || found != 2 { // the two that were made here
 		t.Error(found, "cards read the first one", err)
 	}
