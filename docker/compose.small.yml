@@ -1,0 +1,35 @@
+# mad-dash in one container: the studio and the API, the queue, the schedule and a SQLite
+# database, all in one volume. For a team in one server.
+#
+#   ./docker/bootstrap.sh
+#   docker compose --env-file docker/.env.prod -f docker/compose.small.yml up -d --build
+#
+# It serves plain HTTP: put a proxy with TLS in front. With DATABASE_URL in .env.prod it uses
+# that database instead. docker/compose.prod.yml is for more than one container.
+
+name: mad-dash
+
+services:
+  app:
+    image: ${MD_IMAGE:-mad-dash:latest}
+    build:
+      context: ..
+      args:
+        VERSION: ${MD_VERSION:-}
+    restart: unless-stopped
+    env_file: [.env.prod]
+    ports:
+      - "${MD_HTTP_PORT:-8080}:8080"
+    volumes:
+      # Everything there is to back up, beside .env.prod.
+      - app-data:/data
+    # Whoever stops it waits for the jobs that are running, which take up to 10 minutes.
+    stop_grace_period: 660s
+    mem_limit: ${MD_MEMORY:-2g}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  app-data:

@@ -1,10 +1,9 @@
-# Only this gateway joins the ingress network. The PHP app has no egress.
+# Only this gateway is in the network that the internet reaches.
 {
     admin off
     auto_https off
     servers {
-        # The host HTTPS proxy is reachable through Docker's private gateway.
-        # The published listener remains loopback-only.
+        # The proxy with HTTPS is in the host, which Docker shows as a private address.
         trusted_proxies static private_ranges
         trusted_proxies_strict
     }

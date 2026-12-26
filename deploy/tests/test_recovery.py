@@ -31,7 +31,6 @@ class RecoveryGuardsTest(unittest.TestCase):
 
     def bundle(self):
         self.archive()
-        (self.root / "storage.tar.gz").write_bytes((self.root / "data.tar.gz").read_bytes())
         (self.root / "database.dump").write_bytes(b"fixture dump")
         recovery.save_json(self.root / "runtime.json", {
             "image": "sha256:" + "a" * 64, "database_image": "sha256:" + "b" * 64,
@@ -139,8 +138,8 @@ class RecoveryGuardsTest(unittest.TestCase):
         self.assertFalse((self.root / "env").exists())
 
     def test_backup_dump_failure_restarts_only_previously_running_roles(self):
-        values = {"APP_KEY": "fixture-key", "DB_CONNECTION": "pgsql", "DB_HOST": "db",
-                  "DB_DATABASE": "fixture", "DB_USERNAME": "fixture", "DB_PASSWORD": "fixture-password"}
+        values = {"APP_KEY": "fixture-key", "PATH": "/app",
+                  "DATABASE_URL": "postgres://fixture:fixture-password@db:5432/fixture?sslmode=disable"}
         def container(role, running=True):
             env = (values if role != "db" else {"PG_MAJOR": "17", "POSTGRES_DB": "fixture",
                    "POSTGRES_USER": "fixture", "POSTGRES_PASSWORD": "fixture-password"})
@@ -148,8 +147,9 @@ class RecoveryGuardsTest(unittest.TestCase):
                     "Config": {"Env": [f"{k}={v}" for k, v in env.items()],
                                "Labels": {"com.docker.compose.service": role}},
                     "Mounts": [{"Type": "volume", "Name": key, "Destination": dest, "RW": True}
-                               for key, dest in (("data", "/data"), ("storage", "/app/storage"), ("postgres", "/var/lib/postgresql/data"))]}
+                               for key, dest in (("data", "/data"), ("postgres", "/var/lib/postgresql/data"))]}
         containers = {role: container(role, role != "scheduler") for role in ("app", "worker", "scheduler", "db")}
+        containers["fixture-image"] = {"Config": {"Env": ["PATH=/app"]}}
         calls = []
         def docker(*args, **kwargs):
             calls.append(args)
@@ -168,6 +168,8 @@ class RecoveryGuardsTest(unittest.TestCase):
                 recovery.backup("fixture", self.root / "backup")
         self.assertIn(("start", "app", "worker"), calls)
         self.assertFalse((self.root / "backup/manifest.json").exists())
+        kept = json.loads((self.root / "backup/runtime.json").read_text())["environment"]
+        self.assertEqual(kept, {key: values[key] for key in ("APP_KEY", "DATABASE_URL")})
 
     def test_docker_failure_does_not_echo_secrets(self):
         failure = subprocess.CompletedProcess([], 1, stdout=b"sensitive-data", stderr=b"secret-password")

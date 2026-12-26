@@ -1,105 +1,59 @@
-# Dedicated, disposable public-demo deployment. Never attach customer volumes.
-# See docs/public-demo.md. One web replica; shared file cache and SQLite data.
-x-demo: &demo
-  image: ${MD_DEMO_IMAGE:-mad-dash:demo}
-  build:
-    context: ..
-    dockerfile: Dockerfile
-  environment:
-    APP_ENV: production
-    APP_DEBUG: "false"
-    APP_KEY: ${APP_KEY:?Generate a dedicated demo APP_KEY}
-    APP_URL: ${APP_URL:-http://localhost:8088}
-    DB_CONNECTION: sqlite
-    DB_DATABASE: /data/application.sqlite
-    MD_SQLITE_ROOT: /data/sqlite
-    MD_ALLOW_SQLITE: "true"
-    MD_DEMO_MODE: "true"
-    MD_DEMO_MINUTES: ${MD_DEMO_MINUTES:-30}
-    MD_DEMO_MAX_SESSIONS: ${MD_DEMO_MAX_SESSIONS:-50}
-    MD_DEMO_STARTS_PER_MINUTE: ${MD_DEMO_STARTS_PER_MINUTE:-3}
-    MD_REGISTRATION_ENABLED: "false"
-    MD_TRUSTED_PROXIES: "*"
-    CACHE_STORE: file
-    QUEUE_CONNECTION: sync
-    SESSION_DRIVER: file
-    MAIL_MAILER: array
-    LOG_CHANNEL: json
-    MD_FRANKENPHP_WORKERS: "0"
-    SERVER_NAME: :8080
-  volumes:
-    - demo-data:/data
-    - demo-storage:/app/storage
-  networks: [demo]
+# The public demonstration, apart from any other installation: see docs/public-demo.md.
+# Never give it the volumes of a customer.
+
+x-limits: &limits
   read_only: true
-  tmpfs:
-    - /tmp:uid=10001,gid=10001,size=64m
-    - /app/bootstrap/cache:uid=10001,gid=10001,size=16m
-    - /config:uid=10001,gid=10001,size=16m
-  security_opt: [no-new-privileges:true]
   cap_drop: [ALL]
-  mem_limit: 1g
-  cpus: 2
-  pids_limit: 128
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
   logging:
     driver: json-file
-    options:
-      max-size: 10m
-      max-file: "3"
+    options: { max-size: 10m, max-file: "3" }
 
 services:
+  # The only one that the internet reaches. The application has no way out.
   gateway:
-    image: ${MD_DEMO_IMAGE:-mad-dash:demo}
-    command: [frankenphp, run, --config, /etc/frankenphp/demo-gateway.Caddyfile]
+    <<: *limits
+    image: caddy:2-alpine
+    user: "10001:10001"
     ports: ["127.0.0.1:${MD_DEMO_PORT:-8088}:8080"]
-    volumes:
-      - ./demo.Caddyfile:/etc/frankenphp/demo-gateway.Caddyfile:ro
+    volumes: ["./demo.Caddyfile:/etc/caddy/Caddyfile:ro"]
     networks: [entrance, demo]
     depends_on: [app]
-    read_only: true
     tmpfs:
-      - /tmp:uid=10001,gid=10001,size=32m
       - /config:uid=10001,gid=10001,size=8m
       - /data:uid=10001,gid=10001,size=8m
-    security_opt: [no-new-privileges:true]
-    cap_drop: [ALL]
     mem_limit: 256m
     cpus: 1
     pids_limit: 64
-    restart: unless-stopped
-    logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: "3"
-  migrate:
-    <<: *demo
-    command: [sh, -c, 'mkdir -p /data/sqlite && touch /data/application.sqlite && php artisan migrate --force --no-interaction']
-    restart: "no"
+
   app:
-    <<: *demo
-    command: web
-    restart: unless-stopped
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-  scheduler:
-    <<: *demo
-    command: scheduler
-    healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'schedule:work' >/dev/null || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    restart: unless-stopped
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
+    <<: *limits
+    image: ${MD_DEMO_IMAGE:-mad-dash:demo}
+    build:
+      context: ..
+    environment:
+      APP_KEY: ${APP_KEY:?Run docker/bootstrap-demo.sh}
+      APP_URL: ${APP_URL:-http://localhost:8088}
+      MD_DEMO_MODE: "true"
+      MD_DEMO_MINUTES: ${MD_DEMO_MINUTES:-30}
+      MD_DEMO_MAX_SESSIONS: ${MD_DEMO_MAX_SESSIONS:-50}
+      MD_DEMO_STARTS_PER_MINUTE: ${MD_DEMO_STARTS_PER_MINUTE:-3}
+      MD_REGISTRATION_ENABLED: "false"
+      # Only the gateway gets here, and it says who the visitor is.
+      MD_TRUSTED_PROXIES: "*"
+      GOMEMLIMIT: 800MiB
+    volumes: [demo-data:/data]
+    networks: [demo]
+    tmpfs: ["/tmp:size=64m"]
+    mem_limit: 1g
+    cpus: 2
+    pids_limit: 128
 
 networks:
   entrance:
   demo:
     internal: true
+
 volumes:
   demo-data:
-  demo-storage:

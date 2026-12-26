@@ -1,42 +1,40 @@
-# Keep the build context small and the image reproducible.
-#
-# The two `*/vendor` and `*/node_modules` entries matter most: without them
-# the host's DEV dependencies would be shipped into the context (hundreds of
-# MB) and could shadow the ones the build stages install.
+# Keep the build context small, and what belongs to this machine out of the image.
 
 **/node_modules
 **/vendor
 **/.git
 **/.DS_Store
-
-# Local state that must never end up in an image.
 **/.env
 **/.env.*
-!**/.env.example
-backend/.env
-backend/.env.*
-backend/database/database.sqlite
-backend/storage/app/*
-backend/storage/logs/*
-backend/storage/framework/cache/*
-backend/storage/framework/sessions/*
-backend/storage/framework/views/*
-backend/bootstrap/cache/*
-backend/.phpunit.result.cache
+
+# The image has no PHP.
+backend
+
+backend-go/app
+backend-go/storage
+backend-go/tests
+backend-go/**/*_test.go
+backend-go/**/testdata
+backend-go/**/*.sqlite
+backend-go/.agents
+backend-go/.claude
+
 frontend/dist
 frontend/test-results
 frontend/playwright-report
-frontend/e2e/.auth
+frontend/e2e
 
-# Nothing below here affects the runtime.
 .dev-logs
 .playwright-mcp
 .claude
 .github
+artifacts
+bench
+deploy
+docker
 docs
 *.md
 *.png
-deploy
 
 # The integration starter includes its runnable guide in the downloaded package.
 !examples/customer-portal/*.md

@@ -89,17 +89,25 @@ func TestTheContainerIsHealthyWhileItsServerAnswers(t *testing.T) {
 	client.Command("mad-dash:healthy").AssertExitCode(1)
 }
 
-func TestNothingRunsWithoutAKey(t *testing.T) {
-	for key, runs := range map[string]bool{"": false, "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=": true} {
+func TestWhatWouldFailLaterDoesNotStart(t *testing.T) {
+	start := func(key string) error {
 		app, err := laravel.New(bootstrap.OptionsFrom(config.NewEnv(map[string]string{"APP_KEY": key, "DATABASE_URL": "sqlite::memory:"})))
-		if runs != (err == nil) {
-			t.Errorf("with the key %q: %v", key, err)
-		}
 		if err == nil {
 			app.Close()
-		} else if !strings.Contains(err.Error(), "APP_KEY is not set") {
-			t.Error(err)
 		}
+
+		return err
+	}
+	const key = "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+	if err := start(key); err != nil {
+		t.Fatal(err)
+	}
+	if err := start(""); err == nil || !strings.Contains(err.Error(), "APP_KEY is not set") {
+		t.Errorf("without a key: %v", err)
+	}
+	t.Setenv("TMPDIR", t.TempDir()+"/nowhere")
+	if err := start(key); err == nil || !strings.Contains(err.Error(), "nowhere for temporary files") {
+		t.Errorf("without temporary files: %v", err)
 	}
 }
 
