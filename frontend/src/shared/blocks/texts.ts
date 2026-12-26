@@ -350,6 +350,7 @@ const fr: Texts = {
       : n === 1
         ? 'Il y a 1 ligne de plus, qui ne tient pas ici'
         : `Il y a ${formatNumber(n)} lignes de plus, qui ne tiennent pas ici`,
+  partial: 'N’affiche qu’une partie des données',
   tooWide: (n) =>
     `Le tableau a ${n} colonnes et ne tient pas dans la page\u00a0: exportez-le vers Excel pour tout voir`,
   others: 'Autres valeurs',
