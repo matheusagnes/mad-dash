@@ -7,7 +7,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { organizationsApi } from './api';
-import { ADMIN_ROLES, type OrganizationRole } from './types';
+import { ADMIN_ROLES, type OrganizationRole, type Ability } from './types';
 
 const STALE_MS = 5 * 60_000;
 
@@ -42,6 +42,8 @@ export function useOrganizationMembers(enabled = true) {
 export function useCurrentRole(): {
   role: OrganizationRole | null;
   isAdmin: boolean;
+  /** Whether they do this part of administration, by role or by a group. */
+  can: (ability: Ability) => boolean;
   isPending: boolean;
 } {
   const query = useQuery({
@@ -50,11 +52,14 @@ export function useCurrentRole(): {
     staleTime: STALE_MS,
   });
 
-  const role = query.data?.organizations.find((organization) => organization.current)?.role ?? null;
+  const current = query.data?.organizations.find((organization) => organization.current);
+  const role = current?.role ?? null;
+  const isAdmin = role !== null && ADMIN_ROLES.includes(role);
 
   return {
     role,
-    isAdmin: role !== null && ADMIN_ROLES.includes(role),
+    isAdmin,
+    can: (ability) => isAdmin || (current?.abilities?.includes(ability) ?? false),
     isPending: query.isPending,
   };
 }

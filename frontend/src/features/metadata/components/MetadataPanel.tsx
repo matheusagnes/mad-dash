@@ -7,9 +7,9 @@
  * `customers.name`. Everything applied here shows up in the data browser, the
  * table preview, the model builder's pickers and the titles X-ray generates.
  *
- * ADMIN ONLY, and the gate is a hard `return null` rather than a read-only
- * view: this is a schema-administration screen, not information an editor has
- * a reason to see. The API enforces the same rule.
+ * It lists only the connections that the person describes: all of them for
+ * administrators and for the groups that take care of data, and one by one for
+ * whoever decides who has access to it. The API enforces the same rule.
  *
  * ADVISORY. The panel says so out loud, because it is the fact that makes the
  * screen safe to use: hiding a column removes it from pickers and previews and
@@ -20,7 +20,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
-import { useDatasources } from '@/features/datasources/queries';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { debounce } from '@/lib/debounce';
 import { Badge } from '@/shared/ui/badge';
@@ -29,6 +28,7 @@ import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useMetadataOrphans, useMetadataTables, usePruneOrphans } from '../queries';
+import { useDescribedSources } from '../access';
 import type { HiddenFilter, MetadataTableRow } from '../types';
 import { TableMetadataEditor } from './TableMetadataEditor';
 
@@ -75,8 +75,7 @@ function TableRow({
 export function MetadataPanel() {
   const { t } = useTranslation('metadata');
   const { isAdmin, isPending: rolePending } = useCurrentRole();
-
-  const connections = useDatasources();
+  const connections = useDescribedSources();
   const [picked, setPicked] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [term, setTerm] = useState('');
@@ -97,19 +96,18 @@ export function MetadataPanel() {
   // The default is DERIVED, not stored: the panel opens on the first
   // connection, and an explicit pick simply wins over it. Storing it in an
   // effect would render one frame with no connection and refetch afterwards.
-  const ulid = picked ?? connections.data?.[0]?.ulid ?? '';
+  const ulid = picked ?? connections.data[0]?.ulid ?? '';
 
-  const tables = useMetadataTables(ulid || undefined, { q: term, hidden: filter, page }, isAdmin);
-  const orphans = useMetadataOrphans(ulid || undefined, isAdmin);
+  const tables = useMetadataTables(ulid || undefined, { q: term, hidden: filter, page });
+  const orphans = useMetadataOrphans(ulid || undefined);
   const prune = usePruneOrphans(ulid || undefined);
 
-  if (rolePending || !isAdmin) return null;
+  if (rolePending) return null;
 
   const rows = tables.data?.tables ?? [];
   const meta = tables.data?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / Math.max(1, meta.perPage))) : 1;
-  const orphanCount =
-    (orphans.data?.tables.length ?? 0) + (orphans.data?.columns.length ?? 0);
+  const orphanCount = (orphans.data?.tables.length ?? 0) + (orphans.data?.columns.length ?? 0);
 
   return (
     <section className="flex flex-col gap-4">
@@ -123,14 +121,22 @@ export function MetadataPanel() {
           {t('advisory')}
         </p>
 
-        {connections.isPending && <Skeleton className="h-9 w-full" data-testid="metadata-loading" />}
+        {connections.isPending && (
+          <Skeleton className="h-9 w-full" data-testid="metadata-loading" />
+        )}
 
         {connections.isSuccess && connections.data.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            {t('connection.empty')}{' '}
-            <Link to="/connections/new" className="underline">
-              {t('connection.emptyAction')}
-            </Link>
+            {isAdmin ? (
+              <>
+                {t('connection.empty')}{' '}
+                <Link to="/connections/new" className="underline">
+                  {t('connection.emptyAction')}
+                </Link>
+              </>
+            ) : (
+              t('connection.none')
+            )}
           </p>
         )}
 

@@ -54,7 +54,7 @@ var elsewhere = append([]models.AuditAction{
 
 var aboutCustomers = []models.AuditAction{
 	models.CustomerCreated, models.CustomerChanged, models.CustomerArchived, models.CustomerReopened, models.CustomerResumed, models.CustomerDeleted,
-	models.CustomerTeamChanged, models.CustomerPersonAdded, models.CustomerPersonRemoved, models.CustomerContent, models.CustomerDatabases,
+	models.CustomerTeamChanged, models.CustomerPersonAdded, models.CustomerPersonRemoved, models.CustomerContent, models.CustomerDatabases, models.OverviewChanged,
 }
 
 func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
@@ -516,9 +516,9 @@ var (
 	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} PUT /api/v1/mcp/config POST /api/v1/mcp/authorization DELETE /api/v1/mcp/tokens/{id}
 	POST /api/v1/organizations/current/api-keys DELETE /api/v1/organizations/current/api-keys/{id}
 	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} DELETE /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret
-	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid}
+	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members
 	POST /api/v1/organizations/current/invitations DELETE /api/v1/organizations/current/invitations/{ulid}
-	PUT /api/v1/organizations/current/sign-in-rules DELETE /api/v1/organizations/current/row-security
+	PUT /api/v1/organizations/current/sign-in-rules PUT /api/v1/organizations/current/mail DELETE /api/v1/organizations/current/row-security
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid} DELETE /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
 	DELETE /api/v1/organizations/members/{userUlid}/sessions DELETE /api/v1/organizations/members/{userUlid}/sessions/{id}
@@ -530,6 +530,7 @@ var (
 	PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair POST /api/v1/sso/scim/tokens DELETE /api/v1/sso/scim/tokens/{id}
 	POST /api/v1/customers PATCH /api/v1/customers/{ulid} DELETE /api/v1/customers/{ulid} PUT /api/v1/customers/{ulid}/team
 	POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen POST /api/v1/customers/{ulid}/resume
+	PUT /api/v1/customers/overview/indicators
 	POST /api/v1/customers/{ulid}/people DELETE /api/v1/customers/{ulid}/people/{userUlid}
 	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/copies
 	PUT /api/v1/collections/{ulid}/access PUT /api/v1/datasources/{ulid}/access
@@ -539,9 +540,9 @@ var (
 	POST /api/v1/dashboards/{ulid}/public-link DELETE /api/v1/dashboards/{ulid}/public-link
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{
-		"/api/v1/auth/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
+		"/api/v1/auth/logout", "/api/v1/auth/saml/{connection}/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
 		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations", "/api/v1/ai/studies", "/api/v1/ai/org-keys/{provider}/test",
-		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
+		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/mail/test", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
 		"/api/v1/webhooks/{ulid}/test", "/api/v1/webhooks/{ulid}/deliveries/",
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview", "/api/v1/datasources/{ulid}/replacement/plan",

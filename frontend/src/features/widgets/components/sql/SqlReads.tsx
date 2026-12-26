@@ -149,7 +149,10 @@ export function SqlReads({
     sql.reads.some((read) => read.model === ulid || read.widget === ulid);
 
   return (
-    <section aria-label={t('reads.title')} className="flex flex-col gap-2 border-t border-border pt-3">
+    <section
+      aria-label={t('reads.title')}
+      className="flex flex-col gap-2 border-t border-border pt-3"
+    >
       <h3 className="text-sm font-medium">{t('reads.title')}</h3>
       <p className="text-xs text-muted-foreground">{t('reads.hint')}</p>
       {sql.reads.length > 0 && (
@@ -184,7 +187,11 @@ export function SqlReads({
               words?.some((word) => word.toLowerCase().includes(typed.toLowerCase())) ? 1 : 0
             }
           >
-            <CommandInput value={search} onValueChange={setSearch} placeholder={t('reads.search')} />
+            <CommandInput
+              value={search}
+              onValueChange={setSearch}
+              placeholder={t('reads.search')}
+            />
             <CommandList className="max-h-72">
               <CommandEmpty>{t('reads.nothing')}</CommandEmpty>
               <CommandGroup heading={tExplore('source.models')}>

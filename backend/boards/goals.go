@@ -92,7 +92,7 @@ func (d *drawer) period(ctx context.Context) error {
 		return api.Fail(http.StatusUnprocessableEntity, api.WidgetInvalidSpec, "The goal of this card does not exist any more. Choose another one.",
 			map[string]string{"field": "goal", "reason": "goal_missing"})
 	}
-	span := target.Of(gauge.Unit, d.today)
+	span := target.Of(gauge.Unit, d.today.Time)
 	goal := &widget.Goal{Field: set.Field, From: span.From.Format(time.DateOnly), To: span.To.Format(time.DateOnly), Kind: target.Kind(set.Kind)}
 	question := d.Spec.Query
 	size, isThere := set.size(set.asked(d.filters(question.Filters)), gauge.Unit, span.From)
@@ -155,15 +155,15 @@ func (d *drawer) borrow(ctx context.Context) error {
 	kept, left := []widget.GoalLine{}, 0
 	for _, line := range style.Goals {
 		if line.Card != "" {
-			number, isThere, err := d.numberOf(ctx, line.Card)
+			number, err := d.numberOf(ctx, line.Card)
 			if err != nil {
 				return err
 			}
-			if !isThere {
+			if number == nil {
 				left++
 				continue
 			}
-			line.Card, line.Value = "", &number
+			line.Card, line.Value = "", &number.Value
 		}
 		kept = append(kept, line)
 	}
@@ -176,10 +176,11 @@ func (d *drawer) borrow(ctx context.Context) error {
 	return nil
 }
 
-func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isThere bool, err error) {
+// numberOf is the number that this reader sees in another card, or nil.
+func (d *drawer) numberOf(ctx context.Context, ulid string) (*Lent, error) {
 	// Two cards may name each other, and a click left only the rows of one point.
 	if d.request.borrowed || len(d.pinned) > 0 {
-		return 0, false, nil
+		return nil, nil
 	}
 	other, request, err := d.beside(ctx, d.request, ulid)
 	if err == nil && other != nil {
@@ -188,22 +189,27 @@ func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isT
 		if drawing, err = other.Draw(ctx, request); err == nil {
 			switch b := drawing.Block.(type) {
 			case *block.Gauge:
-				return b.Value, true, nil
+				return &Lent{other.Widget.Name, b.Value, b.Format}, nil
 			case *block.KPIs:
-				if len(b.Items) > 0 {
-					number, isThere = block.Number(b.Items[0].Value)
+				if len(b.Items) == 0 {
+					return nil, nil
+				}
+				if number, isNumber := block.Number(b.Items[0].Value); isNumber {
+					return &Lent{other.Widget.Name, number, b.Items[0].Format}, nil
 				}
 			}
+
+			return nil, nil
 		}
 	}
 	if ctx.Err() != nil {
-		return 0, false, ctx.Err()
+		return nil, ctx.Err()
 	}
 	if err != nil {
-		slog.InfoContext(ctx, "a goal was left out, because the card it comes from was not drawn", "widget", ulid, "error", err)
+		slog.InfoContext(ctx, "the number of another card was left out, because it was not drawn", "widget", ulid, "error", err)
 	}
 
-	return number, isThere, nil
+	return nil, nil
 }
 
 // beside finds another card as the reader sees it: on the same dashboard, with its filters, or by
@@ -258,11 +264,8 @@ func (c *Card) beside(ctx context.Context, asked *Request, ulid string) (*Card, 
 // Lenders are the other cards that the reader sees a number of here, as a goal.
 func (c *Card) Lenders(ctx context.Context, request *Request) ([]*Card, error) {
 	var lenders []*Card
-	for _, line := range c.Spec.Display.Style.Goals {
-		if line.Card == "" {
-			continue
-		}
-		other, _, err := c.beside(ctx, request, line.Card)
+	for _, ulid := range c.Spec.Display.Style.Borrowed() {
+		other, _, err := c.beside(ctx, request, ulid)
 		_, refused := errors.AsType[*api.Error](err)
 		_, broken := errors.AsType[*failure.Error](err)
 		switch {
@@ -306,7 +309,7 @@ func Now(ctx context.Context, goal *models.Goal, source *models.DataSource) (*Go
 		return nil, err
 	}
 	for _, unit := range []string{"month", "year", "day"} {
-		size, ok := values[goal.ID][""].For(unit, target.Of(unit, today).From, metric.Adds())
+		size, ok := values[goal.ID][""].For(unit, target.Of(unit, today.Time).From, metric.Adds())
 		now := &GoalNow{Unit: unit}
 		card := &Card{Widget: &models.Widget{}, Kind: widget.Model, Dataset: goal.Dataset, Model: m, Source: source, Spec: &widget.Spec{
 			Kind: widget.Model, Query: &sqlgen.Question{Metrics: []string{goal.Metric}},

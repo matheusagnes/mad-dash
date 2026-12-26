@@ -10,7 +10,8 @@ const WITH_AXIS = ['bar', 'bars', 'line', 'area', 'combo', 'waterfall', 'boxplot
 
 const isMoney = (block: Block) =>
   'series' in block
-    ? block.series.length > 0 && block.series.every((s) => 'format' in s && s.format?.kind === 'currency')
+    ? block.series.length > 0 &&
+      block.series.every((s) => 'format' in s && s.format?.kind === 'currency')
     : 'format' in block && block.format?.kind === 'currency';
 
 /** The unit names the axis of the values, unless the author gave it a name. */

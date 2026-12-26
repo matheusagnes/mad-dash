@@ -12,11 +12,13 @@ import (
 // onlyRead are the permissions that cannot change anything at the service.
 var onlyRead = []string{
 	"openid", "email", "ads_read", "read_insights", "pages_show_list", "pages_read_engagement", "instagram_basic", "instagram_manage_insights",
+	"threads_basic", "threads_manage_insights", "user.info.basic", "user.info.profile", "user.info.stats", "video.list",
+	"user_accounts:read", "boards:read", "pins:read", "ads:read", "r_ads", "r_ads_reporting", "ads.read", "offline.access",
 }
 
 // chosenThere are the services whose permissions are not in the login, but in the app that was
 // registered. The steps on the screen say to mark only the ones to read.
-var chosenThere = []string{"nuvemshop"}
+var chosenThere = []string{"nuvemshop", "tiktok_ads"}
 
 func TestAPermissionThatWritesIsDeclared(t *testing.T) {
 	for _, service := range All {
@@ -32,10 +34,10 @@ func TestAPermissionThatWritesIsDeclared(t *testing.T) {
 		if writes != login.WritesToo {
 			t.Errorf("%s asks for %q, and WritesToo is %t", spec.Name, login.Scopes, login.WritesToo)
 		}
-		if login.WritesToo != (len(login.Asks) > 0) {
-			t.Errorf("%s has no list of what may be asked, or has one for nothing", spec.Name)
+		if (login.WritesToo || slices.Contains(chosenThere, spec.Name)) && len(spec.Auth.Asks) == 0 {
+			t.Errorf("%s has no list of what may be asked", spec.Name)
 		}
-		for _, ask := range login.Asks {
+		for _, ask := range spec.Auth.Asks {
 			if ask.Method != http.MethodGet && ask.Method != http.MethodPost || !strings.HasPrefix(ask.Base, "https://") {
 				t.Errorf("%s: %+v", spec.Name, ask)
 			}
@@ -87,17 +89,17 @@ func TestNothingIsWrittenAtGoogleAds(t *testing.T) {
 	}
 }
 
-func TestNothingIsWrittenWhereAPermissionAlsoWrites(t *testing.T) {
+func TestNothingLeavesButWhatIsInTheList(t *testing.T) {
 	locked := 0
 	for _, service := range All {
 		spec := service.Spec()
-		if spec.Auth.OAuth == nil || !spec.Auth.OAuth.WritesToo {
+		if spec.Auth.Asks == nil {
 			continue
 		}
 		locked++
 		s := &Session{}
 		s.Lock(spec)
-		for _, ask := range spec.Auth.OAuth.Asks {
+		for _, ask := range spec.Auth.Asks {
 			address := ask.Base + strings.ReplaceAll(ask.Path, "*", "7")
 			to := func(address string) *url.URL {
 				parsed, err := url.Parse(address)

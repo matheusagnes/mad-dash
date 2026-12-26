@@ -4,14 +4,17 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/models"
 	"app/saml"
+	"app/services"
 	"app/tenant"
 )
 
@@ -142,4 +145,26 @@ func ApplyMap(ctx context.Context) error {
 	slices.Sort(users)
 
 	return ApplyRoles(ctx, slices.Compact(users))
+}
+
+// Farewell is where somebody who left here goes to leave their provider too, or "". Their
+// session here ended already, so what goes wrong is only told to the log.
+func Farewell(ctx context.Context, session *models.AccessToken) string {
+	if session == nil || session.Provider == nil {
+		return ""
+	}
+	connection, err := tenant.Unscoped[models.SsoConnection]("it is the one that the session began with").
+		WhereEq("ulid", session.Provider.V.Connection).First(ctx)
+	if db.IsNotFound(err) {
+		return ""
+	}
+	var to string
+	if err == nil {
+		to, err = connection.Farewell(ctx, services.From(ctx).Settings.URL, session.Provider.V.Subject, date.Now(ctx))
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "The provider was not told that somebody left.", "error", err)
+	}
+
+	return to
 }

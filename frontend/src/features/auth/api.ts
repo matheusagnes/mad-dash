@@ -74,7 +74,8 @@ export const authApi = {
     api.post<null>('/api/v1/auth/password/forgot', payload),
   resetPassword: (token: string, password: string) =>
     api.post<null>('/api/v1/auth/password/reset', { token, password }),
-  logout: () => api.post<null>('/api/v1/auth/logout'),
+  /** The address is of the provider of the organization, where the person leaves too. */
+  logout: () => api.post<{ providerUrl: string } | null>('/api/v1/auth/logout'),
   // NOTE: `/auth/me` is deliberately NOT here. It has two consumers (the
   // session store and useCurrentRole), so it lives behind ONE cached query —
   // organizationsApi.membership() under organizationKeys.membership(). A

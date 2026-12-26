@@ -2,6 +2,8 @@
 package metadata
 
 import (
+	"net/http"
+
 	"go.laravel.com/web"
 
 	"app/api"
@@ -106,7 +108,7 @@ func describe(t *models.BrowseTable, known *catalog.Metadata) table {
 const longestPage = 200
 
 func Tables(r *web.Request) *web.Response {
-	source, data, err := read(r,
+	source, data, err := describing(r,
 		input.F("q", "sometimes|nullable|string|max:120"),
 		input.F("hidden", "sometimes|nullable|string", input.In("all", "hidden", "visible")),
 		input.F("page", "sometimes|integer|min:1"),
@@ -149,7 +151,7 @@ func Tables(r *web.Request) *web.Response {
 }
 
 func Columns(r *web.Request) *web.Response {
-	source, data, err := read(r, input.F("table", "required|string|max:191"))
+	source, data, err := describing(r, input.F("table", "required|string|max:191"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -198,7 +200,7 @@ func Columns(r *web.Request) *web.Response {
 // Orphans are about tables and columns that the database does not have any more. They
 // are kept, because a table that is made again comes and goes.
 func Orphans(r *web.Request) *web.Response {
-	source, _, err := read(r)
+	source, _, err := describing(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -233,7 +235,7 @@ type counted struct {
 
 func Update(r *web.Request) *web.Response {
 	name, note := "sometimes|nullable|string|max:191", "sometimes|nullable|string|max:1000"
-	source, data, err := read(r,
+	source, data, err := describing(r,
 		input.F("table", "required|string|max:191"),
 		input.F("attributes", "sometimes|nullable|array"),
 		input.F("attributes.displayName", name),
@@ -276,7 +278,7 @@ func Update(r *web.Request) *web.Response {
 
 // Destroy goes back to how the database has a table, or one of its columns.
 func Destroy(r *web.Request) *web.Response {
-	source, data, err := read(r, input.F("table", "required|string|max:191"), input.F("column", "sometimes|nullable|string|max:191"))
+	source, data, err := describing(r, input.F("table", "required|string|max:191"), input.F("column", "sometimes|nullable|string|max:191"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -288,7 +290,7 @@ func Destroy(r *web.Request) *web.Response {
 }
 
 func Prune(r *web.Request) *web.Response {
-	source, _, err := read(r)
+	source, _, err := describing(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -317,6 +319,28 @@ func read(r *web.Request, fields ...input.Field) (*models.DataSource, input.Data
 	data, err = data.Validate(r, fields...)
 
 	return &source, data, err
+}
+
+// describing is read for whoever takes care of the source: administrators, analysts, and the
+// people who decide who has access to it. Nobody describes tables that the rules about rows
+// only show them a part of.
+func describing(r *web.Request, fields ...input.Field) (*models.DataSource, input.Data, error) {
+	may, err := permissions.Of(r)
+	if err != nil {
+		return nil, input.Data{}, err
+	}
+	source, data, err := read(r, fields...)
+	if source != nil && !tenant.Can(r, models.DataAbility) && !may.Manage(models.DataSourceSubject, source.ID) {
+		return nil, data, api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.",
+			map[string]string{"requiredRole": string(models.Admin), "requiredAbility": string(models.DataAbility)})
+	}
+	if source != nil {
+		if refused := rowaccess.MustReadAll(r, source); refused != nil {
+			return nil, data, refused
+		}
+	}
+
+	return source, data, err
 }
 
 func of(r *web.Request, source *models.DataSource) (*catalog.Metadata, error) {

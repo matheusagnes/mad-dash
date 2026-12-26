@@ -67,19 +67,19 @@ describe('Topbar — language switcher', () => {
     expect(screen.queryByRole('menuitem', { name: /Primeiros passos/ })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /Atalhos/ })).toBeVisible();
   });
-  it('offers all three shipped locales, each under its own endonym', async () => {
+  it('offers every shipped locale, each under its own endonym', async () => {
     const user = userEvent.setup();
     renderTopbar();
 
     await user.click(screen.getByRole('button', { name: 'Idioma' }));
 
     const items = await screen.findAllByRole('menuitem');
-    expect(SUPPORTED_LOCALES).toHaveLength(3);
     expect(items).toHaveLength(SUPPORTED_LOCALES.length);
     expect(items.map((item) => item.textContent)).toEqual([
       'Português (Brasil)',
       'English',
       'Español',
+      'Français',
     ]);
   });
 

@@ -11,6 +11,7 @@ import (
 	"app/engine/block"
 	"app/engine/dashboard"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 	"app/engine/target"
 	"app/engine/widget"
@@ -140,9 +141,9 @@ type PartNow struct {
 const mostParts = 200
 
 // partsNow compares each part with its goal, for who reads all the rows.
-func (c *Card) partsNow(ctx context.Context, goal *models.Goal, values map[string]target.Values, unit string, today time.Time) ([]PartNow, error) {
+func (c *Card) partsNow(ctx context.Context, goal *models.Goal, values map[string]target.Values, unit string, today period.Day) ([]PartNow, error) {
 	metric, by := c.Model.Metric(goal.Metric), c.Model.Field(*goal.By)
-	span, wanted := target.Of(unit, today), map[string]float64{}
+	span, wanted := target.Of(unit, today.Time), map[string]float64{}
 	var asked []any
 	for _, part := range sortedParts(values) {
 		size, ok := values[part].For(unit, span.From, metric.Adds())
@@ -184,14 +185,14 @@ func (c *Card) partsNow(ctx context.Context, goal *models.Goal, values map[strin
 		number, ok := block.Number(row[1])
 		part := PartOf(row[0], by)
 		if size, isWanted := wanted[part]; ok && isWanted {
-			now = append(now, PartNow{part, number, size, target.Look(target.Kind(goal.Kind), number, size, span, today, metric.Adds())})
+			now = append(now, PartNow{part, number, size, target.Look(target.Kind(goal.Kind), number, size, span, today.Time, metric.Adds())})
 			delete(wanted, part)
 		}
 	}
 	// A sum of no rows is zero. Of an average nobody knows.
 	if metric.Agg == model.Sum || metric.Agg == model.Count {
 		for part, size := range wanted {
-			now = append(now, PartNow{part, 0, size, target.Look(target.Kind(goal.Kind), 0, size, span, today, metric.Adds())})
+			now = append(now, PartNow{part, 0, size, target.Look(target.Kind(goal.Kind), 0, size, span, today.Time, metric.Adds())})
 		}
 	}
 	slices.SortFunc(now, func(a, b PartNow) int { return cmp.Compare(a.Part, b.Part) })

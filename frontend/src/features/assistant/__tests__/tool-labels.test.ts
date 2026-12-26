@@ -36,7 +36,7 @@ describe('tool label mapping', () => {
       'list_datasets',
       'frobnicate_thing',
     ];
-    for (const locale of ['pt-BR', 'en', 'es'] as const) {
+    for (const locale of ['pt-BR', 'en', 'es', 'fr'] as const) {
       await i18n.changeLanguage(locale);
       for (const name of names) {
         for (const status of ['running', 'done', 'error', 'denied'] as const) {
@@ -74,7 +74,7 @@ describe('per-tool labels', () => {
   });
 
   it('gives every shipped tool copy in every locale', async () => {
-    for (const locale of ['pt-BR', 'en', 'es'] as const) {
+    for (const locale of ['pt-BR', 'en', 'es', 'fr'] as const) {
       await i18n.changeLanguage(locale);
       for (const name of NAMED_TOOLS) {
         for (const status of ['running', 'done'] as const) {
@@ -90,7 +90,7 @@ describe('per-tool labels', () => {
   it('gives every shipped tool a DISTINCT running and done sentence', async () => {
     // The bug this suite exists for: two different tools in one turn drew two
     // chips reading "Conexões consultadas".
-    for (const locale of ['pt-BR', 'en', 'es'] as const) {
+    for (const locale of ['pt-BR', 'en', 'es', 'fr'] as const) {
       await i18n.changeLanguage(locale);
       for (const status of ['running', 'done'] as const) {
         const labels = [...NAMED_TOOLS].map((name) => i18n.t(toolLabelKey(name, status)));

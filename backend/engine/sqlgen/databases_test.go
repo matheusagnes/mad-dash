@@ -16,6 +16,7 @@ import (
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/period"
 	"app/engine/pivot"
 	"app/engine/sqlgen"
 	"app/engine/sqltext"
@@ -729,6 +730,28 @@ func filteredDays(t *testing.T, prefix string) []question {
 	}
 
 	var questions []question
+	// The weeks of an organization, from Sunday, from Wednesday and from Saturday, and the one of today.
+	for _, first := range []int{6, 2, 5} {
+		for _, name := range []string{"sold_at", "day"} {
+			for _, filter := range []string{"", `,"filters":[{"field":"` + name + `","op":"=","value":"this-week"}]`} {
+				now := time.Date(2018, 11, 4, 12, 0, 0, 0, time.UTC)
+				begin := func(day time.Time) string {
+					monday, _ := time.Parse(time.DateOnly, periodOf(day.AddDate(0, 0, -first), "week"))
+
+					return monday.AddDate(0, 0, first).Format(time.DateOnly)
+				}
+				counts := map[string]int{}
+				for _, visit := range visits() {
+					if week := begin(visit); filter == "" || week == begin(now) {
+						counts[week]++
+					}
+				}
+				text := fmt.Sprintf(`{"dimensions":[{"field":"%s","bucket":"week"}],"metrics":["visits"]%s}`, name, filter)
+				options := sqlgen.Options{Now: now, Week: period.Week(first)}
+				questions = append(questions, question{name: fmt.Sprint(text, " from ", first), want: lines(counts), build: asked(t, m, text, options)})
+			}
+		}
+	}
 	for _, zone := range []string{"", "UTC", "America/Sao_Paulo", "Europe/Lisbon", "Asia/Kolkata", "Pacific/Auckland"} {
 		location, err := time.LoadLocation(zone)
 		if err != nil {
@@ -766,7 +789,7 @@ func filteredDays(t *testing.T, prefix string) []question {
 							visit = visit.In(location)
 						}
 						if filter.keep(visit.Format(time.DateOnly)) {
-							counts[period(visit, bucket)]++
+							counts[periodOf(visit, bucket)]++
 						}
 					}
 					q := question{name: text + " " + zone, want: lines(counts)}
@@ -783,7 +806,7 @@ func filteredDays(t *testing.T, prefix string) []question {
 	return questions
 }
 
-func period(moment time.Time, bucket string) string {
+func periodOf(moment time.Time, bucket string) string {
 	year, month, day := moment.Date()
 	switch bucket {
 	case "hour":
@@ -834,7 +857,7 @@ func periods(t *testing.T, bucket, zone string) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		counts[period(moment.In(location), bucket)]++
+		counts[periodOf(moment.In(location), bucket)]++
 	}
 
 	return lines(counts)

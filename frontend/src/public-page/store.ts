@@ -17,6 +17,7 @@ import type { Asked, Choices, Figures } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, type Reading } from '@/shared/table/reading';
 import { teamsHere } from '@/shared/team-browser';
 import type { Block } from '@/shared/blocks/types';
+import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
 import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
 import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
@@ -218,6 +219,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
         }
         if (asked.theme) document.documentElement.setAttribute('data-theme', asked.theme);
         applyPalette(look?.palette ?? dashboard.palette);
+        setFormats(dashboard.formats);
         set({ dashboard, cells, filterValues, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
         if (!isCounted) {

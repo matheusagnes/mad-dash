@@ -58,6 +58,7 @@ variable that the server reads is in no document, or the other way around.
 | Env | Default | Meaning |
 |---|---|---|
 | `MD_BLOCK_PRIVATE_NETWORKS` | `false` | reject data sources resolving to private/link-local ranges (re-checked after DNS resolution). **Turn on** if untrusted users can create connections on a server inside your network |
+| `MD_CLOUD_IDENTITY_HOSTS` | *(empty)* | comma-separated databases that connections may enter with the [identity of this server in its cloud](connectors.md#the-identity-of-the-server-in-a-cloud) and no password. Each one says which organization it is for, by its ULID: `01JD8Z6M3V5T7X9A1C3E5G7J9K/shop.abc.eu-west-1.rds.amazonaws.com`. Without one, as in `shop.abc.eu-west-1.rds.amazonaws.com`, it only counts while the installation has a single organization. `*.` at the beginning of the name is for every name under it, and `bigquery.googleapis.com` is for BigQuery |
 | `MD_ALLOW_SQLITE` | `true` | allow SQLite data sources (they read files on the app server — see below) |
 | `MD_SQLITE_ROOT` | — | when set, SQLite data source paths must resolve under this directory. **Set it in production** if SQLite sources are enabled |
 | `MD_EXPOSE_DRIVER_ERRORS` | `true` | include raw driver error messages for owners/admins in API responses (viewers never see them). Covers every funnel: render, preview, SQL studio, dataset preview, table probe, the query-run detail's stored error, **and the connection test** — with it off, a failed test still names the cause (`auth_failed`, `host_unresolved`, `connection_refused`, `certificate_untrusted`, …) but quotes nothing the driver said. The files in `docker/` turn it off |
@@ -436,8 +437,19 @@ organization registers its own app there, in the studio.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. Its return address is `/connectors/callback` in the studio |
+| `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. It serves YouTube too. Its return address is `/connectors/callback` in the studio |
 | `MD_CONNECTOR_META_CLIENT_ID` / `MD_CONNECTOR_META_CLIENT_SECRET` | — | the same for Facebook, Instagram and Meta Ads: the ID and the secret of an app at Meta |
+| `MD_CONNECTOR_LINKEDIN_CLIENT_ID` / `MD_CONNECTOR_LINKEDIN_CLIENT_SECRET` | — | the same for LinkedIn: an app with the Advertising API |
+| `MD_CONNECTOR_LINKEDIN_PAGES_CLIENT_ID` / `MD_CONNECTOR_LINKEDIN_PAGES_CLIENT_SECRET` | — | the same for the pages of LinkedIn: another app, with the Community Management API and nothing else |
+| `MD_CONNECTOR_MICROSOFT_ADS_CLIENT_ID` / `MD_CONNECTOR_MICROSOFT_ADS_CLIENT_SECRET` | — | the same for Microsoft Ads: an app of Microsoft Entra |
+| `MD_CONNECTOR_MICROSOFT_ADS_DEVELOPER_TOKEN` | — | the developer token of Microsoft Ads, which goes with that app |
+| `MD_CONNECTOR_SPOTIFY_CLIENT_ID` / `MD_CONNECTOR_SPOTIFY_CLIENT_SECRET` | — | the same for Spotify Ads |
+| `MD_CONNECTOR_PINTEREST_CLIENT_ID` / `MD_CONNECTOR_PINTEREST_CLIENT_SECRET` | — | the same for Pinterest and its ads: the ID and the secret of an app |
+| `MD_CONNECTOR_THREADS_CLIENT_ID` / `MD_CONNECTOR_THREADS_CLIENT_SECRET` | — | the same for Threads: the ones of Threads in an app at Meta, which are not the ones of the app |
+| `MD_CONNECTOR_TIKTOK_CLIENT_ID` / `MD_CONNECTOR_TIKTOK_CLIENT_SECRET` | — | the same for TikTok: the client key and the secret of an app |
+| `MD_CONNECTOR_TIKTOK_ADS_CLIENT_ID` / `MD_CONNECTOR_TIKTOK_ADS_CLIENT_SECRET` | — | the same for TikTok Ads, whose app is of another portal: its ID and its secret |
+| `MD_CONNECTOR_X_CLIENT_ID` / `MD_CONNECTOR_X_CLIENT_SECRET` | — | the same for X Ads: the client of OAuth 2.0 of an app that X approved for its Ads API |
+| `MD_CONNECTOR_CARDAPIO_WEB_CLIENT_ID` | — | the same for Cardápio Web, whose apps have no secret |
 | `MD_CONNECTOR_NUVEMSHOP_CLIENT_ID` / `MD_CONNECTOR_NUVEMSHOP_CLIENT_SECRET` | — | the same for Nuvemshop: the ID and the secret of an app of a partner |
 | `MD_CONNECTOR_OLIST_CLIENT_ID` / `MD_CONNECTOR_OLIST_CLIENT_SECRET` | — | the same for Olist ERP, the one that was called Tiny |
 | `MD_CONNECTOR_RD_CRM_CLIENT_ID` / `MD_CONNECTOR_RD_CRM_CLIENT_SECRET` | — | the same for RD Station CRM: an app that is only for this product |

@@ -137,7 +137,7 @@ func say(ctx context.Context, asking chart.Asking) (*chart.Words, error) {
 	if err != nil {
 		return nil, err
 	}
-	asking.Today = today.Format(time.DateOnly)
+	asking.Today, asking.Formats = today.Format(time.DateOnly), tenant.Organization(ctx).Formats()
 
 	return painter.Words(ctx, asking)
 }

@@ -149,10 +149,11 @@ func readTheme(ctx context.Context, it item, now *models.Theme) (*models.Theme, 
 	return next, nil
 }
 
-func readSnippet(ctx context.Context, it item, now *models.SQLSnippet) (*models.SQLSnippet, error) {
+func (w *work) readSnippet(ctx context.Context, it item, now *snippet) (*snippet, error) {
 	data, err := check(ctx, it,
 		input.F("name", "required|string|max:80"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
+		input.F("collection", "sometimes|nullable|string"),
 		input.F("sql", "required|string|max:20000"),
 	)
 	if err != nil {
@@ -160,8 +161,11 @@ func readSnippet(ctx context.Context, it item, now *models.SQLSnippet) (*models.
 	}
 	next := starting(now)
 	next.Name, next.Description, next.SQL = it.key, data.StringOrNil("description"), data.String("sql")
+	if next.collection, err = w.inFolder(data); err == nil && now != nil {
+		err = w.mayOpen(ctx, now.collection, next.collection, it.path)
+	}
 
-	return next, nil
+	return next, err
 }
 
 func readTerm(ctx context.Context, it item, now *models.GlossaryTerm) (*models.GlossaryTerm, error) {

@@ -124,8 +124,49 @@ const es: typeof ptBR = {
   manyIds: 'Uno o más, separados por comas',
 };
 
+const fr: typeof ptBR = {
+  all: 'Tous',
+  yes: 'Oui',
+  no: 'Non',
+  perCard: 'Défini par graphique',
+  asSaved: 'Tel qu’enregistré',
+  unit_day: 'Jour',
+  unit_week: 'Semaine',
+  unit_month: 'Mois',
+  unit_quarter: 'Trimestre',
+  unit_year: 'Année',
+  loading: 'Chargement des options…',
+  failed: 'Les options n’ont pas pu être chargées.',
+  retry: 'Réessayer',
+  more: 'Il y a d’autres options. Cherchez par nom.',
+  none: 'Aucune option',
+  search: 'Rechercher dans {{label}}',
+  apply: 'Appliquer les filtres',
+  waiting_one: '{{count}} filtre pas encore appliqué',
+  waiting_other: '{{count}} filtres pas encore appliqués',
+  undo: 'Annuler',
+  checking: 'Vérification des autres filtres…',
+  boardFailed: 'Réessayez. Si cela persiste, prévenez la personne qui a publié le tableau de bord.',
+  tooMany: 'Trop de demandes à la suite. Patientez un instant et réessayez.',
+  badValue: 'La valeur d’un filtre manque, ou ne convient pas à cette analyse.',
+  nothingLeft: 'Aucune carte n’a de résultat avec ces filtres.',
+  linkClosed: 'Ce lien ouvre un tableau de bord que vous n’avez pas le droit de voir.',
+  newTab: '(s’ouvre dans un autre onglet)',
+  pictureLoading: 'Chargement de l’image…',
+  pictureFailed: 'L’image n’a pas pu être chargée.',
+  pictureLink: 'Image avec un lien',
+  filters: 'Filtres',
+  active_one: '{{count}} filtre actif',
+  active_other: '{{count}} filtres actifs',
+  clear: 'Effacer les filtres',
+  close: 'Fermer',
+  locked: 'La personne qui a partagé a fixé ce filtre',
+  applyOne: 'Appliquer',
+  manyIds: 'Un ou plusieurs, séparés par des virgules',
+};
+
 export function addFilterTexts(i18n: I18n): void {
-  for (const [language, texts] of Object.entries({ 'pt-BR': ptBR, en, es })) {
+  for (const [language, texts] of Object.entries({ 'pt-BR': ptBR, en, es, fr })) {
     i18n.addResourceBundle(language, 'filters', texts);
   }
 }

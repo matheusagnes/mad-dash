@@ -182,9 +182,7 @@ export function TableDetail({ address }: { address: TableAddress }) {
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Badge variant="secondary">{t('table.columns', { count: data.columns.length })}</Badge>
         {rowEstimate !== null && (
-          <Badge variant="outline">
-            {t('table.rowEstimate', { count: rowEstimate })}
-          </Badge>
+          <Badge variant="outline">{t('table.rowEstimate', { count: rowEstimate })}</Badge>
         )}
         {data.table.type === 'view' && <Badge variant="outline">{t('table.view')}</Badge>}
       </div>

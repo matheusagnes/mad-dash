@@ -160,6 +160,14 @@ export interface GoalLine {
  * engine/block per type (title/unit/stacked/horizontal/max/…) and by the
  * client (format/legend/showValues).
  */
+export interface Mix {
+  formula: string;
+  /** The ULID of each other card, by its name in the formula. */
+  cards: Record<string, string>;
+  label?: string;
+  format?: FormatDescriptor;
+}
+
 export interface DisplayStyle {
   readerNotes?: { definition?: string; source?: string };
   title?: string;
@@ -178,6 +186,8 @@ export interface DisplayStyle {
   formats?: Record<string, FormatDescriptor>;
   conditions?: Condition[];
   goals?: GoalLine[];
+  /** kpis: one number made with the ones of other cards. */
+  mix?: Mix;
   trendLine?: boolean;
   /** line/bars: each year is a series. */
   byYear?: boolean;

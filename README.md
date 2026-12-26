@@ -401,7 +401,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Keyboard-first** — `g d`/`g m` to navigate, `c` to create, `⌘S` to save, `⌘⇧P` to
   publish, `⌘K` to search, `?` for the cheat sheet, with bare letters staying out of the
   way while you type in a field or in Monaco. [Reference →](docs/onboarding.md)
-- **i18n** — pt-BR (the default), English and Spanish out of the box, ~3,000 keys each
+- **i18n** — pt-BR (the default), English, Spanish and French out of the box, ~7,000 keys each
   with three-way parity enforced in CI. The embed and public-link entries ship their own
   isolated bundles, so the studio's strings never reach a customer's iframe.
 

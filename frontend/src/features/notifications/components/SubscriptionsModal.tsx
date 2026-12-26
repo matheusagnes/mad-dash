@@ -8,6 +8,7 @@
 // timezone) rather than as a cron expression, matching how the server stores
 // and evaluates it — "every Monday at 08:00 in São Paulo" survives DST
 // because the wall clock, not an offset, is what is persisted.
+import { refusedRecipients } from '../mail';
 import { Loader2, Mail, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -214,7 +215,7 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
         setEditing(null);
       },
       onError: (error: unknown) => {
-        toast.error(errorText(error, t('errors.saveFailed')));
+        toast.error(refusedRecipients(error, t) ?? errorText(error, t('errors.saveFailed')));
       },
     };
 
@@ -228,16 +229,14 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
   const remove = (subscription: DashboardSubscription) => {
     deleteMutation.mutate(subscription.ulid, {
       onSuccess: () => toast.success(t('subscriptions.deleted')),
-      onError: (error) =>
-        toast.error(errorText(error, t('errors.saveFailed'))),
+      onError: (error) => toast.error(errorText(error, t('errors.saveFailed'))),
     });
   };
 
   const sendNow = (subscription: DashboardSubscription) => {
     sendMutation.mutate(subscription.ulid, {
       onSuccess: () => toast.success(t('subscriptions.sending')),
-      onError: (error) =>
-        toast.error(errorText(error, t('errors.saveFailed'))),
+      onError: (error) => toast.error(errorText(error, t('errors.saveFailed'))),
     });
   };
 

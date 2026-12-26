@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/mail"
+
 	"app/engine/insight"
 	"app/engine/locale"
 	"app/engine/sheet"
@@ -65,6 +67,18 @@ type Message struct {
 	PDFFailed bool
 	About     About
 	Brand     mails.Brand // of the emails
+	Envelope  Envelope
+}
+
+// Envelope is how the organization sends its emails. The empty one is of the installation.
+type Envelope struct {
+	Name, ReplyTo string
+	Style         string // of models.MailStyles
+	// Refuses tells the addresses that may not receive. Nil refuses none.
+	Refuses func(address string) bool
+	// Server and Address go together: nil is for the server and the address of the installation.
+	Server  mail.Transport
+	Address string
 }
 
 // Condition is an alert that is met.

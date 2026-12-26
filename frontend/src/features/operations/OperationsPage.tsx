@@ -110,7 +110,7 @@ export function OperationsPage() {
   const [switching, setSwitching] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const query = useOperationalHealth(search, page);
-  const { isAdmin } = useCurrentRole();
+  const { isAdmin, can } = useCurrentRole();
   const user = useSessionStore((state) => state.user);
   const monitoring = useUpdateMonitoring();
   const navigate = useNavigate();
@@ -150,12 +150,12 @@ export function OperationsPage() {
           {t('refresh')}
         </Button>
       </header>
-      {isAdmin && (
+      {can('monitoring') && (
         <nav aria-label={t('center.title')} className="grid gap-3 sm:grid-cols-3">
           {[
             { to: '/operations/content', key: 'content' },
             { to: '/operations/work', key: 'work' },
-            { to: '/settings/security', key: 'security' },
+            ...(isAdmin ? [{ to: '/settings/security', key: 'security' }] : []),
           ].map(({ to, key }) => (
             <Link
               key={key}

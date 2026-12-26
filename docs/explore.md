@@ -41,7 +41,7 @@ remains available while refining an existing question, alongside the manual step
 
 **Current question** describes the selected measures and grouping. The editable
 steps retain the exact filters, ordering and limit. Generated table metric labels
-in the selection controls and trail use Portuguese, English or Spanish; stored
+in the selection controls and trail use Portuguese, English, Spanish or French; stored
 model labels belong to their author and are preserved. This display translation
 does not rename metric references, source columns or the server's result keys.
 

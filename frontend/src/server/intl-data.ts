@@ -4,7 +4,7 @@
  */
 import { DATE_OPTIONS, NAME_OPTIONS } from '../shared/blocks/format';
 
-export const LOCALES = ['pt-BR', 'en', 'es'] as const;
+export const LOCALES = ['pt-BR', 'en', 'es', 'fr'] as const;
 
 /** Every way in which a chart writes a date. */
 const DATE_WAYS: Intl.DateTimeFormatOptions[] = [

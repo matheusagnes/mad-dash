@@ -10,6 +10,7 @@
 // Two deliberate absences versus the embed twin: there is no `locked` flag on
 // filters (a public link pins nothing — every published filter is adjustable)
 // and no dashboard ulid (the page addresses everything by token).
+import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
@@ -140,6 +141,8 @@ export interface PublicDashboard {
   refreshIntervalS?: number | null;
   /** Where the days of the organization begin, or null for UTC. */
   timezone?: string | null;
+  /** Left out while dates and numbers follow the language. */
+  formats?: Formats;
   /** Left out when the organization chose nothing. */
   assistant?: AssistantFace;
   brand?: Brand;
@@ -147,7 +150,7 @@ export interface PublicDashboard {
   /** The colors of the organization for its charts, when it chose them. */
   palette?: string[];
   /**
-   * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es'), or
+   * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es' | 'fr'), or
    * null/absent when it never chose one. It outranks the visitor's browser —
    * see the precedence note in i18n.ts.
    */

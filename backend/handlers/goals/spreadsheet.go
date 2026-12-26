@@ -14,6 +14,7 @@ import (
 	"app/engine/period"
 	"app/engine/target"
 	"app/input"
+	"app/models"
 	"app/services"
 )
 
@@ -47,7 +48,7 @@ func Read(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("file", fmt.Sprintf("required|file|max:%d", settings.UploadKB)),
 		input.F("unit", "required|string", input.In(target.Units...)),
-		input.F("locale", "sometimes|nullable|string", input.In("pt-BR", "en", "es")),
+		input.F("locale", "sometimes|nullable|string", input.In(models.Locales...)),
 		input.F("parts", "sometimes|boolean"),
 	)
 	if err != nil {
@@ -129,7 +130,7 @@ func readSheet(r *web.Request, book *intake.Book, unit string, format intake.For
 			skip(noNumber)
 			continue
 		}
-		value := Value{Unit: unit, StartsOn: period.Start(day, unit).Format(time.DateOnly), Value: number}
+		value := Value{Unit: unit, StartsOn: period.Week(0).Start(day, unit).Format(time.DateOnly), Value: number}
 		if hasParts && len(cells) > 2 {
 			part, _ := cells[2].(string)
 			value.Part = strings.TrimSpace(part)

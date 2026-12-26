@@ -22,5 +22,9 @@ export function cameBack(search: string): { state: string; code: string } {
   } catch {
     // As above.
   }
-  return { state: query.get('state') ?? begun ?? '', code: query.get('code') ?? '' };
+  // One service sends two codes, and only takes back the one with its own name.
+  return {
+    state: query.get('state') ?? begun ?? '',
+    code: query.get('auth_code') ?? query.get('code') ?? '',
+  };
 }

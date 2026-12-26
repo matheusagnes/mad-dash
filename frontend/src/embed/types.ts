@@ -8,6 +8,7 @@
 // embed-specific `locked` flag on filter defs is new — locked filters come
 // from the token's `params` claim or absence from `allow`, enforced server-side; the UI merely
 // shows them read-only.
+import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
@@ -139,6 +140,8 @@ export interface EmbedDashboard {
   refreshIntervalS?: number | null;
   /** Where the days of the organization begin, or null for UTC. */
   timezone?: string | null;
+  /** Left out while dates and numbers follow the language. */
+  formats?: Formats;
   /** Left out when the organization chose nothing. */
   assistant?: AssistantFace;
   brand?: Brand;
@@ -146,7 +149,7 @@ export interface EmbedDashboard {
   /** The colors of the organization for its charts, when it chose them. */
   palette?: string[];
   /**
-   * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es'), or
+   * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es' | 'fr'), or
    * null/absent when it never chose one. The HOST still outranks it
    * (host:init.locale is a deliberate decision by whoever embedded the
    * iframe); this only replaces the reader's browser as the fallback.

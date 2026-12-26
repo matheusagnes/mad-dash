@@ -12,6 +12,7 @@ import (
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/period"
 )
 
 func TestFilterValues(t *testing.T) {
@@ -317,7 +318,7 @@ func TestParams(t *testing.T) {
 	} {
 		test.param.Name = "p"
 		m := &Model{definition: model.Definition{Params: []model.Param{test.param}}}
-		values, err := ResolveParams(m, map[string]any{"p": test.sent, "other": "ignored"}, time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC))
+		values, err := ResolveParams(m, map[string]any{"p": test.sent, "other": "ignored"}, period.Day{Time: time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC)})
 		got := values["p"]
 		if err != nil {
 			got = refusal(t, err).Message
@@ -351,7 +352,7 @@ func TestARangeFillsTwoNames(t *testing.T) {
 		{int64(7), false, wrong},
 	} {
 		m := &Model{definition: model.Definition{Params: []model.Param{{Name: "p", Type: model.DateRange, Required: test.required}}}}
-		values, err := ResolveParams(m, map[string]any{"p": test.sent}, time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC))
+		values, err := ResolveParams(m, map[string]any{"p": test.sent}, period.Day{Time: time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC)})
 		got := fmt.Sprint(values["p_from"], " ", values["p_to"])
 		if err != nil {
 			got = refusal(t, err).Message

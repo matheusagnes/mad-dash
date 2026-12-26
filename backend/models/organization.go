@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/engine/locale"
 	"app/engine/ordered"
 )
 
@@ -47,7 +48,8 @@ func (o *Organization) Creating(ctx context.Context) error {
 	return nil
 }
 
-var Locales = []string{"pt-BR", "en", "es"}
+// Locales are the languages of the product.
+var Locales = []string{"pt-BR", "en", "es", "fr"}
 
 // Locale is the language chosen for the whole organization, or nil.
 func (o *Organization) Locale() *string {
@@ -98,6 +100,27 @@ func (o *Organization) Paint(palette []string) error {
 	}
 
 	return o.set("palette", palette)
+}
+
+// Formats is how its dates and numbers are written, and where its weeks begin.
+func (o *Organization) Formats() locale.Formats {
+	var settings struct {
+		Formats locale.Formats `json:"formats"`
+	}
+	if o.Settings == nil || json.Unmarshal([]byte(*o.Settings), &settings) != nil {
+		return locale.Formats{}
+	}
+
+	return settings.Formats
+}
+
+// Format chooses the formats, or the ones of each language with none.
+func (o *Organization) Format(formats locale.Formats) error {
+	if formats == (locale.Formats{}) {
+		return o.set("formats", nil)
+	}
+
+	return o.set("formats", formats)
 }
 
 // HomePage is the dashboard that the studio opens with, by its ULID, or empty for none.
@@ -166,11 +189,12 @@ type OrganizationSummary struct {
 	Timezone *string `json:"timezone"`
 	// Palette takes the place of the first colors of the charts. It is left out when nobody chose.
 	Palette []string `json:"palette,omitzero"`
-	// Brand is left out when nobody chose anything.
-	Brand     *BrandSummary `json:"brand,omitzero"`
-	CreatedAt *string       `json:"createdAt"`
+	// Formats is left out when nobody chose anything, as is Brand.
+	Formats   locale.Formats `json:"formats,omitzero"`
+	Brand     *BrandSummary  `json:"brand,omitzero"`
+	CreatedAt *string        `json:"createdAt"`
 }
 
 func (o *Organization) Summary() OrganizationSummary {
-	return OrganizationSummary{o.ULID, o.Name, o.Slug, o.PlanCode, o.Locale(), o.Timezone, o.Palette(), o.Brand().Summary(), api.Time(&o.CreatedAt)}
+	return OrganizationSummary{o.ULID, o.Name, o.Slug, o.PlanCode, o.Locale(), o.Timezone, o.Palette(), o.Formats(), o.Brand().Summary(), api.Time(&o.CreatedAt)}
 }

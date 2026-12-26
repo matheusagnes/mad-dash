@@ -66,6 +66,9 @@ func Store(r *web.Request) *web.Response {
 	if err := sources.Fill(r, &source, data); err != nil {
 		return web.Fail(err)
 	}
+	if err := mustVouch(r, nil, &source); err != nil {
+		return web.Fail(err)
+	}
 	if err := services.From(r).Databases.Check(r, &source); err != nil {
 		return web.Fail(err)
 	}
@@ -123,6 +126,9 @@ func Update(r *web.Request) *web.Response {
 	if databases := services.From(r).Databases; databases.HoldsAccounts(r, source) && !databases.HoldsAccounts(r, &edited) {
 		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.DatasourceInvalid, "The product keeps what comes from the accounts here, so the database of this connection does not change."))
 	}
+	if err := mustVouch(r, source, &edited); err != nil {
+		return web.Fail(err)
+	}
 	if err := askAgain(source, &edited, data); err != nil {
 		return web.Fail(err)
 	}
@@ -172,6 +178,30 @@ func save(ctx context.Context, source, edited *models.DataSource) error {
 	}
 
 	return model.Update(ctx, source, values)
+}
+
+// ShowIdentity says which servers the organization may enter with the identity that the cloud gives
+// to this one.
+func ShowIdentity(r *web.Request) *web.Response {
+	hosts, err := services.From(r).Databases.IdentityHosts(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(struct {
+		Hosts []string `json:"hosts"`
+	}{hosts})
+}
+
+// mustVouch leaves to administrators what a source enters with the identity of this server, which
+// has no password for somebody not to know.
+func mustVouch(ctx context.Context, before, after *models.DataSource) error {
+	if !sources.EntersAs(before, after) || tenant.Role(ctx).Includes(models.Admin) {
+		return nil
+	}
+
+	return api.Fail(http.StatusForbidden, api.Forbidden, "Only administrators choose what is entered with the identity of this server.",
+		map[string]string{"requiredRole": string(models.Admin)})
 }
 
 // askAgain wants the secrets typed again when they would go to another server: whoever may

@@ -9,10 +9,13 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/content"
 	"app/customers"
+	"app/engine/locale"
 	"app/engine/timezone"
 	"app/input"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 )
 
@@ -80,6 +83,10 @@ func Update(r *web.Request) *web.Response {
 		input.F("timezone", "sometimes|nullable|string", input.In(timezone.Identifiers()...)),
 		input.F("locale", "sometimes|nullable|string", input.In(models.Locales...)),
 		input.F("palette", "sometimes|nullable|array|max:6"),
+		input.F("formats", "sometimes|nullable|array"),
+		input.F("formats.firstWeekday", "nullable|integer|min:0|max:6"),
+		input.F("formats.dates", "nullable|string", input.In(locale.DateFormats...)),
+		input.F("formats.numbers", "nullable|string", input.In(locale.NumberFormats...)),
 		input.F("palette.*", "string", input.Matching(hexColor.MatchString)),
 		input.F("homeDashboardUlid", "sometimes|nullable|string|max:26"),
 	)
@@ -103,10 +110,24 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	if data.Has("formats") {
+		formats := locale.Formats{Dates: data.String("formats.dates"), Numbers: data.String("formats.numbers")}
+		if day := data.IntOrNil("formats.firstWeekday"); day != nil {
+			formats.FirstWeekday = new(int(*day))
+		}
+		if err := organization.Format(formats); err != nil {
+			return web.Fail(err)
+		}
+	}
 	if data.Has("homeDashboardUlid") {
 		ulid := data.String("homeDashboardUlid")
-		if ulid != "" {
-			if _, err := tenant.Query[models.Dashboard](r).WhereEq("ulid", ulid).First(r); err != nil {
+		// The one that is there already stays, for who changes something else and does not see it.
+		if ulid != "" && ulid != organization.HomePage() {
+			may, err := permissions.Of(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			if _, err := content.Find[models.Dashboard](r, may, ulid); err != nil {
 				return web.Fail(err)
 			}
 		}
