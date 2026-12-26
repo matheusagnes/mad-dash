@@ -243,6 +243,37 @@ describe('WidgetCell toolbar', () => {
   });
 });
 
+describe('WidgetCell comments', () => {
+  it('opens them from its toolbar, and says in the title that there are some', async () => {
+    captureRenderUrls();
+    const onComment = vi.fn();
+    const cell = (comments?: number) => (
+      <WidgetCell
+        item={layoutItem('w1')}
+        dashUlid={DASH_ULID}
+        filterDefs={[]}
+        editMode={false}
+        comments={comments}
+        onComment={onComment}
+      />
+    );
+    const { container, unmount } = renderWithProviders(cell());
+    await screen.findByText('Vendas');
+    // Over the corner of a table it would be on the button of the next page.
+    const button = screen.getByRole('button', { name: 'Comentar aqui' });
+    expect(container.querySelector('.wcell-actions')).toContainElement(button);
+    await userEvent.click(button);
+    expect(onComment).toHaveBeenCalledTimes(1);
+
+    unmount();
+    renderWithProviders(cell(2));
+    const marks = await screen.findAllByRole('button', { name: '2 conversas aqui' });
+    expect(marks).toHaveLength(2);
+    await userEvent.click(marks[1]);
+    expect(onComment).toHaveBeenCalledTimes(2);
+  });
+});
+
 /**
  * On a hover-capable device the toolbar is a strip of icon buttons revealed on
  * hover. TOUCH has no hover, so an earlier pass pinned the strip permanently
