@@ -4179,7 +4179,9 @@
     },
     "explore": {
       "action": "Explorar resultado",
-      "saveFirst": "Execute e salve a análise para explorar o resultado dela."
+      "saveFirst": "Execute e salve a análise para explorar o resultado dela.",
+      "unnamed_one": "Para explorar {{names}}, dê um nome a essa coluna com AS.",
+      "unnamed_other": "Para explorar {{names}}, dê um nome a cada uma dessas colunas com AS."
     }
   },
   "dash": {

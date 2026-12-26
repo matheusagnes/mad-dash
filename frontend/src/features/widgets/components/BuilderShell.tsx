@@ -8,6 +8,7 @@ import { ArrowLeft, BellRing, Compass, Redo2, Save, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { toast } from 'sonner';
+import { IDENTIFIER_RE } from '@/features/datasets/lib/definition';
 import { useDatasources } from '@/features/datasources/queries';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
 import { errorText } from '@/lib/error-text';
@@ -99,6 +100,8 @@ export function BuilderShell() {
   const update = useUpdateWidget(widgetUlid ?? '');
   const saving = create.isPending || update.isPending;
 
+  // Nobody can ask for a column like the one of `count(*)`.
+  const unnamed = draft.sql.columns.map(({ name }) => name).filter((name) => !IDENTIFIER_RE.test(name));
   const sqlDirty =
     draft.sql.lastRunText !== null && draft.sql.text.trim() !== draft.sql.lastRunText.trim();
   const canRun =
@@ -257,7 +260,7 @@ export function BuilderShell() {
                 {t('explore.action')}
               </Button>
             ) : (
-              <Button variant="outline" size="sm" asChild title={unnamed ? t('explore.unnamed') : undefined}>
+              <Button variant="outline" size="sm" asChild>
                 <Link to={`/explore?question=${widgetUlid}`}>
                   <Compass aria-hidden className="h-4 w-4" />
                   {t('explore.action')}
@@ -385,7 +388,12 @@ export function BuilderShell() {
                 </section>
               ) : (
                 runResult.data && (
-                  <div className="max-h-[45%] min-h-0 overflow-hidden">
+                  <div className="flex max-h-[45%] min-h-0 flex-col gap-1 overflow-hidden">
+                    {unnamed.length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {t('explore.unnamed', { count: unnamed.length, names: unnamed.join(', ') })}
+                      </p>
+                    )}
                     <ResultsGrid result={runResult.data} />
                   </div>
                 )
