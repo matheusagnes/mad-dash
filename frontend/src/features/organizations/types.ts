@@ -61,6 +61,8 @@ export interface OrganizationSummary {
   /** They are of the customers below, and see nothing else of the organization. */
   external?: boolean;
   customers?: OpenCustomer[];
+  /** The organization that this one is a space of. */
+  spaceOf?: string;
   /** Another rule that keeps the person out now. */
   refusedBy?: 'auth.network_refused' | 'auth.outside_hours' | 'auth.sso_required';
 }

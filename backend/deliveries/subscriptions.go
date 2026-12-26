@@ -32,6 +32,8 @@ import (
 // DueSubscriptions are the ones to send now, of every organization.
 func DueSubscriptions(ctx context.Context) ([]models.DashboardSubscription, error) {
 	subscriptions, err := tenant.Readable(ctx, tenant.Unscoped[models.DashboardSubscription]("the schedule works for every organization").
+		// Nobody but who works in a space should hear of what is in it.
+		WhereNotIn("organization_id", db.Table("organizations").WhereNotNull("space_of").Select("id")).
 		WhereEq("enabled", true).
 		WhereExists(db.Table("dashboards").WhereColumn("dashboards.id", "=", "dashboard_subscriptions.dashboard_id").
 			WhereColumn("dashboards.organization_id", "=", "dashboard_subscriptions.organization_id").WhereNull("dashboards.deleted_at")).

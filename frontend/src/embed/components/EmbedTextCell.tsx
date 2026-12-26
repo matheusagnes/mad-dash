@@ -1,4 +1,5 @@
 // A text card, which has no header, no actions and no data.
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
@@ -7,7 +8,12 @@ import { LiveCard } from '@/shared/layout/LiveCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
+import { namedCards } from '@/shared/own/data';
+import { OwnCard } from '@/shared/own/OwnCard';
 import { todayIn } from '@/shared/period/period';
+import { ActionCard } from '@/shared/writes/ActionCard';
+import { RecordsCard } from '@/shared/writes/RecordsCard';
+import { whereOf } from '@/shared/writes/values';
 import { useEmbedStore } from '../store';
 import type { EmbedTextItem } from '../types';
 import { EmbedCardFilters } from './EmbedFilterBar';
@@ -18,8 +24,12 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
   const loadPicture = useEmbedStore((s) => s.picture);
   const loadLive = useEmbedStore((s) => s.live);
   const values = useEmbedStore((s) => s.filterValues);
+  const getWriter = useEmbedStore((s) => s.writer);
   const figures = useEmbedStore((s) => s.figures);
-  const defs = dashboard?.filters ?? [];
+  const { limits } = item;
+  const known = dashboard?.filters;
+  const where = useMemo(() => whereOf(limits, known ?? [], values), [limits, known, values]);
+  const defs = known ?? [];
   const fill = fillWith(defs, values, i18n, todayIn(dashboard?.timezone), figures);
   const url = item.url && fillAddress(item.url, defs, values);
   const filters = inCard(defs, item.id).length > 0 && <EmbedCardFilters at={item.id} />;
@@ -29,9 +39,28 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
     return <LinkCard item={{ ...item, ...words, url }} />;
   }
 
+  if (item.variant === 'html') return <OwnNote item={item} title={fill(item.title ?? '')} />;
+
   if (item.variant === 'image' && item.picture) {
     return (
       <PictureCard picture={item.picture} text={fill(item.text)} load={loadPicture} url={url} />
+    );
+  }
+
+  if (item.variant === 'action' || item.variant === 'records') {
+    const writer = getWriter();
+    if (!writer) return null;
+    const same = {
+      ulid: item.write ?? '',
+      writer,
+      where,
+      title: fill(item.title ?? ''),
+      closed: item.closed,
+    };
+    return item.variant === 'action' ? (
+      <ActionCard {...same} text={fill(item.text)} />
+    ) : (
+      <RecordsCard {...same} />
     );
   }
 
@@ -79,6 +108,26 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
         <Markdown text={item.text} fill={fill} />
       </div>
       {filters}
+    </div>
+  );
+}
+
+function OwnNote({ item, title }: { item: EmbedTextItem; title: string }) {
+  const cells = useEmbedStore((s) => s.cells);
+  const filters = useEmbedStore((s) => s.filterValues);
+  const applyFilters = useEmbedStore((s) => s.applyFilters);
+  const cards = useMemo(
+    () => namedCards(item.cards, (widget) => cells[widget]?.block),
+    [item.cards, cells],
+  );
+  return (
+    <div className="ecell etext">
+      <OwnCard
+        item={{ ...item, title }}
+        cards={cards}
+        filters={filters}
+        onFilter={(key, value) => applyFilters({ [key]: value })}
+      />
     </div>
   );
 }

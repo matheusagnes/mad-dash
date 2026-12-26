@@ -77,6 +77,8 @@ func TestRules(t *testing.T) {
 		{SQL, bar(`"variant":"big"`), "display.style.variant", "spec.display.style.variant must be one of: plain, kpi, boxed."},
 		{SQL, bar(`"widthMode":"x"`), "display.style.widthMode", "spec.display.style.widthMode must be ladder or value."},
 		{SQL, bar(`"indentPct":21`), "display.style.indentPct", "spec.display.style.indentPct must be a number between 0 and 20."},
+		{SQL, bar(`"html":"<b>"`), "display.style.html", "spec.display.style.html is only for a table."},
+		{SQL, `{"sql":"select 1","display":{"type":"table","style":{"html":"` + strings.Repeat("x", 100_001) + `"}}}`, "display.style.html", "spec.display.style.html must have at most 100000 bytes."},
 		{SQL, bar(`"annotate":["ratio","x"]`), "display.style.annotate", "spec.display.style.annotate must be one of: ratio, pct, delta, off."},
 		{SQL, bar(`"annotate":[null]`), "display.style.annotate", "spec.display.style.annotate must be one of: ratio, pct, delta, off."},
 		{SQL, bar(`"annotate":[` + strings.Repeat(`"off",`, 20) + `"off"]`), "display.style.annotate", "spec.display.style.annotate must have at most 20 entries."},

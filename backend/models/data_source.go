@@ -20,7 +20,7 @@ const LakeEngine = "lake"
 // Engines are the databases that somebody can connect a data source to.
 var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", "athena", "databricks", "spark", "mongodb", "motherduck"}
 
-// DataSource is a database of a customer. Password, Credentials, SSHPassword and
+// DataSource is a database of a customer. Password, WritePassword, Credentials, SSHPassword and
 // SSHPrivateKey hold what is stored, which is encrypted: package sources opens them, and
 // only to connect.
 type DataSource struct {
@@ -38,17 +38,20 @@ type DataSource struct {
 	Username       *string `json:"-"`
 	Password       *string `json:"-"`
 	Credentials    *string `json:"-"`
-	SSHHost        *string `json:"-" db:"ssh_host"`
-	SSHPort        *int64  `json:"-" db:"ssh_port"`
-	SSHUser        *string `json:"-" db:"ssh_user"`
-	SSHPassword    *string `json:"-" db:"ssh_password"`
-	SSHPrivateKey  *string `json:"-" db:"ssh_private_key"`
-	SSHUseKey      bool    `json:"-" db:"ssh_use_key"`
-	ReadOnly       bool    `json:"-"`
-	Options        *string `json:"-"`
-	Status         string  `json:"-"`
-	ServerVersion  *string `json:"-"`
-	CachePolicy    *string `json:"-"` // JSON
+	// WriteUsername and WritePassword are of the login that writes. Without one, nothing does.
+	WriteUsername *string `json:"-"`
+	WritePassword *string `json:"-"`
+	SSHHost       *string `json:"-" db:"ssh_host"`
+	SSHPort       *int64  `json:"-" db:"ssh_port"`
+	SSHUser       *string `json:"-" db:"ssh_user"`
+	SSHPassword   *string `json:"-" db:"ssh_password"`
+	SSHPrivateKey *string `json:"-" db:"ssh_private_key"`
+	SSHUseKey     bool    `json:"-" db:"ssh_use_key"`
+	ReadOnly      bool    `json:"-"`
+	Options       *string `json:"-"`
+	Status        string  `json:"-"`
+	ServerVersion *string `json:"-"`
+	CachePolicy   *string `json:"-"` // JSON
 	// CacheClearedAt is when somebody asked for numbers of now: older answers are not given again.
 	CacheClearedAt            *time.Time            `json:"-"`
 	LastCheckedAt             *time.Time            `json:"-"`
@@ -60,11 +63,14 @@ type DataSource struct {
 	PerCustomer               bool                  `json:"-"` // each customer reads its own database in place of it
 	RowSecurityEnabled        bool                  `json:"-"` // whoever turns it on calls semantic.ForgetCopies
 	RowSecurityConnectionHash *string               `json:"-"`
-	CreatedBy                 *int64                `json:"-"`
-	CreatedAt                 time.Time             `json:"-"`
-	UpdatedAt                 time.Time             `json:"-"`
-	DeletedAt                 *time.Time            `json:"-"`
-	DeletedBy                 *int64                `json:"-"`
+	// RoleAttribute says which attribute of a member has their role in the database. With it, the
+	// database decides what each one reads, and the rules here are not used.
+	RoleAttribute *string    `json:"-"`
+	CreatedBy     *int64     `json:"-"`
+	CreatedAt     time.Time  `json:"-"`
+	UpdatedAt     time.Time  `json:"-"`
+	DeletedAt     *time.Time `json:"-"`
+	DeletedBy     *int64     `json:"-"`
 }
 
 // Manual is the kind of a rhythm that never comes: the tables are only read when somebody asks.
@@ -92,6 +98,9 @@ func (d *DataSource) Filter() TableFilter {
 
 	return filter
 }
+
+// ByRole tells whether each member reads with a role of the database.
+func (d *DataSource) ByRole() bool { return d.RowSecurityEnabled && d.RoleAttribute != nil }
 
 // HasCopies tells whether the results of its models may be kept apart. A copy has every row, and
 // the lake is one already.

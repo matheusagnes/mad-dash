@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSessionStore } from '@/features/auth/session-store';
 import { api, getBlob } from '@/lib/http';
 import { downloadBlob } from '@/lib/download';
 
@@ -138,5 +139,78 @@ export function useProposeContent() {
       api.post<{ branch: string; commit: string; files: number }>(`${path}/repository/propose`, {
         message,
       }),
+  });
+}
+
+/** A copy of the content, in an organization of its own, to change it apart. */
+export interface Space {
+  ulid: string;
+  name: string;
+  /** What to enter to work in it. */
+  organization: string;
+  /** Files and connections that could not be copied. */
+  leftOut: string[];
+  createdBy: string | null;
+  createdAt: string | null;
+}
+
+/** Where the changes go: to the organization, or to the space. */
+export type Direction = 'home' | 'copy';
+
+export interface Comparison {
+  /** Changed in both sides. Not taken, each side keeps its own. */
+  conflicts: { file: string; taken: boolean }[];
+  plan: ContentPlan;
+}
+
+const spacesPath = '/api/v1/spaces';
+const spacesKey = ['spaces'] as const;
+
+export function useSpaces(enabled: boolean) {
+  return useQuery({ queryKey: spacesKey, queryFn: () => api.get<Space[]>(spacesPath), enabled });
+}
+
+export function useCreateSpace() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api.post<Space>(spacesPath, { name }),
+    onSuccess: () => client.invalidateQueries({ queryKey: spacesKey }),
+  });
+}
+
+export function useEraseSpace() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ulid: string) => api.delete<null>(`${spacesPath}/${ulid}`),
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
+
+/** The server lets the person in first: another administrator may have made it. */
+export function useEnterSpace() {
+  return useMutation({
+    mutationFn: async (ulid: string) => {
+      const { organization } = await api.post<{ organization: string }>(
+        `${spacesPath}/${ulid}/enter`,
+      );
+      await useSessionStore.getState().chooseOrganization(organization);
+    },
+  });
+}
+
+export function useCompareSpace(ulid: string) {
+  return useMutation({
+    mutationFn: (body: { to: Direction; take: string[] }) =>
+      api.post<Comparison>(`${spacesPath}/${ulid}/plan`, body),
+  });
+}
+
+/** Applies what was compared, or nothing. */
+export function useBringSpace(ulid: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { to: Direction; take: string[]; review: string; publish: boolean }) =>
+      api.post<Comparison>(`${spacesPath}/${ulid}/bring`, body),
+    onSuccess: () => client.invalidateQueries(),
   });
 }

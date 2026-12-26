@@ -47,6 +47,7 @@ function open(kept: Repository | null = null) {
       HttpResponse.json({ data: makeOrganization() }),
     ),
     http.get(`${path}/repository`, () => HttpResponse.json({ data: kept })),
+    http.get('*/api/v1/spaces', () => HttpResponse.json({ data: [] })),
   );
   renderWithProviders(<ContentAsCodePanel />);
   return userEvent.setup();

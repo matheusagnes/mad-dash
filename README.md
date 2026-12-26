@@ -216,6 +216,13 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   the published snapshot and nothing else, with a password and a last day if you want, and a
   count of visits. Revocable in one click; re-enabling mints a different token.
   [Reference →](docs/public-links.md)
+- **Write back** — a button that adds a row or runs a procedure, and a table that people edit, in
+  your own PostgreSQL, MySQL or SQL Server. Another login, off by default; only what an administrator
+  opened, with the rules about rows, before and after to confirm, history and undo.
+  [Reference →](docs/writing.md)
+- **Your own code** — draw a table your way, or write a small application inside of a dashboard, in HTML and
+  JavaScript. It runs in a closed frame: no network, no session, only the rows of its cards. Off by default, and
+  a person lets each text run. [Reference →](docs/own-code.md)
 - **Customers** — clients, branches or projects, each with its own connections, dashboards, team,
   people and logo. Nobody of one sees that another exists. [Reference →](docs/customers.md)
 - **Your brand** — name, logo, icon, color and font in the page to sign in, the studio, emails,
@@ -472,6 +479,7 @@ mad-dash/
 | [writing-a-connector](docs/writing-a-connector.md) | what a new database needs to be one of the engines |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
+| [spaces](docs/spaces.md) | a copy of the content to change apart, and bringing the changes back |
 | [content-as-code](docs/content-as-code.md) | dashboards, cards and the rest as files, git, the command line, a setup file, replacing a connection |
 | [models-as-code](docs/models-as-code.md) | the YAML format, export/import/validate, CI |
 | [solution-packages](docs/solution-packages.md) | portable dashboard solutions, connection mapping, reviewed imports and updates |

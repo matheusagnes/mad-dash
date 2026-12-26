@@ -33,6 +33,10 @@ line, and the application refuses to do either.
 | `template_applied` | the customer, the template, and whether the copy was made or updated |
 | `customer_content_changed` | a collection or a connection is of another customer now, or of none |
 | `brand_changed`, `theme_created`, `theme_changed`, `theme_deleted` | how the organization [looks](brand-and-themes.md) to others: which parts changed, and not what is in the files |
+| `own_code_changed`, `card_code_allowed` | [code in the cards](own-code.md): whether it is on, and that somebody let one run, with the start of its SHA-256 and not the code |
+| `space_created`, `space_brought`, `space_erased` | [development spaces](spaces.md): which one, where the changes went and how many files |
+| `writing_changed`, `write_target_changed` | [writing in the databases](writing.md): whether the login that writes is on, and what it may write, by how many people |
+| `rows_written`, `procedure_called`, `writing_undone` | somebody wrote in a database: where, and how many rows were created, changed and deleted. The values are in the history of the table, and not here |
 | `lake_table_added`, `lake_table_changed`, `lake_table_removed` | a table that is copied to the [lake](lake.md): how many columns, and how many of them are personal and go as they are |
 | `lake_copy_published`, `lake_copy_discarded` | what a person decided about a copy that a check held |
 | `lake_plan_proposed`, `lake_plan_approved`, `lake_plan_refused` | a plan that an assistant or an agent wrote, and what a person decided |

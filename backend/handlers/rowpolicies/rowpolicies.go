@@ -135,6 +135,7 @@ func Show(r *web.Request) *web.Response {
 	return api.OK(struct {
 		Source             name        `json:"source"`
 		Enabled            bool        `json:"enabled"`
+		RoleAttribute      *string     `json:"roleAttribute"`
 		ConnectionReviewed bool        `json:"connectionReviewed"`
 		Baseline           string      `json:"baseline"`
 		Rules              []savedRule `json:"rules"`
@@ -145,7 +146,7 @@ func Show(r *web.Request) *web.Response {
 		Members            []person    `json:"members"`
 		Groups             []name      `json:"groups"`
 	}{
-		Source: name{ULID: source.ULID, Name: source.Name}, Enabled: source.RowSecurityEnabled, ConnectionReviewed: reviewed,
+		Source: name{ULID: source.ULID, Name: source.Name}, Enabled: source.RowSecurityEnabled, RoleAttribute: source.RoleAttribute, ConnectionReviewed: reviewed,
 		Baseline: baseline, Rules: rules, DefaultSchema: schema, SchemaAvailable: available, Tables: tables,
 		Members: people, Groups: names,
 	})
@@ -231,7 +232,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		before := customers.Rows{Source: proposed.source, ByRules: proposed.source.RowSecurityEnabled, Rules: proposed.state.Rules, PerCustomer: proposed.source.PerCustomer}
+		before := customers.Rows{Source: proposed.source, ByRules: proposed.source.RowSecurityEnabled && !proposed.source.ByRole(), Rules: proposed.state.Rules, PerCustomer: proposed.source.PerCustomer}
 		after := before
 		after.Rules = proposed.rules
 		opened := after.Opened(&before, readers)

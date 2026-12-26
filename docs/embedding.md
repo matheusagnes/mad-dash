@@ -74,6 +74,7 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
 | `theme` | The name of a [theme](brand-and-themes.md#themes) for this viewer, in place of the one of the dashboard. A name that does not exist is ignored |
 | `downloads` | `true` (default): the viewer may make a CSV or a spreadsheet of what they see, and a [PDF of the dashboard](notifications.md#pdf-export). `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
+| `writes` | The ULIDs of the tables and procedures of the dashboard that this viewer may [write in](writing.md#in-an-embed). Left out, none. Each locked `params` has to choose a field in the card, and whoever asks for the token has to be allowed to write there |
 | `goals` | `false` (default). `true`: the charts show the [goals of the organization](goals.md#when-a-goal-is-left-out) that they use |
 | `can` | What else the viewer and your page may do, as a list: [`drill`, `explore`](#clicks-and-questions-of-the-viewer), [`hooks`](#what-your-page-does-instead) and [`translations`](#in-the-language-of-your-page). Nothing when left out, and the server refuses what is not in it. Another name is `422 validation.failed` |
 

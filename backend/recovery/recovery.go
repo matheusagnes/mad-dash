@@ -45,7 +45,8 @@ var counted = []string{"organizations", "users", "data_sources", "widgets", "das
 
 // secrets are the columns that only the APP_KEY of the installation opens.
 var secrets = map[string][]string{
-	"data_sources":          {"password", "credentials", "ssh_password", "ssh_private_key"},
+	"data_sources":          {"password", "write_password", "credentials", "ssh_password", "ssh_private_key"},
+	"write_changes":         {"entries"},
 	"notification_channels": {"config"},
 	"sso_connections":       {"sp_private_key"},
 	"second_factors":        {"secret"},

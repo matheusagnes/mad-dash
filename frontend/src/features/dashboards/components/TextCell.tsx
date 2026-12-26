@@ -14,24 +14,30 @@
 // the pencil flips the cell into an in-place textarea with a live preview
 // beside it, committing on "Salvar" (Escape cancels, Cmd/Ctrl+Enter saves).
 import { Check, GripVertical, Hash, Move, Pencil, X } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { cn } from '@/lib/cn';
 import { Callout } from '@/shared/blocks/Callout';
-import type { Fill } from '@/shared/filters/filters';
+import type { Fill, FilterValues } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
 import { LiveCard } from '@/shared/layout/LiveCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { Button } from '@/shared/ui/button';
+import { ActionCard } from '@/shared/writes/ActionCard';
+import { RecordsCard } from '@/shared/writes/RecordsCard';
+import type { Writer } from '@/shared/writes/types';
+import { whereOf } from '@/shared/writes/values';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { dashboardsApi } from '../api';
 import { askLive } from '../lib/live';
 import { MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
 import { markdownClasses, passageClasses } from '../lib/markdown-classes';
 import type { DashboardFilterDef, TextItem, TextTone } from '../types';
+
+const NONE: FilterValues = {};
 
 interface Props {
   item: TextItem;
@@ -53,6 +59,11 @@ interface Props {
   filters?: ReactNode;
   /** The filters that a text may show. */
   filterDefs?: DashboardFilterDef[];
+  filterValues?: FilterValues;
+  /** Writes in the databases, for the cards that do. It has to stay the same object. */
+  writer?: Writer;
+  /** What a card of code draws. */
+  own?: ReactNode;
   /** In a document: the texts are the page, and not notes between the cards. */
   isPassage?: boolean;
   /** Opens the numbers of the questions, and gets the mark of the chosen one. */
@@ -71,6 +82,9 @@ export function TextCell({
   url = item.url,
   filters,
   filterDefs = [],
+  filterValues = NONE,
+  writer,
+  own,
   isPassage = false,
   onNumber,
 }: Props) {
@@ -80,13 +94,19 @@ export function TextCell({
   const [value, setValue] = useState(item.text);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const { limits } = item;
+  const where = useMemo(
+    () => whereOf(limits, filterDefs, filterValues),
+    [limits, filterDefs, filterValues],
+  );
+
   // Leaving edit mode (Done / Discard) must never strand an open editor —
   // derived, not synchronized: there is no state to reset, only a render to
   // not do.
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (['link', 'image', 'sheet', 'live'].includes(item.variant)) {
+    if (['link', 'image', 'action', 'records', 'sheet', 'live', 'html'].includes(item.variant)) {
       onLinkEdit?.(item);
       return;
     }
@@ -140,6 +160,24 @@ export function TextCell({
       )}
     </div>
   );
+
+  const writing = {
+    ulid: item.write ?? '',
+    where,
+    closed: item.closed,
+    inert: editMode,
+  };
+  const writes =
+    writer && item.variant === 'action' ? (
+      <ActionCard
+        {...writing}
+        writer={writer}
+        title={fill(item.title ?? '')}
+        text={fill(item.text)}
+      />
+    ) : writer && item.variant === 'records' ? (
+      <RecordsCard {...writing} writer={writer} title={fill(item.title ?? '')} />
+    ) : null;
 
   const callout = (
     <div className="md-blocks h-full" data-testid="text-card-body">
@@ -362,7 +400,9 @@ export function TextCell({
           !editMode && bare && 'pt-1',
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
-          !editMode && ['link', 'image', 'sheet', 'live'].includes(item.variant) && 'p-0',
+          !editMode &&
+            (writes || ['link', 'image', 'sheet', 'live', 'html'].includes(item.variant)) &&
+            'p-0',
         )}
       >
         {item.variant === 'callout'
@@ -375,7 +415,9 @@ export function TextCell({
                 ? sheet
                 : item.variant === 'live'
                   ? live
-                  : prose}
+                  : item.variant === 'html'
+                    ? own
+                    : (writes ?? prose)}
       </div>
       {item.variant !== 'link' && item.variant !== 'image' && filters}
     </div>

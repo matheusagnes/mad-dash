@@ -1,4 +1,5 @@
 // A text card, which has no header, no actions and no data.
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
 import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
@@ -7,6 +8,8 @@ import { LiveCard } from '@/shared/layout/LiveCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
+import { namedCards } from '@/shared/own/data';
+import { OwnCard } from '@/shared/own/OwnCard';
 import { todayIn } from '@/shared/period/period';
 import { usePublicStore } from '../store';
 import type { PublicTextItem } from '../types';
@@ -28,6 +31,8 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
     const words = { title: fill(item.title ?? ''), text: fill(item.text) };
     return <LinkCard item={{ ...item, ...words, url }} />;
   }
+
+  if (item.variant === 'html') return <OwnNote item={item} title={fill(item.title ?? '')} />;
 
   if (item.variant === 'image' && item.picture) {
     return (
@@ -79,6 +84,26 @@ export function PublicTextCell({ item }: { item: PublicTextItem }) {
         <Markdown text={item.text} fill={fill} />
       </div>
       {filters}
+    </div>
+  );
+}
+
+function OwnNote({ item, title }: { item: PublicTextItem; title: string }) {
+  const cells = usePublicStore((s) => s.cells);
+  const filters = usePublicStore((s) => s.filterValues);
+  const applyFilters = usePublicStore((s) => s.applyFilters);
+  const cards = useMemo(
+    () => namedCards(item.cards, (widget) => cells[widget]?.block),
+    [item.cards, cells],
+  );
+  return (
+    <div className="ecell etext">
+      <OwnCard
+        item={{ ...item, title }}
+        cards={cards}
+        filters={filters}
+        onFilter={(key, value) => applyFilters({ [key]: value })}
+      />
     </div>
   );
 }

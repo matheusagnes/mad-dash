@@ -78,3 +78,14 @@ export function useReach(): { inside: InsideAbility[] | null; isClosed: boolean 
   const inside = current?.can ?? null;
   return { inside, isClosed: inside !== null || current?.external === true };
 }
+
+/** Whether the current organization is a space of another one. */
+export function useSpaceOf(): { isSpace: boolean; isPending: boolean } {
+  const query = useQuery({
+    queryKey: organizationKeys.membership(),
+    queryFn: () => organizationsApi.membership(),
+    staleTime: STALE_MS,
+  });
+  const current = query.data?.organizations.find((organization) => organization.current);
+  return { isSpace: current?.spaceOf !== undefined, isPending: query.isPending };
+}

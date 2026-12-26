@@ -155,6 +155,9 @@ type Style struct {
 	GrandTotal *bool           `json:"grandTotal,omitzero"`
 	Align      map[string]Side `json:"align,omitzero"` // by column
 	Grid       *Grid           `json:"grid,omitzero"`  // of a table
+	// HTML draws the rows of a table in its own way, with scripts. The page of the reader only has it
+	// inside of a frame, and package owncode says whether it runs.
+	HTML string `json:"html,omitzero"`
 }
 
 // Grid is how the rows and the columns of a table are laid out.

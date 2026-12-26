@@ -373,6 +373,8 @@ export interface TableBlock extends BlockMeta {
   subtotalRows?: Array<{ group: string; values: Record<string, number> }>;
   /** The colors of the cells, by column, aligned with rows. */
   looks?: Array<{ col: string; cells: Array<Look | null> }>;
+  /** Code that draws the rows in place of the table. The server only sends what may run. */
+  html?: string;
   /** Drill keys aligned with rows (block-level: a per-row `k` would collide
    *  with a result column named "k"). */
   k?: DrillKeyRecord[];

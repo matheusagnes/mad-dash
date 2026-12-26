@@ -87,6 +87,11 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   the people of an organization, and the only way it changes them.
 - `sources/`: the only door to the databases of the customers. It applies the limits, the
   SQL and network guards, and the history.
+- `writes/`: changes rows in the databases of the customers, and is the only thing that does. It takes no SQL:
+  `engine/writing` makes the few statements, of what an administrator opened, and `sources.Write` sends them
+  with a login of its own. No key and no agent gets there.
+- `owncode/`: which code that people wrote for the cards may run in the browser of a reader. A person lets each
+  text run, once; no key, no agent and no file does.
 - `prepared/`: the copies and rollups of a model: when each one is made, and which one
   answers a question. `copies/`: the file they are in, which no data source may reach.
 - `recovery/`: whether a restored copy of an installation can be read.
@@ -108,6 +113,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `input/`, `api/`: what comes in and what goes out, in the shapes that the studio and the customers read.
 - `contentcode/`: the content of an organization as files: writing them, planning and applying.
   What a file has of each kind is written in `state.go` and read in `read.go`.
+- `spaces/`: a copy of the content of an organization, in another one that only its administrators enter, and
+  what changed in each side going to the other. It uses the files of `contentcode/`.
 - `repository/`: reads and proposes those files in git, without running anything of it.
 - `setup/`: the first organizations of an installation, from a file.
 - `moving/`: makes the content of one connection read another one.
