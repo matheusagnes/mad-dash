@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -145,7 +146,7 @@ func TestWhoSeesAndWritesGoals(t *testing.T) {
 		client := w.client.WithToken(as.Token)
 		status, code := http.StatusForbidden, "auth.forbidden"
 		if as.User.ID == other.User.ID {
-			status, code = http.StatusNotFound, "not_found"
+			status, code = http.StatusNotFound, "resource.not_found"
 			contains(t, client.Get(goals).AssertOK().Body, `"data":[]`)
 			refused(t, client.Get(goals+"/"+goal), status, code)
 		}
@@ -176,8 +177,46 @@ func TestWhoSeesAndWritesGoals(t *testing.T) {
 	owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
 	lacks(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
 	contains(t, reader.Get(goals).AssertOK().Body, `"data":[]`)
-	refused(t, reader.Get(goals+"/"+goal), http.StatusNotFound, "not_found")
+	refused(t, reader.Get(goals+"/"+goal), http.StatusNotFound, "resource.not_found")
 	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+}
+
+func TestHowAGoalIsDoing(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := w.aimed(dataset)
+	owner := w.client.WithToken(w.ana.Token)
+	now := goals + "/" + goal + "/now"
+	w.exec("DELETE FROM days WHERE day > '2027-01-13'")
+	body := owner.Get(now).AssertOK().Body
+	contains(t, body, `"unit":"month"`)
+	contains(t, body, `"value":91,"max":310`)
+	contains(t, body, `"pace":{"state":"behind","expected":130,"projection":217}`)
+	contains(t, fmt.Sprint(connected(t, w.client, w.ana, "get_goal_progress").must("get_goal_progress", map[string]any{"goalUlid": goal})), "behind")
+
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
+	other := tests.Join(t, w.client, "other@example.net", models.Owner, nil)
+	reader := w.client.WithToken(leo.Token)
+	contains(t, reader.Get(now).AssertOK().Body, `"value":91`)
+	refused(t, w.client.WithToken(other.Token).Get(now), http.StatusNotFound, "resource.not_found")
+
+	// A month that begins without a row is not behind, and one without a goal says nothing.
+	w.client.TravelTo(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
+	contains(t, owner.Get(now).AssertOK().Body, `"data":null`)
+	owner.PutJSON(goals+"/"+goal+"/values", amounts("month", "2027-02-01", 28)).AssertOK()
+	body = owner.Get(now).AssertOK().Body
+	contains(t, body, `"value":0,"max":28`)
+	contains(t, body, `"pace":{"state":"on_pace","expected":1}`)
+
+	owner.PatchJSON("/api/v1/datasets/"+dataset, map[string]any{"definition": map[string]any{
+		"primary": "d", "tables": []any{map[string]any{"alias": "d", "name": "days"}},
+		"fields": []any{
+			map[string]any{"name": "day", "type": "date", "table": "d", "column": "day"},
+			map[string]any{"name": "total", "type": "number", "table": "d", "column": "total"},
+		},
+		"metrics": []any{map[string]any{"name": "revenue", "label": "Total sold", "agg": "sum", "field": "total"}},
+	}}).AssertOK()
+	contains(t, owner.Get(goals).AssertOK().Body, `"metric":"revenue","metricLabel":"Total sold"`)
 }
 
 func TestTheValuesOfAGoal(t *testing.T) {

@@ -261,6 +261,7 @@ func connections(route *routing.Router) {
 		editor.Post("/", goals.Store).Name("store")
 		editor.Post("/spreadsheet", goals.Read).Name("spreadsheet")
 		route.Get("/{goal}", goals.Show).Name("show")
+		route.Middleware(access.ThrottleRenders{}).Get("/{goal}/now", goals.Now).Name("now")
 		editor.Patch("/{goal}", goals.Update).Name("update")
 		editor.Delete("/{goal}", goals.Destroy).Name("destroy")
 		editor.Put("/{goal}/values", goals.UpdateValues).Name("values.update")

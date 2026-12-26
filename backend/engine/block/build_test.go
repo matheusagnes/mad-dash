@@ -101,6 +101,14 @@ func TestBlocks(t *testing.T) {
 			},
 			`{"type":"gauge","value":10,"max":40,"min":0,"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":40}}`,
 		},
+		"a goal without rows yet": {
+			answer("total", []any{nil}),
+			Spec{
+				Type: widget.Gauge, Map: &widget.Map{ValueCol: "total"}, Today: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+				Goal: &widget.Goal{Field: "day", From: "2026-01-01", To: "2026-01-31", Target: 31},
+			},
+			`{"type":"gauge","value":0,"max":31,"min":0,"goal":{"field":"day","from":"2026-01-01","to":"2026-01-31","target":31},"pace":{"state":"on_pace","expected":1}}`,
+		},
 		"a maximum of the row": {
 			answer("total quota", []any{int64(10), int64(99)}),
 			Spec{Type: widget.Gauge, Map: &widget.Map{ValueCol: "total", MaxCol: "quota"}, Style: widget.Style{Max: new(5.0)}},

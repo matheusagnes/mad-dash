@@ -36,6 +36,7 @@ import {
   useReadGoals,
   useSaveValues,
 } from './api';
+import { GoalNow } from './GoalNow';
 import { GoalForm, useFailure } from './GoalForm';
 import { pageOf, periodsOf, thisPage, titleOf, turn } from './periods';
 
@@ -136,7 +137,7 @@ function Values({ goal }: { goal: OpenGoal }) {
           <div className="min-w-0">
             <h1 className="break-words text-xl font-semibold">{goal.name}</h1>
             <p className="mt-1 break-words text-sm text-muted-foreground">
-              {goal.dataset.name} · {goal.metric} · {t(`kinds.${goal.kind}`)}
+              {goal.dataset.name} · {goal.metricLabel} · {t(`kinds.${goal.kind}`)}
             </p>
           </div>
         </div>
@@ -167,6 +168,8 @@ function Values({ goal }: { goal: OpenGoal }) {
           </div>
         )}
       </header>
+
+      <GoalNow goal={goal} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs value={unit} onValueChange={(value) => setUnit(value as GoalUnit)}>

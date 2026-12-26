@@ -265,6 +265,9 @@ func (s *Spec) checkDisplay(root node) {
 		metrics = len(s.Query.Metrics) + len(s.Query.Calculations)
 	}
 	style := &s.Display.Style
+	if s.Kind != Model && slices.ContainsFunc(style.Goals, func(goal GoalLine) bool { return goal.Set != "" }) {
+		refuse(display.at("style").at("goals"), "A goal of the organization needs an analysis of a model.", "goal_needs_model")
+	}
 
 	switch s.Display.Type {
 	case Gauge:

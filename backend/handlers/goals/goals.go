@@ -42,14 +42,16 @@ const (
 )
 
 type summary struct {
-	ULID      string  `json:"ulid"`
-	Name      string  `json:"name"`
-	Metric    string  `json:"metric"`
-	Field     string  `json:"field"`
-	Kind      string  `json:"kind"`
-	Dataset   named   `json:"dataset"`
-	CanEdit   bool    `json:"canEdit"`
-	UpdatedAt *string `json:"updatedAt"`
+	ULID   string `json:"ulid"`
+	Name   string `json:"name"`
+	Metric string `json:"metric"`
+	// MetricLabel is how people know the metric.
+	MetricLabel string  `json:"metricLabel"`
+	Field       string  `json:"field"`
+	Kind        string  `json:"kind"`
+	Dataset     named   `json:"dataset"`
+	CanEdit     bool    `json:"canEdit"`
+	UpdatedAt   *string `json:"updatedAt"`
 	// Values are left out of a list.
 	Values []Value `json:"values,omitzero"`
 }
@@ -126,10 +128,41 @@ func ignoreMissing(err error) error {
 
 func summarize(may *permissions.Permissions, goal *models.Goal) summary {
 	return summary{
-		ULID: goal.ULID, Name: goal.Name, Metric: goal.Metric, Field: goal.Field, Kind: goal.Kind,
+		ULID: goal.ULID, Name: goal.Name, Metric: goal.Metric, MetricLabel: labelOf(goal), Field: goal.Field, Kind: goal.Kind,
 		Dataset: named{goal.Dataset.ULID, goal.Dataset.Name}, CanEdit: may.EditContent(boards.PlaceOf(goal.Dataset)),
 		UpdatedAt: api.Time(&goal.UpdatedAt),
 	}
+}
+
+// labelOf is the name of the metric when the model has no label for it, or cannot be read.
+func labelOf(goal *models.Goal) string {
+	m, err := semantic.Open(goal.Dataset)
+	if err != nil {
+		return goal.Metric
+	}
+	if metric := m.Metric(goal.Metric); metric != nil {
+		return cmp.Or(metric.Label, goal.Metric)
+	}
+
+	return goal.Metric
+}
+
+// Now tells how the goal is doing. It asks the data source, so a list is shown without it.
+func Now(r *web.Request) *web.Response {
+	goal, _, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	source, err := tenant.Query[models.DataSource](r).WhereEq("id", goal.Dataset.DataSourceID).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	now, err := boards.Now(r, goal, &source)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(now)
 }
 
 func Show(r *web.Request) *web.Response {

@@ -214,6 +214,9 @@ func openMarket(t *testing.T, more map[string]string) *market {
 		},
 	})
 
+	goal := made(goals, map[string]any{"name": "Wanted", "dataset": m.dataset, "metric": "qxmoney", "field": "day"})
+	owner.PutJSON(goals+"/"+goal+"/values", amounts("year", "2026-01-01", 5510009, "year", "2027-01-01", 5510009)).AssertOK()
+
 	board := strings.TrimPrefix(m.board, dashboards+"/")
 	token, _ := issued(t, m.client, m.ana, board, map[string]any{"ttl": 40 * 24 * 3600})
 	channel := made(channels, map[string]any{"type": "webhook", "name": "Ops", "config": map[string]any{"url": m.hook.url}})
@@ -237,7 +240,7 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	}
 	owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
 
-	m.places = map[string]string{"dashboard": board, "token": shared.Data.Token, "embed": token, "channel": channel}
+	m.places = map[string]string{"dashboard": board, "token": shared.Data.Token, "embed": token, "channel": channel, "goal": goal}
 	if t.Failed() {
 		t.FailNow() // nothing below would mean anything
 	}
@@ -283,7 +286,8 @@ var loud = strings.Fields(`
 	/api/v1/widgets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
 	/api/v1/lineage/graph /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
 	/api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
-	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/datasources/{ulid}/row-policy`)
+	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/datasources/{ulid}/row-policy
+	/api/v1/goals /api/v1/goals/{goal} /api/v1/goals/{goal}/now`)
 
 // quiet are the routes with a part to fill in that have nothing of the customers, or that
 // another part of the test looks at. A new route is tried by itself when it is about a
@@ -370,6 +374,7 @@ func (m *market) fill(uri string) []string {
 	about := map[string][]string{
 		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset, m.boxes, m.raw}, "/datasources/{": {m.source.ULID},
 		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(),
+		"/goals/{": {m.places["goal"]},
 	}
 	if !strings.Contains(uri, "{") {
 		return []string{uri}
@@ -790,6 +795,8 @@ func (m *market) agents(t *testing.T) {
 		"create_embed_token":      {{"dashboardUlid": board}},
 		"list_datasets":           {{}},
 		"get_glossary":            {{}, {"search": "a"}},
+		"list_goals":              {{}},
+		"get_goal_progress":       {{"goalUlid": m.places["goal"]}},
 		"get_dataset_usage":       {{"datasetUlid": m.dataset}},
 		"list_versions":           {{"datasetUlid": m.dataset}, {"datasetUlid": m.dataset, "name": "qxpay"}, {"widgetUlid": m.cards["changed"]}},
 		"restore_version":         {{"datasetUlid": m.dataset, "version": 1}, {"widgetUlid": m.cards["persons"], "version": 1}},
@@ -836,7 +843,7 @@ func (m *market) agents(t *testing.T) {
 			}
 		}
 	}
-	for _, tool := range []string{"get_data_source_schema", "run_sql", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget"} {
+	for _, tool := range []string{"get_data_source_schema", "run_sql", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget", "list_goals", "get_goal_progress"} {
 		if !heard[tool] {
 			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", tool)
 		}

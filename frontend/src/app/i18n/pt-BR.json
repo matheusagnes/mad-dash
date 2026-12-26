@@ -4779,6 +4779,10 @@
           "running": "Lendo as metas…",
           "done": "Metas lidas"
         },
+        "get_goal_progress": {
+          "running": "Vendo como está a meta…",
+          "done": "Meta conferida"
+        },
         "get_dataset_usage": {
           "running": "Vendo o que usa o modelo…",
           "done": "Uso do modelo conferido"
@@ -6091,6 +6095,19 @@
       "text_other": "{{count}} valores ainda não foram salvos.",
       "stay": "Continuar aqui",
       "go": "Sair sem salvar"
+    },
+    "now": {
+      "units": {
+        "month": "Este mês",
+        "year": "Este ano",
+        "day": "Hoje"
+      },
+      "value": "Valor",
+      "target": "Alvo",
+      "expected": "Esperado até hoje",
+      "projection": "Neste ritmo, no fim",
+      "none": "Sem valor para o período de agora.",
+      "failed": "Não foi possível calcular agora."
     }
   },
   "audit": {

@@ -30,13 +30,16 @@ func TestStates(t *testing.T) {
 		today  string
 		adds   bool
 		want   State
-		paced  bool
+		paced  bool // whether something is expected by now
 		reason string
 	}{
 		{Reach, 100, "2026-06-02", true, Reached, true, "before the end"},
 		{Reach, 50, "2026-06-15", true, OnPace, true, "exactly at the pace"},
-		{Reach, 49, "2026-06-15", true, Behind, true, ""},
-		{Reach, 99, "2026-06-30", true, Behind, true, "the last day is not over"},
+		{Reach, 47, "2026-06-15", true, OnPace, true, "the 14 days before are done"},
+		{Reach, 46, "2026-06-15", true, Behind, true, ""},
+		{Reach, 0, "2026-06-01", true, OnPace, true, "the first day has just begun"},
+		{Reach, 50, "2026-06-16", true, OnPace, true, "nothing yet today"},
+		{Reach, 99, "2026-06-30", true, OnPace, true, "the last day is not over"},
 		{Reach, 99, "2026-07-01", true, Missed, false, ""},
 		{Reach, 100, "2026-07-01", true, Reached, false, ""},
 		{Reach, 0, "2026-05-31", true, NotStarted, false, ""},
@@ -44,6 +47,8 @@ func TestStates(t *testing.T) {
 		{Limit, 40, "2026-06-15", true, Within, true, ""},
 		{Limit, 50, "2026-06-15", true, Within, true, "it ends exactly at the limit"},
 		{Limit, 51, "2026-06-15", true, AtRisk, true, ""},
+		{Limit, 40, "2026-06-02", true, Within, true, "two days say little"},
+		{Limit, 40, "2026-06-03", true, AtRisk, true, ""},
 		{Limit, 100, "2026-06-30", true, Within, true, "a limit may be used up"},
 		{Limit, 101, "2026-06-15", true, Exceeded, true, ""},
 		{Limit, 99, "2026-07-05", true, Within, false, ""},
@@ -52,8 +57,23 @@ func TestStates(t *testing.T) {
 		{Minimum, 99, "2026-06-02", true, Below, false, ""},
 	} {
 		got := Look(c.kind, c.value, 100, Of("month", on("2026-06-10")), on(c.today), c.adds)
-		if got.State != c.want || (got.Expected != nil) != c.paced || (got.Projection != nil) != c.paced {
+		if got.State != c.want || (got.Expected != nil) != c.paced {
 			t.Errorf("%s of %v on %s: got %+v, want %s %s", c.kind, c.value, c.today, got, c.want, c.reason)
+		}
+	}
+}
+
+func TestAProjectionWaitsForSomeDays(t *testing.T) {
+	for unit, days := range map[string]map[string]bool{
+		"day":   {"2026-01-01": false},
+		"month": {"2026-01-02": false, "2026-01-03": true, "2026-02-01": false},
+		"year":  {"2026-02-05": false, "2026-02-06": true},
+	} {
+		for day, want := range days {
+			got := Look(Limit, 1, 1000, Of(unit, on("2026-01-01")), on(day), true)
+			if (got.Projection != nil) != want {
+				t.Errorf("the %s on %s: got %+v", unit, day, got)
+			}
 		}
 	}
 }

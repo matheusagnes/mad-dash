@@ -4779,6 +4779,10 @@
           "running": "Reading the goals…",
           "done": "Goals read"
         },
+        "get_goal_progress": {
+          "running": "Checking how the goal is doing…",
+          "done": "Goal checked"
+        },
         "get_dataset_usage": {
           "running": "Checking what uses the model…",
           "done": "Use of the model checked"
@@ -6091,6 +6095,19 @@
       "text_other": "{{count}} values were not saved yet.",
       "stay": "Stay here",
       "go": "Leave without saving"
+    },
+    "now": {
+      "units": {
+        "month": "This month",
+        "year": "This year",
+        "day": "Today"
+      },
+      "value": "Value",
+      "target": "Target",
+      "expected": "Expected by now",
+      "projection": "At this pace, in the end",
+      "none": "No value for the current period.",
+      "failed": "It could not be worked out now."
     }
   },
   "audit": {

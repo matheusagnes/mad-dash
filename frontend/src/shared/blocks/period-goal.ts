@@ -57,7 +57,7 @@ export function parsePace(value: unknown): GaugeBlock['pace'] {
   };
 }
 
-const TONES: Record<GoalState, Tone> = {
+export const GOAL_TONES: Record<GoalState, Tone> = {
   not_started: 'neutral',
   reached: 'pos',
   on_pace: 'pos',
@@ -90,7 +90,7 @@ export function goalLines({ goal, pace, value, format }: GaugeBlock) {
     const parts = [said.goalStates[pace.state]];
     if (pace.expected !== undefined) parts.push(said.goalExpected(number(pace.expected)));
     if (pace.projection !== undefined) parts.push(said.goalProjection(number(pace.projection)));
-    lines.push({ text: parts.join(' · '), tone: TONES[pace.state] });
+    lines.push({ text: parts.join(' · '), tone: GOAL_TONES[pace.state] });
   }
   return lines;
 }

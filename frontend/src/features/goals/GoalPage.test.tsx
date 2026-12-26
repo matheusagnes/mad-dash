@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeAll, expect, it } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { setupTestServer } from '@/test/msw';
 import type { OpenGoal } from './api';
@@ -13,6 +13,13 @@ import { thisPage } from './periods';
 const server = setupTestServer();
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
 });
 
 const { year } = thisPage();
@@ -20,6 +27,7 @@ const goal: OpenGoal = {
   ulid: 'g1',
   name: 'Vendas',
   metric: 'revenue',
+  metricLabel: 'Receita',
   field: 'paid_at',
   kind: 'reach',
   dataset: { ulid: 'd1', name: 'Pedidos' },

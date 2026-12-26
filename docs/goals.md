@@ -26,6 +26,13 @@ A year without a value of its own is the sum of its twelve months, and a month o
 parts, when **all** of them are there and the metric adds up. Eleven months are not the goal of a
 year, and the goal of a year says nothing about each month.
 
+## How each one is doing
+
+**Goals** shows for each goal the period of today: the value, the goal, what is expected by now, what
+there will be in the end at this pace, and the state. It is the month, when there is a goal for this
+month; or else the year, or the day. Each goal is asked by itself when it comes into view, with the
+same cache and the same rules about rows as a card, so a slow data source does not hold the list.
+
 ## In a chart
 
 - **A line, or a column of a table.** In **Preferences › Goals**, choose the goal under **Where the
@@ -38,9 +45,11 @@ year, and the goal of a year says nothing about each month.
 A gauge with a goal, of the organization or typed, says how it is doing:
 
 - **Expected by now** is the goal in equal parts for each day, with today: for 100 in a month of
-  30 days, on day 15 it is 50.
+  30 days, on day 15 it is 50. Today is not over, so a goal is only **behind the pace** when the value
+  is less than what was expected until yesterday: a day that begins at zero is not late.
 - **At this pace** is what there will be in the end if the days to come are like the ones that
-  passed.
+  passed. It waits for 3 days, or for a tenth of a longer period (37 days of a year), and until then nothing is
+  "about to pass the limit": one expense on the first day says nothing about the others.
 - And the state: on pace, behind the pace, reached or missed; within the limit, about to pass it or
   over it; above or below the minimum.
 
@@ -75,6 +84,7 @@ them.
 GET    /api/v1/goals                    without the values
 POST   /api/v1/goals                    {"name":"Sales","dataset":"…","metric":"revenue","field":"paid_at","kind":"reach"}
 GET    /api/v1/goals/{goal}             with the values
+GET    /api/v1/goals/{goal}/now         {"unit":"month","block":{…}}, a gauge as a card gives it, or null
 PATCH  /api/v1/goals/{goal}
 DELETE /api/v1/goals/{goal}             to the trash
 PUT    /api/v1/goals/{goal}/values      {"values":[{"unit":"month","startsOn":"2026-12-01","value":100}]}
@@ -86,7 +96,7 @@ POST   /api/v1/goals/spreadsheet        file, unit and locale: what is in it, an
 goals.
 
 In a widget of a model, `{"set": "<goal>", "label": "Goal"}` in `display.style.goals` is a line, and
-`"goal": {"set": "<goal>", "unit": "month"}` beside `query` is what a gauge follows. The MCP tool
-`list_goals` finds them.
+`"goal": {"set": "<goal>", "unit": "month"}` beside `query` is what a gauge follows. Only an
+analysis of a model takes them: one in SQL is refused when it is saved. The MCP tool `list_goals` finds them and `get_goal_progress` tells how one is doing.
 
 A [solution package](solution-packages.md) leaves the goals of the organization behind.
