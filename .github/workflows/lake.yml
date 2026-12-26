@@ -77,20 +77,27 @@ jobs:
       - name: The engine that people install
         run: |
           docker build --target engine -t mad-lake:ci lake
-          mkdir "$RUNNER_TEMP/lake"
-          docker run -d --name lake --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL \
-            --memory 3g --tmpfs /tmp:mode=1777,size=2g -v "$RUNNER_TEMP/lake:/data/lake" mad-lake:ci
+          sudo install -d -o 10001 -g 10001 -m 700 /tmp/lake
+          docker run -d --name lake --network none --read-only --cap-drop ALL \
+            --memory 3g --tmpfs /tmp:mode=1777,size=2g -v /tmp/lake:/data/lake mad-lake:ci
       - working-directory: backend
         run: |
           go vet ./lakes ./engine/lake
-          go build -o "$RUNNER_TEMP/app" .
-          go test -v -timeout 50m ./engine/lake ./lakes
+          go build -o /tmp/app .
+          go test ./engine/lake
+          go test -c -o /tmp/lakes.test ./lakes
+      # As the user of the image of the server, which is the one of the engine too: nobody else
+      # may open what they share.
+      - working-directory: backend/lakes
+        run: |
+          chmod o+x "$HOME"
+          sudo -E -u '#10001' -g docker env HOME=/tmp /tmp/lakes.test -test.v -test.timeout 50m
         env:
-          MD_TEST_LAKE: ${{ runner.temp }}/lake
+          MD_TEST_LAKE: /tmp/lake
           MD_TEST_LAKE_KILL: docker kill lake && docker start lake && sleep 1
           # Ten million is too much for each pull request.
           MD_TEST_LAKE_ROWS: ${{ github.event_name == 'pull_request' && '300000' || '10000000' }}
-          MD_TEST_APP: ${{ runner.temp }}/app
+          MD_TEST_APP: /tmp/app
           MD_TEST_MYSQL: mysql://root:secret@127.0.0.1:3306/test
           MD_TEST_MARIADB: mysql://root:secret@127.0.0.1:3307/test
           MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/engine/lake"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -160,6 +161,13 @@ func tidy(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if len(tables) == 0 {
+		// One may still be there, if the engine was off when it was deleted.
+		if err := engine.Clear(ctx, home); err != nil {
+			return err
+		}
+	}
+	keep := lake.Tidying{Versions: int64(settings.Lake.Past), Grace: int64(grace), Arrivals: int64(2 * undecided)}
 	stay := []string{}
 	for i := range tables {
 		if tables[i].PublishedAt != nil || slices.Contains(open, tables[i].ID) {
@@ -167,5 +175,9 @@ func tidy(ctx context.Context) error {
 		}
 	}
 
-	return engine.Tidy(ctx, home, settings.Lake.Past, grace, &stay)
+	if len(stay) > 0 {
+		keep.Tables = &stay
+	}
+
+	return engine.Tidy(ctx, home, keep)
 }

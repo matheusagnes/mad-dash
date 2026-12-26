@@ -43,6 +43,7 @@ type engine struct {
 	receipts map[string]*lake.Receipt
 	got      []lake.Delivery
 	tidied   []lake.Tidying
+	cleared  int
 	dropped  []string
 	// refuse is answered to the next deliveries, one each.
 	refuse []lake.Failure
@@ -78,6 +79,7 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 		Deliver *lake.Delivery `json:"deliver"`
 		Tidy    *lake.Tidying  `json:"tidy"`
 		Drop    string         `json:"drop"`
+		Clear   bool           `json:"clear"`
 	}
 	if err := json.UnmarshalRead(r.Body, &order); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -89,6 +91,8 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case order.Tidy != nil:
 		e.tidied = append(e.tidied, *order.Tidy)
+	case order.Clear:
+		e.cleared++
 	case order.Drop != "":
 		e.dropped = append(e.dropped, order.Drop)
 		delete(e.tables, home+"/"+order.Drop)
@@ -769,7 +773,7 @@ func TestTheCatalogOfALakeIsNotADatabaseOfACustomer(t *testing.T) {
 
 func TestTidyDeletesWhatNobodyHas(t *testing.T) {
 	s := open(t, nil)
-	s.make(nil)
+	table := s.make(nil)
 	home := filepath.Join(s.engine.root, s.ana.Organization.ULID)
 	gone := filepath.Join(s.engine.root, "01KDC0000000000000000000ZZ")
 	for _, folder := range []string{filepath.Join(home, "arrivals", "an-old-run"), gone, filepath.Join(s.engine.root, "something else")} {
@@ -791,5 +795,13 @@ func TestTidyDeletesWhatNobodyHas(t *testing.T) {
 	}
 	if len(s.engine.tidied) != 1 || s.engine.tidied[0].Tables == nil || !slices.Equal(*s.engine.tidied[0].Tables, []string{"orders"}) {
 		t.Errorf("it was tidied with %+v", s.engine.tidied)
+	}
+
+	s.as(s.ana).Delete(tables + "/" + table.ULID).AssertStatus(http.StatusNoContent)
+	if err := lakes.Tidy(s.client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if s.engine.cleared != 1 || len(s.engine.tidied) != 2 || s.engine.tidied[1].Tables != nil {
+		t.Errorf("without tables it was tidied with %+v, and cleared %d times", s.engine.tidied, s.engine.cleared)
 	}
 }

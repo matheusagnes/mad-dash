@@ -3,6 +3,7 @@ package lakes_test
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"net"
@@ -146,8 +147,8 @@ func (p *place) query(sql string) string {
 	}
 	defer response.Body.Close()
 	var answer struct {
-		Rows    [][]any `json:"rows"`
-		Message string  `json:"message"`
+		Rows    [][]jsontext.Value `json:"rows"`
+		Message string             `json:"message"`
 	}
 	if err := json.UnmarshalRead(response.Body, &answer); err != nil {
 		p.t.Fatal(err)
@@ -159,7 +160,16 @@ func (p *place) query(sql string) string {
 	for _, row := range answer.Rows {
 		cells := make([]string, len(row))
 		for i, cell := range row {
-			cells[i] = fmt.Sprint(cell)
+			switch cell.Kind() {
+			case 'n':
+				cells[i] = "<nil>"
+			case '"':
+				if err := json.Unmarshal(cell, &cells[i]); err != nil {
+					p.t.Fatal(err)
+				}
+			default:
+				cells[i] = string(cell) // a number with all of its digits
+			}
 		}
 		lines = append(lines, strings.Join(cells, "|"))
 	}
@@ -204,7 +214,7 @@ func TestValuesArriveAsTheyWere(t *testing.T) {
 			if last(table) != "published" || *table.Rows != 3 {
 				t.Fatalf("%s: %+v", last(table), table.LastRun)
 			}
-			got := p.query("SELECT CAST(id AS VARCHAR), small, CAST(price AS VARCHAR), words, CAST(day AS VARCHAR), CAST(at AS VARCHAR), hour, CAST(ok AS INTEGER), rate, extra FROM lake_types ORDER BY id")
+			got := p.query("SELECT CAST(id AS VARCHAR), small, CAST(price AS VARCHAR), words, CAST(day AS VARCHAR), CAST(\"at\" AS VARCHAR), hour, CAST(ok AS INTEGER), rate, extra FROM lake_types ORDER BY id")
 			want := []string{
 				"1|<nil>|<nil>|<nil>|<nil>|<nil>|<nil>|<nil>|<nil>|<nil>",
 				"2|0|-0.0000000001||1000-01-01|1000-01-01 00:00:00|00:00:00|0|-1e+300|[]",
@@ -213,7 +223,7 @@ func TestValuesArriveAsTheyWere(t *testing.T) {
 			if d.engine == transport.Postgres {
 				want[1] = strings.Replace(want[1], "-1e+300", "<nil>", 1)
 				want[2] = strings.Replace(want[2], "-100:", "10:", 1)
-				if moment := p.query("SELECT epoch_ms(moment) FROM lake_types WHERE small = -128"); moment != "1.709251199123e+12" && moment != "1709251199123" {
+				if moment := p.query("SELECT epoch_ms(moment) FROM lake_types WHERE small = -128"); moment != "1709251199123" {
 					t.Errorf("the moment is %s", moment)
 				}
 			}

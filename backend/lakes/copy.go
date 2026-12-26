@@ -394,7 +394,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	}
 
 	folder := j.engine.Arrivals(home, j.run.ULID)
-	if err := os.MkdirAll(folder, 0o770); err != nil {
+	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return nothing, err
 	}
 	// Another name each time: a server that was thought dead may still be writing the last one.
@@ -553,7 +553,7 @@ func (j *job) publish() error {
 		values["keys_checked_at"] = now
 	}
 	if j.table.ForgetPast {
-		if err := j.engine.Tidy(j.ctx, home, 0, grace, nil); err != nil {
+		if err := j.engine.Tidy(j.ctx, home, lake.Tidying{Grace: int64(grace)}); err != nil {
 			return err
 		}
 		values["forget_past"] = false

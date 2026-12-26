@@ -119,6 +119,8 @@ type Receipt struct {
 type Tidying struct {
 	Versions int64 `json:"versions"`
 	Grace    int64 `json:"grace"`
+	// Arrivals is how long the files of a run wait for somebody. Without it they stay.
+	Arrivals int64 `json:"arrivals,omitzero"`
 	// Tables are the ones that stay. Without it all of them do.
 	Tables *[]string `json:"tables,omitzero"`
 }
@@ -127,6 +129,7 @@ type order struct {
 	Deliver *Delivery `json:"deliver,omitzero"`
 	Tidy    *Tidying  `json:"tidy,omitzero"`
 	Drop    string    `json:"drop,omitzero"`
+	Clear   bool      `json:"clear,omitzero"`
 }
 
 // Failure is what the engine did not do, and why.
@@ -157,9 +160,14 @@ func (c *Client) Deliver(ctx context.Context, lake string, delivery *Delivery) (
 	return receipt, c.ask(ctx, lake, order{Deliver: delivery}, receipt)
 }
 
-// Tidy makes room. Tables are the ones that stay, or nil for all of them.
-func (c *Client) Tidy(ctx context.Context, lake string, versions, grace time.Duration, tables *[]string) error {
-	return c.ask(ctx, lake, order{Tidy: &Tidying{int64(versions), int64(grace), tables}}, nil)
+// Tidy makes room.
+func (c *Client) Tidy(ctx context.Context, lake string, keep Tidying) error {
+	return c.ask(ctx, lake, order{Tidy: &keep}, nil)
+}
+
+// Clear drops every table.
+func (c *Client) Clear(ctx context.Context, lake string) error {
+	return c.ask(ctx, lake, order{Clear: true}, nil)
 }
 
 func (c *Client) Drop(ctx context.Context, lake, table string) error {
