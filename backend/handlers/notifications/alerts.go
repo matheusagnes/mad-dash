@@ -161,10 +161,6 @@ func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to des
 	if err != nil {
 		return web.Fail(err)
 	}
-	w, err := tenant.Query[models.Widget](r).WhereEq("id", row.WidgetID).First(r)
-	if err != nil {
-		return web.Fail(err)
-	}
 	before, of := deliveries.RuleOf(row), row.CustomerID
 	if row.CustomerID, err = reader(r, data, of, w.CollectionID); err != nil {
 		return web.Fail(err)

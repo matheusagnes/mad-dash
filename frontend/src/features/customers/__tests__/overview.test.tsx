@@ -69,7 +69,9 @@ function open() {
     return page;
   });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <MemoryRouter>
         <OverviewPage />
       </MemoryRouter>
@@ -112,13 +114,11 @@ it('asks for the period and the person that were chosen', async () => {
 it('lets only administrators choose the indicators, and explains a refusal', async () => {
   page = { ...overview, indicators: [], rows: [] };
   const user = userEvent.setup();
-  const put = vi
-    .spyOn(api, 'put')
-    .mockRejectedValue(
-      new ApiError(422, 'validation.failed', 'no', {
-        'indicators.0.readings.0.by': ['customers_mixed'],
-      }),
-    );
+  const put = vi.spyOn(api, 'put').mockRejectedValue(
+    new ApiError(422, 'validation.failed', 'no', {
+      'indicators.0.readings.0.by': ['customers_mixed'],
+    }),
+  );
   open();
   await user.click(await screen.findByRole('button', { name: 'Escolher indicadores' }));
   const dialog = await screen.findByRole('dialog');

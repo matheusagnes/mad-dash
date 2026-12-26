@@ -19,7 +19,6 @@ import (
 	"app/rowaccess"
 	"app/solutions"
 	"app/templates"
-	"app/tenant"
 )
 
 type summary struct {
@@ -180,7 +179,7 @@ func Show(r *web.Request) *web.Response {
 
 // open is for who may read how the template is written.
 func open(r *web.Request) (*templates.Template, *permissions.Permissions, error) {
-	if err := rowaccess.MustNotBeLimited(r); err != nil {
+	if err := rowaccess.MustNotBeRuled(r); err != nil {
 		return nil, nil, err
 	}
 	may, err := permissions.Of(r)
@@ -214,7 +213,7 @@ func Update(r *web.Request) *web.Response {
 	}
 	if chosen := data.Bool("template"); chosen != board.Template {
 		if chosen { // one that cannot be copied is no template, and this says why
-			if err := rowaccess.MustNotBeLimited(r); err != nil {
+			if err := rowaccess.MustNotBeRuled(r); err != nil {
 				return web.Fail(err)
 			}
 			if _, _, _, err := solutions.Take(r, may, board.ULID); err != nil {

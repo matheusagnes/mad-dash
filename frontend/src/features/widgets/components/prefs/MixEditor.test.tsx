@@ -30,7 +30,9 @@ beforeAll(() => i18n.changeLanguage('pt-BR'));
 beforeEach(() => {
   useBuilderStore.getState().setDisplayType('kpis');
   useBuilderStore.getState().patchStyle({ mix: undefined, goals: [{ value: 5 }] });
-  render(<MixEditor columns={[{ name: 'spend', label: 'Gasto', isNumber: true, isDate: false }]} />);
+  render(
+    <MixEditor columns={[{ name: 'spend', label: 'Gasto', isNumber: true, isDate: false }]} />,
+  );
 });
 
 it('adds the number of each card that is chosen, and lets go of it', async () => {

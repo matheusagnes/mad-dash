@@ -115,16 +115,17 @@ func (j TellClosed) UniqueID() string {
 }
 
 func (j TellClosed) Handle(ctx context.Context) error {
-	const reason = "a job only knows the id, and works in the organization of the row"
 	if j.LinkID != 0 {
-		link, err := tenant.Unscoped[models.PublicLink](reason).WhereEq("id", j.LinkID).WhereNull("revoked_at").First(ctx)
+		link, err := tenant.Unscoped[models.PublicLink](
+			"a job only knows the id, and works in the organization of the row").WhereEq("id", j.LinkID).WhereNull("revoked_at").First(ctx)
 		if err != nil {
 			return missing(err)
 		}
 
 		return tellClosed[models.PublicLink](ctx, link.ID, link.OrganizationID, link.DashboardID, link.CreatedBy)
 	}
-	token, err := tenant.Unscoped[models.EmbedToken](reason).WhereEq("id", j.TokenID).First(ctx)
+	token, err := tenant.Unscoped[models.EmbedToken](
+		"a job only knows the id, and works in the organization of the row").WhereEq("id", j.TokenID).First(ctx)
 	if err != nil {
 		return missing(err)
 	}

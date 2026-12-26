@@ -5499,6 +5499,46 @@
           "running": "Vendo como está a meta…",
           "done": "Meta conferida"
         },
+        "get_goal": {
+          "running": "Lendo a meta…",
+          "done": "Meta lida"
+        },
+        "create_goal": {
+          "running": "Criando a meta…",
+          "done": "Meta criada"
+        },
+        "update_goal": {
+          "running": "Alterando a meta…",
+          "done": "Meta alterada"
+        },
+        "set_goal_values": {
+          "running": "Gravando os números da meta…",
+          "done": "Números da meta gravados"
+        },
+        "delete_goal": {
+          "running": "Excluindo a meta…",
+          "done": "Meta excluída"
+        },
+        "list_webhooks": {
+          "running": "Lendo os webhooks…",
+          "done": "Webhooks lidos"
+        },
+        "create_webhook": {
+          "running": "Criando o webhook…",
+          "done": "Webhook criado"
+        },
+        "update_webhook": {
+          "running": "Alterando o webhook…",
+          "done": "Webhook alterado"
+        },
+        "test_webhook": {
+          "running": "Testando o webhook…",
+          "done": "Webhook testado"
+        },
+        "delete_webhook": {
+          "running": "Excluindo o webhook…",
+          "done": "Webhook excluído"
+        },
         "get_dataset_usage": {
           "running": "Vendo o que usa o modelo…",
           "done": "Uso do modelo conferido"

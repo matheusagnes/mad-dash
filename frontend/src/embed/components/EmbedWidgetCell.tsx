@@ -83,7 +83,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
   const hideTitle = item.style?.hideTitle === true;
 
   return (
-    <div className="ecell">
+    <div className="ecell" data-widget={item.widget}>
       {!hideTitle && (
         <div className="ecell-head">
           <span className="ecell-title">{name}</span>
