@@ -488,6 +488,16 @@ the one of their organization in the studio.
 | `MD_POSTS_MAX_MB` | `5120` | space for the files of each organization. They are in `posts/` under `MD_SQLITE_ROOT` |
 | `MD_POSTS_LATE_MINUTES` | `15` | how long after its time a post still goes out by itself, when the server was out. After it, a person is asked |
 
+### Changes of ads
+
+Pausing campaigns and ads, turning them on and changing what they show. See [changes of ads](ad-changes.md). The
+app is neither the one that reads the ads nor the one that publishes posts, and has `/posts/callback` in the
+studio as its return address too. `MD_POSTS_LATE_MINUTES` is also for a change that a server did not make in time.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_ADS_META_CLIENT_ID` / `MD_ADS_META_CLIENT_SECRET` | — | Meta Ads: an app at Meta with the permission `ads_management` |
+
 ### Monitoring
 
 What each one is for is in [Watching an installation](self-hosting.md#watching-an-installation).

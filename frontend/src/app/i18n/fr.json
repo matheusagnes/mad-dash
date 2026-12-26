@@ -5843,6 +5843,13 @@
       "not_ready": "Un réseau n’accepterait pas cette publication ainsi. Voyez ce qui manque.",
       "needs_person": "Seule une personne, ici dans le studio, publie.",
       "no_space": "Plus d’espace pour les photos et vidéos. Supprimez celles que personne n’utilise."
+    },
+    "ad": {
+      "needs_person": "Seule une personne, ici dans le studio, modifie les publicités.",
+      "changed": "Le réseau ou le compte n’est plus comme à l’écran. Rien n’a été fait. Voyez ce qui a changé et confirmez à nouveau.",
+      "is_out": "Cette modification est déjà confirmée, ou une autre de la même campagne est en cours.",
+      "not_ready": "Cette modification ne peut pas être faite maintenant. Voyez pourquoi à l’écran.",
+      "account_in_use": "Des modifications sont en cours dans ce compte, ou l’une d’elles est à vérifier."
     }
   },
   "assistant": {
@@ -6266,6 +6273,22 @@
         "check_ad_account": {
           "running": "Vérification du compte publicitaire…",
           "done": "Compte publicitaire vérifié"
+        },
+        "list_ads": {
+          "running": "Lecture des publicités…",
+          "done": "Publicités lues"
+        },
+        "list_ad_creatives": {
+          "running": "Lecture des créations…",
+          "done": "Créations lues"
+        },
+        "propose_ad_change": {
+          "running": "Rédaction de la proposition…",
+          "done": "Proposition prête à être confirmée par une personne"
+        },
+        "list_ad_changes": {
+          "running": "Lecture des modifications des publicités…",
+          "done": "Modifications des publicités lues"
         },
         "list_post_profiles": {
           "running": "Recherche des pages où publier…",
@@ -8050,7 +8073,8 @@
       "assistant": "Assistant",
       "operation": "Utilisation, historique et cache",
       "code": "Contenu sous forme de fichiers",
-      "posts": "Brouillons de publications"
+      "posts": "Brouillons de publications",
+      "campaigns": "Propositions de modification de publicités"
     },
     "requests_one": "{{count}} appel en 30 jours",
     "requests_other": "{{count}} appels en 30 jours",
@@ -8518,7 +8542,15 @@
       "post_resolved": "A dit si la publication est sortie",
       "post_reviewed": "A relu une publication",
       "post_account_changed": "A changé un compte de publication",
-      "post_profile_changed": "A changé une page de publication"
+      "post_profile_changed": "A changé une page de publication",
+      "ad_change_proposed": "A proposé une modification de publicités",
+      "ad_change_confirmed": "A confirmé une modification de publicités",
+      "ad_changed": "Publicités modifiées",
+      "ad_change_failed": "Modification de publicités non faite",
+      "ad_change_unknown": "Modification de publicités sans réponse du réseau",
+      "ad_change_resolved": "A dit si une modification de publicités a été faite",
+      "ad_change_discarded": "A abandonné une modification de publicités",
+      "ad_account_changed": "A modifié un compte publicitaire"
     },
     "subjects": {
       "dashboard": "tableau de bord",
@@ -8535,7 +8567,9 @@
       "study": "recherche",
       "lake_plan": "plan de copie",
       "post": "publication",
-      "post_profile": "page de publication"
+      "post_profile": "page de publication",
+      "ad_account": "compte publicitaire",
+      "ad_change": "modification de publicités"
     },
     "details": {
       "role": "rôle",
@@ -11518,7 +11552,151 @@
           "Collez l’adresse de retour ci-dessous dans les adresses de redirection de l’application.",
           "Copiez ici l’identifiant et le secret du client."
         ]
+      },
+      "meta_ads_changes": {
+        "name": "Meta Ads (modifier les publicités)",
+        "steps": [
+          "Sur developers.facebook.com, créez une application de type « Entreprise » uniquement pour modifier les publicités, et ajoutez la Marketing API.",
+          "Demandez l’autorisation ads_management.",
+          "Collez l’adresse de retour ci-dessous dans les adresses de redirection de l’application.",
+          "Copiez ici l’identifiant et le secret du client."
+        ]
       }
+    }
+  },
+  "ads": {
+    "nav": "Publicités",
+    "subtitle": "Mettre en pause, réactiver et changer la création. Rien ne change sans la confirmation d’une personne ici.",
+    "new": "Nouvelle modification",
+    "newHint": "Choisissez ce qui change. Avant cela, vous voyez l’effet et le coût, puis vous confirmez.",
+    "closed": "Aucun compte publicitaire ne peut être modifié d’ici. Un administrateur en active un dans Comptes publicitaires.",
+    "closedAdmin": "Aucun compte publicitaire ne peut être modifié d’ici. Connectez-en un et activez-le dans Comptes publicitaires.",
+    "status": "Statut",
+    "all": "Tous",
+    "empty": "Aucune modification",
+    "emptyHint": "Ce qui est proposé et confirmé apparaît ici.",
+    "more": "Afficher plus",
+    "proposedBy": "proposée par {{name}}",
+    "confirmedBy": "confirmée par {{name}}",
+    "gone": "Cette modification n’existe plus.",
+    "kinds": {
+      "pause": "Mettre en pause",
+      "resume": "Réactiver",
+      "creative": "Changer la création"
+    },
+    "does": {
+      "pause": "Mettre en pause {{name}}",
+      "resume": "Réactiver {{name}}",
+      "creative": "Changer la création de {{name}}"
+    },
+    "statuses": {
+      "draft": "Proposée",
+      "confirmed": "Confirmée",
+      "sending": "Envoi en cours",
+      "done": "Faite",
+      "failed": "Non faite",
+      "unknown": "À vérifier"
+    },
+    "account": "Compte publicitaire",
+    "customer": "Client",
+    "what": "Que faire",
+    "campaign": "Campagne",
+    "ad": "Publicité",
+    "creative": "Création",
+    "wholeCampaign": "Toute la campagne",
+    "choose": "Choisissez…",
+    "asking": "Interrogation du réseau…",
+    "nothingThere": "Le réseau n’a rien ici.",
+    "review": "Voir l’effet",
+    "currency": "Devise",
+    "proposed": "Proposée par",
+    "confirmed": "Confirmée par",
+    "why": "Motif",
+    "on": "active",
+    "off": "en pause",
+    "state": "État",
+    "costs": "Peut dépenser",
+    "effect": "Avant et après",
+    "before": "Avant",
+    "after": "Après",
+    "budgetDaily": "{{daily}} par jour",
+    "budgetLeft": "{{left}} jusqu’à la fin du budget",
+    "budgetBoth": "{{daily}} par jour, et {{left}} de plus jusqu’à la fin du budget",
+    "noBudget": "le réseau ne le dit pas",
+    "spendsNothing": "rien",
+    "notes": {
+      "pause": "Le réseau peut encore facturer ce qui a déjà été diffusé.",
+      "creative": "Le budget ne change pas. Le réseau examine à nouveau la publicité, qui peut s’arrêter entre-temps."
+    },
+    "month": {
+      "title": "Ce mois-ci, d’aujourd’hui au dernier jour",
+      "spent": "Le compte a déjà dépensé",
+      "counted": "D’autres réactivées ici peuvent encore dépenser",
+      "maySpend": "Celle-ci peut dépenser",
+      "sum": "Total possible",
+      "cap": "Plafond du mois",
+      "noCap": "non défini",
+      "hint": "Le plafond décide seulement de ce qui peut être réactivé ici. Il n’arrête pas les campagnes actives, et le réseau peut dépasser un peu le budget d’un jour."
+    },
+    "confirm": "Confirmer la modification",
+    "sure": {
+      "pause": "J’ai vérifié le compte et la campagne. Mettez en pause.",
+      "resume": "J’ai vérifié le compte, la campagne et le montant. Elle peut de nouveau dépenser.",
+      "creative": "J’ai vérifié le compte, la publicité et la nouvelle création. Changez-la."
+    },
+    "refresh": "Relire le réseau",
+    "discard": "Abandonner",
+    "readAt": "Lu sur le réseau le {{at}}. Il est relu à la confirmation : si quelque chose a changé, rien n’est fait.",
+    "notYours": "Seule une personne dans le studio confirme cette modification.",
+    "onItsWay": "Confirmée. Nous l’envoyons au réseau, une seule fois.",
+    "unknown": {
+      "title": "Nous ne savons pas si la modification a été faite",
+      "asking": "Nous l’avons envoyée, et la réponse s’est perdue. Nous interrogeons le réseau. Rien n’est renvoyé.",
+      "hint": "Le réseau n’a rien dit. Ouvrez {{name}} dans le gestionnaire de publicités, regardez son état et répondez ici.",
+      "isDone": "Elle a été faite",
+      "notDone": "Elle n’a pas été faite",
+      "ask": "Interroger à nouveau le réseau"
+    },
+    "problems": {
+      "off": "Le compte publicitaire a été désactivé ou retiré d’ici.",
+      "already": "C’est déjà le cas sur le réseau.",
+      "no_cap": "Le compte n’a pas de plafond mensuel. Un administrateur le définit dans Comptes publicitaires.",
+      "over_cap": "Cela dépasserait le plafond du mois.",
+      "no_budget": "Le réseau ne donne pas le budget, le plafond ne peut donc pas être vérifié. Réactivez-la là-bas."
+    },
+    "reasons": {
+      "late": "Le serveur était arrêté, et la modification n’a pas été faite en retard. Confirmez-la à nouveau.",
+      "changed": "Quelque chose a changé sur le réseau après la confirmation. Vérifiez et confirmez à nouveau.",
+      "archived": "Le client a été archivé.",
+      "off": "Le compte publicitaire a été désactivé ou retiré.",
+      "reconnect": "Le compte doit être reconnecté.",
+      "person": "La personne qui a confirmé ne peut plus modifier de publicités ici. Quelqu’un d’autre doit confirmer.",
+      "not_done": "Le réseau montre l’état d’avant. Vous pouvez confirmer à nouveau.",
+      "no_answer": "Le réseau n’a pas répondu.",
+      "network_unauthorized": "Le réseau n’accepte plus l’accès. Un administrateur doit reconnecter le compte.",
+      "network_forbidden": "Le réseau dit que ce compte ne peut pas modifier cela.",
+      "network_limited": "Le réseau n’accepte plus de demandes pour l’instant. Réessayez plus tard.",
+      "network_unavailable": "Le réseau était indisponible. Rien n’a été envoyé.",
+      "network_rejected": "Le réseau a refusé la modification.",
+      "network_missing": "La campagne, la publicité ou la création n’existe plus sur le réseau.",
+      "other": "La modification n’a pas été faite."
+    },
+    "accounts": {
+      "title": "Comptes publicitaires",
+      "hint": "Où l’on peut modifier des publicités, et combien. L’accès est distinct de celui qui lit les données, et chaque compte commence désactivé. Sans plafond du mois, rien ne peut y être réactivé.",
+      "onlyAdmin": "Seuls les administrateurs connectent et activent les comptes, et fixent le plafond.",
+      "list": "Comptes",
+      "none": "Aucun compte pour l’instant. Connectez un accès ci-dessous et ajoutez ses comptes.",
+      "cap": "Plafond par mois ({{currency}})",
+      "capSaved": "Plafond enregistré.",
+      "turnNamed": "Autoriser la modification des publicités dans {{name}}",
+      "removeHint": "Plus personne ne modifie ses publicités ici. Ce qui est actif sur le réseau le reste.",
+      "loginsHint": "Connectez-vous avec la personne qui gère les publicités sur le réseau.",
+      "add": "Ajouter des comptes",
+      "disconnectHint": "Les comptes publicitaires de cet accès partent d’ici. Ce qui est actif sur le réseau le reste.",
+      "approval": "Tant que Meta n’a pas approuvé l’application, seules les personnes qui y sont inscrites peuvent se connecter.",
+      "nothingThere": "Cet accès ne gère aucun compte publicitaire.",
+      "notAdded": "Le compte n’a pas pu être ajouté."
     }
   }
 }

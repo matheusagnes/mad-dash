@@ -67,6 +67,8 @@ void i18n
       'connectors',
       // What is written for the social networks, and who confirms it.
       'posts',
+      // Pausing campaigns, turning them on and changing a creative.
+      'ads',
       'models',
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.

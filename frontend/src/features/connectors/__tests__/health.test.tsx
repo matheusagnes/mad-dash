@@ -22,6 +22,7 @@ const health: Health = {
   since: '2026-01-04',
   until: '2026-01-31',
   currency: 'BRL',
+  adAccountUlid: null,
   findings: [
     {
       code: 'campaign_without_results',
@@ -35,6 +36,7 @@ const health: Health = {
       ],
       since: '2026-01-04',
       until: '2026-01-31',
+      fix: 'pause',
     },
   ],
   checks: [
@@ -85,4 +87,18 @@ it('does not say zero when there is too little to judge', async () => {
 it('says when the account has no health', async () => {
   open(null);
   expect(await screen.findByRole('alert')).toBeInTheDocument();
+});
+
+it('opens the change that mends it, only where people may change the ads', async () => {
+  open({});
+  await screen.findByText('Uma campanha gasta e não traz resultado');
+  expect(screen.queryByRole('link', { name: /Pausar/ })).toBeNull();
+});
+
+it('takes the campaign with it', async () => {
+  open({ adAccountUlid: 'AD1' });
+  expect(await screen.findByRole('link', { name: /Pausar/ })).toHaveAttribute(
+    'href',
+    '/campaigns/new?account=AD1&kind=pause&campaign=7',
+  );
 });

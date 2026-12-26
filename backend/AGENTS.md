@@ -122,6 +122,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
+- `adchanges/`: pausing campaigns and ads, turning them on and changing their creative. As in `posting/`, only
+  a person confirms one, and what spends is checked against the most of the month. `engine/advertising` has the networks.
 - `posting/`: the posts for the social networks. Only `Confirm` lets one go out, and only a person in the
   studio may call it; only `publish.go` sends one, once. A lost answer is asked about, never sent again.
   `engine/social` has one file for each network, and its logins are not the ones of `connectors/`.

@@ -192,6 +192,9 @@ is no score**, and not a zero: it takes 14 days read, with ads in the last 28. O
 - **Health** is for who may edit the content and see the account. `GET /api/v1/connectors/accounts/{account}/health` gives the same, and `check_ad_account` gives
   it to the assistant and to [agents](mcp.md), which explain it and never give the score.
 
+- **What it finds may be mended from there**, in the accounts whose ads an administrator let people
+  [change](ad-changes.md): the button opens a proposal, and a person confirms it.
+
 Local Services has no totals by day, so it has no score.
 
 ## Shops and sales

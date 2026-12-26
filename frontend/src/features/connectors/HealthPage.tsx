@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { LoadFailed } from '@/features/account/LoadFailed';
 import { ApiError, errorKey } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useAccounts, useHealth, type Health, type HealthCheck, type HealthFinding } from './api';
@@ -104,7 +105,11 @@ function Report({ health }: { health: Health }) {
           ) : (
             <ul className="flex flex-col gap-3">
               {health.findings.map((finding) => (
-                <Finding key={`${finding.code} ${finding.campaign?.id ?? ''}`} finding={finding} />
+                <Finding
+                  key={`${finding.code} ${finding.campaign?.id ?? ''}`}
+                  finding={finding}
+                  account={health.adAccountUlid}
+                />
               ))}
             </ul>
           )}
@@ -128,7 +133,7 @@ function Report({ health }: { health: Health }) {
   );
 }
 
-function Finding({ finding }: { finding: HealthFinding }) {
+function Finding({ finding, account }: { finding: HealthFinding; account: string | null }) {
   const { t } = useTranslation('connectors');
   const day = useDay();
 
@@ -161,6 +166,15 @@ function Finding({ finding }: { finding: HealthFinding }) {
         ))}
       </dl>
       <p>{finding.advice}</p>
+      {account !== null && finding.fix !== '' && (
+        <Button asChild size="sm" variant="outline" className="self-start">
+          <Link
+            to={`/campaigns/new?${new URLSearchParams({ account, kind: finding.fix, ...(finding.campaign ? { campaign: finding.campaign.id } : {}) })}`}
+          >
+            {t(`ads:kinds.${finding.fix}`)}…
+          </Link>
+        </Button>
+      )}
       <p className="text-xs text-muted-foreground">
         {t('health.period', { from: day(finding.since), to: day(finding.until) })}
       </p>

@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/queue"
 
+	"app/adchanges"
 	"app/boards"
 	"app/customers"
 	"app/engine/dashboard"
@@ -230,6 +231,9 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 		}, settings.Notify, readerOf(ctx))
+	if message.Ads, err = adchanges.PageOf(owner.as(ctx), card.Source); err != nil {
+		return nil, err
+	}
 	var unsaid []string
 	if alert.Summary != nil {
 		unsaid = message.Say(ctx, *alert.Summary)

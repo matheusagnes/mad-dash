@@ -80,6 +80,10 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'delete_goal',
   // Ads
   'check_ad_account',
+  'list_ads',
+  'list_ad_creatives',
+  'propose_ad_change',
+  'list_ad_changes',
   // Social networks
   'list_post_profiles',
   'list_post_choices',

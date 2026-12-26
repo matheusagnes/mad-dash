@@ -46,6 +46,7 @@ A key may also be limited to some parts of the API, each one to read or to read 
 | `organization` | settings, members (to read), first steps |
 | `assistant` | the chat |
 | `posts` | the drafts of the posts for social networks. No key publishes one |
+| `campaigns` | proposing [changes of ads](ad-changes.md), and reading the campaigns. No key makes one |
 | `operation` | cache, query history, usage and the audit trail |
 
 Over the API they are `scopes`, such as `["sharing:write", "files:read"]`; `write` includes
