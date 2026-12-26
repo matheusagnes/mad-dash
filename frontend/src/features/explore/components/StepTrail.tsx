@@ -9,7 +9,10 @@
 import { Pencil, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
-import { MODEL_FILTER_OP_KEYS } from '@/features/widgets/lib/model-fields';
+import { isTemporal, MODEL_FILTER_OP_KEYS } from '@/features/widgets/lib/model-fields';
+import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
+import { sayDates, sayValue } from '@/shared/period/describe';
+import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -25,9 +28,22 @@ export function stepSummary(
   step: ExploreStep,
   catalog: CatalogItem[],
   t: (key: string, options?: Record<string, unknown>) => string,
+  locale: string,
 ): string {
   switch (step.kind) {
     case 'filter':
+      if (isTemporal(step.fieldType) && step.op !== 'is_null') {
+        const say = (key: string, options?: Record<string, unknown>) => t(`period:${key}`, options);
+        const days =
+          step.op === 'between'
+            ? sayDates(step.value, step.value2, locale, say)
+            : sayValue(step.value, todayIn(null), locale, say);
+        const op =
+          step.op === '=' || step.op === 'between'
+            ? ':'
+            : ` ${t(`builder:modelFilters.ops.${MODEL_FILTER_OP_KEYS[step.op]}`)}`;
+        return `${labelOf(catalog, step.field)}${op} ${days}`;
+      }
       return `${labelOf(catalog, step.field)} ${t(`builder:modelFilters.ops.${MODEL_FILTER_OP_KEYS[step.op]}`)} ${
         step.op === 'is_null'
           ? ''
@@ -58,7 +74,16 @@ function StepEditor({ step, catalog }: { step: ExploreStep; catalog: CatalogItem
 
   return (
     <div className="flex flex-col gap-3">
-      {step.kind === 'filter' && (
+      {step.kind === 'filter' && isTemporal(step.fieldType) && (
+        <DateFilterValue
+          op={step.op}
+          value={step.value}
+          value2={step.value2}
+          label={tb('modelFilters.value')}
+          onChange={(condition) => store.updateStep(step.id, condition)}
+        />
+      )}
+      {step.kind === 'filter' && !isTemporal(step.fieldType) && (
         <>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`v-${step.id}`}>{tb('modelFilters.value')}</Label>
@@ -197,7 +222,7 @@ export function StepTrail({
   catalog: CatalogItem[];
   sourceName: string | null;
 }) {
-  const { t } = useTranslation('explore');
+  const { t, i18n } = useTranslation('explore');
   const removeStep = useExploreStore((s) => s.removeStep);
 
   return (
@@ -210,7 +235,9 @@ export function StepTrail({
           key={step.id}
           className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5"
         >
-          <span className="max-w-[18rem] truncate">{stepSummary(step, catalog, t)}</span>
+          <span className="max-w-[18rem] truncate">
+            {stepSummary(step, catalog, t, i18n.language)}
+          </span>
           <Popover>
             <PopoverTrigger asChild>
               <button

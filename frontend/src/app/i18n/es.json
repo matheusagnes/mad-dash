@@ -2688,13 +2688,14 @@
       "types": {
         "string": "Texto",
         "number": "Número",
-        "date": "Fecha"
+        "date": "Fecha",
+        "date_range": "Período"
       },
       "defaultFor": "Valor predeterminado de {{name}}",
       "defaultPlaceholder": "Valor predeterminado (opcional)",
       "required": "Obligatorio",
       "requiredFor": "Obligatorio: {{name}}",
-      "hint": "Consejo: WHERE (:x IS NULL OR columna = :x) hace que el parámetro sea opcional."
+      "hint": "Consejo: WHERE (:x IS NULL OR columna = :x) hace que el parámetro sea opcional. Un período llamado x completa :x_from y :x_to."
     },
     "sqlFields": {
       "columnsTitle": "Campos del resultado",
@@ -2942,11 +2943,12 @@
       "types": {
         "string": "Texto",
         "number": "Número",
-        "date": "Fecha"
+        "date": "Fecha",
+        "date_range": "Período"
       },
       "defaultPlaceholder": "Valor predeterminado (opcional)",
       "required": "Obligatorio",
-      "hint": "Consejo: WHERE (:x IS NULL OR columna = :x) hace que el filtro sea opcional."
+      "hint": "Consejo: WHERE (:x IS NULL OR columna = :x) hace que el filtro sea opcional. Un período llamado x completa :x_from y :x_to."
     },
     "rail": {
       "datasource": "Conexión",

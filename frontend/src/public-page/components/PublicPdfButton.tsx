@@ -13,6 +13,8 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { blockToRows } from '@/shared/blocks/blockToRows';
+import { sayingIn, sayWithDates } from '@/shared/period/describe';
+import { todayIn } from '@/shared/period/period';
 import { formattingLocale } from '../i18n';
 import { isWidgetItem, itemsForTab, normalizeDoc } from '../lib/layout';
 import { defaultValueOf } from '../lib/params';
@@ -20,7 +22,7 @@ import { usePublicStore } from '../store';
 import { PIcon } from './icons';
 
 export function PublicPdfButton() {
-  const { t } = useTranslation('pub');
+  const { t, i18n } = useTranslation('pub');
   const dashboard = usePublicStore((s) => s.dashboard);
   const cells = usePublicStore((s) => s.cells);
   const filterValues = usePublicStore((s) => s.filterValues);
@@ -82,11 +84,15 @@ export function PublicPdfButton() {
         name: dashboard.name,
         generatedAt: pdf.formatGeneratedAt(new Date(), locale),
         filters: dashboard.filters
-          .map((def) => ({
+          .map((def) => ({ def, value: filterValues[def.key] ?? defaultValueOf(def) }))
+          .filter(({ value }) => value !== '' && value !== '..')
+          .map(({ def, value }) => ({
             label: def.label,
-            value: filterValues[def.key] ?? defaultValueOf(def),
-          }))
-          .filter((filter) => filter.value !== ''),
+            value:
+              def.type === 'date' || def.type === 'date_range'
+                ? sayWithDates(value, todayIn(dashboard.timezone), i18n.language, sayingIn(i18n))
+                : value,
+          })),
         sections,
         signal: controller.signal,
         onProgress: (done, total) => setProgress({ done, total }),

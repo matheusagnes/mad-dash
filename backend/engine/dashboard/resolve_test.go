@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"app/engine/dashboard"
 	"app/engine/failure"
@@ -19,6 +20,9 @@ func param(name string) dashboard.Binding {
 func field(name string) dashboard.Binding {
 	return dashboard.Binding{Target: dashboard.ToField, Field: name}
 }
+
+// today has a month before it with fewer days.
+var today = time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC)
 
 type bindings = map[string]dashboard.Binding
 
@@ -168,7 +172,7 @@ func TestResolve(t *testing.T) {
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, err := test.board.Resolve(first, with("a", "p", "q", "r"), test.access, test.sent)
+			got, err := test.board.Resolve(first, with("a", "p", "q", "r"), test.access, test.sent, today)
 			if test.refused != "" {
 				if got := refusal(t, err); got != test.refused {
 					t.Errorf("refused with %q, want %q", got, test.refused)
@@ -189,12 +193,12 @@ func TestResolve(t *testing.T) {
 func TestWidgetsOutsideTheLayout(t *testing.T) {
 	dash := board([]dashboard.Filter{{Key: "a"}}, bindings{"a": param("p")})
 	locked := dashboard.Access{Locked: map[string]any{"a": "BR"}}
-	if got, err := dash.Resolve(second, with("p"), locked, dashboard.Sent{}); err == nil {
+	if got, err := dash.Resolve(second, with("p"), locked, dashboard.Sent{}, today); err == nil {
 		t.Errorf("drawn with %v, without the lock", got.Params)
 	} else if got := refusal(t, err); got != "resource.not_found " {
 		t.Errorf("refused with %q", got)
 	}
-	if _, err := dash.Resolve(second, with("p"), dashboard.Access{Studio: true}, dashboard.Sent{}); err != nil {
+	if _, err := dash.Resolve(second, with("p"), dashboard.Access{Studio: true}, dashboard.Sent{}, today); err != nil {
 		t.Errorf("a card that was just added: %v", err)
 	}
 }
@@ -238,7 +242,7 @@ func TestNobodyMovesWhatIsLocked(t *testing.T) {
 				for _, name := range subset(locks) {
 					access.Locked[name] = "lock " + name
 				}
-				before, err := dash.Resolve(first, w, access, dashboard.Sent{})
+				before, err := dash.Resolve(first, w, access, dashboard.Sent{}, today)
 				if err != nil {
 					refusal(t, err)
 
@@ -248,7 +252,7 @@ func TestNobodyMovesWhatIsLocked(t *testing.T) {
 				if err != nil {
 					t.Fatalf("%v, but the widget was drawn", err)
 				}
-				after, err := dash.Resolve(first, w, access, dashboard.Sent{Filters: every, Params: every})
+				after, err := dash.Resolve(first, w, access, dashboard.Sent{Filters: every, Params: every}, today)
 				if err != nil {
 					t.Fatalf("what somebody sent was mixed with what is fixed: %v", err)
 				}
@@ -369,6 +373,12 @@ func TestConditions(t *testing.T) {
 		"days without both":            {kind: period, field: "day", value: "..", want: `[]`},
 		"also when between is written": {kind: period, field: "at", op: "between", value: "2025-01-01..2025-01-31", want: `[{"field":"at","op":">=","value":"2025-01-01"},{"field":"at","op":"<=","value":"2025-01-31"}]`},
 		"one day":                      {kind: date, field: "at", value: "2025-01-15", want: `[{"field":"at","op":"=","value":"2025-01-15"}]`},
+		"a period":                     {kind: period, field: "at", value: "last-1-month", want: `[{"field":"at","op":">=","value":"2025-02-01"},{"field":"at","op":"<=","value":"2025-02-28"}]`},
+		"a period as an end":           {kind: period, field: "day", value: "2025-01-01..today", want: `[{"field":"day","op":">=","value":"2025-01-01"},{"field":"day","op":"<=","value":"2025-03-31"}]`},
+		"a period without an end":      {kind: period, field: "day", value: "this-year..", want: `[{"field":"day","op":">=","value":"2025-01-01"}]`},
+		"a period for one day":         {kind: date, field: "at", value: "today-from-1-month-ago", want: `[{"field":"at","op":"=","value":"2025-02-28"}]`},
+		"a longer one for one day":     {kind: date, field: "at", value: "last-1-month", want: `[{"field":"at","op":"=","value":"2025-02-01"}]`},
+		"a text that says today":       {kind: text, field: "country", value: "today", want: `[{"field":"country","op":"=","value":"today"}]`},
 		"a day that does not exist":    {kind: period, field: "at", value: "2025-02-31..", want: `[{"field":"at","op":">=","value":"2025-02-31"}]`},
 	}
 	for name, test := range tests {
@@ -376,7 +386,7 @@ func TestConditions(t *testing.T) {
 			binding := field(test.field)
 			binding.Op = test.op
 			dash := board([]dashboard.Filter{{Key: "a", Type: test.kind, Multiple: test.multiple}}, bindings{"a": binding})
-			got, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, dashboard.Sent{Filters: map[string]any{"a": test.value}})
+			got, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, dashboard.Sent{Filters: map[string]any{"a": test.value}}, today)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -388,7 +398,7 @@ func TestConditions(t *testing.T) {
 
 	// The days of a filter are the ones of the charts, also when they have 23 hours.
 	dash := board([]dashboard.Filter{{Key: "a", Type: period}}, bindings{"a": field("at")})
-	applied, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, dashboard.Sent{Filters: map[string]any{"a": "2025-03-09..2025-03-09"}})
+	applied, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, dashboard.Sent{Filters: map[string]any{"a": "2025-03-09..2025-03-09"}}, today)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,10 +410,10 @@ func TestConditions(t *testing.T) {
 
 	dash = board([]dashboard.Filter{{Key: "a", Type: period}}, bindings{"a": field("day")})
 	sent := dashboard.Sent{Filters: map[string]any{"a": "2025-01-01"}}
-	if _, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, sent); err == nil {
+	if _, err := dash.Resolve(first, w, dashboard.Access{Studio: true}, sent, today); err == nil {
 		t.Error("a period of one date was accepted")
 	}
-	if _, err := dash.Resolve(first, with(), dashboard.Access{Studio: true}, sent); refusal(t, err) != "widget.invalid_spec " {
+	if _, err := dash.Resolve(first, with(), dashboard.Access{Studio: true}, sent, today); refusal(t, err) != "widget.invalid_spec " {
 		t.Errorf("a field of a SELECT: %v", err)
 	}
 }

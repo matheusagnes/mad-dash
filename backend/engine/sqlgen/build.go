@@ -24,7 +24,7 @@ type Options struct {
 	// Rows is what the person may read. It is never nil: EveryRow says all of it.
 	Rows *RowScope
 	// Timezone, when not empty, is where the days of a datetime begin, in groups and in
-	// filters. Now is the moment the last days count back from, and gives the offset to a
+	// filters. Now is the moment that periods count from, and gives the offset to a
 	// MySQL without zone tables.
 	Timezone string
 	Now      time.Time

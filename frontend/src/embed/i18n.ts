@@ -7,6 +7,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { addPeriodTexts } from '@/shared/period/texts';
 
 const resources = {
   'pt-BR': {
@@ -268,3 +269,4 @@ void embedI18n.use(initReactI18next).init({
   defaultNS: 'embed',
   interpolation: { escapeValue: false },
 });
+addPeriodTexts(embedI18n);

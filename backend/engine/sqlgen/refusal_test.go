@@ -54,13 +54,24 @@ func TestFilterValues(t *testing.T) {
 		{"sold_at", ">", "2025-01-31 10:20", "[2025-01-31 10:20:00]"},
 		{"sold_at", "<=", "2025-01-31 10:20", "[2025-01-31 10:20:00]"},
 		{"sold_at", "<=", "9999-12-31", "[9999-12-31 23:59:59]"},
-		{"sold_at", "last_days", "7", "[2025-12-26 2026-01-02]"},
-		{"day", "last_days", int64(1), "[2026-01-01 2026-01-01]"},
-		{"day", "last_days", int64(0), "Op 'last_days' on 'day' requires a number of days between 1 and 3660."},
-		{"day", "last_days", 1.5, "Op 'last_days' on 'day' requires a number of days between 1 and 3660."},
-		{"day", "last_days", nil, "Op 'last_days' on 'day' requires a number of days between 1 and 3660."},
-		{"total", "last_days", int64(7), "Op 'last_days' only applies to date fields ('total' is number)."},
-		{"revenue", "last_days", int64(7), "Op 'last_days' cannot apply to metric 'revenue' (numeric ops only)."},
+		{"sold_at", "=", "last-7-days-with-current", "[2025-12-26 2026-01-02]"},
+		{"day", "=", "last-1-month", "[2025-12-01 2025-12-31]"},
+		{"day", "=", "today", "[2026-01-01]"},
+		{"sold_at", "=", "yesterday", "[2025-12-31 2026-01-01]"},
+		{"sold_at", ">=", "last-1-month", "[2025-12-01]"},
+		{"sold_at", "<", "last-1-month", "[2025-12-01]"},
+		{"sold_at", "<=", "last-1-month", "[2026-01-01]"},
+		{"sold_at", ">", "last-1-month", "[2026-01-01]"},
+		{"day", "between", []any{"last-1-month", "this-month"}, "[2025-12-01 2026-01-31]"},
+		{"day", "between", []any{"2025-01-01", "yesterday"}, "[2025-01-01 2025-12-31]"},
+		{"day", "in", []any{"today", "2025-01-01"}, "[2026-01-01 2025-01-01]"},
+		{"day", "in", []any{"last-1-month"}, "Op 'in' on 'day' takes days, and 'last-1-month' is a period."},
+		// On a Monday it would be one day, and it is refused all the same.
+		{"day", "!=", "week-to-date", "Op '!=' on 'day' takes days, and 'week-to-date' is a period."},
+		{"day", "=", "last-0-days", "Value for 'day' must be an ISO date (YYYY-MM-DD[ HH:MM[:SS]])."},
+		{"country", "=", "today", "[today]"},
+		{"total", "=", "today", "Value for 'total' must be numeric."},
+		{"revenue", "=", "today", "Value for 'revenue' must be numeric."},
 		{"day", "=", "2025-02-30", "Value for 'day' is not a valid calendar date."},
 		{"day", "=", "2025-01-31 25:00", "Value for 'day' must be an ISO date (YYYY-MM-DD[ HH:MM[:SS]])."},
 		{"day", "=", int64(20250131), "Value for 'day' must be an ISO date string."},
@@ -198,7 +209,7 @@ func TestMistakesOfTheServer(t *testing.T) {
 		"zone":    second(Build(Shop(t), day, MySQL, Options{Rows: EveryRow, Timezone: "Mars/Base') --"})),
 		"windows": second(Build(Shop(t), day, SQLServer, Options{Rows: EveryRow, Timezone: "Antarctica/Troll"})),
 		"no now": second(Build(Shop(t), Question{Metrics: []string{"orders"}, Filters: []model.Filter{
-			{Field: "day", Op: "last_days", Value: int64(7)}}}, MySQL, Options{Rows: EveryRow})),
+			{Field: "day", Op: "=", Value: "today"}}}, MySQL, Options{Rows: EveryRow})),
 		"scope":    second(Build(overSQL, total, MySQL, Options{Rows: scope})),
 		"unlisted": second(Preview(scope, "orders", MySQL, 5)),
 		"profile":  second(Profile(scope, "orders", MySQL, nil, 5)),
@@ -293,18 +304,55 @@ func TestParams(t *testing.T) {
 		{model.Param{Type: model.Date}, "2025-01-31T10:20", "2025-01-31 10:20:00"},
 		{model.Param{Type: model.Date}, "2025-02-30", `Param "p" must be an ISO date (YYYY-MM-DD).`},
 		{model.Param{Type: model.Date}, int64(1), `Param "p" must be an ISO date (YYYY-MM-DD).`},
+		{model.Param{Type: model.Date}, "last-1-month", "2025-02-01"},
+		{model.Param{Type: model.Date}, "yesterday", "2025-03-30"},
+		{model.Param{Type: model.String}, "yesterday", "yesterday"},
 		{model.Param{Type: model.String, Required: true}, "", `Param "p" is required.`},
 		{model.Param{Type: model.String, Required: true, Default: "BR"}, nil, `Param "p" is required.`},
 	} {
 		test.param.Name = "p"
 		m := &Model{definition: model.Definition{Params: []model.Param{test.param}}}
-		values, err := ResolveParams(m, map[string]any{"p": test.sent, "other": "ignored"})
+		values, err := ResolveParams(m, map[string]any{"p": test.sent, "other": "ignored"}, time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC))
 		got := values["p"]
 		if err != nil {
 			got = refusal(t, err).Message
 		}
 		if got != test.want || len(values) > 1 {
 			t.Errorf("%+v, %v: got %v, want %v", test.param, test.sent, values, test.want)
+		}
+	}
+}
+
+func TestARangeFillsTwoNames(t *testing.T) {
+	const wrong = `Param "p" must be a period, or two dates as in 2026-01-01..2026-01-31.`
+	for _, test := range []struct {
+		sent     any
+		required bool
+		want     string
+	}{
+		{"last-1-month", false, "2025-02-01 2025-02-28"},
+		{"2025-01-01..yesterday", false, "2025-01-01 2025-03-30"},
+		{"2025-01-01..", false, "2025-01-01 <nil>"},
+		{"..2025-01-01", false, "<nil> 2025-01-01"},
+		{"..", false, "<nil> <nil>"},
+		{nil, false, "<nil> <nil>"},
+		{"", false, "<nil> <nil>"},
+		{"2025-01-01..", true, `Param "p" is required.`},
+		{nil, true, `Param "p" is required.`},
+		{"2025-01-01", false, wrong},
+		{"2025-01-01..x", false, wrong},
+		{"2025-02-30..", false, wrong},
+		{"a..b..c", false, wrong},
+		{int64(7), false, wrong},
+	} {
+		m := &Model{definition: model.Definition{Params: []model.Param{{Name: "p", Type: model.DateRange, Required: test.required}}}}
+		values, err := ResolveParams(m, map[string]any{"p": test.sent}, time.Date(2025, 3, 31, 0, 0, 0, 0, time.UTC))
+		got := fmt.Sprint(values["p_from"], " ", values["p_to"])
+		if err != nil {
+			got = refusal(t, err).Message
+		}
+		if got != test.want {
+			t.Errorf("%v: got %s, want %s", test.sent, got, test.want)
 		}
 	}
 }

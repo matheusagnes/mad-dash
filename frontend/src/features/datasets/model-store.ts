@@ -190,7 +190,7 @@ export interface ModelState {
   removeMetric: (name: string) => void;
   /** SQL mode. */
   setSql: (sql: string) => void;
-  declareParam: (name: string) => void;
+  declareParam: (name: string, type?: DatasetSqlParam['type']) => void;
   updateParam: (name: string, patch: Partial<DatasetSqlParam>, options?: CommitOptions) => void;
   removeParam: (name: string) => void;
   /** Probe result → merge fields (see mergeSqlFields) + remember the columns. */
@@ -430,10 +430,10 @@ export const useModelStore = create<ModelState>()((set, get) => ({
 
   setSql: (sql) => get().commit({ sql }, { coalesce: 'sql' }),
 
-  declareParam: (name) => {
+  declareParam: (name, type = 'string') => {
     const draft = get().definition;
     if (!IDENTIFIER_RE.test(name) || draft.params.some((param) => param.name === name)) return;
-    get().commit((def) => ({ params: [...def.params, { name, type: 'string' }] }));
+    get().commit((def) => ({ params: [...def.params, { name, type }] }));
   },
 
   updateParam: (name, patch, options) =>

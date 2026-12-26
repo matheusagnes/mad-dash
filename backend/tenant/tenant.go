@@ -5,11 +5,14 @@ package tenant
 import (
 	"context"
 	"reflect"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/log"
 	"go.laravel.com/model"
 
+	"app/engine/period"
 	"app/models"
 )
 
@@ -38,6 +41,16 @@ func WithOrganization(ctx context.Context, organization *models.Organization) co
 // data of two clients.
 func Organization(ctx context.Context) *models.Organization {
 	return membership(ctx).Organization
+}
+
+// Today is the day it is for the organization, which periods like "last-30-days" count from.
+func Today(ctx context.Context) (time.Time, error) {
+	zone, err := Organization(ctx).Clock()
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	return period.Today(date.Now(ctx), zone), nil
 }
 
 // Role is what the member may do in the current organization.

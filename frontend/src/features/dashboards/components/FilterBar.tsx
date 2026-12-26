@@ -3,9 +3,9 @@
 // a value only re-renders the widgets it reaches: WidgetCell keys its render
 // query on the resolved params, so untouched widgets keep their cache.
 // Controls per type: select with ≤3 options becomes a segmented control;
-// text/number apply on Enter (or the button); date/boolean apply immediately;
-// date_range is two date inputs serialized as "from..to". Selects without
-// static options resolve them from their dataset field source
+// text/number apply on Enter (or the button); boolean applies immediately; both
+// kinds of date use the one picker of the product. Selects without static
+// options resolve them from their dataset field source
 // (GET /datasets/{ulid}/field-values).
 //
 // Below the `sm` breakpoint the bar is a SHEET: five filters wrapped across
@@ -17,6 +17,7 @@ import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { useDatasetFieldValues } from '@/features/datasets/queries';
+import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
@@ -169,38 +170,15 @@ export function FilterBar({ defs }: Props) {
           />
         );
       case 'date':
+      case 'date_range':
         return (
-          <Input
-            type="date"
-            aria-label={def.label}
-            className="h-8 w-auto text-xs"
+          <OrganizationPeriodPicker
+            label={def.label}
             value={valueOf(def)}
-            onChange={(e) => apply(def.key, e.target.value)}
+            onChange={(value) => apply(def.key, value)}
+            single={def.type === 'date'}
           />
         );
-      case 'date_range': {
-        // Serialized as "from..to"; either side may be empty.
-        const [from = '', to = ''] = valueOf(def).split('..');
-        return (
-          <div className="flex items-center gap-1">
-            <Input
-              type="date"
-              aria-label={`${def.label} — ${t('filterbar.from')}`}
-              className="h-8 w-auto text-xs"
-              value={from}
-              onChange={(e) => apply(def.key, `${e.target.value}..${to}`)}
-            />
-            <span className="text-xs text-muted-foreground">–</span>
-            <Input
-              type="date"
-              aria-label={`${def.label} — ${t('filterbar.to')}`}
-              className="h-8 w-auto text-xs"
-              value={to}
-              onChange={(e) => apply(def.key, `${from}..${e.target.value}`)}
-            />
-          </div>
-        );
-      }
       default: {
         // text | number — draft locally, apply on Enter or the button.
         const value = draft[def.key] ?? valueOf(def);

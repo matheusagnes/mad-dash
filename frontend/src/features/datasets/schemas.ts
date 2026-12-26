@@ -380,7 +380,7 @@ export function sqlDatasetDefinitionSchema(t: TFunction<'models'>, engine?: stri
       });
 
       const placeholders = extractPlaceholders(definition.sql, engine);
-      const diff = paramDiff(placeholders, [...declared]);
+      const diff = paramDiff(placeholders, params);
       for (const name of diff.undeclared) {
         ctx.addIssue({
           code: 'custom',

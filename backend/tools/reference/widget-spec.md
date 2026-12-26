@@ -18,8 +18,13 @@ wrong; guessing twice costs more than asking once.
 ```
 
 One read-only statement, in the dialect of the connection. Each `:name` has to be in
-`params` as `{name, type, default?, required?}`, with type string, number or date. One that
-is declared and not used, or used and not declared, is refused. Needs `dataSourceUlid`.
+`params` as `{name, type, default?, required?}`, with type string, number, date or
+date_range. One that is declared and not used, or used and not declared, is refused. Needs
+`dataSourceUlid`.
+
+A date_range called `when` is two names in the SQL, the first and the last day:
+`WHERE day >= :when_from AND day <= :when_to`. Its value is a period (see Periods below),
+or two dates as in `2026-01-01..2026-01-31`.
 
 ## kind = model
 
@@ -28,7 +33,7 @@ is declared and not used, or used and not declared, is refused. Needs `dataSourc
   "query": {
     "dimensions": [{ "field": "ordered_at", "bucket": "month" }],
     "metrics": ["revenue"],
-    "filters": [{ "field": "ordered_at", "op": "last_days", "value": 90 }],
+    "filters": [{ "field": "ordered_at", "op": "=", "value": "last-3-months-with-current" }],
     "orderBy": [{ "ref": "ordered_at", "dir": "asc" }],
     "limit": 100
   },
@@ -43,6 +48,24 @@ columns of a table. A date takes `bucket`: day, week, month, quarter or year. Ne
 Filters are `{field, op, value}`, and all of them have to hold. `op` is one of:
 {{.Ops}}. `in` and `not_in` take a list, `between` takes two values, `is_null` and
 `is_not_null` take none. On a metric, only {{.MetricOps}}.
+
+## Periods
+
+Wherever a date goes, a period goes too. It is stored as it is written, and becomes dates
+each time somebody looks, in the time zone of the organization. Prefer one to fixed dates.
+
+| period | days |
+|---|---|
+| `today`, `yesterday`, `tomorrow` | that day |
+| `this-week`, `this-month`, `this-quarter`, `this-year` | all of it |
+| `month-to-date`, and with week, quarter or year | from its first day until today |
+| `last-30-days`, and with weeks, months, quarters or years | the 30 before today |
+| `last-3-months-with-current` | this month and the two before, until today |
+| `next-2-weeks`, `next-2-weeks-with-current` | the same, forward |
+| any of them with `-from-7-days-ago` | counted from a week ago instead of today |
+
+Last month is `last-1-month`. Weeks begin on Monday. `=` takes all of the period, `>=` begins
+on its first day and `<=` ends on its last. Where only one day fits, it is the first one.
 
 ## kind = pivot
 

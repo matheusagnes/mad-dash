@@ -132,6 +132,10 @@ existing `settings` document (validated against `models.Locales`, an unknown val
 to i18next) and travels on the bootstrap payload as `locale`. It changes **published
 artifacts only** — every studio user keeps reading the studio in their own language.
 
+The payload also has the organization's `timezone` (`null` is UTC), so that the date picker
+of the iframe shows the days that the server will read. See
+[periods](dashboard-filters.md#periods-that-move-with-the-calendar).
+
 Precedence, deliberately different per channel:
 
 | Channel | 1st | 2nd | 3rd |

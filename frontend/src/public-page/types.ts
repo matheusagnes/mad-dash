@@ -111,6 +111,8 @@ export interface PublicDashboard {
    * pages without a republish.
    */
   refreshIntervalS?: number | null;
+  /** Where the days of the organization begin, or null for UTC. */
+  timezone?: string | null;
   /**
    * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es'), or
    * null/absent when it never chose one. It outranks the visitor's browser —

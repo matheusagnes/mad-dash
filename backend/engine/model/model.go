@@ -5,6 +5,7 @@ package model
 import (
 	"encoding/json/v2"
 	"regexp"
+	"slices"
 
 	"app/engine/ordered"
 )
@@ -66,6 +67,9 @@ const (
 	Datetime FieldType = "datetime"
 	Boolean  FieldType = "boolean"
 
+	// DateRange is only for parameters.
+	DateRange FieldType = "date_range"
+
 	Sum           Aggregation = "sum"
 	Avg           Aggregation = "avg"
 	Count         Aggregation = "count"
@@ -104,6 +108,27 @@ type Param struct {
 	Type     FieldType `json:"type"`
 	Default  any       `json:"default"`
 	Required bool      `json:"required"`
+}
+
+// ParamNames are the :names that a parameter fills in the SQL: its own, or one for each end
+// of a range of dates.
+func ParamNames(name string, kind FieldType) []string {
+	if kind == DateRange {
+		return []string{name + "_from", name + "_to"}
+	}
+
+	return []string{name}
+}
+
+// Clashes tells whether a parameter would take a name from the ones in seen, and adds it.
+func Clashes(seen map[string]bool, name string, kind FieldType) bool {
+	names := append(ParamNames(name, kind), name)
+	clashes := slices.ContainsFunc(names, func(name string) bool { return seen[name] })
+	for _, name := range names {
+		seen[name] = true
+	}
+
+	return clashes
 }
 
 // Filter is one condition as somebody wrote it. The value is checked against the type of

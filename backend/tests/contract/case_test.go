@@ -17,6 +17,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"app/engine/ordered"
 )
 
 type recorded struct {
@@ -300,6 +302,39 @@ func told(text string) string {
 	}
 
 	return fmt.Sprintf(`{"data":%s,"failed":%t}`, answer.Result.Content[0].Text, answer.Result.Failed)
+}
+
+// newFields are the ones in data that PHP did not answer, by the route.
+var newFields = map[string][]string{
+	// The page tells which days "last-30-days" are.
+	"api/embed/v1/dashboards/{dashboard}": {"timezone"},
+	"api/public/v1/dashboards/{token}":    {"timezone"},
+}
+
+func (c *recorded) withoutNew(t *testing.T, text string) string {
+	t.Helper()
+	fields := newFields[c.Route]
+	if fields == nil || !strings.HasPrefix(text, `{"data"`) {
+		return text
+	}
+	answer, err := ordered.Decode([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := answer.(*ordered.Map).Get("data")
+	known := &ordered.Map{}
+	for name, value := range data.(*ordered.Map).All() {
+		if !slices.Contains(fields, name) {
+			known.Set(name, value)
+		}
+	}
+	answer.(*ordered.Map).Set("data", known)
+	left, err := plain(answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(left)
 }
 
 // written returns JSON with one spelling for its strings and no spaces. In an answer that

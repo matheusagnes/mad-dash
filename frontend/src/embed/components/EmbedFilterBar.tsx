@@ -1,18 +1,27 @@
 // Embed filter bar — pure-CSS mirror of the studio FilterBar semantics
 // (Tailwind and shared/ui are studio-only): select with ≤3 options renders a
 // segmented control, larger selects a native <select>, text/number apply on
-// Enter (or the button), date/boolean apply immediately, date_range is two
-// date inputs serialized "from..to". Filter defs flagged `locked` (pinned by
+// Enter (or the button), date/boolean apply immediately, both kinds of date
+// use the one picker that the three bundles share. Filter defs flagged `locked` (pinned by
 // the embed token) render as READ-ONLY chips — no control, value fixed.
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { sayingIn, sayValue } from '@/shared/period/describe';
+import { todayIn } from '@/shared/period/period';
+import { PeriodPicker } from '@/shared/period/PeriodPicker';
 import { useEmbedStore } from '../store';
 import { defaultValueOf } from '../lib/params';
 import type { EmbedFilterDef, EmbedFilterOption } from '../types';
 import { EIcon } from './icons';
 
-export function EmbedFilterBar({ defs }: { defs: EmbedFilterDef[] }) {
-  const { t } = useTranslation('embed');
+export function EmbedFilterBar({
+  defs,
+  zone,
+}: {
+  defs: EmbedFilterDef[];
+  zone: string | null | undefined;
+}) {
+  const { t, i18n } = useTranslation('embed');
   const filterValues = useEmbedStore((s) => s.filterValues);
   const applyFilter = useEmbedStore((s) => s.applyFilter);
   const clearFilters = useEmbedStore((s) => s.clearFilters);
@@ -61,7 +70,11 @@ export function EmbedFilterBar({ defs }: { defs: EmbedFilterDef[] }) {
     const label = def.fixedPerWidget
       ? t('filter.perWidget')
       : (def.options?.find((o) => o.value === value)?.label ??
-        (value === '' ? t('filter.all') : value));
+        (value === ''
+          ? t('filter.all')
+          : def.type === 'date' || def.type === 'date_range'
+            ? sayValue(value, todayIn(zone), i18n.language, sayingIn(i18n))
+            : value));
     return (
       <span className="efb-chip" title={t('filter.locked')}>
         <EIcon name="lock" size={11} />
@@ -101,37 +114,16 @@ export function EmbedFilterBar({ defs }: { defs: EmbedFilterDef[] }) {
           { value: '0', label: t('filter.no') },
         ]);
       case 'date':
+      case 'date_range':
         return (
-          <input
-            type="date"
-            aria-label={def.label}
-            className="efb-input"
+          <PeriodPicker
+            label={def.label}
             value={valueOf(def)}
-            onChange={(e) => apply(def.key, e.target.value)}
+            onChange={(value) => apply(def.key, value)}
+            zone={zone}
+            single={def.type === 'date'}
           />
         );
-      case 'date_range': {
-        const [from = '', to = ''] = valueOf(def).split('..');
-        return (
-          <span className="efb-range">
-            <input
-              type="date"
-              aria-label={`${def.label} — ${t('filter.from')}`}
-              className="efb-input"
-              value={from}
-              onChange={(e) => apply(def.key, `${e.target.value}..${to}`)}
-            />
-            <span className="efb-dash">–</span>
-            <input
-              type="date"
-              aria-label={`${def.label} — ${t('filter.to')}`}
-              className="efb-input"
-              value={to}
-              onChange={(e) => apply(def.key, `${from}..${e.target.value}`)}
-            />
-          </span>
-        );
-      }
       default: {
         // text | number — draft locally, apply on Enter or the button.
         const value = draft[def.key] ?? valueOf(def);

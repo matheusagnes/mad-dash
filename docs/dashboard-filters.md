@@ -22,6 +22,50 @@ selection exists, the widget's own parameter default continues to apply. Table a
 pivot drill actions, fullscreen views and dashboard export lookups use the same
 filter selections.
 
+## Periods that move with the calendar
+
+A date filter keeps a rule, not dates: `last-30-days` is stored as it is written and
+becomes days when somebody reads. The days are the ones of the organization, whose time
+zone is in its settings (UTC when it has none), so everybody in it sees the same thirty
+days, and so do a public link, an embed, a subscription and an alert.
+
+| Text | Days |
+| --- | --- |
+| `today`, `yesterday`, `tomorrow` | one |
+| `this-month` | the whole month, also what is still to come |
+| `month-to-date` | from the first of the month until today |
+| `last-30-days`, `last-3-months` | complete ones, before the current: not today, not this month |
+| `last-3-months-with-current` | three counting this one, until today |
+| `next-2-weeks`, `next-2-weeks-with-current` | the same, forward |
+| `last-30-days-from-7-days-ago` | as it would be read seven days ago |
+
+Units are `day`, `week`, `month`, `quarter` and `year`. Weeks begin on Monday. A month
+without the day that a rule asks for gives its last one: a month before March 31st is the
+end of February. Last month is `last-1-month`.
+
+A `date_range` filter takes one of these texts or two ends, as in
+`2026-01-01..2026-01-31`. Either end may be empty, or be a rule too: `2026-01-01..today`.
+Where only one day fits, as in a `date` filter, a period is its first day.
+
+The same texts work in the filters of an analysis, of a model's metric and of a question
+of the explorer. `=` means every day of the period, `>=` from its first day and `<=` until
+its last. A list of days and "different from" accept only the rules that are one day.
+
+### In SQL
+
+Declare a parameter of type `date_range` and use its two ends. A parameter called `when`
+fills `:when_from` and `:when_to`:
+
+```sql
+SELECT sum(total) FROM orders WHERE created_at BETWEEN :when_from AND :when_to
+```
+
+The query receives dates, always as bound values, and the last day is a date without a
+time: over a column that has one, write `< date(:when_to, '+1 day')` or what your database
+has for it. An end that is empty is `NULL`. The computed days are part of the cache key,
+so yesterday's answer is never read as today's. The date picker in
+`frontend/src/shared/period` shows the days with the same test cases as the server.
+
 ## API and version contract
 
 The render endpoints accept `filters`, a JSON object keyed by dashboard filter

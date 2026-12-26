@@ -13,6 +13,7 @@ import (
 	"iter"
 	"maps"
 	"strings"
+	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -27,6 +28,8 @@ type Source struct {
 	Engine     string
 	// Timezone is where the days of the organization begin, or empty.
 	Timezone string
+	// Today is for the defaults of parameters that move with the calendar.
+	Today time.Time
 }
 
 // Stored is a table that was written: its name, and the Fingerprint of what wrote it.
@@ -97,11 +100,11 @@ func (s Source) table(definition *Definition) (table, error) {
 			failure.Details("params", required))
 	}
 	var err error
-	if t.params, err = sqlgen.ResolveParams(s.Model, nil); err != nil {
+	if t.params, err = sqlgen.ResolveParams(s.Model, nil, s.Today); err != nil {
 		return t, err
 	}
 
-	text, err := json.Marshal([]any{d, s.Connection, s.Engine, s.Timezone, definition})
+	text, err := json.Marshal([]any{d, s.Connection, s.Engine, s.Timezone, definition, t.params}, json.Deterministic(true))
 	sum := sha256.Sum256(text)
 	t.fingerprint = hex.EncodeToString(sum[:])
 

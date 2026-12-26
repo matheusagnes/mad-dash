@@ -373,7 +373,7 @@ func (c *recorded) replay(t *testing.T) {
 		}
 	}
 	if c.Response.Status != http.StatusNoContent && (c.Response.Body == nil || c.Response.Body.Kind != "binary") {
-		differ(t, "body", c.comparable(written(told(want))), c.comparable(written(told(response.Body))))
+		differ(t, "body", c.comparable(written(told(want))), c.comparable(written(c.withoutNew(t, told(response.Body)))))
 	}
 	differ(t, "rows", c.recordedChanges(t, client.Context()), c.changes(before, rows(t, client.Context())))
 }

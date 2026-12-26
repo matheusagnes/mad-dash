@@ -24,7 +24,8 @@ import (
 
 var (
 	ofWidget = map[string]any{"type": "string", "description": "ULID of a widget, from list_dashboard_widgets."}
-	filters  = "Values of adjustable filters by their key, for example {\"period\":\"2026-07\"}. "
+	filters  = "Values of adjustable filters by their key, for example {\"country\":\"BR\"}. " +
+		"A date_range takes two dates, as in 2026-07-01..2026-07-31, or a period, as in last-30-days, last-1-month, this-month, year-to-date or last-30-days-from-1-year-ago. "
 )
 
 func object(properties map[string]any, required ...string) map[string]any {
@@ -234,7 +235,7 @@ func (r *reader) read(ctx context.Context, ulid string, sent sent) (*reading, er
 	if err != nil {
 		return nil, err
 	}
-	applied, err := card.Affected(request)
+	applied, err := card.Affected(ctx, request)
 	if err != nil {
 		return nil, err
 	}

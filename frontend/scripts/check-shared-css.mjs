@@ -25,6 +25,7 @@ const GUARDED_DIRS = [
   'src/shared/export',
   'src/shared/icons',
   'src/shared/layout',
+  'src/shared/period',
   'src/embed',
   'src/public-page',
 ];

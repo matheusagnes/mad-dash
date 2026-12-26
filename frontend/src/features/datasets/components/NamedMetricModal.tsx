@@ -8,6 +8,7 @@
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -107,6 +108,11 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
     if (field === '*' && next !== 'count') setField('');
   };
 
+  /** A list of days is written one by one; every other value of a date is in the picker. */
+  const picksDates = (row: MetricFilter) => {
+    const type = fields.find((option) => option.name === row.field)?.type;
+    return (type === 'date' || type === 'datetime') && row.op !== 'in' && row.op !== 'not_in';
+  };
   const setFilterRow = (index: number, patch: Partial<MetricFilter>) =>
     setFilter((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
@@ -253,7 +259,18 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
                     </option>
                   ))}
                 </NativeSelect>
-                {LIST_OPS.includes(row.op) && (
+                {picksDates(row) && !VALUELESS_OPS.includes(row.op) && (
+                  <DateFilterValue
+                    op={row.op}
+                    value={String([row.value].flat()[0] ?? '')}
+                    value2={String([row.value].flat()[1] ?? '')}
+                    label={t('metricsTab.filterValue')}
+                    onChange={({ op, value, value2 }) =>
+                      setFilterRow(index, { op, value: op === 'between' ? [value, value2] : value })
+                    }
+                  />
+                )}
+                {!picksDates(row) && LIST_OPS.includes(row.op) && (
                   <div className="flex w-full flex-col gap-2">
                     {(Array.isArray(row.value) ? row.value : [row.value ?? '']).map(
                       (value, valueIndex, values) => (
@@ -306,15 +323,17 @@ export function NamedMetricModal({ open, onOpenChange, initial }: NamedMetricMod
                     )}
                   </div>
                 )}
-                {!VALUELESS_OPS.includes(row.op) && !LIST_OPS.includes(row.op) && (
-                  <Input
-                    aria-label={t('metricsTab.filterValue')}
-                    value={typeof row.value === 'string' ? row.value : String(row.value ?? '')}
-                    onChange={(event) => setFilterRow(index, { value: event.target.value })}
-                    placeholder={t('metricsTab.valuePlaceholder')}
-                    className="w-40"
-                  />
-                )}
+                {!picksDates(row) &&
+                  !VALUELESS_OPS.includes(row.op) &&
+                  !LIST_OPS.includes(row.op) && (
+                    <Input
+                      aria-label={t('metricsTab.filterValue')}
+                      value={typeof row.value === 'string' ? row.value : String(row.value ?? '')}
+                      onChange={(event) => setFilterRow(index, { value: event.target.value })}
+                      placeholder={t('metricsTab.valuePlaceholder')}
+                      className="w-40"
+                    />
+                  )}
                 <Button
                   variant="ghost"
                   size="sm"

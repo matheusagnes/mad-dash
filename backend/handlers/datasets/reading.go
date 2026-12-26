@@ -60,7 +60,11 @@ func Probe(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	params, _ := data.Get("params")
-	defaults, err := defaultsOf(params)
+	today, err := tenant.Today(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	defaults, err := defaultsOf(params, today)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -80,7 +84,7 @@ func Probe(r *web.Request) *web.Response {
 }
 
 // defaultsOf reads the values that the parameters of the SQL have when nobody sends one.
-func defaultsOf(params any) (map[string]any, error) {
+func defaultsOf(params any, today time.Time) (map[string]any, error) {
 	values := map[string]any{}
 	for _, param := range ordered.Entries(params) {
 		data := input.NewData(param)
@@ -89,11 +93,10 @@ func defaultsOf(params any) (map[string]any, error) {
 			continue
 		}
 		written, _ := data.Get("default")
-		value, problem := sqlgen.ParamValue(model.FieldType(data.String("type")), written)
+		_, problem := sqlgen.FillParam(values, name, model.FieldType(data.String("type")), written, today)
 		if problem != "" {
 			return nil, failure.New(failure.InvalidParams, fmt.Sprintf(`Param "%s" %s.`, name, problem), failure.Details("param", name))
 		}
-		values[name] = value
 	}
 
 	return values, nil
@@ -237,7 +240,11 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 	if err != nil {
 		return nil, nil, err
 	}
-	values, err := sqlgen.ResolveParams(m, sent)
+	today, err := tenant.Today(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	values, err := sqlgen.ResolveParams(m, sent, today)
 	if err != nil {
 		return nil, nil, err
 	}

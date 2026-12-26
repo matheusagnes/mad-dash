@@ -28,7 +28,7 @@ func (f *Filter) conditions(binding Binding, value any, w Widget) ([]model.Filte
 			return nil, failure.New(failure.InvalidParams, "A date range requires a start and end.", failure.Details("param", f.Key))
 		}
 
-		return period(binding.Field, ends[0], ends[1]), nil
+		return days(binding.Field, ends[0], ends[1]), nil
 	}
 
 	_, isList := value.([]any)
@@ -52,9 +52,9 @@ func (f *Filter) conditions(binding Binding, value any, w Widget) ([]model.Filte
 	return []model.Filter{{Field: binding.Field, Op: cmp.Or(op, "="), Value: value}}, nil
 }
 
-// period goes from the first day to the last one, which is part of it. Either may be
+// days goes from the first day to the last one, which is part of it. Either may be
 // missing. The query knows in which zone a day begins.
-func period(field string, from, to any) []model.Filter {
+func days(field string, from, to any) []model.Filter {
 	var conditions []model.Filter
 	if from != nil && from != "" {
 		conditions = append(conditions, model.Filter{Field: field, Op: ">=", Value: from})

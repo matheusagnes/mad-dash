@@ -412,7 +412,7 @@ clickhouse: (not ((`o`.`sold_at` >= toDateTime(?, 'UTC') and `o`.`sold_at` < toD
 bigquery: (not ((`o`.`sold_at` >= ? and `o`.`sold_at` < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 snowflake: (not (("o"."sold_at" >= ? and "o"."sold_at" < ?))) <- ["2025-07-01 00:00:00","2025-07-02 00:00:00"]
 
-filter {"field":"sold_at","op":"last_days","value":7} 
+filter {"field":"sold_at","op":"=","value":"last-7-days-with-current"} 
 mysql: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2025-06-25","2025-07-02"]
 pgsql: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 sqlite: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
@@ -421,7 +421,7 @@ clickhouse: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2025-06-25","2025-07
 bigquery: (`o`.`sold_at` >= ? and `o`.`sold_at` < ?) <- ["2025-06-25","2025-07-02"]
 snowflake: ("o"."sold_at" >= ? and "o"."sold_at" < ?) <- ["2025-06-25","2025-07-02"]
 
-filter {"field":"day","op":"last_days","value":2} Pacific/Auckland
+filter {"field":"day","op":"=","value":"last-2-days-with-current"} Pacific/Auckland
 mysql: (`o`.`day` between ? and ?) <- ["2025-06-30","2025-07-01"]
 pgsql: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]
 sqlite: ("o"."day" between ? and ?) <- ["2025-06-30","2025-07-01"]

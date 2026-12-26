@@ -494,8 +494,8 @@ func filteredDays(t *testing.T, prefix string) []question {
 			{`"op":"<=","value":"2018-11-04"`, func(day string) bool { return day <= "2018-11-04" }},
 			{`"op":"between","value":["2018-10-29","2018-11-04"]`, func(day string) bool { return day >= "2018-10-29" && day <= "2018-11-04" }}, // a week
 			{`"op":"between","value":["2025-03-01","2025-03-31"]`, func(day string) bool { return day[:7] == "2025-03" }},                       // a month
-			{`"op":"last_days","value":1`, func(day string) bool { return day == today(0) }},
-			{`"op":"last_days","value":2`, func(day string) bool { return day == today(0) || day == today(1) }},
+			{`"op":"=","value":"last-1-days-with-current"`, func(day string) bool { return day == today(0) }},
+			{`"op":"=","value":"last-2-days-with-current"`, func(day string) bool { return day == today(0) || day == today(1) }},
 		} {
 			for _, name := range []string{"sold_at", "moment", "day"} {
 				for _, bucket := range []string{"day", "week", "month"} {

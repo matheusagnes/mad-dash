@@ -57,6 +57,9 @@ func (m *Model) source(ctx context.Context) (rollup.Source, error) {
 	if zone := tenant.Organization(ctx).Timezone; zone != nil {
 		from.Timezone = *zone
 	}
+	if err == nil {
+		from.Today, err = tenant.Today(ctx)
+	}
 
 	return from, err
 }

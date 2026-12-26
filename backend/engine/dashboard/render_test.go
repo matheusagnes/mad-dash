@@ -332,11 +332,9 @@ func (a *ask) answer(t *testing.T, applied *dashboard.Applied) (columns []string
 		if !ok {
 			sent = param.Default
 		}
-		value, problem := sqlgen.ParamValue(param.Type, sent)
-		if problem != "" {
+		if _, problem := sqlgen.FillParam(values, param.Name, param.Type, sent, today); problem != "" {
 			return nil, nil, failure.New(failure.InvalidParams, problem, nil)
 		}
-		values[param.Name] = value
 	}
 	filtered := func(filters []model.Filter) []model.Filter {
 		var out []model.Filter
@@ -355,7 +353,7 @@ func (a *ask) answer(t *testing.T, applied *dashboard.Applied) (columns []string
 
 	options := sqlgen.Options{MaxRows: 1000, Rows: sqlgen.EveryRow}
 	if w.Model != nil {
-		if options.Params, err = sqlgen.ResolveParams(w.Model, applied.Params); err != nil {
+		if options.Params, err = sqlgen.ResolveParams(w.Model, applied.Params, today); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -436,7 +434,7 @@ func TestRecordedAnswers(t *testing.T) {
 			t.Skip("not a recorded widget")
 		}
 
-		applied, err := a.board.Resolve(a.ulid, w, a.access, a.sent)
+		applied, err := a.board.Resolve(a.ulid, w, a.access, a.sent, today)
 		var columns []string
 		var rows [][]any
 		if err == nil {

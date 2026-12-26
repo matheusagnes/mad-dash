@@ -63,7 +63,7 @@ func TestDefaultsOfParameters(t *testing.T) {
 		`{"name":"p","type":"date","default":"2026-02-30"}`:                    "params[0].default must be an ISO date (YYYY-MM-DD).",
 		`{"name":"p","type":"date","default":20260228}`:                        "params[0].default must be an ISO date (YYYY-MM-DD).",
 		`{"name":"p","type":"string","default":{"a":"b"}}`:                     "params[0].default must be a scalar value.",
-		`{"name":"p","type":"datetime"}`:                                       "params[0].type must be one of: string, number, date.",
+		`{"name":"p","type":"datetime"}`:                                       "params[0].type must be one of: string, number, date, date_range.",
 		`{"name":"p","required":"yes"}`:                                        "params[0].required must be a boolean.",
 		`{"name":"p"},{"name":"p"}`:                                            "Duplicate param 'p'.",
 		`{"name":"p q"}`:                                                       "params[0].name must match /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.",

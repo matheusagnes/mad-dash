@@ -7,19 +7,14 @@
  */
 import { Plus, TriangleAlert, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Switch } from '@/shared/ui/switch';
 import { useBuilderStore } from '../../builder-store';
-import { extractPlaceholders, paramDiff } from '../../lib/sql-params';
+import { extractPlaceholders, paramDiff, paramNames, suggestedParams } from '../../lib/sql-params';
 import { PARAM_KINDS, PARAM_TYPES, type WidgetParam } from '../../types';
 
 export interface ParamsServerError {
@@ -40,8 +35,7 @@ export function WidgetParamsSection({
   const sqlText = useBuilderStore((s) => s.draft.sql.text);
 
   const placeholders = extractPlaceholders(sqlText, engine);
-  const declared = params.map((p) => p.name);
-  const diff = paramDiff(placeholders, declared);
+  const diff = paramDiff(placeholders, params);
   const undeclared = [...new Set([...diff.undeclared, ...(serverError?.undeclared ?? [])])];
   const missing = new Set([...diff.missing, ...(serverError?.missing ?? [])]);
 
@@ -50,8 +44,8 @@ export function WidgetParamsSection({
     store.setParams(next, coalesce ? `${index}.${coalesce}` : undefined);
   };
 
-  const addParam = (name: string) => {
-    store.setParams([...params, { name, kind: 'search', type: 'string', default: null }]);
+  const addParam = (name: string, type: WidgetParam['type']) => {
+    store.setParams([...params, { name, kind: 'search', type, default: null }]);
   };
 
   return (
@@ -60,11 +54,11 @@ export function WidgetParamsSection({
         <div className="flex flex-col gap-1.5">
           <p className="text-xs text-muted-foreground">{t('params.detected')}</p>
           <div className="flex flex-wrap gap-1.5">
-            {undeclared.map((name) => (
+            {suggestedParams(undeclared).map(({ name, type }) => (
               <button
                 key={name}
                 type="button"
-                onClick={() => addParam(name)}
+                onClick={() => addParam(name, type)}
                 className="flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-500/10 px-2.5 py-0.5 font-mono text-xs hover:border-amber-500"
               >
                 <Plus aria-hidden className="h-3 w-3" />:{name}
@@ -79,7 +73,7 @@ export function WidgetParamsSection({
       )}
 
       {params.map((param, index) => {
-        const unused = missing.has(param.name);
+        const unused = [param.name, ...paramNames(param)].some((name) => missing.has(name));
         return (
           <div
             key={param.name}
@@ -130,7 +124,9 @@ export function WidgetParamsSection({
               </Select>
               <Select
                 value={param.type ?? 'string'}
-                onValueChange={(type) => updateParam(index, { type: type as WidgetParam['type'] })}
+                onValueChange={(type) =>
+                  updateParam(index, { type: type as WidgetParam['type'], default: null })
+                }
               >
                 <SelectTrigger aria-label={t('params.type')}>
                   <SelectValue />
@@ -144,14 +140,38 @@ export function WidgetParamsSection({
                 </SelectContent>
               </Select>
             </div>
-            <Input
-              value={param.default === null || param.default === undefined ? '' : String(param.default)}
-              onChange={(e) =>
-                updateParam(index, { default: e.target.value === '' ? null : e.target.value }, 'default')
-              }
-              onBlur={() => store.endCoalesce()}
-              placeholder={t('params.defaultPlaceholder')}
-            />
+            {param.type === 'date' || param.type === 'date_range' ? (
+              <OrganizationPeriodPicker
+                label={t('params.defaultPlaceholder')}
+                value={
+                  param.default === null || param.default === undefined ? '' : String(param.default)
+                }
+                single={param.type === 'date'}
+                onChange={(value) => updateParam(index, { default: value === '' ? null : value })}
+              />
+            ) : (
+              <Input
+                value={
+                  param.default === null || param.default === undefined ? '' : String(param.default)
+                }
+                onChange={(e) =>
+                  updateParam(
+                    index,
+                    { default: e.target.value === '' ? null : e.target.value },
+                    'default',
+                  )
+                }
+                onBlur={() => store.endCoalesce()}
+                placeholder={t('params.defaultPlaceholder')}
+              />
+            )}
+            {param.type === 'date_range' && (
+              <p className="font-mono text-[11px] text-muted-foreground">
+                {paramNames(param)
+                  .map((name) => `:${name}`)
+                  .join('  ')}
+              </p>
+            )}
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-muted-foreground">{t('params.required')}</span>
               <Switch

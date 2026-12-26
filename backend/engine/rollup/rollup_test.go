@@ -76,7 +76,7 @@ func shop(t testing.TB, change ...func(*model.Definition)) rollup.Source {
 			{"name": "last_status", "label": "Last status", "agg": "max", "field": "status", "filter": []},
 			{"name": "buyers", "label": "Buyers", "agg": "countDistinct", "field": "country", "filter": []},
 			{"name": "sold", "label": "Sold", "agg": "sum", "field": "qty", "filter": []},
-			{"name": "recent", "label": "Recent", "agg": "count", "field": "*", "filter": [{"field": "sold_at", "op": "last_days", "value": 7}]}]
+			{"name": "recent", "label": "Recent", "agg": "count", "field": "*", "filter": [{"field": "sold_at", "op": "=", "value": "last-7-days-with-current"}]}]
 	}`), &definition); err != nil {
 		t.Fatal(err)
 	}
@@ -207,11 +207,12 @@ func TestAPeriodIsNeverCutByAFilter(t *testing.T) {
 		"month": {
 			{`">=", "value": "2026-03-01"`, `">=", "value": "2026-03-01 00:00:00"`, `"<", "value": "2026-04-01"`,
 				`"<=", "value": "2026-03-31"`, `">", "value": "2026-02-28"`, `"between", "value": ["2026-01-01", "2026-03-31"]`,
-				`"is_null"`, `"is_not_null"`},
+				`"=", "value": "last-1-month"`, `">=", "value": "last-3-months"`, `"<=", "value": "this-quarter"`,
+				`"between", "value": ["this-year", "this-month"]`, `"is_null"`, `"is_not_null"`},
 			{`">=", "value": "2026-03-15"`, `"<", "value": "2026-04-15"`, `"<=", "value": "2026-03-15"`, `"<=", "value": "2026-04-01"`,
 				`"between", "value": ["2026-01-15", "2026-03-31"]`, `"between", "value": ["2026-01-01", "2026-03-30"]`,
 				`">", "value": "2026-03-01"`, `"=", "value": "2026-03-01"`, `"!=", "value": "2026-03-01"`,
-				`"in", "value": ["2026-03-01", "2026-04-01"]`, `"last_days", "value": 30`, `">=", "value": "2026-03-01 09:00"`},
+				`"in", "value": ["2026-03-01", "2026-04-01"]`, `"=", "value": "last-30-days-with-current"`, `">=", "value": "2026-03-01 09:00"`},
 		},
 		"week": {
 			{`">=", "value": "2026-03-02"`, `"<=", "value": "2026-03-01"`},
@@ -220,7 +221,7 @@ func TestAPeriodIsNeverCutByAFilter(t *testing.T) {
 		"quarter": {{`"<=", "value": "2026-06-30"`}, {`"<=", "value": "2026-05-31"`}},
 		"year":    {{`"<=", "value": "2026-12-31"`}, {`"<=", "value": "2026-06-30"`}},
 		"day": {
-			{`"=", "value": "2026-03-15"`, `"in", "value": ["2026-03-15"]`, `"not_in", "value": ["2026-03-15"]`, `"last_days", "value": 7`,
+			{`"=", "value": "2026-03-15"`, `"in", "value": ["2026-03-15"]`, `"not_in", "value": ["2026-03-15"]`, `"=", "value": "last-7-days-with-current"`,
 				`"between", "value": ["2026-03-15", "2026-04-02"]`},
 			{`"<=", "value": "2026-03-15 12:00"`, `"in", "value": ["2026-03-15", "2026-03-16 10:00:00"]`,
 				// Until midnight is not until the end of the day.
@@ -352,7 +353,27 @@ func TestParametersHaveToBeTheOnesOfTheTable(t *testing.T) {
 		}
 	}
 
-	_, err := rollup.NewCopy(sql(true))
+	// What was made with the days of yesterday does not answer today.
+	moving := sql(false)
+	definition := moving.Model.Definition()
+	definition.SQL, definition.Params = "select * from orders where day >= :since", []model.Param{{Name: "since", Type: model.Date, Default: "last-7-days"}}
+	var err error
+	if moving.Model, err = sqlgen.Prepare(definition); err != nil {
+		t.Fatal(err)
+	}
+	moving.Today = time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC)
+	made := newCopy(t, moving).Fingerprint()
+	for days, want := range []rollup.Reason{"", rollup.DefinitionChanged} {
+		later, options := moving, over(moving)
+		later.Today = moving.Today.AddDate(0, 0, days)
+		options.Params = map[string]any{"since": later.Today.AddDate(0, 0, -7).Format(time.DateOnly)}
+		_, reason, err := newCopy(t, later).Ask(rollup.Stored{Table: "mat_1", Fingerprint: made}, ask(t, `{"dimensions": ["status"]}`), options)
+		if reason != want || err != nil {
+			t.Errorf("%d days later: got %q, %v, want %q", days, reason, err, want)
+		}
+	}
+
+	_, err = rollup.NewCopy(sql(true))
 	check(t, err, failure.CopyNeedsParams, `{"params":["year"]}`)
 }
 
@@ -522,8 +543,8 @@ func TestRollupsAModelCannotMake(t *testing.T) {
 		{`{"dimensions": ["sold_at"], "metrics": ["revenue"]}`, `{"field":"dimensions","reason":"datetime_dimension","name":"sold_at"}`, nil},
 		// PHP stored these. They were wrong the day after.
 		{`{"dimensions": ["status"], "metrics": ["recent"]}`, `{"field":"metrics","reason":"moving_period","metric":"recent"}`, nil},
-		{`{"dimensions": ["status"], "metrics": ["revenue"], "filters": [{"field": "sold_at", "op": "last_days", "value": 7}]}`,
-			`{"field":"filters.0.op","reason":"moving_period"}`, nil},
+		{`{"dimensions": ["status"], "metrics": ["revenue"], "filters": [{"field": "sold_at", "op": "=", "value": "last-7-days-with-current"}]}`,
+			`{"field":"filters.0.value","reason":"moving_period"}`, nil},
 		// PHP stored this one too, and larger groups lost the small ones.
 		{`{"dimensions": ["status"], "metrics": ["revenue"], "filters": [{"field": "revenue", "op": ">", "value": 10}]}`,
 			`{"field":"filters.0.field","reason":"metric_filter"}`, nil},
