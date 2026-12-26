@@ -112,8 +112,12 @@ func Revoke(r *web.Request) error {
 // RevokeAll ends every session of a person.
 func RevokeAll(ctx context.Context, user int64) error { return RevokeOthers(ctx, user, 0) }
 
-// RevokeOthers ends every session of a person but one.
+// RevokeOthers ends every session of a person but one, and the notices that sessions which are
+// over left.
 func RevokeOthers(ctx context.Context, user, keep int64) error {
+	if _, err := model.Query[models.PushDevice]().WhereEq("user_id", user).WhereNull("token_id").Delete(ctx); err != nil {
+		return err
+	}
 	_, err := model.Query[models.AccessToken]().WhereEq("user_id", user).WhereNe("id", keep).Delete(ctx)
 
 	return err

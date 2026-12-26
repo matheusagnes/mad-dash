@@ -5204,6 +5204,11 @@
       "permission_denied": "El usuario de la conexión no puede leer una de las tablas.",
       "syntax_error": "La base no entendió el SQL. Revisa cómo está escrito.",
       "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas."
+    },
+    "account": {
+      "device_unknown": "Este navegador no puede recibir avisos.",
+      "devices_full": "Ya tienes 10 dispositivos. Quita uno antes de activar otro.",
+      "device_silent": "El aviso no llegó al dispositivo. Mira si tiene internet o vuelve a activar los avisos en él."
     }
   },
   "assistant": {
@@ -7083,6 +7088,29 @@
       "removed": "Llave de acceso quitada.",
       "already": "Este dispositivo ya tiene una llave de acceso de tu cuenta.",
       "stopped": "No se confirmó nada en el dispositivo. Inténtalo de nuevo, o usa otra forma si no tiene una llave de aquí."
+    },
+    "devices": {
+      "title": "Aplicación y avisos en este dispositivo",
+      "hint": "Las alertas y los resúmenes que recibes por correo también aparecen en la pantalla del móvil o del ordenador, incluso con el estudio cerrado. El aviso muestra el número, así que lo puede leer quien vea tu pantalla.",
+      "apple": "En el iPhone y el iPad, pon antes el estudio en la pantalla de inicio: en Safari, toca Compartir y después Añadir a pantalla de inicio. Luego ábrelo desde allí y vuelve aquí para activar los avisos.",
+      "unsupported": "Este navegador no muestra avisos, o esta página no usa https.",
+      "add": "Avisar en este dispositivo",
+      "install": "Instalar la aplicación",
+      "waiting": "Esperando tu permiso…",
+      "done": "Los avisos aparecerán en este dispositivo.",
+      "blocked": "El navegador no lo permitió. Permite las notificaciones de esta dirección en la configuración del navegador e inténtalo de nuevo.",
+      "failed": "No se pudieron activar los avisos en este dispositivo. Inténtalo de nuevo.",
+      "here": "{{name}} (este dispositivo)",
+      "unnamed": "Dispositivo sin nombre",
+      "added": "Activado el {{at}}",
+      "sent": "Último aviso el {{at}}",
+      "lastFailed": "El último aviso no llegó",
+      "test": "Probar",
+      "testOne": "Probar los avisos en {{name}}",
+      "tested": "Aviso enviado. Aparece en unos segundos.",
+      "remove": "Quitar",
+      "removeOne": "Quitar {{name}}",
+      "removed": "Este dispositivo ya no recibe avisos."
     }
   },
   "apiKeys": {

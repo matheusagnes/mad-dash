@@ -5204,6 +5204,11 @@
       "permission_denied": "The user of the connection may not read one of the tables.",
       "syntax_error": "The database did not understand the SQL. Check how it is written.",
       "answer_too_large": "The answer is too large. Ask for fewer columns or rows."
+    },
+    "account": {
+      "device_unknown": "This browser has no way to receive notices.",
+      "devices_full": "You already have 10 devices. Remove one before turning on another.",
+      "device_silent": "The notice did not get to the device. See whether it is online, or turn the notices on in it again."
     }
   },
   "assistant": {
@@ -7083,6 +7088,29 @@
       "removed": "Passkey removed.",
       "already": "This device already has a passkey of your account.",
       "stopped": "Nothing was confirmed on the device. Try again, or use another way if it has no passkey of this site."
+    },
+    "devices": {
+      "title": "App and notices in this device",
+      "hint": "The alerts and the digests that you receive by email also show on the screen of your phone or computer, even with the studio closed. A notice shows the number, so whoever sees your screen can read it.",
+      "apple": "On an iPhone or iPad, first put the studio on the home screen: in Safari, tap Share and then Add to Home Screen. Then open it from there and come back here to turn the notices on.",
+      "unsupported": "This browser does not show notices, or this page does not use https.",
+      "add": "Notify this device",
+      "install": "Install the app",
+      "waiting": "Waiting for your permission…",
+      "done": "Notices will show in this device.",
+      "blocked": "The browser did not allow it. Allow notifications of this address in the settings of the browser, and try again.",
+      "failed": "The notices could not be turned on in this device. Try again.",
+      "here": "{{name}} (this device)",
+      "unnamed": "Device without a name",
+      "added": "Turned on {{at}}",
+      "sent": "Last notice {{at}}",
+      "lastFailed": "The last notice did not arrive",
+      "test": "Test",
+      "testOne": "Test the notices in {{name}}",
+      "tested": "Notice sent. It shows in a few seconds.",
+      "remove": "Remove",
+      "removeOne": "Remove {{name}}",
+      "removed": "This device does not receive notices any more."
     }
   },
   "apiKeys": {

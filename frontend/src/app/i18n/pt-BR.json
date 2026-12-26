@@ -5204,6 +5204,11 @@
       "permission_denied": "O usuário da conexão não pode ler uma das tabelas.",
       "syntax_error": "O banco não entendeu o SQL. Confira a escrita.",
       "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas."
+    },
+    "account": {
+      "device_unknown": "Este navegador não tem como receber avisos.",
+      "devices_full": "Você já tem 10 aparelhos. Remova um antes de ligar outro.",
+      "device_silent": "O aviso não chegou ao aparelho. Veja se ele tem internet ou ligue os avisos nele de novo."
     }
   },
   "assistant": {
@@ -7083,6 +7088,29 @@
       "removed": "Chave de acesso removida.",
       "already": "Este aparelho já tem uma chave de acesso da sua conta.",
       "stopped": "Nada foi confirmado no aparelho. Tente de novo, ou entre de outro jeito se ele não tem uma chave daqui."
+    },
+    "devices": {
+      "title": "Aplicativo e avisos neste aparelho",
+      "hint": "Os alertas e os resumos que você recebe por e-mail também aparecem na tela do celular ou do computador, mesmo com o estúdio fechado. O aviso mostra o número, então ele fica visível para quem vê a sua tela.",
+      "apple": "No iPhone e no iPad, coloque antes o estúdio na tela de início: no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra por lá e volte aqui para ligar os avisos.",
+      "unsupported": "Este navegador não mostra avisos, ou esta página não usa https.",
+      "add": "Avisar neste aparelho",
+      "install": "Instalar o aplicativo",
+      "waiting": "Esperando a sua permissão…",
+      "done": "Os avisos vão aparecer neste aparelho.",
+      "blocked": "O navegador não deixou. Libere as notificações deste endereço nas configurações do navegador e tente de novo.",
+      "failed": "Não foi possível ligar os avisos neste aparelho. Tente de novo.",
+      "here": "{{name}} (este aparelho)",
+      "unnamed": "Aparelho sem nome",
+      "added": "Ligado em {{at}}",
+      "sent": "Último aviso em {{at}}",
+      "lastFailed": "O último aviso não chegou",
+      "test": "Testar",
+      "testOne": "Testar os avisos em {{name}}",
+      "tested": "Aviso enviado. Ele aparece em alguns segundos.",
+      "remove": "Remover",
+      "removeOne": "Remover {{name}}",
+      "removed": "Este aparelho não recebe mais avisos."
     }
   },
   "apiKeys": {

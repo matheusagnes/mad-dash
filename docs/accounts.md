@@ -170,6 +170,31 @@ They need `MD_STUDIO_URL` with a name and `https` (`http://localhost` also works
 refuse an IP address. **They belong to that name**: when it changes, everybody adds theirs again,
 and enters with the password until then.
 
+## The app and its notices
+
+The studio installs as an app from the browser: **Install the app** in **Settings › My account** where
+the browser offers it (Chrome and Edge, on Android and on computers), and **Share › Add to Home Screen**
+in Safari on an iPhone or iPad. It is the same studio in a window of its own. Nothing is kept in the
+device to read without a connection, and opening it again asks for the sign-in when the browser
+closed it.
+
+**Notify this device** shows in it, even with the studio closed, the alerts and the digests that the
+same person [receives by email](notifications.md#on-the-phone).
+
+- The server needs `https`, and has to reach the service of each browser: `fcm.googleapis.com`,
+  `*.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`. There is no key to
+  configure: it comes from `APP_KEY`. The service carries an encrypted text that it cannot read.
+- Signing out, ending the session of the device, and changing the password end its notices. A session
+  that is only too old does not: the notices are for whoever does not open the studio every day.
+- A person has up to 10 devices, and sees and removes only their own. A browser where somebody else
+  signs in stops showing the notices of whoever was there.
+- On an iPhone they only work after the studio is on the home screen.
+- A public demo and the users of agents have none.
+
+`GET /api/v1/me/devices` lists them, with the key that the browser asks for. `POST` adds the browser of
+the session, `PUT /me/devices/{id}` renews it, `POST /me/devices/{id}/test` sends one to try, and
+`DELETE /me/devices/{id}` ends it.
+
 ## Who may enter an organization
 
 An administrator sets these in **Settings › Security**. They apply at each request, so also to

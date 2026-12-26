@@ -82,6 +82,18 @@ func accountTables(ctx context.Context) error {
 			table.Timestamp("last_used_at").Nullable()
 			table.Timestamps()
 		}},
+		table{"push_devices", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
+			table.ForeignID("token_id").Nullable().Index().References("personal_access_tokens").CascadeOnDelete()
+			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
+			table.String("name").Length(120)
+			table.Text("address")
+			table.Char("address_hash").Length(64).Unique()
+			table.Timestamp("last_sent_at").Nullable()
+			table.String("last_error").Nullable()
+			table.Timestamps()
+		}},
 		table{"second_factors", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("user_id").Unique().Constrained().CascadeOnDelete()

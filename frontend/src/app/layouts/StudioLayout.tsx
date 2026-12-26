@@ -7,6 +7,7 @@ import { useSessionStore } from '@/features/auth/session-store';
 import { Sidebar, SidebarDrawer } from '@/app/layouts/Sidebar';
 import { Topbar } from '@/app/layouts/Topbar';
 import { RouteFocus } from '@/app/layouts/RouteFocus';
+import { useNotices } from '@/features/devices/useNotices';
 import { isOpenToCustomers, useOpenCustomer } from '@/features/customers/open-customer';
 import { AssistantDock } from '@/features/assistant/components/AssistantDock';
 import { MoveDialog } from '@/features/collections/components/MoveDialog';
@@ -31,6 +32,7 @@ export function StudioLayout() {
     applyPalette(palette);
     return () => applyPalette(null);
   }, [palette]);
+  useNotices();
   const canEdit = role !== null && role !== 'viewer';
   const presenting = useUiStore((state) => state.presenting);
   return (

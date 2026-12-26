@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { DevicesPanel } from '@/features/devices/DevicesPanel';
 import { MyProgramsPanel } from '@/features/mcp/components/MyProgramsPanel';
 import { SecondFactorPanel } from '@/features/second-factor/SecondFactorPanel';
 import { PasskeysPanel } from './PasskeysPanel';
@@ -14,6 +15,7 @@ export function AccountPanels() {
       <PasswordPanel />
       <SecondFactorPanel />
       <PasskeysPanel />
+      <DevicesPanel />
       <MyProgramsPanel />
       <section className="flex flex-col gap-4">
         <header>
