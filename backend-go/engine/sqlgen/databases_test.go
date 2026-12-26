@@ -262,6 +262,7 @@ func shop(t *testing.T, prefix string, change ...func(*model.Definition)) *sqlge
 			model.Field{Name: "moment", Type: model.Datetime, Table: "o", Column: "moment"})
 		d.Metrics = append(d.Metrics,
 			model.Metric{Name: "average", Agg: model.Avg, Field: "total"},
+			model.Metric{Name: "each", Agg: model.Avg, Field: "qty"},
 			model.Metric{Name: "lowest", Agg: model.Min, Field: "total"},
 			model.Metric{Name: "products", Agg: model.CountDistinct, Field: "product"})
 	})...)
@@ -314,6 +315,9 @@ func shopQuestions(t *testing.T, prefix string) []question {
 		{text: `{"metrics":["orders","revenue"]}`, rows: onlyFirst, want: "\n3 | 93.75"},
 		{text: `{"metrics":["received"]}`, rows: onlyFirst, want: "\nnull"},
 		{text: `{"dimensions":["product"],"metrics":["average","lowest","highest","products"]}`, divides: true},
+
+		// The quantities are integers, and their average is not.
+		{text: `{"metrics":["each"],"filters":[{"field":"product","op":"is_not_null"}]}`, want: "\n2.2", divides: true},
 
 		{text: `{"dimensions":["country"],"metrics":["highest"],"filters":[{"field":"revenue","op":">","value":50}]}`, want: "\nBR | 100"},
 		{text: `{"dimensions":["product"],"filters":[{"field":"orders_with_pens","op":">=","value":2}]}`, want: "\npen"},

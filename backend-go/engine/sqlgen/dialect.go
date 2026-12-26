@@ -44,7 +44,9 @@ type dialect struct {
 	divide string
 	// modulo also gives null for a zero divisor.
 	modulo string
-	concat string // between the parts, or the function when it ends in (
+	// average is for a database where the average of integers is an integer.
+	average string
+	concat  string // between the parts, or the function when it ends in (
 	// functions that are not spelled name(arguments).
 	functions map[string]string
 
@@ -195,6 +197,8 @@ var dialects = map[string]*dialect{
 		extract: map[string]string{"": "datepart({1}, {0})"},
 		diffs:   map[string]string{"": "datediff({2}, {1}, {0})"},
 		divide:  guardedIntegerDivision,
+		// It also adds integers up in an integer, which is an error when they do not fit.
+		average: "avg({0} * 1.0)",
 		modulo:  fmt.Sprintf(guardedModulo, "decimal(32, 8)"),
 		concat:  " + ", // concat() reads null as an empty text
 		functions: map[string]string{
