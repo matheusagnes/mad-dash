@@ -16,6 +16,7 @@ import (
 	"app/models"
 	"app/prepared"
 	"app/rowaccess"
+	"app/semantic"
 	"app/services"
 	"app/tenant"
 )
@@ -34,6 +35,11 @@ func Rollups(r *web.Request) *web.Response {
 		return web.Fail(err)
 	} else if !may {
 		return api.WithMeta([]any{}, meta{Restricted: true})
+	}
+	if _, err := semantic.Open(dataset); err != nil {
+		tenant.Unreadable(r, "model", dataset.ID, err)
+
+		return web.Fail(semantic.ErrUnreadable)
 	}
 	rollups, err := prepared.Rollups(r, dataset)
 	if err != nil {
