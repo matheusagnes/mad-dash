@@ -7017,6 +7017,7 @@
       "threads": "Visualizações, seguidores e publicações de um perfil",
       "tiktok": "Seguidores e vídeos de um perfil",
       "tiktok_ads": "Investimento, conversões e campanhas",
+      "microsoft_ads": "Investimento, resultados e campanhas do Bing e parceiros",
       "linkedin_ads": "Investimento, leads e campanhas",
       "pinterest": "Impressões, seguidores e pins de um perfil",
       "pinterest_ads": "Investimento, compras e campanhas",
@@ -7429,6 +7430,16 @@
           "Nas configurações de autenticação de usuário, escolha aplicativo web, um cliente confidencial, e cole o endereço de retorno abaixo na URL de callback.",
           "Peça só a permissão ads.read.",
           "Copie para cá o client ID e o client secret do OAuth 2.0. Não são a chave da API."
+        ]
+      },
+      "microsoft_ads": {
+        "name": "Microsoft Ads",
+        "steps": [
+          "Em entra.microsoft.com, registre um aplicativo para contas de qualquer organização e pessoais.",
+          "Em \"Authentication\", adicione a plataforma Web com o endereço de retorno abaixo.",
+          "Em \"Certificates & secrets\", crie um segredo do cliente.",
+          "No portal de desenvolvedores do Microsoft Advertising, peça um token de desenvolvedor de produção.",
+          "Copie o ID do aplicativo, o segredo e o token para cá."
         ]
       }
     },

@@ -204,6 +204,10 @@ var recipes = map[string][]card{
 		summary("totals", "conversions", "cost_per_conversion", "purchases", "purchase_return"), each("totals", 6, "reach"), daily("totals", 6, "video_views"),
 		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "leads", "purchases", "purchase_return"),
 	),
+	"microsoft_ads": campaigns(
+		summary("totals", "conversions", "cost_per_conversion", "conversion_value", "conversion_return"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "conversion_return"),
+	),
 	"linkedin_ads": campaigns(
 		summary("totals", "leads", "cost_per_lead", "conversions", "conversion_return"),
 		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "leads", "cost_per_lead", "conversions"),
