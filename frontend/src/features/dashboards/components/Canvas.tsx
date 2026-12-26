@@ -17,13 +17,14 @@
 // dialog edits source coordinates on any device. Authored gaps are preserved;
 // dragging/resizing into occupied space cannot displace other cards.
 import { LayoutDashboard, Plus, Type } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { type CSSProperties, useCallback, useMemo, useState } from 'react';
 import { GridLayout, noCompactor, useContainerWidth, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { fillWith } from '@/shared/filters/filters';
+import { PhoneGrid } from '@/shared/layout/PhoneGrid';
 import {
   resolveLayoutDoc,
   resolvedTabItems,
@@ -158,6 +159,31 @@ export function Canvas({
     );
   };
 
+  const draw = (item: AnyLayoutItem) =>
+    isTextItem(item) ? (
+      <TextCell
+        item={item}
+        editMode={interactive}
+        onChange={onTextChange}
+        onRemove={onTextRemove}
+        onLinkEdit={onLinkEdit}
+        loadPicture={loadPicture}
+        fill={fill}
+        filterDefs={filterDefs}
+        onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
+      />
+    ) : (
+      <WidgetCell
+        item={item}
+        dashUlid={dashUlid}
+        filterDefs={filterDefs}
+        editMode={editMode}
+        onExpand={onExpand}
+        onRemove={onRemove}
+        onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
+      />
+    );
+
   const addButtons = editMode && (onAddWidget || onAddText) && (
     <div className="mt-3 flex flex-col gap-3 sm:flex-row">
       {onAddWidget && (
@@ -188,6 +214,7 @@ export function Canvas({
       ref={containerRef}
       data-testid="dashboard-canvas"
       data-breakpoint={resolved.breakpoint}
+      style={{ '--gap': `${gap}px` } as CSSProperties}
       className={cn(
         'min-h-[40vh] rounded-lg',
         editMode &&
@@ -228,7 +255,12 @@ export function Canvas({
         </>
       ) : (
         <>
-          {mounted && (
+          {mounted && resolved.breakpoint === 'sm' && (
+            <PhoneGrid cells={cells} keyOf={itemKey}>
+              {draw}
+            </PhoneGrid>
+          )}
+          {mounted && resolved.breakpoint !== 'sm' && (
             <GridLayout
               compactor={authoredCompactor}
               width={width}
@@ -255,29 +287,7 @@ export function Canvas({
                   tabIndex={-1}
                   className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  {isTextItem(item) ? (
-                    <TextCell
-                      item={item}
-                      editMode={interactive}
-                      onChange={onTextChange}
-                      onRemove={onTextRemove}
-                      onLinkEdit={onLinkEdit}
-                      loadPicture={loadPicture}
-                      fill={fill}
-                      filterDefs={filterDefs}
-                      onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
-                    />
-                  ) : (
-                    <WidgetCell
-                      item={item}
-                      dashUlid={dashUlid}
-                      filterDefs={filterDefs}
-                      editMode={editMode}
-                      onExpand={onExpand}
-                      onRemove={onRemove}
-                      onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
-                    />
-                  )}
+                  {draw(item)}
                 </div>
               ))}
             </GridLayout>

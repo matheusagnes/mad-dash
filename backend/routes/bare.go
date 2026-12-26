@@ -49,8 +49,9 @@ func visitors(route *routing.Router) {
 		visitor.Get("/exports/{ulid}", outside.ShowFile).Name("exports.show")
 		visitor.Get("/exports/{ulid}/file", outside.File).Name("exports.file")
 	})
-	// The page to sign in shows these, so they need no channel.
+	// These are for anybody: the page to sign in shows a brand.
 	channel.Middleware(access.ThrottleBrand{}).Get(models.BrandFiles+"{ulid}", appearance.ShowBrandFile).Name("public.brand")
+	channel.Middleware(access.ThrottleBrand{}).Get("/api/public/v1/places/{uf}", outside.Places).Name("public.places")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
 		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).

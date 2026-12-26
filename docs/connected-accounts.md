@@ -80,6 +80,33 @@ get one email, and the rows that were read stay.
 
 An account that is removed takes its rows with it.
 
+## A dashboard for each service
+
+**Make dashboard**, in an account that was read already, makes the dashboard of its service: the numbers of
+the period next to the ones of the period before, how they went by day, and what they are made of. It has a
+filter for the period and one for the account, and what it makes are common models, cards and a draft, to
+change and publish like any others. Another click opens the same one: what somebody changed is never written over.
+
+There is one for Meta Ads, Google Ads, Google Analytics, Search Console, Instagram and Facebook pages. The accounts of a service
+in the same data source share it. A rate is the sum of one column divided by the sum of the other, an average
+position is weighed by the impressions, and what cannot be added up has a line for each account.
+
+It is a [package](solution-packages.md) as the ones that go in a file, made by `backend/ready`.
+
+## The accounts of a customer
+
+`customerUlid`, when an account is connected to a new data source, says which [customer](customers.md) it is of.
+The account, its tables and its dashboard are then of that customer: who does not work for it finds none of
+them, and its own people see the dashboard when it is published, and not the account. The dashboard goes to a
+collection of the customer.
+
+## The assistant
+
+The assistant and [agents](mcp.md) are told how each service counts: until when conversions arrive, what
+cannot be added up, and why the detailed tables have less than the totals. In the chat it goes with a message
+that speaks of a service that the person has an account of, `list_connected_accounts` has it in `guides`, and the
+assistant of a public dashboard has the ones of its data sources.
+
 ## Advertising and social networks
 
 - **The last days change.** A network goes on counting purchases of an ad for weeks, so the last

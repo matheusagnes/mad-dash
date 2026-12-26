@@ -172,6 +172,13 @@ func webhookURL(ctx context.Context, guard *network.Guard, changes Changes, stor
 	return text, nil
 }
 
+// CheckWebhook checks an address that somebody typed for a system of theirs.
+func CheckWebhook(ctx context.Context, guard *network.Guard, text string) (Config, error) {
+	url, err := webhookURL(ctx, guard, Changes{URL: &text}, Config{})
+
+	return Config{URL: url}, err
+}
+
 func signingSecret(changes Changes, stored Config) (kept, made string, err error) {
 	if changes.Secret != nil {
 		if secret := strings.TrimSpace(*changes.Secret); secret != "" {

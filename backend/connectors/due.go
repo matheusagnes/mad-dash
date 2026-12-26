@@ -11,6 +11,7 @@ import (
 
 	"app/api"
 	"app/appearance"
+	"app/customers"
 	"app/engine/connector"
 	"app/mails"
 	"app/models"
@@ -82,7 +83,7 @@ func askDue(ctx context.Context, account *models.ConnectorAccount, now time.Time
 		if err != nil || connection.Status == models.ConnectionReconnect {
 			return ignoreMissing(err)
 		}
-		there, err := tenant.Query[models.DataSource](ctx).WhereEq("id", account.DataSourceID).Exists(ctx)
+		there, err := customers.Awake(ctx, tenant.Query[models.DataSource](ctx).WhereEq("id", account.DataSourceID)).Exists(ctx)
 		if err != nil || !there {
 			return err
 		}
@@ -191,7 +192,7 @@ func tell(ctx context.Context, connection *models.ConnectorConnection) error {
 	if err != nil {
 		return err
 	}
-	brand, err := appearance.Mail(ctx, tenant.Organization(ctx))
+	brand, err := appearance.Mail(ctx, tenant.Organization(ctx), nil)
 	if err != nil {
 		return err
 	}

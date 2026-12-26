@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useInsightActions } from '@/features/assistant/insights';
+import { useOpenCustomer } from '@/features/customers/open-customer';
 import { CollectionChips } from '@/features/collections/components/CollectionChips';
 import { MoveToCollectionItems } from '@/features/collections/components/MoveToCollection';
 import { collectionColorVar } from '@/features/collections/colors';
@@ -34,7 +35,7 @@ import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { toast } from '@/shared/ui/sonner';
 import { cn } from '@/lib/cn';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -69,6 +70,7 @@ import { useCreateDashboard, useDashboardList, useDeleteDashboard } from '../que
 export function DashboardListPage() {
   const { role, isAdmin } = useCurrentRole();
   const canEdit = role !== null && role !== 'viewer';
+  const { external } = useOpenCustomer();
   const { t, i18n } = useTranslation('dash');
   const { t: tCommon } = useTranslation('common');
   const { t: tAssistant } = useTranslation('assistant');
@@ -104,7 +106,7 @@ export function DashboardListPage() {
 
   // "Ver exemplo" is offered only when the sample dashboard actually exists —
   // a link to a demo nobody installed is worse than no link at all.
-  const onboarding = useOnboarding();
+  const onboarding = useOnboarding(role !== null && !external);
   const sampleDashboard = onboarding.data?.facts.sampleDashboard ?? null;
 
   const [name, setName] = useState('');
@@ -131,7 +133,7 @@ export function DashboardListPage() {
           void navigate(`/dashboards/${dashboard.ulid}/edit`);
         },
         onError: (error) => {
-          toast.error(error instanceof ApiError ? error.message : String(error));
+          toast.error(errorText(error));
         },
       },
     );
@@ -186,7 +188,7 @@ export function DashboardListPage() {
         <EmptyState
           icon={LayoutDashboard}
           title={t('list.errorTitle')}
-          description={list.error instanceof Error ? list.error.message : undefined}
+          description={list.error ? errorText(list.error) : undefined}
           action={
             <Button variant="outline" onClick={() => void list.refetch()}>
               {t('common:retry')}

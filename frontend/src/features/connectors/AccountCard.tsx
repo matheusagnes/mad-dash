@@ -1,7 +1,7 @@
-import { MoreHorizontal, RefreshCw } from 'lucide-react';
+import { LayoutDashboard, MoreHorizontal, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { when } from '@/features/account/when';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -16,6 +16,7 @@ import {
   explain,
   isOpen,
   problem,
+  useMakeDashboard,
   useReadNow,
   useRemoveAccount,
   useStopReading,
@@ -41,6 +42,8 @@ const LOOKS: Record<AccountState, 'secondary' | 'destructive' | 'outline'> = {
 export function AccountCard({ account, service }: { account: Account; service: string }) {
   const { t, i18n } = useTranslation('connectors');
   const readNow = useReadNow();
+  const make = useMakeDashboard();
+  const navigate = useNavigate();
   const stop = useStopReading();
   const remove = useRemoveAccount();
   const [open, setOpen] = useState<'settings' | 'period' | 'history' | 'remove' | null>(null);
@@ -63,7 +66,8 @@ export function AccountCard({ account, service }: { account: Account; service: s
             <Link className="underline" to={`/browse?datasource=${account.dataSource.ulid}`}>
               {account.dataSource.name}
             </Link>{' '}
-            · {account.enabled ? t('every', { count: account.everyHours }) : t('states.paused')}
+            {account.customer !== null && <>· {account.customer.name} </>}·{' '}
+            {account.enabled ? t('every', { count: account.everyHours }) : t('states.paused')}
           </p>
           <p className="text-xs text-muted-foreground">
             {updated === null
@@ -71,8 +75,35 @@ export function AccountCard({ account, service }: { account: Account; service: s
               : t('updated', { at: when(updated, i18n.language) })}
           </p>
         </div>
+        {account.dashboard !== null && (
+          <Button asChild size="sm" variant="outline">
+            <Link
+              to={`/dashboards/${account.dashboard.ulid}`}
+              aria-label={t('openDashboardOf', { name: account.name })}
+            >
+              <LayoutDashboard aria-hidden className="h-4 w-4" />
+              {t('openDashboard')}
+            </Link>
+          </Button>
+        )}
         {account.canEdit && (
           <div className="flex items-center gap-2">
+            {account.ready && account.dashboard === null && updated !== null && (
+              <Button
+                size="sm"
+                disabled={make.isPending}
+                aria-label={t('makeDashboardOf', { name: account.name })}
+                onClick={() =>
+                  make.mutate(account.ulid, {
+                    ...failed,
+                    onSuccess: (made) => void navigate(`/dashboards/${made.ulid}`),
+                  })
+                }
+              >
+                <LayoutDashboard aria-hidden className="h-4 w-4" />
+                {t('makeDashboard')}
+              </Button>
+            )}
             {reading ? (
               <Button
                 size="sm"

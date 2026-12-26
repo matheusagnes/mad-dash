@@ -15,6 +15,7 @@ import (
 
 	"app/audit"
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/insight"
 	"app/engine/schedule"
@@ -298,7 +299,11 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	if err := t.record(ctx, db.Values{"last_sent_at": now}); err != nil {
 		return nil, err
 	}
-	counts, stopped := deliver(ctx, message, s.Recipients.V, allowed.channels, still)
+	customer, err := customers.Of(ctx, board.CollectionID)
+	if err != nil {
+		return nil, err
+	}
+	counts, stopped := deliver(ctx, message, customer, s.Recipients.V, allowed.channels, still)
 	details := audit.Details{"recipients": len(s.Recipients.V), "channels": len(allowed.channels), "accepted": counts.Accepted, "formats": formats}
 	if err := audit.Record(allowed.as(ctx), models.SentAction, audit.OfDashboard(board), details); err != nil {
 		slog.ErrorContext(ctx, "A delivery is missing from the audit trail.", "error", err)
@@ -355,6 +360,15 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	a := &allowance{permit: owner, version: version.Version}
 	if a.board, err = boards.At(&board, &version); err != nil {
 		return nil, err
+	}
+	parts, err := a.board.Parts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if closed, err := customers.Closed(ctx, board.CollectionID, parts); err != nil {
+		return nil, err
+	} else if closed {
+		return nil, errDenied
 	}
 	if s.Filters != nil {
 		a.filters = map[string]any{}

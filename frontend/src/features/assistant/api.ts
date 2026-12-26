@@ -113,6 +113,8 @@ export interface AssistantSettings {
   instructions: string;
   visitorInstructions: string;
   sharesKey: boolean;
+  /** The assistant only uses models that an administrator verified. */
+  onlyVerified: boolean;
   readable: boolean;
   readableSince: string | null;
   limits: AssistantLimits;
@@ -157,6 +159,10 @@ export interface AssistantUsage {
   people: (AssistantPerson & AssistantSpent & { good: number; bad: number })[];
 }
 
+/** Subjects of marketing that the assistant knows more of. */
+export const CHANNELS = ['traffic', 'social', 'email'] as const;
+export type Channel = (typeof CHANNELS)[number];
+
 export type Rating = 'up' | 'down';
 
 export interface ReviewFilters {
@@ -187,6 +193,7 @@ export interface Review extends ReviewSummary {
 export interface ConversationSummary {
   id: string;
   title: string;
+  channel?: Channel;
   updatedAt: string;
 }
 
@@ -306,6 +313,8 @@ export interface ChatRequest {
   message?: string;
   decisions?: ChatDecisions;
   conversationId?: string | null;
+  /** Of a new conversation, which keeps it. */
+  channel?: Channel;
   context?: ChatContext;
   model?: string | null;
   /** The person was reading that administrators may read what they write. */

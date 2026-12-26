@@ -88,6 +88,13 @@ func (ThrottleSearches) Handle(r *web.Request, next web.Next) *web.Response {
 	return middleware.ThrottlePerMinute(30).WithBucket("md-search").Handle(r, next)
 }
 
+// ThrottleFormulas has room for somebody typing, and nothing there reads a database.
+type ThrottleFormulas struct{}
+
+func (ThrottleFormulas) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(120).WithBucket("md-formula").Handle(r, next)
+}
+
 // ThrottleQueries is for what somebody runs by hand.
 type ThrottleQueries struct{}
 

@@ -38,6 +38,8 @@ is no bold, and a letter that it does not have comes in Inter. A font that canno
 file in Inter, and a warning in the log. The pictures of the dashboard are in the PDF as large as on the
 screen, with their texts for who cannot see them.
 
+A [customer](customers.md) has a logo and a color of its own, which go over these on what is of it.
+
 ## Files
 
 Pictures are PNG, JPEG or SVG, and fonts are TTF or OTF, of up to `MD_PICTURE_MAX_KB`. What a file

@@ -15,25 +15,38 @@ import { useEffect, useRef, useState } from 'react';
 import { TableProperties } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DrillHit } from '@/shared/blocks/drill';
+import type { TableColumn } from '@/shared/blocks/types';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
+import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { labelOf } from '../lib/catalog';
 import { hitFor, type ClickTarget } from '../lib/drill-steps';
+import { readableColumns } from '../lib/header-steps';
 import type { ExplorePreview } from '../queries';
+import type { ExploreQuestion, ExploreStepInput } from '../types';
+import { ColumnHeaderMenu } from './ColumnHeaderMenu';
 
 export function ResultStage({
   preview,
   catalog,
   runnable,
+  joins,
+  question,
+  onAdd,
   onFilterBy,
   onDetail,
 }: {
   preview: ExplorePreview;
   catalog: CatalogItem[];
   runnable: boolean;
+  /** Whether it reads another source, which can repeat rows. */
+  joins: boolean;
+  question: ExploreQuestion;
+  /** Adds to the last question of the chain, as one thing to undo. */
+  onAdd: (steps: ExploreStepInput[]) => void;
   onFilterBy: (hit: DrillHit) => void;
   /** Absent when the numbers are of other answers, and not of rows of the source. */
   onDetail?: (hit: DrillHit) => void;
@@ -55,6 +68,23 @@ export function ResultStage({
 
   const block = preview.data?.block ?? null;
   const meta = preview.data?.meta ?? null;
+
+  const readable = readableColumns(preview.data?.columns ?? [], catalog);
+  const headerOf = ({ key }: TableColumn) => {
+    const column = readable.get(key);
+    // An old answer stays while the next one comes, and its columns are of another question.
+    if (!column || preview.status !== 'success' || block?.type !== 'table') return null;
+    return (
+      <ColumnHeaderMenu
+        column={column}
+        values={block.rows.map((row) => row[key])}
+        others={[...readable.values()].filter((one) => one !== column)}
+        question={question}
+        catalog={catalog}
+        onAdd={onAdd}
+      />
+    );
+  };
 
   const onClick = (target: ClickTarget) => {
     const hit = hitFor(block, target);
@@ -78,7 +108,9 @@ export function ResultStage({
 
   const error = preview.error instanceof ApiError ? preview.error : null;
   const step = typeof error?.details?.step === 'number' ? error.details.step + 1 : null;
-  const hint = typeof error?.details?.hint === 'string' ? error.details.hint : null;
+  const hint = error?.details?.hint
+    ? tErrors(`hints.${String(error.details.hint)}`, { defaultValue: '' })
+    : '';
 
   return (
     <div className="relative flex h-full min-h-0 flex-col gap-2">
@@ -95,12 +127,16 @@ export function ResultStage({
         >
           <p className="font-medium text-destructive">
             {step !== null && `${t('stage.name', { n: step })}: `}
-            {error !== null
-              ? tErrors(errorKey(error), { defaultValue: error.message })
-              : tErrors('http.unexpected')}
+            {error !== null ? errorText(error) : tErrors('http.unexpected')}
           </p>
           {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
         </div>
+      )}
+
+      {joins && (meta?.fanoutSafe === false || (meta?.dedupedAliases ?? []).length > 0) && (
+        <p role="status" className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          {t(meta?.fanoutSafe === false ? 'join.repeated' : 'join.repeatedOnce')}
+        </p>
       )}
 
       {pending !== null && (
@@ -165,6 +201,7 @@ export function ResultStage({
         {block !== null ? (
           <BlockRenderer
             block={block}
+            tableHeader={headerOf}
             onDataClick={(p) => onClick({ kind: 'chart', dataIndex: p.dataIndex, data: p.data })}
             onTableRowClick={(rowIndex) => onClick({ kind: 'table', rowIndex })}
             onPivotCellClick={(info) =>

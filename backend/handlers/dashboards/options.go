@@ -25,7 +25,7 @@ func Options(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return AnswerOptions(r, may, document, &boards.Asking{Access: dashboard.Access{Studio: true}, Origin: "render"})
+	return AnswerOptions(r, may, document, &boards.Asking{Access: boards.AccessOf(may, document), Origin: "render"})
 }
 
 // AnswerOptions reads what was sent with the request. May is nil for a visitor.

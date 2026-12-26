@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Made from backend/openapi/openapi.json by `npm run generate`.
+src/schema.ts

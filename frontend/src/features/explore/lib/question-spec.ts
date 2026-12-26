@@ -45,14 +45,17 @@ import {
   isColumnStep,
   isFilterStep,
   isGroupStep,
+  isJoinStep,
   isLimitStep,
   isMeasureStep,
   isSegmentStep,
   isSortStep,
   isSourceReady,
+  namedSource,
   stagesOf,
   type ExploreGroupStep,
   type ExploreQuestion,
+  type ExploreSource,
   type ExploreStep,
   type ExploreViz,
 } from '../types';
@@ -145,7 +148,7 @@ export function questionLimit(steps: ExploreStep[]): number {
 export function isQuestionRunnable(question: ExploreQuestion): boolean {
   if (!isSourceReady(question.source)) return false;
   const stages = stagesOf(question.steps);
-  if (!isTogether(stages[0])) return false;
+  if (!canGoOn(question)) return false;
   const last = stages[stages.length - 1];
   return question.viz !== 'pivot' || (last.some(isGroupStep) && summarized(last).length > 0);
 }
@@ -155,15 +158,24 @@ export function isTogether(steps: ExploreStep[]): boolean {
   return steps.some(isGroupStep) || summarized(steps).length > 0;
 }
 
+/**
+ * Whether the first question of the chain has an answer. The rows of a model have to be put
+ * together. A saved question already did it, and its answer can be kept as it is.
+ */
+export const canGoOn = ({ source, steps }: Pick<ExploreQuestion, 'source' | 'steps'>): boolean =>
+  source.kind === 'question' || isTogether(stagesOf(steps)[0]);
+
 function calculationsOf(steps: ExploreStep[]): { calculations?: Calculation[] } {
   const calculations = questionCalculations(steps);
   return calculations.length > 0 ? { calculations } : {};
 }
 
-function writtenHere(steps: ExploreStep[]): Pick<ModelQuery, 'columns' | 'measures'> {
+function writtenHere(steps: ExploreStep[]): Pick<ModelQuery, 'joins' | 'columns' | 'measures'> {
+  const joins = steps.filter(isJoinStep).map((s) => s.join);
   const columns = steps.filter(isColumnStep).map((s) => s.column);
   const measures = steps.filter(isMeasureStep).map((s) => s.measure);
   return {
+    ...(joins.length > 0 ? { joins } : {}),
     ...(columns.length > 0 ? { columns } : {}),
     ...(measures.length > 0 ? { measures } : {}),
   };
@@ -191,11 +203,18 @@ function compileStage(steps: ExploreStep[], isLast: boolean): ModelQuery {
   };
 }
 
+/** Only a saved question is written in the query. The rest goes next to it. */
+const sourceOf = (source: ExploreSource): Pick<ModelQuery, 'source'> =>
+  source.kind === 'question' ? { source: namedSource(source) } : {};
+
 /** The whole chain: the first question, and in `steps` the ones after it. */
-export function questionQuery(steps: ExploreStep[]): ModelQuery {
+export function questionQuery({
+  source,
+  steps,
+}: Pick<ExploreQuestion, 'source' | 'steps'>): ModelQuery {
   const stages = stagesOf(steps);
   const [first, ...rest] = stages.map((stage, i) => compileStage(stage, i === stages.length - 1));
-  return rest.length > 0 ? { ...first, steps: rest } : first;
+  return { ...sourceOf(source), ...first, ...(rest.length > 0 ? { steps: rest } : {}) };
 }
 
 function paramsOf(steps: ExploreStep[]): { params?: WidgetParam[] } {
@@ -209,7 +228,7 @@ function paramsOf(steps: ExploreStep[]): { params?: WidgetParam[] } {
 
 function modelSpec(question: ExploreQuestion): ModelWidgetSpec {
   return {
-    query: questionQuery(question.steps),
+    query: questionQuery(question),
     ...paramsOf(question.steps),
     display: { type: vizBlockType(question.viz), style: {} },
   };
@@ -224,9 +243,9 @@ function pivotSides(groups: ExploreGroupStep[]) {
 }
 
 /** The questions before the table, none of which is the one on the screen. */
-function fromQuery(steps: ExploreStep[]): ModelQuery {
+function fromQuery(source: ExploreSource, steps: ExploreStep[]): ModelQuery {
   const [first, ...rest] = stagesOf(steps).map((stage) => compileStage(stage, false));
-  return rest.length > 0 ? { ...first, steps: rest } : first;
+  return { ...sourceOf(source), ...first, ...(rest.length > 0 ? { steps: rest } : {}) };
 }
 
 function pivotSpec(question: ExploreQuestion): PivotWidgetSpec {
@@ -255,7 +274,9 @@ function pivotSpec(question: ExploreQuestion): PivotWidgetSpec {
       filters: questionFilters(last),
       ...calculationsOf(last),
       ...writtenHere(last),
-      ...(stages.length > 1 ? { from: fromQuery(before) } : {}),
+      ...(stages.length > 1
+        ? { from: fromQuery(question.source, before) }
+        : sourceOf(question.source)),
     },
     ...paramsOf(question.steps),
     display: { style: {} },
@@ -296,7 +317,7 @@ export function stageSpec(question: ExploreQuestion, stage: number): ModelWidget
   )[stage];
   const steps = question.steps.slice(0, until);
   return {
-    query: fromQuery(steps),
+    query: fromQuery(question.source, steps),
     ...paramsOf(steps),
     display: { type: 'table', style: {} },
   };

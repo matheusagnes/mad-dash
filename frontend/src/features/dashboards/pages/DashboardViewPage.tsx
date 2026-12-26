@@ -9,9 +9,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useOpenCustomer } from '@/features/customers/open-customer';
+import { PresentDialog } from '@/features/studies/PresentDialog';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
@@ -61,6 +64,7 @@ import type { LayoutItem, WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
+  const { external } = useOpenCustomer();
   const mayDownload = useMayDownload();
   const demo = useSessionStore((state) => state.user?.demo);
   const { ulid = '' } = useParams();
@@ -68,6 +72,7 @@ export function DashboardViewPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [telling, setTelling] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
@@ -253,7 +258,7 @@ export function DashboardViewPage() {
     return (
       <div className="mx-auto max-w-2xl py-16 text-center">
         <p className="text-sm text-muted-foreground">
-          {query.error instanceof Error ? query.error.message : t('view.notFound')}
+          {errorText(query.error, t('view.notFound'))}
         </p>
         <Button variant="outline" className="mt-4" onClick={() => void query.refetch()}>
           {t('common:retry')}
@@ -309,12 +314,14 @@ export function DashboardViewPage() {
               canEdit={canEdit}
               canDistribute={!demo}
               canDownload={mayDownload}
+              hasVersions={!external}
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void pdf.start(filterValues)}
               onPresent={start}
+              onTell={canEdit && published && !demo ? () => setTelling(true) : undefined}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
               pdfProgress={pdf.progress}
@@ -332,7 +339,9 @@ export function DashboardViewPage() {
           ) : (
             <Badge variant="outline">{t('draft')}</Badge>
           )}
-          <span>{t('view.resultTimesHint')}</span>
+          {!external && dashboard.customer && (
+            <Badge variant="outline">{t('customers:of', { name: dashboard.customer.name })}</Badge>
+          )}
           {refreshing && <span role="status">{t('view.refreshing')}</span>}
         </div>
         {dashboard.description && (
@@ -375,6 +384,10 @@ export function DashboardViewPage() {
           filterDefs={defs}
           onClose={closeExpand}
         />
+      )}
+
+      {telling && (
+        <PresentDialog dashboard={ulid} filters={filterValues} onClose={() => setTelling(false)} />
       )}
 
       {/* Modals mount only while open — their queries fire on demand. */}
