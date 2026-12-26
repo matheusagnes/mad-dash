@@ -77,9 +77,9 @@ func (c *changes) from(r *Request) (time.Time, int, error) {
 	return since, page, nil
 }
 
-// words are the names of a list of the service, by id. When the credential may not see it, the ids
+// namesOf gives the names of a list of the service, by id. When the credential may not see it, the ids
 // stay where the names would be.
-func words(ctx context.Context, s *Session, call *Call, records string, paging Paging, name func(record any) string) (map[string]string, error) {
+func namesOf(ctx context.Context, s *Session, call *Call, records string, paging Paging, name func(record any) string) (map[string]string, error) {
 	found := map[string]string{}
 	_, err := s.Each(ctx, call, records, paging, "", func(_ any, list []any) (bool, error) {
 		for _, one := range list {
@@ -97,7 +97,7 @@ func words(ctx context.Context, s *Session, call *Call, records string, paging P
 	return found, nil
 }
 
-// field reads one name, for words.
+// field reads one name, for namesOf.
 func field(path string) func(any) string {
 	return func(record any) string { return plain(At(record, path)) }
 }

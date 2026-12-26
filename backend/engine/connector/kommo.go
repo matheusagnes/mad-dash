@@ -106,7 +106,7 @@ func kommoOwners(ctx context.Context, s *Session, r *Request) (map[string]string
 	}
 	paging := Paging{Kind: ByPage, Param: "page", SizeParam: "limit", Size: 250, First: 1}
 
-	return words(ctx, s, kommoCall(s, "/users", nil), "_embedded.users", paging, field("name"))
+	return namesOf(ctx, s, kommoCall(s, "/users", nil), "_embedded.users", paging, field("name"))
 }
 
 // kommoField reads the first value of one of the fields that every account has.

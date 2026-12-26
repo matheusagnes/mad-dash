@@ -58,7 +58,7 @@ var rdCRM = &lister{
 		learn: func(ctx context.Context, s *Session, r *Request) (values, error) {
 			list := func(id, path string) func() (string, map[string]string, error) {
 				return func() (string, map[string]string, error) {
-					names, err := words(ctx, s, rdCall(s, path, nil), "data", rdPages, field("name"))
+					names, err := namesOf(ctx, s, rdCall(s, path, nil), "data", rdPages, field("name"))
 
 					return id, names, err
 				}
@@ -71,7 +71,7 @@ var rdCRM = &lister{
 					stages := map[string]string{}
 					_, err := s.Each(ctx, rdCall(s, "/pipelines", nil), "data", rdPages, "", func(_ any, pipelines []any) (bool, error) {
 						for _, pipeline := range pipelines {
-							names, err := words(ctx, s, rdCall(s, "/pipelines/"+url.PathEscape(plain(At(pipeline, "id")))+"/stages", nil), "data", rdPages, field("name"))
+							names, err := namesOf(ctx, s, rdCall(s, "/pipelines/"+url.PathEscape(plain(At(pipeline, "id")))+"/stages", nil), "data", rdPages, field("name"))
 							if err != nil {
 								return false, err
 							}

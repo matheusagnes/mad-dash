@@ -150,7 +150,7 @@ func hubspotOwners(ctx context.Context, s *Session, r *Request) (map[string]stri
 	call := hubspotCall(s, "/crm/owners/"+hubspotDate)
 	call.Query = url.Values{"limit": {"500"}}
 
-	return words(ctx, s, call, "results", Paging{Kind: ByCursor, Param: "after", Next: "paging.next.after"}, func(owner any) string {
+	return namesOf(ctx, s, call, "results", Paging{Kind: ByCursor, Param: "after", Next: "paging.next.after"}, func(owner any) string {
 		return strings.TrimSpace(plain(At(owner, "firstName")) + " " + plain(At(owner, "lastName")))
 	})
 }

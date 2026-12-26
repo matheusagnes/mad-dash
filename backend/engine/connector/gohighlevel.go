@@ -115,5 +115,5 @@ func highlevelOwners(ctx context.Context, s *Session, r *Request) (map[string]st
 	call := highlevelCall(s, "/users/")
 	call.Query = url.Values{"locationId": {s.Fields["location"]}}
 
-	return words(ctx, s, call, "users", Paging{Kind: OnePage}, field("name"))
+	return namesOf(ctx, s, call, "users", Paging{Kind: OnePage}, field("name"))
 }

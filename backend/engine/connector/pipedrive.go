@@ -51,12 +51,12 @@ var pipedrive = &lister{
 		learn: func(ctx context.Context, s *Session, r *Request) (values, error) {
 			return learned(r, map[string]func() (string, map[string]string, error){
 				"pipeline": func() (string, map[string]string, error) {
-					names, err := words(ctx, s, pipedriveCall(s, pipedriveAPI, "/pipelines"), "data", pipedrivePages, field("name"))
+					names, err := namesOf(ctx, s, pipedriveCall(s, pipedriveAPI, "/pipelines"), "data", pipedrivePages, field("name"))
 
 					return "pipeline_id", names, err
 				},
 				"stage": func() (string, map[string]string, error) {
-					names, err := words(ctx, s, pipedriveCall(s, pipedriveAPI, "/stages"), "data", pipedrivePages, field("name"))
+					names, err := namesOf(ctx, s, pipedriveCall(s, pipedriveAPI, "/stages"), "data", pipedrivePages, field("name"))
 
 					return "stage_id", names, err
 				},
@@ -91,7 +91,7 @@ func pipedriveChanged(path string) func(*Session, *Request) []*Call {
 }
 
 func pipedriveOwners(ctx context.Context, s *Session) (string, map[string]string, error) {
-	names, err := words(ctx, s, pipedriveCall(s, pipedriveOld, "/users"), "data", Paging{Kind: OnePage}, field("name"))
+	names, err := namesOf(ctx, s, pipedriveCall(s, pipedriveOld, "/users"), "data", Paging{Kind: OnePage}, field("name"))
 
 	return "owner_id", names, err
 }
