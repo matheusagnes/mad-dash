@@ -141,9 +141,15 @@ func TestPeopleOfTwoDaysAreNotAddedUp(t *testing.T) {
 
 	made := data[struct {
 		Definition struct {
-			Fields  []struct{ Name, Description string }
-			Metrics []struct{ Agg, Field string }
-		}
+			Fields []struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+			} `json:"fields"`
+			Metrics []struct {
+				Agg   string `json:"agg"`
+				Field string `json:"field"`
+			} `json:"metrics"`
+		} `json:"definition"`
 	}](t, a.as(a.ana).PostJSON("/api/v1/browse/models", table).AssertStatus(http.StatusCreated)).Definition
 	added := map[string]bool{}
 	for _, metric := range made.Metrics {

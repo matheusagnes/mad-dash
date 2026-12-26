@@ -53,15 +53,12 @@ type Adding struct {
 // Accounts are the ones whose data source the member may open. Rules of access hide them from
 // all but administrators: in a source with many clients, their names are what the rules are about.
 func Accounts(ctx context.Context, may *permissions.Permissions) (*model.Builder[models.ConnectorAccount], error) {
-	if !tenant.Role(ctx).Includes(models.Admin) {
-		// Not rowaccess.Limited: tables of a customer in the lake say nothing about the accounts of another.
-		enforced, err := rowaccess.Enforced(ctx)
-		if err == nil && enforced {
-			err = rowaccess.Refused("row_scope_connected_accounts")
-		}
-		if err != nil {
-			return nil, err
-		}
+	ruled, err := rowaccess.Ruled(ctx)
+	if err == nil && ruled {
+		err = rowaccess.Refused("row_scope_connected_accounts")
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	return permissions.Except(tenant.Query[models.ConnectorAccount](ctx), may, models.DataSourceSubject, "data_source_id"), nil
