@@ -24,6 +24,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/api"
 	"app/engine/lake"
 	"app/exports"
 	"app/models"
@@ -997,7 +998,7 @@ func (m *market) questions(t *testing.T) {
 				continue
 			}
 			answer := m.send(person, method, one.address, one.body)
-			if answer.Status >= 500 && !strings.Contains(answer.Body, `"code":"lake.off"`) { // there is none here
+			if answer.Status >= 500 && !strings.Contains(answer.Body, api.LakeOff) {
 				t.Errorf("%s answers %d to %s: %s", one.address, answer.Status, person.User.Name, answer.Body)
 			}
 			m.check(t, one.route, person, answer.Body)

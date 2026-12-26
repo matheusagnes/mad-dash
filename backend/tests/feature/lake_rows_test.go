@@ -74,6 +74,9 @@ func ruledCopies(t *testing.T) *market {
 		[]any{field("spot", "string"), field("person", "string"), field("total", "number"), field("day", "date"), field("qxpay", "number"), field("qxdoc", "string")},
 		map[string]any{"name": "revenue", "agg": "sum", "field": "total"}, map[string]any{"name": "qxmoney", "agg": "sum", "field": "qxpay"})
 	m.boxes = about("Boxes", "qxvault", []any{field("code", "string")}, map[string]any{"name": "boxes", "agg": "count", "field": "code"})
+	for ulid, field := range map[string]string{m.dataset: "person", m.boxes: "code"} {
+		owner.PatchJSON("/api/v1/datasets/"+ulid, map[string]any{"searchField": field}).AssertOK()
+	}
 	m.raw = m.dataset
 	owner.PatchJSON("/api/v1/datasets/"+m.dataset, map[string]any{"searchField": "person"}).AssertOK()
 	card := func(name, dataset, dimension, metric string) {
