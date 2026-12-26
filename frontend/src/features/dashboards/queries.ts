@@ -4,6 +4,8 @@
 // only refetches the widgets whose resolved params actually changed.
 import { type Reading, readingKey } from '@/shared/table/reading';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { isWidgetItem, normalizeDoc } from './lib/layout';
 import { dashboardsApi, type DashboardUpdatePayload } from './api';
 import type {
   Dashboard,
@@ -31,7 +33,7 @@ export const dashboardKeys = {
   versions: (ulid: string) => ['dashboards', ulid, 'versions'] as const,
   version: (ulid: string, version: number) => ['dashboards', ulid, 'versions', version] as const,
   share: (ulid: string) => ['dashboards', ulid, 'share'] as const,
-  publicLink: (ulid: string) => ['dashboards', ulid, 'public-link'] as const,
+  publicLinks: (ulid: string) => ['dashboards', ulid, 'public-links'] as const,
   embedTokens: (ulid: string) => ['dashboards', ulid, 'embed-tokens'] as const,
 };
 
@@ -192,43 +194,53 @@ export function useUpdateShare(ulid: string) {
   });
 }
 
-/**
- * The dashboard's active public link (null = none). Both mutations SEED the
- * cache from their own response instead of invalidating: the endpoint is
- * singular, so the answer they just received is the whole new state — a
- * refetch would only be a slower way to learn the same thing.
- */
-export function usePublicLink(ulid: string, enabled: boolean) {
+/** The link to the whole dashboard and the ones to its cards. */
+export function usePublicLinks(ulid: string) {
   return useQuery({
-    queryKey: dashboardKeys.publicLink(ulid),
-    queryFn: () => dashboardsApi.getPublicLink(ulid),
-    enabled,
+    queryKey: dashboardKeys.publicLinks(ulid),
+    queryFn: () => dashboardsApi.publicLinks(ulid),
   });
 }
 
-/**
- * Creates the link — or, when one already exists, updates its assistant flag:
- * the endpoint is idempotent for the TOKEN, so posting `{ai}` again flips the
- * switch without handing out a different URL.
- */
-export function useCreatePublicLink(ulid: string) {
+/** What the server answers is all that changed, so it goes to the list without asking again. */
+function usePutLink(ulid: string) {
   const queryClient = useQueryClient();
+  return (widget: string | null, link: PublicLink | null) =>
+    queryClient.setQueryData<PublicLink[]>(dashboardKeys.publicLinks(ulid), (links = []) => [
+      ...links.filter((one) => one.widget !== widget),
+      ...(link === null ? [] : [link]),
+    ]);
+}
+
+/** Makes the link, or changes the one there is without another address. */
+export function useSavePublicLink(ulid: string) {
+  const put = usePutLink(ulid);
   return useMutation({
     mutationFn: (payload: PublicLinkPayload) => dashboardsApi.createPublicLink(ulid, payload),
-    onSuccess: (link) => {
-      queryClient.setQueryData<PublicLink | null>(dashboardKeys.publicLink(ulid), link);
-    },
+    onSuccess: (link) => void put(link.widget, link),
   });
 }
 
 export function useRevokePublicLink(ulid: string) {
-  const queryClient = useQueryClient();
+  const put = usePutLink(ulid);
   return useMutation({
-    mutationFn: () => dashboardsApi.revokePublicLink(ulid),
-    onSuccess: () => {
-      queryClient.setQueryData<PublicLink | null>(dashboardKeys.publicLink(ulid), null);
-    },
+    mutationFn: (widget: string | null) => dashboardsApi.revokePublicLink(ulid, widget),
+    onSuccess: (_, widget) => void put(widget, null),
   });
+}
+
+/** The cards of the published version, which are the ones that can be shown outside. */
+export function usePublishedCards(ulid: string, version: number | null) {
+  const { data } = useDashboardVersion(ulid, version);
+  return useMemo(() => {
+    if (!data) return [];
+    const names = new Map(data.widgets.map((widget) => [widget.ulid, widget.name]));
+    const placed = normalizeDoc(data.layout).items.filter(isWidgetItem);
+    return [...new Set(placed.map((item) => item.widget))].map((widget) => ({
+      ulid: widget,
+      name: names.get(widget) || widget,
+    }));
+  }, [data]);
 }
 
 export function useEmbedTokens(ulid: string, enabled: boolean) {

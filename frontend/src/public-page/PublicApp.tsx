@@ -11,11 +11,12 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PdfButton } from '@/shared/export/PdfButton';
 import { applyPublishedLocale } from './i18n';
-import { normalizeDoc } from './lib/layout';
+import { isTextItem, normalizeDoc } from './lib/layout';
 import { usePublicStore } from './store';
 import { PublicCanvas } from './components/PublicCanvas';
 import { PublicFilterBar } from './components/PublicFilterBar';
 import { PublicFullscreen } from './components/PublicFullscreen';
+import { PublicPassword } from './components/PublicPassword';
 import { PublicTabBar } from './components/PublicTabBar';
 import { PIcon } from './components/icons';
 
@@ -46,7 +47,15 @@ export function PublicApp() {
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   // Either stored shape: pre-tabs snapshots are still a bare item list.
-  const doc = useMemo(() => normalizeDoc(dashboard?.layout), [dashboard?.layout]);
+  const doc = useMemo(() => {
+    const whole = normalizeDoc(dashboard?.layout);
+    if (dashboard?.single !== true) return whole;
+    // The page already has the name of the only card.
+    const items = whole.items.map((item) =>
+      isTextItem(item) ? item : { ...item, style: { ...item.style, hideTitle: true } },
+    );
+    return { ...whole, items };
+  }, [dashboard?.layout, dashboard?.single]);
   const tabId = activeTabId ?? doc.tabs[0]?.id ?? null;
 
   // The document title is the dashboard's name: a shared link that sits in a
@@ -100,6 +109,8 @@ export function PublicApp() {
   if (status === 'loading') {
     return <BootScreen label={t('loading')} />;
   }
+
+  if (status === 'locked') return <PublicPassword />;
 
   // Terminal: revoked, disabled, unknown or unpublished — all one 404 by
   // design, so there is deliberately nothing to retry and nothing to infer.

@@ -113,9 +113,9 @@ export class EmbedApi {
    * boolean is what decides whether the embed ever downloads the assistant
    * chunk at all (see EmbedApp's lazy import).
    */
-  async getDashboard(ulid: string): Promise<EmbedDashboard> {
+  async getDashboard(ulid: string, host?: string): Promise<EmbedDashboard> {
     const { data, meta } = await this.get<EmbedDashboard>(
-      `/dashboards/${encodeURIComponent(ulid)}`,
+      `/dashboards/${encodeURIComponent(ulid)}${host ? `?host=${encodeURIComponent(host)}` : ''}`,
     );
     return { ...data, aiEnabled: meta?.ai === true, downloads: meta?.downloads === true };
   }

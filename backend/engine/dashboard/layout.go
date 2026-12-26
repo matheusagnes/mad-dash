@@ -172,6 +172,19 @@ func (l *Layout) Remove(ulid string) bool {
 	return len(l.Items) < before
 }
 
+// Only leaves the card of a widget, in the whole width, and tells whether there is one.
+func (l *Layout) Only(ulid string) bool {
+	at := slices.IndexFunc(l.Items, func(item Item) bool { return item.Card != nil && item.Widget == ulid })
+	if at < 0 {
+		return false
+	}
+	item := l.Items[at]
+	item.X, item.Y, item.W, item.TabID = 0, 0, columns, ""
+	l.Tabs, l.Items = []Tab{}, []Item{item}
+
+	return true
+}
+
 // HidesEmpty tells whether the card of a widget goes away when there are no rows.
 func (l *Layout) HidesEmpty(ulid string) bool {
 	return slices.ContainsFunc(l.Items, func(item Item) bool {

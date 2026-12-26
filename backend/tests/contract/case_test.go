@@ -310,12 +310,19 @@ func told(text string) string {
 // newFields are the ones in data that PHP did not answer, by the route.
 var newFields = map[string][]string{
 	// The page tells which days "last-30-days" are.
-	"api/embed/v1/dashboards/{dashboard}": {"timezone"},
-	"api/public/v1/dashboards/{token}":    {"timezone"},
+	"GET /api/embed/v1/dashboards/{}":  {"timezone"},
+	"GET /api/public/v1/dashboards/{}": {"timezone"},
+	// A link may be of one card, have a password and a last day, and counts who opened it.
+	"GET /api/v1/dashboards/{}/public-link":  linkFields,
+	"POST /api/v1/dashboards/{}/public-link": linkFields,
+	"GET /api/v1/embed-tokens":               {"widget"},
 
-	"api/v1/dashboards/{dashboard}/subscriptions":                ofSubscriptions,
-	"api/v1/dashboards/{dashboard}/subscriptions/{subscription}": ofSubscriptions,
+	"GET /api/v1/dashboards/{}/subscriptions":      ofSubscriptions,
+	"POST /api/v1/dashboards/{}/subscriptions":     ofSubscriptions,
+	"PATCH /api/v1/dashboards/{}/subscriptions/{}": ofSubscriptions,
 }
+
+var linkFields = []string{"hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
 
 var ofSubscriptions = []string{"filters", "charts", "onlyWithRows", "subject", "replyTo"}
 
@@ -335,9 +342,13 @@ func without(t *testing.T, fields []string, text string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	known := func(all any) *ordered.Map {
+	known := func(data any) any {
+		row, ok := data.(*ordered.Map)
+		if !ok {
+			return data
+		}
 		left := &ordered.Map{}
-		for name, value := range all.(*ordered.Map).All() {
+		for name, value := range row.All() {
 			if !slices.Contains(fields, name) {
 				left.Set(name, value)
 			}
@@ -345,14 +356,13 @@ func without(t *testing.T, fields []string, text string) string {
 
 		return left
 	}
-	switch data, _ := answer.(*ordered.Map).Get("data"); data := data.(type) {
-	case []any:
-		for i := range data {
-			data[i] = known(data[i])
+	data, _ := answer.(*ordered.Map).Get("data")
+	if rows, ok := data.([]any); ok {
+		for i, row := range rows {
+			rows[i] = known(row)
 		}
-	default:
-		answer.(*ordered.Map).Set("data", known(data))
 	}
+	answer.(*ordered.Map).Set("data", known(data))
 	left, err := plain(answer)
 	if err != nil {
 		t.Fatal(err)

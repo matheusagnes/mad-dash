@@ -32,19 +32,19 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   dashboardUlid: string;
-  /** Gates the public link: the public channel serves published versions only. */
-  published?: boolean;
+  /** The published one, which is all that a public link opens. */
+  version?: number | null;
 }
 
 function ShareForm({
   share,
   dashboardUlid,
-  published,
+  version,
   onClose,
 }: {
   share: DashboardShare;
   dashboardUlid: string;
-  published: boolean;
+  version: number | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation('dash');
@@ -177,7 +177,7 @@ function ShareForm({
           </div>
         </div>
 
-        <PublicLinkSection dashboardUlid={dashboardUlid} published={published} />
+        <PublicLinkSection dashboardUlid={dashboardUlid} version={version} />
       </div>
 
       <DialogFooter>
@@ -193,7 +193,7 @@ function ShareForm({
   );
 }
 
-export function ShareModal({ open, onOpenChange, dashboardUlid, published = false }: Props) {
+export function ShareModal({ open, onOpenChange, dashboardUlid, version = null }: Props) {
   const { t } = useTranslation('dash');
   const shareQuery = useDashboardShare(dashboardUlid, open);
 
@@ -223,7 +223,7 @@ export function ShareModal({ open, onOpenChange, dashboardUlid, published = fals
           <ShareForm
             share={shareQuery.data}
             dashboardUlid={dashboardUlid}
-            published={published}
+            version={version}
             onClose={() => onOpenChange(false)}
           />
         )}

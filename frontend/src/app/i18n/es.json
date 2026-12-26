@@ -4074,7 +4074,7 @@
     },
     "publicLink": {
       "title": "Enlace público",
-      "hint": "Una dirección que abre este dashboard sin iniciar sesión, en solo lectura.",
+      "hint": "Una dirección que se abre sin iniciar sesión, en solo lectura.",
       "create": "Crear enlace público",
       "needsPublish": "Publica el dashboard primero.",
       "urlLabel": "URL pública",
@@ -4091,7 +4091,22 @@
       "error": "No se pudo actualizar el enlace público.",
       "downloads": "Los visitantes pueden descargar",
       "downloadsHint": "Muestra el botón de PDF en la página. Si está desactivado, la página es solo para ver.",
-      "downloadsDenied": "No puedes descargar resultados, así que tampoco puedes permitirlo a otros."
+      "downloadsDenied": "No puedes descargar resultados, así que tampoco puedes permitirlo a otros.",
+      "loadFailed": "No se pudieron cargar los enlaces.",
+      "password": "Contraseña",
+      "noPassword": "sin contraseña",
+      "passwordHint": "Quien abra el enlace debe escribir la contraseña antes de ver nada.",
+      "passwordSet": "Este enlace tiene contraseña. No se muestra de nuevo: escribe otra para cambiarla.",
+      "passwordShort": "Usa al menos {{count}} caracteres.",
+      "passwordRemove": "Quitar la contraseña",
+      "lastDay": "Funciona hasta",
+      "lastDayHint": "Después de ese día el enlace responde como si no existiera. Vacío, no vence.",
+      "over": "El plazo de este enlace terminó. Elige otro día y volverá a abrir en la misma dirección.",
+      "closed": "Este enlace no abre nada ahora, por las reglas de acceso a los datos o por lo que se publicó después.",
+      "warningPassword": "Quien tenga el enlace y la contraseña ve la versión publicada.",
+      "noVisits": "Ninguna visita todavía",
+      "visits_one": "{{count}} visita · última el {{date}}",
+      "visits_other": "{{count}} visitas · última el {{date}}"
     },
     "embedModal": {
       "title": "Incrustar dashboard",
@@ -4208,6 +4223,12 @@
       "noTurn": "Pestañas: no cambiar",
       "turnSeconds": "Cambiar cada {{count}}s",
       "turnMinutes": "Cambiar cada {{count}}min"
+    },
+    "cardChoice": {
+      "label": "Qué abre",
+      "whole": "El dashboard completo",
+      "marked": "{{name}} (tiene enlace)",
+      "gone": "Una tarjeta que salió del dashboard"
     }
   },
   "embed": {
@@ -4296,7 +4317,8 @@
     },
     "embed": {
       "token_expired": "El acceso incrustado expiró.",
-      "origin_not_allowed": "Origen no autorizado."
+      "origin_not_allowed": "Origen no autorizado.",
+      "site_not_allowed": "Este sitio no puede mostrar este dashboard."
     },
     "ai": {
       "key_required": "Configura una clave de IA para usar el asistente.",
@@ -4358,6 +4380,10 @@
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
+    },
+    "link": {
+      "password_required": "Este enlace tiene contraseña.",
+      "password_wrong": "Esa no es la contraseña del enlace."
     }
   },
   "assistant": {
@@ -5942,7 +5968,10 @@
       "attributes": "atributos",
       "sessions": "sesiones",
       "recipients": "destinatarios",
-      "accepted": "enviadas"
+      "accepted": "enviadas",
+      "card": "tarjeta",
+      "password": "contraseña",
+      "until": "hasta"
     },
     "values": {
       "viewer": "lector",

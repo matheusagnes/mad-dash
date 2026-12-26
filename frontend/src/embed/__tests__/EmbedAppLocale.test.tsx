@@ -19,10 +19,7 @@ import { embedI18n } from '../i18n';
 import { useEmbedStore } from '../store';
 import type { EmbedDashboard } from '../types';
 
-function seed({
-  hostLocale = null as string | null,
-  dashboardLocale = null as string | null,
-}) {
+function seed({ hostLocale = null as string | null, dashboardLocale = null as string | null }) {
   const dashboard: EmbedDashboard = {
     name: 'Receita mensal',
     layout: [],

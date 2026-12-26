@@ -7,12 +7,10 @@
  * import from the app source tree.
  *
  * Direction of travel:
- *   iframe → host : embed:ready, embed:resize, embed:error, embed:filter, embed:navigate
- *   host → iframe : host:init, host:theme, host:token
+ *   iframe → host : embed:ready, embed:loaded, embed:resize, embed:error, embed:filter, embed:navigate
+ *   host → iframe : host:init, host:theme, host:token, host:filters
  *
- * Only those three inbound types exist — `useHostBridge` in the product
- * dispatches exactly `host:init` / `host:theme` / `host:token` and drops
- * everything else. The SDK therefore never invents a message the iframe
+ * `useHostBridge` in the product takes only those and drops everything else. The SDK therefore never invents a message the iframe
  * would silently ignore.
  */
 
@@ -49,6 +47,7 @@ export interface HostInit {
   session: HostSession;
   theme?: MadDashTheme;
   locale?: string;
+  filters?: MadDashFilters;
 }
 
 export interface HostTheme {
@@ -64,14 +63,33 @@ export interface HostToken {
   ttl?: number;
 }
 
-export type OutboundMessage = HostInit | HostTheme | HostToken;
+/**
+ * Values for the filters of the dashboard, by their keys. Null is the published value. The token
+ * says which ones may change: the others are refused with `filter.refused`.
+ */
+export type MadDashFilters = Record<
+  string,
+  string | number | boolean | null | Array<string | number | boolean>
+>;
+
+export interface HostFilters {
+  v: typeof PROTOCOL_VERSION;
+  type: 'host:filters';
+  filters: MadDashFilters;
+}
+
+export type OutboundMessage = HostInit | HostTheme | HostToken | HostFilters;
 
 /**
  * An outbound message before the envelope version is stamped on.
  * Spelled out per member rather than `Omit<OutboundMessage, 'v'>`, because
  * `Omit` over a union collapses to the keys common to every member.
  */
-export type OutboundInput = Omit<HostInit, 'v'> | Omit<HostTheme, 'v'> | Omit<HostToken, 'v'>;
+export type OutboundInput =
+  | Omit<HostInit, 'v'>
+  | Omit<HostTheme, 'v'>
+  | Omit<HostToken, 'v'>
+  | Omit<HostFilters, 'v'>;
 
 /* ── iframe → host ─────────────────────────────────────────── */
 
@@ -79,6 +97,13 @@ export interface EmbedReady {
   v: typeof PROTOCOL_VERSION;
   type: 'embed:ready';
   capabilities: string[];
+}
+
+/** The dashboard is on the screen. Its cards may still be loading. */
+export interface EmbedLoaded {
+  v: typeof PROTOCOL_VERSION;
+  type: 'embed:loaded';
+  name: string;
 }
 
 export interface EmbedResize {
@@ -109,6 +134,7 @@ export interface EmbedNavigate {
 
 export type InboundMessage =
   | EmbedReady
+  | EmbedLoaded
   | EmbedResize
   | EmbedError
   | EmbedFilter
@@ -116,7 +142,7 @@ export type InboundMessage =
 
 /**
  * The error code the embed store emits when a render comes back 401. It is
- * the SDK's cue to refresh the token out of band — see MadDashDashboard.
+ * the SDK's cue to refresh the token out of band — see EmbedHost.
  */
 export const TOKEN_EXPIRED_CODE = 'token.expired';
 

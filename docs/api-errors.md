@@ -18,11 +18,13 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `auth.unauthenticated` | 401 | No valid authentication — the bearer token is missing, expired or revoked. Log in again. |
 | `auth.sign_in_again` | 403 | The person has no password here to prove who they are, and signed in more than ten minutes ago. Sign out and in again to change the second factor. |
 | `embed.invalid_token` | 401 | The embed token was rejected. Expired, forged, revoked and unknown tokens are deliberately indistinguishable from outside. |
+| `link.password_required` | 401 | The [public link](public-links.md) has a password, and the request has no key for it, or has one that is over. |
 | `sso.failed` | 401 | The OIDC single sign-on handshake failed: unusable `state`, mismatched `nonce`, an id_token that failed signature/issuer/audience validation, or no verified email claim. The identity provider is never told which check failed. |
 | `ai.embed_disabled` | 403 | The embedded assistant is switched off for this credential. It is off by default and is enabled per embed token (`ai: true` when minting) or per public link, and can also be disabled install-wide with `MD_AI_EMBED_ENABLED=false`. |
 | `auth.forbidden` | 403 | The authenticated user's role in the current organization does not allow this action. |
 | `auth.registration_closed` | 403 | Public registration is disabled on this instance. An administrator can still invite users to an existing organization. |
 | `auth.reset_unavailable` | 403 | This server has no email configured, so it cannot send a link to choose another password. An administrator of the server gives one with `mad-dash:password`. |
+| `embed.site_not_allowed` | 403 | The site that shows the embed is not in the list of [allowed sites](embedding.md#3-allow-your-site) of the dashboard, or of the server. |
 | `embed.widget_out_of_scope` | 403 | The requested widget is not part of the published dashboard snapshot this embed token is pinned to. |
 | `plan.upgrade_required` | 403 | The organization's plan does not include this feature (only issued when entitlements mode is `enforce`; self-hosted installs default to `off`). |
 | `ai.conversation_not_found` | 404 | No such assistant conversation for this user. Conversations belonging to another user or organization are reported as not found. |
@@ -45,6 +47,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `dataset.unknown_field` | 422 | An expression, metric, filter or query references a field or metric the dataset does not define; `details.suggestion` may carry a "did you mean" candidate. |
 | `datasource.invalid` | 422 | The data source configuration is unusable: unsupported engine, blocked network target, SQLite path outside the allowed root, or a broken saved connection. |
 | `invitation.email_mismatch` | 422 | The signed-in account does not own the address the invitation was issued to. Sign in as that address (or accept it while signed out) — invitations are never transferable. |
+| `link.password_wrong` | 422 | This is not the password of the public link. |
 | `materialization.disabled` | 422 | Dataset materialization is switched off on this instance (`MD_MATERIALIZE_ENABLED=false`). |
 | `materialization.params_required` | 422 | The dataset declares a REQUIRED parameter, so it cannot be materialized: a required parameter is per-request by definition, and a single stored table could only ever hold one of its answers. Give the parameter a default (making it optional) or leave the dataset live. |
 | `materialization.too_large` | 422 | The materialization run exceeded a guard rail — more rows than `MD_MATERIALIZE_MAX_ROWS` or more data than `MD_MATERIALIZE_MAX_KB`. The model is answered by its source; narrow the dataset or raise the cap. |

@@ -41,7 +41,7 @@ Choose a theme, accent and language. If publication changes after review, refres
 
 Expand the complete backend and React example and download the starter. Extract it into an evaluation directory. It includes the SDK, both applications, tests and `config.json` with your selected dashboard, parameter, customers and appearance. It does not contain your Studio credential.
 
-Allow the local parent origin `http://127.0.0.1:4000` in the mad-dash embed frontend configuration. Include the Studio origin as well for its previews. Rebuild or restart that frontend after changing the setting. The [embedding reference](embedding.md) explains `VITE_EMBED_ALLOWED_ORIGINS` and API origins.
+Allow the local site `http://127.0.0.1:4000` in the dashboard's **Share → Embed**, or in `MD_EMBED_ALLOWED_ORIGINS` for all of them. The previews of the Studio need nothing. See [allowing your site](embedding.md#3-allow-your-site).
 
 Copy `.env.example` to `.env` in the extracted directory. In Studio, open **Settings → Integrations → API keys** and create a key with the **Editor** role: it is shown only once. Put it in `MAD_DASH_API_KEY`. Keep it on the server: never put it in `config.json`, the browser or a `VITE_` variable.
 

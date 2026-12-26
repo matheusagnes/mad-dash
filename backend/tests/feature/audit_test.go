@@ -150,6 +150,7 @@ func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	secret(did("POST", w.board+"/public-link", nil), "token")
 	did("POST", w.board+"/public-link", map[string]any{"downloads": false})
 	client.Get("/api/public/v1/dashboards/" + secrets[len(secrets)-1]).AssertOK()
+	did("POST", w.board+"/public-link", map[string]any{"password": "qxsecret"})
 	did("DELETE", w.board+"/public-link", nil)
 	did("PUT", w.board+"/share", map[string]any{"embedOrigins": []string{"https://shop.example.com"}})
 	token, jti := issued(t, client, w.ana, strings.TrimPrefix(w.board, dashboards+"/"), map[string]any{"subject": "qxvalue"})

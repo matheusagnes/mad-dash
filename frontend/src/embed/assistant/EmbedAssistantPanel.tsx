@@ -144,7 +144,10 @@ export default function EmbedAssistantPanel() {
           token: useEmbedStore.getState().token,
           question: text,
         });
-        setTurns((prev) => [...prev, { id: nextId.current++, question: text, answer: reply.answer }]);
+        setTurns((prev) => [
+          ...prev,
+          { id: nextId.current++, question: text, answer: reply.answer },
+        ]);
         setUsage(reply.usage);
         setQuestion('');
       } catch (e) {
@@ -203,11 +206,7 @@ export default function EmbedAssistantPanel() {
     return (
       <div className="embed-ai__error" role="alert">
         <p className="embed-ai__error-text">{message}</p>
-        <button
-          type="button"
-          className="embed-ai__retry"
-          onClick={() => void ask(lastAsked)}
-        >
+        <button type="button" className="embed-ai__retry" onClick={() => void ask(lastAsked)}>
           {t('assistant.retry')}
         </button>
       </div>

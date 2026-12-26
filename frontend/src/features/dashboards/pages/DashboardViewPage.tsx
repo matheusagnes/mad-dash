@@ -375,7 +375,7 @@ export function DashboardViewPage() {
           open={shareOpen}
           onOpenChange={setShareOpen}
           dashboardUlid={ulid}
-          published={published}
+          version={dashboard.publishedVersion ?? null}
         />
       )}
       {canEdit && embedOpen && (

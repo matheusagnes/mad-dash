@@ -71,6 +71,16 @@ const resources = {
         goneDesc:
           'Este link público não existe mais ou foi revogado. Peça um novo a quem compartilhou o dashboard.',
       },
+      password: {
+        title: 'Este link tem senha',
+        desc: 'Digite a senha que você recebeu de quem compartilhou.',
+        label: 'Senha',
+        open: 'Abrir',
+        opening: 'Abrindo…',
+        wrong: 'A senha não é esta. Confira e tente de novo.',
+        tooMany: 'Muitas tentativas. Espere um pouco e tente de novo.',
+        failed: 'Não foi possível abrir. Tente de novo.',
+      },
       assistant: {
         title: 'Assistente',
         launch: 'Abrir o assistente do dashboard',
@@ -145,6 +155,16 @@ const resources = {
         goneDesc:
           'This public link no longer exists or has been revoked. Ask whoever shared the dashboard for a new one.',
       },
+      password: {
+        title: 'This link has a password',
+        desc: 'Type the password that you got from whoever shared it.',
+        label: 'Password',
+        open: 'Open',
+        opening: 'Opening…',
+        wrong: 'This is not the password. Check it and try again.',
+        tooMany: 'Too many attempts. Wait a little and try again.',
+        failed: 'It could not be opened. Try again.',
+      },
       assistant: {
         title: 'Assistant',
         launch: 'Open the dashboard assistant',
@@ -217,6 +237,16 @@ const resources = {
         goneTitle: 'Enlace no disponible',
         goneDesc:
           'Este enlace público ya no existe o fue revocado. Pídele uno nuevo a quien compartió el dashboard.',
+      },
+      password: {
+        title: 'Este enlace tiene contraseña',
+        desc: 'Escribe la contraseña que te dio quien lo compartió.',
+        label: 'Contraseña',
+        open: 'Abrir',
+        opening: 'Abriendo…',
+        wrong: 'Esa no es la contraseña. Revísala e inténtalo de nuevo.',
+        tooMany: 'Demasiados intentos. Espera un poco e inténtalo de nuevo.',
+        failed: 'No se pudo abrir. Inténtalo de nuevo.',
       },
       assistant: {
         title: 'Asistente',

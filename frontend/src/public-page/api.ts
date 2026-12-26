@@ -41,23 +41,67 @@ interface Envelope<T> {
   meta?: Record<string, unknown>;
 }
 
+const KEY = 'md.link';
+
+/** Until the tab is closed, so that reloading the page does not ask for the password again. */
+function keptKey(token: string): string {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? '{}') as {
+      token?: string;
+      key?: string;
+    };
+    return kept.token === token && typeof kept.key === 'string' ? kept.key : '';
+  } catch {
+    return '';
+  }
+}
+
+function keepKey(token: string, key: string): void {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify({ token, key }));
+  } catch {
+    // Without storage, it is asked for again.
+  }
+}
+
 export class PublicApi {
   private readonly apiBase: string;
   private readonly token: string;
+  /** What the server gave for the password of the link. */
+  private key: string;
 
   constructor(apiBase: string, token: string) {
     this.apiBase = apiBase.replace(/\/+$/, '');
     this.token = token;
+    this.key = keptKey(token);
   }
 
-  private async send(path: string, init: RequestInit = {}): Promise<Response> {
+  /** Rejects when the password is not the one of the link. */
+  async unlock(password: string): Promise<void> {
+    const response = await this.send('/unlock', { password });
+    const { data } = (await response.json()) as Envelope<{ key: string }>;
+    this.key = data.key;
+    keepKey(this.token, data.key);
+  }
+
+  /** Says that somebody opened the page, and the teams that use this browser. */
+  async visited(organizations: string[]): Promise<void> {
+    await this.send('/visits', { organizations });
+  }
+
+  private async send(path: string, body?: unknown): Promise<Response> {
     let response: Response;
     try {
       response = await fetch(
         `${this.apiBase}/dashboards/${encodeURIComponent(this.token)}${path}`,
         {
-          ...init,
-          headers: { Accept: 'application/json', ...init.headers },
+          method: body === undefined ? 'GET' : 'POST',
+          body: body === undefined ? undefined : JSON.stringify(body),
+          headers: {
+            Accept: 'application/json',
+            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            ...(this.key === '' ? {} : { 'X-Link-Key': this.key }),
+          },
           // Same-origin page, anonymous channel: never attach cookies, so a
           // signed-in visitor's session can never widen what this page reads.
           credentials: 'omit',
@@ -93,11 +137,7 @@ export class PublicApi {
 
   /** Asks for the dashboard in PDF, which the server makes in the background. */
   async askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking> {
-    const response = await this.send('/exports', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filters, locale }),
-    });
+    const response = await this.send('/exports', { filters, locale });
     return ((await response.json()) as Envelope<FileInTheMaking>).data;
   }
 
@@ -150,11 +190,7 @@ export class PublicApi {
 
   /** Asks before the browser makes a file of what is on the screen. The server may refuse. */
   async download(format: 'csv' | 'xlsx', widget?: string): Promise<void> {
-    await this.send('/downloads', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ format, widget }),
-    });
+    await this.send('/downloads', { format, widget });
   }
 
   /** The options of a filter that are read from the data, for the values of the others. */

@@ -29,6 +29,7 @@ const GUARDED_DIRS = [
   'src/shared/notes',
   'src/shared/period',
   'src/shared/table',
+  'src/element',
   'src/embed',
   'src/public-page',
 ];

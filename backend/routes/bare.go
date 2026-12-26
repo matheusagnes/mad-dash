@@ -46,6 +46,8 @@ func visitors(route *routing.Router) {
 		visitor.Get("/exports/{ulid}", outside.ShowFile).Name("exports.show")
 		visitor.Get("/exports/{ulid}/file", outside.File).Name("exports.file")
 	})
+	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
+		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
 		Group(func(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
@@ -56,6 +58,7 @@ func visitors(route *routing.Router) {
 			route.Middleware(access.ThrottleFiles{}).Post("/dashboards/{token}/exports", outside.StoreFile).Name("exports.store")
 			route.Get("/dashboards/{token}/exports/{ulid}", outside.ShowFile).Name("exports.show")
 			route.Get("/dashboards/{token}/exports/{ulid}/file", outside.File).Name("exports.file")
+			route.Post("/dashboards/{token}/visits", outside.Visited).Name("visits.store")
 			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
 	// Slack comes for the charts of a message, without an account or a link.

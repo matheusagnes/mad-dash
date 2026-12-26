@@ -16,6 +16,7 @@ import (
 	"app/engine/ordered"
 	"app/engine/widget"
 	"app/models"
+	"app/outside"
 	"app/rowaccess"
 	"app/tenant"
 )
@@ -226,8 +227,12 @@ func (i *inspection) readPublished(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	today, err := outside.Day(ctx)
+	if err != nil {
+		return err
+	}
 	links, err := db.Table("public_links").WhereEq("organization_id", organization).WhereEq("enabled", true).WhereNull("revoked_at").
-		Pluck[int64](ctx, "dashboard_id")
+		WhereRaw(outside.Lasting, today).Pluck[int64](ctx, "dashboard_id")
 	if err != nil {
 		return err
 	}

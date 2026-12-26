@@ -4074,7 +4074,7 @@
     },
     "publicLink": {
       "title": "Public link",
-      "hint": "An address that opens this dashboard with no login, read-only.",
+      "hint": "An address that opens with no login, read-only.",
       "create": "Create public link",
       "needsPublish": "Publish the dashboard first.",
       "urlLabel": "Public URL",
@@ -4091,7 +4091,22 @@
       "error": "Could not update the public link.",
       "downloads": "Visitors may download",
       "downloadsHint": "Shows the PDF button on the page. When off, the page is only for reading.",
-      "downloadsDenied": "You may not download results, so you cannot let others do it either."
+      "downloadsDenied": "You may not download results, so you cannot let others do it either.",
+      "loadFailed": "The links could not be loaded.",
+      "password": "Password",
+      "noPassword": "no password",
+      "passwordHint": "Whoever opens the link has to type the password before seeing anything.",
+      "passwordSet": "This link has a password. It is not shown again: type another to change it.",
+      "passwordShort": "Use at least {{count}} characters.",
+      "passwordRemove": "Remove the password",
+      "lastDay": "Works until",
+      "lastDayHint": "After that day the link answers as if it did not exist. Empty, it never ends.",
+      "over": "This link is over. Choose another day and it opens again at the same address.",
+      "closed": "This link opens nothing now, because of the rules of data access or of what was published after it.",
+      "warningPassword": "Anyone with the link and the password sees the published version.",
+      "noVisits": "No visits yet",
+      "visits_one": "{{count}} visit · last on {{date}}",
+      "visits_other": "{{count}} visits · last on {{date}}"
     },
     "embedModal": {
       "title": "Embed dashboard",
@@ -4208,6 +4223,12 @@
       "noTurn": "Tabs: do not change",
       "turnSeconds": "Change every {{count}}s",
       "turnMinutes": "Change every {{count}}min"
+    },
+    "cardChoice": {
+      "label": "What it opens",
+      "whole": "The whole dashboard",
+      "marked": "{{name}} (has a link)",
+      "gone": "A card that left the dashboard"
     }
   },
   "embed": {
@@ -4296,7 +4317,8 @@
     },
     "embed": {
       "token_expired": "Embedded access expired.",
-      "origin_not_allowed": "Origin not allowed."
+      "origin_not_allowed": "Origin not allowed.",
+      "site_not_allowed": "This site may not show this dashboard."
     },
     "ai": {
       "key_required": "Set up an AI key to use the assistant.",
@@ -4358,6 +4380,10 @@
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
+    },
+    "link": {
+      "password_required": "This link has a password.",
+      "password_wrong": "This is not the password of the link."
     }
   },
   "assistant": {
@@ -5942,7 +5968,10 @@
       "attributes": "attributes",
       "sessions": "sessions",
       "recipients": "recipients",
-      "accepted": "sent"
+      "accepted": "sent",
+      "card": "card",
+      "password": "password",
+      "until": "until"
     },
     "values": {
       "viewer": "viewer",

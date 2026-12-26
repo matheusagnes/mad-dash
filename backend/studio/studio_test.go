@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/routing"
 
+	"app/services"
 	"app/studio"
 )
 
@@ -40,9 +41,14 @@ func built(t *testing.T) (directory string, server *httptest.Server) {
 			t.Fatal(err)
 		}
 	}
-	app, err := laravel.New(laravel.Options{Env: config.NewEnv(nil), Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {
-		route.Fallback(studio.Handler(directory))
-	}}, Middleware: func(m *laravel.Middleware, _ *config.Config) { m.Global = nil }})
+	app, err := laravel.New(laravel.Options{
+		Env:      config.NewEnv(map[string]string{"APP_KEY": "base64:" + strings.Repeat("A", 43) + "="}),
+		Services: laravel.BuildServices(services.New),
+		Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {
+			route.Fallback(studio.Handler(directory))
+		}},
+		Middleware: func(m *laravel.Middleware, _ *config.Config) { m.Global = nil },
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

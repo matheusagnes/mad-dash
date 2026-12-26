@@ -10,7 +10,6 @@ import { useTranslation } from 'react-i18next';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { PdfButton } from '@/shared/export/PdfButton';
-import { resolveAllowlist } from '@/shared/bridge/origin';
 import { useHostBridge } from '@/shared/bridge/useHostBridge';
 import { embedI18n, resolveLocale } from './i18n';
 import { normalizeDoc } from './lib/layout';
@@ -20,8 +19,6 @@ import { EmbedFilterBar } from './components/EmbedFilterBar';
 import { EmbedFullscreen } from './components/EmbedFullscreen';
 import { EmbedTabBar } from './components/EmbedTabBar';
 import { EIcon } from './components/icons';
-
-const ALLOWED_ORIGINS = resolveAllowlist(import.meta.env.VITE_EMBED_ALLOWED_ORIGINS);
 
 // The assistant is an OPT-IN capability of the embed token (meta.ai), so its
 // whole module graph is a separate chunk fetched only after a dashboard comes
@@ -56,15 +53,16 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
 
   const bridge = useHostBridge({
     capabilities: ['dashboard', 'filters', 'fullscreen', 'xlsx'],
-    allowedOrigins: ALLOWED_ORIGINS,
     handlers: {
-      onInit: (msg) => {
+      onInit: (msg, origin) => {
         const s = useEmbedStore.getState();
-        s.applyInit(msg);
+        // Our own pages need no permission to show it.
+        s.applyInit(msg, origin === window.location.origin ? undefined : origin);
         void s.loadDashboard();
       },
       onTheme: (msg) => useEmbedStore.getState().applyTheme(msg.theme),
       onToken: (msg) => useEmbedStore.getState().applyToken(msg.token),
+      onFilters: (msg) => useEmbedStore.getState().applyHostFilters(msg.filters),
     },
   });
 
@@ -136,6 +134,15 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
       <div className="embed-state" role="alert">
         <h2 className="embed-state__title">{t('state.expiredTitle')}</h2>
         <p className="embed-state__desc">{t('state.expiredDesc')}</p>
+      </div>
+    );
+  }
+
+  if (error?.code === 'embed.site_not_allowed') {
+    return (
+      <div className="embed-state" role="alert">
+        <h2 className="embed-state__title">{t('state.siteTitle')}</h2>
+        <p className="embed-state__desc">{t('state.siteDesc')}</p>
       </div>
     );
   }

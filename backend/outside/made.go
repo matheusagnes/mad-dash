@@ -24,11 +24,13 @@ type Made struct {
 type MadeLink struct {
 	Dashboard string  `json:"dashboard"` // its ulid
 	Name      string  `json:"name"`
+	Widget    *string `json:"widget"` // its ulid, for a link to one card
 	CreatedAt *string `json:"createdAt"`
 }
 
+// linksOf has the ones that are over too, because one more day brings them back.
 func linksOf(ctx context.Context, user int64) *model.Builder[models.PublicLink] {
-	return working(tenant.Query[models.PublicLink](ctx)).WhereEq("created_by", user)
+	return standing(tenant.Query[models.PublicLink](ctx)).WhereEq("created_by", user)
 }
 
 func tokensOf(ctx context.Context, user int64) *model.Builder[models.EmbedToken] {
@@ -56,7 +58,7 @@ func MadeBy(ctx context.Context, user int64) (*Made, error) {
 	made := &Made{PublicLinks: make([]MadeLink, len(links))}
 	for i, link := range links {
 		board := byID[link.DashboardID]
-		made.PublicLinks[i] = MadeLink{board.ULID, board.Name, api.Time(&link.CreatedAt)}
+		made.PublicLinks[i] = MadeLink{board.ULID, board.Name, link.WidgetULID, api.Time(&link.CreatedAt)}
 	}
 	count, err := tokensOf(ctx, user).Count(ctx)
 	if err != nil || count == 0 {
@@ -80,7 +82,7 @@ func WithdrawBy(ctx context.Context, user int64) error {
 		if err != nil {
 			return err
 		}
-		if err := audit.Record(ctx, models.LinkClosed, audit.OfDashboard(&board), nil); err != nil {
+		if err := record(ctx, models.LinkClosed, &board, text(link.WidgetULID), audit.Details{}); err != nil {
 			return err
 		}
 	}

@@ -12,7 +12,9 @@ import (
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/queuetest"
+	"go.laravel.com/webtest"
 
 	"app/exports"
 	"app/models"
@@ -259,5 +261,63 @@ func TestADashboardWithoutThePrograms(t *testing.T) {
 		settings[missing] = "no-such-file"
 		w := tell(t, settings)
 		refused(t, w.client.WithToken(w.ana.Token).PostJSON(w.board+"/exports", nil), http.StatusUnprocessableEntity, "export.no_pdf")
+	}
+}
+
+func TestTheFileHasOnlyWhatTheLinkOpens(t *testing.T) {
+	settings, seen := printer(t)
+	client := tests.New(t, settings)
+	client.TravelTo(time.Date(2027, 1, 13, 12, 0, 0, 0, time.UTC))
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	board, first, _ := twoCards(t, client, ana)
+	owner, sharing := client.WithToken(ana.Token), dashboards+"/"+board+"/public-link"
+	// file asks for one as a visitor, and returns it when it is made at once.
+	file := func(visitor *laraveltest.Client, address string) *webtest.Response {
+		t.Helper()
+		made := visitor.PostJSON(address, map[string]any{"filters": map[string]string{"kind": "north"}}).AssertStatus(http.StatusAccepted)
+
+		return visitor.Get(address + "/" + ulidOf(t, made.Body) + "/file")
+	}
+
+	// Of one card, there is only the card, in a file with its name.
+	card := linked(t, owner.PostJSON(sharing, map[string]any{"widget": first}))
+	token, _ := issued(t, client, ana, board, map[string]any{"widget": first, "downloads": true})
+	for name, answer := range map[string]*webtest.Response{
+		"link":  file(client.WithToken(""), public+card.Token+"/exports"),
+		"token": file(client.WithToken(token), "/api/embed/v1/exports"),
+	} {
+		contains(t, answer.AssertOK().Header.Get("Content-Disposition"), "First")
+		page := seen()
+		contains(t, page, "First card")
+		for _, unwanted := range []string{"Second card", "The whole board", "About everything", "A secret note", "Hidden kind"} {
+			if strings.Contains(page, unwanted) {
+				t.Errorf("%s: the file of one card has %q", name, unwanted)
+			}
+		}
+	}
+
+	// Without the key of its password, a link asks for no file and gives none.
+	locked := linked(t, owner.PostJSON(sharing, map[string]any{"password": "a long password", "lastDay": "2027-01-13"}))
+	address := public + locked.Token
+	var opened struct{ Data struct{ Key string } }
+	body := client.PostJSON(address+"/unlock", map[string]any{"password": "a long password"}).AssertOK().Body
+	if err := json.Unmarshal([]byte(body), &opened, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	visitor := client.WithToken("").WithHeader("X-Link-Key", opened.Data.Key)
+	made := address + "/exports/" + ulidOf(t, visitor.PostJSON(address+"/exports", nil).AssertStatus(http.StatusAccepted).Body)
+	visitor.Get(made + "/file").AssertOK()
+	refused(t, client.Get(made+"/file"), http.StatusUnauthorized, "link.password_required")
+	refused(t, client.Get(made), http.StatusUnauthorized, "link.password_required")
+	refused(t, client.PostJSON(address+"/exports", nil), http.StatusUnauthorized, "link.password_required")
+
+	// A link that ends before the queue gets to the file makes nothing.
+	queued := queuetest.New(client, queuetest.Only(exports.Write{}))
+	visitor.PostJSON(address+"/exports", map[string]any{"locale": "es"}).AssertStatus(http.StatusAccepted)
+	before := seen()
+	client.TravelTo(time.Date(2027, 1, 14, 0, 1, 0, 0, time.UTC))
+	client.Attempt(queued.Pushed[exports.Write]()[0].Job).AssertSucceeded()
+	if seen() != before {
+		t.Error("a link that is over made a file")
 	}
 }

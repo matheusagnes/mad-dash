@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROTOCOL_VERSION, type OutboundMessage } from '@/shared/bridge/protocol';
 import { EmbedApi, EmbedApiError } from './api';
 import { bindApi, bindBridge, useEmbedStore } from './store';
+import type { HostFilterValues, OutboundInput } from '@/shared/bridge/protocol';
 import type { EmbedDashboard } from './types';
 
 const TOKEN = 'jwt-embed-secret-token';
@@ -545,3 +546,52 @@ it.each(['success', 'failure'] as const)(
     expect(useEmbedStore.getState().status).toBe('ready');
   },
 );
+
+describe('filters that the page of the customer sets', () => {
+  const said = (messages: OutboundInput[], type: string) => messages.filter((m) => m.type === type);
+  async function opened(filters?: HostFilterValues) {
+    const messages: OutboundInput[] = [];
+    const api = fakeApi();
+    bindBridge((message) => messages.push(message));
+    useEmbedStore.getState().applyInit(init(filters ? { filters } : {}), 'https://shop.example');
+    install(api);
+    await useEmbedStore.getState().loadDashboard();
+    await vi.waitFor(() => expect(useEmbedStore.getState().cells.w2?.status).toBe('ready'));
+    api.renderWidget.mockClear();
+    return { messages, api };
+  }
+
+  it('says which site shows it, and tells the site that it loaded', async () => {
+    const { messages, api } = await opened();
+    expect(api.getDashboard).toHaveBeenCalledWith('dash01', 'https://shop.example');
+    expect(said(messages, 'embed:loaded')).toEqual([{ type: 'embed:loaded', name: 'Vendas' }]);
+  });
+
+  it('change what they reach, and nothing when they are the same', async () => {
+    const { messages, api } = await opened();
+    const { applyHostFilters } = useEmbedStore.getState();
+    applyHostFilters({ region: 'sul' });
+    await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalledTimes(1));
+    expect(api.renderWidget.mock.calls[0]?.[0]).toBe('w1');
+    applyHostFilters({ region: 'sul' });
+    expect(api.renderWidget).toHaveBeenCalledTimes(1);
+    expect(said(messages, 'embed:filter')).toHaveLength(1);
+
+    applyHostFilters({ region: null });
+    expect(useEmbedStore.getState().filterValues).toEqual({});
+  });
+
+  it('never touch what the token locks, and say so', async () => {
+    const { messages } = await opened({ region: 'sul', uf: 'SP' });
+    expect(useEmbedStore.getState().filterValues).toEqual({ region: 'sul' });
+    useEmbedStore.getState().applyHostFilters({ uf: 'SC', nothing: 1 });
+    expect(useEmbedStore.getState().filterValues).toEqual({ region: 'sul' });
+    expect(said(messages, 'embed:error')).toEqual([
+      expect.objectContaining({ code: 'filter.refused', message: expect.stringMatching(/uf$/) }),
+      expect.objectContaining({
+        code: 'filter.refused',
+        message: expect.stringMatching(/uf, nothing$/),
+      }),
+    ]);
+  });
+});

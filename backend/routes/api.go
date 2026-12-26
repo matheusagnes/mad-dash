@@ -312,6 +312,7 @@ func boards(route *routing.Router) {
 		editor.Post("/{ulid}/versions/{version}/rollback", dashboards.Rollback).Name("versions.rollback")
 		route.Get("/{ulid}/share", dashboards.ShowShare).Name("share.show")
 		editor.Put("/{ulid}/share", dashboards.UpdateShare).Name("share.update")
+		editor.Get("/{ulid}/public-links", dashboards.IndexLinks).Name("public-link.index")
 		route.Get("/{ulid}/public-link", dashboards.ShowLink).Name("public-link.show")
 		editor.Post("/{ulid}/public-link", dashboards.StoreLink).Name("public-link.store")
 		editor.Delete("/{ulid}/public-link", dashboards.DestroyLink).Name("public-link.destroy")
