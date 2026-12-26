@@ -19,8 +19,9 @@ type Locale struct {
 	decimal, thousand string
 	// alone is for languages that write 1234 without a separator.
 	alone bool
-	// after puts the symbols after the number.
+	// after puts the symbols after the number, and apart leaves a space when they are before it.
 	after   bool
+	apart   bool
 	symbols map[string]string
 	day     string
 	month   string
@@ -50,7 +51,7 @@ var (
 		quarter: "Q",
 	}
 	portuguese = Locale{
-		decimal: ",", thousand: ".",
+		decimal: ",", thousand: ".", apart: true,
 		symbols: map[string]string{
 			"USD": "US$", "BRL": "R$", "EUR": "€", "GBP": "£", "JPY": "JP¥", "CNY": "CN¥", "INR": "₹", "MXN": "MX$", "CAD": "CA$", "AUD": "AU$",
 		},
@@ -197,7 +198,7 @@ func (l Locale) number(value float64, format model.Format) string {
 	if l.after {
 		return number + space + short
 	}
-	if !known || l.decimal == "," {
+	if !known || l.apart {
 		short += space
 	}
 	number, isNegative := strings.CutPrefix(number, "-")
