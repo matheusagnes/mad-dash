@@ -21,7 +21,7 @@ class MadDashEmbedTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['mad-dash' => ['api_url' => 'https://analytics.example.test', 'api_token' => 'server-only-fixture',
+        config(['mad-dash' => ['api_url' => 'https://analytics.example.test', 'api_key' => 'server-only-fixture',
             'dashboard' => '01J00000000000000000000001', 'parameter' => 'customer']]);
         foreach (['users', 'accounts'] as $table) {
             Schema::create('maddash_example_'.$table, function ($schema) use ($table) {

@@ -22,11 +22,11 @@ need a real HTTP origin.
 
 1. Run mad-dash and **publish** a dashboard (unpublished dashboards cannot mint
    tokens — the endpoint returns `409 dashboard.not_published`).
-2. Mint a token with your PAT:
+2. Mint a token with your API key:
 
    ```bash
    curl -X POST http://localhost:8080/api/v1/dashboards/<ULID>/embed-token \
-     -H "Authorization: Bearer $MAD_DASH_API_TOKEN" \
+     -H "Authorization: Bearer $MAD_DASH_API_KEY" \
      -H "Content-Type: application/json" \
      -d '{"ttl": 600, "subject": "example", "params": {}}'
    ```
@@ -40,6 +40,6 @@ need a real HTTP origin.
 ## What is fake here
 
 The page's token provider reads the token you pasted. **A real host never does
-this.** It calls its own backend, which holds the mad-dash PAT and returns
+this.** It calls its own backend, which holds the mad-dash API key and returns
 `{token, expiresIn}` — see the comment above `useMadDashToken` in `index.html`
 and the quickstart in the package README.

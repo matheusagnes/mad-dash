@@ -43,9 +43,9 @@ Expand the complete backend and React example and download the starter. Extract 
 
 Allow the local parent origin `http://127.0.0.1:4000` in the mad-dash embed frontend configuration. Include the Studio origin as well for its previews. Rebuild or restart that frontend after changing the setting. The [embedding reference](embedding.md) explains `VITE_EMBED_ALLOWED_ORIGINS` and API origins.
 
-Copy `.env.example` to `.env` in the extracted directory. Set `MAD_DASH_API_TOKEN` to an editor/admin PAT authorized for the published content. Keep it on the server: never put it in `config.json`, the browser or a `VITE_` variable.
+Copy `.env.example` to `.env` in the extracted directory. In Studio, open **Settings → Integrations → API keys** and create a key with the **Editor** role: it is shown only once. Put it in `MAD_DASH_API_KEY`. Keep it on the server: never put it in `config.json`, the browser or a `VITE_` variable.
 
-If the API address differs from the Studio’s `baseUrl`, also set `MAD_DASH_API_URL` on the backend. On a password-login installation, a server-side `POST /api/v1/auth/login` with `email` and `password` returns the PAT in `data.token`. That token is a [session](accounts.md#sessions): it ends after a week without use and thirty days after signing in. Use an authorized evaluation account and keep only the token in `.env`; do not save the password or record the response in a video. The [authentication routes](../backend/routes/api.go) define this contract.
+If the API address differs from the Studio’s `baseUrl`, also set `MAD_DASH_API_URL` on the backend. If the dashboard uses restricted content, put the key in a [group](access-groups.md) that has access to it. Only administrators create keys, and a revoked key stops at once. See [API keys](api-keys.md).
 
 Run:
 

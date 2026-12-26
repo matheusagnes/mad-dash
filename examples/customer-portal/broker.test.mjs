@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mintCustomerToken } from './broker.mjs';
 
-const config = { apiUrl: 'https://dash.example.test', apiToken: 'server-only-secret', dashboard: '01aaaaaaaaaaaaaaaaaaaaaaaa', parameter: 'customer' };
+const config = { apiUrl: 'https://dash.example.test', apiKey: 'server-only-secret', dashboard: '01aaaaaaaaaaaaaaaaaaaaaaaa', parameter: 'customer' };
 test('two authenticated customers receive distinct locked params and a server-selected dashboard', async () => {
   const sent = [];
   const fetcher = async (url, options) => { sent.push({ url, ...options, body: JSON.parse(options.body) }); return Response.json({ data: { token: `scoped-${sent.length}`, expiresIn: 300, internal: 'never return' } }); };

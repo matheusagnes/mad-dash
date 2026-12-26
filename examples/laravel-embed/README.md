@@ -9,8 +9,8 @@ Laravel 13 / PHP 8.4. The host needs a session-backed `web` route and React.
    `routes/web.php`; do not replace the host's routes. Keep the web session, CSRF
    and authentication middleware. Configure the rate limit for your product.
 2. Add the four `.env.example` settings to the server environment. The API URL
-   is the backend origin, without `/api/v1`. Use a server-side editor/admin PAT
-   authorized for the published dashboard. After changing configuration, rebuild
+   is the backend origin, without `/api/v1`. The key comes from
+   **Settings → Integrations → API keys** in Studio, with the Editor role. After changing configuration, rebuild
    the host's Laravel configuration cache as part of its normal deployment.
 3. Adapt the authenticated user's `reportingAccounts()` relation. It must return
    only current memberships allowed to read analytics. Each account stores a
@@ -33,7 +33,7 @@ public function reportingAccounts(): BelongsToMany
    starter; the existing customer-portal example shows its local package setup.
    Copy `resources/js/Analytics.jsx` into your frontend and render it with public
    `baseUrl` (Studio origin) and `dashboard` props. The component posts no customer
-   identifier or permissions. Do not send the PAT to React.
+   identifier or permissions. Do not send the key to React.
 
 ```jsx
 <Analytics key={`${user.id}:${activeAccount.id}`}

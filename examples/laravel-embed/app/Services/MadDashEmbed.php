@@ -13,7 +13,7 @@ final class MadDashEmbed
         $base = rtrim((string) config('mad-dash.api_url'), '/');
         $dashboard = (string) config('mad-dash.dashboard');
         $parameter = (string) config('mad-dash.parameter');
-        $credential = (string) config('mad-dash.api_token');
+        $credential = (string) config('mad-dash.api_key');
         if (! filter_var($base, FILTER_VALIDATE_URL) || ! in_array(parse_url($base, PHP_URL_SCHEME), ['http', 'https'], true)
             || ! preg_match('/^[0-9a-z]{26}$/i', $dashboard) || ! preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $parameter)
             || $credential === '' || $customer === '' || $subject === '') {

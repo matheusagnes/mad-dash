@@ -1,5 +1,5 @@
 /** Reuse this broker behind your application's authenticated session. */
-export async function mintCustomerToken({ apiUrl, apiToken, dashboard, parameter }, customer, fetcher = fetch) {
+export async function mintCustomerToken({ apiUrl, apiKey, dashboard, parameter }, customer, fetcher = fetch) {
   if (!customer || typeof customer.id !== 'string' || !customer.id || typeof customer.subject !== 'string') {
     throw new Error('Authenticated customer required');
   }
@@ -10,7 +10,7 @@ export async function mintCustomerToken({ apiUrl, apiToken, dashboard, parameter
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
-    headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ ttl: 300, subject: customer.subject, params: { [parameter]: customer.id }, allow: [], latest: false }),
   });
   if (!response.ok) throw new Error('Could not create analytics session');

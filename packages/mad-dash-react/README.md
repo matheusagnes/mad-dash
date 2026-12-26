@@ -36,7 +36,7 @@ token; **your client** hands it to the iframe. The SDK covers the client half.
 
 ### 1. Mint the token on your server
 
-The mint endpoint requires a mad-dash PAT with editor+ role. That PAT must never
+The mint endpoint requires a mad-dash API key with the Editor role. That key must never
 reach a browser, so put a thin endpoint of your own in front of it:
 
 ```ts
@@ -47,7 +47,7 @@ app.post('/api/embed-token', requireYourOwnAuth, async (req, res) => {
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${process.env.MAD_DASH_API_TOKEN}`, // server-side only
+        Authorization: `Bearer ${process.env.MAD_DASH_API_KEY}`, // server-side only
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -171,9 +171,9 @@ and coalesces concurrent calls into a single request. Failures are never cached.
 
 ## Security notes
 
-- **Never expose a PAT to the browser.** `POST /api/v1/dashboards/{ulid}/embed-token`
+- **Never expose an API key to the browser.** `POST /api/v1/dashboards/{ulid}/embed-token`
   requires editor+ credentials. Call it from your server and return only the
-  minted embed token. A PAT in client code grants full studio access.
+  minted embed token. A key in client code lets anybody do what its role may.
 - **Derive `params` from your own session, not from client input.** Locked params
   are the row-level-security primitive: they are minted into the token and applied
   server-side with the highest precedence, so nothing inside the iframe can

@@ -12,7 +12,7 @@
 
       This page is a DEV fixture: it takes a pre-minted token from a form
       field. A real host never does that — it calls its own backend, which
-      holds the mad-dash PAT. See the `mintToken` note below.
+      holds the mad-dash API key. See the `mintToken` note below.
     -->
     <style>
       body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #eef1f6; color: #1c2433; }
@@ -63,7 +63,7 @@
 
         /**
          * DEV ONLY. A real host replaces this body with a call to ITS OWN
-         * backend, which holds the mad-dash PAT and returns {token, expiresIn}:
+         * backend, which holds the mad-dash API key and returns {token, expiresIn}:
          *
          *   const res = await fetch('/api/embed-token', {
          *     method: 'POST',
