@@ -13,7 +13,14 @@ import { create } from 'zustand';
 import type { HostFilterValues, HostHooks, HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
 import type { Asked, Choices, Figures } from '@/shared/filters/filters';
-import { carried, type ColumnSummary, isPart, type Reading, wholeOf } from '@/shared/table/reading';
+import {
+  carried,
+  type ColumnSummary,
+  isPart,
+  type Reading,
+  sortsOf,
+  wholeOf,
+} from '@/shared/table/reading';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
@@ -476,7 +483,8 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
 
     async pdf(locale, onProgress, signal) {
       if (!api) throw new Error('There is no dashboard');
-      return makePdf(api, get().filterValues, locale, onProgress, signal);
+      const { filterValues: filters, cells } = get();
+      return makePdf(api, { filters, sorts: sortsOf(cells) }, locale, onProgress, signal);
     },
 
     async picture(ulid) {

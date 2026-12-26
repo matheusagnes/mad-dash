@@ -97,6 +97,8 @@ type Range struct {
 	Until *Mark `json:"until"`
 	// Only is for the rows of one owner, in a table that has the ones of others too.
 	Only *Owner `json:"only,omitzero"`
+	// Within is for the rows of some days, by any column that says one.
+	Within *Period `json:"within,omitzero"`
 }
 
 type Owner struct {
@@ -132,18 +134,23 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 	order := t.order(r)
 	var columns, by, where []string
 	for _, name := range order {
-		columns = append(columns, quoted(t.Engine, name))
-		by = append(by, quoted(t.Engine, name))
+		columns = append(columns, t.sql(name))
+		by = append(by, t.sql(name))
 	}
 	for _, column := range t.Copied(r) {
 		columns = append(columns, read(t.Engine, column))
 	}
 	if r.Only != nil {
-		where = append(where, quoted(t.Engine, r.Only.Column)+" = "+t.param(r.Only.Column))
+		where = append(where, t.sql(r.Only.Column)+" = "+t.param(r.Only.Column))
 		args = append(args, r.Only.Value)
 	}
+	if r.Within != nil {
+		day := t.sql(r.Within.Column)
+		where = append(where, day+" >= "+t.param(r.Within.Column), day+" < "+t.param(r.Within.Column))
+		args = append(args, r.Within.From, r.Within.To)
+	}
 	if r.Since != nil {
-		changed := quoted(t.Engine, t.Changed)
+		changed := t.sql(t.Changed)
 		cell := t.param(t.Changed)
 		where = append(where, changed+" >= "+cell, changed+" <= "+cell)
 		args = append(args, r.Since.Value(), r.Until.Value())
@@ -196,6 +203,9 @@ func (t *Table) param(name string) string {
 	return "CAST(? AS " + column.Type + ")"
 }
 
+// sql is a column as the database of the customer calls it.
+func (t *Table) sql(name string) string { return quoted(t.Engine, t.column(name).Source()) }
+
 func (t *Table) column(name string) Column {
 	for _, column := range t.Columns {
 		if column.Name == name {
@@ -215,7 +225,7 @@ func (t *Table) Rows(keys [][]Mark) (query string, args []any) {
 	for _, key := range keys {
 		same := make([]string, len(key))
 		for i, mark := range key {
-			same[i] = quoted(t.Engine, t.Key[i]) + " = " + t.param(t.Key[i])
+			same[i] = t.sql(t.Key[i]) + " = " + t.param(t.Key[i])
 			args = append(args, mark.Value())
 		}
 		where = append(where, "("+strings.Join(same, " AND ")+")")
@@ -269,5 +279,5 @@ func (w *Walk) To(marks []Mark) bool {
 
 // Latest is the query for the last change of the table.
 func (t *Table) Latest() string {
-	return "SELECT MAX(" + quoted(t.Engine, t.Changed) + ") FROM " + quoted(t.Engine, t.Name)
+	return "SELECT MAX(" + t.sql(t.Changed) + ") FROM " + quoted(t.Engine, t.Name)
 }

@@ -962,6 +962,11 @@
       "copyFailed": "Impossible de copier.",
       "convert": "Convertir en analyse SQL",
       "toTable": "Enregistrer comme table"
+    },
+    "table": {
+      "changing": "Vous modifiez la question d’une table générée. La table ne change que lorsque vous l’enregistrez.",
+      "use": "Utiliser dans la table",
+      "leave": "Revenir sans modifier"
     }
   },
   "cache": {
@@ -1609,6 +1614,7 @@
       "removeTitle": "Supprimer l’envoi {{name}} ?",
       "removeHint": "Plus rien n’est envoyé. Ce qui est déjà dans {{service}} y reste.",
       "reasons": {
+        "unauthorized": "Le service a refusé l’accès. Reconnectez-vous dans Données > Comptes connectés.",
         "access": "La personne qui a enregistré cet envoi ne peut plus voir tout cela. Vérifiez-le et enregistrez-le de nouveau.",
         "query": "Le tableau n’a pas pu être lu. Ouvrez l’analyse et vérifiez-la.",
         "too_many": "Le tableau a plus de lignes qu’un envoi n’en prend. Filtrez l’analyse : une partie n’est jamais envoyée comme si c’était le tout.",
@@ -2761,7 +2767,8 @@
         "same_source": "La lecture se fait déjà depuis cette connexion.",
         "other_customer": "L’autre connexion appartient à un client, et pas celle-ci à ce client : les lecteurs des tableaux de bord liraient les chiffres de quelqu’un d’autre.",
         "unprotected": "Dans l’autre connexion, certaines personnes pourraient lire plus qu’elles n’y sont autorisées. Modifiez d’abord ses règles sur les lignes.",
-        "review_stale": "Quelque chose a changé depuis votre vérification. Vérifiez à nouveau."
+        "review_stale": "Quelque chose a changé depuis votre vérification. Vérifiez à nouveau.",
+        "roles": "Dans l’une des deux connexions, c’est la base qui décide de ce que chaque personne lit : impossible de dire ce qui changerait pour chacune."
       },
       "access": {
         "title": "Les règles sur les lignes de l’autre connexion ne sont pas les mêmes :",
@@ -3458,6 +3465,14 @@
         "label": "Seulement ce que les règles autorisent",
         "hint": "Chaque personne voit les lignes et les colonnes prévues par les règles de cette connexion.",
         "confirm": "Protéger avec les règles"
+      },
+      "roles": {
+        "label": "Ce que la base laisse lire à chacun",
+        "hint": "Chaque personne lit avec son propre rôle dans la base, qui décide des tables, des colonnes et des lignes. Les règles d’ici ne s’appliquent pas.",
+        "confirm": "Protéger avec les rôles",
+        "attribute": "Attribut contenant le nom du rôle",
+        "attributeHint": "Chaque personne a besoin de cet attribut avec un seul rôle, et le compte de cette connexion doit être membre de tous les rôles. Sans rôle, on ne lit rien.",
+        "effects": "Les analyses SQL continuent de s’ouvrir, avec le rôle de chaque personne. Les liens publics et intégrations cessent d’afficher ces données, et seuls les administrateurs y écrivent. Les noms de toutes les tables restent visibles pour qui peut utiliser la connexion."
       },
       "open": {
         "label": "Tout",
@@ -5043,7 +5058,8 @@
       "sheet": "Feuille de calcul",
       "live": "Cours et météo",
       "action": "Bouton qui écrit",
-      "records": "Table à modifier"
+      "records": "Table à modifier",
+      "html": "Code personnel"
     },
     "tabs": {
       "label": "Onglets du tableau de bord",
@@ -5866,7 +5882,9 @@
       "depth": "Il y a trop de collections imbriquées les unes dans les autres. La limite est 8.",
       "personalFolder": "Une collection personnelle ne peut être ni déplacée, ni partagée, ni supprimée.",
       "onlyBuilder": "Dans cette connexion, vous utilisez le générateur, et pas le SQL. Parlez à la personne qui en gère l’accès.",
-      "noQueries": "Dans cette connexion, vous voyez ce que les autres ont fait, sans créer de requêtes. Parlez à la personne qui en gère l’accès."
+      "noQueries": "Dans cette connexion, vous voyez ce que les autres ont fait, sans créer de requêtes. Parlez à la personne qui en gère l’accès.",
+      "noRole": "Vous n’avez pas de rôle pour lire ces données. Adressez-vous à un administrateur.",
+      "roleWrites": "Ces données ne peuvent pas être modifiées avec votre accès."
     },
     "download": {
       "forbidden": "Le téléchargement des résultats est désactivé pour vous. Contactez la personne qui gère l’organisation."
@@ -5889,10 +5907,15 @@
         "hours": "Revoyez les heures.",
         "dataSourceUlid": "Ce type de base de données ne peut pas encore être copié.",
         "engine": "Le Lake n’a pas de connexion à modifier. Pour le supprimer, arrêtez d’abord la copie de ses tables.",
-        "places": "L’une de ces colonnes ne dit pas à qui est la ligne. Cherchez de nouveau et choisissez-en une autre."
+        "places": "L’une de ces colonnes ne dit pas à qui est la ligne. Cherchez de nouveau et choisissez-en une autre.",
+        "column": "Cette colonne a déjà été décidée, ou a encore changé. Rechargez la page pour voir où elle en est.",
+        "decision": "Cela n’est pas possible avec cette colonne. Revoyez les colonnes de la table.",
+        "personal": "Cette colonne contient des données personnelles. Choisissez comment la copier dans la liste des colonnes.",
+        "period": "Choisissez une colonne avec une date et une période qui ne finit pas avant de commencer."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ne peuvent pas être copiées.",
-      "source_changed": "La table, sa clé ou sa date de modification n’est plus dans la base de données.",
+      "source_changed": "La clé de la table ou sa date de modification n’est plus dans la base de données.",
+      "table_gone": "La table n’existe plus dans la base de données, ou cette connexion ne peut plus la lire.",
       "no_key": "Une table sans clé ne peut être copiée qu’avec moins de lignes. Choisissez une clé.",
       "too_many_rows": "La table compte plus de lignes qu’il n’est possible d’en copier.",
       "too_long": "La copie a dépassé le temps autorisé et s’est arrêtée.",
@@ -5908,7 +5931,8 @@
       "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé.",
       "many_plans": "Il y a déjà 10 plans en attente d’une décision. Décidez d’abord pour l’un d’eux.",
       "plan_over": "Ce plan a déjà été décidé, ou son délai est passé.",
-      "plan_changed": "Quelque chose a changé dans la base ou dans la table, et le plan a été réécrit. Relisez-le avant de l’approuver."
+      "plan_changed": "Quelque chose a changé dans la base ou dans la table, et le plan a été réécrit. Relisez-le avant de l’approuver.",
+      "version_gone": "Cette version n’est plus conservée. Copiez la table à nouveau."
     },
     "repository": {
       "invalid": "Le dépôt ne peut pas être utilisé ainsi.",
@@ -5930,6 +5954,7 @@
       "forbidden": "La personne qui a fait la connexion ne peut pas lire ceci dans le service.",
       "limited": "Le service a demandé de patienter.",
       "unavailable": "Le service n’a pas répondu. Nous réessayons automatiquement.",
+      "no_answer": "Le service n’a pas répondu. Réessayez dans un instant.",
       "address": "Cette adresse ne peut pas être utilisée.",
       "rejected": "Le service n’a pas accepté la demande. Vérifiez les options.",
       "missing": "Ceci n’est plus dans le service, ou la connexion n’y accède pas.",
@@ -6606,6 +6631,10 @@
         "get_transform": {
           "running": "Consultation de la table générée…",
           "done": "Table générée consultée"
+        },
+        "inspect_transform": {
+          "running": "Inspection de la table générée…",
+          "done": "Table générée inspectée"
         },
         "create_transform": {
           "running": "Création d’une table générée…",
@@ -7786,6 +7815,7 @@
         "lake_key_unknown": "La copie est arrêtée : quelqu’un a été effacé du lake avec une APP_KEY que le serveur n’a plus. Mettez la clé précédente dans APP_PREVIOUS_KEYS.",
         "lake_held": "Un contrôle a retenu la copie. Ouvrez la table et décidez si elle est publiée.",
         "lake_late": "La copie a plus de 30 minutes de retard. Vérifiez le planificateur et la file d’attente.",
+        "lake_kept": "Quelqu’un a ramené la table à une version antérieure, et la planification attend. Quand l’origine sera correcte, relancez la copie.",
         "lake_running": "La table est en cours de copie.",
         "lake_empty": "Rien n’a encore été copié.",
         "transform_ok": "La dernière fois a marché.",
@@ -8869,6 +8899,7 @@
       "lake_table_removed": "A arrêté de copier une table vers le lake",
       "lake_copy_published": "A affiché une copie qui avait échoué aux contrôles",
       "lake_copy_discarded": "A écarté une copie qui avait échoué aux contrôles",
+      "lake_table_went_back": "A ramené une table du lake à une version antérieure",
       "assistant_changed": "A modifié l’assistant",
       "conversation_read": "A lu une conversation avec l’assistant",
       "agent_acted": "Un programme a fait une modification",
@@ -8922,6 +8953,9 @@
       "rows_written": "A écrit des lignes dans la base",
       "procedure_called": "A exécuté une procédure",
       "writing_undone": "A annulé une modification dans la base",
+      "space_created": "A créé un espace de développement",
+      "space_brought": "A porté des changements d’un espace de développement",
+      "space_erased": "A effacé un espace de développement",
       "transform_added": "A créé une table générée",
       "transform_changed": "A modifié une table générée",
       "transform_removed": "A supprimé une table générée",
@@ -10203,7 +10237,8 @@
       "running": "mise à jour en cours",
       "held": "attend votre décision",
       "late": "en retard",
-      "failed": "non actualisée"
+      "failed": "non actualisée",
+      "kept": "à une version antérieure"
     },
     "empty": {
       "title": "Des tableaux de bord rapides, sans peser sur votre base",
@@ -10295,7 +10330,9 @@
       "treatment": "Que faire",
       "personal": "Type de donnée",
       "askAdmin": "Seul un administrateur peut la copier telle quelle.",
-      "left": "Les fichiers et les images ne peuvent pas être copiés : {{columns}}."
+      "left": "Les fichiers et les images ne peuvent pas être copiés : {{columns}}.",
+      "gone": "n’existe plus à l’origine",
+      "sourceName": "à l’origine : {{name}}"
     },
     "treatments": {
       "keep": "Copier telle quelle",
@@ -10376,7 +10413,9 @@
         "changed": "seulement les changements",
         "keys": "contrôle des suppressions",
         "account": "un compte connecté",
-        "left": "lignes retirées"
+        "left": "lignes retirées",
+        "period": "quelques jours",
+        "back": "retour à une version"
       }
     },
     "pace": {
@@ -10477,6 +10516,77 @@
       "newer": "Plus récentes",
       "older": "Plus anciennes"
     },
+    "versions": {
+      "back": "Revenir à cette version",
+      "backTo": "Revenir à la version du {{when}}",
+      "title": "Revenir à la version du {{when}} ?",
+      "says": "La table retrouve ce qu’elle contenait à ce moment-là ({{rows}}). Rien n’est lu dans votre base.",
+      "stops": "La planification s’arrête jusqu’à ce que vous demandiez une copie, sinon les données actuelles reviendraient.",
+      "stays": "Elle reste ainsi jusqu’à ce que vous demandiez une copie.",
+      "asked": "C’est fait. La version s’affiche dans un instant.",
+      "kept": "Cette table est à la version du {{when}}",
+      "keptSays": "La planification ne la copie pas. Quand l’origine sera correcte, relancez la copie : toute la table est relue.",
+      "go": "Relancer la copie",
+      "from": "de la copie du {{when}}"
+    },
+    "again": {
+      "button": "Copier à nouveau…",
+      "title": "Copier {{table}} à nouveau",
+      "hint": "Quand quelque chose a été corrigé à l’origine sans changer la date de la ligne, ou quand il manque des lignes.",
+      "what": "Quoi copier",
+      "some": "Seulement quelques jours",
+      "all": "Tout",
+      "noDates": "Aucune colonne copiée n’a de date, il faut donc tout copier.",
+      "column": "Colonne avec la date",
+      "from": "Du",
+      "to": "Au",
+      "rows": "Dans le lake, cette période contient : {{rows}}. Elles sont remplacées par ce que contient l’origine.",
+      "allSays": "Le lake contient {{rows}}. Toutes sont relues.",
+      "go": "Copier à nouveau",
+      "asked": "C’est fait. La copie a commencé.",
+      "of": "seulement une période, selon la colonne {{column}}"
+    },
+    "changes": {
+      "waiting_one": "1 colonne à décider",
+      "waiting_other": "{{count}} colonnes à décider",
+      "title_one": "Une colonne a changé à l’origine",
+      "title_other": "{{count}} colonnes ont changé à l’origine",
+      "subtitle": "Choisissez quoi faire. D’ici là, les tableaux de bord gardent ce qui est déjà dans le lake.",
+      "running": "La table est en cours de copie. Vous pourrez choisir dès que la copie sera terminée.",
+      "new": "La colonne {{column}} est nouvelle à l’origine ({{type}}) et n’est pas copiée.",
+      "personal": "D’après son nom, elle peut contenir des données personnelles : {{personal}}.",
+      "gone": "La colonne {{column}} n’existe plus à l’origine, la copie s’est donc arrêtée.",
+      "goneNeeded": "La colonne {{column}} n’existe plus à l’origine. La copie en a besoin pour savoir quelles lignes sont nouvelles, elle s’est donc arrêtée.",
+      "like": "Elle semble s’appeler maintenant {{like}}.",
+      "type": "La colonne {{column}} était de type {{was}} et est maintenant de type {{type}} ({{native}}). Les nouvelles valeurs ne tiennent pas dans la copie, qui s’est donc arrêtée.",
+      "typeOut": "La colonne {{column}} est maintenant de type {{native}}, qui ne peut pas être copié. La copie s’est arrêtée.",
+      "types": {
+        "BOOLEAN": "oui ou non",
+        "INTEGER": "nombre entier",
+        "BIGINT": "nombre entier",
+        "DECIMAL": "nombre décimal",
+        "DOUBLE": "nombre",
+        "VARCHAR": "texte",
+        "DATE": "date",
+        "TIMESTAMP": "date et heure",
+        "TIMESTAMP WITH TIME ZONE": "date et heure avec fuseau horaire"
+      },
+      "decisions": {
+        "copy": "La copier aussi",
+        "leave_out": "Ne pas copier",
+        "keep": "La garder dans le lake",
+        "keepEmpty": "Garder la colonne, vide",
+        "remove": "La retirer du lake",
+        "join": "C’est la même, renommée",
+        "accept": "Accepter le nouveau type"
+      },
+      "choose": "Revoir les colonnes",
+      "removeTitle": "Retirer {{column}} du lake ?",
+      "removeSays": "Ce qui a été copié de cette colonne disparaît du lake, et les tableaux de bord qui l’utilisent ne fonctionnent plus.",
+      "removeForGood": "Elle n’existe plus à l’origine, elle ne pourra donc pas être copiée à nouveau.",
+      "done": "C’est fait.",
+      "again": "C’est fait. Toute la table va être copiée à nouveau."
+    },
     "remove": {
       "button": "Arrêter la copie",
       "title": "Arrêter de copier « {{table}} » ?",
@@ -10494,7 +10604,8 @@
     "problems": {
       "lake": {
         "no_source": "La connexion d’origine a été supprimée, ou n’autorise plus les copies.",
-        "source_changed": "La table a changé à l’origine : elle n’existe plus, ou la colonne qui identifie les lignes ou celle de la date de modification.",
+        "source_changed": "La table a changé à l’origine : une colonne utilisée par cette copie n’existe plus.",
+        "table_gone": "La table n’existe plus à l’origine, ou cette connexion ne peut plus la lire. Les données déjà dans le lake y restent.",
         "no_key": "La table n’a rien qui identifie ses lignes et elle est trop grande pour être copiée ainsi.",
         "too_many_rows": "La table a plus de lignes que ce serveur n’en copie en une fois. Copiez seulement les changements, ou demandez une limite plus haute.",
         "too_long": "La copie a dépassé la durée permise. Lisez plus vite, ou copiez seulement les changements.",
@@ -10505,7 +10616,8 @@
         "engine_memory": "Le service du lake a manqué de mémoire.",
         "engine_failed": "Le service du lake n’a pas pu enregistrer la copie.",
         "key_unknown": "Quelqu’un a été effacé du lake quand le serveur avait une autre APP_KEY, et sans elle la copie ramènerait cette personne. Demandez à la personne qui gère le serveur de mettre la clé précédente dans APP_PREVIOUS_KEYS.",
-        "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé."
+        "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé.",
+        "version_gone": "Cette version n’est plus conservée. Copiez la table à nouveau."
       },
       "other": "La copie ne s’est pas terminée, pour une raison inconnue. Un administrateur la trouvera dans le journal.",
       "datasource": {
@@ -10925,7 +11037,10 @@
       "source_missing": "Le modèle, la carte ou la table que lit cette carte n’est pas dans cette connexion.",
       "source_cycle": "Cette carte finit par lire sa propre réponse.",
       "other": "Le contenu du fichier n’est pas valide : {{message}}",
-      "too_many_maps": "La destination a déjà le maximum de cartes. Supprimez-en une que personne n’utilise."
+      "too_many_maps": "La destination a déjà le maximum de cartes. Supprimez-en une que personne n’utilise.",
+      "too_many_spaces": "Il y a déjà 10 espaces. Effacez-en un d’abord.",
+      "space_in_space": "C’est déjà un espace.",
+      "space_unreadable": "Quelque chose dans le contenu ne peut pas être lu. Corrigez-le ou supprimez-le, puis réessayez."
     },
     "invalid": {
       "url": "Cette adresse ne peut pas être utilisée. Elle commence par https://, ne contient ni utilisateur ni mot de passe et n’est pas d’un réseau interne.",
@@ -10959,7 +11074,37 @@
     "proposed_one": "{{count}} fichier dans la branche {{branch}}",
     "proposed_other": "{{count}} fichiers dans la branche {{branch}}",
     "cliTitle": "En ligne de commande",
-    "cliHint": "Pour une automatisation, ou pour un agent qui travaille avec les fichiers. Utilise une clé API d’administrateur."
+    "cliHint": "Pour une automatisation, ou pour un agent qui travaille avec les fichiers. Utilise une clé API d’administrateur.",
+    "spaces": {
+      "title": "Espaces de développement",
+      "hint": "Une copie du contenu à modifier sans que personne ne le voie. Quand elle est prête, rapportez les changements. Seuls les administrateurs y entrent.",
+      "none": "Aucun espace pour l’instant.",
+      "failed": "Impossible de charger les espaces.",
+      "name": "Nom du nouvel espace",
+      "nameHint": "Les connexions sont copiées aussi, avec les mêmes bases et mots de passe, sans l’utilisateur qui écrit. Les alertes et les envois programmés ne partent pas d’un espace.",
+      "create": "Créer l’espace",
+      "made": "Créé par {{name}}, {{at}}",
+      "somebody": "quelqu’un qui est parti",
+      "leftOut_one": "{{count}} élément n’a pas été copié",
+      "leftOut_other": "{{count}} éléments n’ont pas été copiés",
+      "leftOutHint": "Les feuilles de calcul envoyées, les comptes d’autres services et le lac restent seulement dans l’organisation, avec tout ce qui les lit. Ce qui n’a pas pu être lu est laissé aussi.",
+      "enter": "Entrer",
+      "bringHome": "Rapporter les changements",
+      "bringCopy": "Mettre à jour l’espace",
+      "erase": "Effacer",
+      "eraseTitle": "Effacer l’espace {{name}} ?",
+      "eraseHint": "Tout ce qu’il contient disparaît, y compris ce qui n’a pas encore été rapporté. C’est irréversible.",
+      "homeHint": "Ce qui a changé dans l’espace vient dans l’organisation.",
+      "copyHint": "Ce qui a changé dans l’organisation depuis va dans l’espace.",
+      "conflicts_one": "{{count}} fichier a changé des deux côtés",
+      "conflicts_other": "{{count}} fichiers ont changé des deux côtés",
+      "conflictsHome": "Cochez ceux qui doivent être comme dans l’espace. Les autres restent comme dans l’organisation.",
+      "conflictsCopy": "Cochez ceux qui doivent être comme dans l’organisation. Les autres restent comme dans l’espace.",
+      "inside": "Vous êtes dans un espace de développement. Personne en dehors ne voit ce qui change ici.",
+      "leave": "Revenir à l’organisation",
+      "insideHint": "C’est déjà un espace. Revenez à l’organisation pour rapporter les changements.",
+      "nothing": "Rien n’a changé."
+    }
   },
   "search": {
     "title": "Rechercher",
@@ -11594,6 +11739,8 @@
     "text": "Texte",
     "where": "Où publier",
     "noProfile": "Aucune page activée ici. Un administrateur le fait dans Comptes de publication.",
+    "noProfileHere": "Les pages activées sont celles de clients. Choisissez le client du post.",
+    "noProfileOfCustomer": "Les pages activées ne sont pas celles de ce client. Choisissez-en un autre, ou demandez à un administrateur d’en activer une dans Comptes de publication.",
     "at": "Quand",
     "atHint": "Heure de {{zone}}. Sans date, elle sort dès que quelqu’un la confirme.",
     "noTime": "Retirer la date",
@@ -12316,6 +12463,51 @@
       "engine": "Ce type de base est en lecture seule."
     }
   },
+  "owncode": {
+    "failed": "Cela n’a pas fonctionné. Réessayez.",
+    "panel": {
+      "title": "Code dans les cartes",
+      "name": "Laisser les cartes exécuter votre propre code",
+      "hint": "Les éditeurs peuvent dessiner une carte en HTML et JavaScript. Le code tourne isolé : sans réseau, sans la session du lecteur et avec les seules données de la carte. Il écrit tout de même ce qu’il veut dans la carte : activez-le seulement si vous faites confiance aux éditeurs.",
+      "on": "Les cartes peuvent maintenant exécuter du code.",
+      "off": "Plus aucune carte n’exécute de code."
+    },
+    "sign": {
+      "by": "Code autorisé par {{name}} le {{date}}",
+      "waiting": "Ce code attend qu’une personne l’autorise",
+      "off": "Le code personnel est désactivé dans cette organisation"
+    },
+    "dialog": {
+      "hint": "Du HTML avec styles et scripts, en un seul texte. Il n’accède pas à internet : images et bibliothèques vont dans le texte lui-même.",
+      "off": "Le code personnel est désactivé. Un administrateur l’active dans Paramètres, Sécurité.",
+      "code": "Code",
+      "file": "Ouvrir un fichier",
+      "long": "Le code dépasse 100 000 octets.",
+      "preview": "Aperçu",
+      "try": "Essayer",
+      "untried": "Cliquez sur Essayer pour voir le résultat.",
+      "save": "Autoriser et utiliser"
+    },
+    "table": {
+      "title": "Dessin personnel",
+      "hint": "Votre code dessine les lignes à la place du tableau. Les fichiers et alertes gardent le tableau.",
+      "write": "Écrire du code",
+      "change": "Modifier le code",
+      "remove": "Revenir au tableau"
+    },
+    "card": {
+      "title": "Carte avec votre propre code",
+      "name": "Nom de la carte",
+      "nameHint": "Les lecteurs d’écran le lisent.",
+      "cards": "Cartes que le code peut lire",
+      "cardsHint": "Le code reçoit les lignes de ces cartes, avec les filtres de la personne qui regarde.",
+      "short": "Nom dans le code",
+      "card": "Carte",
+      "remove": "Retirer",
+      "add": "Ajouter une carte",
+      "wrongName": "Utilisez seulement des lettres sans accent, chiffres, - et _, chaque nom une fois."
+    }
+  },
   "transforms": {
     "nav": "Tables générées",
     "title": "Tables générées",
@@ -12529,6 +12721,258 @@
         "drop": "La table perdrait {{found}} lignes d’un coup, plus de {{limit}} %.",
         "unique": "Lignes répétées dans {{columns}} : {{found}}.",
         "filled": "Lignes sans valeur dans {{columns}} : {{found}}."
+      }
+    },
+    "flow": {
+      "views": "Comment voir la requête",
+      "view": {
+        "drawing": "Dessin",
+        "sql": "SQL"
+      },
+      "hint": "Construisez la table en blocs : commencez par une table du lake et ajoutez une étape après l’autre. Le dernier bloc devient la table.",
+      "behind": "Le dessin a un bloc à terminer. Le SQL ci-dessous est celui d’avant. Si vous modifiez le SQL, le dessin est refait à partir de lui.",
+      "map": "Dessin de la table",
+      "list": "Étapes de la table",
+      "empty": "Choisissez une table pour commencer.",
+      "noTables": "Le lake n’a pas encore de table que vous puissiez lire.",
+      "addTable": "Apporter une table",
+      "choose": "Choisissez",
+      "chooseColumn": "Choisissez la colonne",
+      "gone": "{{column}} (n’est plus là)",
+      "drag": "Ou faites glisser une étape sur un bloc :",
+      "dragLink": "Faites-le glisser jusqu’au bloc qui lira celui-ci",
+      "run": "Voir le résultat",
+      "isResult": "Devient la table",
+      "isUnfinished": "À terminer",
+      "readsFrom": "Lit : {{what}}.",
+      "edit": "Modifier {{block}}",
+      "editShort": "Modifier",
+      "see": "Voir",
+      "remove": "Retirer {{block}}",
+      "removeShort": "Retirer",
+      "addAfter": "Ajouter une étape après {{block}}",
+      "addShort": "Ajouter",
+      "makeResult": "Utiliser comme résultat",
+      "block": "Bloc {{block}}",
+      "name": "Nom du bloc",
+      "nameInText": "Le SQL d’un autre bloc utilise ce nom. Pour le changer, modifiez d’abord ce SQL.",
+      "nameTaken": "Choisissez un nom qu’aucun autre bloc ne porte.",
+      "reads": "Lit",
+      "joinsWith": "Joint avec",
+      "columnsAre": "Colonnes : {{what}}",
+      "inExplorer": "Modifier dans l’explorateur",
+      "model": "Modèle",
+      "and": "et",
+      "or": "ou",
+      "loose_one": "{{what}} n’entre pas dans la table. Reliez ce bloc à un autre ou retirez-le.",
+      "loose_other": "Ces blocs n’entrent pas dans la table : {{what}}. Reliez-les à un autre ou retirez-les.",
+      "ids": {
+        "filter": "filtre",
+        "columns": "colonnes",
+        "calculate": "calcul",
+        "join": "jointure",
+        "group": "resume",
+        "sql": "requete"
+      },
+      "kinds": {
+        "table": "Table",
+        "filter": "Filtrer",
+        "columns": "Choisir les colonnes",
+        "calculate": "Calculer",
+        "join": "Joindre",
+        "group": "Regrouper",
+        "sql": "SQL"
+      },
+      "says": {
+        "table": "Table du lake",
+        "model": "Modèle de données",
+        "filter": "Garde les lignes où {{what}}",
+        "columns": "Garde seulement {{what}}",
+        "calculate": "Calcule {{what}}",
+        "left": "Apporte ce que {{what}} contient, par {{by}}",
+        "inner": "Garde ce qui est aussi dans {{what}}, par {{by}}",
+        "group": "Une ligne pour chaque {{by}}, avec {{what}}",
+        "total": "Une seule ligne, avec {{what}}",
+        "sql": "SQL sur {{what}}"
+      },
+      "ops": {
+        "=": "est égal à",
+        "!=": "est différent de",
+        ">": "est supérieur à",
+        ">=": "est supérieur ou égal à",
+        "<": "est inférieur à",
+        "<=": "est inférieur ou égal à",
+        "in": "est l’un de",
+        "not_in": "n’est aucun de",
+        "between": "est entre",
+        "contains": "contient",
+        "starts_with": "commence par",
+        "ends_with": "finit par",
+        "is_null": "est vide",
+        "is_not_null": "est rempli"
+      },
+      "units": {
+        "day": "Par jour",
+        "week": "Par semaine",
+        "month": "Par mois",
+        "quarter": "Par trimestre",
+        "year": "Par an"
+      },
+      "functions": {
+        "count": "Nombre de lignes",
+        "count_distinct": "Nombre de valeurs différentes",
+        "sum": "Somme",
+        "avg": "Moyenne",
+        "min": "Plus petit",
+        "max": "Plus grand",
+        "median": "Médiane"
+      },
+      "filter": {
+        "which": "Quelles lignes restent",
+        "all": "Celles qui remplissent toutes les conditions",
+        "any": "Celles qui en remplissent au moins une",
+        "add": "Ajouter une condition",
+        "addExpression": "Écrire la condition en SQL",
+        "remove": "Retirer la condition {{n}}",
+        "column": "Colonne de la condition {{n}}",
+        "op": "Comparaison de la condition {{n}}",
+        "value": "Valeur de la condition {{n}}",
+        "until": "Jusqu’à, dans la condition {{n}}",
+        "list": "Valeurs de la condition {{n}}, séparées par des virgules",
+        "expression": "Condition {{n}} en SQL"
+      },
+      "columns": {
+        "column": "Colonne {{n}}",
+        "as": "Nouveau nom de la colonne {{n}}",
+        "add": "Ajouter une colonne",
+        "addAll": "Ajouter les {{count}} autres",
+        "remove": "Retirer la colonne {{column}}"
+      },
+      "calculate": {
+        "as": "Nom du calcul {{n}}",
+        "name": "Nom de la colonne",
+        "expression": "Formule du calcul {{n}}",
+        "hint": "La formule s’écrit dans le SQL du lake et utilise les colonnes par leur nom.",
+        "add": "Ajouter un calcul",
+        "remove": "Retirer le calcul {{n}}"
+      },
+      "join": {
+        "which": "Quelles lignes restent",
+        "left": "Toutes celles d’avant, avec ce qu’il y a de l’autre côté",
+        "inner": "Seulement celles qui ont une correspondance des deux côtés",
+        "on": "Ce qui relie les deux côtés",
+        "leftColumn": "Colonne d’avant, paire {{n}}",
+        "rightColumn": "Colonne de l’autre côté, paire {{n}}",
+        "add": "Ajouter une paire",
+        "remove": "Retirer la paire {{n}}",
+        "brings": "Colonnes qui viennent de l’autre côté"
+      },
+      "group": {
+        "by": "Une ligne pour chaque",
+        "column": "Regrouper par, {{n}}",
+        "unit": "Période du groupe {{n}}",
+        "asIs": "Tel quel",
+        "as": "Nom du groupe {{n}}",
+        "addBy": "Ajouter un groupe",
+        "removeBy": "Retirer le groupe {{n}}",
+        "summaries": "Avec ces nombres",
+        "function": "Calcul du nombre {{n}}",
+        "of": "Colonne du nombre {{n}}",
+        "summaryAs": "Nom du nombre {{n}}",
+        "addSummary": "Ajouter un nombre",
+        "removeSummary": "Retirer le nombre {{n}}"
+      },
+      "sql": {
+        "label": "SQL du bloc",
+        "hint": "Un SELECT sur les tables du lake ou sur d’autres blocs, par leur nom."
+      },
+      "problems": {
+        "from": "Choisissez ce que lit le bloc « {{block}} ».",
+        "missing": "Le bloc « {{block}} » lit un bloc qui n’existe plus.",
+        "cycle": "Le bloc « {{block}} » finirait par se lire lui-même. Changez ce qu’il lit.",
+        "repeated": "Deux blocs portent le nom « {{block}} ».",
+        "name": "Un bloc n’a pas de nom, ou un nom trop long.",
+        "result": "Choisissez le bloc qui devient la table.",
+        "many": "Il y a trop de blocs ou de parties. Faites-en deux tables.",
+        "long": "La requête est trop longue. Faites-en deux tables.",
+        "condition": "Une condition de « {{block}} » n’est pas terminée.",
+        "columns": "Choisissez les colonnes de « {{block}} », chacune avec son propre nom.",
+        "calculation": "Un calcul de « {{block}} » n’est pas terminé.",
+        "on": "Choisissez les colonnes qui relient les deux côtés de « {{block}} ».",
+        "by": "Choisissez par quoi « {{block}} » regroupe.",
+        "summary": "Un nombre de « {{block}} » n’est pas terminé.",
+        "sql": "Le SQL de « {{block}} » n’est pas une requête entière.",
+        "other": "Le bloc « {{block}} » n’est pas correct."
+      }
+    },
+    "inspect": {
+      "open": "Inspecter",
+      "title": "« {{table}} » est-elle correcte ?",
+      "subtitle": "D’où elle vient, ce que chaque jointure a trouvé et ce qu’il y a dans chaque colonne.",
+      "notMade": "Cette table n’a pas encore été générée. Quand elle aura des lignes, elles apparaîtront ici.",
+      "looking": "Lecture des tables. La première fois peut prendre quelques secondes.",
+      "again": "Réessayer ce qui manque",
+      "slow": "Cela a pris plus de temps qu’une inspection ne le permet. Ce qui a déjà été lu est gardé : réessayez pour continuer.",
+      "failed": "Les chiffres n’ont pas pu être lus maintenant.",
+      "attention": {
+        "title": "À vérifier",
+        "none": "Rien ici n’a attiré l’attention.",
+        "changed": "La requête a changé, et les lignes sont encore celles de la précédente. Ce qui dépend de la requête apparaît quand la table est générée à nouveau.",
+        "unread": "La requête ne peut plus être lue : rien n’est dit de ses jointures ni de l’origine des colonnes.",
+        "repeats": "{{rows}} de {{left}} en ont trouvé plus d’une dans {{right}}, jusqu’à {{most}}. Elles se répètent, et une somme compte plus qu’elle ne devrait. Il y a {{after}} après la jointure.",
+        "noPairs": "Aucune ligne de {{left}} n’a trouvé de correspondance dans {{right}}. Vérifiez les colonnes comparées.",
+        "allEmpty": "La colonne {{column}} est vide dans toutes les lignes.",
+        "newer": "{{table}} a changé après la génération de cette table. Ses chiffres sont ceux de maintenant."
+      },
+      "tables": {
+        "title": "D’où elle vient et ce qui en est sorti",
+        "columns": "Colonnes",
+        "none": "La requête ne lit aucune table du lake."
+      },
+      "joins": {
+        "title": "Jointures",
+        "hint": "Comptées sur les tables entières, avant les conditions de la requête.",
+        "none": "La requête ne joint pas de tables.",
+        "others_one": "Il y a 1 autre jointure dans une partie de la requête qui n’est pas lue ici, comme à l’intérieur d’une condition. On n’en sait rien.",
+        "others_other": "Il y a {{count}} autres jointures dans des parties de la requête qui ne sont pas lues ici, comme à l’intérieur d’une condition. On n’en sait rien.",
+        "kind": {
+          "inner": "{{left}} avec {{right}}, seulement les lignes qui correspondent",
+          "left": "Tout {{left}}, avec ce qu’il y a de {{right}}",
+          "right": "Tout {{right}}, avec ce qu’il y a de {{left}}",
+          "full": "Tout {{left}} et tout {{right}}"
+        },
+        "repeats": "Cette jointure répète des lignes : {{many}} en ont trouvé plus d’une. Il y en avait {{before}}, et {{after}} après elle.",
+        "matched": "Correspondance trouvée",
+        "aloneStays": "Sans correspondance : reste, sans rien de l’autre",
+        "aloneLeaves": "Sans correspondance : exclue",
+        "empty": "Pas de valeur à comparer",
+        "most": "chacune apparaît jusqu’à {{most}} fois",
+        "after": "Après la jointure : {{rows}}.",
+        "sampled": "Estimé à partir d’une valeur sur {{count}}.",
+        "unknown": {
+          "cross": "Cette jointure associe chaque ligne à toutes celles de l’autre : il n’y a pas de correspondances à compter.",
+          "part": "Un des côtés est une requête à l’intérieur de celle-ci, et non une table. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "condition": "La condition ne porte pas seulement sur des colonnes égales, ou on ne sait pas à quelle table elles appartiennent. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "kind": "Les jointures de ce type ne sont pas comptées ici.",
+          "hidden": "Une colonne de cette jointure est masquée dans le catalogue : il n’y a pas de chiffres.",
+          "types": "Les colonnes sont de types différents et sont converties pour être comparées. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "many": "La requête a beaucoup de jointures, et seules les premières sont comptées."
+        }
+      },
+      "columns": {
+        "title": "Ce qu’il y a dans chaque colonne",
+        "sampled": "Les chiffres viennent d’un échantillon de {{rows}} lignes, pris dans toute la table.",
+        "more_one": "1 autre colonne n’est pas ici.",
+        "more_other": "{{count}} autres colonnes ne sont pas ici.",
+        "hidden_one": "1 colonne est masquée dans le catalogue.",
+        "hidden_other": "{{count}} colonnes sont masquées dans le catalogue.",
+        "empty": "Vide",
+        "distinct": "Distinctes",
+        "min": "Minimum",
+        "max": "Maximum",
+        "blank": "(texte vide)",
+        "origin": "Vient de",
+        "originUnread": "Les chiffres de son origine n’ont pas pu être lus maintenant."
       }
     }
   },

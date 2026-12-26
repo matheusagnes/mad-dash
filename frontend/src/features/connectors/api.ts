@@ -403,9 +403,10 @@ export function explain(code: string, reason: unknown, t: TFunction): string {
 }
 
 export function problem(error: unknown, t: TFunction): string {
-  return error instanceof ApiError
-    ? explain(error.code, error.details?.outlets ? 'outlets' : error.details?.reason, t)
-    : t('errors:http.unexpected');
+  if (!(error instanceof ApiError)) return t('errors:http.unexpected');
+  // Only a reading tries again by itself.
+  const code = error.code === 'connector.unavailable' ? 'connector.no_answer' : error.code;
+  return explain(code, error.details?.outlets ? 'outlets' : error.details?.reason, t);
 }
 
 /** The fields that were refused, by their names. */

@@ -283,7 +283,7 @@ func EraseAgain(ctx context.Context, ulid string) (*models.LakeErasure, error) {
 	if err != nil {
 		return nil, err
 	}
-	if erasure.Status != models.LakeLeft {
+	if erasure.Status != models.LakeNotErased {
 		return nil, api.Fail(http.StatusConflict, api.LakeRunning, "This person was erased, or is being erased now.")
 	}
 
@@ -313,7 +313,7 @@ func (e EraseOne) Failed(ctx context.Context, failure error) error {
 	}
 	slog.ErrorContext(ctx, "A person was not erased from the lake.", "erasure", erasure.ULID, "error", failure)
 
-	return model.Update(ctx, erasure, db.Values{"status": models.LakeLeft, "error": cmpOr(erasure.Error, api.LakeEngineFailed)})
+	return model.Update(ctx, erasure, db.Values{"status": models.LakeNotErased, "error": cmpOr(erasure.Error, api.LakeEngineFailed)})
 }
 
 // noted writes down why a try failed: the workflow only keeps the words of an error.
@@ -490,6 +490,9 @@ func eraseFrom(ctx context.Context, erasure *models.LakeErasure, before time.Tim
 	if len(signs) > 0 {
 		found, err := engine.Erase(ctx, tenant.Organization(ctx).ULID, lake.Erasure{Signs: signs, Grace: int64(farewell)})
 		if err != nil {
+			return err
+		}
+		if err := pastGone(ctx); err != nil {
 			return err
 		}
 		for i, rows := range found.Rows {

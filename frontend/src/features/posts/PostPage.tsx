@@ -297,6 +297,13 @@ function Editor({
           <PlacesField
             networks={networks}
             profiles={offered}
+            others={
+              !profiles.some((one) => one.enabled)
+                ? null
+                : draft.customer
+                  ? 'noProfileOfCustomer'
+                  : 'noProfileHere'
+            }
             places={draft.places}
             isFixed={(profile) =>
               post?.places.some(

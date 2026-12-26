@@ -8,12 +8,15 @@ import type { DraftPlace } from './PlaceCard';
 export function PlacesField({
   networks,
   profiles,
+  others,
   places,
   isFixed,
   onChange,
 }: {
   networks: Network[];
   profiles: Profile[];
+  /** Why there may be none here: the pages that are on are not of this customer. */
+  others: 'noProfileHere' | 'noProfileOfCustomer' | null;
   places: DraftPlace[];
   isFixed: (profile: string) => boolean;
   onChange: (places: DraftPlace[]) => void;
@@ -24,7 +27,9 @@ export function PlacesField({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium">{t('where')}</legend>
-      {shown.length === 0 && <p className="text-sm text-muted-foreground">{t('noProfile')}</p>}
+      {shown.length === 0 && (
+        <p className="text-sm text-muted-foreground">{t(others ?? 'noProfile')}</p>
+      )}
       <div className="flex flex-wrap gap-2">
         {shown.map((profile) => {
           const kinds = networks.find((one) => one.name === profile.network)?.kinds ?? [];

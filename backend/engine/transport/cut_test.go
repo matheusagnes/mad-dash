@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"net"
 	"reflect"
 	"strings"
 	"testing"
@@ -157,6 +158,23 @@ func TestAnAnswerOfVerticaThatIsCutIsNotAnAnswer(t *testing.T) {
 	for end := range refused {
 		if _, answered := errors.AsType[*ServerError](verticaError([]byte(refused[:end]))); !answered {
 			t.Errorf("%d bytes of an error are none", end)
+		}
+	}
+}
+
+// fallen is a connection through a tunnel that is not there any more.
+type fallen struct{ net.Conn }
+
+func (fallen) Write([]byte) (int, error) { return 0, io.EOF }
+
+// Otherwise it is not one to connect again after.
+func TestATunnelThatFellIsNotTheEndOfTheRows(t *testing.T) {
+	for name, err := range map[string]error{
+		"Vertica": (&verticaConnection{network: fallen{}}).send(message{'Q', []byte("SELECT 1")}),
+		"SAP ASE": (&sybaseConnection{network: fallen{}, packet: 512}).send(1, []byte("SELECT 1")),
+	} {
+		if !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

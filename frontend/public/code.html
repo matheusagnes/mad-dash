@@ -1,0 +1,190 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>card</title>
+    <!-- Where the code that somebody wrote for a card runs. It has an origin of its own, with no
+         network and nobody's session: see codePolicy in backend/studio/policy.go. The page of the
+         dashboard gives the code and the data, once, through a port that frame.html hands over. -->
+  </head>
+  <body>
+    <script>
+      (() => {
+        // No policy of the browsers reaches these, and they talk to the network.
+        for (const name of Object.getOwnPropertyNames(window))
+          if (/RTC|^WebTransport|^MediaMetadata$/.test(name)) delete window[name];
+
+        // A frame inside of this one, and some other elements, would have all of that again, or connect
+        // by themselves, and no policy of the browsers forbids them. So the code cannot make any: neither
+        // with the DOM nor with a text, that only becomes HTML through createHTML below. What the code may
+        // change afterwards is taken now, as the browser made it.
+        const { apply } = Reflect;
+        const { defineProperty } = Object;
+        const { charCodeAt, slice, toLowerCase, indexOf } = String.prototype;
+        const banned = Object.assign(Object.create(null), {
+          iframe: 1,
+          frame: 1,
+          frameset: 1,
+          fencedframe: 1,
+          portal: 1,
+          object: 1,
+          embed: 1,
+          link: 1,
+        });
+        const refuse = (name) => {
+          throw new TypeError(`The code of a card cannot use ${name}.`);
+        };
+        /** Reads the names of the tags as HTML and XML do: up to a space, a slash or the end. */
+        const checked = (html) => {
+          const text = apply(toLowerCase, `${html}`, []);
+          // XML can hide a name in an entity.
+          if (apply(indexOf, text, ['<!entity']) >= 0) refuse('<!ENTITY>');
+          for (let at = -1; (at = apply(indexOf, text, ['<', at + 1])) >= 0;) {
+            let from = at + 1;
+            let to = from;
+            for (; to < text.length; to++) {
+              const code = apply(charCodeAt, text, [to]);
+              if (code <= 32 || code === 47 || code === 62) break;
+              if (code === 58) from = to + 1; // the prefix of XML
+            }
+            const name = apply(slice, text, [from, to]);
+            if (banned[name]) refuse(`<${name}>`);
+          }
+          return html;
+        };
+        /** Makes a function of the browser refuse the names, in one of its arguments. */
+        const guard = (owner, name, at) => {
+          const make = owner[name];
+          defineProperty(owner, name, {
+            configurable: false,
+            writable: false,
+            value(...args) {
+              if (args[at] === null) return apply(make, this, args);
+              const asked = `${args[at]}`; // once: an object could say another name later
+              const tag = apply(toLowerCase, asked, []);
+              const local = apply(slice, tag, [apply(indexOf, tag, [':']) + 1]);
+              if (banned[local]) refuse(`<${local}>`);
+              args[at] = asked;
+              return apply(make, this, args);
+            },
+          });
+        };
+        guard(Document.prototype, 'createElement', 0);
+        guard(Document.prototype, 'createElementNS', 1);
+        guard(DOMImplementation.prototype, 'createDocument', 1);
+        const { define } = CustomElementRegistry.prototype;
+        defineProperty(CustomElementRegistry.prototype, 'define', {
+          configurable: false,
+          writable: false,
+          // Without the third argument, which makes an element of the browser by another name.
+          value(name, element) {
+            return apply(define, this, [name, element]);
+          },
+        });
+        // These make elements without asking anybody.
+        delete window.XSLTProcessor;
+        delete Document.parseHTML;
+        delete Element.prototype.setHTML;
+        delete ShadowRoot.prototype.setHTML;
+
+        // The only thing that is written, once: a text in two halves would have a tag in none of them.
+        let written;
+        const write = (html) => {
+          written = html;
+          document.write(html);
+        };
+        window.trustedTypes?.createPolicy('default', {
+          createHTML(html, type, sink) {
+            if (apply(indexOf, sink, ['Document write']) === 0 && html !== written)
+              refuse('document.write');
+            written = undefined;
+            return checked(html);
+          },
+          // A script and what an element does when clicked, and no address with a code in it: that one runs
+          // in a page that is new.
+          createScript: (code, type, sink) =>
+            apply(indexOf, sink, ['ScriptElement ']) >= 0 ||
+            apply(indexOf, sink, ['Element on']) === 0
+              ? code
+              : null,
+        });
+        /** Whether this browser asks createHTML. Without that, no code runs here. */
+        const isClosed = () => {
+          try {
+            document.createElement('div').innerHTML = '<embed>';
+            return false;
+          } catch {
+            return true;
+          }
+        };
+
+        const readers = new Set();
+        let port;
+        let state;
+        const say = (message) => port.postMessage(message);
+        const tell = (reader) => {
+          try {
+            reader(state);
+          } catch (error) {
+            say({ error: String(error) });
+          }
+        };
+        const dress = () => {
+          const root = document.documentElement;
+          root.lang = state.language;
+          root.style.colorScheme = state.theme;
+          for (const [name, color] of Object.entries(state.colors))
+            root.style.setProperty(name, color);
+        };
+
+        window.mad = Object.freeze({
+          /** Calls the reader now, and again each time that the data, the filters or the theme change. */
+          on(reader) {
+            readers.add(reader);
+            tell(reader);
+            return () => readers.delete(reader);
+          },
+          /** Changes a filter of the dashboard, as the reader could. */
+          filter(key, value) {
+            say({ filter: String(key), value });
+          },
+        });
+
+        const listen = ({ data }) => {
+          if (data.ping) return say({ pong: true });
+          state = data.state;
+          dress();
+          for (const reader of readers) tell(reader);
+        };
+
+        window.addEventListener('message', function start({ source, data, ports }) {
+          if (source !== window.parent || !ports[0]) return;
+          window.removeEventListener('message', start);
+          port = ports[0];
+          state = data.state;
+          if (!isClosed()) return say({ old: true });
+          try {
+            checked(data.code);
+          } catch (error) {
+            return say({ error: String(error) });
+          }
+          // The document is another one after this, in the same window.
+          document.open();
+          window.addEventListener('error', ({ message }) => say({ error: message }));
+          window.addEventListener('unhandledrejection', ({ reason }) =>
+            say({ error: String(reason) }),
+          );
+          write(
+            '<!doctype html><html><head><style>html,body{margin:0;height:100%;color:var(--ink);' +
+              'font:14px system-ui,sans-serif;background:transparent}*{box-sizing:border-box}</style>',
+          );
+          dress();
+          write('<body>' + data.code);
+          document.close();
+          port.onmessage = listen;
+          say({ ready: true });
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -234,7 +234,11 @@ describe('TrashPage — permanent delete', () => {
     await user.type(field, ' por país');
     await waitFor(() => expect(confirm).toBeEnabled());
 
-    await user.click(confirm);
+    // Enter in the text goes to the button, and deletes nothing by itself.
+    await user.type(field, '{Enter}');
+    expect(confirm).toHaveFocus();
+    expect(purged).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(purged).toHaveBeenCalledWith('01j0000000000000000000wdg1'));
   });
 });

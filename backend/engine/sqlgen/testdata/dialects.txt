@@ -1182,7 +1182,7 @@ spark: cast(timestampadd(month, cast(round(?) as int), cast(`o`.`sold_at` as dat
 mongodb: date(date("o"."sold_at"), cast(round(cast(? as numeric)) as integer) || ' months', 'floor') <- [1]
 motherduck: cast(cast("o"."sold_at" as date) + to_months(cast(? as integer)) as date) <- [1]
 druid: cast(timestampadd(month, cast(round(?) as integer), cast(cast("o"."sold_at" as date) as timestamp)) as date) <- [1]
-vertica: cast(timestampadd(month, cast(round(cast(? as integer)) as integer), cast("o"."sold_at" as date)) as date) <- [1]
+vertica: least(cast(timestampadd(month, cast(round(cast(? as integer)) as integer), date_trunc('month', cast("o"."sold_at" as date))) as date) + cast(extract(day from cast("o"."sold_at" as date)) as integer) - 1, last_day(cast(timestampadd(month, cast(round(cast(? as integer)) as integer), date_trunc('month', cast("o"."sold_at" as date))) as date))) <- [1,1]
 sybase: dateadd(month, cast(round(?, 0) as int), cast([o].[sold_at] as date)) <- [1]
 lake: cast(cast("o"."sold_at" as date) + to_months(cast(? as integer)) as date) <- [1]
 
@@ -1204,7 +1204,7 @@ spark: cast(timestampadd(quarter, cast(round(?) as int), cast(`o`.`day` as date)
 mongodb: date(date("o"."day"), (cast(round(cast(? as numeric)) as integer) * 3) || ' months', 'floor') <- [1]
 motherduck: cast(cast("o"."day" as date) + to_quarters(cast(? as integer)) as date) <- [1]
 druid: cast(timestampadd(quarter, cast(round(?) as integer), cast(cast("o"."day" as date) as timestamp)) as date) <- [1]
-vertica: cast(timestampadd(quarter, cast(round(cast(? as integer)) as integer), cast("o"."day" as date)) as date) <- [1]
+vertica: least(cast(timestampadd(quarter, cast(round(cast(? as integer)) as integer), date_trunc('month', cast("o"."day" as date))) as date) + cast(extract(day from cast("o"."day" as date)) as integer) - 1, last_day(cast(timestampadd(quarter, cast(round(cast(? as integer)) as integer), date_trunc('month', cast("o"."day" as date))) as date))) <- [1,1]
 sybase: dateadd(quarter, cast(round(?, 0) as int), cast([o].[day] as date)) <- [1]
 lake: cast(cast("o"."day" as date) + to_quarters(cast(? as integer)) as date) <- [1]
 

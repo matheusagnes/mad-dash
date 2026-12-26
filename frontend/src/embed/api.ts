@@ -8,7 +8,7 @@
 // no re-wiring. The token NEVER appears in a URL; params travel as a single
 // `params` query arg (JSON), credentials only in the Authorization header.
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
-import type { FileInTheMaking } from '@/shared/export/follow';
+import type { AsSeen, FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Told } from '@/shared/notes/figures';
@@ -116,8 +116,8 @@ export class EmbedApi {
   }
 
   /** Asks for the dashboard in PDF, which the server makes in the background. */
-  async askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking> {
-    return (await this.send<FileInTheMaking>('/exports', { filters, locale })).data;
+  async askPdf(seen: AsSeen, locale: string): Promise<FileInTheMaking> {
+    return (await this.send<FileInTheMaking>('/exports', { ...seen, locale })).data;
   }
 
   async findPdf(ulid: string): Promise<FileInTheMaking> {

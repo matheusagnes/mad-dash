@@ -27,15 +27,23 @@ type Condition struct {
 	Value any             `json:"value"`
 }
 
-// Effect is the one on a table as somebody reads it, without what its author wrote in it.
+// Effect is the one on a card as somebody reads it, without what its author wrote in it.
 func (c *Card) Effect(ctx context.Context, request *Request) (Effect, error) {
 	ctx, err := c.reading(ctx, request.Dashboard)
 	if err != nil {
 		return Effect{}, err
 	}
-	d, err := c.begin(ctx, request)
+	d, err := c.drawer(ctx, request)
 	if err != nil {
 		return Effect{}, err
+	}
+	if d.isTable() {
+		if err := d.prepare(ctx); err != nil {
+			return Effect{}, err
+		}
+		if err := d.describe(ctx); err != nil {
+			return Effect{}, err
+		}
 	}
 	effect := Effect{Values: d.applied.Filters}
 	for _, filter := range request.Board.Filters {
@@ -58,6 +66,9 @@ func (c *Card) Effect(ctx context.Context, request *Request) (Effect, error) {
 		for _, p := range d.Model.Definition().Params {
 			param(p.Name, p.Name, p.Type)
 		}
+	}
+	if d.table == nil {
+		return effect, nil
 	}
 	for _, where := range d.table.reading.Where {
 		at, err := d.table.shown(where.Field)

@@ -125,7 +125,10 @@ func TestALinkToATimelineIsOfOneCustomer(t *testing.T) {
 	a := openClientele(t, nil)
 	timeline := timelinesURL + "/" + a.made(timelinesURL, map[string]any{"name": "Everybody"})
 	for _, c := range []*customer{a.kilo, a.zulu} {
-		a.made(timeline+"/events", map[string]any{"title": c.word + " record", "at": "2027-01-12", "widget": c.card, "metric": "revenue", "point": c.word + "north"})
+		bars := tableOf("region", "revenue")
+		bars["display"] = map[string]any{"type": "bar"}
+		card := a.made(widgets, map[string]any{"name": c.word + " bars", "kind": "model", "datasetUlid": c.dataset, "collectionUlid": c.collection, "spec": bars})
+		a.made(timeline+"/events", map[string]any{"title": c.word + " record", "at": "2027-01-12", "widget": card, "point": c.word + "north"})
 	}
 	a.made(timeline+"/events", map[string]any{"title": "A holiday", "at": "2027-01-11"})
 
@@ -155,7 +158,8 @@ func TestALinkToATimelineIsOfOneCustomer(t *testing.T) {
 	a.owner.PatchJSON(dashboards+"/"+board, map[string]any{"layout": showing()}).AssertOK()
 	a.owner.PatchJSON(dashboards+"/"+board, map[string]any{"collectionUlid": a.zulu.collection, "confirmAccess": true}).AssertOK()
 	refused(t, a.client.Get(publicTimelines+token), http.StatusNotFound, "resource.not_found")
-	contains(t, a.owner.Get(theirs+"/links").AssertOK().Body, `"waits":true`)
+	// It is of the first one for good: nobody may confirm it for the other.
+	contains(t, a.owner.Get(theirs+"/links").AssertOK().Body, `"closed":true,"waits":false`)
 
 	// Nobody outside sees anything of who is no longer a customer.
 	a.owner.PostJSON(clients+"/"+a.kilo.ulid+"/archive", nil)

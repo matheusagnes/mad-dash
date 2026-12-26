@@ -184,5 +184,12 @@
   "The network did not answer when the change was sent to :account, so it may be done or not. Nothing was sent again. Look at the account and say in the studio how it is.": "La red no respondió cuando el cambio se envió a :account, así que puede haberse hecho o no. No se envió nada de nuevo. Mira la cuenta y di en el estudio cómo quedó.",
   "Open the change": "Abrir el cambio",
   "You receive this because you confirmed this change, or administer the account.": "Recibes este aviso porque confirmaste este cambio o administras la cuenta.",
-  "Change the ads": "Cambiar los anuncios"
+  "Change the ads": "Cambiar los anuncios",
+  "This table of :organization is not in its database any more.": "Esta tabla de :organization ya no está en su base de datos.",
+  "These columns are gone from the database of :organization, or have another type: :columns.": "Estas columnas salieron de la base de datos de :organization o cambiaron de tipo: :columns.",
+  "The copy of :table stopped": "La copia de :table se detuvo",
+  "Its dashboards still show the rows of the last copy, and no new ones arrive until somebody decides what to do.": "Sus paneles siguen mostrando las filas de la última copia, y no llega ninguna nueva hasta que alguien decida qué hacer.",
+  "You will only get another email about this table if something else changes.": "Solo recibirá otro correo sobre esta tabla si cambia algo más.",
+  "Decide what to do": "Decidir qué hacer",
+  "You receive this because you chose to copy this table, or because you are an administrator.": "Recibe esto porque eligió copiar esta tabla, o porque es administrador."
 }

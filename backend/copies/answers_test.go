@@ -150,6 +150,18 @@ func (w *world) model(t *testing.T, change ...func(*model.Definition)) *sqlgen.M
 			{Name: "busy", Label: "busy", Expression: "case when orders > 20 then ticket end"},
 		},
 	}
+	if w.database.Engine == sqlgen.Druid { // where days are texts, and no text is the largest
+		for i, field := range definition.Fields {
+			if field.Type == model.Date || field.Type == model.Datetime {
+				definition.Fields[i].Read = model.ISO
+			}
+		}
+		for i, metric := range definition.Metrics {
+			if metric.Name == "last_status" {
+				definition.Metrics[i].Agg = model.Count
+			}
+		}
+	}
 	for _, change := range change {
 		change(&definition)
 	}

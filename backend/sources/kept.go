@@ -73,8 +73,8 @@ func cleared(answer *Answer, moments ...*time.Time) bool {
 	return false
 }
 
-// keepKey names an answer by all that decides it: the connection, and the query with its
-// values. The rows that the member may read are in the query, so nobody gets the answer of
+// keepKey names an answer by all that decides it: the connection, the role that reads, and the query
+// with its values. The rows that the member may read are in the query, so nobody gets the answer of
 // somebody who reads others. A model that changes writes another query, and a file that is
 // sent again is another revision of its table, what comes from an account changes its file, a copy
 // made again has another name, and a table of the lake has the time of its version: there is nothing
@@ -92,7 +92,11 @@ func (d *Databases) keepKey(ctx context.Context, source *models.DataSource, quer
 	if err != nil {
 		return "", err
 	}
-	written, err := json.Marshal([]any{source.ID, connection, imported, d.written(ctx, source), versions, ForAModel(ctx), query.copied, query.sql, query.args, query.limit}, json.Deterministic(true))
+	role, err := rowaccess.Role(ctx, source)
+	if err != nil {
+		return "", err
+	}
+	written, err := json.Marshal([]any{source.ID, role, connection, imported, d.written(ctx, source), versions, ForAModel(ctx), query.copied, query.sql, query.args, query.limit}, json.Deterministic(true))
 	if err != nil {
 		return "", err
 	}
