@@ -3,9 +3,9 @@
         "one": ":count cambio encontrado.",
         "other": ":count cambios encontrados."
     },
-    ":count widgets": {
-        "one": ":count widget",
-        "other": ":count widgets"
+    ":count analyses": {
+        "one": ":count análisis",
+        "other": ":count análisis"
     },
     ":file (:size) is over the limit of :limit and was not attached. It is in the dashboard: :url": ":file (:size) supera el límite de :limit y no se adjuntó. Está en el panel: :url",
     ":name :value, from no data": ":name :value, antes sin datos",
@@ -41,7 +41,7 @@
     "No rows.": "Ninguna fila.",
     "Open :name": "Abrir :name",
     "Open the dashboard": "Abrir el panel",
-    "Open the widget": "Abrir el widget",
+    "Open the analysis": "Abrir el análisis",
     "Scheduled digest of :link.": "Resumen programado de :link.",
     "See my sessions": "Ver mis sesiones",
     "Showing :shown of :total rows.": "Mostrando :shown de :total filas.",
@@ -54,7 +54,7 @@
     "The first :shown rows. There are more in the dashboard.": "Las primeras :shown filas. Hay más en el panel.",
     "The link works once, for :minutes minutes. If you did not ask for it, ignore this email: your password stays the same.": "El enlace funciona una vez, durante :minutes minutos. Si no lo pediste, ignora este correo: tu contraseña sigue siendo la misma.",
     "The published version, on :date.": "La versión publicada, el :date.",
-    "This dashboard has no widgets.": "Este panel no tiene widgets.",
+    "This dashboard has no analyses.": "Este panel no tiene análisis.",
     "This analysis could not be shown.": "No se pudo mostrar este análisis.",
     "Two-step sign-in is on": "La verificación en dos pasos está activada",
     "Two-step sign-in was turned off": "La verificación en dos pasos se desactivó",

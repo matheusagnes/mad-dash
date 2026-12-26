@@ -150,7 +150,7 @@ func TestSlackDoesNotReadANameAsACommand(t *testing.T) {
 		t.Errorf("got %s", body)
 	}
 	for _, want := range []string{
-		"-31,5% < -20% (14/07/2026: 300 → 21/07/2026: 205,5)", "variação em relação ao período anterior", "21/07/2026 09:00 UTC-03", "Abrir o widget",
+		"-31,5% < -20% (14/07/2026: 300 → 21/07/2026: 205,5)", "variação em relação ao período anterior", "21/07/2026 09:00 UTC-03", "Abrir a análise",
 	} {
 		if !strings.Contains(strings.NewReplacer("&lt;", "<", "&gt;", ">").Replace(body), want) {
 			t.Errorf("without %q: %s", want, body)
@@ -315,7 +315,7 @@ func TestADigest(t *testing.T) {
 			t.Fatalf("got %+v", result)
 		}
 	}
-	for _, want := range []string{"Sales — 1 change found.", "Daily · sales: 205 on Jul 21, 2026 (-31.7% from Jul 14, 2026)", "Could not be shown: Broken", "2 widgets"} {
+	for _, want := range []string{"Sales — 1 change found.", "Daily · sales: 205 on Jul 21, 2026 (-31.7% from Jul 14, 2026)", "Could not be shown: Broken", "2 analyses"} {
 		if !strings.Contains(string(slack.bodies[0]), want) {
 			t.Errorf("Slack has no %q: %s", want, slack.bodies[0])
 		}
