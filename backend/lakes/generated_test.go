@@ -353,6 +353,14 @@ func TestWhatATableCannotBeMadeOf(t *testing.T) {
 	}
 }
 
+// reads tells whether somebody sees the rows of a table where the data is explored. Whoever does not
+// see all of the lake cannot write SQL over it.
+func (s *shop) reads(person tests.Person, table string) bool {
+	s.t.Helper()
+
+	return s.as(person).Get("/api/v1/browse/tables/preview?datasource="+s.home().ULID+"&table="+table).Status == http.StatusOK
+}
+
 // Whoever does not see where the rows came from does not see them in a table that is made of them.
 func TestATableIsOnlyForWhoSeesWhatItIsMadeOf(t *testing.T) {
 	s := open(t, nil)
@@ -362,12 +370,8 @@ func TestATableIsOnlyForWhoSeesWhatItIsMadeOf(t *testing.T) {
 	sales := s.generate(nil)
 	s.generate(map[string]any{"name": "both", "label": "Both", "sql": "SELECT customer, words FROM sales, notes"})
 	free := s.generate(map[string]any{"name": "free", "label": "Free", "sql": "SELECT words FROM notes"})
-	eva, query := s.as(s.eva), "/api/v1/datasources/"+s.home().ULID+"/query"
-	reads := func(table string) bool {
-		t.Helper()
-
-		return eva.PostJSON(query, map[string]any{"sql": "SELECT * FROM " + table}).Status == http.StatusOK
-	}
+	eva := s.as(s.eva)
+	reads := func(table string) bool { return s.reads(s.eva, table) }
 
 	// Without the permission nothing of this is for her, whatever she reads.
 	for _, response := range []int{
