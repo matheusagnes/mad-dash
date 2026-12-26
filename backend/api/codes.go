@@ -143,6 +143,9 @@ const (
 	LakeOff                       = "lake.off"
 	LakeInvalid                   = "lake.invalid"
 	LakeRunning                   = "lake.running"
+	LakeManyPlans                 = "lake.many_plans"
+	LakePlanOver                  = "lake.plan_over"
+	LakePlanChanged               = "lake.plan_changed"
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied
@@ -156,5 +159,8 @@ const (
 	LakeEngineOff         = "lake.engine_off"
 	LakeEngineMemory      = "lake.engine_memory"
 	LakeEngineFailed      = "lake.engine_failed"
+	LakeKeyUnknown        = "lake.key_unknown"    // somebody was erased with an APP_KEY that is not here any more
+	LakeKeyChanged        = "lake.key_changed"    // in the middle of a copy that makes codes
+	LakeSomethingLeft     = "lake.something_left" // of a person who was being erased
 	MaterializationFailed = "materialization.failed"
 )

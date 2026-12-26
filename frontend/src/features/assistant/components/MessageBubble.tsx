@@ -8,10 +8,11 @@
  * instant the first token or tool event lands.
  */
 import { Check, Copy } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PlanCard } from '@/features/lake/components/PlanCard';
 import { cn } from '@/lib/cn';
-import type { ChatMessage } from '../chat-store';
+import type { ChatMessage, ToolPart } from '../chat-store';
 import { renderMarkdown } from '../lib/markdown';
 import { RatingButtons } from './RatingButtons';
 import { ToolActivityChip } from './ToolActivityChip';
@@ -19,6 +20,13 @@ import { TypingIndicator } from './TypingIndicator';
 
 /** How long the check glyph replaces the copy glyph after a successful copy. */
 const COPIED_MS = 1500;
+
+/** The plan that a tool left for the person, who approves it here with their own session. */
+function planOf(part: ToolPart): string {
+  if (part.toolName !== 'propose_lake_plan' || part.status !== 'done') return '';
+  const output = part.output as { plan?: { ulid?: unknown } } | null | undefined;
+  return typeof output?.plan?.ulid === 'string' ? output.plan.ulid : '';
+}
 
 /** Plain-text projection of a turn — what the copy button puts on the clipboard. */
 export function messageText(message: ChatMessage): string {
@@ -93,7 +101,10 @@ export function MessageBubble({
               {renderMarkdown(part.text)}
             </div>
           ) : (
-            <ToolActivityChip key={part.id} part={part} />
+            <Fragment key={part.id}>
+              <ToolActivityChip part={part} />
+              {planOf(part) && <PlanCard ulid={planOf(part)} />}
+            </Fragment>
           ),
         )
       )}

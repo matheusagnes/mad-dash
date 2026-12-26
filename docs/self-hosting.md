@@ -50,6 +50,9 @@ an installation that will grow.
 **Keep a copy of `docker/.env.prod` somewhere else.** Without `APP_KEY`, nobody can read the
 passwords of the connections again.
 
+`./docker/bootstrap.sh --lake` also turns on [the lake](lake.md), the copies of whole tables: another container
+that keeps them, with no network and up to 3 GB of memory.
+
 ### In a Linux server, with HTTPS
 
 Point the domain at the server, open the ports 80 and 443, and run, in the checkout:
@@ -61,7 +64,7 @@ sudo ./deploy/install.sh --domain bi.example.com
 It installs Docker if there is none (it asks first), writes the settings and the secrets to
 `/opt/mad-dash`, puts Caddy in front with a certificate of Let's Encrypt, and makes a service
 of systemd that brings everything back after a restart. `--small` installs the single
-container. Without `--domain` it serves plain HTTP on the port 8080. Run it again after a
+container, and `--lake` adds [the lake](lake.md) to either. Without `--domain` it serves plain HTTP on the port 8080. Run it again after a
 `git pull` to update: it keeps the settings, the domain and the kind of installation.
 
 ### In your computer, to develop
@@ -93,6 +96,9 @@ helm install mad-dash deploy/helm/mad-dash \
   is away for a moment does not restart every pod. The readiness probe asks `/api/v1/ready`,
   which tries the database, the cache and the queue.
 - The Secret and the volume stay after `helm uninstall`: they have what cannot be made again.
+- `--set lake.enabled=true --set lake.image.repository=registry.example.com/mad-lake` turns on
+  [the lake](lake.md#turning-it-on). The server talks to it through a socket in a folder, so then every
+  pod goes to the node where it runs.
 - With `observability.metrics.serviceMonitor.enabled`, Prometheus reads each pod of the
   server.
 
@@ -219,7 +225,8 @@ and `MD_BLOCK_PRIVATE_NETWORKS=true` refuses the rest of your internal network.
 
 ## Backup and restore
 
-What cannot be made again: mad-dash's own database, the files in `/data`, and `APP_KEY`,
+What cannot be made again: mad-dash's own database, the files in `/data` with the volume of
+the lake in `/data/lake`, and `APP_KEY`,
 which is in `docker/.env.prod`. They have to be of the same moment. The databases of your
 data sources need their own backups.
 
@@ -231,7 +238,7 @@ Stop it, copy the volume, and start it again. The database is in the same volume
 compose() { docker compose --env-file docker/.env.prod -f docker/compose.small.yml "$@"; }
 umask 077
 compose stop
-docker run --rm -v mad-dash_app-data:/data:ro alpine tar czf - -C /data . > mad-dash-backup.tar.gz
+docker run --rm -v mad-dash_app-data:/data:ro -v mad-dash_lake-data:/data/lake:ro alpine tar czf - -C /data . > mad-dash-backup.tar.gz
 compose start
 ```
 
@@ -241,12 +248,14 @@ To restore, in a new installation with the **same** `docker/.env.prod`:
 
 ```bash
 compose create
-docker run --rm -i -v mad-dash_app-data:/data alpine tar xzf - -C /data < mad-dash-backup.tar.gz
+docker run --rm -i -v mad-dash_app-data:/data -v mad-dash_lake-data:/data/lake alpine tar xzf - -C /data < mad-dash-backup.tar.gz
 compose run --rm app mad-dash:check-recovery /data      # reads the passwords and every file
 compose up -d
 ```
 
-`mad-dash` in the name of the volume is the project of Compose: see `docker volume ls`.
+`mad-dash` in the name of the volume is the project of Compose: see `docker volume ls`. With the lake,
+start it before the check (`compose up -d lake`), and then [erase again](lake.md#erasing-a-person)
+whoever was erased after the backup.
 
 ### With PostgreSQL
 
@@ -264,7 +273,7 @@ restoration, is in [recovery.md](recovery.md).
 
 ### Kubernetes
 
-Use the backups of your PostgreSQL and snapshots of the volume, both with the deployments
+Use the backups of your PostgreSQL and snapshots of the volumes (the lake has its own), all with the deployments
 scaled to zero, and keep the Secret:
 
 ```bash

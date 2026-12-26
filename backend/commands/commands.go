@@ -19,7 +19,7 @@ var All = []laravel.Command{
 	&CheckAlerts{}, &SendSubscriptions{}, &PruneQueryRuns{}, &PruneUsage{}, &PruneAgentCalls{}, &PruneAudit{}, &PruneSignIns{}, &SendWebhooks{}, &PruneWebhooks{}, &PruneTasks{},
 	&MaterializeDatasets{}, &RefreshRollups{}, &WarmCache{}, &SyncSchemas{}, &PruneDemos{},
 	&SyncAccounts{}, &PruneReadings{},
-	&CopyTables{}, &TidyLakes{},
+	&CopyTables{}, &TidyLakes{}, &ListErasures{}, &RepeatErasures{},
 }
 
 // misused is the status of a command that was not told right what to do.

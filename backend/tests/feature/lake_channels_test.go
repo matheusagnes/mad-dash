@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json/v2"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/engine/lake"
+	"app/engine/transport"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -56,15 +58,16 @@ func pretend(t *testing.T, statements string) (socket string) {
 	})
 	mux.HandleFunc("POST /lakes/{lake}/query", func(w http.ResponseWriter, r *http.Request) {
 		var question struct {
-			SQL    string `json:"sql"`
-			Params []any  `json:"params"`
+			SQL    string             `json:"sql"`
+			Params []any              `json:"params"`
+			Hide   []transport.Hidden `json:"hide"`
 		}
 		if err := json.UnmarshalRead(r.Body, &question); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 
 			return
 		}
-		lines, err := inLines(file, question.SQL, question.Params)
+		lines, err := inLines(file, question.SQL, question.Params, question.Hide)
 		if err != nil {
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			lines = []any{map[string]string{"code": "failed", "message": err.Error()}}
@@ -81,8 +84,24 @@ func pretend(t *testing.T, statements string) (socket string) {
 	return socket
 }
 
-func inLines(file *sql.DB, query string, args []any) ([]any, error) {
-	rows, err := file.Query(query, args...)
+func inLines(file *sql.DB, query string, args []any, hide []transport.Hidden) ([]any, error) {
+	conn, err := file.Conn(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	for _, hidden := range hide { // a view with the name of the table, as in the real one
+		var left string
+		err := conn.QueryRowContext(context.Background(), "SELECT group_concat(name) FROM pragma_table_info(?) WHERE name <> ?", hidden.Table, hidden.Column).Scan(&left)
+		if err == nil {
+			_, err = conn.ExecContext(context.Background(), "CREATE TEMP VIEW "+hidden.Table+" AS SELECT "+left+" FROM main."+hidden.Table)
+		}
+		if err != nil {
+			return nil, err
+		}
+		defer conn.ExecContext(context.Background(), "DROP VIEW temp."+hidden.Table)
+	}
+	rows, err := conn.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -151,6 +170,14 @@ func lakeMarket(t *testing.T) *market {
 	inLake(t, m.client, shop, "sales", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "place", Type: lake.Text}, lake.Field{Name: "total", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
 	copied := inLake(t, m.client, payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer}, lake.Field{Name: "day", Type: lake.Date})
 
+	plan := models.LakePlan{
+		OrganizationID: m.ana.Organization.ID, DataSourceID: payroll.ID, SourceTable: "qxsalaries", Status: models.LakePlanWaiting, Seal: "seal", ExpiresAt: date.Now(m.client.Context()).Add(time.Hour),
+		Choice: db.NewJSON(models.LakeChoice{Label: "Qxsalaries", Mode: models.LakeWhole, Columns: []lake.Column{{Name: "qxwage", Type: lake.Integer}}, Key: []string{}, Checks: []lake.Check{}}),
+	}
+	if err := model.Create(m.client.Context(), &plan); err != nil {
+		t.Fatal(err)
+	}
+
 	owner := m.client.WithToken(m.ana.Token)
 	home := tenant.WithOrganization(m.client.Context(), &m.ana.Organization)
 	if err := services.From(home).Databases.Remember(home, &m.source); err != nil { // as when a copy is published
@@ -185,7 +212,7 @@ func lakeMarket(t *testing.T) *market {
 	goal := made(goals, map[string]any{"name": "Wanted", "dataset": m.boxes, "metric": "qxwage_sum", "field": "day"})
 	owner.PutJSON(goals+"/"+goal+"/values", amounts("year", "2026-01-01", 990099)).AssertOK()
 	channel := made(channels, map[string]any{"type": "webhook", "name": "Ops", "config": map[string]any{"url": m.hook.url}})
-	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied, "shop": shop.ULID, "payroll": payroll.ULID, "goal": goal}
+	m.places = map[string]string{"dashboard": board, "channel": channel, "copy": copied, "plan": plan.ULID, "shop": shop.ULID, "payroll": payroll.ULID, "goal": goal}
 	// Ana reads everything first, so what is kept has it all.
 	for _, one := range m.cards {
 		contains(t, owner.Get(widgets+"/"+one+"/render").AssertOK().Body, `"rows":[{`)

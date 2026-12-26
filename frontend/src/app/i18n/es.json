@@ -5487,7 +5487,8 @@
         "schedule": "Revisa cuándo actualizar.",
         "hours": "Revisa los horarios.",
         "dataSourceUlid": "Todavía no se puede copiar de este tipo de base de datos.",
-        "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas."
+        "engine": "El lake no tiene conexión que cambiar. Para eliminarlo, deja antes de copiar las tablas.",
+        "places": "Una de estas columnas no dice de quién es la fila. Busque de nuevo y elija otra."
       },
       "no_source": "La conexión está en la papelera, o sus filas no se pueden copiar.",
       "source_changed": "La tabla, su clave o su fecha de modificación ya no existe en la base.",
@@ -5500,7 +5501,13 @@
       "engine_off": "El motor del lake no respondió. Inténtalo de nuevo en unos minutos.",
       "engine_memory": "Al motor del lake le faltó memoria para esta copia.",
       "engine_failed": "El motor del lake no pudo terminar la copia.",
-      "other_customer": "Aquí hay datos que vinieron de otro cliente por el lake. Solo pueden salir en paneles de ese cliente."
+      "other_customer": "Aquí hay datos que vinieron de otro cliente por el lake. Solo pueden salir en paneles de ese cliente.",
+      "something_left": "Después de borrar, aún quedaba algo de esta persona en algún archivo del lake. Intente de nuevo; si sigue igual, avise a quien cuida el servidor.",
+      "key_unknown": "Alguien fue borrado del lake cuando el servidor usaba otra APP_KEY, y sin ella la persona volvería con la copia. Pida a quien cuida el servidor que ponga la clave anterior en APP_PREVIOUS_KEYS.",
+      "key_changed": "La clave del servidor cambió en medio de la copia, y esta empezó de nuevo.",
+      "many_plans": "Ya hay 10 planes esperando una decisión. Decida uno de ellos antes.",
+      "plan_over": "Este plan ya fue decidido, o su plazo terminó.",
+      "plan_changed": "Algo cambió en la base o en la tabla, y el plan se rehízo. Léalo de nuevo antes de aprobarlo."
     },
     "repository": {
       "invalid": "El repositorio no se puede usar así.",
@@ -5979,6 +5986,42 @@
         "compare_customers": {
           "running": "Comparando clientes…",
           "done": "Clientes comparados"
+        },
+        "list_lake_tables": {
+          "running": "Consultando las copias del lake…",
+          "done": "Copias del lake consultadas"
+        },
+        "get_lake_table": {
+          "running": "Viendo cómo está la copia…",
+          "done": "Copia consultada"
+        },
+        "inspect_lake_source": {
+          "running": "Viendo qué se puede copiar…",
+          "done": "Tabla de origen examinada"
+        },
+        "query_lake": {
+          "running": "Consultando el lake…",
+          "done": "Lake consultado"
+        },
+        "propose_lake_plan": {
+          "running": "Armando un plan de copia…",
+          "done": "Plan de copia listo para su decisión"
+        },
+        "get_lake_plan": {
+          "running": "Viendo qué se decidió…",
+          "done": "Plan consultado"
+        },
+        "cancel_lake_plan": {
+          "running": "Retirando el plan…",
+          "done": "Plan retirado"
+        },
+        "run_lake_table": {
+          "running": "Pidiendo una copia nueva…",
+          "done": "Copia nueva pedida"
+        },
+        "cancel_lake_run": {
+          "running": "Deteniendo la copia…",
+          "done": "Copia detenida"
         },
         "list_metrics": {
           "running": "Listando métricas…",
@@ -6978,7 +7021,8 @@
       "connections": "Conexiones",
       "localUpdates": "Actualizaciones locales",
       "alerts": "Alertas",
-      "reports": "Informes"
+      "reports": "Informes",
+      "lake": "Copias del lake"
     },
     "coverage_other": "{{count}} configurados · {{unknown}} sin verificar",
     "coverage_zero": "{{count}} configurados · {{unknown}} sin verificar",
@@ -7035,7 +7079,14 @@
         "alert_overdue": "La evaluación lleva más de 30 minutos de retraso, considerando el intervalo configurado entre alertas. Revise el programador y la cola; el retraso no identifica qué proceso se detuvo.",
         "report_overdue": "Han pasado más de 30 minutos desde la hora prevista sin un registro de envío correspondiente. Revise el programador, la cola y la configuración antes de repetir.",
         "delivery_paused": "Está en pausa, así que no se envía nada.",
-        "delivery_ownerless": "Su dueño se fue, así que no se envía nada. Asúmelo para que vuelva a funcionar."
+        "delivery_ownerless": "Su dueño se fue, así que no se envía nada. Asúmelo para que vuelva a funcionar.",
+        "lake_ok": "La última copia salió bien y la próxima está en plazo.",
+        "lake_failed": "La última copia falló. Los dashboards siguen con la versión anterior. Abra la tabla para ver el motivo.",
+        "lake_key_unknown": "La copia está detenida: alguien fue borrado del lake con una APP_KEY que el servidor ya no tiene. Ponga la clave anterior en APP_PREVIOUS_KEYS.",
+        "lake_held": "Una comprobación retuvo la copia. Abra la tabla y decida si se publica.",
+        "lake_late": "La copia lleva más de 30 minutos de retraso. Revise el programador y la cola.",
+        "lake_running": "La tabla se está copiando.",
+        "lake_empty": "Todavía no se copió nada."
       }
     },
     "runtime": {
@@ -7965,7 +8016,11 @@
       "template_chosen": "Eligió un dashboard como modelo, o dejó de usarlo",
       "template_applied": "Aplicó un modelo a un cliente",
       "customer_overview_changed": "Cambió los indicadores del panorama de clientes",
-      "mail_changed": "Cambió el correo de la organización"
+      "mail_changed": "Cambió el correo de la organización",
+      "lake_person_erased": "Borró a una persona del lake",
+      "lake_plan_proposed": "Propuso un plan de copia al lake",
+      "lake_plan_approved": "Aprobó un plan de copia al lake",
+      "lake_plan_refused": "Rechazó un plan de copia al lake"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7979,7 +8034,8 @@
       "lake_table": "tabla del lake",
       "webhook": "webhook",
       "customer": "cliente",
-      "study": "investigación"
+      "study": "investigación",
+      "lake_plan": "plan de copia"
     },
     "details": {
       "role": "rol",
@@ -9437,7 +9493,9 @@
         "types_changed": "Una columna cambió de tipo en el origen y ya no cabe en la copia. Revisa las columnas para copiar todo de nuevo.",
         "engine_off": "El servicio del lake no respondió.",
         "engine_memory": "Al servicio del lake le faltó memoria.",
-        "engine_failed": "El servicio del lake no pudo guardar la copia."
+        "engine_failed": "El servicio del lake no pudo guardar la copia.",
+        "key_unknown": "Alguien fue borrado del lake cuando el servidor usaba otra APP_KEY, y sin ella la persona volvería con la copia. Pida a quien cuida el servidor que ponga la clave anterior en APP_PREVIOUS_KEYS.",
+        "key_changed": "La clave del servidor cambió en medio de la copia, y esta empezó de nuevo."
       },
       "other": "La copia no terminó por un motivo que no conocemos. Un administrador encuentra el motivo en el registro.",
       "datasource": {
@@ -9448,6 +9506,71 @@
       "query": {
         "failed": "La base de datos de origen rechazó la lectura. Consulta con quien la administra si el usuario de esta conexión puede leer la tabla.",
         "timeout": "La base de datos de origen tardó demasiado en responder. Prueba a otra hora, o lee más despacio."
+      }
+    },
+    "person": {
+      "link": "Borrar a una persona del lake",
+      "title": "Borrar a una persona",
+      "subtitle": "Para cuando alguien pide que se borren sus datos. Saca a la persona de todas las versiones de las tablas del lake.",
+      "onlyAdmins": "Solo un administrador puede borrar a una persona.",
+      "who": "Qué identifica a la persona",
+      "whoHelp": "Uno por línea: correo, documento, teléfono o el código que le dio su sistema. Cuantos más haya, mejor se encuentra.",
+      "tooMany": "Como máximo {{count}} líneas por vez.",
+      "look": "Buscar",
+      "looking": "Buscando…",
+      "nowhere": "Ninguna tabla tiene una fila con esto. Revise que esté escrito como en su sistema: una columna oculta, como j***@ejemplo.com, no sirve para encontrar a nadie.",
+      "found": "Dónde está la persona",
+      "foundHelp": "Se borran las filas enteras, no solo el valor encontrado. Marque solo las columnas que dicen de quién es la fila.",
+      "unsure": "puede ser coincidencia: revíselo antes de marcarlo",
+      "mentions": "También aparece en medio de textos. Esas filas no se borran: corríjalas en el origen, y la próxima copia trae el texto correcto.",
+      "erase": "Borrar para siempre",
+      "sureTitle": "¿Borrar a esta persona del lake?",
+      "sureRows": "{{rows}} en {{columns}}. No se puede deshacer.",
+      "sureVersions": "También se borran las versiones antiguas de todas las tablas del lake. Los dashboards siguen con la versión actual.",
+      "sureOrigin": "Su base de datos no se modifica. Si la persona sigue en ella, las próximas copias la dejan fuera.",
+      "sureBackup": "Las copias de seguridad antiguas y los archivos que alguien descargó aún pueden tener a la persona.",
+      "began": "Borrando. El resultado aparece en la lista.",
+      "before": "Personas borradas",
+      "beforeHelp": "Aquí no aparece quiénes eran: eso no se guarda.",
+      "none": "Todavía no se borró a nadie.",
+      "again": "Intentar de nuevo",
+      "status": {
+        "erasing": "borrando",
+        "done": "borrada y comprobada",
+        "failed": "no terminó"
+      }
+    },
+    "plan": {
+      "title": "Plan de copia",
+      "subtitle": "Un asistente armó este plan. Nada se copia hasta que una persona lo apruebe.",
+      "new": "Copiar la tabla {{table}}",
+      "change": "Cambiar la copia de la tabla {{table}}",
+      "waiting_one": "Un plan espera su decisión",
+      "waiting_other": "{{count}} planes esperan su decisión",
+      "status": {
+        "waiting": "espera una decisión",
+        "approved": "aprobado",
+        "refused": "rechazado",
+        "expired": "el plazo terminó"
+      },
+      "by": "Pedido por un asistente en nombre de {{person}}, {{when}}",
+      "decided": "Decidido por {{person}}, {{when}}",
+      "was": "hoy: {{value}}",
+      "reads": "Su base solo se lee, nunca se cambia.",
+      "until": "Se puede decidir hasta {{when}}.",
+      "approve": "Aprobar y copiar",
+      "approveChange": "Aprobar el cambio",
+      "refuse": "Rechazar",
+      "did": {
+        "approve": "Aprobado. La copia ya va a empezar.",
+        "refuse": "Rechazado. No se copió nada."
+      },
+      "see": "Ver la copia",
+      "checks": {
+        "unique": "sin valores repetidos en {{columns}}",
+        "filled": "{{columns}} siempre completas",
+        "rows": "al menos {{limit}} filas",
+        "drop": "no perder más de {{limit}}% de las filas"
       }
     }
   },

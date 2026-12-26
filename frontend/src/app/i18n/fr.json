@@ -5487,7 +5487,8 @@
         "schedule": "Revoyez le moment des mises à jour.",
         "hours": "Revoyez les heures.",
         "dataSourceUlid": "Ce type de base de données ne peut pas encore être copié.",
-        "engine": "Le Lake n’a pas de connexion à modifier. Pour le supprimer, arrêtez d’abord la copie de ses tables."
+        "engine": "Le Lake n’a pas de connexion à modifier. Pour le supprimer, arrêtez d’abord la copie de ses tables.",
+        "places": "L’une de ces colonnes ne dit pas à qui est la ligne. Cherchez de nouveau et choisissez-en une autre."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ne peuvent pas être copiées.",
       "source_changed": "La table, sa clé ou sa date de modification n’est plus dans la base de données.",
@@ -5500,7 +5501,13 @@
       "engine_off": "Le moteur du Lake n’a pas répondu. Réessayez dans quelques minutes.",
       "engine_memory": "Le moteur du Lake avait trop peu de mémoire pour cette copie.",
       "engine_failed": "Le moteur du Lake n’a pas pu terminer la copie.",
-      "other_customer": "Il y a ici des données d’un autre client, venues du lake. Elles ne peuvent sortir que dans les tableaux de bord de ce client."
+      "other_customer": "Il y a ici des données d’un autre client, venues du lake. Elles ne peuvent sortir que dans les tableaux de bord de ce client.",
+      "something_left": "Après l’effacement, il restait quelque chose de cette personne dans un fichier du lake. Réessayez et, si cela continue, prévenez la personne qui gère le serveur.",
+      "key_unknown": "Quelqu’un a été effacé du lake quand le serveur avait une autre APP_KEY, et sans elle la copie ramènerait cette personne. Demandez à la personne qui gère le serveur de mettre la clé précédente dans APP_PREVIOUS_KEYS.",
+      "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé.",
+      "many_plans": "Il y a déjà 10 plans en attente d’une décision. Décidez d’abord pour l’un d’eux.",
+      "plan_over": "Ce plan a déjà été décidé, ou son délai est passé.",
+      "plan_changed": "Quelque chose a changé dans la base ou dans la table, et le plan a été réécrit. Relisez-le avant de l’approuver."
     },
     "repository": {
       "invalid": "Le dépôt ne peut pas être utilisé ainsi.",
@@ -5979,6 +5986,42 @@
         "compare_customers": {
           "running": "Comparaison des clients…",
           "done": "Clients comparés"
+        },
+        "list_lake_tables": {
+          "running": "Consultation des copies du lake…",
+          "done": "Copies du lake consultées"
+        },
+        "get_lake_table": {
+          "running": "Consultation de l’état de la copie…",
+          "done": "Copie consultée"
+        },
+        "inspect_lake_source": {
+          "running": "Recherche de ce qui peut être copié…",
+          "done": "Table d’origine examinée"
+        },
+        "query_lake": {
+          "running": "Interrogation du lake…",
+          "done": "Lake interrogé"
+        },
+        "propose_lake_plan": {
+          "running": "Rédaction d’un plan de copie…",
+          "done": "Plan de copie prêt pour votre décision"
+        },
+        "get_lake_plan": {
+          "running": "Consultation de la décision…",
+          "done": "Plan consulté"
+        },
+        "cancel_lake_plan": {
+          "running": "Retrait du plan…",
+          "done": "Plan retiré"
+        },
+        "run_lake_table": {
+          "running": "Demande d’une nouvelle copie…",
+          "done": "Nouvelle copie demandée"
+        },
+        "cancel_lake_run": {
+          "running": "Arrêt de la copie…",
+          "done": "Copie arrêtée"
         },
         "list_metrics": {
           "running": "Liste des métriques…",
@@ -6978,7 +7021,8 @@
       "connections": "Connexions",
       "localUpdates": "Mises à jour locales",
       "alerts": "Alertes",
-      "reports": "Rapports"
+      "reports": "Rapports",
+      "lake": "Copies du lake"
     },
     "coverage_other": "{{count}} configurés · {{unknown}} non vérifiés",
     "coverage_zero": "{{count}} configuré · {{unknown}} non vérifié",
@@ -7035,7 +7079,14 @@
         "alert_overdue": "L’évaluation a plus de 30 minutes de retard, compte tenu du délai configuré entre deux alertes. Vérifiez le planificateur et la file ; le retard n’indique pas quel processus s’est arrêté.",
         "report_overdue": "Plus de 30 minutes ont passé depuis l’heure prévue sans trace d’envoi correspondant. Vérifiez le planificateur, la file et la configuration de la tâche avant de réessayer.",
         "delivery_paused": "En pause, donc rien n’est envoyé.",
-        "delivery_ownerless": "Le propriétaire est parti, donc rien n’est envoyé. Reprenez la propriété pour relancer l’envoi."
+        "delivery_ownerless": "Le propriétaire est parti, donc rien n’est envoyé. Reprenez la propriété pour relancer l’envoi.",
+        "lake_ok": "La dernière copie a réussi et la prochaine est dans les temps.",
+        "lake_failed": "La dernière copie a échoué. Les tableaux de bord gardent la version précédente. Ouvrez la table pour voir pourquoi.",
+        "lake_key_unknown": "La copie est arrêtée : quelqu’un a été effacé du lake avec une APP_KEY que le serveur n’a plus. Mettez la clé précédente dans APP_PREVIOUS_KEYS.",
+        "lake_held": "Un contrôle a retenu la copie. Ouvrez la table et décidez si elle est publiée.",
+        "lake_late": "La copie a plus de 30 minutes de retard. Vérifiez le planificateur et la file d’attente.",
+        "lake_running": "La table est en cours de copie.",
+        "lake_empty": "Rien n’a encore été copié."
       }
     },
     "runtime": {
@@ -7965,7 +8016,11 @@
       "template_chosen": "A choisi un tableau de bord comme modèle, ou a cessé de l’utiliser ainsi",
       "template_applied": "A appliqué un modèle à un client",
       "customer_overview_changed": "A changé les indicateurs de la vue d’ensemble des clients",
-      "mail_changed": "A modifié l’e-mail de l’organisation"
+      "mail_changed": "A modifié l’e-mail de l’organisation",
+      "lake_person_erased": "A effacé une personne du lake",
+      "lake_plan_proposed": "A proposé un plan de copie vers le lake",
+      "lake_plan_approved": "A approuvé un plan de copie vers le lake",
+      "lake_plan_refused": "A refusé un plan de copie vers le lake"
     },
     "subjects": {
       "dashboard": "tableau de bord",
@@ -7979,7 +8034,8 @@
       "lake_table": "table du lake",
       "webhook": "webhook",
       "customer": "client",
-      "study": "recherche"
+      "study": "recherche",
+      "lake_plan": "plan de copie"
     },
     "details": {
       "role": "rôle",
@@ -9437,7 +9493,9 @@
         "types_changed": "Une colonne a changé de type à l’origine et ne rentre plus dans la copie. Revoyez les colonnes pour tout recopier.",
         "engine_off": "Le service du lake n’a pas répondu.",
         "engine_memory": "Le service du lake a manqué de mémoire.",
-        "engine_failed": "Le service du lake n’a pas pu enregistrer la copie."
+        "engine_failed": "Le service du lake n’a pas pu enregistrer la copie.",
+        "key_unknown": "Quelqu’un a été effacé du lake quand le serveur avait une autre APP_KEY, et sans elle la copie ramènerait cette personne. Demandez à la personne qui gère le serveur de mettre la clé précédente dans APP_PREVIOUS_KEYS.",
+        "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé."
       },
       "other": "La copie ne s’est pas terminée, pour une raison inconnue. Un administrateur la trouvera dans le journal.",
       "datasource": {
@@ -9448,6 +9506,71 @@
       "query": {
         "failed": "La base d’origine a refusé la lecture. Demandez à la personne qui la gère si l’utilisateur de cette connexion peut lire la table.",
         "timeout": "La base d’origine a mis trop de temps à répondre. Essayez à une autre heure, ou lisez plus lentement."
+      }
+    },
+    "person": {
+      "link": "Effacer une personne du lake",
+      "title": "Effacer une personne",
+      "subtitle": "Quand quelqu’un demande l’effacement de ses données. Retire la personne de toutes les versions des tables du lake.",
+      "onlyAdmins": "Seul un administrateur peut effacer une personne.",
+      "who": "Ce qui identifie la personne",
+      "whoHelp": "Un par ligne : e-mail, document, téléphone ou le code de la personne dans votre système. Plus il y en a, mieux on la trouve.",
+      "tooMany": "Au plus {{count}} lignes à la fois.",
+      "look": "Rechercher",
+      "looking": "Recherche…",
+      "nowhere": "Aucune table n’a de ligne avec cela. Vérifiez que c’est écrit comme dans votre système : une colonne masquée, comme j***@example.com, ne permet de trouver personne.",
+      "found": "Où se trouve la personne",
+      "foundHelp": "Les lignes entières sont effacées, pas seulement la valeur trouvée. Ne cochez que les colonnes qui disent à qui est la ligne.",
+      "unsure": "peut-être une coïncidence : vérifiez avant de cocher",
+      "mentions": "La personne apparaît aussi au milieu de textes. Ces lignes ne sont pas effacées : corrigez-les à l’origine, et la prochaine copie apportera le bon texte.",
+      "erase": "Effacer définitivement",
+      "sureTitle": "Effacer cette personne du lake ?",
+      "sureRows": "{{rows}} dans {{columns}}. C’est irréversible.",
+      "sureVersions": "Les anciennes versions de toutes les tables du lake sont effacées aussi. Les tableaux de bord gardent la version actuelle.",
+      "sureOrigin": "Votre base n’est pas modifiée. Si la personne y est encore, les prochaines copies la laissent de côté.",
+      "sureBackup": "D’anciennes sauvegardes, et des fichiers que quelqu’un a téléchargés, peuvent encore contenir la personne.",
+      "began": "Effacement en cours. Le résultat apparaît dans la liste.",
+      "before": "Personnes effacées",
+      "beforeHelp": "Leur identité n’apparaît pas ici, car elle n’est pas conservée.",
+      "none": "Personne n’a encore été effacé.",
+      "again": "Réessayer",
+      "status": {
+        "erasing": "effacement en cours",
+        "done": "effacée et vérifiée",
+        "failed": "non terminé"
+      }
+    },
+    "plan": {
+      "title": "Plan de copie",
+      "subtitle": "Un assistant a rédigé ce plan. Rien n’est copié tant qu’une personne ne l’a pas approuvé.",
+      "new": "Copier la table {{table}}",
+      "change": "Modifier la copie de la table {{table}}",
+      "waiting_one": "Un plan attend votre décision",
+      "waiting_other": "{{count}} plans attendent votre décision",
+      "status": {
+        "waiting": "attend une décision",
+        "approved": "approuvé",
+        "refused": "refusé",
+        "expired": "délai dépassé"
+      },
+      "by": "Demandé par un assistant au nom de {{person}}, {{when}}",
+      "decided": "Décidé par {{person}}, {{when}}",
+      "was": "aujourd’hui : {{value}}",
+      "reads": "Votre base est seulement lue, jamais modifiée.",
+      "until": "Vous pouvez décider jusqu’au {{when}}.",
+      "approve": "Approuver et copier",
+      "approveChange": "Approuver la modification",
+      "refuse": "Refuser",
+      "did": {
+        "approve": "Approuvé. La copie va commencer.",
+        "refuse": "Refusé. Rien n’a été copié."
+      },
+      "see": "Voir la copie",
+      "checks": {
+        "unique": "aucune valeur répétée dans {{columns}}",
+        "filled": "{{columns}} toujours renseignées",
+        "rows": "au moins {{limit}} lignes",
+        "drop": "ne pas perdre plus de {{limit}} % des lignes"
       }
     }
   },

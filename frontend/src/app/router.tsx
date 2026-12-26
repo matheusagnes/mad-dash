@@ -449,6 +449,19 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/lake/people',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/ErasePersonPage'))
+                    .ErasePersonPage,
+                }),
+              },
+              {
+                path: '/lake/plans/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/LakePlanPage')).LakePlanPage,
+                }),
+              },
+              {
                 path: '/lake/:ulid',
                 lazy: async () => ({
                   Component: (await import('@/features/lake/pages/LakeTablePage')).LakeTablePage,

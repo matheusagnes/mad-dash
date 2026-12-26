@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,6 +48,21 @@ type Reader struct {
 	bytes int
 	// folder is not shown to anybody.
 	folder string
+	hide   []Hidden
+}
+
+// Hidden is a column that does not exist for whoever asks.
+type Hidden struct {
+	Table  string `json:"table"`
+	Column string `json:"column"`
+}
+
+// without gives the same reader for somebody who may not read some columns.
+func (r *Reader) without(columns []Hidden) asker {
+	other := *r
+	other.hide = columns
+
+	return &other
 }
 
 type Answer struct {
@@ -186,7 +202,7 @@ func (r *Reader) with(ctx context.Context, statement string, do func(*sql.Tx) er
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	tx, err := ready(ctx, conn, statement)
+	tx, err := ready(ctx, conn, statement, r.hide)
 	if err != nil {
 		return err
 	}
@@ -199,14 +215,14 @@ func (r *Reader) with(ctx context.Context, statement string, do func(*sql.Tx) er
 // with only the columns that were published. DuckDB adds others to a table, like the path of
 // the file of each row, and gives them to whoever writes their names, to a USING, to a NATURAL
 // JOIN and to a PIVOT. A view has none of them. Undoing the transaction undoes the views.
-func ready(ctx context.Context, conn *sql.Conn, statement string) (*sql.Tx, error) {
+func ready(ctx context.Context, conn *sql.Conn, statement string, hide []Hidden) (*sql.Tx, error) {
 	// With a context that ends, database/sql would undo it by itself, maybe after somebody else
 	// has the connection.
 	tx, err := conn.BeginTx(context.WithoutCancel(ctx), nil)
 	if err != nil {
 		return nil, err
 	}
-	if err := show(ctx, tx, statement); err != nil {
+	if err := show(ctx, tx, statement, hide); err != nil {
 		tx.Rollback()
 
 		return nil, err
@@ -215,7 +231,7 @@ func ready(ctx context.Context, conn *sql.Conn, statement string) (*sql.Tx, erro
 	return tx, nil
 }
 
-func show(ctx context.Context, tx *sql.Tx, statement string) error {
+func show(ctx context.Context, tx *sql.Tx, statement string, hide []Hidden) error {
 	published, err := publishedTables(ctx, tx)
 	if err != nil {
 		return err
@@ -225,9 +241,14 @@ func show(ctx context.Context, tx *sql.Tx, statement string) error {
 		return err
 	}
 	for _, one := range read {
-		columns := make([]string, len(one.columns))
-		for i, name := range one.columns {
-			columns[i] = identifier(name)
+		var columns []string
+		for _, name := range one.columns {
+			if !slices.ContainsFunc(hide, func(h Hidden) bool { return fold(h.Table) == fold(one.name) && fold(h.Column) == fold(name) }) {
+				columns = append(columns, identifier(name))
+			}
+		}
+		if len(columns) == 0 {
+			return refuse("The table %q has no column for you to read.", one.name)
 		}
 		if _, err := tx.ExecContext(ctx, "CREATE TEMP VIEW "+identifier(one.name)+" AS SELECT "+strings.Join(columns, ", ")+
 			" FROM "+Catalog+".main."+identifier(one.name)); err != nil {

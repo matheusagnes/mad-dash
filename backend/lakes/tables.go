@@ -193,20 +193,32 @@ func refused(field, message string) error {
 // Wish is how somebody wants a table to be copied.
 type Wish struct {
 	Label string
-	// Treatments are by column. The ones that are not here are not copied.
+	// Treatments are by column. The ones that are not here are not copied. Without any, everything
+	// is, but what is personal.
 	Treatments map[string]lake.Treatment
 	// Personal is what the person says that a column is, when they know better.
 	Personal      map[string]lake.Personal
 	Mode          string
 	ChangedColumn string
 	Checks        []lake.Check
-	Rhythm        *lake.Rhythm
+	// More are checks that go with the others, chosen or not.
+	More   []lake.Check
+	Rhythm *lake.Rhythm
 }
 
 const mostTables = 200 // of an organization
 
 // Create begins to copy a table, and leaves its first run in the queue.
 func Create(ctx context.Context, source *models.DataSource, name string, wish *Wish) (*models.LakeTable, error) {
+	return create(ctx, source, name, wish, asWished)
+}
+
+// also is what has to be done, or not, together with a change to a table.
+type also func(ctx context.Context, table *models.LakeTable) error
+
+func asWished(context.Context, *models.LakeTable) error { return nil }
+
+func create(ctx context.Context, source *models.DataSource, name string, wish *Wish, and also) (*models.LakeTable, error) {
 	if _, err := Must(ctx); err != nil {
 		return nil, err
 	}
@@ -239,6 +251,9 @@ func Create(ctx context.Context, source *models.DataSource, name string, wish *W
 		if err := audit.Record(ctx, models.LakeAdded, audit.OfLakeTable(table), chosen(table)); err != nil {
 			return err
 		}
+		if err := and(ctx, table); err != nil {
+			return err
+		}
 
 		return add(ctx, table, table.CreatedBy, models.LakeWhole)
 	})
@@ -251,6 +266,10 @@ func Create(ctx context.Context, source *models.DataSource, name string, wish *W
 
 // Edit changes how a table is copied. Whatever changes the rows asks for all of them again.
 func Edit(ctx context.Context, source *models.DataSource, table *models.LakeTable, wish *Wish) error {
+	return edit(ctx, source, table, wish, asWished)
+}
+
+func edit(ctx context.Context, source *models.DataSource, table *models.LakeTable, wish *Wish, and also) error {
 	if _, err := Must(ctx); err != nil {
 		return err
 	}
@@ -269,6 +288,9 @@ func Edit(ctx context.Context, source *models.DataSource, table *models.LakeTabl
 	}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		if err := and(ctx, &edited); err != nil {
 			return err
 		}
 		if !same {
@@ -384,6 +406,9 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, table *models.
 		treatment, wanted := w.Treatments[column.Name]
 		if !wanted {
 			treatment = lake.LeaveOut
+			if w.Treatments == nil {
+				treatment = found.Suggested()
+			}
 		}
 		if column.Treatment = treatment; treatment != lake.LeaveOut {
 			kept++
@@ -451,12 +476,19 @@ func (w *Wish) checks(columns []lake.Column, key []string) ([]lake.Check, error)
 		if len(key) > 0 {
 			checks = append(checks, lake.Check{ID: "key", Kind: "unique", Columns: key, Holds: true})
 		}
-
-		return checks, nil
+		if len(w.More) == 0 {
+			return checks, nil
+		}
+		w.Checks = checks
 	}
+	w.Checks, w.More = slices.Concat(w.Checks, w.More), nil
 	for i := range w.Checks {
 		check := &w.Checks[i]
-		check.ID = fmt.Sprint(i + 1)
+		for next := i + 1; check.ID == ""; next++ {
+			if id := fmt.Sprint(next); !slices.ContainsFunc(w.Checks, func(other lake.Check) bool { return other.ID == id }) {
+				check.ID = id
+			}
+		}
 		if check.Columns == nil {
 			check.Columns = []string{}
 		}

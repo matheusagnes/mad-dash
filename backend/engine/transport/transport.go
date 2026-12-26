@@ -77,6 +77,14 @@ type Source struct {
 	Warehouse string // in Snowflake and Databricks, and the workgroup of Athena
 	Results   string // where in S3 Athena leaves its answers, when the workgroup does not say
 	Role      string // in Snowflake and Firebird
+
+	Hidden []Hidden // from whoever asks, only in the lake
+}
+
+// Hidden is a column that is not there for whoever asks.
+type Hidden struct {
+	Table  string `json:"table"`
+	Column string `json:"column"`
 }
 
 // SSH is a server to go through. The private key is used when there is one.

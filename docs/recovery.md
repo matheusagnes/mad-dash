@@ -18,7 +18,7 @@ aplicativo, ler seus segredos salvos e abrir os bancos SQLite locais.
 Confirme o nome do projeto com `docker compose ls`. Avise os usuários sobre a
 interrupção e suspenda outros operadores, deploys, tarefas externas e gravações
 diretas no banco durante o backup. A ferramenta interrompe somente os containers
-`app`, `worker` e `scheduler` daquele projeto e retoma os que estavam em execução.
+`app`, `worker`, `scheduler` e `lake` daquele projeto e retoma os que estavam em execução.
 PostgreSQL continua ligado para produzir um dump consistente. Containers de
 migração em execução e outros escritores Docker no volume impedem a operação.
 
@@ -43,7 +43,7 @@ O destino precisa ser novo. O pacote contém:
 | Arquivo | O que preserva |
 |---|---|
 | `database.dump` | Banco da aplicação, com `pg_dump` em formato custom |
-| `data.tar.gz` | Volume `/data`: planilhas e bases materializadas |
+| `data.tar.gz` | Volume `/data`: planilhas e bases materializadas, com o volume do [lake](lake.md) em `lake/` |
 | `runtime.json` | Configuração da instalação, incluindo as chaves, e IDs imutáveis das imagens |
 | `manifest.json` | Data e SHA-256 dos três arquivos |
 
@@ -82,6 +82,8 @@ e o volume, abre a aplicação sobre a cópia e verifica:
 - leitura dos campos criptografados de conexões, canais, SSO e chaves de IA;
 - integridade SQLite, quantidade de tabelas/linhas e presença dos arquivos
   referenciados pelas conexões SQLite salvas;
+- com o lake, a contagem de linhas de cada tabela publicada, feita pelo próprio motor e
+  comparada com a que a aplicação tinha registrado;
 - ausência de migrações pendentes para a imagem original.
 
 O relatório não contém valores de clientes, credenciais ou nomes de conexões.
@@ -152,17 +154,43 @@ docker compose -p bi-restaurada --env-file docker/.env.prod \
 # Cria o volume e restaura os arquivos, sem iniciar o servidor.
 docker compose -p bi-restaurada --env-file docker/.env.prod \
   -f docker/compose.prod.yml create --no-build app
-docker run --rm -i -v bi-restaurada_app-data:/data postgres:17-alpine \
-  tar xzf - -C /data < /secure/backups/antes-da-atualizacao/data.tar.gz
+docker run --rm -i -v bi-restaurada_app-data:/data -v bi-restaurada_lake-data:/data/lake \
+  postgres:17-alpine tar xzf - -C /data < /secure/backups/antes-da-atualizacao/data.tar.gz
+
+# Só para quem usa o lake: o motor precisa estar de pé para a conferência contar as linhas.
+docker compose -p bi-restaurada --env-file docker/.env.prod \
+  -f docker/compose.prod.yml up -d --no-build lake
 
 # Lê as senhas salvas e cada arquivo da cópia.
 docker compose -p bi-restaurada --env-file docker/.env.prod \
   -f docker/compose.prod.yml run --rm --no-deps app mad-dash:check-recovery /data
 
+# Só para quem usa o lake: apaga de novo quem foi apagado (veja abaixo).
+docker compose -p bi-restaurada --env-file docker/.env.prod \
+  -f docker/compose.prod.yml run --rm --no-deps -v /secure/erasures:/erasures:ro \
+  app mad-dash:lake-erase-again --list /erasures/list
+
 # Inicia a aplicação na imagem original; workers/scheduler continuam parados.
 docker compose -p bi-restaurada --env-file docker/.env.prod \
   -f docker/compose.prod.yml up -d --no-build app
 ```
+
+**Pessoas apagadas do lake.** Um backup antigo ainda tem quem foi
+[apagado](lake.md#erasing-a-person) depois dele, e o banco restaurado não sabe disso. Guarde a lista
+fora do servidor, junto dos backups, sempre que alguém for apagado:
+
+```bash
+docker compose -p minha-bi --env-file docker/.env.prod -f docker/compose.prod.yml \
+  exec -T app mad-dash mad-dash:lake-erasures > /secure/erasures/list
+```
+
+Ela tem códigos, e não os dados da pessoa; só a `APP_KEY` da instalação sabe compará-los. Se a chave mudou
+depois de algum apagamento, a anterior precisa estar em `APP_PREVIOUS_KEYS`: sem ela o comando para com erro, em
+vez de deixar a pessoa voltar, e as cópias das tabelas dela também param
+([o que muda ao trocar a chave](lake.md#changing-app_key)). O usuário
+10001 do contêiner precisa conseguir ler o arquivo. Rode `mad-dash:lake-erase-again` **antes** de iniciar
+a aplicação: até lá ninguém vê o lake restaurado. Sem uma lista, rode sem `--list`: ele repete os
+apagamentos que o próprio backup conhece.
 
 Abra o dashboard conhecido, consulte uma conexão salva e confira as planilhas.
 Verifique `/api/v1/ready` e o embed. Só depois encaminhe tráfego e inicie
