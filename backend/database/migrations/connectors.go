@@ -1,0 +1,128 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+// connectorTables hold the accounts that people connect in other services, and what is read of
+// them.
+func connectorTables(ctx context.Context) error {
+	return create(ctx,
+		table{"connector_apps", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("app").Length(40)
+			table.String("client_id")
+			table.Text("secret")
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Unique("organization_id", "app")
+		}},
+		table{"connector_connections", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("connector").Length(40)
+			table.String("name").Length(120)
+			table.String("identity").Nullable()
+			table.String("identity_ref").Nullable()
+			table.JSON("fields")
+			table.Text("secret")
+			// Whether the app is the one of the organization, and not the one of the installation.
+			table.Boolean("own_app").Default(false)
+			table.String("client_id").Nullable()
+			table.String("status").Length(16)
+			table.String("error").Length(64).Nullable()
+			table.String("error_reason").Length(64).Nullable()
+			table.Timestamp("access_until").Nullable()
+			table.Timestamp("renew_until").Nullable()
+			table.Timestamp("renewed_at").Nullable()
+			table.Timestamp("told_at").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Index("organization_id", "name")
+			table.Index("status", "renew_until")
+		}},
+		table{"connector_handshakes", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.Char("state_hash").Length(64).Unique()
+			table.String("connector").Length(40)
+			table.ForeignID("connector_connection_id").Nullable().Constrained().CascadeOnDelete()
+			table.Text("secret")
+			table.Timestamp("expires_at").Index()
+			table.Timestamps()
+		}},
+		table{"connector_accounts", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("connector_connection_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
+			table.String("connector").Length(40)
+			table.String("reference")
+			table.String("name")
+			table.String("currency").Length(3).Nullable()
+			table.String("timezone").Length(64).Nullable()
+			table.JSON("details")
+			table.JSON("options")
+			table.Integer("every_hours").Default(24)
+			table.Boolean("enabled").Default(true)
+			table.Timestamp("next_at").Nullable().Index()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Unique("data_source_id", "connector", "reference")
+			table.Index("connector_connection_id")
+			table.Index("organization_id", "name")
+		}},
+		table{"connector_tables", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("connector_account_id").Constrained().CascadeOnDelete()
+			table.String("stream").Length(63)
+			table.String("table_name").Length(63)
+			table.Boolean("enabled").Default(true)
+			table.JSON("personal")
+			// Until when the changes were read, or the days.
+			table.Timestamp("mark").Nullable()
+			table.Timestamp("since").Nullable()
+			table.JSON("missing")
+			table.JSON("fresh")
+			table.BigInteger("rows").Nullable()
+			table.Timestamp("synced_at").Nullable()
+			table.BigInteger("last_run_id").Nullable()
+			table.Timestamps()
+
+			table.Unique("connector_account_id", "stream")
+			table.Index("organization_id", "table_name")
+		}},
+		table{"connector_runs", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("connector_table_id").Constrained().CascadeOnDelete()
+			table.String("kind").Length(16)
+			table.String("status").Length(16)
+			table.JSON("progress")
+			table.BigInteger("rows_read").Default(0)
+			table.String("error").Length(64).Nullable()
+			table.String("error_reason").Length(64).Nullable()
+			table.ForeignID("requested_by").Nullable().References("users").NullOnDelete()
+			table.Timestamp("ready_at")
+			table.Timestamp("started_at").Nullable()
+			table.Timestamp("finished_at").Nullable()
+			// One run of a table at a time.
+			table.BigInteger("open_table_id").Nullable().Unique()
+			table.Timestamps()
+
+			table.Index("status", "ready_at")
+			table.Index("connector_table_id", "id")
+		}},
+	)
+}
