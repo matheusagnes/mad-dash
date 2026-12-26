@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -156,6 +157,85 @@ func TestATableIsReadByPagesOverAllItsRows(t *testing.T) {
 		w.client.WithToken(bia.Token).Get(widgets + "/" + card + "/summary?reading={}&column=revenue").AssertStatus(http.StatusNotFound)
 	}
 	refused(t, owner.Get(widgets+"/"+w.widget+"/summary?reading={}&column=revenue"), http.StatusUnprocessableEntity, "params.invalid")
+}
+
+// An answer may have columns that the author does not show. Whoever reads the table, or writes
+// the request by hand, is told that they are not there.
+func TestAColumnThatIsNotShownIsNotRead(t *testing.T) {
+	w := tell(t, map[string]string{"MD_SQLITE_ROOT": filepath.Dir(t.TempDir())})
+	w.exec(tickets)
+	_, stored := modeled(t, w.client, w.ana, w.source, ticketModel())
+	owner := w.client.WithToken(w.ana.Token)
+	cards := map[string]string{}
+	for kind, body := range ticketTables(w.source.ULID, stored.ULID) {
+		spec := body["spec"].(map[string]any)
+		spec["map"] = map[string]any{"columns": []any{
+			map[string]any{"key": "id", "label": "Id"}, map[string]any{"key": "state", "label": "State"},
+		}}
+		cards[kind] = w.make(body)
+	}
+	owner.PatchJSON(w.board, map[string]any{"layout": showing(cards["sql"], cards["model"])}).AssertOK()
+	owner.PostJSON(w.board+"/publish", nil).AssertOK()
+	board := strings.TrimPrefix(w.board, dashboards+"/")
+	var shared struct {
+		Data struct{ Token string }
+	}
+	link := owner.PostJSON(w.board+"/public-link", nil).AssertStatus(http.StatusCreated).Body
+	if err := json.Unmarshal([]byte(link), &shared, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	token, _ := issued(t, w.client, w.ana, board, map[string]any{"ttl": 3600})
+	claude := connected(t, w.client, w.ana)
+
+	const byHidden = `{"where":[{"column":"revenue","op":">","value":2501}]}`
+	for kind, card := range cards {
+		for name, channel := range map[string]struct {
+			client *laraveltest.Client
+			url    string
+		}{
+			"studio": {owner, widgets + "/" + card},
+			"public": {w.client, public + shared.Data.Token + "/widgets/" + card},
+			"embed":  {w.client.WithToken(token), embed + "/widgets/" + card},
+		} {
+			t.Run(kind+"/"+name, func(t *testing.T) {
+				get := func(action, reading, more string) *webtest.Response {
+					return channel.client.Get(channel.url + "/" + action + "?reading=" + url.QueryEscape(reading) + more)
+				}
+				if page := get("render", `{}`, "").AssertOK().Body; name != "studio" && strings.Contains(page, "revenue") {
+					t.Error("a visitor gets the name of the column")
+				}
+				get("render", `{"sort":{"column":"state","dir":"asc"},"where":[{"column":"id","op":"<","value":9}]}`, "").AssertOK()
+				get("summary", `{}`, "&column=id").AssertOK()
+
+				missing := strings.ReplaceAll(get("render", `{"sort":{"column":"nothing","dir":"asc"}}`, "").Body, "nothing", "revenue")
+				for what, response := range map[string]*webtest.Response{
+					"sort":             get("render", `{"sort":{"column":"revenue","dir":"desc"}}`, ""),
+					"where":            get("render", byHidden, ""),
+					"summary":          get("summary", `{}`, "&column=revenue"),
+					"where in summary": get("summary", byHidden, "&column=id"),
+				} {
+					refused(t, response, http.StatusUnprocessableEntity, "dataset.unknown_field")
+					if response.Body != missing {
+						t.Errorf("%s: %s is not what a column that is not there gets: %s", what, response.Body, missing)
+					}
+				}
+			})
+		}
+		var reading map[string]any
+		if err := json.Unmarshal([]byte(byHidden), &reading); err != nil {
+			t.Fatal(err)
+		}
+		claude.fails("dataset.unknown_field", "render_widget", map[string]any{"widgetUlid": card, "reading": reading})
+
+		made := (&clerk{told: w, card: card}).ask(w.ana, map[string]any{"format": "csv", "reading": reading})
+		if made.Status == models.ExportReady || made.Error == nil || *made.Error != "dataset.unknown_field" {
+			t.Errorf("%s: a file of what is hidden is %+v", kind, made)
+		}
+		made = (&clerk{told: w, card: card}).ask(w.ana, map[string]any{"format": "csv"})
+		if file := owner.Get(files + "/" + made.ULID + "/file").AssertOK().Body; strings.Contains(file, "revenue") {
+			t.Errorf("%s: the file has the column", kind)
+		}
+	}
 }
 
 func TestATableOnlyCountsTheRowsOfWhoReads(t *testing.T) {

@@ -128,12 +128,6 @@ export interface PublicDashboard {
   aiEnabled?: boolean;
 }
 
-export interface PublicRenderColumn {
-  name: string;
-  type?: string;
-  [key: string]: unknown;
-}
-
 export interface PublicRenderMeta {
   rowCount?: number;
   truncated?: boolean;
@@ -147,6 +141,5 @@ export interface PublicRenderMeta {
 export interface PublicRenderResult {
   widget: { ulid: string; name: string; kind: string };
   block: Block;
-  columns: PublicRenderColumn[];
   meta: PublicRenderMeta;
 }

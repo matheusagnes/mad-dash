@@ -128,12 +128,6 @@ export interface EmbedDashboard {
   aiEnabled?: boolean;
 }
 
-export interface EmbedRenderColumn {
-  name: string;
-  type?: string;
-  [key: string]: unknown;
-}
-
 export interface EmbedRenderMeta {
   rowCount?: number;
   truncated?: boolean;
@@ -147,6 +141,5 @@ export interface EmbedRenderMeta {
 export interface EmbedRenderResult {
   widget: { ulid: string; name: string; kind: string };
   block: Block;
-  columns: EmbedRenderColumn[];
   meta: EmbedRenderMeta;
 }

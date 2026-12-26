@@ -33,7 +33,6 @@ function fakeApi() {
       Promise.resolve({
         widget: { ulid, name: `Widget ${ulid}`, kind: 'sql' },
         block: structuredClone(kpiBlock),
-        columns: [],
         meta: {},
       }),
     ),
@@ -245,7 +244,6 @@ it('reads a table by pages, and starts again when the filters change', async () 
     Promise.resolve({
       widget: { ulid, name: ulid, kind: 'sql' },
       block: { type: 'table', columns: [], rows: [] },
-      columns: [],
       meta: { table },
     }),
   );

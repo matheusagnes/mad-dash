@@ -124,23 +124,38 @@ type Column struct {
 type table struct {
 	reading *Reading
 	columns []sqlgen.Listed // with the names that they have in the answer
+	chosen  []widget.Column // the ones that the author shows, or none for all of them
 	limit   int             // of the widget, or zero
 }
 
 func (t *table) find(name string) (int, error) {
 	at := slices.IndexFunc(t.columns, func(column sqlgen.Listed) bool { return column.Name == name })
 	if at < 0 {
-		return 0, failure.New(failure.UnknownField, fmt.Sprintf("The table has no column '%s'.", name), failure.Details("field", name))
+		return 0, noColumn(name)
 	}
 
 	return at, nil
+}
+
+// shown finds a column for who reads the table. The answer may have others, which the author
+// does not show, and they are refused as if they were not there.
+func (t *table) shown(name string) (int, error) {
+	if len(t.chosen) > 0 && !slices.ContainsFunc(t.chosen, func(column widget.Column) bool { return column.Key == name }) {
+		return 0, noColumn(name)
+	}
+
+	return t.find(name)
+}
+
+func noColumn(name string) error {
+	return failure.New(failure.UnknownField, fmt.Sprintf("The table has no column '%s'.", name), failure.Details("field", name))
 }
 
 // listing says it for the database. The groups of a table stay together in any order.
 func (t *table) listing(groupBy string) (*sqlgen.Listing, error) {
 	listing := &sqlgen.Listing{Skip: (t.reading.Page - 1) * t.reading.Size, Size: t.reading.Size}
 	if sorted := t.reading.Sort; sorted != nil {
-		at, err := t.find(sorted.Column)
+		at, err := t.shown(sorted.Column)
 		if err != nil {
 			return nil, err
 		}
@@ -150,7 +165,7 @@ func (t *table) listing(groupBy string) (*sqlgen.Listing, error) {
 		listing.Sort = append(listing.Sort, sqlgen.Sort{Column: at, Descending: sorted.Descending})
 	}
 	for _, condition := range t.reading.Where {
-		at, err := t.find(condition.Field)
+		at, err := t.shown(condition.Field)
 		if err != nil {
 			return nil, err
 		}
@@ -164,7 +179,7 @@ func (t *table) listing(groupBy string) (*sqlgen.Listing, error) {
 // about what the question calculates.
 func (t *table) filters(question sqlgen.Question) (filters []model.Filter, ok bool) {
 	for _, condition := range t.reading.Where {
-		at, err := t.find(condition.Field)
+		at, err := t.shown(condition.Field)
 		if err != nil || at >= len(question.Dimensions) || question.Dimensions[at].Bucket != "" {
 			return nil, false
 		}
@@ -201,6 +216,9 @@ func (d *drawer) prepare(ctx context.Context) error {
 		reading.Size = d.rows() // a page would cut the groups
 	}
 	d.table = &table{reading: &reading}
+	if d.Spec.Map != nil {
+		d.table.chosen = d.Spec.Map.Columns
+	}
 	if d.Kind == widget.SQL {
 		d.table.limit = d.Spec.Limit
 
@@ -496,7 +514,7 @@ func (c *Card) Summarize(ctx context.Context, request *Request, name string) (*C
 	if err != nil {
 		return nil, err
 	}
-	at, err := d.table.find(name)
+	at, err := d.table.shown(name)
 	if err != nil {
 		return nil, err
 	}

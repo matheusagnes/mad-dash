@@ -120,7 +120,6 @@ export class EmbedApi {
     return {
       widget: data.widget,
       block,
-      columns: Array.isArray(data.columns) ? data.columns : [],
       meta: (meta ?? {}) as EmbedRenderResult['meta'],
     };
   }

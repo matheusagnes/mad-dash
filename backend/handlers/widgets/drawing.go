@@ -134,7 +134,7 @@ func Summarize(r *web.Request, card *boards.Card, request *boards.Request) *web.
 
 // AnswerOutside draws a card for somebody without an account, whom a click takes nowhere.
 func AnswerOutside(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
-	return answer(r, card, request, reader, named(card), func(string) (bool, error) { return false, nil })
+	return answer(r, card, request, reader, named(card), nil)
 }
 
 // Sent reads what somebody without an account sent.
@@ -148,7 +148,8 @@ func Sent(r *web.Request, request *boards.Request) error {
 }
 
 // answer draws a card. The function open tells whether the person may open another
-// dashboard.
+// dashboard, and it is nil for a visitor, who does not get the columns of the answer: the
+// card may leave some of them out.
 func answer(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader,
 	shown any, open func(ulid string) (bool, error),
 ) *web.Response {
@@ -156,6 +157,9 @@ func answer(r *web.Request, card *boards.Card, request *boards.Request, reader u
 	drawing, err := card.Draw(r, request)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if open == nil {
+		drawing.Columns, open = nil, func(string) (bool, error) { return false, nil }
 	}
 
 	click, warnings, err := dashboard.OnClick(card.Spec.Display.Drill, drawing.Emit, request.Board.Filters, open)
@@ -176,7 +180,7 @@ func answer(r *web.Request, card *boards.Card, request *boards.Request, reader u
 	return api.WithMeta(struct {
 		Widget  any         `json:"widget"`
 		Block   block.Block `json:"block"`
-		Columns any         `json:"columns"`
+		Columns any         `json:"columns,omitzero"`
 	}{shown, drawing.Block, drawing.Columns}, struct {
 		boards.Meta
 		Drill       *dashboard.Click   `json:"drill,omitzero"`

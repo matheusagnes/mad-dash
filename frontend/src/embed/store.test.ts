@@ -42,7 +42,6 @@ function fakeApi() {
       Promise.resolve({
         widget: { ulid, name: `Widget ${ulid}`, kind: 'sql' },
         block: structuredClone(kpiBlock),
-        columns: [],
         meta: {},
       }),
     ),
@@ -259,7 +258,6 @@ describe('drill-down (filter mode — the only embed mode)', () => {
                 data: [{ label: 'Sul', value: 10, k: { region: 'sul' } }],
               }
             : structuredClone(kpiBlock),
-        columns: [],
         meta:
           ulid === 'w1'
             ? { drill: { mode: 'filter', emit: [{ as: 'region' }], autoBind: true } }
@@ -493,7 +491,6 @@ it('refreshes active-token permissions, removes old selections and ignores a lat
   late.resolve({
     widget: { ulid: 'w1', name: 'Old credential', kind: 'sql' },
     block: structuredClone(kpiBlock),
-    columns: [],
     meta: {},
   });
   await Promise.resolve();
@@ -539,7 +536,6 @@ it.each(['success', 'failure'] as const)(
       late.resolve({
         widget: { ulid: 'w1', name: 'Old customer', kind: 'sql' },
         block: structuredClone(kpiBlock),
-        columns: [],
         meta: {},
       });
     else late.reject(new EmbedApiError(401, 'embed.invalid_token', 'old customer'));

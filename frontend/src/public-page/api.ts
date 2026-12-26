@@ -121,7 +121,6 @@ export class PublicApi {
     return {
       widget: data.widget,
       block,
-      columns: Array.isArray(data.columns) ? data.columns : [],
       meta: (meta ?? {}) as PublicRenderResult['meta'],
     };
   }
