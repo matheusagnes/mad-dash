@@ -283,6 +283,8 @@ var better = map[string]string{
 	"Feature/UserLlmKeyTest/test-unknown-provider-is-rejected-on-every-verb-4d5ff5-01":                           "anthropic is a provider now",
 	"Feature/UserLlmKeyTest/test-unknown-provider-is-rejected-on-every-verb-4d5ff5-02":                           "anthropic is a provider now",
 	"Feature/UserLlmKeyTest/test-unknown-provider-is-rejected-on-every-verb-4d5ff5-03":                           "anthropic is a provider now",
+	"Feature/Ai/AiChatTest/test-an-unsupported-provider-is-rejected-13f26b-01":                                   "anthropic is a provider now",
+	"Feature/UserLlmKeyTest/test-keys-are-scoped-to-the-user-not-the-organization-59a256-02":                     "there are more providers, and an account may have an address",
 	"Feature/Ai/OrgLlmKeyTest/test-an-unknown-provider-is-refused-with-the-supported-list-0807ba-01":             "anthropic is a provider now",
 }
 
