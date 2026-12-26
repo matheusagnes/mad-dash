@@ -88,6 +88,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `recovery/`: whether a restored copy of an installation can be read.
 - `lakes/`: which tables of the customers are copied whole, when, and how each copy goes.
   `../lake` is the program that keeps them, with a module of its own.
+- `transforms/`: the tables that are made of a query. `lakes/generated.go` puts them in the lake, and `engine/transform`
+  knows what a query reads and in which order they are made. Whoever may see one is in `rowaccess/lake.go`.
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mailroom/`: from whom, through which server and to which addresses an organization sends its

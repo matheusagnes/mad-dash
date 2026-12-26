@@ -50,6 +50,7 @@ var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakePersonGone,
 	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
+	models.TransformAdded, models.TransformEdited, models.TransformRemoved,
 	models.TemplateChosen, models.TemplateApplied,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
 }, aboutCustomers...)
@@ -528,6 +529,7 @@ var (
 	PUT /api/v1/organizations/current/brand POST /api/v1/organizations/current/themes
 	PUT /api/v1/organizations/current/themes/{theme} DELETE /api/v1/organizations/current/themes/{theme}
 	POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} DELETE /api/v1/lake/tables/{ulid}
+	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} DELETE /api/v1/transforms/{ulid}
 	POST /api/v1/lake/plans POST /api/v1/lake/plans/{ulid}/approve POST /api/v1/lake/plans/{ulid}/refuse
 	POST /api/v1/lake/erasures POST /api/v1/lake/erasures/{ulid}/again
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/publish POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
@@ -552,6 +554,8 @@ var (
 		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview", "/api/v1/datasources/{ulid}/replacement/plan",
 		// When a table is copied, and how fast: not what is in it, and each copy is in its history.
 		"/api/v1/lake/tables/{ulid}/runs", "/api/v1/lake/datasources/{ulid}/pace",
+		// It makes the same table again, with what is new in the ones that it reads.
+		"/api/v1/transforms/{ulid}/runs",
 		// An administrator sees in which columns somebody is, and what is erased is recorded.
 		"/api/v1/lake/people/search",
 		// The content.

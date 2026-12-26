@@ -12,6 +12,7 @@ import (
 	"app/passwords"
 	"app/schemas"
 	"app/studies"
+	"app/transforms"
 	"app/webhooks"
 )
 
@@ -21,4 +22,4 @@ var All = []any{
 }
 
 // Workflows are what goes on for hours, in many short jobs.
-var Workflows = []any{connectors.Sync{}, lakes.Copy{}, lakes.EraseOne{}}
+var Workflows = []any{connectors.Sync{}, lakes.Copy{}, lakes.EraseOne{}, transforms.Make{}}

@@ -237,3 +237,24 @@ func TestATokenThatNobodyChoseForDoesNotPlan(t *testing.T) {
 	}
 	reader.fails("auth.forbidden", "query_lake", map[string]any{"sql": "SELECT 1"})
 }
+
+// The permission is asked for by the routes, and the tools do not go through them.
+func TestAnAgentMakesTablesOnlyWithThePermission(t *testing.T) {
+	client, ana, _, _ := lakeOfPeople(t, func(variables map[string]string) *laraveltest.Client { return tests.New(t, variables) })
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	table := map[string]any{"name": "names", "label": "Names", "sql": "SELECT id, note FROM people", "mode": "whole"}
+	hers := connected(t, client, eva, everything()...)
+	hers.fails("auth.forbidden", "list_transforms", map[string]any{})
+	hers.fails("auth.forbidden", "create_transform", table)
+	hers.fails("auth.forbidden", "run_transform", map[string]any{"transformUlid": "01J00000000000000000000000"})
+
+	owner := connected(t, client, ana, everything()...)
+	table["sql"] = "SELECT id, email FROM people" // which does not exist for a program
+	if said, code := owner.use("create_transform", table); !strings.HasPrefix(code, "query.") {
+		t.Errorf("got %v", said)
+	}
+	if all := owner.must("list_transforms", map[string]any{})["untrusted_data"].([]any); len(all) != 0 {
+		t.Errorf("got %v", all)
+	}
+	connected(t, client, ana).fails("auth.forbidden", "create_transform", table)
+}
