@@ -389,6 +389,7 @@ func notices(route *routing.Router) {
 		editor.Post("/", notifications.StoreSubscription).Name("store")
 		editor.Patch("/{subscription}", notifications.UpdateSubscription).Name("update")
 		editor.Delete("/{subscription}", notifications.DestroySubscription).Name("destroy")
+		editor.Middleware(access.ThrottleQueries{}).Post("/{subscription}/send", notifications.SendSubscription).Name("send")
 	})
 }
 

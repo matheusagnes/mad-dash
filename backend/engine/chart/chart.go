@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"sync"
 	"time"
 
@@ -26,6 +27,8 @@ var (
 	// ErrTooLarge is for a chart with too many points, or that takes too long.
 	ErrTooLarge = errors.New("chart: there is too much to draw")
 )
+
+var hex = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // Limits keep one chart from holding the server.
 type Limits struct {
@@ -156,7 +159,10 @@ func (p *Painter) start() (*engine, error) {
 func (p *Painter) Card(ctx context.Context, b block.Block, look Look) (*Drawn, error) {
 	theme := map[string]string{"--font-sans": font.Family}
 	for i, color := range look.Palette {
-		theme[fmt.Sprintf("--c-%d", i+1)] = color
+		// It goes into the drawing as it is.
+		if hex.MatchString(color) {
+			theme[fmt.Sprintf("--c-%d", i+1)] = color
+		}
 	}
 	var drawn struct {
 		Drawn

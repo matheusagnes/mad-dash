@@ -1,0 +1,9 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+{{template "title" .Subject}}
+<p style="margin:12px 0 0;">{{__ "Nothing more is sent for :name: whoever saved it does not have the access that it needs any more, or the dashboard lost a filter that it uses." "name" .Name}}</p>
+<p style="margin:12px 0 0;">{{__ "It goes on by itself when that is solved. Somebody with access can also open it and save it again."}}</p>
+{{template "button" (list .URL (__ "Open in mad-dash"))}}
+{{template "footer" (__ "You receive this because you saved it, or because you own the organization. It is sent once.")}}
+{{end}}

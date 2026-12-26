@@ -1,4 +1,4 @@
-// Package schedule says when something that repeats every day, week or month is due.
+// Package schedule says when something that repeats every hour, day, week or month is due.
 package schedule
 
 import (
@@ -12,6 +12,7 @@ import (
 type Kind string
 
 const (
+	Hourly  Kind = "hourly"
 	Daily   Kind = "daily"
 	Weekly  Kind = "weekly"
 	Monthly Kind = "monthly"
@@ -21,7 +22,8 @@ const (
 // twice: it then happens once, when they first show that hour or a later one.
 type Schedule struct {
 	Kind Kind `json:"kind"`
-	Hour int  `json:"hour"`
+	// Hour is not of an hourly one, which happens when the clocks show a new hour.
+	Hour int `json:"hour"`
 	// Weekday is of a weekly one.
 	Weekday *time.Weekday `json:"weekday"`
 	// Monthday is of a monthly one. A shorter month uses its last day.
@@ -84,9 +86,13 @@ func (s *Schedule) Check() error {
 		s.Monthday = nil
 	}
 
+	if s.Kind == Hourly {
+		s.Hour = 0
+	}
+
 	switch {
-	case s.Kind != Daily && s.Kind != Weekly && s.Kind != Monthly:
-		return &Invalid{"kind", "The schedule kind must be one of: daily, weekly, monthly."}
+	case s.Kind != Hourly && s.Kind != Daily && s.Kind != Weekly && s.Kind != Monthly:
+		return &Invalid{"kind", "The schedule kind must be one of: hourly, daily, weekly, monthly."}
 	case s.Hour < 0 || s.Hour > 23:
 		return &Invalid{"hour", "The schedule hour must be between 0 and 23."}
 	case s.Kind == Weekly && (s.Weekday == nil || *s.Weekday < time.Sunday || *s.Weekday > time.Saturday):
@@ -129,6 +135,15 @@ func (s Schedule) find(now time.Time, step int, wanted func(time.Time) bool) (ti
 	location, err := time.LoadLocation(s.Timezone)
 	if err != nil {
 		return time.Time{}, err
+	}
+	if s.Kind == Hourly {
+		_, minute, second := now.In(location).Clock()
+		at := now.Add(-time.Duration(minute)*time.Minute - time.Duration(second)*time.Second).Truncate(time.Second)
+		if !wanted(at) {
+			at = at.Add(time.Hour)
+		}
+
+		return at, nil
 	}
 
 	year, month, day := now.In(location).Date()

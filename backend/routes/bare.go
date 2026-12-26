@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/deliveries"
 	"app/handlers/agents"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
@@ -51,6 +52,8 @@ func visitors(route *routing.Router) {
 			route.Get("/dashboards/{token}/exports/{ulid}", outside.ShowFile).Name("exports.show")
 			route.Get("/dashboards/{token}/exports/{ulid}/file", outside.File).Name("exports.file")
 		})
+	// Slack comes for the charts of a message, without an account or a link.
+	channel.Get(deliveries.PicturesPath+"{token}", outside.Picture).Name("pictures.show")
 }
 
 // programs come in through MCP.

@@ -233,7 +233,8 @@ connection's read-only switch. Pair that with a read-only warehouse role; see
 
 The queue makes them, and the dashboards in PDF, in `files/` under `MD_SQLITE_ROOT`, and only
 who asked can download one. The worker and the web server have to see the same directory. Memory does not grow with
-the rows. `mad-dash:prune-exports` deletes the ones whose time is over: the schedule runs it
+the rows. `mad-dash:prune-exports` deletes the ones whose time is over, and the [pictures that
+Slack read](notifications.md#charts-in-the-message), which are in `pictures/` beside them: the schedule runs it
 every hour.
 
 | Env | Default | Meaning |

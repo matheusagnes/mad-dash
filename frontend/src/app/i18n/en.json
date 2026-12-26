@@ -1150,9 +1150,8 @@
     "executionReview": "Deliveries are awaiting access review. Edit, check the recipients and save to resume using your access.",
     "subscriptions": {
       "button": "Subscriptions",
-      "title": "Email subscriptions",
-      "description": "Send this dashboard by email on a schedule.",
-      "tableOnlyNotice": "Emails carry a table summary — charts are not rendered as images.",
+      "title": "Subscriptions",
+      "description": "Send this dashboard by email, Slack or webhook on a schedule.",
       "empty": "No subscriptions yet.",
       "new": "New subscription",
       "editTitle": "Edit subscription",
@@ -1165,7 +1164,27 @@
       "edit": "Edit subscription {{schedule}}",
       "delete": "Delete subscription {{schedule}}",
       "enabledLabel": "Active",
-      "paused": "Schedule paused"
+      "paused": "Schedule paused",
+      "sending": "It was asked for. The result shows up here in a moment.",
+      "sendNow": "Send now",
+      "sendNowNamed": "Send the subscription {{schedule}} now",
+      "charts": "Show the charts in the message",
+      "chartsHint": "In emails and on Slack. What is not a chart goes as a table. For Slack, each picture stays for 7 days at a secret address of this server.",
+      "onlyWithRows": "Do not send when it is empty",
+      "onlyWithRowsHint": "When no card has rows nothing is sent, and the reason is written here.",
+      "subject": "Subject of the email",
+      "subjectDefault": "Name of the dashboard",
+      "replyTo": "Reply to",
+      "replyToDefault": "Address that sends",
+      "filters": {
+        "title": "Filters of this subscription",
+        "hint": "Tick a filter to give it a value only here. A period such as “last 30 days” is counted from the day of each delivery.",
+        "count_one": "{{count}} filter of its own",
+        "count_other": "{{count}} filters of its own",
+        "lost": "The dashboard does not have the filter “{{key}}” any more. Nothing is sent until you remove this value.",
+        "remove": "Remove",
+        "failed": "The filters of the dashboard could not be loaded."
+      }
     },
     "alerts": {
       "button": "Alerts",
@@ -1225,7 +1244,10 @@
       "ageFuture": "The latest date is in the future. Check the selected column and its timezone before testing again.",
       "resultTruncated": "The result was truncated, so this number could be wrong. Use an analysis that calculates it in the database.",
       "sumUnavailable": "The numbers of this metric cannot be added up, like averages and ratios. Choose the first, the largest or the smallest value.",
-      "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again."
+      "ageTruncated": "The result was truncated, so its latest date may be missing. Use an analysis that returns the maximum date across the intended records, then test again.",
+      "anyRow": "When there are results",
+      "rowsAre": "Rows {{condition}}",
+      "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result."
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1238,10 +1260,12 @@
       "weeklyAt": "Every {{day}} at {{hour}}",
       "monthlyAt": "Day {{day}} of each month at {{hour}}",
       "kind": {
+        "hourly": "Every hour",
         "daily": "Daily",
         "weekly": "Weekly",
         "monthly": "Monthly"
-      }
+      },
+      "everyHour": "Every hour"
     },
     "weekday": {
       "0": "Sunday",
@@ -1265,7 +1289,8 @@
       "min": "minimum",
       "sum": "sum",
       "percent_change": "Percentage change",
-      "age_hours": "Time since latest date (hours)"
+      "age_hours": "Time since latest date (hours)",
+      "rows": "number of rows"
     },
     "recipients": {
       "label": "Recipients",
@@ -1352,8 +1377,10 @@
         "unpublished": "The dashboard does not have an available published version. Publish a version before the next delivery.",
         "no_destination": "The schedule has no recipients or channels. Edit it and save at least one destination.",
         "disabled_channels": "One or more channels are disabled. Enable the desired channels or remove them from the schedule.",
-        "empty": "No card had results, and all of them hide when they are empty. There was nothing to send."
-      }
+        "empty": "No card had a result. There was nothing to send.",
+        "filters": "The dashboard does not have a filter that this subscription uses any more. Nothing is sent, so that no more data than intended leaves: edit the subscription."
+      },
+      "pdfFailed": "The PDF could not be made this time. The rest was sent."
     }
   },
   "channels": {
@@ -1418,6 +1445,7 @@
     },
     "attachments": {
       "label": "Attachments",
+      "pdf": "PDF — the whole dashboard, as on the screen",
       "csv": "CSV — one file per widget",
       "xlsx": "XLSX — one workbook with a sheet per widget",
       "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so."

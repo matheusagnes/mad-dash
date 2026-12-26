@@ -3,6 +3,7 @@
 {{define "content"}}
 {{template "title" .Dashboard}}
 {{template "small" (__ "The published version, on :date." "date" .At)}}
+{{with .Filters}}{{template "small" (__ "Filters: :filters" "filters" .)}}{{end}}
 
 {{with .Insights}}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:16px 0 0;border-radius:8px;border:1px solid #e5e7eb;background:#f9fafb;">

@@ -131,10 +131,16 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 	if d.zone, err = tenant.Organization(ctx).Clock(); err != nil {
 		return nil, err
 	}
-	if err := d.say(ctx); err != nil {
+	items := b.Document.Layout.Items
+	texts := []chart.Text{}
+	for _, item := range items {
+		if item.Note != nil {
+			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone})
+		}
+	}
+	if d.texts, err = say(ctx, b.Document, b.Sent.Filters, b.Locale, texts); err != nil {
 		return nil, err
 	}
-	items := b.Document.Layout.Items
 	total, done, text := len(b.Document.Layout.Widgets()), 0, 0
 	if err := tell(0, total); err != nil {
 		return nil, err
@@ -163,23 +169,6 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 	}
 
 	return d, nil
-}
-
-// say asks for the words of the filters and of the texts.
-func (d *drawer) say(ctx context.Context) error {
-	today, err := tenant.Today(ctx)
-	if err != nil {
-		return err
-	}
-	asking := chart.Asking{Locale: d.Locale, Today: today.Format(time.DateOnly), Filters: d.Document.Filters, Values: d.Sent.Filters, Texts: []chart.Text{}}
-	for _, item := range d.Document.Layout.Items {
-		if item.Note != nil {
-			asking.Texts = append(asking.Texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone})
-		}
-	}
-	d.texts, err = services.From(ctx).Charts.Words(ctx, asking)
-
-	return err
 }
 
 // note is nil for a link that the reader cannot open.

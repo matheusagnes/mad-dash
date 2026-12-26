@@ -1150,9 +1150,8 @@
     "executionReview": "Envíos pendientes de revisión de acceso. Edita, revisa los destinatarios y guarda para reanudar con tu acceso.",
     "subscriptions": {
       "button": "Suscripciones",
-      "title": "Suscripciones por correo electrónico",
-      "description": "Envía este dashboard por correo electrónico en una programación.",
-      "tableOnlyNotice": "Los correos llevan un resumen en tabla — los gráficos no se envían como imagen.",
+      "title": "Suscripciones",
+      "description": "Envíe este dashboard por correo, Slack o webhook con una programación.",
       "empty": "Aún no hay suscripciones.",
       "new": "Nueva suscripción",
       "editTitle": "Editar suscripción",
@@ -1165,7 +1164,27 @@
       "edit": "Editar suscripción {{schedule}}",
       "delete": "Eliminar suscripción {{schedule}}",
       "enabledLabel": "Activa",
-      "paused": "Programación pausada"
+      "paused": "Programación pausada",
+      "sending": "Envío solicitado. El resultado aparece aquí en un momento.",
+      "sendNow": "Enviar ahora",
+      "sendNowNamed": "Enviar ahora la suscripción {{schedule}}",
+      "charts": "Mostrar los gráficos en el mensaje",
+      "chartsHint": "En el correo y en Slack. Lo que no es gráfico va como tabla. Para Slack, cada imagen queda 7 días en una dirección secreta de este servidor.",
+      "onlyWithRows": "No enviar cuando esté vacío",
+      "onlyWithRowsHint": "Si ninguna tarjeta tiene filas, no se envía nada y el motivo queda registrado aquí.",
+      "subject": "Asunto del correo",
+      "subjectDefault": "Nombre del dashboard",
+      "replyTo": "Responder a",
+      "replyToDefault": "Dirección de envío",
+      "filters": {
+        "title": "Filtros de esta suscripción",
+        "hint": "Marque un filtro para darle un valor solo aquí. Un período como “últimos 30 días” se cuenta desde el día de cada envío.",
+        "count_one": "{{count}} filtro propio",
+        "count_other": "{{count}} filtros propios",
+        "lost": "El dashboard ya no tiene el filtro “{{key}}”. No se envía nada hasta que quite este valor.",
+        "remove": "Quitar",
+        "failed": "No se pudieron cargar los filtros del dashboard."
+      }
     },
     "alerts": {
       "button": "Alertas",
@@ -1225,7 +1244,10 @@
       "ageFuture": "La fecha más reciente está en el futuro. Revisa la columna elegida y su zona horaria antes de probar de nuevo.",
       "resultTruncated": "El resultado se truncó y este número podría ser incorrecto. Usa un análisis que haga el cálculo en la base de datos.",
       "sumUnavailable": "Los números de esta métrica no se pueden sumar, como los promedios y las divisiones. Elige el primer valor, el mayor o el menor.",
-      "ageTruncated": "El resultado se truncó y podría faltar la fecha más reciente. Usa un análisis que devuelva la fecha máxima entre los registros deseados y vuelve a probar."
+      "ageTruncated": "El resultado se truncó y podría faltar la fecha más reciente. Usa un análisis que devuelva la fecha máxima entre los registros deseados y vuelve a probar.",
+      "anyRow": "Cuando haya resultados",
+      "rowsAre": "Filas {{condition}}",
+      "rowsHint": "Avisa por la cantidad de filas del resultado. Con “mayor que 0”, avisa cuando haya cualquier resultado."
     },
     "schedule": {
       "kindLabel": "Frecuencia",
@@ -1238,10 +1260,12 @@
       "weeklyAt": "Cada {{day}} a las {{hour}}",
       "monthlyAt": "Día {{day}} de cada mes a las {{hour}}",
       "kind": {
+        "hourly": "Cada hora",
         "daily": "Diaria",
         "weekly": "Semanal",
         "monthly": "Mensual"
-      }
+      },
+      "everyHour": "Cada hora"
     },
     "weekday": {
       "0": "domingo",
@@ -1265,7 +1289,8 @@
       "min": "mínimo",
       "sum": "suma",
       "percent_change": "Variación porcentual",
-      "age_hours": "Tiempo desde la última fecha (horas)"
+      "age_hours": "Tiempo desde la última fecha (horas)",
+      "rows": "número de filas"
     },
     "recipients": {
       "label": "Destinatarios",
@@ -1352,8 +1377,10 @@
         "unpublished": "El dashboard no tiene una versión publicada disponible. Publica una versión antes del próximo envío.",
         "no_destination": "La programación no tiene destinatarios ni canales. Edítala y guarda al menos un destino.",
         "disabled_channels": "Uno o más canales están desactivados. Activa los canales deseados o elimínalos de la programación.",
-        "empty": "Ninguna tarjeta tenía resultados, y todas se ocultan cuando están vacías. No había nada que enviar."
-      }
+        "empty": "Ninguna tarjeta tenía resultado. No había qué enviar.",
+        "filters": "El dashboard ya no tiene un filtro que esta suscripción usa. Para no enviar datos de más, no se envía nada: edite la suscripción."
+      },
+      "pdfFailed": "El PDF no se pudo hacer esta vez. El resto se envió."
     }
   },
   "channels": {
@@ -1418,6 +1445,7 @@
     },
     "attachments": {
       "label": "Adjuntos",
+      "pdf": "PDF — el dashboard entero, como en la pantalla",
       "csv": "CSV — un archivo por widget",
       "xlsx": "XLSX — un libro con una hoja por widget",
       "hint": "Se generan en el servidor y se adjuntan solo a los envíos por correo. Si superan el límite de tamaño, el correo llega con el enlace del dashboard en lugar del archivo."

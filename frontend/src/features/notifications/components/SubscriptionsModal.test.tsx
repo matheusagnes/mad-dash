@@ -8,6 +8,7 @@ import {
   CHANNEL_ULID,
   DASH_ULID,
   channelsHandler,
+  dashboardHandler,
   makeChannel,
   makeSubscription,
   renderWithProviders,
@@ -17,7 +18,7 @@ import { SubscriptionsModal } from './SubscriptionsModal';
 
 // The form mounts a ChannelPicker, so the org-wide channel list is requested
 // by every case here; suites that care override it with server.use().
-const server = setupTestServer(channelsHandler());
+const server = setupTestServer(channelsHandler(), dashboardHandler());
 
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
@@ -72,9 +73,6 @@ describe('SubscriptionsModal', () => {
 
     expect(await screen.findByText('Toda segunda-feira às 09:00')).toBeInTheDocument();
     expect(screen.getByText('Dia 5 de cada mês às 07:00')).toBeInTheDocument();
-
-    // The table-only limitation is stated in the dialog, not just in the email.
-    expect(screen.getByText(/resumo em tabela/i)).toBeInTheDocument();
   });
 
   it('creates a weekly subscription and sends the cadence parts', async () => {
@@ -119,6 +117,11 @@ describe('SubscriptionsModal', () => {
         recipients: ['ana@example.com'],
         channels: [],
         attachments: [],
+        filters: {},
+        charts: true,
+        onlyWithRows: false,
+        subject: null,
+        replyTo: null,
         scheduleKind: 'weekly',
         hour: 7,
         weekday: 3,
@@ -321,5 +324,105 @@ describe('SubscriptionsModal', () => {
     expect(await screen.findByText(/Crie um em Configurações › Notificações/)).toBeInTheDocument();
     // …and the delivery split is stated where the choice is made.
     expect(screen.getByText(/os anexos vão só por e-mail/)).toBeInTheDocument();
+  });
+
+  it('saves an hourly subscription with its own filters, PDF, subject and reply address', async () => {
+    let created: SubscriptionPayload | null = null;
+    server.use(
+      dashboardHandler([
+        {
+          key: 'region',
+          label: 'Região',
+          type: 'select',
+          default: 'south',
+          options: [
+            { value: 'south', label: 'Sul' },
+            { value: 'north', label: 'Norte' },
+          ],
+        },
+        { key: 'seller', label: 'Vendedor', type: 'text' },
+      ]),
+      http.get('*/api/v1/dashboards/:ulid/subscriptions', () => HttpResponse.json({ data: [] })),
+      http.post('*/api/v1/dashboards/:ulid/subscriptions', async ({ request }) => {
+        created = (await request.json()) as SubscriptionPayload;
+        return HttpResponse.json({ data: makeSubscription() }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SubscriptionsModal open onOpenChange={vi.fn()} dashboardUlid={DASH_ULID} />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Nova assinatura' }));
+    await user.type(screen.getByLabelText('Destinatários'), 'ana@example.com{Enter}');
+    await user.selectOptions(screen.getByLabelText('Frequência'), 'hourly');
+    expect(screen.queryByLabelText('Horário')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: /^PDF/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Mostrar os gráficos/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Não enviar quando estiver vazio/ }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Região' }));
+    await user.click(screen.getByRole('button', { name: 'Norte' }));
+    // What is typed counts without a button to apply it.
+    await user.click(screen.getByRole('checkbox', { name: 'Vendedor' }));
+    await user.type(screen.getByRole('textbox', { name: 'Vendedor' }), 'Ana');
+    await user.type(screen.getByLabelText('Assunto do e-mail'), ' Filial Norte ');
+    await user.type(screen.getByLabelText('Responder para'), 'vendas@example.com');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() =>
+      expect(created).toMatchObject({
+        scheduleKind: 'hourly',
+        attachments: ['pdf'],
+        charts: false,
+        onlyWithRows: true,
+        filters: { region: 'north', seller: 'Ana' },
+        subject: 'Filial Norte',
+        replyTo: 'vendas@example.com',
+      }),
+    );
+  });
+
+  it('lets a filter that the dashboard lost be removed', async () => {
+    let patched: Partial<SubscriptionPayload> | null = null;
+    server.use(
+      http.get('*/api/v1/dashboards/:ulid/subscriptions', () =>
+        HttpResponse.json({ data: [makeSubscription({ filters: { gone: 'x' } })] }),
+      ),
+      http.patch('*/api/v1/dashboards/:ulid/subscriptions/:sub', async ({ request }) => {
+        patched = (await request.json()) as Partial<SubscriptionPayload>;
+        return HttpResponse.json({ data: makeSubscription() });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SubscriptionsModal open onOpenChange={vi.fn()} dashboardUlid={DASH_ULID} />,
+    );
+    expect(await screen.findByText(/1 filtro próprio/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Editar assinatura/ }));
+    expect(await screen.findByText(/não tem mais o filtro “gone”/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tirar' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(patched).toMatchObject({ filters: {} }));
+  });
+
+  it('sends one now', async () => {
+    let sent = '';
+    server.use(
+      http.get('*/api/v1/dashboards/:ulid/subscriptions', () =>
+        HttpResponse.json({ data: [makeSubscription({ scheduleKind: 'hourly' })] }),
+      ),
+      http.post('*/api/v1/dashboards/:ulid/subscriptions/:sub/send', ({ params }) => {
+        sent = String(params.sub);
+        return HttpResponse.json({ data: makeSubscription() }, { status: 202 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SubscriptionsModal open onOpenChange={vi.fn()} dashboardUlid={DASH_ULID} />,
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Enviar agora a assinatura De hora em hora' }),
+    );
+    await waitFor(() => expect(sent).toBe(makeSubscription().ulid));
   });
 });

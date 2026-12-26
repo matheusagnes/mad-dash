@@ -1,10 +1,8 @@
 // Attachment formats for a scheduled digest.
 //
-// Two checkboxes rather than a single "attach files" switch, because the two
-// formats answer different needs: a CSV per widget is what gets dropped into
-// another tool, an XLSX workbook is what a person opens. The labels say which
-// is which — "um arquivo por widget" vs "uma aba por widget" — since that is
-// the only difference a user cannot guess.
+// One checkbox for each, because they answer different needs: the PDF is the dashboard as
+// a person sees it, a CSV per widget is what gets dropped into another tool, and an XLSX
+// workbook has one sheet per widget.
 //
 // The copy also states the two limits the server enforces, because both are
 // invisible until they bite: files ride along with the EMAIL deliveries only

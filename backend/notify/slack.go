@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"strings"
 	"unicode/utf16"
 
@@ -18,6 +19,10 @@ type slackBlock struct {
 	Text     *slackText  `json:"text,omitzero"`
 	Fields   []slackText `json:"fields,omitzero"`
 	Elements []any       `json:"elements,omitzero"`
+	// Of an image. Slack brings it from its address.
+	Title    *slackText `json:"title,omitzero"`
+	ImageURL string     `json:"image_url,omitzero"`
+	AltText  string     `json:"alt_text,omitzero"`
 }
 
 type slackButton struct {
@@ -93,13 +98,22 @@ func (w writer) slack(m Message) slackMessage {
 		if table.Failed {
 			failed = append(failed, table.Name)
 		}
+		if table.Chart != nil && table.Chart.URL != "" {
+			name := line(table.Name)
+			blocks = append(blocks, slackBlock{
+				Type: "image", Title: &slackText{"plain_text", escape(name, 1900), false}, ImageURL: table.Chart.URL, AltText: escape(cmp.Or(name, line(m.Title)), 1900),
+			})
+		}
 	}
 	if failed != nil {
 		blocks = append(blocks, small(escape(w.text("Could not be shown: :names", "names", line(strings.Join(failed, ", "))), 1900)))
 	}
+	if len(m.Filters) > 0 {
+		blocks = append(blocks, small(escape(w.text("Filters: :filters", "filters", line(strings.Join(m.Filters, " · "))), 1900)))
+	}
 	about := escape(w.Moment(m.At), 200)
 	if c := m.Condition; c != nil {
-		about = "`" + escape(strings.ReplaceAll(line(c.Rule.Metric), "`", "'"), 300) + "` (" + w.aggregation(c.Rule.Aggregation) + ")  ·  " + about
+		about = "`" + escape(strings.ReplaceAll(line(w.watched(c.Rule)), "`", "'"), 300) + "` (" + w.aggregation(c.Rule.Aggregation) + ")  ·  " + about
 	} else if len(m.Tables) > 0 {
 		about = lang.Choice(w.ctx, len(m.Tables), ":count widget", ":count widgets") + "  ·  " + about
 	}

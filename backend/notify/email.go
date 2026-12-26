@@ -1,6 +1,9 @@
 package notify
 
 import (
+	"strconv"
+	"strings"
+
 	"go.laravel.com/mail"
 
 	"app/mails"
@@ -13,7 +16,7 @@ func (w writer) email(m Message) mail.Mailable {
 		c := *m.Condition
 		alert := mails.WidgetAlert{
 			Subject: w.subject(m), Widget: line(m.Title), URL: m.URL, At: at,
-			Metric: c.Rule.Metric, Aggregation: w.aggregation(c.Rule.Aggregation),
+			Metric: w.watched(c.Rule), Aggregation: w.aggregation(c.Rule.Aggregation),
 			Value: w.amount(c.Reading.Value, c.Rule.Aggregation), Condition: w.condition(c),
 		}
 		if len(m.Tables) > 0 {
@@ -23,11 +26,21 @@ func (w writer) email(m Message) mail.Mailable {
 		return alert
 	case Check:
 		return mails.ChannelCheck{Subject: w.subject(m), URL: m.URL, At: at}
+	case Stopped:
+		return mails.DeliveryStopped{Subject: w.subject(m), Name: line(m.Title), URL: m.URL}
 	}
 
-	report := mails.DashboardReport{Subject: w.subject(m), Dashboard: line(m.Title), URL: m.URL, At: at, Notes: w.notes(m), Files: m.Files}
-	for _, table := range m.Tables {
-		report.Tables = append(report.Tables, w.table(table))
+	report := mails.DashboardReport{
+		Subject: w.subject(m), Dashboard: line(m.Title), URL: m.URL, At: at, Notes: w.notes(m), Files: m.Files,
+		Filters: strings.Join(m.Filters, " · "), ReplyTo: m.ReplyTo, Charts: map[string][]byte{},
+	}
+	for i, table := range m.Tables {
+		one := w.table(table)
+		if table.Chart != nil {
+			one = mails.Table{Name: table.Name, Chart: "chart-" + strconv.Itoa(i+1)}
+			report.Charts[one.Chart] = table.Chart.PNG
+		}
+		report.Tables = append(report.Tables, one)
 	}
 	if r := m.Report; r != nil {
 		report.Insights = &mails.Insights{Summary: w.summary(r), Narrative: r.Narrative, Lines: w.findings(r), Reasons: w.reasons(r)}

@@ -41,7 +41,10 @@ execution failures are checked by the job and reported through existing job erro
 
 Runs recheck configuration and access after rendering and before dispatch. Changes
 to destinations, publication, connection settings or resolved row access invalidate
-an in-progress run. Dashboard digests use the published widget definitions and
+an in-progress run. When a delivery stops because the access is gone, or because the
+dashboard lost a filter that the subscription uses, the person who saved it is told by email,
+once; when they are not in the organization any more, its owners are. The delivery goes on by
+itself when the access is back. Dashboard digests use the published widget definitions and
 include widgets from tabbed layouts. Attachments reuse those rendered results;
 insight drill queries carry the same identity, with another access check before
 narration. Permission checks cannot recall a message already handed to a destination.
@@ -97,17 +100,57 @@ keeps `https://hooks.slack.com/[redacted]`.
 
 ## Subscriptions
 
-A subscription mails the **published** version of a dashboard on a cadence (daily,
-weekly, monthly, at an hour, in an IANA timezone). It can target:
+A subscription sends the **published** version of a dashboard on a cadence: every hour, or
+daily, weekly or monthly at an hour, in an IANA timezone. `hour` is only needed when it is not
+`hourly`. It can target:
 
 - **email recipients** typed inline — unchanged from before channels existed, and still
   the fastest path; and/or
 - **channels** — any mix of email/Slack/webhook.
 
 At least one destination is required (`notification.no_destination` otherwise). The
-message body is the same everywhere: one table per widget, capped at
-`MD_MAIL_MAX_ROWS` rows and `MD_MAIL_MAX_WIDGETS` widgets. Slack additionally receives
-the headline numbers as fields; a webhook receives the full JSON payload below.
+message has one part per widget, up to `MD_MAIL_MAX_WIDGETS`: the [picture of a
+chart](#charts-in-the-message), or a table of up to `MD_MAIL_MAX_ROWS` rows for what is not one.
+Slack additionally receives the headline numbers as fields; a webhook receives the full JSON
+payload below.
+
+These belong to one subscription, and are fields of
+`POST`/`PATCH /api/v1/dashboards/{ulid}/subscriptions` too:
+
+| Field | What it does |
+|---|---|
+| `filters` | Values of filters of the dashboard, by their keys, in place of its own: one subscription for each branch. `""` is for all of them. A period such as `last-30-days` is counted from the day of each delivery |
+| `onlyWithRows` | Nothing is sent while no card has rows (reason `empty`). A card with one number always has a row, even when it is zero |
+| `charts` | Charts go as pictures. It starts on |
+| `subject` | Of the email, in place of the name of the dashboard |
+| `replyTo` | Where the answers to the email go |
+
+A filter only narrows what the person who saved the subscription may see: rows that their
+access hides stay hidden, whatever the value. When the published dashboard does not have one of
+the filters any more, nothing is sent (reason `filters`), because without it more rows than
+intended would leave. The filters in effect are written in the email and on Slack, and a webhook
+gets the ones of the subscription in `filters`.
+
+**Send now**, in the list, sends one with the same data, format and access as the schedule would,
+even while it is paused (`POST /api/v1/dashboards/{ulid}/subscriptions/{ulid}/send`, for who may
+edit it, answers `202`). How it went is in the list like any other, and the next one of the
+schedule still goes out.
+
+### Charts in the message
+
+The same code that draws a chart on the screen draws it here, on white and with the colors of the
+organization. In an email the picture is inside of the message, so nothing is loaded from
+elsewhere. An incoming webhook of Slack takes no files, so Slack brings each picture from this
+server: `APP_URL` has to be reachable from the internet. The address,
+`/api/public/v1/pictures/{token}`, cannot be guessed, asks for no account, and stops working
+after seven days, when `mad-dash:prune-exports` deletes the file. Turn `charts` off when no
+picture may be at such an address. When Slack refuses the message because it could not read one,
+it is sent again without them.
+
+What is not a chart, such as a table or a number, stays as text. So does a chart that cannot be
+drawn, everything after the first 4 MB of pictures of a message, and every chart of an
+installation without [Typst](configuration.md) or the compiled frontend. A webhook gets
+no pictures.
 
 ### Latest subscription attempt
 
@@ -137,19 +180,22 @@ of the schedule. It is written *before* the first message leaves, in the transac
 that also checks that no other worker took the same subscription, so two runs at the
 same time never send twice and a server that stops in the middle does not start over.
 When **nobody** received the message, the watermark is taken back and the next tick
-tries again, for up to two hours after the scheduled time; after that the subscription
+tries again, for up to two hours after the scheduled time, or half an hour for one of every
+hour; after that the subscription
 waits for its next date. When at least one destination received it, the others are not
 tried again: the status says `partial`. Alerts work the same way with their cooldown.
 
 A digest is not sent when none of its analyses could be drawn (reason `report`), when
 the dashboard is not published (`unpublished`) or when the person who saved it no
-longer has the access it needs (`access`). Those do not advance the watermark either.
+longer has the access it needs (`access`), or when a filter of the subscription is gone
+(`filters`). Those do not advance the watermark either.
 Access is checked again before each destination. **Next scheduled time** is a calendar
 calculation, not proof that a scheduler or worker is healthy.
 
 A card that [hides without results](dashboard-filters.md#cards-that-hide-without-results) is
 left out of a digest while it has none. When no card is left there is nothing to say, and
-the digest is skipped (reason `empty`). An error is never taken for an empty result.
+the digest is skipped (reason `empty`). The same happens with `onlyWithRows` when no card has
+rows. An error is never taken for an empty result.
 
 A monthly subscription can be on the 29th, 30th or 31st: in a shorter month it goes out
 on the last day.
@@ -176,6 +222,7 @@ The optional `delivery` API field is null or a record such as:
   "unavailableWidgets": 1,
   "omittedWidgets": 0,
   "attachmentWarnings": 0,
+  "pdfFailed": true,
   "accepted": 1,
   "failed": 0,
   "skipped": 0
@@ -259,14 +306,20 @@ server-rendered string.
 
 ### Attachments
 
-A subscription may attach `csv`, `xlsx`, or both:
+A subscription may attach any of `pdf`, `csv` and `xlsx`:
 
 | Format | Shape | Filename |
 |---|---|---|
+| `pdf` | the **whole dashboard** on pages, as in [the PDF export](#pdf-export), with the filters of the subscription and every card, even the ones that the body has no room for | `{dashboard}-{YYYY-MM-DD}.pdf` |
 | `csv` | one file **per widget** (a CSV holds one table) | `{dashboard}-{widget}-{YYYY-MM-DD}.csv` |
 | `xlsx` | **one workbook**, one sheet per widget | `{dashboard}-{YYYY-MM-DD}.xlsx` |
 
-Both are generated server-side from the same tabulation the digest shows, but at
+The PDF needs [Typst](configuration.md) and the compiled frontend, which the image has: without
+them saving answers `export.no_pdf`. When it cannot be made at the hour of a delivery, or takes
+more than two minutes, the rest is sent, the email says so and links to the dashboard, and the
+status has `pdfFailed`.
+
+The other two are generated server-side from the same tabulation the digest shows, but at
 attachment depth (`MD_MAIL_ATTACHMENT_ROWS`, default 5000 rows — in practice bounded by
 the render limit `MD_RENDER_ROWS`) rather than the twenty rows an email body carries. Numeric columns become real numeric cells in the workbook,
 so Excel sums and filters them directly. CSV is UTF-8 with a BOM and CRLF endings, so
@@ -279,7 +332,7 @@ webhook receiver would rather have JSON.
 If a file exceeds `MD_MAIL_MAX_ATTACHMENT_KB` (or the running total does), it is
 **dropped** and the message says so, with a link to the dashboard instead. That is
 deliberate: an oversized email is rejected by the receiving MTA, which costs the entire
-digest, not just the spreadsheet.
+digest, not just the file.
 
 ---
 
@@ -293,6 +346,13 @@ from shouting every tick.
 Alerts target recipients and/or channels exactly like subscriptions. A Slack alert
 carries the crossed value as a field, the widget name in the header, the **threshold
 that fired** in the context line, and a button back to the widget.
+
+### When there are results
+
+Choose **number of rows** in Aggregation (`"aggregation": "rows"`) to be told by how many rows the
+analysis has, whatever is in them: with **greater than 0**, whenever there is any result. It asks
+for no metric, and the threshold cannot be negative. When rows were left out of the result, only
+a rule that already has enough of them can be met; any other is unavailable (`result_truncated`).
 
 ### Test a condition before saving
 
@@ -535,9 +595,10 @@ administrative process before rolling back. It never silently changes their mean
       "threshold": 1000,
       "value": 1234.5,
       "display": "1,234.5",             // in the language of the organization, as every text here
-      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours
+      "aggregation": "max",             // first | max | min | sum | percent_change | age_hours | rows
       "text": "1,234.5 > 1,000"
     },
+    "filters": { "regiao": "sul" },     // only when the subscription has values of its own
     "tables": [
       {
         "name": "Receita por país",

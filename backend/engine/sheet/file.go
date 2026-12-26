@@ -56,6 +56,11 @@ func Files(name string, tables []Table, formats []Format, day time.Time, limit i
 	return files, tooLarge
 }
 
+// Dated is the name of the file with a whole dashboard, of one day.
+func Dated(name string, day time.Time, format Format) string {
+	return fileName(name, "dashboard", 60) + "-" + day.Format(time.DateOnly) + "." + string(format)
+}
+
 // Skipped is a file that was too large.
 type Skipped struct {
 	Name string
