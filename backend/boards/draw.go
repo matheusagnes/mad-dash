@@ -337,7 +337,7 @@ func (c *Card) reading(ctx context.Context, board *models.Dashboard) (context.Co
 		places = append(places, c.Dataset.CollectionID)
 	}
 
-	return customers.Reading(ctx, c.Source, places...)
+	return customers.ReadAs(ctx, c.Source, places...)
 }
 
 func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {

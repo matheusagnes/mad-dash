@@ -1664,6 +1664,13 @@
         "hint": "View allows reading. Edit allows changing the resource and its contents, publishing and configuring deliveries. Manage access also allows granting permissions. The highest applicable grant wins, within the organization role.",
         "for": "Permission for {{name}}",
         "sourceHint": "View allows querying data and using it in analyses. Edit allows changing the connection, its cache and imports. Manage access also allows granting permissions. Collections control content editing; the organization role remains the ceiling."
+      },
+      "queries": {
+        "hint": "The second field says what they may ask by themselves: with SQL, only with the builder, or nothing besides what others made. Whoever is in more than one group has the highest level.",
+        "for": "Queries of {{name}}",
+        "sql": "Asks with SQL",
+        "builder": "Only with the builder",
+        "none": "Makes no queries"
       }
     },
     "palette": {
@@ -2568,7 +2575,8 @@
         "row_policy_every_has_values": "Whoever sees every row cannot have a list of values.",
         "row_policy_hidden_column_missing": "Choose a column of the table to hide.",
         "row_policy_hidden_column_twice": "The same column is hidden twice. Put it in one place.",
-        "row_policy_hidden_from_nobody": "Choose at least one group that does not see the column."
+        "row_policy_hidden_from_nobody": "Choose at least one group that does not see the column.",
+        "row_policy_chosen_has_column": "A whole table has no column nor attribute to filter by."
       },
       "preview": {
         "title": "See it as a person",
@@ -2590,7 +2598,8 @@
           "administrator": "This person is an administrator and sees every row and column.",
           "no_assignment": "This person sees no rows: nothing was allowed to them, or they do not have the attribute of the rule.",
           "no_resource_access": "This person cannot access the connection. Row rules do not grant that access.",
-          "no_column": "Every column of this table is hidden from this person."
+          "no_column": "Every column of this table is hidden from this person.",
+          "no_table": "This table is not for this person: to them, it does not exist."
         }
       },
       "attribute": "Attribute of the person (optional)",
@@ -2613,6 +2622,21 @@
         "fromEveryone": "Column {{column}}: hidden from everybody.",
         "exceptGroups": "Column {{column}}: hidden from everybody but {{groups}}.",
         "fromGroups": "Column {{column}}: hidden from {{groups}}."
+      },
+      "chosen": "The whole table, only for who I choose",
+      "chosenHint": "Whoever you mark sees the whole table. To the other members it does not exist.",
+      "chosenNobody": "Nobody chosen: the table stays closed.",
+      "chosenSummary": "The whole table, only for: {{names}}",
+      "addPerson": "Add a person…",
+      "removePerson": "Remove {{name}}",
+      "rest": {
+        "title_one": "Open the other table",
+        "title_other": "Open the other {{count}} tables",
+        "hint": "It makes a rule for each table that has none yet. A table created later in the database stays closed until somebody opens it.",
+        "for": "For whom",
+        "everybody": "Everybody who uses the connection",
+        "open": "Open",
+        "tooMany": "It goes over the limit of {{count}} rules for a connection. Open one table at a time."
       }
     },
     "protection": {
@@ -4467,7 +4491,9 @@
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
       "administrators": "While the data access rules are on, only an administrator can change this.",
       "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median.",
-      "customers": "This dashboard is of an archived customer, or has something of another customer, so it cannot be shown outside."
+      "customers": "This dashboard is of an archived customer, or has something of another customer, so it cannot be shown outside.",
+      "onlyBuilder": "With this connection you may use the builder, and not SQL. Talk to whoever manages its access.",
+      "noQueries": "With this connection you see what others made, and make no queries. Talk to whoever manages its access."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -6374,7 +6400,8 @@
       "sendHint": "It uses the numbers of this customer. Check that the recipients are theirs.",
       "seeAs": "See with the numbers of",
       "base": "Base database",
-      "failed": "The customers could not be loaded."
+      "failed": "The customers could not be loaded.",
+      "baseHint": "Each customer has its own database here. Without choosing one, it uses the numbers of the base database."
     }
   }
 }

@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
+	"app/models"
 	"app/tests"
 )
 
@@ -313,4 +314,160 @@ func TestACopyIsOfNoCustomer(t *testing.T) {
 	contains(t, c.owner.Get(card).AssertOK().Body, `"materialized"`)
 	c.sees("Pia", c.as(c.pia).Get(card), "kilo")
 	c.sees("Quin", c.as(c.quin).Get(card), "zulu")
+}
+
+// TestWhichTablesAreForWhom: a table that is only for some does not exist for the others.
+func TestWhichTablesAreForWhom(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	bob := tests.Join(t, client, "bob@example.com", models.Editor, &ana.Organization)
+	source := connect(t, client, ana, nil)
+	run(t, *source.Database, "CREATE TABLE costs (id INTEGER, amount INTEGER)")
+	run(t, *source.Database, "INSERT INTO costs VALUES (1, 77)")
+	owner := client.WithToken(ana.Token)
+	group := ulidOf(t, owner.PostJSON(current+"/groups", map[string]any{"name": "Finance", "userIds": []string{eva.User.ULID}}).AssertStatus(http.StatusCreated).Body)
+	rules := policy{t, owner, "/api/v1/datasources/" + source.ULID + "/row-policy"}
+	whole := func(name string, grants ...map[string]any) map[string]any {
+		return map[string]any{"name": name, "mode": "chosen", "grants": append([]map[string]any{}, grants...)}
+	}
+	rules.save([]map[string]any{whole("costs", to("group", group)), whole("orders", to("user", bob.User.ULID), to("group", group))})
+	owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
+
+	preview := func(person tests.Person, table string) *webtest.Response {
+		return client.WithToken(person.Token).PostJSON(widgets+"/preview", map[string]any{
+			"dataSourceUlid": source.ULID, "table": table, "kind": "model",
+			"spec": map[string]any{"query": map[string]any{"dimensions": []any{}, "metrics": []any{map[string]string{"metric": "row_count"}}}, "display": map[string]any{"type": "table"}},
+		})
+	}
+	preview(eva, "costs").AssertOK()
+	preview(eva, "orders").AssertOK()
+	preview(bob, "orders").AssertOK()
+	closed, missing := preview(bob, "costs"), preview(bob, "invented")
+	if closed.Status < 400 || closed.Status != missing.Status || strings.ReplaceAll(closed.Body, "costs", "invented") != missing.Body {
+		t.Errorf("a table that is for others answers %d %s, and one that does not exist %d %s", closed.Status, closed.Body, missing.Status, missing.Body)
+	}
+	for _, address := range []string{"/api/v1/datasources/" + source.ULID + "/schema", "/api/v1/browse/tables?datasource=" + source.ULID, "/api/v1/search?q=costs"} {
+		if body := client.WithToken(bob.Token).Get(address).AssertOK().Body; strings.Contains(body, "costs") {
+			t.Errorf("%s tells of a table that is for others: %s", address, body)
+		}
+	}
+	contains(t, client.WithToken(eva.Token).Get("/api/v1/datasources/"+source.ULID+"/schema").AssertOK().Body, "costs")
+
+	// It has no column to choose rows by, and nobody is in it twice.
+	for reason, rule := range map[string]map[string]any{
+		"chosen_has_column":    {"name": "costs", "mode": "chosen", "column": "id", "grants": []any{}},
+		"every_has_values":     whole("costs", to("group", group, 1)),
+		"duplicate_assignment": whole("costs", to("group", group), to("group", group)),
+	} {
+		answer := owner.PostJSON(rules.url+"/review", map[string]any{"baseline": rules.baseline(), "rules": []any{rule}})
+		refused(t, answer, http.StatusUnprocessableEntity, "validation.failed")
+		contains(t, answer.Body, "row_policy_"+reason)
+	}
+	client.Travel(time.Minute)
+	// Nobody chosen is a closed table.
+	rules.save([]map[string]any{whole("orders")})
+	if answer := preview(bob, "orders"); answer.Status < 400 {
+		t.Errorf("a table for nobody answers %s", answer.Body)
+	}
+}
+
+// TestWhatEachGrantLetsPeopleAsk: with nothing, they only see what others made; with the builder,
+// everything but SQL.
+func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	source := connect(t, client, ana, nil)
+	owner, editor := client.WithToken(ana.Token), client.WithToken(eva.Token)
+	_, dataset := modeled(t, client, ana, source, sales())
+	made := func(client *laraveltest.Client, name string, more map[string]any) *webtest.Response {
+		more["name"] = name
+
+		return client.PostJSON(widgets, more)
+	}
+	built := func() map[string]any {
+		return map[string]any{"kind": "model", "datasetUlid": dataset.ULID, "spec": tableOf("region", "revenue")}
+	}
+	typed := func() map[string]any {
+		return map[string]any{"kind": "sql", "dataSourceUlid": source.ULID, "spec": map[string]any{"sql": "SELECT region FROM orders", "display": map[string]any{"type": "table"}}}
+	}
+	fromTable, fromSQL := ulidOf(t, made(owner, "Built", built()).AssertStatus(http.StatusCreated).Body), ulidOf(t, made(owner, "Typed", typed()).AssertStatus(http.StatusCreated).Body)
+
+	attempts := map[string]func() *webtest.Response{
+		"builder: a card":    func() *webtest.Response { return made(editor, "Mine", built()) },
+		"builder: a preview": func() *webtest.Response { return editor.PostJSON(widgets+"/preview", built()) },
+		"builder: a question": func() *webtest.Response {
+			return editor.PostJSON("/api/v1/datasets/"+dataset.ULID+"/preview", map[string]any{"query": map[string]any{"dimensions": []any{}, "metrics": []any{map[string]string{"metric": "revenue"}}}})
+		},
+		"builder: the spec": func() *webtest.Response {
+			return editor.PatchJSON(widgets+"/"+fromTable, map[string]any{"spec": tableOf("region", "revenue")})
+		},
+		"builder: the rows": func() *webtest.Response {
+			return editor.Get("/api/v1/browse/tables/preview?table=orders&datasource=" + source.ULID)
+		},
+		"builder: the profile": func() *webtest.Response {
+			return editor.Get("/api/v1/browse/tables/profile?table=orders&datasource=" + source.ULID)
+		},
+		"builder: an x-ray": func() *webtest.Response {
+			return editor.PostJSON("/api/v1/xray", map[string]any{"datasource": source.ULID, "table": "orders"})
+		},
+		"builder: one of the model": func() *webtest.Response {
+			return editor.PostJSON("/api/v1/xray", map[string]any{"dataset": dataset.ULID})
+		},
+		"builder: a model": func() *webtest.Response {
+			return editor.PostJSON("/api/v1/datasets", map[string]any{"name": "Mine", "dataSourceUlid": source.ULID, "definition": sales()})
+		},
+		"sql: a query": func() *webtest.Response {
+			return editor.PostJSON("/api/v1/datasources/"+source.ULID+"/query", map[string]any{"sql": "SELECT 1"})
+		},
+		"sql: a card":              func() *webtest.Response { return made(editor, "Mine", typed()) },
+		"sql: a preview":           func() *webtest.Response { return editor.PostJSON(widgets+"/preview", typed()) },
+		"sql: a card that changes": func() *webtest.Response { return editor.PatchJSON(widgets+"/"+fromTable, typed()) },
+		"sql: a model": func() *webtest.Response {
+			return editor.PostJSON("/api/v1/datasets", map[string]any{"name": "Mine", "dataSourceUlid": source.ULID, "definition": map[string]any{
+				"base": "sql", "sql": "SELECT region, amount FROM orders", "fields": []any{map[string]any{"name": "region", "column": "region", "type": "string"}}, "metrics": []any{},
+			}})
+		},
+	}
+	access := "/api/v1/datasources/" + source.ULID + "/access"
+	for queries, allowed := range map[string][]string{"none": {}, "builder": {"builder"}, "sql": {"builder", "sql"}} {
+		contains(t, owner.PutJSON(access, map[string]any{
+			"restricted": true, "userIds": []string{eva.User.ULID}, "userPermissions": map[string]string{eva.User.ULID: "edit"}, "userQueries": map[string]string{eva.User.ULID: queries},
+		}).AssertOK().Body, `"queries":"`+queries+`"`)
+		for name, attempt := range attempts {
+			client.Travel(61 * time.Second)
+			answer := attempt()
+			level, _, _ := strings.Cut(name, ":")
+			if slices.Contains(allowed, level) {
+				if answer.Status >= 300 {
+					t.Errorf("with %s, %s answers %d %s", queries, name, answer.Status, answer.Body)
+				}
+			} else if answer.Status != http.StatusForbidden || !strings.Contains(answer.Body, "requiredPermission") {
+				t.Errorf("with %s, %s answers %d %s", queries, name, answer.Status, answer.Body)
+			}
+		}
+		// What others made is there anyway, also with SQL, and may be named.
+		editor.Get(widgets + "/" + fromSQL + "/render").AssertOK()
+		editor.Get(widgets + "/" + fromTable + "/render").AssertOK()
+		editor.PatchJSON(widgets+"/"+fromSQL, map[string]any{"name": "Typed by Ana, " + queries}).AssertOK()
+		if queries != "sql" {
+			contains(t, editor.Get("/api/v1/datasources/"+source.ULID).AssertOK().Body, `"queries":"`+queries+`"`)
+		}
+	}
+
+	// The most that some grant gives counts, and what is not sent stays.
+	group := ulidOf(t, owner.PostJSON(current+"/groups", map[string]any{"name": "Analysts", "userIds": []string{eva.User.ULID}}).AssertStatus(http.StatusCreated).Body)
+	give := map[string]any{
+		"restricted": true, "userIds": []string{eva.User.ULID}, "groupIds": []string{group},
+		"userQueries": map[string]string{eva.User.ULID: "none"}, "groupQueries": map[string]string{group: "builder"},
+	}
+	owner.PutJSON(access, give).AssertOK()
+	made(editor, "By the group", built()).AssertStatus(http.StatusCreated)
+	refused(t, made(editor, "No SQL", typed()), http.StatusForbidden, "auth.forbidden")
+	delete(give, "groupQueries")
+	contains(t, owner.PutJSON(access, give).AssertOK().Body, `"queries":"builder"`)
+	refused(t, owner.PutJSON(access, map[string]any{"restricted": true, "userIds": []string{eva.User.ULID}, "userQueries": map[string]string{eva.User.ULID: "all"}}), http.StatusUnprocessableEntity, "validation.failed")
+	// Who may open the connection to others does not need to be told what a collection may ask.
+	refused(t, editor.PutJSON(access, give), http.StatusForbidden, "auth.forbidden")
 }

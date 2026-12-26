@@ -19,8 +19,12 @@ export type AccessSubject = (typeof ACCESS_SUBJECTS)[number];
 
 export type AccessPermission = 'view' | 'edit' | 'manage';
 
+/** What somebody may ask a connection by themselves. */
+export type AccessQueries = 'none' | 'builder' | 'sql';
+
 export interface AccessMember {
   permission?: AccessPermission;
+  queries?: AccessQueries;
   ulid: string;
   name: string;
   email: string;
@@ -31,7 +35,10 @@ export interface AccessState {
   /** Of a customer: its team and its people have it whatever is chosen here. */
   ofCustomer?: boolean;
   members: AccessMember[];
-  groups?: (Pick<AccessGroup, 'ulid' | 'name'> & { permission?: AccessPermission })[];
+  groups?: (Pick<AccessGroup, 'ulid' | 'name'> & {
+    permission?: AccessPermission;
+    queries?: AccessQueries;
+  })[];
   availableGroups?: AccessGroup[];
 }
 
@@ -41,6 +48,8 @@ export interface AccessPayload {
   groupIds?: string[];
   userPermissions?: Record<string, AccessPermission>;
   groupPermissions?: Record<string, AccessPermission>;
+  userQueries?: Record<string, AccessQueries>;
+  groupQueries?: Record<string, AccessQueries>;
   /** Somebody saw what the people of a customer would read of a shared connection. */
   confirmShared?: boolean;
 }

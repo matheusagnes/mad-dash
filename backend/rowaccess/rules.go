@@ -21,7 +21,7 @@ import (
 type Rule struct {
 	Schema *string
 	Name   string
-	Mode   string // all or filter
+	Mode   string // all, chosen (the whole table for who is in the grants) or filter
 	Column *string
 	Type   string // of the column, as the database calls it
 	// Attribute of the members whose values open rows, besides the ones in the grants.
@@ -75,6 +75,9 @@ func (r *Rule) For(reader *Reader, engine string) (sqlgen.TableRows, bool) {
 			return rows, true
 		}
 		rows.Values = Union(rows.Values, grant.Values)
+	}
+	if r.Mode == "chosen" { // nobody opened it to them, so it is not there
+		return rows, false
 	}
 	rows.Column = *r.Column
 	if r.Attribute != nil {

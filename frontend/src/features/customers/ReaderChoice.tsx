@@ -27,6 +27,7 @@ export function ReaderChoice({ id, value, none, label, hint, bare, onChange }: P
     <select
       id={id}
       aria-label={bare ? name : undefined}
+      title={bare ? name : undefined}
       aria-describedby={hint ? `${id}-hint` : undefined}
       className={cn(
         'rounded-md border border-input bg-background px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

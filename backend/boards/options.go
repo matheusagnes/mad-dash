@@ -97,7 +97,7 @@ func (d *Document) Options(ctx context.Context, may *permissions.Permissions, as
 	if err != nil {
 		return nil, err
 	}
-	if ctx, err = customers.Reading(ctx, source, d.Dashboard.CollectionID, dataset.CollectionID); err != nil {
+	if ctx, err = customers.ReadAs(ctx, source, d.Dashboard.CollectionID, dataset.CollectionID); err != nil {
 		return nil, err
 	}
 	m, err := semantic.Open(dataset)

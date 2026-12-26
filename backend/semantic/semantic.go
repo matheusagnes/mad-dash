@@ -22,6 +22,7 @@ import (
 	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 	"app/versions"
 )
@@ -100,8 +101,41 @@ func Create(ctx context.Context, dataset *models.Dataset) error {
 	})
 }
 
+// MayAsk refuses a definition that the grants of the connection do not let the member write. Before
+// is the model that they change, or nil: the SQL that somebody else wrote in it may stay.
+func MayAsk(ctx context.Context, dataset, before *models.Dataset) error {
+	written, err := statement(dataset)
+	if err != nil {
+		return err
+	}
+	if before != nil {
+		if had, err := statement(before); err == nil && had == written {
+			written = ""
+		}
+	}
+
+	return permissions.MayAsk(ctx, dataset.DataSourceID, written != "")
+}
+
+// statement is the SQL of a model, or empty for one made of tables.
+func statement(dataset *models.Dataset) (string, error) {
+	stored, err := ordered.Decode([]byte(dataset.Definition))
+	if err != nil {
+		return "", err
+	}
+	definition, err := enginemodel.Parse(stored)
+	if err != nil || !definition.IsSQL() {
+		return "", err
+	}
+
+	return definition.SQL, nil
+}
+
 func insert(ctx context.Context, dataset *models.Dataset) error {
 	dataset.Version, dataset.CreatedBy, dataset.OwnerID = 1, tenant.Author(ctx), tenant.Author(ctx)
+	if err := MayAsk(ctx, dataset, nil); err != nil {
+		return err
+	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Create(ctx, dataset); err != nil {
@@ -151,6 +185,11 @@ func Restore(ctx context.Context, dataset, edited *models.Dataset, version int64
 
 func save(ctx context.Context, dataset, edited *models.Dataset, restored *int64) error {
 	changes := compare(ctx, dataset, edited)
+	if edited.DefinitionHash != dataset.DefinitionHash {
+		if err := MayAsk(ctx, edited, dataset); err != nil {
+			return err
+		}
+	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		values := db.Values{

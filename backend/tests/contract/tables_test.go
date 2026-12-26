@@ -43,6 +43,8 @@ var news = map[string][]string{
 	"access_groups":          {"blocks_downloads", "customer_id", "customer_part"},
 	"collections":            {"customer_id"},
 	"data_sources":           {"customer_id", "per_customer"},
+	"access_grants":          {"queries"},
+	"group_access_grants":    {"queries"},
 	"organization_user":      {"external"},
 	"embed_tokens":           {"customer_id", "downloads_enabled", "widget_ulid", "theme_id"},
 	"dashboards":             {"theme_id"},

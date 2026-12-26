@@ -50,6 +50,8 @@ const REFUSALS: Record<string, string> = {
 /** The text of an error in the `errors` namespace. The rules of data access have their own. */
 export function errorKey(error: ApiError): string {
   const reason = error.details?.reason;
+  if (error.details?.requiredPermission === 'sql') return 'refused.onlyBuilder';
+  if (error.details?.requiredPermission === 'builder') return 'refused.noQueries';
   return (typeof reason === 'string' && REFUSALS[reason]) || error.code;
 }
 

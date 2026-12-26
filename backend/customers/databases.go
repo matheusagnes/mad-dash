@@ -10,10 +10,10 @@ import (
 	"app/tenant"
 )
 
-// Reading is the context to read a connection where each customer has its own database. What is of
+// ReadAs is the context to read a connection where each customer has its own database. What is of
 // a customer reads the one of that customer, whoever looks at it. The rest reads the one of who
 // looks: the places are the collections that something is in, the one that counts most first.
-func Reading(ctx context.Context, source *models.DataSource, places ...*int64) (context.Context, error) {
+func ReadAs(ctx context.Context, source *models.DataSource, places ...*int64) (context.Context, error) {
 	// A visitor has the one that was written in what they came with.
 	if source == nil || !source.PerCustomer || !tenant.IsStaff(ctx) && !tenant.External(ctx) {
 		return ctx, nil

@@ -417,10 +417,10 @@ export function SubscriptionsModal({ open, onOpenChange, dashboardUlid }: Props)
                 <ReaderChoice
                   id="subscription-customer"
                   value={form.customer}
-                  none={t('customers:reader.nobody')}
+                  none={t('customers:reader.base')}
                   label={t('customers:reader.for')}
                   hint={t(
-                    form.customer ? 'customers:reader.sendHint' : 'customers:reader.nobodyHint',
+                    form.customer ? 'customers:reader.sendHint' : 'customers:reader.baseHint',
                   )}
                   onChange={(customer) => setForm((f) => ({ ...f, customer }))}
                 />

@@ -34,8 +34,9 @@ trash, and then choose **Turn protection off**.
 
 ## Rows
 
-A table without a rule is closed: to a member it does not exist. A rule either opens every
-row of its table, or picks a column and gives rows by its value:
+A table without a rule is closed: to a member it does not exist. A rule opens the whole table
+to everybody who may use the connection, opens it **only to the people and groups that you
+choose**, or picks a column and gives rows by its value:
 
 - **to a person or a group**, by a list of values, or every row;
 - **by an attribute** of whoever is asking, such as `seller_code`. One rule serves everybody.
@@ -47,6 +48,10 @@ none**, and so does whoever has it without a value.
 A rule is about one table. A model that joins orders to customers needs a rule for both, and
 restricting customers does not restrict orders: with a left join, an order whose customer is
 closed comes with the columns of the customer empty.
+
+A table that is only for some is not there for the others, as if it had no rule. To give a
+group the whole schema of a connection, **Open the other tables** makes a rule for each table that
+has none. A table that is created later has no rule, so it stays closed until somebody opens it.
 
 Views can only be opened whole, since a filter on a view may come after it added things up.
 Texts, integers, numbers, booleans, UUIDs and dates can filter; timestamps and structured

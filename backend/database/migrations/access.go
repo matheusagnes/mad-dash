@@ -45,6 +45,7 @@ func accessTables(ctx context.Context) error {
 			table.ForeignID("user_id").Constrained().CascadeOnDelete()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.String("permission").Length(16).Default("edit")
+			table.String("queries").Length(16).Default("sql")
 			table.Timestamps()
 
 			table.Unique("subject_type", "subject_id", "user_id")
@@ -58,6 +59,7 @@ func accessTables(ctx context.Context) error {
 			table.BigInteger("subject_id")
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.String("permission").Length(16).Default("edit")
+			table.String("queries").Length(16).Default("sql")
 			table.Timestamps()
 
 			table.Unique("subject_type", "subject_id", "access_group_id")

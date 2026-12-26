@@ -61,8 +61,11 @@ func Query(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	source, _, err := find(r)
+	source, may, err := find(r)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := may.MustAsk(source.ID, true); err != nil {
 		return web.Fail(err)
 	}
 

@@ -29,6 +29,28 @@ existing groups in the resource panel; creating or changing organization groups
 remains administrator-only. Deletion retains each type's existing organization-role
 requirement. A manage grant does not turn an editor into an organization administrator.
 
+## What somebody may ask a connection
+
+Each person and group with access to a restricted connection also has a level for what they may
+ask it by themselves:
+
+| Level | May do |
+| --- | --- |
+| Asks with SQL (default) | What their role allows |
+| Only with the builder | Ask tables and models, make analyses and models of tables, see the rows of a table and make an X-ray. No SQL, in the studio, in the API, in the assistant or in MCP |
+| Makes no queries | See the analyses, dashboards and models that others made. Nothing new, not even a preview |
+
+The highest level that some grant gives wins, and the role is still the limit: a viewer with *Asks with SQL*
+still writes no SQL. An open connection has no grants, so the role decides. Administrators may always ask
+with SQL, and the people of a customer never ask anything by themselves, whatever is chosen here.
+
+The level is about writing a question, and not about reading its answer. What was saved with SQL is still
+shown to whoever may open it, and somebody with *Only with the builder* may rename it, move it and put it on a
+dashboard, but not change its question. A refusal is `403 auth.forbidden` with
+`requiredPermission`: `builder` or `sql`.
+
+Which tables they may ask is in the [data access rules](studio-row-security.md).
+
 Unrestricted resources remain editable by organization editors, preserving the
 existing behavior. Managing access still needs an explicit manage grant or the
 administrator/owner role, even when a resource is open.

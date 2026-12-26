@@ -1664,6 +1664,13 @@
         "hint": "Visualizar permite consultar. Editar permite alterar o recurso e seus conteúdos, publicar e configurar envios. Gerenciar acesso também permite conceder permissões. O maior nível concedido prevalece, sempre limitado pelo papel na organização.",
         "for": "Permissão de {{name}}",
         "sourceHint": "Visualizar permite consultar os dados e usá-los em análises. Editar permite alterar a conexão, o cache e suas importações. Gerenciar acesso também permite conceder permissões. As coleções controlam a edição de seus conteúdos; o papel na organização continua sendo o limite."
+      },
+      "queries": {
+        "hint": "O segundo campo diz o que a pessoa pode perguntar sozinha: com SQL, só com o construtor, ou nada além do que os outros fizeram. Quem está em mais de um grupo fica com o maior nível.",
+        "for": "Consultas de {{name}}",
+        "sql": "Consulta com SQL",
+        "builder": "Só com o construtor",
+        "none": "Não cria consultas"
       }
     },
     "palette": {
@@ -2568,7 +2575,8 @@
         "row_policy_every_has_values": "Quem vê todas as linhas não pode ter uma lista de valores.",
         "row_policy_hidden_column_missing": "Escolha uma coluna que exista na tabela para esconder.",
         "row_policy_hidden_column_twice": "A mesma coluna está escondida duas vezes. Junte em uma só.",
-        "row_policy_hidden_from_nobody": "Escolha ao menos um grupo que não vê a coluna."
+        "row_policy_hidden_from_nobody": "Escolha ao menos um grupo que não vê a coluna.",
+        "row_policy_chosen_has_column": "Uma tabela inteira não tem coluna nem atributo para filtrar."
       },
       "preview": {
         "title": "Ver como uma pessoa",
@@ -2590,7 +2598,8 @@
           "administrator": "Esta pessoa administra a organização e vê todas as linhas e colunas.",
           "no_assignment": "Esta pessoa não vê nenhuma linha: nada foi permitido a ela, ou ela não tem o atributo da regra.",
           "no_resource_access": "Esta pessoa não tem acesso à conexão. Regras de linhas não concedem esse acesso.",
-          "no_column": "Todas as colunas desta tabela estão escondidas desta pessoa."
+          "no_column": "Todas as colunas desta tabela estão escondidas desta pessoa.",
+          "no_table": "Esta tabela não é para esta pessoa: para ela, a tabela não existe."
         }
       },
       "attribute": "Atributo da pessoa (opcional)",
@@ -2613,6 +2622,21 @@
         "fromEveryone": "Coluna {{column}}: escondida de todos.",
         "exceptGroups": "Coluna {{column}}: escondida de todos, menos de {{groups}}.",
         "fromGroups": "Coluna {{column}}: escondida de {{groups}}."
+      },
+      "chosen": "Tabela inteira, só para quem eu escolher",
+      "chosenHint": "Quem você marcar vê a tabela inteira. Para os outros membros ela não existe.",
+      "chosenNobody": "Ninguém escolhido: a tabela fica fechada.",
+      "chosenSummary": "A tabela inteira, só para: {{names}}",
+      "addPerson": "Adicionar pessoa…",
+      "removePerson": "Remover {{name}}",
+      "rest": {
+        "title_one": "Abrir a outra tabela",
+        "title_other": "Abrir as outras {{count}} tabelas",
+        "hint": "Cria uma regra para cada tabela que ainda não tem. Uma tabela criada depois no banco fica fechada até alguém abrir.",
+        "for": "Para quem",
+        "everybody": "Todos que usam a conexão",
+        "open": "Abrir",
+        "tooMany": "Passa do limite de {{count}} regras por conexão. Abra uma tabela por vez."
       }
     },
     "protection": {
@@ -4467,7 +4491,9 @@
       "hiddenParts": "Parte disto está escondida de você. Só quem vê tudo pode salvar ou exportar.",
       "administrators": "Com as regras de acesso ligadas, só quem administra a organização pode mudar isto.",
       "summarizedTwice": "Este número não pode ser somado nem ter a média calculada de novo: já é uma média ou contagem distinta de cada grupo. Calcule-o na primeira etapa, com grupos maiores, ou use menor, maior ou mediana.",
-      "customers": "Este dashboard é de um cliente arquivado, ou tem algo de outro cliente, e por isso não pode sair daqui."
+      "customers": "Este dashboard é de um cliente arquivado, ou tem algo de outro cliente, e por isso não pode sair daqui.",
+      "onlyBuilder": "Nesta conexão você usa o construtor, e não SQL. Fale com quem administra o acesso a ela.",
+      "noQueries": "Nesta conexão você vê o que os outros fizeram, e não cria consultas. Fale com quem administra o acesso a ela."
     },
     "download": {
       "forbidden": "Baixar resultados está desligado para você. Fale com quem administra a organização."
@@ -6374,7 +6400,8 @@
       "sendHint": "Usa os números deste cliente. Confira se os destinatários são dele.",
       "seeAs": "Ver com os números de",
       "base": "Banco modelo",
-      "failed": "Não foi possível carregar os clientes."
+      "failed": "Não foi possível carregar os clientes.",
+      "baseHint": "Cada cliente tem o seu banco aqui. Sem escolher um, usa os números do banco modelo."
     }
   }
 }

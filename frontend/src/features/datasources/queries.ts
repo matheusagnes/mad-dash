@@ -33,6 +33,12 @@ export function useDatasources() {
   });
 }
 
+/** The connections that the person may write such a question for. */
+export const askable = (sources: DataSource[] | undefined, how: 'builder' | 'sql'): DataSource[] =>
+  (sources ?? []).filter(({ permissions }) =>
+    how === 'sql' ? !permissions?.queries : permissions?.queries !== 'none',
+  );
+
 export function useDatasource(ulid: string | undefined) {
   return useQuery({
     queryKey: datasourceKeys.detail(ulid ?? ''),

@@ -45,6 +45,9 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := may.MustAsk(source.ID, data.String("kind") == string(widget.SQL)); err != nil {
+		return web.Fail(err)
+	}
 	if table := data.String("table"); dataset == nil && table != "" {
 		if dataset, err = boards.OfTable(r, source, table); err != nil {
 			return web.Fail(err)

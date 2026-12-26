@@ -37,8 +37,8 @@ func Databases(ctx context.Context, source *models.DataSource) (map[int64]*model
 	return of, nil
 }
 
-// Stands in place of a connection only what is of the customer, speaks the same SQL and has no
-// rules of its own, which nobody would apply.
+// unfit is why a connection may not answer in place of another, or empty. It has to be of the
+// customer, to speak the same SQL and to have no rules of its own, which nobody would apply.
 func unfit(ctx context.Context, source, target *models.DataSource, customer int64) string {
 	switch {
 	case target.CustomerID == nil || *target.CustomerID != customer:
@@ -133,7 +133,7 @@ func show(ctx context.Context, source *models.DataSource, customer *models.Custo
 			continue
 		}
 		err = tenant.Create(ctx, &models.GroupAccessGrant{
-			AccessGroupID: group.ID, SubjectType: models.DataSourceSubject, SubjectID: source.ID, Permission: "view", CreatedBy: tenant.Author(ctx),
+			AccessGroupID: group.ID, SubjectType: models.DataSourceSubject, SubjectID: source.ID, Permission: "view", Queries: "sql", CreatedBy: tenant.Author(ctx),
 		})
 		if err != nil {
 			return err
