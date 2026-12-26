@@ -11,17 +11,18 @@
  */
 import type { FieldType } from '@/features/datasets/types';
 import type { Calculation } from './calculations';
+import { finalGroups } from './model-fields';
 import { writtenOf, type WrittenQuery } from './steps';
 import { groupingOf, type Grouping } from './grouping';
 import type {
   BlockType,
-  WidgetDisplay,
   FieldFilterSpec,
   ModelFilterOp,
   ModelFilterSpec,
   ModelOrderBy,
   ModelWidgetSpec,
   PeriodGoal,
+  WidgetDisplay,
   WidgetParam,
 } from '../types';
 
@@ -206,9 +207,21 @@ export function modelDraftSpec(
           ? { labels: { ...(display.style.labels as object | undefined), ...labels } }
           : {}),
       },
+      ...reportOf(display, new Set(finalGroups(model))),
       ...clicksOf(display, model.written !== undefined),
     },
   };
+}
+
+/** The report of a table, without the groups whose field is not in the question any more. */
+export function reportOf(
+  { type, report }: Pick<WidgetDisplay, 'type' | 'report'>,
+  fields: Set<string>,
+): Pick<WidgetDisplay, 'report'> {
+  if (type !== 'table' || report === undefined) return {};
+  const groups = (report.groups ?? []).filter(({ col }) => fields.has(col));
+  // The last field is for the rows.
+  return { report: { ...report, groups: groups.slice(0, Math.max(fields.size - 1, 0)) } };
 }
 
 // ---- spec → draft ----
@@ -266,7 +279,7 @@ export function hydrateModelDraft(
       : {};
   if (spec.goal) {
     style.min = 0;
-    style.max = spec.goal.target;
+    if ('target' in spec.goal) style.max = spec.goal.target;
   }
   delete style.labels; // rebuilt from dimension rows at spec time
 
@@ -296,6 +309,7 @@ export function hydrateModelDraft(
       type: display.type,
       style,
       ...(display.drill !== undefined ? { drill: display.drill } : {}),
+      ...(display.report !== undefined ? { report: display.report } : {}),
       ...(display.points !== undefined ? { points: display.points } : {}),
     },
     limit: query.limit ?? null,

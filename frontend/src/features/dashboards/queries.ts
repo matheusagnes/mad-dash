@@ -39,6 +39,7 @@ export const dashboardKeys = {
 
 export const widgetKeys = {
   library: (search: string) => ['widgets', 'library', search] as const,
+  named: (ulids: string) => ['widgets', 'named', ulids] as const,
   /**
    * `mode` is part of the key: the draft and the published render of the same
    * widget are DIFFERENT documents and must never share a cache entry.
@@ -290,6 +291,17 @@ export function useDuplicateDashboard(ulid: string) {
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.lists() });
       void queryClient.invalidateQueries({ queryKey: ['collections'] });
     },
+  });
+}
+
+/** The cards of a dashboard, which may be far from the first page of the library. */
+export function useWidgetsOf(widgets: string[], enabled: boolean) {
+  const ulids = [...new Set(widgets)].sort().join();
+  return useQuery({
+    queryKey: widgetKeys.named(ulids),
+    queryFn: () => dashboardsApi.widgets({ ulids }),
+    placeholderData: keepPreviousData,
+    enabled: enabled && ulids !== '',
   });
 }
 

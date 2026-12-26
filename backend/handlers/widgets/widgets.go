@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -65,9 +66,12 @@ func Index(r *web.Request) *web.Response {
 			if kind := data.String("kind"); kind != "" {
 				query = query.WhereEq("kind", kind)
 			}
+			if ulids := data.String("ulids"); ulids != "" {
+				query = query.WhereIn("ulid", strings.Split(ulids, ","))
+			}
 
 			return content.LastChanged(data, query)
-		}, input.F("kind", "sometimes|string", kinds))
+		}, input.F("kind", "sometimes|string", kinds), input.F("ulids", "sometimes|nullable|string|max:2700"))
 	if err != nil {
 		return web.Fail(err)
 	}

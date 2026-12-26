@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"unicode"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -80,7 +79,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	data, err = data.Validate(r,
-		input.F("name", "sometimes|nullable|string|max:60", input.Matching(oneLine)),
+		input.F("name", "sometimes|nullable|string|max:60", input.Matching(input.OneLine)),
 		input.F("accent", "sometimes|nullable|string", input.Matching(colorOrNone)),
 		input.F("logo", "sometimes|nullable|string|max:26"),
 		input.F("logoDark", "sometimes|nullable|string|max:26"),
@@ -106,7 +105,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 			if !data.Has(field) {
 				continue
 			}
-			if *file, err = chosen(ctx, field, data.String(field)); err != nil {
+			if *file, err = appearance.File(ctx, field, data.String(field)); err != nil {
 				return err
 			}
 		}
@@ -115,7 +114,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 				if known, err := tenant.Query[models.Theme](ctx).WhereEq("ulid", b.Theme).Exists(ctx); err != nil {
 					return err
 				} else if !known {
-					return missing("theme")
+					return appearance.Missing("theme")
 				}
 			}
 		}
@@ -157,34 +156,6 @@ func changed(before, after models.Brand) []string {
 	}
 
 	return parts
-}
-
-// oneLine refuses what would end the line of a name: it goes in the subject of emails.
-func oneLine(text string) bool {
-	return !strings.ContainsFunc(text, func(r rune) bool { return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' })
-}
-
-func chosen(ctx context.Context, field, ulid string) (*models.BrandFile, error) {
-	if ulid == "" {
-		return nil, nil
-	}
-	file, err := tenant.Query[models.Attachment](ctx).WhereEq("purpose", models.ForBrand).WhereEq("ulid", ulid).First(ctx)
-	if db.IsNotFound(err) || err == nil && (file.Family != nil) != (field == "font") {
-		return nil, missing(field)
-	}
-	if err != nil {
-		return nil, err
-	}
-	found := &models.BrandFile{ULID: file.ULID, Width: int(file.Width), Height: int(file.Height)}
-	if file.Family != nil {
-		found.Family = *file.Family
-	}
-
-	return found, nil
-}
-
-func missing(field string) error {
-	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There is no such one.", map[string][]string{field: {"exists"}})
 }
 
 func colorOrNone(text string) bool { return text == "" || look.IsColor(text) }

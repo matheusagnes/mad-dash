@@ -17,7 +17,7 @@ func (s *Spec) Refs() []string {
 	if len(questions) > 0 {
 		refs = refsOf(questions[0])
 	}
-	if s.Goal != nil && !slices.Contains(refs, s.Goal.Field) {
+	if s.Goal != nil && s.Goal.Field != "" && !slices.Contains(refs, s.Goal.Field) {
 		refs = append(refs, s.Goal.Field)
 	}
 	for _, dimension := range s.opened() {

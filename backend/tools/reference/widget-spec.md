@@ -203,11 +203,18 @@ is for one column each.
   - `{col, kind: "bar", min?, max?}` (table, pivot) draws a bar in the cell.
 - **bar, bars, line, area, combo, scatter**: `goals: [{value, label}]`, or `{col, label}` for a
   metric of the query, which is then a line and not one more series. `trendLine: true`.
-  `axes: {x, y, min, max, zero, log, ticks}`: the titles, the range, `zero: false` to begin near
-  the least number, `log: true` for numbers above zero that are not in a stack.
+  `axes: {x, y, min, max, zero, scale, ticks}`: the titles, the range, `zero: false` to begin near
+  the least number, `scale: "log"` for numbers above zero, or `scale: "power"` (the square root) for any, when they
+  are not in a stack.
 - **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
   column of a table it is for, and a table gets a column with how much of the goal each row is.
   A goal without a `label` is called "Goal": readers never see the name of its column.
+- In a widget of a model without `steps`, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
+  each year, month or day of the query gets its own number. It is for the metric that the goal is
+  of, and is left out when the query is not by one of those periods.
+- A **gauge** of one metric and no dimensions takes `goal` beside `query`: `{set, unit: year|month|day}`
+  for the period of today, or `{field, from, to, target, kind?: reach|limit|minimum}` for fixed
+  dates. It says how much was expected by now, and where the pace leads.
 - **line, bars**: `byYear: true` draws each year as a series, with the same months together. The
   query needs a date by day, week, month or quarter, and rows of more than one year.
 - **bars, area**: `percent: true` makes 100% of each category.

@@ -19,6 +19,7 @@ import {
   hydrateModelDraft,
   modelDraftSpec,
   nextId,
+  reportOf,
   type ModelDimensionDraft,
   type ModelDraft,
   type ModelFilterDraft,
@@ -49,6 +50,7 @@ import {
   type ModelWidgetSpec,
   type PivotOptions,
   type PivotWidgetSpec,
+  type ReportSettings,
   type SqlWidgetSpec,
   type WellMapping,
   type WidgetKind,
@@ -153,6 +155,8 @@ export interface BuilderState {
   patchStyle: (patch: Partial<DisplayStyle>, coalesce?: string) => void;
   /** display.drill (Tier B — never refetches). undefined removes the config. */
   setDrill: (drill: DrillConfig | undefined, coalesce?: string) => void;
+  /** display.report: undefined takes the table off the pages. */
+  setReport: (report: ReportSettings | undefined, coalesce?: string) => void;
   /** display.points, as setDrill. */
   setPoints: (points: PointsConfig | undefined) => void;
   setLimit: (limit: number | null) => void;
@@ -253,6 +257,7 @@ export function draftSpec(draft: BuilderDraft, kind: WidgetKind = 'sql'): Widget
       type: draft.display.type,
       style: draft.display.style,
       ...(draft.display.drill !== undefined ? { drill: draft.display.drill } : {}),
+      ...reportOf(draft.display, new Set()),
     },
     ...(map !== undefined ? { map } : {}),
     ...(draft.limit !== null && draft.limit > 0 ? { limit: draft.limit } : {}),
@@ -287,7 +292,10 @@ function withRanges(model: ModelDraft): ModelDraft {
 }
 
 /** Another chart of the same numbers opens the same with a click. */
-function displayAs(type: BlockType, { style, drill, points }: WidgetDisplay): WidgetDisplay {
+function displayAs(
+  type: BlockType,
+  { style, drill, points, report }: WidgetDisplay,
+): WidgetDisplay {
   const click = drill && { ...drill };
   if (type !== 'table') delete click?.columns; // only a table has them
   return {
@@ -295,6 +303,8 @@ function displayAs(type: BlockType, { style, drill, points }: WidgetDisplay): Wi
     style: { ...vizMeta(type).defaults, ...style },
     ...(click ? { drill: click } : {}),
     ...(points ? { points } : {}),
+    // It is there again if the person comes back to the table.
+    ...(report ? { report } : {}),
   };
 }
 
@@ -334,6 +344,7 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
         type: args.spec.display.type,
         style: args.spec.display.style ?? {},
         ...(args.spec.display.drill !== undefined ? { drill: args.spec.display.drill } : {}),
+        ...(args.spec.display.report !== undefined ? { report: args.spec.display.report } : {}),
       };
       draft.params = args.spec.params ?? [];
       draft.limit = args.spec.limit ?? null;
@@ -459,7 +470,11 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
             display: {
               ...draft.display,
               type: 'gauge' as const,
-              style: { ...draft.display.style, min: 0, max: goal.target },
+              style: {
+                ...draft.display.style,
+                min: 0,
+                ...('target' in goal ? { max: goal.target } : {}),
+              },
             },
             typeLocked: true,
           }
@@ -504,6 +519,12 @@ export const useBuilderStore = create<BuilderState>()((set, get) => ({
         return { display };
       },
       coalesce ? { coalesce: `drill.${coalesce}` } : {},
+    ),
+
+  setReport: (report, coalesce) =>
+    get().commit(
+      (draft) => ({ display: { ...draft.display, report } }),
+      coalesce ? { coalesce: `report.${coalesce}` } : {},
     ),
 
   setPoints: (points) => get().commit((draft) => ({ display: { ...draft.display, points } })),

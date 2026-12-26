@@ -20,6 +20,9 @@ schemas or credentials — authenticated by a short-lived, dashboard-scoped JWT.
 > opposite answers about who is asking. The server
 > answers both.
 
+Working with a coding agent? The skill in [`skills/embed-mad-dash`](../skills/embed-mad-dash/SKILL.md)
+teaches it these steps, and what to check at the end.
+
 ## How it works
 
 ```
@@ -66,6 +69,7 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
 | `theme` | The name of a [theme](brand-and-themes.md#themes) for this viewer, in place of the one of the dashboard. A name that does not exist is ignored |
 | `downloads` | `true` (default): the viewer may make a CSV or a spreadsheet of what they see, and a [PDF of the dashboard](notifications.md#pdf-export). `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
+| `goals` | `false` (default). `true`: the charts show the [goals of the organization](goals.md#when-a-goal-is-left-out) that they use |
 
 Response (`201`):
 
@@ -212,7 +216,8 @@ Precedence, deliberately different per channel:
 The host wins in an embed because whoever embedded the dashboard already made a
 deliberate choice about the page it lives in; on a public link there is no host, so the
 explicit `?lang=` takes that slot. Both entries boot on the fallback and adopt the
-workspace's choice as soon as the snapshot arrives — the same late binding `host:init`
+workspace's choice as soon as the snapshot arrives (a link with a password says it before, in
+`error.details.locale` of the answer that asks for it) — the same late binding `host:init`
 already uses — and both push the tag to the block renderers too, so numbers and the
 "+N eventos" marker follow the words.
 
@@ -396,19 +401,19 @@ The public-link twin is `GET /api/public/v1/dashboards/{token}/assistant?q=…`.
 
 Your customer has no LLM key. **Embedded assistants spend the ORGANIZATION's key**,
 configured by an admin under the assistant settings (`PUT /api/v1/ai/org-keys/{provider}`,
-stored encrypted in `organization_llm_keys`). It is deliberately a different key from
-the per-user BYOK key that funds the studio chat, and the two never fall back to each
-other in either direction: with no organization key the assistant reports itself
+stored encrypted in `organization_llm_keys`). It never
+falls back to the account of a person: with no organization key the assistant reports itself
 unavailable (`503 ai.embed_unavailable`) rather than quietly spending someone's
 personal credits.
 
-Three brakes, checked before any provider call:
+Four brakes, checked before any provider call:
 
 | Brake | Default | Env |
 |---|---|---|
 | Per credential, per minute (one embed token = one customer session) | 5 | `MD_AI_EMBED_PER_CREDENTIAL` |
 | Per organization, per minute | 60 | `MD_AI_EMBED_PER_ORG` |
 | Per organization, per calendar month (in **questions**) | 1000 | `MD_AI_EMBED_MONTHLY` (0 = uncapped) |
+| Per organization, per calendar month, for embedded dashboards and for public links | none | chosen by an administrator under **Settings → Assistant** |
 
 The first two answer `429 rate_limit.exceeded` with `details.retryAfter`. The monthly
 cap has its own code, `429 ai.embed_limit_reached`, because it is a different state:
@@ -416,7 +421,10 @@ it does not clear on its own, and the embedded UI renders it as a dedicated *"li
 atingido"* screen instead of a retry prompt. Counters are per (organization, month,
 surface) in `ai_usage_counters`. A question is counted before it is asked, so that many at
 once do not go over the limit, and given back when no answer comes. The studio
-shows the month's usage next to the organization key.
+shows the month's usage to administrators.
+
+The name, the icon and the instructions for visitors come from the
+[same settings](assistant.md#what-an-administrator-decides). What a visitor asks is not stored.
 
 ### What the assistant can never leak
 

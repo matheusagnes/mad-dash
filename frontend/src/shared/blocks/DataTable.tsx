@@ -155,6 +155,7 @@ export function DataTable({
             style={style}
             data-value={typeof v === 'number' ? v : undefined}
             onClick={onRowClick ? () => onRowClick(index, c.key) : undefined}
+            data-label={c.format?.kind === 'date' ? String(v ?? '') : undefined}
           >
             <Looked look={look}>
               {action && !isLink ? action : <><Cell c={c} v={v} />{action}</>}
@@ -208,7 +209,7 @@ export function DataTable({
                 <Fragment key={gi}>
                   <tr className="tbl-group">
                     <td colSpan={cols.length}>
-                      {g.label} <span className="tbl-group-n">({g.rows.length})</span>
+                      {g.name} <span className="tbl-group-n">({g.rows.length})</span>
                     </td>
                   </tr>
                   {g.rows.map((row, ri) => bodyRow(row, `${gi}-${ri}`, g.indices[ri]))}

@@ -96,7 +96,7 @@ test('failed and paused scheduled destinations can be diagnosed and corrected fr
     await expect(modal.getByText('Delivery attempt failed', { exact: true })).toBeVisible();
     await expect(modal.getByText(/Last completed attempt:/)).toBeVisible();
     await modal.getByText('View details', { exact: true }).click();
-    await expect(modal.getByText('Targets: 0 accepted, 1 failed, 0 skipped.')).toBeVisible();
+    await expect(modal.getByText('Targets. Accepted: 0. Failed: 1. Skipped: 0.')).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

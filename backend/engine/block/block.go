@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"app/engine/model"
+	"app/engine/target"
 	"app/engine/widget"
 )
 
@@ -264,6 +265,8 @@ type Gauge struct {
 	Format *model.Format `json:"format,omitzero"`
 	Zones  []widget.Zone `json:"zones,omitzero"`
 	Goal   *widget.Goal  `json:"goal,omitzero"`
+	// Pace is how far along the goal is today.
+	Pace *target.Progress `json:"pace,omitzero"`
 }
 
 type Table struct {
@@ -333,8 +336,9 @@ func (r TableRows) MarshalJSONTo(encoder *jsontext.Encoder) error {
 
 type List struct {
 	Header
-	Items []ListItem `json:"items"`
-	Title string     `json:"title,omitzero"`
+	Items  []ListItem    `json:"items"`
+	Title  string        `json:"title,omitzero"`
+	Format *model.Format `json:"format,omitzero"` // of the numbers on the right
 }
 
 type ListItem struct {

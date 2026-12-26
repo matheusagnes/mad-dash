@@ -35,6 +35,12 @@ type sent struct {
 
 func (s sent) to(t *testing.T, client *laraveltest.Client, as tests.Person, what string) *webtest.Response {
 	t.Helper()
+
+	return s.at(t, client, as, sending+what)
+}
+
+func (s sent) at(t *testing.T, client *laraveltest.Client, as tests.Person, address string) *webtest.Response {
+	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	file, err := form.CreateFormFile("file", s.name)
@@ -48,7 +54,7 @@ func (s sent) to(t *testing.T, client *laraveltest.Client, as tests.Person, what
 	form.WriteField("table", s.table)
 	form.WriteField("mode", s.mode)
 	form.Close()
-	request, err := http.NewRequest(http.MethodPost, sending+what, &body)
+	request, err := http.NewRequest(http.MethodPost, address, &body)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -95,7 +95,7 @@ export function ProvisionedMembersTable({ enabled }: { enabled: boolean }) {
 
       {pages > 1 && (
         <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>{t('sso.members.page', { page, pages, total })}</span>
+          <span>{t('sso.members.page', { page, pages, count: total })}</span>
           <div className="flex gap-2">
             <Button
               type="button"

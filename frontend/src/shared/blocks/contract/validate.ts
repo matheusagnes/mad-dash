@@ -1,5 +1,5 @@
 import { categoryColor } from '../category-color';
-import { parsePeriodGoal } from '../period-goal';
+import { parsePace, parsePeriodGoal } from '../period-goal';
 // Runtime block validation (no deps).
 //
 // Guards the rich-block contract so a malformed block from the server is
@@ -165,7 +165,7 @@ function axes(x: unknown): Axes | undefined {
     min: num(x.min),
     max: num(x.max),
     zero: x.zero === false ? false : undefined,
-    log: x.log === true ? true : undefined,
+    scale: x.scale === 'log' || x.scale === 'power' ? x.scale : undefined,
     ticks: num(x.ticks),
   };
 }
@@ -786,7 +786,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           return { title, sub: str(it.sub), right: str(it.right), badge: badge(it.badge) };
         })
         .filter((x): x is ListItem => x !== null);
-      return items.length ? { type: 'list', title: str(raw.title), items } : null;
+      return items.length ? { type: 'list', title: str(raw.title), items, format: blockFormat(raw.format) } : null;
     }
 
     case 'badges': {
@@ -861,6 +861,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
 
     case 'gauge': {
       const goal = raw.goal === undefined ? undefined : parsePeriodGoal(raw.goal);
+      const pace = goal ? parsePace(raw.pace) : undefined;
       if (goal === null) return null;
       const value = num(raw.value);
       const max = num(raw.max);
@@ -877,6 +878,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
       return {
         type: 'gauge',
         ...(goal ? { goal } : {}),
+        ...(pace ? { pace } : {}),
         title: str(raw.title),
         value,
         max: goal?.target ?? max,

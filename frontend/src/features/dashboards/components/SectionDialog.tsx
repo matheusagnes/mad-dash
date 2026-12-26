@@ -19,6 +19,7 @@ import { useEditorStore } from '../editor-store';
 import { MAX_TEXT_TITLE } from '../lib/layout';
 import { type Section, sectionItems, SECTIONS } from '../lib/sections';
 import { useWidgetLibrary } from '../queries';
+import type { WidgetSummary } from '../types';
 
 const NAMES = Object.keys(SECTIONS) as Section[];
 
@@ -27,10 +28,12 @@ export function SectionDialog({ used, onClose }: { used: string[]; onClose: () =
   const errorText = useErrorText();
   const [section, setSection] = useState<Section>('numbers');
   const [title, setTitle] = useState('');
-  const [cards, setCards] = useState<(string | undefined)[]>([]);
-  const library = useWidgetLibrary('', true);
+  const [cards, setCards] = useState<(WidgetSummary | undefined)[]>([]);
+  const [search, setSearch] = useState('');
+  const library = useWidgetLibrary(search, true);
   const places = SECTIONS[section];
   const chosen = cards.slice(0, places.length);
+  const isTaken = (ulid: string) => chosen.some((card) => card?.ulid === ulid);
   const free = (library.data ?? []).filter(({ ulid }) => !used.includes(ulid));
 
   return (
@@ -44,7 +47,13 @@ export function SectionDialog({ used, onClose }: { used: string[]; onClose: () =
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            useEditorStore.getState().addItems(sectionItems(section, title, chosen));
+            useEditorStore.getState().addItems(
+              sectionItems(
+                section,
+                title,
+                chosen.map((card) => card?.ulid),
+              ),
+            );
             onClose();
           }}
         >
@@ -79,14 +88,25 @@ export function SectionDialog({ used, onClose }: { used: string[]; onClose: () =
               onChange={(event) => setTitle(event.target.value)}
             />
           </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="section-search">{t('sections.search')}</Label>
+            <Input
+              id="section-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
           {library.isPending ? (
             <Skeleton className="h-32" />
           ) : library.isError ? (
             <p role="alert" className="text-sm text-destructive">
               {errorText(library.error)}
             </p>
-          ) : free.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('sections.noCards')}</p>
+          ) : free.length === 0 && !chosen.some(Boolean) ? (
+            <p className="text-sm text-muted-foreground">
+              {t(search === '' ? 'sections.noCards' : 'modal.empty')}
+            </p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {places.map((_, i) => (
@@ -95,18 +115,21 @@ export function SectionDialog({ used, onClose }: { used: string[]; onClose: () =
                   <select
                     id={`place-${i}`}
                     className="h-10 min-w-0 rounded-md border border-input bg-background px-3 text-sm"
-                    value={chosen[i] ?? ''}
+                    value={chosen[i]?.ulid ?? ''}
                     onChange={(event) =>
                       setCards(
                         Array.from({ length: Math.max(cards.length, i + 1) }, (_, at) =>
-                          at === i ? event.target.value || undefined : cards[at],
+                          at === i
+                            ? [...free, ...chosen].find((card) => card?.ulid === event.target.value)
+                            : cards[at],
                         ),
                       )
                     }
                   >
                     <option value="">{t('sections.empty')}</option>
-                    {free
-                      .filter(({ ulid }) => ulid === chosen[i] || !chosen.includes(ulid))
+                    {/* The one that is chosen stays, whatever is searched now. */}
+                    {[...(chosen[i] ? [chosen[i]] : []), ...free]
+                      .filter(({ ulid }, at) => (at === 0 && chosen[i]) || !isTaken(ulid))
                       .map(({ ulid, name }) => (
                         <option key={ulid} value={ulid}>
                           {name}

@@ -116,7 +116,7 @@ describe('QueryPerformancePanel', () => {
     expect(
       screen.getByRole('img', { name: 'Execuções por dia, com a parcela que falhou' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/80 execuções, 10 falhas/)).toBeInTheDocument();
+    expect(screen.getByText(/Execuções: 80. Falhas: 10/)).toBeInTheDocument();
 
     // Per-connection averages, with the removed connector still reported.
     expect(screen.getByText('Sales DB')).toBeInTheDocument();

@@ -49,6 +49,7 @@ func (n node) display(kind Kind) Display {
 	display.Style = n.at("style").style()
 	display.Drill = n.at("drill").drill(false)
 	display.Points = n.at("points").points()
+	display.Report = n.at("report").report()
 
 	if ttl := n.at("cacheTtl"); ttl.given() {
 		seconds := ttl.number()
@@ -121,11 +122,11 @@ func (n node) style() Style {
 	for _, condition := range n.at("conditions").items("must be a list of conditions.") {
 		style.Conditions = append(style.Conditions, condition.condition())
 	}
-	for _, goal := range n.at("goals").items("must be a list of {value, label} or {col, label}.") {
+	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label} or {set, label}.") {
 		style.Goals = append(style.Goals, goal.goalLine())
 	}
-	if style.Axes != nil && style.Axes.Log && (style.Stacked || style.Percent) {
-		n.at("axes").at("log").refuse("does not go with a stack: its heights would not add up.")
+	if style.Axes != nil && style.Axes.Scale != "" && (style.Stacked || style.Percent) {
+		n.at("axes").at("scale").refuse("does not go with a stack: its heights would not add up.")
 	}
 
 	for _, color := range n.at("colors").items("must be a list of colors.") {
@@ -278,9 +279,19 @@ func (n node) goalLine() GoalLine {
 	}
 	goal := GoalLine{
 		Value: n.at("value").number(), Col: n.at("col").column(), Label: n.at("label").words(), Of: n.at("of").column(),
+		Set: n.at("set").text("must be a goal."),
 	}
-	if (goal.Value == nil) == (goal.Col == "") {
-		n.refuse("must have either a value or a col.")
+	ways := 0
+	for _, isThere := range []bool{goal.Value != nil, goal.Col != "", goal.Set != ""} {
+		if isThere {
+			ways++
+		}
+	}
+	if ways != 1 {
+		n.refuse("must have one of value, col and set.")
+	}
+	if goal.Set != "" && !ulid.MatchString(goal.Set) {
+		n.at("set").refuse("must be a goal.")
 	}
 
 	return goal
@@ -292,13 +303,13 @@ func (n node) axes() *Axes {
 	}
 	axes := Axes{
 		X: n.at("x").words(), Y: n.at("y").words(), Min: n.at("min").number(), Max: n.at("max").number(),
-		Log: n.at("log").flag(), Ticks: n.at("ticks").whole(2, maxTicks, "must be a whole number between 2 and 20."),
+		Scale: choice(n.at("scale"), "", Logarithm, Power), Ticks: n.at("ticks").whole(2, maxTicks, "must be a whole number between 2 and 20."),
 	}
 	if zero := n.at("zero"); zero.given() {
 		axes.Zero = new(zero.flag())
 	}
 	n.ascend(axes.Min, axes.Max)
-	if axes.Log && axes.Min != nil && *axes.Min <= 0 {
+	if axes.Scale == Logarithm && axes.Min != nil && *axes.Min <= 0 {
 		n.at("min").refuse("must be more than zero on a logarithmic axis.")
 	}
 	if axes == (Axes{}) {

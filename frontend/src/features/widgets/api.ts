@@ -70,6 +70,15 @@ export const widgetsApi = {
     };
   },
 
+  /** The cover, if there is one, and the first page of a report that was not saved, as images. */
+  previewReport: (
+    input: { kind: WidgetKind; spec: WidgetSpec; name: string; locale: string } & (
+      | { dataSourceUlid: string }
+      | { datasetUlid: string }
+    ),
+    signal?: AbortSignal,
+  ) => http<{ pages: string[] }>(`${BASE}/preview/report`, { method: 'POST', body: input, signal }),
+
   /** POST /datasources/{ulid}/query — the explicit "Run" of the SQL tab, with the defaults. */
   runQuery: (dataSourceUlid: string, sql: string, params?: WidgetParam[]) =>
     api.post<SqlRunResult>(`/api/v1/datasources/${dataSourceUlid}/query`, { sql, params }),

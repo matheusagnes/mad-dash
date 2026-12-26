@@ -246,7 +246,9 @@ export const dashboardsApi = {
 
   /** Org widget library (AddWidgetModal). Paginated upstream; one page is
    *  plenty for the M1 picker. */
-  widgets: async (params: { search?: string; kind?: string } = {}): Promise<WidgetSummary[]> => {
+  widgets: async (
+    params: { search?: string; kind?: string; ulids?: string } = {},
+  ): Promise<WidgetSummary[]> => {
     const envelope = await http<WidgetSummary[]>(
       `/api/v1/widgets${query({ ...params, perPage: 100 })}`,
       { method: 'GET' },

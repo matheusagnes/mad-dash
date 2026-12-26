@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BlockFormat } from './types';
 import {
+  columnFormat,
   formatCompact,
   formatLabel,
   formatNumber,
@@ -42,6 +43,34 @@ describe('prefixes, multipliers and durations', () => {
     expect(formatNumber(value, format)).toBe(pt);
     setBlockLocale('en');
     expect(formatNumber(value, format)).toBe(en);
+  });
+});
+
+describe('numbers one under the other', () => {
+  // The same cases as TestTheNumbersOfAColumnHaveTheSameDecimals in engine/sheet.
+  it.each([
+    [undefined, [4414.98, 3583, 0.5], '4.414,98 3.583,00 0,50'],
+    [undefined, [1379, 16], '1.379 16'],
+    [{ kind: 'number' }, [7658.12, 4957], '7.658,12 4.957,00'],
+    [{ kind: 'number', scale: 0.01 }, [100, 105], '1,00 1,05'],
+    [{ kind: 'number', scale: 0.01 }, [100, 200], '1 2'],
+    [{ kind: 'number', decimals: 0 }, [1.5, 2], '2 2'],
+    [{ kind: 'number', suffix: ' kg' }, [1.5, 2], '1,50 kg 2,00 kg'],
+    [{ kind: 'currency' }, [540, 216.58], '540,00 216,58'],
+    [{ kind: 'currency', currency: 'BRL' }, [540, 216.58], 'R$ 540,00 R$ 216,58'],
+    [{ kind: 'currency', currency: 'JPY' }, [540, 216.58], 'JP¥ 540 JP¥ 217'],
+    [{ kind: 'percent' }, [0.42, 0.4267], '42,0% 42,7%'],
+    [{ kind: 'percent' }, [0.42, 1], '42% 100%'],
+    [{ kind: 'duration' }, [0.25, 60], '250 ms 1 min'],
+  ] as Array<[BlockFormat | undefined, number[], string]>)('%o %j', (format, values, want) => {
+    const even = columnFormat(values, format);
+    expect(norm(values.map((value) => formatNumber(value, even)).join(' '))).toBe(want);
+  });
+
+  it('leaves what is not a number out, and a shortened one as it is', () => {
+    expect(columnFormat(['1.5', null, 2])).toBeUndefined();
+    const compact: BlockFormat = { kind: 'number', compact: true };
+    expect(columnFormat([1500.5, 2], compact)).toBe(compact);
   });
 });
 

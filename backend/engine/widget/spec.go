@@ -133,6 +133,7 @@ func Parse(kind Kind, value any) (*Spec, error) {
 		r.keep(err)
 	}
 	spec.checkDisplay(root)
+	spec.checkReport(root.at("display").at("report"))
 	if r.err != nil {
 		return nil, r.err
 	}
@@ -274,6 +275,14 @@ func (s *Spec) checkDisplay(root node) {
 		groups, metrics = answered(s.Query)
 	}
 	style := &s.Display.Style
+	if slices.ContainsFunc(style.Goals, func(goal GoalLine) bool { return goal.Set != "" }) {
+		switch goals := display.at("style").at("goals"); {
+		case s.Kind != Model:
+			refuse(goals, "A goal of the organization needs an analysis of a model.", "goal_needs_model")
+		case s.Query.HasSteps():
+			refuse(goals, "A goal of the organization is about a metric of the model, and a question in steps ends with other numbers.", "goal_in_steps")
+		}
+	}
 	// The numbers of the last step are not the ones of the model, which has nothing behind them.
 	isMade := func(q sqlgen.Question) bool { return q.HasSteps() || q.IsWritten() }
 	if len(s.opened()) > 0 && slices.ContainsFunc(s.Questions(), isMade) {

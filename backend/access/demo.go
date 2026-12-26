@@ -46,7 +46,7 @@ var demoRoutes = []string{
 	"v1.collections.mine", "v1.collections.move", "v1.collections.unused",
 	"v1.search", "v1.governance.home", "v1.governance.favorites.index", "v1.governance.favorites.store", "v1.governance.favorites.destroy",
 	"v1.governance.recents.index", "v1.governance.pins.index", "v1.governance.verifications.show",
-	"v1.snippets.index", "v1.snippets.show", "v1.glossary.index",
+	"v1.snippets.index", "v1.snippets.show", "v1.glossary.index", "v1.goals.index",
 	"v1.timelines.index", "v1.timelines.events.index", "v1.timelines.show",
 	"v1.lineage.graph", "v1.lineage.impact", "v1.lineage.counts", "v1.lineage.overview", "v1.lineage.datasets.usage",
 	"v1.cache.organization.show", "v1.cache.datasources.show", "v1.cache.dashboards.show",

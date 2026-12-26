@@ -185,7 +185,7 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
             <CheckCircle2 aria-hidden className="mb-2 h-8 w-8 text-primary" />
             <DialogTitle>{t('upload.readyTitle')}</DialogTitle>
             <DialogDescription>
-              {t('upload.success', { table: result.table, rows: result.rowCount })}
+              {t('upload.success', { table: result.table, count: result.rowCount })}
             </DialogDescription>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">{t('upload.readyHint')}</p>
@@ -518,7 +518,7 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
                 </table>
               </div>
               <p className="text-xs text-muted-foreground">
-                {t('upload.previewHint', { rows: preview.rowCount })}
+                {t('upload.previewHint', { count: preview.rowCount })}
               </p>
               {preview.formulaCount > 0 && (
                 <p className="text-xs text-muted-foreground">

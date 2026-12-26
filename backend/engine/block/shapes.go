@@ -38,9 +38,9 @@ func (b *builder) waterfall(items []Item, format *model.Format) Block {
 	block := &Waterfall{
 		TotalLabel: b.style.TotalLabel, Title: b.style.Title, Unit: b.style.Unit, Format: format, Shown: b.shown(),
 	}
-	if b.style.Axes != nil { // its bars begin where others end, and never on a logarithm
+	if b.style.Axes != nil { // its bars begin where others end, and only add up on an even scale
 		axes := *b.style.Axes
-		axes.Log = false
+		axes.Scale = ""
 		block.Axes = &axes
 	}
 	for _, item := range items {

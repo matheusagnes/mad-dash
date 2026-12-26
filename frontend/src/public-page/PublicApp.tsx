@@ -70,8 +70,10 @@ export function PublicApp() {
 
   // …and, for the same reason, the chrome speaks the language the dashboard
   // was PUBLISHED in rather than the one this particular visitor's browser
-  // happens to be set to. `?lang=` still wins — see i18n.ts.
-  const publishedLocale = dashboard?.locale ?? null;
+  // happens to be set to. `?lang=` still wins — see i18n.ts. The page that asks
+  // for the password does the same.
+  const lockedLocale = usePublicStore((s) => s.lockedLocale);
+  const publishedLocale = dashboard?.locale ?? lockedLocale;
   useEffect(() => {
     applyPublishedLocale(publishedLocale);
   }, [publishedLocale]);

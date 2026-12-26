@@ -75,10 +75,15 @@ type staged struct {
 	connection *sql.Conn
 	done       func()
 	columns    []Column
+	definition string
 }
 
 // stage writes the rows apart, for that is slow and only one can write in the file.
 func (f file) stage(ctx context.Context, columns []Column, rows iter.Seq2[[]any, error]) (*staged, error) {
+	return f.stageAs(ctx, columns, define(columns), rows)
+}
+
+func (f file) stageAs(ctx context.Context, columns []Column, definition string, rows iter.Seq2[[]any, error]) (*staged, error) {
 	const (
 		batchRows  = 200
 		batchCells = 30_000 // SQLite takes 32766
@@ -91,9 +96,9 @@ func (f file) stage(ctx context.Context, columns []Column, rows iter.Seq2[[]any,
 	if err != nil {
 		return nil, err
 	}
-	s := &staged{connection, done, columns}
+	s := &staged{connection, done, columns, definition}
 	fill := func() error {
-		if err := run(ctx, connection, "create temp table staged "+define(columns), "begin"); err != nil {
+		if err := run(ctx, connection, "create temp table staged "+definition, "begin"); err != nil {
 			return err
 		}
 		marks := "(?" + strings.Repeat(", ?", len(columns)-1) + ")"
@@ -145,7 +150,7 @@ func (s *staged) swap(ctx context.Context, table string) error {
 	return run(ctx, s.connection,
 		"begin immediate",
 		"drop table if exists main."+quoted(table),
-		"create table main."+quoted(table)+" "+define(s.columns),
+		"create table main."+quoted(table)+" "+s.definition,
 		"insert into main."+quoted(table)+" select * from temp.staged",
 	)
 }

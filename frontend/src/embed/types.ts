@@ -11,7 +11,7 @@
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
-import type { Brand, Look } from '@/shared/look';
+import type { AssistantFace, Brand, Look } from '@/shared/look';
 
 /** Explicit filter→widget binding stored on a layout item. */
 export interface EmbedLayoutBinding {
@@ -129,6 +129,7 @@ export interface EmbedDashboard {
   /** Where the days of the organization begin, or null for UTC. */
   timezone?: string | null;
   /** Left out when the organization chose nothing. */
+  assistant?: AssistantFace;
   brand?: Brand;
   look?: Look;
   /** The colors of the organization for its charts, when it chose them. */
