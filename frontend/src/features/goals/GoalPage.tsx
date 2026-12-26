@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -37,20 +38,19 @@ import {
   useSaveValues,
 } from './api';
 import { GoalNow } from './GoalNow';
-import { GoalForm, useFailure } from './GoalForm';
+import { GoalForm } from './GoalForm';
 import { pageOf, periodsOf, thisPage, titleOf, turn } from './periods';
 
 export function GoalPage() {
   const { t } = useTranslation('goals');
   const { ulid = '' } = useParams();
-  const failure = useFailure();
   const query = useGoal(ulid);
 
   if (query.isPending) return <Skeleton className="mx-auto h-80 w-full max-w-4xl" />;
   if (query.isError) {
     return (
       <div role="alert" className="mx-auto flex max-w-4xl flex-col items-start gap-3 text-sm">
-        <p className="text-destructive">{failure(query.error)}</p>
+        <p className="text-destructive">{errorText(query.error)}</p>
         <Button variant="outline" asChild>
           <Link to="/metas">{t('back')}</Link>
         </Button>
@@ -64,7 +64,6 @@ const keyOf = (unit: GoalUnit, startsOn: string) => `${unit} ${startsOn}`;
 
 function Values({ goal }: { goal: OpenGoal }) {
   const { t, i18n } = useTranslation('goals');
-  const failure = useFailure();
   const navigate = useNavigate();
   const save = useSaveValues(goal.ulid);
   const remove = useDeleteGoal();
@@ -159,7 +158,7 @@ function Values({ goal }: { goal: OpenGoal }) {
                     toast.success(t('removed', { name: goal.name }));
                     void navigate('/metas');
                   },
-                  onError: (error) => toast.error(failure(error)),
+                  onError: (error) => toast.error(errorText(error)),
                 })
               }
             >
@@ -285,7 +284,7 @@ function Values({ goal }: { goal: OpenGoal }) {
       )}
       {(save.isError || read.isError) && (
         <p role="alert" className="text-sm text-destructive">
-          {failure(save.error ?? read.error)}
+          {errorText(save.error ?? read.error)}
         </p>
       )}
       {found && (

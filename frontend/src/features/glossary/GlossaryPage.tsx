@@ -3,6 +3,7 @@ import { BookA, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import {
@@ -20,18 +21,9 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useDeleteTerm, useGlossary, useSaveTerm, type Term } from './api';
 
-function useFailure() {
-  const { t } = useTranslation('errors');
-  return (error: unknown) =>
-    error instanceof ApiError
-      ? t(error.code, { defaultValue: error.message })
-      : t('http.unexpected');
-}
-
 function TermForm({ term, onDone }: { term: Term | null; onDone: () => void }) {
   const { t } = useTranslation('glossary');
   const id = useId();
-  const failure = useFailure();
   const save = useSaveTerm();
   const [name, setName] = useState(term?.name ?? '');
   const [definition, setDefinition] = useState(term?.definition ?? '');
@@ -78,7 +70,7 @@ function TermForm({ term, onDone }: { term: Term | null; onDone: () => void }) {
       </div>
       {save.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {taken ? t('taken') : failure(save.error)}
+          {taken ? t('taken') : errorText(save.error)}
         </p>
       )}
       <DialogFooter>
@@ -97,7 +89,6 @@ export function GlossaryPage() {
   const { t, i18n } = useTranslation('glossary');
   const { role } = useCurrentRole();
   const canEdit = role !== null && role !== 'viewer';
-  const failure = useFailure();
   const query = useGlossary();
   const remove = useDeleteTerm();
   const [search, setSearch] = useState('');
@@ -128,7 +119,7 @@ export function GlossaryPage() {
       {query.isPending && <Skeleton className="h-40 w-full" />}
       {query.isError && (
         <div role="alert" className="flex flex-col items-start gap-3 text-sm">
-          <p className="text-destructive">{failure(query.error)}</p>
+          <p className="text-destructive">{errorText(query.error)}</p>
           <Button variant="outline" onClick={() => void query.refetch()}>
             {t('common:retry')}
           </Button>
@@ -185,7 +176,7 @@ export function GlossaryPage() {
                       onClick={() =>
                         remove.mutate(term.ulid, {
                           onSuccess: () => toast.success(t('removed', { name: term.name })),
-                          onError: (error) => toast.error(failure(error)),
+                          onError: (error) => toast.error(errorText(error)),
                         })
                       }
                     >

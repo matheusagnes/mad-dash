@@ -371,7 +371,7 @@
       },
       "draftVsPublished": {
         "title": "¿Borrador o publicado?",
-        "body": "Cada panel tiene un borrador — lo que editas, guardado solo en cada cambio — y versiones publicadas, que quedan congeladas.\n\nQuien solo visualiza, los embeds y los enlaces públicos siempre ven la última versión publicada. Hasta que publiques, nadie fuera de los editores ve lo que cambiaste."
+        "body": "Cada panel tiene un borrador — lo que editas, guardado solo en cada cambio — y versiones publicadas, que quedan congeladas.\n\nQuien solo visualiza, los embeds y los enlaces públicos siempre ven la última versión publicada. Hasta que publiques, nadie fuera de los editores ve lo que cambiaste. La fecha junto al nombre es la de la publicación; la hora de cada resultado está en Información de los datos, en el menú de la tarjeta."
       },
       "filterBinding": {
         "title": "Cómo llega el filtro global a cada tarjeta",
@@ -1136,7 +1136,6 @@
     "saving": "Guardando…",
     "save": "Guardar",
     "cancel": "Cancelar",
-    "answeredBy": "respondido por una preagregación (datos de {{at}})",
     "badge": {
       "never": "Nunca construida",
       "at": "Datos de {{at}}",
@@ -3414,7 +3413,11 @@
       "loading": "Cargando vista previa…",
       "noData": "Aún no hay nada que tabular.",
       "modelEmptyDescription": "Agrega campos a Dimensiones o Métricas para ver el widget.",
-      "pivotEmptyDescription": "Usa Añadir en Filas y Valores para elegir qué debe calcular esta tabla."
+      "pivotEmptyDescription": "Usa Añadir en Filas y Valores para elegir qué debe calcular esta tabla.",
+      "testValue": "Valor de {{param}} para la vista previa",
+      "testValueUse": "Ver con este valor",
+      "testValueRefused": "Este valor no sirve para el parámetro. Prueba otro.",
+      "testValueHint": "Solo sirve para ver el análisis aquí y no se guarda. En el dashboard, el valor viene del filtro."
     },
     "summary": {
       "byDimension": "{{metrics}} por {{dimension}}",
@@ -3802,6 +3805,7 @@
     "freshness": {
       "calculated": "Resultado calculado el {{at}}",
       "stored": "Copia de datos del {{at}}",
+      "rollup": "Respondido por una preagregación: {{name}}",
       "cached": "Resultado en caché",
       "warnings": {
         "comparison_without_period": "Sin filtro de fecha, la comparación con el período anterior queda vacía.",
@@ -4142,7 +4146,6 @@
       "exportXlsx": "Exportar Excel",
       "layoutPublished": "Diseño publicado el {{date}}",
       "publicationHint": "Esta fecha se refiere al diseño del dashboard, no a cambios en los datos de origen.",
-      "resultTimesHint": "Consulta los horarios de resultados en Información de los datos de cada análisis.",
       "filtersNotKept": "No se pudieron guardar los filtros para la próxima visita."
     },
     "text": {
@@ -4630,10 +4633,12 @@
     },
     "datasource": {
       "unreachable": "No se pudo conectar a la base de datos.",
-      "invalid_credentials": "Credenciales de la base de datos rechazadas."
+      "invalid_credentials": "Credenciales de la base de datos rechazadas.",
+      "invalid": "Los datos de esta conexión no son correctos. Revisa los campos."
     },
     "dataset": {
-      "unknown_field": "Campo desconocido en el modelo."
+      "unknown_field": "Campo desconocido en el modelo.",
+      "invalid_expression": "Esta expresión no es válida."
     },
     "query": {
       "cost_limit": "La consulta leería más datos de los que permite el límite de esta conexión. Filtra la consulta o aumenta el límite en la conexión.",
@@ -4646,10 +4651,14 @@
       "optional_piece": "Un fragmento opcional empieza con [[ y termina con ]], y no va dentro de otro."
     },
     "widget": {
-      "not_found": "Widget no encontrado."
+      "not_found": "Widget no encontrado.",
+      "invalid_spec": "El análisis aún no se puede hacer así. Revisa los campos y las opciones.",
+      "param_not_bindable": "Este parámetro no acepta un filtro del dashboard."
     },
     "dashboard": {
-      "not_found": "Dashboard no encontrado."
+      "not_found": "Dashboard no encontrado.",
+      "invalid_draft": "Este dashboard tiene algo que no se puede guardar. Revisa las tarjetas y los filtros.",
+      "not_published": "Este dashboard aún no se ha publicado."
     },
     "pivot": {
       "too_large": "Resultado demasiado grande para el pivot."
@@ -4669,7 +4678,9 @@
     "embed": {
       "token_expired": "El acceso incrustado expiró.",
       "origin_not_allowed": "Origen no autorizado.",
-      "site_not_allowed": "Este sitio no puede mostrar este dashboard."
+      "site_not_allowed": "Este sitio no puede mostrar este dashboard.",
+      "invalid_token": "El acceso integrado no es válido.",
+      "widget_out_of_scope": "Este análisis no forma parte de este dashboard."
     },
     "ai": {
       "key_required": "Configura una clave de IA para usar el asistente.",
@@ -4678,6 +4689,9 @@
       "conversation_not_found": "Conversación no encontrada.",
       "stream_failed": "La respuesta del asistente se interrumpió.",
       "limit_reached": "La organización se quedó sin preguntas este mes. Vuelven el próximo mes, o cuando un administrador suba el límite. También puedes usar una cuenta de IA tuya.",
+      "embed_disabled": "El asistente está desactivado en este dashboard.",
+      "embed_limit_reached": "Se agotaron las preguntas de este período.",
+      "embed_unavailable": "El asistente no está disponible en este momento.",
       "study_too_many": "Ya tiene dos en curso. Espere a que una termine, o detenga una.",
       "study_not_planned": "Este plan ya empezó, o fue eliminado.",
       "study_empty": "Ningún gráfico respondió a la pregunta. Intente preguntar de otra manera.",
@@ -4728,7 +4742,8 @@
       "outdated": "Lo que puedes ver cambió después de crear este archivo. Expórtalo de nuevo."
     },
     "version": {
-      "breaks": "Algo usa lo que esta versión no tiene."
+      "breaks": "Algo usa lo que esta versión no tiene.",
+      "conflict": "Otra persona cambió esto mientras editabas. Recarga para ver la versión actual."
     },
     "refused": {
       "permission": "Esto necesita un permiso que no tienes. Habla con quien administra la organización.",
@@ -4804,6 +4819,55 @@
     },
     "customer": {
       "not_empty": "Este cliente todavía tiene contenido. Mueve o elimina sus colecciones y conexiones, también en la papelera."
+    },
+    "alert": {
+      "metric_unavailable": "La métrica de esta alerta ya no está en el análisis. Elige otra."
+    },
+    "cache": {
+      "policy_invalid": "Esta política de caché no es válida. Revisa los tiempos."
+    },
+    "materialization": {
+      "disabled": "Esta instalación no guarda copias de los modelos.",
+      "failed": "No se pudo hacer la copia del modelo.",
+      "params_required": "Un modelo que pide parámetros no puede tener copia.",
+      "too_large": "El resultado del modelo es demasiado grande para guardar una copia."
+    },
+    "params": {
+      "invalid": "Uno de los valores falta o no sirve. Revisa los filtros y los parámetros."
+    },
+    "request": {
+      "malformed": "No se pudo leer la solicitud. Recarga la página e inténtalo de nuevo."
+    },
+    "resource": {
+      "not_found": "Esto ya no existe, o no tienes acceso."
+    },
+    "subscription": {
+      "schedule_invalid": "Este horario de envío no es válido."
+    },
+    "timeline": {
+      "import_invalid": "No se pudo leer el archivo de eventos. Revisa las columnas y las fechas."
+    },
+    "hints": {
+      "unknown_column": "Una columna de la consulta no existe. Revisa los nombres.",
+      "permission_denied": "El usuario de la conexión no puede leer una de las tablas.",
+      "syntax_error": "La base no entendió el SQL. Revisa cómo está escrito.",
+      "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas."
+    },
+    "lake": {
+      "off": "Esta instalación no tiene un lake. Quien administra el servidor puede activarlo.",
+      "invalid": "Revisa los datos de la copia de esta tabla.",
+      "running": "Ahora no se puede hacer esto con la copia de esta tabla. Actualiza la página para ver cómo está.",
+      "no_source": "La conexión está en la papelera, o sus filas no se pueden copiar.",
+      "source_changed": "La tabla, su clave o su fecha de modificación ya no existe en la base.",
+      "no_key": "Una tabla sin clave solo se puede copiar con menos filas. Elige una clave.",
+      "too_many_rows": "La tabla tiene más filas de las que se pueden copiar.",
+      "too_long": "La copia tardó más de lo permitido y se detuvo.",
+      "no_space": "No hay espacio para copiar esta tabla.",
+      "out_of_order": "La base devolvió las filas fuera de orden, y la copia se detuvo para no quedar mal.",
+      "types_changed": "Las columnas cambiaron y ya no caben en la tabla que se copió.",
+      "engine_off": "El motor del lake no respondió. Inténtalo de nuevo en unos minutos.",
+      "engine_memory": "Al motor del lake le faltó memoria para esta copia.",
+      "engine_failed": "El motor del lake no pudo terminar la copia."
     }
   },
   "assistant": {

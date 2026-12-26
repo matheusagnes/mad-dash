@@ -240,7 +240,7 @@ export function AssistantDock() {
       {error !== null && (
         <div className="flex shrink-0 items-center gap-2 border-t border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           <p className="min-w-0 flex-1">
-            {t(`errors:${error.code}`, { defaultValue: error.message })}
+            {t(`errors:${error.code}`, { defaultValue: t('errors:http.unexpected') })}
           </p>
           {lastUserMessage !== null && !streaming && error.code !== 'ai.limit_reached' && (
             <Button

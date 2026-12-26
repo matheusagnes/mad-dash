@@ -13,7 +13,8 @@
 import { Play, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
+import { ApiError } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { useModelStore } from '../model-store';
@@ -42,7 +43,6 @@ function chipClass(active: boolean, disabled: boolean): string {
 
 export function DatasetPreviewPane({ datasetUlid, onError }: DatasetPreviewPaneProps) {
   const { t } = useTranslation('models');
-  const { t: tErrors } = useTranslation('errors');
   const fields = useModelStore((state) => state.definition.fields);
   const metrics = useModelStore((state) => state.definition.metrics);
   const [dimensions, setDimensions] = useState<string[]>([]);
@@ -145,7 +145,7 @@ export function DatasetPreviewPane({ datasetUlid, onError }: DatasetPreviewPaneP
           className="flex flex-col gap-2 rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
         >
           <p className="font-medium text-destructive">
-            {tErrors(errorKey(error), { defaultValue: error.message })}
+            {errorText(error)}
           </p>
           <p className="font-mono text-xs text-muted-foreground">
             {t('previewTab.errorCode')}: {error.code}

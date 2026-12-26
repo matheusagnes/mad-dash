@@ -147,7 +147,7 @@ function useSummaryParts(dataset: Dataset | null | undefined): {
 }
 
 /**
- * "respondido por pré-agregação (dados de 04:00)".
+ * "Dados de 04:00".
  *
  * A preview that comes back from a stored summary instead of from the fact
  * rows is a different claim about the numbers on screen, so it says so — with
@@ -171,7 +171,7 @@ function RollupBadge({ meta }: { meta: PreviewMeta }) {
       title={`${meta.rollup.name} · ${new Date(meta.materializedAt).toLocaleString(i18n.language)}`}
       className="rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground"
     >
-      {t('answeredBy', { at })}
+      {t('badge.at', { at })}
     </span>
   );
 }
