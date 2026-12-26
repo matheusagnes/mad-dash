@@ -331,5 +331,5 @@ func (w *writer) before(query *Query) (fragment, error) {
 		}
 	}
 
-	return format("({0}) as {1}", inner.selection(rows), raw(w.quote(baseAlias))), nil
+	return w.aliased(format("({0})", inner.selection(rows)), baseAlias), nil
 }

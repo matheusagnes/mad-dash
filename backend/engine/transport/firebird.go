@@ -24,6 +24,9 @@ const (
 	windowsCharset = "WIN1252"
 )
 
+// firebirdDeadlock is how it refuses the second of two changes to its own tables.
+const firebirdDeadlock = 335544451 // isc_update_conflict
+
 // FirebirdCharsets are the ones that a source can say its texts are in.
 var FirebirdCharsets = []string{unicodeCharset, windowsCharset, "ISO8859_1"}
 
@@ -72,6 +75,13 @@ func openFirebird(source Source, settings Settings) (engine, error) {
 		opened.value = firebirdValue
 		if source.ReadOnly {
 			opened.undo, opened.transaction.ReadOnly = true, true
+		} else {
+			opened.commits = true
+			opened.early = func(err error) bool {
+				refused, ok := errors.AsType[*firebirdsql.FbError](err)
+
+				return ok && slices.Contains(refused.GDSCodes, firebirdDeadlock)
+			}
 		}
 
 		return opened, nil

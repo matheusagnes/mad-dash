@@ -31,10 +31,14 @@ type standard struct {
 	// lost recognizes a connection that is gone where the driver does not say so. A query of a
 	// source that only reads is then sent again.
 	lost func(error) bool
-	// early recognizes that a table was changed too recently to be read, which passes in seconds.
+	// early recognizes what passes in seconds and left nothing done: a table that was changed
+	// too recently to be read, or by two connections at once.
 	early func(error) bool
 	// lingers: what stops a query may still arrive after it, and stop the next one.
 	lingers bool
+	// commits: a driver that says nothing when its own commit is refused. A statement that may
+	// write then has a transaction, whose end is part of the answer.
+	commits bool
 	// expired recognizes the database's own way to say that a query took too long.
 	expired func(error) bool
 	// reads recognizes a query that changes nothing in its session. The connection of any
@@ -159,7 +163,8 @@ func (s *standard) once(ctx context.Context, query string, args []any, to *sink)
 // read cancels a query that it gives up on: closing the rows would wait for all of them.
 func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn, query string, args []any, to *sink) (*Result, error) {
 	send := connection.QueryContext
-	if s.undo {
+	end := func() error { return nil }
+	if s.undo || s.commits {
 		transaction, err := connection.BeginTx(ctx, &s.transaction)
 		if err != nil {
 			return nil, err
@@ -171,6 +176,9 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 			}
 		}
 		send = transaction.QueryContext
+		if s.commits {
+			end = transaction.Commit
+		}
 	}
 	if s.argument != nil {
 		args = slices.Clone(args)
@@ -216,7 +224,11 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 		}
 	}
 
-	return result, rows.Err()
+	if err := cmp.Or(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+
+	return result, end()
 }
 
 func (s *standard) version(ctx context.Context) (string, error) {

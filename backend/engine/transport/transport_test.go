@@ -387,6 +387,36 @@ func TestEveryCellCounts(t *testing.T) {
 	}
 }
 
+// Firebird makes one table at a time, and refuses the others when they are committed.
+func TestTablesMadeAtTheSameTime(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		if source.Engine != Firebird {
+			t.Skip("the others make them wait")
+		}
+		pools := open(t, quick)
+		var group sync.WaitGroup
+		for worker := range 3 {
+			group.Go(func() {
+				for i := range 5 {
+					name := fmt.Sprintf("at_once_%d_%d_%s", worker, i, strconv.FormatInt(time.Now().UnixNano(), 36))
+					if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+name+" (a INTEGER, b INTEGER)"); err != nil {
+						t.Errorf("%s: %v", name, err)
+
+						continue
+					}
+					if _, err := pools.Run(t.Context(), source, "INSERT INTO "+name+" VALUES (1, 2)"); err != nil {
+						t.Errorf("%s was not made, and nobody said so: %v", name, err)
+					}
+					if _, err := pools.Run(t.Context(), source, "DROP TABLE "+name); err != nil {
+						t.Errorf("%s: %v", name, err)
+					}
+				}
+			})
+		}
+		group.Wait()
+	})
+}
+
 func TestParametersAreValuesAndNeverSQL(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		pools := open(t, quick)
