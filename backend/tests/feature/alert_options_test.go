@@ -124,8 +124,8 @@ func TestTheRowsGoWithAnAlert(t *testing.T) {
 	w.shows(url, `"attachments":["csv","xlsx"]`)
 	w.run()
 	files := w.sent.Emails()[0].Attachments
-	if len(files) != 2 || !strings.HasSuffix(files[0].Name(), ".csv") || !strings.HasSuffix(files[1].Name(), ".xlsx") {
-		t.Fatalf("got %+v", files)
+	if len(files) != 2 || !strings.HasSuffix(files[0].Name(), ".xlsx") || !strings.HasSuffix(files[1].Name(), ".csv") {
+		t.Fatalf("%d files left", len(files))
 	}
 	eva := w.client.WithToken(w.eva.Token)
 	eva.PatchJSON(url, map[string]any{"attachments": []string{"pdf"}}).AssertStatus(http.StatusUnprocessableEntity)
@@ -205,9 +205,9 @@ func TestTheGroupsOfOthersAreNotThere(t *testing.T) {
 func TestTheSameSummaryInEveryChannel(t *testing.T) {
 	w := tell(t, nil)
 	eva := w.client.WithToken(w.eva.Token)
-	const text = "Revenue is {{Revenue}} <img src=x onerror=alert(1)> {{nothing}}"
+	const text = "Revenue is {{Revenue · north}} <img src=x onerror=alert(1)> {{nothing}}"
 	preview := eva.PostJSON(w.board+"/subscriptions/summary", map[string]any{"summary": text}).AssertOK().Body
-	for _, want := range []string{`"name":"Revenue"`, `"missing":["nothing"]`, "Revenue is "} {
+	for _, want := range []string{`"name":"Revenue · north"`, `"missing":["nothing"]`, "Revenue is 5 "} {
 		contains(t, preview, want)
 	}
 	if count, err := db.Table("dashboard_subscriptions").Count(w.client.Context()); err != nil || count != 0 {
@@ -218,13 +218,13 @@ func TestTheSameSummaryInEveryChannel(t *testing.T) {
 	w.run()
 	w.expect(1, 2)
 	html := w.sent.Emails()[0].HTML
-	contains(t, html, "Revenue is ")
+	contains(t, html, "Revenue is 5 ")
 	contains(t, html, "&lt;img src=x onerror=alert(1)&gt; —")
 	if strings.Contains(html, "<img src=x") {
 		t.Error("what somebody wrote is HTML")
 	}
 	for _, message := range w.hook.messages {
-		contains(t, message, "Revenue is ")
+		contains(t, message, "Revenue is 5 ")
 	}
 	w.shows(url, `"status":"partial"`, `"unsaid":1`)
 
