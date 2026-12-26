@@ -699,6 +699,7 @@ var writes = strings.Fields(`
 	POST /api/v1/auth/login POST /api/v1/auth/login/code POST /api/v1/auth/logout POST /api/v1/auth/passkey
 	POST /api/v1/auth/passkey/question POST /api/v1/auth/password/forgot POST /api/v1/auth/password/reset
 	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/invitations/{token}/accept
+	POST /api/v1/auth/host POST /api/v1/sso/host-logins PUT /api/v1/sso/host-logins/{ulid}
 	POST /api/v1/demo/reset POST /api/v1/demo/sessions
 	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
 	POST /api/v1/ai/org-keys/{provider}/test POST /api/v1/me/llm-keys/{provider}/test

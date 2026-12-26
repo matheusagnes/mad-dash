@@ -17,14 +17,20 @@ import (
 // Start opens a session for a person, and returns its token. OnlyIn is the one
 // organization that whoever vouched for them answers for, or nil.
 func Start(r *web.Request, user *models.User, method models.Method, onlyIn *int64) (string, error) {
-	if err := Record(r, &user.ID, method, models.SignedIn, onlyIn); err != nil {
-		return "", err
-	}
-	if err := tell(r, user, method, onlyIn); err != nil {
-		return "", err
-	}
+	return Open(r, user, tokens.Session{Method: method, OnlyIn: onlyIn})
+}
 
-	return tokens.Issue(r, user, tokens.Session{Method: method, IP: r.IP(), Device: tokens.Device(r), OnlyIn: onlyIn})
+// Open is Start for a session that does not do all that the person may.
+func Open(r *web.Request, user *models.User, session tokens.Session) (string, error) {
+	if err := Record(r, &user.ID, session.Method, models.SignedIn, session.OnlyIn); err != nil {
+		return "", err
+	}
+	if err := tell(r, user, session.Method, session.OnlyIn); err != nil {
+		return "", err
+	}
+	session.IP, session.Device = r.IP(), tokens.Device(r)
+
+	return tokens.Issue(r, user, session)
 }
 
 // tell adds the sign-in to the trail of every organization that it opens.

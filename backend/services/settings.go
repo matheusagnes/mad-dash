@@ -69,6 +69,7 @@ type Settings struct {
 	OIDCLabel     string        // MD_OIDC_BUTTON_LABEL
 	OIDCHandshake time.Duration // MD_OIDC_HANDSHAKE_TTL
 	SAMLHandshake time.Duration // MD_SAML_HANDSHAKE_TTL
+	HostSession   time.Duration // MD_HOST_SESSION_TTL
 	// SAMLOnLogin shows the names of the organizations that have SAML to whoever opens
 	// the sign-in page.
 	SAMLOnLogin bool // MD_SAML_SHOW_ON_LOGIN
@@ -308,6 +309,7 @@ func settings(env *config.Env) Settings {
 		OIDCLabel:     cmp.Or(strings.TrimSpace(env.String("MD_OIDC_BUTTON_LABEL")), "SSO"),
 		OIDCHandshake: time.Duration(env.Int("MD_OIDC_HANDSHAKE_TTL", 600)) * time.Second,
 		SAMLHandshake: time.Duration(env.Int("MD_SAML_HANDSHAKE_TTL", 600)) * time.Second,
+		HostSession:   time.Duration(env.Int("MD_HOST_SESSION_TTL", 3600)) * time.Second,
 		SAMLOnLogin:   env.Bool("MD_SAML_SHOW_ON_LOGIN", true),
 
 		Sites: sites(env.String("MD_ALLOWED_SITES")),

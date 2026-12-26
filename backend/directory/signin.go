@@ -18,12 +18,13 @@ import (
 var (
 	errRefused = errors.New("the account of this address cannot sign in here")
 	errNoRole  = errors.New("none of the groups of this person gives access")
-	errUnknown = errors.New("this address is not of a member, and signing in does not add anybody")
+	// ErrUnknown is about somebody new, where nobody is added by signing in.
+	ErrUnknown = errors.New("this address is not of a member, and signing in does not add anybody")
 )
 
 // IsRefusal tells a person who may not enter from something that broke.
 func IsRefusal(err error) bool {
-	for _, known := range []error{errRefused, errNoRole, errUnknown, ErrElsewhere, ErrNotManaged, ErrLastOwner} {
+	for _, known := range []error{errRefused, errNoRole, ErrUnknown, ErrElsewhere, ErrNotManaged, ErrLastOwner} {
 		if errors.Is(err, known) {
 			return true
 		}
@@ -76,7 +77,7 @@ func SignIn(ctx context.Context, provider Provider, person Person, groups []stri
 	}
 	if len(members) == 0 {
 		if !provider.Adds {
-			return nil, errUnknown
+			return nil, ErrUnknown
 		}
 		role := provider.Role(groups)
 		if role == "" {
