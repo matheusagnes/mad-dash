@@ -234,18 +234,18 @@ func TestTheDaysOfAWeekBeginWhereTheOrganizationChose(t *testing.T) {
 
 		return fmt.Sprint(days)
 	}
-	kept := week([]any{nil, 9}, []any{1, 1}, []any{2, 5}, []any{6, 2}, []any{7, 3})
+	kept := week([]any{nil, 9}, []any{int64(1), 1}, []any{int64(2), 5}, []any{int64(6), 2}, []any{int64(7), 3})
 	for want, data := range map[string]Data{
 		"[<nil> 6 7 1 2]": kept,
-		"[2 1 7 6]":       week([]any{7, 1}, []any{6, 1}, []any{2, 1}, []any{1, 1}),
+		"[2 1 7 6]":       week([]any{int64(7), 1}, []any{int64(6), 1}, []any{int64(2), 1}, []any{int64(1), 1}),
 		// By the total, and not by the day.
-		"[2 7 1]": week([]any{2, 9}, []any{7, 8}, []any{1, 1}),
+		"[2 7 1]": week([]any{int64(2), 9}, []any{int64(7), 8}, []any{int64(1), 1}),
 	} {
 		if got := days(data); got != want {
 			t.Errorf("got %s instead of %s", got, want)
 		}
 	}
-	if kept.Rows[1][0] != 1 {
+	if kept.Rows[1][0] != int64(1) {
 		t.Error("the rows of an answer that others read were moved")
 	}
 }
