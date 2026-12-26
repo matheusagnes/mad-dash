@@ -183,7 +183,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	owner, err := content.Owned(r, data, m.details.OwnerID)
+	owner, err := tenant.Owner(r, data, m.details.OwnerID)
 	if err != nil {
 		return web.Fail(err)
 	}

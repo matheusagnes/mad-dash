@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
-	"app/content"
 	"app/engine/failure"
 	"app/engine/meaning"
 	engine "app/engine/model"
@@ -188,7 +187,7 @@ func (e *editor) table(ctx context.Context, row *models.TableMetadata, data inpu
 	if data.Has("kind") {
 		row.Kind = text(data, "kind")
 	}
-	owner, err := content.Owned(ctx, data, row.OwnerID)
+	owner, err := tenant.Owner(ctx, data, row.OwnerID)
 	if err != nil {
 		return err
 	}

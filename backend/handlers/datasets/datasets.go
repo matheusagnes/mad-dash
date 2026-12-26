@@ -144,7 +144,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	edited.CollectionID = move.To
-	if edited.OwnerID, err = content.Owned(r, data, dataset.OwnerID); err != nil {
+	if edited.OwnerID, err = tenant.Owner(r, data, dataset.OwnerID); err != nil {
 		return web.Fail(err)
 	}
 	if definition, ok := data.Get("definition"); ok {
