@@ -277,7 +277,7 @@ func (w *work) stops(ctx context.Context, now time.Time, slack time.Duration) (s
 	if err != nil {
 		return "", err
 	}
-	if count >= int64(most(t.Network, t.Profile.PerDay)) {
+	if count >= most(t.Network, t.Profile.PerDay) {
 		return DayIsFull, nil
 	}
 

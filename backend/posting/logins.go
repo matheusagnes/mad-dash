@@ -469,7 +469,7 @@ func notInUse(ctx context.Context, profiles []int64) error {
 		return err
 	}
 
-	return api.Fail(http.StatusConflict, api.PostProfileInUse, "Posts wait to be published there, or somebody has to say what became of them.", map[string]int64{"posts": count})
+	return api.Fail(http.StatusConflict, api.PostProfileInUse, "Posts wait to be published there, or somebody has to say what became of them.", map[string]int{"posts": count})
 }
 
 // keepAlive renews the logins that end if nobody uses them, and warns of the ones that only a person
