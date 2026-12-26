@@ -5,14 +5,17 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"fmt"
 	"net/http"
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/content"
+	"app/engine/dashboard"
 	"app/engine/ordered"
 	"app/engine/widget"
 	"app/input"
@@ -98,10 +101,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	w := models.Widget{Name: data.String("name"), Description: data.StringOrNil("description")}
-	if w.CollectionID, err = content.Moved(r, may, data, nil); err != nil {
+	move, err := content.Moved(r, may, data, nil)
+	if err != nil {
 		return web.Fail(err)
 	}
+	w := models.Widget{Name: data.String("name"), Description: data.StringOrNil("description"), CollectionID: move.To}
 	dataset, source, err := reads(r, may, data)
 	if err != nil {
 		return web.Fail(err)
@@ -125,16 +129,15 @@ func Update(r *web.Request) *web.Response {
 	if err := may.MustEditContent(place(w)); err != nil {
 		return web.Fail(err)
 	}
-	data, _, err := read(r,
+	data, _, err := read(r, append(content.MoveFields,
 		input.F("name", "sometimes|string|max:255"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("dataSourceUlid", "sometimes|string|max:26"),
 		input.F("datasetUlid", "sometimes|nullable|string|max:26"),
 		input.F("kind", "sometimes|string", kinds),
 		input.F("spec", "sometimes|array"),
-		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
 		input.F("ownerUlid", "sometimes|nullable|string|max:26"),
-	)
+	)...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -146,9 +149,11 @@ func Update(r *web.Request) *web.Response {
 	if data.Has("description") {
 		edited.Description = data.StringOrNil("description")
 	}
-	if edited.CollectionID, err = content.Moved(r, may, data, w.CollectionID); err != nil {
+	move, err := content.Moved(r, may, data, w.CollectionID)
+	if err != nil {
 		return web.Fail(err)
 	}
+	edited.CollectionID = move.To
 	if edited.OwnerID, err = content.Owned(r, data, w.OwnerID); err != nil {
 		return web.Fail(err)
 	}
@@ -160,11 +165,38 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if err := boards.SaveWidget(r, w, &edited); err != nil {
+	err = move.Write(r, audit.OfWidget(w), func(ctx context.Context) error { return boards.SaveWidget(ctx, w, &edited) })
+	if err != nil {
 		return web.Fail(err)
 	}
 
 	return show(r, may, w, api.OK)
+}
+
+// Duplicate makes new cards like several, to put them in another tab of a dashboard that shows
+// them already. It gives the new ones by the old.
+func Duplicate(r *web.Request) *web.Response {
+	data, may, err := read(r, append(content.MoveFields,
+		input.F("widgets", fmt.Sprintf("required|list|min:1|max:%d", dashboard.MaxItems)),
+		input.F("widgets.*", "required|string|max:26"),
+	)...)
+	if err != nil {
+		return web.Fail(err)
+	}
+	how := boards.Copying{Confirmed: data.Bool("confirmAccess")}
+	if ulid := data.String("collectionUlid"); ulid != "" {
+		folder, err := may.Collection(r, ulid)
+		if err != nil {
+			return web.Fail(err)
+		}
+		how.Folder = &folder.ID
+	}
+	made, err := boards.CopyWidgets(r, may, data.Strings("widgets"), how)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.Created(map[string]any{"widgets": made})
 }
 
 func Destroy(r *web.Request) *web.Response {

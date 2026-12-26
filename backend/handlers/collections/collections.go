@@ -3,6 +3,7 @@ package collections
 
 import (
 	"context"
+	"net/http"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -10,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/content"
 	"app/input"
 	"app/models"
@@ -25,10 +27,21 @@ type summary struct {
 	Description *string          `json:"description"`
 	Color       *string          `json:"color"`
 	Restricted  bool             `json:"restricted"`
-	Counts      counts           `json:"counts"`
-	CreatedAt   *string          `json:"createdAt"`
-	UpdatedAt   *string          `json:"updatedAt"`
+	// ParentULID is the folder that it is in, when who asks may know of that one.
+	ParentULID *string `json:"parentUlid"`
+	Official   bool    `json:"official"`
+	// Person is whose folder it is, for the ones that are of somebody.
+	Person    *person `json:"person,omitzero"`
+	Counts    counts  `json:"counts"`
+	CreatedAt *string `json:"createdAt"`
+	UpdatedAt *string `json:"updatedAt"`
 	content.Marks
+}
+
+type person struct {
+	ULID string `json:"ulid"`
+	Name string `json:"name"`
+	You  bool   `json:"you"`
 }
 
 type counts struct {
@@ -68,15 +81,62 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	collection := models.Collection{
 		Name: data.String("name"), Description: data.StringOrNil("description"), Color: data.StringOrNil("color"),
-		CreatedBy: tenant.Author(r),
+		Official: data.Bool("official"), CreatedBy: tenant.Author(r),
 	}
-	err = tenant.CreateWithSlug(r, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
-		collection.Slug = slug
+	if err := mustDeclare(r, data, false); err != nil {
+		return web.Fail(err)
+	}
+	if ulid := data.String("parentUlid"); ulid != "" {
+		parent, err := may.Collection(r, ulid)
+		if err != nil {
+			return web.Fail(err)
+		}
+		collection.ParentID = &parent.ID
+	}
+	if err := create(r, &collection); err != nil {
+		return web.Fail(err)
+	}
+	// What the member may do in it depends on the folder that it is in.
+	if may, err = permissions.Of(r); err != nil {
+		return web.Fail(err)
+	}
 
-		return tenant.Create(ctx, &collection)
+	return show(r, may, &collection, api.Created)
+}
+
+func create(ctx context.Context, collection *models.Collection) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		if collection.ParentID != nil {
+			if err := permissions.MustFit(ctx, 0, *collection.ParentID); err != nil {
+				return err
+			}
+		}
+
+		return tenant.CreateWithSlug(ctx, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
+			collection.Slug = slug
+
+			return tenant.Create(ctx, collection)
+		})
 	})
+}
+
+// StoreMine gives the folder of who asks, and makes it the first time.
+func StoreMine(r *web.Request) *web.Response {
+	user := r.User[models.User]()
+	collection, err := tenant.WithTrash[models.Collection](r).WhereEq("person_id", user.ID).First(r)
+	if db.IsNotFound(err) {
+		collection = models.Collection{Name: user.Name, PersonID: &user.ID, Restricted: true, CreatedBy: tenant.Author(r)}
+		err = create(r, &collection)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -85,7 +145,17 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return show(r, may, &collection, api.Created)
+	return show(r, may, &collection, api.OK)
+}
+
+// mustDeclare leaves to administrators to say what the organization goes by.
+func mustDeclare(ctx context.Context, data input.Data, now bool) error {
+	if !data.Has("official") || data.Bool("official") == now || tenant.Role(ctx).Includes(models.Admin) {
+		return nil
+	}
+
+	return api.Fail(http.StatusForbidden, api.AuthForbidden, "Only an administrator says which folders are official.",
+		map[string]string{"requiredRole": string(models.Admin)})
 }
 
 func Update(r *web.Request) *web.Response {
@@ -101,32 +171,92 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	if err := mustDeclare(r, data, collection.Official); err != nil {
+		return web.Fail(err)
+	}
 	changes := db.Values{}
-	for _, field := range []string{"name", "description", "color"} {
+	for _, field := range []string{"name", "description", "color", "official"} {
 		if value, ok := data.Get(field); ok {
 			changes[field] = value
 		}
 	}
-	if err := model.Update(r, collection, changes); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if data.Has("parentUlid") {
+			if err := moveFolder(ctx, may, collection, data.String("parentUlid"), data.Bool("confirmAccess")); err != nil {
+				return err
+			}
+		}
+
+		return model.Update(ctx, collection, changes)
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	if may, err = permissions.Of(r); err != nil {
 		return web.Fail(err)
 	}
 
 	return show(r, may, collection, api.OK)
 }
 
-// Destroy leaves what is in the folder out of any, unless it is restricted: then it would
-// open to everybody. It stays where it is, and only administrators see it, until one of
-// them files it somewhere else or restores the folder.
+// moveFolder puts a folder, with all that is in it, inside of another one, or of none. It runs
+// in a transaction.
+func moveFolder(ctx context.Context, may *permissions.Permissions, collection *models.Collection, parent string, confirmed bool) error {
+	if collection.PersonID != nil {
+		return ofSomebody()
+	}
+	if err := tenant.Lock(ctx); err != nil {
+		return err
+	}
+	move, err := content.Into(ctx, may, parent, collection.ParentID, confirmed)
+	if err != nil {
+		return err
+	}
+	if move.To != nil {
+		if err := permissions.MustFit(ctx, collection.ID, *move.To); err != nil {
+			return err
+		}
+	}
+
+	return move.Write(ctx, audit.OfCollection(collection), func(ctx context.Context) error {
+		return model.Update(ctx, collection, db.Values{"parent_id": move.To})
+	})
+}
+
+func ofSomebody() error {
+	return api.Fail(http.StatusConflict, api.VersionConflict, "The folder of a person stays where it is.", map[string]string{"reason": "personal_folder"})
+}
+
 func Destroy(r *web.Request) *web.Response {
 	collection, _, err := find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = db.Transaction(r, func(ctx context.Context) error {
+	if err := destroy(r, collection); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+// destroy leaves what is in the folder in the one around it, or in none, unless it is
+// restricted: then it would open to more people. It stays where it is, and only administrators
+// see it, until one of them files it somewhere else or restores the folder.
+func destroy(ctx context.Context, collection *models.Collection) error {
+	if collection.PersonID != nil {
+		return ofSomebody()
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
 		if !collection.Restricted {
-			for _, table := range []string{"dashboards", "widgets", "datasets"} {
+			for table, column := range map[string]string{
+				"dashboards": "collection_id", "widgets": "collection_id", "datasets": "collection_id", "collections": "parent_id",
+			} {
 				_, err := db.Table(table).WhereEq("organization_id", tenant.Organization(ctx).ID).
-					WhereEq("collection_id", collection.ID).Update(ctx, db.Values{"collection_id": nil})
+					WhereEq(column, collection.ID).Update(ctx, db.Values{column: collection.ParentID})
 				if err != nil {
 					return err
 				}
@@ -138,11 +268,6 @@ func Destroy(r *web.Request) *web.Response {
 
 		return model.Update(ctx, collection, db.Values{"deleted_at": date.Now(ctx), "deleted_by": tenant.Author(ctx)})
 	})
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return web.NoContent()
 }
 
 func read(r *web.Request, name string) (input.Data, error) {
@@ -155,6 +280,9 @@ func read(r *web.Request, name string) (input.Data, error) {
 		input.F("name", name+"|string|max:120"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("color", "sometimes|nullable|string", input.In(models.Colors...)),
+		input.F("parentUlid", "sometimes|nullable|string|max:26"),
+		input.F("official", "sometimes|boolean"),
+		input.F("confirmAccess", "sometimes|boolean"),
 	)
 }
 
@@ -199,6 +327,10 @@ func summaries(ctx context.Context, may *permissions.Permissions, collections ..
 	if err != nil {
 		return nil, err
 	}
+	parents, people, err := around(ctx, may, collections)
+	if err != nil {
+		return nil, err
+	}
 
 	shown := make([]summary, len(collections))
 	for i := range collections {
@@ -208,11 +340,51 @@ func summaries(ctx context.Context, may *permissions.Permissions, collections ..
 			Name: c.Name, Slug: c.Slug, Description: c.Description, Color: c.Color, Restricted: c.Restricted,
 			Counts:    counts{dashboards[c.ID], widgets[c.ID], datasets[c.ID]},
 			CreatedAt: api.Time(&c.CreatedAt), UpdatedAt: api.Time(&c.UpdatedAt),
-			Marks: details[i].Marks,
+			Marks: details[i].Marks, Official: c.Official,
+		}
+		if c.ParentID != nil {
+			shown[i].ParentULID = parents[*c.ParentID]
+		}
+		if c.PersonID != nil {
+			shown[i].Person = people[*c.PersonID]
 		}
 	}
 
 	return shown, nil
+}
+
+// around finds the folders that the collections are in, and the people that some are of.
+func around(ctx context.Context, may *permissions.Permissions, collections []models.Collection) (map[int64]*string, map[int64]*person, error) {
+	var folders, users []int64
+	for i := range collections {
+		if parent := collections[i].ParentID; parent != nil {
+			folders = append(folders, *parent)
+		}
+		if of := collections[i].PersonID; of != nil {
+			users = append(users, *of)
+		}
+	}
+	parents, people := map[int64]*string{}, map[int64]*person{}
+	if folders != nil {
+		found, err := content.Query[models.Collection](ctx, may).WhereIn("id", folders).Get(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for i := range found {
+			parents[found[i].ID] = &found[i].ULID
+		}
+	}
+	if users != nil {
+		found, err := model.Query[models.User]().WhereIn("id", users).Get(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for i := range found {
+			people[found[i].ID] = &person{found[i].ULID, found[i].Name, found[i].ID == tenant.UserID(ctx)}
+		}
+	}
+
+	return parents, people, nil
 }
 
 // count is how many of a kind each collection has, of the ones the member may know of.

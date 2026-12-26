@@ -138,10 +138,12 @@ const (
 )
 
 func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }
+func OfWidget(w *models.Widget) Subject         { return Subject{Widget, w.ULID, w.Name} }
 func OfDataset(d *models.Dataset) Subject       { return Subject{Dataset, d.ULID, d.Name} }
 func OfDataSource(s *models.DataSource) Subject { return Subject{DataSource, s.ULID, s.Name} }
 func OfUser(u *models.User) Subject             { return Subject{Member, u.ULID, u.Name} }
 func OfGroup(g *models.AccessGroup) Subject     { return Subject{Group, g.ULID, g.Name} }
+func OfCollection(c *models.Collection) Subject { return Subject{Collection, c.ULID, c.Name} }
 func OfTheme(t *models.Theme) Subject           { return Subject{Theme, t.ULID, t.Name} }
 
 func OfOrganization(ctx context.Context) Subject {

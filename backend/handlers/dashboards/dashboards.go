@@ -179,10 +179,11 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	board := models.Dashboard{Name: data.String("name"), Description: data.StringOrNil("description")}
-	if board.CollectionID, err = content.Moved(r, may, data, nil); err != nil {
+	move, err := content.Moved(r, may, data, nil)
+	if err != nil {
 		return web.Fail(err)
 	}
+	board := models.Dashboard{Name: data.String("name"), Description: data.StringOrNil("description"), CollectionID: move.To}
 	if err := boards.Create(r, &board); err != nil {
 		return web.Fail(err)
 	}
@@ -195,7 +196,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, _, err := read(r,
+	data, _, err := read(r, append(content.MoveFields,
 		input.F("name", "sometimes|string|max:255"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("layout", "sometimes|array"),
@@ -204,10 +205,9 @@ func Update(r *web.Request) *web.Response {
 		input.F("refreshIntervalS", "sometimes|nullable|integer", input.In("30", "60", "300", "900", "1800")),
 		input.F("timelines", "sometimes|nullable|array|max:100"),
 		input.F("timelines.*", "string|size:26"),
-		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
 		// The name of one. An empty one is the usual look.
 		input.F("theme", "sometimes|nullable|string|max:60"),
-	)
+	)...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -245,9 +245,11 @@ func Update(r *web.Request) *web.Response {
 			edited.Timelines = new(string(chosen))
 		}
 	}
-	if edited.CollectionID, err = content.Moved(r, may, data, board.CollectionID); err != nil {
+	move, err := content.Moved(r, may, data, board.CollectionID)
+	if err != nil {
 		return web.Fail(err)
 	}
+	edited.CollectionID = move.To
 	if data.Has("layout") || data.Has("filters") {
 		written, err := boards.Draft(board)
 		if err != nil {
@@ -287,11 +289,46 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if err := boards.Save(r, board, &edited); err != nil {
+	err = move.Write(r, audit.OfDashboard(board), func(ctx context.Context) error { return boards.Save(ctx, board, &edited) })
+	if err != nil {
 		return web.Fail(err)
 	}
 
 	return draft(r, may, board, api.OK)
+}
+
+// Duplicate makes a draft like it, without its links, tokens, subscriptions and versions.
+func Duplicate(r *web.Request) *web.Response {
+	board, may, err := find(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, _, err := read(r, append(content.MoveFields,
+		input.F("name", "required|string|max:255"),
+		input.F("copyCards", "sometimes|boolean"),
+	)...)
+	if err != nil {
+		return web.Fail(err)
+	}
+	how := boards.Copying{Cards: data.Bool("copyCards"), Folder: board.CollectionID, Confirmed: data.Bool("confirmAccess")}
+	if data.Has("collectionUlid") {
+		how.Folder = nil
+		if ulid := data.String("collectionUlid"); ulid != "" {
+			folder, err := may.Collection(r, ulid)
+			if err != nil {
+				return web.Fail(err)
+			}
+			how.Folder = &folder.ID
+		}
+	} else if err := may.MustEditContent(permissions.Place{Collection: board.CollectionID}); err != nil {
+		return web.Fail(err)
+	}
+	copied, err := boards.Copy(r, may, board, data.String("name"), how)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return draft(r, may, copied, api.Created)
 }
 
 func Destroy(r *web.Request) *web.Response {

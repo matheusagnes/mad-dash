@@ -5,6 +5,7 @@ package permissions
 
 import (
 	"context"
+	"iter"
 	"net/http"
 
 	"go.laravel.com/db"
@@ -36,6 +37,7 @@ type Permissions struct {
 	role       models.Role
 	restricted map[subject]bool
 	granted    map[subject]int
+	parents    map[int64]int64 // of the folders, zero for the ones that are in no other
 }
 
 func Of(ctx context.Context) (*Permissions, error) {
@@ -44,7 +46,7 @@ func Of(ctx context.Context) (*Permissions, error) {
 
 // For are the permissions of another member of the organization.
 func For(ctx context.Context, user int64, role models.Role) (*Permissions, error) {
-	p := &Permissions{role: role, restricted: map[subject]bool{}, granted: map[subject]int{}}
+	p := &Permissions{role: role, restricted: map[subject]bool{}, granted: map[subject]int{}, parents: map[int64]int64{}}
 	if p.all() {
 		return p, nil
 	}
@@ -61,12 +63,14 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 			WHERE organization_id = ? AND restricted = true
 		UNION ALL SELECT 'collection', id, '' FROM collections
 			WHERE organization_id = ? AND restricted = true
+		UNION ALL SELECT 'collection', id, 'edit' FROM collections
+			WHERE organization_id = ? AND person_id = ?
 		UNION ALL SELECT subject_type, subject_id, permission FROM access_grants
 			WHERE organization_id = ? AND user_id = ?
 		UNION ALL SELECT subject_type, subject_id, permission FROM group_access_grants g
 			JOIN access_group_members m ON m.organization_id = g.organization_id AND m.access_group_id = g.access_group_id
 			WHERE g.organization_id = ? AND m.user_id = ?`,
-		organization, organization, organization, user, organization, user)
+		organization, organization, organization, user, organization, user, organization, user)
 	if err != nil {
 		return nil, err
 	}
@@ -79,27 +83,67 @@ func For(ctx context.Context, user int64, role models.Role) (*Permissions, error
 		}
 	}
 
+	folders, err := Folders(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for id, folder := range folders {
+		p.parents[id] = folder.Parent
+	}
+
 	return p, nil
 }
 
 func (p *Permissions) all() bool { return p.role.Includes(models.Admin) }
 
-func (p *Permissions) See(kind models.Subject, id int64) bool {
-	of := subject{kind, id}
+// reaches tells whether the member has a level in the resource and in every folder that it is
+// in. A folder says less than the one around it, and never more.
+func (p *Permissions) reaches(kind models.Subject, id int64, level int) bool {
+	for of := range p.within(kind, id) {
+		if p.restricted[of] && p.granted[of] < level {
+			return false
+		}
+	}
 
-	return p.all() || !p.restricted[of] || p.granted[of] >= view
+	return true
+}
+
+// within gives the resource, and then the folders around it.
+func (p *Permissions) within(kind models.Subject, id int64) iter.Seq[subject] {
+	return func(yield func(subject) bool) {
+		for range MaxDepth + 1 {
+			if !yield(subject{kind, id}) || kind != models.CollectionSubject || p.parents[id] == 0 {
+				return
+			}
+			id = p.parents[id]
+		}
+	}
+}
+
+func (p *Permissions) See(kind models.Subject, id int64) bool {
+	return p.all() || p.reaches(kind, id, view)
 }
 
 func (p *Permissions) Edit(kind models.Subject, id int64) bool {
-	of := subject{kind, id}
-
-	return p.all() || p.role.Includes(models.Editor) && (!p.restricted[of] || p.granted[of] >= edit)
+	return p.all() || p.role.Includes(models.Editor) && p.reaches(kind, id, edit)
 }
 
 // Manage is to decide who has access. A resource open to everybody is still not theirs to
-// restrict.
+// restrict. Whoever manages a folder manages the ones in it.
 func (p *Permissions) Manage(kind models.Subject, id int64) bool {
-	return p.all() || p.role.Includes(models.Editor) && p.granted[subject{kind, id}] >= manage
+	if p.all() {
+		return true
+	}
+	if !p.Edit(kind, id) {
+		return false
+	}
+	for of := range p.within(kind, id) {
+		if p.granted[of] >= manage {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (p *Permissions) Abilities(kind models.Subject, id int64) models.Abilities {
@@ -109,6 +153,15 @@ func (p *Permissions) Abilities(kind models.Subject, id int64) models.Abilities 
 // Hidden lists what the member may not know that exists, to leave out of a query.
 func (p *Permissions) Hidden(kind models.Subject) []int64 {
 	hidden := []int64{}
+	if kind == models.CollectionSubject {
+		for id := range p.parents {
+			if !p.See(kind, id) {
+				hidden = append(hidden, id)
+			}
+		}
+
+		return hidden
+	}
 	for of := range p.restricted {
 		if of.Kind == kind && !p.See(kind, of.ID) {
 			hidden = append(hidden, of.ID)
