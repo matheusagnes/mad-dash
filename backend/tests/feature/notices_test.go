@@ -24,9 +24,7 @@ func (a *clientele) runs(after time.Duration) []*mail.Email {
 	return a.mails.Emails()[before:]
 }
 
-var (
-	everyDay = map[string]any{"scheduleKind": "daily", "hour": 11}
-)
+var eachMorning = map[string]any{"scheduleKind": "daily", "hour": 11}
 
 func beyond(card string) map[string]any {
 	return map[string]any{"widget": card, "metricPath": "revenue", "operator": "gt", "threshold": 1}
@@ -37,12 +35,12 @@ func TestAReaderAsksToBeToldAndOnlyTheyAre(t *testing.T) {
 	pia, notices := a.as(a.pia), a.kilo.board+"/notices"
 	contains(t, pia.Get(notices).AssertOK().Body, `"subscription":null`)
 	contains(t, pia.Get(notices+"/cards/"+a.kilo.card).AssertOK().Body, `"metrics":["revenue"]`)
-	pia.PutJSON(notices+"/subscription", everyDay).AssertOK()
+	pia.PutJSON(notices+"/subscription", eachMorning).AssertOK()
 	made := pia.PostJSON(notices+"/alerts", beyond(a.kilo.card)).AssertStatus(http.StatusCreated)
 
 	// Nothing that says who else receives it goes in, and nobody else is told.
 	sent := map[string]any{"recipients": []string{"thief@example.com"}, "channels": []string{nowhere}, "replyTo": "thief@example.com"}
-	for name, value := range everyDay {
+	for name, value := range eachMorning {
 		sent[name] = value
 	}
 	pia.PutJSON(notices+"/subscription", sent).AssertOK()
@@ -93,7 +91,7 @@ func TestAReaderIsOnlyToldOfWhatTheySee(t *testing.T) {
 	for _, client := range []*laraveltest.Client{quin, a.as(outsider)} {
 		refused(t, client.Get(a.kilo.board+"/notices"), http.StatusNotFound, "resource.not_found")
 		refused(t, client.Get(a.kilo.board+"/notices/cards/"+a.kilo.card), http.StatusNotFound, "resource.not_found")
-		refused(t, client.PutJSON(a.kilo.board+"/notices/subscription", everyDay), http.StatusNotFound, "resource.not_found")
+		refused(t, client.PutJSON(a.kilo.board+"/notices/subscription", eachMorning), http.StatusNotFound, "resource.not_found")
 		refused(t, client.PostJSON(a.kilo.board+"/notices/alerts", beyond(a.kilo.card)), http.StatusNotFound, "resource.not_found")
 	}
 	// A card of somebody else, asked for on their own dashboard, is as one that does not exist.
@@ -110,7 +108,7 @@ func TestAReaderIsOnlyToldOfWhatTheySee(t *testing.T) {
 		t.Errorf("got %s and %s", first.Body, second.Body)
 	}
 	bad := map[string]any{"filters": map[string]any{"nothing": "x"}}
-	for name, value := range everyDay {
+	for name, value := range eachMorning {
 		bad[name] = value
 	}
 	refused(t, pia.PutJSON(a.kilo.board+"/notices/subscription", bad), http.StatusUnprocessableEntity, "validation.failed")
@@ -126,14 +124,14 @@ func TestAReaderIsOnlyToldOfWhatTheySee(t *testing.T) {
 func TestWhatAReaderAskedForStopsWithTheirAccess(t *testing.T) {
 	a := openClientele(t, nil)
 	for _, person := range []tests.Person{a.pia, a.ruth} {
-		a.as(person).PutJSON(a.kilo.board+"/notices/subscription", everyDay).AssertOK()
+		a.as(person).PutJSON(a.kilo.board+"/notices/subscription", eachMorning).AssertOK()
 		a.as(person).PostJSON(a.kilo.board+"/notices/alerts", beyond(a.kilo.card)).AssertStatus(http.StatusCreated)
 	}
 	who := func(left []*mail.Email) []string {
 		var to []string
 		for _, email := range left {
 			for _, address := range email.To {
-				to = append(to, address.Address)
+				to = append(to, address.Email)
 			}
 		}
 		slices.Sort(to)
@@ -166,12 +164,12 @@ func TestWhatAReaderAskedForStopsWithTheirAccess(t *testing.T) {
 func TestAPageFollowsOnlyTheCustomerThatIsOpen(t *testing.T) {
 	a := openClientele(t, nil)
 	h := a.host(t, nil)
-	a.as(a.ruth).PutJSON(a.zulu.board+"/notices/subscription", everyDay).AssertOK()
+	a.as(a.ruth).PutJSON(a.zulu.board+"/notices/subscription", eachMorning).AssertOK()
 	ruth := h.opens(a.ruth.User.Email, map[string]any{"customer": a.kilo.ulid, "can": []string{"notices"}})
 	refused(t, ruth.Get(a.zulu.board+"/notices"), http.StatusNotFound, "resource.not_found")
 	body := ruth.Get(a.kilo.board + "/notices").AssertOK().Body
 	contains(t, body, `"formats":[]`)
-	ruth.PutJSON(a.kilo.board+"/notices/subscription", everyDay).AssertOK()
+	ruth.PutJSON(a.kilo.board+"/notices/subscription", eachMorning).AssertOK()
 	files := map[string]any{"scheduleKind": "daily", "hour": 11, "attachments": []string{"csv"}}
 	refused(t, ruth.PutJSON(a.kilo.board+"/notices/subscription", files), http.StatusForbidden, "download.forbidden")
 	both := h.opens(a.ruth.User.Email, map[string]any{"customer": a.kilo.ulid, "can": []string{"notices", "downloads"}})

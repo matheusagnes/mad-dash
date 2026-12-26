@@ -102,7 +102,7 @@ func TestATokenOpensTheWholeMenuOnlyWhenItWasGiven(t *testing.T) {
 	for _, other := range []string{"SP", "a1", "RJ"} {
 		lacks(t, records, `"`+other+`"`) // of another customer, and the lock itself
 	}
-	if months := readOpened(t, into(given, address+l.card, going(map[string]any{"at": ink, "by": map[string]string{"field": "day", "bucket": "month"}}))); len(months.Data.Block.Series) != 1 || !slices.Equal(months.Data.Block.Series[0].Values, []float64{30}) {
+	if months := readOpened(t, into(given, address+l.card, going(map[string]any{"at": ink, "by": map[string]string{"field": "day", "bucket": "month"}}))); len(months.Data.Block.Series) != 1 || !slices.Equal(months.Data.Block.Series[0].Points, []float64{30}) {
 		t.Errorf("the ink of RJ by month is %+v", months.Data.Block)
 	}
 

@@ -126,14 +126,14 @@ function Folders({ inside }: { inside: InsideAbility[] }) {
         />
       )}
       {!failed && list.isPending && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-14" />
           ))}
         </div>
       )}
       {folders.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('inside.folders')}>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('inside.folders')}>
           {folders.map(({ ulid, name, color }) => (
             <li key={ulid}>
               <Link to={`/?folder=${ulid}`} className={tile}>
@@ -153,7 +153,7 @@ function Folders({ inside }: { inside: InsideAbility[] }) {
       )}
       {items.length > 0 && (
         <ul
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
           aria-label={t('inside.title')}
           aria-busy={list.isFetching}
         >
