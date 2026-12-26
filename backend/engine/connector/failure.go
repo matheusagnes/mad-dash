@@ -15,7 +15,7 @@ const (
 	Unavailable  = "unavailable"
 	Refused      = "refused" // the address is not one that may be called
 	Rejected     = "rejected"
-	Missing      = "missing" // there is no such thing
+	Missing      = "missing"    // there is no such thing
 	Unexpected   = "unexpected" // the answer is not what the documentation says
 	TooLarge     = "too_large"
 	Values       = "values" // a value does not fit in the type of its column

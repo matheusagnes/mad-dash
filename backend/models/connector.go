@@ -6,6 +6,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+
+	"app/api"
 )
 
 // ConnectorApp is what an organization registered at a service, such as Google, for its
@@ -54,7 +56,6 @@ type ConnectorConnection struct {
 	AccessUntil    *time.Time                 `json:"-"`
 	RenewUntil     *time.Time                 `json:"-"`
 	RenewedAt      *time.Time                 `json:"-"`
-	ToldAt         *time.Time                 `json:"-"` // when somebody was told that it needs them
 	CreatedBy      *int64                     `json:"-"`
 	CreatedAt      time.Time                  `json:"-"`
 	UpdatedAt      time.Time                  `json:"-"`
@@ -151,7 +152,7 @@ func (t *ConnectorTable) SetOrganization(id int64) { t.OrganizationID = id }
 const (
 	RunScheduled = "scheduled"
 	RunAsked     = "asked"
-	RunAgain     = "again" // a period that somebody wants again, which does not move the mark
+	RunAgain     = "again" // a period that somebody wants again
 )
 
 // The states of a ConnectorRun.
@@ -181,6 +182,7 @@ type ConnectorRun struct {
 	ReadyAt          time.Time                  `json:"-"`
 	StartedAt        *time.Time                 `json:"-"`
 	FinishedAt       *time.Time                 `json:"-"`
+	Slot             *int64                     `json:"-"` // its place among the ones that run now
 	OpenTableID      *int64                     `json:"-"`
 	CreatedAt        time.Time                  `json:"-"`
 	UpdatedAt        time.Time                  `json:"-"`
@@ -196,6 +198,10 @@ type ConnectorProgress struct {
 	Page  string    `json:"page"`
 	Parts int       `json:"parts"`
 	Tries int       `json:"tries"` // of the part that it is in
+	// Seen is whether any row came, and Missing the columns that none of them had.
+	Seen    bool     `json:"seen"`
+	Missing []string `json:"missing"`
+	Fresh   []string `json:"fresh"`
 }
 
 func (r *ConnectorRun) SetOrganization(id int64) { r.OrganizationID = id }
@@ -204,4 +210,124 @@ func (r *ConnectorRun) Creating(ctx context.Context) error {
 	r.ULID = newULID(ctx)
 
 	return nil
+}
+
+// ConnectorConnectionSummary says which secrets are stored, and never what they are.
+type ConnectorConnectionSummary struct {
+	ULID        string            `json:"ulid"`
+	Connector   string            `json:"connector"`
+	Name        string            `json:"name"`
+	Identity    *string           `json:"identity"`
+	Fields      map[string]string `json:"fields"`
+	Status      string            `json:"status"`
+	Error       *string           `json:"error"`
+	ErrorReason *string           `json:"errorReason"`
+	EndsAt      *string           `json:"endsAt"` // when nobody can renew it but a person
+	Accounts    int               `json:"accounts"`
+	CreatedAt   *string           `json:"createdAt"`
+}
+
+func (c *ConnectorConnection) Summary(accounts int) ConnectorConnectionSummary {
+	shown := ConnectorConnectionSummary{
+		ULID: c.ULID, Connector: c.Connector, Name: c.Name, Identity: c.Identity, Fields: c.Fields.V, Status: c.Status,
+		Error: c.Error, ErrorReason: c.ErrorReason, Accounts: accounts, CreatedAt: api.Time(&c.CreatedAt),
+	}
+	if c.Status != ConnectionActive {
+		shown.EndsAt = api.Time(c.RenewUntil)
+	}
+
+	return shown
+}
+
+// ConnectorAccountSummary is what the API shows of an account.
+type ConnectorAccountSummary struct {
+	ULID           string                  `json:"ulid"`
+	Connector      string                  `json:"connector"`
+	Name           string                  `json:"name"`
+	Reference      string                  `json:"reference"`
+	Currency       *string                 `json:"currency"`
+	Timezone       *string                 `json:"timezone"`
+	Options        map[string]any          `json:"options"`
+	EveryHours     int                     `json:"everyHours"`
+	Enabled        bool                    `json:"enabled"`
+	NextAt         *string                 `json:"nextAt"`
+	DataSource     ConnectorPlace          `json:"dataSource"`
+	Connection     ConnectorWay            `json:"connection"`
+	Tables         []ConnectorTableSummary `json:"tables"`
+	CanEdit        bool                    `json:"canEdit"`
+	PersonalChoice bool                    `json:"personalChoice"` // whether personal columns can be turned on
+}
+
+type ConnectorPlace struct {
+	ULID string `json:"ulid"`
+	Name string `json:"name"`
+}
+
+// ConnectorWay is the state of the connection of an account. Whoever sees the account may not
+// know the connection, so its ulid is only for who does.
+type ConnectorWay struct {
+	ULID   *string `json:"ulid"`
+	Name   string  `json:"name"`
+	Status string  `json:"status"`
+}
+
+type ConnectorTableSummary struct {
+	Stream  string `json:"stream"`
+	Name    string `json:"name"`
+	Mode    string `json:"mode"`
+	Enabled bool   `json:"enabled"`
+	// Personal are the personal columns that are read, and PersonalColumns all that there are.
+	Personal        []string             `json:"personal"`
+	PersonalColumns []string             `json:"personalColumns"`
+	Rows            *int64               `json:"rows"`
+	Since           *string              `json:"since"`
+	SyncedAt        *string              `json:"syncedAt"`
+	Missing         []string             `json:"missing"`
+	Fresh           []string             `json:"fresh"`
+	LastRun         *ConnectorRunSummary `json:"lastRun"`
+}
+
+func (t *ConnectorTable) Summary(mode string, personal []string, last *ConnectorRun) ConnectorTableSummary {
+	shown := ConnectorTableSummary{
+		Stream: t.Stream, Name: t.Name, Mode: mode, Enabled: t.Enabled, Personal: t.Personal.V, PersonalColumns: personal,
+		Rows: t.Rows, Since: api.Time(t.Since), SyncedAt: api.Time(t.SyncedAt), Missing: t.Missing.V, Fresh: t.Fresh.V,
+	}
+	if last != nil {
+		shown.LastRun = new(last.Summary(t.Name))
+	}
+
+	return shown
+}
+
+type ConnectorRunSummary struct {
+	ULID        string  `json:"ulid"`
+	Table       string  `json:"table"`
+	Kind        string  `json:"kind"`
+	Status      string  `json:"status"`
+	Rows        int64   `json:"rows"`
+	Parts       int     `json:"parts"`
+	From        *string `json:"from"`
+	Until       *string `json:"until"`
+	At          *string `json:"at"`
+	Error       *string `json:"error"`
+	ErrorReason *string `json:"errorReason"`
+	ReadyAt     *string `json:"readyAt"`
+	StartedAt   *string `json:"startedAt"`
+	FinishedAt  *string `json:"finishedAt"`
+}
+
+func (r *ConnectorRun) Summary(table string) ConnectorRunSummary {
+	progress := r.Progress.V
+	at := func(t time.Time) *string {
+		if t.IsZero() {
+			return nil
+		}
+
+		return api.Time(&t)
+	}
+
+	return ConnectorRunSummary{
+		ULID: r.ULID, Table: table, Kind: r.Kind, Status: r.Status, Rows: r.RowsRead, Parts: progress.Parts, From: at(progress.From), Until: at(progress.Until), At: at(progress.At),
+		Error: r.Error, ErrorReason: r.ErrorReason, ReadyAt: api.Time(&r.ReadyAt), StartedAt: api.Time(r.StartedAt), FinishedAt: api.Time(r.FinishedAt),
+	}
 }

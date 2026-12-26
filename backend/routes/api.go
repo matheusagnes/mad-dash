@@ -16,6 +16,7 @@ import (
 	"app/handlers/browse"
 	"app/handlers/caching"
 	"app/handlers/collections"
+	"app/handlers/connectors"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
@@ -123,6 +124,39 @@ func pastOf(editor *routing.Router, kind models.Kind) {
 	editor.Post("/{ulid}/versions/{version}/restore", versions.Restore(kind)).Name("versions.restore")
 }
 
+// accountsOfOthers holds the routes about what is read from other services. A connection has a
+// credential of somebody, so only a person makes one.
+func accountsOfOthers(route *routing.Router) {
+	editor := route.Middleware(access.Role{Minimum: models.Editor})
+	// These call the service while the person waits.
+	calling := route.Middleware(access.ThrottleConnectionTests{}, access.Person{}, access.Role{Minimum: models.Editor})
+	apps := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Prefix("/apps").Name("apps.")
+	apps.Get("/", connectors.IndexApps).Name("index")
+	apps.Put("/{app}", connectors.UpdateApp).Name("update")
+	apps.Delete("/{app}", connectors.DestroyApp).Name("destroy")
+
+	editor.Get("/", connectors.Index).Name("index")
+	editor.Get("/connections", connectors.IndexConnections).Name("connections.index")
+	calling.Post("/connections", connectors.StoreConnection).Name("connections.store")
+	calling.Patch("/connections/{connection}", connectors.UpdateConnection).Name("connections.update")
+	calling.Delete("/connections/{connection}", connectors.DestroyConnection).Name("connections.destroy")
+	calling.Post("/connections/{connection}/check", connectors.CheckConnection).Name("connections.check")
+	calling.Get("/connections/{connection}/accounts", connectors.Available).Name("connections.accounts")
+	calling.Post("/connections/{connection}/explore", connectors.Explore).Name("connections.explore")
+	calling.Post("/logins", connectors.StartLogin).Name("logins.store")
+	calling.Post("/logins/finish", connectors.FinishLogin).Name("logins.finish")
+
+	route.Get("/accounts", connectors.IndexAccounts).Name("accounts.index")
+	route.Get("/accounts/{account}", connectors.ShowAccount).Name("accounts.show")
+	calling.Post("/accounts", connectors.StoreAccounts).Name("accounts.store")
+	editor.Patch("/accounts/{account}", connectors.UpdateAccount).Name("accounts.update")
+	editor.Delete("/accounts/{account}", connectors.DestroyAccount).Name("accounts.destroy")
+	editor.Post("/accounts/{account}/sync", connectors.Sync).Name("accounts.sync")
+	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
+	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")
+	editor.Get("/accounts/{account}/runs", connectors.IndexRuns).Name("accounts.runs")
+}
+
 // connections holds the routes about data sources, and about who has access to what.
 func connections(route *routing.Router) {
 	route.Prefix("/uploads").Name("uploads.").Group(func(route *routing.Router) {
@@ -154,6 +188,7 @@ func connections(route *routing.Router) {
 		editor.Get("/{ulid}/access", grants.ShowDataSource).Name("access.show")
 		editor.Put("/{ulid}/access", grants.UpdateDataSource).Name("access.update")
 	})
+	accountsOfOthers(route.Prefix("/connectors").Name("connectors."))
 	route.Prefix("/datasets").Name("datasets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		asking := route.Middleware(access.ThrottleQueries{})

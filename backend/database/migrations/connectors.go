@@ -40,7 +40,6 @@ func connectorTables(ctx context.Context) error {
 			table.Timestamp("access_until").Nullable()
 			table.Timestamp("renew_until").Nullable()
 			table.Timestamp("renewed_at").Nullable()
-			table.Timestamp("told_at").Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 
@@ -117,6 +116,8 @@ func connectorTables(ctx context.Context) error {
 			table.Timestamp("ready_at")
 			table.Timestamp("started_at").Nullable()
 			table.Timestamp("finished_at").Nullable()
+			// Only so many run at once in the installation.
+			table.Integer("slot").Nullable().Unique()
 			// One run of a table at a time.
 			table.BigInteger("open_table_id").Nullable().Unique()
 			table.Timestamps()

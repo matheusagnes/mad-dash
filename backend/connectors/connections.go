@@ -168,7 +168,7 @@ func Edit(ctx context.Context, connection *models.ConnectorConnection, name *str
 			return err
 		}
 		values["fields"], values["secret"], values["identity"] = db.NewJSON(shown), sealed, nullable(short(identity.Name, 255))
-		values["status"], values["error"], values["error_reason"], values["told_at"] = models.ConnectionActive, nil, nil, nil
+		values["status"], values["error"], values["error_reason"] = models.ConnectionActive, nil, nil
 	}
 	if len(values) == 0 {
 		return nil
@@ -356,7 +356,7 @@ func Finish(ctx context.Context, state, code string) (*models.ConnectorConnectio
 	}
 
 	return &connection, model.Update(ctx, &connection, db.Values{
-		"secret": sealed, "own_app": own, "client_id": app.ClientID, "status": models.ConnectionActive, "error": nil, "error_reason": nil, "told_at": nil,
+		"secret": sealed, "own_app": own, "client_id": app.ClientID, "status": models.ConnectionActive, "error": nil, "error_reason": nil,
 		"access_until": known(tokens.Until), "renew_until": lasting(tokens), "renewed_at": now, "identity": nullable(short(identity.Name, 255)),
 	})
 }

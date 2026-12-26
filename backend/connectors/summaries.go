@@ -1,0 +1,110 @@
+package connectors
+
+import (
+	"context"
+
+	"app/api"
+	"app/engine/connector"
+	"app/models"
+	"app/permissions"
+	"app/tenant"
+)
+
+// Counts are how many accounts are read through each connection.
+func Counts(ctx context.Context) (map[int64]int, error) {
+	ids, err := tenant.Query[models.ConnectorAccount](ctx).Pluck[int64](ctx, "connector_connection_id")
+	if err != nil {
+		return nil, err
+	}
+	counts := map[int64]int{}
+	for _, id := range ids {
+		counts[id]++
+	}
+
+	return counts, nil
+}
+
+// Summaries shows accounts with their tables and the last reading of each.
+func Summaries(ctx context.Context, may *permissions.Permissions, accounts []models.ConnectorAccount) ([]models.ConnectorAccountSummary, error) {
+	shown := make([]models.ConnectorAccountSummary, len(accounts))
+	if len(accounts) == 0 {
+		return shown, nil
+	}
+	ids := make([]int64, len(accounts))
+	for i := range accounts {
+		ids[i] = accounts[i].ID
+	}
+	tables, err := TablesOf(ctx, ids...)
+	if err != nil {
+		return nil, err
+	}
+	var last []int64
+	for i := range tables {
+		if tables[i].LastRunID != nil {
+			last = append(last, *tables[i].LastRunID)
+		}
+	}
+	runs, err := tenant.Query[models.ConnectorRun](ctx).WhereIn("id", last).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	sources, err := tenant.WithTrash[models.DataSource](ctx).WhereIn("id", tenant.Query[models.ConnectorAccount](ctx).WhereIn("id", ids).Select("data_source_id")).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ways, err := tenant.Query[models.ConnectorConnection](ctx).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all := tenant.Role(ctx).Includes(models.Admin)
+
+	for i := range accounts {
+		account := &accounts[i]
+		one := models.ConnectorAccountSummary{
+			ULID: account.ULID, Connector: account.Connector, Name: account.Name, Reference: account.Reference, Currency: account.Currency, Timezone: account.Timezone,
+			Options: account.Options.V, EveryHours: account.EveryHours, Enabled: account.Enabled, NextAt: api.Time(account.NextAt),
+			Tables: []models.ConnectorTableSummary{}, CanEdit: may.Edit(models.DataSourceSubject, account.DataSourceID),
+		}
+		for n := range sources {
+			if sources[n].ID == account.DataSourceID {
+				one.DataSource = models.ConnectorPlace{ULID: sources[n].ULID, Name: sources[n].Name}
+			}
+		}
+		for n := range ways {
+			if way := &ways[n]; way.ID == account.ConnectorConnectionID {
+				one.Connection = models.ConnectorWay{Name: way.Name, Status: way.Status}
+				if all || way.CreatedBy != nil && *way.CreatedBy == tenant.UserID(ctx) {
+					one.Connection.ULID = &way.ULID
+				}
+			}
+		}
+		service := connector.Find(account.Connector)
+		one.PersonalChoice = service != nil && !isExplorer(service)
+		described, err := Described(account)
+		if err != nil {
+			described = nil // it is still shown, for somebody to take it away
+		}
+		for n := range tables {
+			table := &tables[n]
+			if table.ConnectorAccountID != account.ID {
+				continue
+			}
+			var run *models.ConnectorRun
+			for k := range runs {
+				if table.LastRunID != nil && runs[k].ID == *table.LastRunID {
+					run = &runs[k]
+				}
+			}
+			known, personal := described[table.Stream], []string{}
+			for _, column := range known.Columns {
+				if column.Personal {
+					personal = append(personal, column.Name)
+				}
+			}
+			one.Tables = append(one.Tables, table.Summary(string(known.Mode), personal, run))
+		}
+		shown[i] = one
+	}
+
+	return shown, nil
+}

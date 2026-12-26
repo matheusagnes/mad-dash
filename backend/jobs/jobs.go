@@ -3,6 +3,7 @@ package jobs
 
 import (
 	"app/boards"
+	"app/connectors"
 	"app/deliveries"
 	"app/exports"
 	"app/metrics"
@@ -14,3 +15,6 @@ var All = []any{
 	deliveries.CheckAlert{}, deliveries.SendSubscription{}, boards.WarmDashboard{}, exports.Write{},
 	schemas.Sync{}, metrics.Beat{}, passwords.SendLink{},
 }
+
+// Workflows are what goes on for hours, in many short jobs.
+var Workflows = []any{connectors.Sync{}}

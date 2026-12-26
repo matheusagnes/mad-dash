@@ -256,14 +256,21 @@ func problem(ctx context.Context, connection *models.ConnectorConnection, err er
 	if !ok || said.Code != connector.Unauthorized {
 		return nil
 	}
-	if connection.Status == models.ConnectionReconnect {
-		return nil
+	return needsPerson(ctx, connection, models.ConnectionReconnect, said.Reason)
+}
+
+// needsPerson changes the state of a connection, and says it once to who can do something.
+func needsPerson(ctx context.Context, connection *models.ConnectorConnection, status, reason string) error {
+	values := db.Values{"status": status}
+	if status == models.ConnectionReconnect {
+		values["error"], values["error_reason"] = api.ConnectorUnauthorized, nullable(reason)
 	}
-	slog.WarnContext(ctx, "A connection to a service does not work any more.", "connection", connection.ULID, "connector", connection.Connector, "reason", said.Reason)
-	values := db.Values{"status": models.ConnectionReconnect, "error": api.ConnectorUnauthorized, "error_reason": nullable(said.Reason)}
-	if err := model.Update(ctx, connection, values); err != nil {
+	count, err := tenant.Query[models.ConnectorConnection](ctx).WhereEq("id", connection.ID).Where("status", "<>", status).Update(ctx, values)
+	if err != nil || count == 0 {
 		return err
 	}
+	connection.Status = status
+	slog.WarnContext(ctx, "A connection to a service needs somebody.", "connection", connection.ULID, "connector", connection.Connector, "status", status, "reason", reason)
 
 	return tell(ctx, connection)
 }
@@ -274,7 +281,7 @@ func works(ctx context.Context, connection *models.ConnectorConnection) error {
 		return nil
 	}
 
-	return model.Update(ctx, connection, db.Values{"status": models.ConnectionActive, "error": nil, "error_reason": nil, "told_at": nil})
+	return model.Update(ctx, connection, db.Values{"status": models.ConnectionActive, "error": nil, "error_reason": nil})
 }
 
 func nullable(text string) *string {
@@ -310,7 +317,7 @@ var messages = map[string]string{
 	connector.Refused:      "This address cannot be called.",
 	connector.Rejected:     "The service did not accept the request.",
 	connector.Missing:      "The service does not have what was asked for.",
-	connector.Unexpected:      "The answer of the service is not the one that was expected.",
+	connector.Unexpected:   "The answer of the service is not the one that was expected.",
 	connector.TooLarge:     "The answer of the service is too large.",
 	connector.Values:       "A value does not fit in the type of its column.",
 }

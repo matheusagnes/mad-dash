@@ -406,3 +406,24 @@ func (s *Store) Forget(ctx context.Context, source *models.DataSource, what Forg
 
 	return nil
 }
+
+// Rename writes a value in the rows of an owner, for what is about all of them.
+func (s *Store) Rename(ctx context.Context, source *models.DataSource, table, column, value string, of map[string]string) error {
+	f := file{s.Databases.AccountsFile(ctx, source)}
+	if _, err := os.Stat(f.path); os.IsNotExist(err) {
+		return nil
+	}
+	connection, done, err := f.open(ctx, "rw")
+	if err != nil {
+		return err
+	}
+	defer done()
+	fields, err := fieldsOf(ctx, connection, table)
+	if err != nil || !slices.ContainsFunc(fields, func(c Field) bool { return c.Name == column }) {
+		return err
+	}
+	where, values := (&Delivery{Columns: fields, Of: of}).theirs()
+	_, err = connection.ExecContext(ctx, "update main."+quoted(table)+" set "+quoted(column)+" = ? where "+where, append([]any{value}, values...)...)
+
+	return err
+}

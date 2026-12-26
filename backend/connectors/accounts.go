@@ -1,0 +1,578 @@
+package connectors
+
+import (
+	"context"
+	"crypto/rand"
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/api"
+	"app/engine/connector"
+	"app/engine/transport"
+	"app/models"
+	"app/permissions"
+	"app/rowaccess"
+	"app/services"
+	"app/tenant"
+	"app/uploads"
+)
+
+// Rhythms are how often an account can be read, in hours. Some things are only known on the
+// day, so none is longer.
+var Rhythms = []int{1, 3, 6, 12, 24}
+
+// Chosen is an account that somebody wants to read.
+type Chosen struct {
+	// Reference is its id at the service, for the ones that the service lists.
+	Reference string
+	Name      string
+	// Options say what to read, for the connectors whose tables a person decides.
+	Options map[string]any
+	// Personal are the personal columns to read, by table.
+	Personal map[string][]string
+}
+
+type Adding struct {
+	Source     string // the data source where the tables go, or empty for a new one
+	SourceName string
+	Restricted bool // whether the new one is only for who is given access
+	Hours      int
+	Accounts   []Chosen
+}
+
+// Accounts are the ones whose tables the member may see.
+func Accounts(ctx context.Context, may *permissions.Permissions) *model.Builder[models.ConnectorAccount] {
+	return permissions.Except(tenant.Query[models.ConnectorAccount](ctx), may, models.DataSourceSubject, "data_source_id")
+}
+
+// FindAccount gives an account to who may change it.
+func FindAccount(ctx context.Context, may *permissions.Permissions, ulid string) (*models.ConnectorAccount, error) {
+	account, err := Accounts(ctx, may).WhereEq("ulid", ulid).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &account, may.MustEdit(models.DataSourceSubject, account.DataSourceID)
+}
+
+func TablesOf(ctx context.Context, accounts ...int64) ([]models.ConnectorTable, error) {
+	return tenant.Query[models.ConnectorTable](ctx).WhereIn("connector_account_id", accounts).OrderBy("id").Get(ctx)
+}
+
+// Available are the accounts that a connection opens.
+func Available(ctx context.Context, connection *models.ConnectorConnection) ([]connector.Account, error) {
+	service, s, err := open(ctx, connection, "")
+	if err == nil {
+		var found []connector.Account
+		if found, err = service.Accounts(ctx, s); err == nil {
+			return found, works(ctx, connection)
+		}
+	}
+	if err := problem(ctx, connection, err); err != nil {
+		return nil, err
+	}
+
+	return nil, Explain(err)
+}
+
+// Explore shows the beginning of what the options point at.
+func Explore(ctx context.Context, connection *models.ConnectorConnection, options map[string]any) (*connector.Preview, error) {
+	service, s, err := open(ctx, connection, "")
+	if err == nil {
+		explorer, ok := service.(connector.Explorer)
+		if !ok {
+			return nil, api.NotFound()
+		}
+		var preview *connector.Preview
+		if preview, err = explorer.Explore(ctx, s, options); err == nil {
+			return preview, works(ctx, connection)
+		}
+	}
+	if err := problem(ctx, connection, err); err != nil {
+		return nil, err
+	}
+
+	return nil, Explain(err)
+}
+
+func isExplorer(service connector.Connector) bool {
+	_, ok := service.(connector.Explorer)
+
+	return ok
+}
+
+// wanted is an account with its tables, before it is written down.
+type wanted struct {
+	account connector.Account
+	tables  []connector.Table
+	names   []string
+	chosen  Chosen
+}
+
+// Add begins to read accounts. Their tables go to one data source, which is what people have
+// access to.
+func Add(ctx context.Context, may *permissions.Permissions, connection *models.ConnectorConnection, adding *Adding) ([]models.ConnectorAccount, error) {
+	if err := rowaccess.MustManageSources(ctx); err != nil {
+		return nil, err
+	}
+	if !services.From(ctx).Databases.AllowsFiles() {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.UploadsDisabled, "Connected accounts are disabled because SQLite data sources are turned off on this server.")
+	}
+	service, err := Of(connection.Connector)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(Rhythms, adding.Hours) || adding.Hours < service.Spec().Hours {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This service cannot be read so often.", map[string][]string{"hours": {"in"}})
+	}
+	all, err := want(ctx, service, connection, adding.Accounts)
+	if err != nil {
+		return nil, err
+	}
+	var accounts []models.ConnectorAccount
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		if err := tenant.Lock(ctx); err != nil {
+			return err
+		}
+		source, err := shelf(ctx, may, adding)
+		if err != nil {
+			return err
+		}
+		accounts = accounts[:0]
+		for i := range all {
+			account, err := write(ctx, source, connection, service, &all[i], adding.Hours)
+			if err != nil {
+				return err
+			}
+			accounts = append(accounts, *account)
+		}
+
+		return nil
+	})
+	if db.IsUniqueViolation(err) {
+		return nil, api.Fail(http.StatusConflict, api.ConnectorDuplicate, "This account is already read into this data source.")
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return accounts, StartWaiting(ctx)
+}
+
+func want(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, chosen []Chosen) ([]wanted, error) {
+	var listed []connector.Account
+	if !isExplorer(service) {
+		var err error
+		if listed, err = Available(ctx, connection); err != nil {
+			return nil, err
+		}
+	}
+	all := make([]wanted, len(chosen))
+	for i, one := range chosen {
+		w := wanted{chosen: one}
+		if isExplorer(service) {
+			w.account = connector.Account{ID: strings.ToLower(rand.Text()), Name: one.Name, Options: one.Options}
+		} else {
+			// What is known of it comes from the service, and not from who asks.
+			at := slices.IndexFunc(listed, func(a connector.Account) bool { return a.ID == one.Reference })
+			if at < 0 {
+				return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorMissing, "The connection does not open this account.")
+			}
+			w.account = listed[at]
+			w.account.Options = one.Options
+		}
+		tables, err := service.Tables(&w.account)
+		if err != nil {
+			return nil, Explain(err)
+		}
+		w.tables = tables
+		for _, table := range tables {
+			name := table.Name
+			if !isExplorer(service) {
+				name = service.Spec().Name + "_" + name
+			}
+			if !uploads.CanDeliver(name) {
+				return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "A table cannot have this name.", map[string][]string{"table": {"invalid"}})
+			}
+			w.names = append(w.names, name)
+			if err := checkPersonal(&table, one.Personal[table.Name]); err != nil {
+				return nil, err
+			}
+		}
+		all[i] = w
+	}
+
+	return all, nil
+}
+
+func checkPersonal(table *connector.Table, names []string) error {
+	for _, name := range names {
+		if column := table.Column(name); column == nil || !column.Personal {
+			return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This is not a personal column of the table.", map[string][]string{"personal." + table.Name: {"in"}})
+		}
+	}
+
+	return nil
+}
+
+func write(ctx context.Context, source *models.DataSource, connection *models.ConnectorConnection, service connector.Connector, w *wanted, hours int) (*models.ConnectorAccount, error) {
+	now := date.Now(ctx)
+	next := after(now, now, hours)
+	account := &models.ConnectorAccount{
+		ConnectorConnectionID: connection.ID, DataSourceID: source.ID, Connector: service.Spec().Name, Reference: w.account.ID,
+		Name: short(cmpOr(w.chosen.Name, w.account.Name, w.account.ID), 255), Currency: nullable(w.account.Currency), Timezone: nullable(w.account.Timezone),
+		Details: db.NewJSON(orEmpty(w.account.Details)), Options: db.NewJSON(orEmpty(w.chosen.Options)), EveryHours: hours, Enabled: true, NextAt: &next, CreatedBy: tenant.Author(ctx),
+	}
+	if err := tenant.Create(ctx, account); err != nil {
+		return nil, err
+	}
+	for i := range w.tables {
+		// Accounts of the same service share a table. Anything else would mix what is not alike.
+		used, err := tenant.Query[models.ConnectorTable](ctx).WhereEq("table_name", w.names[i]).
+			WhereIn("connector_account_id", tenant.Query[models.ConnectorAccount](ctx).WhereEq("data_source_id", source.ID).Where("id", "<>", account.ID).Select("id")).Exists(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if used && isExplorer(service) {
+			return nil, api.Fail(http.StatusConflict, api.ConnectorTableTaken, "This data source already has a table with this name.", map[string]string{"table": w.names[i]})
+		}
+		table := &models.ConnectorTable{
+			ConnectorAccountID: account.ID, Stream: w.tables[i].Name, Name: w.names[i], Enabled: true,
+			Personal: db.NewJSON(orNone(w.chosen.Personal[w.tables[i].Name])), Missing: db.NewJSON([]string{}), Fresh: db.NewJSON([]string{}),
+		}
+		if err := tenant.Create(ctx, table); err != nil {
+			return nil, err
+		}
+		if err := add(ctx, table, tenant.Author(ctx), models.RunAsked, models.ConnectorProgress{}); err != nil {
+			return nil, err
+		}
+	}
+
+	return account, nil
+}
+
+func cmpOr(texts ...string) string {
+	for _, text := range texts {
+		if text = strings.TrimSpace(text); text != "" {
+			return text
+		}
+	}
+
+	return ""
+}
+
+func orEmpty[V any](m map[string]V) map[string]V {
+	if m == nil {
+		return map[string]V{}
+	}
+
+	return m
+}
+
+func orNone(list []string) []string {
+	if list == nil {
+		return []string{}
+	}
+
+	return list
+}
+
+// shelf is the data source where the tables go. It is inside of a transaction.
+func shelf(ctx context.Context, may *permissions.Permissions, adding *Adding) (*models.DataSource, error) {
+	databases := services.From(ctx).Databases
+	if adding.Source != "" {
+		source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", adding.Source).First(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if !may.See(models.DataSourceSubject, source.ID) {
+			return nil, api.NotFound()
+		}
+		if err := may.MustEdit(models.DataSourceSubject, source.ID); err != nil {
+			return nil, err
+		}
+		if !databases.HoldsAccounts(ctx, &source) {
+			return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorNotShelf, "This data source is a database of yours. Accounts go to one that the product keeps.")
+		}
+
+		return &source, nil
+	}
+	if adding.Restricted && !tenant.Role(ctx).Includes(models.Admin) {
+		return nil, api.Fail(http.StatusForbidden, api.AuthForbidden, "Only an administrator may restrict a data source.")
+	}
+	now := date.Now(ctx)
+	source := &models.DataSource{
+		Name: short(cmpOr(adding.SourceName, "Accounts"), 255), Engine: transport.SQLite, Mode: "direct", ReadOnly: true,
+		Status: "ok", LastCheckedAt: &now, CreatedBy: tenant.Author(ctx), Restricted: adding.Restricted,
+	}
+	if err := tenant.Create(ctx, source); err != nil {
+		return nil, err
+	}
+
+	// The name of the file is the id, which it only has now.
+	return source, model.Update(ctx, source, db.Values{"database": databases.AccountsFile(ctx, source)})
+}
+
+// engineOf is the account as its connector knows it.
+func engineOf(account *models.ConnectorAccount) *connector.Account {
+	known := &connector.Account{ID: account.Reference, Name: account.Name, Details: account.Details.V, Options: account.Options.V}
+	if account.Currency != nil {
+		known.Currency = *account.Currency
+	}
+	if account.Timezone != nil {
+		known.Timezone = *account.Timezone
+	}
+
+	return known
+}
+
+// Described are the tables that an account has now, by stream.
+func Described(account *models.ConnectorAccount) (map[string]connector.Table, error) {
+	service, err := Of(account.Connector)
+	if err != nil {
+		return nil, err
+	}
+	tables, err := service.Tables(engineOf(account))
+	if err != nil {
+		return nil, Explain(err)
+	}
+	found := map[string]connector.Table{}
+	for _, table := range tables {
+		found[table.Name] = table
+	}
+
+	return found, nil
+}
+
+// Change is what somebody wants different in an account. Nil is for what stays.
+type Change struct {
+	Name     *string
+	Hours    *int
+	Enabled  *bool
+	Options  map[string]any
+	Tables   map[string]bool     // whether to read each one
+	Personal map[string][]string // by table
+}
+
+// Edit changes how an account is read. What stops being read of a person is taken away from
+// the rows that there are.
+func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) error {
+	if err := rowaccess.MustManageSources(ctx); err != nil {
+		return err
+	}
+	service, err := Of(account.Connector)
+	if err != nil {
+		return err
+	}
+	before, err := Described(account)
+	if err != nil {
+		return err
+	}
+	edited, values := *account, db.Values{}
+	if c.Name != nil {
+		edited.Name = short(cmpOr(*c.Name, account.Name), 255)
+		values["name"] = edited.Name
+	}
+	if c.Hours != nil {
+		if !slices.Contains(Rhythms, *c.Hours) || *c.Hours < service.Spec().Hours {
+			return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This service cannot be read so often.", map[string][]string{"hours": {"in"}})
+		}
+		now := date.Now(ctx)
+		values["every_hours"], values["next_at"] = *c.Hours, after(now, now, *c.Hours)
+	}
+	if c.Enabled != nil {
+		values["enabled"] = *c.Enabled
+		if *c.Enabled && !account.Enabled {
+			values["next_at"] = date.Now(ctx)
+		}
+	}
+	if c.Options != nil {
+		edited.Options = db.NewJSON(c.Options)
+		values["options"] = edited.Options
+	}
+	now, err := Described(&edited)
+	if err != nil {
+		return err
+	}
+	if len(now) != len(before) || slices.ContainsFunc(slices.Collect(maps.Keys(before)), func(name string) bool { _, ok := now[name]; return !ok }) {
+		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The name of the table does not change. Add it as another one.", map[string][]string{"options.table": {"invalid"}})
+	}
+	tables, err := TablesOf(ctx, account.ID)
+	if err != nil {
+		return err
+	}
+	gone := map[int64][]string{} // the columns to forget, by table
+	var again []models.ConnectorTable
+	for i := range tables {
+		table := &tables[i]
+		described, had := now[table.Stream], before[table.Stream]
+		personal := table.Personal.V
+		if chosen, sent := c.Personal[table.Stream]; sent {
+			if err := checkPersonal(&described, chosen); err != nil {
+				return err
+			}
+			personal = orNone(chosen)
+		}
+		enabled := table.Enabled
+		if on, sent := c.Tables[table.Stream]; sent {
+			enabled = on
+		}
+		wants := columnsRead(service, &described, personal)
+		for _, column := range columnsRead(service, &had, table.Personal.V) {
+			if !slices.ContainsFunc(wants, func(c connector.Column) bool { return c.Name == column.Name }) {
+				gone[table.ID] = append(gone[table.ID], column.Name)
+			}
+		}
+		changed := c.Options != nil || !slices.Equal(personal, table.Personal.V) || enabled && !table.Enabled
+		if !changed && enabled == table.Enabled {
+			continue
+		}
+		kept := db.Values{"personal": db.NewJSON(personal), "enabled": enabled}
+		if changed {
+			// The rows from before do not have what is new.
+			kept["mark"] = nil
+			again = append(again, *table)
+		}
+		if err := model.Update(ctx, table, kept); err != nil {
+			return err
+		}
+		if err := cancelOpen(ctx, table.ID); err != nil {
+			return err
+		}
+	}
+	if len(values) > 0 {
+		if err := model.Update(ctx, account, values); err != nil {
+			return err
+		}
+	}
+	if !account.Enabled {
+		for i := range tables {
+			if err := cancelOpen(ctx, tables[i].ID); err != nil {
+				return err
+			}
+		}
+	}
+	if err := c.rewrite(ctx, service, account, tables, gone); err != nil {
+		return err
+	}
+	if account.Enabled {
+		for i := range again {
+			if err := Ask(ctx, account, &again[i], models.RunAsked, models.ConnectorProgress{}); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+// rewrite changes the rows that there are. A run that was going on cannot write any more.
+func (c *Change) rewrite(ctx context.Context, service connector.Connector, account *models.ConnectorAccount, tables []models.ConnectorTable, gone map[int64][]string) error {
+	if c.Name == nil && len(gone) == 0 {
+		return nil
+	}
+	source, err := tenant.WithTrash[models.DataSource](ctx).WhereEq("id", account.DataSourceID).First(ctx)
+	if err != nil {
+		return err
+	}
+	store := &uploads.Store{Databases: services.From(ctx).Databases}
+	for i := range tables {
+		of := owner(service, account)
+		for _, column := range gone[tables[i].ID] {
+			if err := store.Forget(ctx, &source, uploads.Forgotten{Table: tables[i].Name, Column: column, Of: of}); err != nil {
+				return err
+			}
+		}
+		if c.Name != nil && of != nil {
+			if err := store.Rename(ctx, &source, tables[i].Name, accountName, account.Name, of); err != nil {
+				return err
+			}
+		}
+	}
+	if len(gone) == 0 || source.DeletedAt != nil {
+		return nil
+	}
+
+	return services.From(ctx).Databases.Remember(ctx, &source)
+}
+
+// The columns that say whose a row is, in the tables that accounts share.
+const (
+	accountID   = "account_id"
+	accountName = "account_name"
+)
+
+// owner is nil for a table with only one account.
+func owner(service connector.Connector, account *models.ConnectorAccount) map[string]string {
+	if isExplorer(service) {
+		return nil
+	}
+
+	return map[string]string{accountID: account.Reference}
+}
+
+// columnsRead leaves out what is about a person, unless somebody turned it on. Whoever chose
+// the columns one by one did it already.
+func columnsRead(service connector.Connector, table *connector.Table, personal []string) []connector.Column {
+	return slices.DeleteFunc(slices.Clone(table.Columns), func(column connector.Column) bool {
+		return column.Personal && !isExplorer(service) && !slices.Contains(personal, column.Name)
+	})
+}
+
+// Remove stops reading an account, and takes its rows away.
+func Remove(ctx context.Context, account *models.ConnectorAccount) error {
+	if err := rowaccess.MustManageSources(ctx); err != nil {
+		return err
+	}
+	// First nobody writes any more, and only then are the rows deleted: a run that is ending
+	// would put them back.
+	if err := model.Update(ctx, account, db.Values{"enabled": false, "next_at": nil}); err != nil {
+		return err
+	}
+	tables, err := TablesOf(ctx, account.ID)
+	if err != nil {
+		return err
+	}
+	for i := range tables {
+		if err := cancelOpen(ctx, tables[i].ID); err != nil {
+			return err
+		}
+	}
+	service, err := Of(account.Connector)
+	if err != nil {
+		return err
+	}
+	source, err := tenant.WithTrash[models.DataSource](ctx).WhereEq("id", account.DataSourceID).First(ctx)
+	if err != nil {
+		return err
+	}
+	store := &uploads.Store{Databases: services.From(ctx).Databases}
+	for i := range tables {
+		others, err := tenant.Query[models.ConnectorTable](ctx).WhereEq("table_name", tables[i].Name).Where("connector_account_id", "<>", account.ID).
+			WhereIn("connector_account_id", tenant.Query[models.ConnectorAccount](ctx).WhereEq("data_source_id", source.ID).Select("id")).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		of := owner(service, account)
+		if !others {
+			of = nil // the whole table
+		}
+		if err := store.Forget(ctx, &source, uploads.Forgotten{Table: tables[i].Name, Of: of}); err != nil {
+			return err
+		}
+	}
+	if _, err := tenant.Query[models.ConnectorAccount](ctx).WhereEq("id", account.ID).Delete(ctx); err != nil {
+		return err
+	}
+	if source.DeletedAt != nil {
+		return nil
+	}
+
+	return services.From(ctx).Databases.Remember(ctx, &source)
+}

@@ -74,5 +74,11 @@
     "maximum": "máximo",
     "minimum": "mínimo",
     "sum": "soma",
-    "time since the latest date": "tempo desde a data mais recente"
+    "time since the latest date": "tempo desde a data mais recente",
+    "Connect again: :name": "Conecte de novo: :name",
+    "This connection of :organization does not work any more, so its numbers stopped being updated. What was already read is still there.": "Esta conexão de :organization parou de funcionar, e os números dela pararam de ser atualizados. O que já foi lido continua lá.",
+    "This connection ends soon: :name": "Esta conexão termina logo: :name",
+    "This connection of :organization ends in a few days, and only a person can renew it. Connect it again before that, and nothing stops.": "Esta conexão de :organization termina em poucos dias, e só uma pessoa pode renovar. Conecte de novo antes disso e nada para.",
+    "Open the connections": "Abrir as conexões",
+    "You receive this because you made this connection, or because you are an administrator.": "Você recebe isto porque fez esta conexão ou porque é administrador."
 }
