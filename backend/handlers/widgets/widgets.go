@@ -329,6 +329,11 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 		}
 	}
 
+	enforced, err := rowaccess.Enforced(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	shown := make([]summary, len(widgets))
 	for i := range widgets {
 		w := &widgets[i]
@@ -348,6 +353,16 @@ func summaries(ctx context.Context, may *permissions.Permissions, widgets ...mod
 		if shown[i].Params, err = boards.Params(w, of); err != nil {
 			tenant.Unreadable(ctx, "widget", w.ID, err)
 			shown[i].Params, shown[i].Unreadable = []boards.Param{}, true
+		}
+		if enforced && len(shown[i].Params) > 0 {
+			// A parameter can have the name of the column that it filters.
+			concealed, err := boards.Conceals(ctx, w)
+			if err != nil {
+				return nil, err
+			}
+			if concealed {
+				shown[i].Params = []boards.Param{}
+			}
 		}
 	}
 

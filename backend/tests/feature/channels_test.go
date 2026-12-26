@@ -41,7 +41,7 @@ const customers = `CREATE TABLE customers (id INTEGER, place TEXT, person TEXT, 
 
 // secrets are what neither may ever get, and what each may not.
 var (
-	secrets = []string{"qxrich", "qxpaid", "qxgone", "qxpay", "qxdoc", "qxvault", "qxmoney", "qxhalf", "qxcode", "secret label", "55100", "paper-", "western", "westside", "880088", "1650165"}
+	secrets = []string{"qxrich", "qxpaid", "qxgone", "qxpay", "qxdoc", "qxvault", "qxmoney", "qxhalf", "qxcode", "secret label", "secret total", "55100", "paper-", "western", "westside", "880088", "1650165"}
 	ofSouth = []string{"southside", "southern", "110011", "220022", "330033"}
 	ofNorth = []string{"northside", "northern", "440044"}
 )
@@ -62,7 +62,7 @@ func customerModel() map[string]any {
 		"metrics": []any{
 			map[string]any{"name": "revenue", "agg": "sum", "field": "total"},
 			map[string]any{"name": "people", "agg": "count", "field": "place"},
-			map[string]any{"name": "qxmoney", "agg": "sum", "field": "qxhalf"},
+			map[string]any{"name": "qxmoney", "label": "Secret total", "agg": "sum", "field": "qxhalf"},
 			map[string]any{"name": "qxpaid", "agg": "count", "field": "place", "filter": []any{map[string]any{"segment": "qxrich"}}},
 		},
 		"segments": []any{
@@ -80,6 +80,7 @@ type market struct {
 	source        models.DataSource
 	dataset       string
 	boxes         string            // a model of a table that has no rule
+	raw           string            // a model made of SQL
 	places        map[string]string // in the addresses: their ULIDs
 	cards         map[string]string
 	board         string
@@ -158,10 +159,38 @@ func openMarket(t *testing.T) *market {
 	}})
 	card("boxes", "model", by("qxcode", "boxes"))
 	m.boxes, m.dataset = m.dataset, dataset.ULID
+	// The label of a hidden column would head the table, and its values would name the series.
+	split := func(second string) map[string]any {
+		spec := by("place", "revenue")
+		spec["query"].(map[string]any)["dimensions"] = []any{map[string]any{"field": "place"}, map[string]any{"field": second}}
+		spec["display"] = map[string]any{"type": "bars"}
+
+		return spec
+	}
+	card("split", "model", split("person"))
+	card("split by what is hidden", "model", split("qxdoc"))
+	filtered := []any{
+		map[string]any{"name": "least", "type": "number", "column": "qxpay", "op": ">", "default": 5510000},
+		map[string]any{"name": "spots", "type": "string", "multiple": true},
+	}
+	m.raw = made("/api/v1/datasets", map[string]any{"name": "In SQL", "dataSourceUlid": m.source.ULID, "definition": map[string]any{
+		"base": "sql", "sql": "SELECT * FROM customers WHERE :least [[AND place IN (:spots)]]", "params": filtered,
+		"fields":  []any{map[string]any{"name": "place", "type": "string", "column": "place"}},
+		"metrics": []any{map[string]any{"name": "lines", "agg": "count", "field": "*"}},
+	}})
+	m.dataset = m.raw
+	card("of SQL", "model", by("place", "lines"))
+	m.dataset = dataset.ULID
+	card("asked", "sql", map[string]any{
+		"sql":     "SELECT place, qxpay FROM customers WHERE :least [[AND place IN (:spots)]] [[AND qxdoc = :qxdoc]]",
+		"params":  append(slices.Clone(filtered), map[string]any{"name": "qxdoc", "label": "Secret label", "type": "string"}),
+		"display": map[string]any{"type": "table"},
+	})
 	card("raw", "sql", map[string]any{"sql": "SELECT place, qxpay FROM customers", "display": map[string]any{"type": "table"}})
 
 	m.board = arranged(t, m.client, m.ana, "Customers")
-	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"], m.cards["rich"], m.cards["changed"])
+	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"], m.cards["rich"], m.cards["changed"],
+		m.cards["split"], m.cards["split by what is hidden"], m.cards["of SQL"], m.cards["asked"])
 	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{
 		"where": map[string]string{"target": "field", "field": "place", "op": "="},
 		"paper": map[string]string{"target": "field", "field": "qxdoc", "op": "="},
@@ -169,6 +198,7 @@ func openMarket(t *testing.T) *market {
 	owner.PatchJSON(m.board, map[string]any{"layout": layout, "filters": []any{
 		map[string]any{"key": "where", "label": "Where", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "place", "by": map[string]string{"paper": "qxdoc"}}},
 		map[string]any{"key": "paper", "label": "Paper", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "qxdoc"}},
+		map[string]any{"key": "spots", "label": "Spots", "type": "select", "multiple": true, "optionsSource": map[string]any{"dataset": m.raw, "field": "place"}},
 	}}).AssertOK()
 	owner.PostJSON(m.board+"/publish", nil).AssertOK()
 	link := owner.PostJSON(m.board+"/public-link", nil).AssertStatus(http.StatusCreated).Body
@@ -291,7 +321,7 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
 		"/api/v1/search":                              {"q=qx", "q=customers"},
 		"/api/v1/solution-packages/export":            {"dashboard=" + m.places["dashboard"]},
-		"/api/v1/widgets/{ulid}/render":               {"", board, board + "&reading=" + url.QueryEscape(`{"size":1}`)},
+		"/api/v1/widgets/{ulid}/render":               {"", board, board + "&reading=" + url.QueryEscape(`{"size":1}`), board + "&filters=" + url.QueryEscape(`{"spots":"westside,northside"}`)},
 		"/api/v1/widgets/{ulid}/summary":              {"reading={}&column=revenue", board + "&reading={}&column=place", "reading={}&column=person"},
 	}
 }
@@ -334,7 +364,7 @@ var toFill = regexp.MustCompile(`\{[^}]+\}`)
 // fill gives the addresses of a route: the one of each thing that it can be about.
 func (m *market) fill(uri string) []string {
 	about := map[string][]string{
-		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset, m.boxes}, "/datasources/{": {m.source.ULID},
+		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset, m.boxes, m.raw}, "/datasources/{": {m.source.ULID},
 		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(),
 	}
 	if !strings.Contains(uri, "{") {
@@ -349,7 +379,7 @@ func (m *market) fill(uri string) []string {
 		for _, value := range values {
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
 			address = strings.ReplaceAll(address, "{version}", "1")
-			for _, filter := range []string{"where", "paper"} {
+			for _, filter := range []string{"where", "paper", "spots"} {
 				if one := strings.ReplaceAll(address, "{key}", filter); !slices.Contains(filled, one) {
 					filled = append(filled, one)
 				}
@@ -384,6 +414,17 @@ func (m *market) reads(t *testing.T) {
 	for person, sum := range map[*tests.Person]string{&m.eva: `"revenue":330033`, &m.leo: `"revenue":440044`} {
 		contains(t, m.client.WithToken(person.Token).Get(widgets+"/"+m.cards["open"]+"/render").AssertOK().Body, sum)
 		contains(t, m.client.WithToken(person.Token).Get(widgets+"/"+m.cards["closed"]+"/render").Body, "This needs a permission that you do not have.")
+	}
+	// A filter of SQL is refused with the SQL, and its options are not there.
+	for _, person := range []*tests.Person{&m.eva, &m.leo} {
+		as := m.client.WithToken(person.Token)
+		for _, name := range []string{"asked", "of SQL"} {
+			refused(t, as.Get(widgets+"/"+m.cards[name]+"/render?dash="+m.places["dashboard"]+"&filters="+url.QueryEscape(`{"spots":"southside"}`)), http.StatusForbidden, "auth.forbidden")
+			contains(t, as.Get(widgets+"/"+m.cards[name]).AssertOK().Body, `"params":[]`)
+		}
+		if got, none := as.Get(m.board+"/filters/spots/options"), as.Get(m.board+"/filters/nothing/options"); got.Status != none.Status || got.Body != none.Body {
+			t.Errorf("the options that come from SQL are told apart: %s and %s", got.Body, none.Body)
+		}
 	}
 	queries := m.queries()
 	heard := map[string]bool{}
@@ -528,6 +569,11 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/datasets/{ulid}/preview", dataset + "/preview", map[string]any{"query": tableOf("place", "people")["query"], "definition": visible}},
 		{"POST /api/v1/datasets/probe", "/api/v1/datasets/probe", map[string]any{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
 		{"POST /api/v1/datasources/{ulid}/query", "/api/v1/datasources/" + source + "/query", map[string]any{"sql": "SELECT * FROM customers"}},
+		{"POST /api/v1/datasources/{ulid}/query", "/api/v1/datasources/" + source + "/query", map[string]any{
+			"sql": "SELECT * FROM customers WHERE :spots", "params": []any{
+				map[string]any{"name": "spots", "type": "string", "multiple": true, "column": "place", "default": []string{"westside", "northside"}},
+			},
+		}},
 		{"POST /api/v1/datasources/{ulid}/test", "/api/v1/datasources/" + source + "/test", nil},
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue")}},
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{

@@ -12,6 +12,7 @@ import type {
   Widget,
   WidgetKind,
   WidgetListFilters,
+  WidgetParam,
   WidgetPayload,
   WidgetSpec,
   WidgetSummary,
@@ -69,7 +70,7 @@ export const widgetsApi = {
     };
   },
 
-  /** POST /datasources/{ulid}/query — the explicit "Run" of the SQL tab. */
-  runQuery: (dataSourceUlid: string, sql: string, params?: Record<string, unknown>) =>
+  /** POST /datasources/{ulid}/query — the explicit "Run" of the SQL tab, with the defaults. */
+  runQuery: (dataSourceUlid: string, sql: string, params?: WidgetParam[]) =>
     api.post<SqlRunResult>(`/api/v1/datasources/${dataSourceUlid}/query`, { sql, params }),
 };

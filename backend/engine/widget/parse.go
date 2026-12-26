@@ -431,6 +431,7 @@ func (n node) columns() *Map {
 		TitleCol:  n.at("titleCol").column(),
 		RightCol:  n.at("rightCol").column(),
 		ToCol:     n.at("toCol").column(),
+		SplitCol:  n.at("splitCol").column(),
 		StartCol:  n.at("startCol").column(),
 		EndCol:    n.at("endCol").column(),
 

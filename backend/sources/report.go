@@ -40,6 +40,9 @@ type Step struct {
 var advice = map[transport.Reason]string{
 	transport.AuthFailed:        "Authentication failed — the server rejected the credentials.",
 	transport.TLSFailed:         "TLS handshake failed — check the certificate and the SSL mode.",
+	transport.TLSUnsupported:    "The server does not accept encrypted connections. Turn SSL on there, or choose another SSL mode.",
+	transport.Untrusted:         "The certificate of the server was not signed by an authority that this connection trusts, or it has expired. Check the certificate of the authority.",
+	transport.OtherHost:         "The certificate of the server is for another host name. Check the host, or verify only the authority.",
 	transport.HostUnresolved:    "The host name could not be resolved.",
 	transport.ConnectionRefused: "The connection was refused — check the port and that the server accepts remote clients.",
 	transport.ConnectTimedOut:   "The connection timed out — check the network route and any firewall in between.",

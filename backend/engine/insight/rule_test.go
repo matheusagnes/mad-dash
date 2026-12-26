@@ -312,3 +312,24 @@ func TestMetrics(t *testing.T) {
 		t.Errorf("an empty cell gave %v", err)
 	}
 }
+
+func TestARuleOutlivesTheNameOfItsMetric(t *testing.T) {
+	revenue := block.Column{Name: "revenue", Label: "Net sales", Type: result.Number}
+	for kind, columns := range map[widget.Type][]block.Column{
+		widget.Line: {date("month"), revenue},
+		widget.Bars: {text("month"), revenue},
+		widget.KPIs: {revenue},
+	} {
+		row := make([]any, len(columns))
+		row[0], row[len(row)-1] = "2026-06-01", int64(7)
+		answer := draw(t, kind, columns, rows{row})
+		if names := Metrics(answer.Block); !slices.Equal(names, []string{"Net sales"}) {
+			t.Errorf("%s offers %q", kind, names)
+		}
+		for _, name := range []string{"Net sales", "net sales", "revenue"} {
+			if found, err := find(answer.Block, name); err != nil || found.values[0] != 7 {
+				t.Errorf("%s, %s: %v", kind, name, err)
+			}
+		}
+	}
+}

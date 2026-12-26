@@ -66,6 +66,18 @@ sum, a count, a minimum or a maximum are left out, and a notice says it: what is
 is too much for a week. The ones of an average or of a percentage stay, and so does zero. A goal
 that is a metric is asked again for the new period, which fits every one of them.
 
+## A series for each value of a group
+
+Grouped bars, lines, areas and radars take a second group: revenue by month and country draws one
+line for each country. Dates and days of the week go along the axis, whichever group comes first.
+In an analysis of a query, the second column under **Dimensions** is the one that makes the
+series.
+
+A pair with nothing in it leaves a gap, and the rows without a value are in the series **—**. With
+several metrics there is one series for each value and metric. The chart shows at most 50 of them,
+the largest, and says how many were left out. A click filters by the label, which every series
+has.
+
 ## One series per year
 
 In a line or in grouped bars over time, **One series per year** puts January next to January. It

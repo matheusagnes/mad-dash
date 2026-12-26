@@ -90,7 +90,7 @@ func TestAServerWithoutATrustedCertificate(t *testing.T) {
 	host, port, _ := net.SplitHostPort(server.Listener.Addr().String())
 	number, _ := strconv.Atoi(port)
 	_, err := open(t, quick).Run(t.Context(), Source{Engine: ClickHouse, Host: host, Port: number}, "SELECT 1")
-	if ReasonOf(err) != TLSFailed {
+	if ReasonOf(err) != Untrusted {
 		t.Errorf("%v is %q", err, ReasonOf(err))
 	}
 }

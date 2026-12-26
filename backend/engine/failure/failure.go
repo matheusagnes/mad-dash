@@ -22,6 +22,8 @@ const (
 	InvalidParams     = "params.invalid"
 	Forbidden         = "auth.forbidden"
 	SQLForbidden      = "sql.forbidden"
+	SQLPiece          = "sql.optional_piece" // a [[ piece ]] that is not one
+	SQLList           = "sql.parameter_list" // several values where one fits
 	InvalidDatasource = "datasource.invalid"
 	NotFound          = "resource.not_found"
 	NotPublished      = "dashboard.not_published"

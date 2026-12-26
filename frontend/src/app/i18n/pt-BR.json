@@ -1891,7 +1891,11 @@
       "warehouse": "Warehouse",
       "role": "Role",
       "privateKey": "Chave privada RSA",
-      "keyPassphrase": "Senha da chave privada"
+      "keyPassphrase": "Senha da chave privada",
+      "sslMode": "SSL",
+      "sslCa": "Certificado da autoridade (CA)",
+      "sslCert": "Certificado do cliente (opcional)",
+      "sslKey": "Chave privada do cliente"
     },
     "test": "Testar conexão",
     "testing": "Testando…",
@@ -1965,7 +1969,11 @@
       "saved": "Alterações salvas",
       "deleted": "Conexão excluída",
       "notFound": "Conexão não encontrada.",
-      "viewerDescription": "Consulte as tabelas e veja onde estes dados são usados. A configuração da conexão é gerenciada pelos editores e administradores."
+      "viewerDescription": "Consulte as tabelas e veja onde estes dados são usados. A configuração da conexão é gerenciada pelos editores e administradores.",
+      "sslFile": "Enviar arquivo",
+      "sslCaHint": "Em branco, vale a lista de autoridades do servidor do mad-dash. Provedores de nuvem costumam ter um arquivo próprio para baixar.",
+      "sslCertHint": "Só se o banco exige que o cliente se identifique com um certificado.",
+      "sslKeyHint": "Sem senha. Fica guardada com criptografia e nunca é mostrada de novo."
     },
     "validation": {
       "nameRequired": "Informe um nome",
@@ -1977,9 +1985,15 @@
       "sshUserRequired": "Informe o usuário SSH",
       "credentialsRequired": "Envie ou cole o JSON da conta de serviço",
       "privateKeyRequired": "Envie ou cole a chave privada",
-      "secretAgain": "A conexão vai para outro servidor. Digite de novo.",
+      "secretAgain": "O servidor ou a proteção da conexão mudou. Digite de novo.",
       "accountRequired": "Informe o identificador da conta",
-      "maxBytesBilledInvalid": "Informe o limite em bytes (apenas números)"
+      "maxBytesBilledInvalid": "Informe o limite em bytes (apenas números)",
+      "ssl_mode": "Escolha uma das opções.",
+      "ssl_ca": "Isto não é um certificado em formato PEM.",
+      "ssl_key_misplaced": "Há uma chave privada no campo de um certificado. Ela tem um campo próprio, onde nunca é mostrada de novo.",
+      "ssl_key_missing": "Informe a chave privada do certificado.",
+      "ssl_key_password": "Esta chave tem senha. Remova a senha da chave e envie de novo.",
+      "ssl_pair": "O certificado do cliente e esta chave não formam um par em formato PEM."
     },
     "testHint": "Executa DNS, TCP, conexão e uma consulta trivial no banco.",
     "testSteps": {
@@ -1995,7 +2009,10 @@
       "connection_refused": "Conexão recusada — confira a porta e se o servidor aceita clientes remotos.",
       "timed_out": "Tempo esgotado — confira a rota de rede e o firewall no caminho.",
       "unknown_database": "Conectou, mas o banco ou schema não existe para este usuário.",
-      "permission_denied": "Conectou, mas este usuário não tem permissão para executar a consulta."
+      "permission_denied": "Conectou, mas este usuário não tem permissão para executar a consulta.",
+      "tls_unsupported": "O servidor não aceita conexão com SSL. Ative o SSL nele ou escolha outra opção de SSL.",
+      "certificate_untrusted": "O certificado do banco não foi assinado pela autoridade em que esta conexão confia, ou venceu. Confira o certificado da autoridade.",
+      "certificate_host": "O certificado do banco é de outro host. Confira o host, ou escolha conferir só a autoridade."
     },
     "schemaTree": {
       "filter": "Filtrar tabelas e colunas",
@@ -2006,6 +2023,20 @@
       "tables": "{{n}} tabelas",
       "rows": "{{n}} linhas",
       "nullable": "null"
+    },
+    "sslModes": {
+      "disable": "Desligado",
+      "prefer": "Quando o banco aceitar",
+      "require": "Sempre, sem conferir o certificado",
+      "verify-ca": "Sempre, conferindo a autoridade",
+      "verify-full": "Sempre, conferindo a autoridade e o host"
+    },
+    "sslModeHints": {
+      "disable": "A senha e os dados passam pela rede sem criptografia.",
+      "prefer": "Usa criptografia se o banco oferecer. Se não oferecer, conecta sem ela.",
+      "require": "Protege de quem só escuta a rede, mas não de quem se passa pelo banco.",
+      "verify-ca": "O certificado do banco precisa ser assinado pela autoridade abaixo.",
+      "verify-full": "A opção mais segura: a autoridade precisa ter assinado, e o certificado precisa ser do host informado."
     }
   },
   "settings": {
@@ -2900,11 +2931,7 @@
         "date": "Data",
         "date_range": "Período"
       },
-      "defaultFor": "Valor padrão de {{name}}",
-      "defaultPlaceholder": "Valor padrão (opcional)",
-      "required": "Obrigatório",
-      "requiredFor": "Obrigatório: {{name}}",
-      "hint": "Dica: WHERE (:x IS NULL OR coluna = :x) torna o parâmetro opcional. Um período chamado x preenche :x_from e :x_to."
+      "hint": "Trecho opcional: [[AND total >= :x]] só entra quando x tem valor. Um período chamado x, sem coluna, preenche :x_from e :x_to."
     },
     "sqlFields": {
       "columnsTitle": "Campos do resultado",
@@ -3287,7 +3314,26 @@
       },
       "defaultPlaceholder": "Valor padrão (opcional)",
       "required": "Obrigatório",
-      "hint": "Dica: WHERE (:x IS NULL OR coluna = :x) torna o filtro opcional. Um período chamado x preenche :x_from e :x_to."
+      "hint": "Trecho opcional: [[AND total >= :x]] só entra quando x tem valor. Um período chamado x, sem coluna, preenche :x_from e :x_to.",
+      "defaultFor": "Valor padrão de {{name}}",
+      "defaultLines": "Valores padrão, um por linha",
+      "options": "Opções, uma por linha",
+      "column": "Compara a coluna (opcional)",
+      "columnPlaceholder": "pedidos.criado_em",
+      "opFor": "Como {{name}} compara",
+      "time": "A coluna tem horas, em UTC",
+      "multiple": "Aceita vários valores",
+      "ops": {
+        "=": "é igual a",
+        "!=": "é diferente de",
+        ">": "é maior que",
+        ">=": "é a partir de",
+        "<": "é menor que",
+        "<=": "é até",
+        "contains": "contém",
+        "starts_with": "começa com",
+        "ends_with": "termina com"
+      }
     },
     "rail": {
       "datasource": "Conexão",
@@ -4194,7 +4240,9 @@
       "timeout": "A consulta demorou mais do que o tempo permitido. Filtre a tabela e tente de novo."
     },
     "sql": {
-      "forbidden": "Apenas consultas de leitura são permitidas."
+      "forbidden": "Apenas consultas de leitura são permitidas.",
+      "parameter_list": "Um parâmetro de vários valores vai entre parênteses, como em IN (:nome), ou tem uma coluna.",
+      "optional_piece": "Um trecho opcional começa com [[ e termina com ]], e não vai dentro de outro."
     },
     "widget": {
       "not_found": "Widget não encontrado."

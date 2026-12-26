@@ -71,12 +71,16 @@ func (b *builder) radar(m *widget.Map) (Block, error) {
 	if m.LabelCol == "" || len(m.Series) == 0 {
 		return nil, refuse("map.labelCol and map.series[{name, col}] are required for radar.")
 	}
+	chosen, err := b.split(m.LabelCol, m)
+	if err != nil {
+		return nil, err
+	}
 	label := b.find(m.LabelCol)
 	if label < 0 {
 		return nil, nothing()
 	}
 	b.arrange(label)
-	all, err := b.series(m.Series)
+	all, err := b.series(chosen)
 	if err != nil {
 		return nil, err
 	}

@@ -18,9 +18,20 @@ wrong; guessing twice costs more than asking once.
 ```
 
 One read-only statement, in the dialect of the connection. Each `:name` has to be in
-`params` as `{name, type, default?, required?}`, with type string, number, date or
-date_range. One that is declared and not used, or used and not declared, is refused. Needs
-`dataSourceUlid`.
+`params` as `{name, type, default?, required?, label?, kind?, options?, multiple?, column?, op?, time?}`,
+with type string, number, date or date_range. One that is declared and not used, or used and
+not declared, is refused. `kind` select offers its `options`. Needs `dataSourceUlid`.
+
+- `column` makes of `:name` a whole condition, true without a value: `WHERE :when`, with
+  `{"name":"when","type":"date_range","column":"o.sold_at"}`. Only the name of a column fits.
+  `op` is `=` (the default) or `!=`; for a string also contains, starts_with, ends_with; for a
+  number or a date also `>`, `>=`, `<`, `<=`. `time: true` says that the column has hours in
+  UTC, and counts the days in the time zone of the organization.
+- `multiple` takes a list. It goes between parentheses, `state IN (:states)`, or has a `column`.
+- `[[AND total >= :least]]` is only there when all the `:names` in it have a value. Not one
+  inside another.
+- These two give every row without a value: a param that keeps customers apart needs
+  `required`.
 
 A date_range called `when` is two names in the SQL, the first and the last day:
 `WHERE day >= :when_from AND day <= :when_to`. Its value is a period (see Periods below),
@@ -131,14 +142,16 @@ Needs `datasetUlid`. 1 to 3 rows, up to 2 columns, 1 to 5 values. `calculations`
 
 Leave `map` out to let the server choose from the columns of the result. A model gives a chart
 its groups in the order of `dimensions`: a heatmap and a sankey need two, a gantt a name and
-two dates.
+two dates. In bars, line, area and radar a second dimension makes the series: a line for each
+country. With SQL that is `splitCol`, the column whose values are the series.
 
 | type | map |
 |---|---|
 | bar, donut, pie, funnel, progress, stages, waterfall | `{labelCol, valueCol, colorCol?}` |
 | histogram | none: only a dataset with ONE number field in `range` and one metric |
-| bars, combo, radar | `{labelCol, series: [{name, col}]}` |
-| line, area | `{xCol, series: [{name, col}]}` |
+| bars, radar | `{labelCol, splitCol?, series: [{name, col}]}` |
+| combo | `{labelCol, series: [{name, col}]}` |
+| line, area | `{xCol, splitCol?, series: [{name, col}]}` |
 | trend | `{xCol, valueCol, comparisons?: [{col, label?}]}`, where xCol is a date |
 | kpis | `{items: [{label, col, subCol?, deltaCol?, invert?, comparisons?: [{col, label?}]}]}` |
 | gauge | `{valueCol, maxCol?}` |

@@ -3,8 +3,8 @@ package boards
 import (
 	"cmp"
 	"context"
-	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"time"
 
@@ -190,7 +190,7 @@ func (d *Document) rowsRead(filter *dashboard.Filter, access dashboard.Access, t
 				ofModel[param.Name] = value
 			}
 		}
-		if read.compared && !maps.Equal(ofModel, read.params) {
+		if read.compared && !reflect.DeepEqual(ofModel, read.params) {
 			return // one question has one value for each parameter
 		}
 		read.compared, read.params = true, ofModel
@@ -209,7 +209,7 @@ func (d *Document) rowsRead(filter *dashboard.Filter, access dashboard.Access, t
 			if slices.Contains(open, param.Name) {
 				continue
 			}
-			for _, name := range model.ParamNames(param.Name, param.Type) {
+			for _, name := range param.Names() {
 				values[name] = fromModel[name]
 			}
 		}

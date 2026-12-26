@@ -55,7 +55,7 @@ func names(names ...string) []key {
 var (
 	indexKeys  = names("version", "models")
 	fileKeys   = names("version", "model", "name", "description", "source", "collection", "status", "base", "materialization")
-	sqlKeys    = append(names("sql"), key{name: "params", each: names("name", "type", "default", "required")})
+	sqlKeys    = append(names("sql"), key{name: "params", each: names("name", "type", "default", "required", "multiple", "column", "op", "time")})
 	tablesKeys = []key{
 		{name: "primary"},
 		{name: "tables", each: append(names("alias", "schema", "key"), key{name: "table", stored: "name"})},
@@ -168,7 +168,8 @@ func (f *File) Write(header string) (string, error) {
 		"base", d.Base,
 		"sql", d.SQL,
 		"params", list(d.Params, func(p model.Param) *yaml.Node {
-			return mapping("name", p.Name, "type", string(p.Type), "default", exact(p.Default), "required", p.Required)
+			return mapping("name", p.Name, "type", string(p.Type), "default", exact(p.Default), "required", p.Required,
+				"multiple", p.Multiple, "column", p.Column, "op", p.Op, "time", p.Time)
 		}),
 		"primary", d.Primary,
 		"tables", list(d.Tables, func(t model.Table) *yaml.Node {

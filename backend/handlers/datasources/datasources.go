@@ -151,7 +151,7 @@ func askAgain(source, edited *models.DataSource, data input.Data) error {
 	if server {
 		warehouse := edited.Engine == transport.BigQuery || edited.Engine == transport.Snowflake
 		ask("password", edited.Engine != transport.SQLite && edited.Engine != transport.BigQuery, &edited.Password)
-		ask("credentials", warehouse, &edited.Credentials)
+		ask("credentials", warehouse || edited.Option("ssl_cert") != nil, &edited.Credentials)
 	}
 	if tunnel {
 		used := edited.SSHHost != nil && *edited.SSHHost != ""
@@ -286,6 +286,9 @@ func fill(ctx context.Context, source *models.DataSource, data input.Data) error
 			}
 			source.Options = new(string(options))
 		}
+	}
+	if sources.HasSSLModes(source) && source.Option("ssl_cert") == nil {
+		source.Credentials = nil // the key of a certificate that is gone
 	}
 
 	return nil

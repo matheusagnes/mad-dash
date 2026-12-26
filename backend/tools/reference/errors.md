@@ -10,6 +10,8 @@ again when nothing changes.
 | `dataset.unknown_field` | A field or metric that the model does not have. `get_dataset` has the names. |
 | `dataset.invalid_expression` | A calculated field cannot be read. |
 | `sql.forbidden` | It is not a single read-only SELECT. |
+| `sql.parameter_list` | A param with `multiple` goes between parentheses: `IN (:name)`. `details.param` names it. |
+| `sql.optional_piece` | A `[[ … ]]` has no end, or is inside another one. |
 | `params.invalid` | A value does not fit the type its param was declared with. |
 | `validation.failed` | `details` says which argument, or which rule each field broke. |
 | `resource.not_found` | A wrong ulid, OR something this person may not see. What is restricted does not say that it exists. |

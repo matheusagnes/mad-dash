@@ -46,11 +46,12 @@ type Source struct {
 	// They are encrypted and checked unless told otherwise.
 	PlainText      bool
 	AnyCertificate bool
+	TLS            TLS // for PostgreSQL and MySQL
 
 	SSH *SSH
 
-	// Credentials is the key file of the service account for BigQuery, and the private key
-	// for Snowflake.
+	// Credentials is the key file of the service account for BigQuery, the private key for
+	// Snowflake, and the one of the certificate of the client for PostgreSQL and MySQL.
 	Credentials string
 
 	Project  string // who pays in BigQuery: the project of the key file when empty

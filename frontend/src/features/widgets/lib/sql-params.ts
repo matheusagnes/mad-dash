@@ -91,11 +91,12 @@ export function extractPlaceholders(sql: string, engine?: string | null): string
 interface DeclaredParam {
   name: string;
   type?: string;
+  column?: string;
 }
 
 /** The :names a parameter fills: its own, or one for each end of a range of dates. */
-export const paramNames = ({ name, type }: DeclaredParam): string[] =>
-  type === 'date_range' ? [`${name}_from`, `${name}_to`] : [name];
+export const paramNames = ({ name, type, column }: DeclaredParam): string[] =>
+  type === 'date_range' && !column ? [`${name}_from`, `${name}_to`] : [name];
 
 /** What the SQL uses and nobody declared, and the parameters it does not use whole. */
 export function paramDiff(

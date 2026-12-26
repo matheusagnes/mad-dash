@@ -7,13 +7,8 @@
  * instead of a password — a Google service-account JSON, or the RSA private
  * key registered on a Snowflake user.
  *
- * Three things here are load-bearing rather than cosmetic:
+ * Two things here are load-bearing rather than cosmetic:
  *
- *  - The credential is MASKED once it is loaded. A pasted service-account key
- *    is a live secret sitting in a textarea; after it is read the field
- *    collapses to a size summary with a "clear" action, so it cannot be
- *    shoulder-surfed, copied out of the DOM by an extension, or captured in a
- *    screen recording of the setup flow.
  *  - The BigQuery COST CAP is surfaced, not hidden in a config file. BigQuery
  *    bills scanned bytes, so this is the field that decides whether a careless
  *    dashboard costs cents or four figures; the live size readout exists so a
@@ -23,12 +18,9 @@
  *    guard for every statement, always — the switch below the block cannot
  *    turn that off, and saying so beats letting someone assume it can.
  */
-import { FileUp, ShieldCheck, X } from 'lucide-react';
-import { useRef } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { cn } from '@/lib/cn';
-import { Button } from '@/shared/ui/button';
 import {
   FormControl,
   FormDescription,
@@ -40,6 +32,7 @@ import {
 import { Input } from '@/shared/ui/input';
 import type { ConnectionFormValues } from '../schemas';
 import type { DataSource } from '../types';
+import { CredentialField, humanBytes } from './CredentialField';
 
 export interface WarehouseFieldsProps {
   form: UseFormReturn<ConnectionFormValues>;
@@ -47,39 +40,15 @@ export interface WarehouseFieldsProps {
   dataSource?: DataSource;
 }
 
-/** Bytes as a human size, so a cost cap reads as "20 GB", not "21474836480". */
-export function humanBytes(bytes: number): string {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-  let value = Math.max(0, bytes);
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  const rounded = value >= 10 || unit === 0 ? Math.round(value) : Math.round(value * 10) / 10;
-  return `${rounded} ${units[unit]}`;
-}
-
 export function WarehouseFields({ form, dataSource }: WarehouseFieldsProps) {
   const { t } = useTranslation('connections');
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [engine, credentials, maxBytesBilled] = useWatch({
+  const [engine, maxBytesBilled] = useWatch({
     control: form.control,
-    name: ['engine', 'credentials', 'maxBytesBilled'],
+    name: ['engine', 'maxBytesBilled'],
   });
 
   const isBigQuery = engine === 'bigquery';
-  const loaded = credentials.trim() !== '';
-  const stored = dataSource?.hasCredentials === true && !loaded;
-
-  const readFile = async (file: File | undefined) => {
-    if (!file) return;
-    const text = await file.text();
-    form.setValue('credentials', text, { shouldDirty: true, shouldValidate: true });
-    // Let the same file be chosen again after a "clear".
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
 
   const capBytes = /^\d+$/.test(maxBytesBilled) ? Number(maxBytesBilled) : null;
 
@@ -251,85 +220,15 @@ export function WarehouseFields({ form, dataSource }: WarehouseFieldsProps) {
         </>
       )}
 
-      <FormField
-        control={form.control}
-        name="credentials"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              {isBigQuery ? t('fields.serviceAccount') : t('fields.privateKey')}
-            </FormLabel>
-
-            {loaded ? (
-              // Masked: the secret is held in form state, never shown again.
-              <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
-                <span className="truncate text-sm text-foreground">
-                  {t('form.credentialLoaded', { size: humanBytes(field.value.length) })}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    form.setValue('credentials', '', { shouldDirty: true, shouldValidate: true })
-                  }
-                >
-                  <X aria-hidden className="h-4 w-4" />
-                  {t('form.credentialClear')}
-                </Button>
-              </div>
-            ) : (
-              <>
-                <FormControl>
-                  <textarea
-                    rows={4}
-                    spellCheck={false}
-                    placeholder={
-                      stored
-                        ? t('form.credentialSaved')
-                        : isBigQuery
-                          ? '{ "type": "service_account", … }'
-                          : '-----BEGIN PRIVATE KEY-----'
-                    }
-                    className={cn(
-                      'w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs',
-                      'placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    )}
-                    {...field}
-                  />
-                </FormControl>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <FileUp aria-hidden className="h-4 w-4" />
-                    {t('form.credentialUpload')}
-                  </Button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    className="sr-only"
-                    aria-label={t('form.credentialUpload')}
-                    accept={isBigQuery ? 'application/json,.json' : '.p8,.pem,.key,.txt'}
-                    onChange={(event) => void readFile(event.target.files?.[0])}
-                  />
-                </div>
-              </>
-            )}
-
-            <FormDescription>
-              {stored
-                ? t('form.credentialKeepHint')
-                : isBigQuery
-                  ? t('form.serviceAccountHint')
-                  : t('form.privateKeyHint')}
-            </FormDescription>
-            <FormMessage />
-          </FormItem>
-        )}
+      <CredentialField
+        form={form}
+        dataSource={dataSource}
+        label={isBigQuery ? t('fields.serviceAccount') : t('fields.privateKey')}
+        hint={isBigQuery ? t('form.serviceAccountHint') : t('form.privateKeyHint')}
+        placeholder={
+          isBigQuery ? '{ "type": "service_account", … }' : '-----BEGIN PRIVATE KEY-----'
+        }
+        accept={isBigQuery ? 'application/json,.json' : '.p8,.pem,.key,.txt'}
       />
 
       {!isBigQuery && (

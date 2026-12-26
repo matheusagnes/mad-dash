@@ -37,8 +37,16 @@ func AutoMap(t widget.Type, columns []Column) *widget.Map {
 	case widget.Bar, widget.Histogram, widget.Donut, widget.Funnel, widget.Progress, widget.Stages, widget.Pie, widget.Waterfall:
 		return &widget.Map{LabelCol: label, ValueCol: valueFor(label, numbers, names)}
 	case widget.Bars, widget.Combo, widget.Radar:
+		if main, split := splitsOf(columns); split != "" && t != widget.Combo {
+			return &widget.Map{LabelCol: main, SplitCol: split, Series: seriesFor(main, without(numbers, split), names, columns)}
+		}
+
 		return &widget.Map{LabelCol: label, Series: seriesFor(label, numbers, names, columns)}
 	case widget.Line, widget.Area:
+		if main, split := splitsOf(columns); split != "" {
+			return &widget.Map{XCol: main, SplitCol: split, Series: seriesFor(main, without(numbers, split), names, columns)}
+		}
+
 		return &widget.Map{XCol: x, Series: seriesFor(x, numbers, names, columns)}
 	case widget.Trend:
 		value := valueFor(x, numbers, names)
@@ -177,8 +185,12 @@ func valueFor(label string, numbers, names []string) string {
 	return first(numbers)
 }
 
+func without(list []string, name string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(other string) bool { return other == name })
+}
+
 func seriesFor(label string, numbers, names []string, columns []Column) []widget.Series {
-	others := slices.DeleteFunc(slices.Clone(numbers), func(name string) bool { return name == label })
+	others := without(numbers, label)
 	if len(others) == 0 {
 		others = []string{valueFor(label, numbers, names)}
 	}

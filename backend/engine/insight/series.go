@@ -29,7 +29,9 @@ type Widget struct {
 
 // series is a list of numbers with a name.
 type series struct {
-	name   string
+	name string
+	// col is the column of the numbers, for a rule written with it or before the name changed.
+	col    string
 	values []float64 // NaN where there is nothing
 	// labels has one for each value, or is nil when they are not of the same thing.
 	labels []string
@@ -71,7 +73,7 @@ func listed(b block.Block) []series {
 		var all []series
 		for _, item := range b.Items {
 			if value, ok := numbers([]any{item.Value}); ok && item.Label != "" {
-				all = append(all, series{name: item.Label, values: value, format: item.Format})
+				all = append(all, series{name: item.Label, col: item.Col, values: value, format: item.Format})
 			}
 			for _, c := range item.Comparisons {
 				if value, ok := numbers([]any{c.Value}); ok {
@@ -135,7 +137,7 @@ func listed(b block.Block) []series {
 	case *block.Gauge:
 		return []series{{name: "value", values: []float64{b.Value}, format: b.Format}}
 	case *block.Trend:
-		return []series{{"value", without(b.Points, b.Missing), b.XLabels, true, b.Format}}
+		return []series{{"value", "", without(b.Points, b.Missing), b.XLabels, true, b.Format}}
 	case *block.List:
 		right := make([]any, len(b.Items))
 		for i, item := range b.Items {
@@ -180,7 +182,7 @@ func items(list []block.Item, partial bool, format *model.Format) []series {
 func bars(list []block.ValueSeries, labels []string) []series {
 	all := make([]series, len(list))
 	for i, s := range list {
-		all[i] = series{s.Name, without(s.Values, s.Missing), labels, false, s.Format}
+		all[i] = series{s.Name, s.Col, without(s.Values, s.Missing), labels, false, s.Format}
 	}
 
 	return all
@@ -189,7 +191,7 @@ func bars(list []block.ValueSeries, labels []string) []series {
 func lines(list []block.PointSeries, labels []string, ordered bool) []series {
 	all := make([]series, len(list))
 	for i, s := range list {
-		all[i] = series{s.Name, without(s.Points, s.Missing), labels, ordered, s.Format}
+		all[i] = series{s.Name, s.Col, without(s.Points, s.Missing), labels, ordered, s.Format}
 	}
 
 	return all

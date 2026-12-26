@@ -218,14 +218,18 @@ func total(values []float64) float64 {
 	return sum
 }
 
-// find looks for the name as written, and then in any case, since drivers change it. A
-// name that two series have is of neither.
+// find looks for the name as written, then for the column, and then for the name in any case,
+// since drivers change it. A name that two series have is of neither.
 func find(b block.Block, name string) (*series, error) {
 	all := seriesOf(b)
-	for _, same := range []func(a, b string) bool{func(a, b string) bool { return a == b }, strings.EqualFold} {
+	for _, is := range []func(s series) bool{
+		func(s series) bool { return s.name == name },
+		func(s series) bool { return s.col == name },
+		func(s series) bool { return strings.EqualFold(s.name, name) },
+	} {
 		var found []*series
 		for i := range all {
-			if same(all[i].name, name) && len(all[i].values) > 0 {
+			if is(all[i]) && len(all[i].values) > 0 {
 				found = append(found, &all[i])
 			}
 		}

@@ -259,6 +259,7 @@ var better = map[string]string{
 	"Feature/UsageAnalyticsTest/test-a-broken-events-table-never-reaches-the-caller-4eff77-01":                                           "the recorded test had no table for the events",
 	"Feature/UsageAnalyticsTest/test-repeated-views-inside-the-window-count-once-but-renders-do-not-b2144a-02":                           "that somebody just looked is in the cache, which the recording does not have",
 	"Feature/UsageAnalyticsTest/test-repeated-views-inside-the-window-count-once-but-renders-do-not-b2144a-03":                           "that somebody just looked is in the cache, which the recording does not have",
+	"Feature/WidgetAlertPreviewTest/test-unknown-column-name-and-incomparable-periods-return-actionable-outcomes-072cc2-01":              "the column of a number names it too, so that an alert outlives a new label",
 	"Feature/WidgetAlertPreviewTest/test-incomplete-or-nonfinite-conditions-are-rejected-before-rendering-562ee8-02":                     "PHP gave the rule the name of a class",
 	"Feature/WidgetRenderTest/test-select-param-outside-options-is-rejected-d872ac-01":                                                   "every problem with a parameter is told in the same words",
 	"Feature/WidgetTest/test-index-filters-by-kind-and-search-c8f843-03":                                                                 "of two changed in the same second, the one created last comes first",
