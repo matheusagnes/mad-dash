@@ -135,6 +135,8 @@ What this does not reach:
   else, and give it with `--list`. See [Recovery](recovery.md).
 
 The assistant and agents cannot erase a person, and neither can an API key.
+Only an administrator can, and rules for the rows and hidden columns do not reach administrators, so the
+search tells every table and column where the person is. Anybody else is refused before anything is looked for.
 
 ### Changing `APP_KEY`
 
