@@ -1,6 +1,7 @@
 package sqlgen
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -76,6 +77,9 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	w, err := newWriter(m, engine, options)
 	if err != nil {
 		return nil, err
+	}
+	if len(question.Calculations) > 0 {
+		return nil, errors.New("sqlgen: calculations are not for a query")
 	}
 	if len(question.Dimensions) == 0 && len(question.Metrics) == 0 {
 		return nil, failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil)

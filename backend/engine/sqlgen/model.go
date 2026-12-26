@@ -208,6 +208,59 @@ func (m *Model) Parts(name string) []*model.Metric {
 	return parts
 }
 
+// Terms gives the metrics that a metric is a sum of, each with what it is multiplied by, as
+// 1 and -1 for "revenue - cost". It is not ok when the metric of two periods is not the sum
+// of the ones of each.
+func (m *Model) Terms(name string) (terms map[string]float64, ok bool) {
+	terms = map[string]float64{}
+	var add func(expr.Node, float64) bool
+	add = func(node expr.Node, times float64) bool {
+		switch node := node.(type) {
+		case *expr.Field:
+			if formula := m.formulas[node.Name]; formula != nil {
+				return add(formula, times)
+			}
+			terms[node.Name] += times
+
+			return m.metrics[node.Name].Adds()
+		case *expr.Unary:
+			return add(node.Operand, -times)
+		case *expr.Binary:
+			left, isLeft := constant(node.Left)
+			right, isRight := constant(node.Right)
+			switch {
+			case node.Op == "+":
+				return add(node.Left, times) && add(node.Right, times)
+			case node.Op == "-":
+				return add(node.Left, times) && add(node.Right, -times)
+			case node.Op == "*" && isLeft:
+				return add(node.Right, times*left)
+			case node.Op == "*" && isRight:
+				return add(node.Left, times*right)
+			case node.Op == "/" && isRight && right != 0:
+				return add(node.Left, times/right)
+			}
+		}
+
+		return false
+	}
+
+	return terms, add(&expr.Field{Name: name}, 1)
+}
+
+func constant(node expr.Node) (float64, bool) {
+	if number, ok := node.(*expr.Number); ok {
+		switch value := number.Value.(type) {
+		case int64:
+			return float64(value), true
+		case float64:
+			return value, true
+		}
+	}
+
+	return 0, false
+}
+
 // UnknownMetric is the error for a name that is not of a metric.
 func (m *Model) UnknownMetric(name string) error {
 	if m.fields[name] != nil {

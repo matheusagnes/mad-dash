@@ -25,6 +25,9 @@ type Question struct {
 	Filters    []model.Filter `json:"filters"`
 	OrderBy    []Order        `json:"orderBy"`
 	Limit      int            `json:"limit,omitzero"` // 0 for as many rows as allowed
+	// Calculations are more columns, made from the answers. Package calculation adds them:
+	// Build refuses a question that has some.
+	Calculations []Calculation `json:"calculations,omitzero"`
 }
 
 // Dimension groups by a field, or by the day, week, month, quarter or year of a date.
@@ -113,7 +116,10 @@ func ParseQuestion(value any) (Question, error) {
 		q.Limit = int(max(1, n))
 	}
 
-	return q, nil
+	calculations, _ := object.Get("calculations")
+	q.Calculations, err = ParseCalculations(calculations)
+
+	return q, err
 }
 
 // ParseDimension reads a field name or {field, bucket?, label?}.

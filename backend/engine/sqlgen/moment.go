@@ -44,6 +44,7 @@ func (o Options) Dated(filter model.Filter) (model.Filter, error) {
 				dated[i] = last
 			}
 		case "=":
+			filter.Period = text
 			if !p.IsDay() {
 				filter.Op, filter.Value = "between", []any{first, last}
 

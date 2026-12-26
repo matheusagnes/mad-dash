@@ -13,6 +13,8 @@ type Format struct {
 	FormatOptions `json:",inline"`
 	// NoSum: several of them do not add up to the one of all, as averages do not.
 	NoSum bool `json:"noSum,omitzero"`
+	// Signed: it is a difference, which is better or worse than nothing.
+	Signed bool `json:"signed,omitzero"`
 }
 
 var formatKinds = map[string]string{

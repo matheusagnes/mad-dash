@@ -3,7 +3,6 @@ package block
 import (
 	"math"
 	"strconv"
-	"strings"
 
 	"app/engine/result"
 )
@@ -27,25 +26,7 @@ func text(value any) string {
 	return ""
 }
 
-// number reads a cell as one. Numbers that lose digits come as text.
-func number(value any) (float64, bool) {
-	switch value := value.(type) {
-	case int64:
-		return float64(value), true
-	case float64:
-		return value, true
-	case string:
-		value = strings.TrimSpace(value)
-		if value == "" || strings.Trim(value, "0123456789+-.eE") != "" {
-			return 0, false
-		}
-		n, err := strconv.ParseFloat(value, 64)
-
-		return n, err == nil
-	}
-
-	return 0, false
-}
+func number(value any) (float64, bool) { return result.Float(value) }
 
 func round(value float64, decimals int) float64 {
 	shift := math.Pow10(decimals)

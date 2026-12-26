@@ -11,6 +11,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 )
 
@@ -101,12 +102,18 @@ func (b *Board) Resolve(ulid string, w Widget, access Access, sent Sent, today t
 		if value == nil && !isChosen {
 			continue
 		}
+		written := scalarText(filter.joined(value))
 		value = filter.dated(value, today)
 
 		if to.param == "" {
 			conditions, err := filter.conditions(to.binding, value, w)
 			if err != nil {
 				return nil, err
+			}
+			if _, ok := period.Parse(written); ok && filter.Type == DateRange {
+				for i := range conditions {
+					conditions[i].Period = written
+				}
 			}
 			applied.Conditions = append(applied.Conditions, conditions...)
 			applied.Filters[filter.Key] = value

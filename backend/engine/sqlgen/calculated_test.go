@@ -7,7 +7,7 @@ import (
 	"app/engine/sqlgen"
 )
 
-// The tests have no server of these, so this is the SQL that was read by a person.
+// The tests have no server of these: this SQL was checked by reading it, and never run.
 func TestAMetricMadeOfOthersInTheCloud(t *testing.T) {
 	m, err := sqlgen.Prepare(model.Definition{
 		Primary: "o", Tables: []model.Table{{Alias: "o", Name: "orders"}},
