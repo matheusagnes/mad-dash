@@ -156,7 +156,7 @@ describe('AiSettings', () => {
         'Esta chave paga o assistente embutido (embeds e links públicos) e os resumos com IA agendados. A chave pessoal acima é usada só no chat do estúdio.',
       ),
     ).toBeInTheDocument();
-    expect(await screen.findByText('120 de 1000 perguntas usadas neste mês')).toBeInTheDocument();
+    expect(await screen.findByText('120 de 1.000 perguntas usadas neste mês')).toBeInTheDocument();
     expect(screen.getByText('4 resumos com IA enviados neste mês')).toBeInTheDocument();
     expect(screen.getByText('Uso em 2026-08')).toBeInTheDocument();
     expect(screen.getByText('Chave configurada (…77aa)')).toBeInTheDocument();
