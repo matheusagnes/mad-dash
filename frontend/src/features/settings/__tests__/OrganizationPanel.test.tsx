@@ -225,7 +225,14 @@ describe('OrganizationPanel — publishing language', () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('combobox', { name: 'Idioma de publicação' }));
-    await user.click(await screen.findByRole('option', { name: 'Português (Brasil)' }));
+    expect((await screen.findAllByRole('option')).map((one) => one.textContent)).toEqual([
+      expect.any(String),
+      'Português (Brasil)',
+      'Inglês',
+      'Espanhol',
+      'Francês',
+    ]);
+    await user.click(screen.getByRole('option', { name: 'Português (Brasil)' }));
 
     await waitFor(() => expect(body).toHaveBeenCalledWith({ locale: 'pt-BR' }));
   });

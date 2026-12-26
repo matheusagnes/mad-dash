@@ -714,9 +714,10 @@ func boards(route *routing.Router) {
 		editor.Patch("/{ulid}", timelines.Update).Name("update")
 		editor.Delete("/{ulid}", timelines.Destroy).Name("destroy")
 		route.Middleware(access.ThrottleRenders{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/events", timelines.StoreEvent).Name("events.store")
-		editor.Get("/{ulid}/public-links", timelines.IndexLinks).Name("public-link.index")
-		editor.Post("/{ulid}/public-link", timelines.StoreLink).Name("public-link.store")
-		editor.Delete("/{ulid}/public-link", timelines.DestroyLink).Name("public-link.destroy")
+		// Not public-link, as for a dashboard: it would also match an event with that name.
+		editor.Get("/{ulid}/links", timelines.IndexLinks).Name("public-link.index")
+		editor.Post("/{ulid}/links/public", timelines.StoreLink).Name("public-link.store")
+		editor.Delete("/{ulid}/links/public", timelines.DestroyLink).Name("public-link.destroy")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/import", timelines.Import).Name("events.import")
 	})
 	route.Prefix("/trash").Name("trash.").Group(func(route *routing.Router) {

@@ -187,7 +187,7 @@ function MetricRow({ id, dataset }: { id: string; dataset: Dataset | null }) {
         <span className="text-xs text-muted-foreground"> · {t(`metric.aggs.${info.agg}`)}</span>
       </span>
       {info.named && (
-        <span className="rounded bg-primary/15 px-1 font-mono text-[10px] font-semibold text-primary">
+        <span className="rounded bg-primary/15 px-1 font-mono text-[10px] font-semibold text-foreground">
           fx
         </span>
       )}

@@ -67,13 +67,22 @@ func (e *engine) answer(home, query string, params []any, hide []transport.Hidde
 		if !mine {
 			continue
 		}
-		var names []string
+		var names, places []string
 		for _, field := range e.columns[at] {
-			if !slices.Contains(hide, transport.Hidden{Table: table, Column: field.Name}) {
-				names, types[field.Name] = append(names, field.Name), field.Type
+			if slices.Contains(hide, transport.Hidden{Table: table, Column: field.Name}) {
+				continue
 			}
+			names, types[field.Name] = append(names, field.Name), field.Type
+			place := `"` + field.Name + `"`
+			if strings.HasPrefix(field.Type, "DECIMAL") {
+				place += " NUMERIC" // it comes as text, which is more than any number
+			}
+			places = append(places, place)
 		}
-		if _, err := file.Exec(fmt.Sprintf(`CREATE TABLE "%s" ("%s")`, table, strings.Join(names, `", "`))); err != nil {
+		if len(names) == 0 {
+			continue // all of it is hidden
+		}
+		if _, err := file.Exec(fmt.Sprintf(`CREATE TABLE "%s" (%s)`, table, strings.Join(places, ", "))); err != nil {
 			return nil, err
 		}
 		for _, row := range rows {
@@ -109,6 +118,9 @@ func (e *engine) answer(home, query string, params []any, hide []transport.Hidde
 			return nil, err
 		}
 		for i, cell := range cells {
+			if cell != nil && strings.HasPrefix(types[names[i]], "DECIMAL") {
+				cells[i] = fmt.Sprint(cell)
+			}
 			switch cell.(type) {
 			case int64:
 				if types[names[i]] == "" {
@@ -261,7 +273,7 @@ func TestATableIsMadeOfAnother(t *testing.T) {
 func TestOnlyWhatChangedIsMadeAgain(t *testing.T) {
 	s := open(t, nil)
 	orders := s.make(nil)
-	wish := map[string]any{"mode": "changed", "changedColumn": "updated_at", "overlap": 24, "key": []string{"id"}}
+	wish := map[string]any{"mode": "changed", "changedColumn": "updated_at", "overlap": 23, "key": []string{"id"}}
 	sales := s.generate(wish)
 	s.exec(s.source, `UPDATE orders SET customer = 'Beatriz' WHERE id = 2; UPDATE orders SET customer = 'far away' WHERE id = 1;
 		INSERT INTO orders (id, customer, total, updated_at) VALUES (4, 'Caio', 30, '2026-01-04 10:00:00')`)
@@ -306,6 +318,7 @@ func merged(all ...map[string]any) map[string]any {
 
 func TestWhatATableCannotBeMadeOf(t *testing.T) {
 	s := open(t, map[string]string{"MD_LAKE_MAX_ROWS": "2"})
+	s.exec(s.source, `DELETE FROM orders WHERE id = 3`)
 	s.make(map[string]any{"mode": "whole", "columns": []any{map[string]any{"name": "id", "treatment": "keep"}, map[string]any{"name": "customer", "treatment": "keep"}}})
 	for name, one := range map[string]struct {
 		change map[string]any
@@ -324,7 +337,7 @@ func TestWhatATableCannotBeMadeOf(t *testing.T) {
 			t.Errorf("%s: %d %s", name, response.Status, response.Body)
 		}
 	}
-	if body := s.as(s.ana).PostJSON(made, s.recipe(map[string]any{"sql": "DROP TABLE orders"})).Body; !strings.Contains(body, "query.") {
+	if body := s.as(s.ana).PostJSON(made, s.recipe(map[string]any{"sql": "DROP TABLE orders"})).Body; !strings.Contains(body, "sql.forbidden") {
 		t.Errorf("got %s", body)
 	}
 	if all := s.as(s.ana).Get(made).AssertOK().Body; !strings.Contains(all, `"data":[]`) {
@@ -333,7 +346,6 @@ func TestWhatATableCannotBeMadeOf(t *testing.T) {
 	refusedWith(t, s.as(s.ana).PostJSON(made, s.recipe(map[string]any{"dataSourceUlid": s.source.ULID})), http.StatusUnprocessableEntity, "transform.invalid", "engine")
 
 	// More rows than one time may have, and never a part of them.
-	s.exec(s.source, `DELETE FROM orders WHERE id = 3`)
 	few := s.generate(map[string]any{"sql": "SELECT a.id AS id, b.id AS other FROM orders AS a, orders AS b WHERE a.id <= b.id"})
 	if few = s.generated(few); ended(few) != "failed transform.too_many_rows" || few.PublishedAt != nil {
 		t.Errorf("%s: %+v", ended(few), few)
@@ -346,6 +358,14 @@ func TestWhatATableCannotBeMadeOf(t *testing.T) {
 	}
 }
 
+// reads tells whether somebody sees the rows of a table where the data is explored. Whoever does not
+// see all of the lake cannot write SQL over it.
+func (s *shop) reads(person tests.Person, table string) bool {
+	s.t.Helper()
+
+	return s.as(person).Get("/api/v1/browse/tables/preview?datasource="+s.home().ULID+"&table="+table).Status == http.StatusOK
+}
+
 // Whoever does not see where the rows came from does not see them in a table that is made of them.
 func TestATableIsOnlyForWhoSeesWhatItIsMadeOf(t *testing.T) {
 	s := open(t, nil)
@@ -355,12 +375,8 @@ func TestATableIsOnlyForWhoSeesWhatItIsMadeOf(t *testing.T) {
 	sales := s.generate(nil)
 	s.generate(map[string]any{"name": "both", "label": "Both", "sql": "SELECT customer, words FROM sales, notes"})
 	free := s.generate(map[string]any{"name": "free", "label": "Free", "sql": "SELECT words FROM notes"})
-	eva, query := s.as(s.eva), "/api/v1/datasources/"+s.home().ULID+"/query"
-	reads := func(table string) bool {
-		t.Helper()
-
-		return eva.PostJSON(query, map[string]any{"sql": "SELECT * FROM " + table}).Status == http.StatusOK
-	}
+	eva := s.as(s.eva)
+	reads := func(table string) bool { return s.reads(s.eva, table) }
 
 	// Without the permission nothing of this is for her, whatever she reads.
 	for _, response := range []int{

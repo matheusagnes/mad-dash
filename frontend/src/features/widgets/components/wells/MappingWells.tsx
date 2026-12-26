@@ -79,7 +79,9 @@ function AddFieldButton({
                   }}
                 >
                   {col.label ?? col.name}
-                  <span className="ml-auto text-xs text-muted-foreground">{col.type}</span>
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {t(`browse:types.${col.type}`)}
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>

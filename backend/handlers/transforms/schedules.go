@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"app/api"
@@ -18,7 +19,11 @@ import (
 
 // Schedules are when the tables are made by themselves.
 func Schedules(r *web.Request) *web.Response {
-	if _, err := home(r); err != nil {
+	_, err := home(r)
+	if db.IsNotFound(err) {
+		return api.OK([]models.TransformScheduleSummary{}) // nothing was copied to the lake yet
+	}
+	if err != nil {
 		return web.Fail(err)
 	}
 	all, err := transforms.Schedules(r)

@@ -546,9 +546,9 @@
       "ready": {
         "total": "How many rows are there?",
         "trend": "How many rows per month of {{by}}?",
-        "ranking": "Which {{by}} have the most rows?",
+        "ranking": "Which values of {{by}} have the most rows?",
         "sum": "What is the sum of {{of}} per month of {{by}}?",
-        "sumBy": "Which {{by}} add up to the most {{of}}?"
+        "sumBy": "Which values of {{by}} add up to the most {{of}}?"
       }
     }
   },
@@ -2463,7 +2463,7 @@
     },
     "empty": {
       "title": "No connections",
-      "description": "Connect MySQL, PostgreSQL or SQLite to start querying your data.",
+      "description": "Connect your database, or upload a spreadsheet, to start querying.",
       "action": "Connect database",
       "viewerDescription": "No connections are available to you. Ask an administrator to connect data or review your access."
     },
@@ -3015,7 +3015,8 @@
         "names": {
           "pt-BR": "Portuguese (Brazil)",
           "en": "English",
-          "es": "Spanish"
+          "es": "Spanish",
+          "fr": "French"
         }
       },
       "palette": {
@@ -4169,7 +4170,6 @@
       "params_one": "{{count}} parameter",
       "params_other": "{{count}} parameters",
       "notReady": "Run the SQL and map the columns to build the analysis.",
-      "aggOf": "{{agg}} of {{metric}}",
       "byDimensionOnly": "by {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filter",

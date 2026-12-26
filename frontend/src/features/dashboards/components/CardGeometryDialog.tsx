@@ -103,11 +103,12 @@ export function CardGeometryDialog({
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"
         onCloseAutoFocus={(event) => {
-          event.preventDefault();
           const card = [...document.querySelectorAll<HTMLElement>('[data-layout-key]')].find(
             (node) => node.dataset.layoutKey === key,
           );
-          card?.focus();
+          if (!card) return;
+          event.preventDefault();
+          card.focus();
         }}
       >
         <DialogHeader>

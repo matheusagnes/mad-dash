@@ -122,17 +122,20 @@ func inspect(t *testing.T, directory string, tables, models map[string]bool) []s
 				continue
 			}
 			names := false
-			// Names given to this package, which adds the organization, and fields of a request.
+			// Names given to this package, which adds the organization, fields of a request, and folders.
 			through := map[ast.Node]bool{}
 			ast.Inspect(function.Body, func(node ast.Node) bool {
 				if value, ok := text(node); ok && strings.Contains(value, "organization_id") {
 					names = true
 				}
+				if pair, ok := node.(*ast.KeyValueExpr); ok {
+					through[pair.Key] = true // never a table
+				}
 				call, ok := node.(*ast.CallExpr)
 				if !ok {
 					return true
 				}
-				if to, _, _ := strings.Cut(selector(call.Fun), "."); slices.Contains([]string{"tenant", "input", "data"}, to) {
+				if to, _, _ := strings.Cut(selector(call.Fun), "."); slices.Contains([]string{"tenant", "input", "data", "refuse", "kept"}, to) {
 					for _, argument := range call.Args {
 						through[argument] = true
 					}
@@ -228,6 +231,9 @@ func selector(expression ast.Expr) string {
 		if x, ok := s.X.(*ast.Ident); ok {
 			return x.Name + "." + s.Sel.Name
 		}
+	}
+	if x, ok := expression.(*ast.Ident); ok {
+		return x.Name
 	}
 
 	return ""

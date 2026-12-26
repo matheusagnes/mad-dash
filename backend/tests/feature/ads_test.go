@@ -736,7 +736,11 @@ func (a *adsHouse) published(network string, customer *int64) string {
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	profile := &models.PostProfile{OrganizationID: a.ana.Organization.ID, PostLoginID: login.ID, CustomerID: customer, Network: network, Reference: "77", Name: "Bakery", Enabled: true, PerDay: 10}
+	page := "77"
+	if customer != nil {
+		page = "78" // one page is of one customer
+	}
+	profile := &models.PostProfile{OrganizationID: a.ana.Organization.ID, PostLoginID: login.ID, CustomerID: customer, Network: network, Reference: page, Name: "Bakery", Enabled: true, PerDay: 10}
 	post := &models.Post{OrganizationID: a.ana.Organization.ID, CustomerID: customer, Title: "Bread", Text: "Fresh <b>bread</b>"}
 	for _, err := range []error{model.Create(ctx, profile), model.Create(ctx, post)} {
 		if err != nil {

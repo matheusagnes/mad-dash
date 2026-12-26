@@ -44,7 +44,7 @@ func TestATestExpectsANumberOfAModel(t *testing.T) {
 		"the rows of a segment, at least": {map[string]any{"segment": "south", "least": 1}, "passed", 2},
 	} {
 		test.about["name"] = name
-		added := data[models.DataTestSummary](t, editor.PostJSON(url+"/tests", test.about).AssertStatus(http.StatusCreated))
+		added := created[models.DataTestSummary](t, editor.PostJSON(url+"/tests", test.about))
 		if added.Status != nil {
 			t.Errorf("%s: nobody looked, and it is %s", name, *added.Status)
 		}

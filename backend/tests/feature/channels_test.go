@@ -460,7 +460,7 @@ var quiet = strings.Fields(`
 	/api/v1/dashboards/{ulid}/pictures/{picture} /api/v1/dashboards/{ulid}/live/{item}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
 	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs /api/v1/transforms/{ulid}/inspection
-	/api/v1/timelines/{ulid}/public-links
+	/api/v1/timelines/{ulid}/links
 	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes
 	/api/v1/connectors/accounts/{account}/health /api/v1/campaigns/changes/{change} /api/v1/campaigns/accounts/{account}/campaigns /api/v1/campaigns/accounts/{account}/creatives /api/v1/campaigns/logins/{login}/accounts
 	/api/v1/posts/{post} /api/v1/posts/files/{file}/content /api/v1/posts/logins/{login}/profiles /api/v1/posts/logins/{login}/files /api/v1/posts/profiles/{profile}/choices
@@ -789,7 +789,7 @@ var writes = strings.Fields(`
 	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/goals POST /api/v1/goals/spreadsheet PATCH /api/v1/goals/{goal} PUT /api/v1/goals/{goal}/values
 	POST /api/v1/regions PATCH /api/v1/regions/{ulid} POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
-	POST /api/v1/timelines/{ulid}/public-link
+	POST /api/v1/timelines/{ulid}/links/public
 	POST /api/v1/notification-channels/whatsapp/templates
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/me/devices PUT /api/v1/me/devices/{id} POST /api/v1/me/devices/{id}/test POST /api/v1/sheets/calculate
@@ -1300,8 +1300,9 @@ func (m *market) agents(t *testing.T) {
 		agent := connected(t, m.client, *person)
 		m.becomes(person, now)
 		for _, tool := range everything() {
-			// The lake has a test of its own: TestAProgramThatObeysTheDataGetsNothingApproved.
-			if slices.Contains(silent, tool) || strings.Contains(tool, "lake") {
+			// The lake has tests of its own: TestAProgramThatObeysTheDataGetsNothingApproved, and
+			// TestAnAgentMakesTablesOnlyWithThePermission for the tables that are made of it.
+			if slices.Contains(silent, tool) || strings.Contains(tool, "lake") || strings.Contains(tool, "transform") {
 				continue
 			}
 			if arguments[tool] == nil {

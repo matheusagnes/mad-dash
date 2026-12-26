@@ -546,9 +546,9 @@
       "ready": {
         "total": "¿Cuántas filas hay?",
         "trend": "¿Cuántas filas por mes de {{by}}?",
-        "ranking": "¿Qué {{by}} tienen más filas?",
+        "ranking": "¿Qué valores de {{by}} tienen más filas?",
         "sum": "¿Cuál es la suma de {{of}} por mes de {{by}}?",
-        "sumBy": "¿Qué {{by}} suman más {{of}}?"
+        "sumBy": "¿Qué valores de {{by}} suman más {{of}}?"
       }
     }
   },
@@ -2463,7 +2463,7 @@
     },
     "empty": {
       "title": "Sin conexiones",
-      "description": "Conecta MySQL, PostgreSQL o SQLite para empezar a consultar tus datos.",
+      "description": "Conecta tu base de datos, o sube una hoja de cálculo, para empezar a consultar.",
       "action": "Conectar base de datos",
       "viewerDescription": "No hay conexiones disponibles para ti. Pide a un administrador que conecte los datos o revise tu acceso."
     },
@@ -3015,7 +3015,8 @@
         "names": {
           "pt-BR": "Portugués (Brasil)",
           "en": "Inglés",
-          "es": "Español"
+          "es": "Español",
+          "fr": "Francés"
         }
       },
       "palette": {
@@ -4169,7 +4170,6 @@
       "params_one": "{{count}} parámetro",
       "params_other": "{{count}} parámetros",
       "notReady": "Ejecuta el SQL y mapea las columnas para armar el análisis.",
-      "aggOf": "{{agg}} de {{metric}}",
       "byDimensionOnly": "por {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filtro",

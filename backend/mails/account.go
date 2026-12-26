@@ -309,13 +309,14 @@ type PostAnswers struct {
 func (a PostAnswers) Send(ctx context.Context, from Brand, user *models.User) error {
 	ctx = Speaking(ctx, user)
 	var text []string
-	for _, one := range []struct {
-		count int
-		says  string
-	}{{a.Approved, "Approved: :count"}, {a.Changes, "Asked for a change: :count"}, {a.Comments, "Commented: :count"}} {
-		if one.count > 0 {
-			text = append(text, lang.Get(ctx, one.says, "count", strconv.Itoa(one.count)))
-		}
+	if a.Approved > 0 {
+		text = append(text, lang.Get(ctx, "Approved: :count", "count", strconv.Itoa(a.Approved)))
+	}
+	if a.Changes > 0 {
+		text = append(text, lang.Get(ctx, "Asked for a change: :count", "count", strconv.Itoa(a.Changes)))
+	}
+	if a.Comments > 0 {
+		text = append(text, lang.Get(ctx, "Commented: :count", "count", strconv.Itoa(a.Comments)))
 	}
 
 	return Account{

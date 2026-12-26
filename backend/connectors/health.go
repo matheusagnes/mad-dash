@@ -196,7 +196,7 @@ func (j *job) here(service connector.Connector, table *connector.Table) error {
 		return err
 	}
 
-	return j.finish(service, table, receipt.Rows)
+	return j.finish(service, table, receipt.Rows, "") // only a file has a version
 }
 
 // scoreRow and findingRows are in the order of the columns of connector.Tables.

@@ -271,10 +271,12 @@
   cursor: col-resize;
   touch-action: none;
 }
-.tblh-width:hover,
-.tblh-width:focus-visible {
+.tblh-width:hover {
   background: linear-gradient(to left, var(--muted) 2px, transparent 2px);
-  outline: none;
+}
+.tblh-width:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
 }
 .tbl .tbl-open {
   display: inline-flex;
