@@ -38,7 +38,7 @@ var olist = &lister{
 		return []Account{{ID: plain(At(account, "cpfCnpj")), Name: plain(At(account, "razaoSocial")), Currency: "BRL", Timezone: zones["BR"]}}, nil
 	},
 	feeds: []feed{{
-		Table: Table{Name: "orders", Mode: Window, Date: "date", Key: []string{"order_id"}, Again: 60, History: 730, Part: 30, Columns: []Column{
+		Table: Table{Name: "orders", Mode: Window, Date: "date", Key: []string{"order_id"}, Again: 90, History: 730, Part: 30, Columns: []Column{
 			{Name: "date", Type: Date, From: "dataCriacao"}, {Name: "order_id", Type: Text, From: "id"}, {Name: "order_number", Type: Text, From: "numeroPedido"},
 			{Name: "status", Type: Text}, {Name: "total", Type: Number, Money: true, From: "valor"},
 			{Name: "sales_channel", Type: Text, From: "ecommerce.nome"}, {Name: "seller", Type: Text, From: "vendedor.nome"},
@@ -52,7 +52,7 @@ var olist = &lister{
 			"5": "Enviada", "6": "Entregue", "10": "Em devolução", "2": "Cancelada", "9": "Não entregue",
 		})},
 	}, {
-		Table: Table{Name: "invoices", Mode: Window, Date: "date", Key: []string{"invoice_id"}, Again: 60, History: 730, Part: 30, Columns: []Column{
+		Table: Table{Name: "invoices", Mode: Window, Date: "date", Key: []string{"invoice_id"}, Again: 90, History: 730, Part: 30, Columns: []Column{
 			{Name: "date", Type: Date, From: "dataEmissao"}, {Name: "invoice_id", Type: Text, From: "id"}, {Name: "invoice_number", Type: Text, From: "numero"},
 			{Name: "invoice_type", Type: Text}, {Name: "status", Type: Text}, {Name: "total", Type: Number, Money: true, From: "valor"},
 			{Name: "subtotal", Type: Number, Money: true, From: "valorProdutos"}, {Name: "shipping", Type: Number, Money: true, From: "valorFrete"},
