@@ -12,6 +12,13 @@ export interface Field {
 }
 
 /** A service that can be connected. */
+/** Where one of the lists of a service is, to begin from. */
+export interface Sample {
+  name: string;
+  title: string;
+  options: Partial<TableOptions>;
+}
+
 export interface Service {
   name: string;
   title: string;
@@ -25,6 +32,7 @@ export interface Service {
   options: Field[];
   /** The person says what its tables are. */
   explores: boolean;
+  samples: Sample[];
   /** Its only permission also lets somebody change things there. */
   writesToo: boolean;
   rhythms: number[];

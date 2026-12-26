@@ -7274,7 +7274,10 @@
       "files": "Sheets and APIs",
       "ads": "Ads",
       "social": "Social networks",
-      "analytics": "Site and search"
+      "analytics": "Site and search",
+      "sales": "Shops and sales",
+      "crm": "CRM",
+      "email": "Email marketing"
     },
     "services": {
       "rest": "Any address that answers with JSON",
@@ -7285,7 +7288,27 @@
       "facebook_pages": "Reach, followers and posts of a page",
       "google_ads": "Spend and conversions by campaign, group and keyword",
       "google_analytics": "Visits, channels, pages and events of a site (GA4)",
-      "google_search_console": "What people searched for at Google before coming to the site"
+      "google_search_console": "What people searched for at Google before coming to the site",
+      "hotmart": "Sales, subscriptions and what was left for you",
+      "kiwify": "Sales, campaigns and products",
+      "eduzz": "Sales, campaigns and products",
+      "shopify": "Orders, products and customers of a store",
+      "woocommerce": "Orders, products and customers of a WordPress store",
+      "nuvemshop": "Orders, products and customers of a store",
+      "olist": "Orders, invoices, products and contacts of the ERP",
+      "magazord": "The lists that the API of your store has",
+      "rd_crm": "Deals, pipelines, sources and contacts",
+      "pipedrive": "Deals, pipelines and people",
+      "hubspot": "Deals, pipelines and contacts",
+      "kommo": "Leads, pipelines and contacts",
+      "gohighlevel": "Opportunities, pipelines and contacts of a location",
+      "rd_marketing": "Emails, funnel and conversion pages",
+      "activecampaign": "Emails, automations and deals",
+      "mailchimp": "Emails sent and the size of the lists",
+      "egoi": "Emails sent and their results",
+      "klaviyo": "Emails, automations and the revenue they brought",
+      "hubspot_marketing": "Emails sent and their results",
+      "airtable": "A table of a base"
     },
     "steps": {
       "connect": "Connection",
@@ -7330,15 +7353,29 @@
       "keyName": "Name of the header or parameter",
       "username": "User",
       "key": "Key or password",
-      "attribution": "How to count purchases and leads"
+      "attribution": "How to count purchases and leads",
+      "shop": "Store address",
+      "clientId": "Client ID",
+      "clientSecret": "Client secret",
+      "consumerKey": "Consumer key",
+      "consumerSecret": "Consumer secret",
+      "accountId": "Account ID",
+      "token": "Access token",
+      "workspace": "Workspace address",
+      "location": "Location ID"
     },
     "placeholders": {
-      "url": "https://"
+      "url": "https://",
+      "shop": "minha-loja.myshopify.com",
+      "workspace": "minha-empresa.kommo.com"
     },
     "hints": {
       "url": "To change it to another server, the key is asked again.",
       "key": "It is encrypted and never shown again, not even to you.",
-      "attribution": "How long after the ad a result still counts. Changing it later reads everything again."
+      "attribution": "How long after the ad a result still counts. Changing it later reads everything again.",
+      "clientSecret": "It is encrypted and not shown again, not even to you.",
+      "consumerSecret": "It is encrypted and not shown again, not even to you.",
+      "token": "It is encrypted and not shown again, not even to you."
     },
     "choices": {
       "auth": {
@@ -7365,7 +7402,9 @@
       "paging": "Pages",
       "param": "Parameter of the page",
       "next": "Where the next page is",
-      "sinceParam": "Parameter of \"changed since\""
+      "sinceParam": "Parameter of \"changed since\"",
+      "base": "Address of the base",
+      "table": "Table"
     },
     "whereHints": {
       "spreadsheet": "Copy it from the browser, with the spreadsheet open.",
@@ -7375,7 +7414,8 @@
       "query": "One in each line. Example: status=paid. Do not put keys here.",
       "param": "The name that the API gives. Example: page",
       "next": "The field of the answer. Example: paging.next",
-      "sinceParam": "If the API has one, only what changed is asked each time. Example: updated_after"
+      "sinceParam": "If the API has one, only what changed is asked each time. Example: updated_after",
+      "base": "Copy it from the address bar, with the table open."
     },
     "paging": {
       "none": "All in one answer",
@@ -7551,13 +7591,125 @@
           "While the app is in development, only the people registered in it can sign in. For others, Meta asks for the review of the app.",
           "In \"App settings\" > \"Basic\", copy the ID and the secret here."
         ]
+      },
+      "nuvemshop": {
+        "name": "Nuvemshop",
+        "steps": [
+          "In partners.nuvemshop.com.br, create an app.",
+          "Choose only the permissions to read orders, products and customers.",
+          "Paste the return address below in the redirect address after installing.",
+          "Copy the ID and the secret of the app here."
+        ]
+      },
+      "olist": {
+        "name": "Olist ERP (Tiny)",
+        "steps": [
+          "In the ERP, as an administrator, open Settings > Applications and create one for API v3.",
+          "Paste the return address below in the redirect address.",
+          "Tick only the permissions to read orders, products, contacts and invoices.",
+          "Copy the client ID and the secret here. Olist ends an access that nobody renews in a day: if this installation stays off for longer, connect again."
+        ]
+      },
+      "rd_crm": {
+        "name": "RD Station CRM",
+        "steps": [
+          "In appstore.rdstation.com, in the area of publishers, create an app for RD Station CRM. An app of RD Station Marketing does not serve.",
+          "Paste the return address below in the callback address.",
+          "Copy the client ID and the secret here. The account of the CRM has to be Basic, Pro or Advanced."
+        ]
+      },
+      "rd_marketing": {
+        "name": "RD Station Marketing",
+        "steps": [
+          "In appstore.rdstation.com, in the area of publishers, create an app for RD Station Marketing. One of RD Station CRM does not work.",
+          "Paste the return address below in the field of callback URLs.",
+          "Copy the Client ID and the Client Secret here.",
+          "The statistics need the Pro or the Advanced plan in the account that will be read."
+        ]
       }
     },
     "callback": {
       "finishing": "Finishing the connection…",
       "failed": "The connection was not made",
       "again": "Try again"
-    }
+    },
+    "how": {
+      "shopify": [
+        "In dev.shopify.com, with the account that owns the store, create an app.",
+        "Give it the scopes read_orders, read_all_orders, read_products and read_customers. Without read_all_orders, Shopify only shows the orders of the last 60 days.",
+        "Install the app in your store, and copy its client ID and secret here."
+      ],
+      "woocommerce": [
+        "In WordPress, open WooCommerce > Settings > Advanced > REST API.",
+        "Add a key with the permission \"Read\", and copy the two parts here before you leave the page: they are shown once."
+      ],
+      "hotmart": [
+        "In Hotmart, open Tools > Developer credentials.",
+        "Create a credential without the sandbox option, and copy its client ID and client secret here."
+      ],
+      "kiwify": [
+        "In Kiwify, open Apps > API and create an API key.",
+        "Copy the client ID, the client secret and the account ID here. They are on the same page."
+      ],
+      "eduzz": [
+        "In console.eduzz.com, create an app with the scopes to read sales and products.",
+        "Copy its client ID and secret here. Use an app only for this: Eduzz keeps one access at a time for each, and another system with the same app would end this one."
+      ],
+      "magazord": [
+        "Ask the support of Magazord for access to the API: they give you the address, a user, a password and the manual.",
+        "Type them here. Then, from the manual, say the path of each list that you want."
+      ],
+      "pipedrive": [
+        "In Pipedrive, open your name > Personal preferences > API.",
+        "Copy the token here. It sees what you see: use one of a person who may see every deal."
+      ],
+      "hubspot": [
+        "In HubSpot, as a super admin, open Development > Legacy apps and create a private one.",
+        "Give it only the scopes to read deals, contacts and owners: crm.objects.deals.read, crm.objects.contacts.read and crm.objects.owners.read.",
+        "Copy the access token here."
+      ],
+      "kommo": [
+        "In Kommo, as an administrator, open Settings > Integrations and create a private one.",
+        "In Keys and scopes, generate a long-lived token. It lasts for the time that you choose, and then this connection asks for another.",
+        "Type the address of the workspace and the token here."
+      ],
+      "gohighlevel": [
+        "In the location, open Settings > Private integrations and create one.",
+        "Tick only the scopes to read opportunities, contacts, users and locations.",
+        "Copy the token here, and the ID of the location, which is in Settings > Business profile."
+      ],
+      "activecampaign": [
+        "In ActiveCampaign, open Settings → Developer.",
+        "Copy the API URL and the key here.",
+        "Only the campaigns that the owner of the key can see are read: use the one of an administrator."
+      ],
+      "mailchimp": [
+        "In Mailchimp, open Account & billing → Extras → API keys.",
+        "Create a key and paste all of it here, with the end after the dash, like -us21."
+      ],
+      "egoi": [
+        "In E-goi, open the settings of the account and look for Apikey, with the integrations.",
+        "Copy the key here."
+      ],
+      "klaviyo": [
+        "In Klaviyo, open Settings → API keys → Create Private API Key.",
+        "Allow only reading of Accounts, Campaigns, Flows and Metrics.",
+        "Copy the key, which starts with pk_, here."
+      ],
+      "hubspot_marketing": [
+        "In HubSpot, open the settings → Integrations → Private apps and create one.",
+        "In the scopes, check content, only to read.",
+        "Copy the access token here. It can be the same app as for the CRM, with one more scope."
+      ],
+      "airtable": [
+        "In airtable.com/create/tokens, create a token.",
+        "In the scopes, add data.records:read and schema.bases:read.",
+        "In the access, choose the bases that can be read, and copy the token here."
+      ]
+    },
+    "documentation": "Documentation of the service",
+    "sample": "List to begin from",
+    "otherTable": "Another one"
   },
   "webhooks": {
     "title": "Webhooks",

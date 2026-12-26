@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -33,6 +34,9 @@ type Paging struct {
 	More string
 	// Total is where the answer says how many pages there are.
 	Total string
+	// Count is where the answer says how many records there are, and Given how many go in a page,
+	// for a service that may give less than what was asked for.
+	Count, Given string
 	// ID is the field of the last record, for ByLastItem.
 	ID string
 }
@@ -75,6 +79,9 @@ func (s *Session) Each(ctx context.Context, call *Call, records string, paging P
 		if ok && len(found) == 1 && found[0] == nil {
 			found = nil
 		}
+		if paging.Kind == ByLastItem && !ascending(found, paging.ID) {
+			return "", fail(Unexpected, "order") // the ones before the first would be left out
+		}
 		next := paging.next(answer, whole, found, at)
 		goOn, err := each(answer, found)
 		if err != nil {
@@ -92,6 +99,23 @@ func (s *Session) Each(ctx context.Context, call *Call, records string, paging P
 		before[next] = true
 		at = next
 	}
+}
+
+// ascending tells whether the records go from the lowest number to the highest, when they have numbers.
+func ascending(records []any, id string) bool {
+	last := int64(math.MinInt64)
+	for _, record := range records {
+		number, err := strconv.ParseInt(plain(At(record, id)), 10, 64)
+		if err != nil {
+			return true
+		}
+		if number < last {
+			return false
+		}
+		last = number
+	}
+
+	return true
 }
 
 // empties accepts an answer that leaves the list out when there is nothing in it, but not one
@@ -114,6 +138,20 @@ func cutLast(path string) (parent, name string, nested bool) {
 // set puts a part of the paging where the rest of the question is.
 func set(call *Call, name string, value any) {
 	if object, ok := call.JSON.(map[string]any); ok {
+		// The question may be some levels down, as the variables of GraphQL.
+		for {
+			first, rest, nested := strings.Cut(name, ".")
+			if !nested {
+				break
+			}
+			deeper, _ := object[first].(map[string]any)
+			deeper = maps.Clone(deeper)
+			if deeper == nil {
+				deeper = map[string]any{}
+			}
+			object[first] = deeper
+			object, name = deeper, rest
+		}
 		object[name] = value
 
 		return
@@ -160,6 +198,10 @@ func (p *Paging) next(answer any, whole *Answer, records []any, at string) strin
 	if more, ok := At(answer, p.More).(bool); p.More != "" && ok && !more {
 		return ""
 	}
+	if given, err := strconv.Atoi(plain(At(answer, p.Given))); p.Given != "" && err == nil && given > 0 {
+		sized := *p
+		sized.Size, p = given, &sized
+	}
 	switch p.Kind {
 	case ByPage:
 		number, err := strconv.Atoi(at)
@@ -176,12 +218,16 @@ func (p *Paging) next(answer any, whole *Answer, records []any, at string) strin
 
 		return strconv.Itoa(number + 1)
 	case ByOffset:
-		if len(records) == 0 || p.Size > 0 && p.SizeParam != "" && len(records) < p.Size && p.More == "" {
+		if len(records) == 0 || p.Size > 0 && p.SizeParam != "" && len(records) < p.Size && p.More == "" && p.Count == "" {
 			return ""
 		}
 		offset, _ := strconv.Atoi(at)
+		offset += len(records)
+		if count, err := strconv.Atoi(plain(At(answer, p.Count))); p.Count != "" && err == nil && offset >= count {
+			return ""
+		}
 
-		return strconv.Itoa(offset + len(records))
+		return strconv.Itoa(offset)
 	case ByCursor:
 		return plain(At(answer, p.Next))
 	case ByLastItem:
