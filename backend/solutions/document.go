@@ -197,41 +197,41 @@ func (d *Document) canonical() ([]byte, error) {
 
 // checkReferences refuses a package that would lose a card or a filter on the way.
 func (d *Document) checkReferences() error {
-	keys := references{sources: map[string]string{}, models: map[string]string{}, widgets: map[string]string{}, boards: map[string]string{}}
+	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}}
 	for _, source := range d.Sources {
-		keys.sources[source.Key] = source.Key
+		keys.Sources[source.Key] = source.Key
 	}
 	for _, model := range d.Models {
-		keys.models[model.Key] = model.Key
+		keys.Models[model.Key] = model.Key
 	}
 	for _, w := range d.Widgets {
-		keys.widgets[w.Key] = w.Key
+		keys.Widgets[w.Key] = w.Key
 	}
 	for _, board := range d.Dashboards {
-		keys.boards[board.Key] = board.Key
+		keys.Boards[board.Key] = board.Key
 	}
 
 	for _, model := range d.Models {
-		if keys.sources[model.Source] == "" {
+		if keys.Sources[model.Source] == "" {
 			return refuse("unknown_reference", "source")
 		}
 	}
 	for _, w := range d.Widgets {
-		if keys.sources[w.Source] == "" {
+		if keys.Sources[w.Source] == "" {
 			return refuse("unknown_reference", "source")
 		}
-		if w.Model != nil && keys.models[*w.Model] == "" {
+		if w.Model != nil && keys.Models[*w.Model] == "" {
 			return refuse("unknown_reference", "model")
 		}
-		if _, err := keys.spec(w.Spec); err != nil {
+		if _, err := keys.Spec(w.Spec); err != nil {
 			return err
 		}
 	}
 	for _, board := range d.Dashboards {
-		if _, err := keys.layout(board.Layout); err != nil {
+		if _, err := keys.Layout(board.Layout); err != nil {
 			return err
 		}
-		if _, err := keys.filters(board.Filters); err != nil {
+		if _, err := keys.Filters(board.Filters); err != nil {
 			return err
 		}
 	}
@@ -239,14 +239,14 @@ func (d *Document) checkReferences() error {
 	return nil
 }
 
-// references say what each name becomes: a key when a package is written, a ULID when it is
+// References say what each name becomes: a key when a package is written, a ULID when it is
 // installed. They change only the places that hold a reference, and never look for one in
 // SQL or in a text.
-type references struct {
-	sources, models, widgets, boards map[string]string
+type References struct {
+	Sources, Models, Widgets, Boards map[string]string
 }
 
-func (r references) spec(written jsontext.Value) (any, error) {
+func (r References) Spec(written jsontext.Value) (any, error) {
 	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
@@ -256,10 +256,10 @@ func (r references) spec(written jsontext.Value) (any, error) {
 		at = inside(at, name)
 	}
 
-	return tree, change(at, "dashboard", r.boards, "drill")
+	return tree, change(at, "dashboard", r.Boards, "drill")
 }
 
-func (r references) layout(written jsontext.Value) (any, error) {
+func (r References) Layout(written jsontext.Value) (any, error) {
 	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
@@ -270,7 +270,7 @@ func (r references) layout(written jsontext.Value) (any, error) {
 	}
 	for _, item := range items {
 		if inside(item, "kind") == "text" {
-			if err := change(item, "dashboard", r.boards, "layout"); err != nil {
+			if err := change(item, "dashboard", r.Boards, "layout"); err != nil {
 				return nil, err
 			}
 
@@ -279,7 +279,7 @@ func (r references) layout(written jsontext.Value) (any, error) {
 		if inside(item, "widget") == nil {
 			return nil, refuse("unknown_reference", "layout")
 		}
-		if err := change(item, "widget", r.widgets, "layout"); err != nil {
+		if err := change(item, "widget", r.Widgets, "layout"); err != nil {
 			return nil, err
 		}
 	}
@@ -287,7 +287,7 @@ func (r references) layout(written jsontext.Value) (any, error) {
 	return tree, nil
 }
 
-func (r references) filters(written jsontext.Value) (any, error) {
+func (r References) Filters(written jsontext.Value) (any, error) {
 	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
@@ -297,7 +297,7 @@ func (r references) filters(written jsontext.Value) (any, error) {
 		return nil, refuse("invalid_layout", "")
 	}
 	for _, filter := range filters {
-		if err := change(inside(filter, "optionsSource"), "dataset", r.models, "optionsSource"); err != nil {
+		if err := change(inside(filter, "optionsSource"), "dataset", r.Models, "optionsSource"); err != nil {
 			return nil, err
 		}
 	}

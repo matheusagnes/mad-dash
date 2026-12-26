@@ -78,6 +78,10 @@ func (c *recorded) fill(t *testing.T, ctx context.Context) error {
 			if table == "personal_access_tokens" {
 				row.(*ordered.Map).Set("method", string(models.ByPassword))
 			}
+			if table == "widgets" || table == "timelines" {
+				ulid, _ := row.(*ordered.Map).Get("ulid")
+				row.(*ordered.Map).Set("slug", ulid)
+			}
 			var names, marks []string
 			var values []any
 			for name, value := range ordered.Entries(row) {

@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"go.laravel.com/model"
@@ -19,6 +20,7 @@ type Widget struct {
 	DataSourceID   int64      `json:"-"`
 	Kind           string     `json:"-"` // of widget.Kind
 	Name           string     `json:"-"`
+	Slug           string     `json:"-"` // what it is called in files
 	Description    *string    `json:"-"`
 	Spec           string     `json:"-"` // JSON
 	SpecHash       string     `json:"-"`
@@ -34,6 +36,9 @@ func (w *Widget) SetOrganization(id int64) { w.OrganizationID = id }
 
 func (w *Widget) Creating(ctx context.Context) error {
 	w.ULID = newULID(ctx)
+	if w.Slug == "" {
+		w.Slug = strings.ToLower(w.ULID)
+	}
 
 	return nil
 }

@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"go.laravel.com/model"
@@ -16,6 +17,7 @@ type Timeline struct {
 	ULID           string     `json:"-" db:"ulid"`
 	OrganizationID int64      `json:"-"`
 	Name           string     `json:"-"`
+	Slug           string     `json:"-"` // what it is called in files
 	Description    *string    `json:"-"`
 	Icon           string     `json:"-"`
 	Color          string     `json:"-"`
@@ -44,6 +46,9 @@ func (t *Timeline) SetOrganization(id int64) { t.OrganizationID = id }
 
 func (t *Timeline) Creating(ctx context.Context) error {
 	t.ULID = newULID(ctx)
+	if t.Slug == "" {
+		t.Slug = strings.ToLower(t.ULID)
+	}
 
 	return nil
 }

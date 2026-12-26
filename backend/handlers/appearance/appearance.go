@@ -81,7 +81,7 @@ func UpdateBrand(r *web.Request) *web.Response {
 	}
 	data, err = data.Validate(r,
 		input.F("name", "sometimes|nullable|string|max:60", input.Matching(oneLine)),
-		input.F("accent", "sometimes|nullable|string", input.Matching(colorOrNone)),
+		input.F("accent", "sometimes|nullable|string", input.Matching(appearance.ColorOrNone)),
 		input.F("logo", "sometimes|nullable|string|max:26"),
 		input.F("logoDark", "sometimes|nullable|string|max:26"),
 		input.F("icon", "sometimes|nullable|string|max:26"),
@@ -186,8 +186,6 @@ func chosen(ctx context.Context, field, ulid string) (*models.BrandFile, error) 
 func missing(field string) error {
 	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "There is no such one.", map[string][]string{field: {"exists"}})
 }
-
-func colorOrNone(text string) bool { return text == "" || look.IsColor(text) }
 
 func unreadable(problems []look.Problem) error {
 	return api.Fail(http.StatusUnprocessableEntity, api.ThemeUnreadable, "People could not read what is written with these colors.",
@@ -306,12 +304,12 @@ func findTheme(r *web.Request) (models.Theme, error) {
 func CheckTheme(r *web.Request) *web.Response {
 	data, err := input.Read(r)
 	if err == nil {
-		data, err = data.Validate(r, themeFields()...)
+		data, err = data.Validate(r, appearance.ThemeFields()...)
 	}
 	if err != nil {
 		return web.Fail(err)
 	}
-	all, problems := themeIn(data).Resolve()
+	all, problems := appearance.ThemeIn(data).Resolve()
 
 	return api.OK(struct {
 		Look     look.Look      `json:"look"`
@@ -319,56 +317,16 @@ func CheckTheme(r *web.Request) *web.Response {
 	}{all, append([]look.Problem{}, problems...)})
 }
 
-func themeFields() []input.Field {
-	fields := []input.Field{
-		input.F("theme", "required|array"),
-		input.F("theme.mode", "sometimes", input.In(look.Modes...)),
-		input.F("theme.radius", fmt.Sprintf("sometimes|nullable|integer|min:0|max:%d", look.MaxRadius)),
-		input.F("theme.spacing", "sometimes|nullable", input.In(look.Spacings...)),
-		input.F("theme.palette", fmt.Sprintf("sometimes|nullable|array|max:%d", look.MaxPalette)),
-		input.F("theme.palette.*", "string", input.Matching(look.IsColor)),
-	}
-	for _, mode := range []string{"theme.light", "theme.dark"} {
-		fields = append(fields, input.F(mode, "sometimes|nullable|array"))
-		for _, name := range []string{".accent", ".page", ".card", ".text"} {
-			fields = append(fields, input.F(mode+name, "sometimes|nullable|string", input.Matching(colorOrNone)))
-		}
-	}
-
-	return fields
-}
-
-func themeIn(data input.Data) look.Theme {
-	colors := func(mode string) look.Colors {
-		return look.Colors{
-			Accent: data.String(mode + ".accent"), Page: data.String(mode + ".page"),
-			Card: data.String(mode + ".card"), Text: data.String(mode + ".text"),
-		}
-	}
-	theme := look.Theme{
-		Mode: data.String("theme.mode"), Light: colors("theme.light"), Dark: colors("theme.dark"),
-		Spacing: data.String("theme.spacing"), Palette: data.Strings("theme.palette"),
-	}
-	if theme.Mode == "" {
-		theme.Mode = look.Auto
-	}
-	if radius := data.IntOrNil("theme.radius"); radius != nil {
-		theme.Radius = new(int(*radius))
-	}
-
-	return theme
-}
-
 func readTheme(r *web.Request, need string, except *int64) (input.Data, string, error) {
 	data, err := input.Read(r)
 	if err != nil {
 		return data, "", err
 	}
-	data, err = data.Validate(r, append(themeFields(), input.F("name", need+"|string|max:60", tenant.Unique(r, "themes", "name", except)))...)
+	data, err = data.Validate(r, append(appearance.ThemeFields(), input.F("name", need+"|string|max:60", tenant.Unique(r, "themes", "name", except)))...)
 	if err != nil {
 		return data, "", err
 	}
-	theme := themeIn(data)
+	theme := appearance.ThemeIn(data)
 	if _, problems := theme.Resolve(); problems != nil {
 		return data, "", unreadable(problems)
 	}

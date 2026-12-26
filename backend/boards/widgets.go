@@ -90,10 +90,21 @@ func hash(stored []byte) (string, error) {
 	return ordered.Hash(value)
 }
 
-// CreateWidget stores a new widget.
+// CreateWidget stores a new widget. Without a slug, it gets one of its name.
 func CreateWidget(ctx context.Context, w *models.Widget) error {
 	w.CreatedBy, w.OwnerID = tenant.Author(ctx), tenant.Author(ctx)
+	if w.Slug != "" {
+		return insertWidget(ctx, w)
+	}
 
+	return tenant.CreateWithSlug(ctx, "widgets", w.Name, "card", func(ctx context.Context, slug string) error {
+		w.Slug = slug
+
+		return insertWidget(ctx, w)
+	})
+}
+
+func insertWidget(ctx context.Context, w *models.Widget) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Create(ctx, w); err != nil {
 			return err

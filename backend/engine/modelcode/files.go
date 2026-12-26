@@ -19,26 +19,38 @@ import (
 const (
 	folder    = "models"
 	indexFile = "index.yaml"
-
-	maxFiles = 500
-	maxTotal = 8 << 20
 )
+
+// Set says which files of a folder are read, and how many of them.
+type Set struct {
+	Folders []string
+	Most    int
+	Bytes   int
+}
+
+var onlyModels = Set{Folders: []string{folder}, Most: 500, Bytes: 8 << 20}
 
 // Files are the texts of a set of models, by path: index.yaml and models/<slug>.yaml.
 type Files map[string]string
 
 // ReadFolder takes the model files at the root and in models/, and leaves the rest of a
 // repository alone.
-func ReadFolder(from fs.FS) (Files, error) {
+func ReadFolder(from fs.FS) (Files, error) { return onlyModels.ReadFolder(from) }
+
+func (s Set) ReadFolder(from fs.FS) (Files, error) {
 	files := Files{}
 	total := 0
-	for _, pattern := range []string{"*", folder + "/*"} {
+	patterns := []string{"*"}
+	for _, folder := range s.Folders {
+		patterns = append(patterns, folder+"/*")
+	}
+	for _, pattern := range patterns {
 		names, err := fs.Glob(from, pattern)
 		if err != nil {
 			return nil, err
 		}
 		for _, name := range names {
-			if !isModelFile(name) {
+			if !s.has(name) {
 				continue
 			}
 			if info, err := fs.Stat(from, name); err != nil || !info.Mode().IsRegular() {
@@ -48,7 +60,7 @@ func ReadFolder(from fs.FS) (Files, error) {
 			if err != nil {
 				return nil, err
 			}
-			err = files.add(name, file, &total)
+			err = s.add(files, name, file, &total)
 			if err := errors.Join(err, file.Close()); err != nil {
 				return nil, err
 			}
@@ -60,7 +72,9 @@ func ReadFolder(from fs.FS) (Files, error) {
 
 // Unpack reads an uploaded zip. Nothing is written to the disk, so a name in it cannot
 // lead anywhere.
-func Unpack(archive []byte) (Files, error) {
+func Unpack(archive []byte) (Files, error) { return onlyModels.Unpack(archive) }
+
+func (s Set) Unpack(archive []byte) (Files, error) {
 	reader, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
 	if err != nil {
 		return nil, unreadable()
@@ -81,17 +95,17 @@ func Unpack(archive []byte) (Files, error) {
 
 	files := Files{}
 	total := 0
-	root := commonFolder(entries)
+	root := s.commonFolder(entries)
 	for _, full := range slices.Sorted(maps.Keys(entries)) {
 		name := strings.TrimPrefix(full, root)
-		if !isModelFile(name) {
+		if !s.has(name) {
 			continue
 		}
 		file, err := entries[full].Open()
 		if err != nil {
 			return nil, unreadable()
 		}
-		err = files.add(name, file, &total)
+		err = s.add(files, name, file, &total)
 		file.Close()
 		var refused *failure.Error
 		if err != nil && !errors.As(err, &refused) {
@@ -105,12 +119,28 @@ func Unpack(archive []byte) (Files, error) {
 	return files, nil
 }
 
+// Take gives the files of the set among some that are already in memory.
+func (s Set) Take(texts map[string]string) (Files, error) {
+	files := Files{}
+	total := 0
+	for _, name := range slices.Sorted(maps.Keys(texts)) {
+		if !s.has(name) {
+			continue
+		}
+		if err := s.add(files, name, strings.NewReader(texts[name]), &total); err != nil {
+			return nil, err
+		}
+	}
+
+	return files, nil
+}
+
 // commonFolder is the folder that holds everything, as in a zip of a repository.
-func commonFolder(entries map[string]*zip.File) string {
+func (s Set) commonFolder(entries map[string]*zip.File) string {
 	root := ""
 	for name := range entries {
 		first, _, nested := strings.Cut(name, "/")
-		if !nested || first == folder || root != "" && root != first+"/" {
+		if !nested || slices.Contains(s.Folders, first) || root != "" && root != first+"/" {
 			return ""
 		}
 		root = first + "/"
@@ -120,7 +150,7 @@ func commonFolder(entries map[string]*zip.File) string {
 }
 
 // add counts the bytes it reads: a zip can lie about the size of a file.
-func (f Files) add(name string, from io.Reader, total *int) error {
+func (s Set) add(to Files, name string, from io.Reader, total *int) error {
 	contents, err := io.ReadAll(io.LimitReader(from, maxFile+1))
 	if err != nil {
 		return err
@@ -128,13 +158,13 @@ func (f Files) add(name string, from io.Reader, total *int) error {
 	if len(contents) > maxFile {
 		return tooLarge(name)
 	}
-	if *total += len(contents); *total > maxTotal {
-		return refuse(fmt.Sprintf("There are more than %d MB of model files.", maxTotal>>20), "reason", "archive_too_large")
+	if *total += len(contents); *total > s.Bytes {
+		return refuse(fmt.Sprintf("There are more than %d MB of model files.", s.Bytes>>20), "reason", "archive_too_large")
 	}
-	if len(f) == maxFiles {
-		return refuse(fmt.Sprintf("There are more than %d model files.", maxFiles), "reason", "too_many_files")
+	if len(to) == s.Most {
+		return refuse(fmt.Sprintf("There are more than %d model files.", s.Most), "reason", "too_many_files")
 	}
-	f[name] = string(contents)
+	to[name] = string(contents)
 
 	return nil
 }
@@ -205,11 +235,13 @@ func topComments(contents string) string {
 	return strings.Join(lines, "\n")
 }
 
-func isModelFile(name string) bool {
+func isModelFile(name string) bool { return onlyModels.has(name) }
+
+func (s Set) has(name string) bool {
 	extension := path.Ext(name)
 	in := path.Dir(name)
 
-	return (extension == ".yaml" || extension == ".yml") && (in == "." || in == folder)
+	return (extension == ".yaml" || extension == ".yml") && (in == "." || slices.Contains(s.Folders, in))
 }
 
 func unreadable() error {

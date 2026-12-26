@@ -86,6 +86,7 @@ func contentTables(ctx context.Context) error {
 			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
 			table.String("kind").Length(8)
 			table.String("name")
+			table.String("slug")
 			table.Text("description").Nullable()
 			table.JSON("spec")
 			table.Char("spec_hash").Length(40)
@@ -98,6 +99,7 @@ func contentTables(ctx context.Context) error {
 
 			table.Index("organization_id", "kind")
 			table.Index("organization_id", "deleted_at")
+			table.Unique("organization_id", "slug")
 		}},
 		table{"themes", func(table *schema.Blueprint) {
 			table.ID()
@@ -274,6 +276,7 @@ func contentTables(ctx context.Context) error {
 			table.ULID("ulid").Unique()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.String("name")
+			table.String("slug")
 			table.String("description").Length(500).Nullable()
 			table.String("icon").Length(32).Default("flag")
 			table.String("color").Length(32).Default("var(--c-1)")
@@ -287,6 +290,7 @@ func contentTables(ctx context.Context) error {
 
 			table.Index("organization_id", "archived", "deleted_at")
 			table.Index("organization_id", "deleted_at")
+			table.Unique("organization_id", "slug")
 		}},
 		table{"timeline_events", func(table *schema.Blueprint) {
 			table.ID()
