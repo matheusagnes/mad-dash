@@ -394,7 +394,7 @@ describe('drill keys (k)', () => {
   });
 });
 
-// The mirror of these rules lives in backend-go/engine/block — the two must never diverge.
+// The mirror of these rules lives in backend/engine/block — the two must never diverge.
 describe('render contract — scatter', () => {
   it('keeps the optional point fields and drops unusable points', () => {
     const block = validateBlock({
@@ -518,7 +518,7 @@ describe('render contract — combo', () => {
  * Format descriptors — the presentation channel the server fills from a
  * widget's display.style.format or a dataset field's semantic type. This suite
  * is the frontend half of a byte-for-byte mirror: the twin lives in
- * backend-go/engine/block and must agree.
+ * backend/engine/block and must agree.
  */
 describe('validateBlock — format descriptors', () => {
   const bar = (format: unknown) =>

@@ -75,7 +75,7 @@ export function makeSnapshot(
 /**
  * The WIRE payload of GET /dashboards/{ulid}/versions/{n}: the version row
  * with the frozen document nested under `snapshot`, whose `widgets` is a
- * ulid-KEYED MAP (backend-go/boards).
+ * ulid-KEYED MAP (backend/boards).
  * dashboardsApi.version flattens it back into a DashboardVersionSnapshot —
  * handlers must serve this shape or the mapping is not exercised at all.
  */

@@ -327,7 +327,7 @@ happen.
 
 The connectors' behaviour is pinned by unit and HTTP tests against recorded API
 payloads, which need no account. An **opt-in live run** exists for both and skips
-itself when the env vars are absent. From `backend-go/`:
+itself when the env vars are absent. From `backend/`:
 
 ```bash
 # BigQuery

@@ -3,7 +3,7 @@
  * key suggestions read off the cached schema), the risk analysis that drives
  * the inline warning, and the store action that writes the confirmed key.
  *
- * The risk analysis mirrors the one of the server, in backend-go/engine/sqlgen.
+ * The risk analysis mirrors the one of the server, in backend/engine/sqlgen.
  */
 import { describe, expect, it, beforeEach } from 'vitest';
 import type { SchemaTable } from '@/features/datasources/types';

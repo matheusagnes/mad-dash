@@ -25,7 +25,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
 import type { CollectionRef } from '@/features/collections/types';
 import type { Verification } from '@/features/governance/types';
 
-// Mirror of backend-go/engine/model — `right` is not
+// Mirror of backend/engine/model — `right` is not
 // supported by the canon (rewrite the join direction instead).
 export const JOIN_TYPES = ['inner', 'left'] as const;
 export type JoinType = (typeof JOIN_TYPES)[number];
@@ -35,7 +35,7 @@ export const FIELD_TYPES = ['string', 'number', 'date', 'datetime', 'boolean'] a
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 /**
- * Optional display semantics (mirror of backend-go/engine/model).
+ * Optional display semantics (mirror of backend/engine/model).
  * The two families are bound to the field's storage `type`: the numeric ones
  * are only valid on `number` fields, the textual ones only on `string`.
  */

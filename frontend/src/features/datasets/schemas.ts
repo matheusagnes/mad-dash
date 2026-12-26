@@ -1,5 +1,5 @@
 /**
- * Client-side mirror of backend-go/engine/model (fast feedback only —
+ * Client-side mirror of backend/engine/model (fast feedback only —
  * the server re-validates everything, including expression parsing, which
  * the client cannot do). Built with a translator so messages are localized;
  * `t` must be bound to the 'models' namespace.

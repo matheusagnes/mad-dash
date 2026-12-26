@@ -29,9 +29,9 @@ export const assistantSpec = '**/assistant.spec.ts';
  *   1. Backend on http://localhost:8000, migrated and seeded with the demo
  *      content the specs depend on (Sales Demo dashboard, demo login):
  *
- *        backend-go/app.sh migrate
- *        backend-go/app.sh db:seed demo
- *        SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend-go/app.sh serve
+ *        backend/app.sh migrate
+ *        backend/app.sh db:seed demo
+ *        SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend/app.sh serve
  *
  *   2. Frontend: nothing to start manually — the webServer block below boots
  *      the Vite dev server on :7410 (which proxies /api to :8000) and reuses

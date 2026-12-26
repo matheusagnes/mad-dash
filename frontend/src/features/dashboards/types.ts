@@ -1,7 +1,7 @@
 import type { ResourcePermissions } from '@/features/access/permissions';
 // Dashboard feature types — mirrors the backend contract:
-//   Dashboard model  → backend-go/handlers/dashboards
-//   layout/filters   → backend-go/engine/dashboard
+//   Dashboard model  → backend/handlers/dashboards
+//   layout/filters   → backend/engine/dashboard
 //   widget endpoints → GET /api/v1/widgets, GET /api/v1/widgets/{ulid}/render
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { TabIcon } from '@/shared/icons/tab-icons';

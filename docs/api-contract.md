@@ -1,14 +1,14 @@
 # API contract recording
 
 The first backend was in PHP, and its feature tests described what the API does. Every
-request that they made became one JSON file, and `backend-go/tests/contract` sends each one
+request that they made became one JSON file, and `backend/tests/contract` sends each one
 to the server and compares. It was the safety net of the
 [rewrite in Go](plans/2026-12-25-laravel-go.md), and still says when an answer changes.
 
-The files are in `backend-go/engine/reference/php.tar.gz`. To look at them:
+The files are in `backend/engine/reference/php.tar.gz`. To look at them:
 `tar xzf php.tar.gz -C <directory>`. All data in them is fictional, and their keys were made
 by the tests. Nothing records any more. A new route has tests of its own, in
-`backend-go/tests/feature`. When an answer should be different from now on, put the case and
+`backend/tests/feature`. When an answer should be different from now on, put the case and
 the reason in the list `better` of the test.
 
 ## A case

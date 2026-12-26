@@ -3,7 +3,7 @@
  *
  * - dataset: the saved model's own definition (reuses the builder's projection).
  * - table:   the ad-hoc model the server synthesizes for `?table=`. Its naming
- *   rule is a documented contract (backend-go/engine/sqlgen), so the client
+ *   rule is a documented contract (backend/engine/sqlgen), so the client
  *   derives the identical catalog from the introspection it already holds —
  *   no extra round trip, and every ref the UI offers is one the server will
  *   resolve.

@@ -12,7 +12,7 @@
  * the server accepts, which keeps a hostile layout_json from smuggling an
  * arbitrary string into an <svg> name lookup.
  *
- * MIRROR OF `Icons` in backend-go/engine/dashboard — same names, same order. A test
+ * MIRROR OF `Icons` in backend/engine/dashboard — same names, same order. A test
  * fails the build if the two drift.
  *
  * Paths are 24×24 stroke outlines in the lucide idiom (ISC). A glyph needing

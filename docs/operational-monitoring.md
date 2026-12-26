@@ -187,7 +187,7 @@ Grant actor/time fields record the current grant, not a historical audit trail.
 
 ## Verification and reproduction
 
-`backend-go/tests/feature/monitoring_test.go` covers explicit grants, roles, restricted
+`backend/tests/feature/monitoring_test.go` covers explicit grants, roles, restricted
 aggregate boundaries, cross-organization denial, search, pagination and signal
 classification, and the feature tests of deliveries when each routine is late. Frontend
 tests cover refresh failure/retry and selection cleanup, rejection and late-response

@@ -30,5 +30,5 @@ used. When all seven refuse a query, the seven errors are the reference.
 `Validator.validate.jsonl` does not come from the tests: the validator was asked about many
 values for every rule the API uses.
 
-`backend-go/engine/reference` gives these cases to the tests of the engine. Where the engine is
+`backend/engine/reference` gives these cases to the tests of the engine. Where the engine is
 better on purpose, the test has the case and the reason in a list.

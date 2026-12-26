@@ -28,7 +28,7 @@ export default async function globalSetup(): Promise<void> {
   if (!response.ok()) {
     throw new Error(
       `Demo login failed (HTTP ${response.status()}). Is the backend running at ${apiUrl} and seeded? ` +
-        'Run: backend-go/app.sh migrate && backend-go/app.sh db:seed demo',
+        'Run: backend/app.sh migrate && backend/app.sh db:seed demo',
     );
   }
 

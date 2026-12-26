@@ -8,7 +8,7 @@ import path from 'node:path';
  * A link is `/p/{token}`, a path the dev server knows nothing about — it
  * would 404 before React ever boots. Serving public.html for anything under
  * /p/ (and leaving the URL alone, so main.tsx can still read the token out of
- * location.pathname) is what the server does in production (backend-go/studio).
+ * location.pathname) is what the server does in production (backend/studio).
  */
 function publicLinkRewrite(): Plugin {
   return {

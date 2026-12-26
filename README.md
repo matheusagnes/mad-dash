@@ -413,7 +413,7 @@ widgets, a pivot, and a bound country filter.
 
 ## How it works
 
-Two apps in one repo: an API in Go (`backend-go/`) and a React SPA (`frontend/`, with
+Two apps in one repo: an API in Go (`backend/`) and a React SPA (`frontend/`, with
 separate lightweight entries for embeds and public links). The core principle: **the
 client never sees SQL**. Widgets are saved specs; the server compiles them per engine
 and runs them through a guarded read-only transport, and returns declarative blocks the frontend just
@@ -421,7 +421,7 @@ draws.
 
 ```
 mad-dash/
-├── backend-go/ the server in Go — semantic compiler, transports, publish/versions, embed JWTs
+├── backend/    the server in Go — semantic compiler, transports, publish/versions, embed JWTs
 ├── frontend/   React 19 + Vite — studio SPA + isolated embed and public-link entries
 ├── packages/   mad-dash-react — the embed SDK published to hosts
 ├── docker/     the compose files to install with, and databases to develop with

@@ -11,7 +11,7 @@ export const directory = join(tmpdir(), `mad-dash-e2e-${port}`);
 /** Opens the metrics of the isolated suite. */
 export const metricsToken = 'only-of-this-test';
 
-/** Runs backend-go/tests/browser with the settings of that server. */
+/** Runs backend/tests/browser with the settings of that server. */
 export function tell(...args: string[]): string {
   return execFileSync(join(directory, 'browser'), args, {
     cwd: directory,

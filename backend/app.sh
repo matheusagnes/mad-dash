@@ -2,7 +2,7 @@
 # Builds the application and runs one of its commands, with the settings of .env, which is
 # made the first time. Variables that are already exported win.
 #
-#   backend-go/app.sh db:seed demo
+#   backend/app.sh db:seed demo
 set -euo pipefail
 
 cd "$(dirname "$0")"

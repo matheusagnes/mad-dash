@@ -84,7 +84,7 @@ the graph: nothing reaches anybody through them.
 ### The conservative SQL reader
 
 `sql`-kind widgets and SQL-based models carry a raw statement. Table names are
-extracted by `lineage.Tables` (`backend-go/engine/lineage`), over the tokens of the
+extracted by `lineage.Tables` (`backend/engine/lineage`), over the tokens of the
 database's own dialect. It is built to **under-report rather than lie**:
 
 * comments, string literals, quoted identifiers (`"x"`, `` `x` ``, `[x]` on

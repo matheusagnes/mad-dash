@@ -1,6 +1,6 @@
 # Contributing to mad-dash
 
-Thanks for helping! This is a monorepo: `backend-go/` (Go 1.27) and `frontend/` (React 19 +
+Thanks for helping! This is a monorepo: `backend/` (Go 1.27) and `frontend/` (React 19 +
 Vite + TypeScript strict). Code, comments and docs are in **English**; UI strings go through
 i18n (pt-BR, en, es).
 
@@ -10,14 +10,14 @@ i18n (pt-BR, en, es).
 ./dev.sh
 ```
 
-It installs what is missing, makes `backend-go/.env` and a SQLite database the first time,
+It installs what is missing, makes `backend/.env` and a SQLite database the first time,
 puts the demo content there, and starts the server, the worker, the scheduler and Vite. Open
 http://localhost:8300 and sign in with `demo@mad-dash.dev` / `mad-dash-demo`. The API is at
 `:8301`. For other ports: `APP_PORT=9000 API_PORT=9001 ./dev.sh`.
 
-`backend-go/app.sh <command>` runs any command of the server with the same settings, such as
-`backend-go/app.sh migrate`. To start again, delete `backend-go/database/development.sqlite`.
-The rules and the layout of the backend are in [`backend-go/AGENTS.md`](backend-go/AGENTS.md).
+`backend/app.sh <command>` runs any command of the server with the same settings, such as
+`backend/app.sh migrate`. To start again, delete `backend/database/development.sqlite`.
+The rules and the layout of the backend are in [`backend/AGENTS.md`](backend/AGENTS.md).
 
 **One origin, in dev as in production.** Vite sends `/api` to `MD_API_PROXY_TARGET`
 (`http://localhost:8000` when it is not set). Do **not** set `VITE_API_URL` to another origin:
@@ -25,11 +25,11 @@ public links have no CORS on purpose, so `/p/{token}` stops working, and embeds 
 `MD_EMBED_ALLOWED_ORIGINS`. If the studio works and a public link does not, look at this first.
 
 For the fuller demo surface (three tabs, a semantic model, a timeline, a verified badge, a
-live public link), add `backend-go/app.sh db:seed showcase`.
+live public link), add `backend/app.sh db:seed showcase`.
 
 For the enterprise surface — five tables and ~70k rows of a B2B SaaS warehouse, a
 five-tab executive dashboard and a customer portal that shows one customer at a time — add
-`backend-go/app.sh db:seed enterprise`. It is the workspace the screenshots in
+`backend/app.sh db:seed enterprise`. It is the workspace the screenshots in
 `docs/screenshots/` are taken on, which is why a test draws every card of it: a screenshot
 that cannot be re-taken is a screenshot that rots. It is in English, and the first time it
 switches the demo account and its organization to English too.
@@ -46,7 +46,7 @@ Run both suites before opening a PR:
 
 ```bash
 # backend
-cd backend-go
+cd backend
 gofmt -l . && go vet ./...
 go test ./...            # CI adds -race to all but tests/contract
 
@@ -65,8 +65,8 @@ End-to-end tests (`frontend/e2e/`) run against a backend with the demo content o
 Playwright starts Vite by itself:
 
 ```bash
-backend-go/app.sh migrate && backend-go/app.sh db:seed demo
-SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend-go/app.sh serve
+backend/app.sh migrate && backend/app.sh db:seed demo
+SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend/app.sh serve
 ```
 
 The tests sign in more often than the usual limit allows, hence `MD_AUTH_PER_MINUTE`: keep the
@@ -112,7 +112,7 @@ if a test needs a resource, gate it on an env var and add the row above.
   neither the framework nor the application.
 - **TypeScript** — ESLint + Prettier (`npm run format`). Feature-folder structure under
   `src/features/`; zustand stores stay small and focused.
-- New API error codes go in `backend-go/api/codes.go`, in [docs/api-errors.md](docs/api-errors.md)
+- New API error codes go in `backend/api/codes.go`, in [docs/api-errors.md](docs/api-errors.md)
   and in the three translations of the frontend.
 
 ## Hard rules (CI-enforced)
@@ -135,7 +135,7 @@ if a test needs a resource, gate it on an env var and add the row above.
 - **Tenancy** — rows that belong to an organization are read with `tenant.Query` and stored
   with `tenant.Create`; public ids are ULIDs; a job takes its organization from its own row,
   never from the request.
-- **Documented knobs stay documented** — `backend-go/tests/docs` checks both directions: every
+- **Documented knobs stay documented** — `backend/tests/docs` checks both directions: every
   `MD_*` variable and `mad-dash:*` command named in the README, in `docs/` or in the files to
   install with must exist, and every one that the server has must be documented. A new setting
   is a new row in [docs/configuration.md](docs/configuration.md).

@@ -119,7 +119,7 @@ errors use `validation.failed`, with a field detail for incompatible mappings.
 
 ## Verification
 
-`backend-go/engine/kit` and the recorded answers render every generated card against a real SQLite fixture,
+`backend/engine/kit` and the recorded answers render every generated card against a real SQLite fixture,
 checks totals, null treatment, status filtering and currency, rejects incompatible
 mappings, verifies rollback, and exercises viewer, restricted-source and cross-tenant
 boundaries. Frontend tests cover validation before saving, invalidating review when

@@ -45,7 +45,7 @@ Na configuração do frontend do mad-dash, autorize a origem local `http://127.0
 
 No diretório extraído, copie `.env.example` para `.env`. Configure `MAD_DASH_API_TOKEN` com um PAT de editor/administrador que possa acessar o conteúdo publicado. Essa é uma configuração de servidor: não a coloque em `config.json`, no navegador ou em variável com prefixo `VITE_`.
 
-Se a API tiver endereço diferente do `baseUrl` do Studio, configure também `MAD_DASH_API_URL` no backend. Em uma instalação com login por senha, uma chamada de servidor a `POST /api/v1/auth/login`, com `email` e `password`, devolve o PAT em `data.token`. Use uma conta de avaliação autorizada e guarde somente o token no `.env`; não grave a senha nem a resposta no vídeo. As [rotas de autenticação](../backend-go/routes/api.go) mostram esse contrato.
+Se a API tiver endereço diferente do `baseUrl` do Studio, configure também `MAD_DASH_API_URL` no backend. Em uma instalação com login por senha, uma chamada de servidor a `POST /api/v1/auth/login`, com `email` e `password`, devolve o PAT em `data.token`. Use uma conta de avaliação autorizada e guarde somente o token no `.env`; não grave a senha nem a resposta no vídeo. As [rotas de autenticação](../backend/routes/api.go) mostram esse contrato.
 
 Execute:
 

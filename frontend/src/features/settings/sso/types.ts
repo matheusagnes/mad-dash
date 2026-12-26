@@ -1,7 +1,7 @@
 /**
  * Settings › SSO — the shapes the SAML + SCIM panel talks in.
  *
- * They mirror backend-go/handlers/sso exactly.
+ * They mirror backend/handlers/sso exactly.
  * Nothing here ever carries a secret: the SP private key never leaves the
  * server, and a SCIM token's plaintext exists only in the one response that
  * mints it (`ScimTokenCreated`), never in the list.

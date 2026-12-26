@@ -249,7 +249,7 @@ function cellRow(x: unknown, len: number): Array<number | null> | null {
 }
 
 /**
- * Validate/normalize a pivot block (dense matrix from backend-go/engine/block).
+ * Validate/normalize a pivot block (dense matrix from backend/engine/block).
  * The matrix is all-or-nothing: a misaligned axis/cells shape drops the whole
  * block (partial pivots would render lies). Optional totals/subtotals degrade
  * individually — an invalid one is dropped while the body still renders.

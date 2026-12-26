@@ -113,7 +113,7 @@ docker compose --env-file docker/.env.demo -p mad-dash-demo -f docker/compose.de
 
 ## Verification
 
-`backend-go/tests/feature/demos_test.go` covers isolation, expiration, capacity, cleanup, the
+`backend/tests/feature/demos_test.go` covers isolation, expiration, capacity, cleanup, the
 routes that are closed and the limits of the queries.
 
 The dedicated browser journey uses two visitors, including a 390-pixel touch viewport,

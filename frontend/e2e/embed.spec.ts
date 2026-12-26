@@ -17,7 +17,7 @@ test('a host page can mount an embedded dashboard with an API-minted token', asy
     data: Array<{ ulid: string; name: string }>;
   };
   const dashboard = list.data.find((d) => d.name === 'Sales Demo');
-  expect(dashboard, 'seeded "Sales Demo" dashboard not found — run backend-go/app.sh db:seed demo').toBeTruthy();
+  expect(dashboard, 'seeded "Sales Demo" dashboard not found — run backend/app.sh db:seed demo').toBeTruthy();
 
   const minted = await request.post(`/api/v1/dashboards/${dashboard!.ulid}/embed-token`, {
     headers: auth,

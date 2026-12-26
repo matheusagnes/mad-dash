@@ -22,7 +22,7 @@ trap 'exit 0' INT TERM
 rm -rf "$state"
 mkdir -p "$state/files"
 # The second program is what e2e/instance.ts runs.
-(cd "$(dirname "$0")/../../backend-go" && go build -o "$state/app" . && go build -o "$state/browser" ./tests/browser)
+(cd "$(dirname "$0")/../../backend" && go build -o "$state/app" . && go build -o "$state/browser" ./tests/browser)
 cd "$state"
 cat > .env <<EOF
 APP_ENV=testing

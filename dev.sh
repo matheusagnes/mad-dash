@@ -5,7 +5,7 @@
 #   ./dev.sh                  the studio at http://localhost:8300, the API at :8301
 #   APP_PORT=9000 API_PORT=9001 ./dev.sh
 #
-# It installs what is missing, makes backend-go/.env and its database the first time, puts
+# It installs what is missing, makes backend/.env and its database the first time, puts
 # the demo content there, and starts the server, the worker, the scheduler and Vite. Ctrl+C
 # stops everything. It needs Go 1.27 and Node.js 22.
 #
@@ -43,9 +43,9 @@ bold "mad-dash dev — studio :$APP_PORT · api :$API_PORT"
 export APP_URL="http://localhost:$APP_PORT" MD_STUDIO_URL="http://localhost:$APP_PORT" MD_MCP_URL="http://localhost:$API_PORT"
 
 info "building the backend and preparing its database…"
-"$ROOT/backend-go/app.sh" migrate --force > "$LOG_DIR/backend.log" 2>&1
+"$ROOT/backend/app.sh" migrate --force > "$LOG_DIR/backend.log" 2>&1
 # What is already there stays as it is.
-"$ROOT/backend-go/app.sh" db:seed demo --force >> "$LOG_DIR/backend.log" 2>&1
+"$ROOT/backend/app.sh" db:seed demo --force >> "$LOG_DIR/backend.log" 2>&1
 ok "demo ready (demo@mad-dash.dev / mad-dash-demo)"
 
 if [ ! -d "$ROOT/frontend/node_modules" ]; then
@@ -75,7 +75,7 @@ up() {
 }
 
 # The server, the worker and the scheduler are one process.
-SERVER_HOST=127.0.0.1 SERVER_PORT="$API_PORT" "$ROOT/backend-go/app.sh" mad-dash:start >> "$LOG_DIR/backend.log" 2>&1 &
+SERVER_HOST=127.0.0.1 SERVER_PORT="$API_PORT" "$ROOT/backend/app.sh" mad-dash:start >> "$LOG_DIR/backend.log" 2>&1 &
 PIDS+=("$!")
 trap cleanup EXIT
 trap 'exit 0' INT TERM

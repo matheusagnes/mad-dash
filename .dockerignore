@@ -7,14 +7,14 @@
 **/.env
 **/.env.*
 
-backend-go/app
-backend-go/storage
-backend-go/tests
-backend-go/**/*_test.go
-backend-go/**/testdata
-backend-go/**/*.sqlite
-backend-go/.agents
-backend-go/.claude
+backend/app
+backend/storage
+backend/tests
+backend/**/*_test.go
+backend/**/testdata
+backend/**/*.sqlite
+backend/.agents
+backend/.claude
 
 frontend/dist
 frontend/test-results

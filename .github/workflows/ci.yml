@@ -21,7 +21,7 @@ jobs:
       - run: npm run build
 
   # Both halves take several minutes, so they run side by side.
-  backend-go:
+  backend:
     strategy:
       fail-fast: false
       matrix: { database: [sqlite, postgres] }
@@ -48,7 +48,7 @@ jobs:
         ports: ['8123:8123']
         options: --health-cmd "wget -q --spider http://127.0.0.1:8123/ping" --health-interval 2s --health-retries 60
     defaults:
-      run: { working-directory: backend-go }
+      run: { working-directory: backend }
     env:
       MD_TEST_CLICKHOUSE: http://test:secret@127.0.0.1:8123/test
       MD_TEST_MYSQL: mysql://root:secret@127.0.0.1:3306/test
@@ -56,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
       - name: Formatting and tidy modules
         if: matrix.database == 'sqlite'
         run: |
@@ -89,14 +89,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
-        with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - name: Boot the backend
         run: |
-          backend-go/app.sh migrate --force
-          backend-go/app.sh db:seed demo --force
-          SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend-go/app.sh serve &
+          backend/app.sh migrate --force
+          backend/app.sh db:seed demo --force
+          SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend/app.sh serve &
       - name: Install frontend deps + Playwright chromium
         working-directory: frontend
         run: |

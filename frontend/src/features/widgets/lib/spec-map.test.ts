@@ -1,7 +1,7 @@
 /**
  * Two-well model ⇄ spec.map for the display types added with the
  * scatter/combo/trend renderers. The derived shapes must match what
- * the server reads for each type (backend-go/engine/block pins the other side).
+ * the server reads for each type (backend/engine/block pins the other side).
  */
 import { describe, expect, it } from 'vitest';
 import { deriveMap, mappingFromSpec, mappingSatisfies } from './spec-map';

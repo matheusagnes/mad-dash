@@ -108,7 +108,7 @@ function labelValuePairs(block: Block): LabelValuePair[] | null {
 }
 
 /**
- * Between-step annotations, mirroring backend-go/engine/block exactly.
+ * Between-step annotations, mirroring backend/engine/block exactly.
  *
  * The server is the source of truth for what SHIPS in a block (so alerts and
  * CSV see the same numbers a viewer does); this re-derivation exists so a

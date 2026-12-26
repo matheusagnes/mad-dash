@@ -67,7 +67,7 @@ func documents(t *testing.T) map[string]string {
 // installers are the files that people install and develop with.
 func installers(t *testing.T) map[string]string {
 	t.Helper()
-	found := map[string]string{"Dockerfile": text(t, root+"/Dockerfile"), "dev.sh": text(t, root+"/dev.sh"), "backend-go/.env.example": text(t, "../../.env.example")}
+	found := map[string]string{"Dockerfile": text(t, root+"/Dockerfile"), "dev.sh": text(t, root+"/dev.sh"), "backend/.env.example": text(t, "../../.env.example")}
 	for _, directory := range []string{"docker", "deploy"} {
 		err := filepath.WalkDir(filepath.Join(root, directory), func(path string, entry fs.DirEntry, err error) error {
 			// Somebody's own settings are not in the repository.
