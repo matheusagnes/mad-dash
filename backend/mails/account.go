@@ -98,6 +98,25 @@ func Passkey(ctx context.Context, from Brand, user *models.User, added bool, nam
 	}.queue(ctx, user)
 }
 
+// Provider warns that an account of Google, Microsoft or GitHub opens the one of the person, or
+// that it does not any more.
+func Provider(ctx context.Context, from Brand, user *models.User, opens bool, name string, at time.Time, studio string) error {
+	ctx = speaking(ctx, user)
+	subject := lang.Get(ctx, "An account was unlinked from yours")
+	text := lang.Get(ctx, "It does not open your account any more:")
+	if opens {
+		subject = lang.Get(ctx, "An account was linked to yours")
+		text = lang.Get(ctx, "It opens your account here without the password:")
+	}
+
+	return Account{
+		Subject: subject, Text: []string{text, name + " · " + at.UTC().Format("2006-01-02 15:04") + " UTC"},
+		Action: lang.Get(ctx, "Open :name", "name", from.Title()), URL: studio + "/settings/account",
+		Ending: lang.Get(ctx, "If it was not you, unlink it, change your password and tell your administrator."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
 // NewSignIn tells about a sign-in somewhere new.
 func NewSignIn(ctx context.Context, from Brand, user *models.User, device, ip string, at time.Time, studio string) error {
 	ctx = speaking(ctx, user)
@@ -113,6 +132,22 @@ func NewSignIn(ctx context.Context, from Brand, user *models.User, device, ip st
 		},
 		Action: lang.Get(ctx, "See my sessions"), URL: studio + "/settings/account",
 		Ending: lang.Get(ctx, "If it was you, there is nothing to do. If not, end that session and change your password."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// DirectoryHeld tells that the directory seems to have lost so many people that nothing was done.
+func DirectoryHeld(ctx context.Context, from Brand, user *models.User, organization string, lost, all int, studio string) error {
+	ctx = speaking(ctx, user)
+
+	return Account{
+		Subject: lang.Get(ctx, "Many people are missing from the directory of :organization", "organization", organization),
+		Text: []string{
+			lang.Get(ctx, ":lost of the :all people that came from the directory are not in it any more, or are in none of the groups that give access. So many at once may be a mistake in the directory or in its settings, so nobody lost the access.", "lost", lost, "all", all),
+			lang.Get(ctx, "Until this is solved, whoever leaves the company keeps the access here. If they all really left, ask who takes care of the server to run mad-dash:check-directory --all."),
+		},
+		Action: lang.Get(ctx, "See the members"), URL: studio + "/settings/members",
+		Ending: lang.Get(ctx, "You receive this because you are an administrator."),
 		Brand:  from,
 	}.queue(ctx, user)
 }

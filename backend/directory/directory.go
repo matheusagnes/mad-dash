@@ -193,7 +193,7 @@ func Deactivate(ctx context.Context, m *models.Membership) error {
 		return err
 	}
 	err := model.Update(ctx, m, db.Values{
-		"deactivated_at": now, "operational_monitoring": false, "monitoring_granted_at": nil, "monitoring_granted_by": nil,
+		"deactivated_at": now, "awaits_directory": false, "operational_monitoring": false, "monitoring_granted_at": nil, "monitoring_granted_by": nil,
 	})
 	if err != nil {
 		return err
@@ -235,7 +235,7 @@ func Reactivate(ctx context.Context, m *models.Membership) error {
 	if m.DeactivatedAt == nil {
 		return nil
 	}
-	if err := model.Update(ctx, m, db.Values{"deactivated_at": nil}); err != nil {
+	if err := model.Update(ctx, m, db.Values{"deactivated_at": nil, "awaits_directory": false}); err != nil {
 		return err
 	}
 	if err := audit.Record(ctx, models.MemberAdded, audit.OfUser(m.User), audit.Details{"role": m.Role, "by": m.ProvisionSource}); err != nil {

@@ -69,7 +69,7 @@ func PersonOf(said *saml.Assertion, attributes models.AttributeMap) Person {
 
 // SignIn finds the member that the provider of the organization vouched for, or adds one
 // when it is asked to. Somebody whose access was taken away does not get it back by
-// signing in.
+// signing in, unless it was the directory that took it and now has them again.
 func SignIn(ctx context.Context, provider Provider, person Person, groups []string) (*models.User, error) {
 	members, err := Members(ctx).
 		WhereIn("user_id", db.Table("users").WhereRaw("LOWER(email) = ?", strings.ToLower(person.Email)).Select("id")).
@@ -97,7 +97,15 @@ func SignIn(ctx context.Context, provider Provider, person Person, groups []stri
 	}
 
 	m := &members[0]
-	if len(members) > 1 || m.DeactivatedAt != nil || m.User.DeactivatedAt != nil || m.User.DemoExpiresAt != nil {
+	if len(members) > 1 || m.User.DemoExpiresAt != nil {
+		return nil, errRefused
+	}
+	if m.DeactivatedAt != nil && m.AwaitsDirectory && m.ProvisionSource == provider.Source && provider.Role(groups) != "" {
+		if err := Reactivate(ctx, m); err != nil {
+			return nil, err
+		}
+	}
+	if m.DeactivatedAt != nil || m.User.DeactivatedAt != nil {
 		return nil, errRefused
 	}
 	if m.ProvisionSource == provider.Source {

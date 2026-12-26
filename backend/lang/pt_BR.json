@@ -111,5 +111,14 @@
     "about to pass the limit": "vai passar do limite",
     "over the limit": "passou do limite",
     "at or above the minimum": "no mínimo ou acima",
-    "below the minimum": "abaixo do mínimo"
+    "below the minimum": "abaixo do mínimo",
+    "Many people are missing from the directory of :organization": "Faltam muitas pessoas no diretório de :organization",
+    ":lost of the :all people that came from the directory are not in it any more, or are in none of the groups that give access. So many at once may be a mistake in the directory or in its settings, so nobody lost the access.": ":lost das :all pessoas que vieram do diretório não estão mais nele, ou não estão em nenhum dos grupos que dão acesso. Tanta gente de uma vez pode ser um engano no diretório ou na configuração dele, então ninguém perdeu o acesso.",
+    "Until this is solved, whoever leaves the company keeps the access here. If they all really left, ask who takes care of the server to run mad-dash:check-directory --all.": "Até isso ser resolvido, quem sair da empresa continua com acesso aqui. Se todas saíram mesmo, peça a quem cuida do servidor para executar mad-dash:check-directory --all.",
+    "See the members": "Ver os membros",
+    "You receive this because you are an administrator.": "Você recebe isto porque é administrador.",
+    "An account was linked to yours": "Uma conta foi ligada à sua",
+    "An account was unlinked from yours": "Uma conta foi desligada da sua",
+    "It opens your account here without the password:": "Ela abre a sua conta daqui sem a senha:",
+    "If it was not you, unlink it, change your password and tell your administrator.": "Se não foi você, desligue essa conta, troque a sua senha e avise o administrador."
 }
