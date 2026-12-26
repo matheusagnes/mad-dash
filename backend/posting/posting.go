@@ -312,6 +312,21 @@ func statusOf(targets []*Target, review string) models.PostStatus {
 	return models.PostDraft
 }
 
+// IsOut tells whether a post is out, or may be, and nothing of it can be kept in any more.
+func (w *Whole) IsOut() bool {
+	switch w.Status {
+	case models.PostPublishing, models.PostPublished, models.PostUnknown:
+		return !slices.ContainsFunc(w.Targets, (*Target).waits)
+	}
+
+	return false
+}
+
+// waits tells whether it was confirmed and the network was not given it yet.
+func (t *Target) waits() bool {
+	return t.Status == models.PostScheduled || t.Status == models.PostPublishing && t.Stage == models.StagePreparing
+}
+
 // Refresh writes down how a post is, after one of its places changed.
 func Refresh(ctx context.Context, post *models.Post) error {
 	targets, err := tenant.Query[models.PostTarget](ctx).WhereEq("post_id", post.ID).Get(ctx)

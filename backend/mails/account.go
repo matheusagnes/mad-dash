@@ -174,6 +174,19 @@ func PostNeedsYou(ctx context.Context, from Brand, user *models.User, post, prof
 	}.queue(ctx, user)
 }
 
+// PostHeld tells who confirmed a post that it waits for them again.
+func PostHeld(ctx context.Context, from Brand, user *models.User, post, address string) error {
+	ctx = Speaking(ctx, user)
+
+	return Account{
+		Subject: lang.Get(ctx, "A change was asked for in this post: :name", "name", post),
+		Text:    []string{lang.Get(ctx, "Somebody asked for a change after the post was confirmed, so it does not go out at its time. Read what was asked. Then change the post, or confirm it again as it is.")},
+		Action:  lang.Get(ctx, "Open the post"), URL: address,
+		Ending: lang.Get(ctx, "You receive this because you wrote or confirmed this post."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
 // PostAnswers is what customers said of posts through a link, in one email.
 type PostAnswers struct {
 	Link                        string

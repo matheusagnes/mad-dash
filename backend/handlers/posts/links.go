@@ -270,7 +270,7 @@ func reviewOf(ctx context.Context, of *models.PostLink, w *posting.Whole, notes 
 		shown.Text = strings.TrimSpace(w.Text)
 	}
 	switch {
-	case w.Status == models.PostPublished || w.Status == models.PostPublishing || w.Status == models.PostUnknown:
+	case w.IsOut():
 		shown.State = "published"
 	case w.Review == models.ReviewApproved || w.Review == models.ReviewChanges:
 		shown.State = w.Review

@@ -129,6 +129,8 @@ func postTables(ctx context.Context) error {
 			table.Char("digest").Length(64).Nullable()
 			table.ForeignID("confirmed_by").Nullable().References("users").NullOnDelete()
 			table.Timestamp("confirmed_at").Nullable()
+			// Somebody asked for a change after that, so it stays in until a person confirms it again.
+			table.Boolean("held").Default(false)
 			// Where the publishing is, and until when one server has it.
 			table.String("stage").Length(16).Default("")
 			table.Timestamp("next_at").Nullable()

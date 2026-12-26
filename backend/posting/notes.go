@@ -2,13 +2,17 @@ package posting
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/appearance"
 	"app/audit"
+	"app/mails"
 	"app/models"
 	"app/tenant"
 	"app/webhooks"
@@ -28,20 +32,73 @@ type Said struct {
 }
 
 // Say adds what somebody says of a post. An approval is of the content that they saw, and approves
-// nothing else: it does not publish either.
+// nothing else: it does not publish either. A change that is asked for keeps in what was confirmed
+// before: publishing cannot be undone, and waiting can.
 func Say(ctx context.Context, post *models.Post, said Said) (*Whole, error) {
 	var whole *Whole
+	var held []*Target
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
 		}
 		var err error
-		whole, err = say(ctx, post, said)
+		if whole, err = say(ctx, post, said); err != nil || said.Kind != models.ReviewChanges {
+			return err
+		}
+		held, err = hold(ctx, whole)
 
 		return err
 	})
+	if err != nil || len(held) == 0 {
+		return whole, err
+	}
+	ctx = context.WithoutCancel(ctx)
+	if err := tellHeld(ctx, whole, held); err != nil {
+		slog.ErrorContext(ctx, "Nobody was told that a change was asked for in a confirmed post.", "post", post.ULID, "error", err)
+	}
 
-	return whole, err
+	return whole, nil
+}
+
+// hold marks the places that were confirmed and did not go out, and gives the ones that were not
+// marked before.
+func hold(ctx context.Context, whole *Whole) ([]*Target, error) {
+	var held []*Target
+	for _, t := range whole.Targets {
+		if t.Held || !t.waits() {
+			continue
+		}
+		if err := model.Update(ctx, t.PostTarget, db.Values{"held": true}); err != nil {
+			return nil, err
+		}
+		held = append(held, t)
+	}
+
+	return held, nil
+}
+
+func tellHeld(ctx context.Context, whole *Whole, held []*Target) error {
+	users := make([]*int64, len(held))
+	for i, t := range held {
+		users[i] = t.ConfirmedBy
+	}
+	people, err := whoDecides(ctx, whole, users...)
+	if err != nil {
+		return err
+	}
+	brand, err := appearance.Mail(ctx, tenant.Organization(ctx), nil)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for i := range people {
+		if people[i].ID == tenant.UserID(ctx) {
+			continue // they asked for it
+		}
+		failed = append(failed, mails.PostHeld(ctx, brand, &people[i], whole.Title, webhooks.Page(ctx, "/posts/"+whole.ULID)))
+	}
+
+	return errors.Join(failed...)
 }
 
 // say goes in a transaction that has the organization to itself.

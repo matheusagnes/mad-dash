@@ -28,8 +28,9 @@ import (
 
 // Why a post did not go out, besides what the networks say.
 const (
-	Late          = "late"      // this server was not there at its time
-	Changed       = "changed"   // it is not what was confirmed
+	Late          = "late"    // this server was not there at its time
+	Changed       = "changed" // it is not what was confirmed
+	AskedToChange = "asked_to_change"
 	Archived      = "archived"  // the customer
 	ProfileOff    = "off"       // or gone
 	Reconnect     = "reconnect" // the account
@@ -251,6 +252,8 @@ func (w *work) stops(ctx context.Context, now time.Time, slack time.Duration) (s
 		return Reconnect, nil
 	case t.PostTarget.Digest == nil || *t.PostTarget.Digest != t.Digest || len(t.Problems) > 0:
 		return Changed, nil
+	case t.Held:
+		return AskedToChange, nil
 	}
 	if w.whole.CustomerID != nil {
 		customer, err := tenant.Query[models.Customer](ctx).WhereEq("id", *w.whole.CustomerID).First(ctx)
@@ -506,20 +509,7 @@ func (w *work) settle(ctx context.Context, status models.PostStatus, values db.V
 
 // warn writes to who confirmed a post, who made it, and nobody else: it is not for the whole house.
 func (w *work) warn(ctx context.Context, inDoubt bool) error {
-	var ids []int64
-	for _, id := range []*int64{w.target.ConfirmedBy, w.whole.CreatedBy} {
-		allowed, err := stillMay(ctx, id, w.whole.CustomerID)
-		if err != nil {
-			return err
-		}
-		if allowed {
-			ids = append(ids, *id)
-		}
-	}
-	people, err := model.Query[models.User]().WhereIn("id", ids).Get(ctx)
-	if len(ids) == 0 {
-		people, err = admins(ctx)
-	}
+	people, err := whoDecides(ctx, w.whole, w.target.ConfirmedBy, w.whole.CreatedBy)
 	if err != nil {
 		return err
 	}
@@ -533,6 +523,25 @@ func (w *work) warn(ctx context.Context, inDoubt bool) error {
 	}
 
 	return errors.Join(failed...)
+}
+
+// whoDecides are the ones of these people who may still publish the post, or the administrators.
+func whoDecides(ctx context.Context, whole *Whole, users ...*int64) ([]models.User, error) {
+	var ids []int64
+	for _, id := range users {
+		allowed, err := stillMay(ctx, id, whole.CustomerID)
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
+			ids = append(ids, *id)
+		}
+	}
+	if len(ids) == 0 {
+		return admins(ctx)
+	}
+
+	return model.Query[models.User]().WhereIn("id", ids).Get(ctx)
 }
 
 // LookAgain asks the network once more, because a person wants to know.

@@ -281,7 +281,11 @@ func Answer(ctx context.Context, ulid string, said Said) error {
 	if err != nil {
 		return err
 	}
-	if said.Kind != models.ReviewComment && slices.Contains([]models.PostStatus{models.PostPublishing, models.PostPublished, models.PostUnknown}, post.Status) {
+	whole, err := Open(ctx, &post)
+	if err != nil {
+		return err
+	}
+	if said.Kind != models.ReviewComment && whole.IsOut() {
 		return api.Fail(http.StatusConflict, api.PostIsOut, "This post is out already.")
 	}
 	count, err := tenant.Query[models.PostNote](ctx).WhereEq("post_id", post.ID).WhereNotNull("post_link_id").Count(ctx)

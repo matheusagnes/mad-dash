@@ -139,6 +139,8 @@
     "Check this post: :name": "Confira esta publicação: :name",
     "The network did not answer when the post was sent to :profile, so it may be there or not. Nothing was sent again. Look at the profile and say in the post whether it is there.": "A rede não respondeu quando a publicação foi enviada para :profile, então ela pode ter saído ou não. Nada foi enviado de novo. Olhe o perfil e diga na publicação se ela está lá.",
     "Open the post": "Abrir a publicação",
+    "A change was asked for in this post: :name": "Pediram um ajuste nesta publicação: :name",
+    "Somebody asked for a change after the post was confirmed, so it does not go out at its time. Read what was asked. Then change the post, or confirm it again as it is.": "Alguém pediu um ajuste depois que a publicação foi confirmada, então ela não sai na hora marcada. Leia o pedido. Depois mude a publicação, ou confirme de novo como está.",
     "You receive this because you wrote or confirmed this post.": "Você recebe este aviso porque escreveu ou confirmou esta publicação.",
     "Approved: :count": "Aprovações: :count",
     "Asked for a change: :count": "Pedidos de ajuste: :count",

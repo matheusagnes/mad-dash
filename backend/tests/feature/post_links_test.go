@@ -292,3 +292,86 @@ func TestTheAnswersOfOneLinkAreNotInAnother(t *testing.T) {
 	refused(t, n.answer(first, made.ULID, map[string]any{"kind": "changes", "name": "Zoe", "text": "Stop"}), http.StatusConflict, "post.is_out")
 	n.answer(first, made.ULID, map[string]any{"kind": "comment", "name": "Zoe", "text": "It is lovely"}).AssertOK()
 }
+
+// A visitor cancels nothing: a person has to look again, and may publish it as it is.
+func TestAChangeThatIsAskedForKeepsInWhatWasConfirmed(t *testing.T) {
+	n := openNewsroom(t, nil)
+	ask := map[string]any{"kind": "changes", "name": "Zoe", "text": "It is at eight"}
+	told := func(wanted int) {
+		t.Helper()
+		count := 0
+		for _, one := range n.mails.QueuedEmails() {
+			if account, ok := one.Mailable.(mails.Account); ok && strings.Contains(account.Subject, "A change was asked for") {
+				if count++; one.To[0].Email != n.ana.User.Email || strings.Contains(strings.Join(account.Text, ""), "eight") {
+					t.Errorf("%+v to %+v", account, one.To)
+				}
+			}
+		}
+		if count != wanted {
+			t.Errorf("%d emails, and not %d", count, wanted)
+		}
+	}
+	made := n.write(map[string]any{"publishAt": postMorning})
+	link := n.link(nil, made)
+
+	// What was asked for before the confirmation was read by who confirmed.
+	n.answer(link, made.ULID, ask).AssertOK()
+	n.confirm(n.ana, made).AssertOK()
+	refused(t, n.confirm(n.ana, made), http.StatusConflict, "post.is_out")
+	told(0)
+
+	n.answer(link, made.ULID, map[string]any{"kind": "comment", "name": "Zoe", "text": "I like it"}).AssertOK()
+	if n.is(made.ULID, "scheduled scheduled").Places[0].Held {
+		t.Error("a comment keeps it in")
+	}
+	n.answer(link, made.ULID, ask).AssertOK()
+	told(1) // before the answers that come together
+	n.answer(link, made.ULID, ask).AssertOK()
+	told(1)
+	if !n.is(made.ULID, "scheduled scheduled").Places[0].Held {
+		t.Error("nobody sees that it is kept in")
+	}
+	n.answer(link, made.ULID, map[string]any{"kind": "approved", "name": "Zoe", "digest": made.Digest}).AssertOK()
+	n.tick(2 * time.Hour)
+	n.out()
+	n.is(made.ULID, "failed failed:asked_to_change")
+
+	// Somebody of the team asks, and a person confirms it again before its time.
+	second := n.write(map[string]any{"publishAt": "2027-01-14T09:30:00-03:00"})
+	n.confirm(n.ana, second).AssertOK()
+	n.as(n.eva).PostJSON(posts+"/"+second.ULID+"/notes", map[string]any{"kind": "changes", "text": "It is at eight"}).AssertOK()
+	told(2)
+	n.confirm(n.ana, second).AssertOK()
+	if n.is(second.ULID, "scheduled scheduled").Places[0].Held {
+		t.Error("the new confirmation keeps it in")
+	}
+	n.client.TravelTo(time.Date(2027, 1, 14, 12, 30, 1, 0, time.UTC))
+	n.tick(0)
+	n.out("77: Fresh bread at seven")
+}
+
+// While the network is busy nothing is out yet, so there is time to keep it in.
+func TestAChangeIsAskedForWhileThePostIsPrepared(t *testing.T) {
+	n := openNewsroom(t, nil)
+	made := n.write(nil)
+	link := n.link(nil, made)
+	prepared := func(stage string) {
+		t.Helper()
+		values := map[string]any{"status": models.PostPublishing, "stage": stage, "held": false}
+		if _, err := model.Query[models.PostTarget]().WhereEq("ulid", made.Places[0].ULID).Update(n.client.Context(), values); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := model.Query[models.Post]().WhereEq("ulid", made.ULID).Update(n.client.Context(), map[string]any{"status": models.PostPublishing}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ask := map[string]any{"kind": "changes", "name": "Zoe", "text": "Stop"}
+	prepared(models.StageSending)
+	refused(t, n.answer(link, made.ULID, ask), http.StatusConflict, "post.is_out")
+	prepared(models.StagePreparing)
+	n.answer(link, made.ULID, ask).AssertOK()
+	held, err := model.Query[models.PostTarget]().WhereEq("ulid", made.Places[0].ULID).First(n.client.Context())
+	if err != nil || !held.Held {
+		t.Error("it is not kept in:", err)
+	}
+}

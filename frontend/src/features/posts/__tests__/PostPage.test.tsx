@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -53,6 +53,7 @@ const place: Place = {
   errorReason: null,
   url: null,
   publishedAt: null,
+  held: false,
   text: null,
   options: {},
   finalText: 'Bom dia',
@@ -159,6 +160,25 @@ it('offers no publishing to who may not, nor of what a network would refuse', as
   open({ canConfirm: false });
   expect(await screen.findByLabelText('Texto')).toHaveValue('Bom dia');
   expect(screen.queryByRole('button', { name: 'Publicar…' })).toBeNull();
+});
+
+it('says that a post is on hold, and lets a person confirm it again', async () => {
+  const at = '2099-01-13T12:30:00Z';
+  open({ status: 'scheduled', publishAt: at, places: [{ ...place, status: 'scheduled' }] });
+  expect(await screen.findByText(/^Confirmado para/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Agendar…' })).toBeNull();
+  cleanup();
+
+  open({
+    status: 'scheduled',
+    publishAt: at,
+    places: [{ ...place, status: 'scheduled', held: true }],
+  });
+  expect(await screen.findByText(/^Pediram um ajuste depois da confirmação/)).toBeInTheDocument();
+  expect(screen.getAllByText('Em espera').length).toBeGreaterThan(0);
+  expect(screen.queryByText('Agendado')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Agendar…' }));
+  expect(within(await screen.findByRole('alertdialog')).getByRole('checkbox')).toBeChecked();
 });
 
 it('does not let a page with a problem be chosen', async () => {

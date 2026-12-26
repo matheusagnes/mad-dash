@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
-import type { PostStatus } from './api';
+import type { PlaceSummary, PostStatus } from './api';
 
 const LETTERS: Record<string, string> = {
   instagram: 'Ig',
@@ -39,11 +39,21 @@ export function NetworkMark({ network, className }: { network: string; className
   );
 }
 
-const DOTS: Record<PostStatus, string> = {
+type Shown = PostStatus | 'held';
+
+/** What the dot says: a place that is held is scheduled, and does not go out at its time. */
+export const shownStatus = (place: Pick<PlaceSummary, 'status' | 'held'>): Shown =>
+  place.held ? 'held' : place.status;
+
+export const shownStatusOf = (post: { status: PostStatus; places: PlaceSummary[] }): Shown =>
+  post.status === 'scheduled' && post.places.some((place) => place.held) ? 'held' : post.status;
+
+const DOTS: Record<Shown, string> = {
   draft: 'border border-muted-foreground',
   in_review: 'bg-amber-500',
   approved: 'bg-sky-600',
   scheduled: 'bg-primary',
+  held: 'bg-amber-500 ring-2 ring-amber-500/30',
   publishing: 'bg-primary motion-safe:animate-pulse',
   published: 'bg-emerald-600',
   failed: 'bg-destructive',
@@ -51,7 +61,7 @@ const DOTS: Record<PostStatus, string> = {
 };
 
 /** The color is never alone: the name of the state is beside it, or read aloud. */
-export function StatusDot({ status, isAlone }: { status: PostStatus; isAlone?: boolean }) {
+export function StatusDot({ status, isAlone }: { status: Shown; isAlone?: boolean }) {
   const { t } = useTranslation('posts');
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs">

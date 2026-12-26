@@ -11096,6 +11096,7 @@
       "in_review": "En revisión",
       "approved": "Aprobada",
       "scheduled": "Programada",
+      "held": "En espera",
       "publishing": "Publicando",
       "published": "Publicada",
       "failed": "No salió",
@@ -11118,6 +11119,7 @@
     "cancel": "Cancelar el envío",
     "cancelled": "Cancelado. La publicación volvió a ser borrador.",
     "confirmedFor": "Confirmada para {{at}}. Si cambias el contenido o el horario, alguien debe confirmarla de nuevo.",
+    "held": "Pidieron un cambio después de la confirmación, así que no sale el {{at}}. Lee lo que pidieron. Luego cambia la publicación o confírmala de nuevo como está.",
     "confirmedAndChanging": "Confirmada para {{at}}. Al guardar estos cambios, la confirmación deja de valer.",
     "inEach": "En cada red",
     "chooseFirst": "Elige dónde publicar para ver cómo queda.",
@@ -11226,6 +11228,7 @@
     "reasons": {
       "late": "El servidor no estaba disponible a esa hora, y una publicación atrasada no sale sola. Elige otra fecha y confirma.",
       "changed": "El contenido cambió después de la confirmación. Revisa y confirma de nuevo.",
+      "asked_to_change": "Pidieron un cambio después de la confirmación. Lee lo que pidieron y confírmala de nuevo si todavía la quieres como está.",
       "archived": "El cliente fue archivado.",
       "off": "La página fue desactivada o retirada.",
       "reconnect": "Hay que volver a conectar la cuenta.",

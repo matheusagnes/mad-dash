@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from '@/lib/cn';
 import type { PostSummary } from './api';
-import { NetworkMark, StatusDot } from './Mark';
+import { NetworkMark, shownStatusOf, StatusDot } from './Mark';
 import { addDays, sayDay, sayTime, wallOf, weeksOf } from './zone';
 
 export type View = 'month' | 'week' | 'list';
@@ -36,7 +36,7 @@ function Entry({ post, zone, isWide }: { post: PostSummary; zone: string; isWide
       className="block rounded border bg-card px-1.5 py-1 text-xs hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="flex items-center gap-1.5">
-        <StatusDot status={post.status} isAlone />
+        <StatusDot status={shownStatusOf(post)} isAlone />
         <span className="tabular-nums text-muted-foreground">
           {post.publishAt && sayTime(post.publishAt, i18n.language, zone)}
         </span>
@@ -224,7 +224,7 @@ export function List({ posts, zone }: Pick<Props, 'posts' | 'zone'>) {
                       <NetworkMark key={place.ulid} network={place.network} />
                     ))}
                   </span>
-                  <StatusDot status={post.status} />
+                  <StatusDot status={shownStatusOf(post)} />
                 </Link>
               </li>
             ))}

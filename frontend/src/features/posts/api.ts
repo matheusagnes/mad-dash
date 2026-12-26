@@ -110,6 +110,8 @@ export interface PlaceSummary {
   errorReason: string | null;
   url: string | null;
   publishedAt: string | null;
+  /** It was confirmed, and waits for a person again because somebody asked for a change. */
+  held: boolean;
 }
 
 export interface PostSummary {
@@ -137,6 +139,9 @@ export interface Place extends PlaceSummary {
   confirmedAt: string | null;
   asking: boolean;
 }
+
+export const canBeConfirmed = (place: Place) =>
+  place.held || place.status === 'draft' || place.status === 'failed';
 
 export interface PostNote {
   ulid: string;

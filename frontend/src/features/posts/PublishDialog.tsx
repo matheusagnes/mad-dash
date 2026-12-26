@@ -14,7 +14,7 @@ import {
 } from '@/shared/ui/alert-dialog';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { type Post, useConfirmPost } from './api';
+import { canBeConfirmed, type Post, useConfirmPost } from './api';
 import { NetworkMark, TITLES } from './Mark';
 import { sayProblem } from './text';
 import { sayMoment } from './zone';
@@ -34,9 +34,7 @@ export function PublishDialog({
 }) {
   const { t, i18n } = useTranslation('posts');
   const confirm = useConfirmPost(post.ulid);
-  const shown = post.places.filter(
-    (place) => place.status === 'draft' || place.status === 'failed',
-  );
+  const shown = post.places.filter(canBeConfirmed);
   const at = post.publishAt;
   const ready = shown.filter((place) => place.problems.length === 0);
   const [chosen, setChosen] = useState(() => new Set(ready.map((place) => place.ulid)));

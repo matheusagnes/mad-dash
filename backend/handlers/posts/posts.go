@@ -51,6 +51,8 @@ type place struct {
 	ErrorReason *string           `json:"errorReason"`
 	URL         *string           `json:"url"`
 	PublishedAt *string           `json:"publishedAt"`
+	// Held is whether it was confirmed and waits for a person again, because somebody asked for a change.
+	Held bool `json:"held"`
 }
 
 type whole struct {
@@ -94,7 +96,7 @@ type note struct {
 func placeOf(t *models.PostTarget, profile *models.PostProfile) place {
 	shown := place{
 		ULID: t.ULID, Network: t.Network, ProfileName: t.ProfileName, Kind: t.Kind, Status: t.Status, Error: t.Error, ErrorReason: t.ErrorReason,
-		URL: t.URL, PublishedAt: api.Time(t.PublishedAt),
+		URL: t.URL, PublishedAt: api.Time(t.PublishedAt), Held: t.Held && t.Status == models.PostScheduled,
 	}
 	if profile != nil {
 		shown.Profile = &profile.ULID
