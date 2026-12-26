@@ -5,7 +5,7 @@ on:
 jobs:
   sybase:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { tag: ['16.0', '15.7'] } }
+    strategy: { fail-fast: false, matrix: { tag: ['16.0'] } }
     steps:
       - run: docker pull -q datagrip/sybase:${{ matrix.tag }} && docker image inspect datagrip/sybase:${{ matrix.tag }} --format '{{json .Config}}'
       - run: |
@@ -20,9 +20,11 @@ jobs:
           cat > /tmp/a.sql <<'SQL'
           select @@version
           go
-          select user_name(), db_name(), @@charset, @@maxpagesize
+          select user_name(), db_name(), @@maxpagesize, @@language, @@textsize
           go
-          create table t (id int null, a varchar(20) null, d date null, dt datetime null, bt bigdatetime null, n numeric(10,2) null, b bit)
+          create table t (id int null, a varchar(20) null, d date null, dt datetime null, bt bigdatetime null, n numeric(10,2) null, b bit default 0 not null)
+          go
+          grant select on t to public
           go
           insert into t values (1, 'x', '2026-01-05', '2026-01-05 10:20:30', '2026-01-05 10:20:30.123456', 1.25, 1)
           insert into t values (2, null, null, null, null, null, 0)
@@ -66,6 +68,64 @@ jobs:
           select id from t union all select id from t order by 1
           go
           select case when a is null then 0 else 1 end x, count(*) c from t group by case when a is null then 0 else 1 end
+          go
+          select count(*), sum(n), max(a) from t where 0 = 1
+          go
+          select datediff(mm, '2026-01-31', '2026-02-01'), dateadd(mm, 1, '2026-01-31'), datepart(cdw, '2026-01-05'), datepart(cdw, '2026-01-04'), datepart(calweekofyear, '2026-01-05')
+          go
+          select dateadd(dd, -(datediff(dd, '19000101', d) % 7), d), convert(date, dateadd(qq, datediff(qq, '19000101', dt), '19000101')), cast(d as varchar(10)), convert(char(19), dt, 23), convert(char(10), d, 140) from t
+          go
+          select stddev_samp(n), var_samp(n), stddev_pop(n) from t
+          go
+          select id / 2, id * 1.0 / 3, cast(id as float) / 3, id % 2, floor(id / 2.0), log(10), log10(100), sqrt(4), abs(-2), square(2) from t
+          go
+          select substring('acao', 2, 2), char_length('acao'), datalength('acao'), upper('acao'), ltrim(rtrim(' a ')), lower('A'), str_replace('a.b', '.', ','), isnull(null, 1) from t
+          go
+          select x.id from t x full join t y on x.id = y.id
+          go
+          select x.id from t x left join t y on x.id = y.id and y.id > 1 order by x.id
+          go
+          select top 5 a, count(distinct id) from t group by a having count(*) > 0 order by 2 desc, a
+          go
+          select id from (select top 1 id from t order by id) z
+          go
+          select id, (select count(*) from t u where u.id <= t.id) from t
+          go
+          select id from t where a like '[a-z]%' escape '\'
+          go
+          select id from t where a like 'x\%' escape '\' or a like '%X%'
+          go
+          select 1 as [Two Words], 2 as "x""y"
+          go
+          select cast(null as int), cast(1 as bit), cast('2026-01-05' as date), cast('2026-01-05 10:20:30' as datetime), cast(1.5 as numeric(38, 8))
+          go
+          select id from t where d = '2026-01-05' and dt >= '2026-01-05 00:00:00' and dt < '2026-01-06'
+          go
+          set showplan on set noexec on
+          go
+          select * from t
+          go
+          set noexec off set showplan off
+          go
+          begin tran insert into t (id, b) values (3, 0) rollback tran select count(*) from t
+          go
+          set transaction isolation level 0 select count(*) from t
+          go
+          select object_name(id), name, status, keys1, indid, status2 from sysindexes where id = object_id('t')
+          go
+          select tableid, reftabid, fokey1, refkey1 from sysreferences
+          go
+          select index_col('t', 1, 1), row_count(db_id(), object_id('t')), user_name(uid) from sysobjects where name = 't'
+          go
+          nope
+          go
+          select nope from t
+          go
+          select 1 from nope
+          go
+          select case when id = 1 then 'x' end, nullif(a, 'x'), round(1.255, 2), power(2, 3), sign(-1) from t union select 'y', 'b', 1, 2, 3 order by 1
+          go
+          select @@servername, @@spid, suser_name()
           go
           select 'a' || 'b', 'a' + null, nullif(1, 1), coalesce(null, 2)
           go
