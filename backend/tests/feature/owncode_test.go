@@ -116,7 +116,7 @@ func TestCodeOnlyRunsAfterAPersonLetsIt(t *testing.T) {
 
 	// The trail says who, and has none of the code.
 	allowed := lines(t, client, ana, "action=card_code_allowed")
-	if len(allowed) != 2 || allowed[0].Person.ULID != eva.ULID || strings.Contains(allowed[1].Details["code"].(string), "own") {
+	if len(allowed) != 2 || allowed[0].Person.ULID != eva.User.ULID || strings.Contains(allowed[1].Details["code"].(string), "own") {
 		t.Errorf("got %+v", allowed)
 	}
 	if turned := lines(t, client, ana, "action=own_code_changed"); len(turned) != 1 || turned[0].Details["on"] != true {

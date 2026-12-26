@@ -63,12 +63,35 @@ export function changeOf(fields: WriteField[], draft: Draft): Change | null {
     : { do: 'create', values };
 }
 
-export function say(value: Value | undefined, i18n: I18n): string {
+const DAY = /^\d{4}-\d\d-\d\d/;
+
+export function say(value: Value | undefined, i18n: I18n, kind?: WriteField['kind']): string {
   if (value === null || value === undefined || value === '') return i18n.t('writes:nothing');
   if (typeof value === 'boolean') return i18n.t(value ? 'filters:yes' : 'filters:no');
-  return typeof value === 'number'
-    ? value.toLocaleString(i18n.language, { maximumFractionDigits: 20 })
-    : value;
+  if (typeof value === 'number') {
+    return value.toLocaleString(i18n.language, { maximumFractionDigits: 20 });
+  }
+  if (kind === 'number' || kind === 'integer') {
+    // As a text it keeps all the digits.
+    return /^-?\d+(\.\d+)?$/.test(value)
+      ? new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 20 }).format(
+          value as `${number}`,
+        )
+      : value;
+  }
+  if (kind !== 'date' && kind !== 'datetime' && kind !== 'moment') return value;
+  // The hour stays as the database has it: only the day is in the order of the person.
+  return value.replace(DAY, (day) => {
+    const at = new Date(`${day}T00:00:00Z`);
+    return Number.isNaN(at.getTime())
+      ? day
+      : at.toLocaleDateString(i18n.language, {
+          timeZone: 'UTC',
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        });
+  });
 }
 
 /** Which rows the filters of a dashboard leave, by the columns that a card gives to them. */

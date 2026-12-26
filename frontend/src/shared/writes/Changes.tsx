@@ -46,10 +46,12 @@ export function Changes({ fields, changes }: { fields: WriteField[]; changes: Se
                   {shown.map((field) => (
                     <tr key={field.name}>
                       <th scope="row">{field.label}</th>
-                      {before && <td className="wr-before">{say(before[field.name], i18n)}</td>}
+                      {before && (
+                        <td className="wr-before">{say(before[field.name], i18n, field.kind)}</td>
+                      )}
                       {after && (
                         <td className="wr-after">
-                          {field.secret ? t('hidden') : say(after[field.name], i18n)}
+                          {field.secret ? t('hidden') : say(after[field.name], i18n, field.kind)}
                           {wrong?.[field.name] && (
                             <strong className="wr-wrong">
                               {t(`reason.${wrong[field.name]}`, { defaultValue: '' })}

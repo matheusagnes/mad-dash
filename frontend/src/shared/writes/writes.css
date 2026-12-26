@@ -113,8 +113,14 @@
   border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--ink);
-  color-scheme: inherit;
   font: 13px/1.4 var(--font-sans);
+}
+.dark .wr-input,
+[data-theme='dark'] .wr-input {
+  color-scheme: dark;
+}
+[data-theme='light'] .wr-input {
+  color-scheme: light;
 }
 .wr-input[aria-invalid] {
   border-color: var(--neg);
@@ -127,6 +133,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+/* The button of the comments is over the corner of every card. */
+.wr-records .wr-foot {
+  padding-right: 28px;
 }
 .wr-scroll {
   min-height: 80px;
@@ -168,7 +178,7 @@
 }
 .wr-table td {
   max-width: 320px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .wr-table td .wr-input {
   min-width: 130px;
