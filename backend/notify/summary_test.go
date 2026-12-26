@@ -8,7 +8,7 @@ import (
 )
 
 func TestASummarySaysTheNumbersOfTheMessage(t *testing.T) {
-	ctx := tests.New(t, nil).Context()
+	ctx := within(tests.New(t, nil))
 	message := alert(t)
 	missing := message.Say(ctx, "Down {{value}} on {{ DATE }}: {{condition}}. {{secret}} {{{{x}}}} <b>")
 	if len(missing) != 2 || missing[0] != "secret" || missing[1] != "x" {
@@ -28,7 +28,7 @@ func TestASummarySaysTheNumbersOfTheMessage(t *testing.T) {
 func TestAValueIsNotReadAsASummary(t *testing.T) {
 	message := alert(t)
 	message.Title = "{{value}}"
-	if message.Say(tests.New(t, nil).Context(), "{{card}}"); message.Summary != "{{value}}" {
+	if message.Say(within(tests.New(t, nil)), "{{card}}"); message.Summary != "{{value}}" {
 		t.Errorf("got %q", message.Summary)
 	}
 }

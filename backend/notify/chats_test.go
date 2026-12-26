@@ -99,7 +99,7 @@ func withFiles(t *testing.T) notify.Message {
 
 func TestTelegramGetsTheTextThePicturesAndTheFiles(t *testing.T) {
 	sender, server := pretend(t, func(asked, int) (int, string) { return 200, `{"ok":true}` })
-	ctx := tests.New(t, nil).Context()
+	ctx := within(tests.New(t, nil))
 	if result := sender.Send(ctx, telegram(), withFiles(t)); !result.OK || result.Error != nil {
 		t.Fatalf("got %+v", result)
 	}
@@ -135,7 +135,7 @@ func TestAMessageThatArrivedIsNotSentAgainForItsFiles(t *testing.T) {
 
 		return 200, `{"ok":true}`
 	})
-	result := sender.Send(tests.New(t, nil).Context(), telegram(), withFiles(t))
+	result := sender.Send(within(tests.New(t, nil)), telegram(), withFiles(t))
 	if !result.OK || result.Error == nil || !strings.Contains(*result.Error, "HTTP 502") || strings.Contains(*result.Error, "html") {
 		t.Fatalf("got %+v", result)
 	}
@@ -151,7 +151,7 @@ func TestAMessageThatArrivedIsNotSentAgainForItsFiles(t *testing.T) {
 }
 
 func TestWhatTelegramSaysIsWrong(t *testing.T) {
-	ctx := tests.New(t, nil).Context()
+	ctx := within(tests.New(t, nil))
 	for name, test := range map[string]struct {
 		status   int
 		body     string
@@ -176,7 +176,7 @@ func TestWhatTelegramSaysIsWrong(t *testing.T) {
 }
 
 func TestTheChatOfATelegramChannel(t *testing.T) {
-	ctx := tests.New(t, nil).Context()
+	ctx := within(tests.New(t, nil))
 	configure := func(token, chat *string, stored notify.Config) (notify.Config, error) {
 		config, _, err := notify.Configure(ctx, &network.Guard{}, settings, notify.Telegram, notify.Changes{Token: token, Chat: chat}, stored)
 
@@ -204,7 +204,7 @@ func TestALongMessageIsCutByItsLines(t *testing.T) {
 	m := alert(t)
 	m.Filters = []string{strings.Repeat("<", 4000)}
 	m.Summary = strings.Repeat("&", 1500)
-	if result := sender.Send(tests.New(t, nil).Context(), telegram(), m); !result.OK {
+	if result := sender.Send(within(tests.New(t, nil)), telegram(), m); !result.OK {
 		t.Fatalf("got %+v", result)
 	}
 	text := server.requests[0].fields["text"]
@@ -223,7 +223,7 @@ func TestDiscordGetsTheTextThePicturesAndTheFiles(t *testing.T) {
 	sender, server := pretend(t, func(asked, int) (int, string) { return 200, `{"id":"1"}` })
 	m := withFiles(t)
 	m.Summary = "@everyone **now** [go](https://evil.example)"
-	if result := sender.Send(tests.New(t, nil).Context(), discord(), m); !result.OK || result.Error != nil {
+	if result := sender.Send(within(tests.New(t, nil)), discord(), m); !result.OK || result.Error != nil {
 		t.Fatalf("got %+v", result)
 	}
 	if len(server.requests) != 3 {
@@ -252,7 +252,7 @@ func TestDiscordGetsTheTextThePicturesAndTheFiles(t *testing.T) {
 }
 
 func TestWhatDiscordSaysIsWrong(t *testing.T) {
-	ctx := tests.New(t, nil).Context()
+	ctx := within(tests.New(t, nil))
 	sender, _ := pretend(t, func(asked, int) (int, string) { return 404, `{"message":"Unknown Webhook","code":10015}` })
 	if result := sender.Send(ctx, discord(), alert(t)); result.OK || *result.Error != "HTTP 404: Unknown Webhook" || result.Attempts != 1 {
 		t.Errorf("got %+v", result)
@@ -270,7 +270,7 @@ func TestWhatDiscordSaysIsWrong(t *testing.T) {
 }
 
 func TestTheAddressOfADiscordChannel(t *testing.T) {
-	ctx := tests.New(t, nil).Context()
+	ctx := within(tests.New(t, nil))
 	configure := func(address string, stored notify.Config) error {
 		_, _, err := notify.Configure(ctx, &network.Guard{}, settings, notify.Discord, notify.Changes{URL: &address}, stored)
 
@@ -311,7 +311,7 @@ func TestTheAppOfSlackUploadsThePictures(t *testing.T) {
 	sender, server := pretend(t, slackAnswers)
 	m := withFiles(t)
 	m.Tables[0].Chart.URL = "https://bi.example.com/api/public/v1/pictures/x"
-	if result := sender.Send(tests.New(t, nil).Context(), slackApp(), m); !result.OK || result.Error != nil {
+	if result := sender.Send(within(tests.New(t, nil)), slackApp(), m); !result.OK || result.Error != nil {
 		t.Fatalf("got %+v", result)
 	}
 	var paths []string
@@ -348,7 +348,7 @@ func TestTheAppOfSlackUploadsThePictures(t *testing.T) {
 }
 
 func TestWhatSlackSaysIsWrong(t *testing.T) {
-	ctx := tests.New(t, nil).Context()
+	ctx := within(tests.New(t, nil))
 	sender, _ := pretend(t, func(asked, int) (int, string) { return 200, `{"ok":false,"error":"not_in_channel"}` })
 	if result := sender.Send(ctx, slackApp(), alert(t)); result.OK || *result.Error != "Slack: not_in_channel" || result.Attempts != 1 {
 		t.Errorf("got %+v", result)
@@ -376,7 +376,7 @@ func TestWhatSlackSaysIsWrong(t *testing.T) {
 }
 
 func TestTheChatOfTheAppOfSlack(t *testing.T) {
-	ctx := tests.New(t, nil).Context()
+	ctx := within(tests.New(t, nil))
 	for _, one := range []struct {
 		token, chat string
 		isRight     bool

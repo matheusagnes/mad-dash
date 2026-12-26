@@ -40,7 +40,7 @@ func (w *told) addressees() []string {
 	var all []string
 	for _, email := range w.sent.Emails() {
 		for _, to := range slices.Concat(email.To, email.CC, email.BCC) {
-			all = append(all, to.Address)
+			all = append(all, to.Email)
 		}
 	}
 	slices.Sort(all)
