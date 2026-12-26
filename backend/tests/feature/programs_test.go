@@ -360,6 +360,15 @@ func TestAnAgentTellsPeopleAndKeepsTheirThings(t *testing.T) {
 	contains(t, w.client.WithToken(w.ana.Token).Get(w.board).AssertOK().Body, folder)
 	agent.fails("validation.failed", "move_to_collection", map[string]any{"collectionUlid": folder, "dashboardUlid": board, "widgetUlid": card})
 	agent.must("move_to_collection", map[string]any{"collectionUlid": "", "dashboardUlid": board})
+	inner := agent.makes("collection", map[string]any{"name": "Inner", "parentUlid": folder})
+	if found := fmt.Sprint(agent.must("list_collections", nil)); !strings.Contains(found, "parentUlid:"+folder) {
+		t.Errorf("nothing says that one is in the other: %s", found)
+	}
+	w.client.WithToken(w.ana.Token).PutJSON("/api/v1/collections/"+inner+"/access", map[string]any{"restricted": true, "userIds": []string{}}).AssertOK()
+	agent.must("move_to_collection", map[string]any{"collectionUlid": "", "innerUlid": inner}) // it is still closed there
+	agent.must("move_to_collection", map[string]any{"collectionUlid": inner, "dashboardUlid": board})
+	agent.fails("access.opens", "move_to_collection", map[string]any{"collectionUlid": "", "dashboardUlid": board})
+	agent.must("move_to_collection", map[string]any{"collectionUlid": "", "dashboardUlid": board, "confirmAccess": true})
 	lacks(t, w.client.WithToken(w.ana.Token).Get(w.board).AssertOK().Body, folder)
 
 	timeline := agent.makes("timeline", map[string]any{"name": "Campaigns"})

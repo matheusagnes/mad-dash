@@ -82,16 +82,17 @@ func Index(r *web.Request) *web.Response {
 	}
 	page, err := content.List(r, may, models.WidgetKind,
 		func(data input.Data, query *model.Builder[models.Widget]) *model.Builder[models.Widget] {
-			if home != nil {
+			ulids := data.String("ulids")
+			switch {
+			case home != nil:
 				query = query.WhereEq("dashboard_id", home.ID)
-			} else {
+			case ulids != "": // whoever knows them wants their names, wherever they are
+				query = query.WhereIn("ulid", strings.Split(ulids, ","))
+			default:
 				query = content.Library(query)
 			}
 			if kind := data.String("kind"); kind != "" {
 				query = query.WhereEq("kind", kind)
-			}
-			if ulids := data.String("ulids"); ulids != "" {
-				query = query.WhereIn("ulid", strings.Split(ulids, ","))
 			}
 
 			return content.LastChanged(data, query)
