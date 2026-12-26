@@ -204,9 +204,7 @@ function Form({
     label.trim() !== '' &&
     table !== '' &&
     (ofModel !== null ||
-      (python
-        ? code.trim() !== '' && reads.length > 0
-        : sql.trim() !== '' && !drawing.isBehind)) &&
+      (python ? code.trim() !== '' && reads.length > 0 : sql.trim() !== '' && !drawing.isBehind)) &&
     checks.every(isWhole) &&
     (python || how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
 
