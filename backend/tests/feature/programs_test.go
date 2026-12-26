@@ -460,7 +460,8 @@ func TestEveryToolHasTheScopeOfWhatItDoes(t *testing.T) {
 	// They are for editors, and change nothing.
 	looks := []string{"run_sql", "test_data_source", "list_versions", "list_dashboard_versions", "list_notification_channels", "list_webhooks", "preview_alert",
 		"list_recipient_groups", "preview_subscription_summary",
-		"list_templates", "get_template", "read_content_files", "plan_content_files"}
+		"list_templates", "get_template", "read_content_files", "plan_content_files",
+		"list_lake_tables", "get_lake_table", "inspect_lake_source", "query_lake", "get_lake_plan"}
 	for i := range tools.All {
 		tool := &tools.All[i]
 		reads := tool.Scope() == tools.ToRead
