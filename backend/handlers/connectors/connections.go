@@ -27,12 +27,24 @@ type offered struct {
 	Fields  []connector.Field `json:"fields"`
 	Options []connector.Field `json:"options"`
 	// Explores is whether the person says what the tables are.
-	Explores bool  `json:"explores"`
-	Rhythms  []int `json:"rhythms"`
+	Explores bool     `json:"explores"`
+	Samples  []sample `json:"samples"`
+	Rhythms  []int    `json:"rhythms"`
+}
+
+// sample is where one of the lists of a service is, to begin from.
+type sample struct {
+	Name    string         `json:"name"`
+	Title   string         `json:"title"`
+	Options map[string]any `json:"options"`
 }
 
 // Index lists what can be connected.
 func Index(r *web.Request) *web.Response {
+	language, err := connectors.Language(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	shown := make([]offered, len(connector.All))
 	for i, service := range connector.All {
 		spec := service.Spec()
@@ -41,6 +53,10 @@ func Index(r *web.Request) *web.Response {
 			Rhythms: slices.DeleteFunc(slices.Clone(connectors.Rhythms), func(hours int) bool { return hours < spec.Hours }),
 		}
 		_, one.Explores = service.(connector.Explorer)
+		one.Samples = make([]sample, len(spec.Samples))
+		for i, given := range spec.Samples {
+			one.Samples[i] = sample{given.Name, connector.Title(given.Name, language), given.Options}
+		}
 		if spec.Ends != "" {
 			one.Ends = &spec.Ends
 		}

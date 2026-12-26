@@ -19,6 +19,7 @@ import (
 	"app/boards"
 	"app/engine/failure"
 	"app/engine/llm"
+	"app/models"
 	"app/outside"
 	"app/services"
 	"app/tenant"
@@ -60,24 +61,29 @@ func Ask(ctx context.Context, visit *outside.Visit, document *boards.Document, q
 	if err := slowDown(ctx, visit); err != nil {
 		return nil, err
 	}
-	reserved, ok, err := aikeys.Reserve(ctx, aikeys.Visitors, limits.Monthly)
+	surface := aikeys.Links
+	if visit.Channel == models.EmbedChannel {
+		surface = aikeys.Embeds
+	}
+	reserved, err := aikeys.Reserve(ctx, surface)
+	if over, ok := errors.AsType[*aikeys.Exhausted](err); ok {
+		return nil, api.Fail(http.StatusTooManyRequests, api.AIEmbedLimitReached, "This dashboard has reached its monthly assistant limit.",
+			failure.Details("limit", over.Quota.Limit, "period", over.Period))
+	}
 	if err != nil {
 		return nil, err
-	}
-	if !ok {
-		return nil, api.Fail(http.StatusTooManyRequests, api.AIEmbedLimitReached, "This dashboard has reached its monthly assistant limit.",
-			failure.Details("limit", limits.Monthly, "period", aikeys.Month(ctx)))
 	}
 
 	turn, cancel := context.WithTimeout(ctx, limits.Timeout)
 	defer cancel()
 	reader := &reader{visit: visit, document: document, limits: limits}
 	asked := chosen.Question()
-	asked.Instructions, asked.Tools, asked.MaxTokens = instructions, functions, min(settings.Answer, maxAnswer)
+	of := tenant.Organization(ctx).Assistant()
+	asked.Instructions, asked.Tools, asked.MaxTokens = of.Guide(instructions, of.VisitorInstructions), functions, min(settings.Answer, maxAnswer)
 	asked.Messages = []llm.Message{{Role: llm.User, Text: question}}
 	talk := llm.Talk{Client: services.From(ctx).Models, Question: asked, MaxSteps: limits.Steps, MaxTokens: maxTokens, Run: reader.run}
 	outcome, failed := talk.Go(turn)
-	if err := reserved.Settle(context.WithoutCancel(ctx), outcome.Usage, failed == nil); err != nil {
+	if err := reserved.Settle(context.WithoutCancel(ctx), outcome.Usage, failed == nil || ctx.Err() != nil); err != nil {
 		return nil, err
 	}
 	if failed != nil {
@@ -87,12 +93,14 @@ func Ask(ctx context.Context, visit *outside.Visit, document *boards.Document, q
 
 		return nil, unavailable("The assistant could not answer right now.")
 	}
-	used, err := aikeys.Used(ctx, aikeys.Visitors)
-	if err != nil {
+	left := aikeys.Quota{Remaining: -1}
+	if limit, err := aikeys.Tightest(ctx, surface); err != nil {
 		return nil, err
+	} else if limit != nil {
+		left = limit.Quota
 	}
 
-	return &Answer{strings.TrimSpace(outcome.Text), aikeys.QuotaOf(used, limits.Monthly)}, nil
+	return &Answer{strings.TrimSpace(outcome.Text), left}, nil
 }
 
 func unavailable(message string) error {

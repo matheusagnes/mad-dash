@@ -55,7 +55,7 @@ function errorMessage(
 export function TableDetail({ address }: { address: TableAddress }) {
   const { role } = useCurrentRole();
   const canEdit = role !== null && role !== 'viewer';
-  const { t, i18n } = useTranslation('browse');
+  const { t } = useTranslation('browse');
   const { t: tXray } = useTranslation('xray');
   // The metadata namespace owns the copy about hidden columns and remaps.
   const { t: tMeta } = useTranslation('metadata');
@@ -182,10 +182,7 @@ export function TableDetail({ address }: { address: TableAddress }) {
         <Badge variant="secondary">{t('table.columns', { count: data.columns.length })}</Badge>
         {rowEstimate !== null && (
           <Badge variant="outline">
-            {t('table.rowEstimate', {
-              count: rowEstimate,
-              formatted: new Intl.NumberFormat(i18n.language).format(rowEstimate),
-            })}
+            {t('table.rowEstimate', { count: rowEstimate })}
           </Badge>
         )}
         {data.table.type === 'view' && <Badge variant="outline">{t('table.view')}</Badge>}

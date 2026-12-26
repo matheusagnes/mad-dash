@@ -15,6 +15,10 @@ use those tables like any others. This is about services; for databases, see
 | Google Ads | signing in to Google, only to read | the accounts, also the ones of a manager account |
 | Google Analytics | signing in to Google, only to read | the properties of Google Analytics 4 |
 | Google Search Console | signing in to Google, only to read | the sites |
+| Hotmart, Kiwify, Eduzz | keys that the person makes there | the account of the keys |
+| Shopify, WooCommerce | keys that the person makes in the store | the store |
+| Nuvemshop, Olist ERP | signing in there, only to read | the store or the company |
+| Magazord | the address, the user and the password that its support gives | where each list is, as in an API (JSON): the service has no public description of its API |
 | Google Sheets | signing in to Google, only to read | the spreadsheet, the sheet and the columns |
 
 It is all tested against servers that imitate each service, with the answers of its own
@@ -92,6 +96,21 @@ An account that is removed takes its rows with it.
 - **Google Ads** answers through the project of the app, which needs production access there. Without it, only test accounts answer.
 - The days of a page and of a profile begin at midnight in Los Angeles, as at Meta. The ones of an ad account
   are in its own time zone.
+
+## Shops and sales
+
+- **`is_paid` says which sales count.** Each service has its own words for a sale that is paid, refunded or waiting,
+  and they stay in `status` as they came. `is_paid` is true for the ones whose money the seller has.
+- **Who bought is off.** Name, email, phone and document are only read when somebody turns each one on, and Shopify is
+  not even asked for them before that.
+- **An old sale changes.** It is paid, sent or refunded later. Shopify, WooCommerce and Nuvemshop say what changed. Of the
+  others, the sales of the last 90 days are read again each time: a refund after that arrives with **Read a period again**.
+- **Hotmart, Kiwify and Eduzz sell in many currencies.** `currency` has the one of each row: never add without it. What was left for you
+  is in `net`, in the currency of `net_currency`.
+- **Kiwify** does not document the unit of its amounts. In its examples they are cents, and they are read like that.
+- **Shopify** only shows the orders of the last 60 days to an app without `read_all_orders`.
+- **Eduzz** keeps one access for each app, so an app used somewhere else too makes both fail in turns.
+- **Olist ERP** ends an access that nobody renews in a day. An installation that is off for longer has to connect again.
 
 ## Credentials and network
 

@@ -6,11 +6,13 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"app/engine/failure"
 )
@@ -99,6 +101,47 @@ func TestPrivateAddresses(t *testing.T) {
 		if err := (&Guard{BlockPrivate: true}).check(netip.MustParseAddr(address)); err != nil {
 			t.Errorf("%s was refused", address)
 		}
+	}
+}
+
+func TestASecretNeedsTLSOutsideOfThePrivateNetwork(t *testing.T) {
+	resolver := names(t, func(name string) []string {
+		return map[string][]string{"models.lan": {"10.0.0.5"}, "models.example.com": {"8.8.8.8"}, "both.example.com": {"10.0.0.5", "8.8.8.8"}}[name]
+	})
+	open, closed := &Guard{resolver: resolver}, &Guard{resolver: resolver, BlockPrivate: true}
+	for _, one := range []struct {
+		address      string
+		open, closed error
+	}{
+		{"https://models.example.com/v1", nil, nil},
+		{"https://models.lan/v1", nil, ErrPrivate},
+		{"http://models.lan/v1", nil, ErrPrivate},
+		{"http://127.0.0.1:11434/v1", nil, ErrPrivate},
+		{"http://models.example.com/v1", ErrInsecure, ErrInsecure},
+		{"http://8.8.8.8/v1", ErrInsecure, ErrInsecure},
+		{"http://nowhere.example.com/v1", ErrInsecure, ErrInsecure},
+		{"http://169.254.169.254/v1", ErrPrivate, ErrPrivate},
+	} {
+		address, err := url.Parse(one.address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := open.CheckSecret(t.Context(), address); !errors.Is(err, one.open) {
+			t.Errorf("%s: %v", one.address, err)
+		}
+		if err := closed.CheckSecret(t.Context(), address); !errors.Is(err, one.closed) {
+			t.Errorf("%s, without private addresses: %v", one.address, err)
+		}
+	}
+
+	// One public address is enough.
+	if err := open.CheckSecret(t.Context(), &url.URL{Scheme: "http", Host: "both.example.com"}); !errors.Is(err, ErrInsecure) {
+		t.Errorf("a name with both kinds of address: %v", err)
+	}
+
+	// The name may point somewhere else after the check.
+	if _, err := ClientForSecrets(open, time.Second, MaxAnswer).Get("http://models.example.com/v1"); !errors.Is(err, ErrInsecure) {
+		t.Errorf("sent to a public address without TLS: %v", err)
 	}
 }
 

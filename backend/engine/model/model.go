@@ -142,6 +142,9 @@ type Filter struct {
 	Param string `json:"param,omitzero"`
 	// Period is the one that the days in Value were made from, as "month-to-date".
 	Period string `json:"-"`
+	// Bucket compares the bucket of the field in place of the field, as the Mondays. Only the
+	// click on a chart asks for it.
+	Bucket string `json:"-"`
 }
 
 // ParseFilter reads a decoded JSON object. What is missing or not a text stays empty and

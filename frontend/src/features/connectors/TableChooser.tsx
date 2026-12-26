@@ -158,7 +158,7 @@ export function TableChooser({
   );
 
   const places = preview?.places ?? [];
-  const isSheet = connector !== 'rest';
+  const isSheet = connector === 'google_sheets' || connector === 'file';
   const chosen = rows.filter((row) => taken.includes(row.from));
   const update = (from: string, part: Partial<Column>) =>
     setRows(rows.map((row) => (row.from === from ? { ...row, ...part } : row)));
@@ -176,6 +176,29 @@ export function TableChooser({
           <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
             {text('spreadsheet', { required: true })}
             {text('header', { type: 'number' })}
+          </div>
+        )}
+        {options === null && samples.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-sample`}>{t('sample')}</Label>
+            <select
+              id={`${id}-sample`}
+              className={selectClass}
+              defaultValue=""
+              onChange={(event) => {
+                const sample = samples.find((one) => one.name === event.target.value);
+                setWhere(whereOf(sample?.options ?? null));
+                setName(sample?.title ?? '');
+                setPreview(null);
+              }}
+            >
+              <option value="">{t('otherTable')}</option>
+              {samples.map((sample) => (
+                <option key={sample.name} value={sample.name}>
+                  {sample.title}
+                </option>
+              ))}
+            </select>
           </div>
         )}
         {!isSheet && (

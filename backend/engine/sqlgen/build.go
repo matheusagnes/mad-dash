@@ -108,6 +108,9 @@ func (w *writer) answer(question Question) (*Query, selection, []sorting, error)
 	if question.HasSteps() || question.IsWritten() {
 		return refused(errors.New("sqlgen: the steps of the question are still to be taken"))
 	}
+	if question.Records != nil {
+		return w.records(question)
+	}
 	if len(question.Dimensions) == 0 && len(question.Metrics) == 0 {
 		return refused(failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil))
 	}
@@ -177,14 +180,9 @@ func (w *writer) answer(question Question) (*Query, selection, []sorting, error)
 	if len(question.Any) > 0 {
 		var either []fragment
 		for _, filters := range question.Any {
-			var all []fragment
-			for _, filter := range m.Conditions(filters) {
-				where, err := w.where(filter)
-				if err != nil {
-					return refused(err)
-				}
-				all = append(all, where.fragment)
-				used.reads(where.tables...)
+			all, err := w.conditions(filters, &used)
+			if err != nil {
+				return refused(err)
 			}
 			either = append(either, format("({0})", joinAll(all, " and ")))
 		}
@@ -407,12 +405,16 @@ func (w *writer) read(p plan, query *Query) (selection, error) {
 	}
 	for _, table := range p.joined {
 		edge := w.model.parents[table]
-		join, err := w.join(edge.join, table, w.options.Rows)
+		how := *edge.join
+		if slices.Contains(w.outer, table) {
+			how.Type = model.LeftJoin
+		}
+		join, err := w.join(&how, table, w.options.Rows)
 		if err != nil {
 			return rows, err
 		}
 		rows.joins = append(rows.joins, join)
-		query.Joined = append(query.Joined, Joined{table, edge.join.Type == model.InnerJoin, edge.many})
+		query.Joined = append(query.Joined, Joined{table, how.Type == model.InnerJoin, edge.many})
 	}
 
 	return rows, nil

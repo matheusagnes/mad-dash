@@ -56,6 +56,22 @@ func (p *Plan) before(c *sqlgen.Calculation, filters []model.Filter, options sql
 	return moved, true, nil
 }
 
+// Ends are the first and the last day that the filters of a question leave of a date, zero for
+// none.
+func Ends(filters []model.Filter, date string, options sqlgen.Options) (from, to time.Time, err error) {
+	dated := slices.Clone(filters)
+	for i, filter := range dated {
+		if filter.Field == date {
+			if dated[i], err = options.Dated(filter); err != nil {
+				return from, to, err
+			}
+		}
+	}
+	from, to = ends(dated, date)
+
+	return from, to, nil
+}
+
 // ends are the first and the last day that the filters on a date leave, zero for none.
 func ends(filters []model.Filter, date string) (from, to time.Time) {
 	for _, filter := range filters {

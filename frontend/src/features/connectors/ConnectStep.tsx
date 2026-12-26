@@ -54,17 +54,10 @@ export function ConnectStep({
         </div>
       ) : (
         <>
-          <Steps of={t(`how.${service.name}`, { returnObjects: true, defaultValue: [] })} />
-          {service.docs !== '' && !byPage && service.fields.length > 0 && !service.explores && (
-            <a
-              href={service.docs}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sm underline"
-            >
-              {t('documentation')}
-            </a>
-          )}
+          <Steps
+            of={t(`how.${service.name}`, { returnObjects: true, defaultValue: [] })}
+            docs={service.docs}
+          />
           <Fields
             fields={service.fields}
             values={values}

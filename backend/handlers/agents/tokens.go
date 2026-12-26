@@ -11,7 +11,9 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/access"
 	"app/api"
+	"app/appearance"
 	"app/audit"
 	"app/input"
 	"app/models"
@@ -21,22 +23,50 @@ import (
 	"app/tools"
 )
 
-// Path is where MCP answers.
-const Path = "/mcp/v1"
-
 // ShowConfig has what a client needs to connect, but for the secret.
-func ShowConfig(r *web.Request) *web.Response {
-	type organization struct {
-		ULID string `json:"ulid"`
-		Name string `json:"name"`
-	}
-	home := tenant.Organization(r)
+func ShowConfig(r *web.Request) *web.Response { return api.OK(configOf(r, tenant.Organization(r))) }
 
-	return api.OK(struct {
-		URL          string       `json:"url"`
-		Organization organization `json:"organization"`
-		Transport    string       `json:"transport"`
-	}{services.From(r).Settings.AgentsURL + Path, organization{home.ULID, home.Name}, "http"})
+type config struct {
+	URL          string       `json:"url"`
+	Organization organization `json:"organization"`
+	Transport    string       `json:"transport"`
+	// Everyone tells whether who is not an administrator may connect programs too.
+	Everyone bool `json:"everyone"`
+}
+
+type organization struct {
+	ULID string `json:"ulid"`
+	Name string `json:"name"`
+}
+
+func configOf(ctx context.Context, home *models.Organization) config {
+	return config{services.From(ctx).Settings.AgentsURL + access.AgentsPath, organization{home.ULID, home.Name}, "http", home.Programs().Everyone}
+}
+
+// UpdateConfig chooses who may connect a program with their account.
+func UpdateConfig(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r, input.F("everyone", "required|boolean"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	everyone := data.Bool("everyone")
+	home := tenant.Organization(r)
+	err = audit.Change(r, models.KeyChanged, audit.Subject{Kind: audit.Key}, audit.Details{"type": "mcp", "everyone": everyone}, func(ctx context.Context) error {
+		home, err = appearance.Change(ctx, func(_ context.Context, organization *models.Organization) error {
+			return organization.ConnectPrograms(models.Programs{Everyone: everyone})
+		})
+
+		return err
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(configOf(r, home))
 }
 
 // IndexTools lists what a token may allow.
@@ -46,10 +76,11 @@ func IndexTools(*web.Request) *web.Response {
 		Description string      `json:"description"`
 		Minimum     models.Role `json:"minimumRole"`
 		Destructive bool        `json:"destructive"`
+		Scope       tools.Scope `json:"scope"`
 	}
 	all := make([]tool, len(tools.All))
 	for i, t := range tools.All {
-		all[i] = tool{t.Name, t.Description, t.Minimum, t.Destructive}
+		all[i] = tool{t.Name, t.Description, t.Minimum, t.Destructive, t.Scope()}
 	}
 
 	return api.OK(struct {
@@ -65,22 +96,13 @@ func IndexTokens(r *web.Request) *web.Response {
 	}
 	shown := make([]models.AgentTokenSummary, len(found))
 	for i := range found {
-		shown[i] = found[i].Summary()
+		shown[i] = found[i].Summary(tenant.UserID(r))
 	}
 
 	return api.OK(shown)
 }
 
 func named(token string) audit.Subject { return audit.Subject{Kind: audit.Key, Name: token} }
-
-func names() input.Rule {
-	all := make([]string, len(tools.All))
-	for i, tool := range tools.All {
-		all[i] = tool.Name
-	}
-
-	return input.In(all...)
-}
 
 // allowed is nil for the default ones.
 func allowed(data input.Data) *db.JSON[[]string] {
@@ -106,7 +128,7 @@ func StoreToken(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("name", "required|string|max:80"),
 		input.F("allowedTools", "sometimes|nullable|array"),
-		input.F("allowedTools.*", "string", names()),
+		input.F("allowedTools.*", "string", input.In(tools.Names()...)),
 		input.F("ttlDays", "sometimes|nullable|integer|min:1|max:3650"),
 	)
 	if err != nil {
@@ -127,7 +149,7 @@ func StoreToken(r *web.Request) *web.Response {
 	return api.Created(struct {
 		models.AgentTokenSummary
 		Token string `json:"token"`
-	}{token.Summary(), secret})
+	}{token.Summary(tenant.UserID(r)), secret})
 }
 
 func UpdateToken(r *web.Request) *web.Response {
@@ -142,10 +164,13 @@ func UpdateToken(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("name", "sometimes|string|max:80"),
 		input.F("allowedTools", "sometimes|nullable|array"),
-		input.F("allowedTools.*", "string", names()),
+		input.F("allowedTools.*", "string", input.In(tools.Names()...)),
 	)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if token.Scopes != nil {
+		return web.Fail(api.NotFound()) // the person chose what it may do
 	}
 	changes := db.Values{}
 	if data.Has("name") {
@@ -163,11 +188,16 @@ func UpdateToken(r *web.Request) *web.Response {
 		}
 	}
 
-	return api.OK(token.Summary())
+	return api.OK(token.Summary(tenant.UserID(r)))
 }
 
+// DestroyToken is for administrators, and for who connected the program.
 func DestroyToken(r *web.Request) *web.Response {
 	token, err := find(r, true)
+	mine := err == nil && token.Scopes != nil && token.CreatedBy != nil && *token.CreatedBy == tenant.UserID(r)
+	if !mine && !tenant.Role(r).Includes(models.Admin) {
+		return access.Role{Minimum: models.Admin}.Handle(r, nil)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}

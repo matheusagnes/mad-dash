@@ -130,6 +130,9 @@ func (j *job) language() (string, error) {
 	return languageOf(j.ctx, j.account.CreatedBy)
 }
 
+// Language is the one that the member reads in.
+func Language(ctx context.Context) (string, error) { return languageOf(ctx, tenant.Author(ctx)) }
+
 func languageOf(ctx context.Context, person *int64) (string, error) {
 	if locale := tenant.Organization(ctx).Locale(); locale != nil {
 		return *locale, nil

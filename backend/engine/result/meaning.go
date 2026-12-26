@@ -7,10 +7,10 @@ import (
 
 // Names that tell what the numbers of a column are, in English and Portuguese.
 var (
-	keyName = regexp.MustCompile(`(?i)(^|_)(id|uuid|ulid|guid|code|zip)$|^(cpf|cnpj|cep)$|^(postal|phone)|_phone$`)
+	keyName = regexp.MustCompile(`(?i)(^|_)(id|uuid|ulid|guid|code|c[oó]digo|zip|number|n[uú]mero)$|^(cpf|cnpj|cep)$|^(postal|phone)|_phone$`)
 
 	calendarName = regexp.MustCompile(`(?i)(^|_)(year|ano|month|mes|day|dia|week|semana|quarter|trimestre|hour|hora|period|periodo)$` +
-		`|^(years|anos|anio|yr|months|meses|days|dias|weeks|semanas|quarters|semester|semestre|hours|horas|minute|minuto|second|segundo|weekday|dow|doy)$`)
+		`|^(years|anos|anio|yr|months|meses|days|dias|weeks|semanas|quarters|semester|semestre|hours|horas|minute|minuto|second|segundo|weekday|dow|doy)$|(^|_)(year|ano|anio)_(month|mes|quarter|trimestre|semester|semestre|week|semana)$`)
 
 	ratioName = regexp.MustCompile(`(?i)rate|ratio|percent|pct|taxa|margin|margem|share|convers[aã]o|conversion`)
 
@@ -23,11 +23,16 @@ var (
 		`|weight|peso|height|altura|temperature|latitude|longitude|^(lat|lng|lon)$`)
 )
 
+// Names tells whether the numbers of a column stand for something, as a code or a year does.
+func Names(column string) bool {
+	return keyName.MatchString(column) || calendarName.MatchString(column)
+}
+
 // Meaning is the semantic type a column of numbers gets when nobody chose one: "percent",
 // "currency", "quantity", or empty when nothing proves that they measure something. Left
 // as it is, a large number is a little harder to read; the year 2,026 is wrong.
 func Meaning(name string, t Type, rows [][]any, column int) string {
-	if t != Number || name == "" || keyName.MatchString(name) || calendarName.MatchString(name) {
+	if t != Number || name == "" || Names(name) {
 		return ""
 	}
 	numbers := sample(rows, column)
@@ -54,6 +59,32 @@ func Meaning(name string, t Type, rows [][]any, column int) string {
 	}
 
 	return "quantity"
+}
+
+var (
+	day   = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([ T]\d\d:\d\d(:\d\d(\.\d+)?)?)?$`)
+	month = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
+)
+
+// Dates tells whether all the texts of a column are days, or all are months, as a query makes
+// them for a database that has no dates, or to group by month.
+func Dates(rows [][]any, column int) (areDays, areMonths bool) {
+	seen := 0
+	areDays, areMonths = true, true
+	for _, row := range rows {
+		if row[column] == nil {
+			continue
+		}
+		text, ok := row[column].(string)
+		if areDays, areMonths = ok && areDays && day.MatchString(text), ok && areMonths && month.MatchString(text); !areDays && !areMonths {
+			return false, false
+		}
+		if seen++; seen == sampleSize {
+			break
+		}
+	}
+
+	return areDays && seen > 0, areMonths && seen > 0
 }
 
 const sampleSize = 200

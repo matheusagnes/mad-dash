@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json/v2"
 	"time"
 
@@ -158,6 +159,8 @@ const (
 	ForBrand = "brand"
 	// ForCard is for whoever opens a dashboard that shows it.
 	ForCard = "card"
+	// ForLetterhead is for whoever reads a report that has it.
+	ForLetterhead = "letterhead"
 )
 
 // Attachment is a picture or a font, already cleaned by engine/media.
@@ -177,6 +180,11 @@ type Attachment struct {
 	CreatedBy      *int64    `json:"-"`
 	CreatedAt      time.Time `json:"-"`
 	UpdatedAt      time.Time `json:"-"`
+}
+
+// DataURI is the whole file as an address.
+func (a *Attachment) DataURI() string {
+	return "data:" + a.Type + ";base64," + base64.StdEncoding.EncodeToString(a.Content)
 }
 
 func (a *Attachment) SetOrganization(id int64) { a.OrganizationID = id }
