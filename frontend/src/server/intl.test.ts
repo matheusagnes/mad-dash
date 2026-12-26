@@ -56,6 +56,15 @@ describe.each(LOCALES)('in %s', (locale) => {
     expect(using(own, locale, write)).toEqual(using(real, locale, write));
   });
 
+  it('writes the same names', () => {
+    const numbers = Array.from({ length: 26 }, (_, i) => i - 1).concat(2.5, 1200);
+    const write = () =>
+      (['weekday', 'month', 'hour', 'range'] as const).flatMap((kind) =>
+        numbers.map((n) => formatNumber(n, { kind, step: 10 })),
+      );
+    expect(using(own, locale, write)).toEqual(using(real, locale, write));
+  });
+
   it('writes the same dates', () => {
     const styles = [...Object.keys(DATE_OPTIONS), 'quarter'] as DateStyle[];
     const write = () =>

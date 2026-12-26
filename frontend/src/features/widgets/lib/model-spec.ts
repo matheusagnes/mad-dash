@@ -11,6 +11,8 @@
  */
 import type { FieldType } from '@/features/datasets/types';
 import type { Calculation } from './calculations';
+import { finalGroups } from './model-fields';
+import { writtenOf, type WrittenQuery } from './steps';
 import { groupingOf, type Grouping } from './grouping';
 import type {
   BlockType,
@@ -64,6 +66,8 @@ export interface ModelDraft {
   filters: ModelFilterDraft[];
   orderBy: ModelOrderBy[];
   calculations: Calculation[];
+  /** What Explore made, which goes back as it came. */
+  written?: WrittenQuery;
 }
 
 let idSeq = 0;
@@ -149,6 +153,18 @@ export function paramsFromFilterDrafts(filters: ModelFilterDraft[]): WidgetParam
   ].map((name): WidgetParam => ({ name }));
 }
 
+/** What a click does. The numbers of a question in steps are not the ones of the model, so there
+ *  is nothing of it to open behind them. */
+export function clicksOf(
+  { drill, points }: Partial<WidgetDisplay>,
+  isInSteps: boolean,
+): Pick<WidgetDisplay, 'drill' | 'points'> {
+  if (!isInSteps) return { ...(drill && { drill }), ...(points && { points }) };
+  if (!drill) return {};
+  const mode = drill.mode === 'levels' ? 'none' : drill.mode;
+  return { drill: { ...drill, mode, levels: undefined } };
+}
+
 /** The canonical kind=model spec derived from the draft pieces. */
 export function modelDraftSpec(
   model: ModelDraft,
@@ -180,16 +196,19 @@ export function modelDraftSpec(
       orderBy: model.orderBy.filter((o) => declaredRefs.has(o.ref)),
       ...(limit !== null && limit > 0 ? { limit } : {}),
       ...(model.calculations.length > 0 ? { calculations: model.calculations } : {}),
+      ...model.written,
     },
     ...(params.length > 0 ? { params } : {}),
     display: {
       type: display.type,
       style: {
         ...display.style,
-        ...(Object.keys(labels).length > 0 ? { labels } : {}),
+        ...(Object.keys(labels).length > 0
+          ? { labels: { ...(display.style.labels as object | undefined), ...labels } }
+          : {}),
       },
-      ...(display.drill !== undefined ? { drill: display.drill } : {}),
-      ...reportOf(display, new Set(model.dimensions.map((d) => d.field))),
+      ...reportOf(display, new Set(finalGroups(model))),
+      ...clicksOf(display, model.written !== undefined),
     },
   };
 }
@@ -260,13 +279,15 @@ export function hydrateModelDraft(
       : {};
   if (spec.goal) {
     style.min = 0;
-    style.max = spec.goal.target;
+    if ('target' in spec.goal) style.max = spec.goal.target;
   }
   delete style.labels; // rebuilt from dimension rows at spec time
 
   // Every query list is optional on the wire (the API accepts specs written
   // by hand or by the seeder) — hydration must not assume any of them exist.
   const query = spec.query ?? {};
+  const written = writtenOf(query);
+  if (written) style.labels = labels; // also of the columns of later steps
 
   return {
     model: {
@@ -282,12 +303,14 @@ export function hydrateModelDraft(
       filters: (query.filters ?? []).map(hydrateFilterDraft),
       orderBy: (query.orderBy ?? []).map((o) => ({ ref: o.ref, dir: o.dir })),
       calculations: query.calculations ?? [],
+      ...(written ? { written } : {}),
     },
     display: {
       type: display.type,
       style,
       ...(display.drill !== undefined ? { drill: display.drill } : {}),
       ...(display.report !== undefined ? { report: display.report } : {}),
+      ...(display.points !== undefined ? { points: display.points } : {}),
     },
     limit: query.limit ?? null,
     params: spec.params ?? [],

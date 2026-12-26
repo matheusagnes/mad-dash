@@ -10,6 +10,7 @@ import (
 
 	"app/factors"
 	"app/history"
+	"app/oauth"
 	"app/passwords"
 	"app/services"
 	"app/tokens"
@@ -51,7 +52,8 @@ func (p *PruneWebhooks) Run(ctx context.Context, c *console.Console) error {
 	return p.run(ctx, c, services.From(ctx).Settings.WebhooksAge, history.Webhooks)
 }
 
-// PruneAgentCalls forgets what the agents asked for long ago.
+// PruneAgentCalls forgets what the agents asked for long ago, and the connections that
+// are over.
 type PruneAgentCalls struct{ prune }
 
 func (*PruneAgentCalls) Name() string        { return "mad-dash:prune-agent-calls" }
@@ -60,7 +62,11 @@ func (*PruneAgentCalls) Description() string { return "Forget what the agents as
 func (p *PruneAgentCalls) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_MCP_LOG_RETENTION_DAYS") }
 
 func (p *PruneAgentCalls) Run(ctx context.Context, c *console.Console) error {
-	return p.run(ctx, c, services.From(ctx).Settings.CallsAge, history.Calls)
+	if err := p.run(ctx, c, services.From(ctx).Settings.CallsAge, history.Calls); err != nil || p.dry {
+		return err
+	}
+
+	return oauth.Prune(ctx)
 }
 
 // PruneAudit forgets the oldest lines of the audit trail. Nothing else takes one away.

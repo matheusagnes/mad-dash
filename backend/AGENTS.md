@@ -47,6 +47,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `tools/`: what an agent may do, through the handlers of the API as the person. The ones
   that delete, show something to others or touch a connection are marked, and the chat
   asks a person before it runs them.
+- `oauth/`: programs that people connect to their account through MCP.
 - `conversations/`: the chat of the studio: turns, history and approvals.
 - `explainer/`: the assistant of visitors, who only read the dashboard that they see.
 - `aikeys/`: the keys of the language models, of people and organizations, and what the
@@ -76,6 +77,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `prepared/`: the copies and rollups of a model: when each one is made, and which one
   answers a question. `copies/`: the file they are in, which no data source may reach.
 - `recovery/`: whether a restored copy of an installation can be read.
+- `lakes/`: which tables of the customers are copied whole, when, and how each copy goes.
+  `../lake` is the program that keeps them, with a module of its own.
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `webhooks/`: tells other systems what happens, with names and never a value: signed, tried
@@ -90,7 +93,11 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `database/seeders/`: the content to develop and test with, as solution packages.
 - `demos/`: the organizations of the public demonstration, one for each visitor.
 - `onboarding/`: the first steps of a member. `samples/`: the example of a small business.
+- `handlers/goals/`: the goals of the organization. `boards/goals.go` puts them in the cards, and
+  only for who may read all the rows.
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
+- `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
+  tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
     for each source, shared by every request.
@@ -99,6 +106,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `outline/`: the rows of a table in groups, with the total of each one.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
+  - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
+  - `target/`: how a number is doing against what is wanted of it in a period.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
   `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser

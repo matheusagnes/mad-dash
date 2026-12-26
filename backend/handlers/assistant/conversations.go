@@ -46,12 +46,13 @@ func ShowConversation(r *web.Request) *web.Response {
 		Output jsontext.Value `json:"output"`
 	}
 	type message struct {
-		ID        string     `json:"id"`
-		Role      string     `json:"role"`
-		Content   string     `json:"content"`
-		Calls     []llm.Call `json:"toolCalls"`
-		Results   []output   `json:"toolResults"`
-		CreatedAt *string    `json:"createdAt"`
+		ID        string         `json:"id"`
+		Role      string         `json:"role"`
+		Content   string         `json:"content"`
+		Calls     []llm.Call     `json:"toolCalls"`
+		Results   []output       `json:"toolResults"`
+		Rating    *models.Rating `json:"rating"`
+		CreatedAt *string        `json:"createdAt"`
 	}
 	messages := make([]message, len(rows))
 	for i := range rows {
@@ -64,7 +65,10 @@ func ShowConversation(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		messages[i] = message{row.ID, row.Role, row.Content, append([]llm.Call{}, calls...), []output{}, api.Time(&row.CreatedAt)}
+		for j := range calls {
+			calls[j].Signature = "" // it is between the provider and this server
+		}
+		messages[i] = message{row.ID, row.Role, row.Content, append([]llm.Call{}, calls...), []output{}, row.Rating, api.Time(&row.CreatedAt)}
 		for _, result := range results {
 			messages[i].Results = append(messages[i].Results, output{result.ID, result.Value})
 		}

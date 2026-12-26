@@ -7,6 +7,7 @@ import { ThemesPanel } from '@/features/brand/ThemesPanel';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { AccountPanels } from '@/features/account/AccountPanels';
 import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
+import { AssistantPanel } from '@/features/assistant/components/AssistantPanel';
 import { AuditPanel } from '@/features/audit/AuditPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
 import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
@@ -47,6 +48,7 @@ const SECTIONS = [
   { id: 'data-access', admin: true },
   { id: 'workspace', admin: false },
   { id: 'appearance', admin: true },
+  { id: 'assistant', admin: true },
   { id: 'delivery', admin: false },
   { id: 'integrations', admin: false },
   { id: 'operations', admin: true },
@@ -127,6 +129,7 @@ export function SettingsPage() {
                 <ThemesPanel />
               </>
             )}
+            {current.id === 'assistant' && <AssistantPanel />}
             {current.id === 'data-access' && <DataAccessInventoryPanel />}
             {current.id === 'delivery' && <ChannelsPanel />}
             {current.id === 'integrations' && (

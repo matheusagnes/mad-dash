@@ -3,6 +3,7 @@ package prints
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"app/boards"
+	"app/engine/block"
 	"app/engine/chart"
 	"app/engine/dashboard"
 	"app/engine/paper"
@@ -31,10 +33,34 @@ type piece struct {
 
 // Chart draws a card as a PNG for a message, or gives nil for one that is not a chart: the
 // others say more as text.
-func Chart(ctx context.Context, drawing *boards.Drawing, style *dashboard.CardStyle, locale string) ([]byte, error) {
+func Chart(ctx context.Context, drawing *boards.Drawing, style *dashboard.CardStyle, locale string, theme *int64) ([]byte, error) {
+	return picture(ctx, drawing.Block, style, locale, theme)
+}
+
+// Sent draws a block that was already written for who asked for it.
+func Sent(ctx context.Context, written jsontext.Value, locale string) ([]byte, error) {
+	if its := services.From(ctx); its.Charts == nil || its.Paper == nil {
+		return nil, nil
+	}
+
+	return picture(ctx, sent{text: written}, nil, locale, nil)
+}
+
+type sent struct {
+	block.Header
+	text jsontext.Value
+}
+
+func (s sent) MarshalJSONTo(to *jsontext.Encoder) error { return to.WriteValue(s.text) }
+
+func picture(ctx context.Context, card block.Block, style *dashboard.CardStyle, locale string, theme *int64) ([]byte, error) {
 	its := services.From(ctx)
-	drawn, err := its.Charts.Card(ctx, drawing.Block, chart.Look{
-		Width: chartWide, Height: chartHigh, Locale: locale, Palette: tenant.Organization(ctx).Palette(), Style: style,
+	dress, err := dressed(ctx, theme)
+	if err != nil {
+		return nil, err
+	}
+	drawn, err := its.Charts.Card(ctx, card, chart.Look{
+		Width: chartWide, Height: chartHigh, Locale: locale, Dress: dress.charts, Style: style,
 	})
 	if err != nil {
 		return nil, err
@@ -46,13 +72,13 @@ func Chart(ctx context.Context, drawing *boards.Drawing, style *dashboard.CardSt
 	if !slices.ContainsFunc(pieces, func(p piece) bool { return p.Kind == "image" }) {
 		return nil, nil
 	}
-	var picture bytes.Buffer
+	var drawing bytes.Buffer
 	err = its.Paper.Picture(ctx, paper.Board{
-		Lang: locale[:2], About: []string{}, Scale: pictureWide / chartWide,
+		Lang: locale[:2], About: []string{}, Scale: pictureWide / chartWide, Brand: dress.Brand,
 		Sections: []paper.Section{{Place: paper.Place{Kind: paper.Card, Unit: drawn.Unit, Pieces: drawn.Pieces}}},
-	}, &picture)
+	}, &drawing)
 
-	return picture.Bytes(), err
+	return drawing.Bytes(), err
 }
 
 // Filters are the ones in effect, each as "Region: South". When the code of the frontend cannot

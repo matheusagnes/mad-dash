@@ -35,7 +35,8 @@ export function ResultStage({
   catalog: CatalogItem[];
   runnable: boolean;
   onFilterBy: (hit: DrillHit) => void;
-  onDetail: (hit: DrillHit) => void;
+  /** Absent when the numbers are of other answers, and not of rows of the source. */
+  onDetail?: (hit: DrillHit) => void;
 }) {
   const { t } = useTranslation('explore');
   const { t: tErrors } = useTranslation('errors');
@@ -76,6 +77,7 @@ export function ResultStage({
   }
 
   const error = preview.error instanceof ApiError ? preview.error : null;
+  const step = typeof error?.details?.step === 'number' ? error.details.step + 1 : null;
   const hint = typeof error?.details?.hint === 'string' ? error.details.hint : null;
 
   return (
@@ -92,6 +94,7 @@ export function ResultStage({
           className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
         >
           <p className="font-medium text-destructive">
+            {step !== null && `${t('stage.name', { n: step })}: `}
             {error !== null
               ? tErrors(errorKey(error), { defaultValue: error.message })
               : tErrors('http.unexpected')}
@@ -131,18 +134,20 @@ export function ResultStage({
             >
               {t('drill.filterBy')}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                returnTo.current = resultRegion.current;
-                onDetail(pending);
-                setPending(null);
-              }}
-            >
-              {t('drill.seeDetail')}
-            </Button>
+            {onDetail && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  returnTo.current = resultRegion.current;
+                  onDetail(pending);
+                  setPending(null);
+                }}
+              >
+                {t('drill.seeDetail')}
+              </Button>
+            )}
             <Button type="button" size="sm" variant="ghost" onClick={() => setPending(null)}>
               {t('drill.dismiss')}
             </Button>
@@ -174,7 +179,7 @@ export function ResultStage({
       {meta !== null && (
         <p className="text-xs text-muted-foreground">
           {t('result.meta', {
-            rows: meta.rowCount,
+            count: meta.rowCount,
             ms: meta.execMs ?? 0,
           })}
           {meta.truncated ? ` · ${t('result.truncated')}` : ''}

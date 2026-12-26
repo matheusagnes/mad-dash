@@ -2,6 +2,7 @@ package widget
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -99,7 +100,7 @@ func Parse(kind Kind, value any) (*Spec, error) {
 		if !query.isObject() {
 			query.refuse("must be an object ({dimensions, metrics, …}).")
 		}
-		query.at("filters").paramNames()
+		query.paramNames()
 		question, err := sqlgen.ParseQuestion(query.value)
 		r.keep(err)
 		spec.Query = &question
@@ -108,7 +109,8 @@ func Parse(kind Kind, value any) (*Spec, error) {
 		if !table.isObject() {
 			table.refuse("must be an object ({rows, cols, values, …}).")
 		}
-		table.at("filters").paramNames()
+		table.paramNames()
+		table.at("from").paramNames()
 		parsed, err := pivot.Parse(table.value)
 		r.keep(err)
 		spec.Pivot = &parsed
@@ -155,13 +157,20 @@ func (n node) sql() string {
 // paramNames checks what ParseFilters leaves empty: a filter waiting for a parameter
 // that has no name would never get a value.
 func (n node) paramNames() {
-	filters, _ := n.value.([]any)
-	for i, filter := range filters {
-		param := node{n.r, fmt.Sprintf("%s.%d", n.path, i), filter}.at("param")
+	each := func(key string, visit func(node)) {
+		list := n.at(key)
+		items, _ := list.value.([]any)
+		for i, item := range items {
+			visit(node{n.r, fmt.Sprintf("%s.%d", list.path, i), item})
+		}
+	}
+	each("filters", func(filter node) {
+		param := filter.at("param")
 		if name, ok := param.value.(string); param.given() && (!ok || !identifier.MatchString(name)) {
 			param.refuse(identifierRule)
 		}
-	}
+	})
+	each("steps", node.paramNames)
 }
 
 func (n node) params() []Param {
@@ -261,10 +270,24 @@ func (s *Spec) checkDisplay(root node) {
 	}
 	// The columns of a SELECT are not known before it runs, unless somebody placed them.
 	metrics := -1
+	var groups []sqlgen.Dimension
 	if s.Kind == Model {
-		metrics = len(s.Query.Metrics) + len(s.Query.Calculations)
+		groups, metrics = answered(s.Query)
 	}
 	style := &s.Display.Style
+	if slices.ContainsFunc(style.Goals, func(goal GoalLine) bool { return goal.Set != "" }) {
+		switch goals := display.at("style").at("goals"); {
+		case s.Kind != Model:
+			refuse(goals, "A goal of the organization needs an analysis of a model.", "goal_needs_model")
+		case s.Query.HasSteps():
+			refuse(goals, "A goal of the organization is about a metric of the model, and a question in steps ends with other numbers.", "goal_in_steps")
+		}
+	}
+	// The numbers of the last step are not the ones of the model, which has nothing behind them.
+	isMade := func(q sqlgen.Question) bool { return q.HasSteps() || q.IsWritten() }
+	if len(s.opened()) > 0 && slices.ContainsFunc(s.Questions(), isMade) {
+		refuse(display, "A question in steps, or with columns of its own, has no levels and no points to open.", "steps_open_nothing")
+	}
 
 	switch s.Display.Type {
 	case Gauge:
@@ -294,7 +317,7 @@ func (s *Spec) checkDisplay(root node) {
 		}
 
 	case Histogram:
-		if s.Kind != Model || len(s.Query.Dimensions) != 1 || s.Query.Dimensions[0].Bucket != sqlgen.Range || metrics != 1 {
+		if s.Kind != Model || len(groups) != 1 || groups[0].Bucket != sqlgen.Range || metrics != 1 {
 			refuse(display.at("type"), "A histogram display needs one number field grouped by ranges and one metric.", "histogram_ranges")
 		}
 
@@ -313,13 +336,20 @@ func (s *Spec) checkDisplay(root node) {
 		}
 	}
 
+	if s.Kind == SQL && s.Display.Points != nil {
+		display.at("points").refuse("needs a model.")
+	}
 	drill := s.Display.Drill
 	if drill == nil {
 		return
 	}
+	s.checkColumnDrills(display.at("drill"))
 	emit := display.at("drill").at("emit")
 	if s.Kind == SQL {
-		if drill.Enabled && len(drill.Emit) == 0 {
+		if len(drill.Levels) > 0 {
+			display.at("drill").at("levels").refuse("needs a model.")
+		}
+		if drill.Enabled && drill.Mode != "none" && len(drill.Emit) == 0 {
 			emit.refuse("is required for sql widgets (no dimensions to default from).")
 		}
 
@@ -338,10 +368,44 @@ func (s *Spec) checkDisplay(root node) {
 	}
 }
 
+// checkColumnDrills refuses two values under one name: a row has one place for each.
+func (s *Spec) checkColumnDrills(drill node) {
+	if s.Display.Drill.Columns != nil && s.Display.Type != Table {
+		drill.at("columns").refuse("is only for a table.")
+	}
+	from := map[string]string{}
+	for _, emit := range s.Emit() {
+		from[emit.As] = emit.From
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.Display.Drill.Columns)) {
+		column := s.Display.Drill.Columns[name]
+		if column == nil {
+			continue
+		}
+		for _, emit := range named(column.Emit) {
+			if other, taken := from[emit.As]; taken && other != emit.From {
+				drill.at("columns").at(name).at("emit").refuse(fmt.Sprintf(`gives "%s" a value that it does not have in another click.`, emit.As))
+			}
+			from[emit.As] = emit.From
+		}
+	}
+}
+
 // dimensions are the ones that a filter can take a value of.
 func (s *Spec) dimensions() []string {
+	var groups []sqlgen.Dimension
+	switch {
+	case s.Query != nil:
+		groups, _ = answered(s.Query)
+	case s.Pivot != nil && s.Pivot.From != nil:
+		from := s.Pivot.Before()
+		from.Steps = append(from.Steps, sqlgen.Question{Dimensions: s.Pivot.Dimensions()})
+		groups, _ = answered(&from)
+	case s.Pivot != nil:
+		groups = s.Pivot.Dimensions()
+	}
 	var names []string
-	for _, dimension := range s.Dimensions() {
+	for _, dimension := range groups {
 		if dimension.IsValue() {
 			names = append(names, dimension.Field)
 		}
@@ -350,36 +414,75 @@ func (s *Spec) dimensions() []string {
 	return names
 }
 
+// answered gives the groups that a question ends with, and how many numbers for each.
+func answered(question *sqlgen.Question) (groups []sqlgen.Dimension, numbers int) {
+	groups, numbers = question.Dimensions, len(question.Metrics)+len(question.Calculations)
+	for _, step := range question.Steps {
+		if len(step.Dimensions)+len(step.Metrics) == 0 { // it passes on what it reads
+			groups = slices.Clone(groups)
+			for _, column := range step.Columns {
+				if column.Type == model.Number {
+					numbers++
+				} else {
+					groups = append(groups, sqlgen.Dimension{Field: column.Name})
+				}
+			}
+
+			continue
+		}
+		next := slices.Clone(step.Dimensions)
+		for i := range next {
+			// A Tuesday of the step before is still no value of the field.
+			at := slices.IndexFunc(groups, func(d sqlgen.Dimension) bool { return d.Field == next[i].Field })
+			if at >= 0 && !groups[at].IsValue() && next[i].IsValue() {
+				next[i].Bucket = groups[at].Bucket
+			}
+		}
+		groups, numbers = next, len(step.Metrics)+len(step.Calculations)
+	}
+
+	return groups, numbers
+}
+
 // Regrouped is the spec with other dimensions, one for each.
 func (s *Spec) Regrouped(change func(sqlgen.Dimension) sqlgen.Dimension) *Spec {
-	changed := func(dimensions []sqlgen.Dimension) []sqlgen.Dimension {
-		out := make([]sqlgen.Dimension, len(dimensions))
-		for i, dimension := range dimensions {
-			out[i] = change(dimension)
-		}
-
-		return out
-	}
 	same := *s
 	if s.Query != nil {
 		question := *s.Query
-		question.Dimensions = changed(question.Dimensions)
+		question.Dimensions = regroup(question.Dimensions, change)
 		same.Query = &question
 	}
 	if s.Pivot != nil {
 		table := *s.Pivot
-		table.Rows, table.Columns = changed(table.Rows), changed(table.Columns)
+		table.Rows, table.Columns = regroup(table.Rows, change), regroup(table.Columns, change)
+		if table.From != nil {
+			from := *table.From
+			from.Dimensions = regroup(from.Dimensions, change)
+			table.From = &from
+		}
 		same.Pivot = &table
 	}
 
 	return &same
 }
 
-// Dimensions are the ones of its question to a model.
+func regroup(dimensions []sqlgen.Dimension, change func(sqlgen.Dimension) sqlgen.Dimension) []sqlgen.Dimension {
+	out := make([]sqlgen.Dimension, len(dimensions))
+	for i, dimension := range dimensions {
+		out[i] = change(dimension)
+	}
+
+	return out
+}
+
+// Dimensions are the ones of its question to a model, which is the first step when there
+// are more.
 func (s *Spec) Dimensions() []sqlgen.Dimension {
 	switch {
 	case s.Query != nil:
 		return s.Query.Dimensions
+	case s.Pivot != nil && s.Pivot.From != nil:
+		return s.Pivot.From.Dimensions
 	case s.Pivot != nil:
 		return s.Pivot.Dimensions()
 	}
@@ -391,7 +494,7 @@ func (s *Spec) Dimensions() []sqlgen.Dimension {
 // one name would be ambiguous, so the first one stays.
 func (s *Spec) Emit() []Emit {
 	drill := s.Display.Drill
-	if drill == nil || !drill.Enabled {
+	if drill == nil || !drill.Enabled || drill.Mode == "levels" || drill.Mode == "none" {
 		return nil
 	}
 	chosen := slices.Clone(drill.Emit)
@@ -400,6 +503,12 @@ func (s *Spec) Emit() []Emit {
 			chosen = append(chosen, Emit{From: name})
 		}
 	}
+
+	return named(chosen)
+}
+
+// named gives each value the name it goes under.
+func named(chosen []Emit) []Emit {
 	var out []Emit
 	seen := map[string]bool{}
 	for _, entry := range chosen {
@@ -446,12 +555,12 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 		return badParams(unmatched, ":placeholders used in the SQL")
 	}
 
-	var filters []model.Filter
-	at := "query"
+	if err := s.checkPoints(m, engine); err != nil {
+		return err
+	}
+	filters, at := s.filters(), "query"
 	if s.Kind == Pivot {
-		filters, at = s.Pivot.Filters, "pivot"
-	} else {
-		filters = s.Query.Filters
+		at = "pivot"
 	}
 	var used []string
 	for _, filter := range filters {
@@ -465,17 +574,15 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	}
 
 	options := sqlgen.Options{Rows: sqlgen.EveryRow, Now: time.Unix(0, 0)} // nothing is run
-	s = s.Regrouped(func(dimension sqlgen.Dimension) sqlgen.Dimension {
-		if dimension.NeedsStep() {
-			dimension.Step = 1
-		}
-
-		return dimension
-	})
+	s = s.Regrouped(wide)
 	if s.Kind == Pivot {
-		table := *s.Pivot
+		m, _, err := sqlgen.Last(m, s.Pivot.Before(), engine, withValues)
+		if err != nil {
+			return err
+		}
+		table := s.Pivot.Over()
 		table.Filters = withValues(m, table.Filters)
-		_, err := pivot.New(m, table, engine, options)
+		_, err = pivot.New(m, table, engine, options)
 
 		return err
 	}
@@ -483,6 +590,10 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	if err != nil {
 		return err
 	}
+	if m, question, err = sqlgen.Last(m, question, engine, withValues); err != nil {
+		return err
+	}
+	question.Dimensions = regroup(question.Dimensions, wide)
 	question.Filters = withValues(m, question.Filters)
 	questions := []sqlgen.Question{question}
 	if len(question.Calculations) > 0 {
@@ -504,6 +615,64 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	}
 
 	return nil
+}
+
+// checkPoints asks for each field that a click may open.
+func (s *Spec) checkPoints(m *sqlgen.Model, engine string) error {
+	for _, group := range s.opened() {
+		question := sqlgen.Question{Dimensions: []sqlgen.Dimension{wide(group)}}
+		if _, err := sqlgen.Build(m, question, engine, sqlgen.Options{Rows: sqlgen.EveryRow, Now: time.Unix(0, 0)}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// wide gives a width to the ranges that still have none.
+func wide(dimension sqlgen.Dimension) sqlgen.Dimension {
+	if dimension.NeedsStep() {
+		dimension.Step = 1
+	}
+
+	return dimension
+}
+
+// filters are the ones of every step.
+func (s *Spec) filters() []model.Filter {
+	var filters []model.Filter
+	for _, question := range s.Questions() {
+		filters = append(filters, question.Filters...)
+	}
+
+	return filters
+}
+
+// Questions are the steps of the widget, from the one that asks the model.
+func (s *Spec) Questions() []sqlgen.Question {
+	var first sqlgen.Question
+	switch {
+	case s.Query != nil:
+		first = *s.Query
+	case s.Pivot != nil:
+		var metrics []string
+		for _, value := range s.Pivot.Values {
+			metrics = append(metrics, value.Metric)
+		}
+		table := sqlgen.Question{
+			Dimensions: s.Pivot.Dimensions(), Metrics: metrics, Filters: s.Pivot.Filters, Calculations: s.Pivot.Calculations,
+			Columns: s.Pivot.Written, Measures: s.Pivot.Measures,
+		}
+		if s.Pivot.From == nil {
+			return []sqlgen.Question{table}
+		}
+		first = *s.Pivot.From
+		first.Steps = append(slices.Clone(first.Steps), table)
+	default:
+		return nil
+	}
+
+	return append([]sqlgen.Question{first}, first.Steps...)
 }
 
 // checkParams is about the ones that filters on a model wait for.

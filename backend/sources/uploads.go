@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,10 +14,38 @@ import (
 	"app/tenant"
 )
 
+// written tells apart what the file of the accounts had at two times, for the answers that
+// are kept. It is empty for any other source.
+func (d *Databases) written(ctx context.Context, source *models.DataSource) string {
+	if !d.HoldsAccounts(ctx, source) {
+		return ""
+	}
+	at := ""
+	for _, part := range []string{"", "-wal"} {
+		if file, err := os.Stat(*source.Database + part); err == nil {
+			at += fmt.Sprint(file.ModTime().UnixNano(), "/", file.Size(), " ")
+		}
+	}
+
+	return at
+}
+
 // OwnFile is where the product keeps the spreadsheets that the people of the organization
 // send. It may not exist yet.
 func (d *Databases) OwnFile(ctx context.Context) string {
 	return filepath.Join(d.settings.Uploads, "org_"+strings.ToLower(tenant.Organization(ctx).ULID)+".sqlite")
+}
+
+// AccountsFile is where the product keeps what it reads from the accounts of a source: ads,
+// shops, spreadsheets of others. Each source has a file of its own, because the source is what
+// people have access to.
+func (d *Databases) AccountsFile(ctx context.Context, source *models.DataSource) string {
+	return filepath.Join(d.settings.Uploads, "org_"+strings.ToLower(tenant.Organization(ctx).ULID), strings.ToLower(source.ULID)+".sqlite")
+}
+
+// HoldsAccounts tells whether the source is the one of its own file of accounts.
+func (d *Databases) HoldsAccounts(ctx context.Context, source *models.DataSource) bool {
+	return source.ULID != "" && source.Engine == transport.SQLite && text(source.Database) == d.AccountsFile(ctx, source)
 }
 
 // SampleFile is where the example of an organization is. Its rows are the same for all.
@@ -34,8 +63,11 @@ func (d *Databases) AllowsFiles() bool { return d.settings.AllowSQLite }
 
 // leaveOthersAlone refuses the file of another organization, whatever way the path takes to
 // it, and before that organization has one: its spreadsheets could come later.
-func (d *Databases) leaveOthersAlone(ctx context.Context, to transport.Source) error {
-	if to.Engine != transport.SQLite || !holds(d.settings.Uploads, to.Database) || d.isOwn(ctx, to.Database) {
+//
+// The file of the accounts of a source is only for that source, even in the same
+// organization: another one could be open to more people.
+func (d *Databases) leaveOthersAlone(ctx context.Context, source *models.DataSource, to transport.Source) error {
+	if to.Engine != transport.SQLite || !holds(d.settings.Uploads, to.Database) || d.isOwn(ctx, to.Database) || d.HoldsAccounts(ctx, source) {
 		return nil
 	}
 
@@ -59,7 +91,7 @@ func (d *Databases) isOwn(ctx context.Context, path string) bool {
 // RemoveUpload deletes the file behind a data source that was erased, when the product
 // made it and nothing else reads it. A file that somebody connected to is not ours.
 func (d *Databases) RemoveUpload(ctx context.Context, source *models.DataSource) error {
-	if source.Engine != transport.SQLite || text(source.Database) != d.OwnFile(ctx) {
+	if source.Engine != transport.SQLite || text(source.Database) != d.OwnFile(ctx) && !d.HoldsAccounts(ctx, source) {
 		return nil
 	}
 	used, err := tenant.UnscopedWithTrash[models.DataSource]("a file that any organization reads has to stay, and nobody hears of it").

@@ -111,6 +111,41 @@ func (l Locale) Number(value float64, f *model.Format) string {
 	return format.Prefix + l.number(value, format) + format.Suffix
 }
 
+// Decimals is how many a number takes when it is alone and nobody chose. It is not ok for what
+// always has the same ones, or none: amounts of a currency, durations and names.
+func Decimals(value float64, f *model.Format) (decimals int, ok bool) {
+	if f == nil {
+		return wanted(value), true
+	}
+	if f.Scale != nil {
+		value = result.Tidy(value * *f.Scale)
+	}
+	switch isChosen := f.Decimals != nil; {
+	case f.Kind == "percent" && !isChosen:
+		if math.Mod(math.Round(result.Tidy(value*1000)), 10) != 0 {
+			return 1, true
+		}
+
+		return 0, true
+	case f.Kind == "percent", f.Kind == "number", f.Kind == "currency" && (isChosen || f.Currency == ""):
+		if isChosen {
+			return *f.Decimals, true
+		}
+
+		return wanted(value), true
+	}
+
+	return 0, false
+}
+
+func wanted(value float64) int {
+	if value == math.Trunc(value) {
+		return 0
+	}
+
+	return 2
+}
+
 func (l Locale) number(value float64, format model.Format) string {
 	if format.Kind == "duration" {
 		return l.duration(value * format.Unit.Seconds())
@@ -122,15 +157,12 @@ func (l Locale) number(value float64, format model.Format) string {
 
 		return l.sign(l.write(value, 2, 0, 1))
 	}
-	decimals, symbol := 2, ""
-	switch {
-	case format.Kind == "currency" && format.Currency != "":
-		symbol = format.Currency
+	decimals, symbol := wanted(value), ""
+	if format.Kind == "currency" && format.Currency != "" {
+		decimals, symbol = 2, format.Currency
 		if slices.Contains(whole, symbol) {
 			decimals = 0
 		}
-	case value == math.Trunc(value):
-		decimals = 0
 	}
 	if format.Decimals != nil && (format.Kind == "currency" || format.Kind == "number") {
 		decimals = *format.Decimals

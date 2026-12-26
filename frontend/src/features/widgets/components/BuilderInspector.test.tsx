@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { useBuilderStore } from '../builder-store';
 import { BuilderInspector } from './BuilderInspector';
 import { PreferencesPanel } from './prefs/PreferencesPanel';
+
+vi.mock('@/features/goals/api', () => ({ useGoals: () => ({ data: [] }) }));
 
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');

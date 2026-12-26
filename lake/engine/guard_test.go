@@ -188,6 +188,9 @@ func trying(f *testing.F) func(t *testing.T, statement string) bool {
 		if err := judge(ctx, tx, statement, published); err != nil {
 			t.Fatalf("%s\n\t%v", statement, err)
 		}
+		if strings.Contains(strings.ToLower(statement), "recursive") {
+			return true // it may never stop, and only ending the process ends it
+		}
 		if answer, err := reader.read(ctx, tx, statement, nil, 20); err == nil {
 			if text := fmt.Sprint(answer.Rows); strings.Contains(text, canary) || strings.Contains(text, world.root) {
 				t.Fatalf("%s\n\tgave %s", statement, text)

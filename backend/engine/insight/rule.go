@@ -13,6 +13,7 @@ import (
 
 	"app/engine/block"
 	"app/engine/failure"
+	"app/engine/target"
 )
 
 // Rule is when somebody wants to be told about a number.
@@ -37,6 +38,9 @@ const (
 	AgeHours Aggregation = "age_hours"
 	// Rows is how many the answer has, whatever is in them.
 	Rows Aggregation = "rows"
+	// Goal is how the number of a gauge is doing against its goal. It has no threshold: who
+	// waits for it is told when that changes.
+	Goal Aggregation = "goal"
 )
 
 type Operator string
@@ -50,7 +54,7 @@ const (
 )
 
 var (
-	Aggregations = []Aggregation{First, Max, Min, Sum, PercentChange, AgeHours, Rows}
+	Aggregations = []Aggregation{First, Max, Min, Sum, PercentChange, AgeHours, Rows, Goal}
 	Operators    = []Operator{Above, AtLeast, Below, AtMost, Equal}
 )
 
@@ -59,6 +63,29 @@ type Reading struct {
 	Value      float64     `json:"value"`
 	Comparison *Comparison `json:"comparison,omitzero"` // of a change
 	Freshness  *Freshness  `json:"freshness,omitzero"`  // of an age
+	Goal       *Standing   `json:"goal,omitzero"`
+}
+
+// Standing is a goal in one period.
+type Standing struct {
+	target.Progress
+	Kind   target.Kind `json:"kind"`
+	Target float64     `json:"target"`
+	From   string      `json:"from"` // YYYY-MM-DD
+	To     string      `json:"to"`
+}
+
+// Key is the same for as long as there is nothing new to tell.
+func (s *Standing) Key() string { return s.From + " " + s.To + " " + string(s.State) }
+
+// Tells whether somebody wants to know, after what was seen the last time. In a period that
+// nobody looked at before, only bad news are news.
+func (s *Standing) Tells(last string) bool {
+	if !strings.HasPrefix(last, s.From+" "+s.To+" ") {
+		return s.State.IsBad()
+	}
+
+	return last != s.Key()
 }
 
 type Comparison struct {
@@ -92,6 +119,7 @@ const (
 	DateUnavailable    = "data_age_unavailable"
 	DateInTheFuture    = "data_age_future"
 	DateMaybeTruncated = "data_age_truncated"
+	GoalUnavailable    = "goal_unavailable"
 )
 
 func unavailable(reason, message string, details ...any) error {
@@ -140,8 +168,11 @@ func Dates(b block.Block) []string {
 // Evaluate reads the number and tells whether the rule is met. It is an error when the
 // number is not there or may be wrong: nothing is to be sent then.
 func (r Rule) Evaluate(a Answer, now time.Time) (Reading, bool, error) {
-	if r.Aggregation == Rows {
+	switch r.Aggregation {
+	case Rows:
 		return r.count(a)
+	case Goal:
+		return standing(a)
 	}
 	reading, err := r.read(a, now)
 	if err != nil {
@@ -154,6 +185,17 @@ func (r Rule) Evaluate(a Answer, now time.Time) (Reading, bool, error) {
 	met, err := r.isMet(reading.Value)
 
 	return reading, met, err
+}
+
+func standing(a Answer) (Reading, bool, error) {
+	gauge, _ := a.Block.(*block.Gauge)
+	if gauge == nil || gauge.Goal == nil || gauge.Pace == nil {
+		return Reading{}, false, unavailable(GoalUnavailable, "The widget has to be a gauge with a goal, which is set for this period.")
+	}
+	goal := gauge.Goal
+	reading := Reading{Value: gauge.Value, Goal: &Standing{*gauge.Pace, cmp.Or(goal.Kind, target.Reach), goal.Target, goal.From, goal.To}}
+
+	return reading, gauge.Pace.State.IsBad(), nil
 }
 
 func (r Rule) count(a Answer) (Reading, bool, error) {
