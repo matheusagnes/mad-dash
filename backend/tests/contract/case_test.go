@@ -316,6 +316,11 @@ var newFields = map[string][]string{
 	"GET /api/v1/dashboards/{}/public-link":  linkFields,
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
 	"GET /api/v1/embed-tokens":               {"goals", "widget"},
+	// A person may connect a program, which chooses scopes and not tools.
+	"GET /api/v1/mcp/config":      {"everyone"},
+	"GET /api/v1/mcp/tokens":      {"mine", "scopes"},
+	"POST /api/v1/mcp/tokens":     {"mine", "scopes"},
+	"PATCH /api/v1/mcp/tokens/{}": {"mine", "scopes"},
 	// An account of a language model may have an address and a smaller model.
 	"PUT /api/v1/me/llm-keys/{}": {"asks", "inUse", "keyless", "listsModels", "place", "ready", "smallModel"},
 
@@ -413,9 +418,10 @@ var seal = regexp.MustCompile(`,"seal":"[^"]*"`)
 // downloads tells whether results may leave in a file, which PHP let everybody do.
 var downloads = regexp.MustCompile(`,"downloads":(true|false)`)
 
-// asked is what the assistant has now: the limit of a group, and an answer that has an id,
+// asked is what the assistant and the programs have now: the limit and the tools of a group,
+// and an answer that has an id,
 // for the person to say what they thought of it.
-var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,`)
+var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,|"agentTools":null,`)
 
 var finished = regexp.MustCompile(`("type":"finish"),"messageId":"[^"]+"`)
 

@@ -20,6 +20,9 @@ schemas or credentials — authenticated by a short-lived, dashboard-scoped JWT.
 > opposite answers about who is asking. The server
 > answers both.
 
+Working with a coding agent? The skill in [`skills/embed-mad-dash`](../skills/embed-mad-dash/SKILL.md)
+teaches it these steps, and what to check at the end.
+
 ## How it works
 
 ```

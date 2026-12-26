@@ -357,7 +357,7 @@ var quiet = strings.Fields(`
 // to read what has rules, a card in SQL asks nothing that the explorer knows, and the rest is
 // not turned on.
 var refusing = strings.Fields(`
-	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes
+	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes /api/v1/mcp/authorization
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics /api/v1/widgets/{ulid}/question`)
 
 // queries are what some routes need to be asked for.
@@ -577,6 +577,7 @@ var writes = strings.Fields(`
 	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
 	POST /api/v1/ai/org-keys/{provider}/test POST /api/v1/me/llm-keys/{provider}/test
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
+	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
 	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
@@ -896,6 +897,22 @@ func (m *market) agents(t *testing.T) {
 	visible["fields"], visible["metrics"] = visible["fields"].([]any)[:4], visible["metrics"].([]any)[:2]
 	visible["segments"] = visible["segments"].([]any)[:1]
 	sheet := tableOf("person", "revenue")
+	owner := m.client.WithToken(m.ana.Token)
+	made := func(address string, body map[string]any) string {
+		t.Helper()
+
+		return ulidOf(t, owner.PostJSON(address, body).AssertStatus(http.StatusCreated).Body)
+	}
+	folder, term := made("/api/v1/collections", map[string]any{"name": "Agents"}), made("/api/v1/glossary", map[string]any{"name": "Spot", "definition": "Where we sell."})
+	timeline := made("/api/v1/timelines", map[string]any{"name": "Agents"})
+	event := made("/api/v1/timelines/"+timeline+"/events", map[string]any{"title": "New store", "at": "2026-01-03"})
+	condition := func(more map[string]any) map[string]any {
+		stdmaps.Copy(more, map[string]any{"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum"})
+
+		return more
+	}
+	alert := made(widgets+"/"+m.cards["open"]+"/alerts", condition(map[string]any{"recipients": []string{"ops@example.com"}}))
+	subscription := made(m.board+"/subscriptions", map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}})
 	arguments := map[string][]map[string]any{
 		"whoami":                  {{}},
 		"search":                  {{"q": "customers"}, {"q": "qxpay"}},
@@ -926,16 +943,40 @@ func (m *market) agents(t *testing.T) {
 		"update_dataset":          {{"datasetUlid": m.dataset, "name": "Customers"}},
 		"list_widgets":            {{}},
 		"preview_widget":          {{"kind": "model", "datasetUlid": m.dataset, "spec": sheet}, {"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("qxpay", "revenue")}},
-		"create_widget":           {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
+		"create_term":             {{"name": "By an agent", "definition": "Something."}},
+		"update_term":             {{"termUlid": term, "definition": "Where they sell."}},
+		"list_collections":        {{}},
+		"create_collection":       {{"name": "By an agent"}},
+		"update_collection":       {{"collectionUlid": folder, "name": "Of agents"}},
+		"move_to_collection":      {{"collectionUlid": folder, "widgetUlid": m.cards["rich"]}, {"collectionUlid": "", "widgetUlid": m.cards["rich"]}},
+		"list_timelines":          {{}},
+		"list_events":             {{}, {"timelineUlid": timeline}},
+		"create_timeline":         {{"name": "By an agent", "datasetUlid": m.dataset}},
+		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}},
+		"update_event":            {{"eventUlid": event, "title": "The store"}},
+
+		"list_notification_channels": {{}},
+		"update_alert":               {{"widgetUlid": m.cards["open"], "alertUlid": alert, "threshold": 2}},
+		"list_subscriptions":         {{"dashboardUlid": board}},
+		"create_subscription":        {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
+		"update_subscription":        {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
+
+		"create_widget": {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
 	}
 	for _, card := range m.cards {
 		arguments["get_widget"] = append(arguments["get_widget"], map[string]any{"widgetUlid": card})
 		arguments["update_widget"] = append(arguments["update_widget"], map[string]any{"widgetUlid": card, "description": "The same"})
+		arguments["list_alerts"] = append(arguments["list_alerts"], map[string]any{"widgetUlid": card})
+		arguments["preview_alert"] = append(arguments["preview_alert"], map[string]any{"widgetUlid": card}, condition(map[string]any{"widgetUlid": card}))
+		arguments["create_alert"] = append(arguments["create_alert"], condition(map[string]any{"widgetUlid": card, "recipients": []string{"ops@example.com"}}))
 		arguments["render_widget"] = append(arguments["render_widget"], map[string]any{"widgetUlid": card},
 			map[string]any{"widgetUlid": card, "reading": map[string]any{"size": 1}})
 	}
 	// They take things away, and say no more than that.
-	silent := []string{"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link"}
+	silent := []string{
+		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link",
+		"delete_term", "delete_collection", "delete_event", "delete_alert", "delete_subscription",
+	}
 	heard := map[string]bool{}
 	for _, person := range m.people() {
 		// Only administrators connect an agent, and it goes on with what they are later.
@@ -967,6 +1008,12 @@ func (m *market) agents(t *testing.T) {
 	for _, tool := range []string{"get_data_source_schema", "run_sql", "list_connected_accounts", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget", "list_goals", "get_goal_progress"} {
 		if !heard[tool] {
 			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", tool)
+		}
+	}
+	// What they send is looked at by itself.
+	for _, table := range []string{"widget_alerts", "dashboard_subscriptions"} {
+		if _, err := db.Table(table).Delete(m.client.Context()); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

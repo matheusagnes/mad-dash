@@ -83,6 +83,21 @@ export const router = createBrowserRouter([
       {
         element: (
           <OrganizationGate>
+            <AuthLayout />
+          </OrganizationGate>
+        ),
+        children: [
+          {
+            path: '/conectar',
+            lazy: async () => ({
+              Component: (await import('@/features/mcp/ConnectProgramPage')).ConnectProgramPage,
+            }),
+          },
+        ],
+      },
+      {
+        element: (
+          <OrganizationGate>
             <StudioLayout />
           </OrganizationGate>
         ),

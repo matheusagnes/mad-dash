@@ -78,6 +78,9 @@ line in the [audit trail](audit.md), or `403` with `download.forbidden`.
 A group may also say how many questions the [assistant](assistant.md#what-an-administrator-decides)
 answers for each of its people every month with the account of the organization.
 
+A group may choose which tools the programs of its people use through
+[MCP](mcp.md#what-each-group-may-use).
+
 ## API
 
 All group endpoints require organization administrator or owner privileges:
@@ -90,7 +93,7 @@ All group endpoints require organization administrator or owner privileges:
 | DELETE | `/api/v1/organizations/current/groups/{ulid}` | Delete the group and its grants |
 
 Create/update accepts `downloads` (true when left out of a new group), `name` (unique within the organization, up to 160 characters),
-optional nullable `description` (up to 1,000 characters), optional nullable `assistantMonthly`, and `userIds` (an explicit
+optional nullable `description` (up to 1,000 characters), optional nullable `assistantMonthly`, optional nullable `agentTools` (names of tools; `[]` is none and `null` does not choose), and `userIds` (an explicit
 array of active organization-member ULIDs, including an empty array). Responses
 include `ulid`, `name`, `description`, and `members: [{ulid, name, email}]`.
 Unknown or inactive members fail with `validation.failed` before any group changes.

@@ -46,7 +46,7 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 
 // elsewhere are the actions that this test does not make: the tests of each one look for its
 // line.
-var elsewhere = []models.AuditAction{models.SentAction, models.ConversationRead}
+var elsewhere = []models.AuditAction{models.SentAction, models.ConversationRead, models.AgentActed}
 
 func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	w := tell(t, nil)
@@ -504,7 +504,7 @@ var (
 	POST /api/v1/auth/password/reset POST /api/v1/auth/saml/{connection}/acs POST /api/v1/invitations/{token}/accept
 	PUT /api/v1/ai/org-keys/{provider} DELETE /api/v1/ai/org-keys/{provider}
 	PUT /api/v1/ai/settings
-	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} DELETE /api/v1/mcp/tokens/{id}
+	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} PUT /api/v1/mcp/config POST /api/v1/mcp/authorization DELETE /api/v1/mcp/tokens/{id}
 	POST /api/v1/organizations/current/api-keys DELETE /api/v1/organizations/current/api-keys/{id}
 	POST /api/v1/organizations/current/groups PUT /api/v1/organizations/current/groups/{ulid} DELETE /api/v1/organizations/current/groups/{ulid}
 	POST /api/v1/organizations/current/invitations DELETE /api/v1/organizations/current/invitations/{ulid}

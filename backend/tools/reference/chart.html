@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>mad-dash</title>
+<style>
+  :root { color-scheme: light dark; font: 14px/1.5 system-ui, sans-serif }
+  body { margin: 0; padding: 12px }
+  img { display: block; max-width: 100%; height: auto; background: #fff; border-radius: 8px }
+  p { margin: 0 }
+</style>
+<main id="card"><p role="status">…</p></main>
+<script>
+  // The client that shows this page tells it what the tool answered, as MCP Apps says.
+  const words = {
+    en: ['Chart', 'This card has no chart. The numbers are in the answer.'],
+    es: ['Gráfico', 'Esta tarjeta no tiene gráfico. Los números están en la respuesta.'],
+    pt: ['Gráfico', 'Este card não tem gráfico. Os números estão na resposta.'],
+  };
+  const card = document.getElementById('card');
+  let said = words.en;
+  const tell = (message) => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+  const dress = (context) => {
+    if (context?.theme) document.documentElement.style.colorScheme = context.theme;
+    if (context?.locale) {
+      document.documentElement.lang = context.locale;
+      said = words[context.locale.slice(0, 2)] ?? words.en;
+    }
+  };
+  const show = ({ content = [] }) => {
+    const picture = content.find((part) => part.type === 'image' && part.mimeType === 'image/png');
+    let shown;
+    if (picture) {
+      shown = new Image();
+      shown.src = 'data:image/png;base64,' + picture.data;
+      shown.alt = said[0];
+    } else {
+      shown = document.createElement('p');
+      shown.textContent = said[1];
+    }
+    card.replaceChildren(shown);
+  };
+  addEventListener('message', ({ source, data }) => {
+    if (source !== parent || data?.jsonrpc !== '2.0') return;
+    if (data.id === 1 && data.result) {
+      dress(data.result.hostContext);
+      tell({ method: 'ui/notifications/initialized', params: {} });
+    } else if (data.method === 'ui/notifications/tool-result') show(data.params);
+    else if (data.method === 'ui/notifications/host-context-changed') dress(data.params);
+    else if (data.method === 'ui/resource-teardown') tell({ id: data.id, result: {} });
+  });
+  new ResizeObserver(() => {
+    const { width, height } = document.documentElement.getBoundingClientRect();
+    tell({ method: 'ui/notifications/size-changed', params: { width: Math.ceil(width), height: Math.ceil(height) } });
+  }).observe(document.documentElement);
+  tell({
+    id: 1, method: 'ui/initialize',
+    params: { protocolVersion: '2026-01-26', clientInfo: { name: 'mad-dash', version: '1.0.0' }, appCapabilities: {} },
+  });
+</script>

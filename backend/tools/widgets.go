@@ -53,6 +53,7 @@ var drawings = []Tool{{
 		"a refusal says which field is wrong, so you can fix the spec and try again. " +
 		"Whoever only reads asks a model with it, and cannot use kind=sql.",
 	Minimum:   models.Viewer,
+	Draws:     true,
 	Arguments: append([]Argument{kind, spec, values}, about...),
 	run: func(c *call) (any, error) {
 		return c.drawn(request{
@@ -65,6 +66,7 @@ var drawings = []Tool{{
 	Description: "Create a widget from a spec that preview_widget already accepted. " +
 		"Returns its ulid, which update_dashboard needs to place it.",
 	Minimum:   models.Editor,
+	Writes:    true,
 	Arguments: append([]Argument{{Name: "name", Type: text, Required: true}, kind, spec, description}, about...),
 	run: func(c *call) (any, error) {
 		return c.saved(request{handler: widgets.Store, body: c.only("name", "kind", "spec", "description", "dataSourceUlid", "datasetUlid")}, "widget")
@@ -74,6 +76,7 @@ var drawings = []Tool{{
 	Description: "Update a widget. What is left out stays as it is, but `spec` REPLACES the stored one: " +
 		"get_widget first, edit it, preview_widget, and send it whole.",
 	Minimum: models.Editor,
+	Writes:  true,
 	Arguments: []Argument{
 		drawing, {Name: "name", Type: text}, description,
 		{Name: "spec", Type: object, Description: "The whole new spec."},
@@ -83,8 +86,9 @@ var drawings = []Tool{{
 	},
 }, {
 	Name:        "render_widget",
-	Description: "Draw a saved widget. Use it to check the numbers after building.",
+	Description: "Draw a saved widget. Use it to check the numbers after building, and to show a chart to the person.",
 	Minimum:     models.Viewer,
+	Draws:       true,
 	Arguments: []Argument{drawing, values, {Name: "reading", Type: object, Description: "How to read a table, over all its rows: " +
 		`{"page": 1, "size": 100, "sort": {"column": "revenue", "dir": "desc"}, "where": [{"column": "state", "op": "=", "value": "SP"}]}. ` +
 		`To open a point of a card: {"path": [{"at": {"@0": "SP"}, "by": {"field": "city"}}]}, where "@0" is the value of its first group; ` +
@@ -123,6 +127,7 @@ func (c *call) drawn(asked request) (any, error) {
 	if err := json.Unmarshal(given.Data, &shown); err != nil {
 		return nil, err
 	}
+	c.drawing = shown.Block
 	block := string(shown.Block)
 	cut := len(block) > maxDrawing
 	if cut {
