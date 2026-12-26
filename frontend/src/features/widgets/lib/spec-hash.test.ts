@@ -73,7 +73,7 @@ describe('querySpecHash', () => {
     { goals: [{ value: 10 }] },
     { trendLine: true },
     { byYear: true },
-    { axes: { log: true } },
+    { axes: { scale: 'log' } },
     { percent: true },
     { order: ['BR'] },
   ])('changes on what the server draws with: %o', (style) => {

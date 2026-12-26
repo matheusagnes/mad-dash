@@ -49,6 +49,9 @@ connection hosts, database paths, passwords, warehouse credentials or SSH keys.
 URL drill templates and free text remain literal; they are not rewritten by guessing
 which text looks like a reference. Review those when adapting a solution.
 
+The [goals of the organization](goals.md) stay behind, and a card comes without the ones that it
+used: a gauge that followed one shows only its number. Goals written in the card go with it.
+
 A card that opens another dashboard brings that dashboard, with its analyses, in the file.
 
 Export, inspect and plan require **editor or above**. Apply requires **admin or

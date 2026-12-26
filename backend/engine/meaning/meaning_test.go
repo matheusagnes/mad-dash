@@ -13,7 +13,7 @@ func TestTypes(t *testing.T) {
 		want         model.FieldType
 	}{
 		{"INTEGER", "id", model.Number}, {"int(10) unsigned", "x", model.Number}, {"double precision", "x", model.Number},
-		{"NUMBER(38,0)", "x", model.Number}, {"Nullable(Decimal(10, 2))", "x", model.Number}, {"LowCardinality(Nullable(String))", "x", model.String},
+		{"NUMBER(38,0)", "x", model.Number}, {"NUMERIC(10,2)", "x", model.Number}, {"Nullable(Decimal(10, 2))", "x", model.Number}, {"LowCardinality(Nullable(String))", "x", model.String},
 		{"timestamp without time zone", "x", model.Datetime}, {"DateTime64(3)", "x", model.Datetime}, {"Nullable(Date)", "x", model.Date},
 		{"boolean", "x", model.Boolean}, {"varchar(20)", "order_date", model.String},
 		{"TEXT", "order_date", model.Date}, {"", "data", model.Date}, {"TEXT", "created_at", model.Datetime}, {"TEXT", "name", model.String}, {"", "", model.String},

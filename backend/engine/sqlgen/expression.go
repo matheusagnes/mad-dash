@@ -26,6 +26,8 @@ type writer struct {
 	// reads of each join.
 	numbers map[string]bool
 	used    map[string]map[string]bool
+	// outer are the tables that leave no row out, whatever the model says.
+	outer []string
 }
 
 // operand is a value and the tables it is read from.

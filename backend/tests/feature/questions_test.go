@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -336,4 +337,18 @@ func TestAnEmbedTellsWhatItsLocksDoNotReach(t *testing.T) {
 	r.owner.PostJSON(board+"/publish", nil).AssertOK()
 	contains(t, r.owner.PostJSON(board+"/embed-token", map[string]any{"params": map[string]string{"place": "north"}}).AssertStatus(http.StatusCreated).Body, `"readsOthers":["Bosses"]`)
 	lacks(t, r.owner.PostJSON(board+"/embed-token", nil).AssertStatus(http.StatusCreated).Body, "readsOthers")
+}
+
+// The names of a joined question are not the ones of the model, so a click on its numbers opens
+// nothing, however it is asked.
+func TestAJoinedQuestionOpensNoPoints(t *testing.T) {
+	r := reused(t, nil)
+	plain := r.make(t, "Plain", bars("bar"), map[string]any{"datasetUlid": r.sales.ULID})
+	contains(t, r.owner.Get(widgets+"/"+plain+"/render?points=1").AssertOK().Body, `"points":{`)
+	card := r.make(t, "Joined", joinedTo(map[string]any{"model": r.regions.ULID}, "called", "boss"), map[string]any{"datasetUlid": r.sales.ULID})
+	lacks(t, r.owner.Get(widgets+"/"+card+"/render?points=1").AssertOK().Body, `"points":{`)
+	for _, step := range []string{`"records":"revenue"`, `"by":{"field":"r__boss"}`, `"by":{"field":"region"}`} {
+		reading := url.QueryEscape(`{"path":[{"at":{"@0":"Sofia"},` + step + `}]}`)
+		refused(t, r.owner.Get(widgets+"/"+card+"/render?points=1&reading="+reading), http.StatusUnprocessableEntity, "params.invalid")
+	}
 }

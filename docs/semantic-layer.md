@@ -652,6 +652,18 @@ A widget's own `display.style.formats`, by column, and then its `display.style.f
 over the inherited intent — they are explicit choices made in the preferences panel. See
 [charts](charts.md#formats).
 
+### Numbers one under the other
+
+A format without `decimals` says nothing about cents, and then a column decides for all of its
+numbers: none of them has decimals when all are whole, and all have two when one is not (one for
+percentages). So `4,414.98` stands over `3,583.00`, and a column of counts has no `.00`. The totals
+are part of the column. The rule is `columnFormat` in `shared/blocks/format.ts` for the screen, and
+`sheet.Decimals` for the files, the pages and the messages, with the same cases in the tests of
+both. A long export is written while it is read: its first 1,000 rows decide.
+
+The texts of a query that are all dates (`2026-12-27`) or all months (`2026-11`) are shown as the
+reader writes them. CSV, spreadsheets and what is copied keep the date of the query.
+
 ### Metric inheritance
 
 A metric can have a `semanticType` and `formatOptions` of its own, like a number field.

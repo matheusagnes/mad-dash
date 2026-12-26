@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PublicApiError } from '../api';
 import { usePublicStore } from '../store';
+import { brandFile } from '@/shared/look';
 import { askAssistant, type AssistantUsage } from './assistant-api';
 
 /** Server-side cap, mirrored here so a too-long question is never even sent. */
@@ -97,6 +98,7 @@ function AssistantGlyph() {
 export default function PublicAssistantPanel() {
   const { t } = useTranslation('pub');
   const apiBase = usePublicStore((s) => s.apiBase);
+  const face = usePublicStore((s) => s.dashboard?.assistant);
   const token = usePublicStore((s) => s.token);
 
   const [open, setOpen] = useState(false);
@@ -167,6 +169,8 @@ export default function PublicAssistantPanel() {
   );
 
   if (revoked) return null;
+  const title = face?.name || t('assistant.title');
+  const icon = brandFile(face?.icon, apiBase);
 
   function periodLabel(period: string | null): string {
     if (period === 'month' || period === 'day' || period === 'hour') {
@@ -222,9 +226,10 @@ export default function PublicAssistantPanel() {
       }}
     >
       {open && (
-        <section className="embed-ai__panel" role="dialog" aria-label={t('assistant.title')}>
+        <section className="embed-ai__panel" role="dialog" aria-label={title}>
           <header className="embed-ai__head">
-            <span className="embed-ai__title">{t('assistant.title')}</span>
+            {icon && <img className="embed-ai__icon" src={icon} alt="" />}
+            <span className="embed-ai__title">{title}</span>
             <button
               type="button"
               className="embed-ai__close"

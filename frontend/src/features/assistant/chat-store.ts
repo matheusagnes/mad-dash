@@ -21,15 +21,18 @@ import {
   CONVERSATION_HEADER,
   assistantApi,
   openChatStream,
+  type AssistantInfo,
   type ChatContext,
   type ChatDecisions,
   type ChatRequest,
+  type Rating,
 } from './api';
 import { clearStoredConversationId, storeConversationId } from './conversation-storage';
 import { syncDashboardEditor, syncOpenDashboardEditor } from './editor-sync';
 import { approvalsFromConversation, lastUserMessageOf, messagesFromConversation } from './history';
 import { applyToolInvalidations, isDeletingTool, resourcesOf } from './invalidation';
 import type { AssistantEvent } from './protocol';
+import { assistantKeys } from './queries';
 
 export type MessageRole = 'user' | 'assistant';
 
@@ -56,6 +59,9 @@ export interface ChatMessage {
   id: string;
   role: MessageRole;
   parts: MessagePart[];
+  /** The answer as the server knows it, once it is stored. */
+  answerId?: string;
+  rating?: Rating | null;
 }
 
 export interface PendingApproval {
@@ -105,6 +111,8 @@ interface ChatState {
   decide: (decisions: ChatDecisions) => Promise<void>;
   /** Replays a stored thread into the transcript. Resolves to false on 404. */
   resume: (conversationId: string) => Promise<boolean>;
+  /** Shows the opinion at once, and takes it back when it could not be stored. */
+  rate: (messageId: string, rating: Rating | null, remark?: string) => Promise<boolean>;
   prefill: (text: string) => void;
   consumePrefill: () => void;
   newConversation: () => void;
@@ -282,6 +290,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
         set({ error: { code: 'ai.stream_failed', message: event.message } });
         break;
       case 'finish':
+        if (event.messageId !== undefined) {
+          const answerId = event.messageId;
+          patchMessage(messageId, (message) => ({ ...message, answerId }));
+        }
         break;
     }
   };
@@ -308,11 +320,14 @@ export const useChatStore = create<ChatState>()((set, get) => {
           conversationId: conversationId ?? undefined,
           context: context ?? undefined,
           model: model ?? undefined,
+          told: queryClient?.getQueryData<AssistantInfo>(assistantKeys.info())?.readable === true,
         },
         {
           signal: controller.signal,
           onResponse: (response) => {
             if (sessionRevision() !== revision) return;
+            // Who reads may have changed since the page was opened.
+            void queryClient?.invalidateQueries({ queryKey: assistantKeys.info() });
             // Preferred handshake: the backend stamps the conversation on the
             // response so a brand-new chat keeps its thread on the next turn.
             const id = response.headers.get(CONVERSATION_HEADER);
@@ -490,6 +505,23 @@ export const useChatStore = create<ChatState>()((set, get) => {
       }
     },
 
+    rate: async (messageId, rating, remark) => {
+      const { conversationId, messages } = get();
+      const message = messages.find((one) => one.id === messageId);
+      if (conversationId === null || message?.answerId === undefined) return false;
+      const revision = sessionRevision();
+      const before = message.rating ?? null;
+      patchMessage(messageId, (one) => ({ ...one, rating }));
+      try {
+        await assistantApi.rate(conversationId, message.answerId, rating, remark);
+        return true;
+      } catch {
+        if (sessionRevision() === revision) {
+          patchMessage(messageId, (one) => ({ ...one, rating: before }));
+        }
+        return false;
+      }
+    },
     prefill: (text) => set({ prefillText: text }),
     consumePrefill: () => set({ prefillText: null }),
 

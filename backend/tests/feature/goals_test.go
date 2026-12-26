@@ -1,0 +1,372 @@
+package feature_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/laraveltest"
+
+	"app/models"
+	"app/tests"
+	"app/tokens"
+)
+
+const goals = "/api/v1/goals"
+
+// plain is the address of a card that is in no dashboard.
+func plain(widget string) string { return widgets + "/" + widget + "/render" }
+
+func aim(dataset string) map[string]any {
+	return map[string]any{"name": "Team goal", "dataset": dataset, "metric": "revenue", "field": "day"}
+}
+
+func amounts(values ...any) map[string]any {
+	list := []any{}
+	for i := 0; i < len(values); i += 3 {
+		list = append(list, map[string]any{"unit": values[i], "startsOn": values[i+1], "value": values[i+2]})
+	}
+
+	return map[string]any{"values": list}
+}
+
+// aimed is a goal of 310 in January and of 100 in December.
+func (w *told) aimed(dataset string) string {
+	w.t.Helper()
+	owner := w.client.WithToken(w.ana.Token)
+	ulid := ulidOf(w.t, owner.PostJSON(goals, aim(dataset)).AssertStatus(http.StatusCreated).Body)
+	owner.PutJSON(goals+"/"+ulid+"/values", amounts("month", "2026-12-01", 100, "month", "2027-01-01", 310)).AssertOK()
+
+	return ulid
+}
+
+func (w *told) followed(dataset, goal, unit string) string {
+	w.t.Helper()
+	card := overDays(dataset)
+	spec := card["spec"].(map[string]any)
+	spec["goal"] = map[string]any{"set": goal, "unit": unit}
+	spec["display"] = map[string]any{"type": "gauge"}
+
+	return w.make(card)
+}
+
+func byMonth(dataset, goal, kind string) map[string]any {
+	card := overDays(dataset)
+	spec := card["spec"].(map[string]any)
+	spec["query"].(map[string]any)["dimensions"] = []any{map[string]any{"field": "day", "bucket": "month"}}
+	spec["display"] = map[string]any{"type": kind, "style": map[string]any{"goals": []any{map[string]any{"set": goal, "label": "Wanted"}}}}
+
+	return card
+}
+
+// arrive travels and signs in again, because a session ends after a week without use. It gives
+// what Ana does from there on.
+func (w *told) arrive(when time.Time) *laraveltest.Client {
+	w.t.Helper()
+	w.client.TravelTo(when)
+	for _, person := range []*tests.Person{&w.ana, &w.eva} {
+		var err error
+		if person.Token, err = tokens.Issue(w.client.Context(), &person.User, tokens.Session{Method: models.ByPassword}); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+
+	return w.client.WithToken(w.ana.Token)
+}
+
+func TestAGaugeFollowsAGoal(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := w.aimed(dataset)
+	owner := w.client.WithToken(w.ana.Token)
+	card := w.followed(dataset, goal, "month")
+
+	// Until the 13th there are 1 + 2 + … + 13, of all the days of January.
+	w.exec("DELETE FROM days WHERE day > '2027-01-13'")
+	body := owner.Get(plain(card)).AssertOK().Body
+	contains(t, body, `"value":91`)
+	contains(t, body, `"max":310`)
+	contains(t, body, `"from":"2027-01-01","to":"2027-01-31"`)
+	contains(t, body, `"pace":{"state":"behind","expected":130,"projection":217}`)
+
+	// The next month has no goal: the card is only its number, and says so.
+	owner = w.arrive(time.Date(2027, 2, 2, 12, 0, 0, 0, time.UTC))
+	w.exec("INSERT INTO days VALUES ('2027-02-01', 7)")
+	body = owner.Get(plain(card)).AssertOK().Body
+	contains(t, body, `"type":"kpis"`)
+	contains(t, body, `"reason":"no_goal"`)
+	lacks(t, body, `"value":"98"`)
+
+	// The year is not known from two months.
+	contains(t, owner.Get(plain(w.followed(dataset, goal, "year"))).AssertOK().Body, `"reason":"no_goal"`)
+
+	owner.Delete(goals + "/" + goal).AssertNoContent()
+	refused(t, owner.Get(plain(card)), http.StatusUnprocessableEntity, "widget.invalid_spec")
+	contains(t, owner.Get("/api/v1/trash?type=goal").AssertOK().Body, `"key":"goal.cards"`)
+	owner.PostJSON("/api/v1/trash/goal/"+goal+"/restore", nil).AssertOK()
+	owner.Get(plain(card)).AssertOK()
+}
+
+func TestAGoalIsALineAndAColumn(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := w.aimed(dataset)
+	owner := w.client.WithToken(w.ana.Token)
+	bar, table := w.make(byMonth(dataset, goal, "bar")), w.make(byMonth(dataset, goal, "table"))
+	draw := func(card string) string { return owner.Get(plain(card)).AssertOK().Body }
+
+	contains(t, draw(bar), `"label":"Wanted"`)
+	contains(t, draw(bar), `[100,310]`)
+	// December has 31,000 of 100, and January 496 of 310.
+	body := draw(table)
+	contains(t, body, `"% Wanted"`)
+	contains(t, body, `"revenue %":310`)
+	contains(t, body, `"revenue %":1.6`)
+	lacks(t, body, "md_goal_")
+
+	// A goal is for all the rows: it is not the one of a part of them.
+	part := byMonth(dataset, goal, "bar")
+	part["spec"].(map[string]any)["query"].(map[string]any)["filters"] = []any{map[string]any{"field": "total", "op": "<", "value": 20}}
+	contains(t, draw(w.make(part)), `"Wanted"`) // its author asked for that
+	board := arranged(t, w.client, w.ana, "Days", bar)
+	layout := showing(bar)
+	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{"least": map[string]string{"target": "field", "field": "total", "op": ">="}}
+	owner.PatchJSON(board, map[string]any{"layout": layout, "filters": []any{
+		map[string]any{"key": "least", "label": "Least", "type": "number"},
+	}}).AssertOK()
+	contains(t, owner.Get(rendered(bar, board)).AssertOK().Body, `"Wanted"`)
+	filtered := owner.Get(rendered(bar, board) + "&filters=" + url.QueryEscape(`{"least":5}`)).AssertOK().Body
+	lacks(t, filtered, `"Wanted"`)
+	contains(t, filtered, `"reason":"no_goal"`)
+
+	// By weekday there are no periods.
+	weekly := byMonth(dataset, goal, "bar")
+	weekly["spec"].(map[string]any)["query"].(map[string]any)["dimensions"] = []any{map[string]any{"field": "day", "bucket": "day-of-week"}}
+	contains(t, draw(w.make(weekly)), `"reason":"no_goal"`)
+}
+
+func TestWhoSeesAndWritesGoals(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := w.aimed(dataset)
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
+	other := tests.Join(t, w.client, "other@example.net", models.Owner, nil)
+
+	reader := w.client.WithToken(leo.Token)
+	contains(t, reader.Get(goals).AssertOK().Body, `"canEdit":false`)
+	contains(t, reader.Get(goals+"/"+goal).AssertOK().Body, `"value":310`)
+	for _, as := range []tests.Person{leo, other} {
+		client := w.client.WithToken(as.Token)
+		status, code := http.StatusForbidden, "auth.forbidden"
+		if as.User.ID == other.User.ID {
+			status, code = http.StatusNotFound, "resource.not_found"
+			contains(t, client.Get(goals).AssertOK().Body, `"data":[]`)
+			refused(t, client.Get(goals+"/"+goal), status, code)
+		}
+		refused(t, client.PatchJSON(goals+"/"+goal, map[string]any{"name": "Mine"}), status, code)
+		refused(t, client.PutJSON(goals+"/"+goal+"/values", amounts("month", "2027-01-01", 1)), status, code)
+		refused(t, client.Delete(goals+"/"+goal), status, code)
+		refused(t, client.PostJSON(goals, aim(dataset)), status, code)
+	}
+
+	// A card of another organization does not reach it either.
+	theirs := connect(t, w.client, other, nil)
+	_, sold := modeled(t, w.client, other, theirs, sales())
+	stolen := map[string]any{"name": "Stolen", "kind": "model", "datasetUlid": sold.ULID, "spec": map[string]any{
+		"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "gauge"},
+		"goal": map[string]any{"set": goal, "unit": "month"},
+	}}
+	client := w.client.WithToken(other.Token)
+	if made := client.PostJSON(widgets, stolen); made.Status == http.StatusCreated {
+		refused(t, client.Get(plain(ulidOf(t, made.Body))), http.StatusUnprocessableEntity, "widget.invalid_spec")
+	}
+
+	// Next to a part of the rows, a goal for all of them would say something false.
+	bar := w.make(byMonth(dataset, goal, "bar"))
+	contains(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+	owner := w.client.WithToken(w.ana.Token)
+	rules := policy{t, owner, "/api/v1/datasources/" + w.source.ULID + "/row-policy"}
+	rules.save([]map[string]any{{"name": "days", "mode": "filter", "column": "day", "grants": []map[string]any{to("user", leo.User.ULID, "2027-01-02")}}})
+	owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
+	lacks(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+	contains(t, reader.Get(goals).AssertOK().Body, `"data":[]`)
+	refused(t, reader.Get(goals+"/"+goal), http.StatusNotFound, "resource.not_found")
+	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+}
+
+func TestHowAGoalIsDoing(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := w.aimed(dataset)
+	owner := w.client.WithToken(w.ana.Token)
+	now := goals + "/" + goal + "/now"
+	w.exec("DELETE FROM days WHERE day > '2027-01-13'")
+	body := owner.Get(now).AssertOK().Body
+	contains(t, body, `"unit":"month"`)
+	contains(t, body, `"value":91,"max":310`)
+	contains(t, body, `"pace":{"state":"behind","expected":130,"projection":217}`)
+	contains(t, fmt.Sprint(connected(t, w.client, w.ana, "get_goal_progress").must("get_goal_progress", map[string]any{"goalUlid": goal})), "behind")
+
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
+	other := tests.Join(t, w.client, "other@example.net", models.Owner, nil)
+	reader := w.client.WithToken(leo.Token)
+	contains(t, reader.Get(now).AssertOK().Body, `"value":91`)
+	refused(t, w.client.WithToken(other.Token).Get(now), http.StatusNotFound, "resource.not_found")
+
+	// A month that begins without a row is not behind, and one without a goal says nothing.
+	owner = w.arrive(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
+	contains(t, owner.Get(now).AssertOK().Body, `"data":null`)
+	owner.PutJSON(goals+"/"+goal+"/values", amounts("month", "2027-02-01", 28)).AssertOK()
+	body = owner.Get(now).AssertOK().Body
+	contains(t, body, `"value":0,"max":28`)
+	contains(t, body, `"pace":{"state":"on_pace","expected":1}`)
+
+	owner.PatchJSON("/api/v1/datasets/"+dataset, map[string]any{"definition": map[string]any{
+		"primary": "d", "tables": []any{map[string]any{"alias": "d", "name": "days"}},
+		"fields": []any{
+			map[string]any{"name": "day", "type": "date", "table": "d", "column": "day"},
+			map[string]any{"name": "total", "type": "number", "table": "d", "column": "total"},
+		},
+		"metrics": []any{map[string]any{"name": "revenue", "label": "Total sold", "agg": "sum", "field": "total"}},
+	}}).AssertOK()
+	contains(t, owner.Get(goals).AssertOK().Body, `"metric":"revenue","metricLabel":"Total sold"`)
+}
+
+func TestTheValuesOfAGoal(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := goals + "/" + w.aimed(dataset)
+	owner := w.client.WithToken(w.ana.Token)
+
+	// Only what is sent changes, and a null erases.
+	body := owner.PutJSON(goal+"/values", amounts("month", "2026-12-01", nil, "year", "2027-01-01", 5000.5)).AssertOK().Body
+	contains(t, body, `"values":[{"unit":"year","startsOn":"2027-01-01","value":5000.5},{"unit":"month","startsOn":"2027-01-01","value":310}]`)
+	for name, values := range map[string]map[string]any{
+		"not a first day": amounts("month", "2027-01-02", 1),
+		"twice":           amounts("month", "2027-01-01", 1, "month", "2027-01-01", 2),
+		"negative":        amounts("month", "2027-01-01", -1),
+		"no such unit":    amounts("quarter", "2027-01-01", 1),
+		"no such day":     amounts("day", "2027-02-30", 1),
+		"too large":       amounts("day", "2027-02-20", 1e15),
+	} {
+		if answer := owner.PutJSON(goal+"/values", values); answer.Status != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d %s", name, answer.Status, answer.Body)
+		}
+	}
+	for field, wrong := range map[string]string{"metric": "nothing", "field": "total", "kind": "other"} {
+		refused(t, owner.PatchJSON(goal, map[string]any{field: wrong}), http.StatusUnprocessableEntity, "validation.failed")
+	}
+	contains(t, owner.PatchJSON(goal, map[string]any{"kind": "limit"}).AssertOK().Body, `"kind":"limit"`)
+
+	sheet := sent{name: "goals.csv", content: "month;amount\n01/2027;1.234,50\n2027-02;10\nTotal;<img src=x>\n03/2027;abc\n02/2027;11\n", fields: map[string]string{"unit": "month", "locale": "pt-BR"}}
+	body = sheet.at(t, w.client, w.ana, goals+"/spreadsheet").AssertOK().Body
+	contains(t, body, `"values":[{"unit":"month","startsOn":"2027-01-01","value":1234.5},{"unit":"month","startsOn":"2027-02-01","value":10}]`)
+	for _, reason := range []string{"period", "number", "repeated"} {
+		contains(t, body, `"reason":"`+reason+`"`)
+	}
+	lacks(t, owner.Get(goal).AssertOK().Body, "1234.5") // nothing was saved
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
+	refused(t, sheet.at(t, w.client, leo, goals+"/spreadsheet"), http.StatusForbidden, "auth.forbidden")
+}
+
+func TestAnAlertTellsWhenAGoalChanges(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	w.exec("DELETE FROM days WHERE day > '2027-01-13'")
+	goal := w.aimed(dataset)
+	w.widget = w.followed(dataset, goal, "month")
+	preview := w.client.WithToken(w.eva.Token).PostJSON(widgets+"/"+w.widget+"/alerts/preview", map[string]any{
+		"metricPath": "goal", "aggregation": "goal", "operator": "eq", "threshold": 0,
+	}).AssertOK().Body
+	contains(t, preview, `"state":"behind"`)
+	alert := w.alert(map[string]any{"aggregation": "goal", "recipients": []string{}, "cooldownMinutes": 0})
+
+	// Nobody could be told, so it is not told yet.
+	w.hook.set(http.StatusInternalServerError, nil)
+	w.run()
+	told := w.hook.count()
+	w.hook.set(http.StatusOK, nil)
+	w.client.Travel(10 * time.Minute)
+	w.run()
+	w.expect(0, told+1)
+	contains(t, w.hook.messages[told], `"state":"behind"`)
+	w.shows(alert, `"status":"accepted"`)
+
+	w.client.Travel(2 * time.Hour)
+	w.run()
+	w.expect(0, told+1) // it is still behind
+	w.exec("INSERT INTO days VALUES ('2027-01-12', 100)")
+	w.client.Travel(2 * time.Hour)
+	w.run()
+	w.expect(0, told+2)
+	contains(t, w.hook.messages[told+1], `"state":"on_pace"`)
+
+	// A month that begins well is no news, and one without a goal cannot be looked at.
+	w.client.WithToken(w.ana.Token).PutJSON(goals+"/"+goal+"/values", amounts("month", "2027-02-01", 28)).AssertOK()
+	w.exec("INSERT INTO days VALUES ('2027-02-01', 9)")
+	w.arrive(time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC))
+	w.run()
+	w.expect(0, told+2)
+	w.shows(alert, `"status":"quiet"`)
+	w.arrive(time.Date(2027, 3, 1, 12, 0, 0, 0, time.UTC))
+	w.run()
+	w.expect(0, told+2)
+	w.shows(alert, `"reason":"goal_unavailable"`)
+}
+
+func TestAPackageLeavesTheGoalsBehind(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := w.aimed(dataset)
+	board := arranged(t, w.client, w.ana, "Days", w.followed(dataset, goal, "month"), w.make(byMonth(dataset, goal, "bar")))
+	file := w.client.WithToken(w.ana.Token).Get(packages + "export?dashboard=" + strings.TrimPrefix(board, dashboards+"/")).AssertOK().Body
+	contains(t, file, `"type":"kpis"`)
+	if strings.Contains(file, goal) {
+		t.Error("the file names a goal of the organization")
+	}
+}
+
+func TestPeopleOutsideSeeGoalsOnlyWhenTheAuthorSaysSo(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := w.aimed(dataset)
+	owner := w.client.WithToken(w.ana.Token)
+	bar, gauge := w.make(byMonth(dataset, goal, "bar")), w.followed(dataset, goal, "month")
+	board := arranged(t, w.client, w.ana, "Days", bar, gauge)
+	owner.PostJSON(board+"/publish", nil).AssertOK()
+	visitor := w.client.WithToken("")
+	shows := func(who string, visitor *laraveltest.Client, address string, want bool) {
+		t.Helper()
+		for _, card := range []string{bar, gauge} {
+			// Asking for it in the address changes nothing.
+			body := visitor.Get(address + "/widgets/" + card + "/render?goals=true").AssertOK().Body
+			for _, sign := range []string{"Wanted", "Team goal", "[100,310]", `"max":310`, `"pace"`, "no_goal"} {
+				if !want && strings.Contains(body, sign) {
+					t.Errorf("%s: %q tells that there is a goal: %s", who, sign, body)
+				}
+			}
+			if want && !strings.Contains(body, "[100,310]") && !strings.Contains(body, `"max":310`) {
+				t.Errorf("%s: the goal is missing: %s", who, body)
+			}
+		}
+	}
+
+	made := owner.PostJSON(board+"/public-link", nil).AssertStatus(http.StatusCreated)
+	contains(t, made.Body, `"goals":false`)
+	token := linked(t, made).Token
+	shows("new link", visitor, public+token, false)
+	contains(t, owner.PostJSON(board+"/public-link", map[string]any{"goals": true}).AssertOK().Body, `"goals":true`)
+	shows("link with goals", visitor, public+token, true)
+	contains(t, owner.PostJSON(board+"/public-link", map[string]any{"ai": false}).AssertOK().Body, `"goals":true`)
+	owner.PostJSON(board+"/public-link", map[string]any{"goals": false}).AssertOK()
+	shows("link without them again", visitor, public+token, false)
+
+	ulid := strings.TrimPrefix(board, dashboards+"/")
+	without, _ := issued(t, w.client, w.ana, ulid, nil)
+	with, _ := issued(t, w.client, w.ana, ulid, map[string]any{"goals": true})
+	shows("token", w.client.WithToken(without), embed, false)
+	shows("token with goals", w.client.WithToken(with), embed, true)
+}
