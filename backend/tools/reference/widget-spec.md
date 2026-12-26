@@ -49,6 +49,35 @@ Filters are `{field, op, value}`, and all of them have to hold. `op` is one of:
 {{.Ops}}. `in` and `not_in` take a list, `between` takes two values, `is_null` and
 `is_not_null` take none. On a metric, only {{.MetricOps}}.
 
+### Calculations
+
+`query.calculations` is a list of columns made from the answer, after its metrics:
+
+```json
+"calculations": [
+  { "name": "revenue_last_year", "label": "Last year", "metric": "revenue", "kind": "previous", "back": 1, "unit": "year" },
+  { "name": "revenue_so_far", "label": "So far this year", "metric": "revenue", "kind": "running_total", "restart": "year" }
+]
+```
+
+| kind | what it is | options |
+|---|---|---|
+| `previous` | the value of the period before | `back` and `unit` (day, week, month, quarter, year), or neither for the period just before |
+| `change`, `change_percent` | how much it changed since then. 0.12 is 12% | the same |
+| `running_total` | accumulated along the date | `restart`: week, month, quarter or year |
+| `moving_average` | of this period and the ones before | `periods`, 2 or more |
+| `share` | of the total. 0.12 is 12% | `within`: dimensions, to be a part of each of their groups |
+| `rank` | the position, 1 for the highest | `within`, and `ascending: true` for the lowest |
+
+`running_total` and `moving_average` need a dimension with a date. `running_total` and
+`share` only take metrics that add up. A period without data is compared as it is, never
+with the one next to it. Never write these with SQL when a model can answer.
+
+Without dimensions, `previous` and the changes move the filter on the date, so there has to
+be one: with `"value": "month-to-date"` and `back: 1, unit: "year"`, the same days of last
+year. In `kpis` and `trend` each one goes under its number, and several may be there at
+once. `orderBy` takes the name of a calculation too.
+
 ## Periods
 
 Wherever a date goes, a period goes too. It is stored as it is written, and becomes dates
@@ -81,7 +110,9 @@ on its first day and `<=` ends on its last. Where only one day fits, it is the f
 }
 ```
 
-Needs `datasetUlid`. 1 to 3 rows, up to 2 columns, 1 to 5 values.
+Needs `datasetUlid`. 1 to 3 rows, up to 2 columns, 1 to 5 values. `calculations` goes inside
+`pivot`, and comes after the values: `within` the row fields is the share of the row, and
+`within` the column fields the one of the column.
 
 ## display.type
 
@@ -96,8 +127,8 @@ Leave `map` out to let the server choose from the columns of the result.
 | bar, donut, funnel, progress, stages | `{labelCol, valueCol, colorCol?}` |
 | bars, combo | `{labelCol, series: [{name, col}]}` |
 | line, area | `{xCol, series: [{name, col}]}` |
-| trend | `{xCol, valueCol}`, where xCol is a date |
-| kpis | `{items: [{label, col, subCol?, deltaCol?}]}` |
+| trend | `{xCol, valueCol, comparisons?: [{col, label?}]}`, where xCol is a date |
+| kpis | `{items: [{label, col, subCol?, deltaCol?, invert?, comparisons?: [{col, label?}]}]}` |
 | gauge | `{valueCol, maxCol?}` |
 | scatter | `{xCol, yCol, sizeCol?, labelCol?, colorCol?}` |
 | table | `{columns: [{key, label}]}`, or nothing for every column of the result |
@@ -111,7 +142,7 @@ How it looks, never which data. For all: `title`, `unit`, and
 - **trend**: `variant: "kpi"` (a card with the last value, how much it moved and a small
   chart), `spark: line|area|none`, `accent` (a color of CSS; `var(--c-1)` to `var(--c-6)`
   follow the dark mode), `caption`, `info`, `invert` (going up is bad).
-- **kpis**: `variant: "boxed"`, `columns` 1 to 6, `emptyText`.
+- **kpis**: `variant: "boxed"`, `columns` 1 to 6, `emptyText`, `invert` (going up is bad).
 - **stages**: steps in order, with what changes between them. `annotate` is
   `ratio|pct|delta|off`, one for all or a list with one for each gap; `stageNotes` has a
   text for each gap; `widthMode: ladder|value`; `indentPct` 0 to 20.

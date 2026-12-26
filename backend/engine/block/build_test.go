@@ -45,7 +45,7 @@ func TestBlocks(t *testing.T) {
 		"a text among numbers does not move the others": {
 			answer("day:date n", []any{"2026-01-01", int64(1)}, []any{"2026-01-02", "n/a"}, []any{"2026-01-03", int64(3)}),
 			Spec{Type: widget.Area},
-			`{"type":"area","xLabels":["2026-01-01","2026-01-02","2026-01-03"],"series":[{"name":"n","color":"var(--c-4)","points":[1,0,3]}]}`,
+			`{"type":"area","xLabels":["2026-01-01","2026-01-02","2026-01-03"],"series":[{"name":"n","color":"var(--c-4)","points":[1,0,3],"missing":[1]}]}`,
 		},
 		"a column of texts is not a series": {
 			answer("m:string a b:string c", []any{"x", int64(1), "?", int64(2)}),
@@ -107,6 +107,34 @@ func TestBlocks(t *testing.T) {
 				{Col: "n", SubCol: "since", DeltaCol: "was", Dir: "up", Tone: widget.Positive}, {Label: "Fixed", Value: "7", Sub: "s", Delta: "d"}, {Col: "none"},
 			}}},
 			`{"type":"kpis","items":[{"label":"n","value":"0.3","sub":"May","delta":"3","dir":"up","tone":"pos"},{"label":"Fixed","value":"7","sub":"s","delta":"d"},{"label":"none","value":""}]}`,
+		},
+		"how much a number changed": {
+			Data{
+				Columns: []Column{
+					{Name: "n", Type: result.Number}, {Name: "last", Label: "Last year", Of: "n", Type: result.Number}, {Name: "up", Of: "n", Type: result.Number, Format: &model.Format{Kind: "number", Signed: true}},
+					{Name: "down", Of: "n", Type: result.Number, Format: &model.Format{Kind: "number", Signed: true}}, {Name: "same", Of: "n", Type: result.Number, Format: &model.Format{Kind: "number", Signed: true}},
+					{Name: "alone", Label: "Alone", Of: "other", Type: result.Number},
+				},
+				Rows: [][]any{{int64(3), nil, 0.5, int64(-1), int64(0), int64(9)}},
+			},
+			Spec{Type: widget.KPIs},
+			`{"type":"kpis","items":[{"label":"n","value":"3","format":{"kind":"number"},"comparisons":[{"label":"Last year","value":""},{"label":"up","value":"0.5","format":{"kind":"number","signed":true},"dir":"up","tone":"pos"},` +
+				`{"label":"down","value":"-1","format":{"kind":"number","signed":true},"dir":"down","tone":"neg"},{"label":"same","value":"0","format":{"kind":"number","signed":true}}]},{"label":"Alone","value":"9"}]}`,
+		},
+		"less is better": {
+			Data{
+				Columns: []Column{{Name: "x", Type: result.Date}, {Name: "n", Type: result.Number}, {Name: "up", Of: "n", Type: result.Number, Format: &model.Format{Kind: "number", Signed: true}}},
+				Rows:    [][]any{{"2026-01-01", int64(3), nil}, {"2026-02-01", int64(6), int64(3)}},
+			},
+			Spec{Type: widget.Trend, Style: widget.Style{Invert: true}},
+			`{"type":"trend","value":6,"points":[3,6],"invert":true,"previousValue":3,"deltaPct":100,"xLabels":["2026-01-01","2026-02-01"],` +
+				`"comparisons":[{"label":"up","value":"3","format":{"kind":"number","signed":true},"dir":"up","tone":"neg"}]}`,
+		},
+		"series whose names have the same color": {
+			answer("x:date Sales Costs Tax", []any{"2026-01-01", int64(1), int64(2), int64(3)}),
+			Spec{Type: widget.Line},
+			`{"type":"line","xLabels":["2026-01-01"],"series":[{"name":"Sales","color":"var(--c-2)","points":[1],"dashed":false,"area":false},` +
+				`{"name":"Costs","color":"var(--c-3)","points":[2],"dashed":false,"area":false},{"name":"Tax","color":"` + colorOf("Tax") + `","points":[3],"dashed":false,"area":false}]}`,
 		},
 		"a list": {
 			answer("a:string b:string n", []any{"x", "y", int64(1)}, []any{nil, nil, nil}), Spec{Type: widget.List},
@@ -291,7 +319,7 @@ func TestPivotWithTotalsThatWereAskedFor(t *testing.T) {
 		t.Fatal(warnings, err)
 	}
 	const want = `"cells":[[null,null,1,10],[2,20,null,null],[null,30,null,null]],` +
-		`"rowTotals":[[1,10],[2,20],[null,null]],"colTotals":[1.6,50,1,10],"grandTotal":[1.5,60],` +
+		`"rowTotals":[[1,10],[2,20],[null,30]],"colTotals":[1.6,50,1,10],"grandTotal":[1.5,60],` +
 		`"rowSubtotals":[{"path":["BR"],"cells":[null,null,1,10],"total":[1,10]},{"path":["PT"],"cells":[1.6,50,null,null],"total":[1.6,50]}]}`
 	if got := string(marshal(t, block)); !strings.HasSuffix(got, want) {
 		t.Errorf("\n got %s\nwant %s", got, want)

@@ -31,6 +31,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { useBuilderStore } from '../../builder-store';
 import { modelWellAccepts, type WellId } from '../../lib/field-compat';
 import { isTemporal, type CatalogItem } from '../../lib/model-fields';
+import { calculationContext } from '../../lib/calculations';
+import { CalculationsSection } from '../calculations/CalculationsSection';
 import { FieldTypeIcon } from './DataRail';
 import { DimensionPopover } from './DimensionPopover';
 import { MetricPopover } from './MetricPopover';
@@ -136,9 +138,7 @@ function RowShell({
 function DimensionRow({ id, dataset }: { id: string; dataset: Dataset | null }) {
   const { t } = useTranslation('builder');
   const store = useBuilderStore();
-  const dimension = useBuilderStore((s) =>
-    s.draft.model.dimensions.find((d) => d.id === id),
-  );
+  const dimension = useBuilderStore((s) => s.draft.model.dimensions.find((d) => d.id === id));
   if (!dimension) return null;
 
   const field = dataset?.definition.fields.find((f) => f.name === dimension.field) ?? null;
@@ -250,9 +250,7 @@ function Well({
         <div className="flex flex-col gap-1.5">
           {children}
           {ids.length === 0 && (
-            <p className="py-1 text-xs text-muted-foreground">
-              {t(`wells.emptyModel.${well}`)}
-            </p>
+            <p className="py-1 text-xs text-muted-foreground">{t(`wells.emptyModel.${well}`)}</p>
           )}
         </div>
       </SortableContext>
@@ -278,6 +276,8 @@ export function ModelWells({
   const { t } = useTranslation('builder');
   const dimensionIds = useBuilderStore((s) => s.draft.model.dimensions).map((d) => d.id);
   const metricIds = useBuilderStore((s) => s.draft.model.metrics).map((m) => m.id);
+  const model = useBuilderStore((s) => s.draft.model);
+  const setCalculations = useBuilderStore((s) => s.setModelCalculations);
 
   return (
     <div className="flex flex-col gap-2">
@@ -305,6 +305,17 @@ export function ModelWells({
           <MetricRow key={id} id={id} dataset={dataset} />
         ))}
       </Well>
+      {!model.goal && (
+        <CalculationsSection
+          calculations={model.calculations}
+          context={calculationContext(
+            catalog,
+            model.metrics.map((m) => m.ref),
+            model.dimensions,
+          )}
+          onChange={setCalculations}
+        />
+      )}
     </div>
   );
 }

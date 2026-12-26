@@ -61,10 +61,13 @@ func TestReadings(t *testing.T) {
 		"bar":              draw(t, widget.Bar, countries, rows{{"BR", int64(1)}, {"DE", int64(2)}, {"BR", int64(3)}}),
 		"bar with a hole":  draw(t, widget.Bar, countries, rows{{"BR", nil}, {"DE", int64(2)}}),
 		"kpis":             draw(t, widget.KPIs, []block.Column{number("a"), number("b")}, rows{{int64(1200), nil}}),
-		"huge":             draw(t, widget.Table, countries, rows{{"BR", 1e13}, {"JP", 9e14}}),
-		"averages":         draw(t, widget.Bar, averages, rows{{"BR", 10.0}, {"DE", 20.0}}),
-		"one average":      draw(t, widget.Bar, averages, rows{{"BR", 10.0}}),
-		"nothing":          {Block: block.NoResults()},
+		"compared": {Block: &block.KPIs{Items: []block.KPI{{Label: "a", Value: "5", Comparisons: []block.Comparison{
+			{Label: "last year", Value: "-0.25"}, {Label: "last month"},
+		}}}}},
+		"huge":        draw(t, widget.Table, countries, rows{{"BR", 1e13}, {"JP", 9e14}}),
+		"averages":    draw(t, widget.Bar, averages, rows{{"BR", 10.0}, {"DE", 20.0}}),
+		"one average": draw(t, widget.Bar, averages, rows{{"BR", 10.0}}),
+		"nothing":     {Block: block.NoResults()},
 	}
 	truncated := answers["table"]
 	truncated.Truncated = true
@@ -110,6 +113,8 @@ func TestReadings(t *testing.T) {
 		{"bar with a hole", "value", Max, 2, ""},
 		{"kpis", "a", First, 1200, ""},
 		{"kpis", "b", First, 0, NumberUnavailable},
+		{"compared", "a: last year", First, -0.25, ""},
+		{"compared", "a: last month", First, 0, NumberUnavailable},
 		// The database has no room for it, and PHP failed when it kept the reading.
 		{"huge", "revenue", Sum, 0, NumberUnavailable},
 		// PHP gave the total of the rows that were left.

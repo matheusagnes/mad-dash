@@ -23,6 +23,11 @@ function question(overrides: Partial<ExploreQuestion> = {}): ExploreQuestion {
       },
       { id: 'y', kind: 'group', field: 'order_date', bucket: 'month' },
       { id: 'z', kind: 'aggregate', metric: 'revenue' },
+      {
+        id: 'c',
+        kind: 'calculate',
+        calculation: { name: 'y', metric: 'revenue', kind: 'change', back: 1, unit: 'year' },
+      },
       { id: 'w', kind: 'sort', ref: 'revenue', dir: 'desc' },
       { id: 'v', kind: 'limit', n: 10 },
     ],

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"app/engine/calculation"
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
@@ -25,6 +26,8 @@ type Spec struct {
 	Values  []Value            `json:"values"`
 	Filters []model.Filter     `json:"filters"`
 	Totals  Totals             `json:"options,omitzero"`
+	// Calculations come after the values.
+	Calculations []sqlgen.Calculation `json:"calculations,omitzero"`
 }
 
 type Value struct {
@@ -51,8 +54,12 @@ type Plan struct {
 	Rows, Columns int
 	Measures      []Measure
 	Totals        Totals
+	// Shown are the columns that the table is made from.
+	Shown []sqlgen.Column
+	// NoPeriod: something is compared with a period that no filter says.
+	NoPeriod bool
 	// Asked are the questions for the totals, when some of them cannot be made from the
-	// cells. Incomplete: some cannot, and cannot be asked for either.
+	// cells, and for the cells themselves when there are calculations. Incomplete: some cannot, and cannot be asked for either.
 	Asked      []Group
 	Incomplete bool
 }
@@ -62,12 +69,15 @@ type Plan struct {
 type Group struct {
 	Rows, Columns int
 	Question      sqlgen.Question
+	// Plan is instead of the question, when there are calculations.
+	Plan *calculation.Plan
 }
 
 type Measure struct {
-	Key    string
-	Label  string
-	Agg    model.Aggregation
+	Key   string
+	Label string
+	Agg   model.Aggregation
+	// Value is the column with its cells, or -1 for a calculation.
 	Value  int
 	Format *model.Format
 	// Weights is set for an average, whose totals cannot be made from the averages.
@@ -98,6 +108,10 @@ func Parse(value any) (Spec, error) {
 		return Spec{}, err
 	}
 	if spec.Totals, err = totals(object); err != nil {
+		return Spec{}, err
+	}
+	calculations, _ := object.Get("calculations")
+	if spec.Calculations, err = sqlgen.ParseCalculations(calculations); err != nil {
 		return Spec{}, err
 	}
 	filters, _ := object.Get("filters")
@@ -275,9 +289,43 @@ func New(m *sqlgen.Model, spec Spec, engine string, options sqlgen.Options) (*Pl
 	if plan.Query, err = sqlgen.Build(weighted, *question, engine, options); err != nil {
 		return nil, err
 	}
-	plan.totals(m, spec)
+	plan.Shown = plan.Query.Columns[:len(dimensions)+len(spec.Values)]
+	for i := range plan.Measures {
+		plan.Measures[i].Format = plan.Query.Columns[plan.Measures[i].Value].Format
+	}
+	cells, err := plan.calculate(m, spec, engine, options)
+	if err != nil {
+		return nil, err
+	}
 
-	return plan, nil
+	return plan, plan.totals(m, spec, cells, options)
+}
+
+// calculate adds the measures that are calculations, and gives the question for the cells.
+func (p *Plan) calculate(m *sqlgen.Model, spec Spec, engine string, options sqlgen.Options) (sqlgen.Question, error) {
+	cells := sqlgen.Question{Dimensions: spec.Dimensions(), Filters: spec.Filters, Calculations: spec.Calculations}
+	for _, value := range spec.Values {
+		cells.Metrics = append(cells.Metrics, value.Metric)
+	}
+	if len(spec.Calculations) == 0 {
+		return cells, nil
+	}
+	calculated, err := calculation.New(m, cells, options)
+	if err != nil {
+		return cells, err
+	}
+	query, err := sqlgen.Build(m, calculated.Questions[0], engine, options)
+	if err != nil {
+		return cells, err
+	}
+	columns := calculated.Columns(query.Columns)
+	p.Shown = columns
+	for _, column := range columns[len(columns)-len(spec.Calculations):] {
+		p.Measures = append(p.Measures, Measure{Key: column.Ref, Label: column.Label, Value: -1, Format: column.Format})
+	}
+	p.Asked, p.NoPeriod = []Group{{Rows: p.Rows, Columns: p.Columns, Plan: calculated}}, calculated.NoPeriod
+
+	return cells, nil
 }
 
 // Shows tells whether the table has a kind of total, which all of them have but the
@@ -286,16 +334,18 @@ func Shows(chosen *bool) bool { return chosen == nil || *chosen }
 
 // totals finds the ones that have to be asked for: the ticket of two groups is not made
 // from their tickets, nor their different customers from two counts.
-func (p *Plan) totals(m *sqlgen.Model, spec Spec) {
+func (p *Plan) totals(m *sqlgen.Model, spec Spec, cells sqlgen.Question, options sqlgen.Options) error {
 	folds := true
 	for i := range p.Measures {
 		measure := &p.Measures[i]
-		measure.Folds = !p.Query.Overlaps && m.Metric(measure.Key).Expression == "" && measure.Agg != model.CountDistinct
-		measure.Format = p.Query.Columns[measure.Value].Format
+		switch measure.Agg {
+		case model.Sum, model.Avg, model.Count, model.Min, model.Max:
+			measure.Folds = !p.Query.Overlaps
+		}
 		folds = folds && measure.Folds
 	}
 	if folds {
-		return
+		return nil
 	}
 
 	var groups []Group
@@ -325,15 +375,23 @@ func (p *Plan) totals(m *sqlgen.Model, spec Spec) {
 	if slices.ContainsFunc(spec.Filters, func(f model.Filter) bool { return m.Metric(f.Field) != nil }) {
 		p.Incomplete = len(groups) > 0
 
-		return
+		return nil
 	}
 	for _, group := range groups {
-		group.Question = sqlgen.Question{Dimensions: append(slices.Clone(spec.Rows[:group.Rows]), spec.Columns[:group.Columns]...), Filters: spec.Filters}
-		for _, measure := range p.Measures {
-			group.Question.Metrics = append(group.Question.Metrics, measure.Key)
+		dimensions := append(slices.Clone(spec.Rows[:group.Rows]), spec.Columns[:group.Columns]...)
+		if len(spec.Calculations) > 0 {
+			var err error
+			if group.Plan, err = calculation.Totals(m, cells, dimensions, options); err != nil {
+				return err
+			}
+		} else {
+			group.Question = cells
+			group.Question.Dimensions = dimensions
 		}
 		p.Asked = append(p.Asked, group)
 	}
+
+	return nil
 }
 
 // free is a metric name the model does not use.

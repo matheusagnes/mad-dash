@@ -14,6 +14,7 @@
  * and the client still never sees SQL.
  */
 import type { FieldType } from '@/features/datasets/types';
+import type { Calculation } from '@/features/widgets/lib/calculations';
 import type { DateBucket, ModelFilterOp } from '@/features/widgets/types';
 
 /** Where the question reads from. */
@@ -45,7 +46,14 @@ export function isSourceReady(source: ExploreSource): boolean {
 
 // ---- steps ----
 
-export const EXPLORE_STEP_KINDS = ['filter', 'group', 'aggregate', 'sort', 'limit'] as const;
+export const EXPLORE_STEP_KINDS = [
+  'filter',
+  'group',
+  'aggregate',
+  'calculate',
+  'sort',
+  'limit',
+] as const;
 export type ExploreStepKind = (typeof EXPLORE_STEP_KINDS)[number];
 
 /** One filter clause. Mirrors the builder's draft row (raw text values). */
@@ -77,6 +85,12 @@ export interface ExploreAggregateStep {
   metric: string;
 }
 
+export interface ExploreCalculateStep {
+  id: string;
+  kind: 'calculate';
+  calculation: Calculation;
+}
+
 export interface ExploreSortStep {
   id: string;
   kind: 'sort';
@@ -92,7 +106,12 @@ export interface ExploreLimitStep {
 }
 
 export type ExploreStep =
-  ExploreFilterStep | ExploreGroupStep | ExploreAggregateStep | ExploreSortStep | ExploreLimitStep;
+  | ExploreFilterStep
+  | ExploreGroupStep
+  | ExploreAggregateStep
+  | ExploreCalculateStep
+  | ExploreSortStep
+  | ExploreLimitStep;
 
 /** A step before the store mints its id. Spelled out per member because
  *  `Omit` over a union collapses to the keys they share. */
@@ -100,6 +119,7 @@ export type ExploreStepInput =
   | Omit<ExploreFilterStep, 'id'>
   | Omit<ExploreGroupStep, 'id'>
   | Omit<ExploreAggregateStep, 'id'>
+  | Omit<ExploreCalculateStep, 'id'>
   | Omit<ExploreSortStep, 'id'>
   | Omit<ExploreLimitStep, 'id'>;
 
@@ -108,6 +128,7 @@ export type ExploreStepPatch = Partial<
   Omit<ExploreFilterStep, 'id' | 'kind'> &
     Omit<ExploreGroupStep, 'id' | 'kind'> &
     Omit<ExploreAggregateStep, 'id' | 'kind'> &
+    Omit<ExploreCalculateStep, 'id' | 'kind'> &
     Omit<ExploreSortStep, 'id' | 'kind'> &
     Omit<ExploreLimitStep, 'id' | 'kind'>
 >;
@@ -141,5 +162,7 @@ export const isFilterStep = (step: ExploreStep): step is ExploreFilterStep =>
 export const isGroupStep = (step: ExploreStep): step is ExploreGroupStep => step.kind === 'group';
 export const isAggregateStep = (step: ExploreStep): step is ExploreAggregateStep =>
   step.kind === 'aggregate';
+export const isCalculateStep = (step: ExploreStep): step is ExploreCalculateStep =>
+  step.kind === 'calculate';
 export const isSortStep = (step: ExploreStep): step is ExploreSortStep => step.kind === 'sort';
 export const isLimitStep = (step: ExploreStep): step is ExploreLimitStep => step.kind === 'limit';

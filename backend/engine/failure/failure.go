@@ -15,6 +15,8 @@ const (
 	InvalidExpression = "dataset.invalid_expression"
 	UnknownField      = "dataset.unknown_field"
 	FanoutKeyMissing  = "semantic.fanout_key_missing"
+	Calculation       = "semantic.invalid_calculation"
+	TooManyGroups     = "semantic.too_many_groups"
 	InvalidWidget     = "widget.invalid_spec"
 	PivotTooLarge     = "pivot.too_large"
 	InvalidParams     = "params.invalid"

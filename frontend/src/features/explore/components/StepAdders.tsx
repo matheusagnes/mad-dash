@@ -1,5 +1,5 @@
 /**
- * The five things you can do next: filter → group → summarize → sort → limit.
+ * What you can do next: filter → group → summarize → calculate → sort → limit.
  *
  * Each adder is a popover that commits ONE step and closes. Nothing here
  * edits an existing step (that lives in the trail) and nothing commits a
@@ -7,7 +7,7 @@
  * has to refuse.
  */
 import { useState } from 'react';
-import { ArrowDownUp, Filter, Layers, ListFilter, Sigma } from 'lucide-react';
+import { ArrowDownUp, Filter, Layers, ListFilter, Percent, Sigma } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import {
@@ -15,6 +15,7 @@ import {
   isTemporal,
   opsForFieldType,
 } from '@/features/widgets/lib/model-fields';
+import { CalculationForm } from '@/features/widgets/components/calculations/CalculationForm';
 import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
 import { DATE_BUCKETS, type DateBucket, type ModelFilterOp } from '@/features/widgets/types';
 import { Button } from '@/shared/ui/button';
@@ -23,8 +24,9 @@ import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { useExploreStore } from '../store';
-import { EXPLORE_ROW_CAP, declaredRefs } from '../lib/question-spec';
-import { fieldTypeOf, labelOf } from '../lib/catalog';
+import { EXPLORE_ROW_CAP, declaredRefs, questionContext } from '../lib/question-spec';
+import { fieldTypeOf } from '../lib/catalog';
+import { sortedBy } from './StepTrail';
 import type { ExploreQuestion } from '../types';
 
 const NO_BUCKET = '__raw__';
@@ -335,6 +337,31 @@ function AggregateAdder({ question, catalog }: AdderProps) {
   );
 }
 
+function CalculationAdder({ question, catalog }: AdderProps) {
+  const { t } = useTranslation('explore');
+  const addStep = useExploreStore((s) => s.addStep);
+  const [open, setOpen] = useState(false);
+  const context = questionContext(question, catalog);
+
+  return (
+    <AdderPopover
+      icon={Percent}
+      label={t('steps.addCalculation')}
+      disabled={context.metrics.length === 0}
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <CalculationForm
+        context={context}
+        onSubmit={(calculation) => {
+          addStep({ kind: 'calculate', calculation });
+          setOpen(false);
+        }}
+      />
+    </AdderPopover>
+  );
+}
+
 function SortAdder({ question, catalog }: AdderProps) {
   const { t } = useTranslation('explore');
   const addStep = useExploreStore((s) => s.addStep);
@@ -364,7 +391,7 @@ function SortAdder({ question, catalog }: AdderProps) {
           <SelectContent>
             {refs.map((entry) => (
               <SelectItem key={entry} value={entry}>
-                {labelOf(catalog, entry)}
+                {sortedBy(entry, question.steps, catalog)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -439,6 +466,7 @@ export function StepAdders({ question, catalog }: AdderProps) {
       <FilterAdder catalog={catalog} />
       <GroupAdder question={question} catalog={catalog} />
       <AggregateAdder question={question} catalog={catalog} />
+      <CalculationAdder question={question} catalog={catalog} />
       <SortAdder question={question} catalog={catalog} />
       <LimitAdder />
     </div>

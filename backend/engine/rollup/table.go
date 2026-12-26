@@ -28,7 +28,7 @@ type Source struct {
 	Engine     string
 	// Timezone is where the days of the organization begin, or empty.
 	Timezone string
-	// Today is for the defaults of parameters that move with the calendar.
+	// Today is for the defaults of parameters, and the fields, that move with the calendar.
 	Today time.Time
 }
 
@@ -106,7 +106,11 @@ func (s Source) table(definition *Definition) (table, error) {
 		return t, err
 	}
 
-	text, err := json.Marshal([]any{d, s.Connection, s.Engine, s.Timezone, definition, t.params}, json.Deterministic(true))
+	made := []any{d, s.Connection, s.Engine, s.Timezone, definition, t.params}
+	if s.Model.Moves() {
+		made = append(made, s.Today.Format(time.DateOnly))
+	}
+	text, err := json.Marshal(made, json.Deterministic(true))
 	sum := sha256.Sum256(text)
 	t.fingerprint = hex.EncodeToString(sum[:])
 

@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { isTemporal, MODEL_FILTER_OP_KEYS } from '@/features/widgets/lib/model-fields';
 import { DateFilterValue } from '@/features/widgets/components/DateFilterValue';
+import { CalculationForm } from '@/features/widgets/components/calculations/CalculationForm';
 import { sayDates, sayValue } from '@/shared/period/describe';
 import { todayIn } from '@/shared/period/period';
 import { Button } from '@/shared/ui/button';
@@ -21,7 +22,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DATE_BUCKETS, type DateBucket } from '@/features/widgets/types';
 import { labelOf } from '../lib/catalog';
 import { useExploreStore } from '../store';
-import type { ExploreQuestion, ExploreStep } from '../types';
+import { questionContext } from '../lib/question-spec';
+import { isCalculateStep, type ExploreQuestion, type ExploreStep } from '../types';
+
+/** What a sort is by, which may be a calculation of the question. */
+export function sortedBy(ref: string, steps: ExploreStep[], catalog: CatalogItem[]): string {
+  const calculation = steps.filter(isCalculateStep).find((s) => s.calculation.name === ref);
+  return calculation?.calculation.label ?? labelOf(catalog, ref);
+}
 
 /** One-line summary of a step — what the chip says. */
 export function stepSummary(
@@ -29,6 +37,7 @@ export function stepSummary(
   catalog: CatalogItem[],
   t: (key: string, options?: Record<string, unknown>) => string,
   locale: string,
+  steps: ExploreStep[] = [],
 ): string {
   switch (step.kind) {
     case 'filter':
@@ -60,14 +69,24 @@ export function stepSummary(
           });
     case 'aggregate':
       return labelOf(catalog, step.metric);
+    case 'calculate':
+      return step.calculation.label ?? step.calculation.name;
     case 'sort':
-      return `${labelOf(catalog, step.ref)} ${step.dir === 'asc' ? '↑' : '↓'}`;
+      return `${sortedBy(step.ref, steps, catalog)} ${step.dir === 'asc' ? '↑' : '↓'}`;
     case 'limit':
       return t('trail.limit', { n: step.n });
   }
 }
 
-function StepEditor({ step, catalog }: { step: ExploreStep; catalog: CatalogItem[] }) {
+function StepEditor({
+  step,
+  question,
+  catalog,
+}: {
+  step: ExploreStep;
+  question: ExploreQuestion;
+  catalog: CatalogItem[];
+}) {
   const { t } = useTranslation('explore');
   const { t: tb } = useTranslation('builder');
   const store = useExploreStore();
@@ -183,6 +202,14 @@ function StepEditor({ step, catalog }: { step: ExploreStep; catalog: CatalogItem
         </div>
       )}
 
+      {step.kind === 'calculate' && (
+        <CalculationForm
+          value={step.calculation}
+          context={questionContext(question, catalog)}
+          onSubmit={(calculation) => store.updateStep(step.id, { calculation })}
+        />
+      )}
+
       {step.kind === 'limit' && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`n-${step.id}`}>{t('steps.limitRows', { cap: 100 })}</Label>
@@ -236,7 +263,7 @@ export function StepTrail({
           className="flex items-center gap-1 rounded-full border border-border px-2 py-0.5"
         >
           <span className="max-w-[18rem] truncate">
-            {stepSummary(step, catalog, t, i18n.language)}
+            {stepSummary(step, catalog, t, i18n.language, question.steps)}
           </span>
           <Popover>
             <PopoverTrigger asChild>
@@ -249,7 +276,7 @@ export function StepTrail({
               </button>
             </PopoverTrigger>
             <PopoverContent className="w-64" align="start">
-              <StepEditor step={step} catalog={catalog} />
+              <StepEditor step={step} question={question} catalog={catalog} />
             </PopoverContent>
           </Popover>
           <button

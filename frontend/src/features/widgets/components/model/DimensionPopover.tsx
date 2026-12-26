@@ -15,13 +15,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { useBuilderStore } from '../../builder-store';
 import { bucketSampleLabel, isTemporal } from '../../lib/model-fields';
@@ -58,17 +52,23 @@ export function DimensionPopover({
   const sortOptions: Array<{ value: string; label: string }> = [
     { value: SORT_NONE, label: t('dimension.sortNone') },
     { value: `${dimension.field}|asc`, label: t('dimension.sortFieldAsc', { field: fieldLabel }) },
-    { value: `${dimension.field}|desc`, label: t('dimension.sortFieldDesc', { field: fieldLabel }) },
-    ...model.metrics.flatMap((metric) => {
-      const label =
-        dataset?.definition.metrics.find((m) => m.name === metric.ref)?.label ??
-        dataset?.definition.fields.find((f) => f.name === metric.ref)?.label ??
-        metric.ref;
-      return [
-        { value: `${metric.ref}|desc`, label: t('dimension.sortMetricDesc', { metric: label }) },
-        { value: `${metric.ref}|asc`, label: t('dimension.sortMetricAsc', { metric: label }) },
-      ];
-    }),
+    {
+      value: `${dimension.field}|desc`,
+      label: t('dimension.sortFieldDesc', { field: fieldLabel }),
+    },
+    ...[
+      ...model.metrics.map(({ ref }) => ({
+        ref,
+        label:
+          dataset?.definition.metrics.find((m) => m.name === ref)?.label ??
+          dataset?.definition.fields.find((f) => f.name === ref)?.label ??
+          ref,
+      })),
+      ...model.calculations.map((c) => ({ ref: c.name, label: c.label ?? c.name })),
+    ].flatMap(({ ref, label }) => [
+      { value: `${ref}|desc`, label: t('dimension.sortMetricDesc', { metric: label }) },
+      { value: `${ref}|asc`, label: t('dimension.sortMetricAsc', { metric: label }) },
+    ]),
   ];
 
   const setSort = (value: string) => {
@@ -133,9 +133,7 @@ export function DimensionPopover({
                     }
                     className={cn(
                       'border-r border-border px-1 py-1.5 last:border-r-0',
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'hover:bg-muted',
+                      active ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
                     )}
                   >
                     {t(`dimension.buckets.${bucket}`)}

@@ -21,6 +21,8 @@ type Data struct {
 
 type Column struct {
 	Name   string
+	Label  string // empty for the name
+	Of     string // the column that this one is a calculation about
 	Type   result.Type
 	Format *model.Format // nil when nothing is known about it
 }
@@ -185,6 +187,14 @@ func chosen(format, own *model.Format) *model.Format {
 	return format
 }
 
+func (b *builder) label(column int) string {
+	if column < 0 {
+		return ""
+	}
+
+	return b.Columns[column].Label
+}
+
 func (b *builder) color(i int) string {
 	if len(b.style.Colors) == 0 {
 		return ""
@@ -255,12 +265,15 @@ func (b *builder) kpis(m *widget.Map) (Block, error) {
 	for i, chosen := range m.Items {
 		column := b.find(chosen.Col)
 		item := KPI{
-			Label: cmp.Or(chosen.Label, chosen.Col), Value: chosen.Value, Sub: chosen.Sub, Delta: chosen.Delta,
+			Label: cmp.Or(chosen.Label, b.label(column), chosen.Col), Value: chosen.Value, Sub: chosen.Sub, Delta: chosen.Delta,
 			Dir: chosen.Dir, Tone: chosen.Tone, Info: chosen.Info, Format: b.format(column),
-			Color: cmp.Or(chosen.Color, b.color(i)),
+			Color: cmp.Or(chosen.Color, b.color(i)), Comparisons: b.comparisons(chosen.Comparisons, row, chosen.Invert || b.style.Invert),
 		}
 		if chosen.Col != "" {
 			item.Value = text(at(row, column))
+		}
+		if item.Format == nil && len(item.Comparisons) > 0 { // written like the ones under it
+			item.Format = &model.Format{Kind: "number"}
 		}
 		if chosen.SubCol != "" {
 			item.Sub = text(at(row, b.find(chosen.SubCol)))
@@ -272,6 +285,26 @@ func (b *builder) kpis(m *widget.Map) (Block, error) {
 	}
 
 	return block, nil
+}
+
+func (b *builder) comparisons(chosen []widget.Comparison, row []any, invert bool) []Comparison {
+	var list []Comparison
+	for _, c := range chosen {
+		column := b.find(c.Col)
+		comparison := Comparison{Label: cmp.Or(c.Label, b.label(column), c.Col), Value: text(at(row, column)), Format: b.format(column)}
+		if n, ok := number(at(row, column)); ok && n != 0 && comparison.Format != nil && comparison.Format.Signed {
+			comparison.Dir, comparison.Tone = "up", widget.Positive
+			if n < 0 {
+				comparison.Dir = "down"
+			}
+			if n < 0 != invert {
+				comparison.Tone = widget.Negative
+			}
+		}
+		list = append(list, comparison)
+	}
+
+	return list
 }
 
 func (b *builder) items(m *widget.Map) (Block, error) {
@@ -377,8 +410,8 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 		if !ok {
 			continue
 		}
-		s.Name = cmp.Or(s.Name, s.Col)
-		s.Color = cmp.Or(s.Color, b.color(i), colorOf(s.Name))
+		s.Name = cmp.Or(s.Name, b.Columns[column].Label, s.Col)
+		s.Color = cmp.Or(s.Color, b.color(i), freeColor(s.Name, all))
 		all = append(all, series{s, numbers, missing, b.format(column)})
 	}
 	if len(all) == 0 {
@@ -386,6 +419,19 @@ func (b *builder) series(chosen []widget.Series) ([]series, error) {
 	}
 
 	return all, nil
+}
+
+// freeColor is the one of the name, or the next that no series before it has.
+func freeColor(name string, before []series) string {
+	first := colorOf(name)
+	for color := first; ; {
+		if !slices.ContainsFunc(before, func(s series) bool { return s.Color == color }) {
+			return color
+		}
+		if color = colorAfter(color); color == first {
+			return first
+		}
+	}
 }
 
 func (s *series) values() ValueSeries {
@@ -521,7 +567,7 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 				key = column.Name + " " + strconv.Itoa(n)
 			}
 			used[key] = true
-			chosen := widget.Column{Key: key, Label: column.Name}
+			chosen := widget.Column{Key: key, Label: cmp.Or(column.Label, column.Name)}
 			if column.Type == result.Number {
 				chosen.Align = widget.Right
 			}
@@ -714,6 +760,7 @@ func (b *builder) trend(m *widget.Map) (Block, error) {
 		Title: style.Title, Label: style.Label, Unit: style.Unit, Format: b.format(value),
 		Info: style.Info, Caption: style.Caption, Accent: style.Accent, Variant: style.Variant, Spark: style.Spark,
 	}
+	block.Comparisons = b.comparisons(m.Comparisons, b.Rows[last], style.Invert)
 	if last > 0 {
 		block.PreviousValue = &points[last-1]
 		block.DeltaPct = percentChange(points[last-1], points[last])

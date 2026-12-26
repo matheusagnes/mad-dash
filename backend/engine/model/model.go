@@ -76,6 +76,12 @@ const (
 	Min           Aggregation = "min"
 	Max           Aggregation = "max"
 	CountDistinct Aggregation = "countDistinct"
+
+	Median     Aggregation = "median"
+	Percentile Aggregation = "percentile"
+	// StdDev and Variance are the ones of a sample.
+	StdDev   Aggregation = "stddev"
+	Variance Aggregation = "variance"
 )
 
 // Field is a column of a table, a column of the SELECT (no Table), or an expression over
@@ -98,9 +104,11 @@ const AllRows = "*"
 // meet Filter. One with an Expression is calculated with other metrics instead, once they
 // have been put together.
 type Metric struct {
-	Name          string         `json:"name"`
-	Label         string         `json:"label"`
-	Agg           Aggregation    `json:"agg,omitzero"`
+	Name  string      `json:"name"`
+	Label string      `json:"label"`
+	Agg   Aggregation `json:"agg,omitzero"`
+	// Percentile is which one, between 0 and 100.
+	Percentile    float64        `json:"percentile,omitzero"`
 	Field         string         `json:"field,omitzero"`
 	Filter        []Filter       `json:"filter"`
 	Expression    string         `json:"expression,omitzero"`
@@ -146,6 +154,8 @@ type Filter struct {
 	// Param is where the value will come from, in a chart. Whoever asks the question
 	// replaces it by a value.
 	Param string `json:"param,omitzero"`
+	// Period is the one that the days in Value were made from, as "month-to-date".
+	Period string `json:"-"`
 }
 
 // ParseFilter reads a decoded JSON object. What is missing or not a text stays empty and
@@ -201,3 +211,6 @@ var identifier = regexp.MustCompile(`\A[A-Za-z_][A-Za-z0-9_]{0,63}\z`)
 
 // IsIdentifier tells whether a table, column, field or metric may have this name.
 func IsIdentifier(name string) bool { return identifier.MatchString(name) }
+
+// IsName tells whether a text can name a field or a metric.
+func IsName(text string) bool { return identifier.MatchString(text) }

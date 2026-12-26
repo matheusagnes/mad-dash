@@ -13,6 +13,7 @@ import type {
   BarsSeries,
   Block,
   BlockEvent,
+  Comparison,
   BlockFormat,
   BlockSource,
   CalloutIntent,
@@ -98,7 +99,33 @@ function blockFormat(x: unknown): BlockFormat | undefined {
         : undefined,
     compact: x.compact === true ? true : undefined,
     noSum: x.noSum === true ? true : undefined,
+    signed: x.signed === true ? true : undefined,
   };
+}
+/** Indexes of a list, or undefined when there are none. */
+function places(x: unknown, length: number): number[] | undefined {
+  const list = arr(x).filter(
+    (i): i is number => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < length,
+  );
+  return list.length > 0 ? list : undefined;
+}
+function comparisons(x: unknown): Comparison[] | undefined {
+  const list = arr(x).flatMap((item): Comparison[] => {
+    if (!isObj(item)) return [];
+    const label = str(item.label);
+    const value = str(item.value);
+    if (label === undefined || value === undefined) return [];
+    return [
+      {
+        label,
+        value,
+        format: blockFormat(item.format),
+        dir: oneOf(item.dir, ['up', 'down'] as const),
+        tone: item.tone === undefined ? undefined : tone(item.tone),
+      },
+    ];
+  });
+  return list.length > 0 ? list : undefined;
 }
 /** Numbers by column key; whatever is not one is dropped. */
 function numbersByKey(x: unknown): Record<string, number> | undefined {
@@ -372,6 +399,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             format: blockFormat(it.format),
             info: str(it.info),
             color: cssColor(it.color),
+            comparisons: comparisons(it.comparisons),
           };
         })
         .filter((x): x is Kpi => x !== null);
@@ -425,6 +453,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             name,
             color: str(s.color) ?? categoryColor(name),
             points,
+            missing: places(s.missing, points.length),
             dashed: s.dashed === true,
             area: s.area === true,
             format: blockFormat(s.format),
@@ -584,6 +613,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             name,
             color: str(s.color) ?? categoryColor(name),
             points,
+            missing: places(s.missing, points.length),
             format: blockFormat(s.format),
           };
         })
@@ -777,6 +807,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             name,
             color: str(s.color) ?? categoryColor(name),
             values,
+            missing: places(s.missing, values.length),
             format: blockFormat(s.format),
           };
         })
@@ -851,6 +882,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             name,
             color: str(s.color) ?? categoryColor(name),
             values,
+            missing: places(s.missing, values.length),
             format: blockFormat(s.format),
           };
         })
@@ -867,6 +899,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             name,
             color: str(s.color) ?? categoryColor(name),
             points,
+            missing: places(s.missing, points.length),
             dashed: s.dashed === true,
             format: blockFormat(s.format),
           };
@@ -906,6 +939,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         previousValue: num(raw.previousValue),
         deltaPct: num(raw.deltaPct),
         points,
+        missing: places(raw.missing, points.length),
         // Labels only ride along aligned 1:1 — a shifted label mislabels a peak.
         xLabels: xLabels.length > 0 && xLabels.length === points.length ? xLabels : undefined,
         invert: raw.invert === true,
@@ -916,6 +950,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         accent: cssColor(raw.accent),
         variant: oneOf(raw.variant, ['plain', 'kpi'] as const),
         spark: oneOf(raw.spark, ['line', 'area', 'none'] as const),
+        comparisons: comparisons(raw.comparisons),
       };
     }
 

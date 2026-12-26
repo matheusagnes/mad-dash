@@ -419,3 +419,68 @@ func TestAMetricMadeOfOthersIsRightInEveryTotal(t *testing.T) {
 	said := connected(t, client, ana).must("get_dataset", map[string]any{"datasetUlid": dataset.ULID})
 	contains(t, fmt.Sprint(said), "revenue / total(revenue)")
 }
+
+func TestCalculationsOverTheAnswerOfAQuestion(t *testing.T) {
+	s := keep(t, nil)
+	run(t, *s.source.Database, `DELETE FROM orders; INSERT INTO orders (region, total, day) VALUES
+		('south', 10, '2025-11-05'), ('south', 40, '2026-01-10'), ('north', 5, '2026-01-10'), ('south', 30, '2026-11-20'), ('north', 15, '2026-12-01')`)
+	draw := func(kind string, spec map[string]any) string {
+		t.Helper()
+
+		return s.owner.PostJSON(widgets+"/preview", map[string]any{"kind": kind, "datasetUlid": s.dataset.ULID, "spec": spec}).AssertOK().Body
+	}
+	calculations := []any{
+		map[string]any{"name": "gone", "label": "Last year", "metric": "revenue", "kind": "previous", "back": 1, "unit": "year"},
+		map[string]any{"name": "sofar", "metric": "revenue", "kind": "running_total", "restart": "year"},
+		map[string]any{"name": "part", "metric": "revenue", "kind": "share"},
+	}
+	monthly := func(change func(query, style map[string]any)) map[string]any {
+		query := map[string]any{
+			"dimensions": []any{map[string]any{"field": "day", "bucket": "month"}}, "metrics": []string{"revenue"},
+			"filters":      []any{map[string]any{"field": "day", "op": ">=", "value": "2026-11-01"}},
+			"calculations": calculations, "orderBy": []any{map[string]any{"ref": "day"}},
+		}
+		style := map[string]any{"totals": []string{"revenue", "gone", "sofar", "part"}}
+		change(query, style)
+
+		return map[string]any{"query": query, "display": map[string]any{"type": "table", "style": style}}
+	}
+	table := draw("model", monthly(func(_, _ map[string]any) {}))
+	contains(t, table, `{"day":"2026-11-01","revenue":30,"gone":10,"sofar":75,"part":0.6666666666666666},{"day":"2026-12-01","revenue":15,"gone":"","sofar":90,"part":0.3333333333333333}`)
+	contains(t, table, `"label":"Last year"`)
+	// It is January of 2027: there were no sales yet, and in the one before there were. The
+	// accumulated of all the months together is no number.
+	contains(t, table, `"totalRow":{"gone":55,"part":1}`)
+
+	number := map[string]any{"display": map[string]any{"type": "kpis"}, "query": map[string]any{
+		"dimensions": []any{}, "metrics": []string{"revenue"}, "calculations": []any{
+			map[string]any{"name": "change", "label": "Since last year", "metric": "revenue", "kind": "change", "back": 1, "unit": "year"}},
+	}}
+	nothing := draw("model", number)
+	contains(t, nothing, `"comparisons":[{"label":"Since last year","value":""`)
+	contains(t, nothing, `"comparison_without_period"`)
+	number["query"].(map[string]any)["filters"] = []any{map[string]any{"field": "day", "op": "=", "value": "last-2-months"}}
+	contains(t, draw("model", number), `"comparisons":[{"label":"Since last year","value":"35"`)
+
+	matrix := map[string]any{"display": map[string]any{"type": "pivot"}, "pivot": map[string]any{
+		"rows": []any{map[string]any{"field": "region"}}, "cols": []any{}, "values": []any{map[string]any{"metric": "revenue"}},
+		"calculations": []any{map[string]any{"name": "part", "metric": "revenue", "kind": "share"}, map[string]any{"name": "place", "metric": "revenue", "kind": "rank"}},
+	}}
+	pivot := draw("pivot", matrix)
+	contains(t, pivot, `"cells":[[20,0.2,2],[80,0.8,1]]`)
+	contains(t, pivot, `"grandTotal":[100,1,null]`)
+
+	refused := monthly(func(query, _ map[string]any) { query["dimensions"] = []any{map[string]any{"field": "region"}} })
+	contains(t, s.owner.PostJSON(widgets+"/preview", map[string]any{"kind": "model", "datasetUlid": s.dataset.ULID, "spec": refused}).
+		AssertStatus(http.StatusUnprocessableEntity).Body, `"semantic.invalid_calculation"`)
+
+	preview := s.owner.PostJSON(s.url+"/preview", monthly(func(query, _ map[string]any) {
+		query["orderBy"], query["limit"] = []any{map[string]any{"ref": "sofar", "dir": "desc"}}, 1
+	})).AssertOK().Body
+	contains(t, preview, `[["2026-12-01",15,null,90,0.3333333333333333]]`)
+
+	// Of another organization, there is no model to calculate over.
+	other := tests.Join(t, s.client, "rui@example.com", models.Owner, nil)
+	s.client.WithToken(other.Token).PostJSON(widgets+"/preview", map[string]any{"kind": "model", "datasetUlid": s.dataset.ULID, "spec": number}).
+		AssertStatus(http.StatusNotFound)
+}

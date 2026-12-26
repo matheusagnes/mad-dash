@@ -63,38 +63,48 @@ func Parse(text string) (Period, bool) {
 // IsDay tells whether it is always a single day.
 func (p Period) IsDay() bool { return p.unit == "" }
 
+// Length is how long it is, so that the one before it is the same rule that many units ago.
+// A month to date has the length of a month: it is compared with the same days of the last.
+func (p Period) Length() (count int, unit string) {
+	if p.unit == "" {
+		return 1, "day"
+	}
+
+	return max(1, p.count), p.unit
+}
+
 // Days are the first and the last day, for whom it is today.
 func (p Period) Days(today time.Time) (first, last time.Time) {
-	today = add(today, p.agoUnit, -p.ago)
-	current := start(today, p.unit)
+	today = Add(today, p.agoUnit, -p.ago)
+	current := Start(today, p.unit)
 	switch p.name {
 	case "yesterday":
 		today = today.AddDate(0, 0, -1)
 	case "tomorrow":
 		today = today.AddDate(0, 0, 1)
 	case "this":
-		return current, add(current, p.unit, 1).AddDate(0, 0, -1)
+		return current, Add(current, p.unit, 1).AddDate(0, 0, -1)
 	case "to-date":
 		return current, today
 	case "last":
 		if p.withCurrent {
-			return add(current, p.unit, 1-p.count), today
+			return Add(current, p.unit, 1-p.count), today
 		}
 
-		return add(current, p.unit, -p.count), current.AddDate(0, 0, -1)
+		return Add(current, p.unit, -p.count), current.AddDate(0, 0, -1)
 	case "next":
 		if p.withCurrent {
-			return today, add(current, p.unit, p.count).AddDate(0, 0, -1)
+			return today, Add(current, p.unit, p.count).AddDate(0, 0, -1)
 		}
 
-		return add(current, p.unit, 1), add(current, p.unit, 1+p.count).AddDate(0, 0, -1)
+		return Add(current, p.unit, 1), Add(current, p.unit, 1+p.count).AddDate(0, 0, -1)
 	}
 
 	return today, today
 }
 
-// start is the first day of the week, month, quarter or year a day is in.
-func start(day time.Time, unit string) time.Time {
+// Start is the first day of the week, month, quarter or year a day is in.
+func Start(day time.Time, unit string) time.Time {
 	switch unit {
 	case "week":
 		return day.AddDate(0, 0, -(int(day.Weekday())+6)%7)
@@ -109,9 +119,9 @@ func start(day time.Time, unit string) time.Time {
 	return day
 }
 
-// add moves a day. A month without that day gives its last one: a month before March 31st
+// Add moves a day. A month without that day gives its last one: a month before March 31st
 // is the end of February.
-func add(day time.Time, unit string, count int) time.Time {
+func Add(day time.Time, unit string, count int) time.Time {
 	switch unit {
 	case "":
 		return day

@@ -168,6 +168,10 @@ func mapping(pairs ...any) *yaml.Node {
 			if !value {
 				continue
 			}
+		case float64:
+			if value == 0 {
+				continue
+			}
 		}
 		node.Content = append(node.Content, scalar(pairs[i]), scalar(pairs[i+1]))
 	}

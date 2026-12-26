@@ -282,7 +282,7 @@ mysql: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
 pgsql: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 sqlite: (lower("o"."status") || ? || upper(trim("c"."country"))) <- [" - "]
 sqlsrv: (lower([o].[status]) + ? + upper(trim([c].[country]))) <- [" - "]
-clickhouse: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
+clickhouse: concat(lowerUTF8(`o`.`status`), ?, upperUTF8(trim(`c`.`country`))) <- [" - "]
 bigquery: concat(lower(`o`.`status`), ?, upper(trim(`c`.`country`))) <- [" - "]
 snowflake: concat(lower("o"."status"), ?, upper(trim("c"."country"))) <- [" - "]
 
@@ -438,3 +438,156 @@ sqlsrv: ([o].[sold_at] < ?) <- ["9999-12-31T03:00:00"]
 clickhouse: (`o`.`sold_at` < toDateTime64(?, 0, 'UTC')) <- ["9999-12-31 03:00:00"]
 bigquery: (`o`.`sold_at` < ?) <- ["9999-12-31 03:00:00"]
 snowflake: ("o"."sold_at" < ?) <- ["9999-12-31 03:00:00"]
+
+date_trunc(week, day)
+mysql: date_sub(date(cast(`o`.`day` as date)), interval weekday(cast(`o`.`day` as date)) day)
+pgsql: cast(date_trunc('week', cast("o"."day" as date)) as date)
+sqlite: date(date("o"."day"), '-' || ((cast(strftime('%w', date("o"."day")) as integer) + 6) % 7) || ' days')
+sqlsrv: dateadd(day, -(datediff(day, '19000101', cast([o].[day] as date)) % 7), cast(cast([o].[day] as date) as date))
+clickhouse: toStartOfWeek(cast(`o`.`day` as Nullable(Date)), 1)
+bigquery: date_trunc(date(cast(`o`.`day` as date)), week(monday))
+snowflake: dateadd(day, -(dayofweekiso(to_date(cast("o"."day" as date))) - 1), to_date(cast("o"."day" as date)))
+
+date_add(month, 1, sold_at)
+mysql: date_add(cast(`o`.`sold_at` as date), interval ? month) <- [1]
+pgsql: cast(cast("o"."sold_at" as date) + cast(cast(? as integer) as integer) * interval '1 month' as date) <- [1]
+sqlite: date(date("o"."sold_at"), cast(round(cast(? as numeric)) as integer) || ' months', 'floor') <- [1]
+sqlsrv: dateadd(month, cast(round(?, 0) as int), cast([o].[sold_at] as date)) <- [1]
+clickhouse: addMonths(cast(`o`.`sold_at` as Nullable(Date)), toInt32(round(?))) <- [1]
+bigquery: date_add(cast(`o`.`sold_at` as date), interval cast(? as int64) month) <- [1]
+snowflake: dateadd('month', round(?), cast("o"."sold_at" as date)) <- [1]
+
+date_add(quarter, 1, day)
+mysql: date_add(cast(`o`.`day` as date), interval ? quarter) <- [1]
+pgsql: cast(cast("o"."day" as date) + cast(cast(? as integer) as integer) * interval '3 months' as date) <- [1]
+sqlite: date(date("o"."day"), (cast(round(cast(? as numeric)) as integer) * 3) || ' months', 'floor') <- [1]
+sqlsrv: dateadd(quarter, cast(round(?, 0) as int), cast([o].[day] as date)) <- [1]
+clickhouse: addQuarters(cast(`o`.`day` as Nullable(Date)), toInt32(round(?))) <- [1]
+bigquery: date_add(cast(`o`.`day` as date), interval cast(? as int64) quarter) <- [1]
+snowflake: dateadd('quarter', round(?), cast("o"."day" as date)) <- [1]
+
+extract(week, day)
+mysql: week(`o`.`day`, 3)
+pgsql: extract(week from "o"."day")
+sqlite: cast(strftime('%V', "o"."day") as integer)
+sqlsrv: datepart(iso_week, [o].[day])
+clickhouse: toISOWeek(`o`.`day`)
+bigquery: extract(isoweek from `o`.`day`)
+snowflake: weekiso("o"."day")
+
+extract(weekday, sold_at)
+mysql: (weekday(`o`.`sold_at`) + 1)
+pgsql: extract(isodow from "o"."sold_at")
+sqlite: ((cast(strftime('%w', "o"."sold_at") as integer) + 6) % 7 + 1)
+sqlsrv: ((datediff(day, '19000101', [o].[sold_at]) % 7 + 7) % 7 + 1)
+clickhouse: toDayOfWeek(`o`.`sold_at`)
+bigquery: (mod(extract(dayofweek from `o`.`sold_at`) + 5, 7) + 1)
+snowflake: dayofweekiso("o"."sold_at")
+
+replace(status, 'a', 'b')
+mysql: replace(`o`.`status`, ?, ?) <- ["a","b"]
+pgsql: replace("o"."status", ?, ?) <- ["a","b"]
+sqlite: replace("o"."status", ?, ?) <- ["a","b"]
+sqlsrv: replace([o].[status] collate Latin1_General_BIN2, ?, ?) <- ["a","b"]
+clickhouse: replace(`o`.`status`, ?, ?) <- ["a","b"]
+bigquery: replace(`o`.`status`, ?, ?) <- ["a","b"]
+snowflake: replace("o"."status", ?, ?) <- ["a","b"]
+
+left(status, 2)
+mysql: left(`o`.`status`, ?) <- [2]
+pgsql: left("o"."status", cast(cast(? as integer) as integer)) <- [2]
+sqlite: substr("o"."status", 1, cast(? as numeric)) <- [2]
+sqlsrv: left([o].[status], ?) <- [2]
+clickhouse: leftUTF8(`o`.`status`, ?) <- [2]
+bigquery: left(`o`.`status`, ?) <- [2]
+snowflake: left("o"."status", ?) <- [2]
+
+right(status, 2)
+mysql: right(`o`.`status`, ?) <- [2]
+pgsql: right("o"."status", cast(cast(? as integer) as integer)) <- [2]
+sqlite: case when cast(? as numeric) > 0 then substr("o"."status", -cast(? as numeric)) else '' end <- [2,2]
+sqlsrv: right([o].[status], ?) <- [2]
+clickhouse: rightUTF8(`o`.`status`, ?) <- [2]
+bigquery: right(`o`.`status`, ?) <- [2]
+snowflake: right("o"."status", ?) <- [2]
+
+contains(status, 'x')
+mysql: (locate(lower(?), lower(`o`.`status`)) > 0) <- ["x"]
+pgsql: (strpos(lower("o"."status"), lower(?)) > 0) <- ["x"]
+sqlite: (instr(lower("o"."status"), lower(?)) > 0) <- ["x"]
+sqlsrv: (charindex(lower(?), lower([o].[status])) > 0) <- ["x"]
+clickhouse: (positionUTF8(lowerUTF8(`o`.`status`), lowerUTF8(?)) > 0) <- ["x"]
+bigquery: (strpos(lower(`o`.`status`), lower(?)) > 0) <- ["x"]
+snowflake: (charindex(lower(?), lower("o"."status")) > 0) <- ["x"]
+
+starts_with(status, 'x')
+mysql: (locate(lower(?), lower(`o`.`status`)) = 1) <- ["x"]
+pgsql: (strpos(lower("o"."status"), lower(?)) = 1) <- ["x"]
+sqlite: (instr(lower("o"."status"), lower(?)) = 1) <- ["x"]
+sqlsrv: (charindex(lower(?), lower([o].[status])) = 1) <- ["x"]
+clickhouse: (positionUTF8(lowerUTF8(`o`.`status`), lowerUTF8(?)) = 1) <- ["x"]
+bigquery: (strpos(lower(`o`.`status`), lower(?)) = 1) <- ["x"]
+snowflake: (charindex(lower(?), lower("o"."status")) = 1) <- ["x"]
+
+ends_with(status, 'x')
+mysql: (lower(right(`o`.`status`, char_length(?))) = lower(?)) <- ["x","x"]
+pgsql: (lower(right("o"."status", cast(length(?) as integer))) = lower(?)) <- ["x","x"]
+sqlite: (lower(case when length(?) > 0 then substr("o"."status", -length(?)) else '' end) = lower(?)) <- ["x","x","x"]
+sqlsrv: (lower(right([o].[status], len(?))) = lower(?)) <- ["x","x"]
+clickhouse: (lowerUTF8(rightUTF8(`o`.`status`, char_length(?))) = lowerUTF8(?)) <- ["x","x"]
+bigquery: (lower(right(`o`.`status`, length(?))) = lower(?)) <- ["x","x"]
+snowflake: (lower(right("o"."status", length(?))) = lower(?)) <- ["x","x"]
+
+sqrt(total)
+mysql: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
+pgsql: case when "o"."total" >= 0 then sqrt("o"."total") end
+sqlite: case when "o"."total" >= 0 then sqrt("o"."total") end
+sqlsrv: case when [o].[total] >= 0 then sqrt([o].[total]) end
+clickhouse: case when `o`.`total` >= 0 then sqrt(toFloat64(`o`.`total`)) end
+bigquery: case when `o`.`total` >= 0 then sqrt(`o`.`total`) end
+snowflake: case when "o"."total" >= 0 then sqrt("o"."total") end
+
+power(total, 2)
+mysql: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then power(`o`.`total`, ?) end <- [2,2,2,2]
+pgsql: case when "o"."total" > 0 or "o"."total" = 0 and cast(? as integer) >= 0 or "o"."total" < 0 and cast(? as integer) = floor(cast(? as integer)) then power("o"."total", cast(? as integer)) end <- [2,2,2,2]
+sqlite: case when "o"."total" > 0 or "o"."total" = 0 and cast(? as numeric) >= 0 or "o"."total" < 0 and cast(? as numeric) = floor(cast(? as numeric)) then power("o"."total", cast(? as numeric)) end <- [2,2,2,2]
+sqlsrv: case when [o].[total] > 0 or [o].[total] = 0 and ? >= 0 or [o].[total] < 0 and ? = floor(?) then power(cast([o].[total] as float), ?) end <- [2,2,2,2]
+clickhouse: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then pow(toFloat64(`o`.`total`), toFloat64(?)) end <- [2,2,2,2]
+bigquery: case when `o`.`total` > 0 or `o`.`total` = 0 and ? >= 0 or `o`.`total` < 0 and ? = floor(?) then power(`o`.`total`, ?) end <- [2,2,2,2]
+snowflake: case when "o"."total" > 0 or "o"."total" = 0 and ? >= 0 or "o"."total" < 0 and ? = floor(?) then power("o"."total", ?) end <- [2,2,2,2]
+
+ln(total)
+mysql: case when `o`.`total` > 0 then ln(`o`.`total`) end
+pgsql: case when "o"."total" > 0 then ln("o"."total") end
+sqlite: case when "o"."total" > 0 then ln("o"."total") end
+sqlsrv: case when [o].[total] > 0 then log([o].[total]) end
+clickhouse: case when `o`.`total` > 0 then log(toFloat64(`o`.`total`)) end
+bigquery: case when `o`.`total` > 0 then ln(`o`.`total`) end
+snowflake: case when "o"."total" > 0 then ln("o"."total") end
+
+log10(total)
+mysql: case when `o`.`total` > 0 then log10(`o`.`total`) end
+pgsql: case when "o"."total" > 0 then log("o"."total") end
+sqlite: case when "o"."total" > 0 then log10("o"."total") end
+sqlsrv: case when [o].[total] > 0 then log10([o].[total]) end
+clickhouse: case when `o`.`total` > 0 then log10(toFloat64(`o`.`total`)) end
+bigquery: case when `o`.`total` > 0 then log10(`o`.`total`) end
+snowflake: case when "o"."total" > 0 then log(10, "o"."total") end
+
+least(total, rate)
+mysql: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null when (`o`.`total` <= `o`.`rate`) then `o`.`total` when (`o`.`rate` <= `o`.`total`) then `o`.`rate` end)
+pgsql: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+sqlite: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+sqlsrv: (case when (([o].[total] is null) or ([o].[rate] is null)) then null when ([o].[total] <= [o].[rate]) then [o].[total] when ([o].[rate] <= [o].[total]) then [o].[rate] end)
+clickhouse: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then cast(null as Nullable(Decimal(32, 8))) when (`o`.`total` <= `o`.`rate`) then cast(`o`.`total` as Nullable(Decimal(32, 8))) when (`o`.`rate` <= `o`.`total`) then cast(`o`.`rate` as Nullable(Decimal(32, 8))) end)
+bigquery: (case when ((`o`.`total` is null) or (`o`.`rate` is null)) then null when (`o`.`total` <= `o`.`rate`) then `o`.`total` when (`o`.`rate` <= `o`.`total`) then `o`.`rate` end)
+snowflake: (case when (("o"."total" is null) or ("o"."rate" is null)) then null when ("o"."total" <= "o"."rate") then "o"."total" when ("o"."rate" <= "o"."total") then "o"."rate" end)
+
+today()
+mysql: cast(? as date) <- ["2025-07-01"]
+pgsql: cast(? as date) <- ["2025-07-01"]
+sqlite: date(?) <- ["2025-07-01"]
+sqlsrv: cast(? as date) <- ["2025-07-01"]
+clickhouse: cast(? as Nullable(Date)) <- ["2025-07-01"]
+bigquery: cast(? as date) <- ["2025-07-01"]
+snowflake: cast(? as date) <- ["2025-07-01"]
