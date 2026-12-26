@@ -63,6 +63,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   queue for one person or one public link, and the closed reports: the ones that were kept as
   they were. `prints/`: a dashboard on pages, as its reader
   sees it.
+- `background/`: remembers how the work that nobody waits for went. `monitoring/`: what an
+  administrator should look at: content, deliveries, what comes next, what is open.
 - `usage/`: counts what people look at.
 - `logs/`: hides secrets and addresses in every line of the log.
 - `timelines/`: the events that explain a chart, and who may see them.
@@ -96,6 +98,11 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `appearance/`: how what an organization shows looks: its brand, themes, logos and the pictures
   of the cards. `engine/look` makes all the colors from a few, and `engine/media` cleans files.
 - `input/`, `api/`: what comes in and what goes out, in the shapes that the studio and the customers read.
+- `contentcode/`: the content of an organization as files: writing them, planning and applying.
+  What a file has of each kind is written in `state.go` and read in `read.go`.
+- `repository/`: reads and proposes those files in git, without running anything of it.
+- `setup/`: the first organizations of an installation, from a file.
+- `moving/`: makes the content of one connection read another one.
 - `solutions/`: dashboards in a file, with everything they need, for another organization.
 - `database/seeders/`: the content to develop and test with, as solution packages.
 - `templates/`: a dashboard copied for each customer, with `solutions/`, and brought up to date while nobody
@@ -120,6 +127,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
   - `target/`: how a number is doing against what is wanted of it in a period.
   - `dbtest/`: the real databases of the tests that compare answers.
+- `third_party/`: libraries that we had to change, each with the reason in its README. The notices
+  of the drivers are in `DRIVER-LICENSES.txt`, which goes in the image.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
   `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser
   tests cannot wait for, like the hour of an alert.
@@ -132,9 +141,10 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `MD_TEST_POSTGRES=postgres://… go test ./tests/...`: the same tests on PostgreSQL. Use
   a throwaway server: each run leaves a template database behind.
 - `MD_TEST_POSTGRES`, `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` and
-  `MD_TEST_SQLSERVER`, each `scheme://user:password@host:port/database`, make
+  `MD_TEST_SQLSERVER`, or `MD_TEST_ORACLE`, `MD_TEST_ORACLE23`, `MD_TEST_FIREBIRD25`,
+  `MD_TEST_FIREBIRD` and `MD_TEST_FIREBIRD5`, each `scheme://user:password@host:port/database`, make
   `go test ./engine/transport ./engine/sqltext ./engine/sqlgen` try those databases too.
-  SQLite needs none. CI has all but the last. BigQuery and Snowflake are servers inside the
+  SQLite needs none. CI has all but SQL Server. BigQuery and Snowflake are servers inside the
   test.
 - `./typst.sh DIRECTORY` brings Typst, and `npm run build:charts` in `../frontend` the code of
   the charts. Without them their tests are skipped. `MD_TEST_TYPST=DIRECTORY/typst` and

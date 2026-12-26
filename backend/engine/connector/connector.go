@@ -46,6 +46,8 @@ type Spec struct {
 	Auth     Auth
 	// Options are asked for each account, besides what a table is.
 	Options []Field
+	// Samples are lists to begin from, for a service whose tables a person decides.
+	Samples []Sample
 	// Limits are the ones of the service, for each app and account.
 	Limits []Limit
 	// Hours is the least time between two readings that makes sense.
@@ -68,6 +70,9 @@ const (
 type Auth struct {
 	Fields []Field // what the person types
 	OAuth  *OAuth  // or nil for a service with a key
+	// Enter trades the fields for a token, in the services where a key alone opens nothing. The
+	// token is kept until it ends.
+	Enter func(ctx context.Context, s *Session, now time.Time) (*Tokens, error)
 }
 
 // Field is something that a person types or chooses.
@@ -186,6 +191,8 @@ type Column struct {
 	Comma bool `json:"comma"`
 	// Personal is about somebody. It is only read when a person turns it on.
 	Personal bool `json:"personal"`
+	// Rare is for what many records do not have, so that nobody is told that it is gone.
+	Rare bool `json:"-"`
 }
 
 // Request is what to read.

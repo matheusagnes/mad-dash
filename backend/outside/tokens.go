@@ -226,7 +226,9 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 		return nil, err
 	}
 	visit.TokenID, visit.ThemeID, visit.CustomerID, visit.agreed = row.ID, row.ThemeID, row.CustomerID, row.Customers.V
-	ctx = Enter(ctx, organization, visit)
+	if ctx, err = Enter(ctx, organization, visit); err != nil {
+		return nil, err
+	}
 	if row.LastUsedAt == nil || row.LastUsedAt.Before(now.Add(-time.Minute)) {
 		if _, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", row.ID).Update(ctx, db.Values{"last_used_at": now}); err != nil {
 			return nil, err
@@ -257,7 +259,7 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	}
 	visit.TokenID, visit.ThemeID, visit.CustomerID, visit.agreed = row.ID, row.ThemeID, row.CustomerID, row.Customers.V
 
-	return Enter(ctx, organization, visit), nil
+	return Enter(ctx, organization, visit)
 }
 
 func (c *claims) visit(board *models.Dashboard) (*Visit, error) {

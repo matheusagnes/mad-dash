@@ -129,6 +129,26 @@ export const router = createBrowserRouter([
                 .OperationalDiagnosticsPage,
             }),
           },
+          {
+            path: '/operations/content',
+            lazy: async () => ({
+              Component: (await import('@/features/operations/center/ContentHealthPage'))
+                .ContentHealthPage,
+            }),
+          },
+          {
+            path: '/operations/work',
+            lazy: async () => ({
+              Component: (await import('@/features/operations/center/BackgroundWorkPage'))
+                .BackgroundWorkPage,
+            }),
+          },
+          {
+            path: '/search',
+            lazy: async () => ({
+              Component: (await import('@/features/search/SearchPage')).SearchPage,
+            }),
+          },
 
           {
             path: '/home',

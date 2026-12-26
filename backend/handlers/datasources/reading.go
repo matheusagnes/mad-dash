@@ -1,13 +1,19 @@
 package datasources
 
 import (
+	"maps"
+
 	"go.laravel.com/web"
 
 	"app/api"
 	"app/audit"
+	"app/boards"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
+	"app/engine/widget"
 	"app/input"
+	"app/models"
+	"app/moving"
 	"app/services"
 	"app/sources"
 	"app/tenant"
@@ -24,6 +30,50 @@ func Test(r *web.Request) *web.Response {
 	}
 
 	return api.OK(report)
+}
+
+// PlanReplacement tells what would stop working if everything read another connection.
+func PlanReplacement(r *web.Request) *web.Response {
+	from, to, _, err := replacing(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	plan, err := moving.NewPlan(r, from, to)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(plan)
+}
+
+// Replace makes everything that reads a connection read another one.
+func Replace(r *web.Request) *web.Response {
+	from, to, data, err := replacing(r, input.F("review", "required|string|size:64"), input.F("allowBroken", "sometimes|boolean"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	plan, err := moving.Apply(r, from, to, data.String("review"), data.Bool("allowBroken"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(plan)
+}
+
+func replacing(r *web.Request, more ...input.Field) (from, to *models.DataSource, data input.Data, err error) {
+	from, may, err := find(r)
+	if err != nil {
+		return nil, nil, data, err
+	}
+	if data, err = input.Read(r); err != nil {
+		return nil, nil, data, err
+	}
+	if data, err = data.Validate(r, append(more, input.F("to", "required|string|size:26"))...); err != nil {
+		return nil, nil, data, err
+	}
+	other, err := visible(r, may).WhereEq("ulid", data.String("to")).First(r)
+
+	return from, &other, data, err
 }
 
 func Schema(r *web.Request) *web.Response {
@@ -57,6 +107,7 @@ func Query(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("sql", "required|string|max:65535"),
 		input.F("params", "sometimes|array"),
+		input.F("reads", "sometimes|array|list"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -66,6 +117,15 @@ func Query(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := may.MustAsk(source.ID, true); err != nil {
+		return web.Fail(err)
+	}
+	written, _ := data.Get("reads")
+	reads, err := widget.ParseReads(written)
+	if err != nil {
+		return web.Fail(err)
+	}
+	cited, err := boards.Cite(r, may, source, reads)
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -79,9 +139,18 @@ func Query(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if question.Values, err = sqlgen.Defaults(params, today); err != nil {
+		tables, others, err := widget.ParseTables(params)
+		if err != nil {
 			return web.Fail(err)
 		}
+		if question.Values, err = sqlgen.Defaults(others, today); err != nil {
+			return web.Fail(err)
+		}
+		chosen, err := (&widget.Spec{Params: tables}).Values(nil, today)
+		if err != nil {
+			return web.Fail(err)
+		}
+		maps.Copy(question.Values, chosen)
 	case *ordered.Map:
 		for name, value := range params.All() {
 			switch value.(type) {
@@ -91,6 +160,7 @@ func Query(r *web.Request) *web.Response {
 			}
 		}
 	}
+	maps.Copy(question.Values, cited)
 	answer, err := services.From(r).Databases.Ask(r, source, question, sources.Origin{Name: "preview"}, sources.Keep{})
 	if err != nil {
 		return web.Fail(err)

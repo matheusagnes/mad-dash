@@ -3,7 +3,6 @@ package datasources
 
 import (
 	"context"
-	"encoding/json/v2"
 	"net/http"
 
 	"go.laravel.com/date"
@@ -64,7 +63,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	source := models.DataSource{Mode: "direct", ReadOnly: true, Status: "unknown", CreatedBy: new(tenant.UserID(r))}
-	if err := fill(r, &source, data); err != nil {
+	if err := sources.Fill(r, &source, data); err != nil {
 		return web.Fail(err)
 	}
 	if err := services.From(r).Databases.Check(r, &source); err != nil {
@@ -118,7 +117,7 @@ func Update(r *web.Request) *web.Response {
 		return show(r, may, source, api.OK)
 	}
 	edited := *source
-	if err := fill(r, &edited, data); err != nil {
+	if err := sources.Fill(r, &edited, data); err != nil {
 		return web.Fail(err)
 	}
 	if databases := services.From(r).Databases; databases.HoldsAccounts(r, source) && !databases.HoldsAccounts(r, &edited) {
@@ -303,78 +302,5 @@ func read(r *web.Request, need string) (input.Data, error) {
 		return data, err
 	}
 
-	return data.Validate(r,
-		input.F("name", need+"|string|max:255"),
-		input.F("engine", need+"|string", input.In(models.Engines...)),
-		input.F("mode", "sometimes|string", input.In("direct", "ssh")),
-		input.F("host", "sometimes|nullable|string|max:255"),
-		input.F("port", "sometimes|nullable|integer|between:1,65535"),
-		input.F("database", need+"|string|max:255"),
-		input.F("username", "sometimes|nullable|string|max:255"),
-		input.F("password", "sometimes|nullable|string"),
-		input.F("credentials", "sometimes|nullable|string|max:65535"),
-		input.F("sshHost", "sometimes|nullable|string|max:255"),
-		input.F("sshPort", "sometimes|nullable|integer|between:1,65535"),
-		input.F("sshUser", "sometimes|nullable|string|max:255"),
-		input.F("sshPassword", "sometimes|nullable|string"),
-		input.F("sshPrivateKey", "sometimes|nullable|string"),
-		input.F("sshUseKey", "sometimes|boolean"),
-		input.F("readOnly", "sometimes|boolean"),
-		input.F("options", "sometimes|nullable|array"),
-		input.F(customers.Field, "sometimes|nullable|string|max:26"),
-	)
-}
-
-// fill changes only what was sent. A secret that was not sent stays, and null erases it.
-func fill(ctx context.Context, source *models.DataSource, data input.Data) error {
-	for field, into := range map[string]*string{"name": &source.Name, "engine": &source.Engine, "mode": &source.Mode} {
-		if data.Has(field) {
-			*into = data.String(field)
-		}
-	}
-	for field, into := range map[string]**string{
-		"host": &source.Host, "database": &source.Database, "username": &source.Username,
-		"sshHost": &source.SSHHost, "sshUser": &source.SSHUser,
-	} {
-		if data.Has(field) {
-			*into = data.StringOrNil(field)
-		}
-	}
-	for field, into := range map[string]**int64{"port": &source.Port, "sshPort": &source.SSHPort} {
-		if data.Has(field) {
-			*into = data.IntOrNil(field)
-		}
-	}
-	for field, into := range map[string]*bool{"sshUseKey": &source.SSHUseKey, "readOnly": &source.ReadOnly} {
-		if data.Has(field) {
-			*into = data.Bool(field)
-		}
-	}
-	for field, into := range map[string]**string{
-		"password": &source.Password, "credentials": &source.Credentials,
-		"sshPassword": &source.SSHPassword, "sshPrivateKey": &source.SSHPrivateKey,
-	} {
-		if data.Has(field) {
-			sealed, err := sources.Seal(ctx, data.StringOrNil(field), *into)
-			if err != nil {
-				return err
-			}
-			*into = sealed
-		}
-	}
-	if value, ok := data.Get("options"); ok {
-		source.Options = nil
-		if value != nil {
-			options, err := json.Marshal(value)
-			if err != nil {
-				return err
-			}
-			source.Options = new(string(options))
-		}
-	}
-	if sources.HasSSLModes(source) && source.Option("ssl_cert") == nil {
-		source.Credentials = nil // the key of a certificate that is gone
-	}
-
-	return nil
+	return data.Validate(r, append(sources.Fields(need), input.F(customers.Field, "sometimes|nullable|string|max:26"))...)
 }

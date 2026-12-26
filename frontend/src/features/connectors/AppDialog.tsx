@@ -13,6 +13,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { problem, useApps, useForgetApp, useSaveApp } from './api';
+import { Steps } from './Steps';
 
 /** Where an administrator registers this installation at a service, step by step. */
 export function AppDialog({ app, onClose }: { app: string; onClose: () => void }) {
@@ -27,7 +28,7 @@ export function AppDialog({ app, onClose }: { app: string; onClose: () => void }
   const [clientSecret, setSecret] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
   const clientId = typedId ?? (state?.from === 'organization' ? state.clientId : '');
-  const steps = t(`apps.${app}.steps`, { returnObjects: true, defaultValue: [] }) as unknown;
+  const steps = t(`apps.${app}.steps`, { returnObjects: true, defaultValue: [] });
   const busy = save.isPending || forget.isPending;
 
   return (
@@ -54,13 +55,7 @@ export function AppDialog({ app, onClose }: { app: string; onClose: () => void }
               );
             }}
           >
-            {Array.isArray(steps) && steps.length > 0 && (
-              <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
-                {(steps as string[]).map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-            )}
+            <Steps of={steps} />
             <div className="flex flex-col gap-2">
               <Label htmlFor={`${id}-callback`}>{t('app.callback')}</Label>
               <div className="flex gap-2">

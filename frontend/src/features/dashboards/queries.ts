@@ -307,14 +307,22 @@ export function useDuplicateDashboard(ulid: string) {
   });
 }
 
+/** How many cards come at once. */
+const PAGE = 100;
+
 /** The cards of a dashboard, which may be far from the first page of the library. */
 export function useWidgetsOf(widgets: string[], enabled: boolean) {
-  const ulids = [...new Set(widgets)].sort().join();
+  const ulids = [...new Set(widgets)].sort();
   return useQuery({
-    queryKey: widgetKeys.named(ulids),
-    queryFn: () => dashboardsApi.widgets({ ulids }),
+    queryKey: widgetKeys.named(ulids.join()),
+    queryFn: async () => {
+      const pages = [];
+      for (let at = 0; at < ulids.length; at += PAGE)
+        pages.push(dashboardsApi.widgets({ ulids: ulids.slice(at, at + PAGE).join() }));
+      return (await Promise.all(pages)).flat();
+    },
     placeholderData: keepPreviousData,
-    enabled: enabled && ulids !== '',
+    enabled: enabled && ulids.length > 0,
   });
 }
 

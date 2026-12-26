@@ -545,12 +545,12 @@ var (
 		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
 		"/api/v1/webhooks/{ulid}/test", "/api/v1/webhooks/{ulid}/deliveries/",
-		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview",
+		"/api/v1/datasources/{ulid}/row-policy/review", "/api/v1/datasources/{ulid}/row-policy/preview", "/api/v1/datasources/{ulid}/replacement/plan",
 		// When a table is copied, and how fast: not what is in it, and each copy is in its history.
 		"/api/v1/lake/tables/{ulid}/runs", "/api/v1/lake/datasources/{ulid}/pace",
 		// The content.
 		"/api/v1/templates/{ulid}/plan", "/api/v1/browse/", "/api/v1/cache/", "/api/v1/collections", "/api/v1/connectors", "/api/v1/dashboards", "/api/v1/datasets", "/api/v1/datasources",
-		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/",
+		"/api/v1/exports/", "/api/v1/formulas/", "/api/v1/glossary", "/api/v1/goals", "/api/v1/letterheads", "/api/v1/governance/", "/api/v1/metadata/", "/api/v1/notification-channels", "/api/v1/semantic-code/", "/api/v1/content-code/",
 		"/api/v1/snippets", "/api/v1/solution-packages/", "/api/v1/timelines", "/api/v1/trash/", "/api/v1/uploads/", "/api/v1/widgets",
 	}
 )

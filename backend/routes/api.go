@@ -17,6 +17,7 @@ import (
 	"app/handlers/caching"
 	"app/handlers/collections"
 	"app/handlers/connectors"
+	"app/handlers/contentcode"
 	"app/handlers/customers"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
@@ -92,6 +93,13 @@ func API(route *routing.Router, cfg *config.Config) {
 		signedIn.Get("/auth/me", accounts.Me).Name("auth.me")
 		signedIn.Middleware(access.Active{}).Get("/operations/organizations", monitoring.Index).Name("operations.organizations")
 		member := signedIn.Middleware(access.Organization{})
+		member.Middleware(access.Role{Minimum: models.Admin}).Prefix("/operations").Name("operations.").Group(func(route *routing.Router) {
+			route.Get("/runs", monitoring.IndexRuns).Name("runs")
+			route.Get("/scheduled", monitoring.IndexScheduled).Name("scheduled")
+			route.Get("/content", monitoring.ShowContent).Name("content")
+			route.Get("/deliveries", monitoring.IndexDeliveries).Name("deliveries")
+			route.Get("/security", monitoring.ShowSecurity).Name("security")
+		})
 		inside(member)
 		own(signedIn.Middleware(access.Active{}, access.Person{}).Prefix("/me").Name("me."))
 		connections(member)
@@ -230,10 +238,13 @@ func connections(route *routing.Router) {
 		editor.Post("/", datasources.Store).Name("store")
 		editor.Patch("/{ulid}", datasources.Update).Name("update")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", datasources.Destroy).Name("destroy")
+		route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Post("/{ulid}/replacement/plan", datasources.PlanReplacement).Name("replacement.plan")
+		route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Post("/{ulid}/replacement", datasources.Replace).Name("replacement.store")
 
 		route.Middleware(access.ThrottleConnectionTests{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/test", datasources.Test).Name("test")
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")
+		route.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/draft", datasources.Draft).Name("draft")
 
 		people := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
 		people.Get("/{ulid}/databases", datasources.Databases).Name("databases.show")
@@ -296,6 +307,9 @@ func connections(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/organization", caching.ShowOrganization).Name("organization.show")
 		route.Middleware(access.Role{Minimum: models.Admin}).Put("/organization", caching.UpdateOrganization).Name("organization.update")
+		route.Middleware(access.Role{Minimum: models.Admin}).Post("/organization/clear", caching.ClearOrganization).Name("organization.clear")
+		editor.Post("/datasources/{ulid}/clear", caching.ClearDataSource).Name("datasources.clear")
+		editor.Post("/dashboards/{ulid}/clear", caching.ClearDashboard).Name("dashboards.clear")
 		route.Get("/datasources/{ulid}", caching.ShowDataSource).Name("datasources.show")
 		editor.Put("/datasources/{ulid}", caching.UpdateDataSource).Name("datasources.update")
 		route.Get("/dashboards/{ulid}", caching.ShowDashboard).Name("dashboards.show")
@@ -335,6 +349,20 @@ func connections(route *routing.Router) {
 		editor.Get("/archive", semanticcode.Archive).Name("archive")
 		editor.Post("/plan", semanticcode.Plan).Name("plan")
 		route.Middleware(access.Role{Minimum: models.Admin}).Post("/import", semanticcode.Import).Name("import")
+	})
+	// The files have everything, so only who sees everything takes them out or applies them.
+	route.Prefix("/content-code").Name("content-code.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/archive", contentcode.Archive).Name("archive")
+		route.Get("/files", contentcode.Files).Name("files")
+		route.Post("/plan", contentcode.Plan).Name("plan")
+		route.Post("/import", contentcode.Import).Name("import")
+		route.Get("/repository", contentcode.ShowRepository).Name("repository.show")
+		route.Delete("/repository", contentcode.DestroyRepository).Name("repository.destroy")
+		reads := route.Middleware(access.ThrottleConnectionTests{})
+		reads.Put("/repository", contentcode.SaveRepository).Name("repository.update")
+		reads.Post("/repository/plan", contentcode.PlanRepository).Name("repository.plan")
+		reads.Post("/repository/import", contentcode.ImportRepository).Name("repository.import")
+		reads.Post("/repository/propose", contentcode.Propose).Name("repository.propose")
 	})
 	route.Prefix("/onboarding").Name("onboarding.").Group(func(route *routing.Router) {
 		route.Get("/", onboarding.Show).Name("show")
@@ -383,6 +411,7 @@ func connections(route *routing.Router) {
 		route.Get("/", snippets.Index).Name("index")
 		route.Get("/{ulid}", snippets.Show).Name("show")
 		editor.Post("/", snippets.Store).Name("store")
+		editor.Post("/{ulid}/write", snippets.Write).Name("write")
 		editor.Patch("/{ulid}", snippets.Update).Name("update")
 		editor.Delete("/{ulid}", snippets.Destroy).Name("destroy")
 	})
@@ -435,6 +464,7 @@ func boards(route *routing.Router) {
 		editor.Post("/", widgets.Store).Name("store")
 		editor.Post("/copies", widgets.Duplicate).Name("copies")
 		route.Middleware(access.ThrottleQueries{}).Post("/preview", widgets.Preview).Name("preview")
+		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/sql", widgets.Written).Name("sql")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/preview/report", widgets.PreviewReport).Name("preview.report")
 		route.Get("/{ulid}", widgets.Show).Name("show")
 		editor.Patch("/{ulid}", widgets.Update).Name("update")
@@ -511,6 +541,7 @@ func boards(route *routing.Router) {
 		route.Get("/{queryRun}", history.ShowQuery).Name("show")
 	})
 	route.Middleware(access.Role{Minimum: models.Admin}).Get("/usage/summary", history.ShowUsage).Name("usage.summary")
+	route.Middleware(access.Role{Minimum: models.Admin}, access.ThrottleQueries{}).Get("/usage/file", history.UsageFile).Name("usage.file")
 
 	route.Prefix("/governance").Name("governance.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

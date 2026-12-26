@@ -6,6 +6,7 @@ import "sync"
 type KeyDay struct {
 	Organization, Key int64
 	Day, Scope        string
+	Command           string // of the command line client, or empty
 }
 
 type KeyCounts struct{ Requests, Refused, Failed int64 }

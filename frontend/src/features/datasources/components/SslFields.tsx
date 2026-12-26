@@ -1,4 +1,4 @@
-/** How the connection to PostgreSQL and MySQL is encrypted, and with which certificates. */
+/** How the connection to PostgreSQL, MySQL and Oracle is encrypted, and with which certificates. */
 import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,7 +11,7 @@ import {
 } from '@/shared/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import type { ConnectionFormValues } from '../schemas';
-import { SSL_MODES, sslUses, type DataSource } from '../types';
+import { sslModesOf, sslUses, type DataSource } from '../types';
 import { CredentialField, FILE_AREA, FileButton } from './CredentialField';
 
 const PEM = '.pem,.crt,.cer,.key,.txt';
@@ -23,7 +23,10 @@ interface Props {
 
 export function SslFields({ form, dataSource }: Props) {
   const { t } = useTranslation('connections');
-  const [mode, certificate] = useWatch({ control: form.control, name: ['sslMode', 'sslCert'] });
+  const [engine, mode, certificate] = useWatch({
+    control: form.control,
+    name: ['engine', 'sslMode', 'sslCert'],
+  });
   const uses = sslUses(mode);
 
   const pem = (name: 'sslCa' | 'sslCert', label: string, hint: string) => (
@@ -71,7 +74,7 @@ export function SslFields({ form, dataSource }: Props) {
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
-                {SSL_MODES.map((one) => (
+                {sslModesOf(engine).map((one) => (
                   <SelectItem key={one} value={one}>
                     {t(`sslModes.${one}`)}
                   </SelectItem>

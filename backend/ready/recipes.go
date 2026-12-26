@@ -11,37 +11,112 @@ type card struct {
 	by      []string
 	width   int
 	height  int
+	on      string // the column with the day of the row, when it is not the date
+	only    string // a column that says which rows count
 }
 
-func summary(table string, numbers ...string) card {
-	return card{table, widget.KPIs, numbers, nil, 12, 2}
+// at takes another column for the period, and for the days.
+func (c card) at(column string) card {
+	c.on = column
+
+	return c
+}
+
+// when counts only the rows where a column says yes.
+func (c card) when(column string) card {
+	c.only = column
+
+	return c
+}
+
+func (c card) day() string {
+	if c.on == "" {
+		return day
+	}
+
+	return c.on
+}
+
+func summary(table string, numbers ...string) card { return tile(table, 12, numbers...) }
+
+func tile(table string, width int, numbers ...string) card {
+	return card{table: table, as: widget.KPIs, numbers: numbers, width: width, height: 2}
 }
 
 func daily(table string, width int, numbers ...string) card {
-	return card{table, widget.Area, numbers, []string{day}, width, 4}
+	return card{table: table, as: widget.Area, numbers: numbers, by: []string{day}, width: width, height: 4}
 }
 
 // each is for numbers that cannot be added up: a line for each account.
 func each(table string, width int, number string) card {
-	return card{table, widget.Line, []string{number}, []string{day, account}, width, 4}
+	return split(table, account, width, number)
 }
 
 func top(table, by string, width int, number string) card {
-	return card{table, widget.Bar, []string{number}, []string{by}, width, 4}
+	return card{table: table, as: widget.Bar, numbers: []string{number}, by: []string{by}, width: width, height: 4}
 }
 
 func share(table, by string, width int, number string) card {
-	return card{table, widget.Donut, []string{number}, []string{by}, width, 4}
+	return card{table: table, as: widget.Donut, numbers: []string{number}, by: []string{by}, width: width, height: 4}
 }
 
 func list(table string, by []string, numbers ...string) card {
-	return card{table, widget.Table, numbers, by, 12, 5}
+	return card{table: table, as: widget.Table, numbers: numbers, by: by, width: 12, height: 5}
+}
+
+func split(table, by string, width int, number string) card {
+	return card{table: table, as: widget.Line, numbers: []string{number}, by: []string{day, by}, width: width, height: 4}
 }
 
 const (
 	day     = "date"
 	account = "account_name"
+	// count is the number of rows of any table.
+	count = "count"
 )
+
+// shop is for the services with orders in one currency.
+func shop(more ...card) []card {
+	return append([]card{
+		summary("orders", "total", count, "average_order", "discount").when("is_paid"),
+		daily("orders", 8, "total").when("is_paid"), share("orders", "payment_method", 4, count).when("is_paid"),
+		top("order_items", "product", 6, "total").when("is_paid"), top("orders", "region", 6, "total").when("is_paid"),
+		list("order_items", []string{"product", "sku"}, "quantity", "total").when("is_paid"),
+	}, more...)
+}
+
+// store is for the services that sell in many currencies. Money is only added where the currency is
+// one of the groups.
+func store(more ...card) []card {
+	return append([]card{
+		tile("sales", 4, count).when("is_paid"), split("sales", "currency", 8, "total").when("is_paid"),
+		top("sales", "product", 6, count).when("is_paid"), share("sales", "payment_method", 6, count).when("is_paid"),
+		list("sales", []string{"product", "currency"}, count, "total").when("is_paid"),
+		list("sales", []string{"net_currency"}, "net", count).when("is_paid"),
+		top("sales", "source", 6, count).when("is_paid"), share("sales", "status", 6, count),
+	}, more...)
+}
+
+// crm shows the money of the deals that were won, which are of the day when each one closed.
+func crm(more ...card) []card {
+	return append([]card{
+		tile("deals", 4, count).at("created_at"), tile("deals", 4, count, "amount").at("closed_at").when("is_won"), tile("deals", 4, count).at("closed_at").when("is_lost"),
+		daily("deals", 8, "amount").at("closed_at").when("is_won"), share("deals", "lost_reason", 4, count).at("closed_at").when("is_lost"),
+		top("deals", "owner", 6, "amount").at("closed_at").when("is_won"), top("deals", "stage", 6, count).at("created_at"),
+		list("deals", []string{"pipeline", "stage"}, count, "amount").at("created_at"),
+		daily("contacts", 12, count).at("created_at"),
+	}, more...)
+}
+
+// mail is for the services of e-mail. More are the cards of what else each one has.
+func mail(more ...card) []card {
+	return append([]card{
+		summary("mailings", "recipients", "open_rate", "people_click_rate", "unsubscribe_rate"),
+		daily("mailings", 6, "recipients"), top("mailings", "mailing", 6, "unique_opens"),
+		list("mailings", []string{day, "mailing"}, "recipients", "delivered", "open_rate", "people_click_rate", "bounces", "unsubscribes"),
+		top("mailings", "mailing", 6, "unique_clicks"), daily("mailings", 6, "unsubscribes"),
+	}, more...)
+}
 
 // recipes are the dashboards, by the name of the connector. A service without one has none to
 // offer. A card is left out when its table is not read.
@@ -93,6 +168,45 @@ var recipes = map[string][]card{
 		list("posts", []string{day, "post"}, "views", "likes", "comments", "saves", "shares"),
 		list("stories", []string{day}, "views", "replies", "shares"),
 	},
+	"shopify":     shop(share("orders", "sales_channel", 6, "total").when("is_paid"), top("order_items", "product", 6, "quantity").when("is_paid")),
+	"woocommerce": shop(),
+	"nuvemshop":   shop(share("orders", "sales_channel", 6, "total").when("is_paid"), share("orders", "shipping_status", 6, count)),
+	"olist": {
+		summary("orders", "total", count, "average_order"),
+		daily("orders", 8, "total"), share("orders", "sales_channel", 4, "total"),
+		top("orders", "seller", 6, "total"), top("orders", "region", 6, "total"),
+		list("orders", []string{"status"}, count, "total"), daily("invoices", 12, "total"),
+	},
+	"hotmart": store(),
+	"kiwify":  store(top("sales", "campaign", 12, count).when("is_paid")),
+	"eduzz":   store(top("sales", "campaign", 12, count).when("is_paid")),
+	"rd_crm":  crm(top("deals", "source", 6, "amount").at("closed_at").when("is_won"), top("deals", "campaign", 6, "amount").at("closed_at").when("is_won")),
+	"hubspot": crm(top("deals", "source", 6, "amount").at("closed_at").when("is_won"), share("contacts", "lifecycle_stage", 6, count).at("created_at")),
+	"kommo":   crm(),
+	"gohighlevel": crm(
+		top("deals", "source", 6, "amount").at("closed_at").when("is_won"), top("contacts", "source", 6, count).at("created_at"),
+	),
+	// Each deal has a currency of its own.
+	"pipedrive": {
+		tile("deals", 4, count).at("created_at"), tile("deals", 4, count).at("closed_at").when("is_won"), tile("deals", 4, count).at("closed_at").when("is_lost"),
+		split("deals", "currency", 8, "amount").at("closed_at").when("is_won"), share("deals", "lost_reason", 4, count).at("closed_at").when("is_lost"),
+		top("deals", "owner", 6, count).at("closed_at").when("is_won"), top("deals", "stage", 6, count).at("created_at"),
+		list("deals", []string{"pipeline", "stage", "currency"}, count, "amount").at("created_at"),
+		daily("contacts", 12, count).at("created_at"),
+	},
+	"rd_marketing": mail(
+		summary("funnel", "visitors", "leads", "qualified_leads", "opportunities", "sales_count"), daily("funnel", 12, "leads"),
+		list("conversion_pages", []string{"page", "format"}, "visits", "conversions", "visit_conversion"),
+		list("automation_mailings", []string{"automation", "mailing"}, "delivered", "open_rate", "people_click_rate", "unsubscribes"),
+	),
+	"mailchimp": mail(split("email_lists", "list", 12, "subscribers")),
+	"egoi":      mail(summary("mailings", "revenue", "orders_count")),
+	"klaviyo": mail(
+		summary("mailings", "revenue", "orders_count"),
+		list("automation_mailings", []string{"automation", "mailing"}, "recipients", "open_rate", "people_click_rate", "revenue"), daily("automation_mailings", 12, "revenue"),
+	),
+	"activecampaign":    mail(tile("deals", 6, count).at("created_at"), tile("deals", 6, count).at("updated_at").when("is_won")),
+	"hubspot_marketing": mail(top("mailings", "campaign", 12, "unique_clicks")),
 }
 
 // ratio is a number that cannot be added up, made of two that can: for a period, the sum of one
@@ -100,6 +214,7 @@ var recipes = map[string][]card{
 type ratio struct {
 	name        string
 	part, whole string
+	needs       string // another column that the table has to have
 	weigh       bool
 	times       int
 	is          string // the meaning of the number, as in a model
@@ -121,6 +236,11 @@ var ratios = []ratio{
 	{name: "conversion_rate", part: "conversions", whole: "sessions", is: "percent", titles: [3]string{"Conversions per session", "Conversões por sessão", "Conversiones por sesión"}},
 	{name: "engagement_rate", part: "engaged_sessions", whole: "sessions", is: "percent", titles: [3]string{"Engaged sessions", "Sessões com interação", "Sesiones con interacción"}},
 	{name: "session_length", part: "session_seconds", whole: "sessions", weigh: true, is: "duration", titles: [3]string{"Average session", "Duração média da sessão", "Duración media de la sesión"}},
+	{name: "average_order", part: "total", whole: count, needs: "order_number", is: "currency", titles: [3]string{"Average order", "Ticket médio", "Valor medio del pedido"}},
+	{name: "open_rate", part: "unique_opens", whole: "delivered", is: "percent", titles: [3]string{"Open rate", "Taxa de abertura", "Tasa de apertura"}},
+	{name: "people_click_rate", part: "unique_clicks", whole: "delivered", is: "percent", titles: [3]string{"Click rate", "Taxa de cliques", "Tasa de clics"}},
+	{name: "unsubscribe_rate", part: "unsubscribes", whole: "delivered", is: "percent", lower: true, titles: [3]string{"Unsubscribe rate", "Taxa de descadastro", "Tasa de bajas"}},
+	{name: "visit_conversion", part: "conversions", whole: "visits", is: "percent", titles: [3]string{"Conversion rate", "Taxa de conversão", "Tasa de conversión"}},
 	{name: "average_position", part: "position", whole: "impressions", weigh: true, is: "quantity", lower: true, titles: [3]string{"Average position", "Posição média", "Posición media"}},
 }
 

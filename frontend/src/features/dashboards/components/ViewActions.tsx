@@ -79,6 +79,11 @@ export function ViewActions({
 }: Props) {
   const { t } = useTranslation('dash');
   const isPhone = useMediaQuery(PHONE);
+  const hasMenu =
+    (canEdit && (isPhone || canDistribute)) ||
+    canDownload ||
+    hasVersions ||
+    Boolean(onTell ?? onDuplicate);
   return (
     <>
       <Button
@@ -111,7 +116,7 @@ export function ViewActions({
             variant="outline"
             size="icon"
             aria-label={t('view.moreActions')}
-            className={canDownload || hasVersions ? undefined : 'hidden'}
+            className={hasMenu ? undefined : 'hidden'}
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden />
           </Button>

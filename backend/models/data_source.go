@@ -15,7 +15,7 @@ import (
 const LakeEngine = "lake"
 
 // Engines are the databases that somebody can connect a data source to.
-var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake"}
+var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird"}
 
 // DataSource is a database of a customer. Password, Credentials, SSHPassword and
 // SSHPrivateKey hold what is stored, which is encrypted: package sources opens them, and
@@ -23,29 +23,31 @@ var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigq
 type DataSource struct {
 	model.Model
 
-	ID                        int64      `json:"-"`
-	ULID                      string     `json:"-" db:"ulid"`
-	OrganizationID            int64      `json:"-"`
-	Name                      string     `json:"-"`
-	Engine                    string     `json:"-"`
-	Mode                      string     `json:"-"`
-	Host                      *string    `json:"-"`
-	Port                      *int64     `json:"-"`
-	Database                  *string    `json:"-"`
-	Username                  *string    `json:"-"`
-	Password                  *string    `json:"-"`
-	Credentials               *string    `json:"-"`
-	SSHHost                   *string    `json:"-" db:"ssh_host"`
-	SSHPort                   *int64     `json:"-" db:"ssh_port"`
-	SSHUser                   *string    `json:"-" db:"ssh_user"`
-	SSHPassword               *string    `json:"-" db:"ssh_password"`
-	SSHPrivateKey             *string    `json:"-" db:"ssh_private_key"`
-	SSHUseKey                 bool       `json:"-" db:"ssh_use_key"`
-	ReadOnly                  bool       `json:"-"`
-	Options                   *string    `json:"-"`
-	Status                    string     `json:"-"`
-	ServerVersion             *string    `json:"-"`
-	CachePolicy               *string    `json:"-"` // JSON
+	ID             int64   `json:"-"`
+	ULID           string  `json:"-" db:"ulid"`
+	OrganizationID int64   `json:"-"`
+	Name           string  `json:"-"`
+	Engine         string  `json:"-"`
+	Mode           string  `json:"-"`
+	Host           *string `json:"-"`
+	Port           *int64  `json:"-"`
+	Database       *string `json:"-"`
+	Username       *string `json:"-"`
+	Password       *string `json:"-"`
+	Credentials    *string `json:"-"`
+	SSHHost        *string `json:"-" db:"ssh_host"`
+	SSHPort        *int64  `json:"-" db:"ssh_port"`
+	SSHUser        *string `json:"-" db:"ssh_user"`
+	SSHPassword    *string `json:"-" db:"ssh_password"`
+	SSHPrivateKey  *string `json:"-" db:"ssh_private_key"`
+	SSHUseKey      bool    `json:"-" db:"ssh_use_key"`
+	ReadOnly       bool    `json:"-"`
+	Options        *string `json:"-"`
+	Status         string  `json:"-"`
+	ServerVersion  *string `json:"-"`
+	CachePolicy    *string `json:"-"` // JSON
+	// CacheClearedAt is when somebody asked for numbers of now: older answers are not given again.
+	CacheClearedAt            *time.Time `json:"-"`
 	LastCheckedAt             *time.Time `json:"-"`
 	Restricted                bool       `json:"-"`
 	CustomerID                *int64     `json:"-"` // restricted, when there is one

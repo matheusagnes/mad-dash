@@ -50,6 +50,7 @@ variable that the server reads is in no document, or the other way around.
 | `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
+| `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link |
 | `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated [sites that may show](embedding.md#3-allow-your-site) the dashboards without a list of their own; literal `*` allows any |
 
 ### Security
@@ -310,6 +311,7 @@ windows below are the only thing standing between a busy install and unbounded g
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
 | `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md) older than this are deleted by `mad-dash:prune-audit` |
 | `MD_WEBHOOK_RETENTION_DAYS` | `30` | messages of [webhooks](webhooks.md) older than this are deleted by `mad-dash:prune-webhooks`, with what each one was answered |
+| `MD_TASK_RETENTION_DAYS` | `14` | lines of the [background work](operation-center.md#background-work), and of the commands of the scheduler, older than this are deleted by `mad-dash:prune-tasks` |
 | `MD_SIGN_IN_RETENTION_DAYS` | `90` | sign-ins and refused attempts (`sign_ins`) older than this are deleted by `mad-dash:prune-sign-ins`, with the sessions and password links that ended |
 | `MD_TRASH_RETENTION_DAYS` | `30` | how long a deleted object stays restorable in the trash before `mad-dash:prune-trash` destroys it. The studio reads this value from the API, so the countdown in the trash always matches the server |
 
@@ -325,6 +327,12 @@ reads.
 In organizations that use row security, people who are not administrators do not see the SQL
 or the errors of past runs, unless the connection was reviewed as unrestricted after them.
 See [data access rules](studio-row-security.md).
+
+### First organizations
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_SETUP_FILE` | *(empty)* | the path of a [setup file](content-as-code.md#a-new-installation-from-a-file), which `mad-dash:start` applies after the migrations. It makes the organizations that do not exist, and leaves the others alone |
 
 ### Brand
 
@@ -430,6 +438,10 @@ organization registers its own app there, in the studio.
 |---|---|---|
 | `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. Its return address is `/connectors/callback` in the studio |
 | `MD_CONNECTOR_META_CLIENT_ID` / `MD_CONNECTOR_META_CLIENT_SECRET` | — | the same for Facebook, Instagram and Meta Ads: the ID and the secret of an app at Meta |
+| `MD_CONNECTOR_NUVEMSHOP_CLIENT_ID` / `MD_CONNECTOR_NUVEMSHOP_CLIENT_SECRET` | — | the same for Nuvemshop: the ID and the secret of an app of a partner |
+| `MD_CONNECTOR_OLIST_CLIENT_ID` / `MD_CONNECTOR_OLIST_CLIENT_SECRET` | — | the same for Olist ERP, the one that was called Tiny |
+| `MD_CONNECTOR_RD_CRM_CLIENT_ID` / `MD_CONNECTOR_RD_CRM_CLIENT_SECRET` | — | the same for RD Station CRM: an app that is only for this product |
+| `MD_CONNECTOR_RD_MARKETING_CLIENT_ID` / `MD_CONNECTOR_RD_MARKETING_CLIENT_SECRET` | — | the same for RD Station Marketing, which needs an app of its own |
 | `MD_CONNECTORS_AT_ONCE` | `3` | tables being read at the same time, in all of the installation |
 | `MD_CONNECTORS_MAX_MB` | `2048` | space for the tables of each data source. From there on, readings stop with `connector.no_space` |
 | `MD_CONNECTORS_PRIVATE_NETWORKS` | `false` | allow addresses of the internal network. Only when everybody who edits may reach them |

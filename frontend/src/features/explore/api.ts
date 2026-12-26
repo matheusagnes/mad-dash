@@ -8,6 +8,7 @@
  * ad-hoc question over a raw connection table) and an AbortSignal, because
  * exploring means changing your mind mid-query.
  */
+import type { FieldType } from '@/features/datasets/types';
 import { api, http } from '@/lib/http';
 import type {
   PreviewMeta,
@@ -53,12 +54,32 @@ const sourceQuery = (source: QuestionSource, dataSource: string | null) =>
     ...(source.table && dataSource ? { dataSource } : {}),
   }).toString();
 
+/** The SQL of a question, for whoever may write SQL on its connection. */
+export interface WrittenSql {
+  sql: string;
+  /** The texts of the question, which are never part of the SQL. */
+  params: Array<{ name: string; type: 'string'; default: string }>;
+  columns: Array<{ key: string; label: string; type: FieldType }>;
+  /** False when the card does something else with the answer, as a calculation over it. */
+  whole: boolean;
+}
+
+const asked = (input: ExplorePreviewInput) => ({
+  kind: input.kind,
+  spec: input.spec,
+  ...(input.datasetUlid ? { datasetUlid: input.datasetUlid } : {}),
+  ...(input.dataSourceUlid ? { dataSourceUlid: input.dataSourceUlid } : {}),
+  ...(input.table ? { table: input.table } : {}),
+});
+
 export const exploreApi = {
   source: (source: QuestionSource, dataSource: string | null) =>
     api.get<DescribedSource>(`/api/v1/questions/source?${sourceQuery(source, dataSource)}`),
 
   joins: (source: QuestionSource, dataSource: string | null) =>
     api.get<SuggestedJoin[]>(`/api/v1/questions/joins?${sourceQuery(source, dataSource)}`),
+
+  sql: (input: ExplorePreviewInput) => api.post<WrittenSql>('/api/v1/widgets/sql', asked(input)),
 
   preview: async (input: ExplorePreviewInput, signal?: AbortSignal): Promise<PreviewResult> => {
     const envelope = await http<{
@@ -68,11 +89,7 @@ export const exploreApi = {
       method: 'POST',
       signal,
       body: {
-        kind: input.kind,
-        spec: input.spec,
-        ...(input.datasetUlid ? { datasetUlid: input.datasetUlid } : {}),
-        ...(input.dataSourceUlid ? { dataSourceUlid: input.dataSourceUlid } : {}),
-        ...(input.table ? { table: input.table } : {}),
+        ...asked(input),
         ...(input.size ? { reading: { size: input.size } } : {}),
       },
     });

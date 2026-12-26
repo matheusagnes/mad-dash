@@ -12,9 +12,18 @@ use those tables like any others. This is about services; for databases, see
 | Meta Ads | signing in to Facebook, only to read | the ad accounts, and how purchases and leads are counted |
 | Instagram | signing in to Facebook, only to read | the professional profiles of the pages of the person |
 | Facebook | signing in to Facebook, only to read | the pages |
-| Google Ads | signing in to Google, only to read | the accounts, also the ones of a manager account |
+| Google Ads | signing in to Google. Its permission also lets campaigns be changed (see [below](#credentials-and-network)) | the accounts, also the ones of a manager account |
 | Google Analytics | signing in to Google, only to read | the properties of Google Analytics 4 |
 | Google Search Console | signing in to Google, only to read | the sites |
+| Hotmart, Kiwify, Eduzz | keys that the person makes there | the account of the keys |
+| Shopify, WooCommerce | keys that the person makes in the store | the store |
+| Nuvemshop, Olist ERP | signing in there, only to read | the store or the company |
+| RD Station CRM, RD Station Marketing | signing in there. Their permissions also let things be changed (see [below](#credentials-and-network)) | the account |
+| Pipedrive, HubSpot CRM, Kommo, GoHighLevel | a token that the person makes there, only to read | the account of the token |
+| Mailchimp, E-goi, Klaviyo, HubSpot Marketing | a key or a token that the person makes there | the account of the key |
+| ActiveCampaign | the address of its API and a key | the account of the key |
+| Magazord | the address, the user and the password that its support gives | where each list is, as in an API (JSON): the service has no public description of its API |
+| Airtable | a token that the person makes there, only to read | the base, the table and the columns |
 | Google Sheets | signing in to Google, only to read | the spreadsheet, the sheet and the columns |
 
 It is all tested against servers that imitate each service, with the answers of its own
@@ -120,6 +129,49 @@ assistant of a public dashboard has the ones of its data sources.
 - The days of a page and of a profile begin at midnight in Los Angeles, as at Meta. The ones of an ad account
   are in its own time zone.
 
+## Shops and sales
+
+- **`is_paid` says which sales count.** Each service has its own words for a sale that is paid, refunded or waiting,
+  and they stay in `status` as they came. `is_paid` is true for the ones whose money the seller has.
+- **Who bought is off.** Name, email, phone and document are only read when somebody turns each one on, and Shopify is
+  not even asked for them before that.
+- **An old sale changes.** It is paid, sent or refunded later. Shopify, WooCommerce and Nuvemshop say what changed. Of the
+  others, the sales of the last 90 days are read again each time: a refund after that arrives with **Read a period again**.
+- **Hotmart, Kiwify and Eduzz sell in many currencies.** `currency` has the one of each row: never add without it. What was left for you
+  is in `net`, in the currency of `net_currency`.
+- **Kiwify** does not document the unit of its amounts. In its examples they are cents, and they are read like that.
+- **Shopify** only shows the orders of the last 60 days to an app without `read_all_orders`.
+- **Eduzz** keeps one access for each app, so an app used somewhere else too makes both fail in turns.
+- **Olist ERP** ends an access that nobody renews in a day. An installation that is off for longer has to connect again.
+
+## CRM
+
+- **`deals` and `contacts` are read by what changed.** A deal that was deleted there leaves here at the complete reading,
+  once a week. A stage, a pipeline or a person that got another name shows the old one in the deals that did not change until then.
+- **Names of people are off**, and so is the name of a deal, which is often the one of a customer. `owner` is
+  somebody of the team, and is read: turn the column off in the model when it must not be seen.
+- **`is_won` and `is_lost`** say the same in every CRM. `status` and `stage` have the words of each one.
+- **`closed_at` is empty in an open deal.** HubSpot keeps the plan and the fact in one field: here the plan is `expected_close_date`.
+- **The amounts of Pipedrive** are in the currency of each deal, in `currency`. HubSpot also gives them in the one of the
+  account, which is `amount`.
+- Pipedrive has a number of requests for each day. When they end, the reading goes on the day after.
+
+## Email
+
+- **`mailings` has a row for each email that was sent**, with the numbers that it has until now. The names are the same in
+  every service: `recipients`, `delivered`, `unique_opens`, `unique_clicks`, `bounces`, `unsubscribes`.
+- **`unique_opens` counts each person once in an email.** For the open rate of a period, divide the sum of it by the sum of
+  `delivered`. Do not take the average of the rates. The mail apps that open every message on their own count here too.
+- **An old email still changes.** The ones of the last 30 days are read again each time. ActiveCampaign and HubSpot are read
+  whole, because an automation goes on sending an email long after it was made.
+- **RD Station Marketing** shows the last 45 days to an account of the plan Pro, and has no statistics in the ones below it. In the plan
+  Advanced, **Read a period again** brings the older ones. Its app is not the one of RD Station CRM.
+- **Klaviyo** takes two reports in a minute and 225 in a day, so the first reading takes some minutes. `revenue` is of the event
+  Placed Order, by the attribution of the account, and is empty in an account without it.
+- **E-goi** has no list with the numbers: there is a request for each email.
+- Nobody's address is read: these tables have no contacts.
+- **Airtable** gives a field by its id, so a new name there changes nothing here. A date with a time is in UTC.
+
 ## Credentials and network
 
 Keys and tokens are encrypted with `APP_KEY`, and no answer, log, email or tool shows them.
@@ -129,6 +181,10 @@ change the address of a connection to another server, the key is asked again.
 Addresses of the internal network are refused, also after a redirect and when a name changes
 to one. `MD_CONNECTORS_PRIVATE_NETWORKS=true` allows them. A key is only sent through `https`,
 except to an internal address that was allowed.
+
+Google Ads and RD Station have no permission only to read: the one that they give also lets things be changed there. mad-dash only reads. The
+screen says so and asks the person to confirm before the login, and a request that is not in the closed list of the
+service (`Asks` in its file of `backend/engine/connector`, by method and address) is refused before it leaves the server.
 
 What a service sends is data: a name with HTML is shown as text, and the assistant takes a name with an
 instruction as a name.

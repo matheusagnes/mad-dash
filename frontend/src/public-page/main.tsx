@@ -24,6 +24,7 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
+import { rememberViews } from '@/shared/table/view';
 import { PublicApp } from './PublicApp';
 import { tokenFromLocation } from './api';
 import { formattingLocale, publicI18n } from './i18n';
@@ -41,6 +42,8 @@ setEventMarkerStrings({ more: publicI18n.t('marker.more') });
 // Empty VITE_API_URL = same origin (the Vite proxy in dev, the same host in a
 // single-domain deployment).
 const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/api/public/v1`;
+
+rememberViews(window.localStorage);
 
 const store = usePublicStore.getState();
 store.start(API_BASE, tokenFromLocation(window.location.pathname));

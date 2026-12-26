@@ -12,6 +12,7 @@ import (
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/pivot"
 	"app/engine/sqlgen"
 	"app/engine/sqltext"
 	"app/engine/widget"
@@ -33,6 +34,8 @@ type Reading struct {
 	Size  int
 	// Path are the clicks that lead from the card to the table, or to another chart.
 	Path []Step
+	// Pivot is where the reader put the fields of a pivot, or nil for where the author did.
+	Pivot *pivot.Order
 }
 
 type Sorted struct {
@@ -44,8 +47,8 @@ type Sorted struct {
 func FirstPage() *Reading { return &Reading{Page: 1, Size: TableRows} }
 
 // ParseReading reads {sort?: {column, dir}, where?: [{column, op, value}], page?, size?,
-// path?: [{at, by? | records? | rest?}]}, as it came in JSON. Without anything it is the first
-// page.
+// path?: [{at, by? | records? | rest?}], pivot?: {rows, cols}}, as it came in JSON. Without
+// anything it is the first page.
 func ParseReading(written map[string]any) (*Reading, error) {
 	refuse := func(message string) error {
 		return failure.New(failure.InvalidParams, message, failure.Details("reason", "table"))
@@ -91,7 +94,10 @@ func ParseReading(written map[string]any) (*Reading, error) {
 		reading.Where = append(reading.Where, model.Filter{Field: name, Op: operator, Value: value})
 	}
 	var err error
-	reading.Path, err = parsePath(written["path"])
+	if reading.Path, err = parsePath(written["path"]); err != nil {
+		return nil, err
+	}
+	reading.Pivot, err = pivot.ParseOrder(written["pivot"])
 
 	return reading, err
 }
@@ -210,6 +216,25 @@ func (c *Card) MustBeTable() error {
 	}
 
 	return failure.New(failure.InvalidParams, "The widget is not a table that is read by pages.", failure.Details("reason", "table"))
+}
+
+// arrange puts the fields of a pivot where who reads it wants them.
+func (d *drawer) arrange() error {
+	if d.request.Table == nil || d.request.Table.Pivot == nil {
+		return nil
+	}
+	if d.Spec.Pivot == nil {
+		return failure.New(failure.InvalidParams, "The widget is not a pivot table.", failure.Details("reason", "pivot"))
+	}
+	table, err := d.Spec.Pivot.In(*d.request.Table.Pivot)
+	if err != nil {
+		return err
+	}
+	spec, card := *d.Spec, *d.Card
+	spec.Pivot = &table
+	card.Spec, d.Card = &spec, &card
+
+	return nil
 }
 
 // prepare finds the columns of the table before it is read.

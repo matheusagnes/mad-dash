@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/shared/ui/button';
 import { finishLogin, problem } from './api';
+import { cameBack } from './login';
 
 /**
  * Where a service sends the browser back to. The address has a code that is good once, so it goes
@@ -14,10 +15,7 @@ export function CallbackPage() {
   const { t } = useTranslation('connectors');
   const navigate = useNavigate();
   const client = useQueryClient();
-  const [sent] = useState(() => {
-    const query = new URLSearchParams(window.location.search);
-    return { state: query.get('state') ?? '', code: query.get('code') ?? '' };
-  });
+  const [sent] = useState(() => cameBack(window.location.search));
   const [failure, setFailure] = useState<unknown>(null);
   const started = useRef(false);
 

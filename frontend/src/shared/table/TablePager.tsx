@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../blocks/format';
 import { filtered, type TableMeta, type TableReader, turned } from './reading';
@@ -9,11 +9,14 @@ export function TablePager({
   shown,
   reader,
   onCopy,
+  children,
 }: {
   meta: TableMeta;
   shown: number;
   reader: TableReader;
   onCopy: () => boolean;
+  /** More to do with the table. */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation('table');
   const { reading, busy, onRead } = reader;
@@ -51,6 +54,7 @@ export function TablePager({
         </button>
       )}
       <span className="tbl-foot-end">
+        {children}
         {shown > 0 && (
           <button
             type="button"

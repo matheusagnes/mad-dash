@@ -234,6 +234,33 @@ func save(ctx context.Context, dataset, edited *models.Dataset, restored *int64)
 	})
 }
 
+// Move makes a model read another connection. Its copies have the rows of the one before.
+func Move(ctx context.Context, dataset *models.Dataset, source int64) error {
+	forgotten, err := withoutCopy(dataset)
+	if err != nil {
+		tenant.Unreadable(ctx, "materialization", dataset.ID, err)
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if _, err := forgetRollups(ctx, dataset); err != nil {
+			return err
+		}
+		values, err := content.Revoke(ctx, models.DatasetKind, dataset.ID, dataset.Verification, "model_changed")
+		if err != nil {
+			return err
+		}
+		if values == nil {
+			values = db.Values{}
+		}
+		values["data_source_id"], values["materialization"], values["version"] = source, forgotten, db.Raw("version + 1")
+		if err := model.Update(ctx, dataset, values); err != nil {
+			return err
+		}
+
+		return sweepLater(ctx)
+	})
+}
+
 // Delete moves a model to the trash. Its copy does not come back with it: the rows of a
 // customer do not stay after somebody deleted them.
 func Delete(ctx context.Context, dataset *models.Dataset) error {

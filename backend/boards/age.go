@@ -10,6 +10,7 @@ import (
 	"app/engine/widget"
 	"app/models"
 	"app/services"
+	"app/sources"
 	"app/tenant"
 )
 
@@ -18,6 +19,7 @@ import (
 type Policy struct {
 	Mode     string             `json:"mode"`
 	TTL      int64              `json:"ttlS"`
+	Times    int64              `json:"times,omitzero"` // of the mode adaptive
 	Schedule *schedule.Schedule `json:"schedule"`
 	Source   string             `json:"source"`
 }
@@ -32,7 +34,7 @@ func PolicyOf(source string, stored *string) (*Policy, error) {
 		return nil, fmt.Errorf("the cache policy of the %s: %w", source, err)
 	}
 
-	return &Policy{policy.Mode, policy.TTL, policy.Schedule, source}, nil
+	return &Policy{policy.Mode, policy.TTL, policy.Times, policy.Schedule, source}, nil
 }
 
 // PolicyFor is the first policy there is: of the dashboard, of the data source, of the
@@ -55,21 +57,32 @@ func PolicyFor(ctx context.Context, board *models.Dashboard, source *models.Data
 	return &Policy{Mode: "ttl", TTL: int64(services.From(ctx).Settings.CacheAge.Seconds()), Source: "default"}, nil
 }
 
-// age is for how long the answer to a widget may be given again: what the widget says, or
+// keepFor is for how long the answer to a widget may be given again: what the widget says, or
 // else the policy.
-func age(ctx context.Context, display widget.Display, board *models.Dashboard, source *models.DataSource) (time.Duration, error) {
-	settings := services.From(ctx).Settings
+func keepFor(ctx context.Context, display widget.Display, board *models.Dashboard, source *models.DataSource) (sources.Keep, error) {
+	settings, keep := services.From(ctx).Settings, sources.Keep{}
+	if board != nil {
+		keep.After = board.CacheClearedAt
+	}
 	if display.CacheTTL != nil {
-		return min(time.Duration(*display.CacheTTL)*time.Second, settings.CacheMaxAge), nil
+		keep.For = min(time.Duration(*display.CacheTTL)*time.Second, settings.CacheMaxAge)
+
+		return keep, nil
 	}
 	policy, err := PolicyFor(ctx, board, source)
-	switch {
-	case err != nil || policy.Mode == "off":
-		return 0, err
-	case policy.Mode == "scheduled":
+	if err != nil {
+		return keep, err
+	}
+	switch policy.Mode {
+	case "off":
+	case "scheduled":
 		// The answers of a night have to last until the next one.
-		return settings.CacheScheduledAge, nil
+		keep.For = settings.CacheScheduledAge
+	case "adaptive":
+		keep.For, keep.Times = settings.CacheMaxAge, policy.Times
+	default:
+		keep.For = min(time.Duration(policy.TTL)*time.Second, settings.CacheMaxAge)
 	}
 
-	return min(time.Duration(policy.TTL)*time.Second, settings.CacheMaxAge), nil
+	return keep, nil
 }
