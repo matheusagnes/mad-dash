@@ -99,6 +99,10 @@ embed token, and its subscriptions and alerts are not sent. It is so for its car
 that they read, however far, and for the options of its filters. A link that exists stops when one of those
 becomes of another customer.
 
+A dashboard or a card of the house may have something of a customer, because it is for the team. When a part of it
+becomes of a customer after somebody chose who receives a subscription or an alert, it is not sent any more, and
+that person is told by email. Saving it again says that the recipients may have it.
+
 The events of [timelines](timelines.md) that are about the whole organization are not drawn on the charts
 of a customer, unless the dashboard chooses them.
 
