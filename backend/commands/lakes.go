@@ -96,6 +96,7 @@ func (m *MoveLakes) Run(ctx context.Context, c *console.Console) error {
 		return fmt.Errorf("say where to: -to %s or -to %s", lake.ToStore, lake.ToDisk)
 	}
 	c.Line("The tables go as they are now. Their older versions are deleted.")
+	c.Line("Dashboards go on. A copy that begins in the middle waits, and goes to the new place.")
 
 	return lakes.Move(ctx, m.to, func(home string, moved *lake.Moved) {
 		if !moved.Moved {

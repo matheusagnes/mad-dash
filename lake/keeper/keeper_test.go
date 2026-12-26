@@ -51,10 +51,15 @@ func install(t *testing.T, change ...func(*Settings)) *installation {
 		// The names of the lakes are the same in every test.
 		s.Environment = append(s.Environment, "MD_LAKE_S3_PREFIX="+rand.Text())
 		for _, name := range engine.StoreVariables {
-			if value := os.Getenv(name); value != "" && name != "MD_LAKE_S3_PREFIX" {
+			if value := os.Getenv(name); value != "" && name != "MD_LAKE_S3_PREFIX" && name != engine.OwnerVariable {
 				s.Environment = append(s.Environment, name+"="+value)
 			}
 		}
+		owner, err := Installation(s.Root)
+		if again, _ := Installation(s.Root); err != nil || owner == "" || again != owner {
+			t.Fatalf("the installation is %q, and then %q (%v)", owner, again, err)
+		}
+		s.Environment = append(s.Environment, engine.OwnerVariable+"="+owner)
 	}
 	for _, one := range change {
 		one(&s)
@@ -433,6 +438,52 @@ func TestMovingWhilePeopleAsk(t *testing.T) {
 	close(stop)
 	asking.Wait()
 	t.Logf("%d answers", answers)
+
+	// A copy that begins in the middle of a move waits for it, and goes to the new place.
+	folder := i.lake(two).Arrivals("large")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("duckdb", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec("COPY (SELECT range AS id, md5(range::VARCHAR) AS text FROM range(1000000)) TO '" + filepath.Join(folder, "1.json.gz") + "' (FORMAT json, COMPRESSION gzip)"); err != nil {
+		t.Fatal(err)
+	}
+	if status, body, err := i.post(t.Context(), two, "order", engine.Order{Deliver: &engine.Delivery{Run: "large", Table: "large", Mode: engine.Replace,
+		Columns: []engine.Field{{Name: "id", Type: "BIGINT"}, {Name: "text", Type: "VARCHAR"}}, Files: []string{"1.json.gz"}}}); err != nil || status != 200 {
+		t.Fatalf("%d %s (%v)", status, body, err)
+	}
+	moved := make(chan string, 1)
+	go func() {
+		status, body, err := i.post(context.Background(), two, "order", engine.Order{Move: engine.Disk})
+		moved <- fmt.Sprint(status, " ", body, err)
+	}()
+	for late := time.Now().Add(time.Minute); ; time.Sleep(time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(i.lake(two).Published(), "moving.sqlite")); err == nil {
+			break
+		}
+		if time.Now().After(late) {
+			t.Fatalf("it never began: %s", <-moved)
+		}
+	}
+	i.publish(t, two, "late")
+	select {
+	case got := <-moved:
+		if !strings.HasPrefix(got, "200 ") {
+			t.Errorf("it moved with %s", got)
+		}
+	case <-time.After(time.Second):
+		t.Error("the copy did not wait for the move")
+	}
+	i.asks(t, two, "SELECT text, (SELECT count(*) FROM large) FROM words", 200, `[["late",1000000]]`)
+	written, err := filepath.Glob(filepath.Join(i.lake(two).Published(), "files", "main", "words", "*.parquet"))
+	if err != nil || len(written) != 1 {
+		t.Errorf("the copy wrote %v in the new place (%v)", written, err)
+	}
+
 	i.publish(t, one, "second")
 	i.asks(t, one, words, 200, `[["second"]]`)
 }

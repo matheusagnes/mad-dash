@@ -151,6 +151,9 @@ catalog, and a file that was sent without it is a file of nobody, which `tidy` d
   until the next `tidy`, `erase` or `move` deletes its files. A process may die at any point of it.
 - `stored`, in the folder of the lake, has how many bytes are in the bucket, for who counts them. While it is there,
   ask for `{"empty": true}` before deleting the folder.
+- **One installation for each folder of a bucket.** `installation`, beside the lakes, has the name of this one, and
+  `mad-lake.json` in the bucket the one of whoever wrote first. A writer looks at it before anything else, and is `refused` if it is of another.
+  `MD_LAKE_S3_TAKE_FROM` is for whoever takes its place.
 - `serve -only-read` refuses every order. It is for a copy of an installation, which has the same files as the real one.
 
 ## Why it is a module and a process of its own

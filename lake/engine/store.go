@@ -1,12 +1,16 @@
 package engine
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/duckdb/duckdb-go/v2"
 )
 
 // Store is a bucket that speaks S3, where the files of the lakes are instead of the disk. Their
@@ -21,10 +25,17 @@ type Store struct {
 	Key      string
 	Secret   string
 	CA       string // a file, for a server with a certificate of its own
+	// Owner is the installation that writes in this folder of the bucket, and nobody else does. From is
+	// the one that had it before, when this one takes its place.
+	Owner string
+	From  string
 }
 
 // StoreVariables are the ones that ReadStore reads. The engine gets nothing else from around it.
-var StoreVariables = []string{"MD_LAKE_S3_BUCKET", "MD_LAKE_S3_PREFIX", "MD_LAKE_S3_ENDPOINT", "MD_LAKE_S3_REGION", "MD_LAKE_S3_KEY_ID", "MD_LAKE_S3_SECRET", "MD_LAKE_S3_CA"}
+var StoreVariables = []string{"MD_LAKE_S3_BUCKET", "MD_LAKE_S3_PREFIX", "MD_LAKE_S3_ENDPOINT", "MD_LAKE_S3_REGION", "MD_LAKE_S3_KEY_ID", "MD_LAKE_S3_SECRET", "MD_LAKE_S3_CA", "MD_LAKE_S3_TAKE_FROM", OwnerVariable}
+
+// OwnerVariable is not a setting: the program of the installation tells it to its engines.
+const OwnerVariable = "MD_LAKE_S3_OWNER"
 
 var (
 	safeBucket = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
@@ -39,6 +50,7 @@ func ReadStore(get func(string) string) (*Store, error) {
 	s := &Store{
 		Bucket: get("MD_LAKE_S3_BUCKET"), Prefix: strings.Trim(get("MD_LAKE_S3_PREFIX"), "/"), Region: get("MD_LAKE_S3_REGION"),
 		Key: get("MD_LAKE_S3_KEY_ID"), Secret: get("MD_LAKE_S3_SECRET"), CA: get("MD_LAKE_S3_CA"),
+		Owner: get(OwnerVariable), From: get("MD_LAKE_S3_TAKE_FROM"),
 	}
 	if s.Bucket == "" {
 		return nil, nil
@@ -81,13 +93,45 @@ func ReadStore(get func(string) string) (*Store, error) {
 const remote = "s3://"
 
 // files is the folder of a lake in the bucket.
-func (s *Store) files(lake string) string {
-	parts := []string{s.Bucket, s.Prefix, lake}
+func (s *Store) files(lake string) string { return s.root() + lake + "/" }
+
+func (s *Store) root() string {
 	if s.Prefix == "" {
-		parts = []string{s.Bucket, lake}
+		return remote + s.Bucket + "/"
 	}
 
-	return remote + strings.Join(parts, "/") + "/"
+	return remote + s.Bucket + "/" + s.Prefix + "/"
+}
+
+// claim is before anything is written or deleted there. A copy of an installation, such as a backup
+// that somebody restored beside it, has the same lakes with older catalogs, and would delete the
+// files that they do not know.
+func (s *Store) claim(ctx context.Context, conn *sql.Conn) error {
+	if s.Owner == "" {
+		return errors.New("nobody said which installation this is")
+	}
+	mark := s.root() + "mad-lake.json"
+	if err := s.trust(ctx, conn, "mark", mark); err != nil {
+		return err
+	}
+	there, err := count(ctx, conn, "SELECT count(*) FROM glob("+quoted(mark)+")")
+	if err != nil {
+		return err
+	}
+	if there > 0 {
+		var owner string
+		if err := conn.QueryRowContext(ctx, "SELECT installation FROM read_json("+quoted(mark)+", columns = {installation: 'VARCHAR'})").Scan(&owner); err != nil {
+			return err
+		}
+		if owner != s.Owner && owner != s.From {
+			return refuse("The files of the bucket are of another installation, %s. If it does not exist any more, start this one with MD_LAKE_S3_TAKE_FROM=%[1]s. If it does, use another prefix.", owner)
+		}
+		if owner == s.Owner {
+			return nil
+		}
+	}
+
+	return run(ctx, conn, "COPY (SELECT "+quoted(s.Owner)+" AS installation) TO "+quoted(mark)+" (FORMAT json)")
 }
 
 func (s *Store) settings() []string {
@@ -99,15 +143,30 @@ func (s *Store) settings() []string {
 	return settings
 }
 
-// secret is the statement with the key, for the files of one lake. It is never in an error.
-func (s *Store) secret(files string) string {
+// trust gives DuckDB the key, for one place.
+func (s *Store) trust(ctx context.Context, conn *sql.Conn, name, place string) error {
+	if _, err := conn.ExecContext(ctx, s.secret(name, place)); err != nil {
+		// DuckDB repeats a part of the statement.
+		kind := "unknown"
+		if failed, ok := errors.AsType[*duckdb.Error](err); ok {
+			kind = fmt.Sprint(failed.Type)
+		}
+
+		return fmt.Errorf("DuckDB did not take the key of the store (error of type %s)", kind)
+	}
+
+	return nil
+}
+
+// secret is the statement with the key. It is never in an error.
+func (s *Store) secret(name, place string) string {
 	where := ", URL_STYLE 'vhost'"
 	if s.Endpoint != "" {
 		where = ", URL_STYLE 'path', ENDPOINT " + quoted(s.Endpoint)
 	}
 
-	return fmt.Sprintf("CREATE SECRET store (TYPE s3, PROVIDER config, KEY_ID %s, SECRET %s, REGION %s, USE_SSL %t%s, SCOPE %s)",
-		quoted(s.Key), quoted(s.Secret), quoted(s.Region), !s.Plain, where, quoted(files))
+	return fmt.Sprintf("CREATE SECRET %s (TYPE s3, PROVIDER config, KEY_ID %s, SECRET %s, REGION %s, USE_SSL %t%s, SCOPE %s)",
+		name, quoted(s.Key), quoted(s.Secret), quoted(s.Region), !s.Plain, where, quoted(place))
 }
 
 // hidden takes the keys out of a message. The store may repeat the one that it refused.

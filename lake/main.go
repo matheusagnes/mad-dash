@@ -48,15 +48,6 @@ func serve(ctx context.Context, flags *flag.FlagSet, args []string) error {
 		return err
 	}
 	s := keeper.Settings{Program: program}
-	// Here too, so that a mistake is told when it starts and not to the first person who asks.
-	if _, err := engine.ReadStore(os.Getenv); err != nil {
-		return err
-	}
-	for _, name := range engine.StoreVariables {
-		if value := os.Getenv(name); value != "" {
-			s.Environment = append(s.Environment, name+"="+value)
-		}
-	}
 	flags.StringVar(&s.Root, "root", "/data/lake", "a folder for each organization")
 	socket := flags.String("socket", "/data/lake/engine.sock", "where to answer")
 	flags.StringVar(&s.Extensions, "extensions", "/opt/duckdb", "the extensions of DuckDB")
@@ -76,6 +67,23 @@ func serve(ctx context.Context, flags *flag.FlagSet, args []string) error {
 		if err := empty(s.Temporary); err != nil {
 			return err
 		}
+	}
+	// Here too, so that a mistake is told when it starts and not to the first person who asks.
+	store, err := engine.ReadStore(os.Getenv)
+	if err != nil {
+		return err
+	}
+	if store != nil {
+		for _, name := range engine.StoreVariables {
+			if value := os.Getenv(name); value != "" && name != engine.OwnerVariable {
+				s.Environment = append(s.Environment, name+"="+value)
+			}
+		}
+		owner, err := keeper.Installation(s.Root)
+		if err != nil {
+			return err
+		}
+		s.Environment = append(s.Environment, engine.OwnerVariable+"="+owner)
 	}
 	k := keeper.New(s)
 	defer k.Close()

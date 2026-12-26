@@ -348,8 +348,10 @@ work, until you move them:
 mad-dash mad-dash:move-lakes --to store
 ```
 
-It copies one organization at a time, reads it back, compares it, and only then changes to it. Dashboards go on, and
-the copies of that organization wait. If it stops anywhere, the lake is still where it was: run it again. `--to disk`
+It copies one organization at a time, reads it back, compares it, and only then changes to it. Dashboards go on. A
+copy of a table that begins in the middle, or is there already, reads from your database as always, waits for the move of its organization
+to publish, and goes to the new place. It waits for half an hour, five times: after that it fails, what was published stays, and the next one
+comes at its time. If the move stops anywhere, the lake is still where it was: run it again. `--to disk`
 brings them back. **The tables go as they are now, and their older versions are deleted.**
 
 What to know:
@@ -359,8 +361,10 @@ What to know:
   the [backup](#backup) of the volume is needed as before.
 - Erasing a person deletes the files from the bucket, and their keys from the catalog. If the bucket keeps versions
   of its files, what it kept cannot be read any more.
-- Give each installation a prefix or a bucket of its own. A copy of an installation with the same one, such as a restored backup
-  that runs beside the original, would delete the files that it does not know. Start its lake with `serve -only-read`.
+- Each installation needs a prefix or a bucket of its own. The first that writes leaves its name there, in `mad-lake.json`, and
+  another one is refused before it writes or deletes anything. A copy of the whole volume has the same name, though, and would delete the
+  files that it does not know: leave `installation` out of it, as the [backups](self-hosting.md#backup-and-restore) do, or start its lake with
+  `serve -only-read`.
 - A server that dies while it sends a large file leaves parts of it that no list shows. Turn on the rule of your
   bucket that deletes incomplete uploads after a day.
 - Questions are slower than on the disk, by the time that the bucket takes to answer.
@@ -370,7 +374,8 @@ What to know:
 
 With the files [in a bucket](#files-in-a-bucket), the backup has the catalogs, with the keys, and the bucket has the
 files. A backup can be restored while the files that it knows are there, which is for `MD_LAKE_VERSIONS_DAYS`: older
-than that, copy the tables again. The rehearsal of `deploy/recovery.py` reads them from the bucket, and changes nothing there.
+than that, copy the tables again. What is restored is another installation, so its lake reads the files and refuses to write. When the original
+does not exist any more, set `MD_LAKE_S3_TAKE_FROM` to the name that the log of the lake says. The rehearsal of `deploy/recovery.py` reads them from the bucket, and changes nothing there.
 
 The copies can be made again from your databases, but the versions from before cannot, and neither can
 what your databases do not have any more. `deploy/recovery.py` stops the engine with the rest, puts the

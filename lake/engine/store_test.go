@@ -53,7 +53,7 @@ func theStore(t *testing.T) *sql.DB {
 	}
 	t.Cleanup(func() { db.Close() })
 	db.SetMaxOpenConns(1)
-	for _, statement := range append(append([]string{"SET extension_directory = " + quoted(os.Getenv("MD_LAKE_EXTENSIONS"))}, ofTests.settings()...), ofTests.secret(remote+ofTests.Bucket+"/")) {
+	for _, statement := range append(append([]string{"SET extension_directory = " + quoted(os.Getenv("MD_LAKE_EXTENSIONS"))}, ofTests.settings()...), ofTests.secret("everything", remote+ofTests.Bucket+"/")) {
 		if _, err := db.Exec(statement); err != nil {
 			t.Fatal(err)
 		}
@@ -176,7 +176,7 @@ func TestAStoreIsReadFromTheVariables(t *testing.T) {
 	if got := store.files("one"); got != "s3://lakes/mad/dash/one/" {
 		t.Errorf("the files are in %s", got)
 	}
-	if secret := store.secret("s3://lakes/one/"); !strings.Contains(secret, "'path'") || !strings.Contains(secret, "'storage.example.com:9000'") || !strings.Contains(secret, "USE_SSL true") {
+	if secret := store.secret("files", "s3://lakes/one/"); !strings.Contains(secret, "'path'") || !strings.Contains(secret, "'storage.example.com:9000'") || !strings.Contains(secret, "USE_SSL true") {
 		t.Error("the secret does not have the address")
 	}
 	if got := store.hidden("id of the-secret"); got != " of " {
@@ -324,6 +324,47 @@ func TestAStoreThatRefusesOrIsNotThere(t *testing.T) {
 	if receipt, err := deliver(t, lake, Delivery{Run: "late", Table: "people", Mode: Append, Files: []string{"1.json.gz"},
 		Columns: []Field{{"id", "BIGINT"}, {"name", "VARCHAR"}, {"email", "VARCHAR"}}}); err != nil || receipt.Rows != 5003 {
 		t.Errorf("when it came back it gave %+v, %v", receipt, err)
+	}
+}
+
+// A backup that is restored beside the installation has the same lakes, and an older catalog of them.
+func TestTheFolderOfAnotherInstallationIsNotTouched(t *testing.T) {
+	needsStore(t)
+	lake := lakeOf(t)
+	as := func(owner, from string) Options {
+		o := writing()
+		o.Store = new(*ofTests)
+		o.Store.Prefix, o.Store.Owner, o.Store.From = "owned/"+filepath.Base(lake.Folder), owner, from
+
+		return o
+	}
+	send := func(o Options, run string) *Failure {
+		arrive(t, lake, run, "1.json.gz", "SELECT 1 AS id, 'x' AS state, NULL::DATE AS day")
+
+		return Carry(t.Context(), lake, o, Order{Deliver: &Delivery{Run: run, Table: "sales", Mode: Append, Columns: sales, Files: []string{"1.json.gz"}}}).Failure
+	}
+	refused := func(what string, failure *Failure, owner string) {
+		t.Helper()
+		if failure == nil || failure.Code != "refused" || !strings.Contains(failure.Message, "MD_LAKE_S3_TAKE_FROM="+owner) {
+			t.Errorf("%s got %+v", what, failure)
+		}
+	}
+	if failure := send(as("the-first", ""), "one"); failure != nil {
+		t.Fatalf("%+v", failure)
+	}
+	if failure := send(as("the-first", ""), "two"); failure != nil {
+		t.Fatalf("%+v", failure)
+	}
+	refused("a copy that delivers", send(as("a-copy", ""), "three"), "the-first")
+	refused("a copy that tidies", Carry(t.Context(), lake, as("a-copy", ""), Order{Tidy: &Tidying{}}).Failure, "the-first")
+	refused("a copy that takes it from somebody else", send(as("a-copy", "nobody"), "three"), "the-first")
+	if failure := send(as("a-copy", "the-first"), "three"); failure != nil {
+		t.Errorf("whoever takes its place got %+v", failure)
+	}
+	// And if the first one was there after all, it stops.
+	refused("the first one", send(as("the-first", ""), "four"), "a-copy")
+	if failure := send(as("", ""), "four"); failure == nil {
+		t.Error("nobody in particular wrote in it")
 	}
 }
 

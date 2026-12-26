@@ -180,8 +180,10 @@ def backup(project, output):
             docker("run", "--rm", "--network", "none", "--read-only", "--user", "10001:10001",
                    "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--entrypoint", "tar",
                    "-v", f"{data}:/snapshot:ro", *(["-v", f"{lake}:/snapshot/lake:ro"] if lake else []),
-                   # A socket is not data, and one is left behind by an engine that was killed.
-                   db["Image"], "czf", "-", "-C", "/snapshot", "--exclude", "./lake/engine.sock", ".", stdout=handle)
+                   # A socket is not data, and one is left behind by an engine that was killed. The name of
+                   # the installation stays: what is restored is another one, for the bucket of its lake.
+                   db["Image"], "czf", "-", "-C", "/snapshot", "--exclude", "./lake/engine.sock",
+                   "--exclude", "./lake/installation", ".", stdout=handle)
         validate_archive(output / "data.tar.gz")
         save_json(output / "manifest.json", {"format": 1, "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                   "sha256": {name: digest(output / name) for name in FILES}})

@@ -177,8 +177,9 @@ docker compose -p bi-restaurada --env-file docker/.env.prod \
 
 **Lake com os arquivos em um bucket.** O pacote tem os catálogos do lake, com a chave de cada arquivo, e não os
 arquivos: eles continuam [no bucket](lake.md#files-in-a-bucket). Leve também `docker/.env.lake`. Enquanto a
-instalação original existir, a cópia restaurada nunca pode iniciar o lake do modo normal: ela apagaria do bucket os
-arquivos que não conhece. Use `serve -only-read` no comando do serviço `lake`, como o ensaio faz. O certificado de
+instalação original existir, a cópia restaurada só lê: ela tem outro nome, e o lake recusa gravar ou apagar na pasta de
+outra instalação. Quando a original não existir mais, ponha em `MD_LAKE_S3_TAKE_FROM` o nome que o log do lake
+mostra. O certificado de
 `MD_LAKE_S3_CA` não vai no pacote, e com ele o ensaio não consegue ler o lake.
 
 **Pessoas apagadas do lake.** Um backup antigo ainda tem quem foi

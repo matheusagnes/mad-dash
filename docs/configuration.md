@@ -313,11 +313,12 @@ These are for the program of the lake, and not for mad-dash, which never has the
 | Env | Default | Meaning |
 |---|---|---|
 | `MD_LAKE_S3_BUCKET` | — | the bucket for the files of the tables. Empty keeps them on the disk |
-| `MD_LAKE_S3_PREFIX` | — | a folder in it. Two installations never have the same one: each deletes the files that it does not know |
+| `MD_LAKE_S3_PREFIX` | — | a folder in it. Each installation has its own, and refuses to write in the one of another |
 | `MD_LAKE_S3_ENDPOINT` | Amazon | `https://storage.example.com`, for any other service that speaks S3 |
 | `MD_LAKE_S3_REGION` | `us-east-1` | the region. Amazon has no default |
 | `MD_LAKE_S3_KEY_ID`, `MD_LAKE_S3_SECRET` | — | a key that may list, read, write and delete in that folder, and nothing else |
 | `MD_LAKE_S3_CA` | — | a file with the certificate that signs the one of the service, when it is not a public one |
+| `MD_LAKE_S3_TAKE_FROM` | — | the name of an installation that does not exist any more, whose folder this one goes on with, as after [restoring a backup](lake.md#backup) |
 | `MD_LAKE_NETWORK` | `none` | in Compose, in `docker/.env.prod`: the network of the lake. It needs `bridge`, or the name of another one, for a bucket |
 
 ### Retention

@@ -95,7 +95,7 @@ func writeAll(folder string, statements []string) error {
 	files, secret := folder+"/files/", []string{}
 	if ofTests != nil {
 		files = ofTests.files(filepath.Base(filepath.Dir(folder)))
-		secret = append(ofTests.settings(), ofTests.secret(files))
+		secret = append(ofTests.settings(), ofTests.secret("files", files))
 	}
 	for _, statement := range slices.Concat([]string{
 		"SET extension_directory = " + quoted(os.Getenv("MD_LAKE_EXTENSIONS")),

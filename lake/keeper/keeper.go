@@ -8,6 +8,7 @@ package keeper
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +49,25 @@ type Settings struct {
 	// OnlyRead refuses the orders. It is for a copy of an installation, whose files in the store are
 	// the ones of the real one.
 	OnlyRead bool
+}
+
+// Installation is the name of the one that has a folder, which is made the first time. A backup does
+// not have it, so a copy of an installation is another one.
+func Installation(root string) (string, error) {
+	path := filepath.Join(root, "installation")
+	name, err := os.ReadFile(path)
+	if err == nil && len(name) == 0 {
+		err = errors.New(path + " is empty")
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return string(name), err
+	}
+	made := rand.Text()
+	if err := os.WriteFile(path+".new", []byte(made), 0o600); err != nil {
+		return "", err
+	}
+
+	return made, os.Rename(path+".new", path)
 }
 
 type Keeper struct {

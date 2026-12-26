@@ -163,6 +163,11 @@ func (s *session) open(ctx context.Context, o Options, folder string, catalogs m
 	if err := o.trust(ctx, s.conn, places[1:]); err != nil {
 		return err
 	}
+	if len(places) > 1 {
+		if err := o.Store.claim(ctx, s.conn); err != nil {
+			return err
+		}
+	}
 	for _, name := range names {
 		c, options := catalogs[name], "DATA_INLINING_ROW_LIMIT 0"
 		if c.remote() {
@@ -196,17 +201,8 @@ func (o Options) trust(ctx context.Context, conn *sql.Conn, stored []string) err
 	if err := run(ctx, conn, o.Store.settings()...); err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(ctx, o.Store.secret(stored[0])); err != nil {
-		// DuckDB repeats a part of the statement.
-		kind := "unknown"
-		if failed, ok := errors.AsType[*duckdb.Error](err); ok {
-			kind = fmt.Sprint(failed.Type)
-		}
 
-		return fmt.Errorf("DuckDB did not take the key of the store (error of type %s)", kind)
-	}
-
-	return nil
+	return o.Store.trust(ctx, conn, "files", stored[0])
 }
 
 // only is the setting with the places that DuckDB may open. They cannot change after the access
