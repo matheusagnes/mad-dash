@@ -2,6 +2,7 @@ package sqlgen
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 
 	"app/engine/expr"
@@ -11,29 +12,35 @@ import (
 // For is the model as a person knows it: without the fields that read a column hidden from
 // them, and without what is made of those. Asking it for one of them gives the same error
 // as asking for a name that never existed.
-func (m *Model) For(rows *RowScope) (*Model, error) {
+func (m *Model) For(rows *RowScope) *Model {
 	hidden := m.Hidden(rows)
 	if len(hidden) == 0 {
-		return m, nil
+		return m
 	}
-	gone := func(name string) bool { return slices.Contains(hidden, name) }
-	definition := m.definition
-	definition.Fields = slices.DeleteFunc(slices.Clone(definition.Fields), func(f model.Field) bool { return gone(f.Name) })
-	definition.Metrics = slices.DeleteFunc(slices.Clone(definition.Metrics), func(f model.Metric) bool { return gone(f.Name) })
+	known := *m
+	known.definition.Fields = slices.DeleteFunc(slices.Clone(m.definition.Fields), func(f model.Field) bool { return slices.Contains(hidden, f.Name) })
+	known.definition.Metrics = slices.DeleteFunc(slices.Clone(m.definition.Metrics), func(f model.Metric) bool { return slices.Contains(hidden, f.Name) })
+	known.fields, known.nodes = maps.Clone(m.fields), maps.Clone(m.nodes)
+	known.metrics, known.formulas = maps.Clone(m.metrics), maps.Clone(m.formulas)
+	for _, name := range hidden {
+		delete(known.fields, name)
+		delete(known.nodes, name)
+		delete(known.metrics, name)
+		delete(known.formulas, name)
+	}
 
-	return Prepare(definition)
+	return &known
 }
 
 // Under is For, but asking for what is hidden says that a permission is missing. It is for
 // a question that somebody else wrote and saved: whoever reads it did not choose the names.
-func (m *Model) Under(rows *RowScope) (*Model, error) {
-	known, err := m.For(rows)
-	if err != nil || known == m {
-		return known, err
+func (m *Model) Under(rows *RowScope) *Model {
+	known := m.For(rows)
+	if known != m {
+		known.veiled = m.Hidden(rows)
 	}
-	known.veiled = m.Hidden(rows)
 
-	return known, nil
+	return known
 }
 
 // Hidden are the names of the fields and metrics that read a column hidden from a person.

@@ -20,14 +20,15 @@ import (
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/semantic"
 	"app/tenant"
 )
 
 // Define puts in the widget a spec that somebody sent, after checking that it can be asked
 // to the database. The model is nil for a SELECT of its own.
-func Define(w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) error {
-	spec, err := check(kind, written, dataset, source)
+func Define(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) error {
+	spec, err := check(ctx, kind, written, dataset, source)
 	if err != nil {
 		return err
 	}
@@ -44,16 +45,31 @@ func Define(w *models.Widget, kind string, written any, dataset *models.Dataset,
 	return err
 }
 
-func check(kind string, written any, dataset *models.Dataset, source *models.DataSource) (*widget.Spec, error) {
+func check(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*widget.Spec, error) {
 	var m *sqlgen.Model
 	if dataset != nil {
 		var err error
-		if m, err = semantic.Open(dataset); err != nil {
+		if m, err = openFor(ctx, dataset, source); err != nil {
 			return nil, err
 		}
 	}
 
 	return widget.ParseFor(widget.Kind(kind), written, m, source.Engine)
+}
+
+// openFor opens a model for somebody who writes with it: the names that are hidden from them
+// do not exist.
+func openFor(ctx context.Context, dataset *models.Dataset, source *models.DataSource) (*sqlgen.Model, error) {
+	m, err := semantic.Open(dataset)
+	if err != nil {
+		return nil, err
+	}
+	known, err := rowaccess.Known(ctx, *source)
+	if err != nil {
+		return nil, err
+	}
+
+	return m.For(known[source.ID]), nil
 }
 
 func hash(stored []byte) (string, error) {

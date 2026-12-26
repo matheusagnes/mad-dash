@@ -1,0 +1,178 @@
+package boards
+
+import (
+	"context"
+	"encoding/json/v2"
+	"maps"
+	"slices"
+
+	"go.laravel.com/db"
+
+	enginemodel "app/engine/model"
+	"app/engine/sqlgen"
+	"app/engine/widget"
+	"app/models"
+	"app/rowaccess"
+	"app/semantic"
+	"app/tenant"
+)
+
+// Conceals tells whether the card asks for something that the member may not know of. They
+// see that a permission is missing, and not of what.
+func (c *Card) Conceals(ctx context.Context) (bool, error) {
+	hidden, err := c.hidden(ctx)
+	if err != nil || hidden == nil {
+		return false, err
+	}
+
+	return hidden(""), nil
+}
+
+// hidden is nil for a card of which the member may know everything. Of the others, it tells
+// if a name is hidden, and with no name, if something in the card is.
+func (c *Card) hidden(ctx context.Context) (func(name string) bool, error) {
+	if c.Source == nil {
+		return nil, nil
+	}
+	known, err := rowaccess.Known(ctx, *c.Source)
+	if err != nil {
+		return nil, err
+	}
+	rows := known[c.Source.ID]
+	if rows == sqlgen.EveryRow {
+		return nil, nil
+	}
+	if c.Model == nil || c.Kind == widget.SQL {
+		return func(string) bool { return true }, nil
+	}
+	if definition := c.Model.Definition(); definition.IsSQL() {
+		return func(string) bool { return true }, nil
+	}
+	names := c.Model.Hidden(rows)
+	if names == nil {
+		return nil, nil
+	}
+	asks := slices.ContainsFunc(c.Spec.Refs(), func(name string) bool { return slices.Contains(names, name) })
+
+	return func(name string) bool { return name == "" && asks || slices.Contains(names, name) }, nil
+}
+
+// Conceals tells the same of a stored widget. One that cannot be read shows nothing.
+func Conceals(ctx context.Context, w *models.Widget) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return false, nil
+	}
+	card, err := read(ctx, w)
+	if err != nil {
+		return false, err
+	}
+	if err := card.open(w.Spec); err != nil {
+		return true, nil
+	}
+
+	return card.Conceals(ctx)
+}
+
+// Veil takes out of the layout and the filters the names of the fields that the member may
+// not know of. It tells whether there were any: they cannot save the dashboard then, or
+// those would be lost.
+func (d *Document) Veil(ctx context.Context) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return false, nil
+	}
+	enforced, err := rowaccess.Enforced(ctx)
+	if err != nil || !enforced {
+		return false, err
+	}
+
+	veiled := false
+	d.Layout.Items = slices.Clone(d.Layout.Items)
+	for i := range d.Layout.Items {
+		item := &d.Layout.Items[i]
+		if item.Card == nil || len(item.Bindings) == 0 {
+			continue
+		}
+		card, err := d.Card(ctx, item.Widget)
+		if err != nil {
+			continue // it draws nothing either
+		}
+		hidden, err := card.hidden(ctx)
+		if err != nil {
+			return false, err
+		}
+		if hidden == nil {
+			continue
+		}
+		placed := *item.Card
+		placed.Bindings = maps.Clone(placed.Bindings)
+		for key, binding := range placed.Bindings {
+			if binding.Field != "" && hidden(binding.Field) {
+				binding.Field, veiled = "", true
+				placed.Bindings[key] = binding
+			}
+		}
+		item.Card = &placed
+	}
+
+	d.Filters = slices.Clone(d.Filters)
+	for i := range d.Filters {
+		from := d.Filters[i].Source
+		if from == nil {
+			continue
+		}
+		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("ulid", from.Dataset).First(ctx)
+		if err != nil && !db.IsNotFound(err) {
+			return false, err
+		}
+		if err == nil {
+			scopes, err := semantic.Scopes(ctx, dataset)
+			if err != nil {
+				return false, err
+			}
+			m, err := semantic.Open(&dataset)
+			if err != nil {
+				continue // it gives no options either
+			}
+			known, _ := semantic.Known(m, scopes[dataset.DataSourceID])
+			if slices.ContainsFunc(known.Fields, func(f enginemodel.Field) bool { return f.Name == from.Field }) || m.Field(from.Field) == nil {
+				continue
+			}
+		}
+		d.Filters[i].Source, veiled = nil, true
+	}
+
+	return veiled, nil
+}
+
+// blank takes out of the snapshot of a version everything that names a field, for who has
+// rules over what they read.
+func (s *snapshot) blank() error {
+	for _, w := range s.Widgets {
+		w.Spec = nil
+	}
+	layout, err := layoutOf(string(s.Layout))
+	if err != nil {
+		return err
+	}
+	for i := range layout.Items {
+		if card := layout.Items[i].Card; card != nil {
+			for key, binding := range card.Bindings {
+				binding.Field = ""
+				card.Bindings[key] = binding
+			}
+		}
+	}
+	filters, err := filtersOf(string(s.Filters))
+	if err != nil {
+		return err
+	}
+	for i := range filters {
+		filters[i].Source = nil
+	}
+	if s.Layout, err = json.Marshal(layout); err != nil {
+		return err
+	}
+	s.Filters, err = json.Marshal(filters)
+
+	return err
+}

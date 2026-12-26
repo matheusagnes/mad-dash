@@ -64,7 +64,16 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 // is nothing.
 func Known(ctx context.Context, sources ...models.DataSource) (map[int64]*sqlgen.RowScope, error) {
 	known := map[int64]*sqlgen.RowScope{}
+	limited, err := Limited(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for i := range sources {
+		if !limited {
+			known[sources[i].ID] = sqlgen.EveryRow
+
+			continue
+		}
 		scope, err := Scope(ctx, &sources[i])
 		if refused, ok := errors.AsType[*api.Error](err); ok && refused.Status == http.StatusForbidden {
 			scope, err = sqlgen.NewRowScope(nil)

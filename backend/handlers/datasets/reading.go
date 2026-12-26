@@ -22,6 +22,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/semantic"
 	"app/services"
 	"app/sources"
@@ -123,6 +124,7 @@ func Preview(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	stored := *dataset
 	if definition, ok := data.Get("definition"); ok {
 		if err := may.MustEditContent(place(dataset)); err != nil {
 			return web.Fail(err)
@@ -132,6 +134,9 @@ func Preview(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err := semantic.Define(dataset, definition, source.Engine); err != nil {
+			return web.Fail(err)
+		}
+		if err := semantic.MustKnowAll(r, source, dataset, &stored); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -207,6 +212,11 @@ func FieldValues(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	scopes, err := semantic.Scopes(r, *dataset)
+	if err != nil {
+		return web.Fail(err)
+	}
+	m = m.For(scopes[dataset.DataSourceID])
 
 	name := data.String("field")
 	question := sqlgen.Question{
@@ -256,6 +266,12 @@ func ask(ctx context.Context, dataset *models.Dataset, question sqlgen.Question,
 	if err != nil {
 		return nil, nil, err
 	}
+	scope, err := rowaccess.Scope(ctx, source)
+	if err != nil {
+		return nil, nil, err
+	}
+	// A name that is hidden from them does not exist.
+	m = m.For(scope)
 	today, err := tenant.Today(ctx)
 	if err != nil {
 		return nil, nil, err

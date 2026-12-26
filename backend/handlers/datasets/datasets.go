@@ -4,6 +4,7 @@ package datasets
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 
 	"go.laravel.com/date"
 	"go.laravel.com/web"
@@ -29,6 +30,7 @@ type summary struct {
 	Status      string         `json:"status"`
 	content.Marks
 	Unreadable      bool                          `json:"unreadable,omitzero"` // with no definition
+	Withheld        bool                          `json:"withheld,omitzero"`   // part of the definition is hidden from the member
 	Permissions     models.Abilities              `json:"permissions"`
 	DataSource      *content.Source               `json:"dataSource"`
 	Collection      *content.Collection           `json:"collection"`
@@ -91,6 +93,9 @@ func Store(r *web.Request) *web.Response {
 	if err := semantic.Define(&dataset, definition, source.Engine); err != nil {
 		return web.Fail(err)
 	}
+	if err := semantic.MustKnowAll(r, source, &dataset); err != nil {
+		return web.Fail(err)
+	}
 	if err := semantic.Create(r, &dataset); err != nil {
 		return web.Fail(err)
 	}
@@ -136,6 +141,9 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err := semantic.Define(&edited, definition, source.Engine); err != nil {
+			return web.Fail(err)
+		}
+		if err := semantic.MustKnowAll(r, source, dataset, &edited); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -200,6 +208,11 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 		return nil, err
 	}
 
+	scopes, err := semantic.Scopes(ctx, datasets...)
+	if err != nil {
+		return nil, err
+	}
+
 	shown := make([]summary, len(datasets))
 	for i, dataset := range datasets {
 		copied, err := dataset.Copy()
@@ -215,9 +228,18 @@ func summaries(ctx context.Context, may *permissions.Permissions, datasets ...mo
 			Materialization: copied.Summary(date.Now(ctx), services.From(ctx).Settings.Copies.Age, !copies),
 			UpdatedAt:       api.Time(&dataset.UpdatedAt),
 		}
-		if _, err := semantic.Open(&dataset); err != nil {
+		m, err := semantic.Open(&dataset)
+		if err != nil {
 			tenant.Unreadable(ctx, "model", dataset.ID, err)
 			shown[i].Definition, shown[i].Unreadable = nil, true
+
+			continue
+		}
+		if known, whole := semantic.Known(m, scopes[dataset.DataSourceID]); !whole {
+			shown[i].Withheld = true
+			if shown[i].Definition, err = json.Marshal(known); err != nil {
+				return nil, err
+			}
 		}
 	}
 

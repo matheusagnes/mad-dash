@@ -47,7 +47,7 @@ func Preview(r *web.Request) *web.Response {
 		}
 	}
 	spec, _ := data.Get("spec")
-	card, err := boards.Try(data.String("kind"), spec, dataset, source)
+	card, err := boards.Try(r, data.String("kind"), spec, dataset, source)
 	if err != nil {
 		return web.Fail(err)
 	}

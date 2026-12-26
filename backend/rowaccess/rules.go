@@ -130,7 +130,7 @@ func Typed(written []string, native, engine string) []any {
 func reader(ctx context.Context) (*Reader, error) {
 	who := &Reader{User: tenant.UserID(ctx)}
 	groups, err := tenant.Query[models.AccessGroup](ctx).
-		WhereIn("id", db.Table("access_group_members").WhereEq("user_id", who.User).Select("access_group_id")).Get(ctx)
+		WhereIn("id", db.Table("access_group_members").WhereEq("organization_id", tenant.Organization(ctx).ID).WhereEq("user_id", who.User).Select("access_group_id")).Get(ctx)
 	if err != nil {
 		return nil, err
 	}

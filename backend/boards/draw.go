@@ -79,11 +79,11 @@ func read(ctx context.Context, w *models.Widget) (*Card, error) {
 }
 
 // Try is a widget that nobody saved yet.
-func Try(kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
+func Try(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
 	card := &Card{Widget: &models.Widget{}, Kind: widget.Kind(kind), Dataset: dataset, Source: source}
 	var err error
 	if dataset != nil {
-		if card.Model, err = semantic.Open(dataset); err != nil {
+		if card.Model, err = openFor(ctx, dataset, source); err != nil {
 			return nil, err
 		}
 	}
@@ -249,13 +249,13 @@ func (d *drawer) veil(ctx context.Context) error {
 	}
 	card := *d.Card
 	if d.Widget.ID == 0 {
-		card.Model, err = d.Model.For(rows)
+		card.Model = d.Model.For(rows)
 	} else {
-		card.Model, err = d.Model.Under(rows)
+		card.Model = d.Model.Under(rows)
 	}
 	d.Card = &card
 
-	return err
+	return nil
 }
 
 // reach is what the filters of a dashboard can touch in the card.

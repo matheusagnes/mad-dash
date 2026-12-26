@@ -19,7 +19,7 @@ import (
 func Drawable(ctx context.Context, cards []kit.Card, dataset *models.Dataset, source *models.DataSource) ([]kit.Card, error) {
 	var kept []kit.Card
 	for _, card := range cards {
-		_, err := FromCard(card, dataset, source)
+		_, err := FromCard(ctx, card, dataset, source)
 		if _, refused := errors.AsType[*failure.Error](err); refused {
 			slog.WarnContext(ctx, "A planned card was left out.", "card", card.Spec.Display.Type, "error", err)
 			continue
@@ -38,7 +38,7 @@ func Drawable(ctx context.Context, cards []kit.Card, dataset *models.Dataset, so
 func Build(ctx context.Context, board *models.Dashboard, cards []kit.Card, dataset *models.Dataset, source *models.DataSource) ([]string, error) {
 	ulids := make([]string, len(cards))
 	for i, card := range cards {
-		w, err := FromCard(card, dataset, source)
+		w, err := FromCard(ctx, card, dataset, source)
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +66,7 @@ func CreateWith(ctx context.Context, board *models.Dashboard, cards []kit.Card, 
 }
 
 // FromCard is the widget of a card, which nobody stored yet.
-func FromCard(card kit.Card, dataset *models.Dataset, source *models.DataSource) (*models.Widget, error) {
+func FromCard(ctx context.Context, card kit.Card, dataset *models.Dataset, source *models.DataSource) (*models.Widget, error) {
 	const longestName = 120
 
 	written, err := json.Marshal(card.Spec)
@@ -83,5 +83,5 @@ func FromCard(card kit.Card, dataset *models.Dataset, source *models.DataSource)
 		dataset = nil
 	}
 
-	return w, Define(w, string(card.Spec.Kind), spec, dataset, source)
+	return w, Define(ctx, w, string(card.Spec.Kind), spec, dataset, source)
 }

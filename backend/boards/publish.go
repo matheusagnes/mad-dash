@@ -17,6 +17,7 @@ import (
 	"app/engine/dashboard"
 	"app/engine/widget"
 	"app/models"
+	"app/rowaccess"
 	"app/tenant"
 )
 
@@ -245,6 +246,13 @@ func Summary(ctx context.Context, version *models.DashboardVersion) (any, error)
 	}
 	for _, dataset := range stored.Datasets {
 		dataset.Definition = nil
+	}
+	limited, err := rowaccess.Limited(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if limited {
+		return stored, stored.blank()
 	}
 	if !tenant.Role(ctx).Includes(models.Editor) {
 		for _, w := range stored.Widgets {

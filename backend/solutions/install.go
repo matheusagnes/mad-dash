@@ -218,7 +218,7 @@ func (i Install) prepare(ctx context.Context, may *permissions.Permissions, secr
 		if to.now != nil {
 			at = permissions.Place{Collection: to.now.CollectionID, Source: &to.now.DataSourceID}
 		}
-		if err := review(w, to, w.installed.Widgets[entry.Key], at, w.defineWidget(entry), stateOfWidget, changesOfWidget); err != nil {
+		if err := review(w, to, w.installed.Widgets[entry.Key], at, w.defineWidget(ctx, entry), stateOfWidget, changesOfWidget); err != nil {
 			return nil, err
 		}
 	}
@@ -407,7 +407,7 @@ func (w *work) defineModel(entry Model) func(*models.Dataset) error {
 	}
 }
 
-func (w *work) defineWidget(entry Widget) func(*models.Widget) error {
+func (w *work) defineWidget(ctx context.Context, entry Widget) func(*models.Widget) error {
 	return func(to *models.Widget) error {
 		source := w.sources[entry.Source]
 		to.Name, to.Description = entry.Name, entry.Description
@@ -423,7 +423,7 @@ func (w *work) defineWidget(entry Widget) func(*models.Widget) error {
 			return err
 		}
 
-		return boards.Define(to, entry.Kind, spec, dataset, source)
+		return boards.Define(ctx, to, entry.Kind, spec, dataset, source)
 	}
 }
 
@@ -570,7 +570,7 @@ func (w *work) write(ctx context.Context) error {
 		if to.entry.Status == Unchanged {
 			continue
 		}
-		if err := w.defineWidget(entry)(&to.next); err != nil {
+		if err := w.defineWidget(ctx, entry)(&to.next); err != nil {
 			return err
 		}
 		var err error

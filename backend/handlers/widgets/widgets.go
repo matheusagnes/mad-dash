@@ -2,6 +2,7 @@
 package widgets
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/tenant"
 )
 
@@ -38,6 +40,8 @@ type summary struct {
 	Unreadable bool `json:"unreadable,omitzero"`
 	// Spec holds the SQL, which only editors read. It is not in the lists.
 	Spec jsontext.Value `json:"spec,omitzero"`
+	// Withheld is for a spec that asks for something hidden from this editor.
+	Withheld bool `json:"withheld,omitzero"`
 }
 
 type dataset struct {
@@ -102,7 +106,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	spec, _ := data.Get("spec")
-	if err := boards.Define(&w, data.String("kind"), spec, dataset, source); err != nil {
+	if err := boards.Define(r, &w, data.String("kind"), spec, dataset, source); err != nil {
 		return web.Fail(err)
 	}
 	if err := tenant.Create(r, &w); err != nil {
@@ -144,6 +148,9 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if data.Has("spec") || data.Has("kind") || data.Has("datasetUlid") || data.Has("dataSourceUlid") {
+		if withheld, err := boards.Conceals(r, w); err != nil || withheld {
+			return web.Fail(cmp.Or(err, rowaccess.Refused("row_scope_hidden_parts")))
+		}
 		if err := redefine(r, may, &edited, data); err != nil {
 			return web.Fail(err)
 		}
@@ -242,7 +249,7 @@ func redefine(ctx context.Context, may *permissions.Permissions, w *models.Widge
 		}
 	}
 
-	return boards.Define(w, kind, spec, dataset, source)
+	return boards.Define(ctx, w, kind, spec, dataset, source)
 }
 
 func read(r *web.Request, fields ...input.Field) (input.Data, *permissions.Permissions, error) {
@@ -282,7 +289,12 @@ func show(ctx context.Context, may *permissions.Permissions, w *models.Widget, a
 		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "What is stored of this widget, or of its model, cannot be read.", nil))
 	}
 	if tenant.Role(ctx).Includes(models.Editor) {
-		shown[0].Spec = jsontext.Value(w.Spec)
+		if shown[0].Withheld, err = boards.Conceals(ctx, w); err != nil {
+			return web.Fail(err)
+		}
+		if !shown[0].Withheld {
+			shown[0].Spec = jsontext.Value(w.Spec)
+		}
 	}
 
 	return answer(shown[0])

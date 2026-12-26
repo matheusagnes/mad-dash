@@ -61,7 +61,7 @@ func Destroy(r *web.Request) *web.Response {
 		}
 		// Without the group its people would see the columns that it keeps from them.
 		hides, err := tenant.Query[models.DataSourceHiddenColumn](ctx).WhereEq("everyone", false).
-			WhereIn("id", db.Table("data_source_hidden_column_groups").WhereEq("access_group_id", g.ID).Select("hidden_column_id")).Exists(ctx)
+			WhereIn("id", db.Table("data_source_hidden_column_groups").WhereEq("organization_id", g.OrganizationID).WhereEq("access_group_id", g.ID).Select("hidden_column_id")).Exists(ctx)
 		if err != nil {
 			return err
 		}
