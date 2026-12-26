@@ -306,6 +306,8 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:prune-sign-ins` | daily, 03:10 | deletes sign-ins older than `MD_SIGN_IN_RETENTION_DAYS`, and the sessions and password links that ended |
 | `mad-dash:prune-demos` | every 5 min | erases the visitors of a [public demonstration](public-demo.md) whose time ended |
 | `mad-dash:prune-pictures` | daily, 03:40 | deletes the pictures that no version of a [dashboard](brand-and-themes.md#pictures-in-a-dashboard) has, a day after they were sent |
+| `mad-dash:send-webhooks` | every minute | sends again the messages of [webhooks](webhooks.md) that did not arrive |
+| `mad-dash:prune-webhooks` | daily, 03:15 | deletes the messages of webhooks older than `MD_WEBHOOK_RETENTION_DAYS` |
 | `mad-dash:prune-trash` | daily, 03:20 | permanently deletes objects trashed longer ago than `MD_TRASH_RETENTION_DAYS` |
 
 `prune-usage`, `prune-query-runs`, `prune-agent-calls`, `prune-audit`, `prune-sign-ins` and `prune-trash` take `--days=N`, for

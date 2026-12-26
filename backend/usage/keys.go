@@ -65,16 +65,7 @@ func WriteKeys(ctx context.Context) error {
 	// One that is gone since would take all the others with it.
 	left, err := tenant.Unscoped[models.APIKey]("the counts say the organization of each key").WhereIn("id", keys).Pluck[int64](ctx, "id")
 	if err == nil {
-		rows := make([]db.Values, 0, len(taken))
-		for at, counts := range taken {
-			if slices.Contains(left, at.Key) {
-				rows = append(rows, db.Values{
-					"organization_id": at.Organization, "api_key_id": at.Key, "day": at.Day, "scope": at.Scope, "command": at.Command,
-					"requests": counts.Requests, "refused": counts.Refused, "failed": counts.Failed,
-				})
-			}
-		}
-		err = addKeys(ctx, rows)
+		err = addKeys(ctx, taken, left)
 	}
 	if err != nil {
 		for at, counts := range taken {
@@ -85,7 +76,16 @@ func WriteKeys(ctx context.Context) error {
 	return err
 }
 
-func addKeys(ctx context.Context, rows []db.Values) error {
+func addKeys(ctx context.Context, taken map[services.KeyDay]services.KeyCounts, left []int64) error {
+	rows := make([]db.Values, 0, len(taken))
+	for at, counts := range taken {
+		if slices.Contains(left, at.Key) {
+			rows = append(rows, db.Values{
+				"organization_id": at.Organization, "api_key_id": at.Key, "day": at.Day, "scope": at.Scope, "command": at.Command,
+				"requests": counts.Requests, "refused": counts.Refused, "failed": counts.Failed,
+			})
+		}
+	}
 	if len(rows) == 0 {
 		return nil
 	}

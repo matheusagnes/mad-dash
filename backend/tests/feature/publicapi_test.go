@@ -46,9 +46,10 @@ func TestAKeyOnlyOpensWhatItWasGivenFor(t *testing.T) {
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	server := client.WithToken(limited(t, client, ana, models.Admin, "webhooks:read").Key)
 	server.Get("/api/v1/auth/me").AssertOK()
-	scopes := map[string]string{}
+	scopes, personal := map[string]string{}, map[string]bool{}
 	for _, route := range tests.Routes(t) {
 		for _, method := range route.Methods {
+			personal[method+" "+route.URI] = slices.ContainsFunc(route.Middleware, func(one string) bool { return strings.Contains(one, "access.Person") })
 			scopes[method+" "+route.URI] = access.ScopeOf(route.Name, method)
 		}
 	}
@@ -59,8 +60,12 @@ func TestAKeyOnlyOpensWhatItWasGivenFor(t *testing.T) {
 		}
 		request, _ := http.NewRequest(method, address, nil)
 		answer := server.Do(request)
-		if strings.Contains(answer.Body, `"reason":"api_key"`) {
-			return // for people only
+		if personal[name] {
+			if answer.Status != http.StatusForbidden {
+				t.Errorf("%s is for people, and answers %d to a key", name, answer.Status)
+			}
+
+			return
 		}
 		tried++
 		switch scope := scopes[name]; {
@@ -151,7 +156,7 @@ func TestWhatEachKeyAskedFor(t *testing.T) {
 
 // The way of the guide: a server asks for a file, waits for it, and takes it.
 func TestAServerTakesAReport(t *testing.T) {
-	c := clerkWith(t, "table", nil)
+	c := clerkWith(t, "model", nil)
 	told := listen(t)
 	owner := c.client.WithToken(c.ana.Token)
 	owner.PostJSON(hooks, map[string]any{"name": "Files", "url": told.url, "events": []string{"file.ready", "file.failed"}}).AssertStatus(http.StatusCreated)
@@ -289,7 +294,7 @@ func TestAnotherSystemIsToldOfWhatHappens(t *testing.T) {
 }
 
 func TestAnEventIsTriedAgainUntilItArrives(t *testing.T) {
-	client := tests.New(t, nil)
+	client := tests.New(t, months)
 	client.Freeze()
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	system := listen(t)
@@ -357,7 +362,7 @@ func TestAnEventIsTriedAgainUntilItArrives(t *testing.T) {
 }
 
 func TestAWebhookThatNobodyWaitsForStops(t *testing.T) {
-	client := tests.New(t, nil)
+	client := tests.New(t, months)
 	client.Freeze()
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	owner := client.WithToken(ana.Token)

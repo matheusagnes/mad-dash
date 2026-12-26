@@ -5,7 +5,8 @@ Everything that a server may do with an [API key](api-keys.md) is described in O
 - of an installation: `GET /api/v1/openapi.json`, without a key;
 - in the repository: [`backend/openapi/openapi.json`](../backend/openapi/openapi.json).
 
-For JavaScript there is a client with types, [`@mad-dash/api`](../packages/mad-dash-api/README.md).
+For JavaScript there is a client with types, [`@mad-dash/api`](../packages/mad-dash-api/README.md),
+which is installed from the repository for now: it is not on npm yet.
 For another language, make one from the description:
 
 ```bash

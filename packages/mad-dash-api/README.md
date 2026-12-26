@@ -4,8 +4,12 @@ The [public API](../../docs/api.md) of mad-dash for JavaScript and TypeScript. T
 the OpenAPI description of the server, so a route, a field or an answer that does not exist is an
 error before the code runs.
 
+It is not on npm yet. Until then, install it from the repository:
+
 ```bash
-npm install @mad-dash/api
+git clone https://github.com/matheusagnes/mad-dash
+cd mad-dash/packages/mad-dash-api && npm ci && npm run build
+cd your-project && npm install /path/to/mad-dash/packages/mad-dash-api
 ```
 
 ```ts
