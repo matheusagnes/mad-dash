@@ -9,7 +9,7 @@
 // the same-origin public API with it. That is safe precisely because the
 // token grants exactly one thing: read access to one published snapshot.
 import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
-import type { FileInTheMaking } from '@/shared/export/follow';
+import type { AsSeen, FileInTheMaking } from '@/shared/export/follow';
 import { type ColumnSummary, type Reading, written } from '@/shared/table/reading';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Told } from '@/shared/notes/figures';
@@ -153,8 +153,8 @@ export class PublicApi extends LinkClient {
   }
 
   /** Asks for the dashboard in PDF, which the server makes in the background. */
-  async askPdf(filters: Record<string, string>, locale: string): Promise<FileInTheMaking> {
-    const response = await this.send('/exports', { filters, locale });
+  async askPdf(seen: AsSeen, locale: string): Promise<FileInTheMaking> {
+    const response = await this.send('/exports', { ...seen, locale });
     return ((await response.json()) as Envelope<FileInTheMaking>).data;
   }
 

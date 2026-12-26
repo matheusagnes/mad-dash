@@ -24,6 +24,7 @@ import { SubscriptionsModal } from '@/features/notifications/components/Subscrip
 import { useSessionStore } from '@/features/auth/session-store';
 import { useDashboardFile } from '@/features/exports/useDashboardFile';
 import { gapOf } from '@/shared/look';
+import { sortsOf } from '@/shared/table/reading';
 import { toast } from '@/shared/ui/sonner';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -374,7 +375,10 @@ export function DashboardViewPage() {
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}
-              onExport={(format) => void file.start(format, filterValues)}
+              onExport={(format) => {
+                const sorts = sortsOf(useEditorStore.getState().readings);
+                void file.start(format, { filters: filterValues, sorts });
+              }}
               onPresent={inside === null ? start : undefined}
               onTv={inside === null ? () => setTvOpen(true) : undefined}
               onCopyAddress={inside === null ? () => void copyAddress() : undefined}

@@ -9,7 +9,7 @@ import { setBlockLocale } from '../blocks/format';
 import type { TableBlock } from '../blocks/types';
 import { addTableTexts } from './texts';
 import { asHtml, asText } from './copy';
-import { filtered, type Reading, sortedNext, type TableReader, turned } from './reading';
+import { filtered, type Reading, sortedNext, sortsOf, type TableReader, turned } from './reading';
 
 const i18n = createInstance();
 void i18n.use(initReactI18next).init({ lng: 'en', resources: {} });
@@ -92,6 +92,18 @@ describe('reading a table', () => {
     ]);
     expect(filtered(one, 'a', undefined)).toEqual({});
     expect(turned({ page: 2 }, 1)).toEqual({});
+  });
+
+  it('gives the order of the tables, and not of what a click opened', () => {
+    const sort = { column: 'a', dir: 'asc' as const };
+    expect(
+      sortsOf({
+        sorted: { reading: { page: 2, sort } },
+        plain: { reading: { page: 2 } },
+        untouched: {},
+        clicked: { reading: { path: [{ at: { '@0': 'x' } }], sort } },
+      }),
+    ).toEqual({ sorted: sort });
   });
 });
 

@@ -112,7 +112,7 @@ func (a *allowance) pdf(ctx context.Context, name string, drawn map[string]outco
 		Document: a.board, Name: name, Locale: language(ctx),
 		Filters: a.board.Filters, Values: a.filters,
 		Studio: services.From(ctx).Settings.StudioURL,
-		Card: func(ctx context.Context, ulid string) (string, *boards.Drawing, error) {
+		Card: func(ctx context.Context, ulid string, _ *boards.Sorted) (string, *boards.Drawing, error) {
 			card := a.cards[slices.IndexFunc(a.cards, func(f frozen) bool { return f.ulid == ulid })]
 			if card.card == nil {
 				return "", nil, card.err
