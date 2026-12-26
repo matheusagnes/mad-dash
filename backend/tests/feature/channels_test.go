@@ -289,7 +289,8 @@ var loud = strings.Fields(`
 // another part of the test looks at. A new route is tried by itself when it is about a
 // connection, a model, a card or a dashboard. Any other fails the test until it is here.
 var quiet = strings.Fields(`
-	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
+	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/ai/studies/{ulid} /api/v1/ai/studies/{ulid}/file
+	/api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
 
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata
 	/api/v1/auth/social/{provider}/callback /api/v1/auth/social/{provider}/redirect /api/v1/invitations/{token}
@@ -504,6 +505,7 @@ var writes = strings.Fields(`
 	POST /api/v1/demo/reset POST /api/v1/demo/sessions
 	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
 	POST /api/v1/ai/org-keys/{provider}/test POST /api/v1/me/llm-keys/{provider}/test
+	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	PUT /api/v1/mcp/config POST /api/v1/mcp/authorization
 	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password POST /api/v1/me/second-factor
@@ -915,6 +917,37 @@ func (m *market) assistant(t *testing.T) {
 		contains(t, review, `"render_widget"`)
 		m.check(t, "a conversation that an administrator reads", &m.eva, review)
 		m.check(t, "a conversation that an administrator reads", &m.leo, review)
+		m.researches(t, person)
+	}
+}
+
+// researches looks at what a model that works by itself is given, and at what it leaves.
+func (m *market) researches(t *testing.T, person *tests.Person) {
+	as, before := m.client.WithToken(person.Token), len(m.model.asked)
+	m.model.will(calling(using{"g1", "get_dataset", map[string]any{"datasetUlid": m.dataset}}), planning("Who buys?"))
+	planned := studyOf(t, as.PostJSON(studied, map[string]any{"question": "Who buys?"}).AssertStatus(http.StatusAccepted).Body)
+	m.model.will(calling(
+		using{"d1", "draw_chart", map[string]any{"widget": m.cards["open"]}},
+		using{"d2", "draw_chart", map[string]any{"widget": m.cards["persons"]}},
+		using{"d3", "draw_chart", map[string]any{"widget": m.cards["closed"]}},
+		using{"d4", "draw_chart", map[string]any{"dataset": m.dataset, "kind": "model", "spec": tableOf("person", "revenue")}},
+		using{"d5", "draw_chart", map[string]any{"widget": m.cards["styled"]}},
+	), calling(
+		using{"k1", "save_finding", map[string]any{"chart": "c1", "title": "All of it", "text": "It is here.", "score": 5, "why": "It answers."}},
+	), saying("Enough."), reporting("It is here.", 1))
+	as.PostJSON(studied+"/"+planned.ULID+"/start", map[string]any{"plan": planned.Plan}).AssertOK()
+	body := as.Get(studied + "/" + planned.ULID).AssertOK().Body
+	if done := studyOf(t, body); len(done.Found) != 1 {
+		t.Fatalf("%s found %s", person.User.Name, body)
+	}
+	m.check(t, "a research", person, body)
+	given := strings.Join(m.model.asked[before:], "")
+	if tells := m.check(t, "what a research is given", person, given); person == &m.ana && !tells {
+		t.Error("the research of Ana was given nothing of the customers")
+	}
+	// Its colors name a column, and a page keeps all of a chart.
+	if drew := strings.Contains(given, `"name\":\"styled`); drew != (person == &m.ana) {
+		t.Errorf("%s drew the card with a hidden column in its colors: %t", person.User.Name, drew)
 	}
 }
 
