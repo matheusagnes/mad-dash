@@ -164,10 +164,10 @@ func (n node) params() []Param {
 		if !identifier.MatchString(name) {
 			item.at("name").refuse(identifierRule)
 		}
-		if seen[name] {
+		kind, _ := item.at("type").value.(string)
+		if model.Clashes(seen, name, model.FieldType(kind)) {
 			n.r.keep(failure.New(failure.InvalidWidget, fmt.Sprintf(`Duplicate param "%s".`, name), failure.Details("param", name)))
 		}
-		seen[name] = true
 
 		// The rest is about a parameter that has a name to be called by.
 		of := &reader{}
@@ -176,7 +176,7 @@ func (n node) params() []Param {
 			Name:     name,
 			Label:    item.at("label").text("must be a string."),
 			Kind:     choice(item.at("kind"), "", "search", "select"),
-			Type:     choice(item.at("type"), "", model.String, model.Number, model.Date),
+			Type:     choice(item.at("type"), "", model.String, model.Number, model.Date, model.DateRange),
 			Required: item.at("required").flag(),
 		}
 		if param.Type == "" {
@@ -191,10 +191,13 @@ func (n node) params() []Param {
 		param.Default = item.at("default").value
 		if param.Default != nil && !isScalar(param.Default) {
 			item.at("default").refuse("must be a scalar or null.")
-		} else if _, problem := sqlgen.ParamValue(param.Type, param.Default); problem != "" {
+		} else if problem := sqlgen.CheckParam(param.Type, param.Default); problem != "" {
 			item.at("default").refuse(problem + ".")
 		} else if param.Kind == "select" && !param.offers(param.Default) {
 			item.at("default").refuse("must be one of its options.")
+		}
+		if param.Kind == "select" && param.Type == model.DateRange {
+			item.at("kind").refuse("must be search for a range of dates.")
 		}
 		if of.err != nil {
 			refused := of.err.(*failure.Error)
@@ -424,7 +427,7 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 func (s *Spec) checkParams(used []string, where string) error {
 	var declared []string
 	for _, param := range s.Params {
-		declared = append(declared, param.Name)
+		declared = append(declared, model.ParamNames(param.Name, param.Type)...)
 	}
 	if details := params.Unmatched(used, declared); details != nil {
 		return failure.New(failure.InvalidWidget, "spec.params must declare exactly the "+where+".", details)
@@ -438,7 +441,8 @@ func declares(m *sqlgen.Model, name string, own []Param) bool {
 		return false
 	}
 
-	return slices.ContainsFunc(m.Definition().Params, func(p model.Param) bool { return p.Name == name })
+	// A filter has one value, and a range has two: that is for the SQL of the model.
+	return slices.ContainsFunc(m.Definition().Params, func(p model.Param) bool { return p.Name == name && p.Type != model.DateRange })
 }
 
 // withValues gives the filters that wait for a parameter a value of the right type, in
@@ -458,9 +462,6 @@ func withValues(m *sqlgen.Model, filters []model.Filter) []model.Filter {
 		value := map[model.FieldType]any{
 			model.String: "x", model.Number: int64(1), model.Boolean: true, model.Date: "2001-01-01", model.Datetime: "2001-01-01 00:00:00",
 		}[kind]
-		if filter.Op == "last_days" {
-			value = int64(1)
-		}
 		if filter.Op == "in" || filter.Op == "not_in" {
 			value = []any{value}
 		}

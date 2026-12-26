@@ -61,16 +61,11 @@ func (w *writer) compare(left fragment, kind model.FieldType, filter model.Filte
 		return w.comparable(v), nil
 	}
 
-	isDate := kind == model.Date || kind == model.Datetime
-	if op == "last_days" {
-		if !isDate {
-			return fragment{}, refuse(ref, "Op '%s' only applies to date fields ('%s' is %s).", op, ref, kind)
-		}
-		first, last, err := w.lastDays(filter)
-		if err != nil {
+	if kind == model.Date || kind == model.Datetime {
+		var err error
+		if filter, err = w.options.Dated(filter); err != nil {
 			return fragment{}, err
 		}
-		filter.Op, filter.Value = "between", []any{first, last}
 		op = filter.Op
 	}
 	if kind == model.Datetime && filter.Value != nil && slices.Contains(model.MetricOps, op) {

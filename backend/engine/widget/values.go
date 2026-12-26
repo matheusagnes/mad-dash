@@ -2,6 +2,7 @@ package widget
 
 import (
 	"fmt"
+	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -10,7 +11,7 @@ import (
 
 // Values gives each parameter of the widget the value somebody sent, or its default. Nil
 // stands for no filter.
-func (s *Spec) Values(sent map[string]any) (map[string]any, error) {
+func (s *Spec) Values(sent map[string]any, today time.Time) (map[string]any, error) {
 	values := map[string]any{}
 	for i := range s.Params {
 		param := &s.Params[i]
@@ -18,19 +19,18 @@ func (s *Spec) Values(sent map[string]any) (map[string]any, error) {
 		if !ok {
 			given = param.Default
 		}
-		value, problem := sqlgen.ParamValue(param.Type, given)
+		filled, problem := sqlgen.FillParam(values, param.Name, param.Type, given, today)
 		switch {
 		case problem != "":
-		case value == nil && param.Required:
+		case !filled && param.Required:
 			problem = "is required"
-		case param.Kind == "select" && !param.offers(value):
+		case param.Kind == "select" && !param.offers(values[param.Name]) && !param.offers(given):
 			problem = "is not one of the allowed options"
 		}
 		if problem != "" {
 			return nil, failure.New(failure.InvalidParams,
 				fmt.Sprintf(`Param "%s" %s.`, param.Name, problem), failure.Details("param", param.Name))
 		}
-		values[param.Name] = value
 	}
 
 	return values, nil

@@ -314,7 +314,7 @@ func (a *allowance) draw(ctx context.Context, f frozen, filters map[string]any) 
 		Sent: dashboard.Sent{Filters: filters}, Origin: "render",
 	}
 	for key := range filters {
-		affected, err := f.card.Affected(request)
+		affected, err := f.card.Affected(ctx, request)
 		if err != nil {
 			return nil, err
 		}

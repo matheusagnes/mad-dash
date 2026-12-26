@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 )
 
@@ -104,6 +105,9 @@ func textFilter(filter model.Filter, engine string) bool {
 func dayFilter(filter model.Filter, grain string) bool {
 	whole := func(value any, midnightToo bool, after int) bool {
 		text, _ := value.(string)
+		if _, ok := period.Parse(text); ok {
+			return grain == "day"
+		}
 		if len(text) < len(time.DateOnly) {
 			return false
 		}
@@ -127,8 +131,6 @@ func dayFilter(filter model.Filter, grain string) bool {
 		values, _ := filter.Value.([]any)
 
 		return len(values) == 2 && whole(values[0], true, 0) && whole(values[1], false, 1)
-	case "last_days":
-		return grain == "day"
 	case "in", "not_in":
 		values, _ := filter.Value.([]any)
 
