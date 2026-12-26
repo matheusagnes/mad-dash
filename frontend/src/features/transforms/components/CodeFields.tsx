@@ -42,6 +42,9 @@ export function CodeFields({
         <legend className="text-sm font-medium">{t('python.tables')}</legend>
         <p className="text-xs text-muted-foreground">{t('python.tablesHint')}</p>
         <div className="flex max-h-48 flex-wrap gap-x-5 gap-y-2 overflow-y-auto rounded-md border border-border p-3">
+          {tables.length === 0 && (
+            <p className="text-sm text-muted-foreground">{t('python.noTables')}</p>
+          )}
           {tables.map((name) => {
             const chosen = reads.includes(name);
             return (

@@ -48,6 +48,7 @@ const run = (edited: Partial<TransformRun> = {}): TransformRun => ({
   error: null,
   driverMessage: null,
   output: null,
+  inspection: null,
   startedAt: null,
   finishedAt: null,
   createdAt: '2026-12-26T09:00:00Z',
@@ -141,6 +142,7 @@ function open(route: string, state?: AskedQuestion) {
 beforeAll(async () => void (await i18n.changeLanguage('pt-BR')));
 beforeEach(() => {
   sent = [];
+  python = { installed: false, enabled: false };
 });
 
 describe('the list', () => {
@@ -225,6 +227,83 @@ describe('making one', () => {
   });
 });
 
+describe('Python', () => {
+  const tables = () =>
+    server.use(
+      http.get(`*/api/v1/datasources/${HOME}/schema`, () =>
+        HttpResponse.json({ data: { tables: [{ name: 'orders', columns: [] }] } }),
+      ),
+    );
+
+  it('is not offered where nobody turned it on', async () => {
+    python = { installed: true, enabled: false };
+    serve([]);
+    open('/transforms/new');
+    await screen.findByLabelText('sql-editor');
+    expect(screen.queryByRole('radio', { name: 'Python' })).toBeNull();
+  });
+
+  it('is tried, and made whole of the tables that were chosen', async () => {
+    python = { installed: true, enabled: true };
+    serve([]);
+    tables();
+    let tried: unknown;
+    server.use(
+      http.post('*/api/v1/transforms/try', async ({ request }) => {
+        tried = await request.json();
+        return HttpResponse.json({
+          data: {
+            columns: [{ name: 'city', type: 'VARCHAR' }],
+            rows: [['<img src=x onerror=alert(1)>']],
+            count: 1,
+            ms: 4,
+            said: '<b>done</b>',
+            failure: null,
+          },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    const { container } = open('/transforms/new');
+    await user.type(await screen.findByLabelText('Como as pessoas vão chamar'), 'Cidades');
+    await user.click(await screen.findByRole('radio', { name: 'Python' }));
+    expect(screen.queryByRole('radio', { name: /Só o que mudou/ })).toBeNull();
+    const save = screen.getByRole('button', { name: 'Criar e gerar agora' });
+    expect(save).toBeDisabled();
+    await user.click(await screen.findByRole('checkbox', { name: 'orders' }));
+    const code = screen.getByLabelText<HTMLTextAreaElement>('Código').value;
+    expect(code).toContain('def transform(orders):');
+    await user.click(screen.getByRole('button', { name: 'Testar' }));
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+    expect(screen.getByText('<b>done</b>')).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+    expect(tried).toEqual({ dataSourceUlid: HOME, code, reads: ['orders'] });
+    await user.click(save);
+    await waitFor(() =>
+      expect(sent[0]).toMatchObject({ code, reads: ['orders'], mode: 'whole', name: 'cidades' }),
+    );
+    expect(sent[0]).not.toHaveProperty('sql');
+  });
+
+  it('shows what the code printed when it failed', async () => {
+    serve([
+      transform({
+        sql: null,
+        code: 'def transform(orders): boom',
+        lastRun: run({
+          status: 'failed',
+          error: 'transform.code_failed',
+          output: "3: KeyError: 'x'",
+        }),
+      }),
+    ]);
+    open('/transforms/one');
+    expect(await screen.findByText("3: KeyError: 'x'")).toBeInTheDocument();
+    expect(screen.getByText('def transform(orders): boom')).toBeInTheDocument();
+    expect(screen.getByText('O código deu erro.')).toBeInTheDocument();
+  });
+});
+
 describe('one of them', () => {
   it('suggests to read less when it was too much, with the number', async () => {
     serve([
@@ -237,6 +316,24 @@ describe('one of them', () => {
     await waitFor(() => expect(alert).toHaveTextContent('mais de 50.000 linhas'));
     expect(alert).toHaveTextContent('Só o que mudou');
     expect(alert).toHaveTextContent('continua com os dados de antes');
+  });
+
+  it('shows what went in and what came out of each run', async () => {
+    serve([
+      transform({
+        lastRun: run({
+          rowsRead: 4,
+          inspection: {
+            read: [{ name: 'orders', rows: 1200 }],
+            made: [{ name: 'city', type: 'VARCHAR', empty: 1 }],
+          },
+        }),
+      }),
+    ]);
+    open('/transforms/one');
+    await userEvent.click(await screen.findByText('Inspecionar'));
+    expect(screen.getByRole('row', { name: /city VARCHAR 25/ })).toBeInTheDocument();
+    expect(screen.getByText('1.200 linhas')).toBeInTheDocument();
   });
 
   it('makes all of it again when only what changed is read', async () => {

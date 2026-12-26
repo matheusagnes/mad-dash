@@ -19,6 +19,7 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { Output } from '../components/CodeFields';
+import { RunInspector } from '../components/RunInspector';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { StateBadge } from '../components/StateBadge';
 import { isRunning, stateOf } from '../lib/state';
@@ -191,12 +192,6 @@ function Generated({ made }: { made: Transform }) {
           </pre>
         )}
       </section>
-      {run?.output && run.status !== 'failed' && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-semibold">{t('python.printed')}</h2>
-          <Output text={run.output} />
-        </section>
-      )}
       <Runs made={made} />
     </>
   );
@@ -320,6 +315,7 @@ function Runs({ made }: { made: Transform }) {
                   })}
                 </span>
               )}
+              <RunInspector run={run} />
             </li>
           ))}
         </ul>

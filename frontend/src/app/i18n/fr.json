@@ -5878,7 +5878,7 @@
         "python_off": "Python est désactivé dans cette organisation. Un administrateur l’active dans Paramètres, Sécurité.",
         "python_whole": "Une table faite avec Python est refaite entièrement à chaque fois.",
         "reads": "Choisissez de 1 à 20 tables que le code lira.",
-        "table": "Une des tables choisies n’est pas dans le lac, est masquée ou n’a pas encore de données.",
+        "table": "Une des tables choisies n’est pas dans le lake, est masquée ou n’a pas encore de données.",
         "nothing": "Toutes les colonnes d’une des tables sont masquées ou contiennent des données personnelles."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ont maintenant des règles d’accès.",
@@ -11380,7 +11380,17 @@
       "line": "Ligne {{line}}.",
       "gave": "Le code a rendu {{rows}}.",
       "result": "Premières lignes du résultat",
-      "printed": "Ce que le code a écrit"
+      "printed": "Ce que le code a écrit",
+      "noTables": "Le lake n’a pas encore de tables."
+    },
+    "inspect": {
+      "open": "Inspecter",
+      "took": "Durée : {{time}}.",
+      "read": "Ce qui est entré",
+      "made": "Ce qui est sorti",
+      "column": "Colonne",
+      "type": "Type",
+      "empty": "Vides"
     }
   }
 }

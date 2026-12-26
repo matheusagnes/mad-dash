@@ -86,6 +86,23 @@ type TransformFound struct {
 	MadeOf  string  `json:"madeOf"`
 }
 
+// Inspection is what went into a table and what came out of it, in one run. It has no value of any row.
+type Inspection struct {
+	Read []InspectedTable  `json:"read"`
+	Made []InspectedColumn `json:"made"`
+}
+
+type InspectedTable struct {
+	Name string `json:"name"`
+	Rows *int64 `json:"rows"`
+}
+
+type InspectedColumn struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Empty int64  `json:"empty"`
+}
+
 type TransformRun struct {
 	model.Model
 
@@ -102,6 +119,7 @@ type TransformRun struct {
 	Error          *string                  `json:"-"`
 	Said           *string                  `json:"-"` // by the database, for who may read it
 	Output         *string                  `json:"-"` // of the code, that may have rows: for who sees the transform, and no log
+	Inspection     *db.JSON[Inspection]     `json:"-"`
 	StartedAt      *time.Time               `json:"-"`
 	FinishedAt     *time.Time               `json:"-"`
 	// The database does not let two rows have the same value in these: there is one run of a
@@ -165,18 +183,19 @@ func (t *Transform) Summary(source string, dataset *string, last *TransformRunSu
 }
 
 type TransformRunSummary struct {
-	ULID       string  `json:"ulid"`
-	Kind       string  `json:"kind"`
-	Status     string  `json:"status"`
-	Scheduled  bool    `json:"scheduled"`
-	RowsRead   int64   `json:"rowsRead"`
-	Rows       *int64  `json:"rows"`
-	Error      *string `json:"error"`
-	Said       *string `json:"driverMessage"`
-	Output     *string `json:"output"`
-	StartedAt  *string `json:"startedAt"`
-	FinishedAt *string `json:"finishedAt"`
-	CreatedAt  *string `json:"createdAt"`
+	ULID       string      `json:"ulid"`
+	Kind       string      `json:"kind"`
+	Status     string      `json:"status"`
+	Scheduled  bool        `json:"scheduled"`
+	RowsRead   int64       `json:"rowsRead"`
+	Rows       *int64      `json:"rows"`
+	Error      *string     `json:"error"`
+	Said       *string     `json:"driverMessage"`
+	Output     *string     `json:"output"`
+	Inspection *Inspection `json:"inspection"`
+	StartedAt  *string     `json:"startedAt"`
+	FinishedAt *string     `json:"finishedAt"`
+	CreatedAt  *string     `json:"createdAt"`
 }
 
 // Summary has the words of the database only for who may read them.
@@ -184,6 +203,9 @@ func (r *TransformRun) Summary(all bool) TransformRunSummary {
 	made := TransformRunSummary{
 		ULID: r.ULID, Kind: r.Kind, Status: r.Status, Scheduled: r.RequestedBy == nil, RowsRead: r.RowsRead, Rows: r.Rows, Error: r.Error, Output: r.Output,
 		StartedAt: api.Time(r.StartedAt), FinishedAt: api.Time(r.FinishedAt), CreatedAt: api.Time(&r.CreatedAt),
+	}
+	if r.Inspection != nil {
+		made.Inspection = &r.Inspection.V
 	}
 	if all {
 		made.Said = r.Said

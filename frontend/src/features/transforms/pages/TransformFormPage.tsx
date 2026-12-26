@@ -94,6 +94,9 @@ function chosenIn(made: Transform | null): Known[] {
   ];
 }
 
+/** What a code may take, in backend/transforms/python.go. */
+const CODE_MINUTES = 5;
+
 const exampleOf = (reads: string[]) =>
   FIRST_CODE.replace('(TABLE)', `(${reads.join(', ') || 'TABLE'})`).replaceAll(
     'TABLE',
@@ -269,7 +272,7 @@ function Form({
         {limits.data &&
           t('limits', {
             rows: say.count(limits.data.rows),
-            minutes: Math.max(1, Math.round(limits.data.seconds / 60)),
+            minutes: python ? CODE_MINUTES : Math.max(1, Math.round(limits.data.seconds / 60)),
           })}
       </p>
       {saving.isError && (

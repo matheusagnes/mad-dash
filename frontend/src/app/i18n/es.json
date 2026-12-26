@@ -5878,7 +5878,7 @@
         "python_off": "Python está apagado en esta organización. Un administrador lo enciende en Configuración, Seguridad.",
         "python_whole": "Una tabla hecha con Python se rehace entera cada vez.",
         "reads": "Elige de 1 a 20 tablas para que las lea el código.",
-        "table": "Una de las tablas elegidas no está en el lago, está oculta o aún no tiene datos.",
+        "table": "Una de las tablas elegidas no está en el lake, está oculta o aún no tiene datos.",
         "nothing": "Todas las columnas de una de las tablas están ocultas o tienen datos personales."
       },
       "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
@@ -11380,7 +11380,17 @@
       "line": "Línea {{line}}.",
       "gave": "El código devolvió {{rows}}.",
       "result": "Primeras filas del resultado",
-      "printed": "Lo que escribió el código"
+      "printed": "Lo que escribió el código",
+      "noTables": "El lake aún no tiene tablas."
+    },
+    "inspect": {
+      "open": "Inspeccionar",
+      "took": "Tardó {{time}}.",
+      "read": "Lo que entró",
+      "made": "Lo que salió",
+      "column": "Columna",
+      "type": "Tipo",
+      "empty": "Vacías"
     }
   }
 }

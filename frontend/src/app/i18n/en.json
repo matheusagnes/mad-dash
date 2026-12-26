@@ -11380,7 +11380,17 @@
       "line": "Line {{line}}.",
       "gave": "The code gave back {{rows}}.",
       "result": "First rows of the result",
-      "printed": "What the code printed"
+      "printed": "What the code printed",
+      "noTables": "The lake has no tables yet."
+    },
+    "inspect": {
+      "open": "Inspect",
+      "took": "It took {{time}}.",
+      "read": "What went in",
+      "made": "What came out",
+      "column": "Column",
+      "type": "Type",
+      "empty": "Empty"
     }
   }
 }

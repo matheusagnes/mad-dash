@@ -52,6 +52,7 @@ func transformTables(ctx context.Context) error {
 			table.String("error").Length(64).Nullable()
 			table.Text("said").Nullable()
 			table.LongText("output").Nullable()
+			table.JSON("inspection").Nullable()
 			table.Timestamp("started_at").Nullable()
 			table.Timestamp("finished_at").Nullable()
 			table.BigInteger("open_transform_id").Nullable().Unique()

@@ -306,6 +306,10 @@ func retire(ctx context.Context, engine *lake.Client, origins []int64, but []str
 	if err != nil {
 		return nil, err
 	}
+	// What a code printed may have the rows that have to go.
+	if _, err := tenant.Query[models.TransformRun](ctx).WhereNotNull("output").Update(ctx, db.Values{"output": nil}); err != nil {
+		return nil, err
+	}
 	tables, err := tenant.Query[models.LakeTable](ctx).WhereEq("generated", true).Get(ctx)
 	if err != nil {
 		return nil, err

@@ -24,6 +24,7 @@ x-app: &app
     # only here: back them up with the database.
     - app-data:/data
     - lake-data:/data/lake
+    - runner-socket:/run/mad-runner
   depends_on:
     db:
       condition: service_healthy
@@ -109,8 +110,34 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # Runs the Python that people write for the tables of the lake, for whoever adds runner to
+  # COMPOSE_PROFILES and sets MD_RUNNER_SOCKET. It has no network, no secret and no folder but the one of
+  # its socket. Each line here is part of the lock. See docs/python.md.
+  runner:
+    profiles: [runner]
+    image: ${MD_RUNNER_IMAGE:-mad-runner:latest}
+    build:
+      context: ../runner
+    restart: unless-stopped
+    network_mode: none
+    ipc: none
+    volumes:
+      - runner-socket:/run/mad-runner
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: 2
+    pids_limit: 64
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL, CHOWN]
+    security_opt: ["no-new-privileges:true"]
+    sysctls:
+      kernel.shmall: 0
+      kernel.msgmni: 0
+
 volumes:
   db-data:
   app-data:
   lake-data:
   lake-temporary:
+  runner-socket:

@@ -11380,7 +11380,17 @@
       "line": "Linha {{line}}.",
       "gave": "O código devolveu {{rows}}.",
       "result": "Primeiras linhas do resultado",
-      "printed": "O que o código escreveu"
+      "printed": "O que o código escreveu",
+      "noTables": "O lake ainda não tem tabelas."
+    },
+    "inspect": {
+      "open": "Inspecionar",
+      "took": "Levou {{time}}.",
+      "read": "O que entrou",
+      "made": "O que saiu",
+      "column": "Coluna",
+      "type": "Tipo",
+      "empty": "Vazias"
     }
   }
 }

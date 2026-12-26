@@ -15,6 +15,7 @@ export interface TransformRun {
   driverMessage: string | null;
   /** What the code printed, and its error. It may have rows of the tables. */
   output: string | null;
+  inspection: Inspection | null;
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string | null;
@@ -63,6 +64,12 @@ export interface Wish {
 export interface AskedQuestion {
   datasetUlid: string;
   spec: object;
+}
+
+/** What went into a table and what came out of it, in one run. */
+export interface Inspection {
+  read: { name: string; rows: number | null }[] | null;
+  made: { name: string; type: string; empty: number }[] | null;
 }
 
 export interface Python {

@@ -303,6 +303,12 @@ Another program keeps them (see [The lake](lake.md)). Nothing of this works with
 | `MD_LAKE_MAX_GB` | `20` | what one organization may keep, with what is on the way. Over it there are no new copies (`lake.no_space`), and what is there can still be read |
 | `MD_LAKE_VERSIONS_DAYS` | `30` | days until the files of an old version of a table are deleted |
 
+### Python in the tables of the lake
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_RUNNER_SOCKET` | — | where the program that runs [Python](python.md) answers, as `/run/mad-runner/runner.sock`. Empty, nobody can write any |
+
 ### Retention
 
 Five tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The

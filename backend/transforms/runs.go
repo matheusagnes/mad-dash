@@ -209,6 +209,7 @@ type job struct {
 	made   *models.Transform
 	source *models.DataSource // or nil when nothing is made of it any more
 	table  *models.LakeTable
+	seen   models.Inspection
 }
 
 // open gives nothing when the run is over: somebody cancelled it, or deleted the table.
@@ -260,7 +261,7 @@ func (j *job) fail(err error) error {
 	}
 	code, said, passing := reasonOf(err)
 	if !passing {
-		values := db.Values{"error": code, "said": said}
+		values := db.Values{"error": code, "said": said, "inspection": new(db.NewJSON(j.seen))}
 		if failed, ok := errors.AsType[*runner.Failure](err); ok {
 			values["output"] = printed(failed.Message, failed.Line, failed.Said)
 		}
@@ -385,6 +386,11 @@ func (j *job) read() (next, error) {
 			}
 		}
 
+		j.seen.Made = make([]models.InspectedColumn, len(columns))
+		for i, column := range columns {
+			j.seen.Made[i] = models.InspectedColumn{Name: column.Name, Type: column.Type}
+		}
+
 		return arrival.Columns(columns)
 	}
 	take := func(columns []transport.Column, row []any) error {
@@ -399,6 +405,11 @@ func (j *job) read() (next, error) {
 			}
 		}
 		count++
+		for i, cell := range row {
+			if cell == nil {
+				j.seen.Made[i].Empty++
+			}
+		}
 
 		return arrival.Add(row)
 	}
@@ -430,7 +441,7 @@ func (j *job) read() (next, error) {
 	}
 	found.Columns = arrival.Fields
 	changed, err := j.going().WhereEq("status", models.TransformReading).Update(j.ctx, db.Values{
-		"status": models.TransformPublishing, "kind": kind, "found": new(db.NewJSON(found)), "rows_read": count, "error": nil, "said": nil,
+		"status": models.TransformPublishing, "kind": kind, "found": new(db.NewJSON(found)), "rows_read": count, "inspection": new(db.NewJSON(j.seen)), "error": nil, "said": nil,
 	})
 	if err != nil || changed == 0 {
 		return nothing, err
@@ -478,6 +489,7 @@ func (j *job) origins(sql string, found *models.TransformFound) (tables, keys []
 			return nil, nil, refused("reads", "table", fmt.Sprintf("The lake has no table %q with rows.", name))
 		}
 		found.Origins = append(found.Origins, from[name]...)
+		j.seen.Read = append(j.seen.Read, models.InspectedTable{Name: name, Rows: all[at].Rows})
 		if key := all[at].CodedWith; key != nil {
 			keys = append(keys, *key)
 		}

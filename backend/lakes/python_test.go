@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"app/models"
 )
@@ -97,6 +98,9 @@ func TestATableIsMadeByPython(t *testing.T) {
 		t.Fatalf("%s: %+v", ended(cities), cities)
 	}
 	s.holds("cities", "city", "Recife Natal")
+	if seen := cities.LastRun.Inspection; seen == nil || len(seen.Read) != 1 || *seen.Read[0].Rows != 3 || len(seen.Made) != 2 || seen.Made[1].Name != "city" || seen.Made[1].Empty != 0 {
+		t.Errorf("it saw %+v", seen)
+	}
 	// What was hidden in the copy is only there as it is in the lake, and what says who somebody is, not at all.
 	head, rows, _ := strings.Cut(box.last(), "\n")
 	var asked struct {
@@ -201,6 +205,28 @@ func TestACodeIsTriedBeforeItIsKept(t *testing.T) {
 	}
 	if !strings.Contains(box.last(), `"name":"orders"`) {
 		t.Errorf("it got %s", box.last())
+	}
+}
+
+func TestWhatACodePrintedGoesWithTheErasedPerson(t *testing.T) {
+	s, _ := openWithPython(t)
+	table := s.show(s.make(nil))
+	s.as(s.ana).PutJSON(switched, map[string]any{"enabled": true}).AssertOK()
+	s.as(s.ana).PostJSON(made, s.code(nil)).AssertStatus(http.StatusCreated)
+	first := func() *string {
+		run, err := model.Query[models.TransformRun]().OrderBy("id").First(s.client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return run.Output
+	}
+	if first() == nil {
+		t.Fatal("it printed nothing")
+	}
+	s.erase(table, "cpf", "529.982.247-25")
+	if said := first(); said != nil {
+		t.Errorf("what was printed before is still there: %s", *said)
 	}
 }
 

@@ -172,6 +172,11 @@ choose **Save as a table**: that one follows the model when it changes.
   organization makes one at a time, in the order in which they were asked for.
 - They count in the space of the organization, and in how many tables a lake may have.
 
+**Inspect**, in each line of the history of a table, shows how many rows each table that it read had, the columns that came out and how much
+of each one is empty, and how long it took: a join that lost rows or found nothing is seen there.
+
+Where SQL is not enough, one can be made by [Python](python.md), if an administrator allows it.
+
 **Who may make them** is a permission of its own, besides the role: administrators have it, and lend it to
 editors through a [group](access-groups.md). They also need to be able to edit the data source of the lake and to see
 every table in it.
