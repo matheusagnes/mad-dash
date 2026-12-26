@@ -142,7 +142,7 @@ func (t *Turn) Name(r *web.Request) {
 	if err == nil && title != "" {
 		err = model.Update(r, t.Conversation, db.Values{"title": title})
 	}
-	if err := errors.Join(err, aikeys.Continue(r, aikeys.Studio).Settle(t.stays(), answer.Usage, true)); err != nil {
+	if err := errors.Join(err, aikeys.Continue(r, t.Chosen.Surface()).Settle(t.stays(), answer.Usage, true)); err != nil {
 		slog.WarnContext(r, "A conversation has no title of a model.", "error", err)
 	}
 }

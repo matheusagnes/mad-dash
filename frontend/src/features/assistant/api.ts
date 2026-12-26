@@ -16,19 +16,42 @@ import { isAuthStatus, notifyAuthError } from '@/lib/auth-error';
 import { ApiError, api, http, studioHeaders } from '@/lib/http';
 import { parseAssistantStream, type AssistantEvent } from './protocol';
 import { readSseFrames } from './sse';
+import type { AssistantFace } from '@/shared/look';
 import { assertSession, sessionRevision, sessionSignal } from '@/lib/session-lifecycle';
 
 const baseUrl = import.meta.env.VITE_API_URL ?? '';
 
-export const LLM_PROVIDERS = ['openrouter', 'minimax'] as const;
+export const LLM_PROVIDERS = [
+  'openrouter',
+  'anthropic',
+  'openai',
+  'gemini',
+  'azure',
+  'bedrock',
+  'minimax',
+  'compatible',
+] as const;
 export type LlmProvider = (typeof LLM_PROVIDERS)[number];
 
-/** Masked BYOK entry — the key itself is write-only and never comes back. */
-export interface LlmKeySummary {
+/** An account at a provider. The key itself is write-only and never comes back. */
+export interface LlmAccount {
   provider: LlmProvider;
   hasKey: boolean;
   keySuffix: string;
   defaultModel: string | null;
+  /** Does the simple work, or null for the default one to do it all. */
+  smallModel: string | null;
+  /** The address or the region, where the provider asks for one. */
+  place: string;
+  updatedAt: string | null;
+  asks: '' | 'address' | 'region';
+  /** The server may work without a key. */
+  keyless: boolean;
+  /** False when the name of the model has to be typed. */
+  listsModels: boolean;
+  /** It can be asked. */
+  ready: boolean;
+  inUse: boolean;
 }
 
 export interface LlmModelOption {
@@ -37,35 +60,128 @@ export interface LlmModelOption {
   context?: number;
 }
 
-export interface LlmKeyPayload {
+export interface LlmAccountChange {
   key?: string;
   defaultModel?: string | null;
+  smallModel?: string | null;
+  place?: string;
+  use?: boolean;
 }
 
-/**
- * The ORGANIZATION's key summary — the twin of {@see LlmKeySummary}, plus when
- * it was last touched. Admin-only: it funds what the organization serves to
- * other people (the embedded assistant, the scheduled AI digests), while the
- * personal key above only funds the studio chat of whoever typed it.
- */
-export interface OrgLlmKeySummary extends LlmKeySummary {
-  updatedAt: string | null;
+/** What a model did with a small question. */
+export interface LlmTrial {
+  model: string;
+  answers: boolean;
+  /** Without tools a model only writes: it cannot look at the data. */
+  tools: boolean;
+  problem?: string;
 }
 
-/** This month's AI spend, as reported by `meta.usage` of GET /ai/org-keys. */
-export interface OrgAiUsage {
-  /** YYYY-MM, in the server's clock. */
+/** Whose accounts: of whoever is signed in, or of the organization (administrators). */
+export type AccountOwner = 'person' | 'organization';
+
+const ACCOUNTS: Record<AccountOwner, string> = {
+  person: '/api/v1/me/llm-keys',
+  organization: '/api/v1/ai/org-keys',
+};
+
+export interface AssistantLimit {
+  whose: 'person' | 'origin' | 'installation';
+  used: number;
+  limit: number;
+  remaining: number;
+}
+
+/** What whoever may ask has to know before. */
+export interface AssistantInfo extends AssistantFace {
+  /** Administrators may read what is written from now on. */
+  readable: boolean;
+  /** This person asks with the account of the organization, which has limits. */
+  sharedKey: boolean;
+  quota: AssistantLimit | null;
+  /** YYYY-MM */
   period: string;
-  /** `remaining === -1` means the install runs the assistant uncapped. */
-  embedAssistant: { used: number; limit: number; remaining: number };
-  digest: { used: number };
 }
 
-/** GET /ai/org-keys, envelope kept whole — the usage line lives in `meta`. */
-export interface OrgLlmKeysResult {
-  keys: OrgLlmKeySummary[];
-  usage: OrgAiUsage | null;
-  embedAssistantEnabled: boolean;
+export const LIMITED = ['person', 'studio', 'embed', 'link', 'digest'] as const;
+export type AssistantLimits = Partial<Record<(typeof LIMITED)[number], number | null>>;
+
+export interface AssistantSettings {
+  name: string;
+  icon: string | null;
+  face: AssistantFace;
+  instructions: string;
+  visitorInstructions: string;
+  sharesKey: boolean;
+  readable: boolean;
+  readableSince: string | null;
+  limits: AssistantLimits;
+}
+
+export type AssistantSettingsPatch = Partial<
+  Omit<AssistantSettings, 'face' | 'readableSince'>
+>;
+
+export interface AssistantSettingsResult {
+  settings: AssistantSettings;
+  maxInstructions: number;
+  maxVisitorInstructions: number;
+  /** For embeds and links together, or 0 for none. */
+  installationMonthly: number;
+  /** False when the installation keeps the assistant away from visitors. */
+  visitorsMayAsk: boolean;
+}
+
+export interface AssistantSpent {
+  questions: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface AssistantPerson {
+  ulid: string;
+  name: string;
+  email: string;
+}
+
+export interface AssistantUsage {
+  period: string;
+  origins: (AssistantSpent & {
+    origin:
+      | 'studio_assistant'
+      | 'studio_own_account'
+      | 'embed_assistant'
+      | 'link_assistant'
+      | 'digest';
+  })[];
+  people: (AssistantPerson & AssistantSpent & { good: number; bad: number })[];
+}
+
+export type Rating = 'up' | 'down';
+
+export interface ReviewFilters {
+  person?: string;
+  rating?: Rating | '';
+}
+
+export interface ReviewSummary {
+  id: string;
+  /** Empty when it began before people were told that it can be read. */
+  title: string;
+  updatedAt: string;
+  person: AssistantPerson;
+}
+
+export interface Review extends ReviewSummary {
+  messages: {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    tools: string[];
+    rating: Rating | null;
+    remark: string | null;
+    createdAt: string | null;
+  }[];
 }
 
 export interface ConversationSummary {
@@ -94,6 +210,7 @@ export interface ConversationMessage {
   toolCalls?: ConversationToolCall[];
   toolResults?: ConversationToolResult[];
   createdAt?: string | null;
+  rating?: Rating | null;
   [extra: string]: unknown;
 }
 
@@ -113,36 +230,61 @@ export interface ConversationDetail {
   pendingApprovals?: ConversationApproval[];
 }
 
+function settingsOf({
+  data,
+  meta,
+}: {
+  data: AssistantSettings;
+  meta?: Record<string, unknown>;
+}): AssistantSettingsResult {
+  return {
+    settings: data,
+    maxInstructions: Number(meta?.maxInstructions ?? 4000),
+    maxVisitorInstructions: Number(meta?.maxVisitorInstructions ?? 2000),
+    installationMonthly: Number(meta?.installationMonthly ?? 0),
+    visitorsMayAsk: meta?.visitorsMayAsk !== false,
+  };
+}
+
 export const assistantApi = {
-  llmKeys: () => api.get<LlmKeySummary[]>('/api/v1/me/llm-keys'),
-  saveLlmKey: (provider: LlmProvider, payload: LlmKeyPayload) =>
-    api.put<LlmKeySummary>(`/api/v1/me/llm-keys/${provider}`, payload),
-  removeLlmKey: (provider: LlmProvider) => api.delete<void>(`/api/v1/me/llm-keys/${provider}`),
+  accounts: (owner: AccountOwner) => api.get<LlmAccount[]>(ACCOUNTS[owner]),
+  saveAccount: (owner: AccountOwner, provider: LlmProvider, change: LlmAccountChange) =>
+    api.put<unknown>(`${ACCOUNTS[owner]}/${provider}`, change),
+  removeAccount: (owner: AccountOwner, provider: LlmProvider) =>
+    api.delete<void>(`${ACCOUNTS[owner]}/${provider}`),
+  testAccount: (owner: AccountOwner, provider: LlmProvider) =>
+    api.post<LlmTrial[]>(`${ACCOUNTS[owner]}/${provider}/test`),
   models: (provider: LlmProvider) =>
     api.get<LlmModelOption[]>(`/api/v1/me/llm-keys/${provider}/models`),
-  /**
-   * Organization key (admin only — a member gets 403 `auth.forbidden`). The
-   * envelope is kept whole because `meta` carries the month's usage, which is
-   * half of what the screen has to answer.
-   */
-  orgLlmKeys: async (): Promise<OrgLlmKeysResult> => {
-    const envelope = await http<OrgLlmKeySummary[]>('/api/v1/ai/org-keys', { method: 'GET' });
-    const meta = (envelope.meta ?? {}) as {
-      usage?: OrgAiUsage;
-      embedAssistantEnabled?: boolean;
-    };
+
+  info: () => api.get<AssistantInfo>('/api/v1/ai/assistant'),
+  settings: async () => settingsOf(await http<AssistantSettings>('/api/v1/ai/settings', { method: 'GET' })),
+  updateSettings: async (patch: AssistantSettingsPatch) =>
+    settingsOf(
+      await http<AssistantSettings>('/api/v1/ai/settings', {
+        method: 'PUT',
+        body: patch,
+      }),
+    ),
+  usage: (period: string) =>
+    api.get<AssistantUsage>(`/api/v1/ai/usage?${new URLSearchParams({ period })}`),
+  reviews: async (filters: ReviewFilters, page: number) => {
+    const chosen = Object.entries({ ...filters, page: String(page) }).filter(([, value]) => value);
+    const { data, meta } = await http<ReviewSummary[]>(
+      `/api/v1/ai/reviews?${new URLSearchParams(chosen as [string, string][])}`,
+      { method: 'GET' },
+    );
     return {
-      keys: envelope.data,
-      usage: meta.usage ?? null,
-      embedAssistantEnabled: meta.embedAssistantEnabled !== false,
+      items: data,
+      pages: Math.max(1, Math.ceil(Number(meta?.total ?? 0) / Number(meta?.perPage ?? 1))),
     };
   },
-
-  /** Write-only, like the personal key: the response echoes summaries only. */
-  saveOrgLlmKey: (provider: LlmProvider, payload: LlmKeyPayload) =>
-    api.put<OrgLlmKeySummary[]>(`/api/v1/ai/org-keys/${provider}`, payload),
-
-  removeOrgLlmKey: (provider: LlmProvider) => api.delete<void>(`/api/v1/ai/org-keys/${provider}`),
+  review: (id: string) => api.get<Review>(`/api/v1/ai/reviews/${id}`),
+  rate: (conversation: string, message: string, rating: Rating | null, remark?: string) =>
+    api.put<void>(`/api/v1/ai/conversations/${conversation}/messages/${message}/rating`, {
+      rating,
+      ...(remark ? { remark } : {}),
+    }),
 
   conversations: () => api.get<ConversationSummary[]>('/api/v1/ai/conversations'),
   conversation: (id: string) => api.get<ConversationDetail>(`/api/v1/ai/conversations/${id}`),

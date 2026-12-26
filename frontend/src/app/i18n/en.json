@@ -74,26 +74,6 @@
       "toggle": "AI assistant on the public link",
       "hint": "Read-only, and limited to the data in the published version.",
       "warning": "Anyone with the link can ask — and every question is spend the organization pays for."
-    },
-    "orgKey": {
-      "title": "Organization key",
-      "description": "This key funds the embedded assistant (embeds and public links) and the scheduled AI digests. The personal key above only funds the studio chat.",
-      "disabled": "The embedded assistant is switched off in this installation.",
-      "loading": "Loading the organization key…",
-      "loadFailed": "Could not load the organization key.",
-      "empty": "No organization key configured — the embedded assistant and the AI digests stay unavailable.",
-      "keyLabel": "Organization API key",
-      "keyPlaceholder": "paste the key (it is never shown again)",
-      "keySet": "Key set (…{{suffix}})",
-      "keyMissing": "No key",
-      "modelLabel": "Default model",
-      "modelPlaceholder": "e.g. minimax/minimax-m2",
-      "remove": "Remove the organization's {{provider}} key",
-      "saveFailed": "Could not save the organization key.",
-      "usagePeriod": "Usage in {{period}}",
-      "usage": "{{used}} of {{limit}} questions used this month",
-      "usageUncapped": "{{used}} questions used this month · no limit",
-      "usageDigest": "{{used}} AI summaries sent this month"
     }
   },
   "digest": {
@@ -1576,7 +1556,11 @@
         "hidesColumns": "This group hides columns from whoever is in it. Change the data access rules before you delete it.",
         "downloads": "May download results",
         "downloadsHint": "When off, nobody in this group downloads a spreadsheet, CSV, image or PDF, even if another group allows it. The numbers stay on the screen. It does not apply to administrators.",
-        "noDownloads": "no downloads"
+        "noDownloads": "no downloads",
+        "questions": "Questions paid by the organization each month",
+        "questionsHint": "How many the assistant answers for each person of the group with the account of the organization. Empty follows the limit of everybody.",
+        "questionsEach_one": "{{count}} question each month for each person",
+        "questionsEach_other": "{{count}} questions each month for each person"
       },
       "levels": {
         "view": "View",
@@ -2357,7 +2341,8 @@
       "account": "My account",
       "security": "Security",
       "audit": "Audit",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "assistant": "Assistant"
     },
     "dataAccess": {
       "description": "Decide which rows and columns each person sees, and check what depends on each connection before you change it.",
@@ -4320,7 +4305,8 @@
       "provider_invalid": "Unknown AI provider.",
       "catalog_unavailable": "Could not load the model catalog.",
       "conversation_not_found": "Conversation not found.",
-      "stream_failed": "The assistant response was interrupted."
+      "stream_failed": "The assistant response was interrupted.",
+      "limit_reached": "The organization has no questions left this month. They come back next month, or when an administrator raises the limit. You can also use an AI account of your own."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -4395,7 +4381,7 @@
       "description": "Ask me to create connections, models, widgets and dashboards — or to explain the data you already have."
     },
     "noKey": {
-      "description": "Add your own AI key (OpenRouter or MiniMax) to chat with the assistant.",
+      "description": "Add an AI account to talk to the assistant.",
       "action": "Set up key"
     },
     "composer": {
@@ -4419,21 +4405,10 @@
     },
     "settings": {
       "open": "AI settings",
-      "title": "AI settings",
-      "description": "Your key is stored encrypted on the server and never comes back to the browser.",
-      "keyLabel": "API key",
-      "keyPlaceholder": "Paste your key",
-      "keySet": "Key configured (…{{suffix}})",
-      "keyMissing": "No key",
-      "keySaveFailed": "Could not save the key.",
-      "removeKey": "Remove key",
-      "modelLabel": "Default model",
-      "modelPlaceholder": "Select a model",
-      "modelSearch": "Search model…",
-      "modelsEmpty": "No model found.",
-      "modelsLoading": "Loading models…",
-      "modelNeedsKey": "Save a key to pick the model.",
-      "currentModel": "Current: {{model}}"
+      "title": "Your AI account",
+      "description": "You ask with this account, and its provider charges it. The key is stored encrypted and is never shown again.",
+      "organization": "The account, the limits and the name for the whole organization are in",
+      "organizationLink": "Settings, Assistant"
     },
     "tools": {
       "status": {
@@ -4727,6 +4702,147 @@
         "table": "Analyze the {{table}} table of the {{datasource}} connection ({{ulid}}): inspect that table's schema and, if no semantic model covers it yet, create one first. Then run previews to understand how the data is distributed and create a dashboard named 'Insights: {{table}}' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights.",
         "firstDashboard": "I have no dashboards yet. List the available models and connections, pick the most relevant dataset, and create my first dashboard named 'Insights: <model name>' with 4 to 6 widgets covering the main angles (a time trend if there is a date field, top categories, KPIs for the totals). Finish with a summary of the insights."
       }
+    },
+    "account": {
+      "provider": "Provider",
+      "compatible": "Another server (OpenAI format)",
+      "inUse": "in use",
+      "saved": "saved",
+      "loadFailed": "The accounts could not be loaded.",
+      "key": "API key",
+      "optionalKey": "API key (if the server asks for one)",
+      "keyPlaceholder": "Paste the key",
+      "keySet": "Saved (…{{suffix}}). Paste another to replace it",
+      "keyWrong": "A key has between 8 and 400 characters.",
+      "model": "Model",
+      "modelHint": "The one that answers. Empty uses the default of this installation, when there is one.",
+      "deploymentHint": "The name of the deployment that you made there.",
+      "smallModel": "Smaller model (optional)",
+      "smallModelHint": "Cheaper, for simple work: naming conversations and writing the text of summaries.",
+      "modelsFailed": "The provider did not send its list of models. You can type the name.",
+      "test": "Test",
+      "testing": "Testing…",
+      "use": "Use this one",
+      "remove": "Remove the {{provider}} account",
+      "saveFailed": "That did not work. Try again.",
+      "place": {
+        "address": {
+          "label": "Address of the server",
+          "hint": "Starts with https:// and goes up to the version, as the provider shows it.",
+          "wrong": "This is not an address of a server. It starts with https:// and has no user, password or question mark."
+        },
+        "region": {
+          "label": "Region",
+          "hint": "Where the models are, as us-east-1.",
+          "wrong": "This is not the name of a region."
+        },
+        "losesKey": "The saved key does not go to another address: paste it again.",
+        "private": "This installation does not call private addresses.",
+        "forbidden": "Only editors and administrators may give the address of a server.",
+        "insecure": "Without https, the key would cross the internet for anybody to read. Use an address with https."
+      },
+      "trial": {
+        "good": "It answers and can use tools.",
+        "noTools": "It answers, but cannot use tools. It works for writing summaries, and not for the chat."
+      },
+      "problems": {
+        "key_refused": "The provider refused the key.",
+        "no_credit": "The account has no credit.",
+        "model_unavailable": "The provider does not have this model.",
+        "too_many_requests": "Too many requests in a short time. Try again in a moment.",
+        "refused": "The provider did not accept the request. Try another model.",
+        "timeout": "The provider took too long to answer.",
+        "no_answer": "The model wrote nothing.",
+        "no_model_chosen": "Type the name of a model and save.",
+        "unavailable": "The provider could not be reached."
+      }
+    },
+    "organization": {
+      "saved": "Saved.",
+      "account": {
+        "title": "AI account of the organization",
+        "hint": "It pays for the questions in embedded dashboards and public links, and for the text of summaries."
+      },
+      "face": {
+        "title": "Name and icon",
+        "hint": "How the assistant introduces itself in the studio, in embedded dashboards and in public links.",
+        "name": "Name of the assistant",
+        "icon": "Icon of the assistant",
+        "choose": "Choose a picture",
+        "removeIcon": "Remove the icon"
+      },
+      "instructions": {
+        "title": "Instructions",
+        "hint": "What the assistant should always take into account: words of the company, tone, what to look at first. They do not let anyone see or do more than they already can.",
+        "team": "For your team",
+        "teamHint": "Used in the studio and by programs connected through MCP.",
+        "visitors": "For visitors",
+        "visitorsHint": "Used in embedded dashboards and public links. A visitor may find out what is written here."
+      },
+      "limits": {
+        "title": "Limits of the organization account",
+        "hint": "How many questions the account of the organization pays for each month. When a limit ends, the assistant says so and stops until the next month. Empty is no limit, and 0 is none. Questions with an account of the person are counted and have no limit.",
+        "none": "No limit",
+        "person": "Each person, in the studio",
+        "studio": "Studio, everybody together",
+        "embed": "Embedded dashboards",
+        "link": "Public links",
+        "digest": "Text of summaries",
+        "groupsHint": "A group may have its own limit for each person, in Team and access. Whoever is in several gets the largest.",
+        "installation": "This installation allows {{limit}} questions a month in embedded dashboards and public links together.",
+        "visitorsOff": "This installation does not offer the assistant to visitors."
+      },
+      "sharesKey": "Let people without an account use the one of the organization",
+      "sharesKeyHint": "Editors and administrators ask in the studio without a key of their own, and the organization pays."
+    },
+    "usage": {
+      "title": "Use",
+      "hint": "Questions and tokens of each month. A token is a piece of a word, and is what providers charge for.",
+      "month": "Month",
+      "origin": "Where from",
+      "person": "Person",
+      "questions": "Questions",
+      "tokens": "Tokens",
+      "good": "Good answers",
+      "bad": "Bad answers",
+      "ofLimit": "{{used}} of {{limit}}",
+      "empty": "Nobody asked in the studio this month.",
+      "origins": {
+        "studio_assistant": "Studio, account of the organization",
+        "embed_assistant": "Embedded dashboards",
+        "link_assistant": "Public links",
+        "digest": "Text of summaries",
+        "studio_own_account": "Studio, accounts of the people"
+      }
+    },
+    "reviews": {
+      "title": "Conversations of the team",
+      "hint": "To see what people need and where the assistant fails.",
+      "readable": "Administrators may read the conversations",
+      "readableHint": "Everybody sees a notice in the assistant. Only what is written from now on can be read, and each reading is in the audit trail.",
+      "since": "Since {{when}}.",
+      "anyone": "Anyone",
+      "rating": "Opinion",
+      "anyRating": "Any",
+      "empty": "No conversations here yet.",
+      "of": "Conversation of {{name}}. What the tools showed is not here.",
+      "asked": "Asked",
+      "answered": "Assistant",
+      "tools": "Tools used: {{names}}"
+    },
+    "notice": {
+      "counted": "Administrators see how many questions you ask, and not what you write.",
+      "readable": "Administrators of the organization can read this conversation.",
+      "quota_one": "{{left}} of {{limit}} questions left this month.",
+      "quota_other": "{{left}} of {{limit}} questions left this month.",
+      "unknown": "It was not possible to check who can read this conversation. Administrators may be able to."
+    },
+    "rating": {
+      "up": "Good answer",
+      "down": "Bad answer",
+      "why": "What was wrong? (optional)",
+      "send": "Send",
+      "failed": "Your opinion was not saved."
     }
   },
   "sql": {
@@ -5933,7 +6049,9 @@
       "brand_changed": "Changed the brand",
       "theme_created": "Created a theme",
       "theme_changed": "Changed a theme",
-      "theme_deleted": "Deleted a theme"
+      "theme_deleted": "Deleted a theme",
+      "assistant_changed": "Changed the assistant",
+      "conversation_read": "Read a conversation with the assistant"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -5969,7 +6087,9 @@
       "card": "card",
       "password": "password",
       "until": "until",
-      "changed": "changed"
+      "changed": "changed",
+      "readable": "Conversations can be read",
+      "questions": "Questions each month"
     },
     "values": {
       "viewer": "viewer",
@@ -5991,7 +6111,12 @@
       "logoDark": "logo for dark pages",
       "icon": "icon",
       "font": "font",
-      "theme": "usual theme"
+      "theme": "usual theme",
+      "instructions": "instructions",
+      "visitorInstructions": "instructions for visitors",
+      "sharesKey": "use of the key of the organization",
+      "readable": "reading of conversations",
+      "limits": "limits"
     }
   },
   "brand": {

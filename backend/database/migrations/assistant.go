@@ -57,6 +57,7 @@ func assistantTables(ctx context.Context) error {
 			table.ForeignID("user_id").Constrained().CascadeOnDelete()
 			table.String("period").Length(7)
 			table.Integer("questions").Default(0)
+			table.Integer("shared_questions").Default(0)
 			table.BigInteger("input_tokens").Default(0)
 			table.BigInteger("output_tokens").Default(0)
 			table.Timestamps()

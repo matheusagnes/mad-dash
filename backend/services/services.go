@@ -64,7 +64,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		LDAP:       ldap.New(ldapSettings(env)),
 		Guard:      guard,
 		Sender:     notify.NewSender(guard, read.Notify),
-		Models:     &llm.Client{HTTP: network.ClientFor(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
+		Models:     &llm.Client{HTTP: network.ClientForSecrets(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
 		Providers: llm.Providers(llm.Addresses{
 			OpenRouter: address("OPENROUTER_URL", "https://openrouter.ai/api/v1"),
 			MiniMax:    address("MINIMAX_URL", "https://api.minimax.io/v1"),

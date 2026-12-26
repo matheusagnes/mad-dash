@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -22,24 +23,24 @@ import (
 // Show is what whoever may use the assistant has to know of it before asking.
 func Show(r *web.Request) *web.Response {
 	of := tenant.Organization(r).Assistant()
-	limit, err := aikeys.Tightest(r, aikeys.Studio)
+	chosen, err := aikeys.ForMember(r, "", "")
+	if missing, ok := errors.AsType[*api.Error](err); ok && missing.Code == api.AIKeyRequired {
+		err = nil
+	}
+	var limit *aikeys.Limit
+	shared := chosen != nil && chosen.Shared
+	if err == nil && shared {
+		limit, err = aikeys.Tightest(r, aikeys.Studio)
+	}
 	if err != nil {
 		return web.Fail(err)
-	}
-	shared := false
-	if of.SharesKey {
-		chosen, err := aikeys.OfOrganization(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		shared = chosen != nil
 	}
 
 	return api.OK(struct {
 		models.AssistantFace
 		// Readable tells the person that administrators may read what they write from now on.
 		Readable bool `json:"readable"`
-		// SharedKey is for who needs no key of their own.
+		// SharedKey is for who asks with the account of the organization, which has limits.
 		SharedKey bool `json:"sharedKey"`
 		// Quota is of the limit that ends first, or null.
 		Quota  *aikeys.Limit `json:"quota"`

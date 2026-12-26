@@ -46,6 +46,8 @@ export interface AccessGroup {
   name: string;
   description: string | null;
   downloads?: boolean;
+  /** Questions to the assistant for each person in a month, or null when the group does not say. */
+  assistantMonthly?: number | null;
   members: AccessMember[];
 }
 
@@ -53,5 +55,6 @@ export interface GroupPayload {
   name: string;
   description: string | null;
   downloads: boolean;
+  assistantMonthly: number | null;
   userIds: string[];
 }

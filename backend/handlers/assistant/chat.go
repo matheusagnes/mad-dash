@@ -45,7 +45,7 @@ func Chat(r *web.Request) *web.Response {
 	}
 
 	id := data.String("conversationId")
-	turn := &conversations.Turn{Chosen: chosen, Reserved: aikeys.Continue(r, aikeys.Studio)}
+	turn := &conversations.Turn{Chosen: chosen, Reserved: aikeys.Continue(r, chosen.Surface())}
 	var decisions map[string]conversations.Decision
 	if data.Has("decisions") {
 		decisions = decisionsOf(data)
@@ -65,7 +65,7 @@ func Chat(r *web.Request) *web.Response {
 	}
 	if decisions == nil {
 		// What a person decides goes on with a question that was counted.
-		if turn.Reserved, err = aikeys.Reserve(r, aikeys.Studio); err != nil {
+		if turn.Reserved, err = aikeys.Reserve(r, chosen.Surface()); err != nil {
 			return web.Fail(limited(err))
 		}
 	}

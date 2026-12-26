@@ -21,6 +21,7 @@ import (
 	"app/api"
 	"app/engine/failure"
 	"app/engine/llm"
+	"app/engine/network"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -32,6 +33,17 @@ type Chosen struct {
 	Key, Model string
 	// Small is the model for simple work, or empty for the same one.
 	Small string
+	// Shared is for a member who asks with the account of the organization.
+	Shared bool
+}
+
+// Surface is where the questions of a member in the studio are counted.
+func (c *Chosen) Surface() Surface {
+	if c.Shared {
+		return Studio
+	}
+
+	return OwnAccounts
 }
 
 // Question starts one to the model.
@@ -57,11 +69,15 @@ func ForMember(ctx context.Context, provider, name string) (*Chosen, error) {
 		return chosen, err
 	}
 	shared, failed := OfOrganization(ctx)
-	if failed != nil || shared != nil {
-		return shared, failed
+	if failed != nil {
+		return nil, failed
 	}
+	if shared == nil {
+		return nil, err
+	}
+	shared.Shared = true
 
-	return nil, err
+	return shared, nil
 }
 
 // Personal is the account of a person.
@@ -260,6 +276,10 @@ func (c Change) values(ctx context.Context, before *models.ModelKey) (db.Values,
 	return values, nil
 }
 
+func refusedPlace(reason, message string) error {
+	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, message, map[string][]string{"place": {reason}})
+}
+
 // Check refuses a place that the provider cannot be at, or that this server may not reach.
 func (c Change) Check(ctx context.Context, provider *llm.Provider) error {
 	if c.Place == nil {
@@ -267,7 +287,7 @@ func (c Change) Check(ctx context.Context, provider *llm.Provider) error {
 	}
 	there, ok := provider.At(*c.Place)
 	if !ok {
-		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The provider cannot be there.", map[string][]string{"place": {string(provider.Place)}})
+		return refusedPlace(string(provider.Place), "The provider cannot be there.")
 	}
 	if provider.Place != llm.Site {
 		return nil
@@ -276,9 +296,11 @@ func (c Change) Check(ctx context.Context, provider *llm.Provider) error {
 	if err != nil {
 		return err
 	}
-	if services.From(ctx).Guard.CheckHost(ctx, site.Hostname()) != nil {
-		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The address is private or reserved, and this installation does not call those.",
-			map[string][]string{"place": {"private"}})
+	switch err := services.From(ctx).Guard.CheckSecret(ctx, site); {
+	case errors.Is(err, network.ErrInsecure):
+		return refusedPlace("insecure", "Without https, the key would cross the internet for anybody to read.")
+	case err != nil:
+		return refusedPlace("private", "The address is private or reserved, and this installation does not call those.")
 	}
 
 	return nil

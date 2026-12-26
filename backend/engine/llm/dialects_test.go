@@ -17,7 +17,10 @@ import (
 	"time"
 )
 
-type heard struct{ path, body, key string }
+type heard struct{ path, body, key, version string }
+
+// here stands for the address of the server of the test.
+const here = "here"
 
 // speaking is a provider of the list, which answers with each body in turn.
 func speaking(t *testing.T, name, place string, bodies ...string) (*Client, Question, *[]heard) {
@@ -26,7 +29,7 @@ func speaking(t *testing.T, name, place string, bodies ...string) (*Client, Ques
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		key := r.Header.Get("Authorization") + r.Header.Get("X-Api-Key") + r.Header.Get("Api-Key")
-		*asked = append(*asked, heard{r.URL.EscapedPath(), string(body), key})
+		*asked = append(*asked, heard{r.URL.EscapedPath(), string(body), key, r.Header.Get("Anthropic-Version")})
 		if len(*asked) > len(bodies) {
 			t.Error("asked too many times")
 
@@ -42,7 +45,7 @@ func speaking(t *testing.T, name, place string, bodies ...string) (*Client, Ques
 	}))
 	t.Cleanup(server.Close)
 	all := Providers(Addresses{server.URL, server.URL, server.URL, server.URL, server.URL, server.URL + "/{region}"})
-	if place == Site.of(name) {
+	if place == here {
 		place = server.URL
 	}
 	provider, ok := Find(all, name).At(place)
@@ -52,9 +55,6 @@ func speaking(t *testing.T, name, place string, bodies ...string) (*Client, Ques
 
 	return &Client{HTTP: server.Client(), Timeout: 5 * time.Second}, Question{Provider: provider, Key: secret, Model: "m"}, asked
 }
-
-// of is the place that stands for the server of a test.
-func (p Place) of(name string) string { return string(p) + ":" + name }
 
 func sse(events ...string) string {
 	var out strings.Builder
@@ -128,7 +128,8 @@ func TestAnthropicGetsItsAnswersBackAsTheyWere(t *testing.T) {
 		t.Errorf("%+v", out)
 	}
 	first, second := (*asked)[0], (*asked)[1]
-	if first.path != "/messages" || first.key != secret {
+	// The guide of this version sends the key in X-Api-Key. Only the libraries moved to Authorization.
+	if first.path != "/messages" || first.key != secret || first.version != "2026-10-21" {
 		t.Errorf("%+v", first)
 	}
 	hasAll(t, first.body, `"system":[{"cache_control":{"type":"ephemeral"},"text":"Be brief.","type":"text"}]`, `"max_tokens":4096`,
@@ -238,7 +239,7 @@ func TestEachProviderGetsItsKeyAndItsLimit(t *testing.T) {
 	} {
 		place := ""
 		if name == Azure || name == Compatible {
-			place = Site.of(name)
+			place = here
 		}
 		client, question, asked := speaking(t, name, place, says("ok")+stop)
 		question.MaxTokens = 9

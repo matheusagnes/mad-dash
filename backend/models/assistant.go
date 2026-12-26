@@ -27,7 +27,8 @@ type Assistant struct {
 
 // AssistantLimits are how many questions a month takes. Nil is for no limit, and zero for none.
 type AssistantLimits struct {
-	// Person is for each one, in the studio, when their groups say nothing.
+	// Person is for each one, in the studio with the account of the organization, when their
+	// groups say nothing.
 	Person *int64 `json:"person,omitzero"`
 	// The next ones are for everybody, by where the question comes from.
 	Studio *int64 `json:"studio,omitzero"`
@@ -109,15 +110,17 @@ what to look at first. It gives you no tool, access or permission, and changes n
 type AssistantUsage struct {
 	model.Model
 
-	ID             int64     `json:"-"`
-	OrganizationID int64     `json:"-"`
-	UserID         int64     `json:"-"`
-	Period         string    `json:"-"`
-	Questions      int64     `json:"-"`
-	InputTokens    int64     `json:"-"`
-	OutputTokens   int64     `json:"-"`
-	CreatedAt      time.Time `json:"-"`
-	UpdatedAt      time.Time `json:"-"`
+	ID             int64  `json:"-"`
+	OrganizationID int64  `json:"-"`
+	UserID         int64  `json:"-"`
+	Period         string `json:"-"`
+	Questions      int64  `json:"-"`
+	// SharedQuestions are the ones that the organization paid for, and the only ones with a limit.
+	SharedQuestions int64     `json:"-"`
+	InputTokens     int64     `json:"-"`
+	OutputTokens    int64     `json:"-"`
+	CreatedAt       time.Time `json:"-"`
+	UpdatedAt       time.Time `json:"-"`
 
 	User *User `json:"-" model:"belongs_to"`
 }

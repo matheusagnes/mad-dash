@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	"go.laravel.com/date"
@@ -23,9 +24,12 @@ const (
 	Embeds  Surface = "embed_assistant"
 	Links   Surface = "link_assistant"
 	Digests Surface = "digest"
+	// OwnAccounts is the studio too, for who pays with an account of theirs. It is counted, and
+	// has no limit: those protect the account of the organization.
+	OwnAccounts Surface = "studio_own_account"
 )
 
-var Surfaces = []Surface{Studio, Embeds, Links, Digests}
+var Surfaces = []Surface{Studio, OwnAccounts, Embeds, Links, Digests}
 
 // Month is the one that questions are counted in, in UTC.
 func Month(ctx context.Context) string { return date.Now(ctx).UTC().Format("2006-01") }
@@ -54,7 +58,7 @@ func Used(ctx context.Context, month string) (map[Surface]Spent, error) {
 
 // Limit is one that holds for a question, and how much of it was used.
 type Limit struct {
-	Whose Whose
+	Whose Whose `json:"whose"`
 	Quota
 }
 
@@ -104,7 +108,7 @@ func limits(ctx context.Context, surface Surface, month string) ([]Limit, error)
 	}
 	var asked int64
 	for i := range mine {
-		asked += mine[i].Questions
+		asked += mine[i].SharedQuestions
 	}
 
 	return append(hold, Limit{OfPerson, quota(asked, *person)}), nil
@@ -190,7 +194,7 @@ func (r *Reservation) add(ctx context.Context, spent Spent) error {
 		"questions": db.Raw("questions + ?", spent.Questions), "input_tokens": db.Raw("input_tokens + ?", spent.Input),
 		"output_tokens": db.Raw("output_tokens + ?", spent.Output), "updated_at": now,
 	}
-	count := func(table, column string, value any) error {
+	count := func(table, column string, value any, more db.Values) error {
 		_, err := db.Table(table).InsertOrIgnore(ctx, db.Values{
 			"organization_id": home, "period": r.month, column: value,
 			"questions": 0, "input_tokens": 0, "output_tokens": 0, "created_at": now, "updated_at": now,
@@ -202,11 +206,19 @@ func (r *Reservation) add(ctx context.Context, spent Spent) error {
 
 		return err
 	}
-	if err := count("ai_usage_counters", "surface", string(r.surface)); err != nil || r.surface != Studio {
+	if err := count("ai_usage_counters", "surface", string(r.surface), more); err != nil {
 		return err
 	}
+	switch r.surface {
+	case Studio:
+		more = maps.Clone(more)
+		more["shared_questions"] = db.Raw("shared_questions + ?", spent.Questions)
+	case OwnAccounts:
+	default:
+		return nil
+	}
 
-	return count("ai_member_usage", "user_id", tenant.UserID(ctx))
+	return count("ai_member_usage", "user_id", tenant.UserID(ctx), more)
 }
 
 // Quota is what the month has left, as the API tells it.
