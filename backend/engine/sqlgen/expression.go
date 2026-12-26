@@ -18,6 +18,8 @@ type writer struct {
 	*dialect
 	model    *Model
 	resolved map[string]operand
+	// mark begins the names of the columns, when another question reads them.
+	mark string
 	// all is where the metrics inside a total(...) are put together.
 	all *level
 }
@@ -147,7 +149,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	clock := func(node expr.Node) fragment {
 		out := write(node)
 		field, _ := node.(*expr.Field)
-		if failed == nil && field != nil && w.options.Timezone != "" &&
+		if failed == nil && field != nil && w.options.Timezone != "" && !w.model.isLocal(field.Name) &&
 			w.model.fields[field.Name] != nil && w.model.fields[field.Name].Type == model.Datetime {
 			out, failed = w.localTime(out, w.options.Timezone, w.options.Now)
 		}

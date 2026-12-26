@@ -738,7 +738,8 @@
       "limitRows": "How many rows (max {{cap}})",
       "addCalculation": "Calculate",
       "segment": "Segment",
-      "filterAfter": "After summarizing"
+      "filterAfter": "After summarizing",
+      "addColumn": "Column"
     },
     "trail": {
       "label": "Question steps",
@@ -749,7 +750,8 @@
       "keepUntilHere": "Keep only up to here",
       "groupBy": "By {{field}}",
       "groupByBucket": "By {{field}} ({{bucket}})",
-      "limit": "Top {{n}}"
+      "limit": "Top {{n}}",
+      "param": "A dashboard filter gives this value."
     },
     "viz": {
       "label": "Visualization",
@@ -801,7 +803,9 @@
       "failed": "Could not save.",
       "defaultName": "Question about {{source}}",
       "tableUnavailable": "That table is no longer available in this connection.",
-      "noDataset": "This question has no model to save against."
+      "noDataset": "This question has no model to save against.",
+      "over": "Update “{{name}}”",
+      "overHint": "It changes the question and keeps the look. Turn it off to save a new analysis."
     },
     "fromWidget": {
       "unsupported": "This widget is SQL-based — open it in the full editor.",
@@ -861,6 +865,53 @@
         "total": "Show {{metric}} without grouping.",
         "trend": "Show {{metric}} by {{field}}, grouped by {{bucket}}, in chronological order. Up to 100 periods.",
         "ranking": "Show the 10 highest values of {{metric}}, grouped by {{field}}. Ties follow group order."
+      }
+    },
+    "stage": {
+      "name": "Step {{n}}",
+      "steps": "What step {{n}} does",
+      "next": "New step",
+      "nextHint": "Go on from this result: filter the summary, summarize it again…",
+      "nextNeeds": "Group or summarize first: the new step starts from that result.",
+      "choose": "Add what comes next to this step",
+      "empty": "It uses the result of the step before. Filter it, add a column or summarize again.",
+      "preview": "Preview of step {{n}}",
+      "previewHint": "Up to {{rows}} rows of what this step gives.",
+      "remove": "Remove step {{n}}",
+      "removeHint": "Removes this step and the ones after it",
+      "onlyKept_one": "It only counts the {{count}} row that step {{step}} keeps, not all of them.",
+      "onlyKept_other": "It only counts the {{count}} rows that step {{step}} keeps, not all of them."
+    },
+    "column": {
+      "label": "Column name",
+      "type": "Type",
+      "expression": "Formula",
+      "placeholder": "e.g. total * 0.1",
+      "fields": "Insert a field in the formula"
+    },
+    "measure": {
+      "other": "Another calculation…",
+      "of": "Summarize",
+      "function": "How",
+      "rows": "Number of rows",
+      "loose": "This number is already an average or a distinct count of each group: adding it up would be wrong.",
+      "functions": {
+        "sum": "Sum",
+        "avg": "Average",
+        "median": "Median",
+        "min": "Lowest",
+        "max": "Highest",
+        "count": "Count",
+        "countDistinct": "Different values"
+      },
+      "labels": {
+        "sum": "Sum of {{field}}",
+        "avg": "Average of {{field}}",
+        "median": "Median of {{field}}",
+        "min": "Lowest {{field}}",
+        "max": "Highest {{field}}",
+        "count": "Count of {{field}}",
+        "countDistinct": "{{field}} (different values)"
       }
     }
   },
@@ -3756,6 +3807,11 @@
       "up": "Move {{label}} up",
       "down": "Move {{label}} down",
       "reset": "Back to the order of the query"
+    },
+    "steps": {
+      "title": "A question with steps or its own calculations",
+      "description": "Here you change the look and the interactions. The steps of the question are edited in Explore.",
+      "edit": "Edit in Explore"
     }
   },
   "dash": {
@@ -4403,7 +4459,8 @@
       "closed": "This data has not been opened to you yet. Talk to an administrator of the organization.",
       "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
       "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
-      "administrators": "While the data access rules are on, only an administrator can change this."
+      "administrators": "While the data access rules are on, only an administrator can change this.",
+      "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."

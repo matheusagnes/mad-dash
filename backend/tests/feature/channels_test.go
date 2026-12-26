@@ -137,6 +137,14 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	card("open", "model", by("place", "revenue"))
 	card("persons", "model", by("person", "revenue"))
 	card("closed", "model", by("place", "qxmoney"))
+	card("steps", "model", inSteps("person", "total", map[string]any{"filters": []any{map[string]any{"field": "x", "op": ">", "value": 1}}}))
+	card("three steps", "model", inSteps("person", "total", map[string]any{}, map[string]any{
+		"dimensions": []string{"person"}, "measures": []any{map[string]any{"name": "y", "agg": "max", "field": "x"}}, "metrics": []string{"y"},
+	}))
+	card("closed steps", "model", inSteps("place", "qxpay", map[string]any{}, map[string]any{}))
+	card("closed in the last step", "model", inSteps("qxdoc", "total", map[string]any{}, map[string]any{
+		"columns": []any{map[string]any{"name": "z", "type": "string", "expression": "upper(qxdoc)"}},
+	}))
 	card("rich", "model", tableOf("place", "revenue"))
 	owner.PatchJSON(widgets+"/"+m.cards["rich"], map[string]any{"spec": within("qxrich")}).AssertOK()
 	// What they were once has names that they do not have now.
@@ -191,7 +199,7 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	card("raw", "sql", map[string]any{"sql": "SELECT place, qxpay FROM customers", "display": map[string]any{"type": "table"}})
 
 	m.board = arranged(t, m.client, m.ana, "Customers")
-	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"], m.cards["rich"], m.cards["changed"],
+	layout := showing(m.cards["open"], m.cards["steps"], m.cards["three steps"], m.cards["closed steps"], m.cards["closed in the last step"], m.cards["persons"], m.cards["closed"], m.cards["boxes"], m.cards["raw"], m.cards["styled"], m.cards["rich"], m.cards["changed"],
 		m.cards["split"], m.cards["split by what is hidden"], m.cards["of SQL"], m.cards["asked"])
 	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{
 		"where": map[string]string{"target": "field", "field": "place", "op": "="},
@@ -554,6 +562,14 @@ func tableOf(dimension, metric string) map[string]any {
 	return map[string]any{"query": query, "display": map[string]any{"type": "table"}}
 }
 
+// inSteps groups the largest of a field, as x, and then goes on with the answer.
+func inSteps(dimension, field string, steps ...map[string]any) map[string]any {
+	return map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
+		"dimensions": []string{dimension}, "metrics": []string{"x"},
+		"measures": []any{map[string]any{"name": "x", "agg": "max", "field": field}}, "steps": steps,
+	}}
+}
+
 // within asks for the rows of a segment.
 func within(segment string) map[string]any {
 	spec := tableOf("place", "revenue")
@@ -585,6 +601,10 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue")}},
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{
 			"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue"), "reading": map[string]any{"size": 1},
+		}},
+		{"POST /api/v1/datasets/{ulid}/preview", dataset + "/preview", map[string]any{"query": inSteps("person", "total", map[string]any{})["query"]}},
+		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{
+			"kind": "model", "datasetUlid": m.dataset, "spec": inSteps("person", "total", map[string]any{}, map[string]any{}), "reading": map[string]any{"size": 10},
 		}},
 		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "sql", "dataSourceUlid": source, "spec": map[string]any{
 			"sql": "SELECT * FROM customers", "display": map[string]any{"type": "table"},
@@ -688,6 +708,14 @@ func (m *market) names(t *testing.T) {
 	ordered := tableOf("place", "revenue")
 	ordered["query"].(map[string]any)["orderBy"] = []any{map[string]any{"ref": name, "dir": "asc"}}
 
+	written := func(expression string) map[string]any {
+		return map[string]any{"columns": []any{map[string]any{"name": "z", "type": "number", "expression": expression}}}
+	}
+	twice := inSteps("place", "total", map[string]any{}, map[string]any{"dimensions": []string{name}})
+	pivoted := map[string]any{"display": map[string]any{"type": "pivot"}, "pivot": map[string]any{
+		"rows": []string{"place"}, "values": []string{"y"}, "from": inSteps("place", "total")["query"],
+		"measures": []any{map[string]any{"name": "y", "agg": "max", "field": name}},
+	}}
 	columns, tables, segments := []string{"qxpay", "qxdoc", "qxhalf", "qxmoney"}, []string{"qxvault"}, []string{"qxrich"}
 	for _, probe := range []struct {
 		method, address string
@@ -711,6 +739,14 @@ func (m *market) names(t *testing.T) {
 		{"POST", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": filtered}, columns},
 		{"POST", "/api/v1/widgets", map[string]any{"name": "Mine", "kind": "model", "datasetUlid": m.dataset, "spec": tableOf("place", name)}, columns},
 		{"PATCH", card, map[string]any{"spec": ordered}, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": inSteps("place", name, map[string]any{})["query"]}, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": inSteps(name, "total", map[string]any{}, map[string]any{})["query"]}, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": inSteps("place", "total", written(name+" + 1"))["query"]}, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": twice["query"]}, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": inSteps("place", "total", within(name)["query"].(map[string]any))["query"]}, segments},
+		{"POST", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": twice}, columns},
+		{"POST", "/api/v1/widgets/preview", map[string]any{"kind": "pivot", "datasetUlid": m.dataset, "spec": pivoted}, columns},
+		{"POST", "/api/v1/widgets", map[string]any{"name": "Mine", "kind": "model", "datasetUlid": m.dataset, "spec": inSteps("place", name)}, columns},
 		{"POST", "/api/v1/datasets", defined(field(name)), columns},
 		{"POST", "/api/v1/datasets", defined(func(d map[string]any) { d["tables"] = []any{map[string]any{"alias": "c", "name": name}} }), tables},
 		{"GET", "/api/v1/browse/tables/preview?datasource=" + source + "&table=" + name, nil, tables},

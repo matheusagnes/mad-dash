@@ -57,6 +57,7 @@ const (
 	LogScale      = "log_scale"
 	OtherPeriod   = "other_period"
 	ManySeries    = "many_series"
+	CutBefore     = "cut_before"
 )
 
 const maxExamples = 5
