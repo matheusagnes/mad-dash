@@ -1,7 +1,7 @@
 name: Probe
 on:
   push:
-    branches: [probe/old-databases]
+    branches: [probe/*]
 jobs:
   vertica:
     runs-on: ubuntu-latest
@@ -10,6 +10,12 @@ jobs:
           docker run -d --name vertica --user root -p 5433:5433 --entrypoint sleep opentext/vertica-k8s:26.2.0-5 infinity
           docker exec vertica bash -c 'ls -R /opt/vertica/config/licensing /opt/vertica/LICENSES | head -40; cat /etc/passwd | grep -i dbadmin; ls -la /home/dbadmin; /opt/vertica/bin/vcluster create_db --help 2>&1 | head -120; cat /opt/vertica/bin/manage_node_agent.sh | head -60'
       - run: |
+          mkdir /tmp/c; cd /tmp/c
+          openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=ca -keyout ca.key -out rootca.pem -addext basicConstraints=critical,CA:TRUE 2>/dev/null
+          openssl req -newkey rsa:2048 -nodes -subj /CN=dbadmin -keyout dbadmin.key -out d.csr 2>/dev/null
+          printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth,clientAuth\n' > ext
+          openssl x509 -req -in d.csr -CA rootca.pem -CAkey ca.key -CAcreateserial -days 30 -extfile ext -out dbadmin.pem 2>/dev/null
+          chmod 644 *; docker exec vertica mkdir -p /opt/vertica/config/https_certs; for f in rootca.pem dbadmin.pem dbadmin.key; do docker cp $f vertica:/opt/vertica/config/https_certs/; done
           docker exec vertica bash -c 'groupadd -g 995 verticadba; useradd -u 997 -g 995 -d /home/dbadmin dbadmin; mkdir -p /data; chown -R dbadmin:verticadba /data /opt/vertica/config /opt/vertica/log /home/dbadmin; cat > /tmp/up.sh <<"SH"
           export PATH=$PATH:/opt/vertica/bin HOME=/home/dbadmin USER=dbadmin
           cd /tmp; (nohup /opt/vertica/bin/node_management_agent > /tmp/nma.log 2>&1 &); sleep 5; tail -5 /tmp/nma.log
@@ -18,102 +24,34 @@ jobs:
           SH
           setpriv --reuid=997 --regid=995 --clear-groups bash /tmp/up.sh'
           docker exec vertica bash -c '/opt/vertica/bin/vsql -h 127.0.0.1 -U dbadmin -w secret -c "select version()" -c "select * from license_status"'
-  sybase:
-    runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { tag: ['16.0', '15.7'] } }
-    steps:
-      - run: docker pull -q datagrip/sybase:${{ matrix.tag }} && docker image inspect datagrip/sybase:${{ matrix.tag }} --format '{{json .Config}}'
-      - run: |
-          docker run -d --name sybase -p 5000:5000 datagrip/sybase:${{ matrix.tag }}
-          cat > /tmp/up.sql <<'SQL'
-          select 1
-          go
+          cat > /tmp/v.sql <<'SQL'
+          create table t (id int, a varchar(20), d date, dt timestamp, tz timestamptz, n numeric(10,2), b boolean, f float, u uuid, tm time, iv interval day to second, bin varbinary(10));
+          insert into t values (1, 'x', '2026-01-05', '2026-01-05 10:20:30.5', '2026-01-05 10:20:30-03', 1.25, true, 1.5, null, '10:20', '1 day', null);
+          insert into t values (2, null, null, null, null, null, false, null, null, null, null, null);
+          commit;
+          \d t
+          select * from t order by id;
+          set session characteristics as transaction read only;
+          insert into t (id) values (3);
+          show timezone;
+          set time zone 'UTC'; set session runtimecap '2 seconds'; show runtimecap;
+          select date_trunc('week', d)::date, extract(isodow from d), datediff('month', d, dt), timestampadd(month, 1, '2026-01-31'::timestamp), add_months('2026-01-31'::date, 1) from t;
+          select id / 2, 7 % 3, round(1.255, 2), id::numeric / 3 from t;
+          select stddev_samp(id), var_samp(id), median(id) over (), percentile_cont(0.5) within group (order by id) over () from t;
+          select approximate_percentile(id using parameters percentile=0.5) from t;
+          select sum(id) over (order by id rows between 1 preceding and current row), row_number() over (partition by a order by id) from t;
+          select a, count(*) from t group by 1 order by a nulls first limit 1 offset 1;
+          select * from t where a ilike 'X%' escape '\\';
+          select * from t where a like 'x\%';
+          select length('ação'), octet_length('ação'), substr('ação', 2, 2), left('ação', 2), upper('ação'), position('ã' in 'ação'), strpos('ação','o'), greatest(1,2), 'a' || null;
+          select x.id from t x full join t y on x.id = y.id and x.id > 1;
+          select table_schema, table_name, column_name, data_type, data_type_id, is_nullable, ordinal_position from columns limit 5;
+          select table_schema, table_name, table_type from all_tables limit 3; select * from primary_keys limit 1; select * from foreign_keys limit 1; select projection_name, row_count from projection_storage limit 2;
+          explain select * from t;
+          select sleep(5);
+          select now(), current_timestamp at time zone 'America/Sao_Paulo', version();
+          with r as (select 1 as x) select * from r union all select 2;
+          select 1 as "Two ""Words""";
+          select date '2026-01-05' = '2026-01-05', '2026-01-05 10:00:00+00'::timestamptz at time zone 'America/Sao_Paulo';
           SQL
-          docker cp /tmp/up.sql sybase:/tmp/up.sql
-          for i in $(seq 1 60); do docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -i /tmp/up.sql' > /tmp/up 2>&1 || true; grep -q affected /tmp/up && break; sleep 5; done; echo "up after $i"; cat /tmp/up; docker logs sybase 2>&1 | tail -15
-      - run: |
-          cat > /tmp/a.sql <<'SQL'
-          select @@version
-          go
-          select user_name(), db_name(), @@charset, @@maxpagesize
-          go
-          create table t (id int null, a varchar(20) null, d date null, dt datetime null, bt bigdatetime null, n numeric(10,2) null, b bit)
-          go
-          insert into t values (1, 'x', '2026-01-05', '2026-01-05 10:20:30', '2026-01-05 10:20:30.123456', 1.25, 1)
-          insert into t values (2, null, null, null, null, null, 0)
-          go
-          select top 1 * from t order by id
-          go
-          select id, row_number() over (order by id) from t
-          go
-          select id from t order by id offset 1 rows fetch next 1 rows only
-          go
-          select id from t order by id rows limit 1 offset 1
-          go
-          with a as (select id from t) select * from a
-          go
-          select * from (select id, a from t) as z order by "id"
-          go
-          set quoted_identifier on
-          go
-          select "id" as "Two Words" from "t"
-          go
-          select datepart(cdw, d), datepart(calweekofyear, d), datepart(cwk, d), dateadd(mm, datediff(mm, '19000101', dt), '19000101') from t
-          go
-          select stddev(id), stddev_samp(id), variance(id), avg(n), percentile_cont(0.5) within group (order by id) from t
-          go
-          select str_replace('abc', 'b', null), charindex('b', 'abc'), convert(varchar(30), dt, 140), convert(varchar(10), d, 23), left('abc', 2), right('abc', 2) from t
-          go
-          select sum(id) over () from t
-          go
-          select count(distinct id), power(2.0, 3), floor(1.5), ceiling(1.5), 7 % 3, round(1.255, 2) from t
-          go
-          select id from t where a like 'X%' escape '\'
-          go
-          select name, type, crdate from sysobjects where type in ('U', 'V')
-          go
-          select c.name, t.name, c.length, c.prec, c.scale, c.status from syscolumns c join systypes t on c.usertype = t.usertype where c.id = object_id('t')
-          go
-          set chained off
-          go
-          select getdate(), getutcdate(), current_bigdatetime()
-          go
-          select id from t union all select id from t order by 1
-          go
-          select case when a is null then 0 else 1 end x, count(*) c from t group by case when a is null then 0 else 1 end
-          go
-          select 'a' || 'b', 'a' + null, nullif(1, 1), coalesce(null, 2)
-          go
-          SQL
-          docker cp /tmp/a.sql sybase:/tmp/a.sql
-          docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -w 400 -i /tmp/a.sql'
-  druid:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - run: |
-          docker create --name druid apache/druid:39.0.0 > /dev/null 2>&1; docker cp druid:/opt/druid /tmp/druid; cd /tmp/druid; ls -la var conf/druid conf/druid/auto; env | grep JAVA
-          export JAVA_HOME=$JAVA_HOME_17_X64 DRUID_SKIP_JAVA_CHECK=1
-          sudo rm -rf var; (nohup python3 bin/start-druid-main.py -m 6g > /tmp/start.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf localhost:8888/status/health && break; sleep 2; done; echo "up $i"; tail -30 /tmp/start.log
-      - run: |
-          q() { echo "--- $1"; curl -s -m 20 -H 'Content-Type: application/json' localhost:8888/druid/v2/sql -d "$(jq -n --arg q "$1" '{query:$q,resultFormat:"arrayLines",header:true,typesHeader:true,sqlTypesHeader:true}')"; echo; }
-          for i in $(seq 1 30); do q 'SELECT 1' | grep -q INTEGER && break; sleep 3; done
-          q 'SELECT 1'
-          curl -s -H 'Content-Type: application/json' localhost:8888/druid/v2/sql/task -d "$(jq -n '{query:"REPLACE INTO shop OVERWRITE ALL SELECT TIME_PARSE(\"at\") AS __time, id, country, total, CASE WHEN paid = '"'true'"' THEN 1 ELSE 0 END AS paid FROM TABLE(EXTERN('"'"'{\"type\":\"inline\",\"data\":\"2026-01-05T10:20:30.123Z,1,BR,1.25,true\\n2026-02-05T00:00:00Z,2,,2.5,false\"}'"'"','"'"'{\"type\":\"csv\",\"findColumnsFromHeader\":false,\"columns\":[\"at\",\"id\",\"country\",\"total\",\"paid\"]}'"'"')) EXTEND (\"at\" VARCHAR, id BIGINT, country VARCHAR, total DOUBLE, paid VARCHAR) PARTITIONED BY ALL",context:{maxNumTasks:2}}')"; echo
-          for i in $(seq 1 60); do q 'SELECT * FROM shop' | grep -q BR && break; sleep 3; done
-          q 'SELECT * FROM shop'
-          q "SELECT TABLE_NAME, TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'druid'"
-          q "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'druid'"
-          q 'SELECT country, SUM(total) FROM shop GROUP BY 1 ORDER BY 2 DESC LIMIT 1 OFFSET 1'
-          q 'SELECT id, ROW_NUMBER() OVER (ORDER BY id) FROM shop'
-          q 'SELECT TIME_FLOOR(__time, '"'P1W'"', NULL, '"'America/Sao_Paulo'"') w, CAST(__time AS DATE) d, COUNT(DISTINCT id) FROM shop GROUP BY 1, 2'
-          q 'SELECT a.id FROM shop a JOIN shop b ON a.id = b.id WHERE a.total > 1'
-          q 'SELECT a.id FROM shop a LEFT JOIN shop b ON a.id = b.id AND b.total > 1 ORDER BY a.id'
-          q "SELECT id FROM shop ORDER BY total"
-          q "SELECT STDDEV_SAMP(total), VAR_SAMP(total), MEDIAN(total) FROM shop"
-          q "SELECT APPROX_QUANTILE_DS(total, 0.5) FROM shop"
-          q "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY total) FROM shop"
-          q "SELECT * FROM (SELECT id FROM shop UNION ALL SELECT id FROM shop) z"
-          q "SELECT version()"
-          curl -s localhost:8888/status | head -c 300; free -m
+          docker cp /tmp/v.sql vertica:/tmp/v.sql; docker exec vertica /opt/vertica/bin/vsql -h 127.0.0.1 -U dbadmin -w secret -a -f /tmp/v.sql
