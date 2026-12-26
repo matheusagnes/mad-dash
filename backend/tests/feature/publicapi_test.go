@@ -178,10 +178,10 @@ type listener struct {
 	url    string
 	lock   sync.Mutex
 	status int
-	got    []heard
+	got    []received
 }
 
-type heard struct {
+type received struct {
 	ID, Event string
 	By        *struct{ Kind, Name string }
 	Subject   struct{ Kind, ULID, Name, URL string }
@@ -195,7 +195,7 @@ func listen(t *testing.T) *listener {
 	l := &listener{status: http.StatusOK}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		one := heard{header: r.Header, body: string(body)}
+		one := received{header: r.Header, body: string(body)}
 		if err := json.Unmarshal(body, &one, json.MatchCaseInsensitiveNames(true)); err != nil {
 			t.Errorf("%v: %s", err, body)
 		}
@@ -216,14 +216,14 @@ func (l *listener) answer(status int) {
 	l.status = status
 }
 
-func (l *listener) all() []heard {
+func (l *listener) all() []received {
 	l.lock.Lock()
 	defer l.lock.Unlock()
 
 	return slices.Clone(l.got)
 }
 
-func (l *listener) last(t *testing.T) heard {
+func (l *listener) last(t *testing.T) received {
 	t.Helper()
 	all := l.all()
 	if len(all) == 0 {
@@ -268,7 +268,7 @@ func TestAnotherSystemIsToldOfWhatHappens(t *testing.T) {
 		if one.Subject.ULID != ulid || one.Subject.Name != "Sales" || !strings.HasSuffix(one.Subject.URL, "/dashboards/"+ulid) || one.By.Kind != "person" {
 			t.Errorf("got %s", one.body)
 		}
-		if one.header.Get("X-MadDash-Signature") != signed(one.body, hook.Secret) ||
+		if one.header.Get("X-MadDash-Signature") != signatureOf(one.body, hook.Secret) ||
 			one.header.Get("X-MadDash-Event") != one.Event || one.header.Get("X-MadDash-Delivery") != one.ID {
 			t.Errorf("the headers are %v", one.header)
 		}
@@ -429,7 +429,7 @@ func TestWhoMayHaveAWebhook(t *testing.T) {
 	client.WithToken(ana.Token).Get(hooks + "/" + ulid).AssertOK()
 }
 
-func signed(body, secret string) string {
+func signatureOf(body, secret string) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write([]byte(body))
 
@@ -529,12 +529,12 @@ func TestTheSecretBeforeSignsForADay(t *testing.T) {
 		t.Errorf("got %s", answer.Body)
 	}
 	owner.PostJSON(dashboards, map[string]any{"name": "Sales"}).AssertStatus(http.StatusCreated)
-	if one := system.last(t); one.header.Get("X-MadDash-Signature") != signed(one.body, secret)+", "+signed(one.body, hook.Secret) {
+	if one := system.last(t); one.header.Get("X-MadDash-Signature") != signatureOf(one.body, secret)+", "+signatureOf(one.body, hook.Secret) {
 		t.Errorf("the signature is %s", one.header.Get("X-MadDash-Signature"))
 	}
 	client.Travel(24 * time.Hour)
 	owner.PostJSON(dashboards, map[string]any{"name": "Sales"}).AssertStatus(http.StatusCreated)
-	if one := system.last(t); one.header.Get("X-MadDash-Signature") != signed(one.body, secret) {
+	if one := system.last(t); one.header.Get("X-MadDash-Signature") != signatureOf(one.body, secret) {
 		t.Errorf("the signature is %s", one.header.Get("X-MadDash-Signature"))
 	}
 }

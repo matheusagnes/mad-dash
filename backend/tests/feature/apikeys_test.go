@@ -115,8 +115,8 @@ func TestAKeyIsShownOnceAndStopsAtOnce(t *testing.T) {
 	client.WithToken(lasting.Key).Get(dashboards).AssertOK()
 }
 
-// asking are the routes that change nothing, although what they need does not fit in an address.
-var asking = []string{
+// postsThatRead are the routes that change nothing, although what they need does not fit in an address.
+var postsThatRead = []string{
 	"POST /api/v1/downloads", "POST /api/v1/widgets/{ulid}/exports", "POST /api/v1/dashboards/{ulid}/exports",
 	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview",
 }
@@ -127,7 +127,7 @@ func TestAKeyThatReadsOnlyReads(t *testing.T) {
 	server := client.WithToken(keyOf(t, client, ana, "Reports", models.Viewer, nil).Key)
 	server.Get(dashboards).AssertOK()
 	eachRoute(t, "/api/v1/", func(name, method, address string) {
-		if method == http.MethodGet || slices.Contains(open, name) || strings.Contains(name, "/demo/") || slices.Contains(asking, name) {
+		if method == http.MethodGet || slices.Contains(open, name) || strings.Contains(name, "/demo/") || slices.Contains(postsThatRead, name) {
 			return
 		}
 		request, _ := http.NewRequest(method, address, nil)
