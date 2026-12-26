@@ -158,8 +158,9 @@ describe('DatasetBuilderPage', () => {
     });
 
     // Auto-included column fields, with the duplicate `id` renamed.
-    const definition = (createBody as unknown as { definition: { fields: Array<{ name: string }> } })
-      .definition;
+    const definition = (
+      createBody as unknown as { definition: { fields: Array<{ name: string }> } }
+    ).definition;
     expect(definition.fields.map((field) => field.name)).toEqual([
       'id',
       'customer_id',
@@ -275,6 +276,25 @@ describe('DatasetBuilderPage', () => {
     expect(useModelStore.getState().mode).toBe('sql');
   });
 
+  it('offers no copies of a model of the lake, which reads one already', async () => {
+    const model = makeSqlDataset();
+    server.use(
+      http.get('*/api/v1/datasources', () => HttpResponse.json({ data: [makeDatasource()] })),
+      http.get(`*/api/v1/datasources/${DS_ULID}/schema`, () =>
+        HttpResponse.json({ data: { engine: 'lake', tables: makeSchemaTables() }, meta: {} }),
+      ),
+      http.get('*/api/v1/datasets/*', () =>
+        HttpResponse.json({
+          data: { ...model, dataSource: { ...model.dataSource, engine: 'lake' } },
+        }),
+      ),
+    );
+
+    renderBuilder(`/models/${model.ulid}`);
+    await screen.findByRole('tab', { name: 'SQL' });
+    expect(screen.queryByRole('heading', { name: 'Materialização' })).not.toBeInTheDocument();
+  });
+
   it('offers only the semantic types valid for the field type and stores the choice', async () => {
     const user = userEvent.setup();
     server.use(
@@ -300,21 +320,17 @@ describe('DatasetBuilderPage', () => {
 
     // number field → only the numeric semantics; string field → only the textual ones.
     const numberSelect = screen.getByLabelText('Tipo semântico de total');
-    expect(within(numberSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Sem tipo semântico',
-      'moeda',
-      'percentual',
-      'quantidade',
-      'duração',
-    ]);
+    expect(
+      within(numberSelect)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Sem tipo semântico', 'moeda', 'percentual', 'quantidade', 'duração']);
     const textSelect = screen.getByLabelText('Tipo semântico de country');
-    expect(within(textSelect).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Sem tipo semântico',
-      'país',
-      'URL',
-      'e-mail',
-      'identificador',
-    ]);
+    expect(
+      within(textSelect)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Sem tipo semântico', 'país', 'URL', 'e-mail', 'identificador']);
     // datetime carries no semantics in the contract — no picker at all.
     expect(screen.queryByLabelText('Tipo semântico de created_at')).not.toBeInTheDocument();
 

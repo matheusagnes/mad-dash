@@ -495,7 +495,14 @@ func (m *market) everywhere(t *testing.T, queries map[string][]string, loud []st
 					if person == &m.ana && answer.Status >= 400 && !slices.Contains(refusing, uri) && !strings.Contains(query, "column=") && !strings.HasPrefix(query, "field=") {
 						t.Errorf("%s?%s answers %d to an owner: %s", address, query, answer.Status, answer.Body)
 					}
-					if m.check(t, address+"?"+query, person, unpacked(t, answer)) {
+					body := unpacked(t, answer)
+					if answer.Status >= 400 {
+						// The error of a name that is not there repeats what was asked, and says nothing else.
+						for _, values := range parsed(t, query) {
+							body = strings.ReplaceAll(body, values[0], "")
+						}
+					}
+					if m.check(t, address+"?"+query, person, body) {
 						heard[uri] = true
 					}
 				}
@@ -507,6 +514,16 @@ func (m *market) everywhere(t *testing.T, queries map[string][]string, loud []st
 			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", uri)
 		}
 	}
+}
+
+func parsed(t *testing.T, query string) url.Values {
+	t.Helper()
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return values
 }
 
 // unpacked is the text of an answer, even of the files inside a ZIP.

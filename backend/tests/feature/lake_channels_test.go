@@ -145,6 +145,7 @@ func lakeMarket(t *testing.T) *market {
 	copied := keep(payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer})
 
 	owner := m.client.WithToken(m.ana.Token)
+	owner.Get("/api/v1/datasources/" + m.source.ULID + "/schema").AssertOK() // Explore data shows what it finds
 	made := func(address string, body any) string {
 		t.Helper()
 
@@ -197,19 +198,20 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 		}
 		table := "datasource=" + source + "&table="
 		m.everywhere(t, map[string][]string{
-			"/api/v1/browse/business-kits/fields":         {table + "sales"},
-			"/api/v1/browse/tables":                       {"datasource=" + source},
-			"/api/v1/browse/tables/preview":               {table + "sales", table + "qxsalaries"},
-			"/api/v1/browse/tables/profile":               {table + "sales", table + "qxsalaries"},
-			"/api/v1/datasets/{ulid}/field-values":        {"field=place", "field=qxperson"},
-			"/api/v1/lineage/counts":                      {"type=dataset", "type=widget"},
-			"/api/v1/lineage/graph":                       {"node=dataset:" + m.boxes, "node=widget:" + m.cards["closed"], "node=datasource:" + source},
-			"/api/v1/lineage/impact":                      {"node=dataset:" + m.boxes},
-			"/api/v1/metadata/datasources/{ulid}/columns": {"table=sales", "table=qxsalaries"},
-			"/api/v1/search":                              {"q=qx", "q=sales"},
-			"/api/v1/solution-packages/export":            {"dashboard=" + board},
-			"/api/v1/widgets/{ulid}/render":               {"", "dash=" + board},
-			"/api/v1/widgets/{ulid}/summary":              {"reading={}&column=qxwage_sum"},
+			"/api/v1/browse/business-kits/fields":             {table + "sales"},
+			"/api/v1/browse/tables":                           {"datasource=" + source},
+			"/api/v1/browse/tables/preview":                   {table + "sales", table + "qxsalaries"},
+			"/api/v1/browse/tables/profile":                   {table + "sales", table + "qxsalaries"},
+			"/api/v1/datasets/{ulid}/field-values":            {"field=place", "field=qxperson"},
+			"/api/v1/lineage/counts":                          {"type=dataset", "type=widget"},
+			"/api/v1/lineage/graph":                           {"node=dataset:" + m.boxes, "node=widget:" + m.cards["closed"], "node=datasource:" + source},
+			"/api/v1/lineage/impact":                          {"node=dataset:" + m.boxes},
+			"/api/v1/metadata/datasources/{ulid}/columns":     {"table=sales", "table=qxsalaries"},
+			"/api/v1/search":                                  {"q=qx", "q=sales"},
+			"/api/v1/solution-packages/export":                {"dashboard=" + board},
+			"/api/v1/widgets/{ulid}/render":                   {"", "dash=" + board},
+			"/api/v1/widgets/{ulid}/summary":                  {"reading={}&column=qxwage_sum"},
+			"/api/v1/dashboards/{ulid}/filters/{key}/options": {}, // it has no filters
 		}, strings.Fields(`/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile
 			/api/v1/datasets/{ulid} /api/v1/datasources /api/v1/datasources/{ulid}/schema /api/v1/lineage/graph
 			/api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns /api/v1/widgets/{ulid} /api/v1/widgets/{ulid}/render`))
@@ -227,9 +229,6 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 			"/api/v1/widgets/preview?sql":                          written,
 			"/api/v1/browse/xray":                                  map[string]any{"datasource": source, "table": "qxsalaries"},
 			"/api/v1/browse/models":                                map[string]any{"datasource": source, "table": "qxsalaries"},
-			"/api/v1/downloads":                                    map[string]any{"widget": m.cards["closed"], "format": "csv"},
-			"/api/v1/widgets/" + m.cards["closed"] + "/exports":    map[string]any{"format": "csv"},
-			"/api/v1/widgets/" + m.cards["raw"] + "/exports":       map[string]any{"format": "xlsx"},
 			"/api/v1/dashboards/" + board + "/public-link":         nil,
 			"/api/v1/dashboards/" + board + "/embed-token":         map[string]any{"ttl": 3600},
 			"/api/v1/dashboards/" + board + "/integration-preview": nil,
@@ -240,6 +239,15 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 					t.Errorf("%s answers %d to %s: %s", address, answer.Status, person.User.Name, answer.Body)
 				}
 				m.check(t, address, person, answer.Body)
+			}
+		}
+		// A file is made later, as the person, and says then that it could not be.
+		for _, name := range []string{"closed", "raw"} {
+			for _, person := range []*tests.Person{&m.eva, &m.leo} {
+				answer := m.send(person, http.MethodPost, widgets+"/"+m.cards[name]+"/exports", map[string]any{"format": "csv"})
+				contains(t, answer.Body, `"status":"failed"`)
+				contains(t, answer.Body, `"error":"auth.forbidden"`)
+				m.check(t, "the file of "+name, person, answer.Body)
 			}
 		}
 		// What is not there and what is for others are told apart by nobody.
@@ -283,13 +291,15 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 
 	t.Run("deliveries", func(t *testing.T) {
 		as := m.client.WithToken(m.eva.Token)
-		alert := map[string]any{
-			"metricPath": "qxwage_sum", "operator": "gt", "threshold": 1, "aggregation": "sum", "recipients": []string{"ops@example.com"}, "channels": []string{},
-		}
-		if answer := as.PostJSON(widgets+"/"+m.cards["closed"]+"/alerts", alert); answer.Status < 400 {
-			t.Errorf("Eva has an alert about what she may not read: %s", answer.Body)
-		}
+		// It is evaluated as her, who may not read it.
+		as.PostJSON(widgets+"/"+m.cards["closed"]+"/alerts", map[string]any{
+			"metricPath": "qxwage_sum", "operator": "gt", "threshold": 1, "aggregation": "sum", "recipients": []string{"ops@example.com"}, "channels": []string{m.places["channel"]},
+		}).AssertStatus(http.StatusCreated)
 		sent := mailtest.New(m.client)
+		m.client.Command("mad-dash:check-alerts").AssertSuccessful()
+		if len(sent.Emails()) != 0 || len(m.hook.messages) != 0 {
+			t.Errorf("an alert went out about what Eva may not read: %v", m.hook.messages)
+		}
 		tomorrow := date.Now(m.client.Context()).UTC().AddDate(0, 0, 1)
 		m.client.TravelTo(time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 10, 30, 0, 0, time.UTC))
 		as.PostJSON(m.board+"/subscriptions", map[string]any{
@@ -357,6 +367,9 @@ func TestNobodyMakesOrChangesTheSourceOfTheLake(t *testing.T) {
 	refused(t, owner.Delete(at), http.StatusUnprocessableEntity, "lake.invalid")
 	// The results of its models are not kept apart: it is a copy already.
 	owner.PutJSON("/api/v1/datasets/"+m.dataset+"/materialization", map[string]any{"mode": "table", "schedule": daily}).AssertStatus(http.StatusUnprocessableEntity)
+	refused(t, owner.PostJSON("/api/v1/datasets/"+m.dataset+"/rollups", map[string]any{
+		"name": "By place", "schedule": daily, "definition": map[string]any{"dimensions": []string{"place"}, "timeDimension": nil, "metrics": []string{"total_sum"}, "filters": []any{}},
+	}), http.StatusUnprocessableEntity, "lake.invalid")
 	if engines := models.Engines; slices.Contains(engines, models.LakeEngine) {
 		t.Errorf("the lake is one of the databases to connect: %v", engines)
 	}

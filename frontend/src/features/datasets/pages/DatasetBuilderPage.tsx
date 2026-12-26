@@ -17,7 +17,17 @@
  * placeholder-mismatch details (missing/undeclared) highlight the params
  * section of the SQL tab.
  */
-import { ArrowLeft, Compass, History, Pencil, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Compass,
+  History,
+  Pencil,
+  Plus,
+  Redo2,
+  Sparkles,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -57,7 +67,9 @@ const SQL_TABS = ['sql', 'fields', 'segments', 'metrics', 'preview'] as const;
 type Tab = (typeof TABLES_TABS)[number] | (typeof SQL_TABS)[number];
 
 function stringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string')
+    : [];
 }
 
 function ServerErrorPanel({ error }: { error: ApiError }) {
@@ -267,6 +279,8 @@ export function DatasetBuilderPage() {
     ? (datasetQuery.data?.dataSource.engine ?? null)
     : ((datasourcesQuery.data ?? []).find((entry) => entry.ulid === dataSourceUlid)?.engine ??
       null);
+  // What a model of the lake reads is a copy already.
+  const isOfTheLake = engine === 'lake';
 
   const withheld = Boolean(ulid && datasetQuery.data?.withheld);
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -445,7 +459,9 @@ export function DatasetBuilderPage() {
               {t('builder.datasource')}
               <NativeSelect
                 value={dataSourceUlid ?? ''}
-                onChange={(event) => setDataSource(event.target.value === '' ? null : event.target.value)}
+                onChange={(event) =>
+                  setDataSource(event.target.value === '' ? null : event.target.value)
+                }
               >
                 <option value="">{t('builder.pickDatasource')}</option>
                 {(datasourcesQuery.data ?? []).map((dataSource) => (
@@ -466,10 +482,7 @@ export function DatasetBuilderPage() {
       </header>
 
       {clientIssues.length > 0 && (
-        <div
-          role="alert"
-          className="rounded-lg border border-destructive/50 bg-destructive/5 p-4"
-        >
+        <div role="alert" className="rounded-lg border border-destructive/50 bg-destructive/5 p-4">
           <p className="text-sm font-medium text-destructive">{t('builder.issuesTitle')}</p>
           <ul className="mt-2 list-disc pl-5 text-sm text-foreground">
             {clientIssues.map((issue, index) => (
@@ -538,12 +551,12 @@ export function DatasetBuilderPage() {
 
       {/* Persistence sits BELOW the builder tabs rather than inside them: it
           is a property of the saved model, not another step in defining it. */}
-      <MaterializationPanel datasetUlid={ulid ?? ''} />
+      {!isOfTheLake && <MaterializationPanel datasetUlid={ulid ?? ''} />}
 
       {/* Pre-aggregations sit right below persistence: same idea (store the
           answer instead of recomputing it), one level finer — and the panel
           leads with what the dashboards actually ask for. */}
-      <RollupPanel datasetUlid={ulid ?? ''} />
+      {!isOfTheLake && <RollupPanel datasetUlid={ulid ?? ''} />}
 
       {/* Governance: who reads this model today, before you change it. */}
       {ulid && <LineagePanel node={`dataset:${ulid}`} />}

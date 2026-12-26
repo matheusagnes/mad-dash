@@ -142,6 +142,9 @@ func (m *Model) tables(ctx context.Context) ([]table, error) {
 // Advise says which rollups would help the charts of the model, and what each of the ones
 // it has answers.
 func (m *Model) Advise(ctx context.Context, rollups []models.DatasetRollup, charts []rollup.Chart) (*rollup.Advice, error) {
+	if m.Source.Engine == models.LakeEngine {
+		return &rollup.Advice{}, nil
+	}
 	from, err := m.source(ctx)
 	if err != nil {
 		return nil, err
