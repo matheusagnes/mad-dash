@@ -3,7 +3,6 @@ package feature_test
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -64,7 +63,9 @@ func analyze(t *testing.T, variables map[string]string) *analyst {
 	t.Helper()
 	thinks := speaks(t)
 	settings := map[string]string{"OPENROUTER_URL": thinks.URL}
-	maps.Copy(settings, variables)
+	for name, value := range variables {
+		settings[name] = value
+	}
 	w := tell(t, settings)
 	keyed(t, w.client, w.ana)
 
