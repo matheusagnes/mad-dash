@@ -140,6 +140,7 @@ func contentTables(ctx context.Context) error {
 			table.Timestamp("draft_updated_at").Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Integer("refresh_interval_s").Nullable()
+			table.Boolean("template").Default(false)
 			table.ForeignID("theme_id").Nullable().Constrained().NullOnDelete()
 			table.ForeignID("collection_id").Nullable().Constrained().NullOnDelete()
 			table.JSON("cache_policy").Nullable()
@@ -312,6 +313,19 @@ func contentTables(ctx context.Context) error {
 			table.Timestamps()
 
 			table.Unique("organization_id", "key")
+		}},
+		table{"template_copies", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("template_id").Constrained("dashboards").CascadeOnDelete()
+			table.ForeignID("customer_id").Constrained().CascadeOnDelete()
+			table.ForeignID("copy_id").Constrained("dashboards").CascadeOnDelete()
+			table.String("key").Length(80)
+			table.JSON("sources")
+			table.String("contents").Length(64)
+			table.Timestamps()
+
+			table.Unique("template_id", "customer_id")
 		}},
 	)
 	if err != nil {

@@ -24,6 +24,7 @@ type Dashboard struct {
 	Filters            string     `json:"-" db:"filters_json"`
 	Timelines          *string    `json:"-" db:"timelines_json"`
 	RefreshIntervalS   *int64     `json:"-"`
+	Template           bool       `json:"-"` // copies of it are made for the customers
 	ThemeID            *int64     `json:"-"` // nil for the one of the brand
 	CachePolicy        *string    `json:"-"` // JSON
 	CacheWarmedAt      *time.Time `json:"-"`

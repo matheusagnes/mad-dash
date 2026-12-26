@@ -54,6 +54,9 @@ type Document struct {
 	Models     []Model  `json:"models"`
 	Widgets    []Widget `json:"widgets"`
 	Dashboards []Board  `json:"dashboards"`
+
+	// themes are the ones of the dashboards, by key, while the document stays in its organization.
+	themes map[string]*int64
 }
 
 // Source is a connection that whoever installs the package chooses.

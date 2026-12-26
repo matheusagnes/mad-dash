@@ -62,6 +62,9 @@ const (
 	ThemeChanged AuditAction = "theme_changed"
 	ThemeDeleted AuditAction = "theme_deleted"
 
+	TemplateChosen  AuditAction = "template_chosen"
+	TemplateApplied AuditAction = "template_applied"
+
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
@@ -76,6 +79,7 @@ var AuditActions = []AuditAction{
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
+	TemplateChosen, TemplateApplied,
 	KeyCreated, KeyChanged, KeyRevoked,
 }
 
