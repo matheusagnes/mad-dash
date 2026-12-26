@@ -205,6 +205,10 @@ func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 // Seen tells whether the member may see the widget and the numbers. The source of a
 // published widget may not be the one it has now.
 func (c *Card) Seen(may *permissions.Permissions) bool {
+	if may.External() && c.Dataset != nil && c.Dataset.ID != 0 && !may.Includes(PlaceOf(c.Dataset)) {
+		return false
+	}
+
 	return c.Sees(may) && may.SeeContent(permissions.Place{Collection: c.Widget.CollectionID, Source: &c.Widget.DataSourceID}) &&
 		(c.Source == nil || may.See(models.DataSourceSubject, c.Source.ID))
 }
