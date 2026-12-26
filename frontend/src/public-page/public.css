@@ -73,13 +73,6 @@
   color: var(--muted);
 }
 
-/* States and boot fill the viewport here (the iframe got its height from the
-   host; a page has to claim it itself). */
-.embed-boot,
-.embed-state {
-  min-height: 100vh;
-}
-
 .pub-password {
   display: grid;
   gap: 8px;

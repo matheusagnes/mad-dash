@@ -91,21 +91,23 @@ export function useHostBridge({ handlers, capabilities }: UseHostBridgeOptions):
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Report content height to the host (coalesced via rAF).
+  // Report content height to the host (coalesced via rAF). The document itself is as high as the
+  // iframe, so it is what is inside that tells.
   useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
+    const root = document.getElementById('embed-root');
+    if (root === null || typeof ResizeObserver === 'undefined') return;
     let frame = 0;
     let last = -1;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const height = Math.ceil(document.documentElement.scrollHeight);
+        const height = Math.ceil(root.getBoundingClientRect().height);
         if (height === last) return;
         last = height;
         bridgeSend({ type: 'embed:resize', height }, hostOriginRef.current ?? '*');
       });
     });
-    ro.observe(document.documentElement);
+    ro.observe(root);
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
