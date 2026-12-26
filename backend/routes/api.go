@@ -3,6 +3,7 @@ package routes
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 
 	"app/access"
@@ -390,6 +391,10 @@ func identity(admin *routing.Router) {
 func signOn(route *routing.Router) {
 	route.Get("/auth/oidc/redirect", signon.Redirect).Name("auth.oidc.redirect")
 	route.Get("/auth/oidc/callback", signon.Callback).Name("auth.oidc.callback")
+	// The only routes with a session of the browser, which lasts until it comes back.
+	browser := route.Middleware(middleware.EncryptCookies{}, middleware.StartSession{})
+	browser.Get("/auth/social/{provider}/redirect", signon.RedirectSocial).Name("auth.social.redirect")
+	browser.Get("/auth/social/{provider}/callback", signon.CallbackSocial).Name("auth.social.callback")
 	route.Get("/auth/saml/{connection}/login", signon.Login).Name("auth.saml.login")
 	route.Post("/auth/saml/{connection}/acs", signon.Consume).Name("auth.saml.acs")
 }

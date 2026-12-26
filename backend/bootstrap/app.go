@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -49,7 +50,7 @@ func OptionsFrom(env *config.Env) laravel.Options {
 		Env:        env,
 		LogHandler: logs.Private,
 		Configure:  configure,
-		Register:   mayRun,
+		Register:   func(app *laravel.Registrar) error { return errors.Join(services.Problem(env), mayRun(app)) },
 		Routes: laravel.Routes{
 			API:  routes.API,
 			Bare: routes.Bare,
@@ -111,6 +112,13 @@ func render(r *web.Request, err error) *web.Response {
 func configure(cfg *config.Config, env *config.Env) {
 	// The API and the hashes of what is published have whole seconds.
 	cfg.Database.TimePrecision = time.Second
+	// Only signing in with Google, Microsoft or GitHub has a session of the browser, and only
+	// until it comes back.
+	cfg.Session.Driver, cfg.Session.Cookie, cfg.Session.Path = "cookie", "md_social", "/api/v1/auth/social/"
+	cfg.Session.Lifetime, cfg.Session.SameSite = 10*time.Minute, http.SameSiteLaxMode
+	if strings.HasPrefix(cfg.App.URL, "https:") {
+		cfg.Session.Secure = config.SecureAlways
+	}
 	// The server, the worker and the schedule have limits and locks in common.
 	if env.String("CACHE_STORE") == "" {
 		cfg.Cache.Store = "database"

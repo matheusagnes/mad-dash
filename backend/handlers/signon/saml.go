@@ -187,7 +187,7 @@ func enter(r *web.Request, connection *models.SsoConnection, response string, an
 	ctx := tenant.WithOrganization(r, connection.Organization)
 
 	return directory.Change(ctx, func(ctx context.Context) (string, error) {
-		user, err := directory.SignIn(ctx, connection, person, said.Values(attributes.Groups))
+		user, err := directory.SignIn(ctx, directory.Provider{Source: models.SAML, Adds: connection.JITProvisioning, Role: connection.Role}, person, said.Values(attributes.Groups))
 		if err != nil {
 			return "", err
 		}

@@ -27,8 +27,11 @@ func ForgotPassword(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, err = data.Validate(r, input.F("email", "required|email|max:255"))
+	data, err = data.Validate(r, input.F("email", "required|email|max:255"), captchaField)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := person(r, data); err != nil {
 		return web.Fail(err)
 	}
 	if _, err := queue.Dispatch(r, passwords.SendLink{Email: data.String("email")}); err != nil {

@@ -23,7 +23,10 @@ func ShowAccount(r *web.Request) *web.Response {
 		On                bool    `json:"on"`
 		Since             *string `json:"since"`
 		RecoveryCodesLeft int     `json:"recoveryCodesLeft"`
+		// Mine is false when it is up to who vouched for the person.
+		Mine bool `json:"mine"`
 	}
+	second.Mine = hasFactor(user)
 	if factor != nil {
 		second.On, second.Since = true, api.Time(factor.ConfirmedAt)
 		if second.RecoveryCodesLeft, err = factors.Left(r, factor); err != nil {

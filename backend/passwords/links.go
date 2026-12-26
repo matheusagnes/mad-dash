@@ -11,9 +11,11 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/engine/ordered"
 	"app/mails"
 	"app/models"
 	"app/services"
@@ -21,7 +23,8 @@ import (
 )
 
 const (
-	linkLasts = time.Hour
+	linkLasts    = time.Hour
+	renewalLasts = 10 * time.Minute
 	// mostLinks work at the same time. A new one does not end the ones before, or anybody
 	// could spoil the link of somebody else by asking for another.
 	mostLinks = 3
@@ -63,13 +66,32 @@ func send(ctx context.Context, user *models.User) error {
 			return err
 		}
 		secret := rand.Text() + rand.Text()
-		if err := model.Create(ctx, &models.PasswordLink{UserID: user.ID, TokenHash: digest(secret), ExpiresAt: now.Add(linkLasts)}); err != nil {
+		if err := model.Create(ctx, &models.PasswordLink{UserID: user.ID, TokenHash: digest(secret), Emailed: true, ExpiresAt: now.Add(linkLasts)}); err != nil {
 			return err
 		}
 
 		// What is after # reaches no server, so the secret is in no log.
 		return mails.ChoosePassword(ctx, user, services.From(ctx).Settings.StudioURL+"/redefinir-senha#token="+secret, linkLasts)
 	})
+}
+
+// Expired tells whether the password of a person is too old to open anything but a new one.
+func Expired(ctx context.Context, user *models.User) bool {
+	limit := services.From(ctx).Settings.Passwords.MaxAge
+	since := user.CreatedAt
+	if user.PasswordChangedAt != nil {
+		since = *user.PasswordChangedAt
+	}
+
+	return limit > 0 && date.Now(ctx).Sub(since) >= limit
+}
+
+// Renewal is the secret of a link for who just proved that they know the old password. It
+// goes in the answer, and not in an email.
+func Renewal(ctx context.Context, user *models.User) (string, error) {
+	secret := rand.Text() + rand.Text()
+
+	return secret, model.Create(ctx, &models.PasswordLink{UserID: user.ID, TokenHash: digest(secret), ExpiresAt: date.Now(ctx).Add(renewalLasts)})
 }
 
 // UseLink gives the person of a link a new password.
@@ -95,9 +117,11 @@ func UseLink(ctx context.Context, secret, password string) (*models.User, error)
 		if gone == 0 {
 			return nil, invalid
 		}
-		// Whoever has the link reads the emails of the address.
-		now := date.Now(ctx)
-		link.User.EmailVerifiedAt = &now
+		// Whoever has the link reads the emails of the address, unless it was a renewal.
+		if link.Emailed {
+			now := date.Now(ctx)
+			link.User.EmailVerifiedAt = &now
+		}
 
 		return link.User, Set(ctx, link.User, password, 0)
 	})
@@ -106,6 +130,12 @@ func UseLink(ctx context.Context, secret, password string) (*models.User, error)
 // Set stores a new password, and ends what the old one opened: every session but keep, and
 // the links to choose another.
 func Set(ctx context.Context, user *models.User, password string, keep int64) error {
+	if services.From(ctx).Settings.Passwords.MaxAge > 0 && user.HasPassword() && hash.From(ctx).CheckLogin(password, user.Password) {
+		same := &ordered.Map{}
+		same.Set("password", []any{"different"})
+
+		return api.Invalid(same)
+	}
 	if err := user.SetPassword(ctx, password); err != nil {
 		return err
 	}

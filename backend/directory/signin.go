@@ -15,7 +15,37 @@ import (
 	"app/tenant"
 )
 
-var errRefused = errors.New("the account of this address cannot sign in here")
+var (
+	errRefused = errors.New("the account of this address cannot sign in here")
+	errNoRole  = errors.New("none of the groups of this person gives access")
+	errUnknown = errors.New("this address is not of a member, and signing in does not add anybody")
+)
+
+// IsRefusal tells a person who may not enter from something that broke.
+func IsRefusal(err error) bool {
+	for _, known := range []error{errRefused, errNoRole, errUnknown, ErrElsewhere, ErrNotManaged, ErrLastOwner} {
+		if errors.Is(err, known) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Provider is who vouches for a person.
+type Provider struct {
+	Source models.Source
+	// Adds puts somebody new in the organization.
+	Adds bool
+	// Role is what the groups give. Empty is no access.
+	Role func(groups []string) models.Role
+}
+
+// decides tells whether the provider answers for the role of a member. Groups that SCIM sent
+// also count in the map of SAML, and in no other.
+func (p Provider) decides(m *models.Membership) bool {
+	return m.ProvisionSource == p.Source || p.Source == models.SAML && m.ProvisionSource != models.Local
+}
 
 // PersonOf reads who an assertion is about.
 func PersonOf(said *saml.Assertion, attributes models.AttributeMap) Person {
@@ -28,9 +58,9 @@ func PersonOf(said *saml.Assertion, attributes models.AttributeMap) Person {
 }
 
 // SignIn finds the member that the provider of the organization vouched for, or adds one
-// when the connection says so. Somebody whose access was taken away does not get it back by
+// when it is asked to. Somebody whose access was taken away does not get it back by
 // signing in.
-func SignIn(ctx context.Context, connection *models.SsoConnection, person Person, groups []string) (*models.User, error) {
+func SignIn(ctx context.Context, provider Provider, person Person, groups []string) (*models.User, error) {
 	members, err := Members(ctx).
 		WhereIn("user_id", db.Table("users").WhereRaw("LOWER(email) = ?", strings.ToLower(person.Email)).Select("id")).
 		Limit(2).Get(ctx)
@@ -38,13 +68,17 @@ func SignIn(ctx context.Context, connection *models.SsoConnection, person Person
 		return nil, err
 	}
 	if len(members) == 0 {
-		if !connection.JITProvisioning {
-			return nil, errors.New("this address is not of a member, and signing in does not add anybody")
+		if !provider.Adds {
+			return nil, errUnknown
+		}
+		role := provider.Role(groups)
+		if role == "" {
+			return nil, errNoRole
 		}
 		if person.Name == "" {
 			person.Name, _, _ = strings.Cut(person.Email, "@")
 		}
-		added, err := Add(ctx, person, connection.Role(groups), models.SAML)
+		added, err := Add(ctx, person, role, provider.Source)
 		if err != nil {
 			return nil, err
 		}
@@ -56,16 +90,16 @@ func SignIn(ctx context.Context, connection *models.SsoConnection, person Person
 	if len(members) > 1 || m.DeactivatedAt != nil || m.User.DeactivatedAt != nil || m.User.DemoExpiresAt != nil {
 		return nil, errRefused
 	}
-	if m.ProvisionSource == models.SAML {
+	if m.ProvisionSource == provider.Source {
 		person.Name = cmp.Or(person.Name, m.User.Name)
 		if err := Describe(ctx, m, person); err != nil {
 			return nil, err
 		}
 	}
-	if m.ProvisionSource == models.Local || m.Role == models.Owner {
+	if !provider.decides(m) || m.Role == models.Owner {
 		return m.User, nil
 	}
-	if len(groups) == 0 {
+	if len(groups) == 0 && provider.Source == models.SAML {
 		known, err := GroupsOf(ctx, []int64{m.UserID})
 		if err != nil {
 			return nil, err
@@ -74,7 +108,11 @@ func SignIn(ctx context.Context, connection *models.SsoConnection, person Person
 			groups = append(groups, group.DisplayName)
 		}
 	}
-	if role := connection.Role(groups); role != m.Role {
+	role := provider.Role(groups)
+	if role == "" {
+		return nil, errNoRole
+	}
+	if role != m.Role {
 		return m.User, model.Update(ctx, m, db.Values{"role": role})
 	}
 

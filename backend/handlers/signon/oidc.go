@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 
+	"go.laravel.com/auth/social"
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -18,6 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/captcha"
 	"app/handlers/accounts"
 	"app/handlers/invitations"
 	"app/models"
@@ -60,7 +62,23 @@ func Options(r *web.Request) *web.Response {
 		// PasswordReset is false when there is no email to send the link in.
 		PasswordReset bool `json:"passwordReset"`
 		PasswordMin   int  `json:"passwordMin"`
-	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml, settings.SendsEmail, settings.Passwords.Min})
+		// Social are the providers that anybody may have an account at.
+		Social  []social.Provider `json:"social,omitempty"`
+		Captcha *captchaOption    `json:"captcha,omitzero"`
+	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml, settings.SendsEmail, settings.Passwords.Min, offered(r), captchaOf(settings.Captcha)})
+}
+
+type captchaOption struct {
+	Provider string `json:"provider"`
+	SiteKey  string `json:"siteKey"`
+}
+
+func captchaOf(settings captcha.Settings) *captchaOption {
+	if !settings.Enabled() {
+		return nil
+	}
+
+	return &captchaOption{settings.Provider, settings.SiteKey}
 }
 
 const handshakeCookie = "md_oidc"
@@ -128,7 +146,7 @@ func Callback(r *web.Request) *web.Response {
 		return failed(r, err).WithCookie(forget)
 	}
 	token, err := db.TransactionValue(r, func(ctx context.Context) (string, error) {
-		user, err := account(ctx, identity)
+		user, err := account(ctx, identity, true)
 		if err != nil {
 			return "", err
 		}
@@ -142,17 +160,20 @@ func Callback(r *web.Request) *web.Response {
 	return back(r, "token", token).WithCookie(forget)
 }
 
-var errRefused = errors.New("the account of this address cannot be used")
+var (
+	errRefused  = errors.New("the account of this address cannot be used")
+	errStranger = errors.New("nobody here has this address, and it was not invited")
+)
 
 // account finds who the provider vouched for, or opens an account for them: in the
-// organization that invited them, or else in a new one.
-func account(ctx context.Context, identity oidc.Identity) (*models.User, error) {
+// organization that invited them, or else in a new one, if strangers are welcome.
+func account(ctx context.Context, identity oidc.Identity, strangers bool) (*models.User, error) {
 	existing, err := model.Query[models.User]().WhereRaw("LOWER(email) = ?", identity.Email).LockForUpdate().Limit(2).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if len(existing) == 0 {
-		return open(ctx, identity)
+		return open(ctx, identity, strangers)
 	}
 	user := &existing[0]
 	// Two accounts whose addresses only differ in the case could be of two people.
@@ -176,7 +197,7 @@ func account(ctx context.Context, identity oidc.Identity) (*models.User, error) 
 	return user, model.Save(ctx, user)
 }
 
-func open(ctx context.Context, identity oidc.Identity) (*models.User, error) {
+func open(ctx context.Context, identity oidc.Identity, strangers bool) (*models.User, error) {
 	now := date.Now(ctx)
 	user := &models.User{Name: identity.Name, Email: identity.Email, EmailVerifiedAt: &now, Locale: "en"}
 	name := []rune(identity.Name)
@@ -188,6 +209,9 @@ func open(ctx context.Context, identity oidc.Identity) (*models.User, error) {
 	invitation, err := invitations.Pending(ctx, identity.Email)
 	if err != nil {
 		return nil, err
+	}
+	if invitation == nil && !strangers {
+		return nil, errStranger
 	}
 	if invitation == nil {
 		return user, accounts.Open(ctx, user, workspace, owner+"-workspace")

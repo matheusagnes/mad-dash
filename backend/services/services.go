@@ -10,6 +10,7 @@ import (
 
 	"app/engine/llm"
 	"app/engine/network"
+	"app/ldap"
 	"app/metrics"
 	"app/notify"
 	"app/oidc"
@@ -26,6 +27,8 @@ type Services struct {
 	Databases *sources.Databases
 	// OIDC is the identity provider of the installation.
 	OIDC *oidc.Client
+	// LDAP is the directory whose passwords work here.
+	LDAP *ldap.Client
 	// Guard decides which addresses the server may call, and Sender delivers messages.
 	Guard  *network.Guard
 	Sender *notify.Sender
@@ -52,6 +55,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Run:        app.Call,
 		Databases:  sources.New(ofSources),
 		OIDC:       oidc.New(oidcSettings(env, read.URL)),
+		LDAP:       ldap.New(ldapSettings(env)),
 		Guard:      guard,
 		Sender:     notify.NewSender(guard, read.Notify),
 		Models:     &llm.Client{HTTP: network.ClientFor(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
