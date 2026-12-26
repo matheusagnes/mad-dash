@@ -396,7 +396,7 @@ function TimelineRow({
         </span>
 
         {canEdit && (
-          <div className="flex shrink-0 flex-wrap items-center gap-1">
+          <div className="flex max-w-full flex-wrap items-center gap-1">
             <Button variant="ghost" size="sm" onClick={onAddEvent}>
               <Plus className="mr-1 h-3.5 w-3.5" />
               {t('actions.addEvent')}
@@ -464,10 +464,10 @@ function TimelineRow({
                     new Date(event.at.length === 10 ? `${event.at}T00:00:00` : event.at),
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm">{event.title}</span>
+                <span className="min-w-0 flex-1 text-sm wrap-anywhere sm:truncate">{event.title}</span>
                 {event.number && (
                   <span
-                    className="pl-31 order-last w-full truncate text-xs text-muted-foreground sm:order-none sm:w-auto sm:max-w-64 sm:pl-0"
+                    className="pl-31 order-last w-full truncate text-xs text-muted-foreground sm:order-none sm:w-auto sm:max-w-64"
                     title={event.number.filters.join(' · ') || undefined}
                   >
                     <EventNumberText number={event.number} />
