@@ -78,7 +78,7 @@ for (const path of sections) await shot(desk, '41' + path.replaceAll('/', '-').r
 const chosen = boards[0];
 if (chosen) {
   const theme = await send('POST', '/api/v1/organizations/current/themes', { name: 'Noite', body: {} });
-  report.push({ name: 'theme', path: JSON.stringify(theme).slice(0, 300), wrong: [] });
+  report.push({ name: 'theme', path: String(JSON.stringify(theme)).slice(0, 300), wrong: [] });
   const link = await send('POST', `/api/v1/dashboards/${chosen.ulid}/public-link`, { password: 'segredo1', lastDay: '2027-12-31' });
   if (link?.token) {
     const visitor = await open({ viewport: { width: 1440, height: 900 } }, 'light');
@@ -96,6 +96,7 @@ for (const path of ['/home', '/dashboards', ...boards.slice(0, 3).map((b) => '/d
 const phone = await inside({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 'light');
 for (const path of ['/home', '/dashboards', ...boards.slice(0, 3).map((b) => '/dashboards/' + b.ulid), '/explore', ...sections]) await shot(phone, '70-phone' + path.replaceAll('/', '-').slice(0, 40), path);
 
+// The rest is the summary.
 writeFileSync('screens/report.json', JSON.stringify(report, null, 1));
 for (const one of report) if (one.wrong.length) console.log(one.name, one.path, one.wrong);
 console.log(report.length, 'pictures');
