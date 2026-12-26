@@ -366,6 +366,18 @@ var unrecorded = map[string]string{
 	"GET /api/v1/widgets/{}/closed-reports/{}/file":       since,
 	"DELETE /api/v1/widgets/{}/closed-reports/{}":         since,
 
+	"GET /api/v1/openapi.json":                            since,
+	"GET /api/v1/organizations/current/api-keys/{}/usage": since,
+	"GET /api/v1/webhooks":                                since,
+	"POST /api/v1/webhooks":                               since,
+	"GET /api/v1/webhooks/{}":                             since,
+	"PATCH /api/v1/webhooks/{}":                           since,
+	"DELETE /api/v1/webhooks/{}":                          since,
+	"POST /api/v1/webhooks/{}/secret":                     since,
+	"POST /api/v1/webhooks/{}/test":                       since,
+	"GET /api/v1/webhooks/{}/deliveries":                  since,
+	"POST /api/v1/webhooks/{}/deliveries/{}/resend":       since,
+
 	"POST /api/v1/downloads":                       since,
 	"GET /api/v1/dashboards/{}/public-links":       since,
 	"POST /api/public/v1/dashboards/{}/unlock":     since,
