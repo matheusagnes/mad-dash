@@ -46,6 +46,8 @@ type AppState struct {
 	ClientID string   `json:"clientId"`
 	Fields   []string `json:"fields"` // besides the client
 	Callback string   `json:"callback"`
+	// Public is whether the apps of the service have no secret.
+	Public bool `json:"public"`
 	// Connections are how many stop working when the app changes.
 	Connections int `json:"connections"`
 }
@@ -57,7 +59,7 @@ func Callback(ctx context.Context) string {
 }
 
 func StateOf(ctx context.Context, login *connector.OAuth) (*AppState, error) {
-	state := &AppState{App: login.App, Fields: []string{}, Callback: Callback(ctx)}
+	state := &AppState{App: login.App, Fields: []string{}, Callback: Callback(ctx), Public: login.Public}
 	for _, field := range login.AppFields {
 		state.Fields = append(state.Fields, field.Name)
 	}
@@ -113,7 +115,7 @@ func SaveApp(ctx context.Context, login *connector.OAuth, clientID, clientSecret
 	if clientID == "" {
 		failed["clientId"] = []string{"required"}
 	}
-	if kept.Client == "" {
+	if kept.Client == "" && !login.Public {
 		failed["clientSecret"] = []string{"required"}
 	}
 	for _, field := range login.AppFields {

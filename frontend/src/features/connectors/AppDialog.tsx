@@ -86,18 +86,20 @@ export function AppDialog({ app, onClose }: { app: string; onClose: () => void }
                 onChange={(event) => setClientId(event.target.value)}
               />
             </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${id}-secret`}>{t('app.clientSecret')}</Label>
-              <Input
-                id={`${id}-secret`}
-                type="password"
-                autoComplete="new-password"
-                required={state.from !== 'organization'}
-                placeholder={state.from === 'organization' ? t('keptSecret') : undefined}
-                value={clientSecret}
-                onChange={(event) => setSecret(event.target.value)}
-              />
-            </div>
+            {!state.public && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`${id}-secret`}>{t('app.clientSecret')}</Label>
+                <Input
+                  id={`${id}-secret`}
+                  type="password"
+                  autoComplete="new-password"
+                  required={state.from !== 'organization'}
+                  placeholder={state.from === 'organization' ? t('keptSecret') : undefined}
+                  value={clientSecret}
+                  onChange={(event) => setSecret(event.target.value)}
+                />
+              </div>
+            )}
             {state.fields.map((field) => (
               <div key={field} className="flex flex-col gap-2">
                 <Label htmlFor={`${id}-${field}`}>{t(`fields.${field}`)}</Label>

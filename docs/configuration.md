@@ -436,8 +436,19 @@ organization registers its own app there, in the studio.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. Its return address is `/connectors/callback` in the studio |
+| `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. It serves YouTube too. Its return address is `/connectors/callback` in the studio |
 | `MD_CONNECTOR_META_CLIENT_ID` / `MD_CONNECTOR_META_CLIENT_SECRET` | — | the same for Facebook, Instagram and Meta Ads: the ID and the secret of an app at Meta |
+| `MD_CONNECTOR_LINKEDIN_CLIENT_ID` / `MD_CONNECTOR_LINKEDIN_CLIENT_SECRET` | — | the same for LinkedIn: an app with the Advertising API |
+| `MD_CONNECTOR_LINKEDIN_PAGES_CLIENT_ID` / `MD_CONNECTOR_LINKEDIN_PAGES_CLIENT_SECRET` | — | the same for the pages of LinkedIn: another app, with the Community Management API and nothing else |
+| `MD_CONNECTOR_MICROSOFT_ADS_CLIENT_ID` / `MD_CONNECTOR_MICROSOFT_ADS_CLIENT_SECRET` | — | the same for Microsoft Ads: an app of Microsoft Entra |
+| `MD_CONNECTOR_MICROSOFT_ADS_DEVELOPER_TOKEN` | — | the developer token of Microsoft Ads, which goes with that app |
+| `MD_CONNECTOR_SPOTIFY_CLIENT_ID` / `MD_CONNECTOR_SPOTIFY_CLIENT_SECRET` | — | the same for Spotify Ads |
+| `MD_CONNECTOR_PINTEREST_CLIENT_ID` / `MD_CONNECTOR_PINTEREST_CLIENT_SECRET` | — | the same for Pinterest and its ads: the ID and the secret of an app |
+| `MD_CONNECTOR_THREADS_CLIENT_ID` / `MD_CONNECTOR_THREADS_CLIENT_SECRET` | — | the same for Threads: the ones of Threads in an app at Meta, which are not the ones of the app |
+| `MD_CONNECTOR_TIKTOK_CLIENT_ID` / `MD_CONNECTOR_TIKTOK_CLIENT_SECRET` | — | the same for TikTok: the client key and the secret of an app |
+| `MD_CONNECTOR_TIKTOK_ADS_CLIENT_ID` / `MD_CONNECTOR_TIKTOK_ADS_CLIENT_SECRET` | — | the same for TikTok Ads, whose app is of another portal: its ID and its secret |
+| `MD_CONNECTOR_X_CLIENT_ID` / `MD_CONNECTOR_X_CLIENT_SECRET` | — | the same for X Ads: the client of OAuth 2.0 of an app that X approved for its Ads API |
+| `MD_CONNECTOR_CARDAPIO_WEB_CLIENT_ID` | — | the same for Cardápio Web, whose apps have no secret |
 | `MD_CONNECTOR_NUVEMSHOP_CLIENT_ID` / `MD_CONNECTOR_NUVEMSHOP_CLIENT_SECRET` | — | the same for Nuvemshop: the ID and the secret of an app of a partner |
 | `MD_CONNECTOR_OLIST_CLIENT_ID` / `MD_CONNECTOR_OLIST_CLIENT_SECRET` | — | the same for Olist ERP, the one that was called Tiny |
 | `MD_CONNECTOR_RD_CRM_CLIENT_ID` / `MD_CONNECTOR_RD_CRM_CLIENT_SECRET` | — | the same for RD Station CRM: an app that is only for this product |

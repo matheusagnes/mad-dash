@@ -19,8 +19,8 @@ var rdCRM = &lister{
 		Name: "rd_crm", Title: "RD Station CRM", Category: CRM, Version: "v2", Docs: "https://developers.rdstation.com/reference/crm-v2-introduction",
 		Auth: Auth{OAuth: &OAuth{
 			App: "rd_crm", Authorize: rdLogin, Token: rdAPI + "/oauth2/token", Lasts: 14 * 24 * time.Hour,
-			WritesToo: true, Asks: []Ask{{http.MethodGet, rdAPI, "/crm/v2/*"}, {http.MethodGet, rdAPI, "/crm/v2/pipelines/*/stages"}},
-		}},
+			WritesToo: true,
+		}, Asks: []Ask{{http.MethodGet, rdAPI, "/crm/v2/*"}, {http.MethodGet, rdAPI, "/crm/v2/pipelines/*/stages"}}},
 		// The service takes 120.
 		Limits: []Limit{{Requests: 100, Per: time.Minute}}, Hours: 1,
 	},

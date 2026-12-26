@@ -152,6 +152,7 @@ function given(role: OrganizationRole, accounts: Account[], connections: Connect
             clientId: '',
             fields: [],
             callback: 'https://bi.example/connectors/callback',
+            public: false,
             connections: 0,
           },
         ],

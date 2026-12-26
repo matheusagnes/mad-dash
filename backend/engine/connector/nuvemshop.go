@@ -20,6 +20,10 @@ var nuvemshop = &lister{
 		Auth: Auth{OAuth: &OAuth{
 			App: "nuvemshop", Authorize: "https://www.nuvemshop.com.br/apps/{client_id}/authorize", Token: "https://www.nuvemshop.com.br/apps/authorize/token",
 			JSON: true, Keep: map[string]string{"user_id": "store"},
+		}, Asks: []Ask{
+			// What the app may do is chosen when it is registered.
+			{http.MethodGet, nuvemshopAPI, "/*/store"}, {http.MethodGet, nuvemshopAPI, "/*/orders"},
+			{http.MethodGet, nuvemshopAPI, "/*/products"}, {http.MethodGet, nuvemshopAPI, "/*/customers"},
 		}},
 		Limits: []Limit{{Requests: 100, Per: time.Minute}}, Hours: 1,
 	},

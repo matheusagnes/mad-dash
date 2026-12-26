@@ -30,8 +30,13 @@ type Paging struct {
 	// Next is where the cursor or the address is in the answer. The address may also be in the
 	// header Link.
 	Next string
+	// Number sends the page or the cursor as a number, for a service that takes no text there.
+	Number bool
 	// More is where the answer says that there is another page.
 	More string
+	// At is where the answer says the number of its page, for a service that does not say how it calls
+	// the first one. The first request goes without it.
+	At string
 	// Total is where the answer says how many pages there are.
 	Total string
 	// Count is where the answer says how many records there are, and Given how many go in a page,
@@ -162,16 +167,25 @@ func set(call *Call, name string, value any) {
 func (s *Session) place(call *Call, paging Paging, at string) error {
 	switch paging.Kind {
 	case ByPage:
+		if at == "" && paging.At != "" {
+			return nil
+		}
 		if at == "" {
 			at = strconv.Itoa(paging.First)
 		}
-		set(call, paging.Param, at)
+		if number, err := strconv.Atoi(at); paging.Number && err == nil {
+			set(call, paging.Param, number)
+		} else {
+			set(call, paging.Param, at)
+		}
 	case ByOffset:
 		if offset, err := strconv.Atoi(at); err == nil {
 			set(call, paging.Param, offset)
 		}
 	case ByCursor, ByLastItem:
-		if at != "" {
+		if number, err := strconv.ParseInt(at, 10, 64); paging.Number && err == nil {
+			set(call, paging.Param, number)
+		} else if at != "" {
 			set(call, paging.Param, at)
 		}
 	case ByLink:
@@ -204,6 +218,9 @@ func (p *Paging) next(answer any, whole *Answer, records []any, at string) strin
 	}
 	switch p.Kind {
 	case ByPage:
+		if first, err := strconv.Atoi(plain(At(answer, p.At))); at == "" && p.At != "" && err == nil {
+			p.First = first
+		}
 		number, err := strconv.Atoi(at)
 		if err != nil {
 			number = p.First
