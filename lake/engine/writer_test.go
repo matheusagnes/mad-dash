@@ -816,7 +816,7 @@ func TestAStrictKeyIsProved(t *testing.T) {
 	send := func(d Delivery, rows string) (*Receipt, error) {
 		runs++
 		d.Run, d.Table, d.Key, d.Columns, d.Files, d.Strict = strconv.Itoa(runs), "t", []string{"id"}, columns, []string{"1.json.gz"}, true
-		arrive(t, lake, d.Run, d.Files[0], "SELECT * FROM (VALUES "+rows+") t (id, at)")
+		arrive(t, lake, d.Run, d.Files[0], "SELECT * FROM (VALUES "+rows+") t (id, \"at\")")
 
 		return deliver(t, lake, d)
 	}
