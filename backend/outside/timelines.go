@@ -47,7 +47,21 @@ func TimelineLinks(ctx context.Context, t *models.Timeline) ([]models.PublicLink
 // numbers that they do not see.
 func PublicizeTimeline(ctx context.Context, may *permissions.Permissions, t *models.Timeline, terms LinkTerms) (link *models.PublicLink, created bool, err error) {
 	terms.Downloads = new(false)
-	events, err := eventsFor(ctx, t, terms.For.id())
+	customer := terms.For.Customer
+	if customer == nil {
+		if customer, err = customers.Of(ctx, timelines.Place(t)); err != nil {
+			return nil, false, err
+		}
+	}
+	what, numbers := shown{timeline: t}, terms.Numbers != nil && *terms.Numbers
+	if terms.Numbers == nil {
+		if now, err := what.link(ctx, terms.For); err != nil {
+			return nil, false, err
+		} else if now != nil {
+			numbers = now.NumbersShown
+		}
+	}
+	events, err := eventsFor(ctx, t, customer, visitor(customer, numbers))
 	if err != nil {
 		return nil, false, err
 	}
@@ -61,23 +75,9 @@ func PublicizeTimeline(ctx context.Context, may *permissions.Permissions, t *mod
 		return nil, false, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
 			"The timeline is of an archived customer, or has something of another one.", map[string]string{"reason": "customer"})
 	}
-	what := shown{timeline: t}
-	shows := terms.Numbers
-	if shows == nil {
-		if now, err := what.link(ctx, terms.For); err != nil {
+	if numbers {
+		if err := mustKnow(ctx, may, events); err != nil {
 			return nil, false, err
-		} else if now != nil {
-			shows = &now.NumbersShown
-		}
-	}
-	if shows != nil && *shows {
-		had := countNumbers(events)
-		if err := timelines.Reveal(ctx, events, timelines.Member(may)); err != nil {
-			return nil, false, err
-		}
-		if countNumbers(events) < had {
-			return nil, false, api.Fail(http.StatusForbidden, api.AuthForbidden, "Some of the numbers came from something that you do not see.",
-				map[string]string{"reason": "numbers"})
 		}
 	}
 	theirs, err := customers.Whose(ctx, timelines.Place(t), parts)
@@ -86,6 +86,33 @@ func PublicizeTimeline(ctx context.Context, may *permissions.Permissions, t *mod
 	}
 
 	return what.publicize(ctx, theirs, terms)
+}
+
+// mustKnow refuses who does not see a number of the events, or how one of the goals ended.
+func mustKnow(ctx context.Context, may *permissions.Permissions, events []models.TimelineEvent) error {
+	ids := make([]int64, len(events))
+	for i := range events {
+		ids[i] = events[i].ID
+	}
+	told, err := timelines.Told(ctx, func() *model.Builder[models.TimelineEvent] {
+		return tenant.Query[models.TimelineEvent](ctx).WhereIn("id", ids)
+	}, timelines.Member(may))
+	if err != nil {
+		return err
+	}
+	theirs, err := told.Get(ctx)
+	if err != nil {
+		return err
+	}
+	if err := timelines.Reveal(ctx, theirs, timelines.Member(may)); err != nil {
+		return err
+	}
+	if len(theirs) == len(events) && countNumbers(theirs) == countNumbers(events) {
+		return nil
+	}
+
+	return api.Fail(http.StatusForbidden, api.AuthForbidden, "Some of the numbers came from something that you do not see.",
+		map[string]string{"reason": "numbers"})
 }
 
 func countNumbers(events []models.TimelineEvent) int {
@@ -109,17 +136,21 @@ func TimelineStands(ctx context.Context, t *models.Timeline, link *models.Public
 	if t.Archived {
 		return Standing{Closed: true}, nil
 	}
-	_, standing, err := opened(ctx, t, link.CustomerID, link.Customers.V)
+	_, standing, err := opened(ctx, t, link.CustomerID, link.Customers.V, link.NumbersShown)
 
 	return standing, err
 }
 
 // opened are the events that a link shows, and whether it opens them.
-func opened(ctx context.Context, t *models.Timeline, customer *int64, agreed []int64) ([]models.TimelineEvent, Standing, error) {
-	if stands, err := customers.Stands(ctx, customer, timelines.Place(t)); err != nil || !stands {
+func opened(ctx context.Context, t *models.Timeline, customerID *int64, agreed []int64, numbers bool) ([]models.TimelineEvent, Standing, error) {
+	if stands, err := customers.Stands(ctx, customerID, timelines.Place(t)); err != nil || !stands {
 		return nil, Standing{Closed: true}, err
 	}
-	events, err := eventsFor(ctx, t, customer)
+	customer, err := customerFor(ctx, customerID, timelines.Place(t))
+	if err != nil {
+		return nil, Standing{}, err
+	}
+	events, err := eventsFor(ctx, t, customer, visitor(customer, numbers))
 	if err != nil {
 		return nil, Standing{}, err
 	}
@@ -135,33 +166,50 @@ func opened(ctx context.Context, t *models.Timeline, customer *int64, agreed []i
 	return events, Standing{waits, waits}, err
 }
 
-// eventsFor leaves out the ones with a number of a customer that the link is not for.
-func eventsFor(ctx context.Context, t *models.Timeline, customer *int64) ([]models.TimelineEvent, error) {
-	if customer == nil {
-		owner, err := customers.Of(ctx, timelines.Place(t))
-		if err != nil {
-			return nil, err
-		}
-		if owner != nil {
-			customer = &owner.ID
-		}
+// eventsFor leaves out the ones with a number of a customer that the link is not for, and the ones of
+// goals that may does not know.
+func eventsFor(ctx context.Context, t *models.Timeline, customer *models.Customer, may timelines.Reader) ([]models.TimelineEvent, error) {
+	told, err := timelines.Told(ctx, func() *model.Builder[models.TimelineEvent] {
+		return tenant.Query[models.TimelineEvent](ctx).WhereEq("timeline_id", t.ID).
+			WhereGroup(func(q *model.Builder[models.TimelineEvent]) *model.Builder[models.TimelineEvent] {
+				q = q.WhereNull("customer_id")
+				if customer != nil {
+					q = q.OrWhereEq("customer_id", customer.ID)
+				}
+
+				return q
+			})
+	}, may)
+	if err != nil {
+		return nil, err
 	}
 
-	return tenant.Query[models.TimelineEvent](ctx).WhereEq("timeline_id", t.ID).
-		WhereGroup(func(q *model.Builder[models.TimelineEvent]) *model.Builder[models.TimelineEvent] {
-			q = q.WhereNull("customer_id")
-			if customer != nil {
-				q = q.OrWhereEq("customer_id", *customer)
-			}
+	return told.OrderByDesc("occurred_at").OrderByDesc("id").Limit(MostEvents).Get(ctx)
+}
 
-			return q
-		}).OrderByDesc("occurred_at").OrderByDesc("id").Limit(MostEvents).Get(ctx)
+// visitor reads the numbers that may go to the customer, when the link shows any.
+func visitor(customer *models.Customer, numbers bool) timelines.Reader {
+	if !numbers {
+		return timelines.Nobody
+	}
+
+	return func(ctx context.Context, card *boards.Card) (bool, error) {
+		if card.Source == nil {
+			return true, nil
+		}
+		// A visitor is nobody that a rule about rows could be about.
+		if restricted, err := rowaccess.Restricted(ctx, card.Source); err != nil || restricted {
+			return false, err
+		}
+
+		return true, card.MayGoTo(ctx, customer)
+	}
 }
 
 // Events are the ones of the timeline of the visit, from the last one, with the numbers that a
 // visitor may know.
 func (v *Visit) Events(ctx context.Context) ([]models.TimelineEvent, error) {
-	events, standing, err := opened(ctx, v.Timeline, v.CustomerID, v.agreed)
+	events, standing, err := opened(ctx, v.Timeline, v.CustomerID, v.agreed, v.Numbers)
 	if err != nil {
 		return nil, err
 	}
@@ -174,23 +222,10 @@ func (v *Visit) Events(ctx context.Context) ([]models.TimelineEvent, error) {
 
 		return nil, api.NotFound()
 	}
-	if !v.Numbers {
-		return events, timelines.Reveal(ctx, events, timelines.Nobody)
-	}
 	customer, err := v.Customer(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	return events, timelines.Reveal(ctx, events, func(ctx context.Context, card *boards.Card) (bool, error) {
-		if card.Source == nil {
-			return true, nil
-		}
-		// A visitor is nobody that a rule about rows could be about.
-		if restricted, err := rowaccess.Restricted(ctx, card.Source); err != nil || restricted {
-			return false, err
-		}
-
-		return true, card.MayGoTo(ctx, customer)
-	})
+	return events, timelines.Reveal(ctx, events, visitor(customer, v.Numbers))
 }

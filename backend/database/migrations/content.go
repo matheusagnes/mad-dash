@@ -382,7 +382,7 @@ func contentTables(ctx context.Context) error {
 			table.Boolean("all_day").Default(true)
 			table.JSON("number").Nullable()
 			table.ForeignID("widget_id").Nullable().Index().Constrained().NullOnDelete()
-			table.ForeignID("goal_id").Nullable().References("metric_goals").NullOnDelete()
+			table.ForeignID("goal_id").Nullable().References("metric_goals").CascadeOnDelete() // its title says how the goal ended
 			table.String("period").Length(16).Nullable()
 			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()

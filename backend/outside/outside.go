@@ -139,11 +139,15 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 
 // Customer is whose logo and color the visitor sees.
 func (v *Visit) Customer(ctx context.Context) (*models.Customer, error) {
-	if v.CustomerID != nil {
-		return customers.ByID(ctx, v.CustomerID)
+	return customerFor(ctx, v.CustomerID, v.place())
+}
+
+func customerFor(ctx context.Context, id, place *int64) (*models.Customer, error) {
+	if id != nil {
+		return customers.ByID(ctx, id)
 	}
 
-	return customers.Of(ctx, v.place())
+	return customers.Of(ctx, place)
 }
 
 // unheld are the names of the locks that hold nothing in a version.

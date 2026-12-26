@@ -49,9 +49,12 @@ func about[M any](ctx context.Context, may *permissions.Permissions, column stri
 }
 
 // Events reads the events of the timelines that the member may know of, but for the ones with a
-// number of a customer that they do not work for. Reveal is for the numbers.
-func Events(ctx context.Context, may *permissions.Permissions) *model.Builder[models.TimelineEvent] {
-	return customers.Known(ctx, tenant.Query[models.TimelineEvent](ctx)).WhereIn("timeline_id", Query(ctx, may).Select("id"))
+// number of a customer that they do not work for, and the ones of goals that they may not know. Reveal
+// is for the numbers.
+func Events(ctx context.Context, may *permissions.Permissions) (*model.Builder[models.TimelineEvent], error) {
+	return Told(ctx, func() *model.Builder[models.TimelineEvent] {
+		return customers.Known(ctx, tenant.Query[models.TimelineEvent](ctx)).WhereIn("timeline_id", Query(ctx, may).Select("id"))
+	}, Member(may))
 }
 
 // MustEdit refuses whoever may not change what the timeline is about. It needs the
@@ -100,8 +103,19 @@ func Annotate(ctx context.Context, b block.Block, dashboard *models.Dashboard, d
 			return nil, err
 		}
 	}
-	drawn := tenant.Query[models.Timeline](ctx).WhereEq("archived", false).
-		WhereGroup(func(q *model.Builder[models.Timeline]) *model.Builder[models.Timeline] {
+	var chosen []string // nil is for all of them
+	if dashboard != nil && dashboard.Timelines != nil {
+		if err := json.Unmarshal([]byte(*dashboard.Timelines), &chosen); err != nil {
+			return nil, fmt.Errorf("the timelines of dashboard %d: %w", dashboard.ID, err)
+		}
+	}
+	drawn := func() *model.Builder[models.Timeline] {
+		all := tenant.Query[models.Timeline](ctx).WhereEq("archived", false)
+		if chosen != nil {
+			all = all.WhereIn("ulid", chosen)
+		}
+
+		return all.WhereGroup(func(q *model.Builder[models.Timeline]) *model.Builder[models.Timeline] {
 			if customer != nil {
 				// What happened to the organization, or to another customer, is not for this one
 				// unless somebody chose it for the dashboard.
@@ -117,23 +131,26 @@ func Annotate(ctx context.Context, b block.Block, dashboard *models.Dashboard, d
 
 			return q
 		})
-	if dashboard != nil && dashboard.Timelines != nil {
-		var chosen []string // nil, from null, is for all of them
-		if err := json.Unmarshal([]byte(*dashboard.Timelines), &chosen); err != nil {
-			return nil, fmt.Errorf("the timelines of dashboard %d: %w", dashboard.ID, err)
-		}
-		if chosen != nil {
-			drawn = drawn.WhereIn("ulid", chosen)
-		}
+	}
+	may, err := reader(ctx)
+	if err != nil {
+		return nil, err
 	}
 	from, to := axis.Between()
-	found, err := tenant.Query[models.TimelineEvent](ctx).
-		WhereIn("timeline_id", drawn.Select("id")).WhereBetween("occurred_at", from, to).
-		With("timeline").OrderBy("occurred_at").OrderBy("id").Limit(most).Get(ctx)
+	told, err := Told(ctx, func() *model.Builder[models.TimelineEvent] {
+		return tenant.Query[models.TimelineEvent](ctx).WhereIn("timeline_id", drawn().Select("id")).WhereBetween("occurred_at", from, to)
+	}, may)
+	if err != nil {
+		return nil, err
+	}
+	found, err := told.With("timeline").OrderBy("occurred_at").OrderBy("id").Limit(most).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if found, err = shownIn(ctx, dashboard, found); err != nil {
+		return nil, err
+	}
+	if err := Reveal(ctx, found, may); err != nil {
 		return nil, err
 	}
 	zone, err := organization.Clock()
@@ -155,28 +172,31 @@ func Annotate(ctx context.Context, b block.Block, dashboard *models.Dashboard, d
 	return axis.Mark(b, events, zone, services.From(ctx).Settings.TimelineEvents), nil
 }
 
-// shownIn leaves out the events with a number of another customer than the one of the dashboard,
-// or the one who reads it, and the numbers that are not for the reader. A visitor has none: the
-// card that a number came from may not be in the dashboard.
-func shownIn(ctx context.Context, dashboard *models.Dashboard, events []models.TimelineEvent) ([]models.TimelineEvent, error) {
-	if slices.ContainsFunc(events, func(e models.TimelineEvent) bool { return e.CustomerID != nil }) {
-		theirs, err := readers(ctx, dashboard)
-		if err != nil {
-			return nil, err
-		}
-		events = slices.DeleteFunc(events, func(e models.TimelineEvent) bool {
-			return e.CustomerID != nil && !slices.Contains(theirs, *e.CustomerID)
-		})
-	}
+// reader is who a chart is drawn for. A visitor reads no number: the card that it came from may not
+// be in the dashboard.
+func reader(ctx context.Context) (Reader, error) {
 	if tenant.UserID(ctx) == 0 {
-		return events, Reveal(ctx, events, Nobody)
+		return Nobody, nil
 	}
 	may, err := permissions.Of(ctx)
+
+	return Member(may), err
+}
+
+// shownIn leaves out the events with a number of another customer than the one of the dashboard,
+// or the one who reads it.
+func shownIn(ctx context.Context, dashboard *models.Dashboard, events []models.TimelineEvent) ([]models.TimelineEvent, error) {
+	if !slices.ContainsFunc(events, func(e models.TimelineEvent) bool { return e.CustomerID != nil }) {
+		return events, nil
+	}
+	theirs, err := readers(ctx, dashboard)
 	if err != nil {
 		return nil, err
 	}
 
-	return events, Reveal(ctx, events, Member(may))
+	return slices.DeleteFunc(events, func(e models.TimelineEvent) bool {
+		return e.CustomerID != nil && !slices.Contains(theirs, *e.CustomerID)
+	}), nil
 }
 
 // readers are the customers whose numbers may be in a chart.
@@ -188,8 +208,8 @@ func readers(ctx context.Context, dashboard *models.Dashboard) ([]int64, error) 
 			return []int64{owner.ID}, nil
 		}
 	}
-	if reader := tenant.DatabaseOf(ctx); reader != 0 {
-		return []int64{reader}, nil
+	if theirs := tenant.DatabaseOf(ctx); theirs != 0 {
+		return []int64{theirs}, nil
 	}
 	if !tenant.IsStaff(ctx) {
 		return nil, nil

@@ -153,7 +153,7 @@ when the card changes. An event can lose its number, and cannot get another.
 
 * Whoever marks it sees the card and reads **all** of its rows: the number is for others to read too.
 * Whoever does not see the card, or reads only part of its rows, has the event **without the
-  number**, in the lists, in the charts and through MCP. What somebody wrote in the title is always there.
+  number**, in the lists, in the charts and through MCP. What somebody wrote in the title is always there. The events that [goals](#the-end-of-a-goal) write are another matter.
 * The charts of an embed and of a public link show events without their numbers. A
   [link to the timeline](#a-public-link) can show them.
 * When the card belongs to a [customer](customers.md), the event is of that customer: the others, and
@@ -167,8 +167,13 @@ A [goal](goals.md) can say in a timeline how each month and each year ended: an 
 "Goal met" or "Goal missed", with the number and what was wanted. Choose the timeline in the form of the goal. It is
 written on the next morning, from 8:00 on the clock of the organization, with what the person who chose
 the timeline reads. If it cannot be read, it is tried again for a week. Days end without an event, because there would
-be one for each day. Whoever sees the timeline reads whether the goal was met; the number is only for
-who sees the model of the goal.
+be one for each day.
+
+The title tells the result, so the whole event is only for whoever may know the number: who sees the
+model of the goal and reads **all** of its rows. For the others there is no such event, in the lists, in their
+counts, in the charts, through MCP or in a [link](#a-public-link) without numbers, even when somebody took
+the number out of it or wrote another title. The charts of an embed and of a public link never have it. It is
+out of sight while the goal is in the trash, and goes away with it.
 
 ### The management screen
 

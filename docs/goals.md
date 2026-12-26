@@ -102,6 +102,7 @@ An [alert](notifications.md#when-a-goal-changes) of a gauge can wait for the sta
 ## When it ends
 
 A goal can write in a [timeline](timelines.md#the-end-of-a-goal) whether each month and each year was met, with the number.
+Only whoever may know the number sees that event.
 Choose the timeline in the form of the goal, or send its `ulid` as `timeline`. A goal over connections with one
 database for each customer cannot: there is no number of everybody together.
 

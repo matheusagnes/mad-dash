@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 
 	"app/api"
 	"app/boards"
@@ -107,6 +108,34 @@ func Member(may *permissions.Permissions) Reader {
 // Nobody reads no number.
 func Nobody(context.Context, *boards.Card) (bool, error) { return false, nil }
 
+// Told leaves out the events that goals wrote for who may not know how those ended, because the title
+// says it. It asks for the query twice, so that has to have no order yet.
+func Told(ctx context.Context, events func() *model.Builder[models.TimelineEvent], may Reader) (*model.Builder[models.TimelineEvent], error) {
+	goals, err := events().WhereNotNull("goal_id").Distinct().Pluck[int64](ctx, "goal_id")
+	if err != nil {
+		return nil, err
+	}
+	var known []int64
+	for _, id := range goals {
+		if knows, err := mayKnow(ctx, id, goalOf, may); err != nil {
+			return nil, err
+		} else if knows {
+			known = append(known, id)
+		}
+	}
+
+	return events().WhereGroup(func(q *model.Builder[models.TimelineEvent]) *model.Builder[models.TimelineEvent] {
+		q = q.WhereNull("goal_id")
+		if known != nil {
+			q = q.OrWhereGroup(func(q *model.Builder[models.TimelineEvent]) *model.Builder[models.TimelineEvent] {
+				return q.WhereIn("goal_id", known)
+			})
+		}
+
+		return q
+	}), nil
+}
+
 // Reveal leaves in the events only the numbers that the reader may know. One whose card or goal
 // is not there any more is of nobody, because nothing says who could see it.
 func Reveal(ctx context.Context, events []models.TimelineEvent, may Reader) error {
@@ -126,11 +155,8 @@ func Reveal(ctx context.Context, events []models.TimelineEvent, may Reader) erro
 			continue
 		}
 		if _, asked := known[*id]; !asked {
-			card, err := find(ctx, *id)
-			if err == nil {
-				known[*id], err = may(ctx, card)
-			}
-			if known[*id] = known[*id] && err == nil; err != nil && !refused(err) {
+			var err error
+			if known[*id], err = mayKnow(ctx, *id, find, may); err != nil {
 				return err
 			}
 		}
@@ -140,6 +166,19 @@ func Reveal(ctx context.Context, events []models.TimelineEvent, may Reader) erro
 	}
 
 	return nil
+}
+
+func mayKnow(ctx context.Context, id int64, find func(context.Context, int64) (*boards.Card, error), may Reader) (bool, error) {
+	card, err := find(ctx, id)
+	var known bool
+	if err == nil {
+		known, err = may(ctx, card)
+	}
+	if refused(err) {
+		return false, nil
+	}
+
+	return known, err
 }
 
 func cardOf(ctx context.Context, id int64) (*boards.Card, error) {

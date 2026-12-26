@@ -1,13 +1,17 @@
 package feature_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
+	"go.laravel.com/laraveltest"
+
 	"app/engine/block"
 	"app/models"
+	"app/tenant"
 	"app/tests"
 	"app/timelines"
 )
@@ -205,4 +209,81 @@ func TestWhoMaySayWhereAGoalEnds(t *testing.T) {
 	owner.PatchJSON(goal, map[string]any{"timeline": open}).AssertOK()
 	w.client.Command("mad-dash:mark-goals").AssertSuccessful()
 	contains(t, owner.Get(timelinesURL+"/events").AssertOK().Body, "Goal met")
+}
+
+// The title says whether it was met, so who may not know the number does not hear of the event.
+func TestTheEndOfAGoalIsOnlyForWhoMayKnowIt(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	goal := goals + "/" + w.aimed(dataset)
+	owner := w.client.WithToken(w.ana.Token)
+	timeline := ulidOf(t, owner.PostJSON(timelinesURL, map[string]any{"name": "Results"}).AssertStatus(http.StatusCreated).Body)
+	address := timelinesURL + "/" + timeline
+	owner.PatchJSON(goal, map[string]any{"timeline": timeline}).AssertOK()
+	owner.PostJSON(address+"/events", map[string]any{"title": "A holiday", "at": "2027-01-30"}).AssertStatus(http.StatusCreated)
+	owner = w.arrive(time.Date(2027, 2, 1, 8, 30, 0, 0, time.UTC))
+	w.client.Command("mad-dash:mark-goals").AssertSuccessful()
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
+	reader := w.client.WithToken(leo.Token)
+
+	drawn := func(ctx context.Context) string {
+		t.Helper()
+		b, err := timelines.Annotate(ctx, &block.Line{XLabels: []string{"2027-01-30", "2027-01-31", "2027-02-01"}}, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var titles []string
+		for _, event := range b.(*block.Line).Events {
+			titles = append(titles, event.Title)
+		}
+
+		return strings.Join(titles, ", ")
+	}
+	list := reader.Get(timelinesURL + "/events").AssertOK().Body
+	contains(t, list, "Goal met: Team goal")
+	contains(t, list, `"value":496,`)
+	contains(t, reader.Get(address).AssertOK().Body, `"eventsCount":2`)
+	contains(t, drawn(inside(w.client, leo)), "Goal met: Team goal")
+
+	hidden := func(who, body string) {
+		t.Helper()
+		contains(t, body, "A holiday")
+		for _, sign := range []string{"Goal met", "Team goal", "Renamed", "496"} {
+			if strings.Contains(body, sign) {
+				t.Errorf("%s reads %q: %s", who, sign, body)
+			}
+		}
+	}
+	organization := w.client.Find[models.Organization](w.ana.Organization.ID)
+	hidden("the chart of a visitor", drawn(tenant.WithOrganization(w.client.Context(), &organization)))
+	token := linked(t, owner.PostJSON(address+"/public-link", map[string]any{"numbers": false})).Token
+	hidden("a link without numbers", w.client.Get(publicTimelines+token).AssertOK().Body)
+	owner.PostJSON(address+"/public-link", map[string]any{"numbers": true}).AssertOK()
+	contains(t, w.client.Get(publicTimelines+token).AssertOK().Body, "Goal met: Team goal")
+
+	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
+	list = owner.Get(timelinesURL + "/events?search=Goal").AssertOK().Body
+	contains(t, list, "Goal met: Team goal")
+	event := timelinesURL + "/events/" + ulidOf(t, firstOf(list))
+	// Neither another title nor taking the number out makes it an event of everybody.
+	owner.PatchJSON(event, map[string]any{"title": "Renamed", "widget": nil}).AssertOK()
+	editor := w.client.WithToken(w.eva.Token)
+	for who, by := range map[string]*laraveltest.Client{"a viewer": reader, "an editor": editor} {
+		hidden(who, by.Get(timelinesURL+"/events").AssertOK().Body)
+		contains(t, by.Get(timelinesURL+"/events").Body, `"total":1`)
+		contains(t, by.Get(timelinesURL+"/events?search=Renamed").AssertOK().Body, `"data":[]`)
+		contains(t, by.Get(address).AssertOK().Body, `"eventsCount":1`)
+	}
+	hidden("the chart of a viewer", drawn(inside(w.client, leo)))
+	refused(t, editor.PatchJSON(event, map[string]any{"title": "Mine"}), http.StatusNotFound, "resource.not_found")
+	refused(t, editor.Delete(event), http.StatusNotFound, "resource.not_found")
+	refused(t, editor.PostJSON(address+"/public-link", nil), http.StatusForbidden, "auth.forbidden") // it goes on with numbers
+
+	hidden("the files of the content", asFiles(t, w.client, w.ana)["timelines/results.yaml"])
+
+	// Without the goal nobody can say who may know it.
+	contains(t, owner.Get(timelinesURL+"/events").AssertOK().Body, "Renamed")
+	owner.Delete(goal).AssertNoContent()
+	hidden("the owner, without the goal,", owner.Get(timelinesURL+"/events").AssertOK().Body)
+	hidden("a link, without the goal,", w.client.Get(publicTimelines+token).AssertOK().Body)
 }

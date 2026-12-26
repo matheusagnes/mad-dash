@@ -5258,7 +5258,7 @@
       "goals": "Goals of the organization",
       "goalsHint": "The charts show the goals that they use. When off, people outside do not see them, nor hear that there are any.",
       "numbers": "Show the numbers",
-      "numbersHint": "Some events keep the number of a card or of a goal. When this is off, only what was written is shown."
+      "numbersHint": "Some events keep the number of a card or of a goal. When this is off, only what was written is shown, and nothing says how a goal ended."
     },
     "embedModal": {
       "title": "Embed dashboard",
@@ -8323,7 +8323,7 @@
     "byChanges": "Saving erases the values that each one has now.",
     "timeline": "Mark how it ends in a timeline",
     "timelineNone": "Do not mark",
-    "timelineHint": "At the end of each month and year with a value, an event says whether the goal was met, with the number. Whoever sees the timeline reads the result.",
+    "timelineHint": "At the end of each month and year with a value, an event says whether the goal was met, with the number. Only who may see the goal sees that event.",
     "forEach": "for each {{name}}",
     "part": "Whose",
     "partOf": "Goal of",

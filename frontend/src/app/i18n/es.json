@@ -5258,7 +5258,7 @@
       "goals": "Metas de la organización",
       "goalsHint": "Los gráficos muestran las metas que usan. Apagado, quien está fuera no las ve ni se entera de ellas.",
       "numbers": "Mostrar los números",
-      "numbersHint": "Algunos eventos guardan el número de una tarjeta o de una meta. Desactivado, solo aparece lo que se escribió."
+      "numbersHint": "Algunos eventos guardan el número de una tarjeta o de una meta. Desactivado, solo aparece lo que se escribió, y nada dice cómo terminó una meta."
     },
     "embedModal": {
       "title": "Incrustar dashboard",
@@ -8323,7 +8323,7 @@
     "byChanges": "Al guardar se borran los valores que cada uno tiene ahora.",
     "timeline": "Marcar el final en una línea de tiempo",
     "timelineNone": "No marcar",
-    "timelineHint": "Al final de cada mes y de cada año con valor, un evento dice si se cumplió la meta, con el número. Quien ve la línea de tiempo lee el resultado.",
+    "timelineHint": "Al final de cada mes y de cada año con valor, un evento dice si se cumplió la meta, con el número. Solo quien puede ver la meta ve ese evento.",
     "forEach": "para cada {{name}}",
     "part": "De quién",
     "partOf": "Meta de",

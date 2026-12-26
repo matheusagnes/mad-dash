@@ -284,7 +284,17 @@ func summaries(ctx context.Context, found ...models.Timeline) ([]summary, error)
 	for i := range found {
 		ids[i] = found[i].ID
 	}
-	in, err := customers.Known(ctx, tenant.Query[models.TimelineEvent](ctx)).WhereIn("timeline_id", ids).Pluck[int64](ctx, "timeline_id")
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	told, err := timelines.Told(ctx, func() *model.Builder[models.TimelineEvent] {
+		return customers.Known(ctx, tenant.Query[models.TimelineEvent](ctx)).WhereIn("timeline_id", ids)
+	}, timelines.Member(may))
+	if err != nil {
+		return nil, err
+	}
+	in, err := told.Pluck[int64](ctx, "timeline_id")
 	if err != nil {
 		return nil, err
 	}

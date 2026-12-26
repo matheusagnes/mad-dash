@@ -51,7 +51,11 @@ func IndexEvents(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := timelines.Events(r, may).WhereContainsIf(data.String("search") != "", "title", data.String("search"))
+	query, err := timelines.Events(r, may)
+	if err != nil {
+		return web.Fail(err)
+	}
+	query = query.WhereContainsIf(data.String("search") != "", "title", data.String("search"))
 	if ulid := data.String("timeline"); ulid != "" {
 		query = query.WhereIn("timeline_id", tenant.Query[models.Timeline](r).WhereEq("ulid", ulid).Select("id"))
 	}
@@ -191,7 +195,11 @@ func eventFields(need string) []input.Field {
 }
 
 func findEvent(r *web.Request, may *permissions.Permissions) (*models.TimelineEvent, error) {
-	found, err := timelines.Events(r, may).WhereEq("ulid", r.PathValue("ulid")).First(r)
+	events, err := timelines.Events(r, may)
+	if err != nil {
+		return nil, err
+	}
+	found, err := events.WhereEq("ulid", r.PathValue("ulid")).First(r)
 	if err != nil {
 		return nil, err
 	}

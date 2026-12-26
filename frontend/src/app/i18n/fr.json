@@ -5258,7 +5258,7 @@
       "goals": "Objectifs de l’organisation",
       "goalsHint": "Les graphiques affichent les objectifs qu’ils utilisent. Désactivé, les personnes externes ne les voient pas et ignorent même qu’il y en a.",
       "numbers": "Montrer les nombres",
-      "numbersHint": "Certains événements gardent le nombre d’une carte ou d’un objectif. Désactivé, seul ce qui a été écrit apparaît."
+      "numbersHint": "Certains événements gardent le nombre d’une carte ou d’un objectif. Désactivé, seul ce qui a été écrit apparaît, et rien ne dit comment un objectif s’est terminé."
     },
     "embedModal": {
       "title": "Intégrer le tableau de bord",
@@ -8323,7 +8323,7 @@
     "byChanges": "À l’enregistrement, les valeurs actuelles de chacun sont effacées.",
     "timeline": "Marquer la fin dans une chronologie",
     "timelineNone": "Ne pas marquer",
-    "timelineHint": "À la fin de chaque mois et de chaque année avec une valeur, un événement dit si l’objectif a été tenu, avec le nombre. Qui voit la chronologie lit le résultat.",
+    "timelineHint": "À la fin de chaque mois et de chaque année avec une valeur, un événement dit si l’objectif a été tenu, avec le nombre. Seul qui peut voir l’objectif voit cet événement.",
     "forEach": "pour chaque {{name}}",
     "part": "De qui",
     "partOf": "Objectif de",
