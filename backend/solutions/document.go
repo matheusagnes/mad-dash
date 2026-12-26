@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 
+	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/ordered"
 	"app/engine/widget"
@@ -33,7 +34,7 @@ const (
 	maxWidgets   = 200
 	maxBoards    = 30
 	maxTabs      = 10
-	maxItems     = 60
+	maxItems     = dashboard.MaxParts
 	longestName  = 255
 	longestAbout = 2000
 )
@@ -162,11 +163,13 @@ func fields() []input.Field {
 		input.F("widgets.*.spec", "required|array"),
 		input.F("widgets.*.model", "nullable", isKey),
 		input.F("dashboards.*", "array:key,name,description,layout,filters,refreshIntervalS"),
-		input.F("dashboards.*.layout", "present|array:tabs,items"),
+		input.F("dashboards.*.layout", "present|array:tabs,items,manualFilters,width,filterBar,form,figures"),
 		input.F("dashboards.*.layout.tabs", fmt.Sprintf("present|array|max:%d", maxTabs)),
 		input.F("dashboards.*.layout.tabs.*", "array"),
 		input.F("dashboards.*.layout.items", fmt.Sprintf("present|array|max:%d", maxItems)),
 		input.F("dashboards.*.layout.items.*", "array"),
+		input.F("dashboards.*.layout.figures", fmt.Sprintf("sometimes|array|max:%d", dashboard.MaxFigures)),
+		input.F("dashboards.*.layout.figures.*", "array"),
 		input.F("dashboards.*.filters", "present|array"),
 		input.F("dashboards.*.filters.*", "array"),
 		input.F("dashboards.*.refreshIntervalS", "nullable|integer", input.In("30", "60", "300", "900", "1800")),
@@ -402,6 +405,12 @@ func (r References) Layout(written jsontext.Value) (any, error) {
 	items, ok := inside(tree, "items").([]any)
 	if _, tabs := inside(tree, "tabs").([]any); !ok || !tabs {
 		return nil, refuse("invalid_layout", "")
+	}
+	figures, _ := inside(tree, "figures").([]any)
+	for _, figure := range figures {
+		if err := change(figure, "widget", r.Widgets, "layout"); err != nil {
+			return nil, err
+		}
 	}
 	for _, item := range items {
 		if inside(item, "kind") == "text" {

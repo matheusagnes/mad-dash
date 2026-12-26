@@ -426,7 +426,9 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	}
 	items, _ := input.NewData(whole).Get("items")
 	list, _ := items.([]any)
-	for _, one := range list {
+	written, _ := input.NewData(whole).Get("figures")
+	figures, _ := written.([]any)
+	for _, one := range slices.Concat(list, figures) {
 		slug := input.NewData(one).String("widget")
 		if slug != "" && w.cards.stored[slug] == nil && !w.has(Cards, slug) {
 			return nil, unknown("card", slug)
@@ -436,16 +438,19 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 			return nil, refuse(fmt.Sprintf("The card %q is only for the dashboard %q.", slug, shown.dashboard), "field", "layout", "reason", "only_on_dashboard")
 		}
 	}
-	written, err := lead(whole, w.ulids.Layout)
+	leading, err := lead(whole, w.ulids.Layout)
 	if err != nil {
 		return nil, err
 	}
-	layout, err := dashboard.ParseLayout(written)
+	layout, err := dashboard.ParseLayout(leading)
 	if err != nil {
 		return nil, err
 	}
-	if len(layout.Items) != len(list) {
+	if len(layout.Items) != len(list) || len(layout.Figures) != len(figures) {
 		return nil, lost("layout")
+	}
+	if keys := layout.Unnamed(); len(keys) > 0 {
+		return nil, refuse(fmt.Sprintf("A text has a number of %q, which is not in the figures of the layout.", keys[0]), "reason", "unknown_figure", "field", "layout", "value", keys[0])
 	}
 	if now == nil {
 		if slices.ContainsFunc(layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Picture != "" }) {
@@ -462,15 +467,7 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	if err != nil {
 		return nil, err
 	}
-	for _, item := range before.Items {
-		if item.Note == nil || item.Picture == "" {
-			continue
-		}
-		if !slices.ContainsFunc(layout.Tabs, func(tab dashboard.Tab) bool { return tab.ID == item.TabID }) {
-			item.TabID = ""
-		}
-		layout.Items = append(layout.Items, item)
-	}
+	layout.PicturesOf(&before)
 
 	return &layout, nil
 }

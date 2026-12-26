@@ -119,6 +119,7 @@ func contentTables(ctx context.Context) error {
 			table.String("slug")
 			table.Text("description").Nullable()
 			table.JSON("layout_json").Default("[]")
+			table.String("form").Length(16).Default("")
 			table.JSON("filters_json").Default("[]")
 			table.ForeignID("published_version_id").Nullable()
 			table.Timestamp("published_at").Nullable()

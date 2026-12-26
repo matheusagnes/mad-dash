@@ -66,6 +66,7 @@ import { RefreshIntervalSelect } from '../components/RefreshIntervalSelect';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutosave } from '../hooks/useAutosave';
+import { DocumentEditor } from '../components/DocumentEditor';
 import { DraftSaveStatus } from '../components/DraftSaveStatus';
 import { itemsForTab, normalizeDoc, widgetItems } from '../lib/layout';
 import { useDashboard, useUpdateDashboard } from '../queries';
@@ -110,6 +111,7 @@ function DashboardEditor() {
   const draftManualFilters = useEditorStore((s) => s.draftManualFilters);
   const draftWidth = useEditorStore((s) => s.draftWidth);
   const draftFilterBar = useEditorStore((s) => s.draftFilterBar);
+  const draftWords = useEditorStore((s) => s.draftWords);
   const setWidth = useEditorStore((s) => s.setWidth);
   const [copyingTab, setCopyingTab] = useState<DashboardTab | null>(null);
   const [sectionOpen, setSectionOpen] = useState(false);
@@ -208,9 +210,20 @@ function DashboardEditor() {
             ...(draftManualFilters ? { manualFilters: true } : {}),
             ...(draftWidth ? { width: draftWidth } : {}),
             ...(draftFilterBar ? { filterBar: draftFilterBar } : {}),
+            ...draftWords,
           },
-    [draftLayout, draftTabs, draftManualFilters, draftWidth, draftFilterBar, dashboard?.layout],
+    [
+      draftLayout,
+      draftTabs,
+      draftManualFilters,
+      draftWidth,
+      draftFilterBar,
+      draftWords,
+      dashboard?.layout,
+    ],
   );
+
+  const isDocument = doc.form === 'document';
 
   /** ✕ on a tab: silent when empty, confirmed when it would move items. */
   const requestTabDelete = (tabId: string) => {
@@ -255,39 +268,47 @@ function DashboardEditor() {
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">{dashboard.name}</h1>
-            <p className="text-xs text-muted-foreground">{t('editor.subtitle')}</p>
+            <p className="text-xs text-muted-foreground">
+              {isDocument ? t('documents:subtitle') : t('editor.subtitle')}
+            </p>
           </div>
           <span className="flex-1" />
-          <Button variant="outline" onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4" /> {t('editor.addWidget')}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline">
-                <Type className="h-4 w-4" /> {t('editor.addText')}
+          {!isDocument && (
+            <>
+              <Button variant="outline" onClick={() => setAddOpen(true)}>
+                <Plus className="h-4 w-4" /> {t('editor.addWidget')}
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => addTextItem('heading', t('text.newHeading'))}>
-                {t('text.heading')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => addTextItem('text', t('text.newText'))}>
-                {t('text.text')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => addTextItem('callout', t('text.newCallout'), { tone: 'warn' })}
-              >
-                {t('text.callout')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setSectionOpen(true)}>
-                {t('sections.title')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLink('new')}>{t('text.link')}</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLink('picture')}>
-                {t('text.image')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline">
+                    <Type className="h-4 w-4" /> {t('editor.addText')}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => addTextItem('heading', t('text.newHeading'))}>
+                    {t('text.heading')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => addTextItem('text', t('text.newText'))}>
+                    {t('text.text')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => addTextItem('callout', t('text.newCallout'), { tone: 'warn' })}
+                  >
+                    {t('text.callout')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setSectionOpen(true)}>
+                    {t('sections.title')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setLink('new')}>
+                    {t('text.link')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setLink('picture')}>
+                    {t('text.image')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
             <SlidersHorizontal className="h-4 w-4" /> {t('filters')}
           </Button>
@@ -307,15 +328,19 @@ function DashboardEditor() {
             onChange={(theme) => updateMutation.mutate({ theme })}
             disabled={updateMutation.isPending}
           />
-          <Button
-            variant="outline"
-            aria-pressed={doc.width !== 'fixed'}
-            title={t('width.hint')}
-            onClick={() => setWidth(doc.width === 'fixed' ? undefined : 'fixed')}
-          >
-            <MoveHorizontal aria-hidden className="h-4 w-4" /> {t('width.full')}
-          </Button>
-          <ViewportPreviewToggle value={previewViewport} onChange={setPreviewViewport} />
+          {!isDocument && (
+            <>
+              <Button
+                variant="outline"
+                aria-pressed={doc.width !== 'fixed'}
+                title={t('width.hint')}
+                onClick={() => setWidth(doc.width === 'fixed' ? undefined : 'fixed')}
+              >
+                <MoveHorizontal aria-hidden className="h-4 w-4" /> {t('width.full')}
+              </Button>
+              <ViewportPreviewToggle value={previewViewport} onChange={setPreviewViewport} />
+            </>
+          )}
           <Button variant="outline" onClick={toggleAssistant}>
             <Sparkles className="h-4 w-4" /> {t('assistant:toggleShort')}
           </Button>
@@ -328,36 +353,53 @@ function DashboardEditor() {
           </Button>
         </div>
 
-        <TabBar
-          tabs={doc.tabs}
-          activeTabId={activeTabId}
-          onSelect={setActiveTab}
-          onAdd={() => addTab(t('tabs.newTitle'), t('tabs.firstTitle'))}
-          onRename={renameTab}
-          onRemove={requestTabDelete}
-          onDuplicate={setCopyingTab}
-          onMove={moveTab}
-          onIcon={setTabIcon}
-        />
+        {isDocument ? (
+          <DocumentEditor
+            dashUlid={ulid}
+            doc={doc}
+            savedLayout={dashboard.layout}
+            filterDefs={dashboard.filters}
+            loadPicture={loadPicture}
+            onAddWidget={() => setAddOpen(true)}
+            onAddLink={() => setLink('new')}
+            onAddPicture={() => setLink('picture')}
+            onLinkEdit={setLink}
+          />
+        ) : (
+          <>
+            <TabBar
+              tabs={doc.tabs}
+              activeTabId={activeTabId}
+              onSelect={setActiveTab}
+              onAdd={() => addTab(t('tabs.newTitle'), t('tabs.firstTitle'))}
+              onRename={renameTab}
+              onRemove={requestTabDelete}
+              onDuplicate={setCopyingTab}
+              onMove={moveTab}
+              onIcon={setTabIcon}
+            />
 
-        <Canvas
-          loadPicture={loadPicture}
-          gap={gapOf(dashboard.look)}
-          dashUlid={ulid}
-          doc={doc}
-          tabId={activeTabId}
-          filterDefs={dashboard.filters}
-          editMode
-          previewWidth={PREVIEW_WIDTHS[previewViewport]}
-          onLayoutChange={applyLayout}
-          onAddWidget={() => setAddOpen(true)}
-          onAddText={() => addTextItem('text', t('text.newText'))}
-          onRemove={removeWidget}
-          onTextChange={updateTextItem}
-          onTextRemove={removeTextItem}
-          onLinkEdit={setLink}
-          onArrange={setArranging}
-        />
+            <Canvas
+              loadPicture={loadPicture}
+              gap={gapOf(dashboard.look)}
+              dashUlid={ulid}
+              doc={doc}
+              tabId={activeTabId}
+              filterDefs={dashboard.filters}
+              editMode
+              previewWidth={PREVIEW_WIDTHS[previewViewport]}
+              onLayoutChange={applyLayout}
+              onAddWidget={() => setAddOpen(true)}
+              onAddText={() => addTextItem('text', t('text.newText'))}
+              onRemove={removeWidget}
+              onTextChange={updateTextItem}
+              onTextRemove={removeTextItem}
+              onLinkEdit={setLink}
+              onArrange={setArranging}
+              savedLayout={dashboard.layout}
+            />
+          </>
+        )}
 
         {/* Governance, in the place the damage would be done: who this
           dashboard feeds, and what it reads from. */}

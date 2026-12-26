@@ -91,6 +91,25 @@ export interface LayoutDoc {
   width?: 'fixed';
   /** Where the filters are, when not in a bar over the cards. */
   filterBar?: 'side' | 'floating';
+  /** A text with cards in it, in one column. It never changes for a dashboard. */
+  form?: 'document';
+  /** The questions that the texts have numbers of. */
+  figures?: LayoutFigure[];
+}
+
+/** Gives a name to a question, for the texts to tell its numbers: {{revenue.s1.total}}. */
+export interface LayoutFigure {
+  key: string;
+  widget: string;
+  /** As in a card. The ones of the card are used when the question has one too. */
+  bindings?: Record<string, LayoutBinding>;
+}
+
+/** The numbers that a text may tell of one series of a question. Their names begin with the key. */
+export interface FigureSeries {
+  key: string;
+  metric: string;
+  figures: Record<string, string>;
 }
 
 /**
@@ -158,6 +177,8 @@ export interface DashboardSummary {
   name: string;
   slug: string;
   description: string | null;
+  /** Absent for a dashboard with a grid of cards. */
+  form?: 'document';
   /** The folder this dashboard is filed under (null/absent = uncollected). */
   collection?: CollectionRef | null;
   widgetsCount: number;

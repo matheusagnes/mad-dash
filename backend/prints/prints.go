@@ -176,10 +176,18 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone, URL: item.Note.URL})
 		}
 	}
-	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Dress: d.dress.charts}); err != nil {
+	told, err := b.Document.Tell(ctx, d.reader, func(ctx context.Context, ulid string) (*boards.Drawing, error) {
+		_, drawing, err := b.Card(ctx, ulid)
+
+		return drawing, err
+	})
+	if err != nil {
 		return nil, err
 	}
-	total, done, text := len(b.Document.Layout.Widgets()), 0, 0
+	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Figures: told.Figures, Dress: d.dress.charts}); err != nil {
+		return nil, err
+	}
+	total, done, text := len(b.Document.Layout.Cards()), 0, 0
 	if err := tell(0, total); err != nil {
 		return nil, err
 	}
@@ -242,7 +250,7 @@ func (d *drawer) picture(ctx context.Context, place *paper.Place, item dashboard
 	place.Kind, place.File = paper.Image, "picture-"+file.ULID
 	d.files[place.File] = file.Content
 	// It is never larger than itself, nor than its place.
-	wide, high := float64(item.W*boardWide/columns-gap), float64(item.H*(rowHeight+gap)-gap)
+	wide, high := float64(item.W*d.wide()/columns-gap), float64(item.H*(rowHeight+gap)-gap)
 	place.Width = min(float64(file.Width), wide, high*float64(file.Width)/float64(max(file.Height, 1)))
 
 	return nil
@@ -289,7 +297,7 @@ func (d *drawer) card(ctx context.Context, item dashboard.Item) (*paper.Place, e
 
 func (d *drawer) pieces(ctx context.Context, place *paper.Place, item dashboard.Item, drawing *boards.Drawing) error {
 	drawn, err := services.From(ctx).Charts.Card(ctx, drawing.Block, chart.Look{
-		Width:  item.W*boardWide/columns - around,
+		Width:  item.W*d.wide()/columns - around,
 		Height: max(item.H*(rowHeight+gap)-gap-around-head, 140),
 		Locale: d.Locale, Dress: d.dress.charts, Style: item.Style, Cells: min(d.left, cardCells), Rest: rest(drawing),
 	})
@@ -348,6 +356,9 @@ func (d *drawer) document() paper.Board {
 	board := paper.Board{
 		Title: d.Name, Lang: d.Locale[:2], Page: d.words.page, Scale: pageWide / boardWide,
 		About: d.about(), Sections: []paper.Section{}, Brand: d.dress.Brand, Files: d.files,
+	}
+	if d.isText() {
+		board.Upright, board.Scale = true, textWide/columnWide
 	}
 	add := func(title, id string) {
 		if places := d.tabs[id]; len(places) > 0 {

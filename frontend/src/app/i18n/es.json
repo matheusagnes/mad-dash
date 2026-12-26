@@ -5579,6 +5579,10 @@
           "running": "Leyendo datos del análisis…",
           "done": "Datos del análisis leídos"
         },
+        "list_figures": {
+          "running": "Leyendo los números del análisis…",
+          "done": "Números del análisis leídos"
+        },
         "update_dashboard": {
           "running": "Actualizando dashboard…",
           "done": "Dashboard actualizado"
@@ -9625,5 +9629,106 @@
       "more_other": "{{count}} cuentas más",
       "nothing": "Ningún servicio tiene este nombre."
     }
+  },
+  "documents": {
+    "subtitle": "Modo de edición: escriba y ponga gráficos, tablas y números en medio del texto",
+    "empty": "Empiece a escribir. Los gráficos, las tablas y los números van en medio del texto.",
+    "part": "Parte {{at}} de {{of}}",
+    "actions": {
+      "edit": "Editar texto",
+      "up": "Subir",
+      "down": "Bajar",
+      "shorter": "Reducir la altura",
+      "taller": "Aumentar la altura",
+      "remove": "Quitar"
+    },
+    "add": {
+      "label": "Añadir al documento",
+      "here": "Añadir aquí",
+      "text": "Texto",
+      "analysis": "Análisis guardado",
+      "callout": "Aviso",
+      "image": "Imagen",
+      "link": "Enlace"
+    },
+    "tools": {
+      "label": "Formato",
+      "heading": "Título",
+      "subheading": "Subtítulo",
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "list": "Lista",
+      "quote": "Cita",
+      "link": "Enlace",
+      "done": "Listo"
+    },
+    "number": {
+      "action": "Número",
+      "title": "Poner un número en el texto",
+      "description": "El número viene del análisis y cambia con los datos, los filtros y el acceso de quien lee.",
+      "search": "Buscar análisis…",
+      "choose": "Elija el análisis que tiene el número.",
+      "none": "Este análisis no tiene un número que quepa en una frase.",
+      "sentences": "Frases listas"
+    },
+    "names": {
+      "name": "Nombre",
+      "value": "Valor",
+      "value_at": "Día o grupo del valor",
+      "total": "Total",
+      "average": "Promedio",
+      "min": "Menor",
+      "min_at": "Día o grupo del menor",
+      "max": "Mayor",
+      "max_at": "Día o grupo del mayor",
+      "first": "Primero",
+      "first_at": "Día del primero",
+      "last": "Último",
+      "last_at": "Día del último",
+      "change": "Variación",
+      "change_percent": "Variación en %",
+      "point": "Punto {{n}}",
+      "pointAt": "Día o grupo del punto {{n}}"
+    },
+    "list": {
+      "form": "Tipo",
+      "all": "Todos",
+      "dashboard": "Dashboards",
+      "document": "Documentos",
+      "badge": "Documento",
+      "dashboardHint": "Una cuadrícula de gráficos, tablas y números.",
+      "documentHint": "Un texto con gráficos, tablas y números en medio.",
+      "grid": "Dashboard"
+    },
+    "sentences": [
+      "**[name]**: [value].",
+      "[name] está en **[value]**.",
+      "En [value.at], [name] fue de **[value]**.",
+      "**[name]**: [total] en total.",
+      "[name] sumó **[total]**, con un promedio de [average].",
+      "El promedio de [name] fue de **[average]**.",
+      "El total de [name] fue de **[total]**. El mayor valor fue [max], en [max.at].",
+      "El mayor valor de [name] fue **[max]**, en [max.at].",
+      "El menor valor de [name] fue **[min]**, en [min.at].",
+      "[name] estuvo entre [min] ([min.at]) y [max] ([max.at]).",
+      "[max.at] lidera [name], con **[max]**; [min.at] quedó en último lugar, con [min].",
+      "[max.at] hizo [max] de [name], frente a un promedio de [average].",
+      "El último valor de [name] fue **[last]**, en [last.at].",
+      "[name] cerró en **[last]**, frente a un promedio de [average].",
+      "El último valor de [name] fue [last]. El récord es [max], en [max.at].",
+      "[name] pasó de [first] ([first.at]) a **[last]** ([last.at]).",
+      "[name] varió **[change.percent]** entre [first.at] y [last.at].",
+      "Entre [first.at] y [last.at], [name] varió [change] ([change.percent]).",
+      "[name] pasó de [first] a [last], una variación de **[change.percent]**. El total del período fue de [total].",
+      "[name] sumó [total] y varió [change.percent] entre [first.at] y [last.at]. El mejor momento fue [max.at], con [max].",
+      "- Total: **[total]**\n- Promedio: **[average]**\n- Mayor: **[max]** ([max.at])\n- Menor: **[min]** ([min.at])",
+      "- Inicio: **[first]** ([first.at])\n- Fin: **[last]** ([last.at])\n- Variación: **[change.percent]**",
+      "1. [p1.at]: **[p1]**\n2. [p2.at]: **[p2]**\n3. [p3.at]: **[p3]**",
+      "Los tres primeros de la lista son [p1.at] ([p1]), [p2.at] ([p2]) y [p3.at] ([p3]).",
+      "[s1.name] sumó **[s1.total]** y [s2.name], **[s2.total]**.",
+      "En promedio, [s1.name] hizo [s1.average] y [s2.name], [s2.average].",
+      "[s1.name] varió [s1.change.percent] y [s2.name], [s2.change.percent].",
+      "Al final, [s1.name] estaba en **[s1.last]** y [s2.name], en **[s2.last]**."
+    ]
   }
 }

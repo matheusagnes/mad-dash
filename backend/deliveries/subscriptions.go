@@ -184,8 +184,9 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 	}
 
 	settings := &services.From(ctx).Settings
-	cards := allowed.cards[:min(len(allowed.cards), max(1, settings.Widgets))]
-	contents := &models.DeliveryContents{OmittedWidgets: len(allowed.cards) - len(cards), Version: allowed.version}
+	placed := slices.DeleteFunc(slices.Clone(allowed.cards), func(card frozen) bool { return !allowed.board.Has(card.ulid) })
+	cards := placed[:min(len(placed), max(1, settings.Widgets))]
+	contents := &models.DeliveryContents{OmittedWidgets: len(placed) - len(cards), Version: allowed.version}
 	t.state.DeliveryContents = contents
 	var rendered []notify.Rendered
 	var drawn []insight.Widget
@@ -417,6 +418,10 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 		return nil, err
 	}
 	a.channels = channels
+	// Nobody reads here what the owner may not.
+	if err := boards.CloseLinks(owner.as(ctx), owner.may, &a.board.Layout); err != nil {
+		return nil, err
+	}
 
 	return a, owner.seal("subscription", s.ULID, version.ID, seen, to)
 }

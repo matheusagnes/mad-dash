@@ -71,7 +71,7 @@ func Enter(ctx context.Context, organization *models.Organization, visit *Visit)
 // Of panics out of the routes for visitors.
 func Of(ctx context.Context) *Visit { return ctx.Value(key{}).(*Visit) }
 
-// Open is the version that the visitor sees.
+// Open is the version that the visitor sees, without what is about other dashboards.
 func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 	id := v.versionID
 	if id == nil {
@@ -121,7 +121,8 @@ func (v *Visit) Open(ctx context.Context) (*boards.Document, error) {
 		}
 	}
 
-	return document, nil
+	// Whoever has no account cannot open another dashboard.
+	return document, boards.CloseLinks(ctx, nil, &document.Layout)
 }
 
 // Customer is whose logo and color the visitor sees.

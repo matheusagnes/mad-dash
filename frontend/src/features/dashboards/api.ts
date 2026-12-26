@@ -11,6 +11,7 @@ import {
   choicesFrom,
   type FilterValues,
 } from '@/shared/filters/filters';
+import type { Told } from '@/shared/notes/figures';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type {
   Dashboard,
@@ -23,6 +24,7 @@ import type {
   EmbedTokenCreated,
   EmbedTokenPayload,
   EmbedTokenSummary,
+  FigureSeries,
   LayoutSource,
   PublicLink,
   PublicLinkPayload,
@@ -100,6 +102,7 @@ export const dashboardsApi = {
       collection?: string;
       favorite?: string;
       verified?: string;
+      form?: 'dashboard' | 'document';
       page?: number;
       perPage?: number;
     } = {},
@@ -125,8 +128,18 @@ export const dashboardsApi = {
   get: (ulid: string, mode?: 'draft') =>
     api.get<Dashboard>(`/api/v1/dashboards/${ulid}${query({ mode })}`),
 
-  create: (payload: { name: string; description?: string }) =>
+  create: (payload: { name: string; description?: string; form?: 'document' }) =>
     api.post<Dashboard>('/api/v1/dashboards', payload),
+
+  /** The numbers in the texts. */
+  figures: (ulid: string, mode: 'draft' | undefined, asked: Record<string, string>) =>
+    api.get<Told>(`/api/v1/dashboards/${ulid}/figures${query({ mode, ...asked })}`),
+
+  /** The numbers of a question that a text could tell. */
+  numbersOf: (widget: string, dash: string, asked: Record<string, string>) =>
+    api.get<FigureSeries[]>(
+      `/api/v1/widgets/${widget}/figures${query({ dash, mode: 'draft', ...asked })}`,
+    ),
 
   /** The options of a filter that are read from the data, for the values of the others. */
   choices: async (ulid: string, key: string, asked: Asked): Promise<Choices> =>

@@ -79,6 +79,10 @@ export interface PublicLayoutDoc {
   width?: 'fixed';
   /** Where the filters are, when not in a bar over the cards. */
   filterBar?: 'side' | 'floating';
+  /** A text with cards in it, in one column. */
+  form?: 'document';
+  /** The questions that the texts have numbers of. */
+  figures?: Array<{ key: string; widget: string }>;
 }
 
 /**
