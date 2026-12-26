@@ -9,6 +9,21 @@ import (
 // deliveryTables hold what is sent, and where to.
 func deliveryTables(ctx context.Context) error {
 	return create(ctx,
+		table{"mail_settings", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Unique().Constrained().CascadeOnDelete()
+			table.String("sender_name").Length(120).Nullable()
+			table.String("reply_to").Nullable()
+			table.String("style").Length(16)
+			table.JSON("domains").Nullable()
+			table.String("host").Nullable()
+			table.Integer("port").Nullable()
+			table.String("encryption").Length(16).Nullable()
+			table.String("username").Nullable()
+			table.Text("password").Nullable()
+			table.String("sender_address").Nullable()
+			table.Timestamps()
+		}},
 		table{"notification_channels", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()
@@ -43,6 +58,7 @@ func deliveryTables(ctx context.Context) error {
 			table.Boolean("enabled").Default(true).Index()
 			table.Timestamp("last_triggered_at").Nullable()
 			table.Decimal("last_value", 20, 6).Nullable()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.ForeignID("run_as_user_id").Nullable().References("users").NullOnDelete()
 			table.Boolean("execution_bound").Default(false)
@@ -86,6 +102,7 @@ func deliveryTables(ctx context.Context) error {
 			table.String("reply_to").Nullable()
 			table.String("mode").Length(16).Default("digest")
 			table.JSON("insight_json").Nullable()
+			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.ForeignID("run_as_user_id").Nullable().References("users").NullOnDelete()
 			table.Boolean("execution_bound").Default(false)
 			table.Text("customers_json").Default("[]")

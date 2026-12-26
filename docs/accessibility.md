@@ -5,8 +5,8 @@ a conformance statement or a comparative usability result.
 
 ## Keyboard navigation and reading
 
-Studio's first tab stop is **Skip to content** (localized in Portuguese, English
-and Spanish). Activating it focuses the main region and resets that region's
+Studio's first tab stop is **Skip to content** (in Portuguese, English,
+Spanish and French). Activating it focuses the main region and resets that region's
 scroll position without changing the route or its query parameters. The link is
 visible on focus, including on a 390 px viewport. Normal tab order then continues
 inside the page. Authentication pages have a main landmark and a primary heading;

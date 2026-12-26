@@ -35,6 +35,8 @@ type Session struct {
 	App map[string]string
 	// Wait holds a request until the limits of the service let it go.
 	Wait func(context.Context) error
+	// Site is the address of the installation, for the services that want to know who asks.
+	Site string
 	// FileBytes and Limits are for the spreadsheets.
 	FileBytes int64
 	Limits    intake.Limits
@@ -44,8 +46,8 @@ type Session struct {
 	Bases map[string]string
 	// Renew gives another token when the service refuses the one there is.
 	Renew func(context.Context) (string, error)
-	// locked is the login that Lock keeps the session to.
-	locked *OAuth
+	// asks are what Lock keeps the session to.
+	asks []Ask
 }
 
 // Call is a request. It has either a form or a JSON body, or none.
@@ -62,6 +64,11 @@ type Call struct {
 	// Judge is for a service whose errors do not follow the status. It gives nil when there is
 	// none.
 	Judge func(*Answer) error
+	// Alone is for an answer that may come as a list with the page inside of it.
+	Alone bool
+	// File is for an address that the service made for one download. It takes no credential, so
+	// that what the permission allows does not matter there.
+	File bool
 }
 
 type Answer struct {
@@ -173,7 +180,8 @@ func (s *Session) open(ctx context.Context, call *Call) (*http.Response, error) 
 			return nil, err
 		}
 		// A header may turn one method into another.
-		if !s.allows(request.Method, address) || s.locked != nil && request.Header.Get("X-Http-Method-Override") != "" {
+		free := call.File && call.Sign == nil && request.Method == http.MethodGet
+		if !free && !s.allows(request.Method, address) || s.asks != nil && request.Header.Get("X-Http-Method-Override") != "" {
 			return nil, fail(Refused, "writes")
 		}
 		client := s.HTTP
@@ -269,15 +277,15 @@ func judge(answer *Answer) error {
 	case answer.Status == http.StatusUnauthorized:
 		failure.Code = Unauthorized
 	case answer.Status == http.StatusTooManyRequests:
-		failure.Code, failure.After = Limited, after(answer.Header.Get("Retry-After"))
+		failure.Code, failure.After = Limited, waitOf(answer.Header)
 	case answer.Status == http.StatusForbidden && slowDown[failure.Reason]:
-		failure.Code, failure.After = Limited, after(answer.Header.Get("Retry-After"))
+		failure.Code, failure.After = Limited, waitOf(answer.Header)
 	case answer.Status == http.StatusForbidden || answer.Status == http.StatusPaymentRequired:
 		failure.Code = Forbidden
 	case answer.Status == http.StatusNotFound || answer.Status == http.StatusGone:
 		failure.Code = Missing
 	case answer.Status >= 500 || answer.Status == http.StatusRequestTimeout:
-		failure.Code, failure.After = Unavailable, after(answer.Header.Get("Retry-After"))
+		failure.Code, failure.After = Unavailable, waitOf(answer.Header)
 	default:
 		failure.Code = Rejected
 	}
@@ -305,6 +313,23 @@ func reasonOf(body []byte) string {
 	}
 
 	return ""
+}
+
+// waitOf is how long the service asks to wait, in the ways that they have to say it.
+func waitOf(header http.Header) time.Duration {
+	for _, name := range []string{"Retry-After", "RateLimit-Reset", "X-RateLimit-Reset"} {
+		if text := header.Get(name); text != "" {
+			if wait := after(text); wait <= time.Hour {
+				return wait
+			}
+			// It is the moment, and not how long it takes.
+			if at, ok := momentOf(text, time.UTC); ok {
+				return max(0, time.Until(at))
+			}
+		}
+	}
+
+	return 0
 }
 
 // after reads a Retry-After, in seconds or as a date.
@@ -337,6 +362,9 @@ func (s *Session) ask(ctx context.Context, call *Call) (any, *Answer, error) {
 	decoded, err := ordered.Decode(answer.Body)
 	if err != nil {
 		return nil, nil, fail(Unexpected, "json")
+	}
+	if list, ok := decoded.([]any); ok && call.Alone && len(list) == 1 {
+		decoded = list[0]
 	}
 
 	return decoded, answer, nil
@@ -375,3 +403,8 @@ func (s *Session) Base(address string) string {
 
 // Bearer signs with the token.
 func (s *Session) Bearer(r *http.Request) { r.Header.Set("Authorization", "Bearer "+s.Token) }
+
+// bearer signs with a token that the person made at the service.
+func bearer(token string) func(*http.Request) {
+	return func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) }
+}

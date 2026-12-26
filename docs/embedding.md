@@ -63,6 +63,7 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 | `widget` | The ULID of a published card, to [show only that one](#one-card). Left out, the token opens the whole dashboard |
 | `ttl` | Token lifetime in seconds (min 60; default `MD_EMBED_TTL` = 600; clamped to `MD_EMBED_MAX_TTL` = 86400) |
 | `subject` | Free-form audit label (who this token was minted for); lands in the `eu` claim and the token ledger |
+| `customerUlid` | Where [each customer has its own database](customers.md#one-database-for-each-customer), the one that the token reads. It is kept on the server, and the page cannot change it. A dashboard of a customer uses that customer by itself |
 | `params` | **Locked parameters** — key/scalar pairs the iframe cannot override. Every relevant widget must bind the key through a published [dashboard binding](dashboard-filters.md) or declare and use the corresponding query parameter condition. Mapped filter names and SQL destination names are both supported. `{"customer_id": 42}` isolates customer 42 only when the published queries actually use that condition; the token does not restrict a card with no corresponding binding/condition. A name that no published card uses is refused with `422 validation.failed`, because locking it would protect nothing |
 | `allow` | Param keys the embedded viewer *may* set at request time (e.g. an interactive date filter). Anything not listed is read-only in the interface and dropped from requests; locked `params` always win last |
 | `latest` | `false` (default): pin the token to the currently published version — publishing later does **not** move existing embeds. `true`: follow the published pointer. If a later version stops using one of the locked `params`, the token stops working instead of showing everything |
@@ -196,7 +197,7 @@ the workspace's language — so picking the chrome's language from the visitor's
 produced *"Export PDF"* sitting on top of `Receita mensal`.
 
 An admin therefore sets **Idioma de publicação** in Settings › Preferences: one of the
-three shipped bundles, or empty for "no opinion". It is stored in the organization's
+languages of the product, or empty for "no opinion". It is stored in the organization's
 existing `settings` document (validated against `models.Locales`, an unknown value reading as *unset* rather than being handed
 to i18next) and travels on the bootstrap payload as `locale`. It changes **published
 artifacts only** — every studio user keeps reading the studio in their own language.
@@ -463,6 +464,8 @@ and bindings that failed.
 - **Revocation** — every token has a `jti` ledger row. `DELETE
   /api/v1/embed-tokens/{jti}` takes effect in the next request, on every server;
   `GET /api/v1/embed-tokens` lists the active tokens of the dashboards you can open.
+- **Another customer** — a dashboard that starts to have something of [a customer](customers.md) that it did not have refuses its
+  tokens, and gives no other to a key of the API (`422`, `"reason":"new_customer"`), until a person makes one in the studio.
 - **Nobody shares what they cannot see** — a token or a public link is only made by an
   editor of the dashboard who can open every card in its published version, with the
   model and the connection behind it.

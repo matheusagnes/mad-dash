@@ -42,7 +42,7 @@ func built(t *testing.T) (directory string, server *httptest.Server) {
 		}
 	}
 	app, err := laravel.New(laravel.Options{
-		Env:      config.NewEnv(map[string]string{"APP_KEY": "base64:" + strings.Repeat("A", 43) + "="}),
+		Env:      config.NewEnv(map[string]string{"APP_KEY": "base64:" + strings.Repeat("A", 43) + "=", "MD_ALLOWED_SITES": "cdn.example.com"}),
 		Services: laravel.BuildServices(services.New),
 		Routes: laravel.Routes{Bare: func(route *routing.Router, _ *config.Config) {
 			route.Fallback(studio.Handler(directory))
@@ -97,6 +97,16 @@ func TestEachAddressGetsItsPage(t *testing.T) {
 		}
 		if response.Header.Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("%s: the browser may guess what it is", path)
+		}
+	}
+}
+
+func TestPicturesComeFromTheAllowedSitesOnly(t *testing.T) {
+	_, server := built(t)
+	for _, path := range []string{"/", "/embed.html", "/p/a-token"} {
+		response, _ := get(t, server, path)
+		if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "; img-src 'self' data: blob: https://cdn.example.com; ") {
+			t.Errorf("%s: %s", path, policy)
 		}
 	}
 }

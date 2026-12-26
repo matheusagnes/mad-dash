@@ -64,8 +64,9 @@ type Terms struct {
 	AI      bool
 	// Downloads lets the visitor make files of what they see.
 	Downloads bool
-	Goals     bool   // show the ones of the organization in the charts
-	ThemeID   *int64 // before the one of the dashboard
+	Goals     bool             // show the ones of the organization in the charts
+	ThemeID   *int64           // before the one of the dashboard
+	Customer  *models.Customer // who it is for, and whose databases it reads
 }
 
 type Token struct {
@@ -96,6 +97,13 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 				"Connect every locked filter to a field of the card, or keep only the rows of the question in the join.",
 			map[string][]string{"cards": open})
 	}
+	if err := agree(ctx, document); err != nil {
+		return nil, err
+	}
+	theirs, err := whose(ctx, document)
+	if err != nil {
+		return nil, err
+	}
 	board := document.Dashboard
 	settings := services.From(ctx).Settings.Embed
 	ttl := min(cmp.Or(terms.TTL, settings.TTL), settings.MaxTTL)
@@ -111,6 +119,10 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	row := &models.EmbedToken{
 		JTI: models.NewULID(ctx), DashboardID: board.ID, Subject: terms.Subject, Params: string(params),
 		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
+		Customers: db.JSON[[]int64]{V: theirs},
+	}
+	if terms.Customer != nil {
+		row.CustomerID = &terms.Customer.ID
 	}
 	if !terms.Latest {
 		row.DashboardVersionID = board.PublishedVersionID
@@ -147,6 +159,9 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 
 	// Who it is for and what it locks are of the customer who asks, and stay out of the trail.
 	details := audit.Details{"token": row.JTI, "ai": terms.AI, "downloads": terms.Downloads, "goals": terms.Goals}
+	if terms.Customer != nil {
+		details["customer"] = terms.Customer.Name
+	}
 	err = audit.Change(ctx, models.TokenIssued, audit.OfDashboard(board), details, func(ctx context.Context) error {
 		return tenant.Create(ctx, row)
 	})
@@ -202,19 +217,18 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, InvalidToken()
 	}
-	if ctx, err = Enter(ctx, organization, visit); err != nil {
-		return nil, err
-	}
-
-	now := date.Now(ctx)
-	row, err := tenant.Query[models.EmbedToken](ctx).WhereEq("jti", c.ID).WhereNull("revoked_at").Where("expires_at", ">", now).First(ctx)
+	now, inside := date.Now(ctx), tenant.WithOrganization(ctx, organization)
+	row, err := tenant.Query[models.EmbedToken](inside).WhereEq("jti", c.ID).WhereNull("revoked_at").Where("expires_at", ">", now).First(ctx)
 	if db.IsNotFound(err) || err == nil && row.DashboardID != board.ID {
 		return nil, InvalidToken()
 	}
 	if err != nil {
 		return nil, err
 	}
-	visit.TokenID, visit.ThemeID = row.ID, row.ThemeID
+	visit.TokenID, visit.ThemeID, visit.CustomerID, visit.agreed = row.ID, row.ThemeID, row.CustomerID, row.Customers.V
+	if ctx, err = Enter(ctx, organization, visit); err != nil {
+		return nil, err
+	}
 	if row.LastUsedAt == nil || row.LastUsedAt.Before(now.Add(-time.Minute)) {
 		if _, err := tenant.Query[models.EmbedToken](ctx).WhereEq("id", row.ID).Update(ctx, db.Values{"last_used_at": now}); err != nil {
 			return nil, err
@@ -243,7 +257,7 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 	if err != nil {
 		return nil, err
 	}
-	visit.TokenID, visit.ThemeID = row.ID, row.ThemeID
+	visit.TokenID, visit.ThemeID, visit.CustomerID, visit.agreed = row.ID, row.ThemeID, row.CustomerID, row.Customers.V
 
 	return Enter(ctx, organization, visit)
 }

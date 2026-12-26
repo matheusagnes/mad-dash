@@ -54,7 +54,7 @@ func (c *Copy) With(metrics ...model.Metric) (*Copy, error) {
 // Fill writes the query for the rows of the copy. It asks for one more than rows.
 func (c *Copy) Fill(rows int, now time.Time) (*sqlgen.Query, error) {
 	return sqlgen.Rows(c.Model, c.Engine, sqlgen.Options{
-		MaxRows: rows, Rows: sqlgen.EveryRow, Timezone: c.Timezone, Now: now, Params: c.params,
+		MaxRows: rows, Rows: sqlgen.EveryRow, Timezone: c.Timezone, Week: c.Week, Now: now, Params: c.params,
 	})
 }
 
@@ -148,7 +148,7 @@ func (c *Copy) refuses(question sqlgen.Question) Reason {
 		case field == nil:
 		case field.Type == model.String && !textFilter(filter, c.Engine):
 			return TextComparison
-		case field.Type == model.Datetime && !dayFilter(filter, "day"):
+		case field.Type == model.Datetime && !dayFilter(filter, "day", 0):
 			return FilterTimeUnaligned
 		}
 	}

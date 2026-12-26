@@ -53,6 +53,9 @@ func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 	if err != nil {
 		return nil, nil, data, err
 	}
+	if err := may.MustAsk(source.ID, data.String("kind") == string(widget.SQL)); err != nil {
+		return nil, nil, data, err
+	}
 	if table := data.String("table"); dataset == nil && table != "" {
 		if dataset, err = boards.OfTable(r, source, table); err != nil {
 			return nil, nil, data, err
@@ -108,6 +111,27 @@ func Preview(r *web.Request) *web.Response {
 		Block   block.Block `json:"block"`
 		Columns any         `json:"columns"`
 	}{drawing.Block, drawing.Columns}, drawing.Meta)
+}
+
+// Written gives the SQL of a question that was not saved. It asks for the same as writing it
+// by hand: an editor, who sees the data source and every row of it.
+func Written(r *web.Request) *web.Response {
+	card, _, _, err := tried(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if card.Kind == widget.SQL {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This is SQL already.", map[string]string{"field": "kind"}))
+	}
+	if err := permissions.MayAsk(r, card.Source.ID, true); err != nil {
+		return web.Fail(err)
+	}
+	written, err := card.Write(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(written)
 }
 
 // Asked finds the widget of a request where the member sees it: by itself, or as it is on a

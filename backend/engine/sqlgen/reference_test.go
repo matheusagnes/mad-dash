@@ -15,6 +15,7 @@ import (
 	"app/engine/failure"
 	"app/engine/model"
 	"app/engine/ordered"
+	"app/engine/period"
 	"app/engine/reference"
 )
 
@@ -22,8 +23,8 @@ func TestEveryRecordedQuery(t *testing.T) {
 	differences := newDifferences()
 	reference.Each(t, "SqlBuilder.engines", func(t *testing.T, c reference.Case) {
 		for _, engine := range Engines() {
-			if engine == Lake {
-				continue // it is newer than the recording
+			if _, recorded := c.Engines[engine]; !recorded {
+				continue // PHP did not have it
 			}
 			c.Out, c.Error = c.Engines[engine].Out, c.Engines[engine].Error
 			query, err := buildRecorded(t, c, engine)
@@ -44,7 +45,7 @@ func TestEveryRecordedQuery(t *testing.T) {
 
 func TestEveryRecordedParameter(t *testing.T) {
 	reference.Each(t, "SqlBuilder.resolveBaseParams", func(t *testing.T, c reference.Case) {
-		values, err := ResolveParams(recordedModel(t, c), entries(decode(t, c.In["requestParams"])), time.Unix(0, 0).UTC())
+		values, err := ResolveParams(recordedModel(t, c), entries(decode(t, c.In["requestParams"])), period.Day{Time: time.Unix(0, 0).UTC()})
 		if !refusedAsRecorded(t, c, err) {
 			if want := entries(decode(t, c.Out)); !reflect.DeepEqual(values, want) {
 				t.Errorf("got %v, want %v", values, want)

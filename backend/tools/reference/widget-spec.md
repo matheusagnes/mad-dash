@@ -254,7 +254,9 @@ is for one column each.
 - **stages**: steps in order, with what changes between them. `annotate` is
   `ratio|pct|delta|off`, one for all or a list with one for each gap; `stageNotes` has a
   text for each gap; `widthMode: ladder|value`; `indentPct` 0 to 20.
-- **table**: `groupBy`, `totals: [col]`, `grandTotal`, `align: {col: left|right}`.
+- **table**: `groupBy`, `totals: [col]`, `grandTotal`, `align: {col: left|right}`, `grid: {freeze: 0 to 5
+  columns, stripes, numbers, wrap, list (each row as a card), widths: {col: 48 to 800 pixels}}`. A column whose format has
+  `kind: image` holds the https address of a picture.
 - **bars**: `stacked`, `horizontal`. **gauge**: `min`, `max`, `zones`.
 - **combo**: `comboRoles: {col: bar|line}`, `dualAxis`.
 - Where there are several items or series: `colors: ["var(--c-1)", …]`.

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,6 +31,9 @@ func servers(t *testing.T) map[string]Source {
 		"postgres": {Postgres, "MD_TEST_POSTGRES"}, "mysql": {MySQL, "MD_TEST_MYSQL"},
 		"mariadb": {MySQL, "MD_TEST_MARIADB"}, "sqlserver": {SQLServer, "MD_TEST_SQLSERVER"},
 		"clickhouse": {ClickHouse, "MD_TEST_CLICKHOUSE"},
+		"oracle":     {Oracle, "MD_TEST_ORACLE"}, "oracle23": {Oracle, "MD_TEST_ORACLE23"},
+		"firebird25": {Firebird, "MD_TEST_FIREBIRD25"},
+		"firebird":   {Firebird, "MD_TEST_FIREBIRD"}, "firebird5": {Firebird, "MD_TEST_FIREBIRD5"},
 	} {
 		text := os.Getenv(server.variable)
 		if text == "" {
@@ -96,12 +100,24 @@ func table(t *testing.T, pools *Pools, source Source, columns string) string {
 
 // numbered writes the parameters the way the engine names them.
 func numbered(engine, query string) string {
-	prefix := map[string]string{Postgres: "$", SQLServer: "@p"}[engine]
+	prefix := map[string]string{Postgres: "$", SQLServer: "@p", Oracle: ":"}[engine]
 	for i := 1; prefix != "" && strings.Contains(query, "?"); i++ {
 		query = strings.Replace(query, "?", prefix+strconv.Itoa(i), 1)
 	}
 
 	return query
+}
+
+// one is the smallest statement of an engine.
+func one(engine string) string {
+	switch engine {
+	case Oracle:
+		return "SELECT 1 FROM dual"
+	case Firebird:
+		return "SELECT 1 FROM rdb$database"
+	}
+
+	return "SELECT 1"
 }
 
 func each(t *testing.T, test func(t *testing.T, source Source)) {
@@ -170,6 +186,31 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 			{"[1, 2]", "Array(UInt8)", "[1,2]"},
 			{"map('a', [1.5])", "Map(String, Array(Float64))", `{"a":[1.5]}`},
 		},
+		"oracle": {
+			{"9007199254740993", "NUMBER", int64(9007199254740993)},
+			{"12345678901234567890.1", "NUMBER", "12345678901234567890.1"},
+			{"CAST(0.1 AS BINARY_DOUBLE)", "BINARY_DOUBLE", 0.1},
+			{"CAST('ção' AS VARCHAR2(10))", "VARCHAR2", "ção"},
+			{"TO_CLOB('ção')", "CLOB", "ção"},
+			{"DATE '2026-12-25'", "DATE", "2026-12-25"},
+			{"TO_DATE('2026-12-25 10:20:30', 'YYYY-MM-DD HH24:MI:SS')", "DATE", "2026-12-25 10:20:30"},
+			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP", "2026-12-25 10:20:30.5"},
+			{"TIMESTAMP '2026-12-25 10:20:30 -03:00'", "TIMESTAMP WITH TIME ZONE", "2026-12-25 10:20:30 -03:00"},
+			{"CAST(NULL AS NUMBER)", "NUMBER", nil},
+		},
+		"firebird": {
+			{"CAST(9007199254740993 AS BIGINT)", "BIGINT", int64(9007199254740993)},
+			{"CAST('1234567890123456.10' AS NUMERIC(18,2))", "BIGINT", "1234567890123456.10"},
+			{"CAST(0.1 AS DOUBLE PRECISION)", "DOUBLE PRECISION", 0.1},
+			{"CAST(1 AS INTEGER)", "INTEGER", int64(1)},
+			{"TRUE", "BOOLEAN", true},
+			{"CAST('ção' AS VARCHAR(5))", "VARCHAR", "ção"},
+			{"CAST('ção' AS BLOB SUB_TYPE TEXT CHARACTER SET UTF8)", "BLOB", "ção"},
+			{"DATE '2026-12-25'", "DATE", "2026-12-25"},
+			{"TIME '10:20:30'", "TIME", "10:20:30"},
+			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP", "2026-12-25 10:20:30.5"},
+			{"CAST(NULL AS DATE)", "DATE", nil},
+		},
 		"sqlite": {
 			{"9007199254740993", "", int64(9007199254740993)},
 			{"0.1", "", 0.1},
@@ -178,13 +219,14 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 			{"NULL", "", nil},
 		},
 	}
-	cells["mariadb"] = cells["mysql"]
+	cells["mariadb"], cells["oracle23"], cells["firebird5"] = cells["mysql"], cells["oracle"], cells["firebird"]
+	cells["firebird25"] = slices.DeleteFunc(slices.Clone(cells["firebird"]), func(c cell) bool { return c.kind == "BOOLEAN" })
 
 	for name, source := range servers(t) {
 		t.Run(name, func(t *testing.T) {
 			pools := open(t, quick)
 			for _, c := range cells[name] {
-				result := run(t, pools, source, "SELECT "+c.expression+" AS v")
+				result := run(t, pools, source, strings.Replace(one(source.Engine), "1", c.expression+` AS "v"`, 1))
 				if got := result.Rows[0][0]; !reflect.DeepEqual(got, c.want) {
 					t.Errorf("%s gave %#v, want %#v", c.expression, got, c.want)
 				}
@@ -239,6 +281,12 @@ func texts(engine string, rows int) string {
 	text := cmp.Or(of[engine], "repeat('x', 10000)")
 	if engine == ClickHouse {
 		return fmt.Sprintf("SELECT %s FROM numbers(%d)", text, rows)
+	}
+	switch engine {
+	case Oracle:
+		return fmt.Sprintf("SELECT rpad('x', 4000, 'x'), rpad('x', 4000, 'x'), rpad('x', 2000, 'x') FROM dual CONNECT BY LEVEL <= %d", rows)
+	case Firebird:
+		return fmt.Sprintf("SELECT FIRST %d rpad('x', 8000, 'x') FROM rdb$types a, rdb$types b", rows)
 	}
 	recursive, end := "RECURSIVE ", ""
 	if engine == SQLServer {
@@ -299,6 +347,10 @@ func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
 			one = "SELECT repeat(repeat('x', 1000000), 5)" // no more than a million at a time
 		case SQLServer:
 			one = "SELECT REPLICATE(CAST('x' AS VARCHAR(MAX)), 5000000)"
+		case Oracle:
+			one = "SELECT XMLSERIALIZE(CONTENT XMLAGG(XMLELEMENT(x, rpad('x', 4000, 'x'))) AS CLOB) FROM dual CONNECT BY LEVEL <= 1200"
+		case Firebird:
+			one = "SELECT LIST(rpad('x', 4000, 'x')) FROM (SELECT FIRST 1200 1 AS n FROM rdb$types a, rdb$types b) z"
 		}
 		for name, large := range map[string]string{"rows": texts(source.Engine, many), "one value": one} {
 			started := time.Now()
@@ -335,18 +387,52 @@ func TestEveryCellCounts(t *testing.T) {
 	}
 }
 
+// Firebird makes one table at a time, and refuses the others when they are committed.
+func TestTablesMadeAtTheSameTime(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		if source.Engine != Firebird {
+			t.Skip("the others make them wait")
+		}
+		pools := open(t, quick)
+		var group sync.WaitGroup
+		for worker := range 3 {
+			group.Go(func() {
+				for i := range 5 {
+					name := fmt.Sprintf("at_once_%d_%d_%s", worker, i, strconv.FormatInt(time.Now().UnixNano(), 36))
+					if _, err := pools.Run(t.Context(), source, "CREATE TABLE "+name+" (a INTEGER, b INTEGER)"); err != nil {
+						t.Errorf("%s: %v", name, err)
+
+						continue
+					}
+					if _, err := pools.Run(t.Context(), source, "INSERT INTO "+name+" VALUES (1, 2)"); err != nil {
+						t.Errorf("%s was not made, and nobody said so: %v", name, err)
+					}
+					if _, err := pools.Run(t.Context(), source, "DROP TABLE "+name); err != nil {
+						t.Errorf("%s: %v", name, err)
+					}
+				}
+			})
+		}
+		group.Wait()
+	})
+}
+
 func TestParametersAreValuesAndNeverSQL(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		pools := open(t, quick)
-		name := table(t, pools, source, "id INTEGER, label VARCHAR(80), day DATE")
+		name := table(t, pools, source, "id INTEGER, label VARCHAR(80), born DATE")
 		if source.Engine == ClickHouse {
 			t.Skip("its parameters are in the next test")
 		}
 		insert := numbered(source.Engine, " VALUES (?, ?, ?)")
-		find := numbered(source.Engine, " WHERE label = ? AND id >= ? AND day > ?")
+		find := numbered(source.Engine, " WHERE label = ? AND id >= ? AND born > ?")
 		hostile := `'; DROP TABLE x; -- \' "ção"`
-		run(t, pools, source, "INSERT INTO "+name+insert, 1, hostile, "2026-12-25")
-		run(t, pools, source, "INSERT INTO "+name+insert, int64(2), nil, nil)
+		insert = "INSERT INTO " + name + insert
+		if source.Engine == Oracle { // its driver takes the values of the bare statement for lists of them
+			insert = "BEGIN " + insert + "; END;"
+		}
+		run(t, pools, source, insert, 1, hostile, "2026-12-25")
+		run(t, pools, source, insert, int64(2), nil, nil)
 
 		got := run(t, pools, source, "SELECT id, label FROM "+name+find, hostile, 1, "2026-01-01").Rows
 		if !reflect.DeepEqual(got, [][]any{{int64(1), hostile}}) {
@@ -504,6 +590,8 @@ var slow = map[string]string{
 	SQLServer:  "WAITFOR DELAY '00:00:30'",
 	ClickHouse: "SELECT sum(cityHash64(number)) FROM numbers(1000000000000)",
 	SQLite:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
+	Oracle:     "SELECT count(*) FROM (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) a, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) b, (SELECT LEVEL n FROM dual CONNECT BY LEVEL <= 9000) c WHERE mod(a.n + b.n * c.n, 7) = 3",
+	Firebird:   "SELECT count(*) FROM rdb$types a, rdb$types b, rdb$types c, rdb$types d WHERE mod(a.rdb$type + b.rdb$type, 7) = 3",
 }
 
 func TestASlowQueryIsStopped(t *testing.T) {
@@ -519,7 +607,7 @@ func TestASlowQueryIsStopped(t *testing.T) {
 		if took := time.Since(started); took > 3*time.Second {
 			t.Errorf("it took %v", took)
 		}
-		run(t, pools, source, "SELECT 1")
+		run(t, pools, source, one(source.Engine))
 	})
 }
 
@@ -582,7 +670,7 @@ func TestAConnectionTheDatabaseClosedIsReplaced(t *testing.T) {
 			t.Skip("it has no session to lose")
 		}
 		time.Sleep(50 * time.Millisecond)
-		run(t, pools, source, "SELECT 1")
+		run(t, pools, source, one(source.Engine))
 	})
 }
 
@@ -590,7 +678,7 @@ func TestADatabaseThatCannotBeEntered(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		if source.Engine == SQLite {
 			source.Database += ".missing"
-			_, err := open(t, quick).Run(t.Context(), source, "SELECT 1")
+			_, err := open(t, quick).Run(t.Context(), source, one(source.Engine))
 			if err == nil {
 				t.Error("a file that does not exist was opened")
 			}
@@ -656,8 +744,9 @@ func TestVersionAndPlan(t *testing.T) {
 		if err != nil || !strings.Contains(status.Version, ".") {
 			t.Errorf("%+v, %v", status, err)
 		}
-		plan, err := pools.Explain(t.Context(), source, "SELECT 1")
-		if err != nil || (len(plan.Rows) == 0 && source.Engine != SQLServer) {
+		plan, err := pools.Explain(t.Context(), source, one(source.Engine))
+		silent := source.Engine == SQLServer || source.Engine == Oracle || source.Engine == Firebird
+		if err != nil || len(plan.Rows) == 0 && !silent {
 			t.Errorf("%+v, %v", plan, err)
 		}
 	})
@@ -676,5 +765,27 @@ func TestAFileBeingWrittenWithAJournalOpens(t *testing.T) {
 	source.ReadOnly = true
 	if got := run(t, open(t, quick), source, "SELECT id FROM a").Rows; !reflect.DeepEqual(got, [][]any{{int64(7)}}) {
 		t.Error(got)
+	}
+}
+
+// A token takes the place of the password at each connection.
+func TestTheTokenOfAnIdentityIsThePassword(t *testing.T) {
+	for name, source := range servers(t) {
+		if source.Engine != Postgres && source.Engine != MySQL {
+			continue
+		}
+		password, settings, asked := source.Password, quick, 0
+		settings.Enter = func(_ context.Context, given Source) (string, time.Duration, error) {
+			asked++
+			if given.Username != source.Username || given.Password != "" {
+				t.Errorf("%s: asked for %+v", name, given)
+			}
+
+			return password, time.Minute, nil
+		}
+		source.Password, source.Identity = "", "aws"
+		if _, err := open(t, settings).Ping(t.Context(), source); err != nil || asked == 0 {
+			t.Errorf("%s: asked %d times, %v", name, asked, err)
+		}
 	}
 }

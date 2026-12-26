@@ -5,6 +5,7 @@
 import { Loader2, Rocket } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
@@ -35,6 +36,8 @@ interface Props {
   /** Whether `changes` is an answer yet — see ChangesState. */
   changesState?: ChangesState;
   names: Record<string, string>;
+  /** The customers have copies of it, which do not change by themselves. */
+  template?: boolean;
 }
 
 export function PublishModal({
@@ -46,8 +49,10 @@ export function PublishModal({
   changes,
   changesState = 'ready',
   names,
+  template,
 }: Props) {
   const { t } = useTranslation('dash');
+  const navigate = useNavigate();
   const [notes, setNotes] = useState('');
   const [preparing, setPreparing] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -72,7 +77,15 @@ export function PublishModal({
       }
       const { version, deduped } = await mutation.mutateAsync(notes.trim() || undefined);
       if (deduped) toast.info(t('publishModal.deduped'));
-      else toast.success(t('publishModal.success', { version: version.version }));
+      else
+        toast.success(t('publishModal.success', { version: version.version }), {
+          action: template
+            ? {
+                label: t('templates:copiesOf'),
+                onClick: () => void navigate(`/customers/templates/${dashboardUlid}`),
+              }
+            : undefined,
+        });
       setNotes('');
       onOpenChange(false);
     } catch (error) {

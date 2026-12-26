@@ -49,6 +49,9 @@ include widgets from tabbed layouts. Attachments reuse those rendered results;
 insight drill queries carry the same identity, with another access check before
 narration. Permission checks cannot recall a message already handed to a destination.
 
+Where [each customer has its own database](customers.md#one-database-for-each-customer), `customerUlid` says
+whose numbers an alert or a subscription uses. Without it they are the ones of the base connection.
+
 While the [data access rules](studio-row-security.md) are on, the readings of an alert and
 when it fired are only shown to whoever it runs as, while what they may read is still what
 it was. Nobody else receives an old value.
@@ -59,7 +62,8 @@ it was. Nobody else receives an old value.
 
 A channel is an organization-level destination with a name, a type and an encrypted
 configuration. Any member can see the list (subscription and alert forms need the
-picker); creating, editing, deleting and test-sending are **admin** actions.
+picker); creating, editing, deleting and test-sending are for **administrators** and for who has
+their part of [deliveries](access-groups.md#parts-of-the-administration).
 
 | Type | Configuration | Delivers |
 |---|---|---|
@@ -95,6 +99,32 @@ strips URL paths and opaque tokens, so a log file (the file people paste into is
 keeps `https://hooks.slack.com/[redacted]`.
 
 ---
+
+## Emails of the organization
+
+**Settings → Email** is for administrators. It is about the reports, the alerts and the
+warnings. The emails about accounts, such as the ones to choose another password, always leave by
+the server of the installation, so a mistake here locks nobody out.
+
+- **Name of the sender** and **address for answers**.
+- **How each one receives**: one email each (the default, and nobody knows of the others), everybody
+  in copy (Cc), or everybody in hidden copy (Bcc), which is one email addressed to the sender.
+- **Approved domains**: with any, an email only goes to members and to addresses of those domains.
+  Saving another address is refused with `domain_not_approved`, and one that was saved before stops
+  receiving: the delivery says which ones.
+- **Server of its own**: SMTP with TLS from the start (`tls`), with STARTTLS, which is then required
+  (`starttls`), or open (`none`), for a relay that asks for no password. The password is encrypted
+  and never shown again. It is typed again when the address, the port, the protection or the user
+  changes, so that nobody sends it to a server of theirs. An address of the private network is
+  refused, as in every connection (`MD_BLOCK_PRIVATE_NETWORKS`).
+
+**Send a test** uses what is in the form, before it is saved, and sends one email to who asks.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/v1/organizations/current/mail` | the settings, without the password |
+| `PUT /api/v1/organizations/current/mail` | replaces them: `senderName`, `replyTo`, `style` (`separate`, `cc`, `bcc`), `domains` and `server`, or `null` for the one of the installation |
+| `POST /api/v1/organizations/current/mail/test` | the same body, sent to who asks |
 
 ## Subscriptions
 

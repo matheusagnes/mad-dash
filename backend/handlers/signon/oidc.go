@@ -229,8 +229,13 @@ func open(ctx context.Context, identity oidc.Identity, strangers bool) (*models.
 	name := []rune(identity.Name)
 	owner := string(name[:min(len(name), 200)]) // the name of the organization has to fit too
 	workspace := owner + "'s workspace"
-	if strings.HasPrefix(identity.Locale, "pt") {
+	switch language, _, _ := strings.Cut(strings.ReplaceAll(identity.Locale, "_", "-"), "-"); strings.ToLower(language) {
+	case "pt":
 		user.Locale, workspace = "pt-BR", "Espaço de "+owner
+	case "es":
+		user.Locale, workspace = "es", "Espacio de "+owner
+	case "fr":
+		user.Locale, workspace = "fr", "Espace de "+owner
 	}
 	invitation, err := invitations.Pending(ctx, identity.Email)
 	if err != nil {

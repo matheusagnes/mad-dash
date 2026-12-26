@@ -30,17 +30,25 @@ const (
 	maxParams = 20
 	maxEmit   = 8
 	maxSQL    = 100_000
+
+	maxReads     = 10
+	maxAnswered  = 300
+	maxTableName = 255
 )
 
 // Spec is what is stored for one widget.
 type Spec struct {
 	Kind Kind `json:"-"`
 
-	SQL   string           `json:"sql,omitzero"`
-	Limit int              `json:"limit,omitzero"` // of the rows of the SELECT, zero for as many as allowed
-	Query *sqlgen.Question `json:"query,omitzero"`
-	Goal  *Goal            `json:"goal,omitzero"`
-	Pivot *pivot.Spec      `json:"pivot,omitzero"`
+	SQL string `json:"sql,omitzero"`
+	// Reads are what the SELECT reads by a :name besides the tables.
+	Reads []Read `json:"reads,omitzero"`
+	// Columns are the ones that the SELECT gave when somebody ran it, for a question to read.
+	Answers []Answered       `json:"columns,omitzero"`
+	Limit   int              `json:"limit,omitzero"` // of the rows of the SELECT, zero for as many as allowed
+	Query   *sqlgen.Question `json:"query,omitzero"`
+	Goal    *Goal            `json:"goal,omitzero"`
+	Pivot   *pivot.Spec      `json:"pivot,omitzero"`
 
 	Params  []Param `json:"params"`
 	Map     *Map    `json:"map,omitzero"`
@@ -61,6 +69,21 @@ type Param struct {
 	Column   string `json:"column,omitzero"`
 	Op       string `json:"op,omitzero"`
 	Time     bool   `json:"time,omitzero"`
+}
+
+// ByTable is the type of a parameter that chooses a table among its options.
+const ByTable model.FieldType = "table"
+
+// Read is a model, or a saved question, that a SELECT reads by a name.
+type Read struct {
+	Name string `json:"name"`
+	sqlgen.Source
+}
+
+// Answered is a column of a SELECT.
+type Answered struct {
+	Name string          `json:"name"`
+	Type model.FieldType `json:"type"`
 }
 
 // InSQL is what the parameter does in a query, without the control that it has.
@@ -95,6 +118,8 @@ func Parse(kind Kind, value any) (*Spec, error) {
 			}
 			spec.Limit = int(n)
 		}
+		spec.Reads = root.at("reads").reads()
+		spec.Answers = root.at("columns").answered()
 	case Model:
 		query := root.at("query")
 		if !query.isObject() {
@@ -195,7 +220,7 @@ func (n node) params() []Param {
 			Name:     name,
 			Label:    item.at("label").text("must be a string."),
 			Kind:     choice(item.at("kind"), "", "search", "select"),
-			Type:     choice(item.at("type"), "", model.String, model.Number, model.Date, model.DateRange),
+			Type:     choice(item.at("type"), "", model.String, model.Number, model.Date, model.DateRange, ByTable),
 			Required: item.at("required").flag(),
 			Multiple: item.at("multiple").flag(),
 			Column:   item.at("column").text("must be a string."),
@@ -227,6 +252,10 @@ func (n node) params() []Param {
 		} else if param.Kind == "select" && !param.offers(param.Default) {
 			item.at("default").refuse("must be one of its options.")
 		}
+		if param.Type == ByTable {
+			param.Kind = "select"
+			item.table(&param)
+		}
 		if param.Kind == "select" && param.Type == model.DateRange {
 			item.at("kind").refuse("must be search for a range of dates.")
 		}
@@ -238,6 +267,97 @@ func (n node) params() []Param {
 	}
 
 	return params
+}
+
+// table is about a parameter that chooses a table: it is always one of the list.
+func (n node) table(param *Param) {
+	if param.Multiple || param.Column != "" || param.Op != "" || param.Time {
+		n.at("type").refuse("that chooses a table has only options and a default.")
+	}
+	if len(param.Options) == 0 {
+		n.at("options").refuse("must have the tables to choose from.")
+	}
+	for _, option := range param.Options {
+		if name, ok := option.(string); !ok || name == "" || len(name) > maxTableName {
+			n.at("options").refuse("must be names of tables.")
+		}
+	}
+	if param.Default == nil || param.Default == "" || !param.offers(param.Default) {
+		n.at("default").refuse("must be one of its options.")
+	}
+}
+
+// reads are the names of what a SELECT reads besides the tables.
+func (n node) reads() []Read {
+	items := n.items("must be a list of {name, model} or {name, widget}.")
+	if len(items) > maxReads {
+		n.fail(fmt.Sprintf("Too many reads (max %d).", maxReads))
+	}
+	var reads []Read
+	for _, item := range items {
+		if !item.isObject() {
+			item.refuse("must be an object.")
+		}
+		read := Read{Name: item.at("name").text("must be a string.")}
+		if !identifier.MatchString(read.Name) {
+			item.at("name").refuse(identifierRule)
+		}
+		var ok bool
+		if read.Source, ok = sqlgen.ParseSource(item.value); !ok || read.Table != "" {
+			item.refuse("must have a model or a widget.")
+		}
+		reads = append(reads, read)
+	}
+
+	return reads
+}
+
+// ParseReads reads the list by itself, for a SELECT that is in no widget yet.
+func ParseReads(value any) ([]Read, error) {
+	r := &reader{}
+	reads := node{r, "reads", value}.reads()
+
+	return reads, r.err
+}
+
+// ParseTables reads the parameters that choose a table, and gives the others as they came.
+func ParseTables(items []any) (tables []Param, others []any, err error) {
+	var chosen []any
+	for _, item := range items {
+		object, _ := item.(*ordered.Map)
+		if object != nil {
+			if kind, _ := object.Get("type"); kind == string(ByTable) {
+				chosen = append(chosen, item)
+
+				continue
+			}
+		}
+		others = append(others, item)
+	}
+	r := &reader{}
+	tables = node{r, "params", chosen}.params()
+
+	return tables, others, r.err
+}
+
+func (n node) answered() []Answered {
+	items := n.items("must be a list of {name, type}.")
+	if len(items) > maxAnswered {
+		n.fail(fmt.Sprintf("Too many columns (max %d).", maxAnswered))
+	}
+	var columns []Answered
+	for _, item := range items {
+		if !item.isObject() {
+			item.refuse("must be an object.")
+		}
+		column := Answered{item.at("name").text("must be a string."), choice(item.at("type"), "", model.String, model.Number, model.Date, model.Datetime, model.Boolean)}
+		if column.Name == "" {
+			item.at("name").refuse("must be a column name.")
+		}
+		columns = append(columns, column)
+	}
+
+	return columns
 }
 
 // offers tells whether a value, or each one of a list, can be chosen. Without options any
@@ -274,6 +394,7 @@ func (s *Spec) checkDisplay(root node) {
 	if s.Kind == Model {
 		groups, metrics = answered(s.Query)
 	}
+	s.checkMix(display.at("style").at("mix"))
 	style := &s.Display.Style
 	if slices.ContainsFunc(style.Goals, func(goal GoalLine) bool { return goal.Set != "" }) {
 		switch goals := display.at("style").at("goals"); {
@@ -546,13 +667,29 @@ func ParseWith(kind Kind, value any, m *sqlgen.Model) (*Spec, error) {
 	return spec, err
 }
 
+// Declared are the :names that the SELECT of the spec may have.
+func (s *Spec) Declared() []model.Param {
+	declared := make([]model.Param, len(s.Params))
+	for i := range s.Params {
+		declared[i] = s.Params[i].InSQL()
+	}
+	for _, read := range s.Reads {
+		declared = append(declared, model.Param{Name: read.Name, Type: ByTable})
+	}
+
+	return declared
+}
+
 // Check writes the query of the spec for a database, without running it, so that a
 // widget is refused for what would be wrong when somebody looks at it.
 func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	if s.Kind == SQL {
-		declared := make([]model.Param, len(s.Params))
-		for i := range s.Params {
-			declared[i] = s.Params[i].InSQL()
+		declared := s.Declared()
+		seen := map[string]bool{}
+		for _, param := range declared {
+			if model.Clashes(seen, param) {
+				return failure.New(failure.InvalidWidget, fmt.Sprintf(`Duplicate param "%s".`, param.Name), failure.Details("param", param.Name))
+			}
 		}
 		unmatched, err := model.CheckSQL(s.SQL, engine, declared)
 		if err != nil {
@@ -688,6 +825,11 @@ func (s *Spec) AsksQuestion() bool {
 // Sources are what the questions read besides the model, each once.
 func (s *Spec) Sources() []sqlgen.Source {
 	var sources []sqlgen.Source
+	for _, read := range s.Reads {
+		if !slices.Contains(sources, read.Source) {
+			sources = append(sources, read.Source)
+		}
+	}
 	for _, question := range s.Questions() {
 		for _, source := range question.Sources() {
 			if !slices.Contains(sources, source) {
@@ -732,6 +874,9 @@ func (s *Spec) checkParams(filters []model.Filter, used []string, at string) err
 	for i := range s.Params {
 		param := &s.Params[i]
 		declared = append(declared, param.InSQL().Names()...)
+		if param.Type == ByTable {
+			return failure.New(failure.InvalidWidget, fmt.Sprintf(`Param "%s" chooses a table, which is only for SQL.`, param.Name), failure.Details("param", param.Name))
+		}
 		if param.Column != "" {
 			return failure.New(failure.InvalidWidget,
 				fmt.Sprintf(`Param "%s" has a column, which is only for SQL. Filter a field of the model.`, param.Name), failure.Details("param", param.Name))

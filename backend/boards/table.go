@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"slices"
 
+	"go.laravel.com/db"
+
 	"app/api"
 	"app/catalog"
 	"app/engine/meaning"
@@ -12,6 +14,7 @@ import (
 	"app/models"
 	"app/semantic"
 	"app/services"
+	"app/tenant"
 )
 
 // OfTable is a model of one table of a data source, which is not stored.
@@ -27,7 +30,7 @@ func OfTable(ctx context.Context, source *models.DataSource, name string) (*mode
 			Table  string `json:"table"`
 		}{"table", reason, name})
 	}
-	dataset, found, err := tableIn(ctx, schema.Schema, source, name)
+	dataset, found, err := TableIn(ctx, schema.Schema, source, name)
 	switch {
 	case err != nil:
 		return nil, err
@@ -40,8 +43,9 @@ func OfTable(ctx context.Context, source *models.DataSource, name string) (*mode
 	return dataset, nil
 }
 
-// tableIn gives nil for a table without a column that can be a field.
-func tableIn(ctx context.Context, schema *transport.Schema, source *models.DataSource, name string) (dataset *models.Dataset, found bool, err error) {
+// TableIn is a model of one table of a schema, which is not stored. It is nil for a table without
+// a column that can be a field.
+func TableIn(ctx context.Context, schema *transport.Schema, source *models.DataSource, name string) (dataset *models.Dataset, found bool, err error) {
 	at := slices.IndexFunc(schema.Tables, func(table transport.Table) bool { return table.Name == name })
 	if at < 0 {
 		return nil, false, nil
@@ -63,4 +67,13 @@ func tableIn(ctx context.Context, schema *transport.Schema, source *models.DataS
 	dataset, err = semantic.Unsaved(source, name, definition)
 
 	return dataset, true, err
+}
+
+// PerCustomer tells whether some of the widgets read a connection where each customer has its own
+// database.
+func PerCustomer(ctx context.Context, widgets []string) (bool, error) {
+	organization := tenant.Organization(ctx).ID
+
+	return tenant.Query[models.DataSource](ctx).WhereEq("per_customer", true).
+		WhereIn("id", db.Table("widgets").WhereEq("organization_id", organization).WhereIn("ulid", widgets).Select("data_source_id")).Exists(ctx)
 }

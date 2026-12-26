@@ -45,6 +45,7 @@ const (
 	ModelsResource       = "models"
 	SourcesResource      = "sources"
 	ContentResource      = "content" // what is about every kind: collections, search, the trash
+	CodeResource         = "code"    // the content as files, which have all of every kind
 	SharingResource      = "sharing"
 	FilesResource        = "files"
 	DeliveriesResource   = "deliveries"
@@ -61,7 +62,7 @@ const (
 
 // KeyScopes are what a key may be given, such as dashboards:read. Writing includes reading.
 var KeyScopes = scopesOf(
-	DashboardsResource, WidgetsResource, ModelsResource, SourcesResource, ContentResource, SharingResource, FilesResource,
+	DashboardsResource, WidgetsResource, ModelsResource, SourcesResource, ContentResource, CodeResource, SharingResource, FilesResource,
 	DeliveriesResource, WebhooksResource, OrganizationResource, AssistantResource, OperationResource,
 )
 

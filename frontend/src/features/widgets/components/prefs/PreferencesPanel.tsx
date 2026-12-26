@@ -20,8 +20,10 @@ import { ReaderNotesFields } from './ReaderNotesFields';
 import { ColorField } from './ColorField';
 import { ConditionsEditor, ScaleRange } from './ConditionsEditor';
 import { ChoiceField, NumberField } from './fields';
+import { GridFields } from './GridFields';
 import { ColumnFormats, FormatFields } from './FormatFields';
 import { GoalsEditor, GuideFields } from './GuideFields';
+import { MixEditor } from './MixEditor';
 
 const CHART_TYPES = [
   'bar',
@@ -573,10 +575,11 @@ export function PreferencesPanel({
         format={style.format}
         onChange={(format) => store.patchStyle({ format }, 'format')}
       />
-      <ColumnFormats columns={shown} />
+      <ColumnFormats columns={shown} withTexts={type === 'table'} />
       {CONDITION_TYPES.includes(type) && (
         <ConditionsEditor columns={shown} hasCells={type === 'table'} />
       )}
+      {type === 'kpis' && <MixEditor columns={shown} />}
       <GoalsEditor columns={shown} />
       {type === 'map_br' && (
         <ChoiceField
@@ -953,6 +956,7 @@ export function PreferencesPanel({
           {type === 'stages' && <StagePrefs preview={preview} />}
 
           {type === 'table' && <TablePrefs columns={columns} />}
+          {type === 'table' && <GridFields columns={shown} />}
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="wb-pref-limit">{t('prefs.limit')}</Label>

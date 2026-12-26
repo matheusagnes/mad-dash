@@ -35,12 +35,12 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Connect
 
-- **Seven engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
-  **BigQuery** and **Snowflake**. MySQL, PostgreSQL, SQL Server and ClickHouse also
+- **Nine engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+  **BigQuery**, **Snowflake**, **Oracle** and **Firebird**. All but the clouds and SQLite also
   connect through an **SSH tunnel**; SQLite is a local file, and the two cloud
   warehouses are reached over their own REST APIs with no host to tunnel to.
 - **Read-only by design.** Every session is hardened as far as the engine allows
-  (`READ ONLY` transactions on MySQL and PostgreSQL, `readonly=1` plus per-request
+  (`READ ONLY` transactions on MySQL, PostgreSQL, Oracle and Firebird, `readonly=1` plus per-request
   budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
   every statement passes a fail-closed SQL guard, and every execution lands in an audit
   log. The two warehouses have no server-side read-only mode, so there the guard runs on
@@ -70,7 +70,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   with no key is refused loudly; an undeclared join is flagged, never silently trusted.
 - **Date buckets in your timezone** — set the organization's IANA zone and day/week/month
   buckets are computed there rather than in UTC, in the dialect of every engine that has
-  tzdata (PostgreSQL, MySQL/MariaDB, SQL Server, ClickHouse, BigQuery, Snowflake; SQLite
+  tzdata (all of them but SQLite, which
   has none and documents the no-op). The zone is part of the SQL fingerprint and of the
   cache key, so changing it can never serve back the old zone's buckets.
   [Reference →](docs/semantic-layer.md)
@@ -86,8 +86,10 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   metrics that moved — and applies in a single transaction, and `mad-dash:validate`
   fails a pull request that breaks an expression or points a metric at a field that does
   not exist, **on a bare runner with no database and no credentials** (there is a test
-  that proves it runs zero queries). Files carry slugs, never ULIDs; Settings does the
-  same round trip through a downloadable archive. [Reference →](docs/models-as-code.md)
+  that proves it runs zero queries). Files carry slugs, never ULIDs. [Reference →](docs/models-as-code.md)
+- **Content as code** — dashboards, cards, themes, timelines and the rest as files too, with a
+  plan before anything changes. Connect a git repository to bring in a branch and to propose
+  changes in others, or use the command line in a pipeline. [Reference →](docs/content-as-code.md)
 - **Portable solution packages** — export a dashboard with its models, analyses,
   filter sources and drill destinations, then map connections in another customer
   workspace. Review the diff before applying; repeat imports update the installation
@@ -399,7 +401,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Keyboard-first** — `g d`/`g m` to navigate, `c` to create, `⌘S` to save, `⌘⇧P` to
   publish, `⌘K` to search, `?` for the cheat sheet, with bare letters staying out of the
   way while you type in a field or in Monaco. [Reference →](docs/onboarding.md)
-- **i18n** — pt-BR (the default), English and Spanish out of the box, ~3,000 keys each
+- **i18n** — pt-BR (the default), English, Spanish and French out of the box, ~7,000 keys each
   with three-way parity enforced in CI. The embed and public-link entries ship their own
   isolated bundles, so the studio's strings never reach a customer's iframe.
 
@@ -448,7 +450,8 @@ draws.
 mad-dash/
 ├── backend/    the server in Go — semantic compiler, transports, publish/versions, embed JWTs
 ├── frontend/   React 19 + Vite — studio SPA + isolated embed and public-link entries
-├── packages/   mad-dash-react — the embed SDK published to hosts
+├── packages/   mad-dash-api and mad-dash-cli — the client and the command line of the API
+│               mad-dash-react — the embed SDK published to hosts
 ├── docker/     the compose files to install with, and databases to develop with
 ├── deploy/     installer for one server, Helm chart, backup and restoration
 └── docs/       see below
@@ -464,26 +467,32 @@ mad-dash/
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
 | [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
+| [content-as-code](docs/content-as-code.md) | dashboards, cards and the rest as files, git, the command line, a setup file, replacing a connection |
 | [models-as-code](docs/models-as-code.md) | the YAML format, export/import/validate, CI |
 | [solution-packages](docs/solution-packages.md) | portable dashboard solutions, connection mapping, reviewed imports and updates |
 | [table-metadata](docs/table-metadata.md) | display names, hidden columns, semantic types, FK labels |
 | [browse-and-xray](docs/browse-and-xray.md) | the table browser and the X-ray heuristics |
+| [sql](docs/sql.md) | writing SQL: the SQL of a question, reading models by a name, table parameters, snippets and the assistant |
 | [explore](docs/explore.md) | ad-hoc exploration and how a question becomes a widget |
 | [charts](docs/charts.md) | what each chart needs, colors by rule, goals, trend lines, axes, formats and the colors of the organization |
 | [goals](docs/goals.md) | what is wanted of each number by year, month or day, the pace, spreadsheets, alerts |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
+| [tv-mode](docs/tv-mode.md) | dashboards on a screen that nobody touches: rotation, refresh and what happens without a network |
 | [clicking on a number](docs/clicks.md) | records, other groups, levels and what a visitor may open |
+| [tables and pivots](docs/tables.md) | what a reader arranges for themselves, the layout of the author, links and pictures in cells |
 | [accessibility](docs/accessibility.md) | keyboard navigation, default contrast checks, audit coverage and outstanding findings |
 | [session-isolation](docs/session-isolation.md) | separate browser sessions, draft/cache cleanup and late-response handling |
 | [accounts](docs/accounts.md) | sessions, passwords, wrong attempts, who may enter an organization and the sign-in history |
 | [sign-in providers](docs/sign-in-providers.md) | Google, Microsoft, GitHub and LDAP |
+| [operation-center](docs/operation-center.md) | failing, broken, unused and repeated content, every alert and report, background work, security center, usage, search with filters |
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
 | [api](docs/api.md) | the public API: its OpenAPI description, clients, a report ready to send |
 | [webhooks](docs/webhooks.md) | tells other systems what happens: events, signature, attempts |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
 | [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
+| [templates](docs/templates.md) | one dashboard copied for each customer, and brought up to date |
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |

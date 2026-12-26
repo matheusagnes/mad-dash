@@ -11,6 +11,7 @@ export const KEY_RESOURCES = [
   'models',
   'sources',
   'content',
+  'code',
   'sharing',
   'files',
   'deliveries',
@@ -85,6 +86,8 @@ export interface KeyCounts {
 export interface KeyUsage {
   days: (KeyCounts & { day: string })[];
   scopes: (KeyCounts & { scope: string })[];
+  /** Of the command line client. */
+  commands: (KeyCounts & { command: string })[];
 }
 
 export function useKeyUsage(id: number) {

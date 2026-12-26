@@ -20,7 +20,7 @@ import (
 // Close keeps a file of the person as it is, for everybody who sees the widget and may read
 // the same rows. The file stays where it was, and nothing writes it again.
 func Close(ctx context.Context, may *permissions.Permissions, ulid, name string) (*models.ClosedReport, error) {
-	export, _, cards, err := Member(ctx).take(ctx, ulid)
+	export, err := Member(ctx).take(ctx, ulid)
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func Close(ctx context.Context, may *permissions.Permissions, ulid, name string)
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Only the file of a table can be closed.")
 	}
 	// Who may read a closed report is asked about the table alone, whose other card may not be there.
-	if len(cards) > 1 {
+	if len(export.cards) > 1 {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ReportBorrows, "A table with the number of another card as its goal cannot be closed.")
 	}
 	widget, err := content.Find[models.Widget](ctx, may, *export.WidgetULID)
@@ -38,8 +38,17 @@ func Close(ctx context.Context, may *permissions.Permissions, ulid, name string)
 	if err := may.MustEditContent(placeOf(widget)); err != nil {
 		return nil, err
 	}
+	source := export.cards[0].Source
+	inside, err := as(ctx, export.Export)
+	if err != nil {
+		return nil, err
+	}
+	from, err := export.cards[0].Reads(inside, export.board)
+	if err != nil {
+		return nil, err
+	}
 	report := &models.ClosedReport{
-		ULID: export.ULID, WidgetID: widget.ID, DataSourceID: &cards[0].Source.ID, Name: name, Format: export.Format,
+		ULID: export.ULID, WidgetID: widget.ID, DataSourceID: &source.ID, AnsweredBy: &from.ID, Name: name, Format: export.Format,
 		RowCount: export.RowCount, Bytes: export.Bytes, Truncated: export.Truncated, Scope: *export.Scope, Filters: export.Filters, ClosedBy: tenant.Author(ctx),
 	}
 
@@ -148,7 +157,7 @@ func placeOf(widget *models.Widget) permissions.Place {
 type reader struct {
 	may    *permissions.Permissions
 	widget *models.Widget
-	scopes map[int64]scope // by data source
+	scopes map[[2]int64]scope // by data source, and the one that answered
 }
 
 type scope struct {
@@ -157,36 +166,41 @@ type scope struct {
 }
 
 func newReader(may *permissions.Permissions, widget *models.Widget) *reader {
-	return &reader{may, widget, map[int64]scope{}}
+	return &reader{may, widget, map[[2]int64]scope{}}
 }
 
 func (r *reader) reads(ctx context.Context, report *models.ClosedReport) (bool, error) {
 	// Without the source there are no rules to ask.
-	if report.DataSourceID == nil {
+	if report.DataSourceID == nil || report.AnsweredBy == nil {
 		return tenant.Role(ctx).Includes(models.Admin), nil
 	}
-	theirs, known := r.scopes[*report.DataSourceID]
+	of := [2]int64{*report.DataSourceID, *report.AnsweredBy}
+	theirs, known := r.scopes[of]
 	if !known {
 		var err error
-		if theirs, err = r.scope(ctx, *report.DataSourceID); err != nil {
+		if theirs, err = r.scope(ctx, of); err != nil {
 			return false, err
 		}
-		r.scopes[*report.DataSourceID] = theirs
+		r.scopes[of] = theirs
 	}
 
 	return theirs.every || theirs.hash == report.Scope, nil
 }
 
-func (r *reader) scope(ctx context.Context, id int64) (scope, error) {
-	source, err := tenant.WithTrash[models.DataSource](ctx).WhereEq("id", id).First(ctx)
-	if err != nil || !r.may.See(models.DataSourceSubject, id) {
-		return scope{}, err
+func (r *reader) scope(ctx context.Context, of [2]int64) (scope, error) {
+	var sources [2]models.DataSource
+	for i, id := range of {
+		var err error
+		if sources[i], err = tenant.WithTrash[models.DataSource](ctx).WhereEq("id", id).First(ctx); err != nil || !r.may.See(models.DataSourceSubject, id) {
+			return scope{}, err
+		}
 	}
-	key, err := keyOf(ctx, &source)
+	source := &sources[0]
+	key, every, err := keyOf(ctx, source, func() (*models.DataSource, error) { return &sources[1], nil })
 	if err != nil || key == noRow {
 		return scope{}, err
 	}
-	hash, err := hashed(map[string]string{r.widget.ULID: within(&source, key)})
+	hash, err := hashed(map[string]string{r.widget.ULID: within(source, key)})
 
-	return scope{key == everyRow, hash}, err
+	return scope{every, hash}, err
 }

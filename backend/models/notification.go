@@ -65,6 +65,7 @@ type WidgetAlert struct {
 	// LastState is the insight.Standing.Key of a goal when somebody last heard of it.
 	LastState      *string                 `json:"-"`
 	LastEvaluation *db.JSON[DeliveryState] `json:"-"`
+	CustomerID     *int64                  `json:"-"` // whose databases it reads, where each one has its own
 	CreatedBy      *int64                  `json:"-"`
 	CreatedAt      time.Time               `json:"-"`
 	UpdatedAt      time.Time               `json:"-"`
@@ -110,6 +111,7 @@ type DashboardSubscription struct {
 	Customers      db.JSON[[]int64]            `json:"-" db:"customers_json"` // as in WidgetAlert
 	LastSentAt     *time.Time                  `json:"-"`
 	LastDelivery   *db.JSON[DeliveryState]     `json:"-"`
+	CustomerID     *int64                      `json:"-"` // whose databases it reads, where each one has its own
 	CreatedBy      *int64                      `json:"-"`
 	CreatedAt      time.Time                   `json:"-"`
 	UpdatedAt      time.Time                   `json:"-"`

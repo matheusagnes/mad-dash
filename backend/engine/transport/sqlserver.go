@@ -12,7 +12,6 @@ import (
 func openSQLServer(source Source, settings Settings) (engine, error) {
 	address := url.URL{
 		Scheme: "sqlserver",
-		User:   url.UserPassword(source.Username, source.Password),
 		Host:   source.address(1433),
 		RawQuery: url.Values{
 			"database":               {source.Database},
@@ -21,7 +20,18 @@ func openSQLServer(source Source, settings Settings) (engine, error) {
 			"app name":               {"mad-dash"},
 		}.Encode(),
 	}
-	connector, err := mssql.NewConnector(address.String())
+	var connector *mssql.Connector
+	var err error
+	if source.Identity != "" {
+		connector, err = mssql.NewConnectorWithAccessTokenProvider(address.String(), func(ctx context.Context) (string, error) {
+			token, _, err := settings.Enter(ctx, source)
+
+			return token, err
+		})
+	} else {
+		address.User = url.UserPassword(source.Username, source.Password)
+		connector, err = mssql.NewConnector(address.String())
+	}
 	if err != nil {
 		return nil, err
 	}

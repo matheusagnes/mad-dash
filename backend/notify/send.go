@@ -23,6 +23,8 @@ import (
 	"go.laravel.com/mail"
 
 	"app/engine/network"
+	"app/models"
+	"app/smtp"
 )
 
 // Sender delivers messages. One is enough for the whole server.
@@ -65,12 +67,16 @@ type Result struct {
 	Skipped  bool    `json:"skipped"`
 	Attempts int     `json:"attempts"`
 	Error    *string `json:"error"`
+	// Missing are the addresses of an email that were not served.
+	Missing int `json:"-"`
 }
 
 // failure is an attempt that did not work.
 type failure struct {
 	text  string
 	retry bool
+	// missing are the addresses of an email that were not served.
+	missing int
 }
 
 // Send tries a few times. The language is the one of the context.
@@ -98,7 +104,7 @@ func (s *Sender) send(ctx context.Context, channel Channel, m Message, attempts 
 
 			return result
 		}
-		result.Error = &failed.text
+		result.Error, result.Missing = &failed.text, failed.missing
 		if !failed.retry || result.Attempts >= attempts || !sleep(ctx, wait) {
 			break
 		}
@@ -123,14 +129,14 @@ func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func()
 	w := write(ctx)
 	switch channel.Type {
 	case Email:
-		return emails(ctx, channel.Config.Recipients, w.email(m))
+		return emails(ctx, channel.Config.Recipients, m.Envelope, w.email(m))
 	case Slack:
 		body, err := json.Marshal(w.slack(m), anyText)
 		withCharts := slices.ContainsFunc(m.Tables, func(t Table) bool { return t.Chart != nil && t.Chart.URL != "" })
 
 		return func() *failure {
 			if err != nil {
-				return &failure{"The message could not be written.", false}
+				return &failure{text: "The message could not be written.", retry: false}
 			}
 			failed := s.post(ctx, channel, body, http.Header{})
 			if failed == nil || failed.retry || !withCharts {
@@ -143,7 +149,7 @@ func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func()
 				m.Tables[i].Chart = nil
 			}
 			if body, err = json.Marshal(w.slack(m), anyText); err != nil {
-				return &failure{"The message could not be written.", false}
+				return &failure{text: "The message could not be written.", retry: false}
 			}
 
 			return s.post(ctx, channel, body, http.Header{})
@@ -155,51 +161,112 @@ func (s *Sender) attempt(ctx context.Context, channel Channel, m Message) func()
 			now := time.Now()
 			body, err := w.webhook(channel, m, id, now)
 			if err != nil {
-				return &failure{"The message could not be written.", false}
+				return &failure{text: "The message could not be written.", retry: false}
 			}
 
 			return s.post(ctx, channel, body, webhookHeaders(m.Kind, body, channel.Config.Secret, id, now))
 		}
 	}
 
-	return func() *failure { return &failure{"Unsupported channel type.", false} }
+	return func() *failure { return &failure{text: "Unsupported channel type.", retry: false} }
 }
 
-func emails(ctx context.Context, recipients []string, email mail.Mailable) func() *failure {
+func emails(ctx context.Context, recipients []string, envelope Envelope, content mail.Mailable) func() *failure {
 	pending, refused, refusal := recipients, 0, ""
+	if envelope.Refuses != nil {
+		pending = slices.DeleteFunc(slices.Clone(recipients), envelope.Refuses)
+		if refused = len(recipients) - len(pending); refused > 0 {
+			refusal = "the domain is not approved"
+		}
+	}
+	together := len(pending) > 1 && (envelope.Style == models.SeeEach || envelope.Style == models.HideOther)
 
 	return func() *failure {
 		if len(recipients) == 0 {
-			return &failure{"This email channel has no recipients.", false}
+			return &failure{text: "This email channel has no recipients.", retry: false}
+		}
+		if together {
+			err := envelope.send(ctx, pending, content)
+			reason, permanent := refusedFor(err)
+			answer, isAnswer := errors.AsType[*textproto.Error](err)
+			switch {
+			case err == nil:
+				pending = nil
+			case isAnswer && answer.Code >= 550 && answer.Code <= 554:
+				// The server took none of it because of one address: the others get their own.
+				together = false
+			default:
+				return &failure{text: reason, retry: !permanent, missing: len(pending) + refused}
+			}
 		}
 		var again []string
 		reason := ""
 		for _, recipient := range pending {
-			err := mail.To(mail.Addr(recipient)).Send(ctx, email)
-			if err == nil {
-				continue
-			}
-			answer, isAnswer := errors.AsType[*textproto.Error](err)
-			permanent := isAnswer && answer.Code >= 500
-			if isAnswer {
-				reason = "SMTP " + strconv.Itoa(answer.Code)
-			} else {
-				reason = cmp.Or(reason, explain(err))
-			}
-			if permanent {
+			why, permanent := refusedFor(envelope.send(ctx, []string{recipient}, content))
+			switch {
+			case why == "":
+			case permanent:
 				refused++
-				refusal = reason
-			} else {
+				reason, refusal = why, why
+			default:
+				reason = why
 				again = append(again, recipient)
 			}
 		}
 		pending = again
 		if missing := refused + len(pending); missing > 0 {
-			return &failure{strconv.Itoa(missing) + " of " + strconv.Itoa(len(recipients)) + " recipients not served: " + cmp.Or(refusal, reason), len(pending) > 0}
+			return &failure{text: strconv.Itoa(missing) + " of " + strconv.Itoa(len(recipients)) + " recipients not served: " + cmp.Or(refusal, reason), retry: len(pending) > 0, missing: missing}
 		}
 
 		return nil
 	}
+}
+
+// refusedFor says what went wrong, or "", and whether trying again would give the same.
+func refusedFor(err error) (string, bool) {
+	if err == nil {
+		return "", false
+	}
+	if answer, ok := errors.AsType[*textproto.Error](err); ok {
+		return "SMTP " + strconv.Itoa(answer.Code), answer.Code >= 500
+	}
+
+	return explain(err), errors.Is(err, network.ErrPrivate) || errors.Is(err, smtp.ErrNotEncrypted) || errors.Is(err, smtp.ErrNoSignIn)
+}
+
+// send makes one email, from who the organization says that it is.
+func (e Envelope) send(ctx context.Context, recipients []string, content mail.Mailable) error {
+	addresses := make([]mail.Recipient, len(recipients))
+	for i, one := range recipients {
+		addresses[i] = mail.Addr(one)
+	}
+	mailer := mail.To(addresses...)
+	email, err := mailer.Render(ctx, content)
+	if err != nil {
+		return err
+	}
+	if e.Name != "" {
+		email.From.Name = e.Name
+	}
+	if e.Address != "" {
+		email.From.Email = e.Address
+	}
+	if e.ReplyTo != "" && len(email.ReplyTo) == 0 {
+		email.ReplyTo = []mail.Address{mail.Addr(e.ReplyTo)}
+	}
+	if len(email.To) > 1 {
+		if e.Style == models.HideOther {
+			// The sender is there for the line not to be empty.
+			email.To, email.BCC = []mail.Address{email.From}, email.To
+		} else {
+			email.To, email.CC = email.To[:1], email.To[1:]
+		}
+	}
+	if e.Server == nil {
+		return mailer.SendEmail(ctx, email)
+	}
+
+	return e.Server.Send(ctx, email)
 }
 
 // code is how Slack says what is wrong, such as no_service.
@@ -225,13 +292,13 @@ func (s *Sender) Post(ctx context.Context, address string, body []byte, header h
 func (s *Sender) call(ctx context.Context, address string, body []byte, header http.Header, isSlack bool) (int, *failure) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
 	if err != nil || request.URL.Host == "" {
-		return 0, &failure{"This channel has no valid address.", false}
+		return 0, &failure{text: "This channel has no valid address.", retry: false}
 	}
 	request.Header = header
 	request.Header.Set("Content-Type", "application/json")
 	response, err := s.client.Do(request)
 	if err != nil {
-		return 0, &failure{explain(err), !errors.Is(err, network.ErrPrivate)}
+		return 0, &failure{text: explain(err), retry: !errors.Is(err, network.ErrPrivate)}
 	}
 	defer response.Body.Close()
 	if response.StatusCode >= 200 && response.StatusCode < 300 {
@@ -246,7 +313,7 @@ func (s *Sender) call(ctx context.Context, address string, body []byte, header h
 		}
 	}
 
-	return response.StatusCode, &failure{text, response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500}
+	return response.StatusCode, &failure{text: text, retry: response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500}
 }
 
 // explain says why nothing answered, without the text of the error: it has the address,
@@ -267,6 +334,10 @@ func explain(err error) string {
 		return "The connection could not be made secure."
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return "The server refused the connection."
+	case errors.Is(err, smtp.ErrNotEncrypted):
+		return "The server offers no encryption."
+	case errors.Is(err, smtp.ErrNoSignIn):
+		return "The server does not take a user and a password."
 	}
 
 	return "The connection failed."

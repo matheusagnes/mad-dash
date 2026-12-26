@@ -43,8 +43,16 @@ const (
 	DataRulesChanged   AuditAction = "data_rules_changed"
 	ProtectionChanged  AuditAction = "data_protection_changed"
 	SignInRulesChanged AuditAction = "sign_in_rules_changed"
+	MailChanged        AuditAction = "mail_changed"
 	SignOnChanged      AuditAction = "sign_on_changed"
 
+	// ContentApplied is a set of files that changed the content, and ContentProposed one that
+	// went to a branch of the repository.
+	ContentApplied    AuditAction = "content_applied"
+	ContentProposed   AuditAction = "content_proposed"
+	RepositoryChanged AuditAction = "repository_changed"
+	// SourceReplaced is when everything that read a connection began to read another one.
+	SourceReplaced        AuditAction = "source_replaced"
 	CustomerCreated       AuditAction = "customer_created"
 	CustomerChanged       AuditAction = "customer_changed"
 	CustomerArchived      AuditAction = "customer_archived"
@@ -55,11 +63,16 @@ const (
 	CustomerPersonAdded   AuditAction = "customer_person_added"
 	CustomerPersonRemoved AuditAction = "customer_person_removed"
 	CustomerContent       AuditAction = "customer_content_changed"
+	CustomerDatabases     AuditAction = "customer_databases_changed"
+	OverviewChanged       AuditAction = "customer_overview_changed"
 
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
 	ThemeChanged AuditAction = "theme_changed"
 	ThemeDeleted AuditAction = "theme_deleted"
+
+	TemplateChosen  AuditAction = "template_chosen"
+	TemplateApplied AuditAction = "template_applied"
 
 	AssistantChanged AuditAction = "assistant_changed"
 	ConversationRead AuditAction = "conversation_read"
@@ -81,13 +94,15 @@ var AuditActions = []AuditAction{
 	SignedInAction, ViewedAction, DownloadedAction, SentAction, PublishedAction,
 	LinkOpened, LinkChanged, LinkClosed, ShareChanged, TokenIssued, TokenRevoked,
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
-	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
+	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, MailChanged, SignOnChanged,
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
-	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent,
+	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases, OverviewChanged,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
+	TemplateChosen, TemplateApplied,
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
+	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }
 
 // AuditEvent is one line of the trail. It is only ever added: package audit writes it, and

@@ -19,6 +19,7 @@ import (
 type Trust struct {
 	EntityID     string // who this server is
 	ACS          string // where it receives answers
+	Logout       string // where it is told that somebody left
 	Issuer       string
 	Certificates []*x509.Certificate
 	Key          *rsa.PrivateKey // to decrypt with, or nil
@@ -30,8 +31,8 @@ type Trust struct {
 
 // Assertion is what the provider says of a person.
 type Assertion struct {
+	Subject
 	ID         string
-	NameID     string
 	Until      time.Time // when it stops being accepted
 	Signed     []string  // the elements that had a signature
 	attributes []attributeValues
@@ -103,7 +104,7 @@ func (t Trust) Read(encoded string, answers Answers, now time.Time) (*Assertion,
 		return nil, err
 	}
 	status := attribute(child(child(response, protocolNS, "Status"), protocolNS, "StatusCode"), "Value")
-	if status != "urn:oasis:names:tc:SAML:2.0:status:Success" {
+	if status != success {
 		return nil, refused("the identity provider answered %.100q", status)
 	}
 
@@ -198,7 +199,15 @@ func (t Trust) read(assertion *etree.Element, answers Answers, now time.Time) (*
 		return nil, err
 	}
 
-	said := &Assertion{ID: attribute(assertion, "ID"), NameID: text(name), Until: until}
+	said := &Assertion{ID: attribute(assertion, "ID"), Until: until, Subject: Subject{
+		NameID: text(name), Format: attribute(name, "Format"),
+		Qualifier: attribute(name, "NameQualifier"), ServiceQualifier: attribute(name, "SPNameQualifier"),
+	}}
+	for _, statement := range children(assertion, assertionNS, "AuthnStatement") {
+		if session := attribute(statement, "SessionIndex"); session != "" {
+			said.Session = session
+		}
+	}
 	for _, statement := range children(assertion, assertionNS, "AttributeStatement") {
 		for _, given := range children(statement, assertionNS, "Attribute") {
 			values := attributeValues{name: attribute(given, "Name")}

@@ -232,6 +232,7 @@ export function NewAccountPage() {
                 connector={service.name}
                 connection={connection.ulid}
                 options={null}
+                samples={service.samples}
                 saving={false}
                 submit={t('next')}
                 onSubmit={(options, name) => setChosen({ accounts: [{ name, options }], name })}

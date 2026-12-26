@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 )
 
@@ -20,7 +21,7 @@ var hostile = []string{
 func written(sql, engine string, declared []model.Param, sent map[string]any, zone string) (*sqlgen.Query, error) {
 	values := map[string]any{}
 	for _, param := range declared {
-		if _, problem := sqlgen.FillParam(values, param, sent[param.Name], time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)); problem != "" {
+		if _, problem := sqlgen.FillParam(values, param, sent[param.Name], period.Day{Time: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)}); problem != "" {
 			return nil, fmt.Errorf("%s %s", param.Name, problem)
 		}
 	}

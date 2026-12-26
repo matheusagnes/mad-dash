@@ -9,6 +9,7 @@ import { echarts } from '@/shared/blocks/echarts/core';
 import { blockToOption, heightFor, isEChartable } from '@/shared/blocks/echarts/options';
 import { setThemeVariables } from '@/shared/blocks/echarts/theme';
 import { setBlockLocale } from '@/shared/blocks/format';
+import { type Formats, setFormats } from '@/shared/formats';
 import { applyCardStyle, type CardStyle } from '@/shared/blocks/card-style';
 import { chartPieces, describe, notices, partial, type Piece, type Room } from './card';
 import type { OutlineFile } from '@/shared/blocks/brazil-map';
@@ -28,6 +29,7 @@ interface Asked {
   /** 0 is the one that the studio gives to the chart. */
   height: number;
   locale: string;
+  formats?: Formats;
   /** The variables of the theme, as `--c-1`. */
   theme: Record<string, string>;
   maxPoints: number;
@@ -75,6 +77,7 @@ echarts.setPlatformAPI({
 function draw(asked: Asked): Drawn {
   const { width, height, locale, theme, maxPoints } = asked;
   setBlockLocale(locale);
+  setFormats(asked.formats);
   setThemeVariables(theme);
   const block = applyCardStyle(asked.block, asked.style);
   if (!isEChartable(block)) {
@@ -99,8 +102,10 @@ function draw(asked: Asked): Drawn {
 
 host.drawCard = (asked) => JSON.stringify(draw(JSON.parse(asked) as Asked));
 host.boardWords = (json) => {
-  const asked = JSON.parse(json) as AskedWords & Pick<Asked, 'theme'>;
+  const asked = JSON.parse(json) as AskedWords & Pick<Asked, 'theme' | 'formats'>;
   // The engine draws for many organizations: the colors are always the ones of who asks.
   setThemeVariables(asked.theme);
+  setBlockLocale(asked.locale);
+  setFormats(asked.formats);
   return JSON.stringify(boardWords(asked));
 };

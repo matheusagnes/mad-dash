@@ -30,6 +30,8 @@ export interface BlockFormat {
     | 'date'
     | 'url'
     | 'email'
+    /** The https address of a picture. */
+    | 'image'
     // Numbers that stand for a name: 1 is Monday or January, 9 is 09:00, and 20 is
     // the range from there until the next one, `step` further.
     | 'weekday'
@@ -330,6 +332,20 @@ export interface TableColumn {
   /** Number formatting, or the url/email link intent, for this column's cells. */
   format?: BlockFormat;
 }
+export interface TableGrid {
+  /** How many columns stay in their place when the others move under them. */
+  freeze?: number;
+  /** Every other row in another shade. */
+  stripes?: boolean;
+  /** The number of each row, from the first one of the table. */
+  numbers?: boolean;
+  /** A long text goes on in the next line. */
+  wrap?: boolean;
+  /** Each row as a card, with the names of the columns in it. */
+  list?: boolean;
+  /** In pixels, by column. */
+  widths?: Record<string, number>;
+}
 export interface TableBlock extends BlockMeta {
   type: 'table';
   title?: string;
@@ -340,6 +356,8 @@ export interface TableBlock extends BlockMeta {
   /** Grouping with band breaks: key of the column whose value groups the rows
    *  (bands in order of first appearance; the column disappears from the body). */
   groupBy?: string;
+  /** How the author laid it out. */
+  grid?: TableGrid;
   /** Columns with a total (summed, unless `noSum`) in each group subtotal and in the grand total — cells of
    *  these columns MUST be numeric (the renderer formats them). */
   totals?: string[];

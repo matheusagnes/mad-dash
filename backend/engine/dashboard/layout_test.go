@@ -218,6 +218,43 @@ func TestFilters(t *testing.T) {
 	}
 }
 
+func TestAFilterSaysWhereItIsAndWhatItIsAbout(t *testing.T) {
+	got, err := dashboard.ParseFilters(decode(t, `[
+		{"key":"a","type":"location","place":"state","group":"  Where ","in":"`+first+`","session":true,"options":["SP"]},
+		{"key":"b","type":"location","place":"planet","in":"../x","session":"yes"},
+		{"key":"c","type":"id","multiple":true,"place":"state","options":["1"],"optionsSource":{"dataset":"`+first+`","field":"f"}}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[{"key":"a","label":"a","type":"location","options":[{"value":"SP","label":"SP"}],"place":"state","group":"Where","in":"` + first + `","session":true},` +
+		`{"key":"b","label":"b","type":"location"},{"key":"c","label":"c","type":"id","multiple":true}]`
+	if got := written(t, got); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	for sent, want := range map[string]string{"side": "side", "floating": "floating", "under": ""} {
+		if layout, err := dashboard.ParseLayout(decode(t, `{"tabs":[],"items":[],"filterBar":"`+sent+`"}`)); err != nil || layout.FilterBar != want {
+			t.Errorf("%s: got %q and %v", sent, layout.FilterBar, err)
+		}
+	}
+}
+
+func TestAFilterMayBeInAnAddressButNotInTheSite(t *testing.T) {
+	for address, ok := range map[string]bool{
+		"https://erp.example/orders/{{uf}}?state={{uf}}#{{uf}}": true,
+		"https://{{uf}}/orders":                                 false,
+		"https://{{uf}}.erp.example/orders":                     false,
+		"https://erp.example:{{uf}}/orders":                     false,
+		"https://{{uf}}@erp.example/orders":                     false,
+		"javascript:alert({{uf}})":                              false,
+		"{{uf}}":                                                false,
+	} {
+		note := `{"kind":"text","id":"p","variant":"link","title":"Order","text":"","x":0,"y":0,"w":4,"h":4,"url":"` + address + `"}`
+		if _, err := dashboard.ParseLayout(decode(t, `{"tabs":[],"items":[`+note+`]}`)); (err == nil) != ok {
+			t.Errorf("%s: got %v", address, err)
+		}
+	}
+}
+
 func TestAppendFillsTheRowBeforeItMakesAnother(t *testing.T) {
 	layout := dashboard.Layout{}
 	for _, ulid := range []string{"a", "b", "c", "b"} {

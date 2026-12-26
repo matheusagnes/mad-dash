@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"app/appearance"
+	"app/mailroom"
 	"app/models"
 	"app/notify"
 	"app/services"
@@ -17,6 +18,17 @@ func (t *try[M]) warn(ctx context.Context, saved *int64, what func() (name, path
 	if t.state.Reason != "access" && t.state.Reason != "filters" || t.state.Reason == t.before {
 		return nil
 	}
+	name, path, err := what()
+	if err != nil {
+		return ignoreMissing(err)
+	}
+
+	return TellStopped(ctx, notify.Stopped, saved, name, path)
+}
+
+// TellStopped writes to whoever made something that people outside get, or to the owners of the
+// organization when they are not a member any more.
+func TellStopped(ctx context.Context, kind notify.Kind, saved *int64, name, path string) error {
 	members, err := tenant.People(ctx).WhereNull("deactivated_at").With("user").Get(ctx)
 	if err != nil {
 		return err
@@ -36,21 +48,21 @@ func (t *try[M]) warn(ctx context.Context, saved *int64, what func() (name, path
 	if author == nil {
 		author = owners
 	}
-	name, path, err := what()
-	if err != nil {
-		return ignoreMissing(err)
-	}
 	brand, err := appearance.Mail(ctx, tenant.Organization(ctx), nil)
 	if err != nil {
 		return err
 	}
-	message := notify.Message{Kind: notify.Stopped, Brand: brand, Title: name, URL: services.From(ctx).Settings.StudioURL + path}
+	envelope, err := mailroom.Envelope(ctx)
+	if err != nil {
+		return err
+	}
+	message := notify.Message{Kind: kind, Brand: brand, Envelope: envelope, Title: name, URL: services.From(ctx).Settings.StudioURL + path}
 	for _, address := range author {
 		result := services.From(ctx).Sender.Send(ctx, notify.Channel{
 			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: []string{address}},
 		}, message)
 		if !result.OK {
-			slog.WarnContext(ctx, "nobody was told that a delivery stopped", "of", t.column, "id", t.id)
+			slog.WarnContext(ctx, "nobody was told that something stopped", "kind", kind, "of", path)
 		}
 	}
 

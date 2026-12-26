@@ -146,14 +146,20 @@ func metaIdentity(ctx context.Context, s *Session, scopes []string) (*Identity, 
 type metrics struct {
 	s     *Session
 	token string
-	gone  map[string]bool
+	// at makes the request, for a network that has them somewhere else.
+	at   func(id string, query url.Values) *Call
+	gone map[string]bool
 }
 
 func (m *metrics) of(ctx context.Context, id string, names []string, query url.Values) ([]any, error) {
+	at := m.at
+	if at == nil {
+		at = func(id string, query url.Values) *Call { return metaCall(m.s, "/"+id+"/insights", m.token, query) }
+	}
 	ask := func(names ...string) ([]any, error) {
 		query := maps.Clone(query)
 		query.Set("metric", strings.Join(names, ","))
-		answer, err := m.s.Ask(ctx, metaCall(m.s, "/"+id+"/insights", m.token, query))
+		answer, err := m.s.Ask(ctx, at(id, query))
 		if err != nil {
 			return nil, err
 		}

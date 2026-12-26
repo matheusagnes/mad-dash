@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Boxes, Cable, ChartColumn, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useReadableDatasets } from '@/features/datasets/queries';
-import { useDatasources } from '@/features/datasources/queries';
+import { askable, useDatasources } from '@/features/datasources/queries';
 import { useWidgets } from '@/features/widgets/queries';
 import { useExploreSchema } from '../queries';
 import { Button } from '@/shared/ui/button';
@@ -69,10 +69,12 @@ function ModelList({ onPick, hint }: { onPick: (source: ExploreSource) => void; 
 function QuestionList({ onPick }: { onPick: (source: ExploreSource) => void }) {
   const { t } = useTranslation('explore');
   const [search, setSearch] = useState('');
-  const query = useWidgets({ kind: 'model', perPage: 100, search });
+  const query = useWidgets({ perPage: 100, search });
 
   if (query.isPending) return <Skeleton className="h-24" />;
-  const questions = (query.data?.widgets ?? []).filter((one) => !one.unreadable);
+  const questions = (query.data?.widgets ?? []).filter(
+    (one) => !one.unreadable && one.kind !== 'pivot',
+  );
   if (questions.length === 0 && search === '')
     return (
       <EmptyState
@@ -135,7 +137,7 @@ function TableList({ onPick }: { onPick: (source: ExploreSource) => void }) {
   const schema = useExploreSchema(dataSourceUlid);
 
   if (connections.isPending) return <Skeleton className="h-24" />;
-  const items = connections.data ?? [];
+  const items = askable(connections.data, 'builder');
   if (items.length === 0) {
     return (
       <EmptyState

@@ -19,6 +19,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/period"
 	"app/engine/sqlgen"
 )
 
@@ -30,8 +31,10 @@ type Source struct {
 	Engine     string
 	// Timezone is where the days of the organization begin, or empty.
 	Timezone string
+	// Week is the day that its weeks begin on.
+	Week period.Week
 	// Today is for the defaults of parameters, and the fields, that move with the calendar.
-	Today time.Time
+	Today period.Day
 }
 
 // Stored is a table that was written: its name, and the Fingerprint of what wrote it.
@@ -108,7 +111,7 @@ func (s Source) table(definition *Definition) (table, error) {
 		return t, err
 	}
 
-	made := []any{d, s.Connection, s.Engine, s.Timezone, definition, t.params}
+	made := []any{d, s.Connection, s.Engine, s.Timezone, s.Week, definition, t.params}
 	if s.Model.Moves() {
 		made = append(made, s.Today.Format(time.DateOnly))
 	}
@@ -130,7 +133,7 @@ func (t *table) ask(stored Stored, question sqlgen.Question, options sqlgen.Opti
 	switch {
 	case options.Rows != sqlgen.EveryRow:
 		return nil, RowScope, nil
-	case stored.Fingerprint != t.fingerprint || options.Timezone != t.Timezone:
+	case stored.Fingerprint != t.fingerprint || options.Timezone != t.Timezone || options.Week != t.Week:
 		return nil, DefinitionChanged, nil
 	case !maps.EqualFunc(options.Params, t.params, func(a, b any) bool { return reflect.DeepEqual(a, b) }):
 		return nil, Params, nil

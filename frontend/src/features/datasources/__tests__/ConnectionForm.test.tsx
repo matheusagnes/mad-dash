@@ -81,7 +81,9 @@ describe('ConnectionForm', () => {
     server.use(
       http.patch('*/api/v1/datasources/:ulid', () =>
         HttpResponse.json(
-          { error: { code: 'validation.failed', message: 'x', details: { password: ['required'] } } },
+          {
+            error: { code: 'validation.failed', message: 'x', details: { password: ['required'] } },
+          },
           { status: 422 },
         ),
       ),

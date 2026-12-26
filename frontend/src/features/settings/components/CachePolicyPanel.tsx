@@ -16,10 +16,12 @@ import { toast } from '@/shared/ui/sonner';
 import { useOrganizationCachePolicy, useUpdateOrganizationCachePolicy } from '../queries';
 import type { CachePolicyPayload } from '../types';
 import { CachePolicyForm, EffectiveBadge } from './CachePolicyForm';
+import { ClearCacheButton } from './ClearCacheButton';
 
 export function CachePolicyPanel() {
   const { t } = useTranslation('cache');
-  const { isAdmin } = useCurrentRole();
+  const { can } = useCurrentRole();
+  const allowed = can('settings');
   const query = useOrganizationCachePolicy();
   const update = useUpdateOrganizationCachePolicy();
 
@@ -43,7 +45,7 @@ export function CachePolicyPanel() {
       <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
         {query.isPending || query.data === undefined ? (
           <Skeleton className="h-40 w-full" />
-        ) : isAdmin ? (
+        ) : allowed ? (
           <CachePolicyForm
             policy={query.data.policy}
             effective={query.data.effective}
@@ -61,6 +63,8 @@ export function CachePolicyPanel() {
             <p className="text-xs text-muted-foreground">{t('organization.adminOnly')}</p>
           </>
         )}
+
+        {allowed && <ClearCacheButton of="organization" />}
 
         <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-muted-foreground">
           <li>{t('organization.notes.precedence')}</li>

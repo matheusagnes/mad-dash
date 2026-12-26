@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -63,6 +64,13 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 			frontend.SetMaxBodyLen(settings.Answer + 1<<20)
 
 			return frontend
+		}
+	}
+	if source.Identity != "" {
+		configuration.BeforeConnect = func(ctx context.Context, each *pgx.ConnConfig) (err error) {
+			each.Password, _, err = settings.Enter(ctx, source)
+
+			return err
 		}
 	}
 	configuration.MaxConns = int32(settings.Open)

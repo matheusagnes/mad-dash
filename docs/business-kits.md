@@ -128,4 +128,4 @@ CSV upload → kit mapping → rendered dashboard in Portuguese and a phone view
 `e2e/kit-reader-notes.spec.ts` covers previewed text → draft creation → saved reader
 with the paid-sales total from the isolated business fixture. API tests verify
 preview/saved/rendered text equality, null handling and source omission; sample
-tests cover fixed dates in all three languages and preservation of edited notes.
+tests cover fixed dates in every language and preservation of edited notes.

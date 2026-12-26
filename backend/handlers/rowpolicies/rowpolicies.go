@@ -231,7 +231,7 @@ func Update(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		before := customers.Rows{Source: proposed.source, ByRules: proposed.source.RowSecurityEnabled, Rules: proposed.state.Rules}
+		before := customers.Rows{Source: proposed.source, ByRules: proposed.source.RowSecurityEnabled, Rules: proposed.state.Rules, PerCustomer: proposed.source.PerCustomer}
 		after := before
 		after.Rules = proposed.rules
 		opened := after.Opened(&before, readers)
@@ -362,7 +362,7 @@ func Preview(r *web.Request) *web.Response {
 	switch {
 	case !allowed:
 		mode = "no_resource_access"
-	case mode == "no_column":
+	case mode == "no_column" || mode == "no_table":
 	default:
 		scope, err := sqlgen.NewRowScope([]sqlgen.TableRows{rows})
 		if err != nil {
@@ -417,6 +417,8 @@ func (p *proposal) rowsOf(who member, rule rowaccess.Rule) (string, sqlgen.Table
 	}
 	rows, any := rule.For(p.state.reader(who.ID), p.source.Engine)
 	switch {
+	case !any && rule.Mode == "chosen" && (rows.Columns == nil || len(rows.Columns) > 0):
+		return "no_table", rows
 	case !any:
 		return "no_column", rows
 	case rows.All:
@@ -453,7 +455,7 @@ func propose(r *web.Request, more ...input.Field) (input.Data, *sources.Database
 		input.F("rules.*", "required|array:name,schema,mode,column,attribute,grants,hidden"),
 		input.F("rules.*.name", "required|string", identifier),
 		input.F("rules.*.schema", "nullable|string", identifier),
-		input.F("rules.*.mode", "required", input.In("all", "filter")),
+		input.F("rules.*.mode", "required", input.In("all", "chosen", "filter")),
 		input.F("rules.*.column", "nullable|string", identifier),
 		input.F("rules.*.attribute", "nullable|string", input.Matching(attributes.IsName)),
 		input.F("rules.*.hidden", "sometimes|array|list|max:200"),

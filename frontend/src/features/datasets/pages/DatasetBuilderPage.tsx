@@ -17,7 +17,17 @@
  * placeholder-mismatch details (missing/undeclared) highlight the params
  * section of the SQL tab.
  */
-import { ArrowLeft, Compass, History, Pencil, Plus, Redo2, Sparkles, Trash2, Undo2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Compass,
+  History,
+  Pencil,
+  Plus,
+  Redo2,
+  Sparkles,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -49,7 +59,7 @@ import { useMetadataMap } from '@/features/metadata/queries';
 import { TablePicker } from '../components/TablePicker';
 import { isModelDirty, toWireDefinition, useModelStore } from '../model-store';
 import { useCreateDataset, useDataset, useModelSchema, useUpdateDataset } from '../queries';
-import { useDatasources } from '@/features/datasources/queries';
+import { askable, useDatasources } from '@/features/datasources/queries';
 import { datasetDefinitionSchema, sqlDatasetDefinitionSchema } from '../schemas';
 import { isCalculatedMetric, type DatasetMode, type NamedMetric } from '../types';
 
@@ -58,7 +68,9 @@ const SQL_TABS = ['sql', 'fields', 'segments', 'metrics', 'preview'] as const;
 type Tab = (typeof TABLES_TABS)[number] | (typeof SQL_TABS)[number];
 
 function stringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string')
+    : [];
 }
 
 function ServerErrorPanel({ error }: { error: ApiError }) {
@@ -447,10 +459,12 @@ export function DatasetBuilderPage() {
               {t('builder.datasource')}
               <NativeSelect
                 value={dataSourceUlid ?? ''}
-                onChange={(event) => setDataSource(event.target.value === '' ? null : event.target.value)}
+                onChange={(event) =>
+                  setDataSource(event.target.value === '' ? null : event.target.value)
+                }
               >
                 <option value="">{t('builder.pickDatasource')}</option>
-                {(datasourcesQuery.data ?? []).map((dataSource) => (
+                {askable(datasourcesQuery.data, 'builder').map((dataSource) => (
                   <option key={dataSource.ulid} value={dataSource.ulid}>
                     {dataSource.name}
                   </option>
@@ -468,10 +482,7 @@ export function DatasetBuilderPage() {
       </header>
 
       {clientIssues.length > 0 && (
-        <div
-          role="alert"
-          className="rounded-lg border border-destructive/50 bg-destructive/5 p-4"
-        >
+        <div role="alert" className="rounded-lg border border-destructive/50 bg-destructive/5 p-4">
           <p className="text-sm font-medium text-destructive">{t('builder.issuesTitle')}</p>
           <ul className="mt-2 list-disc pl-5 text-sm text-foreground">
             {clientIssues.map((issue, index) => (

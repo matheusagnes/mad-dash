@@ -50,6 +50,16 @@ function makeSummary(overrides: Partial<UsageSummary> = {}): UsageSummary {
       { ulid: '01J0000000000000000000USR2', name: 'Bruno', views: 44 },
     ],
     channels: { studio: 3000, embed: 500, public: 92 },
+    topWidgets: [
+      {
+        ulid: '01J0000000000000000000WDG1',
+        name: 'Vendas por região',
+        renders: 88,
+        people: 4,
+        deleted: false,
+      },
+    ],
+    quietMembers: { total: 1, items: [{ ulid: '01J0000000000000000000USR7', name: 'Caio' }] },
     cacheHealth: [
       {
         // A different dashboard from the top-views list on purpose: the two
@@ -110,9 +120,9 @@ describe('UsagePanel', () => {
     expect(screen.getByText(/Visualizações: 25. Renderizações: 90/)).toBeInTheDocument();
 
     // Channel chips: all three, including the zero-ish ones.
-    expect(screen.getByText('Studio')).toBeInTheDocument();
-    expect(screen.getByText('Incorporado')).toBeInTheDocument();
-    expect(screen.getByText('Link público')).toBeInTheDocument();
+    expect(screen.getByText('Studio', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByText('Incorporado', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByText('Link público', { selector: 'span' })).toBeInTheDocument();
     expect(screen.getByText('92')).toBeInTheDocument();
   });
 
@@ -217,5 +227,37 @@ describe('UsagePanel', () => {
     expect(
       screen.getByText('Nenhuma visualização identificada neste período.'),
     ).toBeInTheDocument();
+  });
+
+  it('asks about one person, and saves the same thing as a file', async () => {
+    baseHandlers();
+    const asked = vi.fn();
+    server.use(
+      http.get('*/api/v1/dashboards', () => HttpResponse.json({ data: [], meta: {} })),
+      http.get('*/api/v1/organizations/members', () =>
+        HttpResponse.json({
+          data: [{ ulid: 'EVA', name: 'Eva', email: 'eva@example.com', role: 'viewer' }],
+        }),
+      ),
+      http.get(SUMMARY, ({ request }) => {
+        asked(new URL(request.url).search);
+        return HttpResponse.json({ data: makeSummary() });
+      }),
+      http.get('*/api/v1/usage/file', ({ request }) => {
+        asked(new URL(request.url).pathname + new URL(request.url).search);
+        return new HttpResponse('at,kind');
+      }),
+    );
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    renderWithProviders(<UsagePanel />);
+
+    expect(await screen.findByRole('link', { name: 'Vendas por região' })).toBeInTheDocument();
+    expect(screen.getByText('Caio')).toBeInTheDocument();
+    await screen.findByRole('option', { name: 'Eva' });
+    await userEvent.selectOptions(screen.getByLabelText('Pessoa'), 'EVA');
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('?days=30&user=EVA'));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar em CSV' }));
+    await waitFor(() => expect(asked).toHaveBeenCalledWith('/api/v1/usage/file?days=30&user=EVA'));
   });
 });

@@ -505,7 +505,10 @@ function map(block: MapBrBlock, drawing: Drawing): Piece[] {
       height,
     },
     ...words(written, { color: faded() }),
-    ...scale({ cells: block.data, hasGaps: block.data.length < drawing.places.length }, block.format),
+    ...scale(
+      { cells: block.data, hasGaps: block.data.length < drawing.places.length },
+      block.format,
+    ),
   ];
 }
 

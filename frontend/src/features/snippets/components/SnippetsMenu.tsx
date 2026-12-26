@@ -29,17 +29,22 @@ import { Button } from '@/shared/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { toast } from '@/shared/ui/sonner';
 import { useDeleteSnippet, useSnippets } from '../queries';
-import type { SqlSnippet } from '../types';
+import type { SnippetParam, SqlSnippet } from '../types';
 import { SnippetDialog } from './SnippetDialog';
+import { SnippetNames } from './SnippetNames';
 
 interface Props {
   /** Pastes the snippet body at the editor caret. */
   onInsert: (sql: string) => void;
   /** Current editor selection — '' disables "save selection as snippet". */
   getSelection: () => string;
+  /** The connection of the query, which has the tables that a snippet may ask for. */
+  dataSourceUlid?: string | null;
+  /** Declares what the snippet leaves to be given a value. */
+  onValues?: (params: SnippetParam[]) => void;
 }
 
-export function SnippetsMenu({ onInsert, getSelection }: Props) {
+export function SnippetsMenu({ onInsert, getSelection, dataSourceUlid = null, onValues }: Props) {
   const { t } = useTranslation('sql');
   const { t: tCommon } = useTranslation('common');
   const { t: tHelp } = useTranslation('help');
@@ -50,6 +55,7 @@ export function SnippetsMenu({ onInsert, getSelection }: Props) {
   const [editing, setEditing] = useState<SqlSnippet | 'new' | null>(null);
   const [pendingDelete, setPendingDelete] = useState<SqlSnippet | null>(null);
   const [selection, setSelection] = useState('');
+  const [naming, setNaming] = useState<SqlSnippet | null>(null);
 
   const query = useSnippets('', open);
   const deleteMutation = useDeleteSnippet();
@@ -72,9 +78,16 @@ export function SnippetsMenu({ onInsert, getSelection }: Props) {
     setOpen(next);
   };
 
+  const put = (sql: string, values: SnippetParam[]) => {
+    onInsert(sql);
+    if (values.length > 0) onValues?.(values);
+    setNaming(null);
+  };
   const insert = (snippet: SqlSnippet) => {
-    onInsert(snippet.sql);
     setOpen(false);
+    if (snippet.params.every((param) => param.kind === 'value')) put(snippet.sql, snippet.params);
+    else if (dataSourceUlid === null) toast.error(t('snippets.names.noConnection'));
+    else setNaming(snippet);
   };
 
   const confirmDelete = () => {
@@ -139,7 +152,10 @@ export function SnippetsMenu({ onInsert, getSelection }: Props) {
 
               <ul>
                 {snippets.map((snippet) => (
-                  <li key={snippet.ulid} className="group flex items-center gap-1 rounded-md hover:bg-accent">
+                  <li
+                    key={snippet.ulid}
+                    className="group flex items-center gap-1 rounded-md hover:bg-accent"
+                  >
                     <button
                       type="button"
                       onClick={() => insert(snippet)}
@@ -147,28 +163,34 @@ export function SnippetsMenu({ onInsert, getSelection }: Props) {
                       className="min-w-0 flex-1 px-2 py-1.5 text-left"
                     >
                       <span className="block truncate text-sm text-foreground">{snippet.name}</span>
-                      {snippet.description && (
+                      {(snippet.description || snippet.collection) && (
                         <span className="block truncate text-xs text-muted-foreground">
-                          {snippet.description}
+                          {[snippet.collection?.name, snippet.description]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditing(snippet)}
-                      aria-label={t('snippets.rename', { name: snippet.name })}
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
-                    >
-                      <Pencil aria-hidden className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(snippet)}
-                      aria-label={t('snippets.remove', { name: snippet.name })}
-                      className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                    </button>
+                    {snippet.canEdit !== false && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(snippet)}
+                          aria-label={t('snippets.rename', { name: snippet.name })}
+                          className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
+                        >
+                          <Pencil aria-hidden className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(snippet)}
+                          aria-label={t('snippets.remove', { name: snippet.name })}
+                          className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 aria-hidden className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -199,6 +221,15 @@ export function SnippetsMenu({ onInsert, getSelection }: Props) {
           </div>
         </PopoverContent>
       </Popover>
+
+      {naming !== null && dataSourceUlid !== null && (
+        <SnippetNames
+          snippet={naming}
+          dataSourceUlid={dataSourceUlid}
+          onWritten={put}
+          onClose={() => setNaming(null)}
+        />
+      )}
 
       {editing !== null && (
         <SnippetDialog

@@ -38,6 +38,9 @@ func (d *Databases) ReadEach(ctx context.Context, source *models.DataSource, ori
 const batch = 500
 
 func (d *Databases) each(ctx context.Context, source *models.DataSource, query asked, origin Origin, give Give) (more bool, err error) {
+	if source, err = Answering(ctx, source); err != nil {
+		return false, err
+	}
 	to, err := d.connection(ctx, source)
 	if err != nil {
 		return false, err

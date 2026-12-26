@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"app/engine/period"
 	"app/engine/target"
 	"app/input"
+	"app/models"
 	"app/services"
 )
 
@@ -36,8 +36,8 @@ type sheet struct {
 	Skipped []skipped `json:"skipped"`
 }
 
-// Read finds the goals of a spreadsheet, with the period in the first column and the number in
-// the second one. It keeps nothing: somebody looks at them and saves them as if they had been
+// Read finds the goals of a spreadsheet, with the period in the first column, the number in the
+// second one, and in the third one whose it is, for a goal with parts. It keeps nothing: somebody looks at them and saves them as if they had been
 // typed.
 func Read(r *web.Request) *web.Response {
 	data, err := input.Read(r)
@@ -48,7 +48,8 @@ func Read(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("file", fmt.Sprintf("required|file|max:%d", settings.UploadKB)),
 		input.F("unit", "required|string", input.In(target.Units...)),
-		input.F("locale", "sometimes|nullable|string", input.In("pt-BR", "en", "es")),
+		input.F("locale", "sometimes|nullable|string", input.In(models.Locales...)),
+		input.F("parts", "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -69,12 +70,16 @@ func Read(r *web.Request) *web.Response {
 	}
 	defer file.Close()
 	limits := settings.Upload
-	limits.Rows = min(limits.Rows, maxValues)
+	most := maxValues
+	if data.Bool("parts") {
+		most = maxParts
+	}
+	limits.Rows = min(limits.Rows, most)
 	book, err := intake.Open(r, file, sent.Size, format, limits)
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := readSheet(r, book, data.String("unit"), format, data.String("locale"))
+	found, err := readSheet(r, book, data.String("unit"), format, data.String("locale"), data.Bool("parts"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -82,7 +87,7 @@ func Read(r *web.Request) *web.Response {
 	return api.OK(found)
 }
 
-func readSheet(r *web.Request, book *intake.Book, unit string, format intake.Format, locale string) (*sheet, error) {
+func readSheet(r *web.Request, book *intake.Book, unit string, format intake.Format, locale string, hasParts bool) (*sheet, error) {
 	review, err := book.Review(r, "", nil)
 	if err != nil {
 		return nil, err
@@ -101,6 +106,7 @@ func readSheet(r *web.Request, book *intake.Book, unit string, format intake.For
 	}
 
 	found := &sheet{Values: []Value{}, Skipped: []skipped{}}
+	seen := map[[2]string]bool{}
 	for cells, err := range review.Cells(r) {
 		if err != nil {
 			return nil, err
@@ -124,11 +130,16 @@ func readSheet(r *web.Request, book *intake.Book, unit string, format intake.For
 			skip(noNumber)
 			continue
 		}
-		value := Value{unit, period.Start(day, unit).Format(time.DateOnly), number}
-		if slices.ContainsFunc(found.Values, func(other Value) bool { return other.StartsOn == value.StartsOn }) {
+		value := Value{Unit: unit, StartsOn: period.Week(0).Start(day, unit).Format(time.DateOnly), Value: number}
+		if hasParts && len(cells) > 2 {
+			part, _ := cells[2].(string)
+			value.Part = strings.TrimSpace(part)
+		}
+		if seen[[2]string{value.Part, value.StartsOn}] {
 			skip(repeated)
 			continue
 		}
+		seen[[2]string{value.Part, value.StartsOn}] = true
 		found.Values = append(found.Values, value)
 	}
 

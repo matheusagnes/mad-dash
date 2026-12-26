@@ -121,7 +121,7 @@ func (o Options) Size() int {
 func (w *writer) around(inner fragment, columns []Listed, order, ties []sorting) (fragment, error) {
 	listing := w.options.Listing
 	// The line break ends a comment on the last line.
-	page := selection{from: format("({0}\n) as {1}", inner, raw(w.quote(listAlias)))}
+	page := selection{from: w.aliased(format("({0}\n)", inner), listAlias)}
 	// A moment is compared as it is shown, which is how the database wrote it.
 	shown := *w
 	shown.options.Timezone = ""

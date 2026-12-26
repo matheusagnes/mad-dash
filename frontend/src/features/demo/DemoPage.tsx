@@ -43,7 +43,7 @@ export function DemoPage() {
             disabled={start.isPending}
             onClick={() => setLocale(locale)}
           >
-            {{ 'pt-BR': 'Português', en: 'English', es: 'Español' }[locale]}
+            {{ 'pt-BR': 'Português', en: 'English', es: 'Español', fr: 'Français' }[locale]}
           </Button>
         ))}
       </div>

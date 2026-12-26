@@ -10,7 +10,8 @@
 //	next-2-weeks-with-current     from today until the end of the next one
 //
 // Any of them may end in -from-7-days-ago, which counts from another day than today. Weeks
-// begin on Monday. frontend/src/shared/period follows the same cases, in testdata.
+// begin on the day that the organization chose. frontend/src/shared/period follows the same
+// cases, in testdata.
 package period
 
 import (
@@ -27,6 +28,15 @@ var written = regexp.MustCompile(`\A(?:(today|yesterday|tomorrow)|this-(week|mon
 
 // A hundred years of each unit.
 var most = map[string]int{"day": 36500, "week": 5200, "month": 1200, "quarter": 400, "year": 100}
+
+// Week is the day that weeks begin on, as the days that it is after Monday.
+type Week int
+
+// Day is a day to count from, and where its weeks begin.
+type Day struct {
+	time.Time
+	Week Week
+}
 
 // Period is a rule. Its days depend on the day it is asked.
 type Period struct {
@@ -74,9 +84,9 @@ func (p Period) Length() (count int, unit string) {
 }
 
 // Days are the first and the last day, for whom it is today.
-func (p Period) Days(today time.Time) (first, last time.Time) {
-	today = Add(today, p.agoUnit, -p.ago)
-	current := Start(today, p.unit)
+func (p Period) Days(on Day) (first, last time.Time) {
+	today := Add(on.Time, p.agoUnit, -p.ago)
+	current := on.Week.Start(today, p.unit)
 	switch p.name {
 	case "yesterday":
 		today = today.AddDate(0, 0, -1)
@@ -104,10 +114,10 @@ func (p Period) Days(today time.Time) (first, last time.Time) {
 }
 
 // Start is the first day of the week, month, quarter or year a day is in.
-func Start(day time.Time, unit string) time.Time {
+func (w Week) Start(day time.Time, unit string) time.Time {
 	switch unit {
 	case "week":
-		return day.AddDate(0, 0, -(int(day.Weekday())+6)%7)
+		return day.AddDate(0, 0, -(int(day.Weekday())+13-int(w))%7)
 	case "month":
 		return day.AddDate(0, 0, 1-day.Day())
 	case "quarter":
@@ -148,7 +158,7 @@ func Today(now time.Time, zone *time.Location) time.Time {
 
 // First gives the first day of a period, and any other text as it is. It is for where only
 // one day fits.
-func First(text string, today time.Time) string {
+func First(text string, today Day) string {
 	p, ok := Parse(text)
 	if !ok {
 		return text
@@ -159,7 +169,7 @@ func First(text string, today time.Time) string {
 }
 
 // Last is First with the last day.
-func Last(text string, today time.Time) string {
+func Last(text string, today Day) string {
 	p, ok := Parse(text)
 	if !ok {
 		return text
@@ -171,7 +181,7 @@ func Last(text string, today time.Time) string {
 
 // Range reads a period, or two ends as in 2026-01-01..today, either of them maybe empty.
 // The ends that are not periods come as they are.
-func Range(text string, today time.Time) (from, to string, ok bool) {
+func Range(text string, today Day) (from, to string, ok bool) {
 	if _, ok := Parse(text); ok {
 		return First(text, today), Last(text, today), true
 	}

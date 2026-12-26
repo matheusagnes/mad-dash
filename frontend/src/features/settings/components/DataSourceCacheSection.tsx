@@ -16,6 +16,7 @@ import { toast } from '@/shared/ui/sonner';
 import { useDataSourceCachePolicy, useUpdateDataSourceCachePolicy } from '../queries';
 import type { CachePolicyPayload } from '../types';
 import { CachePolicyForm } from './CachePolicyForm';
+import { ClearCacheButton } from './ClearCacheButton';
 
 interface Props {
   /** Empty while the connection is still being created. */
@@ -58,6 +59,7 @@ export function DataSourceCacheSection({ dataSourceUlid }: Props) {
           hint={t('datasource.hint')}
         />
       )}
+      <ClearCacheButton of={`datasources/${dataSourceUlid}`} />
     </section>
   );
 }

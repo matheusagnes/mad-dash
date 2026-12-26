@@ -227,7 +227,7 @@ func (r *Rollup) checkFanout(query *sqlgen.Query) error {
 }
 
 func (r *Rollup) options(rows int, now time.Time) sqlgen.Options {
-	return sqlgen.Options{MaxRows: rows, Rows: sqlgen.EveryRow, Timezone: r.Timezone, Now: now, Params: r.params}
+	return sqlgen.Options{MaxRows: rows, Rows: sqlgen.EveryRow, Timezone: r.Timezone, Week: r.Week, Now: now, Params: r.params}
 }
 
 // With is the same rollup, for questions that use more metrics. What they are made of has
@@ -469,7 +469,7 @@ func (r *Rollup) filters(question sqlgen.Question, out *rewritten) (Reason, erro
 		if textual(r.Model.Field(filter.Field)) && !textFilter(filter, r.Engine) {
 			return TextComparison, nil
 		}
-		if bucket := r.question.Dimensions[at].Bucket; bucket != "" && !dayFilter(filter, bucket) {
+		if bucket := r.question.Dimensions[at].Bucket; bucket != "" && !dayFilter(filter, bucket, r.Week) {
 			return FilterTimeUnaligned, nil
 		}
 		filter.Field = out.prefix + r.columns[at].Name

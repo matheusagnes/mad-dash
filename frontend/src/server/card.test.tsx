@@ -146,8 +146,9 @@ const said = (pieces: Piece[]): string =>
 
 const plain = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-/** The texts of the screen that a page has in another way: the head, and what only is read aloud. */
-const ELSEWHERE = '.block-head, .look-hidden, title, .gantt-head, .gantt-label, .trend-name';
+/** What a page has in another way, or not at all: the head, what only is read aloud, and buttons. */
+const ELSEWHERE =
+  '.block-head, .look-hidden, title, .gantt-head, .gantt-label, .trend-name, .tbl-foot-btn';
 
 group('a page says what the screen does', () => {
   it.each(Object.entries(blocks))('%s', (_kind, block) => {
