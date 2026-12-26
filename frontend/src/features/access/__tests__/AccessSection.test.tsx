@@ -28,9 +28,7 @@ const MEMBERS = [
   { ulid: 'u-bruno', name: 'Bruno', email: 'bruno@acme.com', role: 'editor' },
 ];
 
-const server = setupTestServer(
-  http.get('*/api/v1/organizations/current/groups', () => HttpResponse.json({ data: [] })),
-);
+const server = setupTestServer();
 
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
@@ -57,6 +55,7 @@ function accessState(restricted: boolean, members: typeof MEMBERS = []) {
       data: {
         restricted,
         members: members.map(({ ulid, name, email }) => ({ ulid, name, email })),
+        availableGroups: [],
       },
     }),
   );
@@ -167,17 +166,15 @@ it('saves group grants and retains the selection when making a resource open', a
   server.use(
     membership('admin'),
     membersHandler,
-    http.get('*/api/v1/organizations/current/groups', () =>
-      HttpResponse.json({
-        data: [{ ulid: 'finance', name: 'Financeiro', description: null, members: MEMBERS }],
-      }),
-    ),
     http.get('*/api/v1/datasources/:ulid/access', () =>
       HttpResponse.json({
         data: {
           restricted: true,
           members: [MEMBERS[0]],
           groups: [{ ulid: 'finance', name: 'Financeiro' }],
+          availableGroups: [
+            { ulid: 'finance', name: 'Financeiro', description: null, members: MEMBERS },
+          ],
         },
       }),
     ),
@@ -188,6 +185,9 @@ it('saves group grants and retains the selection when making a resource open', a
           restricted: false,
           members: [MEMBERS[0]],
           groups: [{ ulid: 'finance', name: 'Financeiro' }],
+          availableGroups: [
+            { ulid: 'finance', name: 'Financeiro', description: null, members: MEMBERS },
+          ],
         },
       });
     }),
@@ -249,4 +249,64 @@ it('lets a delegated manager change levels without loading group administration'
       groupPermissions: { finance: 'manage' },
     }),
   );
+});
+
+it('asks before the people of a customer read every row of a shared connection', async () => {
+  const sent: Record<string, unknown>[] = [];
+  const state = {
+    restricted: true,
+    members: [],
+    groups: [],
+    availableGroups: [
+      { ulid: 'kilo', name: 'Kilo · people', part: 'people', description: null, members: [] },
+    ],
+  };
+  server.use(
+    membership('admin'),
+    http.get('*/api/v1/organizations/members', () =>
+      HttpResponse.json({
+        data: [...MEMBERS, { ...MEMBERS[0], ulid: 'u-kim', name: 'Kim', external: true }],
+      }),
+    ),
+    http.get('*/api/v1/datasources/:ulid/access', () => HttpResponse.json({ data: state })),
+    http.put('*/api/v1/datasources/:ulid/access', async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      sent.push(body);
+      if (body.confirmShared) return HttpResponse.json({ data: state });
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'validation.failed',
+            message: 'Every row would be open.',
+            details: {
+              reason: 'shared_rows',
+              opens: [
+                {
+                  dataSource: { ulid: DS_ULID, name: 'Loja' },
+                  customer: { ulid: 'kilo', name: 'Kilo' },
+                  tables: ['orders'],
+                },
+              ],
+            },
+          },
+        },
+        { status: 422 },
+      );
+    }),
+  );
+  renderSection(<AccessSection subject="datasources" ulid={DS_ULID} />);
+  await userEvent.click(await screen.findByRole('checkbox', { name: /Kilo · pessoas do cliente/ }));
+  // Who is of a customer gets in through its group, and never alone.
+  expect(screen.queryByText('Kim')).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar acesso' }));
+  expect(await screen.findByText('Loja: orders')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar e não abrir' }));
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).not.toHaveProperty('confirmShared');
+
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar acesso' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Abrir mesmo assim' }));
+  await waitFor(() => expect(sent).toHaveLength(3));
+  expect(sent[2]).toMatchObject({ groupIds: ['kilo'], confirmShared: true });
 });

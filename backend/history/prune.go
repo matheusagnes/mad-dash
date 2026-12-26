@@ -21,6 +21,8 @@ var (
 	Calls     = Record{"mcp_access_logs", "created_at", false} // of the agents
 	SignIns   = Record{"sign_ins", "created_at", false}
 	CacheDays = Record{"dashboard_cache_stats", "day", true}
+	KeyDays   = Record{"api_key_usage", "day", true}
+	Webhooks  = Record{"webhook_deliveries", "created_at", false}
 )
 
 const batch = 1000

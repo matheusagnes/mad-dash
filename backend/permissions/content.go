@@ -16,7 +16,8 @@ type Place struct {
 }
 
 func (p *Permissions) SeeContent(at Place) bool {
-	return (at.Collection == nil || p.See(models.CollectionSubject, *at.Collection)) &&
+	// What is in no collection is for the whole organization, which people of a customer are not.
+	return (at.Collection == nil && !p.external || at.Collection != nil && p.See(models.CollectionSubject, *at.Collection)) &&
 		(at.Source == nil || p.See(models.DataSourceSubject, *at.Source))
 }
 
@@ -50,6 +51,9 @@ func (p *Permissions) Collection(ctx context.Context, ulid string) (*models.Coll
 // member may not know that exists.
 func Except[M any](query *model.Builder[M], p *Permissions, kind models.Subject, column string) *model.Builder[M] {
 	hidden := p.Hidden(kind)
+	if p.external && kind == models.CollectionSubject {
+		return query.WhereNotNull(column).WhereNotIn(column, hidden)
+	}
 	if len(hidden) == 0 {
 		return query
 	}

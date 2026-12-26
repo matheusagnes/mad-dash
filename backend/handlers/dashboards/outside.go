@@ -284,10 +284,19 @@ func StoreToken(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	var others []string
+	if len(terms.Params) > 0 {
+		if others, err = document.ReadsOthers(); err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	return api.Created(struct {
 		*outside.Token
 		Docs string `json:"docsUrl"`
-	}{token, "/docs/embedding.md"})
+		// ReadsOthers are cards with sources that the locked values say nothing about.
+		ReadsOthers []string `json:"readsOthers,omitzero"`
+	}{token, "/docs/embedding.md", others})
 }
 
 // IndexTokens are the ones that work, of the dashboards that the member may know of. The

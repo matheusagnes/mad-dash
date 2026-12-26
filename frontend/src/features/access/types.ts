@@ -28,6 +28,8 @@ export interface AccessMember {
 
 export interface AccessState {
   restricted: boolean;
+  /** Of a customer: its team and its people have it whatever is chosen here. */
+  ofCustomer?: boolean;
   members: AccessMember[];
   groups?: (Pick<AccessGroup, 'ulid' | 'name'> & { permission?: AccessPermission })[];
   availableGroups?: AccessGroup[];
@@ -39,6 +41,8 @@ export interface AccessPayload {
   groupIds?: string[];
   userPermissions?: Record<string, AccessPermission>;
   groupPermissions?: Record<string, AccessPermission>;
+  /** Somebody saw what the people of a customer would read of a shared connection. */
+  confirmShared?: boolean;
 }
 
 export interface AccessGroup {
@@ -50,6 +54,8 @@ export interface AccessGroup {
   assistantMonthly?: number | null;
   /** The tools that programs of its people may use, or null when the group does not say. */
   agentTools?: string[] | null;
+  /** In the groups of a customer, which change with it. */
+  part?: 'team' | 'people';
   members: AccessMember[];
 }
 

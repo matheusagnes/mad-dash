@@ -114,7 +114,10 @@ describe('visual-first analysis creation', () => {
       { route: '/explore?new=1' },
     );
     const model = await screen.findByRole('button', { name: /Orders/ });
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Modelos',
+      'Perguntas salvas',
+    ]);
     await userEvent.setup().click(model);
     expect(await screen.findByRole('button', { name: 'Copiar link da pergunta' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Salvar|editor completo/ })).toBeNull();

@@ -105,7 +105,8 @@ test('a click on a table goes down one level', async ({ page, request }) => {
   const answer = page.waitForResponse(
     (response) => response.url().includes(cards[1]!) && response.url().includes('path'),
   );
-  await page.getByRole('cell', { name: 'BR', exact: true }).first().click();
+  // The first cell of a row has the button of the keyboard in it, which gives it another name.
+  await page.locator('table.tbl .data-action').filter({ hasText: /^BR$/ }).first().click();
   expect((await answer).ok()).toBe(true);
   await expect(page.getByRole('navigation', { name: 'The way here' })).toContainText('BR');
 });

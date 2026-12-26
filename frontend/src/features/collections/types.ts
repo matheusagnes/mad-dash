@@ -45,6 +45,8 @@ export interface Collection extends CollectionRef {
    * receives the row at all.
    */
   restricted: boolean;
+  /** Whose it is, when it is of a customer. */
+  customer?: { ulid: string; name: string } | null;
   counts: CollectionCounts;
   createdAt: string | null;
   updatedAt: string | null;
@@ -58,6 +60,8 @@ export interface CollectionPayload {
   name: string;
   description?: string | null;
   color?: CollectionColor | null;
+  /** Null is of no customer. */
+  customerUlid?: string | null;
 }
 
 /** Domains an item can be filed from — also the API path segment. */
