@@ -94,6 +94,13 @@
             "type": "string",
             "table": "c",
             "column": "city"
+          },
+          {
+            "name": "order_id",
+            "label": "Número do pedido",
+            "type": "number",
+            "table": "o",
+            "column": "id"
           }
         ],
         "metrics": [
@@ -115,6 +122,25 @@
             "label": "Pedidos",
             "agg": "count",
             "field": "*"
+          },
+          {
+            "name": "paid_orders",
+            "label": "Pedidos pagos",
+            "agg": "count",
+            "field": "*",
+            "filter": [
+              {
+                "field": "status",
+                "op": "=",
+                "value": "paid"
+              }
+            ]
+          },
+          {
+            "name": "ticket",
+            "label": "Ticket médio",
+            "agg": "avg",
+            "field": "total"
           }
         ]
       },
@@ -746,6 +772,675 @@
           }
         }
       }
+    },
+    {
+      "key": "g-meta",
+      "name": "Receita por mês, com meta e tendência",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "order_date",
+              "bucket": "month"
+            }
+          ],
+          "metrics": [
+            "revenue"
+          ],
+          "orderBy": [
+            {
+              "ref": "order_date",
+              "dir": "asc"
+            }
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "line",
+          "style": {
+            "goals": [
+              {
+                "value": 10000,
+                "label": "Meta do mês"
+              }
+            ],
+            "trendLine": true,
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "g-acumulada",
+      "name": "Receita acumulada no ano",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "order_date",
+              "bucket": "month"
+            }
+          ],
+          "metrics": [
+            "revenue"
+          ],
+          "calculations": [
+            {
+              "name": "acumulada",
+              "label": "Acumulada",
+              "metric": "revenue",
+              "kind": "running_total",
+              "restart": "year"
+            }
+          ],
+          "orderBy": [
+            {
+              "ref": "order_date",
+              "dir": "asc"
+            }
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "area",
+          "style": {
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "g-tendencia",
+      "name": "Receita do mês e do mês anterior",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "order_date",
+              "bucket": "month"
+            }
+          ],
+          "metrics": [
+            "revenue"
+          ],
+          "calculations": [
+            {
+              "name": "antes",
+              "label": "Mês anterior",
+              "metric": "revenue",
+              "kind": "previous"
+            }
+          ],
+          "orderBy": [
+            {
+              "ref": "order_date",
+              "dir": "asc"
+            }
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "trend",
+          "style": {
+            "variant": "kpi",
+            "spark": "area",
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0
+            },
+            "goals": [
+              {
+                "value": 10000,
+                "label": "Meta do mês"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "key": "g-calendario",
+      "name": "Receita de cada dia",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "order_date",
+              "bucket": "day"
+            }
+          ],
+          "metrics": [
+            "revenue"
+          ],
+          "orderBy": [
+            {
+              "ref": "order_date",
+              "dir": "asc"
+            }
+          ],
+          "limit": 400
+        },
+        "params": [],
+        "display": {
+          "type": "calendar",
+          "style": {
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "g-calor",
+      "name": "Pedidos por país e dia da semana",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "order_date",
+              "bucket": "day-of-week"
+            },
+            {
+              "field": "country"
+            }
+          ],
+          "metrics": [
+            "orders"
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "heatmap",
+          "style": {}
+        }
+      }
+    },
+    {
+      "key": "g-cascata",
+      "name": "Como os países somam a receita",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "country"
+            }
+          ],
+          "metrics": [
+            "revenue"
+          ],
+          "orderBy": [
+            {
+              "ref": "revenue",
+              "dir": "desc"
+            }
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "waterfall",
+          "style": {
+            "totalLabel": "Total",
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "g-pizza",
+      "name": "Pedidos por situação",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "status"
+            }
+          ],
+          "metrics": [
+            "orders"
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "pie",
+          "style": {}
+        }
+      }
+    },
+    {
+      "key": "g-empilhado",
+      "name": "Situação dos pedidos em cada mês, em 100%",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "order_date",
+              "bucket": "month"
+            },
+            {
+              "field": "status"
+            }
+          ],
+          "metrics": [
+            "orders"
+          ],
+          "orderBy": [
+            {
+              "ref": "order_date",
+              "dir": "asc"
+            }
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "bars",
+          "style": {
+            "percent": true,
+            "stacked": true
+          }
+        }
+      }
+    },
+    {
+      "key": "g-radar",
+      "name": "Pedidos e pedidos pagos por dia da semana",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "order_date",
+              "bucket": "day-of-week"
+            }
+          ],
+          "metrics": [
+            "orders",
+            "paid_orders"
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "radar",
+          "style": {}
+        }
+      }
+    },
+    {
+      "key": "g-blocos",
+      "name": "Receita por país e cidade",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "country"
+            },
+            {
+              "field": "city"
+            }
+          ],
+          "metrics": [
+            "revenue"
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "treemap",
+          "style": {
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "g-aneis",
+      "name": "Pedidos por país e situação",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "country"
+            },
+            {
+              "field": "status"
+            }
+          ],
+          "metrics": [
+            "orders"
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "sunburst",
+          "style": {}
+        }
+      }
+    },
+    {
+      "key": "g-fluxo",
+      "name": "De que país para qual situação",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "country"
+            },
+            {
+              "field": "status"
+            }
+          ],
+          "metrics": [
+            "orders"
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "sankey",
+          "style": {}
+        }
+      }
+    },
+    {
+      "key": "g-faixas",
+      "name": "Quantos pedidos em cada faixa de valor",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "total",
+              "bucket": "range",
+              "step": 50
+            }
+          ],
+          "metrics": [
+            "orders"
+          ]
+        },
+        "params": [],
+        "display": {
+          "type": "histogram",
+          "style": {}
+        }
+      }
+    },
+    {
+      "key": "g-distribuicao",
+      "name": "Como os valores se espalham em cada país",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "country"
+            },
+            {
+              "field": "order_id"
+            }
+          ],
+          "metrics": [
+            "ticket"
+          ],
+          "limit": 1000
+        },
+        "params": [],
+        "display": {
+          "type": "boxplot",
+          "style": {
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "g-mapa",
+      "name": "Receita por estado do Brasil",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT CASE c.city WHEN 'São Paulo' THEN 'SP' WHEN 'Curitiba' THEN 'PR' ELSE 'PE' END AS uf, ROUND(SUM(o.total), 2) AS receita\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid' AND c.country = 'BR'\nGROUP BY 1 ORDER BY 2 DESC",
+        "params": [],
+        "map": {
+          "labelCol": "uf",
+          "valueCol": "receita"
+        },
+        "display": {
+          "type": "map_br",
+          "style": {
+            "format": {
+              "kind": "currency",
+              "currency": "BRL",
+              "decimals": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "g-linha-do-tempo",
+      "name": "Do primeiro ao último pedido dos maiores clientes",
+      "description": null,
+      "source": "sales",
+      "model": null,
+      "kind": "sql",
+      "spec": {
+        "sql": "SELECT c.name AS cliente, MIN(o.created_at) AS primeiro, MAX(o.created_at) AS ultimo, c.country AS pais\nFROM orders o JOIN customers c ON c.id = o.customer_id\nWHERE o.status = 'paid'\nGROUP BY c.id, c.name, c.country ORDER BY SUM(o.total) DESC LIMIT 8",
+        "params": [],
+        "map": {
+          "labelCol": "cliente",
+          "startCol": "primeiro",
+          "endCol": "ultimo",
+          "colorCol": "pais"
+        },
+        "display": {
+          "type": "gantt",
+          "style": {}
+        }
+      }
+    },
+    {
+      "key": "g-clientes",
+      "name": "Clientes, com cores por regra e meta",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "customer_name"
+            },
+            {
+              "field": "country"
+            }
+          ],
+          "metrics": [
+            "revenue",
+            "orders",
+            "ticket"
+          ],
+          "orderBy": [
+            {
+              "ref": "revenue",
+              "dir": "desc"
+            }
+          ],
+          "limit": 60
+        },
+        "params": [],
+        "display": {
+          "type": "table",
+          "style": {
+            "conditions": [
+              {
+                "col": "revenue",
+                "kind": "bar"
+              },
+              {
+                "col": "orders",
+                "kind": "scale",
+                "scale": "intensity"
+              },
+              {
+                "col": "ticket",
+                "kind": "rule",
+                "op": "<",
+                "value": 200,
+                "tone": "neg",
+                "label": "Abaixo de R$ 200"
+              },
+              {
+                "col": "ticket",
+                "kind": "rule",
+                "op": ">=",
+                "value": 280,
+                "tone": "pos",
+                "label": "A partir de R$ 280"
+              }
+            ],
+            "goals": [
+              {
+                "value": 3000,
+                "of": "revenue",
+                "label": "Meta por cliente"
+              }
+            ],
+            "formats": {
+              "revenue": {
+                "kind": "currency",
+                "currency": "BRL",
+                "decimals": 2
+              },
+              "ticket": {
+                "kind": "currency",
+                "currency": "BRL",
+                "decimals": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "g-altos",
+      "name": "Pedidos acima de R$ 520",
+      "description": null,
+      "source": "sales",
+      "model": "vendas",
+      "kind": "model",
+      "spec": {
+        "query": {
+          "dimensions": [
+            {
+              "field": "customer_name"
+            },
+            {
+              "field": "order_date"
+            },
+            {
+              "field": "total"
+            }
+          ],
+          "metrics": [],
+          "filters": [
+            {
+              "field": "total",
+              "op": ">",
+              "value": 520
+            }
+          ],
+          "orderBy": [
+            {
+              "ref": "total",
+              "dir": "desc"
+            }
+          ],
+          "limit": 20
+        },
+        "params": [],
+        "display": {
+          "type": "table",
+          "style": {}
+        }
+      }
     }
   ],
   "dashboards": [
@@ -983,6 +1678,506 @@
       },
       "filters": [],
       "refreshIntervalS": null
+    },
+    {
+      "key": "galeria-de-graficos",
+      "name": "Galeria de gráficos",
+      "description": "Um exemplo de cada gráfico, com metas, cores por regra e filtros que dependem uns dos outros.",
+      "refreshIntervalS": null,
+      "filters": [
+        {
+          "key": "pais",
+          "label": "País",
+          "type": "select",
+          "optionsSource": {
+            "dataset": "vendas",
+            "field": "country",
+            "limit": 50
+          }
+        },
+        {
+          "key": "cidade",
+          "label": "Cidade",
+          "type": "select",
+          "optionsSource": {
+            "dataset": "vendas",
+            "field": "city",
+            "limit": 50,
+            "by": {
+              "pais": "country"
+            }
+          }
+        },
+        {
+          "key": "quando",
+          "label": "Quando",
+          "type": "date_range"
+        },
+        {
+          "key": "ver",
+          "label": "Ver por",
+          "type": "period",
+          "options": [
+            {
+              "value": "week",
+              "label": "Semana"
+            },
+            {
+              "value": "month",
+              "label": "Mês"
+            },
+            {
+              "value": "quarter",
+              "label": "Trimestre"
+            }
+          ]
+        }
+      ],
+      "layout": {
+        "tabs": [
+          {
+            "id": "tab-tempo",
+            "title": "No tempo",
+            "icon": "trending-up"
+          },
+          {
+            "id": "tab-partes",
+            "title": "Partes do total",
+            "icon": "layout-dashboard"
+          },
+          {
+            "id": "tab-valores",
+            "title": "Valores e mapas",
+            "icon": "target"
+          },
+          {
+            "id": "tab-regras",
+            "title": "Regras e metas",
+            "icon": "users"
+          }
+        ],
+        "items": [
+          {
+            "kind": "text",
+            "id": "txt-tempo",
+            "x": 0,
+            "y": 0,
+            "w": 9,
+            "h": 1,
+            "tabId": "tab-tempo",
+            "variant": "callout",
+            "tone": "info",
+            "title": "Troque os filtros e veja",
+            "text": "País: **{{pais}}**. Cidade: **{{cidade}}**. Escolha um país e a lista de cidades diminui. Em **Ver por**, os gráficos passam a somar por semana, mês ou trimestre."
+          },
+          {
+            "kind": "text",
+            "id": "ir-visao",
+            "x": 9,
+            "y": 0,
+            "w": 3,
+            "h": 1,
+            "tabId": "tab-tempo",
+            "variant": "link",
+            "title": "Visão Executiva",
+            "text": "Abrir o outro painel de exemplo.",
+            "dashboard": "visao-executiva"
+          },
+          {
+            "widget": "g-meta",
+            "x": 0,
+            "y": 1,
+            "w": 8,
+            "h": 4,
+            "tabId": "tab-tempo",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-tendencia",
+            "x": 8,
+            "y": 1,
+            "w": 4,
+            "h": 4,
+            "tabId": "tab-tempo",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-acumulada",
+            "x": 0,
+            "y": 5,
+            "w": 6,
+            "h": 4,
+            "tabId": "tab-tempo",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-empilhado",
+            "x": 6,
+            "y": 5,
+            "w": 6,
+            "h": 4,
+            "tabId": "tab-tempo",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-calendario",
+            "x": 0,
+            "y": 9,
+            "w": 12,
+            "h": 3,
+            "tabId": "tab-tempo",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-cascata",
+            "x": 0,
+            "y": 0,
+            "w": 7,
+            "h": 4,
+            "tabId": "tab-partes",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-pizza",
+            "x": 7,
+            "y": 0,
+            "w": 5,
+            "h": 4,
+            "tabId": "tab-partes",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-blocos",
+            "x": 0,
+            "y": 4,
+            "w": 6,
+            "h": 5,
+            "tabId": "tab-partes",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-aneis",
+            "x": 6,
+            "y": 4,
+            "w": 6,
+            "h": 5,
+            "tabId": "tab-partes",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-fluxo",
+            "x": 0,
+            "y": 9,
+            "w": 12,
+            "h": 5,
+            "tabId": "tab-partes",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-calor",
+            "x": 0,
+            "y": 0,
+            "w": 7,
+            "h": 4,
+            "tabId": "tab-valores",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-radar",
+            "x": 7,
+            "y": 0,
+            "w": 5,
+            "h": 4,
+            "tabId": "tab-valores",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-faixas",
+            "x": 0,
+            "y": 4,
+            "w": 6,
+            "h": 4,
+            "tabId": "tab-valores",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-distribuicao",
+            "x": 6,
+            "y": 4,
+            "w": 6,
+            "h": 4,
+            "tabId": "tab-valores",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-mapa",
+            "x": 0,
+            "y": 8,
+            "w": 6,
+            "h": 5,
+            "tabId": "tab-valores",
+            "bindings": {
+              "pais": {
+                "target": "ignore"
+              },
+              "cidade": {
+                "target": "ignore"
+              },
+              "quando": {
+                "target": "ignore"
+              }
+            }
+          },
+          {
+            "widget": "g-linha-do-tempo",
+            "x": 6,
+            "y": 8,
+            "w": 6,
+            "h": 5,
+            "tabId": "tab-valores",
+            "bindings": {
+              "pais": {
+                "target": "ignore"
+              },
+              "cidade": {
+                "target": "ignore"
+              },
+              "quando": {
+                "target": "ignore"
+              }
+            }
+          },
+          {
+            "widget": "g-clientes",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 6,
+            "tabId": "tab-regras",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            }
+          },
+          {
+            "widget": "g-altos",
+            "x": 0,
+            "y": 6,
+            "w": 12,
+            "h": 4,
+            "tabId": "tab-regras",
+            "bindings": {
+              "pais": {
+                "target": "field",
+                "field": "country"
+              },
+              "cidade": {
+                "target": "field",
+                "field": "city"
+              },
+              "quando": {
+                "target": "field",
+                "field": "order_date"
+              }
+            },
+            "style": {
+              "hideEmpty": true
+            }
+          }
+        ]
+      }
     }
   ]
 }

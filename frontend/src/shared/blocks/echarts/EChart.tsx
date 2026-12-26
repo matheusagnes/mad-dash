@@ -14,7 +14,7 @@
 // fit is a function of the rendered width, and the same payload feeds a 190px
 // KPI card and a 1400px full-width chart.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { collapseEventMarkers, markerBudget, type EventMarker } from '../annotations';
 import { CHART_EXPORT_PROP, type ChartExportHost } from '../chart-export-handle';
 import { EventCard } from '../EventCard';
@@ -151,7 +151,10 @@ export function EChart({
       chart.setOption(readerOption(blockRef.current, markersRef.current), { notMerge: true });
     };
     const mo = new MutationObserver(updatePreferences);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'style'] });
+    mo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'style'],
+    });
     const motion = window.matchMedia?.(REDUCED_MOTION);
     motion?.addEventListener('change', updatePreferences);
 
@@ -174,15 +177,19 @@ export function EChart({
     <div
       ref={ref}
       className="echart"
-      style={{
-        width: '100%',
-        height: '100%',
-        minHeight: heightFor(block),
-        // Positioning context for the event card. ECharts renders into this
-        // same node; the card is appended beside its SVG and never affects
-        // the layout the chart measures.
-        position: 'relative',
-      }}
+      style={
+        {
+          width: '100%',
+          height: '100%',
+          // The least height, which the cells of a dashboard overrule with their own: a style
+          // written here would win over them, and the end of the chart would be cut.
+          '--echart-height': `${heightFor(block)}px`,
+          // Positioning context for the event card. ECharts renders into this
+          // same node; the card is appended beside its SVG and never affects
+          // the layout the chart measures.
+          position: 'relative',
+        } as CSSProperties
+      }
     >
       {card.open && (
         <EventCard

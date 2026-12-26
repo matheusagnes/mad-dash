@@ -170,7 +170,9 @@ var (
 	explicit = regexp.MustCompile(`"kind":"widget",`)
 	// It left out the bars and slices without a label, with their values.
 	unlabeled = regexp.MustCompile(`\{"label":"","value":[^}]*\},|,?\{"label":"","value":[^}]*\}`)
-	placed    = regexp.MustCompile(`"widgets":\[(\{"kind":"\w+","name":"[^"]*","ulid":"\w+"\},?)+\]`)
+	// It headed the columns of a model with their internal names, and not with their labels.
+	headed = regexp.MustCompile(`("key":"\w+"),"label":"[^"]*"`)
+	placed = regexp.MustCompile(`"widgets":\[(\{"kind":"\w+","name":"[^"]*","ulid":"\w+"\},?)+\]`)
 	// PHP told the moment when a whole day began, which depends on where one is.
 	wholeDay = regexp.MustCompile(`("allDay":true,"at":"[\d-]*","atUtc":)"[^"]*"`)
 	// named are the parts of the stream of the assistant, which PHP named with a ULID.
@@ -259,6 +261,7 @@ func (c *recorded) comparable(text string) string {
 	text = onBoard.ReplaceAllString(text, `$1`)
 	text = unsaid.ReplaceAllString(text, "")
 	text = unlabeled.ReplaceAllString(text, "")
+	text = headed.ReplaceAllString(text, "$1")
 	text = spoken.ReplaceAllString(text, `"$1":"<driver>"`)
 	text = sqlite.ReplaceAllString(text, "<sqlite>")
 	// The limit goes in the statement itself: around it, MariaDB forgets the order.

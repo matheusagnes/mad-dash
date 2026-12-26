@@ -19,6 +19,7 @@ import type {
 } from '../types';
 import { inkOn } from '../color';
 import { formatLabel, formatNumber } from '../format';
+import { nameSeries } from '../names';
 import { markerLabel, overflowLabel, type EventMarker } from '../annotations';
 import {
   catAxis,
@@ -51,20 +52,41 @@ export type EChartableBlock =
 
 /** Every chart that ECharts draws. */
 export const ECHARTABLE: ReadonlySet<string> = new Set<EChartableBlock['type']>([
-  'bar', 'bars', 'line', 'area', 'donut', 'pie', 'gauge', 'funnel', 'scatter', 'combo',
-  'heatmap', 'calendar', 'waterfall', 'radar', 'treemap', 'sunburst', 'sankey', 'boxplot',
+  'bar',
+  'bars',
+  'line',
+  'area',
+  'donut',
+  'pie',
+  'gauge',
+  'funnel',
+  'scatter',
+  'combo',
+  'heatmap',
+  'calendar',
+  'waterfall',
+  'radar',
+  'treemap',
+  'sunburst',
+  'sankey',
+  'boxplot',
 ]);
 
 /** The least height of a chart (the dashboard card stretches it). */
 export function heightFor(block: EChartableBlock): number {
   switch (block.type) {
-    case 'donut': return 240;
-    case 'gauge': return 220;
-    case 'calendar': return 30 + 140 * new Set(block.days.map((d) => d.date.slice(0, 4))).size;
+    case 'donut':
+      return 240;
+    case 'gauge':
+      return 220;
+    case 'calendar':
+      return 30 + 140 * new Set(block.days.map((d) => d.date.slice(0, 4))).size;
     case 'sankey':
     case 'radar':
-    case 'sunburst': return 300;
-    default: return 260;
+    case 'sunburst':
+      return 300;
+    default:
+      return 260;
   }
 }
 
@@ -150,15 +172,30 @@ function labelsOf(block: EChartableBlock): string[] {
   return axisLabelsOf(block).map((label) => formatLabel(label, block.labelFormat));
 }
 
+/** The series that are the days of a week, or dates, arrive as the server knows them. */
+function withSeriesNames(block: EChartableBlock): EChartableBlock {
+  if (!block.seriesFormat || !('series' in block)) return block;
+  const format = block.seriesFormat;
+  return {
+    ...block,
+    series: nameSeries<{ name: string }>(block.series, format),
+    ...('trendLines' in block && {
+      trendLines: block.trendLines && nameSeries(block.trendLines, format),
+    }),
+  } as EChartableBlock;
+}
+
 export function blockToOption(
-  block: EChartableBlock,
+  given: EChartableBlock,
   /** Collapsed event markers to draw (see shared/blocks/annotations.ts). */
   markers: EventMarker[] = [],
 ): Record<string, unknown> {
+  const block = withSeriesNames(given);
   const t = resolveTheme();
   const base = baseOption(t);
   const tooltip = base.tooltip as object;
-  const col = (c: string | undefined, name: string) => resolveColor(c ?? categoryColor(name), t.palette[0]);
+  const col = (c: string | undefined, name: string) =>
+    resolveColor(c ?? categoryColor(name), t.palette[0]);
   const labels = labelsOf(block);
   const markLine = eventMarkLine(markers, labels, t);
   /** Attaches the markLine to the FIRST series — one per chart, not per series. */
@@ -176,22 +213,41 @@ export function blockToOption(
       const colors = categoryColors(block.data.map((d) => d.label));
       const values = block.data.map((d, i) => ({
         value: d.value,
-        itemStyle: { color: block.histogram ? resolveColor(d.color, t.palette[0]) : col(d.color ?? colors[i], d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+        itemStyle: {
+          color: block.histogram
+            ? resolveColor(d.color, t.palette[0])
+            : col(d.color ?? colors[i], d.label),
+          borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0],
+        },
       }));
       const say = money(block.unit, block.format);
       const { grid } = frame(t, { legend: 'off', axes: block.axes }, { top: 18 + headroom });
       return {
         ...base,
-        tooltip: { ...tooltip, trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: say },
+        tooltip: {
+          ...tooltip,
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          valueFormatter: say,
+        },
         grid,
-        [horizontal ? 'yAxis' : 'xAxis']: { ...catAxis(t, labels, horizontal, block.axes), inverse: horizontal },
+        [horizontal ? 'yAxis' : 'xAxis']: {
+          ...catAxis(t, labels, horizontal, block.axes),
+          inverse: horizontal,
+        },
         [horizontal ? 'xAxis' : 'yAxis']: valAxis(t, block.format, block.axes),
         series: withMarkLine([
           {
             type: 'bar',
             data: values,
             ...(block.histogram ? { barCategoryGap: '4%' } : { barMaxWidth: 38 }),
-            label: { show: block.showValues === true || block.data.length <= 14, position: horizontal ? 'right' : 'top', color: t.ink2, fontSize: 10.5, formatter: ({ value }: { value: number }) => fmtBR(value, block.format) },
+            label: {
+              show: block.showValues === true || block.data.length <= 14,
+              position: horizontal ? 'right' : 'top',
+              color: t.ink2,
+              fontSize: 10.5,
+              formatter: ({ value }: { value: number }) => fmtBR(value, block.format),
+            },
             labelLayout: { hideOverlap: true },
           },
           ...guideSeries(t, block, labels.length, { horizontal, format: block.format }),
@@ -211,8 +267,14 @@ export function blockToOption(
         legend,
         grid,
         dataZoom: zooms,
-        [horizontal ? 'yAxis' : 'xAxis']: { ...catAxis(t, labels, horizontal, block.axes), inverse: horizontal },
-        [horizontal ? 'xAxis' : 'yAxis']: { ...valAxis(t, format, block.axes), ...(block.percent && WHOLE) },
+        [horizontal ? 'yAxis' : 'xAxis']: {
+          ...catAxis(t, labels, horizontal, block.axes),
+          inverse: horizontal,
+        },
+        [horizontal ? 'xAxis' : 'yAxis']: {
+          ...valAxis(t, format, block.axes),
+          ...(block.percent && WHOLE),
+        },
         series: withMarkLine([
           ...block.series.map((s) => {
             const { data, tooltip, text } = shared(s, s.values, block.percent, block.unit);
@@ -225,7 +287,15 @@ export function blockToOption(
               tooltip,
               barMaxWidth: 34,
               itemStyle: { color, borderRadius: stacked ? 0 : 3 },
-              ...inside(valueLabel(t, block.showValues, stacked ? 'inside' : horizontal ? 'right' : 'top', text), color),
+              ...inside(
+                valueLabel(
+                  t,
+                  block.showValues,
+                  stacked ? 'inside' : horizontal ? 'right' : 'top',
+                  text,
+                ),
+                color,
+              ),
             };
           }),
           ...guideSeries(t, block, labels.length, { horizontal, format }),
@@ -252,7 +322,12 @@ export function blockToOption(
           ...block.series.map((s) => {
             const c = col(s.color, s.name);
             const wantsArea = isArea || ('area' in s && s.area === true);
-            const { data, tooltip, text } = shared('shares' in s ? s : { ...s, shares: undefined }, s.points, percent, block.unit);
+            const { data, tooltip, text } = shared(
+              'shares' in s ? s : { ...s, shares: undefined },
+              s.points,
+              percent,
+              block.unit,
+            );
             return {
               name: s.name,
               type: 'line',
@@ -262,7 +337,11 @@ export function blockToOption(
               symbolSize: 6,
               showSymbol: block.xLabels.length <= 20,
               stack: isArea ? 'total' : undefined,
-              lineStyle: { width: 2.4, color: c, type: !isArea && 'dashed' in s && s.dashed ? 'dashed' : 'solid' },
+              lineStyle: {
+                width: 2.4,
+                color: c,
+                type: !isArea && 'dashed' in s && s.dashed ? 'dashed' : 'solid',
+              },
               itemStyle: { color: c },
               areaStyle: wantsArea ? { opacity: isArea ? 0.55 : 0.16, color: c } : undefined,
               ...valueLabel(t, block.showValues, 'top', text),
@@ -283,7 +362,10 @@ export function blockToOption(
       const { legend } = frame(t, { legend: place === 'auto' ? 'right' : place });
       // 72%/33%: with 82%/31% the ring touched the left edge on a wide
       // dashboard card (~2px left over) and looked "clipped".
-      const center = place === 'auto' || place === 'right' ? ['33%', '50%'] : ['50%', place === 'bottom' ? '45%' : '50%'];
+      const center =
+        place === 'auto' || place === 'right'
+          ? ['33%', '50%']
+          : ['50%', place === 'bottom' ? '45%' : '50%'];
       const title = [block.centerValue ?? '', block.centerLabel ?? ''].filter(Boolean).join('\n');
       const colors = categoryColors(block.data.map((d) => d.label));
       const slices = {
@@ -293,11 +375,21 @@ export function blockToOption(
         avoidLabelOverlap: true,
         itemStyle: { borderColor: t.surface, borderWidth: 2 },
         label: block.showValues
-          ? { show: true, color: t.ink2, fontSize: 11, formatter: ({ name, value }: { name: string; value: number }) => `${name}\n${fmtBR(value, block.format)}` }
+          ? {
+              show: true,
+              color: t.ink2,
+              fontSize: 11,
+              formatter: ({ name, value }: { name: string; value: number }) =>
+                `${name}\n${fmtBR(value, block.format)}`,
+            }
           : { show: false },
         labelLine: { show: block.showValues === true, lineStyle: { color: t.muted } },
         emphasis: { scaleSize: 4 },
-        data: block.data.map((d, i) => ({ name: names[i], value: d.value, itemStyle: { color: col(d.color ?? colors[i], d.label) } })),
+        data: block.data.map((d, i) => ({
+          name: names[i],
+          value: d.value,
+          itemStyle: { color: col(d.color ?? colors[i], d.label) },
+        })),
       };
       return {
         ...base,
@@ -319,15 +411,25 @@ export function blockToOption(
         series: [
           slices,
           ...(title && !isPie
-            ? [{
-                type: 'pie',
-                radius: [0, 0],
-                center,
-                silent: true,
-                tooltip: { show: false },
-                label: { show: true, position: 'center', formatter: title, color: t.ink, fontSize: 15, fontWeight: 700, lineHeight: 19 },
-                data: [{ value: 1, name: '' }],
-              }]
+            ? [
+                {
+                  type: 'pie',
+                  radius: [0, 0],
+                  center,
+                  silent: true,
+                  tooltip: { show: false },
+                  label: {
+                    show: true,
+                    position: 'center',
+                    formatter: title,
+                    color: t.ink,
+                    fontSize: 15,
+                    fontWeight: 700,
+                    lineHeight: 19,
+                  },
+                  data: [{ value: 1, name: '' }],
+                },
+              ]
             : []),
         ],
       };
@@ -338,35 +440,40 @@ export function blockToOption(
       const max = block.max || 100;
       const zones = (block.zones ?? []).slice(0, 5);
       const axisColor: Array<[number, string]> = zones.length
-        ? zones.map((z) => [Math.min(1, (z.upTo - min) / (max - min || 1)), t.tones[z.tone]] as [number, string])
+        ? zones.map(
+            (z) =>
+              [Math.min(1, (z.upTo - min) / (max - min || 1)), t.tones[z.tone]] as [number, string],
+          )
         : [[1, t.palette[0]]];
       if (zones.length && axisColor[axisColor.length - 1][0] < 1) axisColor.push([1, t.grid]);
       return {
         ...base,
-        series: [{
-          type: 'gauge',
-          min,
-          max,
-          startAngle: 205,
-          endAngle: -25,
-          axisLine: { lineStyle: { width: 16, color: axisColor } },
-          progress: zones.length ? undefined : { show: true, width: 16 },
-          pointer: { length: '58%', width: 4, itemStyle: { color: t.ink2 } },
-          axisTick: { show: false },
-          splitLine: { show: false },
-          axisLabel: { show: false },
-          anchor: { show: true, size: 8, itemStyle: { color: t.ink2 } },
-          title: { show: !!block.label, offsetCenter: [0, '32%'], color: t.muted, fontSize: 12 },
-          detail: {
-            offsetCenter: [0, '62%'],
-            color: t.ink,
-            fontSize: 20,
-            fontWeight: 700,
-            formatter: (v: number) =>
-              `${fmtBR(v, block.format)}${block.unit && block.format?.kind !== 'currency' ? ` ${block.unit}` : ''}`,
+        series: [
+          {
+            type: 'gauge',
+            min,
+            max,
+            startAngle: 205,
+            endAngle: -25,
+            axisLine: { lineStyle: { width: 16, color: axisColor } },
+            progress: zones.length ? undefined : { show: true, width: 16 },
+            pointer: { length: '58%', width: 4, itemStyle: { color: t.ink2 } },
+            axisTick: { show: false },
+            splitLine: { show: false },
+            axisLabel: { show: false },
+            anchor: { show: true, size: 8, itemStyle: { color: t.ink2 } },
+            title: { show: !!block.label, offsetCenter: [0, '32%'], color: t.muted, fontSize: 12 },
+            detail: {
+              offsetCenter: [0, '62%'],
+              color: t.ink,
+              fontSize: 20,
+              fontWeight: 700,
+              formatter: (v: number) =>
+                `${fmtBR(v, block.format)}${block.unit && block.format?.kind !== 'currency' ? ` ${block.unit}` : ''}`,
+            },
+            data: [{ value: block.value, name: block.label ?? '' }],
           },
-          data: [{ value: block.value, name: block.label ?? '' }],
-        }],
+        ],
       };
     }
 
@@ -374,23 +481,39 @@ export function blockToOption(
       const colors = categoryColors(block.steps.map((s) => s.label));
       return {
         ...base,
-        tooltip: { ...(base.tooltip as object), trigger: 'item', valueFormatter: money(block.unit, block.format) },
-        series: [{
-          type: 'funnel',
-          left: 6,
-          right: 6,
-          top: 6,
-          bottom: 6,
-          sort: 'none',
-          gap: 3,
-          minSize: '12%',
-          label: { position: 'inside', fontSize: 11.5, formatter: ({ name, value }: { name: string; value: number }) => `${name}  ${fmtBR(value, block.format)}` },
-          itemStyle: { borderWidth: 0 },
-          data: block.steps.map((s, i) => {
-            const color = col(s.color ?? colors[i], s.label);
-            return { name: formatLabel(s.label, block.labelFormat), value: s.value, itemStyle: { color }, label: { color: inkOn(color) } };
-          }),
-        }],
+        tooltip: {
+          ...(base.tooltip as object),
+          trigger: 'item',
+          valueFormatter: money(block.unit, block.format),
+        },
+        series: [
+          {
+            type: 'funnel',
+            left: 6,
+            right: 6,
+            top: 6,
+            bottom: 6,
+            sort: 'none',
+            gap: 3,
+            minSize: '12%',
+            label: {
+              position: 'inside',
+              fontSize: 11.5,
+              formatter: ({ name, value }: { name: string; value: number }) =>
+                `${name}  ${fmtBR(value, block.format)}`,
+            },
+            itemStyle: { borderWidth: 0 },
+            data: block.steps.map((s, i) => {
+              const color = col(s.color ?? colors[i], s.label);
+              return {
+                name: formatLabel(s.label, block.labelFormat),
+                value: s.value,
+                itemStyle: { color },
+                label: { color: inkOn(color) },
+              };
+            }),
+          },
+        ],
       };
     }
 
@@ -424,35 +547,39 @@ export function blockToOption(
         // The range, the zero and the logarithm are of the vertical axis, as in the other charts.
         xAxis: { ...valAxis(t, undefined, { y: xTitle }), scale: axes.zero === false },
         yAxis: valAxis(t, undefined, axes),
-        series: [{
-          type: 'scatter',
-          data: block.points.map((p) => ({
-            name: formatLabel(p.label ?? '', block.labelFormat) || undefined,
-            value: [p.x, p.y],
-            symbolSize: sizeOf(p),
-            // Per-point category color; falls back to the series color below.
-            itemStyle: p.color ? { color: resolveColor(p.color, t.palette[0]) } : undefined,
+        series: [
+          {
+            type: 'scatter',
+            data: block.points.map((p) => ({
+              name: formatLabel(p.label ?? '', block.labelFormat) || undefined,
+              value: [p.x, p.y],
+              symbolSize: sizeOf(p),
+              // Per-point category color; falls back to the series color below.
+              itemStyle: p.color ? { color: resolveColor(p.color, t.palette[0]) } : undefined,
+            })),
+            itemStyle: { color: t.palette[0], opacity: 0.78 },
+            emphasis: { itemStyle: { opacity: 1 } },
+          },
+          ...(block.trendLine
+            ? [
+                {
+                  type: 'line',
+                  data: block.trendLine,
+                  symbol: 'none',
+                  silent: true,
+                  lineStyle: { color: t.ink2, width: 1.8, type: [2, 4], cap: 'round' },
+                },
+              ]
+            : []),
+          ...goals.map((goal) => ({
+            type: 'line',
+            // Not seen: it is what makes the axis reach the goal.
+            data: [[Math.min(...block.points.map((p) => p.x)), goal.value]],
+            symbol: 'none',
+            silent: true,
+            markLine: goalMark(t, goal, 'yAxis'),
           })),
-          itemStyle: { color: t.palette[0], opacity: 0.78 },
-          emphasis: { itemStyle: { opacity: 1 } },
-        },
-        ...(block.trendLine
-          ? [{
-              type: 'line',
-              data: block.trendLine,
-              symbol: 'none',
-              silent: true,
-              lineStyle: { color: t.ink2, width: 1.8, type: [2, 4], cap: 'round' },
-            }]
-          : []),
-        ...goals.map((goal) => ({
-          type: 'line',
-          // Not seen: it is what makes the axis reach the goal.
-          data: [[Math.min(...block.points.map((p) => p.x)), goal.value]],
-          symbol: 'none',
-          silent: true,
-          markLine: goalMark(t, goal, 'yAxis'),
-        }))],
+        ],
       };
     }
 
@@ -471,7 +598,10 @@ export function blockToOption(
         xAxis: catAxis(t, labels, false, block.axes),
         // Dual axis: each well keeps its own intent (bars in BRL, lines in %).
         yAxis: dual
-          ? [valAxis(t, left, block.axes), { ...valAxis(t, sharedFormat(block.lines)), splitLine: { show: false } }]
+          ? [
+              valAxis(t, left, block.axes),
+              { ...valAxis(t, sharedFormat(block.lines)), splitLine: { show: false } },
+            ]
           : valAxis(t, left, block.axes),
         series: withMarkLine([
           ...block.bars.map((s) => {
@@ -487,7 +617,12 @@ export function blockToOption(
             };
           }),
           ...block.lines.map((s) => {
-            const { data, tooltip, text } = shared({ ...s, shares: undefined }, s.points, false, block.unit);
+            const { data, tooltip, text } = shared(
+              { ...s, shares: undefined },
+              s.points,
+              false,
+              block.unit,
+            );
             return {
               name: s.name,
               type: 'line' as const,
@@ -496,7 +631,11 @@ export function blockToOption(
               tooltip,
               smooth: 0.25,
               symbolSize: 7,
-              lineStyle: { width: 2.6, color: col(s.color, s.name), type: s.dashed ? ('dashed' as const) : ('solid' as const) },
+              lineStyle: {
+                width: 2.6,
+                color: col(s.color, s.name),
+                type: s.dashed ? ('dashed' as const) : ('solid' as const),
+              },
               itemStyle: { color: col(s.color, s.name) },
               ...valueLabel(t, block.showValues, 'top', text),
             };

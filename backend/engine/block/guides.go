@@ -56,6 +56,7 @@ const (
 	Loop          = "loop"
 	LogScale      = "log_scale"
 	OtherPeriod   = "other_period"
+	ManySeries    = "many_series"
 )
 
 const maxExamples = 5

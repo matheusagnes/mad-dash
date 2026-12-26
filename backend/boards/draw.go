@@ -543,14 +543,14 @@ func modeled(query *sqlgen.Query, rows [][]any, question sqlgen.Question) block.
 		}
 		named[name] = true
 		data.Columns[i] = block.Column{
-			Name: name, Type: result.Type(column.Type), Format: column.Format, Group: i < len(question.Dimensions), Bucket: column.Bucket,
+			Name: name, Label: column.Label, Type: result.Type(column.Type), Format: column.Format,
+			Group: i < len(question.Dimensions), Bucket: column.Bucket,
 		}
 	}
 
 	calculations := question.Calculations
-	for i, c := range calculations { // whose names nobody wrote to be read
-		at := len(data.Columns) - len(calculations) + i
-		data.Columns[at].Label, data.Columns[at].Of = query.Columns[at].Label, c.Metric
+	for i, c := range calculations {
+		data.Columns[len(data.Columns)-len(calculations)+i].Of = c.Metric
 	}
 
 	return data

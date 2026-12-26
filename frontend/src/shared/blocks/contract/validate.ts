@@ -394,6 +394,7 @@ function withMeta(raw: Record<string, unknown>, block: Block): Block {
   }
   if (block.type !== 'badges' && block.type !== 'callout') {
     block.labelFormat = blockFormat(raw.labelFormat);
+    block.seriesFormat = blockFormat(raw.seriesFormat);
     block.notices = notices(raw.notices);
   }
   const events = blockEvents(raw.events);
