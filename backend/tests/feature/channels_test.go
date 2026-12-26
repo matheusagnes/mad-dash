@@ -1263,7 +1263,8 @@ func (m *market) agents(t *testing.T) {
 		agent := connected(t, m.client, *person)
 		m.becomes(person, now)
 		for _, tool := range everything() {
-			if slices.Contains(silent, tool) {
+			// The lake has a test of its own: TestAProgramThatObeysTheDataGetsNothingApproved.
+			if slices.Contains(silent, tool) || strings.Contains(tool, "lake") {
 				continue
 			}
 			if arguments[tool] == nil {
@@ -1402,13 +1403,25 @@ func (m *market) deliveries(t *testing.T) {
 }
 
 func (m *market) files(t *testing.T) {
+	words := map[string]string{} // the document of each card, with everything that Ana sees in it
+	for name, card := range m.cards {
+		shelf := "/api/v1/widgets/" + card + "/documents"
+		if starter := m.send(&m.ana, http.MethodGet, shelf+"/starter", nil); starter.Status == http.StatusOK {
+			m.client.Travel(61 * time.Second)
+			words[name] = ulidOf(t, m.client.WithToken(m.ana.Token).
+				Upload(shelf, url.Values{"name": {"All of it"}}, asFile("a.docx", []byte(starter.Body))).AssertStatus(http.StatusCreated).Body)
+		}
+	}
+	if words["open"] == "" {
+		t.Error("the open card has no document to fill in")
+	}
 	for _, person := range m.people() {
 		for _, name := range slices.Sorted(stdmaps.Keys(m.cards)) {
 			for _, format := range exports.Formats {
 				if format == "pdf" {
 					continue // its text is only in what draws it: TestNoPDFGivesWhatARuleHides
 				}
-				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": format, "raw": true})
+				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": format, "raw": true, "document": words[name]})
 				m.check(t, "asking for a file", person, answer.Body)
 				if answer.Status != http.StatusAccepted {
 					// The ones that are split are charts, which have no table to put in a file.
@@ -1421,10 +1434,15 @@ func (m *market) files(t *testing.T) {
 				file := "/api/v1/exports/" + ulidOf(t, answer.Body)
 				m.check(t, "the export", person, m.send(person, http.MethodGet, file, nil).Body)
 				answer = m.send(person, http.MethodGet, file+"/file", nil)
-				if tells := m.check(t, "a "+format+" of "+name, person, unpacked(t, answer)); person == &m.ana && !tells {
+				inside := unpacked(t, answer)
+				if format == "xls" {
+					inside = strings.ReplaceAll(inside, "\x00", "") // each letter has two bytes there
+				}
+				if tells := m.check(t, "a "+format+" of "+name, person, inside); person == &m.ana && !tells {
 					t.Errorf("the %s of %s has nothing of the customers", format, name)
 				}
-				if name == "open" && answer.Status != http.StatusOK {
+				// A document asks for each column by its name, and there is none without one of them.
+				if name == "open" && answer.Status != http.StatusOK && (format != "docx" || person == &m.ana) {
 					t.Errorf("%s has no file of %s: %s", person.User.Name, name, answer.Body)
 				}
 			}

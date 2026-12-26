@@ -156,9 +156,12 @@ const maxSlackBody = 1 << 20
 
 // SlackEvents takes what Slack tells of a workspace.
 func SlackEvents(r *web.Request) *web.Response {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxSlackBody))
-	if err != nil {
-		return web.Fail(err)
+	var body []byte
+	if r.Body != nil {
+		var err error
+		if body, err = io.ReadAll(io.LimitReader(r.Body, maxSlackBody)); err != nil {
+			return web.Fail(err)
+		}
 	}
 	unknown := web.Fail(api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "This is not signed by the app of the organization."))
 	var sent slack.Envelope
