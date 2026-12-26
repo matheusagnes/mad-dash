@@ -490,6 +490,10 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 	asked["definition"] = bySQL("SELECT 'x' AS region", "Place")
 	refused(t, editor.PostJSON(model+"/preview", asked), http.StatusForbidden, "auth.forbidden")
 
+	// Bringing back what a card was is asking it again.
+	owner.PatchJSON(widgets+"/"+fromSQL, map[string]any{"kind": "model", "datasetUlid": dataset.ULID, "spec": tableOf("region", "revenue")}).AssertOK()
+	refused(t, editor.PostJSON(widgets+"/"+fromSQL+"/versions/1/restore", nil), http.StatusForbidden, "auth.forbidden")
+
 	// Administrators are above the grants, and nobody needs one in a connection that is open.
 	bob := tests.Join(t, client, "bob@example.com", models.Admin, &ana.Organization)
 	give["userIds"], give["userQueries"] = []string{eva.User.ULID, bob.User.ULID}, map[string]string{eva.User.ULID: "none", bob.User.ULID: "none"}
