@@ -416,17 +416,19 @@ func TestDeliveriesAtTheSameTimeWaitForEachOther(t *testing.T) {
 func size(t *testing.T, folder string) (bytes int64, files int) {
 	t.Helper()
 	if err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
+		if err == nil && !entry.IsDir() {
+			var info fs.FileInfo
+			if info, err = entry.Info(); err == nil {
+				bytes, files = bytes+info.Size(), files+1
+			}
 		}
-		info, err := entry.Info()
-		if err == nil {
-			bytes, files = bytes+info.Size(), files+1
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // an engine is using the folder
 		}
 
 		return err
 	}); err != nil {
-		t.Fatal(err)
+		t.Error(err)
 	}
 
 	return bytes, files
@@ -633,8 +635,9 @@ func TestLarge(t *testing.T) {
 	bytes, files := size(t, lake.Published())
 	t.Logf("%d MB in %d files", bytes>>20, files)
 
-	// What each engine has when nobody chose.
-	p := start(t, lake.Published(), "-disk", "1536MB")
+	// More than each engine has when nobody chose, to know how much they need.
+	temporary := t.TempDir()
+	p := start(t, lake.Published(), "-disk", "4GB", "-temporary", temporary)
 	const byMonth = "SELECT state, date_trunc('month', sold_at) AS month, sum(total) FROM sales GROUP BY ALL"
 	for _, statement := range []string{
 		"SELECT count(*) FROM sales",
@@ -642,15 +645,31 @@ func TestLarge(t *testing.T) {
 		"SELECT customer, count(DISTINCT state), sum(total) FROM sales GROUP BY 1 ORDER BY 3 DESC LIMIT 10",
 		"SELECT * FROM sales WHERE id = 1234567",
 	} {
+		stop, most := make(chan struct{}), make(chan int64)
+		go func() {
+			var peak int64
+			for {
+				select {
+				case <-stop:
+					most <- peak
+
+					return
+				case <-time.After(20 * time.Millisecond):
+					bytes, _ := size(t, temporary)
+					peak = max(peak, bytes)
+				}
+			}
+		}()
 		times := make([]time.Duration, 5)
 		for i := range times {
 			from := time.Now()
 			if status, body, err := p.ask(statement); err != nil || status != 200 {
-				t.Fatal(status, body, err)
+				t.Error(status, body, err)
 			}
 			times[i] = time.Since(from)
 		}
-		t.Logf("median %v: %s", median(times), statement)
+		close(stop)
+		t.Logf("median %v, with %d MB of temporary disk: %s", median(times), <-most>>20, statement)
 	}
 	t.Logf("the reader had %d MB", p.peak())
 	together(t, p, byMonth)
