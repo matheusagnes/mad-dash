@@ -377,7 +377,7 @@ func TestAPageAsksAndEditsOnlyForWhoMay(t *testing.T) {
 	eva.PostJSON(board+"/publish", nil).AssertOK()
 	reads := h.opens(a.pia.User.Email, map[string]any{"customer": a.kilo.ulid})
 	for who, client := range map[string]*laraveltest.Client{"an editor": eva, "somebody of the customer": reads} {
-		drawn := client.Get(widgets + "/" + typed + "/render?dashboard=" + strings.TrimPrefix(board, dashboards+"/")).AssertOK().Body
+		drawn := client.Get(widgets + "/" + typed + "/render?dash=" + strings.TrimPrefix(board, dashboards+"/")).AssertOK().Body
 		lacks(t, drawn, "SELECT")
 		if !strings.Contains(string(drawn), `"rows":[{`) {
 			t.Errorf("%s does not see the rows of a card made with SQL: %.300s", who, drawn)
