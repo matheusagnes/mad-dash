@@ -91,7 +91,9 @@ jobs:
       - working-directory: backend/lakes
         run: |
           chmod o+x "$HOME"
-          sudo -E -u '#10001' -g docker env HOME=/tmp /tmp/lakes.test -test.v -test.timeout 50m
+          sudo useradd --uid 10001 --groups docker mad
+          export -p | grep ' MD_TEST_' > /tmp/variables
+          sudo -u mad bash -c '. /tmp/variables && HOME=/tmp /tmp/lakes.test -test.v -test.timeout 50m'
         env:
           MD_TEST_LAKE: /tmp/lake
           MD_TEST_LAKE_KILL: docker kill lake && docker start lake && sleep 1
