@@ -458,6 +458,11 @@ func (c *recorded) compareHeaders(t *testing.T, got http.Header) {
 			want, got = strings.ToLower(want), strings.TrimSuffix(strings.ToLower(got), "; charset=utf-8")
 			want = strings.TrimSuffix(want, "; charset=utf-8")
 		}
+		if name == "X-Ratelimit-Limit" && want != "" && strings.Contains(c.Route, "/row-policy") {
+			// It shared the ten of the screen of connections, and an administrator who tries the
+			// rules as one person after another ran out of them.
+			want = "60"
+		}
 		if want = c.comparable(want); want != c.comparable(got) {
 			t.Errorf("PHP answered %s: %q, Go %q", name, want, got)
 		}
