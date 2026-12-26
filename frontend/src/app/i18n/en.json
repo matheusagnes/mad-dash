@@ -4418,7 +4418,10 @@
       "exportXlsx": "Export Excel",
       "layoutPublished": "Layout published on {{date}}",
       "publicationHint": "This date describes the dashboard layout, not when the source data changed.",
-      "filtersNotKept": "The filters could not be kept for your next visit."
+      "filtersNotKept": "The filters could not be kept for your next visit.",
+      "copyAddress": "Copy link with the filters",
+      "addressCopied": "Link copied, with the filters and the tab of now.",
+      "addressFailed": "Could not copy the link."
     },
     "text": {
       "text": "Text",
@@ -4629,7 +4632,9 @@
         "date_range": "Date range",
         "select": "Select",
         "boolean": "Yes/No",
-        "period": "Group dates by"
+        "period": "Group dates by",
+        "location": "Place",
+        "id": "Code (ID)"
       },
       "optionsTitle": "Options",
       "optionsStatic": "Static",
@@ -4665,7 +4670,29 @@
       "byNone": "Does not depend",
       "manual": "Apply the filters with a button",
       "manualHint": "Readers change several filters and only then update the charts.",
-      "sourceSeen": "People with a link or on a site only see values from the cards of this model. If the filter only reaches cards of SQL or of another model, they see all of them."
+      "sourceSeen": "People with a link or on a site only see values from the cards of this model. If the filter only reaches cards of SQL or of another model, they see all of them.",
+      "session": "Take the choice to the other dashboards",
+      "sessionHint": "For the dashboards that have a filter with the same key, until this browser tab is closed.",
+      "shownIn": "Where it is",
+      "shownInBar": "With the other filters",
+      "note": "Text: {{text}}",
+      "group": "Group",
+      "groupNone": "No group",
+      "place": "What the place is",
+      "places": {
+        "any": "Any place",
+        "country": "Country",
+        "state": "State",
+        "city": "City",
+        "postal": "Postal code"
+      },
+      "idHint": "Looks for the exact code. With “Multiple” it takes a list pasted from a spreadsheet.",
+      "bar": "Where the filters are",
+      "bars": {
+        "top": "Above the cards",
+        "side": "In a side panel",
+        "floating": "In a button that follows the screen"
+      }
     },
     "shareModal": {
       "title": "Share dashboard",
@@ -9041,6 +9068,35 @@
       "date_alone": "The first or the last date has to be the whole formula, as in max(date)."
     },
     "names": "Fields and metrics"
+  },
+  "tv": {
+    "title": "TV mode",
+    "description": "Shows one dashboard after the other on a screen that nobody touches, and refreshes the numbers by itself.",
+    "dashboards": "Dashboards",
+    "search": "Search for a dashboard",
+    "turn": "Time of each tab",
+    "refresh": "Refresh the numbers every",
+    "colors": "Colors",
+    "colorsOfDevice": "The ones of whoever opens it",
+    "light": "Light",
+    "dark": "Dark",
+    "seconds": "{{count}} seconds",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "session": "The TV has to be signed in to an account, and shows only what that account may see.",
+    "start": "Start",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "nothing": "No dashboard to show",
+    "nothingHint": "Open a dashboard, choose “TV mode” in its menu and copy the link that is there.",
+    "place": "{{at}} of {{of}}",
+    "back": "Previous",
+    "next": "Next",
+    "pause": "Pause",
+    "play": "Continue",
+    "leave": "Leave the TV mode"
   },
   "contentCode": {
     "title": "Content as code",

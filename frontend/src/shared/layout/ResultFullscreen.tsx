@@ -25,8 +25,6 @@ interface DownloadAction {
 }
 interface Props {
   namespace: 'embed' | 'pub';
-  /** The card that it is of, by its `data-widget`. */
-  card: string;
   dashboardName: string;
   result?: {
     name?: string;
@@ -48,25 +46,8 @@ interface Props {
   whole?: () => Promise<Block | undefined>;
 }
 
-/**
- * Where the focus goes back to. A screen that got narrower in the meantime drew the cards again, so
- * the button that was pressed may be another one now, in the same card and with the same name.
- */
-function openerIn(card: string, opener: HTMLElement | null): HTMLElement | null {
-  if (opener?.isConnected && opener !== document.body) return opener;
-  const label = opener?.getAttribute('aria-label');
-  const again = [...document.querySelectorAll('[data-widget]')].find(
-    (one) => one.getAttribute('data-widget') === card,
-  );
-  const button = [...(again?.querySelectorAll('button') ?? [])].find(
-    (one) => one.getAttribute('aria-label') === label,
-  );
-  return button ?? document.querySelector<HTMLElement>('.embed-app');
-}
-
 export function ResultFullscreen({
   namespace,
-  card,
   dashboardName,
   result,
   refresh,
@@ -121,7 +102,11 @@ export function ResultFullscreen({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            openerIn(card, opener)?.focus();
+            const target =
+              opener?.isConnected && opener !== document.body
+                ? opener
+                : document.querySelector<HTMLElement>('.embed-app');
+            target?.focus();
           }}
         >
           <header className="efs-head">

@@ -200,6 +200,15 @@ describe('one record', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByText(/Record \d of 9/)).toBeNull();
   });
+
+  it('opens in a table whose rows do something else', async () => {
+    const user = userEvent.setup();
+    const onRowClick = vi.fn();
+    render(<DataTable block={block} reader={reader()} onRowClick={onRowClick} />);
+    await user.click(screen.getByRole('button', { name: 'Open record 4' }));
+    expect(screen.getByText('Record 4 of 9')).toBeInTheDocument();
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
 });
 
 describe('the pivot of a reader', () => {

@@ -4418,7 +4418,10 @@
       "exportXlsx": "Exportar Excel",
       "layoutPublished": "Diseño publicado el {{date}}",
       "publicationHint": "Esta fecha se refiere al diseño del dashboard, no a cambios en los datos de origen.",
-      "filtersNotKept": "No se pudieron guardar los filtros para la próxima visita."
+      "filtersNotKept": "No se pudieron guardar los filtros para la próxima visita.",
+      "copyAddress": "Copiar enlace con los filtros",
+      "addressCopied": "Enlace copiado, con los filtros y la pestaña de ahora.",
+      "addressFailed": "No se pudo copiar el enlace."
     },
     "text": {
       "text": "Texto",
@@ -4629,7 +4632,9 @@
         "date_range": "Período",
         "select": "Selección",
         "boolean": "Sí/No",
-        "period": "Agrupar fechas por"
+        "period": "Agrupar fechas por",
+        "location": "Lugar",
+        "id": "Código (ID)"
       },
       "optionsTitle": "Opciones",
       "optionsStatic": "Fijas",
@@ -4665,7 +4670,29 @@
       "byNone": "No depende",
       "manual": "Aplicar los filtros con un botón",
       "manualHint": "Quien lee cambia varios filtros y solo después actualiza los gráficos.",
-      "sourceSeen": "Quien abre por enlace o sitio solo ve valores de las tarjetas de este modelo. Si el filtro solo alcanza tarjetas de SQL o de otro modelo, ve todos."
+      "sourceSeen": "Quien abre por enlace o sitio solo ve valores de las tarjetas de este modelo. Si el filtro solo alcanza tarjetas de SQL o de otro modelo, ve todos.",
+      "session": "Llevar la elección a los otros paneles",
+      "sessionHint": "Vale para los paneles que tienen un filtro con la misma clave, hasta cerrar esta pestaña del navegador.",
+      "shownIn": "Dónde aparece",
+      "shownInBar": "Con los otros filtros",
+      "note": "Texto: {{text}}",
+      "group": "Grupo",
+      "groupNone": "Sin grupo",
+      "place": "Qué es el lugar",
+      "places": {
+        "any": "Cualquier lugar",
+        "country": "País",
+        "state": "Estado",
+        "city": "Ciudad",
+        "postal": "Código postal"
+      },
+      "idHint": "Busca el código exacto. Con “Múltiple” acepta una lista pegada de una hoja de cálculo.",
+      "bar": "Dónde están los filtros",
+      "bars": {
+        "top": "Encima de las tarjetas",
+        "side": "En un panel lateral",
+        "floating": "En un botón que acompaña la pantalla"
+      }
     },
     "shareModal": {
       "title": "Compartir dashboard",
@@ -9041,6 +9068,35 @@
       "date_alone": "La primera o la última fecha tiene que ser toda la fórmula, como en max(fecha)."
     },
     "names": "Campos y métricas"
+  },
+  "tv": {
+    "title": "Modo TV",
+    "description": "Muestra un panel después del otro en una pantalla que nadie toca, y actualiza los números solo.",
+    "dashboards": "Paneles",
+    "search": "Buscar panel",
+    "turn": "Tiempo de cada pestaña",
+    "refresh": "Actualizar los números cada",
+    "colors": "Colores",
+    "colorsOfDevice": "Los de quien abre",
+    "light": "Claros",
+    "dark": "Oscuros",
+    "seconds": "{{count}} segundos",
+    "minutes_one": "{{count}} minuto",
+    "minutes_other": "{{count}} minutos",
+    "hours_one": "{{count}} hora",
+    "hours_other": "{{count}} horas",
+    "session": "La TV necesita tener una cuenta conectada, y muestra solo lo que esa cuenta puede ver.",
+    "start": "Empezar",
+    "copy": "Copiar enlace",
+    "copied": "Copiado",
+    "nothing": "Ningún panel para mostrar",
+    "nothingHint": "Abra un panel, elija “Modo TV” en el menú y copie el enlace que aparece allí.",
+    "place": "{{at}} de {{of}}",
+    "back": "Anterior",
+    "next": "Siguiente",
+    "pause": "Pausar",
+    "play": "Continuar",
+    "leave": "Salir del modo TV"
   },
   "contentCode": {
     "title": "Contenido como código",

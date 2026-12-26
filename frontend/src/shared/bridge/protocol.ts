@@ -39,6 +39,8 @@ export type HostInit = Envelope & {
   theme?: ThemeConfig;
   locale?: string;
   filters?: HostFilterValues;
+  /** The tab that opens first, by its id or its name. */
+  tab?: string;
 };
 export type HostTheme = Envelope & { type: 'host:theme'; theme: ThemeConfig };
 export type HostToken = Envelope & { type: 'host:token'; token: string; ttl?: number };

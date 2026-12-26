@@ -65,6 +65,7 @@ export function normalizeDoc(layout: LayoutSource | null | undefined): LayoutDoc
     items: Array.isArray(layout.items) ? layout.items : [],
     ...(layout.manualFilters === true ? { manualFilters: true } : {}),
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
+    ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
   };
 }
 

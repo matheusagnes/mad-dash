@@ -50,13 +50,18 @@ func Copy(ctx context.Context, may *permissions.Permissions, board *models.Dashb
 	}
 	err = move.Write(ctx, audit.OfDashboard(board), func(ctx context.Context) error {
 		return db.Transaction(ctx, func(ctx context.Context) error {
-			layout := document.Layout
-			made, own, err := copyWidgets(ctx, may, layout.Widgets(), board, how)
+			made, own, err := copyWidgets(ctx, may, document.Layout.Widgets(), board, how)
 			if err != nil {
 				return err
 			}
-			layout = layout.Showing(made)
-			if err := Arrange(copied, &layout, append([]dashboard.Filter{}, document.Filters...)); err != nil {
+			layout := document.Layout.Showing(made)
+			filters := append([]dashboard.Filter{}, document.Filters...)
+			for i := range filters {
+				if other := made[filters[i].In]; other != "" {
+					filters[i].In = other
+				}
+			}
+			if err := Arrange(copied, &layout, filters); err != nil {
 				return err
 			}
 			if err := Create(ctx, copied); err != nil || len(own) == 0 {
