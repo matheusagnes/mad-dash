@@ -3,6 +3,8 @@ import { cn } from '@/lib/cn';
 
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
+const PARTS = new Set(['date', 'time', 'datetime-local', 'month', 'week']);
+
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => (
     <input
@@ -13,6 +15,10 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         'file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground',
         'placeholder:text-muted-foreground',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        // Its parts take the focus one by one, and focus-visible does not hold for the field.
+        type &&
+          PARTS.has(type) &&
+          'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
