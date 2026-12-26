@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -361,32 +360,28 @@ func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed,
 // selected is a model over a SELECT, with a field for each column that it gave when somebody
 // saved it.
 func selected(name string, spec *widget.Spec) (*Feed, error) {
-	if len(spec.Answers) == 0 {
-		return nil, failure.New(failure.InvalidWidget, "Nobody ran '"+name+"' before saving it, so its columns are not known. Run it and save it again.",
-			failure.Details("reason", "source_columns"))
-	}
 	native := map[enginemodel.FieldType]string{
 		enginemodel.Number: "NUMERIC", enginemodel.String: "TEXT", enginemodel.Date: "DATE", enginemodel.Datetime: "TIMESTAMP", enginemodel.Boolean: "BOOLEAN",
 	}
 	var columns []meaning.Column
 	var given []widget.Answered
 	taken := map[string]bool{}
-	for i, column := range spec.Answers {
-		called := column.Name
-		if !enginemodel.IsIdentifier(called) || taken[strings.ToLower(called)] {
-			called = fmt.Sprintf("column_%d", i+1) // as the one of "count(*)"
+	for _, column := range spec.Answers {
+		// The one of "count(*)" needs a name, as "count(*) AS orders", for anybody to ask for it.
+		if key := strings.ToLower(column.Name); enginemodel.IsIdentifier(column.Name) && !taken[key] {
+			taken[key] = true
+			columns, given = append(columns, meaning.Column{Name: column.Name, Native: native[column.Type]}), append(given, column)
 		}
-		taken[strings.ToLower(called)] = true
-		columns, given = append(columns, meaning.Column{Name: called, Native: native[column.Type]}), append(given, column)
+	}
+	if len(columns) == 0 {
+		return nil, failure.New(failure.InvalidWidget, "The columns of that SELECT are not known. Give each one a name, run it, and save it again.",
+			failure.Details("reason", "source_columns"))
 	}
 	definition := meaning.Explore(name, columns)
 	definition.Base, definition.SQL, definition.Primary, definition.Tables = "sql", spec.SQL, "", nil
 	for i := range definition.Fields {
 		field := &definition.Fields[i]
 		field.Table, field.Column, field.Type = "", given[i].Name, given[i].Type
-		if field.Name != given[i].Name {
-			field.Label = given[i].Name
-		}
 	}
 	m, err := sqlgen.Prepare(definition)
 

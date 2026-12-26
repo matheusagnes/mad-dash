@@ -257,7 +257,7 @@ export function BuilderShell() {
                 {t('explore.action')}
               </Button>
             ) : (
-              <Button variant="outline" size="sm" asChild>
+              <Button variant="outline" size="sm" asChild title={unnamed ? t('explore.unnamed') : undefined}>
                 <Link to={`/explore?question=${widgetUlid}`}>
                   <Compass aria-hidden className="h-4 w-4" />
                   {t('explore.action')}

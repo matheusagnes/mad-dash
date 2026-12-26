@@ -92,15 +92,17 @@ func TestATableIsChosenFromTheListOfTheAuthor(t *testing.T) {
 
 func TestTheResultOfSQLIsExplored(t *testing.T) {
 	r := reused(t, nil)
-	columns := []any{map[string]any{"name": "region", "type": "string"}, map[string]any{"name": "count(*)", "type": "number"}}
-	const sql = "SELECT region, count(*) FROM orders WHERE total >= :least GROUP BY region"
+	columns := []any{map[string]any{"name": "region", "type": "string"}, map[string]any{"name": "many", "type": "number"}, map[string]any{"name": "max(total)", "type": "number"}}
+	const sql = "SELECT region, count(*) AS many, max(total) FROM orders WHERE total >= :least GROUP BY region"
 	least := map[string]any{"name": "least", "type": "number", "default": 6}
 	card := ulidOf(t, r.owner.PostJSON(widgets, r.sql("By region", citing(sql, nil, map[string]any{"columns": columns, "params": []any{least}}))).
 		AssertStatus(http.StatusCreated).Body)
 	reader := r.client.WithToken(r.leo.Token)
-	contains(t, reader.Get(questions+"/source?widget="+card).AssertOK().Body, `"name":"column_2","label":"count(*)","type":"number"`)
+	described := reader.Get(questions + "/source?widget=" + card).AssertOK().Body
+	contains(t, described, `"name":"many"`)
+	lacks(t, described, "max(total)") // it has no name to ask by
 	asks := map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
-		"source": map[string]any{"widget": card}, "dimensions": []string{"region", "column_2"},
+		"source": map[string]any{"widget": card}, "dimensions": []string{"region", "many"},
 	}}}
 	body := reader.PostJSON(widgets+"/preview", asks).AssertOK().Body
 	contains(t, body, `south`)
@@ -130,6 +132,7 @@ func TestOnlyWhoWritesSQLReadsTheSQLOfAQuestion(t *testing.T) {
 	// Whoever has a rule about rows writes no SQL there, and reads none.
 	rules := policy{t: t, client: r.owner, url: "/api/v1/datasources/" + r.source.ULID + "/row-policy"}
 	rules.save(only("region", to("user", r.eva.User.ULID, "north")))
+	r.owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
 	answer := editor.PostJSON(widgets+"/sql", asks)
 	if answer.Status != http.StatusForbidden {
 		t.Errorf("a member with a rule got %d: %s", answer.Status, answer.Body)
