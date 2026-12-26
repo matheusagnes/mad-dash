@@ -155,7 +155,8 @@ func TestAKeyDoesNotDecideWhoEnters(t *testing.T) {
 		about := slices.ContainsFunc(personal, func(part string) bool { return strings.Contains(name+"/", part) })
 		switch {
 		case name == "GET /api/v1/auth/me", strings.HasPrefix(name, "GET /api/v1/auth/s"), strings.HasPrefix(name, "GET /api/v1/auth/oidc"),
-			strings.HasSuffix(name, "/acs"), strings.HasSuffix(name, "/saml/{connection}/logout"), strings.Contains(name, "/demo/"), name == "GET /api/v1/organizations/members":
+			// These read who enters from what a provider or a system signed, and not from the token.
+			strings.HasSuffix(name, "/acs"), name == "POST /api/v1/auth/host", strings.HasSuffix(name, "/saml/{connection}/logout"), strings.Contains(name, "/demo/"), name == "GET /api/v1/organizations/members":
 			return
 		case strings.Contains(name, "/mcp/tokens"), strings.Contains(name, "/alerts"), strings.Contains(name, "/subscriptions"):
 			about = method != http.MethodGet && !strings.HasSuffix(name, "/preview") && !strings.HasSuffix(name, "/subscriptions/summary")
