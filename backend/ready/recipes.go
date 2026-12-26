@@ -249,6 +249,12 @@ var recipes = map[string][]card{
 		daily("days", 6, "orders"), top("products_by_day", "product", 6, "revenue"),
 		list("products_by_day", []string{"product", "category"}, "quantity", "revenue"),
 	},
+	"repediu": {
+		summary("days", "revenue", "orders", "revenue_per_order"), tile("conversions_list", 6, "amount", count), tile("conversions_list", 6, "amount").when("is_recovered"),
+		daily("days", 6, "revenue"), daily("conversions_list", 6, "amount"),
+		top("conversions_list", "campaign", 6, "amount"), daily("by_campaign", 6, "messages"),
+		list("by_campaign", []string{"campaign"}, "messages", "delivered", "messages_read", "clicks", "spend"),
+	},
 	"callrail": {
 		summary("calls", count, "duration_seconds"), tile("calls", 6, count).when("is_answered"), tile("calls", 6, count).when("is_first_call"),
 		daily("calls", 8, count), share("calls", "direction", 4, count), top("calls", "source", 6, count), top("calls", "campaign", 6, count),

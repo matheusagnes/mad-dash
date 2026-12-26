@@ -7036,6 +7036,7 @@
       "olist": "Orders, invoices, products and contacts of the ERP",
       "magazord": "The lists that the API of your store has",
       "cardapio_web": "Orders, channels and products of a restaurant",
+      "repediu": "Sales and campaigns of a restaurant",
       "rd_crm": "Deals, pipelines, sources and contacts",
       "pipedrive": "Deals, pipelines and people",
       "hubspot": "Deals, pipelines and contacts",
@@ -7572,6 +7573,11 @@
       "keyword_com": [
         "In Keyword.com, open Settings → Account and copy the API token.",
         "Paste it here. This service has no token only to read; mad-dash only asks for the positions."
+      ],
+      "repediu": [
+        "Ask the team of Repediu for a credential to read through Open Delivery. It comes as a client ID and a client secret.",
+        "In the panel of Repediu, each restaurant turns on your integration.",
+        "Paste the two here. They open the restaurants that turned it on."
       ],
       "phonetrack": [
         "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
