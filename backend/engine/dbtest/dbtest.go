@@ -186,7 +186,7 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 		for i, row := range part {
 			marks := make([]string, len(row))
 			for j, value := range row {
-				marks[j] = d.mark(value)
+				marks[j] = d.mark(types[j], value)
 			}
 			written[i] = "(" + strings.Join(marks, ", ") + ")"
 		}
@@ -258,8 +258,8 @@ func (d Database) upper() bool { return d.Engine == sqlgen.Oracle || d.Engine ==
 func (d Database) strict() bool { return d.Engine == sqlgen.Trino || d.Engine == sqlgen.Spark }
 
 // mark is where a value goes.
-func (d Database) mark(value any) string {
-	if text, ok := value.(string); ok && d.strict() {
+func (d Database) mark(kind string, value any) string {
+	if text, ok := value.(string); ok && d.strict() && !strings.HasPrefix(kind, "varchar") {
 		if _, err := time.Parse(time.DateOnly, text); err == nil {
 			return "cast(? as date)"
 		}
