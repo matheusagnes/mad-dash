@@ -98,6 +98,8 @@ void i18n
       // Timelines & events: the /timelines screen, the "marcar evento
       // aqui" flow on a chart and the per-dashboard toggle.
       'timelines',
+      // Links with campaign marks and the calculators of ads, at /tools.
+      'tools',
       // Server-side query history: the editors' "Histórico" panel and the
       // admin performance panel in Settings.
       'queryHistory',

@@ -9221,5 +9221,115 @@
       "read_only": "You may only see the copy of this customer.",
       "other": "Some part of the template does not fit the connection of this customer."
     }
+  },
+  "tools": {
+    "nav": "Tools",
+    "title": "Tools",
+    "subtitle": "Campaign links and the math of who buys ads. It all happens in your browser: nothing that you write is kept or sent.",
+    "wrong": "Write a number from zero on.",
+    "percent": "{{name}} (%)",
+    "units": {
+      "times": "{{value}}x",
+      "months": "{{value}} months"
+    },
+    "utm": {
+      "title": "Link with UTM",
+      "hint": "The marks tell your analytics where each visit came from. Always use the same words: for the analytics, \"Instagram\" and \"instagram\" are two sources.",
+      "addresses": "Addresses, one in each line",
+      "wrong": "Not the address of a site: {{addresses}}",
+      "source": "Source",
+      "medium": "Medium",
+      "campaign": "Campaign",
+      "term": "Term",
+      "content": "Content",
+      "optional": "{{name}} (optional)",
+      "hints": {
+        "source": "Where the person was: google, instagram, newsletter.",
+        "medium": "The kind of traffic: cpc, email, social.",
+        "campaign": "The name of the action: christmas-2026. The marks that the ad fills in, such as {{open}}campaign.name{{close}}, stay as they are.",
+        "term": "The word that was bought, in a search ad.",
+        "content": "What tells two ads of the same campaign apart."
+      },
+      "tidy": "Make them alike: small letters, no accents, and a hyphen in the place of a space",
+      "links": "Links that are ready",
+      "copy_one": "Copy link",
+      "copy_other": "Copy {{count}} links",
+      "copied": "Copied",
+      "notCopied": "The browser did not allow it. Select the text and copy it.",
+      "waiting": "Fill in an address, the source, the medium and the campaign to see the link."
+    },
+    "ads": {
+      "title": "Results of ads",
+      "hint": "Write what you have. Each result shows as soon as the numbers that it needs are there."
+    },
+    "customer": {
+      "title": "Value of a customer",
+      "hint": "What it costs to bring a customer, and what they leave while they buy from you."
+    },
+    "funnel": {
+      "title": "Funnel backwards",
+      "hint": "From the revenue that you want to the budget, with your own rates."
+    },
+    "limit": {
+      "title": "Limit for a sale",
+      "hint": "The most that you can spend for each sale without losing money on it."
+    },
+    "fields": {
+      "spend": "Amount spent",
+      "impressions": "Impressions",
+      "clicks": "Clicks",
+      "conversions": "Conversions",
+      "revenue": "Revenue",
+      "investment": "Investment in marketing and sales",
+      "customers": "New customers",
+      "ticket": "Average sale",
+      "purchases": "Purchases in a month",
+      "stay": "Months that a customer stays",
+      "margin": "Margin",
+      "target": "Revenue that you want",
+      "closing": "Leads that become a sale",
+      "leadRate": "Visits that become a lead",
+      "clickCost": "Cost of a click"
+    },
+    "results": {
+      "cpm": "CPM",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "conversionRate": "Conversion rate",
+      "cpa": "CPA",
+      "roas": "ROAS",
+      "roi": "ROI",
+      "cac": "CAC",
+      "ltv": "LTV",
+      "ratio": "LTV over CAC",
+      "payback": "Payback of the CAC",
+      "sales": "Sales",
+      "leads": "Leads",
+      "visits": "Visits",
+      "budget": "Budget",
+      "expectedRoas": "Expected ROAS",
+      "maxCpa": "Highest CPA",
+      "minRoas": "Lowest ROAS"
+    },
+    "meanings": {
+      "cpm": "Cost of a thousand impressions",
+      "ctr": "Impressions that became a click",
+      "cpc": "Cost of each click",
+      "conversionRate": "Clicks that became a conversion",
+      "cpa": "Cost of each conversion",
+      "roas": "Revenue for each 1 spent",
+      "roi": "Gain over what was spent, with only the ads as a cost",
+      "cac": "Cost of bringing a customer",
+      "ltv": "Margin that a customer leaves",
+      "ratio": "How many times a customer pays what they cost",
+      "payback": "Time until a customer pays what they cost",
+      "sales": "To get to the revenue",
+      "leads": "To get to the sales",
+      "visits": "To get to the leads",
+      "budget": "To pay for the visits",
+      "expectedRoas": "Revenue for each 1 of budget",
+      "maxCpa": "Above it, each sale loses money",
+      "minRoas": "Below it, the ad loses money"
+    }
   }
 }

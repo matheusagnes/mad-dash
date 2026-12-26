@@ -12,6 +12,7 @@ import {
   Boxes,
   Cable,
   BriefcaseBusiness,
+  Calculator,
   CalendarClock,
   ChevronDown,
   Folder,
@@ -80,6 +81,7 @@ const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/la
 const FOR_EDITORS = new Set(['/studies', '/lake']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
+  { to: '/tools', labelKey: 'tools:nav', icon: Calculator },
   { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },
 ];
 

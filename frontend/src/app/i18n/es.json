@@ -9221,5 +9221,115 @@
       "read_only": "Usted solo puede ver la copia de este cliente.",
       "other": "Alguna parte del modelo no sirve para la conexión de este cliente."
     }
+  },
+  "tools": {
+    "nav": "Herramientas",
+    "title": "Herramientas",
+    "subtitle": "Enlaces de campaña y cuentas de quien anuncia. Todo ocurre en tu navegador: nada de lo que escribes se guarda ni se envía.",
+    "wrong": "Escribe un número a partir de cero.",
+    "percent": "{{name}} (%)",
+    "units": {
+      "times": "{{value}}x",
+      "months": "{{value}} meses"
+    },
+    "utm": {
+      "title": "Enlace con UTM",
+      "hint": "Las marcas dicen a tus métricas de dónde vino cada visita. Usa siempre las mismas palabras: para la analítica, \"Instagram\" e \"instagram\" son dos orígenes.",
+      "addresses": "Direcciones, una por línea",
+      "wrong": "No es la dirección de un sitio: {{addresses}}",
+      "source": "Origen",
+      "medium": "Medio",
+      "campaign": "Campaña",
+      "term": "Término",
+      "content": "Contenido",
+      "optional": "{{name}} (opcional)",
+      "hints": {
+        "source": "Dónde estaba la persona: google, instagram, boletin.",
+        "medium": "El tipo de tráfico: cpc, email, social.",
+        "campaign": "El nombre de la acción: navidad-2026. Las marcas que rellena el anuncio, como {{open}}campaign.name{{close}}, quedan como están.",
+        "term": "La palabra comprada, en un anuncio de búsqueda.",
+        "content": "Lo que distingue dos anuncios de la misma campaña."
+      },
+      "tidy": "Unificar: minúsculas, sin acentos y con guion en lugar del espacio",
+      "links": "Enlaces listos",
+      "copy_one": "Copiar enlace",
+      "copy_other": "Copiar {{count}} enlaces",
+      "copied": "Copiado",
+      "notCopied": "El navegador no dejó copiar. Selecciona el texto y cópialo.",
+      "waiting": "Rellena una dirección, el origen, el medio y la campaña para ver el enlace."
+    },
+    "ads": {
+      "title": "Resultado de anuncios",
+      "hint": "Escribe lo que tengas. Cada resultado aparece en cuanto estén los números que necesita."
+    },
+    "customer": {
+      "title": "Valor del cliente",
+      "hint": "Cuánto cuesta traer un cliente y cuánto deja mientras te compra."
+    },
+    "funnel": {
+      "title": "Embudo al revés",
+      "hint": "De los ingresos que quieres al presupuesto, con tus propias tasas."
+    },
+    "limit": {
+      "title": "Límite por venta",
+      "hint": "Lo máximo que puedes gastar por venta sin perder dinero en ella."
+    },
+    "fields": {
+      "spend": "Importe gastado",
+      "impressions": "Impresiones",
+      "clicks": "Clics",
+      "conversions": "Conversiones",
+      "revenue": "Ingresos",
+      "investment": "Inversión en marketing y ventas",
+      "customers": "Clientes nuevos",
+      "ticket": "Valor medio de la venta",
+      "purchases": "Compras al mes",
+      "stay": "Meses que se queda el cliente",
+      "margin": "Margen",
+      "target": "Ingresos deseados",
+      "closing": "Leads que se convierten en venta",
+      "leadRate": "Visitas que se convierten en lead",
+      "clickCost": "Coste por clic"
+    },
+    "results": {
+      "cpm": "CPM",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "conversionRate": "Tasa de conversión",
+      "cpa": "CPA",
+      "roas": "ROAS",
+      "roi": "ROI",
+      "cac": "CAC",
+      "ltv": "LTV",
+      "ratio": "LTV sobre CAC",
+      "payback": "Retorno del CAC",
+      "sales": "Ventas",
+      "leads": "Leads",
+      "visits": "Visitas",
+      "budget": "Presupuesto",
+      "expectedRoas": "ROAS esperado",
+      "maxCpa": "CPA máximo",
+      "minRoas": "ROAS mínimo"
+    },
+    "meanings": {
+      "cpm": "Coste de mil impresiones",
+      "ctr": "Impresiones que fueron clic",
+      "cpc": "Coste de cada clic",
+      "conversionRate": "Clics que fueron conversión",
+      "cpa": "Coste de cada conversión",
+      "roas": "Ingresos por cada 1 gastado",
+      "roi": "Ganancia sobre lo gastado, solo con los anuncios como coste",
+      "cac": "Coste de traer un cliente",
+      "ltv": "Margen que deja un cliente",
+      "ratio": "Cuántas veces paga el cliente lo que costó",
+      "payback": "Tiempo hasta que el cliente paga lo que costó",
+      "sales": "Para llegar a los ingresos",
+      "leads": "Para llegar a las ventas",
+      "visits": "Para llegar a los leads",
+      "budget": "Para pagar las visitas",
+      "expectedRoas": "Ingresos por cada 1 de presupuesto",
+      "maxCpa": "Por encima, cada venta pierde dinero",
+      "minRoas": "Por debajo, el anuncio pierde dinero"
+    }
   }
 }
