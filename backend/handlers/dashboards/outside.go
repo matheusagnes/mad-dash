@@ -80,19 +80,6 @@ func StoreLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if downloads == nil {
-		existing, err := outside.Link(r, document.Dashboard)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if existing == nil {
-			may, err := permissions.MayDownload(r)
-			if err != nil {
-				return web.Fail(err)
-			}
-			downloads = &may
-		}
-	}
 	link, created, err := outside.Publicize(r, document.Dashboard, ai, downloads)
 	if err != nil {
 		return web.Fail(err)

@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -280,6 +282,54 @@ func TestTheTrailTellsTheWayIn(t *testing.T) {
 	got := lines(t, w.client, w.ana, "action=viewed")
 	if len(got) != 1 || got[0].Channel != "api" || got[0].Actor != "Server" || got[0].Person.ULID != "" {
 		t.Errorf("got %+v", got)
+	}
+}
+
+func TestALongTrailLeavesWhole(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	const all = 2345 // it is read in parts of a thousand
+	for from := 0; from < all; from += 100 {
+		rows := make([]db.Values, min(100, all-from))
+		for i := range rows {
+			// As they come in, and with the same moment for all, which says nothing of the order.
+			rows[i] = db.Values{
+				"organization_id": ana.Organization.ID, "channel": "studio", "action": "viewed", "subject_kind": "dashboard",
+				"subject_name": fmt.Sprintf("n%04d", from+i), "created_at": "2027-01-01 00:00:00",
+			}
+		}
+		if err := db.Table("audit_events").Insert(client.Context(), rows...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := client.WithToken(ana.Token).Get(trail + "/file?action=viewed").AssertOK().Body
+	got := regexp.MustCompile(`\bn\d{4}\b`).FindAllString(file, -1)
+	if len(got) != all {
+		t.Fatalf("%d lines left, and not %d", len(got), all)
+	}
+	for i, name := range got {
+		if name != fmt.Sprintf("n%04d", i) {
+			t.Fatalf("%s is in place %d", name, i)
+		}
+	}
+}
+
+func TestALinkMadeAtTheSameTimeKeepsDownloadsOff(t *testing.T) {
+	w := tell(t, nil)
+	owner := w.client.WithToken(w.ana.Token)
+	for range 8 {
+		w.client.Travel(61 * time.Second) // there is a limit of requests
+		owner.Delete(w.board + "/public-link").AssertNoContent()
+		var both sync.WaitGroup
+		for _, body := range []map[string]any{{"downloads": false}, {}, {}} {
+			both.Go(func() {
+				if answer := owner.PostJSON(w.board+"/public-link", body); answer.Status >= 300 {
+					t.Errorf("got %d %s", answer.Status, answer.Body)
+				}
+			})
+		}
+		both.Wait()
+		contains(t, owner.Get(w.board+"/public-link").AssertOK().Body, `"downloads":false`)
 	}
 }
 

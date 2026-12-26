@@ -15,6 +15,7 @@ import (
 	"app/audit"
 	"app/boards"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 	"app/usage"
 )
@@ -37,7 +38,8 @@ func working(links *model.Builder[models.PublicLink]) *model.Builder[models.Publ
 
 // Publicize returns the link of a dashboard that was already offered, and whether it is
 // new. There is only one: another address would break the copies that people have. AI and
-// downloads are nil to leave them as they are, and off and on in a new one.
+// downloads are nil to leave them as they are. A new one is without AI, and lets others
+// download when who makes it may.
 func Publicize(ctx context.Context, board *models.Dashboard, ai, downloads *bool) (link *models.PublicLink, created bool, err error) {
 	err = boards.Alone(ctx, board, func(ctx context.Context) error {
 		if link, err = Link(ctx, board); err != nil {
@@ -60,11 +62,18 @@ func Publicize(ctx context.Context, board *models.Dashboard, ai, downloads *bool
 
 			return audit.Record(ctx, models.LinkChanged, audit.OfDashboard(board), choices(link))
 		}
+		if downloads == nil {
+			may, err := permissions.MayDownload(ctx)
+			if err != nil {
+				return err
+			}
+			downloads = &may
+		}
 		secret := make([]byte, 32)
 		_, _ = rand.Read(secret) // never fails
 		link = &models.PublicLink{
 			DashboardID: board.ID, Token: hex.EncodeToString(secret), Enabled: true,
-			AIEnabled: ai != nil && *ai, DownloadsEnabled: downloads == nil || *downloads, CreatedBy: tenant.Author(ctx),
+			AIEnabled: ai != nil && *ai, DownloadsEnabled: *downloads, CreatedBy: tenant.Author(ctx),
 		}
 		created = true
 
