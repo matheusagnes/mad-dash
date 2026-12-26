@@ -32,7 +32,7 @@ const (
 	maxSQL    = 100_000
 
 	maxReads     = 10
-	maxColumns   = 300
+	maxAnswered  = 300
 	maxTableName = 255
 )
 
@@ -342,8 +342,8 @@ func ParseTables(items []any) (tables []Param, others []any, err error) {
 
 func (n node) answered() []Answered {
 	items := n.items("must be a list of {name, type}.")
-	if len(items) > maxColumns {
-		n.fail(fmt.Sprintf("Too many columns (max %d).", maxColumns))
+	if len(items) > maxAnswered {
+		n.fail(fmt.Sprintf("Too many columns (max %d).", maxAnswered))
 	}
 	var columns []Answered
 	for _, item := range items {
