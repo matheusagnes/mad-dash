@@ -2,6 +2,7 @@
 // in the query cache (the editor store never holds it). Widget render keys
 // embed the RESOLVED params for that widget, so applying a dashboard filter
 // only refetches the widgets whose resolved params actually changed.
+import { type Reading, readingKey } from '@/shared/table/reading';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dashboardsApi, type DashboardUpdatePayload } from './api';
 import type {
@@ -42,8 +43,16 @@ export const widgetKeys = {
    * It is appended LAST so `['widgets', ulid, 'render']` stays a valid prefix
    * for the assistant's invalidation (features/assistant/invalidation.ts).
    */
-  render: (ulid: string, paramsKey: string, dashUlid?: string, mode?: 'draft') =>
-    ['widgets', ulid, 'render', paramsKey, dashUlid ?? null, mode ?? null] as const,
+  render: (ulid: string, paramsKey: string, dashUlid?: string, mode?: 'draft', reading?: Reading) =>
+    [
+      'widgets',
+      ulid,
+      'render',
+      paramsKey,
+      dashUlid ?? null,
+      mode ?? null,
+      readingKey(reading),
+    ] as const,
 };
 
 export function useDashboardList(
@@ -283,10 +292,11 @@ export function useWidgetRender(
   dashUlid?: string,
   mode?: 'draft',
   filters: Record<string, string> = {},
+  reading?: Reading,
 ) {
   return useQuery({
-    queryKey: widgetKeys.render(widgetUlid, paramsKey, dashUlid, mode),
-    queryFn: () => dashboardsApi.render(widgetUlid, params, dashUlid, mode, filters),
+    queryKey: widgetKeys.render(widgetUlid, paramsKey, dashUlid, mode, reading),
+    queryFn: () => dashboardsApi.render(widgetUlid, params, dashUlid, mode, filters, reading),
     placeholderData: keepPreviousData,
   });
 }

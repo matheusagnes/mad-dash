@@ -8,6 +8,7 @@
 // — the page reads the token out of its own path (/p/{token}) and self-fetches
 // the same-origin public API with it. That is safe precisely because the
 // token grants exactly one thing: read access to one published snapshot.
+import type { ColumnSummary, Reading } from '@/shared/table/reading';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { PublicDashboard, PublicRenderResult } from './types';
 
@@ -107,13 +108,11 @@ export class PublicApi {
     ulid: string,
     params: Record<string, string>,
     filters: Record<string, string> = {},
+    reading: Reading = {},
   ): Promise<PublicRenderResult> {
-    const search = new URLSearchParams();
-    if (Object.keys(params).length) search.set('params', JSON.stringify(params));
-    if (Object.keys(filters).length) search.set('filters', JSON.stringify(filters));
-    const qs = search.size ? `?${search}` : '';
+    const search = this.asked(params, filters, reading);
     const { data, meta } = await this.get<Omit<PublicRenderResult, 'meta'>>(
-      `/widgets/${encodeURIComponent(ulid)}/render${qs}`,
+      `/widgets/${encodeURIComponent(ulid)}/render?${search}`,
     );
     const block = validateBlock(data?.block);
     if (!block) {
@@ -122,9 +121,37 @@ export class PublicApi {
     return {
       widget: data.widget,
       block,
-      columns: Array.isArray(data.columns) ? data.columns : [],
       meta: (meta ?? {}) as PublicRenderResult['meta'],
     };
+  }
+
+  /** One column of a table, summed up over all its rows. */
+  async summarize(
+    ulid: string,
+    column: string,
+    params: Record<string, string>,
+    filters: Record<string, string>,
+    reading: Reading,
+  ): Promise<ColumnSummary> {
+    const search = this.asked(params, filters, reading);
+    search.set('column', column);
+    const { data } = await this.get<ColumnSummary>(
+      `/widgets/${encodeURIComponent(ulid)}/summary?${search}`,
+    );
+    return data;
+  }
+
+  private asked(
+    params: Record<string, string>,
+    filters: Record<string, string>,
+    reading: Reading,
+  ): URLSearchParams {
+    const search = new URLSearchParams();
+    if (Object.keys(params).length) search.set('params', JSON.stringify(params));
+    if (Object.keys(filters).length) search.set('filters', JSON.stringify(filters));
+    // Even empty: it asks for the first page of a table, and not for all that fits.
+    search.set('reading', JSON.stringify(reading));
+    return search;
   }
 }
 

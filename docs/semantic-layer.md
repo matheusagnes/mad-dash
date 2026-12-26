@@ -367,6 +367,10 @@ somebody writes. It needs the right to edit the model.
   total of a share nor out of the ranking.
 - `orderBy` takes the name of a calculation. Totals and subtotals are calculated again, and
   are empty where there is nothing to say, as the total of the positions.
+- **In a table that is read by pages**, every group is calculated before the reader's order
+  and conditions apply, so the numbers of a row are the same on any page and in a file. A
+  condition of the reader hides rows, and the shares and positions are still of all of them.
+  Then the total row leaves out what does not add up.
 - At most 20 in a question, over at most `MD_PIVOT_CELLS` groups.
 
 A refusal is `semantic.invalid_calculation`, with `details.reason`:

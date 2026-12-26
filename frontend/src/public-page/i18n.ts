@@ -26,6 +26,7 @@
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addTableTexts } from '@/shared/table/texts';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
 
@@ -368,6 +369,7 @@ void publicI18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
 });
 addPeriodTexts(publicI18n);
+addTableTexts(publicI18n);
 
 /**
  * Adopt the workspace's publishing language once the snapshot names one.

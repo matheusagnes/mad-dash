@@ -84,11 +84,12 @@ var drawings = []Tool{{
 	Name:        "render_widget",
 	Description: "Draw a saved widget. Use it to check the numbers after building.",
 	Minimum:     models.Viewer,
-	Arguments:   []Argument{drawing, values},
+	Arguments: []Argument{drawing, values, {Name: "reading", Type: object, Description: "How to read a table, over all its rows: " +
+		`{"page": 1, "size": 100, "sort": {"column": "revenue", "dir": "desc"}, "where": [{"column": "state", "op": "=", "value": "SP"}]}.`}},
 	run: func(c *call) (any, error) {
 		return c.drawn(request{
 			handler: widgets.Render, limits: []web.Middleware{access.ThrottleRenders{}},
-			path: at(c.text("widgetUlid")), body: c.only("params"),
+			path: at(c.text("widgetUlid")), body: c.only("params", "reading"),
 		})
 	},
 }, {

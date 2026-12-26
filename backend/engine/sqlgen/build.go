@@ -34,6 +34,8 @@ type Options struct {
 	Now      time.Time
 	// Params are the values of the :names in the SQL of a model, checked by ResolveParams.
 	Params map[string]any
+	// Listing, when not nil, reads the answer as a table with more rows than a page.
+	Listing *Listing
 }
 
 // Query is ready to run: Args are the values of the ? marks, in order.
@@ -181,14 +183,19 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		}
 		rows.having = append(rows.having, condition)
 	}
-	for _, order := range question.OrderBy {
-		by, err := w.order(order, question)
+	var order []sorting
+	for _, chosen := range question.OrderBy {
+		by, err := w.order(chosen, question)
 		if err != nil {
 			return nil, err
 		}
-		rows.order = append(rows.order, by)
+		order = append(order, by)
 	}
 
+	if options.Listing != nil {
+		return query, w.list(query, rows, order, question.Limit)
+	}
+	rows.order = w.sorted(order)
 	query.Limit = max(1, options.MaxRows)
 	if question.Limit > 0 {
 		query.Limit = min(query.Limit, question.Limit)
@@ -503,33 +510,48 @@ func (w *writer) join(join *model.Join, table string, rows *RowScope) (fragment,
 	return format(template, right, joinAll(on, " and ")), nil
 }
 
-func (w *writer) order(order Order, question Question) (fragment, error) {
-	direction, nulls := "asc", " nulls first"
-	if order.Descending {
-		direction, nulls = "desc", " nulls last"
-	}
-	if w.placeNulls {
-		direction += nulls
-	}
+func (w *writer) order(order Order, question Question) (sorting, error) {
 	for i, dimension := range question.Dimensions {
 		if dimension.Field == order.Ref {
-			return format("{0} {1}", raw(w.quote(fmt.Sprintf("d%d", i))), raw(direction)), nil
+			return sorting{fmt.Sprintf("d%d", i), order.Descending}, nil
 		}
 	}
 	for i, metric := range question.Metrics {
 		if metric == order.Ref {
-			return format("{0} {1}", raw(w.quote(fmt.Sprintf("m%d", i))), raw(direction)), nil
+			return sorting{fmt.Sprintf("m%d", i), order.Descending}, nil
 		}
 	}
 
 	ref := order.Ref
 	if w.model.fields[ref] != nil || w.model.metrics[ref] != nil {
-		return fragment{}, failure.New(failure.Invalid,
+		return sorting{}, failure.New(failure.Invalid,
 			fmt.Sprintf("orderBy ref '%s' must be one of the queried dimensions or metrics.", ref), failure.Details("ref", ref))
 	}
 
-	return fragment{}, failure.New(failure.UnknownField, fmt.Sprintf("Unknown orderBy ref '%s'.", ref), failure.Details(
+	return sorting{}, failure.New(failure.UnknownField, fmt.Sprintf("Unknown orderBy ref '%s'.", ref), failure.Details(
 		"ref", ref, "suggestion", model.Suggest(ref, append(w.model.fieldNames(), w.model.metricNames()...))))
+}
+
+// sorting orders by a column of the answer. Null is below every value.
+type sorting struct {
+	column     string
+	descending bool
+}
+
+func (d *dialect) sorted(order []sorting) []fragment {
+	var written []fragment
+	for _, by := range order {
+		direction, nulls := " asc", " nulls first"
+		if by.descending {
+			direction, nulls = " desc", " nulls last"
+		}
+		if d.placeNulls {
+			direction += nulls
+		}
+		written = append(written, raw(d.quote(by.column)+direction))
+	}
+
+	return written
 }
 
 func forbidden(message, reason string) error {

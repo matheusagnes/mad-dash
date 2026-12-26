@@ -1,0 +1,111 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { beforeAll, expect, it, vi } from 'vitest';
+import i18n from '@/app/i18n';
+import { renderWithProviders } from '@/features/dashboards/__tests__/test-utils';
+import { setupTestServer } from '@/test/msw';
+import type { TableExport } from '../api';
+import { ExportModal } from './ExportModal';
+
+const download = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/download', () => ({ downloadBlob: download }));
+const server = setupTestServer();
+
+const file: TableExport = {
+  ulid: 'e1',
+  widgetUlid: 'w1',
+  name: 'Vendas',
+  format: 'csv',
+  raw: false,
+  status: 'ready',
+  rows: 2500,
+  total: 2500,
+  bytes: 9000,
+  truncated: false,
+  error: null,
+  expiresAt: '2027-01-14T10:00:00Z',
+  createdAt: '2027-01-13T10:00:00Z',
+};
+const asked = {
+  widget: 'w1',
+  dashUlid: 'd1',
+  params: { country: 'BR' },
+  reading: { sort: { column: 'total', dir: 'desc' as const } },
+};
+
+beforeAll(async () => {
+  await i18n.changeLanguage('pt-BR');
+});
+
+it('asks for the table as it is read, follows the file and downloads it', async () => {
+  let files: TableExport[] = [];
+  let sent: unknown;
+  server.use(
+    http.get('*/api/v1/exports', () => {
+      const answer = HttpResponse.json({ data: files });
+      files = files.map((one) => ({ ...one, status: 'ready', rows: 2500 }));
+      return answer;
+    }),
+    http.post('*/api/v1/widgets/w1/exports', async ({ request }) => {
+      sent = await request.json();
+      files = [{ ...file, status: 'running', rows: 500 }];
+      return HttpResponse.json({ data: files[0] }, { status: 202 });
+    }),
+    http.get('*/api/v1/exports/e1/file', () => new HttpResponse('a,b')),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ExportModal asked={asked} onClose={() => {}} />);
+  expect(await screen.findByText(/Nenhum arquivo ainda/)).toBeVisible();
+
+  await user.click(screen.getByRole('radio', { name: 'CSV' }));
+  await user.click(screen.getByRole('radio', { name: /Sem formato/ }));
+  await user.click(screen.getByRole('button', { name: 'Criar arquivo' }));
+  expect(await screen.findByText('500 de 2.500 linhas')).toBeVisible();
+  expect(screen.getByRole('progressbar')).toHaveAttribute('value', '500');
+  expect(sent).toEqual({
+    format: 'csv',
+    raw: true,
+    locale: 'pt-BR',
+    dash: 'd1',
+    params: '{"country":"BR"}',
+    reading: '{"sort":{"column":"total","dir":"desc"}}',
+  });
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Baixar Vendas (CSV)' }, { timeout: 4000 }),
+  );
+  await waitFor(() =>
+    expect(download).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.stringMatching(/^Vendas-.*\.csv$/),
+    ),
+  );
+});
+
+it('says why a file was not made, and lets one go', async () => {
+  let files: TableExport[] = [
+    { ...file, status: 'failed', error: 'query.timeout' },
+    { ...file, ulid: 'e2', name: 'Pedidos', truncated: true },
+  ];
+  server.use(
+    http.get('*/api/v1/exports', () => HttpResponse.json({ data: files })),
+    http.delete('*/api/v1/exports/e1', () => {
+      files = files.slice(1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post('*/api/v1/widgets/w1/exports', () =>
+      HttpResponse.json({ error: { code: 'export.too_many', message: '' } }, { status: 429 }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ExportModal asked={asked} onClose={() => {}} />);
+  const list = await screen.findByRole('list');
+  expect(within(list).getByText(i18n.t('errors:query.timeout'))).toBeVisible();
+  expect(within(list).getByText(/mais linhas do que cabe/)).toBeVisible();
+
+  await user.click(screen.getByRole('button', { name: 'Criar arquivo' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('três arquivos');
+  await user.click(screen.getByRole('button', { name: 'Excluir Vendas (CSV)' }));
+  await waitFor(() => expect(within(list).queryByText(/Vendas/)).not.toBeInTheDocument());
+});

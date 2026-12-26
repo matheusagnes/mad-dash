@@ -1,7 +1,6 @@
 package sheet
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/xml"
 	"math"
@@ -63,6 +62,11 @@ type Skipped struct {
 	Size int
 }
 
+// FileName is the name of a file with one table.
+func FileName(name string, format Format) string {
+	return fileName(name, "widget", 60) + "." + string(format)
+}
+
 func fileName(name, otherwise string, length int) string {
 	words := strings.FieldsFunc(name, func(r rune) bool {
 		return unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune(`\/:*?"<>|-`, r)
@@ -94,34 +98,21 @@ func (t *Table) hasHeader() bool {
 // Text is the CSV of a table. It starts with a mark that makes Excel read UTF-8.
 func Text(table Table) []byte {
 	var b bytes.Buffer
-	b.WriteString("\ufeff")
-	line := func(size int, field func(int) string) {
-		for i := range size {
-			if i > 0 {
-				b.WriteByte(',')
-			}
-			value := field(i)
-			if strings.ContainsAny(value, "\",\r\n") {
-				value = `"` + strings.ReplaceAll(value, `"`, `""`) + `"`
-			}
-			b.WriteString(value)
-		}
-		b.WriteString("\r\n")
-	}
-	if table.hasHeader() {
-		line(len(table.Headers), func(i int) string { return harmless(table.Headers[i]) })
-	}
-	for _, row := range table.Rows {
-		line(len(row), func(i int) string {
-			if value, ok := row[i].Value.(string); ok {
-				return harmless(value)
-			}
-
-			return row[i].String()
-		})
-	}
+	to := newText(&b, nil)
+	fill(to, table)
+	to.Close()
 
 	return b.Bytes()
+}
+
+// fill is for memory, where nothing fails.
+func fill(to Writer, table Table) {
+	if table.hasHeader() {
+		to.Header(table.Headers)
+	}
+	for _, row := range table.Rows {
+		to.Row(row)
+	}
 }
 
 // harmless keeps a spreadsheet from running a text as a formula: whoever writes in the
@@ -144,81 +135,15 @@ const (
 
 // Workbook is the XLSX of the tables. The same tables always give the same file.
 func Workbook(tables []Table) []byte {
-	var types, sheets, links strings.Builder
-	used := map[string]bool{"history": true} // Excel keeps that name for itself
-	for i, table := range tables {
-		id := strconv.Itoa(i + 1)
-		types.WriteString(`<Override PartName="/xl/worksheets/sheet` + id + `.xml" ContentType="` + contents + `worksheet+xml"/>`)
-		sheets.WriteString(`<sheet name="` + escape(unique(used, sheetName(table.Name, ""), func(name string, n int) string {
-			return sheetName(name, " ("+strconv.Itoa(n)+")")
-		})) + `" sheetId="` + id + `" r:id="rId` + id + `"/>`)
-		links.WriteString(`<Relationship Id="rId` + id + `" Type="` + relations + `/worksheet" Target="worksheets/sheet` + id + `.xml"/>`)
-	}
-
 	var b bytes.Buffer
-	archive := zip.NewWriter(&b)
-	add := func(name, content string) {
-		// Nothing fails when it is written to memory.
-		file, _ := archive.Create(name)
-		file.Write([]byte(xml.Header + content))
+	to := newBook(&b, false)
+	for _, table := range tables {
+		to.open(table.Name)
+		fill(to, table)
 	}
-	add("[Content_Types].xml", `<Types xmlns="`+packaged+`content-types">`+
-		`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`+
-		`<Default Extension="xml" ContentType="application/xml"/>`+
-		`<Override PartName="/xl/workbook.xml" ContentType="`+contents+`sheet.main+xml"/>`+
-		`<Override PartName="/xl/styles.xml" ContentType="`+contents+`styles+xml"/>`+types.String()+`</Types>`)
-	add("_rels/.rels", `<Relationships xmlns="`+packaged+`relationships">`+
-		`<Relationship Id="rId1" Type="`+relations+`/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
-	add("xl/workbook.xml", `<workbook xmlns="`+namespace+`" xmlns:r="`+relations+`"><sheets>`+sheets.String()+`</sheets></workbook>`)
-	add("xl/_rels/workbook.xml.rels", `<Relationships xmlns="`+packaged+`relationships">`+links.String()+
-		`<Relationship Id="styles" Type="`+relations+`/styles" Target="styles.xml"/></Relationships>`)
-	// The second style is bold, for the names of the columns. Excel wants both fills.
-	add("xl/styles.xml", `<styleSheet xmlns="`+namespace+`">`+
-		`<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>`+
-		`<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>`+
-		`<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>`+
-		`<cellXfs count="2"><xf xfId="0" fontId="0"/><xf xfId="0" fontId="1" applyFont="1"/></cellXfs>`+
-		`<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`)
-	for i, table := range tables {
-		add("xl/worksheets/sheet"+strconv.Itoa(i+1)+".xml", worksheet(table))
-	}
-	archive.Close()
+	to.Close()
 
 	return b.Bytes()
-}
-
-func worksheet(table Table) string {
-	var b strings.Builder
-	b.WriteString(`<worksheet xmlns="` + namespace + `"><sheetData>`)
-	line, style := 0, ` s="1"`
-	add := func(cells []Cell) {
-		line++
-		b.WriteString(`<row r="` + strconv.Itoa(line) + `">`)
-		for i, cell := range cells {
-			at := `<c r="` + columnName(i) + strconv.Itoa(line) + `"` + style
-			if isNumber(cell.Value) {
-				b.WriteString(at + `><v>` + cell.String() + `</v></c>`)
-			} else if value := cell.String(); value != "" {
-				// A text written this way is never read as a formula.
-				b.WriteString(at + ` t="inlineStr"><is><t xml:space="preserve">` + escape(short(value)) + `</t></is></c>`)
-			}
-		}
-		b.WriteString(`</row>`)
-	}
-	if table.hasHeader() {
-		names := make([]Cell, len(table.Headers))
-		for i, header := range table.Headers {
-			names[i].Value = header
-		}
-		add(names)
-	}
-	style = ""
-	for _, row := range table.Rows {
-		add(row)
-	}
-	b.WriteString(`</sheetData></worksheet>`)
-
-	return b.String()
 }
 
 // isNumber leaves out the integers that Excel would round, since it keeps 15 digits.

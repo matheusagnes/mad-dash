@@ -1,0 +1,348 @@
+package sheet
+
+import (
+	"archive/zip"
+	"bufio"
+	"cmp"
+	"encoding/json/jsontext"
+	"encoding/xml"
+	"errors"
+	"io"
+	"strconv"
+	"strings"
+
+	"app/engine/locale"
+	"app/engine/model"
+)
+
+const JSON Format = "json" // a list with an object for each row
+
+// Writer writes a table row by row, and keeps none.
+type Writer interface {
+	Header([]string) error
+	Row([]Cell) error
+	// Close ends the file, and leaves open what it was written to.
+	Close() error
+}
+
+// NewWriter writes a file with one table. With a reader the numbers are written for them,
+// as on the screen, and without one they are for a machine.
+func NewWriter(to io.Writer, format Format, name string, reader *locale.Locale) Writer {
+	switch format {
+	case XLSX:
+		book := newBook(to, reader != nil)
+		book.open(name)
+
+		return book
+	case JSON:
+		return &list{out: bufio.NewWriter(to), reader: reader}
+	}
+
+	return newText(to, reader)
+}
+
+// said is the text of a cell for a reader, or nil for one that is a number or nothing.
+func said(cell Cell, reader *locale.Locale) (string, bool) {
+	if reader != nil {
+		switch value := cell.Value.(type) {
+		case int64:
+			return reader.Number(float64(value), cell.Format), true
+		case float64:
+			return reader.Number(value, cell.Format), true
+		}
+	}
+	value, isText := cell.Value.(string)
+
+	return value, isText
+}
+
+type separated struct {
+	out    *bufio.Writer
+	reader *locale.Locale
+}
+
+func newText(to io.Writer, reader *locale.Locale) *separated {
+	out := bufio.NewWriter(to)
+	out.WriteString("\ufeff")
+
+	return &separated{out, reader}
+}
+
+func (t *separated) Header(names []string) error {
+	return t.line(len(names), func(i int) string { return harmless(names[i]) })
+}
+
+func (t *separated) Row(cells []Cell) error {
+	return t.line(len(cells), func(i int) string {
+		if value, ok := said(cells[i], t.reader); ok {
+			if _, isText := cells[i].Value.(string); isText {
+				return harmless(value)
+			}
+
+			return value
+		}
+
+		return cells[i].String()
+	})
+}
+
+// line tells the error of any line before it too: a buffer remembers.
+func (t *separated) line(size int, field func(int) string) error {
+	for i := range size {
+		if i > 0 {
+			t.out.WriteByte(',')
+		}
+		value := field(i)
+		if strings.ContainsAny(value, "\",\r\n") {
+			value = `"` + strings.ReplaceAll(value, `"`, `""`) + `"`
+		}
+		t.out.WriteString(value)
+	}
+	_, err := t.out.WriteString("\r\n")
+
+	return err
+}
+
+func (t *separated) Close() error { return t.out.Flush() }
+
+type list struct {
+	out    *bufio.Writer
+	reader *locale.Locale
+	names  []string
+	begun  bool
+}
+
+func (l *list) Header(names []string) error {
+	l.names = names
+
+	return nil
+}
+
+func (l *list) Row(cells []Cell) error {
+	before := "[\n"
+	if l.begun {
+		before = ",\n"
+	}
+	l.begun = true
+	l.out.WriteString(before)
+	line := []byte{'{'}
+	for i, cell := range cells {
+		if i > 0 {
+			line = append(line, ',')
+		}
+		line = append(quoted(line, l.names[i]), ':')
+		if value, ok := said(cell, l.reader); ok {
+			line = quoted(line, value)
+		} else {
+			line = append(line, cmp.Or(cell.String(), "null")...)
+		}
+	}
+	_, err := l.out.Write(append(line, '}'))
+
+	return err
+}
+
+func quoted(line []byte, value string) []byte {
+	line, _ = jsontext.AppendQuote(line, strings.ToValidUTF8(value, "\ufffd"))
+
+	return line
+}
+
+func (l *list) Close() error {
+	end := "\n]\n"
+	if !l.begun {
+		end = "[]\n"
+	}
+	l.out.WriteString(end)
+
+	return l.out.Flush()
+}
+
+// mostLines is how many rows a sheet may have.
+const mostLines = 1_048_576
+
+// book writes the sheets as they come, and what lists them at the end.
+type book struct {
+	archive *zip.Writer
+	sheet   *bufio.Writer // nil until the first one
+	name    string
+	header  []Cell
+	line    int
+	used    map[string]bool
+	names   []string
+	err     error
+
+	styled  bool
+	formats []string // the ones of the numbers, in the order of the styles after the first two
+}
+
+func newBook(to io.Writer, styled bool) *book {
+	return &book{archive: zip.NewWriter(to), styled: styled, used: map[string]bool{"history": true}} // Excel keeps that name for itself
+}
+
+// open begins another sheet.
+func (b *book) open(name string) {
+	b.finish()
+	b.name, b.header, b.line = name, nil, 0
+	b.names = append(b.names, unique(b.used, sheetName(name, ""), func(name string, n int) string {
+		return sheetName(name, " ("+strconv.Itoa(n)+")")
+	}))
+	b.part("xl/worksheets/sheet"+strconv.Itoa(len(b.names))+".xml", `<worksheet xmlns="`+namespace+`"><sheetData>`)
+}
+
+// part begins a file of the archive, which the next one ends.
+func (b *book) part(name, content string) {
+	file, err := b.archive.Create(name)
+	if b.err = errors.Join(b.err, err); b.err != nil {
+		return
+	}
+	b.sheet = bufio.NewWriter(file)
+	b.sheet.WriteString(xml.Header + content)
+}
+
+func (b *book) finish() {
+	if len(b.names) > 0 && b.err == nil {
+		b.sheet.WriteString(`</sheetData></worksheet>`)
+		b.err = b.sheet.Flush()
+	}
+}
+
+func (b *book) Header(names []string) error {
+	b.header = make([]Cell, len(names))
+	for i, name := range names {
+		b.header[i].Value = name
+	}
+
+	return b.row(b.header, func(Cell) string { return ` s="1"` })
+}
+
+func (b *book) Row(cells []Cell) error {
+	if b.line == mostLines {
+		header := b.header
+		if b.open(b.name); header != nil {
+			b.header = header
+			b.row(header, func(Cell) string { return ` s="1"` })
+		}
+	}
+
+	return b.row(cells, b.style)
+}
+
+func (b *book) row(cells []Cell, style func(Cell) string) error {
+	if b.err != nil {
+		return b.err
+	}
+	b.line++
+	b.sheet.WriteString(`<row r="` + strconv.Itoa(b.line) + `">`)
+	for i, cell := range cells {
+		at := `<c r="` + columnName(i) + strconv.Itoa(b.line) + `"` + style(cell)
+		if isNumber(cell.Value) {
+			b.sheet.WriteString(at + `><v>` + cell.String() + `</v></c>`)
+		} else if value := cell.String(); value != "" {
+			// A text written this way is never read as a formula.
+			b.sheet.WriteString(at + ` t="inlineStr"><is><t xml:space="preserve">` + escape(short(value)) + `</t></is></c>`)
+		}
+	}
+	_, b.err = b.sheet.WriteString(`</row>`)
+
+	return b.err
+}
+
+// style keeps the numbers as numbers, and tells the spreadsheet how to show them.
+func (b *book) style(cell Cell) string {
+	if !b.styled || cell.Format == nil || !isNumber(cell.Value) {
+		return ""
+	}
+	format := numberFormat(cell.Format)
+	if format == "" {
+		return ""
+	}
+	at := 0
+	for ; at < len(b.formats); at++ {
+		if b.formats[at] == format {
+			break
+		}
+	}
+	if at == len(b.formats) {
+		b.formats = append(b.formats, format)
+	}
+
+	return ` s="` + strconv.Itoa(at+2) + `"`
+}
+
+// numberFormat is written as Excel stores it: it changes the comma and the point to the
+// ones of who opens the file.
+func numberFormat(format *model.Format) string {
+	decimals := func(otherwise int) string {
+		n := otherwise
+		if format.Decimals != nil {
+			n = *format.Decimals
+		}
+		if n == 0 {
+			return ""
+		}
+
+		return "." + strings.Repeat("0", n)
+	}
+	switch format.Kind {
+	case "percent":
+		return "0" + decimals(1) + "%"
+	case "currency":
+		sign := map[string]string{"BRL": "R$", "USD": "US$", "EUR": "€"}[format.Currency]
+		if sign = cmp.Or(sign, strings.ReplaceAll(format.Currency, `"`, "")); sign != "" {
+			sign = `"` + sign + `" `
+		}
+
+		return sign + "#,##0" + decimals(2)
+	case "number":
+		return "#,##0" + decimals(0)
+	}
+
+	return ""
+}
+
+func (b *book) Close() error {
+	b.finish()
+	var types, sheets, links, formats, styles strings.Builder
+	for i, name := range b.names {
+		id := strconv.Itoa(i + 1)
+		types.WriteString(`<Override PartName="/xl/worksheets/sheet` + id + `.xml" ContentType="` + contents + `worksheet+xml"/>`)
+		sheets.WriteString(`<sheet name="` + escape(name) + `" sheetId="` + id + `" r:id="rId` + id + `"/>`)
+		links.WriteString(`<Relationship Id="rId` + id + `" Type="` + relations + `/worksheet" Target="worksheets/sheet` + id + `.xml"/>`)
+	}
+	for i, format := range b.formats {
+		id := strconv.Itoa(164 + i) // the ones before are of Excel
+		formats.WriteString(`<numFmt numFmtId="` + id + `" formatCode="` + escape(format) + `"/>`)
+		styles.WriteString(`<xf xfId="0" fontId="0" numFmtId="` + id + `" applyNumberFormat="1"/>`)
+	}
+	if len(b.formats) > 0 {
+		all := formats.String()
+		formats.Reset()
+		formats.WriteString(`<numFmts count="` + strconv.Itoa(len(b.formats)) + `">` + all + `</numFmts>`)
+	}
+
+	add := func(name, content string) {
+		if b.part(name, content); b.err == nil {
+			b.err = b.sheet.Flush()
+		}
+	}
+	add("[Content_Types].xml", `<Types xmlns="`+packaged+`content-types">`+
+		`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`+
+		`<Default Extension="xml" ContentType="application/xml"/>`+
+		`<Override PartName="/xl/workbook.xml" ContentType="`+contents+`sheet.main+xml"/>`+
+		`<Override PartName="/xl/styles.xml" ContentType="`+contents+`styles+xml"/>`+types.String()+`</Types>`)
+	add("_rels/.rels", `<Relationships xmlns="`+packaged+`relationships">`+
+		`<Relationship Id="rId1" Type="`+relations+`/officeDocument" Target="xl/workbook.xml"/></Relationships>`)
+	add("xl/workbook.xml", `<workbook xmlns="`+namespace+`" xmlns:r="`+relations+`"><sheets>`+sheets.String()+`</sheets></workbook>`)
+	add("xl/_rels/workbook.xml.rels", `<Relationships xmlns="`+packaged+`relationships">`+links.String()+
+		`<Relationship Id="styles" Type="`+relations+`/styles" Target="styles.xml"/></Relationships>`)
+	// The second style is bold, for the names of the columns. Excel wants both fills.
+	add("xl/styles.xml", `<styleSheet xmlns="`+namespace+`">`+formats.String()+
+		`<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>`+
+		`<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>`+
+		`<borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs>`+
+		`<cellXfs count="`+strconv.Itoa(2+len(b.formats))+`"><xf xfId="0" fontId="0"/><xf xfId="0" fontId="1" applyFont="1"/>`+styles.String()+`</cellXfs>`+
+		`<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`)
+
+	return errors.Join(b.err, b.archive.Close())
+}

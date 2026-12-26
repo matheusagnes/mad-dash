@@ -135,6 +135,28 @@ func TestALimitedStatementGivesTheSameFirstRows(t *testing.T) {
 				if !reflect.DeepEqual(got.Columns, whole.Columns) {
 					t.Errorf("%s\nhas the columns %v, want %v", limited, got.Columns, whole.Columns)
 				}
+
+				const from = 2
+				paged, err := sqltext.Paged(sql, source.Engine, from, limit)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = run(paged)
+				if want := whole.Rows[min(len(whole.Rows), from):min(len(whole.Rows), from+limit+1)]; len(got.Rows) != len(want) || len(want) > 0 && !reflect.DeepEqual(got.Rows, want) {
+					t.Errorf("%s\ngave %v, want %v", paged, got.Rows, want)
+				}
+
+				if strings.Contains(sql, "x.a, y.a") {
+					continue // two columns with the same name cannot be read by another statement
+				}
+				with, body, err := sqltext.Inside(sql, source.Engine)
+				if err != nil {
+					t.Fatal(err)
+				}
+				around := with + "SELECT count(*) AS n FROM (" + body + "\n) AS z"
+				if got = run(around); !reflect.DeepEqual(got.Rows, [][]any{{int64(len(whole.Rows))}}) {
+					t.Errorf("%s\ngave %v, want %d", around, got.Rows, len(whole.Rows))
+				}
 			}
 			// The limit of one query is not the one of the next.
 			if result := run("SELECT a FROM " + table); len(result.Rows) != 12 {

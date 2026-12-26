@@ -5,6 +5,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   BellRing,
   Download,
+  FileSpreadsheet,
   FileText,
   Image as ImageIcon,
   MoreHorizontal,
@@ -13,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSessionStore } from '@/features/auth/session-store';
+import { ExportModal } from '@/features/exports/components/ExportModal';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
 import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
 import { cn } from '@/lib/cn';
@@ -23,6 +26,7 @@ import { downloadXlsx } from '@/shared/export/xlsx';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { isEChartable } from '@/shared/blocks/echarts/options';
+import { isPart } from '@/shared/table/reading';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -33,8 +37,8 @@ import {
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useEditorStore } from '../editor-store';
+import { useDashboardWidget } from '../lib/reader';
 import { paramsForWidget, dashboardFiltersForWidget, renderParamsKey } from '../lib/params';
-import { useWidgetRender } from '../queries';
 import { xlsxSheetName } from '../lib/export';
 import type { DashboardFilterDef, LayoutItem } from '../types';
 
@@ -59,6 +63,8 @@ export function FullscreenWidget({
   const filterValues = useEditorStore((s) => s.filterValues);
   const [tab, setTab] = useState('viz');
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const demo = useSessionStore((s) => s.user?.demo);
   // The overlay is URL-driven, so there is no DialogTrigger. Capture the
   // invoking control before the portal moves focus; a deep link uses main.
   const [opener] = useState(() =>
@@ -70,20 +76,20 @@ export function FullscreenWidget({
 
   const dashboardFilters = dashboardFiltersForWidget(filterDefs, filterValues, item);
   const params = paramsForWidget(filterDefs, filterValues, item);
-  const query = useWidgetRender(
-    item.widget,
-    params,
-    renderParamsKey(params, dashboardFilters),
-    dashUlid,
-    undefined,
-    dashboardFilters,
-  );
+  const asked = { widget: item.widget, params, dashUlid, filters: dashboardFilters };
+  const { query, table, retry } = useDashboardWidget({
+    ...asked,
+    paramsKey: renderParamsKey(params, dashboardFilters),
+  });
   const title = query.data?.widget.name || t('widget.expand');
   const block = query.data?.block ?? null;
   const data = block ? blockToRows(block) : null;
   const canRead = query.data !== undefined && !query.isError;
   const canDownload = canRead && !query.isFetching;
   const canEdit = canAuthor && canRead && query.data?.widget.permissions?.canEdit !== false;
+  // The rows of the other pages are on the server, which makes the file of all of them.
+  const canExportAll = !!query.data?.meta.table && !demo;
+  const canExportShown = !!data && !(canExportAll && isPart(query.data?.meta.table));
   const canExportPng = block !== null && isEChartable(block);
 
   const exportXlsx = () => {
@@ -152,7 +158,7 @@ export function FullscreenWidget({
               size="sm"
               className="min-h-11"
               disabled={query.isFetching}
-              onClick={() => void query.refetch()}
+              onClick={retry}
             >
               <RefreshCw
                 aria-hidden
@@ -179,10 +185,16 @@ export function FullscreenWidget({
               <DropdownMenuContent
                 align="end"
                 onCloseAutoFocus={(event) => {
-                  if (alertsOpen) event.preventDefault();
+                  if (alertsOpen || exportOpen) event.preventDefault();
                 }}
               >
-                {data && (
+                {canExportAll && (
+                  <DropdownMenuItem onSelect={() => setExportOpen(true)}>
+                    <FileSpreadsheet aria-hidden className="h-4 w-4" />
+                    {t('exports:open')}
+                  </DropdownMenuItem>
+                )}
+                {canExportShown && (
                   <>
                     <DropdownMenuItem disabled={!canDownload} onSelect={exportXlsx}>
                       <Download aria-hidden className="h-4 w-4" />
@@ -273,7 +285,7 @@ export function FullscreenWidget({
                     <Skeleton className="min-h-24 flex-1" />
                   </div>
                 )}
-                {canRead && block && <BlockRenderer block={block} />}
+                {canRead && block && <BlockRenderer block={block} table={table} />}
               </div>
             </TabsContent>
             <TabsContent
@@ -319,6 +331,16 @@ export function FullscreenWidget({
               )}
             </TabsContent>
           </Tabs>
+          {exportOpen && (
+            <ExportModal
+              asked={{ ...asked, reading: table.reading }}
+              onClose={() => setExportOpen(false)}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                actionsRef.current?.focus();
+              }}
+            />
+          )}
           {canEdit && alertsOpen && (
             <AlertsModal
               open

@@ -10,6 +10,7 @@ import type { EChartClickParams } from './echarts/EChart';
 import { Badge } from './Badge';
 import { Callout } from './Callout';
 import { ChartBlock } from './ChartBlock';
+import type { TableReader } from '../table/reading';
 import { DataTable } from './DataTable';
 import { Detail } from './Detail';
 import { Kpis } from './Kpis';
@@ -22,6 +23,8 @@ import { Trend } from './Trend';
 
 interface Props {
   block: Block;
+  /** Lets a table be sorted, filtered and paged on the server. */
+  table?: TableReader;
   /** Chart data-point click (drill-down); forwarded to EChart. */
   onDataClick?: (params: EChartClickParams) => void;
   /** Pivot cell click (drill-down); forwarded to PivotTable. */
@@ -30,7 +33,13 @@ interface Props {
   onTableRowClick?: (rowIndex: number) => void;
 }
 
-export function BlockRenderer({ block, onDataClick, onPivotCellClick, onTableRowClick }: Props) {
+export function BlockRenderer({
+  block,
+  table,
+  onDataClick,
+  onPivotCellClick,
+  onTableRowClick,
+}: Props) {
   switch (block.type) {
     case 'kpis':
       return <Kpis block={block} />;
@@ -46,7 +55,7 @@ export function BlockRenderer({ block, onDataClick, onPivotCellClick, onTableRow
     case 'combo':
       return <ChartBlock block={block} onDataClick={onDataClick} />;
     case 'table':
-      return <DataTable block={block} onRowClick={onTableRowClick} />;
+      return <DataTable block={block} onRowClick={onTableRowClick} reader={table} />;
     case 'pivot':
       return <PivotTable block={block} onCellClick={onPivotCellClick} />;
     case 'list':

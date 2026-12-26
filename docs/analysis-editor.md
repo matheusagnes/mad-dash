@@ -285,6 +285,62 @@ result from the underlying Studio card. Refresh can retry; a successful response
 restores the selected tab's content. Refresh retains the ordinary server cache
 semantics described above.
 
+## Reading a table
+
+A table asks the server for 100 rows at a time, whatever its size, on a dashboard, on a
+public link and in an embed.
+
+- The name of a column **sorts** the whole table, and not the rows that are on the screen.
+- The arrow beside it opens the options of the column: a condition (**filter**), and what
+  all of its rows add up to (rows, filled, different values, smallest, largest, sum and
+  average).
+- The buttons below turn the pages. A total row is of every page.
+- Select cells and **copy**, or copy the page from the options: a spreadsheet gets rows,
+  columns and numbers, not text.
+
+Sorting and conditions run in the database, over what the person may read: a rule for rows
+holds for the pages, the counts and the sums. What is hidden from the table cannot be sorted
+or filtered, not even by who writes the request. A table grouped by a column comes whole, up
+to `MD_RENDER_ROWS`, because a page would cut its groups. The total of an average or of a
+ratio is calculated again by the database; it is left empty when somebody filters by a
+calculated column, or when the analysis has a row limit that hides some of the rows.
+
+In the API, the `reading` parameter of a render does it, as JSON:
+
+```http
+GET /api/v1/widgets/{widget}/render?reading={"page":2,"size":100,
+  "sort":{"column":"revenue","dir":"desc"},
+  "where":[{"column":"state","op":"=","value":"SP"}]}
+GET /api/v1/widgets/{widget}/summary?reading={…}&column=revenue
+```
+
+`meta.table` tells the `page`, the `size`, whether there are `more`, how many `rows` there
+are when that is known, and the type of each column. Public links and embeds take the same
+parameter. Without it a render gives up to `MD_RENDER_ROWS` rows, as before.
+
+### All the rows in a file
+
+**Export all rows…**, in the actions of the expanded reader and on the page of a saved
+analysis, makes a CSV, Excel or JSON file with the whole table, in the order and with the
+conditions on the screen. The queue makes it, so the window can be closed. The numbers are
+written **as on the screen**, where Excel still has numbers with a format and the file ends
+with the total, or **unformatted**, for another system.
+
+A file is only of who asked for it, even among administrators. It has the rows that this
+person may read, and it is not handed over any more after they lose the access to the
+analysis. It is there for a day. The limits are in
+[configuration](configuration.md#files-with-all-the-rows-of-a-table).
+
+Visitors of public links and embeds download at most `MD_RENDER_ROWS` rows, at once: they
+have no account that a file could belong to.
+
+```http
+POST   /api/v1/widgets/{widget}/exports   {"format":"csv","raw":true,"dash":"…","reading":{…}}
+GET    /api/v1/exports/{export}           {"status":"running","rows":120000,"total":500000,…}
+GET    /api/v1/exports/{export}/file
+DELETE /api/v1/exports/{export}           also stops one that is being made
+```
+
 ## Period goals
 
 In a model analysis, select **one metric without grouping**, then open **Data →

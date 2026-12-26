@@ -26,6 +26,9 @@ func text(value any) string {
 	return ""
 }
 
+// Number reads a cell as one. Numbers that lose digits come as text.
+func Number(value any) (float64, bool) { return result.Float(value) }
+
 func number(value any) (float64, bool) { return result.Float(value) }
 
 func round(value float64, decimals int) float64 {

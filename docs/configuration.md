@@ -229,6 +229,20 @@ connection's read-only switch. Pair that with a read-only warehouse role; see
 | `MD_CACHE_WARM_MAX_WIDGETS` | `40` | cells one warm pass renders per dashboard |
 | `MD_SCHEMA_TTL_HOURS` | `24` | how long a cached client-schema introspection is served before the read path re-introspects; `0` disables the cache |
 
+### Files with all the rows of a table
+
+The queue makes them, in `files/` under `MD_SQLITE_ROOT`, and only who asked can download
+one. The worker and the web server have to see the same directory. Memory does not grow with
+the rows. `mad-dash:prune-exports` deletes the ones whose time is over: the schedule runs it
+every hour.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_EXPORT_MAX_ROWS` | `1000000` | the most rows of one file. A table with more gives a file with the first ones, which says so |
+| `MD_EXPORT_MAX_MB` | `500` | the most one file may weigh; it also ends there, and says so |
+| `MD_EXPORT_HOURS` | `24` | for how long a file can be downloaded |
+| `MD_EXPORT_TIMEOUT_S` | `540` | for how long the query of a file may run, in place of `MD_STATEMENT_TIMEOUT_MS`; 570 at most |
+
 ### Dataset materialization and pre-aggregations
 
 | Env | Default | Meaning |

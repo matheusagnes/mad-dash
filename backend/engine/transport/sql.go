@@ -72,18 +72,18 @@ func (p *prepared) Connect(ctx context.Context) (driver.Conn, error) {
 	return connection, nil
 }
 
-func (s *standard) run(ctx context.Context, query string, args []any, _ int) (*Result, error) {
-	result, err := s.once(ctx, query, args)
+func (s *standard) run(ctx context.Context, query string, args []any, _ int, to *sink) (*Result, error) {
+	result, err := s.once(ctx, query, args, to)
 	// The database had closed the connection, and the query did not run. Every other
 	// one of the pool may be gone too.
 	for idle := s.db.Stats().MaxOpenConnections; idle > 0 && errors.Is(err, driver.ErrBadConn); idle-- {
-		result, err = s.once(ctx, query, args)
+		result, err = s.once(ctx, query, args, to)
 	}
 
 	return result, err
 }
 
-func (s *standard) once(ctx context.Context, query string, args []any) (*Result, error) {
+func (s *standard) once(ctx context.Context, query string, args []any, to *sink) (*Result, error) {
 	connection, err := s.db.Conn(ctx)
 	if err != nil {
 		return nil, err
@@ -99,12 +99,12 @@ func (s *standard) once(ctx context.Context, query string, args []any) (*Result,
 	limited, cancel := context.WithTimeout(ctx, s.statement)
 	defer cancel()
 	started := time.Now()
-	result, err := s.read(limited, cancel, connection, query, args)
+	result, err := s.read(limited, cancel, connection, query, args, to)
 	if err != nil {
 		if s.stop != nil && limited.Err() != nil {
 			s.stop(behind)
 		}
-		if ctx.Err() == nil && !errors.Is(err, ErrTooLarge) && (limited.Err() != nil || s.expired(err)) {
+		if ctx.Err() == nil && !gaveUp(err) && (limited.Err() != nil || s.expired(err)) {
 			err = fmt.Errorf("%w: %w", ErrTimeout, err)
 		}
 
@@ -116,7 +116,7 @@ func (s *standard) once(ctx context.Context, query string, args []any) (*Result,
 }
 
 // read cancels a query that it gives up on: closing the rows would wait for all of them.
-func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn, query string, args []any) (*Result, error) {
+func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn, query string, args []any, to *sink) (*Result, error) {
 	send := connection.QueryContext
 	if s.undo {
 		transaction, err := connection.BeginTx(ctx, nil)
@@ -136,7 +136,7 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 		return nil, err
 	}
 
-	result := &Result{Columns: make([]Column, len(types))}
+	result := &Result{Columns: make([]Column, len(types)), to: to}
 	for i, t := range types {
 		result.Columns[i] = Column{t.Name(), t.DatabaseTypeName()}
 	}
@@ -163,7 +163,7 @@ func (s *standard) read(ctx context.Context, cancel func(), connection *sql.Conn
 }
 
 func (s *standard) version(ctx context.Context) (string, error) {
-	result, err := s.run(ctx, s.versionQuery, nil, 0)
+	result, err := s.run(ctx, s.versionQuery, nil, 0, nil)
 	if err != nil || len(result.Rows) == 0 {
 		return "", err
 	}

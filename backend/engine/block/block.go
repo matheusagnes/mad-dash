@@ -220,6 +220,8 @@ type Table struct {
 	GroupBy    string          `json:"groupBy,omitzero"`
 	Totals     []string        `json:"totals,omitzero"`
 	GrandTotal *bool           `json:"grandTotal,omitzero"`
+	// Sums are the totals of every row, when these are only some of them.
+	Sums map[string]any `json:"sums,omitzero"`
 	// TotalRow and SubtotalRows are the totals of the columns whose numbers do not add up. One
 	// that is not there is not known, and is left empty.
 	TotalRow     Keys          `json:"totalRow,omitzero"`

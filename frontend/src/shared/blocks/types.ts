@@ -217,6 +217,8 @@ export interface TableBlock extends BlockMeta {
   totals?: string[];
   /** "Total" row at the end (default: true when `totals` is present). */
   grandTotal?: boolean;
+  /** The totals of every row, when `rows` is only one page of them. */
+  sums?: Record<string, number>;
   /** Totals of the `noSum` columns by key, calculated by the server over the rows behind them. */
   totalRow?: Record<string, number>;
   /** The same for each group, by the value of `groupBy`. */

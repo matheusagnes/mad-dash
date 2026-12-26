@@ -152,14 +152,14 @@ type bigQueryCell struct {
 	Value jsontext.Value `json:"v"`
 }
 
-func (b *bigQuery) run(ctx context.Context, query string, args []any, rows int) (*Result, error) {
+func (b *bigQuery) run(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
 	// The server stops the job first, and says why.
 	limited, cancel := context.WithTimeout(ctx, b.statement+5*time.Second)
 	defer cancel()
 	started := time.Now()
-	result, err := b.collect(limited, query, args, rows)
+	result, err := b.collect(limited, query, args, rows, to)
 	if err != nil {
-		if ctx.Err() == nil && limited.Err() != nil {
+		if ctx.Err() == nil && limited.Err() != nil && !gaveUp(err) {
 			err = fmt.Errorf("%w: %w", ErrTimeout, err)
 		}
 
@@ -170,7 +170,7 @@ func (b *bigQuery) run(ctx context.Context, query string, args []any, rows int) 
 	return result, nil
 }
 
-func (b *bigQuery) collect(ctx context.Context, query string, args []any, rows int) (*Result, error) {
+func (b *bigQuery) collect(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
 	body, err := b.job(query, args, rows)
 	if err != nil {
 		return nil, err
@@ -180,7 +180,7 @@ func (b *bigQuery) collect(ctx context.Context, query string, args []any, rows i
 		return nil, err
 	}
 	job := answer.Job
-	result := &Result{}
+	result := &Result{to: to}
 	for {
 		if answer.Complete {
 			if result.Columns == nil {

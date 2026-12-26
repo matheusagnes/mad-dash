@@ -11,7 +11,6 @@ import (
 	"app/boards"
 	"app/engine/dashboard"
 	"app/handlers/widgets"
-	"app/input"
 	"app/models"
 	"app/outside"
 	"app/services"
@@ -71,32 +70,49 @@ func Dashboard(r *web.Request) *web.Response {
 
 // Render draws one card.
 func Render(r *web.Request) *web.Response {
+	card, request, err := asked(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return widgets.AnswerOutside(r, card, request, outside.Of(r).Reader)
+}
+
+// Summary sums up one column of a table, over all the rows that the visitor may see.
+func Summary(r *web.Request) *web.Response {
+	card, request, err := asked(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return widgets.Summarize(r, card, request)
+}
+
+// asked finds the widget of a request in the dashboard that the credential opens.
+func asked(r *web.Request) (*boards.Card, *boards.Request, error) {
 	visit := outside.Of(r)
 	document, err := open(r, visit)
 	if err != nil {
-		return web.Fail(err)
+		return nil, nil, err
 	}
 	ulid := r.PathValue("ulid")
 	if !document.Has(ulid) {
 		if visit.Channel == models.EmbedChannel {
-			return web.Fail(api.Fail(http.StatusForbidden, api.EmbedWidgetOutOfScope, "The widget is not part of the embedded dashboard."))
+			return nil, nil, api.Fail(http.StatusForbidden, api.EmbedWidgetOutOfScope, "The widget is not part of the embedded dashboard.")
 		}
 
-		return web.Fail(api.NotFound())
+		return nil, nil, api.NotFound()
 	}
 	card, err := document.Card(r, ulid)
 	if err != nil {
-		return web.Fail(err)
+		return nil, nil, err
 	}
-	data, err := input.Read(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return widgets.AnswerOutside(r, data, card, &boards.Request{
+	request := &boards.Request{
 		Board: document.Board, Dashboard: visit.Dashboard, Access: visit.Access(document), Origin: string(visit.Channel),
 		EmbedJTI: visit.EmbedJTI,
-	}, visit.Reader)
+	}
+
+	return card, request, widgets.Sent(r, request)
 }
 
 // open hides from who has a link the reasons why there is nothing to see.

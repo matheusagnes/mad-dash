@@ -117,12 +117,12 @@ type snowflakeAnswer struct {
 	Data [][]*string `json:"data"`
 }
 
-func (s *snowflake) run(ctx context.Context, query string, args []any, rows int) (*Result, error) {
+func (s *snowflake) run(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
 	// The server stops the statement first, and says why.
 	limited, cancel := context.WithTimeout(ctx, s.statement+5*time.Second)
 	defer cancel()
 	started := time.Now()
-	result, err := s.collect(limited, query, args, rows)
+	result, err := s.collect(limited, query, args, rows, to)
 	if err != nil {
 		if ctx.Err() == nil && limited.Err() != nil {
 			err = fmt.Errorf("%w: %w", ErrTimeout, err)
@@ -135,7 +135,7 @@ func (s *snowflake) run(ctx context.Context, query string, args []any, rows int)
 	return result, nil
 }
 
-func (s *snowflake) collect(ctx context.Context, query string, args []any, rows int) (*Result, error) {
+func (s *snowflake) collect(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
 	body := map[string]any{"statement": query, "timeout": int64(math.Ceil(s.statement.Seconds()))}
 	parameters := map[string]string{"multi_statement_count": "1", "timezone": "UTC", "binary_output_format": "HEX"}
 	if rows > 0 {
@@ -187,7 +187,7 @@ func (s *snowflake) collect(ctx context.Context, query string, args []any, rows 
 		return nil, err
 	}
 
-	result := &Result{Columns: make([]Column, len(answer.Meta.Columns))}
+	result := &Result{Columns: make([]Column, len(answer.Meta.Columns)), to: to}
 	kinds := make([]string, len(answer.Meta.Columns))
 	for i, column := range answer.Meta.Columns {
 		result.Columns[i] = Column{column.Name, strings.ToUpper(column.Type)}
@@ -281,7 +281,7 @@ func (s *snowflake) stop(handle string) {
 }
 
 func (s *snowflake) version(ctx context.Context) (string, error) {
-	result, err := s.run(ctx, "SELECT CURRENT_VERSION()", nil, 0)
+	result, err := s.run(ctx, "SELECT CURRENT_VERSION()", nil, 0, nil)
 	if err != nil {
 		return "", err
 	}

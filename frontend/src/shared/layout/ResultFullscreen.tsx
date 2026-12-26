@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { BlockRenderer } from '../blocks/BlockRenderer';
 import { blockToRows } from '../blocks/blockToRows';
 import type { Block } from '../blocks/types';
+import { isPart, type TableMeta, type TableReader } from '../table/reading';
 
 type Rows = NonNullable<ReturnType<typeof blockToRows>>;
 interface DownloadAction {
@@ -19,11 +20,20 @@ interface DownloadAction {
 interface Props {
   namespace: 'embed' | 'pub';
   dashboardName: string;
-  result?: { name?: string; block?: Block; meta?: Record<string, unknown>; status: 'loading' | 'ready' | 'error'; error?: string };
+  result?: {
+    name?: string;
+    block?: Block;
+    meta?: { table?: TableMeta; [key: string]: unknown };
+    status: 'loading' | 'ready' | 'error';
+    error?: string;
+  };
   refresh: () => void;
   close: () => void;
   icons: { refresh: ReactNode; close: ReactNode; download?: ReactNode };
   downloads?: DownloadAction[];
+  table?: TableReader;
+  /** The block with the rows of the other pages, for a download. */
+  whole?: () => Promise<Block | undefined>;
 }
 
 export function ResultFullscreen({
@@ -34,6 +44,8 @@ export function ResultFullscreen({
   close,
   icons,
   downloads = [],
+  table,
+  whole,
 }: Props) {
   const { t } = useTranslation(namespace);
   const [tab, setTab] = useState('viz');
@@ -48,6 +60,17 @@ export function ResultFullscreen({
   const failed = result?.status === 'error';
   const readable = block !== undefined && !failed;
   const downloadable = !!data && result?.status === 'ready';
+  const [undone, setUndone] = useState(false);
+  const download = async (action: DownloadAction) => {
+    setUndone(false);
+    try {
+      const all = isPart(result?.meta?.table) ? await whole?.() : block;
+      const rows = all && blockToRows(all);
+      if (rows) action.run(rows, title);
+    } catch {
+      setUndone(true);
+    }
+  };
 
   return (
     <Dialog.Root
@@ -98,7 +121,7 @@ export function ResultFullscreen({
                         className="efs-menu-item"
                         disabled={!downloadable}
                         onSelect={() => {
-                          if (downloadable) action.run(data, title);
+                          if (downloadable) void download(action);
                         }}
                       >
                         {action.icon}
@@ -125,7 +148,9 @@ export function ResultFullscreen({
             onValueChange={setTab}
             className="efs-content"
           >
-            {block && result?.status === 'ready' && <ReaderInfo block={block} notes={result.meta?.readerNotes} />}
+            {block && result?.status === 'ready' && (
+              <ReaderInfo block={block} notes={result.meta?.readerNotes} />
+            )}
             <Tabs.List className="efs-tabs" aria-label={t('widget.expand')}>
               <Tabs.Trigger value="viz" className="efs-tab">
                 {t('fs.viz')}
@@ -141,6 +166,11 @@ export function ResultFullscreen({
                 {t('fs.refreshing')}
               </p>
             )}
+            {undone && (
+              <p role="alert" className="efs-error">
+                {t('widget.error')}
+              </p>
+            )}
             {failed && (
               <p role="alert" className="efs-error">
                 {result?.error || t('widget.error')}
@@ -148,7 +178,7 @@ export function ResultFullscreen({
             )}
             <Tabs.Content value="viz" className="efs-body" aria-busy={loading}>
               <div className="efs-stage cell-block">
-                {readable && block && <BlockRenderer block={block} />}
+                {readable && block && <BlockRenderer block={block} table={table} />}
               </div>
             </Tabs.Content>
             <Tabs.Content value="data" className="efs-body" aria-busy={loading}>

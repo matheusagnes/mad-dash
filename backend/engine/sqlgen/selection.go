@@ -15,12 +15,13 @@ type selection struct {
 	having  []fragment
 	order   []fragment
 	limit   int
+	skip    int // rows before the first one
 }
 
 func (d *dialect) selection(s selection) fragment {
 	parts := []fragment{raw("select")}
 	limit := raw(strconv.Itoa(s.limit))
-	if s.limit > 0 && d.name == SQLServer {
+	if s.limit > 0 && s.skip == 0 && d.name == SQLServer {
 		parts = append(parts, format("top {0}", limit))
 	}
 	if s.columns == nil {
@@ -43,8 +44,18 @@ func (d *dialect) selection(s selection) fragment {
 			parts = append(parts, format(clause.template, joinAll(clause.items, clause.separator)))
 		}
 	}
-	if s.limit > 0 && d.name != SQLServer {
+	skip := raw(strconv.Itoa(s.skip))
+	switch {
+	case s.limit > 0 && d.name != SQLServer:
 		parts = append(parts, format("limit {0}", limit))
+		if s.skip > 0 {
+			parts = append(parts, format("offset {0}", skip))
+		}
+	case s.skip > 0 && d.name == SQLServer:
+		if len(s.order) == 0 {
+			parts = append(parts, raw("order by (select null)"))
+		}
+		parts = append(parts, format("offset {0} rows fetch next {1} rows only", skip, limit))
 	}
 
 	return joinAll(parts, " ")

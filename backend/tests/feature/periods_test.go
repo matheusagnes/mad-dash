@@ -12,6 +12,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
+
+	"app/models"
+	"app/tests"
 )
 
 // dated is a table where each day of January 2027 is worth its number, and the days of
@@ -181,4 +184,44 @@ func TestAPeriodInAQuestionOfAModel(t *testing.T) {
 	contains(t, ask(map[string]any{"field": "day", "op": "=", "value": "last-2-days"}).AssertOK().Body, `[[23]]`)
 	contains(t, ask(map[string]any{"field": "day", "op": ">=", "value": "today-from-1-month-ago"}).AssertOK().Body, `[[19496]]`)
 	refused(t, ask(map[string]any{"field": "day", "op": "=", "value": "last-2-dayz"}), http.StatusUnprocessableEntity, "validation.failed")
+}
+
+func TestAnAgentAndASolutionKeepAPeriod(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	claude := connected(t, w.client, w.ana, everything()...)
+	card := claude.makes("widget", overDays(dataset))
+	fixed := claude.makes("widget", overDays(dataset, map[string]any{"field": "day", "op": "=", "value": "last-2-days"}))
+	claude.fails("validation.failed", "create_widget", overDays(dataset, map[string]any{"field": "day", "op": "=", "value": "last-0-days"}))
+	board := claude.makes("dashboard", map[string]any{"name": "Days"})
+	layout := showing(card, fixed)
+	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{"when": map[string]string{"target": "field", "field": "day"}}
+	claude.must("update_dashboard", map[string]any{"dashboardUlid": board, "layout": layout, "filters": []any{
+		map[string]any{"key": "when", "label": "When", "type": "date_range", "default": "yesterday"},
+	}})
+	drawn, _ := json.Marshal(claude.must("render_widget", map[string]any{"widgetUlid": fixed}))
+	contains(t, string(drawn), "23") // the 11th and the 12th
+
+	bia := tests.Join(t, w.client, "bia@example.com", models.Owner, nil)
+	theirs := &told{t: t, client: w.client, ana: bia, source: connect(t, w.client, bia, func(d *models.DataSource) { d.Name = "Customer" })}
+	theirs.dated()
+	s := solution{t: t, client: w.client, agency: w.ana, customer: bia, from: w.source, to: theirs.source, main: dashboards + "/" + board}
+	made := s.install(s.export())
+	if len(made.Data.Dashboards) != 1 {
+		t.Fatal(made)
+	}
+	main := dashboards + "/" + made.Data.Dashboards[0].ULID
+	owner := w.client.WithToken(bia.Token)
+	contains(t, owner.Get(main).AssertOK().Body, `"default":"yesterday"`)
+	found, err := db.Table("widgets").WhereEq("organization_id", bia.Organization.ID).OrderBy("id").Pluck[string](w.client.Context(), "ulid")
+	if err != nil || len(found) != 2 {
+		t.Fatal(found, err)
+	}
+	for _, yesterday := range []float64{12, 13} {
+		bound, chosen := worth(t, owner.Get(rendered(found[0], main))), worth(t, owner.Get(rendered(found[1], main)))
+		if bound+chosen != 3*yesterday-1 { // yesterday, and the two last days
+			t.Errorf("on the %vth the cards say %v and %v", yesterday+1, bound, chosen)
+		}
+		w.client.Travel(24 * time.Hour)
+	}
 }
