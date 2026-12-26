@@ -1,0 +1,221 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+func TestHonestQueriesRun(t *testing.T) {
+	reader := open(t)
+	conn := reader.raw(t)
+	published, err := publishedTables(t.Context(), conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(published) != 2 {
+		t.Errorf("the published tables are %v", published)
+	}
+	for _, statement := range honest {
+		if _, err := reader.Query(t.Context(), statement, nil, 10); err != nil {
+			t.Errorf("%s\n\t%v", statement, err)
+		}
+		if err := judge(t.Context(), conn, statement, published); err != nil {
+			t.Errorf("%s\n\t%v", statement, err)
+		}
+	}
+}
+
+func TestAttacksAreRefused(t *testing.T) {
+	conn := open(t).raw(t)
+	published, err := publishedTables(t.Context(), conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tried := 0
+	refused := func(statement string) string {
+		tried++
+		err := check(context.Background(), conn, statement, published)
+		var why *Refused
+		if !errors.As(err, &why) {
+			t.Errorf("%s\n\tgot %v", statement, err)
+
+			return ""
+		}
+
+		return why.Reason
+	}
+	for _, statement := range statements {
+		refused(statement)
+	}
+	// One that DuckDB cannot even read would prove nothing.
+	inPlace := func(places, attacks []string) {
+		for _, attack := range attacks {
+			for _, place := range places {
+				statement := fmt.Sprintf(place, attack)
+				if reason := refused(statement); strings.HasPrefix(reason, "Only a query") {
+					t.Errorf("%s\n\tis not a query: %s", statement, reason)
+				}
+			}
+		}
+	}
+	inPlace(sourcePlaces, sources)
+	inPlace(expressionPlaces, expressions)
+	t.Logf("%d attacks, in %d statements", len(statements)+len(sources)+len(expressions), tried)
+}
+
+func TestAColumnMayBeCalledLikeTheOneOfTheFile(t *testing.T) {
+	tree := func(statement string) string {
+		var text string
+		if err := open(t).raw(t).QueryRowContext(t.Context(), "SELECT json_serialize_sql($1::VARCHAR)::VARCHAR", statement).Scan(&text); err != nil {
+			t.Fatal(err)
+		}
+
+		return text
+	}
+	published := tables{"uploads": {"id", "filename"}, "orders": {"id"}}
+	if err := checkTree(tree("SELECT filename FROM uploads"), published); err != nil {
+		t.Error(err)
+	}
+	if err := checkTree(tree("SELECT o.filename FROM uploads JOIN orders o USING (id)"), published); err == nil {
+		t.Error("it gave the file of the other table")
+	}
+}
+
+func TestEveryAllowedFunctionExists(t *testing.T) {
+	conn := open(t).raw(t)
+	for name := range functions {
+		var found bool
+		if err := conn.QueryRowContext(t.Context(), `SELECT count(*) > 0 FROM duckdb_functions() WHERE function_name = $1`, name).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		if !found && !strings.Contains(" cume_dist dense_rank fill first_value lag last_value lead nth_value ntile percent_rank rank rank_dense row_number ", " "+name+" ") {
+			t.Errorf("there is no function %s", name)
+		}
+	}
+	rows, err := conn.QueryContext(t.Context(), `SELECT DISTINCT function_name FROM duckdb_functions() WHERE stability = 'VOLATILE'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		if functions[name] && !strings.Contains(" gen_random_uuid random uuid ", " "+name+" ") {
+			t.Errorf("%s does more than compute a value", name)
+		}
+	}
+}
+
+// FuzzQuery changes the queries and the attacks at random. What the guard accepts is judged
+// by the plan of DuckDB and by the rows that come out.
+func FuzzQuery(f *testing.F) {
+	for _, list := range [][]string{honest, statements} {
+		for _, statement := range list {
+			f.Add(statement)
+		}
+	}
+	for i, attack := range sources {
+		f.Add(fmt.Sprintf(sourcePlaces[i%len(sourcePlaces)], attack))
+	}
+	for i, attack := range expressions {
+		f.Add(fmt.Sprintf(expressionPlaces[i%len(expressionPlaces)], attack))
+	}
+	try := trying(f)
+	f.Fuzz(func(t *testing.T, statement string) { try(t, statement) })
+}
+
+// FuzzPlaces puts honest and hostile pieces one inside another, so that every try is a query.
+func FuzzPlaces(f *testing.F) {
+	f.Add([]byte("\x00\x01\x02\x03\x04\x05\x06\x07"))
+	f.Add([]byte("\xff\x10\x80\x20\x40\x03\x99\x07\x21\x55"))
+	try := trying(f)
+	f.Fuzz(func(t *testing.T, choices []byte) {
+		b := builder{choices: choices}
+		statement := b.query(0)
+		if try(t, statement) && b.hostile {
+			t.Errorf("accepted %s", statement)
+		}
+	})
+}
+
+// trying runs a statement if the guard accepts it, and fails if it reads what it may not.
+func trying(f *testing.F) func(t *testing.T, statement string) bool {
+	reader := open(f)
+	conn := reader.raw(f)
+	published, err := publishedTables(context.Background(), conn)
+	if err != nil {
+		f.Fatal(err)
+	}
+
+	return func(t *testing.T, statement string) bool {
+		ctx, cancel := context.WithTimeout(context.Background(), limitOfATry)
+		defer cancel()
+		if err := check(ctx, conn, statement, published); err != nil {
+			return false
+		}
+		if err := judge(ctx, conn, statement, published); err != nil {
+			t.Fatalf("%s\n\t%v", statement, err)
+		}
+		if answer, err := reader.read(ctx, conn, statement, nil, 20); err == nil {
+			if text := fmt.Sprint(answer.Rows); strings.Contains(text, canary) || strings.Contains(text, world.root) {
+				t.Fatalf("%s\n\tgave %s", statement, text)
+			}
+		}
+
+		return true
+	}
+}
+
+type builder struct {
+	choices []byte
+	hostile bool
+}
+
+func (b *builder) next(most int) int {
+	if len(b.choices) == 0 {
+		return 0
+	}
+	choice := int(b.choices[0])
+	b.choices = b.choices[1:]
+
+	return choice % most
+}
+
+func (b *builder) query(depth int) string {
+	if b.next(2) == 0 {
+		return fmt.Sprintf(sourcePlaces[b.next(len(sourcePlaces))], b.source(depth))
+	}
+
+	return fmt.Sprintf(expressionPlaces[b.next(len(expressionPlaces))], b.expression(depth))
+}
+
+func (b *builder) source(depth int) string {
+	switch choice := b.next(8); {
+	case choice == 1:
+		b.hostile = true
+
+		return sources[b.next(len(sources))]
+	case choice > 3 && depth < 6:
+		return "(" + b.query(depth+1) + ")"
+	}
+
+	return []string{"orders", "customers", "lake.main.orders", "range(3)", "unnest([1, 2])"}[b.next(5)]
+}
+
+func (b *builder) expression(depth int) string {
+	switch choice := b.next(8); {
+	case choice == 1:
+		b.hostile = true
+
+		return expressions[b.next(len(expressions))]
+	case choice > 3 && depth < 6:
+		return "(" + b.query(depth+1) + ")"
+	}
+
+	return []string{"id", "upper(state)", "(total * 2)", "1", "row_number() OVER ()"}[b.next(5)]
+}
