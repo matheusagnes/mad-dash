@@ -39,7 +39,9 @@ type Settings struct {
 	Memory       string
 	WriterMemory string
 	Timeout      time.Duration
-	Idle         time.Duration
+	// Wait is for an engine to be free, when as many as Readers are in use.
+	Wait time.Duration
+	Idle time.Duration
 }
 
 type Keeper struct {
@@ -119,7 +121,7 @@ func (k *Keeper) query(w http.ResponseWriter, r *http.Request, name string, body
 	// An engine that died since the last question is only noticed by asking. A query changes
 	// nothing, so it can be asked again.
 	for again := range 2 {
-		one, err := k.take(name)
+		one, err := k.wait(r.Context(), name)
 		if err != nil {
 			k.refuse(w, r, name, err)
 
@@ -159,6 +161,21 @@ func (k *Keeper) refuse(w http.ResponseWriter, r *http.Request, name string, err
 	default:
 		slog.Error("An engine did not start.", "lake", name, "error", err)
 		fail(w, http.StatusBadGateway, "stopped", "The engine did not start.")
+	}
+}
+
+// wait is take for who has some time.
+func (k *Keeper) wait(ctx context.Context, name string) (*reader, error) {
+	for late := time.Now().Add(k.settings.Wait); ; {
+		one, err := k.take(name)
+		if !errors.Is(err, errBusy) || time.Now().After(late) {
+			return one, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }
 

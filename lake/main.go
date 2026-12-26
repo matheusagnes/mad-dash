@@ -53,6 +53,7 @@ func serve(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	flags.StringVar(&s.Memory, "memory", "256MB", "what DuckDB may use to read, in each one")
 	flags.StringVar(&s.WriterMemory, "writer-memory", "512MB", "and to write")
 	flags.DurationVar(&s.Timeout, "timeout", 15*time.Second, "how long a query may take")
+	flags.DurationVar(&s.Wait, "wait", 5*time.Second, "how long a question waits when that many are being read")
 	flags.DurationVar(&s.Idle, "idle", 5*time.Minute, "how long one that nobody uses stays open")
 	flags.Parse(args)
 	k := keeper.New(s)
@@ -69,6 +70,7 @@ func read(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	timeout := flags.Duration("timeout", 15*time.Second, "how long a query may take")
 	child := flags.Bool("child", false, "end when the standard input does")
 	flags.Parse(args)
+	o.Wait = *timeout // in line is part of it
 	if *child {
 		var stop context.CancelFunc
 		ctx, stop = context.WithCancel(ctx)
@@ -100,7 +102,7 @@ func write(ctx context.Context, flags *flag.FlagSet, args []string) error {
 }
 
 func options(flags *flag.FlagSet, memory string) *engine.Options {
-	o := &engine.Options{Wait: 5 * time.Second, Bytes: 32 << 20}
+	o := &engine.Options{Bytes: 32 << 20}
 	flags.StringVar(&o.Extensions, "extensions", "/opt/duckdb", "the extensions of DuckDB")
 	flags.StringVar(&o.Temporary, "temporary", os.TempDir(), "where large queries write")
 	flags.StringVar(&o.Disk, "disk", "1GB", "what they may write")

@@ -28,15 +28,15 @@ type process struct {
 var reading = cmp.Or(os.Getenv("MD_LAKE_TIMEOUT"), "2s")
 
 // start runs the engine that people install.
-func start(t *testing.T, folder string) *process {
+func start(t *testing.T, folder string, more ...string) *process {
 	t.Helper()
 	program := os.Getenv("MD_LAKE_COMMAND")
 	if program == "" {
 		t.Skip("MD_LAKE_COMMAND is the engine")
 	}
 	socket := filepath.Join(t.TempDir(), "s")
-	command := exec.Command(program, "read", "-folder", folder, "-socket", socket, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"),
-		"-temporary", t.TempDir(), "-disk", "128MB", "-timeout", reading)
+	command := exec.Command(program, append([]string{"read", "-folder", folder, "-socket", socket, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"),
+		"-temporary", t.TempDir(), "-disk", "128MB", "-timeout", reading}, more...)...)
 	command.Env = []string{} // it needs nothing from around it
 	command.Stderr = os.Stderr
 	if err := command.Start(); err != nil {

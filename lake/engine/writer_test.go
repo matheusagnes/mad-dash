@@ -531,7 +531,7 @@ func TestLarge(t *testing.T) {
 		}
 		arrived, _ := size(t, lake.Arrivals(run))
 		body, _ := json.Marshal(o)
-		command := exec.Command(os.Getenv("MD_LAKE_COMMAND"), "write", "-folder", lake.Folder, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"), "-temporary", t.TempDir(), "-disk", "8GB")
+		command := exec.Command(os.Getenv("MD_LAKE_COMMAND"), "write", "-folder", lake.Folder, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"), "-temporary", t.TempDir(), "-disk", "512MB")
 		command.Env, command.Stdin = []string{}, bytes.NewReader(body)
 		started := time.Now()
 		out, err := command.Output()
@@ -549,7 +549,8 @@ func TestLarge(t *testing.T) {
 	bytes, files := size(t, lake.Published())
 	t.Logf("%d MB in %d files", bytes>>20, files)
 
-	p := start(t, lake.Published())
+	// What each engine has when nobody chose.
+	p := start(t, lake.Published(), "-disk", "512MB")
 	const byMonth = "SELECT state, date_trunc('month', sold_at) AS month, sum(total) FROM sales GROUP BY ALL"
 	for _, statement := range []string{
 		"SELECT count(*) FROM sales",

@@ -41,7 +41,7 @@ func install(t *testing.T, change ...func(*Settings)) *installation {
 	}
 	s := Settings{
 		Program: program, Root: t.TempDir(), Extensions: os.Getenv("MD_LAKE_EXTENSIONS"), Temporary: t.TempDir(),
-		Disk: 800, Readers: 3, Writers: 2, Memory: "128MB", WriterMemory: "256MB", Timeout: 5 * time.Second, Idle: time.Minute,
+		Disk: 800, Readers: 3, Writers: 2, Memory: "128MB", WriterMemory: "256MB", Timeout: 5 * time.Second, Wait: 200 * time.Millisecond, Idle: time.Minute,
 	}
 	for _, one := range change {
 		one(&s)

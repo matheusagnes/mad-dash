@@ -170,6 +170,8 @@ func (w *Writer) open(ctx context.Context, o Options) error {
 		"SET allowed_directories = [" + quoted(w.lake.Folder+"/") + "]",
 		"SET enable_external_access = false",
 		"SET lock_configuration = true",
+		// A third of the disk, and about as fast to read.
+		"CALL lake.set_option('parquet_compression', 'zstd')",
 		// Beside the published tables, and not among them.
 		"CREATE SCHEMA IF NOT EXISTS lake.mad",
 		"CREATE TABLE IF NOT EXISTS lake.mad.deliveries (run VARCHAR, receipt VARCHAR, delivered_at TIMESTAMP)",
