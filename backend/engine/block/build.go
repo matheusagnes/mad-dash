@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -401,7 +402,7 @@ func (b *builder) goals(col string, isFirst bool, value string, format *model.Fo
 		if !ok {
 			continue
 		}
-		c := Comparison{Label: cmp.Or(goal.Label, b.label(b.find(goal.Col)), goal.Col), Value: text(target), Format: format, Goal: true}
+		c := Comparison{Label: goal.Label, Value: text(target), Format: format, Goal: true}
 		if n, ok := number(value); ok && target != 0 {
 			c.Reached = new(round(n/target, 4))
 		}
@@ -409,6 +410,44 @@ func (b *builder) goals(col string, isFirst bool, value string, format *model.Fo
 	}
 
 	return list
+}
+
+// reached puts next to a number how much of its goal it is, as a ratio.
+func (b *builder) reached(columns []widget.Column, from []int) ([]widget.Column, []int) {
+	for _, goal := range b.style.Goals {
+		i := slices.IndexFunc(from, func(column int) bool {
+			if column < 0 {
+				return false
+			}
+			c := b.Columns[column]
+
+			return cmp.Or(goal.Of, c.Name) == c.Name && c.Name != goal.Col && c.Type == result.Number
+		})
+		if i < 0 {
+			continue
+		}
+		column := Column{
+			Name: columns[i].Key + " %", Label: strings.TrimSpace("% " + goal.Label), Type: result.Number,
+			Format: &model.Format{Kind: "percent", NoSum: true},
+		}
+		for b.find(column.Name) >= 0 {
+			column.Name += "%"
+		}
+		b.Rows = slices.Clone(b.Rows)
+		for r, row := range b.Rows {
+			var ratio any
+			n, isNumber := number(row[from[i]])
+			if target, ok := b.target(goal, row); isNumber && ok && target != 0 {
+				ratio = round(n/target, 4)
+			}
+			b.Rows[r] = append(slices.Clone(row), ratio)
+		}
+		b.Columns = append(b.Columns, column)
+		columns = slices.Insert(columns, i+1, widget.Column{Key: column.Name, Label: column.Label, Align: widget.Right})
+		from = slices.Insert(from, i+1, len(b.Columns)-1)
+	}
+
+	return columns, from
 }
 
 func (b *builder) target(goal widget.GoalLine, row []any) (float64, bool) {
@@ -603,10 +642,11 @@ func (b *builder) bars(m *widget.Map) (Block, error) {
 		return nil, refuse("map.labelCol and map.series[{name, col}] are required for bars.")
 	}
 	label := b.find(m.LabelCol)
-	all, err := b.series(m.Series)
+	all, err := b.series(b.years(m.LabelCol, m.Series))
 	if err != nil || label < 0 {
 		return nil, cmp.Or(err, nothing())
 	}
+	label = b.find(m.LabelCol)
 	percent := b.style.Percent
 	stacked := b.style.Stacked || percent
 	if percent {
@@ -629,10 +669,11 @@ func (b *builder) line(m *widget.Map) (Block, error) {
 		return nil, refuse("map.xCol and map.series[{name, col}] are required for %s.", b.header.Type)
 	}
 	x := b.find(m.XCol)
-	all, err := b.series(m.Series)
+	all, err := b.series(b.years(m.XCol, m.Series))
 	if err != nil || x < 0 {
 		return nil, cmp.Or(err, nothing())
 	}
+	x = b.find(m.XCol)
 	isArea := b.header.Type == widget.Area
 	percent := isArea && b.style.Percent
 	if percent {
@@ -759,6 +800,7 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 	if len(columns) == 0 {
 		return nil, nothing()
 	}
+	columns, from = b.reached(columns, from)
 
 	keys, summed := make([]string, len(columns)), make([]bool, len(columns))
 	for i := range columns {

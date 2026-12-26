@@ -92,6 +92,8 @@ type Style struct {
 	Goals      []GoalLine               `json:"goals,omitzero"`
 	TrendLine  bool                     `json:"trendLine,omitzero"`
 	Axes       *Axes                    `json:"axes,omitzero"`
+	// ByYear draws each year of a chart over time as a series.
+	ByYear bool `json:"byYear,omitzero"`
 	// Percent stacks the part that each series is of the whole.
 	Percent bool `json:"percent,omitzero"`
 	// Order has the labels that come first, in their order.

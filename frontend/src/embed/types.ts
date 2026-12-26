@@ -113,6 +113,8 @@ export interface EmbedDashboard {
   refreshIntervalS?: number | null;
   /** Where the days of the organization begin, or null for UTC. */
   timezone?: string | null;
+  /** The colors of the organization for its charts, when it chose them. */
+  palette?: string[];
   /**
    * The language the WORKSPACE publishes in ('pt-BR' | 'en' | 'es'), or
    * null/absent when it never chose one. The HOST still outranks it

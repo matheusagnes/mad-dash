@@ -127,7 +127,7 @@ func TestShapesWithoutTheirColumns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `"goals":[{"label":"goal","values":[3,0],"missing":[1]},{"label":"Best","value":9}]}`
+	const want = `"goals":[{"values":[3,0],"missing":[1]},{"label":"Best","value":9}]}`
 	if got := string(marshal(t, block)); !strings.HasSuffix(got, want) || strings.Contains(got, `"name":"goal"`) {
 		t.Errorf("got %s", got)
 	}
@@ -249,7 +249,7 @@ func TestGoalsOfANumber(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"type":"kpis","items":[{"label":"n","value":"5","look":{"tone":"neg"},"comparisons":[{"label":"goal","value":"10","goal":true,"reached":0.5}]},` +
+	const want = `{"type":"kpis","items":[{"label":"n","value":"5","look":{"tone":"neg"},"comparisons":[{"label":"","value":"10","goal":true,"reached":0.5}]},` +
 		`{"label":"m","value":"50","comparisons":[{"label":"Goal","value":"200","goal":true,"reached":0.25}]}]}`
 	if got := string(marshal(t, block)); got != want {
 		t.Errorf("\n got %s\nwant %s", got, want)
@@ -285,6 +285,57 @@ func TestDatesAreWrittenByTheirBucket(t *testing.T) {
 		}
 		if got := block.(*Table).Columns[0].Format; string(got.Date) != "long" {
 			t.Errorf("got %+v", got)
+		}
+	}
+}
+
+func TestTheGoalOfATable(t *testing.T) {
+	data := answer("who:string n goal", []any{"a", 5.0, 10.0}, []any{"b", 3.0, 0.0}, []any{"c", nil, 10.0})
+	block, err := Build(data, Spec{Type: widget.Table, Style: widget.Style{Goals: []widget.GoalLine{
+		{Col: "goal"}, {Value: number64(20), Label: "of the year", Of: "n"},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"type":"table","columns":[{"key":"who","label":"who"},{"key":"n","label":"n","align":"right"},` +
+		`{"key":"n %%","label":"% of the year","align":"right","format":{"kind":"percent","noSum":true}},` +
+		`{"key":"n %","label":"%","align":"right","format":{"kind":"percent","noSum":true}},{"key":"goal","label":"goal","align":"right"}],` +
+		`"rows":[{"who":"a","n":5,"n %%":0.25,"n %":0.5,"goal":10},{"who":"b","n":3,"n %%":0.15,"n %":"","goal":0},{"who":"c","n":"","n %%":"","n %":"","goal":10}]}`
+	if got := string(marshal(t, block)); got != want {
+		t.Errorf("\n got %s\nwant %s", got, want)
+	}
+	if len(data.Rows[0]) != 3 {
+		t.Error("the answer itself was changed")
+	}
+}
+
+func TestEachYearIsASeries(t *testing.T) {
+	for bucket, c := range map[string]struct {
+		days string
+		want string
+	}{
+		"month":   {"2024-11-01 2025-03-01 2025-11-01", `["03","11"],"series":[{"name":"2024","color":"","points":[0,1],"missing":[0]},{"name":"2025","color":"","points":[2,3]}]`},
+		"":        {"2024-11-01 2025-03-01 2025-11-01", `["03","11"],"series":[{"name":"2024","color":"","points":[0,1],"missing":[0]},{"name":"2025","color":"","points":[2,3]}]`},
+		"day":     {"2024-02-29 2025-01-15 2025-02-28", `["01-15","02-28","02-29"],"series":[{"name":"2024","color":"","points":[0,0,1],"missing":[0,1]},{"name":"2025","color":"","points":[2,3,0],"missing":[2]}]`},
+		"quarter": {"2024-10-01 2025-01-01 2025-10-01", `["Q1","Q4"],"series":[{"name":"2024","color":"","points":[0,1],"missing":[0]},{"name":"2025","color":"","points":[2,3]}]`},
+		// The week of December 30, 2024 is the first of 2025.
+		"week": {"2024-01-08 2024-12-30 2025-01-06", `["W01","W02"],"series":[{"name":"2024","color":"","points":[0,1],"missing":[0]},{"name":"2025","color":"","points":[2,3]}]`},
+	} {
+		data := answer("day:date n")
+		data.Columns[0].Bucket = bucket
+		for i, day := range strings.Fields(c.days) {
+			data.Rows = append(data.Rows, []any{day, float64(i + 1)})
+		}
+		block, err := Build(data, Spec{Type: widget.Line, Style: widget.Style{ByYear: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := block.(*Line)
+		for i := range line.Series {
+			line.Series[i].Color, line.Series[i].Dashed, line.Series[i].Area = "", nil, nil
+		}
+		if got := string(marshal(t, block)); !strings.Contains(got, `"xLabels":`+c.want) {
+			t.Errorf("%s:\n got %s\nwant %s", bucket, got, c.want)
 		}
 	}
 }

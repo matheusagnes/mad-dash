@@ -199,6 +199,19 @@ const SHORT_MONTHS = new Set<DateStyle>(['medium', 'day_month', 'month']);
 const dates = new Map<string, Intl.DateTimeFormat>();
 const DATE = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?:[T ](\d{2}:\d{2}))?/;
 
+/** A part of a year, when each year is a series: 03, 03-15, Q1 or W07. */
+function formatYearless(text: string): string | null {
+  const day = /^(\d{2})(?:-(\d{2}))?$/.exec(text);
+  if (day) {
+    const written = formatDate(`2024-${text}`, day[2] ? 'day_month' : 'month');
+    return day[2] || !written ? written : written.replace(/\s*2024$/, '');
+  }
+  const part = /^([QW])(\d{1,2})$/.exec(text);
+  if (!part) return null;
+  const letter = locale.startsWith('en') ? part[1] : part[1] === 'Q' ? 'T' : 'S';
+  return `${letter}${Number(part[2])}`;
+}
+
 /** The text of a date, or null when it is not one. The day is never moved by a time zone. */
 export function formatDate(text: string, style: DateStyle): string | null {
   const parts = DATE.exec(text);
@@ -226,7 +239,7 @@ export function formatDate(text: string, style: DateStyle): string | null {
 /** The text of a label, a header or a cell, which may be a date or a number. */
 export function formatLabel(text: string, f: BlockFormat | null | undefined): string {
   if (!f || text === '') return text;
-  if (f.kind === 'date') return formatDate(text, f.date ?? 'short') ?? text;
+  if (f.kind === 'date') return formatDate(text, f.date ?? 'short') ?? formatYearless(text) ?? text;
   if (f.kind === 'url' || f.kind === 'email') return text;
   const n = Number(text);
   return Number.isFinite(n) ? formatNumber(n, f) : text;

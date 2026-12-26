@@ -341,3 +341,70 @@ func TestTheDemonstrationHasNoVisitors(t *testing.T) {
 	refused(t, client.Get(public+strings.Repeat("0", 64)), http.StatusForbidden, "auth.forbidden")
 	refused(t, client.WithToken("any").Get(embed+"/dashboards/"+strings.Repeat("0", 26)), http.StatusForbidden, "auth.forbidden")
 }
+
+// A color, a goal or a format may come from a column that the author does not show.
+func TestAVisitorNeverReadsTheColumnBehindARule(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	source := connect(t, client, ana, nil)
+	owner := client.WithToken(ana.Token)
+	const name, value = "secret_quota", "987654"
+	style := map[string]any{
+		"conditions": []any{map[string]any{"col": "total", "kind": "rule", "op": "<", "valueCol": name, "tone": "neg", "label": "Low"}},
+		"formats":    map[string]any{name: map[string]any{"kind": "currency", "currency": "BRL"}},
+	}
+	aimed := map[string]any{"goals": []any{map[string]any{"col": name, "of": "total"}}}
+	var cards []string
+	for _, c := range []struct {
+		chart  string
+		style  map[string]any
+		mapped map[string]any
+	}{
+		{"table", style, map[string]any{"columns": []any{map[string]any{"key": "region", "label": "Region"}, map[string]any{"key": "total", "label": "Total"}}}},
+		{"table", aimed, map[string]any{"columns": []any{map[string]any{"key": "total", "label": "Total"}}}},
+		{"kpis", style, map[string]any{"items": []any{map[string]any{"col": "total", "label": "Total"}}}},
+		{"bars", aimed, map[string]any{"labelCol": "region", "series": []any{map[string]any{"col": "total", "name": "Total"}}}},
+	} {
+		cards = append(cards, ulidOf(t, owner.PostJSON(widgets, map[string]any{
+			"name": "Revenue", "kind": "sql", "dataSourceUlid": source.ULID, "spec": map[string]any{
+				"sql": "SELECT region, total, " + value + " AS " + name + " FROM orders", "map": c.mapped,
+				"display": map[string]any{"type": c.chart, "style": c.style},
+			},
+		}).AssertStatus(http.StatusCreated).Body))
+	}
+	address := arranged(t, client, ana, "Sales", cards...)
+	owner.PostJSON(address+"/publish", nil).AssertOK()
+	board := strings.TrimPrefix(address, dashboards+"/")
+	token, _ := issued(t, client, ana, board, map[string]any{})
+	var link struct {
+		Data struct{ Token string } `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(owner.PostJSON(address+"/public-link", nil).AssertStatus(http.StatusCreated).Body), &link,
+		json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+
+	for channel, c := range map[string]struct {
+		visitor    *laraveltest.Client
+		page, card string
+	}{
+		"embed":  {client.WithToken(token), embed + "/dashboards/" + board, embed + "/widgets/"},
+		"public": {client, public + link.Data.Token, public + link.Data.Token + "/widgets/"},
+	} {
+		bodies := []string{c.visitor.Get(c.page).AssertOK().Body}
+		for _, card := range cards {
+			bodies = append(bodies, c.visitor.Get(c.card+card+"/render").AssertOK().Body)
+		}
+		contains(t, bodies[1], `"tone":"neg","label":"Low"`)
+		contains(t, bodies[2], `"label":"%"`)
+		contains(t, bodies[3], `"tone":"neg","label":"Low"`)
+		// The line of a goal is there to be read: only the name of its column is not.
+		contains(t, bodies[4], `"goals":[{"values":[`+value)
+		for i, body := range bodies {
+			if strings.Contains(body, name) || i < 4 && strings.Contains(body, value) {
+				t.Errorf("%s: %d tells what is behind a rule: %s", channel, i, body)
+			}
+		}
+	}
+	contains(t, owner.Get(rendered(cards[0], address)).AssertOK().Body, `"name":"`+name+`"`)
+}

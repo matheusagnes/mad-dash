@@ -165,7 +165,11 @@ is for one column each.
   metric of the query, which is then a line and not one more series. `trendLine: true`.
   `axes: {x, y, min, max, zero, log, ticks}`: the titles, the range, `zero: false` to begin near
   the least number, `log: true` for numbers above zero that are not in a stack.
-- **kpis, trend, gauge, progress**: `goals` too. `of` says which number of kpis it is for.
+- **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
+  column of a table it is for, and a table gets a column with how much of the goal each row is.
+  A goal without a `label` is called "Goal": readers never see the name of its column.
+- **line, bars**: `byYear: true` draws each year as a series, with the same months together. The
+  query needs a date by day, week, month or quarter, and rows of more than one year.
 - **bars, area**: `percent: true` makes 100% of each category.
 - **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
   chart with labels.

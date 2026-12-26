@@ -105,6 +105,7 @@ func (n node) style() Style {
 
 		Formats:    each(n.at("formats"), "must map column names to formats.", node.format),
 		TrendLine:  n.at("trendLine").flag(),
+		ByYear:     n.at("byYear").flag(),
 		Axes:       n.at("axes").axes(),
 		Percent:    n.at("percent").flag(),
 		TotalLabel: n.at("totalLabel").words(),
@@ -396,7 +397,6 @@ func (n node) annotate() *Annotate {
 	return &Annotate{Gaps: gaps}
 }
 
-// columns is the map of a widget. Without a single choice in it there is none.
 func (n node) comparisons() []Comparison {
 	var list []Comparison
 	for _, item := range n.items("must be a list of {col, label}.") {
@@ -413,6 +413,7 @@ func (n node) comparisons() []Comparison {
 	return list
 }
 
+// columns is the map of a widget. Without a single choice in it there is none.
 func (n node) columns() *Map {
 	if !n.object("must be an object.") {
 		return nil

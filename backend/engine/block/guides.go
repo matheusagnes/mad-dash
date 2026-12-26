@@ -1,7 +1,6 @@
 package block
 
 import (
-	"cmp"
 	"math"
 	"slices"
 
@@ -23,7 +22,8 @@ type Guides struct {
 	Axes       *widget.Axes `json:"axes,omitzero"`
 }
 
-// Target is a number to reach, the same all along or one for each label.
+// Target is a number to reach, the same all along or one for each label. Without a Label its
+// author gave it no name: the one of its column is not for readers, who do not see it.
 type Target struct {
 	Label   string        `json:"label,omitzero"`
 	Value   *float64      `json:"value,omitzero"`
@@ -88,7 +88,7 @@ func (b *builder) guides(all []series, stacked bool) Guides {
 			if !ok {
 				continue
 			}
-			target.Label, target.Format = cmp.Or(goal.Label, b.Columns[column].Label, goal.Col), b.format(column)
+			target.Format = b.format(column)
 			target.Values, target.Missing = numbers, missing
 		} else if len(all) > 0 && target.Format == nil {
 			target.Format = all[0].format
