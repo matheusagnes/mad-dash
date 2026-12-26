@@ -1030,7 +1030,18 @@ func (m *market) names(t *testing.T) {
 			// The name that is most like it is one that they see, which check has looked at.
 			said := regexp.MustCompile(`,"suggestion":"[^"]*"`).ReplaceAllString(answer.Body, "")
 
-			return fmt.Sprint(answer.Status, " ", strings.ReplaceAll(said, hidden, name))
+			said = strings.ReplaceAll(said, hidden, name)
+			// The names in an answer come in any order.
+			var value any
+			if json.Unmarshal([]byte(said), &value) == nil {
+				ordered, err := json.Marshal(value, json.Deterministic(true))
+				if err != nil {
+					t.Fatal(err)
+				}
+				said = string(ordered)
+			}
+
+			return fmt.Sprint(answer.Status, " ", said)
 		}
 		for _, person := range []*tests.Person{&m.eva, &m.leo} {
 			nothing := ask(person, "qxnone")

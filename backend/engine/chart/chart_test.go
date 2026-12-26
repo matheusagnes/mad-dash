@@ -122,7 +122,7 @@ func TestEveryChart(t *testing.T) {
 			if kind == "line" && !strings.Contains(image.SVG, "#123456") {
 				t.Error("the colors are not the ones of the organization")
 			}
-			if !strings.Contains(image.SVG, "Inter") && strings.Contains(image.SVG, "<text") {
+			if !strings.Contains(image.SVG, font.Family) && strings.Contains(image.SVG, "<text") {
 				t.Error("the letters are of another font")
 			}
 		})
@@ -189,6 +189,20 @@ func TestWhatIsNotAChart(t *testing.T) {
 	}
 	if got := string(drawn.Pieces); !strings.Contains(got, `"boxed":true`) || !strings.Contains(got, `"columns":3`) {
 		t.Errorf("the style of the place is not in %s", got)
+	}
+}
+
+func TestAChartSaysThatItIsOfPartOfTheData(t *testing.T) {
+	p := open(t, usual)
+	bars := of("bar", `"data":[{"label":"a","value":5}]`)
+	for rest, isSaid := range map[int]bool{0: false, -1: true} {
+		drawn, err := p.Card(t.Context(), bars, Look{Width: 300, Height: 200, Locale: "pt-BR", Rest: rest})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(drawn.Pieces), "Mostra só uma parte dos dados"); got != isSaid {
+			t.Errorf("with a rest of %d: %v", rest, got)
+		}
 	}
 }
 

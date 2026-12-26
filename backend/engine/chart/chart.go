@@ -56,7 +56,7 @@ type Dress struct {
 
 func (d *Dress) letters() *font.Font {
 	if d.Font == nil {
-		return font.Inter()
+		return font.Ours()
 	}
 
 	return d.Font
@@ -165,7 +165,7 @@ func (p *Painter) start() (*engine, error) {
 		return nil, fmt.Errorf("chart: %w", err)
 	}
 	vm := goja.New()
-	e := &engine{vm: vm, font: font.Inter()}
+	e := &engine{vm: vm, font: font.Ours()}
 	// The drawing ends when it returns: nothing waits for a clock.
 	noop := func(goja.FunctionCall) goja.Value { return vm.ToValue(0) }
 	err = errors.Join(
