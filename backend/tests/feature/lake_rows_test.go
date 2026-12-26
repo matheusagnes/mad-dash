@@ -38,7 +38,7 @@ func ruledCopies(t *testing.T) *market {
 		t.Helper()
 		fields := make([]lake.Field, len(columns))
 		for i, column := range columns {
-			fields[i] = lake.Field{Name: column.Name, Type: column.Type}
+			fields[i] = lake.Field{Name: column.Name, Type: column.Type, From: column.Source()}
 		}
 		ulid := inLake(t, m.client, shop, name, fields...)
 		if _, err := model.Query[models.LakeTable]().WhereEq("ulid", ulid).Update(m.client.Context(), db.Values{"columns": db.NewJSON(columns)}); err != nil {

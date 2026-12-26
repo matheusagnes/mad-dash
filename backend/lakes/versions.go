@@ -84,8 +84,11 @@ func (j *job) wentBack(receipt *lake.Receipt) error {
 	fields := slices.Clone(j.run.Fields.V)
 	for i := range fields {
 		// What is known of a column since then counts too.
-		if column := columnOf(j.table, fields[i].Name); column != nil && column.Treatment == lake.Keep && fields[i].Open == "" {
-			fields[i].Open = column.Personal
+		for _, column := range j.table.Columns.V {
+			same := column.Name == fields[i].Name || column.Source() == fields[i].From
+			if same && column.Treatment == lake.Keep && fields[i].As == lake.Keep && fields[i].Open == "" {
+				fields[i].Open = column.Personal
+			}
 		}
 	}
 	values := db.Values{

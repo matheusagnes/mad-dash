@@ -3,9 +3,11 @@ package rowaccess
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/db"
 
@@ -133,11 +135,20 @@ func (f *following) of(ctx context.Context, table *models.LakeTable, source *mod
 		}
 		f.rules[source.ID] = rules
 	}
-	at := slices.IndexFunc(rules, func(rule Rule) bool { return rule.Name == table.SourceTable })
-	if at < 0 {
-		return sqlgen.TableRows{}, false, nil
+	rows, isAny := sqlgen.TableRows{}, false
+	for i := range rules {
+		if rules[i].Name != table.SourceTable {
+			continue
+		}
+		one, opens := rules[i].For(f.who, source.Engine)
+		if isAny && opens {
+			// The copy does not say of which schema it is, so it is not more than any of them opens.
+			one, opens = both(rows, one)
+		}
+		if rows, isAny = one, opens; !isAny {
+			break
+		}
 	}
-	rows, isAny := rules[at].For(f.who, source.Engine)
 	if !isAny {
 		return rows, false, nil
 	}
@@ -146,41 +157,44 @@ func (f *following) of(ctx context.Context, table *models.LakeTable, source *mod
 	return rows, isAny, nil
 }
 
-// copied is what somebody reads of a table, said of its copy. It is nothing when the column that decides
-// the rows is not in the copy as it is.
+// copied is what somebody reads of a table, said of the rows that its copy has now: the choice of
+// columns may have changed since. It is nothing when the column that decides the rows is not in the
+// copy as it is. A column of which nobody knows where all of its rows came from is not there, and
+// neither is one that the database does not have any more, for no rule can be about it.
 func copied(table *models.LakeTable, rows sqlgen.TableRows) (sqlgen.TableRows, bool) {
 	if table.Fields == nil {
 		return rows, false
 	}
-	made := sqlgen.TableRows{Name: table.Name, All: rows.All}
-	if rows.Columns != nil {
-		for _, column := range table.Columns.V {
-			if column.Treatment != lake.LeaveOut && slices.Contains(rows.Columns, column.Source()) {
-				made.Columns = append(made.Columns, column.Name)
-			}
+	made := sqlgen.TableRows{Name: table.Name, All: rows.All, Columns: []string{}}
+	isThere := func(field lake.Field) bool {
+		return field.From != "" && !slices.ContainsFunc(table.Columns.V, func(column lake.Column) bool { return column.Gone && column.Source() == field.From })
+	}
+	for _, field := range table.Fields.V {
+		if isThere(field) && (rows.Columns == nil || slices.Contains(rows.Columns, field.From)) {
+			made.Columns = append(made.Columns, field.Name)
 		}
-		if len(made.Columns) == 0 {
-			return made, false
-		}
+	}
+	switch len(made.Columns) {
+	case 0:
+		return made, false
+	case len(table.Fields.V):
+		made.Columns = nil
 	}
 	if rows.All {
 		return made, true
 	}
-	at := slices.IndexFunc(table.Columns.V, func(column lake.Column) bool {
-		return column.Source() == rows.Column && column.Treatment == lake.Keep && !column.Gone
+	at := slices.IndexFunc(table.Fields.V, func(field lake.Field) bool {
+		return field.From == rows.Column && field.As == lake.Keep && isThere(field)
 	})
 	if at < 0 {
 		return made, false
 	}
-	made.Column = table.Columns.V[at].Name
-	at = slices.IndexFunc(table.Fields.V, func(field lake.Field) bool { return field.Name == made.Column })
-	if at < 0 {
-		return made, false
-	}
-	made.Values = stored(rows.Values, table.Fields.V[at].Type)
+	made.Column, made.Values = table.Fields.V[at].Name, stored(rows.Values, table.Fields.V[at].Type)
 
 	return made, true
 }
+
+var decimal = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
 
 // stored are the values as a column of the lake has them. One that it would have to round opens nothing.
 func stored(values []any, kind string) []any {
@@ -188,7 +202,12 @@ func stored(values []any, kind string) []any {
 	for _, value := range values {
 		text := fmt.Sprint(value)
 		switch {
-		case kind == lake.Text || kind == lake.Date:
+		case kind == lake.Text:
+			value = text
+		case kind == lake.Date:
+			if _, err := time.Parse(time.DateOnly, text); err != nil {
+				continue // the lake would take only the day of it
+			}
 			value = text
 		case kind == lake.Boolean:
 			yes, err := strconv.ParseBool(text)
@@ -201,6 +220,9 @@ func stored(values []any, kind string) []any {
 		default:
 			if number, isNumber := value.(float64); isNumber {
 				text = strconv.FormatFloat(number, 'f', -1, 64)
+			}
+			if !decimal.MatchString(text) { // as NaN, which would be the same as every other one
+				continue
 			}
 			if whole, err := strconv.ParseInt(text, 10, 64); err == nil {
 				value = whole

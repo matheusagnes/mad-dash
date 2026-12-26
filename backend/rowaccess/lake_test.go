@@ -1,6 +1,7 @@
 package rowaccess
 
 import (
+	"math"
 	"reflect"
 	"testing"
 
@@ -18,8 +19,9 @@ func TestTheValuesOfARuleAsTheLakeHasThem(t *testing.T) {
 		want   []any
 	}{
 		{lake.Text, []any{"south", int64(7)}, []any{"south", "7"}},
-		{lake.Date, []any{"2026-01-02"}, []any{"2026-01-02"}},
+		{lake.Date, []any{"2026-01-02", "2026-01-02 10:00:00", "epoch"}, []any{"2026-01-02"}},
 		{lake.Bigint, []any{"7", int64(8), 9.0, true}, []any{int64(7), int64(8), int64(9), int64(1)}},
+		{lake.Double, []any{"NaN", "Inf", "-infinity", "0x1p-2", "1e3", "1_000", " 7", math.NaN(), math.Inf(1), "-2.5"}, []any{-2.5}},
 		{lake.Boolean, []any{int64(1), "false", true, "south"}, []any{true, false, true}},
 		{"DECIMAL(12,2)", []any{"10.25", 10.5}, []any{10.25, 10.5}},
 		{"DECIMAL(38,10)", []any{"1234567890123456.75", "south"}, []any{}}, // it would be another number
@@ -32,9 +34,11 @@ func TestTheValuesOfARuleAsTheLakeHasThem(t *testing.T) {
 
 func TestWhatIsReadOfACopy(t *testing.T) {
 	south := []any{"south"}
-	columns := []lake.Column{{Name: "id"}, {Name: "spot", From: "place"}, {Name: "pay"}, {Name: "paper", Treatment: lake.LeaveOut}, {Name: "mail", Treatment: lake.Code}}
-	fields := db.NewJSON([]lake.Field{{Name: "id", Type: lake.Bigint}, {Name: "spot", Type: lake.Text}, {Name: "pay", Type: lake.Bigint}, {Name: "mail", Type: lake.Text}})
-	table := &models.LakeTable{Name: "copy", Columns: db.NewJSON(columns), Fields: &fields}
+	fields := db.NewJSON([]lake.Field{
+		{Name: "id", Type: lake.Bigint, From: "id"}, {Name: "spot", Type: lake.Text, From: "place"}, {Name: "pay", Type: lake.Bigint, From: "pay"},
+		{Name: "mail", Type: lake.Text, From: "mail", As: lake.Code},
+	})
+	table := &models.LakeTable{Name: "copy", Fields: &fields}
 	for name, one := range map[string]struct {
 		rows, want sqlgen.TableRows
 		closed     bool
@@ -58,14 +62,71 @@ func TestWhatIsReadOfACopy(t *testing.T) {
 			t.Errorf("%s: %+v %v", name, got, isAny)
 		}
 	}
+	if _, isAny := copied(&models.LakeTable{Name: "copy"}, sqlgen.TableRows{Name: "sales", All: true}); isAny {
+		t.Error("nothing was copied yet, and it is open")
+	}
+}
+
+func TestACopyIsReadByWhereItsRowsCameFrom(t *testing.T) {
+	south := sqlgen.TableRows{Name: "sales", Column: "place", Values: []any{"south"}}
+	some := sqlgen.TableRows{Name: "sales", All: true, Columns: []string{"id", "place"}}
+	id := lake.Field{Name: "id", Type: lake.Bigint, From: "id"}
+	// The choice of now takes the place from another column than the rows that are there.
+	chosen := db.NewJSON([]lake.Column{{Name: "id"}, {Name: "x", From: "place"}})
+	for name, one := range map[string]struct {
+		field     lake.Field
+		gone      bool
+		wantSome  []string
+		wantRules bool
+	}{
+		"the same":              {field: lake.Field{Name: "x", Type: lake.Text, From: "place"}, wantSome: nil, wantRules: true},
+		"another column before": {field: lake.Field{Name: "x", Type: lake.Text, From: "salary"}, wantSome: []string{"id"}},
+		"of two columns":        {field: lake.Field{Name: "x", Type: lake.Text}, wantSome: []string{"id"}},
+		"a mask before":         {field: lake.Field{Name: "x", Type: lake.Text, From: "place", As: lake.Mask}, wantSome: nil},
+		"gone since":            {field: lake.Field{Name: "x", Type: lake.Text, From: "place"}, gone: true, wantSome: []string{"id"}},
+	} {
+		table := &models.LakeTable{Name: "copy", Columns: chosen, Fields: new(db.NewJSON([]lake.Field{id, one.field}))}
+		if one.gone {
+			table.Columns = db.NewJSON([]lake.Column{{Name: "id"}, {Name: "x", From: "place", Gone: true}})
+		}
+		if got, isAny := copied(table, some); !isAny || !reflect.DeepEqual(got.Columns, one.wantSome) {
+			t.Errorf("%s: with some columns it is %+v %v", name, got, isAny)
+		}
+		if got, isAny := copied(table, south); isAny != one.wantRules {
+			t.Errorf("%s: with some rows it is %+v %v", name, got, isAny)
+		}
+	}
 	// Somebody took it back to a version from before that column was copied.
-	before := *table
-	before.Fields = new(db.NewJSON([]lake.Field{{Name: "id", Type: lake.Bigint}}))
-	if _, isAny := copied(&before, sqlgen.TableRows{Name: "sales", Column: "place", Values: south}); isAny {
+	if _, isAny := copied(&models.LakeTable{Name: "copy", Columns: chosen, Fields: new(db.NewJSON([]lake.Field{id}))}, south); isAny {
 		t.Error("nobody knows whose the rows of that version are, and it is open")
 	}
-	if _, isAny := copied(&models.LakeTable{Name: "copy", Columns: db.NewJSON(columns)}, sqlgen.TableRows{Name: "sales", All: true}); isAny {
-		t.Error("nothing was copied yet, and it is open")
+}
+
+func TestTablesOfTwoSchemasWithOneName(t *testing.T) {
+	who, place := &Reader{User: 1}, "place"
+	rule := func(schema string, values ...any) Rule {
+		return Rule{Schema: &schema, Name: "sales", Mode: "filter", Column: &place, Grants: []Grant{{User: &who.User, Values: values}}}
+	}
+	table := &models.LakeTable{Name: "copy", SourceTable: "sales", Fields: new(db.NewJSON([]lake.Field{{Name: "place", Type: lake.Text, From: "place"}}))}
+	source := &models.DataSource{ID: 1, Engine: "postgresql"}
+	closed := Rule{Schema: new("secret"), Name: "sales", Mode: "chosen"}
+	for name, one := range map[string]struct {
+		rules []Rule
+		want  []any
+		isAny bool
+	}{
+		"one":                   {[]Rule{rule("public", "south")}, []any{"south"}, true},
+		"what both open":        {[]Rule{rule("public", "south", "north"), rule("other", "north", "west")}, []any{"north"}, true},
+		"one that opens it all": {[]Rule{{Schema: new("other"), Name: "sales", Mode: "all"}, rule("public", "south")}, []any{"south"}, true},
+		"the first is closed":   {[]Rule{closed, rule("public", "south")}, nil, false},
+		"the last is closed":    {[]Rule{rule("public", "south"), closed}, nil, false},
+		"of another table":      {[]Rule{{Name: "people", Mode: "all"}}, nil, false},
+	} {
+		follows := &following{who: who, rules: map[int64][]Rule{1: one.rules}}
+		got, isAny, err := follows.of(t.Context(), table, source)
+		if err != nil || isAny != one.isAny || isAny && !reflect.DeepEqual(got.Values, one.want) {
+			t.Errorf("%s: %+v %v %v", name, got, isAny, err)
+		}
 	}
 }
 

@@ -216,19 +216,7 @@ func TestAnEarlierVersionFollowsTheRulesOfNow(t *testing.T) {
 
 	ctx := tenant.WithOrganization(s.client.Context(), &s.ana.Organization)
 	home := s.home()
-	for _, source := range []*models.DataSource{&s.source, &home} {
-		reviewed, err := rowaccess.Fingerprint(source)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := model.Update(ctx, source, db.Values{"row_security_connection_hash": reviewed, "row_security_enabled": source == &s.source}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	rule := &models.DataSourceRowRule{DataSourceID: s.source.ID, Table: "orders", Mode: "filter", ColumnName: new("customer"), ColumnType: new("TEXT")}
-	if err := tenant.Create(ctx, rule); err != nil {
-		t.Fatal(err)
-	}
+	rule := s.protect(&models.DataSourceRowRule{Mode: "filter", ColumnName: new("customer"), ColumnType: new("TEXT")})
 	if err := tenant.Create(ctx, &models.DataSourceRowGrant{RowRuleID: rule.ID, UserID: &s.eva.User.ID, AllowedValues: `["Ana"]`}); err != nil {
 		t.Fatal(err)
 	}
@@ -254,4 +242,58 @@ func TestAnEarlierVersionFollowsTheRulesOfNow(t *testing.T) {
 	s.back(s.eva, table, first.ULID, http.StatusNotFound)
 	s.as(s.eva).Get(tables + "/" + table.ULID + "/period?column=updated_at&from=2026-01-01&to=2026-01-09").AssertNotFound()
 	s.as(s.ana).Get(tables + "/" + table.ULID + "/period?column=updated_at&from=2026-01-01&to=2026-01-09").AssertOK()
+}
+
+// protect gives the source of the orders a rule, with the lake open to who has one.
+func (s *shop) protect(rule *models.DataSourceRowRule) *models.DataSourceRowRule {
+	s.t.Helper()
+	ctx := tenant.WithOrganization(s.client.Context(), &s.ana.Organization)
+	home := s.home()
+	for _, source := range []*models.DataSource{&s.source, &home} {
+		reviewed, err := rowaccess.Fingerprint(source)
+		if err != nil {
+			s.t.Fatal(err)
+		}
+		if err := model.Update(ctx, source, db.Values{"row_security_connection_hash": reviewed, "row_security_enabled": source == &s.source}); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	rule.DataSourceID, rule.Table = s.source.ID, "orders"
+	if err := tenant.Create(ctx, rule); err != nil {
+		s.t.Fatal(err)
+	}
+
+	return rule
+}
+
+// The lake calls a column total that has the pay of now, and then another one of the database.
+func TestTheRowsThatAreThereKeepTheRulesOfWhereTheyCameFrom(t *testing.T) {
+	s := open(t, nil)
+	table := s.make(map[string]any{"mode": "whole", "changedColumn": nil})
+	first := s.show(table).LastRun
+	rule := s.protect(&models.DataSourceRowRule{Mode: "all", KnownColumns: new(`["id","customer","total","updated_at","floor"]`)})
+	if err := tenant.Create(tenant.WithOrganization(s.client.Context(), &s.ana.Organization), &models.DataSourceHiddenColumn{RowRuleID: rule.ID, ColumnName: "total", Everyone: true}); err != nil {
+		t.Fatal(err)
+	}
+	reads := func(when string, want bool) {
+		t.Helper()
+		page := s.as(s.eva).Get("/api/v1/browse/tables/preview?datasource=" + s.home().ULID + "&table=orders").AssertOK().Body
+		if got := strings.Contains(page, `"total"`); got != want || !strings.Contains(page, `"customer"`) {
+			t.Errorf("%s: she reads the total: %v, in %s", when, got, page)
+		}
+	}
+	reads("before", false)
+
+	s.later(table, "ALTER TABLE orders DROP COLUMN total; ALTER TABLE orders ADD COLUMN floor DECIMAL(10,2)")
+	s.waits(table, "gone total floor", "new floor")
+	s.engine.refuse = []lake.Failure{{Code: lake.Refused, Message: "no"}}
+	s.settle(s.ana, table, "total", "join", http.StatusOK)
+	s.is(table, "failed lake.engine_failed") // so the choice changed, and the rows did not
+	reads("with the rows of before", false)
+	s.copy(table, nil)
+	s.is(table, "published")
+	reads("with the rows of now", true)
+	s.back(s.ana, table, first.ULID, http.StatusOK)
+	s.is(table, "published")
+	reads("back to the rows of before", false)
 }

@@ -355,6 +355,10 @@ is not in the copy for them. Nothing has to be written again, and a rule that ch
   into a code. Copy that column as it is.
 - The rows are of when they were copied. An order that went from one seller to another is of the first one until the
   next copy.
+- What counts is the column of the database that the rows in the lake came from, and not the choice of now: a change
+  in the columns of a copy opens nothing until the rows are copied again. A column is not there for who has rules
+  while some of its rows came from another one, or after it is gone from the database.
+- When two schemas have rules for tables of one name, the copy is only as open as both let it be.
 - The rules are about what somebody reads now, whichever version of the table that is: [going back](#when-something-wrong-was-copied)
   brings no row that a rule closes today.
 - Who reads only some of the rows does not see the page of the copy, how many rows a period has, its versions, or
