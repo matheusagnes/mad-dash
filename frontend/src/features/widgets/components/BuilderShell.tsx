@@ -234,6 +234,7 @@ export function BuilderShell() {
   return (
     <div className="-m-4 flex min-h-0 flex-col sm:-m-6 lg:h-[calc(100%+3rem)]">
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2">
+        <h1 className="sr-only">{draft.name || t('untitled')}</h1>
         <Button variant="ghost" size="icon" asChild aria-label={t('back')}>
           <Link to="/widgets">
             <ArrowLeft aria-hidden className="h-4 w-4" />
