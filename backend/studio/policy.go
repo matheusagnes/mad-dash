@@ -65,6 +65,9 @@ func frame(header http.Header) {
 		"base-uri 'none'",
 		"form-action 'none'",
 		"webrtc 'block'", // not every browser knows it
+		// The page itself decides what may become HTML: see createHTML in frontend/public/frame.html.
+		"require-trusted-types-for 'script'",
+		"trusted-types default",
 	}, "; "))
 	header.Set("X-DNS-Prefetch-Control", "off")
 	header.Set("Referrer-Policy", "no-referrer")

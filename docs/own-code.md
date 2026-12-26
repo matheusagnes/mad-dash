@@ -79,11 +79,17 @@ The code runs in the browser of the reader, in a page of its own (`/frame.html`)
   it, and opens no window, no dialog and no other page in the place of ours.
 - That policy starts with `default-src 'none'`. No request, socket, picture, font, script, form or frame of
   outside loads.
+- No code can make a frame, or anything else that opens another page or connects by itself: `iframe`, `frame`,
+  `object`, `embed` and `link` are refused, in the text and when a script makes them. A new page would have
+  WebRTC, which no policy stops, and the page of the code does not.
 - Every page of ours that shows cards only lets a frame have that one address. A code that sends its frame
   somewhere else, with what it read in the address, goes nowhere.
 - It gets a message with the state above, and no token, name or address.
 
-Two limits are worth knowing. Every browser blocks what is in the list above, but not all of them have a policy
-for WebRTC, which could send a few bytes out: the page takes it away before your code runs, and the policy
-forbids it where the browser knows how. And a code can keep the processor of the reader busy until it is
-stopped. In a browser that runs the frame in the same process as the page, the page waits along with it.
+The refusal uses Trusted Types, which browsers have since Chrome and Edge 83, Safari 26 and Firefox 148. In an
+older one no code runs, and the card says that the browser is too old. A text of yours cannot use `document.write`,
+custom elements that extend one of the browser, `XSLTProcessor` or `setHTML`, and the words `<iframe` or `<link`
+cannot be anywhere in it, not even in a comment.
+
+One limit is worth knowing: a code can keep the processor of the reader busy until it is stopped. In a browser
+that runs the frame in the same process as the page, the page waits along with it.
