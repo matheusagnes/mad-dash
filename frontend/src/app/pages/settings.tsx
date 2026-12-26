@@ -28,6 +28,7 @@ import { useDescribedSources } from '@/features/metadata/access';
 import { MembersPanel } from '@/features/organization/components/MembersPanel';
 import { InvitationsPanel } from '@/features/organization/components/InvitationsPanel';
 import { CachePolicyPanel } from '@/features/settings/components/CachePolicyPanel';
+import { HostLoginsPanel } from '@/features/host-logins/HostLoginsPanel';
 import { TranslationsPanel } from '@/features/translations/TranslationsPanel';
 import { EmbedIntegrationPanel } from '@/features/integrations/EmbedIntegrationPanel';
 import { SolutionPackagesPanel } from '@/features/solutions/SolutionPackagesPanel';
@@ -133,6 +134,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
     id: 'integrations',
     pages: [
       { id: 'embed', who: 'editor', panels: <EmbedIntegrationPanel /> },
+      { id: 'own-systems', who: 'admin', isTitled: true, panels: <HostLoginsPanel /> },
       { id: 'translations', who: 'admin', isTitled: true, panels: <TranslationsPanel /> },
       { id: 'api-keys', who: 'admin', panels: <ApiKeysPanel /> },
       { id: 'webhooks', who: 'admin', panels: <WebhooksPanel /> },

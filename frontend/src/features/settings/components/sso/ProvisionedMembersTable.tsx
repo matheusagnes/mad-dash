@@ -19,6 +19,7 @@ import type { ProvisionSource } from '../../sso/types';
 const SOURCE_VARIANT: Record<ProvisionSource, 'default' | 'secondary' | 'outline'> = {
   scim: 'default',
   saml: 'secondary',
+  host: 'secondary',
   local: 'outline',
 };
 

@@ -24,6 +24,8 @@ var open = []string{
 	"POST /api/v1/auth/passkey/question", "POST /api/v1/auth/passkey",
 	"GET /api/v1/auth/social/{provider}/redirect", "GET /api/v1/auth/social/{provider}/callback",
 	"GET /api/v1/auth/saml/{connection}/login", "GET /api/v1/auth/saml/{connection}/metadata", "POST /api/v1/auth/saml/{connection}/acs",
+	// The own system of an organization signs who the person is.
+	"POST /api/v1/auth/host",
 	"GET /api/v1/auth/saml/{connection}/logout", "POST /api/v1/auth/saml/{connection}/logout",
 	// Whoever has the address was invited.
 	"GET /api/v1/invitations/{token}", "POST /api/v1/invitations/{token}/accept",
@@ -132,6 +134,9 @@ var theirs = []string{
 	"PUT /api/v1/governance/favorites/{type}/{ulid}", "DELETE /api/v1/governance/favorites/{type}/{ulid}",
 	"POST /api/v1/trash/{type}/{ulid}/restore", "POST /api/v1/browse/datasources/{ulid}/sync",
 	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview", "POST /api/v1/formulas/check",
+	"PUT /api/v1/dashboards/{dashboard}/notices/subscription", "DELETE /api/v1/dashboards/{dashboard}/notices/subscription",
+	"POST /api/v1/dashboards/{dashboard}/notices/alerts", "PATCH /api/v1/dashboards/{dashboard}/notices/alerts/{alert}",
+	"DELETE /api/v1/dashboards/{dashboard}/notices/alerts/{alert}",
 	"PUT /api/v1/dashboards/{ulid}/chosen-filters", "DELETE /api/v1/dashboards/{ulid}/chosen-filters",
 	"POST /api/v1/dashboards/{ulid}/comments", "PATCH /api/v1/dashboards/{ulid}/comments/{comment}", "DELETE /api/v1/dashboards/{ulid}/comments/{comment}",
 	"POST /api/v1/downloads", "POST /api/v1/widgets/{ulid}/exports", "POST /api/v1/dashboards/{ulid}/exports", "DELETE /api/v1/exports/{ulid}",

@@ -67,7 +67,18 @@ export type HostFilterValues = Record<
 >;
 export type HostFilters = Envelope & { type: 'host:filters'; filters: HostFilterValues };
 
-export type InboundMessage = HostInit | HostTheme | HostToken | HostFilters | HostHooksMessage;
+/** Who the person is, for the pages of the product (inside.html). */
+export type HostEnter = Envelope & {
+  type: 'host:enter';
+  /** What the server of the page signed. It works once. */
+  jwt: string;
+  dashboard?: string;
+  theme?: ThemeConfig;
+  locale?: string;
+};
+
+export type InboundMessage =
+  HostInit | HostTheme | HostToken | HostFilters | HostHooksMessage | HostEnter;
 
 /* ── iframe → host (outbound) ────────────────────────────── */
 export type EmbedReady = Envelope & { type: 'embed:ready'; capabilities: string[] };
@@ -92,8 +103,18 @@ export type EmbedClick = Envelope & {
 /** Filter values currently applied inside the embed (host-side observability). */
 export type EmbedFilter = Envelope & { type: 'embed:filter'; filters: Record<string, unknown> };
 
+/** The session of the person ends soon, or did: the page has to say again who they are. */
+export type EmbedRenew = Envelope & { type: 'embed:renew' };
+
 export type OutboundMessage =
-  EmbedReady | EmbedLoaded | EmbedResize | EmbedNavigate | EmbedError | EmbedFilter | EmbedClick;
+  | EmbedReady
+  | EmbedLoaded
+  | EmbedResize
+  | EmbedNavigate
+  | EmbedError
+  | EmbedFilter
+  | EmbedClick
+  | EmbedRenew;
 
 export type OutboundInput =
   | Omit<EmbedReady, 'v'>
@@ -102,7 +123,8 @@ export type OutboundInput =
   | Omit<EmbedNavigate, 'v'>
   | Omit<EmbedError, 'v'>
   | Omit<EmbedFilter, 'v'>
-  | Omit<EmbedClick, 'v'>;
+  | Omit<EmbedClick, 'v'>
+  | Omit<EmbedRenew, 'v'>;
 
 /**
  * Validate an inbound MessageEvent: version guard + `host:` prefix. Origin

@@ -50,9 +50,17 @@ func (Organization) enter(r *web.Request, next web.Next) *web.Response {
 	if err := enters(r, user, chosen); err != nil {
 		return web.Fail(err)
 	}
+	if user.Inside != nil {
+		// Whoever has more in the studio still only reads in the page of another system.
+		reader := *chosen
+		reader.Role, chosen = models.Viewer, &reader
+	}
 	ctx := tenant.WithMembership(r.Context(), chosen)
 	as := seenAs
-	if chosen.External {
+	switch {
+	case user.Inside != nil:
+		as = inside
+	case chosen.External:
 		as = asCustomer
 	}
 	if ctx, err = as(r, ctx); err != nil {

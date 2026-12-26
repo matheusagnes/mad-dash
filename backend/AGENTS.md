@@ -81,6 +81,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `passwords/`: what a password may be, and the links to choose another.
 - `oidc/`: signing in at the provider of the whole installation. `ldap/`: checking a password in
   its directory. `captcha/`: asking whether a person filled in a form.
+- `hostlogins/`: letting in who an own system of the organization signs that somebody is.
 - `saml/`: checking what the provider of an organization signed.
 - `scim/`: the protocol of the identity providers. `directory/`: what one of them may do to
   the people of an organization, and the only way it changes them.

@@ -34,6 +34,12 @@ organization, and for sessions that came from the SAML provider of the organizat
 
 Only an owner sees and ends the sessions of an owner.
 
+### Sessions of your own system
+
+A person who entered [on the word of a system of the organization](host-login.md) has a session that
+only works in it. Inside a page it lasts for `MD_HOST_SESSION_TTL` and only reads. In the studio it
+is as any other, but nobody asks for a second step: that system answers for who they are.
+
 ### Sessions of a SAML provider
 
 The provider of an organization says who anybody is, but only there. A session that it opened

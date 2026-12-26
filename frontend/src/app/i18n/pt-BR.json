@@ -1536,6 +1536,39 @@
       "noNumbers": "Agora não há número para mostrar.",
       "missing": "Nada tem este nome, e sai “—” no lugar: {{names}}",
       "needsCondition": "Complete a condição para ver os números."
+    },
+    "own": {
+      "title": "Meus avisos",
+      "hint": "Este painel vai para {{email}}, com o que você vê nele. Ninguém mais recebe.",
+      "hintShort": "Avisos deste painel, só para você.",
+      "button": "Avise-me",
+      "email": "Receber o painel por e-mail",
+      "filters_one": "Com {{count}} filtro escolhido",
+      "filters_other": "Com {{count}} filtros escolhidos",
+      "noFilters": "Com os filtros que o painel já tem",
+      "useFilters": "Usar os filtros da tela",
+      "clearFilters": "Tirar os filtros",
+      "files": "Arquivos junto com o e-mail",
+      "saved": "Aviso salvo",
+      "stop": "Parar de receber",
+      "start": "Começar a receber",
+      "numbers": "Avisar quando um número mudar",
+      "noNumbers": "Nenhum número acompanhado ainda.",
+      "when": "{{metric}} {{operator}} {{threshold}}",
+      "add": "Acompanhar um número",
+      "card": "Análise",
+      "chooseCard": "Escolha uma análise",
+      "number": "Número",
+      "noMetrics": "Esta análise não tem um número para acompanhar.",
+      "limit": "Valor",
+      "pause": "Avisar no máximo",
+      "pauses": {
+        "60": "uma vez por hora",
+        "1440": "uma vez por dia",
+        "10080": "uma vez por semana"
+      },
+      "publishedHint": "O número é o da versão publicada, com os filtros que o painel já tem.",
+      "create": "Criar aviso"
     }
   },
   "channels": {
@@ -2136,7 +2169,20 @@
       "description": "Peça a um editor para criar ou compartilhar uma análise com sua equipe."
     },
     "skipToContent": "Pular para o conteúdo",
-    "withheld": "Parte disto está escondida de você pelas regras de acesso aos dados, por isso não dá para editar. Fale com quem administra a organização."
+    "withheld": "Parte disto está escondida de você pelas regras de acesso aos dados, por isso não dá para editar. Fale com quem administra a organização.",
+    "inside": {
+      "refused": "Não foi possível entrar",
+      "refusedHint": "Recarregue esta página. Se continuar, fale com quem cuida deste sistema.",
+      "back": "Voltar às pastas",
+      "nothing": "Escolha um painel nesta página.",
+      "path": "Caminho das pastas",
+      "title": "Painéis",
+      "search": "Buscar um painel",
+      "folders": "Pastas",
+      "notFound": "Nenhum painel com este nome.",
+      "empty": "Ainda não há painéis aqui.",
+      "more": "Mostrando {{shown}} de {{total}}. Busque pelo nome para achar os outros."
+    }
   },
   "auth": {
     "login": {
@@ -2859,7 +2905,8 @@
         "sources": {
           "local": "Local",
           "saml": "SAML",
-          "scim": "SCIM"
+          "scim": "SCIM",
+          "host": "Seu sistema"
         },
         "page_one": "Página {{page}} de {{pages}} — {{count}} pessoa",
         "page_other": "Página {{page}} de {{pages}} — {{count}} pessoas",
@@ -3116,7 +3163,8 @@
       "packages": "Pacotes de solução",
       "cache": "Cache",
       "usage": "Uso",
-      "performance": "Desempenho das consultas"
+      "performance": "Desempenho das consultas",
+      "own-systems": "Pessoas do seu sistema"
     },
     "dataAccess": {
       "description": "Decida quais linhas e colunas cada pessoa vê, e confira o que depende de cada conexão antes de mudar.",
@@ -3376,7 +3424,8 @@
         "scim": "SCIM",
         "saml": "SAML",
         "ldap": "LDAP",
-        "oidc": "OIDC"
+        "oidc": "OIDC",
+        "host": "seu sistema"
       },
       "nameHint": "O nome começa com letra e tem só letras minúsculas sem acento, números e _.",
       "twice": "O mesmo atributo está escrito duas vezes. Junte os valores em um só.",
@@ -7534,6 +7583,10 @@
         "encrypted_address": {
           "title": "O endereço usa HTTPS",
           "help": "Senhas e números podem ser lidos no caminho. Só quem cuida do servidor põe HTTPS na frente, e o endereço em APP_URL."
+        },
+        "systems_open_studio": {
+          "title": "Nenhum sistema de fora abre o estúdio",
+          "help": "Quem tiver o segredo de um sistema que abre o estúdio entra como qualquer pessoa, menos o dono, sem segundo passo. Desligue o que não usa."
         }
       }
     }
@@ -7595,7 +7648,8 @@
         "google": "Google",
         "microsoft": "Microsoft",
         "github": "GitHub",
-        "passkey": "chave de acesso"
+        "passkey": "chave de acesso",
+        "host": "sistema da organização"
       },
       "previous": "Mais recentes",
       "next": "Mais antigas",
@@ -10321,6 +10375,66 @@
     "notSaved": "Não foi possível salvar as traduções.",
     "missing_one": "{{count}} texto sem tradução não será salvo e aparece como foi escrito.",
     "missing_other": "{{count}} textos sem tradução não serão salvos e aparecem como foram escritos."
+  },
+  "hostLogins": {
+    "title": "Pessoas do seu sistema",
+    "hint": "O seu sistema já sabe quem é cada pessoa. Ele assina um bilhete de poucos minutos, e a pessoa entra aqui sem outra senha: dentro da página do seu sistema ou no estúdio.",
+    "add": "Ligar um sistema",
+    "failed": "Não foi possível salvar. Tente de novo.",
+    "empty": "Nenhum sistema ligado",
+    "emptyHint": "Ligue o seu sistema para que as pessoas dele vejam os painéis sem entrar de novo.",
+    "turn": "{{name}} ligado",
+    "edit": "Editar {{name}}",
+    "delete": "Apagar {{name}}",
+    "deleteHint": "Quem entrou por ele sai agora, e ninguém mais entra por ele. As contas das pessoas continuam.",
+    "opensStudio": "Abre o estúdio",
+    "opensStudioHint": "A pessoa também entra no estúdio, com o papel que tem aqui.",
+    "opensStudioWarning": "Quem tiver o segredo entra como qualquer pessoa daqui, também como administrador, sem segundo passo. Só o dono fica de fora. Guarde o segredo no servidor, nunca na página. Para trocar, ligue o sistema de novo e apague este.",
+    "addsPeople": "Cria quem ainda não tem conta",
+    "addsPeopleHint": "A pessoa nova só lê, e é do cliente que o bilhete disser. Desligado, só entra quem já está aqui.",
+    "can": {
+      "browse": {
+        "title": "Navegar pelas pastas",
+        "hint": "A pessoa escolhe entre os painéis que ela vê aqui. Sem isso, só abre o painel que a página pedir."
+      },
+      "downloads": {
+        "title": "Baixar arquivos",
+        "hint": "Planilhas e PDF do que ela vê, se ela já pode baixar aqui."
+      },
+      "notices": {
+        "title": "Receber avisos",
+        "hint": "A pessoa pede o painel por e-mail e avisos de um número, só para o endereço dela."
+      }
+    },
+    "used": "Usado por último em {{date}}",
+    "neverUsed": "Ninguém entrou por ele ainda",
+    "refused": "Última recusa em {{date}}: {{reason}}",
+    "refusals": {
+      "unsigned": "a assinatura não confere com o segredo",
+      "expired": "o bilhete já venceu",
+      "too_long": "o bilhete vale por mais de 5 minutos",
+      "clock": "a hora do seu servidor está adiantada",
+      "used": "o bilhete já tinha sido usado",
+      "incomplete": "falta algo no bilhete",
+      "not_allowed": "o bilhete pede mais do que este sistema pode",
+      "customer": "o cliente não está no bilhete, ou não é o da pessoa",
+      "unknown": "a pessoa não está aqui",
+      "elsewhere": "a pessoa já tem uma conta: convide-a para a organização",
+      "refused": "a pessoa não pode entrar por este sistema"
+    },
+    "editorHint": "O que as pessoas deste sistema podem fazer. O bilhete de cada uma pode pedir menos, e nunca mais.",
+    "name": "Nome",
+    "nameExample": "Portal do cliente",
+    "mayInside": "Dentro da página do seu sistema",
+    "mayInsideHint": "Lá todo mundo só lê, também quem é administrador aqui.",
+    "people": "Pessoas e estúdio",
+    "create": "Ligar",
+    "secret": "Guarde o segredo",
+    "secretHint": "Ele aparece só agora. Guarde no servidor do seu sistema, nunca na página: quem o tiver entra como as pessoas daqui.",
+    "kid": "Código do sistema (kid)",
+    "secretLabel": "Segredo",
+    "copy": "Copiar o segredo",
+    "kept": "Já guardei"
   },
   "documents": {
     "subtitle": "Modo de edição — escreva e ponha gráficos, tabelas e números no meio do texto",

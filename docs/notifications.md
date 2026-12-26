@@ -484,6 +484,20 @@ digest, not just the file.
 
 ---
 
+### What a reader asks for
+
+Whoever reads a dashboard may ask to be told by themselves, in **Notify me**: the dashboard by email
+every day, week or month, with the filters that they chose, and a number that crosses a value, at
+most once an hour. It goes only to the address of their account, with what they see and nobody else
+in the message. When they lose the access, it stops. The number is looked at every 15 minutes. A notice
+of theirs has no channel, group or words of their own, and a file only goes with the dashboard, when they
+may download it.
+
+These are apart from the subscriptions and alerts of the editors, who neither see nor change them.
+The people of a [customer](customers.md) may ask too, and inside
+[a page of your system](host-login.md) when it lets them. The routes are under
+`/api/v1/dashboards/{ulid}/notices`.
+
 ## Alerts
 
 An alert watches a numeric series or the age of a date column in a **live** widget render (`metricPath` — a result

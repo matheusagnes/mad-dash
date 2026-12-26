@@ -1536,6 +1536,39 @@
       "noNumbers": "Ahora no hay ningún número para mostrar.",
       "missing": "Nada tiene este nombre, y en su lugar va “—”: {{names}}",
       "needsCondition": "Completa la condición para ver los números."
+    },
+    "own": {
+      "title": "Mis avisos",
+      "hint": "Este panel va a {{email}}, con lo que usted ve en él. Nadie más lo recibe.",
+      "hintShort": "Avisos de este panel, solo para usted.",
+      "button": "Avíseme",
+      "email": "Recibir el panel por correo",
+      "filters_one": "Con {{count}} filtro elegido",
+      "filters_other": "Con {{count}} filtros elegidos",
+      "noFilters": "Con los filtros que el panel ya trae",
+      "useFilters": "Usar los filtros de la pantalla",
+      "clearFilters": "Quitar los filtros",
+      "files": "Archivos con el correo",
+      "saved": "Aviso guardado",
+      "stop": "Dejar de recibirlo",
+      "start": "Empezar a recibirlo",
+      "numbers": "Avisar cuando un número cambie",
+      "noNumbers": "Todavía no sigue ningún número.",
+      "when": "{{metric}} {{operator}} {{threshold}}",
+      "add": "Seguir un número",
+      "card": "Análisis",
+      "chooseCard": "Elija un análisis",
+      "number": "Número",
+      "noMetrics": "Este análisis no tiene un número para seguir.",
+      "limit": "Valor",
+      "pause": "Avisar como máximo",
+      "pauses": {
+        "60": "una vez por hora",
+        "1440": "una vez al día",
+        "10080": "una vez por semana"
+      },
+      "publishedHint": "El número es el de la versión publicada, con los filtros que el panel ya trae.",
+      "create": "Crear aviso"
     }
   },
   "channels": {
@@ -2136,7 +2169,20 @@
       "description": "Pide a un editor que cree o comparta un análisis con tu equipo."
     },
     "skipToContent": "Saltar al contenido",
-    "withheld": "Las reglas de acceso a los datos te ocultan una parte de esto, por eso no puedes editarlo. Habla con quien administra la organización."
+    "withheld": "Las reglas de acceso a los datos te ocultan una parte de esto, por eso no puedes editarlo. Habla con quien administra la organización.",
+    "inside": {
+      "refused": "No fue posible entrar",
+      "refusedHint": "Vuelva a cargar esta página. Si continúa, hable con quien cuida de este sistema.",
+      "back": "Volver a las carpetas",
+      "nothing": "Elija un panel en esta página.",
+      "path": "Ruta de las carpetas",
+      "title": "Paneles",
+      "search": "Buscar un panel",
+      "folders": "Carpetas",
+      "notFound": "Ningún panel con este nombre.",
+      "empty": "Todavía no hay paneles aquí.",
+      "more": "Mostrando {{shown}} de {{total}}. Busque por nombre para encontrar los otros."
+    }
   },
   "auth": {
     "login": {
@@ -2859,7 +2905,8 @@
         "sources": {
           "local": "Local",
           "saml": "SAML",
-          "scim": "SCIM"
+          "scim": "SCIM",
+          "host": "Su sistema"
         },
         "page_one": "Página {{page}} de {{pages}} — {{count}} persona",
         "page_other": "Página {{page}} de {{pages}} — {{count}} personas",
@@ -3116,7 +3163,8 @@
       "packages": "Paquetes de solución",
       "cache": "Caché",
       "usage": "Uso",
-      "performance": "Rendimiento de las consultas"
+      "performance": "Rendimiento de las consultas",
+      "own-systems": "Personas de su sistema"
     },
     "dataAccess": {
       "description": "Decide qué filas y columnas ve cada persona, y revisa qué depende de cada conexión antes de cambiarla.",
@@ -3376,7 +3424,8 @@
         "scim": "SCIM",
         "saml": "SAML",
         "ldap": "LDAP",
-        "oidc": "OIDC"
+        "oidc": "OIDC",
+        "host": "su sistema"
       },
       "nameHint": "El nombre empieza con una letra y solo tiene minúsculas sin acento, números y _.",
       "twice": "El mismo atributo está escrito dos veces. Junta los valores en uno solo.",
@@ -7534,6 +7583,10 @@
         "encrypted_address": {
           "title": "La dirección usa HTTPS",
           "help": "Las contraseñas y los números se pueden leer en el camino. Solo quien administra el servidor pone HTTPS delante, y la dirección en APP_URL."
+        },
+        "systems_open_studio": {
+          "title": "Ningún sistema externo abre el estudio",
+          "help": "Quien tenga el secreto de un sistema que abre el estudio entra como cualquier persona, menos el propietario, sin segundo paso. Desactive lo que no usa."
         }
       }
     }
@@ -7595,7 +7648,8 @@
         "google": "Google",
         "microsoft": "Microsoft",
         "github": "GitHub",
-        "passkey": "llave de acceso"
+        "passkey": "llave de acceso",
+        "host": "sistema de la organización"
       },
       "previous": "Más recientes",
       "next": "Más antiguos",
@@ -10321,6 +10375,66 @@
     "notSaved": "No se pudieron guardar las traducciones.",
     "missing_one": "{{count}} texto sin traducción no se guardará y aparece como se escribió.",
     "missing_other": "{{count}} textos sin traducción no se guardarán y aparecen como se escribieron."
+  },
+  "hostLogins": {
+    "title": "Personas de su sistema",
+    "hint": "Su sistema ya sabe quién es cada persona. Firma una nota que vale pocos minutos, y la persona entra aquí sin otra contraseña: dentro de la página de su sistema o en el estudio.",
+    "add": "Conectar un sistema",
+    "failed": "No se pudo guardar. Inténtelo de nuevo.",
+    "empty": "Ningún sistema conectado",
+    "emptyHint": "Conecte su sistema para que sus personas vean los paneles sin volver a entrar.",
+    "turn": "{{name}} activo",
+    "edit": "Editar {{name}}",
+    "delete": "Eliminar {{name}}",
+    "deleteHint": "Quien entró por él sale ahora, y nadie más entra por él. Las cuentas de las personas permanecen.",
+    "opensStudio": "Abre el estudio",
+    "opensStudioHint": "La persona también entra en el estudio, con el papel que tiene aquí.",
+    "opensStudioWarning": "Quien tenga el secreto entra como cualquier persona de aquí, también como administrador, sin segundo paso. Solo el propietario queda fuera. Guarde el secreto en el servidor, nunca en la página. Para cambiarlo, conecte el sistema de nuevo y elimine este.",
+    "addsPeople": "Crea a quien aún no tiene cuenta",
+    "addsPeopleHint": "La persona nueva solo lee, y es del cliente que diga la nota. Apagado, solo entra quien ya está aquí.",
+    "can": {
+      "browse": {
+        "title": "Navegar por las carpetas",
+        "hint": "La persona elige entre los paneles que ve aquí. Sin esto, solo se abre el panel que la página pida."
+      },
+      "downloads": {
+        "title": "Descargar archivos",
+        "hint": "Hojas de cálculo y PDF de lo que ve, si ya puede descargar aquí."
+      },
+      "notices": {
+        "title": "Recibir avisos",
+        "hint": "La persona pide el panel por correo y avisos de un número, solo a su propia dirección."
+      }
+    },
+    "used": "Usado por última vez el {{date}}",
+    "neverUsed": "Nadie ha entrado por él todavía",
+    "refused": "Último rechazo el {{date}}: {{reason}}",
+    "refusals": {
+      "unsigned": "la firma no coincide con el secreto",
+      "expired": "la nota ya venció",
+      "too_long": "la nota vale por más de 5 minutos",
+      "clock": "la hora de su servidor está adelantada",
+      "used": "la nota ya se había usado",
+      "incomplete": "falta algo en la nota",
+      "not_allowed": "la nota pide más de lo que este sistema puede",
+      "customer": "el cliente no está en la nota, o no es el de la persona",
+      "unknown": "la persona no está aquí",
+      "elsewhere": "la persona ya tiene una cuenta: invítela a la organización",
+      "refused": "la persona no puede entrar por este sistema"
+    },
+    "editorHint": "Lo que las personas de este sistema pueden hacer. La nota de cada una puede pedir menos, y nunca más.",
+    "name": "Nombre",
+    "nameExample": "Portal del cliente",
+    "mayInside": "Dentro de la página de su sistema",
+    "mayInsideHint": "Allí todos solo leen, también quien es administrador aquí.",
+    "people": "Personas y estudio",
+    "create": "Conectar",
+    "secret": "Guarde el secreto",
+    "secretHint": "Se muestra solo ahora. Guárdelo en el servidor de su sistema, nunca en la página: quien lo tenga entra como las personas de aquí.",
+    "kid": "Código del sistema (kid)",
+    "secretLabel": "Secreto",
+    "copy": "Copiar el secreto",
+    "kept": "Ya lo guardé"
   },
   "documents": {
     "subtitle": "Modo de edición: escriba y ponga gráficos, tablas y números en medio del texto",

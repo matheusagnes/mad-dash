@@ -28,6 +28,7 @@ import { useNavigate } from 'react-router';
 import { useUiStore } from '@/app/ui-store';
 import { useChatStore } from '@/features/assistant/chat-store';
 import { download, useMayDownload } from '@/features/downloads/api';
+import { useReach } from '@/features/organizations/queries';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { ApiError, errorKey } from '@/lib/http';
@@ -307,7 +308,8 @@ export function WidgetCell({
   // offers that too, or does only that when the numbers open nothing. The date comes from the
   // bucket LABEL the server drew — the studio never re-derives one.
   const [markAt, setMarkAt] = useState<string | null>(null);
-  const temporalLabels = editMode || table.reading.path ? null : temporalAxisOf(block);
+  const { isClosed } = useReach();
+  const temporalLabels = editMode || isClosed || table.reading.path ? null : temporalAxisOf(block);
   const markEvent = (target: Target) =>
     temporalLabels && target.kind === 'item'
       ? [
@@ -402,12 +404,16 @@ export function WidgetCell({
           },
         ]
       : [
-          {
-            key: 'ask',
-            label: t('assistant:widgetActions.ask'),
-            icon: <Sparkles aria-hidden className="h-3 w-3" />,
-            onSelect: askAssistant,
-          },
+          ...(isClosed
+            ? []
+            : [
+                {
+                  key: 'ask',
+                  label: t('assistant:widgetActions.ask'),
+                  icon: <Sparkles aria-hidden className="h-3 w-3" />,
+                  onSelect: askAssistant,
+                },
+              ]),
           {
             key: 'refresh',
             label: t('widget.refresh'),
@@ -421,16 +427,20 @@ export function WidgetCell({
           },
           // Ad-hoc exploration seeded with THIS widget's spec — the natural
           // next move after "why is that number like that?".
-          {
-            key: 'explore',
-            label: t('explore:fromWidget.action'),
-            icon: <Compass aria-hidden className="h-3 w-3" />,
-            onSelect: () =>
-              // With the filters and the clicks, when the server can write them in the question.
-              points?.explore
-                ? void openInExplorer(WHOLE)
-                : void navigate(`/explore?widget=${item.widget}`),
-          },
+          ...(isClosed
+            ? []
+            : [
+                {
+                  key: 'explore',
+                  label: t('explore:fromWidget.action'),
+                  icon: <Compass aria-hidden className="h-3 w-3" />,
+                  onSelect: () =>
+                    // With the filters and the clicks, when the server can write them in the question.
+                    points?.explore
+                      ? void openInExplorer(WHOLE)
+                      : void navigate(`/explore?widget=${item.widget}`),
+                },
+              ]),
           ...(hasMenu(block, points ? query.data?.meta : null)
             ? [
                 {
@@ -615,8 +625,8 @@ export function WidgetCell({
             filters={filterDefs}
             onFilter={applyFilters}
             onNavigate={(action) => performNavigation(action, navigate)}
-            onXray={setXray}
-            onExplore={(point) => void openInExplorer(point)}
+            onXray={isClosed ? undefined : setXray}
+            onExplore={isClosed ? undefined : (point) => void openInExplorer(point)}
             extrasOf={temporalLabels ? markEvent : undefined}
             menu={menu}
           />
