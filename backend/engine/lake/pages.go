@@ -97,6 +97,8 @@ type Range struct {
 	Until *Mark `json:"until"`
 	// Only is for the rows of one owner, in a table that has the ones of others too.
 	Only *Owner `json:"only,omitzero"`
+	// Within is for the rows of some days, by any column that says one.
+	Within *Period `json:"within,omitzero"`
 }
 
 type Owner struct {
@@ -141,6 +143,11 @@ func (t *Table) Page(r Range, after []Mark, limit int) (query string, args []any
 	if r.Only != nil {
 		where = append(where, t.sql(r.Only.Column)+" = "+t.param(r.Only.Column))
 		args = append(args, r.Only.Value)
+	}
+	if r.Within != nil {
+		day := t.sql(r.Within.Column)
+		where = append(where, day+" >= "+t.param(r.Within.Column), day+" < "+t.param(r.Within.Column))
+		args = append(args, r.Within.From, r.Within.To)
 	}
 	if r.Since != nil {
 		changed := t.sql(t.Changed)

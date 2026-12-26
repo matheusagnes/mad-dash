@@ -5892,7 +5892,8 @@
         "places": "L’une de ces colonnes ne dit pas à qui est la ligne. Cherchez de nouveau et choisissez-en une autre.",
         "column": "Cette colonne a déjà été décidée, ou a encore changé. Rechargez la page pour voir où elle en est.",
         "decision": "Cela n’est pas possible avec cette colonne. Revoyez les colonnes de la table.",
-        "personal": "Cette colonne contient des données personnelles. Choisissez comment la copier dans la liste des colonnes."
+        "personal": "Cette colonne contient des données personnelles. Choisissez comment la copier dans la liste des colonnes.",
+        "period": "Choisissez une colonne avec une date et une période qui ne finit pas avant de commencer."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ne peuvent pas être copiées.",
       "source_changed": "La clé de la table ou sa date de modification n’est plus dans la base de données.",
@@ -5912,7 +5913,8 @@
       "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé.",
       "many_plans": "Il y a déjà 10 plans en attente d’une décision. Décidez d’abord pour l’un d’eux.",
       "plan_over": "Ce plan a déjà été décidé, ou son délai est passé.",
-      "plan_changed": "Quelque chose a changé dans la base ou dans la table, et le plan a été réécrit. Relisez-le avant de l’approuver."
+      "plan_changed": "Quelque chose a changé dans la base ou dans la table, et le plan a été réécrit. Relisez-le avant de l’approuver.",
+      "version_gone": "Cette version n’est plus conservée. Copiez la table à nouveau."
     },
     "repository": {
       "invalid": "Le dépôt ne peut pas être utilisé ainsi.",
@@ -7790,6 +7792,7 @@
         "lake_key_unknown": "La copie est arrêtée : quelqu’un a été effacé du lake avec une APP_KEY que le serveur n’a plus. Mettez la clé précédente dans APP_PREVIOUS_KEYS.",
         "lake_held": "Un contrôle a retenu la copie. Ouvrez la table et décidez si elle est publiée.",
         "lake_late": "La copie a plus de 30 minutes de retard. Vérifiez le planificateur et la file d’attente.",
+        "lake_kept": "Quelqu’un a ramené la table à une version antérieure, et la planification attend. Quand l’origine sera correcte, relancez la copie.",
         "lake_running": "La table est en cours de copie.",
         "lake_empty": "Rien n’a encore été copié.",
         "transform_ok": "La dernière fois a marché.",
@@ -8873,6 +8876,7 @@
       "lake_table_removed": "A arrêté de copier une table vers le lake",
       "lake_copy_published": "A affiché une copie qui avait échoué aux contrôles",
       "lake_copy_discarded": "A écarté une copie qui avait échoué aux contrôles",
+      "lake_table_went_back": "A ramené une table du lake à une version antérieure",
       "assistant_changed": "A modifié l’assistant",
       "conversation_read": "A lu une conversation avec l’assistant",
       "agent_acted": "Un programme a fait une modification",
@@ -10207,7 +10211,8 @@
       "running": "mise à jour en cours",
       "held": "attend votre décision",
       "late": "en retard",
-      "failed": "non actualisée"
+      "failed": "non actualisée",
+      "kept": "à une version antérieure"
     },
     "empty": {
       "title": "Des tableaux de bord rapides, sans peser sur votre base",
@@ -10382,7 +10387,9 @@
         "changed": "seulement les changements",
         "keys": "contrôle des suppressions",
         "account": "un compte connecté",
-        "left": "lignes retirées"
+        "left": "lignes retirées",
+        "period": "quelques jours",
+        "back": "retour à une version"
       }
     },
     "pace": {
@@ -10483,6 +10490,36 @@
       "newer": "Plus récentes",
       "older": "Plus anciennes"
     },
+    "versions": {
+      "back": "Revenir à cette version",
+      "backTo": "Revenir à la version du {{when}}",
+      "title": "Revenir à la version du {{when}} ?",
+      "says": "La table retrouve ce qu’elle contenait à ce moment-là ({{rows}}). Rien n’est lu dans votre base.",
+      "stops": "La planification s’arrête jusqu’à ce que vous demandiez une copie, sinon les données actuelles reviendraient.",
+      "stays": "Elle reste ainsi jusqu’à ce que vous demandiez une copie.",
+      "asked": "C’est fait. La version s’affiche dans un instant.",
+      "kept": "Cette table est à la version du {{when}}",
+      "keptSays": "La planification ne la copie pas. Quand l’origine sera correcte, relancez la copie : toute la table est relue.",
+      "go": "Relancer la copie",
+      "from": "de la copie du {{when}}"
+    },
+    "again": {
+      "button": "Copier à nouveau…",
+      "title": "Copier {{table}} à nouveau",
+      "hint": "Quand quelque chose a été corrigé à l’origine sans changer la date de la ligne, ou quand il manque des lignes.",
+      "what": "Quoi copier",
+      "some": "Seulement quelques jours",
+      "all": "Tout",
+      "noDates": "Aucune colonne copiée n’a de date, il faut donc tout copier.",
+      "column": "Colonne avec la date",
+      "from": "Du",
+      "to": "Au",
+      "rows": "Dans le lake, cette période contient : {{rows}}. Elles sont remplacées par ce que contient l’origine.",
+      "allSays": "Le lake contient {{rows}}. Toutes sont relues.",
+      "go": "Copier à nouveau",
+      "asked": "C’est fait. La copie a commencé.",
+      "of": "seulement une période, selon la colonne {{column}}"
+    },
     "changes": {
       "waiting_one": "1 colonne à décider",
       "waiting_other": "{{count}} colonnes à décider",
@@ -10553,7 +10590,8 @@
         "engine_memory": "Le service du lake a manqué de mémoire.",
         "engine_failed": "Le service du lake n’a pas pu enregistrer la copie.",
         "key_unknown": "Quelqu’un a été effacé du lake quand le serveur avait une autre APP_KEY, et sans elle la copie ramènerait cette personne. Demandez à la personne qui gère le serveur de mettre la clé précédente dans APP_PREVIOUS_KEYS.",
-        "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé."
+        "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé.",
+        "version_gone": "Cette version n’est plus conservée. Copiez la table à nouveau."
       },
       "other": "La copie ne s’est pas terminée, pour une raison inconnue. Un administrateur la trouvera dans le journal.",
       "datasource": {

@@ -126,6 +126,24 @@ gone. You can also ask for columns without empty values and for a number of rows
 fails the version from before stays, and a person decides: publish it anyway, or forget it.
 After a week without an answer it is forgotten.
 
+### When something wrong was copied
+
+On the page of a table an editor may:
+
+- **Go back to a version.** Each copy that was published in the last `MD_LAKE_VERSIONS_DAYS` days can be shown again,
+  without reading your database. The table stays like that: the schedule stops for it, because it would bring the wrong
+  rows again, and so do the updates of a connected account. *Start copying again* reads the whole table and turns the
+  schedule on. A version is not there any more after a person was erased from the lake or a column stopped being
+  copied, which delete what the lake had before, nor after `APP_KEY` changed for a table with coded columns.
+- **Copy some days again**, by any column with a date that is copied as it is. It is for rows that were fixed in your
+  database without a new date of change, or that are missing. The rows of those days leave the lake and the ones that
+  your database has now take their place, in the same publication. The days are the ones of the time zone of the
+  organization when the column has a time zone. The dialog says how many rows the lake has of them before you confirm.
+
+Generated tables that are made of it change when their own schedule comes, or when somebody makes them again. One that
+only takes what is new has to be made again whole, because the wrong rows are older than that. Going back to a version
+of a generated table is not there: go back in the tables that it is made of. Assistants and agents do neither.
+
 ## Personal data
 
 Columns with documents, cards, emails, phones, addresses, dates of birth, health and passwords are

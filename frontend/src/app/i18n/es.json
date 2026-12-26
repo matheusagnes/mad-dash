@@ -5892,7 +5892,8 @@
         "places": "Una de estas columnas no dice de quién es la fila. Busque de nuevo y elija otra.",
         "column": "Esta columna ya se decidió, o cambió de nuevo. Recargue la página para ver cómo está.",
         "decision": "Eso no se puede hacer con esta columna. Revise las columnas de la tabla.",
-        "personal": "Esta columna tiene datos personales. Elija cómo copiarla en la lista de columnas."
+        "personal": "Esta columna tiene datos personales. Elija cómo copiarla en la lista de columnas.",
+        "period": "Elija una columna con fecha y un período que no termine antes de empezar."
       },
       "no_source": "La conexión está en la papelera, o sus filas no se pueden copiar.",
       "source_changed": "La clave de la tabla o su fecha de modificación ya no existe en la base.",
@@ -5912,7 +5913,8 @@
       "key_changed": "La clave del servidor cambió en medio de la copia, y esta empezó de nuevo.",
       "many_plans": "Ya hay 10 planes esperando una decisión. Decida uno de ellos antes.",
       "plan_over": "Este plan ya fue decidido, o su plazo terminó.",
-      "plan_changed": "Algo cambió en la base o en la tabla, y el plan se rehízo. Léalo de nuevo antes de aprobarlo."
+      "plan_changed": "Algo cambió en la base o en la tabla, y el plan se rehízo. Léalo de nuevo antes de aprobarlo.",
+      "version_gone": "Esta versión ya no está guardada. Copie la tabla de nuevo."
     },
     "repository": {
       "invalid": "El repositorio no se puede usar así.",
@@ -7790,6 +7792,7 @@
         "lake_key_unknown": "La copia está detenida: alguien fue borrado del lake con una APP_KEY que el servidor ya no tiene. Ponga la clave anterior en APP_PREVIOUS_KEYS.",
         "lake_held": "Una comprobación retuvo la copia. Abra la tabla y decida si se publica.",
         "lake_late": "La copia lleva más de 30 minutos de retraso. Revise el programador y la cola.",
+        "lake_kept": "Alguien devolvió la tabla a una versión anterior, y la programación espera. Cuando el origen esté bien, vuelva a copiar.",
         "lake_running": "La tabla se está copiando.",
         "lake_empty": "Todavía no se copió nada.",
         "transform_ok": "La última vez funcionó.",
@@ -8873,6 +8876,7 @@
       "lake_table_removed": "Dejó de copiar una tabla al lake",
       "lake_copy_published": "Mostró una copia que no pasó la revisión",
       "lake_copy_discarded": "Descartó una copia que no pasó la revisión",
+      "lake_table_went_back": "Devolvió una tabla del lake a una versión anterior",
       "assistant_changed": "Cambió el asistente",
       "conversation_read": "Leyó una conversación con el asistente",
       "agent_acted": "Un programa cambió algo",
@@ -10207,7 +10211,8 @@
       "running": "actualizando",
       "held": "espera tu decisión",
       "late": "atrasada",
-      "failed": "no se actualizó"
+      "failed": "no se actualizó",
+      "kept": "en una versión anterior"
     },
     "empty": {
       "title": "Haz tus dashboards rápidos sin pesar en tu base de datos",
@@ -10382,7 +10387,9 @@
         "changed": "solo lo que cambió",
         "keys": "revisión de lo que se borró",
         "account": "una cuenta conectada",
-        "left": "filas retiradas"
+        "left": "filas retiradas",
+        "period": "algunos días",
+        "back": "vuelta a una versión"
       }
     },
     "pace": {
@@ -10483,6 +10490,36 @@
       "newer": "Más nuevas",
       "older": "Más antiguas"
     },
+    "versions": {
+      "back": "Volver a esta versión",
+      "backTo": "Volver a la versión de {{when}}",
+      "title": "¿Volver a la versión de {{when}}?",
+      "says": "La tabla vuelve a tener lo que tenía en ese momento ({{rows}}). No se lee nada de su base de datos.",
+      "stops": "La programación se detiene hasta que pida una copia; si no, los datos de ahora entrarían de nuevo.",
+      "stays": "Queda así hasta que pida una copia.",
+      "asked": "Listo. La versión se muestra en unos instantes.",
+      "kept": "Esta tabla está en la versión de {{when}}",
+      "keptSays": "La programación no la copia. Cuando el origen esté bien, vuelva a copiar: se lee de nuevo la tabla entera.",
+      "go": "Volver a copiar",
+      "from": "de la copia de {{when}}"
+    },
+    "again": {
+      "button": "Copiar de nuevo…",
+      "title": "Copiar {{table}} de nuevo",
+      "hint": "Para cuando algo se corrigió en el origen sin cambiar la fecha de la fila, o cuando faltan filas.",
+      "what": "Qué copiar",
+      "some": "Solo algunos días",
+      "all": "Todo",
+      "noDates": "Ninguna columna copiada tiene fecha, así que solo se puede copiar todo.",
+      "column": "Columna con la fecha",
+      "from": "Desde",
+      "to": "Hasta",
+      "rows": "En el lake, este período tiene ahora: {{rows}}. Se cambian por lo que tenga el origen.",
+      "allSays": "El lake tiene {{rows}}. Todas se leen de nuevo.",
+      "go": "Copiar de nuevo",
+      "asked": "Listo. La copia empezó.",
+      "of": "solo un período, por la columna {{column}}"
+    },
     "changes": {
       "waiting_one": "1 columna por decidir",
       "waiting_other": "{{count}} columnas por decidir",
@@ -10553,7 +10590,8 @@
         "engine_memory": "Al servicio del lake le faltó memoria.",
         "engine_failed": "El servicio del lake no pudo guardar la copia.",
         "key_unknown": "Alguien fue borrado del lake cuando el servidor usaba otra APP_KEY, y sin ella la persona volvería con la copia. Pida a quien cuida el servidor que ponga la clave anterior en APP_PREVIOUS_KEYS.",
-        "key_changed": "La clave del servidor cambió en medio de la copia, y esta empezó de nuevo."
+        "key_changed": "La clave del servidor cambió en medio de la copia, y esta empezó de nuevo.",
+        "version_gone": "Esta versión ya no está guardada. Copie la tabla de nuevo."
       },
       "other": "La copia no terminó por un motivo que no conocemos. Un administrador encuentra el motivo en el registro.",
       "datasource": {

@@ -212,6 +212,13 @@ func (j *job) read() (next, error) {
 	} else if empty {
 		return j.publishEmpty()
 	}
+	if j.run.Kind == models.LakeBack {
+		if err := j.fits(); err != nil {
+			return nothing, err
+		}
+
+		return j.publishEmpty()
+	}
 	if j.source == nil {
 		return nothing, problem(api.LakeNoSource)
 	}
@@ -272,14 +279,22 @@ func (j *job) pause(until time.Time) error {
 	return StartWaiting(j.ctx)
 }
 
-// plan decides what to read, and until where.
-func (j *job) plan(progress *models.LakeProgress) error {
+func (j *job) fits() error {
 	used, err := j.engine.Size(tenant.Organization(j.ctx).ULID)
 	if err != nil {
 		return err
 	}
 	if used >= services.From(j.ctx).Settings.Lake.Space && j.run.Kind != models.LakeLeft {
 		return problem(api.LakeNoSpace)
+	}
+
+	return nil
+}
+
+// plan decides what to read, and until where.
+func (j *job) plan(progress *models.LakeProgress) error {
+	if err := j.fits(); err != nil {
+		return err
 	}
 	now, err := j.described(structureAge)
 	if err != nil {
@@ -304,6 +319,15 @@ func (j *job) plan(progress *models.LakeProgress) error {
 	}
 	if j.run.Account != nil {
 		progress.Range.Only = &lake.Owner{Column: AccountColumn, Value: *j.run.Account}
+
+		return nil
+	}
+	if j.run.Period != nil {
+		within := j.run.Period.V
+		if column := columnOf(j.table, within.Column); column == nil || now[column.Source()] == nil {
+			return problem(api.LakeSourceChanged)
+		}
+		progress.Range.Within = &within
 
 		return nil
 	}
@@ -650,6 +674,8 @@ func (j *job) publish() (next, error) {
 			return nothing, problem(api.LakeTypesChanged)
 		case lake.Memory:
 			return nothing, problem(api.LakeEngineMemory)
+		case lake.Gone:
+			return nothing, problem(api.LakeVersionGone)
 		}
 
 		return nothing, problem(api.LakeEngineFailed)
@@ -668,7 +694,11 @@ func (j *job) publish() (next, error) {
 		return readMore, j.fetch(receipt.Missing)
 	}
 
-	now, isPart := date.Now(j.ctx), j.run.Account != nil
+	if j.run.Kind == models.LakeBack {
+		return nothing, j.wentBack(receipt)
+	}
+
+	now, isPart := date.Now(j.ctx), j.run.Account != nil || j.run.Period != nil
 	values := db.Values{"rows": receipt.Rows, "bytes": receipt.Bytes, "published_at": now}
 	if delivery.Mode == lake.ModeReplace && !isPart {
 		values["coded_with"] = nil
@@ -688,6 +718,9 @@ func (j *job) publish() (next, error) {
 	if j.run.Kind != models.LakeChanged && !isPart {
 		values["keys_checked_at"] = now
 	}
+	if j.run.Kind == models.LakeWhole {
+		values["kept"] = nil
+	}
 	if !j.takesAway() {
 		values["told"] = nil
 	}
@@ -697,6 +730,9 @@ func (j *job) publish() (next, error) {
 			return nothing, err
 		}
 		if err := j.engine.Tidy(j.ctx, home, lake.Tidying{Grace: int64(grace)}); err != nil {
+			return nothing, err
+		}
+		if err := pastGone(j.ctx); err != nil {
 			return nothing, err
 		}
 		if err := remake(j.ctx, made); err != nil {
@@ -712,7 +748,7 @@ func (j *job) publish() (next, error) {
 	if err := forgetHeld(j.ctx, j.table); err != nil {
 		return nothing, err
 	}
-	if err := end(j.ctx, j.run, models.LakePublished, db.Values{"receipt": stored, "error": nil}); err != nil {
+	if err := end(j.ctx, j.run, models.LakePublished, db.Values{"receipt": stored, "fields": j.table.Fields, "error": nil}); err != nil {
 		return nothing, err
 	}
 	tell(j.ctx)
@@ -770,6 +806,9 @@ func field(column lake.Column) lake.Field {
 }
 
 func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
+	if j.run.Version != nil {
+		return &lake.Delivery{Run: j.name(), Table: j.table.Name, Mode: lake.ModeBack, Version: j.run.Version.V.Run}
+	}
 	delivery := &lake.Delivery{
 		Run: j.name(), Table: j.table.Name, Mode: lake.ModeReplace, Files: progress.Files, Key: j.table.Key.V,
 		Checks: j.table.Checks.V, Anyway: j.run.Anyway,
@@ -785,6 +824,9 @@ func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 		if progress.Missing > 0 {
 			delivery.Mode, delivery.Missing = lake.ModeUpdate, ""
 		}
+	}
+	if j.run.Period != nil {
+		delivery.Mode, delivery.Period = lake.ModeWindow, &j.run.Period.V
 	}
 	if j.run.Account != nil {
 		delivery.Of = map[string]string{AccountColumn: *j.run.Account}

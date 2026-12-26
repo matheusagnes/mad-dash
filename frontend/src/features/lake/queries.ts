@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { browseKeys } from '@/features/browse/queries';
 import { datasourceKeys } from '@/features/datasources/queries';
 import { lakeApi } from './api';
-import type { Decision, Erasure, LakeTable, Place, Wish } from './types';
+import type { Decision, Erasure, LakeTable, Period, Place, Wish } from './types';
 
 export const lakeKeys = {
   all: ['lake'] as const,
@@ -102,7 +102,22 @@ export const useUpdateTable = (ulid: string) =>
 export const useRemoveTable = () => useChange(lakeApi.remove);
 
 export const useStart = () =>
-  useChange(({ ulid, whole }: { ulid: string; whole?: boolean }) => lakeApi.start(ulid, whole));
+  useChange(({ ulid, whole, period }: { ulid: string; whole?: boolean; period?: Period }) =>
+    lakeApi.start(ulid, whole, period),
+  );
+
+export const useGoBack = () =>
+  useChange(({ ulid, run }: { ulid: string; run: string }) => lakeApi.back(ulid, run));
+
+/** How many rows of some days the lake has. */
+export function useRowsIn(ulid: string, period: Period, enabled: boolean) {
+  return useQuery({
+    queryKey: [...lakeKeys.table(ulid), 'period', period],
+    queryFn: () => lakeApi.rowsIn(ulid, period),
+    enabled,
+    retry: false,
+  });
+}
 
 export const useDecide = () =>
   useChange(

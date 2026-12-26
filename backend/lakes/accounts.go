@@ -154,8 +154,9 @@ func beginArrival(ctx context.Context, id int64) error {
 		if err != nil || open {
 			return err
 		}
-		if table.PublishedAt == nil {
-			// Its first copy brings whatever there is then.
+		if table.PublishedAt == nil || table.Kept != nil && !arrival.Gone {
+			// Its first copy brings whatever there is then, and so does the next one of a table that
+			// went back.
 			_, err := tenant.Query[models.LakeArrival](ctx).WhereEq("id", id).Delete(ctx)
 
 			return err

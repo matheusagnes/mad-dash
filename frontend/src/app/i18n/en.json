@@ -5892,7 +5892,8 @@
         "places": "One of these columns does not say whose the row is. Look again and choose another.",
         "column": "This column was already decided, or changed again. Reload the page to see how it is.",
         "decision": "This cannot be done with this column. Review the columns of the table.",
-        "personal": "This column has personal data. Choose how to copy it in the list of columns."
+        "personal": "This column has personal data. Choose how to copy it in the list of columns.",
+        "period": "Choose a column with a date, and a period that does not end before it begins."
       },
       "no_source": "The connection is in the trash, or its rows may not be copied.",
       "source_changed": "The key of the table or its date of change is no longer in the database.",
@@ -5912,7 +5913,8 @@
       "key_changed": "The key of the server changed in the middle of the copy, and it began again.",
       "many_plans": "There are already 10 plans waiting for a decision. Decide one of them first.",
       "plan_over": "This plan was already decided, or its time is over.",
-      "plan_changed": "Something changed in the database or in the table, and the plan was written again. Read it before you approve it."
+      "plan_changed": "Something changed in the database or in the table, and the plan was written again. Read it before you approve it.",
+      "version_gone": "This version is not kept any more. Copy the table again."
     },
     "repository": {
       "invalid": "The repository cannot be used like this.",
@@ -7790,6 +7792,7 @@
         "lake_key_unknown": "The copy is stopped: somebody was erased from the lake with an APP_KEY that the server does not have any more. Put the previous key in APP_PREVIOUS_KEYS.",
         "lake_held": "A check held the copy. Open the table and decide whether it is published.",
         "lake_late": "The copy is more than 30 minutes late. Check the scheduler and the queue.",
+        "lake_kept": "Somebody took the table back to an earlier version, and the schedule waits. When the origin is right, start copying again.",
         "lake_running": "The table is being copied.",
         "lake_empty": "Nothing was copied yet.",
         "transform_ok": "The last time worked.",
@@ -8873,6 +8876,7 @@
       "lake_table_removed": "Stopped copying a table to the lake",
       "lake_copy_published": "Showed a copy that did not pass its checks",
       "lake_copy_discarded": "Discarded a copy that did not pass its checks",
+      "lake_table_went_back": "Took a table of the lake back to a previous version",
       "assistant_changed": "Changed the assistant",
       "conversation_read": "Read a conversation with the assistant",
       "agent_acted": "A program changed something",
@@ -10207,7 +10211,8 @@
       "running": "updating",
       "held": "waits for you",
       "late": "late",
-      "failed": "did not update"
+      "failed": "did not update",
+      "kept": "at an earlier version"
     },
     "empty": {
       "title": "Make your dashboards fast without weighing on your database",
@@ -10382,7 +10387,9 @@
         "changed": "only what changed",
         "keys": "check of what was deleted",
         "account": "one connected account",
-        "left": "rows taken out"
+        "left": "rows taken out",
+        "period": "some days",
+        "back": "back to a version"
       }
     },
     "pace": {
@@ -10483,6 +10490,36 @@
       "newer": "Newer",
       "older": "Older"
     },
+    "versions": {
+      "back": "Go back to this version",
+      "backTo": "Go back to the version of {{when}}",
+      "title": "Go back to the version of {{when}}?",
+      "says": "The table has again what it had at that moment ({{rows}}). Nothing is read from your database.",
+      "stops": "The schedule stops until you ask for a copy, or the data of now would come in again.",
+      "stays": "It stays like this until you ask for a copy.",
+      "asked": "Done. The version is shown in a moment.",
+      "kept": "This table shows the version of {{when}}",
+      "keptSays": "The schedule does not copy it. When the origin is right, start copying again: the whole table is read again.",
+      "go": "Start copying again",
+      "from": "of the copy of {{when}}"
+    },
+    "again": {
+      "button": "Copy again…",
+      "title": "Copy {{table}} again",
+      "hint": "For when something was fixed at the origin without changing the date of the row, or when rows are missing.",
+      "what": "What to copy",
+      "some": "Only some days",
+      "all": "Everything",
+      "noDates": "No copied column has a date, so only everything can be copied.",
+      "column": "Column with the date",
+      "from": "From",
+      "to": "To",
+      "rows": "In the lake, this period has now: {{rows}}. They are replaced by what the origin has.",
+      "allSays": "The lake has {{rows}}. All of them are read again.",
+      "go": "Copy again",
+      "asked": "Done. The copy began.",
+      "of": "only a period, by the column {{column}}"
+    },
     "changes": {
       "waiting_one": "1 column to decide",
       "waiting_other": "{{count}} columns to decide",
@@ -10553,7 +10590,8 @@
         "engine_memory": "The service of the lake ran out of memory.",
         "engine_failed": "The service of the lake could not store the copy.",
         "key_unknown": "Somebody was erased from the lake when the server had another APP_KEY, and without it the copy would bring them back. Ask whoever runs the server to put the previous key in APP_PREVIOUS_KEYS.",
-        "key_changed": "The key of the server changed in the middle of the copy, and it began again."
+        "key_changed": "The key of the server changed in the middle of the copy, and it began again.",
+        "version_gone": "This version is not kept any more. Copy the table again."
       },
       "other": "The copy did not end, and we do not know why. An administrator finds the reason in the log.",
       "datasource": {

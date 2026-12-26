@@ -388,6 +388,8 @@ func connections(route *routing.Router) {
 		asking.Post("/tables/{ulid}/changes", lakes.Settle).Name("tables.changes")
 		editor.Get("/tables/{ulid}/runs", lakes.Runs).Name("tables.runs.index")
 		editor.Post("/tables/{ulid}/runs", lakes.Start).Name("tables.runs.store")
+		asking.Get("/tables/{ulid}/period", lakes.ShowPeriod).Name("tables.period")
+		editor.Post("/tables/{ulid}/runs/{run}/back", lakes.GoBack).Name("tables.runs.back")
 		editor.Post("/tables/{ulid}/runs/{run}/cancel", lakes.Cancel).Name("tables.runs.cancel")
 		editor.Post("/tables/{ulid}/runs/{run}/publish", lakes.Publish).Name("tables.runs.publish")
 		editor.Post("/tables/{ulid}/runs/{run}/discard", lakes.Discard).Name("tables.runs.discard")

@@ -64,7 +64,7 @@ func addRun(ctx context.Context, table *models.LakeTable, run *models.LakeRun) e
 
 	if otherCodes(ctx, table) {
 		// The rows that stay have codes of a key that is gone.
-		if run.Account = nil; run.Kind != models.LakeLeft {
+		if run.Account, run.Period = nil, nil; run.Kind != models.LakeLeft {
 			run.Kind = models.LakeWhole
 		}
 	}
@@ -127,7 +127,7 @@ func begin(ctx context.Context, run *models.LakeRun, place int64) error {
 	if err != nil {
 		return err
 	}
-	if opens.After(date.Now(ctx)) {
+	if run.Kind != models.LakeBack && opens.After(date.Now(ctx)) {
 		_, err := tenant.Query[models.LakeRun](ctx).WhereEq("id", run.ID).WhereEq("status", models.LakeWaiting).Update(ctx, db.Values{"ready_at": opens})
 
 		return err

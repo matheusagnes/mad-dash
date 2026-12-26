@@ -96,9 +96,16 @@ export type RunStatus =
   | 'failed'
   | 'cancelled';
 
+/** Days of a column, both included. */
+export interface Period {
+  column: string;
+  from: string;
+  to: string;
+}
+
 export interface LakeRun {
   ulid: string;
-  kind: Mode | 'keys' | 'account' | 'left';
+  kind: Mode | 'keys' | 'account' | 'left' | 'period' | 'back';
   status: RunStatus;
   scheduled: boolean;
   rowsRead: number;
@@ -114,9 +121,15 @@ export interface LakeRun {
   startedAt: string | null;
   finishedAt: string | null;
   createdAt: string | null;
+  /** The table can go back to how this one left it. */
+  back: boolean;
+  /** The moments that were read again, for `period`. The last one is not included. */
+  period: Period | null;
+  /** When the version of `back` was made. */
+  from: string | null;
 }
 
-export type LakeTableState = 'ok' | 'empty' | 'running' | 'held' | 'failed' | 'late';
+export type LakeTableState = 'ok' | 'empty' | 'running' | 'held' | 'failed' | 'late' | 'kept';
 
 export interface LakeTable {
   ulid: string;
@@ -137,6 +150,8 @@ export interface LakeTable {
   lastRun: LakeRun | null;
   state: LakeTableState;
   changes: LakeChange[];
+  /** When the version that somebody went back to was made. The schedule waits. */
+  keptFrom: string | null;
   createdAt: string | null;
   updatedAt: string | null;
 }

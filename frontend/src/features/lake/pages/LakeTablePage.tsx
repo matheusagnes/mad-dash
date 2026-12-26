@@ -21,13 +21,15 @@ import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { ChangesNotice } from '../components/ChangesNotice';
+import { CopyAgain } from '../components/CopyAgain';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { RunNotice } from '../components/RunNotice';
 import { RunProgress } from '../components/RunProgress';
+import { Runs } from '../components/Runs';
 import { StateBadge } from '../components/StateBadge';
 import { treatmentOf } from '../lib/draft';
 import { useSay } from '../lib/say';
-import { useDecide, useLake, useLakeTable, useRemoveTable, useRuns, useStart } from '../queries';
+import { useDecide, useLake, useLakeTable, useRemoveTable, useStart } from '../queries';
 import type { LakeTable } from '../types';
 import { Fact } from './LakePage';
 
@@ -63,6 +65,7 @@ function Copy({ table }: { table: LakeTable }) {
   const start = useStart();
   const decide = useDecide();
   const remove = useRemoveTable();
+  const [again, setAgain] = useState(false);
   const source = sources.data?.find((one) => one.ulid === table.dataSourceUlid);
   const run = table.lastRun;
   const running = table.state === 'running';
@@ -106,6 +109,11 @@ function Copy({ table }: { table: LakeTable }) {
             >
               <RefreshCw aria-hidden className="h-4 w-4" />
               {t('run.now')}
+            </Button>
+          )}
+          {table.publishedAt && (
+            <Button variant="outline" size="sm" disabled={running} onClick={() => setAgain(true)}>
+              {t('again.button')}
             </Button>
           )}
           <Button asChild variant="outline" size="sm">
@@ -155,6 +163,27 @@ function Copy({ table }: { table: LakeTable }) {
         </div>
       </header>
 
+      {again && <CopyAgain table={table} onClose={() => setAgain(false)} />}
+      {table.keptFrom && !running && (
+        <section
+          aria-labelledby="lake-kept"
+          className="flex flex-col items-start gap-3 rounded-lg border border-amber-500/50 bg-amber-500/5 p-4 text-sm"
+        >
+          <div>
+            <h2 id="lake-kept" className="font-semibold">
+              {t('versions.kept', { when: say.moment(table.keptFrom) })}
+            </h2>
+            <p className="text-muted-foreground">{t('versions.keptSays')}</p>
+          </div>
+          <Button
+            size="sm"
+            disabled={start.isPending}
+            onClick={() => start.mutate({ ulid: table.ulid, whole: true }, { onError: wrong })}
+          >
+            {t('versions.go')}
+          </Button>
+        </section>
+      )}
       <RunNotice table={table} isAdmin={isAdmin} />
       <ChangesNotice table={table} />
       <RunProgress table={table} expected={expected} />
@@ -182,7 +211,10 @@ function Copy({ table }: { table: LakeTable }) {
           </dd>
         </div>
         <Fact name={t('last')} value={say.moment(table.publishedAt)} />
-        <Fact name={t('next')} value={table.schedule ? say.moment(table.nextAt) : '—'} />
+        <Fact
+          name={t('next')}
+          value={table.schedule && !table.keptFrom ? say.moment(table.nextAt) : '—'}
+        />
         <Fact name={t('rowsLabel')} value={table.rows === null ? '—' : say.count(table.rows)} />
         <Fact name={t('space')} value={say.size(table.bytes)} />
         <Fact
@@ -218,74 +250,5 @@ function Copy({ table }: { table: LakeTable }) {
         </ul>
       </section>
     </>
-  );
-}
-
-const PAGE = 20;
-
-function Runs({ table }: { table: LakeTable }) {
-  const { t } = useTranslation('lake');
-  const say = useSay();
-  const [page, setPage] = useState(1);
-  const runs = useRuns(table, page);
-
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold">{t('runs.title')}</h2>
-      {runs.isPending && <Skeleton className="h-24" />}
-      {runs.isError && <ErrorBox error={runs.error} retry={runs.refetch} />}
-      {runs.isSuccess && runs.data.runs.length === 0 && (
-        <p className="text-sm text-muted-foreground">{t('runs.none')}</p>
-      )}
-      {runs.isSuccess && runs.data.runs.length > 0 && (
-        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border text-sm">
-          {runs.data.runs.map((run) => (
-            <li key={run.ulid} className="flex flex-col gap-0.5 px-3 py-2">
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="tabular-nums">{say.moment(run.createdAt)}</span>
-                <span className="font-medium">{t(`runs.status.${run.status}`)}</span>
-                <span className="text-xs text-muted-foreground">
-                  {t(run.scheduled ? 'runs.scheduled' : 'runs.asked')} ·{' '}
-                  {t(`mode.short.${run.kind}`)} · {say.rows(run.rowsRead)}
-                </span>
-              </span>
-              {run.receipt && run.receipt.removed > 0 && (
-                <span className="text-xs text-muted-foreground">
-                  {t('runs.removed', {
-                    count: run.receipt.removed,
-                    rows: say.count(run.receipt.removed),
-                  })}
-                </span>
-              )}
-              {run.error && run.status === 'failed' && (
-                <span className="text-xs text-destructive">
-                  {t(`problems.${run.error}`, { defaultValue: t('problems.other') })}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {runs.isSuccess && runs.data.total > PAGE && (
-        <div className="flex justify-end gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page === 1}
-            onClick={() => setPage(page - 1)}
-          >
-            {t('runs.newer')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={page * PAGE >= runs.data.total}
-            onClick={() => setPage(page + 1)}
-          >
-            {t('runs.older')}
-          </Button>
-        </div>
-      )}
-    </section>
   );
 }

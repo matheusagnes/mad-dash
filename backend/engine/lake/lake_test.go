@@ -53,6 +53,9 @@ func TestPages(t *testing.T) {
 				" AND `updated_at` >= ? AND (`updated_at` > ? OR `updated_at` = ? AND `store` > ? OR `updated_at` = ? AND `store` = ? AND `id` > ?)" +
 				" ORDER BY `or``ders`.`updated_at`, `or``ders`.`store`, `or``ders`.`id` LIMIT 10",
 			[]any{"2026-01-01", "2026-01-02", "2026-01-01", "2026-01-01", "2026-01-01", int64(1), "2026-01-01", int64(1), int64(2)}},
+		"some days": {Range{Within: &Period{Column: "updated_at", From: "2026-01-01", To: "2026-02-01"}}, nil,
+			"SELECT `store`, `id`, `id`, `store`, `flag` + 0, `updated_at` FROM `or``ders` WHERE `updated_at` >= ? AND `updated_at` < ? ORDER BY `or``ders`.`store`, `or``ders`.`id` LIMIT 10",
+			[]any{"2026-01-01", "2026-02-01"}},
 		"the keys": {Range{KeysOnly: true}, nil, "SELECT `store`, `id`, `id`, `store` FROM `or``ders` ORDER BY `or``ders`.`store`, `or``ders`.`id` LIMIT 10", nil},
 	} {
 		if query, args := table.Page(c.r, c.after, 10); query != c.want || !reflect.DeepEqual(args, c.args) {

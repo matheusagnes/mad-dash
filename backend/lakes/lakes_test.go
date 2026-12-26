@@ -45,6 +45,7 @@ type engine struct {
 	tables   map[string][]map[string]any // by organization/table
 	columns  map[string][]lake.Field     // of the last delivery of each one
 	receipts map[string]*lake.Receipt
+	past     map[string]version // by organization/table/run
 	got      []lake.Delivery
 	tidied   []lake.Tidying
 	cleared  int
@@ -56,6 +57,11 @@ type engine struct {
 	during func()
 }
 
+type version struct {
+	rows    []map[string]any
+	columns []lake.Field
+}
+
 func start(t *testing.T) (*engine, map[string]string) {
 	t.Helper()
 	// The name of a socket cannot be long.
@@ -64,7 +70,7 @@ func start(t *testing.T) (*engine, map[string]string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(folder) })
-	e := &engine{root: filepath.Join(folder, "root"), tables: map[string][]map[string]any{}, columns: map[string][]lake.Field{}, receipts: map[string]*lake.Receipt{}}
+	e := &engine{root: filepath.Join(folder, "root"), tables: map[string][]map[string]any{}, columns: map[string][]lake.Field{}, receipts: map[string]*lake.Receipt{}, past: map[string]version{}}
 	listener, err := net.Listen("unix", filepath.Join(folder, "s"))
 	if err != nil {
 		t.Fatal(err)
@@ -107,6 +113,9 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case order.Tidy != nil:
 		e.tidied = append(e.tidied, *order.Tidy)
+		if order.Tidy.Versions == 0 {
+			clear(e.past)
+		}
 	case order.Clear:
 		e.cleared++
 	case order.Look != nil:
@@ -119,6 +128,17 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 	case len(e.refuse) > 0:
 		w.WriteHeader(http.StatusUnprocessableEntity)
 		answer, e.refuse = e.refuse[0], e.refuse[1:]
+	case order.Deliver.Mode == lake.ModeBack:
+		if version, ok := e.past[home+"/"+order.Deliver.Table+"/"+order.Deliver.Version]; ok {
+			at := home + "/" + order.Deliver.Table
+			e.got = append(e.got, *order.Deliver)
+			e.tables[at], e.columns[at] = version.rows, version.columns
+			e.past[at+"/"+order.Deliver.Run] = version
+			answer = &lake.Receipt{Published: true, Rows: int64(len(version.rows)), Bytes: 10}
+		} else {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			answer = lake.Failure{Code: lake.Gone, Message: "it is gone"}
+		}
 	default:
 		answer = e.deliver(home, order.Deliver)
 	}
@@ -199,21 +219,28 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 			return true
 		}), arrived...)
 	}
-	if d.Mode == lake.ModeUpdate || d.Mode == lake.ModeKeep {
+	if d.Mode == lake.ModeWindow {
+		had = slices.DeleteFunc(slices.Clone(had), func(row map[string]any) bool {
+			at := fmt.Sprint(row[d.Period.Column])
+
+			return at >= d.Period.From && at < d.Period.To
+		})
+	}
+	if d.Mode == lake.ModeUpdate || d.Mode == lake.ModeKeep || d.Mode == lake.ModeWindow {
 		come := map[string]map[string]any{}
 		for _, row := range arrived {
 			come[keyOf(row)] = row
 		}
 		now = nil
 		for _, row := range had {
-			if latest, ok := come[keyOf(row)]; ok && d.Mode == lake.ModeUpdate {
+			if latest, ok := come[keyOf(row)]; ok && d.Mode != lake.ModeKeep {
 				now = append(now, latest)
 				delete(come, keyOf(row))
 			} else if ok == (d.Mode == lake.ModeKeep) {
 				now = append(now, row)
 			}
 		}
-		if d.Mode == lake.ModeUpdate {
+		if d.Mode != lake.ModeKeep {
 			now = slices.AppendSeq(now, maps.Values(come))
 		}
 	}
@@ -243,6 +270,7 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 	}
 	if receipt.Published {
 		e.tables[at], e.columns[at], e.receipts[d.Run] = now, d.Columns, receipt
+		e.past[at+"/"+d.Run] = version{now, d.Columns}
 		os.RemoveAll(folder)
 	}
 
@@ -967,6 +995,13 @@ func TestWhoMayCopy(t *testing.T) {
 		"update": func(c *laraveltest.Client) *webtest.Response { return c.PutJSON(at, s.wish(nil)) },
 		"settle": func(c *laraveltest.Client) *webtest.Response {
 			return c.PostJSON(at+"/changes", map[string]any{"column": "total", "decision": "remove"})
+		},
+		"back": func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(at+"/runs/"+run+"/back", nil) },
+		"period": func(c *laraveltest.Client) *webtest.Response {
+			return c.Get(at + "/period?column=updated_at&from=2026-01-01&to=2026-01-02")
+		},
+		"again": func(c *laraveltest.Client) *webtest.Response {
+			return c.PostJSON(at+"/runs", map[string]any{"period": map[string]any{"column": "updated_at", "from": "2026-01-01", "to": "2026-01-02"}})
 		},
 		"runs":    func(c *laraveltest.Client) *webtest.Response { return c.Get(at + "/runs") },
 		"start":   func(c *laraveltest.Client) *webtest.Response { return c.PostJSON(at+"/runs", nil) },

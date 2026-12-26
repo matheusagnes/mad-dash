@@ -306,6 +306,8 @@ func nextOf(table jsontext.Value) string {
 	switch {
 	case now.State == models.LakeWaits:
 		return "A check held the new rows, and what was published before stays. A person looks at them in the studio, and publishes or discards them."
+	case now.State == models.LakeKept:
+		return "Somebody took the table back to a version from before, and the schedule waits. When the database is right, a person starts copying it again in the studio."
 	case now.State == models.LakeLate:
 		return "The time of the copy has passed and it did not begin. The worker or the scheduler of the installation may have stopped: whoever runs it looks at the health of the installation."
 	case now.State != models.LakeBroken || now.Last == nil || now.Last.Error == nil:
@@ -321,13 +323,14 @@ func nextOf(table jsontext.Value) string {
 var nextSteps = map[string]string{
 	api.LakeNoSource:      "The connection is in the trash, or its rows may not be copied any more. A person restores it, or removes this copy.",
 	api.LakeTableGone:     "The table is not in the database any more, or the connection may not see it. A person looks at the connection.",
-	api.LakeSourceChanged: "Its key or its date of change is not in the database as it was. Look at it with inspect_lake_source, and propose a plan for this table.",
+	api.LakeSourceChanged: "A column that is copied is not in the database any more. A person decides on the page of the table in the studio, or approves a plan: look at it with inspect_lake_source, and propose one for this table.",
 	api.LakeNoKey:         "There are too many rows for a table without a key. Whoever keeps the database adds one, or the plan leaves columns out.",
 	api.LakeTooManyRows:   "The table has more rows than this installation copies at once. Whoever runs it can raise MD_LAKE_MAX_ROWS.",
 	api.LakeTooLong:       "Reading took longer than this installation allows. Copy only what changed, leave columns out, or let whoever runs it raise MD_LAKE_MAX_MINUTES.",
 	api.LakeNoSpace:       "The organization has no more room in the lake. An administrator removes copies that nobody uses, or the installation gives it more.",
 	api.LakeOutOfOrder:    "The database gave the rows out of order, which happens when the key has an unusual collation. Copy the table whole.",
 	api.LakeTypesChanged:  "The columns do not fit in the table that was published. A person copies all of it again in the studio.",
+	api.LakeVersionGone:   "The version that somebody chose is not kept any more, and nothing changed. Another one can be chosen in the studio, or all of the table copied again.",
 	api.LakeEngineOff:     "The engine of the lake does not answer. Whoever runs the installation starts it. The copy can be asked for again then.",
 	api.LakeEngineMemory:  "The engine of the lake had too little memory. Whoever runs the installation gives it more.",
 }

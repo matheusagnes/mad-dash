@@ -48,6 +48,9 @@ export const makeRun = (edited: Partial<LakeRun> = {}): LakeRun => ({
   startedAt: '2026-12-26T09:00:00Z',
   finishedAt: '2026-12-26T09:01:00Z',
   createdAt: '2026-12-26T09:00:00Z',
+  back: false,
+  period: null,
+  from: null,
   ...edited,
 });
 
@@ -70,6 +73,7 @@ export const makeTable = (edited: Partial<LakeTable> = {}): LakeTable => ({
   lastRun: makeRun(),
   state: 'ok',
   changes: [],
+  keptFrom: null,
   createdAt: '2026-12-20T09:00:00Z',
   updatedAt: '2026-12-26T09:01:00Z',
   ...edited,

@@ -492,6 +492,9 @@ func eraseFrom(ctx context.Context, erasure *models.LakeErasure, before time.Tim
 		if err != nil {
 			return err
 		}
+		if err := pastGone(ctx); err != nil {
+			return err
+		}
 		for i, rows := range found.Rows {
 			places[of[i]].Rows += rows
 		}

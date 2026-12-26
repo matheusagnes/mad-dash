@@ -8,6 +8,7 @@ import type {
   LakeTable,
   Offer,
   Pace,
+  Period,
   Trace,
   Wish,
 } from './types';
@@ -36,8 +37,13 @@ export const lakeApi = {
     const answer = await http<LakeRun[]>(`${BASE}/tables/${ulid}/runs?page=${page}`);
     return { runs: answer.data, total: Number(answer.meta?.total ?? answer.data.length) };
   },
-  start: (ulid: string, whole = false) =>
-    api.post<LakeTable>(`${BASE}/tables/${ulid}/runs`, { whole }),
+  start: (ulid: string, whole = false, period?: Period) =>
+    api.post<LakeTable>(`${BASE}/tables/${ulid}/runs`, period ? { period } : { whole }),
+  back: (ulid: string, runUlid: string) => api.post<LakeTable>(`${run(ulid, runUlid)}/back`),
+  rowsIn: (ulid: string, period: Period) =>
+    api.get<{ rows: number }>(
+      `${BASE}/tables/${ulid}/period?${new URLSearchParams({ ...period }).toString()}`,
+    ),
   decide: (ulid: string, runUlid: string, what: 'cancel' | 'publish' | 'discard') =>
     api.post<LakeTable>(`${run(ulid, runUlid)}/${what}`),
 
