@@ -207,7 +207,7 @@ func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.S
 		for i, row := range part {
 			marks := make([]string, len(row))
 			for j, value := range row {
-				marks[j] = d.mark(value)
+				marks[j] = d.mark(types[j], value)
 			}
 			written[i] = "(" + strings.Join(marks, ", ") + ")"
 		}
@@ -279,8 +279,8 @@ func (d Database) upper() bool { return d.Engine == sqlgen.Oracle || d.Engine ==
 func (d Database) strict() bool { return d.Engine == sqlgen.Trino || d.Engine == sqlgen.Spark }
 
 // mark is where a value goes.
-func (d Database) mark(value any) string {
-	if text, ok := value.(string); ok && d.strict() {
+func (d Database) mark(kind string, value any) string {
+	if text, ok := value.(string); ok && d.strict() && !strings.HasPrefix(kind, "varchar") {
 		if _, err := time.Parse(time.DateOnly, text); err == nil {
 			return "cast(? as date)"
 		}
@@ -474,6 +474,17 @@ func (d Database) deliver(t *testing.T, source transport.Source, name, columns s
 
 // Native writes the ? marks and their values the way the transport wants them.
 func (d Database) Native(query string, args []any) (string, []any) {
+	const inText = "\x00" // a ? that is part of a pattern
+	if pieces, err := sqltext.Split(query, d.Engine); err == nil {
+		var written strings.Builder
+		for _, piece := range pieces {
+			if piece.Kind != sqltext.Code {
+				piece.Text = strings.ReplaceAll(piece.Text, "?", inText)
+			}
+			written.WriteString(piece.Text)
+		}
+		query = written.String()
+	}
 	parts := strings.Split(query, "?")
 	named := make([]any, len(args))
 	for i, arg := range args {
@@ -507,5 +518,5 @@ func (d Database) Native(query string, args []any) (string, []any) {
 		parts[i] += mark
 	}
 
-	return strings.Join(parts, ""), named
+	return strings.ReplaceAll(strings.Join(parts, ""), inText, "?"), named
 }
