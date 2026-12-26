@@ -183,7 +183,7 @@ func asked(r *web.Request) (input.Data, oauth.Asked, *models.OAuthClient, error)
 
 // connects tells whether the person may connect programs here.
 func connects(r *web.Request) bool {
-	m := models.Membership{Role: tenant.Role(r), Organization: tenant.Organization(r)}
+	m := models.Membership{Role: tenant.Role(r), External: tenant.External(r), Organization: tenant.Organization(r)}
 
 	return m.ConnectsPrograms() && !services.From(r).Settings.Demo
 }
