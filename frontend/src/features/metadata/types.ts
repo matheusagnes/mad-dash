@@ -31,6 +31,17 @@ export type SemanticType = (typeof SEMANTIC_TYPES)[number];
 /** Semantic types that only pair with a `number` column. */
 export const NUMERIC_SEMANTIC_TYPES: readonly SemanticType[] = ['currency', 'percent', 'quantity'];
 
+/** What the rows of a table are. */
+export const TABLE_KINDS = [
+  'person',
+  'product',
+  'transaction',
+  'event',
+  'place',
+  'reference',
+] as const;
+export type TableKind = (typeof TABLE_KINDS)[number];
+
 /** ISO 4217 subset the formatter offers. */
 export const CURRENCIES = ['BRL', 'USD', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -137,6 +148,10 @@ export interface MetadataColumnsPayload {
     description: string | null;
     hidden: boolean;
     labelColumn: string | null;
+    internal: boolean;
+    library: boolean;
+    kind: TableKind | null;
+    owner: { ulid: string; name: string } | null;
   };
   columns: MetadataColumnRow[];
 }
@@ -171,6 +186,10 @@ export interface TablePatch {
   description?: string | null;
   hidden?: boolean;
   labelColumn?: string | null;
+  internal?: boolean;
+  library?: boolean;
+  kind?: TableKind | null;
+  ownerUlid?: string | null;
 }
 
 export interface MetadataUpdate {

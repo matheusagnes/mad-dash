@@ -23,18 +23,26 @@ type TableMetadata struct {
 	DisplayName    *string    `json:"-"`
 	Description    *string    `json:"-"`
 	Hidden         bool       `json:"-" db:"is_hidden"`
+	Internal       bool       `json:"-" db:"is_internal"` // only for who edits content
+	InLibrary      bool       `json:"-"`
+	Kind           *string    `json:"-"` // of TableKinds
+	OwnerID        *int64     `json:"-"` // who answers for it
 	LabelColumn    *string    `json:"-"` // what a row is known by
 	OrphanedAt     *time.Time `json:"-"` // when the table was gone
 	CreatedAt      time.Time  `json:"-"`
 	UpdatedAt      time.Time  `json:"-"`
 }
 
+// TableKinds are what the rows of a table can be.
+var TableKinds = []string{"person", "product", "transaction", "event", "place", "reference"}
+
 func (TableMetadata) TableName() string { return "table_metadata" }
 
 func (t *TableMetadata) SetOrganization(id int64) { t.OrganizationID = id }
 
 func (t *TableMetadata) Empty() bool {
-	return t.DisplayName == nil && t.Description == nil && t.LabelColumn == nil && !t.Hidden
+	return t.DisplayName == nil && t.Description == nil && t.LabelColumn == nil && t.Kind == nil && t.OwnerID == nil &&
+		!t.Hidden && !t.Internal && !t.InLibrary
 }
 
 // Title is the name to show.
@@ -51,12 +59,17 @@ type TableMetadataSummary struct {
 	DisplayName *string `json:"displayName"`
 	Description *string `json:"description"`
 	Hidden      bool    `json:"hidden"`
+	Internal    bool    `json:"internal"`
+	Library     bool    `json:"library"`
+	Kind        *string `json:"kind"`
 	LabelColumn *string `json:"labelColumn"`
 	OrphanedAt  *string `json:"orphanedAt"`
 }
 
 func (t *TableMetadata) Summary() TableMetadataSummary {
-	return TableMetadataSummary{t.Table, t.DisplayName, t.Description, t.Hidden, t.LabelColumn, api.Time(t.OrphanedAt)}
+	return TableMetadataSummary{
+		t.Table, t.DisplayName, t.Description, t.Hidden, t.Internal, t.InLibrary, t.Kind, t.LabelColumn, api.Time(t.OrphanedAt),
+	}
 }
 
 // ColumnMetadata is the same for a column. With a foreign key, the values are shown as

@@ -589,6 +589,36 @@ func TestEveryWayToReadACardAsksTheDatabaseOfTheCustomer(t *testing.T) {
 	c.sees("the pages", c.owner.Get(files+"/"+made+"/file"), "kilo")
 }
 
+// TestTheSearchReadsTheDatabaseOfTheCustomer that somebody opened, and has nothing to say of the
+// one who has none: that is not an answer that is late.
+func TestTheSearchReadsTheDatabaseOfTheCustomer(t *testing.T) {
+	c := openTemplate(t, nil)
+	source, err := model.Query[models.DataSource]().WhereEq("ulid", c.source).First(c.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataset, err := model.Query[models.Dataset]().WhereEq("data_source_id", source.ID).First(c.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"searchField": "region"}).AssertOK()
+	const records = "/api/v1/search/records?q=south"
+	kilo := c.owner.WithHeader("X-Customer", c.kilo.ulid)
+
+	for range 2 { // the second time, with the answers that were kept
+		c.sees("Ana", c.owner.Get(records), "house")
+		c.sees("Ana as Kilo", kilo.Get(records), "kilo")
+		c.sees("Ana as Zulu", c.owner.WithHeader("X-Customer", c.zulu.ulid).Get(records), "zulu")
+	}
+	// Models do not exist for the people of a customer, and neither does this search.
+	refused(t, c.as(c.pia).Get(records), http.StatusNotFound, "resource.not_found")
+
+	c.assign(map[*customer]*customer{c.zulu: c.zulu}).AssertOK()
+	none := kilo.Get(records).AssertOK().Body
+	contains(t, none, `"data":[]`)
+	contains(t, none, `"whole":true`)
+}
+
 // days is a model of a table that each database has with another number: 100 in the one of the house,
 // 77 in the one of Kilo and 99 in the one of Zulu.
 func (c *template) days() string {

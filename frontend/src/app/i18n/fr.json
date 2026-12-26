@@ -100,7 +100,14 @@
       "labelColumnNone": "Aucune",
       "labelColumnHint": "Utilisée quand une autre table pointe ici par une clé étrangère.",
       "hidden": "Masquer cette table",
-      "hiddenHint": "Disparaît des listes et des choix ; les analyses existantes continuent de fonctionner à l’identique."
+      "hiddenHint": "Disparaît des listes et des choix ; les analyses existantes continuent de fonctionner à l’identique.",
+      "kind": "Ce que sont les lignes",
+      "kindNone": "Non précisé",
+      "owner": "Responsable",
+      "library": "Dans la bibliothèque",
+      "libraryHint": "Elle apparaît parmi les tables que l’organisation recommande.",
+      "internal": "Seulement pour les créateurs",
+      "internalHint": "Ceux qui ne font que lire ne la trouvent pas. Les analyses existantes restent les mêmes."
     },
     "bulk": {
       "title": "Actions groupées",
@@ -158,7 +165,15 @@
       "email": "E-mail",
       "identifier": "Identifiant"
     },
-    "physicalName": "Nom dans la base : {{name}}"
+    "physicalName": "Nom dans la base : {{name}}",
+    "kinds": {
+      "person": "Personnes",
+      "product": "Produits",
+      "transaction": "Transactions",
+      "event": "Événements",
+      "place": "Lieux",
+      "reference": "Référence"
+    }
   },
   "governance": {
     "subjects": {
@@ -517,6 +532,22 @@
     },
     "palette": {
       "hint": "Voir les tables et créer un tableau de bord"
+    },
+    "dictionary": {
+      "nav": "Dictionnaire",
+      "columns": "Colonnes",
+      "owner": "Responsable : {{name}}",
+      "key": "Clé de la table",
+      "notAdditive": "Ne s’additionne pas",
+      "pointsTo": "Renvoie à {{table}}",
+      "questions": "Questions prêtes",
+      "ready": {
+        "total": "Combien de lignes y a-t-il ?",
+        "trend": "Combien de lignes par mois de {{by}} ?",
+        "ranking": "Quels {{by}} ont le plus de lignes ?",
+        "sum": "Quelle est la somme de {{of}} par mois de {{by}} ?",
+        "sumBy": "Quels {{by}} totalisent le plus de {{of}} ?"
+      }
     }
   },
   "xray": {
@@ -1874,7 +1905,9 @@
         "datasources": "Connexions",
         "collections": "Collections"
       },
-      "withFilters": "Rechercher avec des filtres"
+      "withFilters": "Rechercher avec des filtres",
+      "records": "Enregistrements",
+      "recordsPartly": "Certains modèles ont mis trop de temps et ont été laissés de côté."
     },
     "settings": {
       "title": "Paramètres",
@@ -3519,6 +3552,12 @@
       "conditionsHint": "Toutes les conditions doivent être vraies.",
       "submitCreate": "Créer le segment",
       "submitSave": "Enregistrer le segment"
+    },
+    "searchField": {
+      "label": "Trouver des enregistrements dans la recherche",
+      "none": "Ne pas chercher dans ce modèle",
+      "hint": "La recherche générale regarde ce champ et ne montre que ce que chacun peut voir.",
+      "saved": "Recherche enregistrée."
     }
   },
   "builder": {
@@ -5718,6 +5757,14 @@
         "compare_customers": {
           "running": "Comparaison des clients…",
           "done": "Clients comparés"
+        },
+        "list_metrics": {
+          "running": "Liste des métriques…",
+          "done": "Métriques listées"
+        },
+        "search_records": {
+          "running": "Recherche d’enregistrements…",
+          "done": "Enregistrements recherchés"
         }
       }
     },
@@ -9625,5 +9672,81 @@
       "more_other": "{{count}} autres comptes",
       "nothing": "Aucun service avec ce nom."
     }
+  },
+  "metrics": {
+    "nav": "Métriques",
+    "description": "Les chiffres des modèles, avec ce que chacun veut dire et qui en répond.",
+    "palette": "Voir, comparer et comprendre les chiffres",
+    "search": "Rechercher une métrique",
+    "empty": "Pas encore de métrique",
+    "emptyHint": "Les métriques se créent dans un modèle.",
+    "noMatches": "Aucune métrique de ce nom.",
+    "more": "{{shown}} affichées sur {{total}}. Cherchez par nom pour trouver les autres.",
+    "owner": "Responsable : {{name}}",
+    "back": "Retour aux métriques",
+    "explore": "Explorer",
+    "calculated": "Comment elle est calculée",
+    "noView": "Cette métrique ne peut pas être vue ainsi : il lui manque une date ou le champ choisi.",
+    "view": {
+      "by": "Voir par",
+      "time": "Temps",
+      "groups": "Champs",
+      "period": "Période"
+    },
+    "compare": {
+      "nav": "Comparer",
+      "title": "Comparer des métriques",
+      "description": "Plusieurs métriques sur la même période et par le même champ, même de modèles différents.",
+      "choose": "Choisir {{name}} pour comparer",
+      "go_one": "Comparer {{count}} métrique",
+      "go_other": "Comparer {{count}} métriques",
+      "add": "Ajouter une métrique",
+      "pick": "Choisissez la métrique",
+      "remove": "Retirer {{name}}",
+      "together": "Dans le même graphique",
+      "noGroups": "Ces métriques n’ont aucun champ en commun : elles ne se comparent que dans le temps."
+    },
+    "settings": {
+      "title": "Configurer",
+      "description": "Cela vaut pour tous ceux qui ouvrent cette métrique.",
+      "date": "Date",
+      "dateOfModel": "La première date du modèle",
+      "dimensions": "Voir par ces champs",
+      "dimensionsHint": "Ceux qui ont un sens pour cette métrique. Si aucun n’est coché, tous ceux du modèle valent.",
+      "library": "Dans la bibliothèque",
+      "libraryHint": "Elle vient en premier dans la liste et dans la bibliothèque de l’organisation.",
+      "saved": "Métrique enregistrée."
+    },
+    "library": {
+      "nav": "Bibliothèque",
+      "description": "Les métriques et les tables que l’organisation recommande.",
+      "empty": "La bibliothèque est vide",
+      "emptyHint": "Un administrateur ou un analyste y met une métrique, dans Configurer, ou une table, dans les métadonnées de sa connexion.",
+      "tables": "Tables"
+    }
+  },
+  "data": {
+    "nav": "Vue d’ensemble",
+    "title": "Données",
+    "description": "Quelles données a l’organisation, ce que chaque chose veut dire et qui en répond.",
+    "about": {
+      "metrics": "Les chiffres et comment ils sont calculés",
+      "library": "Ce que l’organisation recommande",
+      "tables": "Chaque table et ses colonnes",
+      "models": "Des champs et des métriques prêts à l’emploi",
+      "relations": "Ce qui utilise quoi",
+      "glossary": "Les mots de l’entreprise",
+      "goals": "Ce que l’on veut de chaque chiffre",
+      "connections": "D’où viennent les données"
+    },
+    "models": "Modèles",
+    "noModels": "Pas encore de modèle.",
+    "owner": "Responsable : {{name}}",
+    "noOwner": "Sans responsable",
+    "changed": "Modifié le {{date}}",
+    "relations": "Relations",
+    "relationsOf": "Relations de {{name}}",
+    "history": "Historique",
+    "historyOf": "Historique de {{name}}"
   }
 }

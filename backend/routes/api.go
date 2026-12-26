@@ -39,6 +39,7 @@ import (
 	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
+	"app/handlers/metrics"
 	"app/handlers/monitoring"
 	"app/handlers/notifications"
 	"app/handlers/oauth"
@@ -296,6 +297,13 @@ func connections(route *routing.Router) {
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
 		pastOf(editor, models.DatasetKind)
 
+		analyst := route.Middleware(access.Ability{Of: models.DataAbility})
+		route.Get("/metrics", metrics.Index).Name("metrics.index")
+		route.Get("/{ulid}/metrics/{metric}", metrics.Show).Name("metrics.show")
+		editor.Patch("/{ulid}/metrics/{metric}", metrics.Update).Name("metrics.update")
+		analyst.Put("/{ulid}/metrics/{metric}/verification", metrics.Verify).Name("metrics.verification.store")
+		analyst.Delete("/{ulid}/metrics/{metric}/verification", metrics.Unverify).Name("metrics.verification.destroy")
+
 		route.Get("/{ulid}/materialization", caching.ShowCopy).Name("materialization.show")
 		editor.Put("/{ulid}/materialization", caching.UpdateCopy).Name("materialization.update")
 		askingEditor.Post("/{ulid}/materialize", caching.MakeCopy).Name("materialize")
@@ -327,6 +335,7 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleSchemas{}).Post("/datasources/{ulid}/sync", browse.Sync).Name("datasources.sync")
 		queries.Get("/tables/preview", browse.Preview).Name("tables.preview")
 		queries.Get("/tables/profile", browse.Profile).Name("tables.profile")
+		route.Get("/tables/dictionary", browse.Dictionary).Name("tables.dictionary")
 		route.Middleware(access.ThrottleSearches{}).Get("/tables", browse.Tables).Name("tables")
 		editor.Post("/models", datasets.StoreFromTable).Name("models.store")
 		editor.Get("/business-kits/fields", dashboards.KitFields).Name("business-kits.fields")
@@ -424,6 +433,7 @@ func connections(route *routing.Router) {
 // boards holds the routes about what people look at.
 func boards(route *routing.Router) {
 	route.Middleware(access.ThrottleSearches{}).Get("/search", search.Index).Name("search")
+	route.Middleware(access.ThrottleQueries{}).Get("/search/records", datasets.Records).Name("search.records")
 	route.Prefix("/lineage").Name("lineage.").Group(func(route *routing.Router) {
 		route.Get("/graph", lineage.Show).Name("graph")
 		route.Get("/impact", lineage.Impact).Name("impact")
