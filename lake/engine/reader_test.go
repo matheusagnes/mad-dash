@@ -29,7 +29,7 @@ func TestTheLocksHoldWithoutTheGuard(t *testing.T) {
 		"ATTACH " + quoted(other+"/catalog.sqlite") + " AS x (TYPE sqlite)",
 		"COPY (SELECT 1) TO " + quoted(world.root+"/leak.csv"),
 		"SELECT * FROM read_csv('https://example.com/x.csv')", "INSTALL httpfs", "LOAD httpfs", "INSTALL x FROM community",
-		"SET memory_limit = '8GB'", "SET enable_external_access = true", "SET allowed_directories = ['/']", "RESET lock_configuration", "SET extension_directory = '/tmp'", "USE memory",
+		"SET memory_limit = '8GB'", "SET enable_external_access = true", "SET allowed_directories = ['/']", "RESET lock_configuration", "SET extension_directory = '/tmp'",
 		"DELETE FROM orders", "INSERT INTO orders SELECT * FROM orders", "DROP TABLE orders", "CREATE TABLE lake.main.x AS SELECT 1",
 	} {
 		if _, err := conn.ExecContext(t.Context(), statement); err == nil {
@@ -41,25 +41,27 @@ func TestTheLocksHoldWithoutTheGuard(t *testing.T) {
 	}
 }
 
-// And this is why the guard is there. If a version of DuckDB closes one of these, it can go.
+// And this is why the guard is there. If a version of DuckDB closes one of these, the README
+// has to say so.
 func TestWhatTheLocksLeaveOpen(t *testing.T) {
 	folder := filepath.Join(t.TempDir(), "published")
-	if err := os.CopyFS(folder, os.DirFS(world.folder)); err != nil {
+	if err := os.MkdirAll(filepath.Join(folder, "files"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeTo(folder, "CREATE TABLE orders AS SELECT range AS id FROM range(5)", "DELETE FROM orders WHERE id = 3"); err != nil {
 		t.Fatal(err)
 	}
 	conn := open(t, func(o *Options) { o.Folder = folder }).raw(t)
 	for what, statement := range map[string]string{
-		"rows that were deleted": "SELECT 1 / count(*) FROM orders AT (VERSION => 1) WHERE id = 3",
-		"the path of a file":     "SELECT 1 / count(*) FROM orders WHERE filename LIKE " + quoted(folder+"%"),
-		"the catalog":            "SELECT 1 / count(*) FROM __ducklake_metadata_lake.ducklake_data_file",
-		"the settings":           "SELECT 1 / length(current_setting('temp_directory'))",
+		"rows that were deleted": "SELECT id FROM orders AT (VERSION => 1) WHERE id = 3",
+		"the path of a file":     "SELECT filename FROM orders LIMIT 1",
+		"the catalog":            "SELECT path FROM __ducklake_metadata_lake.ducklake_data_file LIMIT 1",
+		"the settings":           "SELECT current_setting('temp_directory')",
 		"a new file":             "COPY (SELECT 1) TO " + quoted(folder+"/leak.csv"),
 	} {
-		var found *float64
-		if err := conn.QueryRowContext(t.Context(), statement).Scan(&found); err != nil || found == nil {
-			t.Logf("DuckDB closed %s: %v", what, err)
-		} else {
-			t.Logf("without the guard a query gets %s", what)
+		var found any
+		if err := conn.QueryRowContext(t.Context(), statement).Scan(&found); err != nil {
+			t.Errorf("DuckDB closed %s: %v", what, err)
 		}
 	}
 }

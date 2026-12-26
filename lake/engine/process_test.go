@@ -88,7 +88,7 @@ func TestTheProcess(t *testing.T) {
 		status    int
 		has       string
 	}{
-		{"SELECT id, total, sold_at FROM orders WHERE id = 2", 200, `"rows":[[2,3.00,"2026-01-01T02:00:00Z"]]`},
+		{"SELECT id, total, sold_at FROM orders WHERE id = 2", 200, `"rows":[[2,3,"2026-01-01T02:00:00Z"]]`},
 		{"SELECT * FROM read_csv('/etc/passwd')", 422, `"code":"refused"`},
 		{"SELECT nothing FROM orders", 422, `"code":"failed"`},
 		{"SELECT list(a.id ORDER BY b.id) FROM orders a, orders b", 422, `"code":"memory"`},

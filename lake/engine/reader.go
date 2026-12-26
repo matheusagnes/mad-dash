@@ -112,7 +112,6 @@ func (r *Reader) lock(ctx context.Context, o Options) error {
 	); err != nil {
 		return err
 	}
-	// The catalog that a connection reads from is one more setting, so they are all made now.
 	for range o.Queries - 1 {
 		conn, err := r.db.Conn(ctx)
 		if err != nil {
