@@ -9,10 +9,10 @@ What an organization shows to others can have its own name, logo, icon, colors a
 | | Where it is |
 |---|---|
 | Name | In place of mad-dash: the page to sign in, the studio, the title of the browser and the emails |
-| Logo, and one for dark pages | The page to sign in, the studio, public links, emails, dashboards in PDF, and the [letterheads](reports.md#letterheads) without a logo of their own |
+| Logo, and one for dark pages | The page to sign in, the studio, public links, emails, dashboards, researches and presentations in PDF, and the [letterheads](reports.md#letterheads) without a logo of their own |
 | Icon | The tab of the browser |
-| Color | Buttons and highlights in the studio, dashboards, public links, embeds, emails and dashboards in PDF |
-| Font | The studio, dashboards, public links, embeds, dashboards and reports in PDF, and the pictures of charts in messages |
+| Color | Buttons and highlights in the studio, dashboards, public links, embeds, emails and dashboards, researches and presentations in PDF |
+| Font | The studio, dashboards, public links, embeds, everything in PDF, and the pictures of charts in messages |
 | Usual theme | Dashboards, public links and embeds that say no other |
 
 What is left empty is the one of the product.
@@ -30,6 +30,9 @@ has no brand either.
 
 **Embeds** have the colors and the font, and not the logo: the page around them is of the customer.
 The same goes for the PDF that somebody takes from an embed.
+
+The file of a presentation looks like the dashboard that it is about, with the theme and the customer of
+that dashboard, and the one of a research like the organization.
 
 **A PDF** is always a white page. It takes the highlight of the light mode, or the one of the dark
 mode from a theme that is only dark, makes it darker for a text when it could not be read, and
