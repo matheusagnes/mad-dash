@@ -398,6 +398,11 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 	}
 	fromTable, fromSQL := ulidOf(t, made(owner, "Built", built()).AssertStatus(http.StatusCreated).Body), ulidOf(t, made(owner, "Typed", typed()).AssertStatus(http.StatusCreated).Body)
 
+	snippet := "/api/v1/snippets/" + ulidOf(t, owner.PostJSON("/api/v1/snippets", map[string]any{"name": "large", "sql": "amount > 1"}).AssertStatus(http.StatusCreated).Body)
+	draft := func() *webtest.Response {
+		return editor.PostJSON("/api/v1/datasources/"+source.ULID+"/draft", map[string]any{"ask": "the regions"})
+	}
+
 	attempts := map[string]func() *webtest.Response{
 		"builder: a card":    func() *webtest.Response { return made(editor, "Mine", built()) },
 		"builder: a preview": func() *webtest.Response { return editor.PostJSON(widgets+"/preview", built()) },
@@ -428,6 +433,10 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 		"sql: the columns of a model": func() *webtest.Response {
 			return editor.PostJSON("/api/v1/datasets/probe", map[string]any{"dataSourceUlid": source.ULID, "sql": "SELECT region FROM orders"})
 		},
+		"sql: the SQL of a question": func() *webtest.Response { return editor.PostJSON(widgets+"/sql", built()) },
+		"sql: a snippet": func() *webtest.Response {
+			return editor.PostJSON(snippet+"/write", map[string]any{"dataSourceUlid": source.ULID})
+		},
 		"sql: a card":              func() *webtest.Response { return made(editor, "Mine", typed()) },
 		"sql: a preview":           func() *webtest.Response { return editor.PostJSON(widgets+"/preview", typed()) },
 		"sql: a card that changes": func() *webtest.Response { return editor.PatchJSON(widgets+"/"+fromTable, typed()) },
@@ -453,6 +462,12 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 			} else if answer.Status != http.StatusForbidden || !strings.Contains(answer.Body, "requiredPermission") {
 				t.Errorf("with %s, %s answers %d %s", queries, name, answer.Status, answer.Body)
 			}
+		}
+		// Without the grant nobody gets as far as the key of the assistant, which is missing here.
+		if queries == "sql" {
+			refused(t, draft(), http.StatusUnprocessableEntity, "ai.key_required")
+		} else {
+			contains(t, draft().AssertStatus(http.StatusForbidden).Body, "requiredPermission")
 		}
 		// What others made is there anyway, also with SQL, and may be named.
 		editor.Get(widgets + "/" + fromSQL + "/render").AssertOK()
