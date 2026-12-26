@@ -1,6 +1,5 @@
-// Package tokens reads and issues the access tokens of the PHP backend, so that nobody
-// has to sign in again after the switch: "<id>|<secret>", with the sha256 of the secret
-// in personal_access_tokens.
+// Package tokens reads and issues the access tokens of people: "<id>|<secret>", with the
+// sha256 of the secret in personal_access_tokens.
 package tokens
 
 import (
@@ -31,10 +30,10 @@ func User(r *web.Request) (*models.User, error) {
 	if token == nil || err != nil {
 		return nil, err
 	}
-	if token.TokenableType != models.UserType || token.ExpiresAt != nil && !token.ExpiresAt.After(date.Now(r)) {
+	if token.ExpiresAt != nil && !token.ExpiresAt.After(date.Now(r)) {
 		return nil, nil
 	}
-	user, err := model.Find[models.User](r, token.TokenableID)
+	user, err := model.Find[models.User](r, token.UserID)
 	if err != nil {
 		return auth.Found(&user, err)
 	}
@@ -75,12 +74,11 @@ func issue(ctx context.Context, user *models.User, name, abilities string, end *
 	secret += fmt.Sprintf("%08x", crc32.ChecksumIEEE([]byte(secret)))
 
 	token := models.AccessToken{
-		TokenableType: models.UserType,
-		TokenableID:   user.ID,
-		Name:          name,
-		Token:         digest(secret),
-		Abilities:     abilities,
-		ExpiresAt:     end,
+		UserID:    user.ID,
+		Name:      name,
+		Token:     digest(secret),
+		Abilities: abilities,
+		ExpiresAt: end,
 	}
 	if err := model.Create(ctx, &token); err != nil {
 		return "", err
@@ -101,14 +99,14 @@ func Revoke(r *web.Request) error {
 
 // RevokeAll ends every session of a person.
 func RevokeAll(ctx context.Context, user int64) error {
-	_, err := model.Query[models.AccessToken]().WhereEq("tokenable_id", user).Delete(ctx)
+	_, err := model.Query[models.AccessToken]().WhereEq("user_id", user).Delete(ctx)
 
 	return err
 }
 
 // RevokeIn ends the sessions of a person that only work in one organization.
 func RevokeIn(ctx context.Context, user, organization int64) error {
-	_, err := model.Query[models.AccessToken]().WhereEq("tokenable_id", user).WhereEq("abilities", fmt.Sprintf(onlyIn, organization)).Delete(ctx)
+	_, err := model.Query[models.AccessToken]().WhereEq("user_id", user).WhereEq("abilities", fmt.Sprintf(onlyIn, organization)).Delete(ctx)
 
 	return err
 }

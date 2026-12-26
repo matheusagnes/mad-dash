@@ -75,9 +75,9 @@ func options(database string, variables map[string]string) laravel.Options {
 		"APP_KEY":          "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
 		"APP_URL":          "http://localhost",
 		"DATABASE_URL":     database,
-		"CACHE_STORE":      "array",
+		"CACHE_STORE":      "memory",
 		"QUEUE_CONNECTION": "sync",
-		"MAIL_MAILER":      "array",
+		"MAIL_MAILER":      "log",
 		"BCRYPT_ROUNDS":    "4",
 	}).With(variables))
 }

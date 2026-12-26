@@ -1,0 +1,101 @@
+package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+// deliveryTables hold what is sent, and where to.
+func deliveryTables(ctx context.Context) error {
+	return create(ctx,
+		table{"notification_channels", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("type").Length(16)
+			table.String("name")
+			table.Text("config").Nullable()
+			table.Boolean("enabled").Default(true)
+			table.Timestamp("last_delivery_at").Nullable()
+			table.Text("last_error").Nullable()
+			table.Timestamp("last_error_at").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Index("organization_id", "enabled")
+			table.Index("organization_id", "type")
+			table.Index("organization_id", "deleted_at")
+		}},
+		table{"widget_alerts", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("widget_id").Constrained().CascadeOnDelete()
+			table.String("metric_path")
+			table.String("operator").Length(3)
+			table.Decimal("threshold", 20, 6)
+			table.String("aggregation").Length(20).Default("first")
+			table.JSON("recipients")
+			table.SmallInteger("cooldown_minutes").Default(60)
+			table.Boolean("enabled").Default(true).Index()
+			table.Timestamp("last_triggered_at").Nullable()
+			table.Decimal("last_value", 20, 6).Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.ForeignID("run_as_user_id").Nullable().References("users").NullOnDelete()
+			table.Boolean("execution_bound").Default(false)
+			table.Char("last_value_scope_hash").Length(64).Nullable()
+			table.JSON("last_evaluation").Nullable()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Index("organization_id", "widget_id")
+			table.Index("organization_id", "deleted_at")
+		}},
+		table{"widget_alert_channels", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("widget_alert_id").Constrained().CascadeOnDelete()
+			table.ForeignID("notification_channel_id").Index().Constrained().CascadeOnDelete()
+
+			table.Unique("widget_alert_id", "notification_channel_id")
+		}},
+		table{"dashboard_subscriptions", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Constrained().CascadeOnDelete()
+			table.JSON("recipients")
+			table.String("schedule_kind").Length(8)
+			table.SmallInteger("hour")
+			table.SmallInteger("weekday").Nullable()
+			table.SmallInteger("monthday").Nullable()
+			table.String("timezone").Length(64).Default("UTC")
+			table.Boolean("enabled").Default(true)
+			table.Timestamp("last_sent_at").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.JSON("attachments").Nullable()
+			table.String("mode").Length(16).Default("digest")
+			table.JSON("insight_json").Nullable()
+			table.ForeignID("run_as_user_id").Nullable().References("users").NullOnDelete()
+			table.Boolean("execution_bound").Default(false)
+			table.JSON("last_delivery").Nullable()
+			table.Timestamps()
+			table.SoftDeletes()
+			table.BigInteger("deleted_by").Nullable()
+
+			table.Index("enabled", "schedule_kind")
+			table.Index("organization_id", "dashboard_id")
+			table.Index("organization_id", "deleted_at")
+		}},
+		table{"dashboard_subscription_channels", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("dashboard_subscription_id").Constrained().CascadeOnDelete()
+			table.ForeignID("notification_channel_id").Index().Constrained().CascadeOnDelete()
+
+			table.Unique("dashboard_subscription_id", "notification_channel_id")
+		}},
+	)
+}

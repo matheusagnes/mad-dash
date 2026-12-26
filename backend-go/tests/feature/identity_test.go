@@ -43,7 +43,7 @@ func TestTokensThatShouldNotWork(t *testing.T) {
 		"trailing character": ana.Token + "x",
 	} {
 		if name == "the stored digest" {
-			stored, err := model.Query[models.AccessToken]().WhereEq("tokenable_id", ana.User.ID).First(client.Context())
+			stored, err := model.Query[models.AccessToken]().WhereEq("user_id", ana.User.ID).First(client.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -57,7 +57,7 @@ func TestTokensThatShouldNotWork(t *testing.T) {
 	client.WithToken(ana.Token).Get("/api/v1/auth/me").AssertOK()
 	client.WithToken(secret).Get("/api/v1/auth/me").AssertOK()
 
-	_, err := model.Query[models.AccessToken]().WhereEq("tokenable_id", ana.User.ID).
+	_, err := model.Query[models.AccessToken]().WhereEq("user_id", ana.User.ID).
 		Update(client.Context(), db.Values{"expires_at": date.Now(client.Context()).Add(time.Hour)})
 	if err != nil {
 		t.Fatal(err)

@@ -22,13 +22,9 @@ import (
 	"app/tenant"
 )
 
-// agent is what the messages of this chat are written down to.
-const agent = `App\Ai\Agents\StudioAssistant`
-
 // Mine are the conversations of the member in the current organization.
 func Mine(ctx context.Context) *model.Builder[models.Conversation] {
-	return tenant.Query[models.Conversation](ctx).
-		WhereEq("participant_type", models.UserType).WhereEq("participant_id", tenant.UserID(ctx))
+	return tenant.Query[models.Conversation](ctx).WhereEq("user_id", tenant.UserID(ctx))
 }
 
 func Find(ctx context.Context, id string) (*models.Conversation, error) {
@@ -42,9 +38,7 @@ func Find(ctx context.Context, id string) (*models.Conversation, error) {
 
 // Start makes one that has the first message for a title.
 func Start(ctx context.Context, message string) (*models.Conversation, error) {
-	conversation := models.Conversation{
-		ID: str.UUID7(), ParticipantType: models.UserType, ParticipantID: tenant.UserID(ctx), Title: titleOf(message),
-	}
+	conversation := models.Conversation{ID: str.UUID7(), UserID: tenant.UserID(ctx), Title: titleOf(message)}
 
 	return &conversation, tenant.Create(ctx, &conversation)
 }
@@ -88,8 +82,7 @@ func add(ctx context.Context, conversation *models.Conversation, message *models
 	for message.ID == "" || len(last) > 0 && message.ID <= last[0].ID {
 		message.ID = str.UUID7()
 	}
-	message.ConversationID, message.Agent = conversation.ID, agent
-	message.ParticipantType, message.ParticipantID = &conversation.ParticipantType, &conversation.ParticipantID
+	message.ConversationID = conversation.ID
 	for _, list := range []*string{&message.Attachments, &message.ToolCalls, &message.ToolResults, &message.Usage, &message.Meta} {
 		if *list == "" {
 			*list = "[]"
