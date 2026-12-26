@@ -1,18 +1,20 @@
 package feature_test
 
 import (
+	"database/sql"
 	"encoding/json/v2"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
-	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
 	"go.laravel.com/model"
 	"go.laravel.com/queuetest"
@@ -20,8 +22,10 @@ import (
 
 	"app/access"
 	"app/exports"
+	"app/ldap/ldaptest"
 	"app/mails"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 	"app/tests"
 )
@@ -44,6 +48,7 @@ type clientele struct {
 	t                   *testing.T
 	client              *laraveltest.Client
 	hook                *receiver
+	mails               *mailtest.Fake
 	ana, eva, bob, carl tests.Person
 	pia, quin, ruth     tests.Person
 	kilo, zulu          *customer
@@ -57,11 +62,12 @@ func (a *clientele) as(person tests.Person) *laraveltest.Client {
 
 func openClientele(t *testing.T, more map[string]string) *clientele {
 	t.Helper()
-	settings := map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_STUDIO_URL": "https://bi.example.com"}
+	settings := map[string]string{"MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_AUTH_PER_MINUTE": "100", "MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_STUDIO_URL": "https://bi.example.com"}
 	for name, value := range more {
 		settings[name] = value
 	}
 	a := &clientele{t: t, client: tests.New(t, settings), hook: receive(t)}
+	a.mails = mailtest.New(a.client)
 	a.client.TravelTo(time.Date(2027, 1, 13, 10, 30, 0, 0, time.UTC))
 	a.ana = tests.Join(t, a.client, "ana@staff.example.com", models.Owner, nil)
 	a.owner = a.as(a.ana)
@@ -129,17 +135,17 @@ func (a *clientele) person(email string, of ...*customer) tests.Person {
 
 			continue
 		}
-		emails := mailtest.New(a.client)
 		a.owner.PostJSON(clients+"/"+c.ulid+"/people", map[string]any{"email": email}).AssertStatus(http.StatusCreated)
 		link := ""
-		emails.AssertQueued(func(m mails.OrganizationInvitation, email mail.QueuedEmail) bool {
-			link = m.AcceptURL
-			if said := email.Subject + email.HTML + email.Text; strings.Contains(said, a.ana.Organization.Name) || !strings.Contains(said, c.name) {
+		for _, sent := range a.mails.Queued[mails.OrganizationInvitation]() {
+			if !sent.HasTo(email) {
+				continue
+			}
+			link = sent.Mailable.AcceptURL
+			if said := sent.Subject + sent.HTML + sent.Text; strings.Contains(said, a.ana.Organization.Name) || !strings.Contains(said, c.name) {
 				a.t.Errorf("the invitation says %s", said)
 			}
-
-			return true
-		})
+		}
 		_, token, _ := strings.Cut(link, "/convite/")
 		contains(a.t, a.client.Get("/api/v1/invitations/"+token).AssertOK().Body, `"organizationName":"`+c.name+`"`)
 		body := a.client.PostJSON("/api/v1/invitations/"+token+"/accept", map[string]any{"name": "Reader " + email[:3], "password": "secret-password"}).
@@ -253,7 +259,11 @@ func TestNobodyHearsOfAnotherCustomer(t *testing.T) {
 	// What is theirs opens, also without a word about the house.
 	for _, address := range a.addresses(a.kilo) {
 		a.client.Travel(61 * time.Second)
-		a.silentAbout(address+" of a person of the customer", a.as(a.pia).Get(address).Body, append(a.ofTheHouse(), "zulu", "was read by")...)
+		answer := a.as(a.pia).Get(address)
+		if answer.Status >= http.StatusInternalServerError {
+			t.Errorf("%s breaks: %s", address, answer.Body)
+		}
+		a.silentAbout(address+" of a person of the customer", answer.Body, append(a.ofTheHouse(), "zulu", "was read by")...)
 	}
 	pia := a.as(a.pia)
 	contains(t, pia.Get(dashboards).AssertOK().Body, `"kilo board"`)
@@ -265,6 +275,21 @@ func TestNobodyHearsOfAnotherCustomer(t *testing.T) {
 		ruth.Get(one.board).AssertOK()
 		contains(t, ruth.Get(rendered(one.card, one.board)).AssertOK().Body, one.word+"south")
 	}
+}
+
+// TestWhoseItIsIsToldToTheTeamOnly: Carl was given one collection of Zulu, and hears of no customer.
+func TestWhoseItIsIsToldToTheTeamOnly(t *testing.T) {
+	a := openClientele(t, nil)
+	a.owner.PutJSON("/api/v1/collections/"+a.zulu.collection+"/access", map[string]any{"restricted": true, "userIds": []string{a.carl.User.ULID}}).AssertOK()
+	for _, address := range []string{"/api/v1/collections", a.zulu.board, dashboards, "/api/v1/datasources"} {
+		carl := a.as(a.carl).Get(address).AssertOK().Body
+		a.silentAbout(address+" of Carl", carl, a.zulu.ulid, `"zulu"`, a.kilo.ulid)
+		if address != dashboards && address != a.zulu.board {
+			contains(t, a.as(a.bob).Get(address).AssertOK().Body, `"customer":{"ulid":"`+a.zulu.ulid+`","name":"ZULU"}`)
+			a.silentAbout(address+" of Bob", a.as(a.bob).Get(address).Body, a.kilo.ulid)
+		}
+	}
+	contains(t, a.as(a.carl).Get("/api/v1/collections").Body, a.zulu.collection)
 }
 
 // TestWhatIsNotThereAndWhatIsOfAnotherAreTheSame: the answer to a real ULID of another customer
@@ -338,20 +363,27 @@ func TestPeopleOfACustomerOnlyCiteWhatTheySee(t *testing.T) {
 	a := openClientele(t, nil)
 	pia := a.as(a.pia)
 	board := strings.TrimPrefix(a.kilo.board, dashboards+"/")
-	if body := pia.Get(rendered(a.kilo.card, a.kilo.board)).AssertOK().Body; strings.Contains(body, `"columns"`) {
-		t.Errorf("a person of a customer gets every column of the answer: %s", body)
+	if drawn := data[map[string]any](t, pia.Get(rendered(a.kilo.card, a.kilo.board)).AssertOK()); drawn["columns"] != nil {
+		t.Errorf("a person of a customer gets every column of the answer: %v", drawn["columns"])
 	}
 	refused(t, pia.Get(widgets+"/"+a.kilo.card+"/render"), http.StatusNotFound, "resource.not_found")
 	refused(t, pia.PostJSON(widgets+"/"+a.kilo.card+"/exports", map[string]any{"format": "csv"}), http.StatusNotFound, "resource.not_found")
 	pia.PostJSON(widgets+"/"+a.kilo.card+"/exports", map[string]any{"format": "csv", "dash": board}).AssertStatus(http.StatusAccepted)
+	// Without Typst there are no pages, but whoever may not know of a dashboard is not told that.
+	if answer := pia.PostJSON(a.kilo.board+"/exports", map[string]any{"locale": "en"}); answer.Status != http.StatusAccepted {
+		refused(t, answer, http.StatusUnprocessableEntity, "export.no_pdf")
+	}
+	refused(t, pia.PostJSON(a.zulu.board+"/exports", map[string]any{"locale": "en"}), http.StatusNotFound, "resource.not_found")
 	// Nothing that is being made, neither the draft nor what was never published.
 	a.owner.PatchJSON(a.kilo.board, map[string]any{"layout": map[string]any{"tabs": []any{}, "items": []any{}}}).AssertOK()
-	contains(t, pia.Get(a.kilo.board+"?mode=draft").Body, "forbidden")
+	contains(t, pia.Get(a.kilo.board+"?mode=draft").AssertOK().Body, a.kilo.card)
 	contains(t, pia.Get(a.kilo.board).AssertOK().Body, a.kilo.card)
 	making := arranged(t, a.client, a.ana, "kilo idea")
 	a.owner.PatchJSON(making, map[string]any{"collectionUlid": a.kilo.collection}).AssertOK()
 	refused(t, pia.Get(making), http.StatusNotFound, "resource.not_found")
-	a.silentAbout("the list", pia.Get(dashboards).AssertOK().Body, "kilo idea")
+	for _, list := range []string{dashboards, "/api/v1/search?q=kilo", "/api/v1/governance/home"} {
+		a.silentAbout(list, pia.Get(list).AssertOK().Body, "kilo idea", "kilo sales", "kilo base")
+	}
 	// They only read, whatever is written down.
 	if _, err := db.Table("organization_user").WhereEq("user_id", a.pia.User.ID).Update(a.client.Context(), db.Values{"role": "admin"}); err != nil {
 		t.Fatal(err)
@@ -455,7 +487,6 @@ func TestOnlyAdministratorsChangeCustomers(t *testing.T) {
 
 func TestWhatIsArchivedClosesAtOnce(t *testing.T) {
 	a := openClientele(t, nil)
-	sent := mailtest.New(a.client)
 	eva, pia, address := a.as(a.eva), a.as(a.pia), clients+"/"+a.kilo.ulid
 	eva.PostJSON(a.kilo.board+"/subscriptions", map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"board@example.com"}}).AssertStatus(http.StatusCreated)
 	eva.PostJSON(widgets+"/"+a.kilo.card+"/alerts", map[string]any{
@@ -491,8 +522,10 @@ func TestWhatIsArchivedClosesAtOnce(t *testing.T) {
 	a.client.Travel(31 * time.Minute)
 	a.client.Command("mad-dash:check-alerts").AssertSuccessful()
 	a.client.Command("mad-dash:send-subscriptions").AssertSuccessful()
-	if got := len(sent.Emails()); got != 0 {
-		t.Errorf("%d emails left after it was archived", got)
+	for _, email := range a.mails.Emails() { // who saved them may hear that they stopped
+		if email.HasTo("board@example.com") || email.HasTo("ops@example.com") || email.HasTo("boss@example.com") {
+			t.Errorf("%s left after it was archived", email.Subject)
+		}
 	}
 	if _, err := db.Table("dashboard_subscriptions").WhereNotNull("id").Update(a.client.Context(), db.Values{"enabled": false}); err != nil {
 		t.Fatal(err)
@@ -524,7 +557,7 @@ func TestWhatIsArchivedClosesAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		return alerts + subscriptions
+		return int64(alerts) + int64(subscriptions)
 	}
 	if got := enabled(); got != 0 {
 		t.Errorf("%d deliveries went on by themselves", got)
@@ -555,6 +588,108 @@ func (a *clientele) isExternal(person tests.Person) bool {
 	}
 
 	return row.External
+}
+
+// TestEachRuleHoldsByItself breaks what the other rules keep, one thing at a time.
+func TestEachRuleHoldsByItself(t *testing.T) {
+	a := openClientele(t, nil)
+	set := func(table, column string, id any, values db.Values) {
+		t.Helper()
+		if changed, err := db.Table(table).WhereEq(column, id).Update(a.client.Context(), values); err != nil || changed == 0 {
+			t.Fatalf("%d rows of %s changed: %v", changed, table, err)
+		}
+	}
+	board := func(name, collection string, cards ...string) string {
+		t.Helper()
+		url := arranged(t, a.client, a.ana, name, cards...)
+		if collection != "" {
+			a.owner.PatchJSON(url, map[string]any{"collectionUlid": collection}).AssertOK()
+		}
+
+		return url
+	}
+
+	// What is of a customer is closed to the others even without the mark of something restricted.
+	set("collections", "ulid", a.kilo.collection, db.Values{"restricted": false})
+	refused(t, a.as(a.carl).Get(a.kilo.board), http.StatusNotFound, "resource.not_found")
+	set("collections", "ulid", a.kilo.collection, db.Values{"restricted": true})
+	// And what stops being of one stays closed until somebody opens it.
+	spare := connect(t, a.client, a.ana, nil)
+	url := "/api/v1/datasources/" + spare.ULID
+	a.as(a.carl).Get(url).AssertOK()
+	a.owner.PatchJSON(url, map[string]any{"customerUlid": a.kilo.ulid}).AssertOK()
+	a.owner.PatchJSON(url, map[string]any{"customerUlid": nil}).AssertOK()
+	refused(t, a.as(a.carl).Get(url), http.StatusNotFound, "resource.not_found")
+
+	// Nor do they see something that is in no list, like what was just erased.
+	person := a.pia.Membership
+	person.Organization = &a.ana.Organization
+	may, err := permissions.Of(tenant.WithMembership(a.client.Context(), &person))
+	if err != nil || may.See(models.DataSourceSubject, 1<<40) {
+		t.Errorf("somebody of a customer sees what is of nobody: %v", err)
+	}
+
+	// The role of who is of a customer opens nothing.
+	set("organization_user", "user_id", a.pia.User.ID, db.Values{"role": models.Editor})
+	shelf, err := tenant.Unscoped[models.Collection]("a test").WhereEq("ulid", a.kilo.collection).First(a.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Create(a.client.Context(), &models.GroupAccessGrant{
+		OrganizationID: a.ana.Organization.ID, AccessGroupID: a.group(a.kilo, "people").ID,
+		SubjectType: models.CollectionSubject, SubjectID: shelf.ID, Permission: "manage",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, a.as(a.pia).Get(a.kilo.board).AssertOK().Body, `"canEdit":false`)
+
+	// An invitation of a customer does not let in who came to work for the organization since.
+	a.owner.PostJSON(clients+"/"+a.kilo.ulid+"/people", map[string]any{"email": "nina@one.example.com"}).AssertStatus(http.StatusCreated)
+	var token string
+	for _, sent := range a.mails.Queued[mails.OrganizationInvitation]() {
+		if sent.HasTo("nina@one.example.com") {
+			_, token, _ = strings.Cut(sent.Mailable.AcceptURL, "/convite/")
+		}
+	}
+	nina := tests.Join(t, a.client, "nina@one.example.com", models.Editor, &a.ana.Organization)
+	a.as(nina).PostJSON("/api/v1/invitations/"+token+"/accept", map[string]any{})
+	if there, err := db.Table("access_group_members").WhereEq("user_id", nina.User.ID).Exists(a.client.Context()); err != nil || there {
+		t.Errorf("somebody of the organization is of a customer too: %v", err)
+	}
+
+	// A card of a customer may go out on a dashboard of nobody, and not on the one of another, also
+	// when only its connection says whose it is.
+	loose := a.made(widgets, map[string]any{"name": "Loose", "kind": "model", "datasetUlid": a.zulu.dataset, "spec": tableOf("region", "revenue")})
+	common, mixed := board("Common", "", a.kilo.card), board("Mixed", a.kilo.collection, loose)
+	a.owner.PostJSON(common+"/publish", nil).AssertOK()
+	a.owner.PostJSON(common+"/public-link", nil).AssertStatus(http.StatusCreated)
+	agent := connected(t, a.client, a.ana)
+	if said := agent.ask("tools/call", map[string]any{"name": "share_dashboard", "arguments": map[string]any{
+		"dashboardUlid": strings.TrimPrefix(mixed, dashboards+"/"),
+	}}); !strings.Contains(said, "something of another one") {
+		t.Errorf("a draft with something of two customers was shared: %s", said)
+	}
+
+	// Who came to be of a customer has no agent any more.
+	set("organization_user", "user_id", nina.User.ID, db.Values{"role": models.Owner})
+	theirs := connected(t, a.client, nina)
+	contains(t, theirs.ask("tools/list", map[string]any{}), "list_dashboards")
+	set("organization_user", "user_id", nina.User.ID, db.Values{"external": true})
+	refused(t, a.client.WithToken(theirs.secret).PostJSON("/mcp/v1", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}), http.StatusUnauthorized, "auth.unauthenticated")
+
+	// An alert that somebody turned on again, of a customer that is archived, goes nowhere.
+	a.owner.PostJSON(widgets+"/"+a.zulu.card+"/alerts", map[string]any{
+		"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum", "recipients": []string{"late@two.example.com"},
+	}).AssertStatus(http.StatusCreated)
+	a.owner.PostJSON(clients+"/"+a.zulu.ulid+"/archive", nil).AssertOK()
+	set("widget_alerts", "enabled", false, db.Values{"enabled": true})
+	a.client.Travel(31 * time.Minute)
+	a.client.Command("mad-dash:check-alerts").AssertSuccessful()
+	for _, email := range a.mails.Emails() {
+		if email.HasTo("late@two.example.com") {
+			t.Errorf("an archived customer got %s", email.Subject)
+		}
+	}
 }
 
 func TestWhoComesToWorkForTheOrganizationIsOfNoCustomer(t *testing.T) {
@@ -617,10 +752,71 @@ func TestTheProviderIsOfTheOrganizationAndNotOfItsCustomers(t *testing.T) {
 	a.as(a.pia).Get(a.kilo.board).AssertOK()
 }
 
+// TestAPersonOfACustomerComesInByAnyDoor is about the ways in that are not of the organization.
+// They open the account that there is, and make nobody a member.
+func TestAPersonOfACustomerComesInByAnyDoor(t *testing.T) {
+	provider := newIssuer(t)
+	settings := with(withSocial, "MD_SOCIAL_SIGN_UP", "true")
+	for name, value := range provider.variables() {
+		settings[name] = value
+	}
+	a := openClientele(t, settings)
+	doors := map[string]func() string{
+		"the provider of the installation": func() string {
+			token, _ := provider.signIn(t, a.client, a.pia.User.Email, nil)
+
+			return token
+		},
+		"Google": func() string {
+			_, token := arrive(t, a.client, social.Google, google("1", a.pia.User.Email, true))
+
+			return token
+		},
+		"GitHub": func() string {
+			_, token := arrive(t, a.client, social.GitHub, &social.Profile{Provider: social.GitHub, ID: "1", Email: a.pia.User.Email, EmailVerified: true})
+
+			return token
+		},
+	}
+	for name, enter := range doors {
+		t.Run(name, func(t *testing.T) {
+			inside := a.client.WithToken(enter())
+			inside.Get(a.kilo.board).AssertOK()
+			refused(t, inside.Get(a.zulu.board), http.StatusNotFound, "resource.not_found")
+			refused(t, inside.Get("/api/v1/organizations/members"), http.StatusNotFound, "resource.not_found")
+			a.silentAbout("who they are", inside.Get(myself).AssertOK().Body, a.ofTheHouse()...)
+			if !a.isExternal(a.pia) {
+				t.Error("they became a member")
+			}
+		})
+	}
+}
+
+// TestTheDirectoryOfTheHouseHasNobodyOfACustomer has them in the directory too, as a boss.
+func TestTheDirectoryOfTheHouseHasNobodyOfACustomer(t *testing.T) {
+	finder := ldaptest.Entry{DN: "cn=finder", Password: "finds"}
+	pia := inLDAP("pia", "Bosses")
+	pia.Attributes["mail"] = []string{"pia@one.example.com"}
+	server := ldaptest.New(t, pia, finder)
+	a := openClientele(t, map[string]string{
+		"MD_LDAP_URL": server.URL, "MD_LDAP_BASE_DN": "dc=example,dc=com", "MD_LDAP_BIND_DN": finder.DN, "MD_LDAP_BIND_PASSWORD": finder.Password,
+		"MD_LDAP_ORGANIZATION": "acme", "MD_LDAP_GROUP_ROLES": "Bosses=admin",
+	})
+	if err := model.Update(a.client.Context(), &a.ana.Organization, db.Values{"slug": "acme"}); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, signIn(a.client, a.pia.User.Email, "pia knows"), http.StatusUnauthorized, "auth.unauthenticated")
+	if !a.isExternal(a.pia) {
+		t.Error("they became a member")
+	}
+	signIn(a.client, a.pia.User.Email, "secret-password").AssertOK()
+}
+
 // TestASharedConnectionIsNotOpenedToACustomerByMistake has the rows of two customers in one table.
 func TestASharedConnectionIsNotOpenedToACustomerByMistake(t *testing.T) {
 	a := openClientele(t, nil)
 	shared := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Everybody" })
+	a.made("/api/v1/collections", map[string]any{"name": "Spare"}) // so that no two things have the same id
 	shelf := a.made("/api/v1/collections", map[string]any{"name": "Common"})
 	_, dataset := modeled(t, a.client, a.ana, shared, sales())
 	a.owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"collectionUlid": shelf}).AssertOK()
@@ -676,6 +872,30 @@ func TestASharedConnectionIsNotOpenedToACustomerByMistake(t *testing.T) {
 	reads(a.pia, "south")
 	reads(a.quin, "north")
 
+	// A table that came later has no rule, so nobody of a customer reads it: it is not open.
+	file, err := sql.Open("sqlite", *shared.Database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err := file.Exec("CREATE TABLE invoices AS SELECT * FROM orders"); err != nil {
+		t.Fatal(err)
+	}
+	about := sales()
+	about["tables"] = []any{map[string]any{"alias": "o", "name": "invoices"}}
+	_, later := modeled(t, a.client, a.ana, shared, about)
+	a.owner.PatchJSON("/api/v1/datasets/"+later.ULID, map[string]any{"collectionUlid": shelf}).AssertOK()
+	unruled := a.made(widgets, map[string]any{"name": "Later card", "kind": "model", "datasetUlid": later.ULID, "collectionUlid": shelf, "spec": tableOf("region", "revenue")})
+	other := arranged(t, a.client, a.ana, "Later board", unruled)
+	a.owner.PatchJSON(other, map[string]any{"collectionUlid": shelf}).AssertOK()
+	a.owner.PostJSON(other+"/publish", nil).AssertOK()
+	contains(t, a.owner.Get(rendered(unruled, other)).AssertOK().Body, "south")
+	if answer := a.as(a.pia).Get(rendered(unruled, other)); answer.Status != http.StatusForbidden || strings.Contains(answer.Body, "south") {
+		t.Errorf("a table without a rule answers %d %s", answer.Status, answer.Body)
+	}
+	give(ofSource, false, kilo).AssertOK()
+	give(ofSource, false, kilo, zulu).AssertOK()
+
 	// Whoever takes the rules away is asked too.
 	asks(protect("open", false), `"name":"KILO"`, `"name":"ZULU"`)
 	replace := func(confirmed bool, rules any) *webtest.Response {
@@ -698,7 +918,7 @@ func TestASharedConnectionIsNotOpenedToACustomerByMistake(t *testing.T) {
 	reads(a.pia, "south", "north")
 	reads(a.quin, "north")
 	protect("open", true).AssertOK()
-	contains(t, a.owner.Get(trail+"?action=data_protection_changed").AssertOK().Body, `"shared":1`)
+	contains(t, a.owner.Get(trail+"?action=data_protection_changed").AssertOK().Body, `"mode":"open","shared":2`)
 	reads(a.quin, "south", "north")
 
 	// What was of a customer for a while is not given back to the others.
@@ -716,7 +936,7 @@ func TestASharedConnectionIsNotOpenedToACustomerByMistake(t *testing.T) {
 // TestARuleAboutThePeopleOfACustomerIsNotAboutItsTeam is about a connection that everybody shares.
 func TestARuleAboutThePeopleOfACustomerIsNotAboutItsTeam(t *testing.T) {
 	a := openClientele(t, nil)
-	shared := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name, s.RowSecurityEnabled = "Shared", true })
+	shared := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Shared" })
 	_, dataset := modeled(t, a.client, a.ana, shared, sales())
 	a.owner.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"collectionUlid": a.kilo.collection}).AssertOK()
 	card := a.made(widgets, map[string]any{"name": "Shared card", "kind": "model", "datasetUlid": dataset.ULID, "collectionUlid": a.kilo.collection, "spec": tableOf("region", "revenue")})
@@ -741,17 +961,32 @@ func TestARuleAboutThePeopleOfACustomerIsNotAboutItsTeam(t *testing.T) {
 	for _, group := range about.Data.Groups {
 		groups[group.Name[:4]+group.Part] = group.ULID
 	}
-	a.owner.PutJSON("/api/v1/datasources/"+shared.ULID+"/access", map[string]any{"restricted": false, "groupIds": []string{groups["KILOpeople"]}}).AssertOK()
 	rules.save([]map[string]any{{
 		"name": "orders", "mode": "filter", "column": "region",
 		"grants": []map[string]any{to("group", groups["KILOpeople"], "south"), to("group", groups["KILOteam"], "south", "north")},
 	}})
+	a.owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline()}).AssertOK()
+	a.owner.PutJSON("/api/v1/datasources/"+shared.ULID+"/access", map[string]any{"restricted": false, "groupIds": []string{groups["KILOpeople"]}}).AssertOK()
 	for person, want := range map[*laraveltest.Client]bool{pia: false, eva: true} {
 		body := person.Get(rendered(card, board)).AssertOK().Body
 		contains(t, body, "south")
 		if strings.Contains(body, "north") != want {
 			t.Errorf("wanted the north to be there: %v, and got %s", want, body)
 		}
+	}
+}
+
+func TestTheTrailSaysWhatWasDoneToACustomer(t *testing.T) {
+	a := openClientele(t, nil)
+	address := clients + "/" + a.kilo.ulid
+	a.owner.PatchJSON(address, map[string]any{"name": "Kilo Two"}).AssertOK()
+	a.owner.PostJSON(address+"/archive", nil).AssertOK()
+	a.owner.PostJSON(address+"/reopen", nil).AssertOK()
+	a.owner.PostJSON(address+"/resume", map[string]any{"chosen": []string{}}).AssertOK()
+	a.owner.Delete(address + "/people/" + a.pia.User.ULID).AssertNoContent()
+	a.owner.Delete(clients + "/" + a.made(clients, map[string]any{"name": "Nobody"})).AssertNoContent()
+	for _, action := range aboutCustomers {
+		contains(t, a.owner.Get(trail+"?action="+string(action)).AssertOK().Body, `"action":"`+string(action)+`"`)
 	}
 }
 
@@ -764,32 +999,32 @@ func TestACustomerHasItsOwnLook(t *testing.T) {
 	}
 	house, own := file(10), file(200)
 	a.owner.PutJSON(current+"/brand", map[string]any{"name": "House", "logo": house, "accent": "#1d4ed8"}).AssertOK()
-	a.owner.PatchJSON(clients+"/"+a.kilo.ulid, map[string]any{"logo": own, "accent": "#b91c1c"}).AssertOK()
+	a.owner.PatchJSON(clients+"/"+a.kilo.ulid, map[string]any{"logo": own, "accent": "#9d174d"}).AssertOK()
 	kilo, zulu := a.client.Get(public+a.kilo.link).AssertOK().Body, a.client.Get(public+a.zulu.link).AssertOK().Body
 	contains(t, kilo, own)
-	contains(t, kilo, "#b91c1c")
+	contains(t, kilo, "#9d174d")
 	a.silentAbout("the link of the customer", kilo, house, "#1d4ed8")
 	contains(t, zulu, house)
 	contains(t, zulu, "#1d4ed8")
-	a.silentAbout("the link of the other", zulu, own, "#b91c1c")
+	a.silentAbout("the link of the other", zulu, own, "#9d174d")
 	contains(t, a.as(a.pia).Get("/api/v1/auth/me").AssertOK().Body, own)
-	contains(t, a.as(a.pia).Get(a.kilo.board).AssertOK().Body, "#b91c1c")
+	contains(t, a.as(a.pia).Get(a.kilo.board).AssertOK().Body, "#9d174d")
 	a.client.Get("/api/public/v1/brand/" + own).AssertOK()
 	// What a customer uses is not thrown away with what the organization stopped using.
 	a.client.Travel(48 * time.Hour)
 	a.owner.PutJSON(current+"/brand", map[string]any{"logo": nil}).AssertOK()
 	a.client.Get("/api/public/v1/brand/" + own).AssertOK()
 
-	sent := mailtest.New(a.client)
 	a.client.TravelTo(time.Date(2027, 2, 10, 10, 30, 0, 0, time.UTC))
+	a.owner = sessionBy(t, a.client, &a.ana.User, models.ByPassword)
 	a.owner.PostJSON(a.kilo.board+"/subscriptions", map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"board@example.com"}}).AssertStatus(http.StatusCreated)
 	a.client.Travel(31 * time.Minute)
 	a.client.Command("mad-dash:send-subscriptions").AssertSuccessful()
-	if len(sent.Emails()) != 1 {
-		t.Fatalf("%d emails left", len(sent.Emails()))
+	if len(a.mails.Emails()) != 1 {
+		t.Fatalf("%d emails left", len(a.mails.Emails()))
 	}
-	email := sent.Emails()[0]
-	contains(t, strings.ToLower(email.HTML), "#b91c1c")
+	email := a.mails.Emails()[0]
+	contains(t, strings.ToLower(email.HTML), "#9d174d")
 	a.silentAbout("the email", email.Subject+email.HTML+email.Text, a.ana.Organization.Name, "zulu", "#1d4ed8")
 
 	refused(t, a.owner.PatchJSON(clients+"/"+a.kilo.ulid, map[string]any{"accent": "#fefefe"}), http.StatusUnprocessableEntity, "theme.unreadable")

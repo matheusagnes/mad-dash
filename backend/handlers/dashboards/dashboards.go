@@ -86,11 +86,6 @@ func Index(r *web.Request) *web.Response {
 	}
 	page, err := content.List(r, may, models.DashboardKind,
 		func(_ input.Data, query *model.Builder[models.Dashboard]) *model.Builder[models.Dashboard] {
-			if may.External() {
-				// What is being made is not for the customer to know of.
-				query = query.WhereNotNull("published_version_id")
-			}
-
 			return query.OrderBy("name").OrderBy("id")
 		})
 	if err != nil {
@@ -348,9 +343,6 @@ func find(r *web.Request) (*models.Dashboard, *permissions.Permissions, error) {
 		return nil, nil, err
 	}
 	board, err := content.Find[models.Dashboard](r, may, r.PathValue("ulid"))
-	if err == nil && may.External() && board.PublishedVersionID == nil {
-		err = api.NotFound()
-	}
 
 	return board, may, err
 }

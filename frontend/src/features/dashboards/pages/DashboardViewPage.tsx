@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useOpenCustomer } from '@/features/customers/open-customer';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
@@ -60,6 +61,7 @@ import type { LayoutItem, WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
+  const { external } = useOpenCustomer();
   const mayDownload = useMayDownload();
   const demo = useSessionStore((state) => state.user?.demo);
   const { ulid = '' } = useParams();
@@ -308,6 +310,7 @@ export function DashboardViewPage() {
               canEdit={canEdit}
               canDistribute={!demo}
               canDownload={mayDownload}
+              hasVersions={!external}
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}
@@ -330,6 +333,9 @@ export function DashboardViewPage() {
             </Badge>
           ) : (
             <Badge variant="outline">{t('draft')}</Badge>
+          )}
+          {!external && dashboard.customer && (
+            <Badge variant="outline">{t('customers:of', { name: dashboard.customer.name })}</Badge>
           )}
           <span>{t('view.resultTimesHint')}</span>
           {refreshing && <span role="status">{t('view.refreshing')}</span>}

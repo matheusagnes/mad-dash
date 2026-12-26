@@ -131,6 +131,18 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/customers',
+            lazy: async () => ({
+              Component: (await import('@/features/customers/CustomersPage')).CustomersPage,
+            }),
+          },
+          {
+            path: '/customers/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/customers/CustomerPage')).CustomerPage,
+            }),
+          },
+          {
             path: '/widgets',
             lazy: async () => ({ Component: (await import('@/app/pages/widgets')).WidgetListPage }),
           },

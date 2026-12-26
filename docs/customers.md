@@ -40,13 +40,14 @@ The **people of a customer** see less than any member:
 - only what is of their customers, and only when it was published. What is of no customer, or of no
   collection, does not exist for them, unless its collection is given to their group;
 - a grant never opens what is of another customer;
-- in a dashboard, they may change the filters that it shows, as a visitor of a
+- in a dashboard, they may change the filters that it shows, and take it out in PDF, as a visitor of a
   [public link](public-links.md) does. They do not get the columns that the author left out;
 - of the whole product, they have the first page, search, collections, dashboards, downloads and
   their own account. Everything else answers `404`, and so does a new route, until somebody adds it
   to the list in `backend/access/customer.go`;
 - nothing in the product says the name of the organization, of its members, of its connections or of
-  another customer. Only the email of an invitation has the name of who sent it. The product has the name of the brand, or the one of the customer when there is none.
+  another customer. Only the email of an invitation has the name of who sent it. The product has the
+  name of the brand, or the one of the customer when there is none.
 
 Somebody can be of more than one customer. They choose which one is open, and the lists, the logo and
 the color are the ones of it. Nobody is of the team and of the customer in the same organization.
@@ -76,7 +77,7 @@ them in. The second factor, the networks, the hours and how long a session lasts
 
 ## Archive
 
-Archiving closes everything at once, for everybody but administrators: who is only of that customer does not
+Archiving closes everything at once, for everybody but administrators, who still read it: who is only of that customer does not
 enter any more, its public links and the embed tokens that were already issued stop working, and what is
 in the queue, a file or an email, is not made nor sent. Nothing is deleted.
 

@@ -124,8 +124,8 @@ func TestEveryServiceHasADashboardThatDraws(t *testing.T) {
 			}
 			for _, card := range cards {
 				drawn := a.as(a.ana).Get("/api/v1/widgets/" + card[1] + "/render")
-				if drawn.Code != http.StatusOK || strings.Contains(drawn.Body, `"rows":[]`) {
-					t.Errorf("%d %s", drawn.Code, drawn.Body)
+				if drawn.Status != http.StatusOK || strings.Contains(drawn.Body, `"rows":[]`) {
+					t.Errorf("%d %s", drawn.Status, drawn.Body)
 				}
 			}
 			again, err := ready.Make(ctx, may, &source, name, names, "pt-BR", "BRL", []byte("secret"))

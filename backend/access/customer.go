@@ -21,6 +21,7 @@ var ForCustomers = []string{
 	"v1.dashboards.show",
 	"v1.dashboards.pictures.show",
 	"v1.dashboards.filters.options",
+	"v1.dashboards.exports.store",
 	"v1.dashboards.chosen-filters.update",
 	"v1.dashboards.chosen-filters.destroy",
 	"v1.widgets.render",

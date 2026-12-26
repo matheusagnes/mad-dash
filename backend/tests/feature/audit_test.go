@@ -46,7 +46,12 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 
 // elsewhere are the actions that this test does not make: the tests of each one look for its
 // line.
-var elsewhere = []models.AuditAction{models.SentAction}
+var elsewhere = append([]models.AuditAction{models.SentAction}, aboutCustomers...)
+
+var aboutCustomers = []models.AuditAction{
+	models.CustomerCreated, models.CustomerChanged, models.CustomerArchived, models.CustomerReopened, models.CustomerResumed, models.CustomerDeleted,
+	models.CustomerTeamChanged, models.CustomerPersonAdded, models.CustomerPersonRemoved, models.CustomerContent,
+}
 
 func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	w := tell(t, nil)
