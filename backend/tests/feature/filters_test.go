@@ -243,7 +243,9 @@ func TestAVisitorSeesNoOptionOfRowsThatNoCardReads(t *testing.T) {
 		t.Helper()
 		var items []any
 		for i, question := range questions {
-			spec := map[string]any{"query": map[string]any{"dimensions": []string{"city"}, "metrics": []string{"visits"}, "filters": question["filters"]}, "display": map[string]any{"type": "bar"}}
+			spec := map[string]any{"query": map[string]any{
+				"dimensions": []string{"city"}, "metrics": []string{"visits"}, "filters": question["filters"], "steps": question["steps"],
+			}, "display": map[string]any{"type": "bar"}}
 			if question["params"] != nil {
 				spec["params"] = question["params"]
 			}
@@ -293,6 +295,11 @@ func TestAVisitorSeesNoOptionOfRowsThatNoCardReads(t *testing.T) {
 		{name: "a segment, and the state that is sent", cards: []map[string]any{segment}, sent: []string{"filters", `{"uf":"RJ"}`}, want: `[]`},
 		{name: "a segment or another card", cards: []map[string]any{segment, of("city", "Rio")}, want: `["Campinas","Rio","Santos"]`},
 		{name: "a card of everything", cards: []map[string]any{of("state", "SP"), of()}, sent: []string{"filters", `{"uf":"RJ"}`}, want: `["Niterói","Rio"]`},
+		{name: "a later step", cards: []map[string]any{{"steps": []any{of("city", "Rio")}}}, want: `["Rio"]`},
+		{name: "a later step about numbers", cards: []map[string]any{{"steps": []any{map[string]any{
+			"columns": []any{map[string]any{"name": "double", "type": "number", "expression": "visits * 2"}},
+			"filters": []any{map[string]any{"field": "double", "op": ">", "value": 1}},
+		}}}}, want: `[]`},
 		{name: "a parameter that nobody may change", cards: []map[string]any{waits("SP")}, want: `["Campinas","Santos"]`},
 		{name: "one that a filter changes", bound: "where", cards: []map[string]any{waits("SP")}, sent: []string{"filters", `{"uf":"RJ"}`}, want: `["Niterói","Rio"]`},
 	} {

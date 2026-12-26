@@ -17,9 +17,9 @@ func TestAStepSeesOnlyWhatTheOneBeforeAnswers(t *testing.T) {
 		{`{` + byCountry + `,"steps":[{"dimensions":["country"]},{"filters":[{"field":"orders","op":">","value":1}]}]}`, "Filter references unknown field 'orders'."},
 		{`{` + byCountry + `,"steps":[{"columns":[{"name":"orders","type":"number","expression":"1"}]}]}`, "The name 'orders' is already taken."},
 		{`{` + byCountry + `,"measures":[{"name":"revenue","agg":"count","field":"*"}]}`, "The name 'revenue' is already taken."},
-		{`{` + byCountry + `,"steps":[{"calculations":[{"name":"x","type":"rank","metric":"orders"}]}]}`,
+		{`{` + byCountry + `,"steps":[{"calculations":[{"name":"x","kind":"rank","metric":"orders"}]}]}`,
 			"This step puts nothing together. Choose what it is grouped by and its metrics, and the calculations are about them."},
-		{`{` + byCountry + `,"calculations":[{"name":"x","type":"rank","metric":"orders"}],"steps":[{}]}`,
+		{`{` + byCountry + `,"calculations":[{"name":"x","kind":"rank","metric":"orders"}],"steps":[{}]}`,
 			"Calculations are made with the answer, so only the last step has them."},
 	} {
 		question := ParseText(t, test.question)

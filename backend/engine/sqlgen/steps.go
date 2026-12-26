@@ -120,6 +120,13 @@ func (m *Model) Written(question Question) (*Model, Question, error) {
 }
 
 func (m *Model) adding(columns []model.Field, measures []model.Metric) (*Model, error) {
+	// Refusing the name of what is hidden would tell that it is there.
+	seen := *m
+	seen.veiled = slices.DeleteFunc(slices.Clone(m.veiled), func(name string) bool {
+		return slices.ContainsFunc(columns, func(c model.Field) bool { return c.Name == name }) ||
+			slices.ContainsFunc(measures, func(c model.Metric) bool { return c.Name == name })
+	})
+	m = &seen
 	free := func(name string) error {
 		if m.fields[name] != nil || m.metrics[name] != nil {
 			return refuse(name, "The name '%s' is already taken.", name)
