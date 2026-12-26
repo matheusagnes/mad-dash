@@ -16,6 +16,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 |---|---|---|
 | `request.malformed` | 400 | The request could not be understood: unparseable body, or an HTTP method the endpoint does not support (e.g. anything but GET on the embed channel). |
 | `auth.unauthenticated` | 401 | No valid authentication — the bearer token is missing, expired or revoked. Log in again. |
+| `auth.sign_in_again` | 403 | The person has no password here to prove who they are, and signed in more than ten minutes ago. Sign out and in again to change the second factor. |
 | `embed.invalid_token` | 401 | The embed token was rejected. Expired, forged, revoked and unknown tokens are deliberately indistinguishable from outside. |
 | `sso.failed` | 401 | The OIDC single sign-on handshake failed: unusable `state`, mismatched `nonce`, an id_token that failed signature/issuer/audience validation, or no verified email claim. The identity provider is never told which check failed. |
 | `ai.embed_disabled` | 403 | The embedded assistant is switched off for this credential. It is off by default and is enabled per embed token (`ai: true` when minting) or per public link, and can also be disabled install-wide with `MD_AI_EMBED_ENABLED=false`. |
@@ -55,6 +56,10 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `rollup.invalid` | 422 | The pre-aggregation cannot be built as described: an unknown field or metric, a time dimension that is not a date, a metric whose value at one grain says nothing about its value at another (`countDistinct`), or a dimension taken from the to-many side of a join, whose stored groups repeat rows other aggregates deduplicate. `details.reason` names which, and `details.field` the offending key. |
 | `semantic.fanout_key_missing` | 422 | A model declares a to-many join (`joins[].cardinality: "many"`) that repeats the rows of a table, but that table declares no `tables[].key`, so the compiler cannot aggregate over deduplicated rows without double counting; `details.alias` names the table alias that needs the key and `details.fannedBy` the joins that multiply it. |
 | `sql.forbidden` | 422 | The SQL statement was rejected by the guard: only a single read-only SELECT (or WITH … SELECT) statement is allowed. |
+| `sso.cancelled` | — | The person gave up at the provider. This and the next three come in the address of the sign-in page of the studio, not in an answer of the API. |
+| `sso.no_account` | — | Google, Microsoft or GitHub vouched for an address that nobody here has and nobody invited. See [sign-in providers](sign-in-providers.md#who-enters). |
+| `sso.email_unverified` | — | The provider does not say that it checked the address. |
+| `sso.use_organization` | — | A directory put this person here, so they sign in through their company. |
 | `sso.metadata_invalid` | 422 | An uploaded SAML identity-provider metadata document could not be read: it is not well-formed XML, it carries a DOCTYPE (never accepted), or it describes no `IDPSSODescriptor`. `message` names the specific problem — this endpoint is admin-only, unlike the login path, which never says which check failed. |
 | `subscription.schedule_invalid` | 422 | The email subscription cadence is incomplete or inconsistent: a weekly schedule needs a weekday, a monthly one needs a day of month, and the timezone must be a valid IANA identifier. |
 | `timeline.import_invalid` | 422 | The timeline CSV import could not be read: the file is empty, it carries no recognizable date and title columns (`details.header` lists the header row that was found), or it holds more rows than `MD_TIMELINES_IMPORT_MAX_ROWS`. Rows whose DATE is unreadable are not an error — they come back in the response `skipped` list with their line numbers. |
@@ -64,6 +69,12 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `widget.invalid_spec` | 422 | The widget spec is structurally invalid for its kind (model / sql / pivot) — e.g. SQL placeholders that do not match the declared params. |
 | `widget.param_not_bindable` | 422 | A dashboard filter is bound to a widget parameter that does not exist or cannot accept the binding. |
 | `auth.second_factor_required` | 403 | The organization asks for a second factor and this person signed in with only a password. They turn theirs on in their account, and then everything opens. See [accounts](accounts.md#two-step-sign-in). |
+| `auth.network_refused` | 403 | The organization does not open from the address of this request, for a person, an agent or an API key. See [accounts](accounts.md#networks). |
+| `auth.outside_hours` | 403 | The organization is closed at this hour for whoever is not an owner. See [accounts](accounts.md#hours). |
+| `auth.sso_required` | 403 | The organization only takes people who signed in through the company. See [accounts](accounts.md#only-through-the-company). |
+| `auth.captcha_refused` | 422 | The installation asks for a captcha, and `captcha` is missing, was already used or is wrong. |
+| `auth.captcha_unavailable` | 503 | The service of the captcha did not answer, or refused the keys of the installation. The log of the server says which. |
+| `auth.directory_unavailable` | 503 | The password is not one of here, and the LDAP directory could not be asked. The log of the server says why. |
 | `auth.too_many_attempts` | 429 | Too many wrong passwords for this address from this network, or too many wrong codes of its second factor. `details.retryAfterSeconds` says how long to wait. See [accounts](accounts.md#wrong-passwords). |
 | `ai.embed_limit_reached` | 429 | The organization has spent its monthly allowance of embedded-assistant questions (`MD_AI_EMBED_MONTHLY`); `details.limit` and `details.period` say how many and for which month. Unlike a burst rate limit this does not clear on its own — it resets at the start of the next month, or when the cap is raised. The embedded UI renders it as a dedicated "limite atingido" state. |
 | `rate_limit.exceeded` | 429 | Too many requests against a rate-limited operation; retry after the window resets (`Retry-After` header). |

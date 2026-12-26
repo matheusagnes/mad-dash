@@ -10,7 +10,7 @@ the tokens of agents ([MCP](mcp.md)): neither a new password nor ending a sessio
 
 ## Sessions
 
-Every way of signing in (password, OIDC, SAML) makes a session with the same two limits:
+Every way of signing in makes a session with the same two limits:
 
 - it ends when nobody uses it for `MD_SESSION_IDLE_MINUTES`, seven days by default. A
   dashboard that is open on a screen and refreshes is in use;
@@ -51,6 +51,16 @@ Changing the rule does not touch the passwords that already exist.
 Changing a password asks for the current one, ends the other sessions and tells the person by
 email.
 
+### Passwords that expire
+
+`MD_PASSWORD_MAX_DAYS` makes a password that is older only open the page to choose another
+one, after the code of the second step if there is one. The new one cannot be the same. It
+counts from the last change, and sessions that are open go on until their own limits.
+
+It is **off by default**. People who have to change a password often choose worse ones and
+write them down. A second step and the limit of wrong passwords protect more, with less
+trouble. Turn it on when an auditor asks for it.
+
 ### A forgotten password
 
 The sign-in page sends a link that works once, for one hour. Using it ends every session of
@@ -77,6 +87,18 @@ opens nothing by itself.
 
 `MD_AUTH_PER_MINUTE` also limits each network, whatever the addresses. Behind a proxy, set
 `MD_TRUSTED_PROXIES`, or every person has the address of the proxy.
+
+### A captcha
+
+`MD_CAPTCHA_PROVIDER` asks for one in the sign-in, the sign-up and the forgotten password. The
+browser of the person then loads a program of that company (Cloudflare or hCaptcha), and the
+server confirms each answer with it, without sending the address of the person. When the
+service does not answer, nobody signs in with a password until it does, or until it is turned
+off.
+
+It is **off by default**: the limits above already stop who guesses, and it is one more thing
+between people and their work. It helps an installation that is open to sign-ups and gets
+many false ones.
 
 ## Two-step sign-in
 
@@ -109,8 +131,9 @@ number of members without it is shown. From that moment, whoever signed in with 
 has none only reaches the page to turn it on. The same goes for the agents (MCP) that they
 connected. In another organization that does not ask for it, they work as before.
 
-Whoever signs in at a provider (OIDC or SAML) is not asked for a code here: ask for it in the
-provider. Embeds, public links, subscriptions and [API keys](api-keys.md) do not go through
+Whoever signs in at the provider of a company (OIDC or SAML) is not asked for a code here: ask
+for it in the provider. With Google, Microsoft, GitHub or LDAP it is asked for here. Whoever has
+no password turns it on in the ten minutes after signing in. Embeds, public links, subscriptions and [API keys](api-keys.md) do not go through
 sign-in, so nothing changes for them.
 
 ### When somebody loses the phone and the codes
@@ -123,6 +146,48 @@ The person gets an email, and the history says who did it. It is refused:
 - when the person is also in another organization, whose administrators were not asked.
 
 In those cases, somebody with access to the server runs `mad-dash:reset-second-factor EMAIL`.
+
+## Who may enter an organization
+
+An administrator sets these in **Settings › Security**. They apply at each request, so also to
+sessions that are already open. Somebody who is kept out reads why, and still enters their
+other organizations.
+
+None of them reaches embeds, public links and subscriptions, which are for people without an
+account, nor the directory that comes by SCIM.
+
+### Networks
+
+The organization only opens from the addresses and networks in the list, such as
+`203.0.113.7` or `2001:db8::/64`. It goes for everybody, owners too, and for
+[API keys](api-keys.md) and agents ([MCP](mcp.md)): add the address of the server that uses a key.
+
+- **You cannot leave yourself out.** A list without the address you are at is refused.
+- When the office moves and nobody can enter, somebody with access to the server runs
+  `mad-dash:allow-any-address --org acme`.
+- **Behind a proxy**, set `MD_TRUSTED_PROXIES` first. Without it everybody has the address of
+  the proxy, and allowing it would allow anybody. A header that says another address only
+  counts when it comes from a proxy in that list. The screen warns when the address looks like
+  one of a proxy.
+
+### Hours
+
+Up to seven periods, each with its days of the week, in the time zone of the organization. One
+that ends before it starts ends on the next day. Outside of them the organization is closed,
+except for owners, who can correct the hours, and for API keys, which work for a system.
+
+### Only through the company
+
+Turns off the password, Google, Microsoft and GitHub for the members of the organization. They
+enter with its SAML provider, or with the OIDC provider or the LDAP directory of the installation.
+
+- It needs one of those to be working. If SAML is turned off later, also with
+  `mad-dash:sso-disable`, passwords open the organization again.
+- **Owners still enter with a password**, or nobody could correct a provider that stopped. Ask
+  for the second step, and have few owners.
+- An administrator who came with a password cannot turn it on: they would be the first one out.
+
+API keys go on, and so do the agents that members connected. Revoke the ones that should not.
 
 ## Who signed in
 
