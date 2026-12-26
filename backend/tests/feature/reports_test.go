@@ -11,7 +11,9 @@ import (
 	"image"
 	"image/png"
 	"io/fs"
+	"math"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -25,6 +27,8 @@ import (
 	"app/tenant"
 	"app/tests"
 )
+
+const letterheads = "/api/v1/letterheads"
 
 // deals has names that a page or a program would read as something else.
 const deals = `CREATE TABLE deals (region TEXT, day TEXT, client TEXT, amount INTEGER);
@@ -124,9 +128,14 @@ func TestTheTotalsOfAReportAreTheOnesOfTheDatabase(t *testing.T) {
 		if err := file.QueryRow("SELECT sum(amount), avg(amount), count(distinct client) FROM deals"+where, values...).Scan(&revenue, &ticket, &clients); err != nil {
 			t.Fatal(err)
 		}
+		// As on the screen: two decimals, or none in a whole number.
 		whole, cents, _ := strings.Cut(fmt.Sprintf("%.2f", ticket), ".")
+		average := grouped(whole)
+		if ticket != math.Trunc(ticket) {
+			average += "." + cents
+		}
 
-		return []string{grouped(fmt.Sprint(revenue)), strings.TrimRight(strings.TrimRight(grouped(whole)+"."+cents, "0"), "."), fmt.Sprint(clients)}
+		return []string{grouped(fmt.Sprint(revenue)), average, fmt.Sprint(clients)}
 	}
 	same := func(line, want []string) {
 		t.Helper()
@@ -294,7 +303,6 @@ func TestTheFirstPageOfAReportIsSeenWhileItIsWritten(t *testing.T) {
 
 func TestReportsShareALetterhead(t *testing.T) {
 	c, stored := dealer(t, map[string]string{"MD_TYPST_PATH": typst(t)})
-	const letterheads = "/api/v1/letterheads"
 	picture := func(width int) string {
 		var written bytes.Buffer
 		if err := png.Encode(&written, image.NewGray(image.Rect(0, 0, width, 20))); err != nil {
@@ -314,11 +322,11 @@ func TestReportsShareALetterhead(t *testing.T) {
 	address := letterheads + "/" + ulid
 	refused(t, editor.PostJSON(letterheads, sent), http.StatusUnprocessableEntity, "validation.failed")
 	for name, logo := range map[string]string{
-		"a drawing":  "data:image/svg+xml;base64,PHN2Zy8+",
+		"no drawing": "data:image/svg+xml;base64,PHN2Zy8+",
 		"an address": "https://example.com/logo.png",
 		"a page":     "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte(hostile)),
 		"half":       picture(40)[:80],
-		"too wide":   picture(2001),
+		"too wide":   picture(6001),
 	} {
 		if answer := editor.PatchJSON(address, map[string]any{"logo": logo}); answer.Status != http.StatusUnprocessableEntity {
 			t.Errorf("%s: got %d", name, answer.Status)
@@ -352,10 +360,24 @@ func TestReportsShareALetterhead(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 
-	editor.PatchJSON(address, map[string]any{"logo": nil, "header": nil}).AssertOK()
+	// A drawing is cleaned, and the logo of the organization is there when the letterhead has none.
+	drawn := base64.StdEncoding.EncodeToString([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20" onload="alert(1)"><script>alert(1)</script><rect width="40" height="20" fill="#0f766e"/></svg>`))
+	shown := editor.PatchJSON(address, map[string]any{"logo": "data:image/svg+xml;base64," + drawn, "header": nil}).AssertOK().Body
+	contains(t, shown, `"logo":"data:image/svg+xml;base64,`)
+	if strings.Contains(shown, drawn) {
+		t.Error("the drawing was kept with its script")
+	}
+	if pdf := c.file(map[string]any{"format": "pdf", "locale": "en"}); !strings.HasPrefix(pdf, "%PDF") {
+		t.Errorf("got %.20q", pdf)
+	}
+	contains(t, editor.PatchJSON(address, map[string]any{"logo": nil}).AssertOK().Body, `"logo":null`)
 	if strings.Contains(c.file(html), "<img") {
 		t.Error("the logo is still there")
 	}
+	owner := c.client.WithToken(c.ana.Token)
+	logo := ulidOf(t, owner.Upload(current+"/brand/files", url.Values{"kind": {"picture"}}, asFile("a.png", photo(t, 9))).AssertStatus(http.StatusCreated).Body)
+	owner.PutJSON(current+"/brand", map[string]any{"logo": logo}).AssertOK()
+	contains(t, c.file(html), `<img class="logo" alt="" src="data:image/png;base64,`)
 	editor.Delete(address).AssertNoContent()
 	contains(t, editor.Get("/api/v1/trash?type=letterhead").AssertOK().Body, `"key":"letterhead.reports"`)
 	contains(t, c.file(html), "Its own")

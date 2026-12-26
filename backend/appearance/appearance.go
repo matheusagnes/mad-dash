@@ -124,21 +124,29 @@ func Mail(ctx context.Context, organization *models.Organization) (mails.Brand, 
 		all, _ := brand.Colors().Resolve()
 		shown.Accent, shown.OnAccent = all.Light.Accent, all.Light.OnAccent
 	}
-	if brand.Logo == nil {
-		return shown, nil
-	}
-	logo, err := tenant.Unscoped[models.Attachment]("the organization is in the query").WhereEq("organization_id", organization.ID).
-		WhereEq("purpose", models.ForBrand).WhereEq("ulid", brand.Logo.ULID).First(ctx)
-	if err != nil && !db.IsNotFound(err) {
-		return shown, err
-	}
+	logo, err := Logo(ctx, organization)
 	// Mail clients draw no SVG.
-	if err == nil && logo.Type != media.SVG && len(logo.Content) <= maxMailLogo {
+	if err == nil && logo != nil && logo.Type != media.SVG && len(logo.Content) <= maxMailLogo {
 		shown.Logo, shown.LogoType = logo.Content, logo.Type
 		shown.LogoWidth, shown.LogoHeight = fitted(logo.Width, logo.Height)
 	}
 
-	return shown, nil
+	return shown, err
+}
+
+// Logo is the file of the one of an organization, or nil.
+func Logo(ctx context.Context, organization *models.Organization) (*models.Attachment, error) {
+	chosen := organization.Brand().Logo
+	if chosen == nil {
+		return nil, nil
+	}
+	logo, err := tenant.Unscoped[models.Attachment]("the organization is in the query").WhereEq("organization_id", organization.ID).
+		WhereEq("purpose", models.ForBrand).WhereEq("ulid", chosen.ULID).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+
+	return &logo, err
 }
 
 // fitted is the size of a logo on the top of an email.

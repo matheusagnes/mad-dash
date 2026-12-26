@@ -3811,8 +3811,8 @@
       "letterheadDeleted": "“{{name}}” fue a la papelera.",
       "logo": "Logo",
       "noLogo": "Quitar el logo",
-      "logoHint": "Imagen PNG o JPEG de hasta 200 KB.",
-      "badLogo": "Usa una imagen PNG o JPEG de hasta 200 KB y 2.000 píxeles por lado.",
+      "logoHint": "Imagen PNG, JPEG o SVG de hasta 200 KB. Sin una, va el logo de la organización, si tiene.",
+      "badLogo": "Usa una imagen PNG, JPEG o SVG de hasta 200 KB.",
       "top": "En la parte superior de cada página",
       "bottom": "En la parte inferior de cada página"
     }

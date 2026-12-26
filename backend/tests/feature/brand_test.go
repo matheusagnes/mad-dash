@@ -3,6 +3,7 @@ package feature_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json/v2"
 	"image"
 	"image/color"
@@ -391,15 +392,31 @@ func TestAPictureThatNoDashboardHasIsDeleted(t *testing.T) {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	}
+	letterhead := func(name string) (ulid, address string) {
+		t.Helper()
+		body := map[string]any{"name": name, "logo": "data:image/png;base64," + base64.StdEncoding.EncodeToString(photo(t, len(name)))}
+		address = letterheads + "/" + ulidOf(t, owner.PostJSON(letterheads, body).AssertStatus(http.StatusCreated).Body)
+		found, err := tenant.Unscoped[models.Attachment]("a test").WhereEq("purpose", models.ForLetterhead).OrderByDesc("id").First(client.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return found.ULID, address
+	}
+	heading, thrown := letterhead("Kept, in the trash")
+	owner.Delete(thrown).AssertNoContent()
+	replaced, address := letterhead("Without its logo")
+	owner.PatchJSON(address, map[string]any{"logo": nil}).AssertOK()
+
 	client.Travel(23 * time.Hour)
-	left(ancient, inDraft, inTrash, unused, sentAgain, logo)
+	left(heading, replaced, ancient, inDraft, inTrash, unused, sentAgain, logo)
 	if again := send(5); again != sentAgain {
 		t.Errorf("the same picture has two addresses: %s and %s", sentAgain, again)
 	}
 	client.Travel(2 * time.Hour)
-	left(ancient, inDraft, inTrash, sentAgain, logo)
+	left(heading, ancient, inDraft, inTrash, sentAgain, logo)
 	client.Travel(25 * time.Hour)
-	left(ancient, inDraft, inTrash, logo)
+	left(heading, ancient, inDraft, inTrash, logo)
 }
 
 func TestPicturesThatNobodyUsesMakeRoom(t *testing.T) {

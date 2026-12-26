@@ -3,15 +3,16 @@ package exports
 import (
 	"cmp"
 	"context"
-	"encoding/base64"
 	"errors"
 	"io"
 	"strings"
 
 	"go.laravel.com/db"
 
+	"app/appearance"
 	"app/boards"
 	"app/engine/locale"
+	"app/engine/look"
 	"app/engine/outline"
 	"app/engine/paper"
 	"app/engine/sheet"
@@ -30,7 +31,7 @@ type layout struct {
 	title  string
 	note   string
 	about  string // the filters in effect
-	logo   string // as a data URI
+	logo   *models.Attachment
 	lang   string
 	reader *locale.Locale
 }
@@ -45,7 +46,7 @@ func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*
 	if l.report.Letterhead == "" {
 		return l, nil
 	}
-	shared, err := tenant.Query[models.Letterhead](ctx).WhereEq("ulid", l.report.Letterhead).First(ctx)
+	shared, err := tenant.Query[models.Letterhead](ctx).WhereEq("ulid", l.report.Letterhead).With("logo").First(ctx)
 	if db.IsNotFound(err) {
 		return l, nil // it was deleted, and the pages are as they were without one
 	}
@@ -54,11 +55,11 @@ func layoutOf(ctx context.Context, card *boards.Card, title, language string) (*
 	}
 	known := shared.Summary()
 	l.report.Header, l.report.Footer = cmp.Or(l.report.Header, known.Header), cmp.Or(l.report.Footer, known.Footer)
-	if known.Logo != nil {
-		l.logo = *known.Logo
+	if l.logo = shared.Logo; l.logo == nil {
+		l.logo, err = appearance.Logo(ctx, tenant.Organization(ctx))
 	}
 
-	return l, nil
+	return l, err
 }
 
 // name is what a line is called.
@@ -108,8 +109,8 @@ func (l *layout) paper() paper.Table {
 			Header: l.band(report.Header), Footer: l.band(report.Footer),
 		},
 	}
-	if _, written, has := strings.Cut(l.logo, ","); has {
-		table.Look.Logo, _ = base64.StdEncoding.DecodeString(written) // it was read when it was saved
+	if l.logo != nil {
+		table.Look.Logo = l.logo.Content
 	}
 	for i, header := range l.Headers {
 		table.Columns[i].Title = header
@@ -129,8 +130,11 @@ var papers = map[widget.Paper]string{"letter": "us-letter", "legal": "us-legal",
 // html is the same for a page of the browser, which has no number.
 func (l *layout) html() outline.Look {
 	table := l.paper()
-	look := outline.Look{
-		Title: l.title, Note: l.note, About: l.about, Lang: l.lang, Accent: table.Look.Accent, Ink: paper.InkOver(table.Look.Accent), Stripes: table.Look.Stripes, Logo: l.logo,
+	page := outline.Look{
+		Title: l.title, Note: l.note, About: l.about, Lang: l.lang, Accent: table.Look.Accent, Ink: look.InkOver(table.Look.Accent), Stripes: table.Look.Stripes,
+	}
+	if l.logo != nil {
+		page.Logo = l.logo.DataURI()
 	}
 	texts := func(band *paper.Band) []string {
 		if band == nil {
@@ -146,12 +150,12 @@ func (l *layout) html() outline.Look {
 
 		return some
 	}
-	look.Header, look.Footer = texts(table.Look.Header), texts(table.Look.Footer)
+	page.Header, page.Footer = texts(table.Look.Header), texts(table.Look.Footer)
 	if cover := table.Look.Cover; cover != nil {
-		look.Cover = []string{cover.Title, cover.Subtitle, cover.Text}
+		page.Cover = []string{cover.Title, cover.Subtitle, cover.Text}
 	}
 
-	return look
+	return page
 }
 
 // bound is a kind of file with a report.

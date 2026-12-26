@@ -47,8 +47,8 @@ Whatever people write comes out as text, whatever it looks like.
 A **letterhead** is a logo, a header and a footer with a name, which any report of the
 organization may use. Whoever may edit makes one in the **Pages** tab, and changing it changes
 every report that has it. A header or a footer that the report has of its own is used in place of
-the one of the letterhead. The logo is a PNG or a JPEG of up to 200 KB and 2,000 pixels on each
-side, and goes on the cover too. Deleting a letterhead leaves its reports with the usual header
+the one of the letterhead. The logo is a PNG, a JPEG or an SVG of up to 200 KB, and goes on the
+cover too. A letterhead without one has the logo of the [brand](brand-and-themes.md). Deleting a letterhead leaves its reports with the usual header
 and footer, and the trash brings it back.
 
 ## Files

@@ -22,12 +22,14 @@ type Letterhead struct {
 	Name           string                      `json:"-"`
 	Header         *db.JSON[widget.ReportBand] `json:"-"`
 	Footer         *db.JSON[widget.ReportBand] `json:"-"`
-	Logo           *string                     `json:"-"` // a PNG or JPEG as a data URI
+	LogoID         *int64                      `json:"-"` // without one it is the logo of the brand
 	CreatedBy      *int64                      `json:"-"`
 	CreatedAt      time.Time                   `json:"-"`
 	UpdatedAt      time.Time                   `json:"-"`
 	DeletedAt      *time.Time                  `json:"-"`
 	DeletedBy      *int64                      `json:"-"`
+
+	Logo *Attachment `json:"-" model:"belongs_to"`
 }
 
 func (l *Letterhead) SetOrganization(id int64) { l.OrganizationID = id }
@@ -43,12 +45,18 @@ type LetterheadSummary struct {
 	Name      string             `json:"name"`
 	Header    *widget.ReportBand `json:"header"`
 	Footer    *widget.ReportBand `json:"footer"`
-	Logo      *string            `json:"logo"`
+	Logo      *string            `json:"logo"` // as a data URI
 	UpdatedAt *string            `json:"updatedAt"`
 }
 
+// Summary needs the logo to be loaded.
 func (l *Letterhead) Summary() LetterheadSummary {
-	return LetterheadSummary{l.ULID, l.Name, bandOf(l.Header), bandOf(l.Footer), l.Logo, api.Time(&l.UpdatedAt)}
+	shown := LetterheadSummary{ULID: l.ULID, Name: l.Name, Header: bandOf(l.Header), Footer: bandOf(l.Footer), UpdatedAt: api.Time(&l.UpdatedAt)}
+	if l.Logo != nil {
+		shown.Logo = new(l.Logo.DataURI())
+	}
+
+	return shown
 }
 
 func bandOf(stored *db.JSON[widget.ReportBand]) *widget.ReportBand {

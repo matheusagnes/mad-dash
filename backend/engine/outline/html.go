@@ -25,7 +25,7 @@ type Look struct {
 	About             string // the filters in effect, or nothing
 	Accent, Ink       string
 	Stripes           bool
-	Logo              string // a PNG or JPEG as a data URI
+	Logo              string // as a data URI
 	Header, Footer    []string
 	Cover             []string
 }

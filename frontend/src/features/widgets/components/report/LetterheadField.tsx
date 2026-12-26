@@ -25,7 +25,7 @@ import { ChoiceField, TextField } from '../prefs/fields';
 import { BandTexts } from './BandTexts';
 
 const MOST_BYTES = 200 * 1024;
-const PICTURES = ['image/png', 'image/jpeg'];
+const PICTURES = ['image/png', 'image/jpeg', 'image/svg+xml'];
 
 export function LetterheadField({
   value,
