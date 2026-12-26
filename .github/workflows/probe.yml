@@ -15,7 +15,7 @@ jobs:
           openssl req -newkey rsa:2048 -nodes -subj /CN=dbadmin -keyout dbadmin.key -out d.csr 2>/dev/null
           printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth,clientAuth\n' > ext
           openssl x509 -req -in d.csr -CA rootca.pem -CAkey ca.key -CAcreateserial -days 30 -extfile ext -out dbadmin.pem 2>/dev/null
-          chmod 644 *; docker exec vertica mkdir -p /opt/vertica/config/https_certs; for f in rootca.pem dbadmin.pem dbadmin.key; do docker cp $f vertica:/opt/vertica/config/https_certs/; done
+          chmod 644 *; cp dbadmin.pem vertica_https.pem; cp dbadmin.key vertica_https.key; docker exec vertica mkdir -p /opt/vertica/config/https_certs; for f in rootca.pem dbadmin.pem dbadmin.key vertica_https.pem vertica_https.key; do docker cp $f vertica:/opt/vertica/config/https_certs/; done
           docker exec vertica bash -c 'groupadd -g 995 verticadba; useradd -u 997 -g 995 -d /home/dbadmin dbadmin; mkdir -p /data; chown -R dbadmin:verticadba /data /opt/vertica/config /opt/vertica/log /home/dbadmin; cat > /tmp/up.sh <<"SH"
           export PATH=$PATH:/opt/vertica/bin HOME=/home/dbadmin USER=dbadmin
           cd /tmp; (nohup /opt/vertica/bin/node_management_agent > /tmp/nma.log 2>&1 &); sleep 5; tail -5 /tmp/nma.log
