@@ -397,6 +397,9 @@ func written(text string) string {
 // plainNumber is a format that says nothing. PHP left it out of an average.
 var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{"kind":"number"\}`)
 
+// charts are what the analyses of a list are drawn as, for its cards. PHP did not say it.
+var charts = regexp.MustCompile(`("kind":"(?:model|sql|pivot)"),"chart":"\w+"`)
+
 // missing are the places of a series that are zero because there was no number. PHP did not
 // tell them from the ones that are zero.
 var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
@@ -430,7 +433,7 @@ func alike(want, got string) (string, string) {
 	for _, added := range []*regexp.Regexp{downloads, missing, seal} {
 		got = added.ReplaceAllString(got, "")
 	}
-	got = owned.ReplaceAllString(more.Replace(got), "")
+	got = charts.ReplaceAllString(owned.ReplaceAllString(more.Replace(got), ""), "$1")
 	want = strings.ReplaceAll(want, `"activationAvailable":false,`, "")
 	if dates.MatchString(got) {
 		got = strings.ReplaceAll(dates.ReplaceAllString(got, ""), ",}", "}")
