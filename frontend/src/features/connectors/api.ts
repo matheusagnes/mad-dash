@@ -107,6 +107,11 @@ export interface Account {
   enabled: boolean;
   nextAt: string | null;
   dataSource: { ulid: string; name: string };
+  /** Whose the data source is. */
+  customer: { ulid: string; name: string } | null;
+  /** Whether there is a dashboard to make for the service, and the one that was made. */
+  ready: boolean;
+  dashboard: { ulid: string; name: string } | null;
   connection: { ulid: string | null; name: string; status: ConnectionStatus };
   /** The names of its tables and columns, by the ones that they are stored with. */
   titles: Record<string, string>;
@@ -264,6 +269,11 @@ export const useExplore = () =>
       options: Record<string, unknown>;
     }) => api.post<Preview>(`${base}/connections/${connection}/explore`, { options }),
   });
+
+export const useMakeDashboard = () =>
+  useChange((account: string) =>
+    api.post<{ ulid: string; name: string }>(`${base}/accounts/${account}/dashboard`),
+  );
 
 export interface Adding {
   connection: string;

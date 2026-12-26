@@ -91,6 +91,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `connectors/`: the accounts of other services: the credentials, and the readings that put rows in
   tables of `uploads/`. `engine/connector` has one file for each service and never sees the database.
+- `ready/`: the dashboard that each service has, as a package of `solutions/`. `engine/connector/guides.go`
+  is what the assistants know of how each one counts.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
     for each source, shared by every request.

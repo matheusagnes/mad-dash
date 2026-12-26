@@ -20,9 +20,13 @@ import (
 // MaxKB is the size of a package.
 const MaxKB = 8192
 
+// Format and Version say what a file is.
 const (
-	format       = "mad-dash.solution"
-	version      = 1
+	Format  = "mad-dash.solution"
+	Version = 1
+)
+
+const (
 	maxSources   = 30
 	maxModels    = 100
 	maxWidgets   = 200
@@ -117,7 +121,7 @@ func Read(ctx context.Context, contents []byte) (*Document, error) {
 	if !ok {
 		return nil, refuse("invalid_document", "")
 	}
-	if written, _ := object.Get("version"); written != int64(version) {
+	if written, _ := object.Get("version"); written != int64(Version) {
 		return nil, refuse("unsupported_version", "")
 	}
 	parts := []string{"format", "version", "key", "name", string(sourceKind), string(modelKind), string(widgetKind), string(boardKind)}
@@ -141,7 +145,7 @@ func fields() []input.Field {
 	isKey := input.Matching(IsKey)
 	name := fmt.Sprintf("required|string|max:%d", longestName)
 	fields := []input.Field{
-		input.F("format", "required", input.In(format)),
+		input.F("format", "required", input.In(Format)),
 		input.F("key", "required", isKey),
 		input.F("name", name),
 		input.F("sources.*", "array:key,name,engine"),

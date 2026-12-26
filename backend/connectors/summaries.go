@@ -7,9 +7,12 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/customers"
 	"app/engine/connector"
 	"app/models"
 	"app/permissions"
+	"app/ready"
+	"app/solutions"
 	"app/tenant"
 )
 
@@ -67,6 +70,25 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 		return nil, err
 	}
 
+	placed := make([]*int64, len(sources))
+	var keys []string
+	for i := range sources {
+		placed[i] = sources[i].CustomerID
+		for n := range accounts {
+			if accounts[n].DataSourceID == sources[i].ID {
+				keys = append(keys, ready.Key(accounts[n].Connector, sources[i].ULID))
+			}
+		}
+	}
+	names, err := customers.Names(ctx, placed)
+	if err != nil {
+		return nil, err
+	}
+	boards, err := solutions.Made(ctx, may, keys...)
+	if err != nil {
+		return nil, err
+	}
+
 	for i := range accounts {
 		account := &accounts[i]
 		one := models.ConnectorAccountSummary{
@@ -77,6 +99,12 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 		for n := range sources {
 			if sources[n].ID == account.DataSourceID {
 				one.DataSource = models.ConnectorPlace{ULID: sources[n].ULID, Name: sources[n].Name}
+				if of := sources[n].CustomerID; of != nil && names[*of] != nil {
+					one.Customer = &models.ConnectorPlace{ULID: names[*of].ULID, Name: names[*of].Name}
+				}
+				if made := boards[ready.Key(account.Connector, sources[n].ULID)]; len(made) > 0 {
+					one.Dashboard = &models.ConnectorPlace{ULID: made[0].ULID, Name: made[0].Name}
+				}
 			}
 		}
 		for n := range ways {
@@ -91,6 +119,7 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 			}
 		}
 		service := connector.Find(account.Connector)
+		one.Ready = ready.Has(account.Connector)
 		one.PersonalChoice = service != nil && !isExplorer(service)
 		described, err := Described(account)
 		if err != nil {

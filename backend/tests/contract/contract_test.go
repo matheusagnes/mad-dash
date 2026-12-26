@@ -390,6 +390,7 @@ var unrecorded = map[string]string{
 	"POST /api/v1/connectors/accounts/{}/cancel":     since,
 	"POST /api/v1/connectors/accounts/{}/redo":       since,
 	"GET /api/v1/connectors/accounts/{}/runs":        since,
+	"POST /api/v1/connectors/accounts/{}/dashboard":  since,
 	"POST /api/v1/connectors/accounts/{}/sync":       since,
 	"GET /api/v1/connectors/apps":                    since,
 	"DELETE /api/v1/connectors/apps/{}":              since,

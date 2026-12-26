@@ -675,6 +675,7 @@ func (m *market) questions(t *testing.T) {
 			"connection": m.connection, "hours": 24, "dataSourceName": "Mine", "accounts": []any{map[string]any{"name": "Mine", "options": linkedTable}},
 		}},
 		inquiry{"PATCH /api/v1/connectors/accounts/{account}", read, map[string]any{"hours": 12}},
+		inquiry{"POST /api/v1/connectors/accounts/{account}/dashboard", read + "/dashboard", nil},
 		inquiry{"POST /api/v1/connectors/accounts/{account}/sync", read + "/sync", nil},
 		inquiry{"POST /api/v1/connectors/accounts/{account}/redo", read + "/redo", map[string]any{"from": "2026-01-01", "to": "2026-01-02"}},
 		inquiry{"POST /api/v1/connectors/accounts/{account}/cancel", read + "/cancel", nil},

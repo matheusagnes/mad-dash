@@ -73,6 +73,40 @@ type Install struct {
 	Mapping map[string]any
 	// Key names the installation. The same package may be installed twice, with two keys.
 	Key string
+	// Collection is where what is new goes, or nil for none.
+	Collection *int64
+}
+
+// Made are the dashboards that installations have and the member may see, by the key of each one.
+func Made(ctx context.Context, may *permissions.Permissions, keys ...string) (map[string][]Opened, error) {
+	installations, err := tenant.Query[models.SolutionInstallation](ctx).WhereIn("key", keys).Get(ctx)
+	if err != nil || len(installations) == 0 {
+		return nil, err
+	}
+	of := map[string]string{} // the key, by ULID
+	for _, one := range installations {
+		var made resources
+		if err := json.Unmarshal([]byte(one.Resources), &made); err != nil {
+			return nil, err
+		}
+		for _, board := range made.Dashboards {
+			of[board.ULID] = one.Key
+		}
+	}
+	boards, err := content.Query[models.Dashboard](ctx, may).WhereIn("ulid", sorted(of)).OrderBy("id").Get(ctx)
+	made := map[string][]Opened{}
+	for _, board := range boards {
+		made[of[board.ULID]] = append(made[of[board.ULID]], Opened{board.ULID, board.Name})
+	}
+
+	return made, err
+}
+
+// Forget leaves what an installation made to whoever has it: the same key makes others.
+func Forget(ctx context.Context, key string) error {
+	_, err := tenant.Query[models.SolutionInstallation](ctx).WhereEq("key", key).Delete(ctx)
+
+	return err
 }
 
 // resource is what an installation remembers of something that it made.
@@ -545,7 +579,7 @@ func (w *work) write(ctx context.Context) error {
 			continue
 		}
 		// The events to show are chosen in each organization.
-		created := models.Dashboard{Name: entry.Name, Description: entry.Description, Timelines: new("[]")}
+		created := models.Dashboard{Name: entry.Name, Description: entry.Description, Timelines: new("[]"), CollectionID: w.Collection}
 		if err := boards.Create(ctx, &created); err != nil {
 			return err
 		}
@@ -556,6 +590,7 @@ func (w *work) write(ctx context.Context) error {
 		var err error
 		switch to.entry.Status {
 		case Created:
+			to.next.CollectionID = w.Collection
 			err = semantic.Create(ctx, &to.next)
 			w.ulids.models[entry.Key] = to.next.ULID
 		case Updated:
@@ -575,6 +610,7 @@ func (w *work) write(ctx context.Context) error {
 		}
 		var err error
 		if to.now == nil {
+			to.next.CollectionID = w.Collection
 			err = boards.CreateWidget(ctx, &to.next)
 			w.ulids.widgets[entry.Key] = to.next.ULID
 		} else {
