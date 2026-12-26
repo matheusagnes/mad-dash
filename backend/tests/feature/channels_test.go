@@ -266,17 +266,17 @@ func (m *market) connects() (connection, account string) {
 	}))
 	m.t.Cleanup(server.Close)
 	owner := m.client.WithToken(m.ana.Token)
-	connection = ulidOf(m.t, owner.PostJSON(linked+"/connections", map[string]any{
+	connection = ulidOf(m.t, owner.PostJSON(connecting+"/connections", map[string]any{
 		"connector": "rest", "fields": map[string]any{"url": server.URL, "auth": "none"},
 	}).AssertStatus(http.StatusCreated).Body)
-	added := owner.PostJSON(linked+"/accounts", map[string]any{
+	added := owner.PostJSON(connecting+"/accounts", map[string]any{
 		"connection": connection, "hours": 24, "dataSourceName": "Elsewhere", "accounts": []any{map[string]any{"name": "Client qxclient", "options": linkedTable}},
 	}).AssertStatus(http.StatusCreated).Body
 
 	return connection, regexp.MustCompile(`"ulid":"([^"]+)"`).FindStringSubmatch(added)[1]
 }
 
-const linked = "/api/v1/connectors"
+const connecting = "/api/v1/connectors"
 
 var linkedTable = map[string]any{"table": "sales", "path": "sales", "columns": []any{
 	map[string]any{"name": "id", "from": "id", "type": "integer"}, map[string]any{"name": "qxpay", "from": "qxpay", "type": "integer"},
@@ -666,12 +666,12 @@ func (m *market) questions(t *testing.T) {
 		{"POST /api/v1/downloads", "/api/v1/downloads", map[string]any{"widget": m.cards["raw"], "format": "csv"}},
 		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
 	}
-	through, read := linked+"/connections/"+m.connection, linked+"/accounts/"+m.account
+	through, read := connecting+"/connections/"+m.connection, connecting+"/accounts/"+m.account
 	asked = append(asked,
 		inquiry{"POST /api/v1/connectors/connections/{connection}/explore", through + "/explore", map[string]any{"options": map[string]any{"path": "sales"}}},
 		inquiry{"POST /api/v1/connectors/connections/{connection}/check", through + "/check", nil},
 		inquiry{"PATCH /api/v1/connectors/connections/{connection}", through, map[string]any{"name": "API"}},
-		inquiry{"POST /api/v1/connectors/accounts", connected + "/accounts", map[string]any{
+		inquiry{"POST /api/v1/connectors/accounts", connecting + "/accounts", map[string]any{
 			"connection": m.connection, "hours": 24, "dataSourceName": "Mine", "accounts": []any{map[string]any{"name": "Mine", "options": linkedTable}},
 		}},
 		inquiry{"PATCH /api/v1/connectors/accounts/{account}", read, map[string]any{"hours": 12}},
