@@ -1,0 +1,12 @@
+{{template "mails.base" .}}
+
+{{define "content"}}
+{{template "title" .Subject}}
+{{range .Said}}
+<p style="margin:16px 0 0;font-weight:600;color:#111827;">{{.By}}</p>
+<p style="margin:4px 0 0;padding:8px 12px;border-left:3px solid #d1d5db;white-space:pre-wrap;overflow-wrap:anywhere;">{{.Text}}</p>
+{{end}}
+{{template "button" (list .URL (__ "Read and answer") .Brand)}}
+{{template "footer" .Why}}
+<p style="margin:4px 0 0;font:400 11px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"><a href="{{.StopURL}}" style="color:#6b7280;">{{__ "Stop following this conversation"}}</a></p>
+{{end}}

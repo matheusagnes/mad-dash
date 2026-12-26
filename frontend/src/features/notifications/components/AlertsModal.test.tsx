@@ -8,6 +8,7 @@ import {
   CHANNEL_ULID,
   WIDGET_ULID,
   channelsHandler,
+  groupsHandler,
   makeAlert,
   makeChannel,
   renderWithProviders,
@@ -26,6 +27,7 @@ const metricResponse = {
 };
 const server = setupTestServer(
   channelsHandler(),
+  groupsHandler(),
   http.post('*/api/v1/widgets/:ulid/alerts/preview', () =>
     HttpResponse.json({ data: metricResponse }),
   ),
@@ -224,6 +226,11 @@ describe('AlertsModal', () => {
         aggregation: 'sum',
         recipients: ['ops@example.com'],
         channels: [],
+        groups: [],
+        schedule: expect.objectContaining({ kind: 'minutes', every: 15 }),
+        once: false,
+        attachments: [],
+        summary: null,
         cooldownMinutes: 30,
         enabled: true,
       }),

@@ -34,11 +34,11 @@ type Person struct {
 
 // ReadDeliveries lists the alerts first, and each kind by the name of its card or dashboard.
 func ReadDeliveries(ctx context.Context) ([]Delivery, error) {
-	alerts, err := tenant.Readable(ctx, tenant.Query[models.WidgetAlert](ctx).OrderBy("id"))
+	alerts, err := tenant.Readable(ctx, tenant.Query[models.WidgetAlert](ctx).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
-	reports, err := tenant.Readable(ctx, tenant.Query[models.DashboardSubscription](ctx).OrderBy("id"))
+	reports, err := tenant.Readable(ctx, tenant.Query[models.DashboardSubscription](ctx).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}

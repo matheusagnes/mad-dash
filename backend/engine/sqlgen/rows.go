@@ -161,7 +161,7 @@ func (s *RowScope) hidesOf(schema, name, column string) bool {
 // does not know when something else than that column decides which rows they are.
 func (s *RowScope) Confined(m *Model, name string) (values []any, isKnown bool) {
 	field := m.Field(name)
-	if s.every || field == nil || field.Column == "" {
+	if s.every || field == nil || !field.IsColumn() {
 		return nil, false
 	}
 	for alias, table := range m.tables {

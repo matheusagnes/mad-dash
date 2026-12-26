@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
@@ -523,4 +524,105 @@ func memory(process int) int64 {
 	}
 
 	return 0
+}
+
+func TestAPersonIsErasedForGood(t *testing.T) {
+	lakes.SayFarewellIn(t, time.Second) // the request does the work of the queue here
+	for _, d := range databases(t) {
+		t.Run(d.name, func(t *testing.T) {
+			d.run(t, "DROP TABLE IF EXISTS lake_people", "CREATE TABLE lake_people (id BIGINT PRIMARY KEY, email VARCHAR(100), cpf VARCHAR(20), words VARCHAR(200))",
+				"INSERT INTO lake_people VALUES (1, 'Aaaa.first@example.com', '52998224725', 'x'), (2, 'bia@example.com', '11144477735', 'aaaa.first@example.com called'), (3, 'caio@example.com', '39053344705', 'y')")
+			p := settle(t, d, nil)
+			table := p.finish(p.make("lake_people", map[string]any{"columns": []any{
+				map[string]any{"name": "id", "treatment": "keep"}, map[string]any{"name": "email", "treatment": "keep", "personal": "email"},
+				map[string]any{"name": "cpf", "treatment": "code", "personal": "document"}, map[string]any{"name": "words", "treatment": "keep"},
+			}}))
+			const rows = "SELECT id FROM lake_people ORDER BY id"
+			if last(table) != "published" || p.query(rows) != "1\n2\n3" {
+				t.Fatalf("%s: %s", last(table), p.query(rows))
+			}
+			found := data[lakes.Trace](t, p.as().PostJSON("/api/v1/lake/people/search", map[string]any{"values": []string{"aaaa.FIRST@example.com", "529.982.247-25"}}).AssertOK())
+			if len(found.Places) != 2 || len(found.Mentions) != 1 || found.Mentions[0].Rows != 1 {
+				t.Fatalf("%+v", found)
+			}
+			erase := func(column, value string) {
+				t.Helper()
+				p.as().PostJSON(erasures, map[string]any{"values": []string{value}, "places": []any{map[string]any{"tableUlid": table.ULID, "column": column}}}).AssertStatus(http.StatusAccepted)
+				if done := data[[]models.LakeErasureSummary](t, p.as().Get(erasures).AssertOK())[0]; done.Status != models.LakeErased || done.Columns[0].Rows != 1 {
+					t.Fatalf("%+v", done)
+				}
+			}
+			erase("email", "aaaa.first@example.com")
+			erase("cpf", "390.533.447-05")
+			if got := p.query(rows); got != "2" {
+				t.Errorf("the lake has %q", got)
+			}
+
+			// A lake from a backup, which has them again: here it is copied by somebody who does not know.
+			ctx := p.client.Context()
+			list := p.client.Command("mad-dash:lake-erasures").AssertSuccessful().Stdout
+			if count, err := model.Query[models.LakeErasure]().Delete(ctx); err != nil || count != 2 {
+				t.Fatal(count, err)
+			}
+			p.copy(table, map[string]any{"whole": true})
+			if got := p.query(rows); got != "1\n2\n3" {
+				t.Fatalf("the backup has %q", got)
+			}
+			file := filepath.Join(t.TempDir(), "list")
+			if err := os.WriteFile(file, []byte(list), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			p.client.Command("mad-dash:lake-erase-again --list " + file).AssertSuccessful()
+			if got := p.query(rows); got != "2" {
+				t.Errorf("after the backup the lake has %q", got)
+			}
+			p.copy(table, map[string]any{"whole": true})
+			if got := p.query(rows); got != "2" {
+				t.Errorf("a copy brought back %q", got)
+			}
+		})
+	}
+}
+
+// The engine itself takes the column away, whatever a program writes.
+func TestAProgramDoesNotReadWhatIsPersonal(t *testing.T) {
+	d := databases(t)[0]
+	d.run(t, "DROP TABLE IF EXISTS lake_readers", "CREATE TABLE lake_readers (id BIGINT PRIMARY KEY, email VARCHAR(100), city VARCHAR(20))",
+		"INSERT INTO lake_readers VALUES (1, 'ana@example.com', 'Recife'), (2, 'bia@example.com', 'Natal')")
+	p := settle(t, d, nil)
+	if table := p.finish(p.make("lake_readers", nil)); last(table) != "published" {
+		t.Fatal(last(table))
+	}
+	token := data[struct {
+		Token string `json:"token"`
+	}](t, p.as().PostJSON("/api/v1/mcp/tokens", map[string]any{"name": "Program"}).AssertStatus(http.StatusCreated)).Token
+	asks := func(statement string) string {
+		return p.client.WithToken(token).PostJSON("/mcp/v1", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{
+			"name": "query_lake", "arguments": map[string]any{"sql": statement},
+		}}).AssertOK().Body
+	}
+	for _, statement := range []string{"SELECT * FROM lake_readers", "SELECT r FROM lake_readers r"} {
+		if got := asks(statement); !strings.Contains(got, "Recife") || strings.Contains(got, "@example.com") {
+			t.Errorf("%s gave %s", statement, got)
+		}
+	}
+	for _, statement := range []string{"SELECT email FROM lake_readers", "SELECT id FROM lake_readers WHERE email LIKE 'a%'", "SELECT max(email) FROM lake_readers"} {
+		if got := asks(statement); !strings.Contains(got, `"isError":true`) || strings.Contains(got, "@example.com") {
+			t.Errorf("%s gave %s", statement, got)
+		}
+	}
+	if got := p.query("SELECT count(email) FROM lake_readers"); got != "2" {
+		t.Errorf("the table has %s", got)
+	}
+
+	// What the rehearsal of a backup counts.
+	if tables, rows, err := lakes.Verify(p.client.Context()); err != nil || tables != 1 || rows != 2 {
+		t.Errorf("%d tables with %d rows, %v", tables, rows, err)
+	}
+	if _, err := model.Query[models.LakeTable]().Update(p.client.Context(), db.Values{"rows": 3}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := lakes.Verify(p.client.Context()); err == nil || strings.Contains(err.Error(), "lake_readers") {
+		t.Errorf("a table that lost a row gives %v", err)
+	}
 }

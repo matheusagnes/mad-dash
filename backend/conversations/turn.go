@@ -49,6 +49,8 @@ type Turn struct {
 	// Reserved is the question as it was counted.
 	Reserved *aikeys.Reservation
 	Page     *Page
+	// OnlyReads is for a question of another program: the model has no tool that changes anything.
+	OnlyReads bool
 	// Told is whether the person was reading that administrators may read what comes of it.
 	Told bool
 	// Opening is the message that began the conversation, or empty for one that goes on.
@@ -99,8 +101,12 @@ func (t *Turn) Go(r *web.Request) error {
 	}
 	question := t.Chosen.Question()
 	of := tenant.Organization(r).Assistant()
-	question.Instructions, question.Messages, question.MaxTokens = of.Guide(Instructions()+about(t.Conversation.Channel), of.Instructions), messages, settings.Answer
-	for _, tool := range tools.Chat(tenant.Role(r)) {
+	rules, usable := Instructions()+about(t.Conversation.Channel), tools.Chat(tenant.Role(r))
+	if t.OnlyReads {
+		rules, usable = rules+readingOnly, onlyReads(usable)
+	}
+	question.Instructions, question.Messages, question.MaxTokens = of.Guide(rules, of.Instructions), messages, settings.Answer
+	for _, tool := range usable {
 		t.usable[tool.Name] = tool
 		question.Tools = append(question.Tools, llm.Function{Name: tool.Name, Description: tool.Description, Schema: tool.ChatSchema()})
 	}

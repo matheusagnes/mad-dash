@@ -115,9 +115,10 @@ function mapOf(
     case 'sunburst':
       if (groups.length === 0 || values.length === 0) return undefined;
       return { levels: groups, valueCol: values[0] };
-    // Auto: every column of the answer for a table, and for a gantt the name and the dates
-    // by their types.
+    // Auto: every column of the answer for a table, for a gantt the name and the dates by their
+    // types, and for points the names of the columns.
     case 'gantt':
+    case 'map_points':
     case 'table':
       return undefined;
   }

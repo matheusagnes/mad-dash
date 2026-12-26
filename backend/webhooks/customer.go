@@ -24,12 +24,17 @@ func customerOf(ctx context.Context, subject Subject) (*thing, error) {
 		if err != nil || post.CustomerID == nil {
 			return nil, ignoreMissing(err)
 		}
-		customer, err := tenant.Query[models.Customer](ctx).WhereEq("id", *post.CustomerID).First(ctx)
-		if err != nil {
+
+		return named(ctx, *post.CustomerID)
+
+	case "account":
+		source, err := tenant.WithTrash[models.DataSource](ctx).
+			WhereIn("id", tenant.Query[models.ConnectorAccount](ctx).WhereEq("ulid", subject.ULID).Select("data_source_id")).First(ctx)
+		if err != nil || source.CustomerID == nil {
 			return nil, ignoreMissing(err)
 		}
 
-		return &thing{customer.ULID, customer.Name}, nil
+		return named(ctx, *source.CustomerID)
 	case "file":
 		export, err := tenant.Query[models.Export](ctx).WhereEq("ulid", subject.ULID).First(ctx)
 		if err != nil {
@@ -49,7 +54,12 @@ func customerOf(ctx context.Context, subject Subject) (*thing, error) {
 	if err != nil || found.CustomerID == nil {
 		return nil, ignoreMissing(err)
 	}
-	customer, err := tenant.Query[models.Customer](ctx).WhereEq("id", *found.CustomerID).First(ctx)
+
+	return named(ctx, *found.CustomerID)
+}
+
+func named(ctx context.Context, id int64) (*thing, error) {
+	customer, err := tenant.Query[models.Customer](ctx).WhereEq("id", id).First(ctx)
 	if err != nil {
 		return nil, ignoreMissing(err)
 	}

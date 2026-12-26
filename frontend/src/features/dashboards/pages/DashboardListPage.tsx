@@ -5,6 +5,7 @@ import {
   ChartColumn,
   Clock,
   Database,
+  FileText,
   Globe,
   LayoutDashboard,
   MoreHorizontal,
@@ -86,26 +87,45 @@ export function DashboardListPage() {
   // link into it (searching a collection opens this list already narrowed).
   const [searchParams, setSearchParams] = useSearchParams();
   const collection = searchParams.get('collection') ?? '';
-  const setCollection = (value: string) =>
-    setSearchParams(value ? { collection: value } : {}, { replace: true });
+  const asked = searchParams.get('form');
+  const form = asked === 'document' || asked === 'dashboard' ? asked : undefined;
+  const setParam = (name: string, value: string) =>
+    setSearchParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true },
+    );
+  const setCollection = (value: string) => setParam('collection', value);
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [isDocument, setIsDocument] = useState(false);
   const [copied, setCopied] = useState<DashboardSummary | null>(null);
   const [deleteUlid, setDeleteUlid] = useState<string | null>(null);
   // Navigation filters: my stars, and content the org marked as official.
   const [favoriteOnly, setFavoriteOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
 
-  const list = useDashboardList(search, collection, {
-    favorite: favoriteOnly,
-    verified: verifiedOnly,
-  });
+  const list = useDashboardList(
+    search,
+    collection,
+    { favorite: favoriteOnly, verified: verifiedOnly },
+    form,
+  );
   const createMutation = useCreateDashboard();
   const deleteMutation = useDeleteDashboard();
 
+  const openCreate = () => {
+    setIsDocument(form === 'document');
+    setCreateOpen(true);
+  };
+
   // Keyboard: `c` creates here. Claimed only while this screen is mounted, so
   // the binding is inert (rather than wrong) everywhere else.
-  useShortcutAction('create', () => setCreateOpen(true), canEdit);
+  useShortcutAction('create', openCreate, canEdit);
 
   // "Ver exemplo" is offered only when the sample dashboard actually exists —
   // a link to a demo nobody installed is worse than no link at all.
@@ -127,7 +147,11 @@ export function DashboardListPage() {
   const create = () => {
     if (!canEdit || !name.trim()) return;
     createMutation.mutate(
-      { name: name.trim(), description: description.trim() || undefined },
+      {
+        name: name.trim(),
+        description: description.trim() || undefined,
+        ...(isDocument ? { form: 'document' } : {}),
+      },
       {
         onSuccess: (dashboard) => {
           setCreateOpen(false);
@@ -158,8 +182,18 @@ export function DashboardListPage() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        <select
+          className="h-9 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={t('documents:list.form')}
+          value={form ?? ''}
+          onChange={(e) => setParam('form', e.target.value)}
+        >
+          <option value="">{t('documents:list.all')}</option>
+          <option value="dashboard">{t('documents:list.dashboard')}</option>
+          <option value="document">{t('documents:list.document')}</option>
+        </select>
         {canEdit && (
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button onClick={openCreate}>
             <Plus className="h-4 w-4" /> {t('new')}
           </Button>
         )}
@@ -245,7 +279,7 @@ export function DashboardListPage() {
           action={
             canEdit && (
               <>
-                <Button onClick={() => setCreateOpen(true)}>
+                <Button onClick={openCreate}>
                   <Plus className="h-4 w-4" /> {t('empty.action')}
                 </Button>
                 {/* The empty state is where auto-insights earns the most: the
@@ -313,7 +347,15 @@ export function DashboardListPage() {
               <span className="absolute inset-0" aria-hidden="true" />
               <div className="flex items-start gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <LayoutDashboard className="h-4.5 w-4.5" />
+                  {d.form === 'document' ? (
+                    <FileText
+                      role="img"
+                      aria-label={t('documents:list.badge')}
+                      className="h-4.5 w-4.5"
+                    />
+                  ) : (
+                    <LayoutDashboard className="h-4.5 w-4.5" />
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   {/* Room for the badge / star / ⋯ cluster pinned top-right. */}
@@ -421,6 +463,31 @@ export function DashboardListPage() {
               create();
             }}
           >
+            <fieldset className="grid gap-2 sm:grid-cols-2">
+              <legend className="mb-1.5 text-sm font-medium">{t('documents:list.form')}</legend>
+              {[false, true].map((is) => (
+                <label
+                  key={String(is)}
+                  className="has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-2 has-focus-visible:ring-ring flex cursor-pointer gap-2 rounded-lg border p-3"
+                >
+                  <input
+                    type="radio"
+                    name="form"
+                    className="mt-1"
+                    checked={isDocument === is}
+                    onChange={() => setIsDocument(is)}
+                  />
+                  <span className="text-sm">
+                    <span className="block font-medium">
+                      {is ? t('documents:list.badge') : t('documents:list.grid')}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t(is ? 'documents:list.documentHint' : 'documents:list.dashboardHint')}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="dash-name">{t('create.name')}</Label>
               <Input

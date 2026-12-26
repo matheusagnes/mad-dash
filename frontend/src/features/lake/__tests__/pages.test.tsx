@@ -268,6 +268,7 @@ describe('a copy', () => {
     ['datasource.unreachable', 'Não conseguimos falar com o banco de origem.', 'Ver a conexão'],
     ['lake.source_changed', /A tabela mudou na origem/, 'Rever as colunas'],
     ['lake.no_space', /Acabou o espaço do lake/, null],
+    ['lake.key_unknown', /pôr a chave anterior em APP_PREVIOUS_KEYS/, null],
     ['some.other', /por um motivo que não conhecemos/, null],
   ])(
     'that failed with %s says what happened, what stays and what to do',

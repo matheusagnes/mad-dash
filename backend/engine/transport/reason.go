@@ -33,6 +33,7 @@ const (
 	PermissionDenied Reason = "permission_denied" // to enter, too
 	SyntaxError      Reason = "syntax_error"
 	AnswerTooLarge   Reason = "answer_too_large"
+	TooManyDocuments Reason = "too_many_documents"
 )
 
 // Why a source could not be entered.
@@ -62,6 +63,9 @@ func ReasonOf(err error) Reason {
 	}
 	if errors.Is(err, ErrTooLarge) {
 		return AnswerTooLarge
+	}
+	if errors.Is(err, ErrTooManyDocuments) {
+		return TooManyDocuments
 	}
 
 	return known(err)
@@ -111,6 +115,33 @@ var codes = map[string]map[Reason][]string{
 		UnknownColumn: {"42703"}, SyntaxError: {"42601"}, PermissionDenied: {"42501", "25006"},
 		AuthFailed: {"28P01", "28000"}, UnknownDatabase: {"3D000"},
 	},
+	Trino: {
+		UnknownColumn: {"COLUMN_NOT_FOUND"}, SyntaxError: {"SYNTAX_ERROR"}, PermissionDenied: {"PERMISSION_DENIED"},
+		UnknownDatabase: {"CATALOG_NOT_FOUND", "MISSING_CATALOG_NAME"},
+		AuthFailed:      {"401", "403"},
+	},
+	// The names of Trino, and the ones of what Amazon refuses before asking it.
+	Athena: {
+		UnknownColumn: {"COLUMN_NOT_FOUND"}, SyntaxError: {"SYNTAX_ERROR"}, PermissionDenied: {"PERMISSION_DENIED", "AccessDeniedException"},
+		UnknownDatabase: {"SCHEMA_NOT_FOUND"}, CostLimit: {"BYTES_SCANNED_LIMIT"},
+		AuthFailed: {
+			"UnrecognizedClientException", "InvalidSignatureException", "InvalidClientTokenId", "ExpiredTokenException", "IncompleteSignatureException",
+		},
+	},
+	Databricks: {
+		UnknownColumn: {"UNRESOLVED_COLUMN"}, SyntaxError: {"PARSE_SYNTAX_ERROR"},
+		PermissionDenied: {"INSUFFICIENT_PERMISSIONS", "PERMISSION_DENIED"},
+		UnknownDatabase:  {"NO_SUCH_CATALOG_EXCEPTION", "CATALOG_NOT_FOUND", "SCHEMA_NOT_FOUND"},
+		AuthFailed:       {"401", "invalid_client", "UNAUTHENTICATED"},
+	},
+	Spark: {
+		UnknownColumn: {"UNRESOLVED_COLUMN"}, SyntaxError: {"PARSE_SYNTAX_ERROR"}, PermissionDenied: {"INSUFFICIENT_PERMISSIONS"},
+		UnknownDatabase: {"SCHEMA_NOT_FOUND"}, AuthFailed: {"401"},
+	},
+	// What its tables answer has the words of SQLite.
+	MongoDB: {
+		PermissionDenied: {"Unauthorized"}, AuthFailed: {"AuthenticationFailed", "AtlasError"}, UnknownDatabase: {"NamespaceNotFound"},
+	},
 	MySQL: {
 		UnknownColumn: {"1054"}, SyntaxError: {"1064"}, AuthFailed: {"1045", "1698"}, UnknownDatabase: {"1049"},
 		PermissionDenied: {"1044", "1142", "1143", "1227", "1290", "1370", "1792"},
@@ -155,7 +186,9 @@ func known(err error) Reason {
 	}
 	switch {
 	case errors.As(err, &postgres):
-		return named(Postgres, postgres.Code)
+		if reason := named(Postgres, postgres.Code); reason != "" {
+			return reason
+		}
 	case errors.As(err, &ofMySQL):
 		return named(MySQL, strconv.Itoa(int(ofMySQL.Number)))
 	case errors.As(err, &sqlServer):

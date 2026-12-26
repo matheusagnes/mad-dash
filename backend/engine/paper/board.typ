@@ -3,12 +3,12 @@
 #let board = json("board.json")
 
 #set document(title: board.title)
-#set text(font: board.font, size: 8pt, lang: board.lang, number-width: "tabular", hyphenate: false)
-#set par(leading: 0.5em, spacing: 0.7em)
+#set text(font: board.font, size: if board.upright { 10pt } else { 8pt }, lang: board.lang, number-width: "tabular", hyphenate: false)
+#set par(..if board.upright { (leading: 0.65em, spacing: 0.9em) } else { (leading: 0.5em, spacing: 0.7em) })
 #set page(..if board.picture { (width: 480pt, height: auto, margin: 8pt) } else { (
   paper: "a4",
-  flipped: true,
-  margin: (x: 1.2cm, top: 1.2cm, bottom: 1.4cm),
+  flipped: not board.upright,
+  margin: if board.upright { (x: 2cm, y: 2cm) } else { (x: 1.2cm, top: 1.2cm, bottom: 1.4cm) },
   footer: grid(
     columns: (1fr, auto),
     text(fill: luma(110), size: 7pt, board.title),
@@ -32,6 +32,8 @@
   }
 }
 #let hairline = 0.5pt + luma(220)
+#let title-sizes = if board.upright { (17pt, 14pt, 12pt, 11pt, 10pt, 10pt) } else { (13pt, 11.5pt, 10pt, 9pt, 8pt, 8pt) }
+#let apart = if board.upright { 14pt } else { 8pt }
 
 // A text with the color, the weight and the ground that it has on the screen.
 #let words(it, size: 1em) = {
@@ -125,7 +127,7 @@
     let items = it.items.map(runs)
     if it.isOrdered { enum(..items) } else { list(..items) }
   } else if it.kind == "heading" {
-    block(text(size: (13pt, 11.5pt, 10pt, 9pt, 8pt, 8pt).at(it.level - 1), weight: "bold", runs(it.runs)))
+    block(sticky: true, text(size: title-sizes.at(it.level - 1), weight: "bold", runs(it.runs)))
   } else if it.kind == "quote" {
     block(inset: (left: 6pt), stroke: (left: 1.5pt + luma(200)), text(fill: faded, runs(it.runs)))
   } else { par(runs(it.runs)) }
@@ -151,6 +153,7 @@
   stroke: hairline,
   breakable: it.long,
   {
+    set text(size: 8pt)
     if it.title != "" {
       block(sticky: true, below: 6pt, {
         text(size: 8.5pt, weight: "bold", it.title)
@@ -182,7 +185,7 @@
 
 #let place-of(it) = {
   if it.kind == "card" { card(it) } else if it.kind == "image" { photo(it) } else if it.kind == "text" { note(it) } else if it.kind == "rows" {
-    for one in it.parts { block(width: 100%, spacing: 8pt, sticky: is-title(one), place-of(one)) }
+    for one in it.parts { block(width: 100%, spacing: apart, sticky: is-title(one), place-of(one)) }
   } else if it.kind == "columns" {
     grid(columns: it.widths.map(one => one * 1fr), gutter: 8pt, ..it.parts.map(place-of))
   }
@@ -192,8 +195,8 @@
   columns: (1fr, auto),
   column-gutter: 1em,
   {
-    text(size: 15pt, weight: "bold", board.title)
-    for it in board.about { parbreak(); text(fill: faded, it) }
+    text(size: if board.upright { 22pt } else { 15pt }, weight: "bold", board.title)
+    for it in board.about { parbreak(); text(size: 8pt, fill: faded, it) }
   },
   logo,
 )) }

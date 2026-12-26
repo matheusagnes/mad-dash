@@ -30,7 +30,8 @@ type channel struct {
 	Enabled        bool               `json:"enabled"`
 	Summary        string             `json:"summary"` // some addresses, or only the host of a URL
 	HasSecret      bool               `json:"hasSecret"`
-	Recipients     []string           `json:"recipients"` // everybody inside may know them
+	Chat           string             `json:"chat,omitzero"` // of a bot
+	Recipients     []string           `json:"recipients"`    // everybody inside may know them
 	RecipientCount int                `json:"recipientCount"`
 	LastDeliveryAt *string            `json:"lastDeliveryAt"`
 	LastError      *string            `json:"lastError"`
@@ -47,6 +48,12 @@ func present(ctx context.Context, stored *models.NotificationChannel) channel {
 		Summary: open.Config.Host(), HasSecret: open.Config.Secret != "", Recipients: []string{},
 		LastDeliveryAt: api.Time(stored.LastDeliveryAt), LastError: stored.LastError, LastErrorAt: api.Time(stored.LastErrorAt),
 		CreatedAt: api.Time(&stored.CreatedAt), UpdatedAt: api.Time(&stored.UpdatedAt),
+	}
+	if open.Config.Chat != "" {
+		shown.Chat, shown.Summary = open.Config.Chat, open.Config.Chat
+	}
+	if open.Type == notify.WhatsApp {
+		shown.Summary, shown.RecipientCount = open.Config.Template, len(open.Config.People)
 	}
 	if open.Type == notify.Email {
 		const most = 3
@@ -76,7 +83,7 @@ func IndexChannels(r *web.Request) *web.Response {
 
 func StoreChannel(r *web.Request) *web.Response {
 	data, err := read(r,
-		input.F("type", "required|string", input.In(string(notify.Email), string(notify.Slack), string(notify.Webhook))),
+		input.F("type", "required|string", oneOf(notify.ChannelTypes)),
 		input.F("name", "required|string|max:120"),
 		input.F("config", "required|array"),
 		input.F("enabled", "sometimes|boolean"),
@@ -142,6 +149,16 @@ func UpdateChannel(r *web.Request) *web.Response {
 func configure(r *web.Request, stored *models.NotificationChannel, data input.Data, current notify.Config) (string, error) {
 	changes := notify.Changes{
 		URL: data.StringOrNil("config.url"), Secret: data.StringOrNil("config.secret"), RotateSecret: data.Bool("config.rotateSecret"),
+		Token: data.StringOrNil("config.token"), Chat: data.StringOrNil("config.chat"),
+		Number: data.StringOrNil("config.number"), Business: data.StringOrNil("config.business"),
+		Template: data.StringOrNil("config.template"), Language: data.StringOrNil("config.language"),
+		By: r.User[models.User]().ULID, At: date.Now(r).UTC(),
+	}
+	if data.Has("config.values") {
+		changes.Values = append([]string{}, data.Strings("config.values")...)
+	}
+	if sent, _ := data.Get("config.people"); sent != nil {
+		changes.People = peopleOf(data)
 	}
 	if sent, _ := data.Get("config.recipients"); sent != nil {
 		changes.Recipients = append([]string{}, data.Strings("config.recipients")...)
@@ -154,6 +171,14 @@ func configure(r *web.Request, stored *models.NotificationChannel, data input.Da
 	if changes.Recipients != nil {
 		if err := mailroom.MustApprove(r, config.Recipients); err != nil {
 			return "", err
+		}
+	}
+	if notify.ChannelType(stored.Type) == notify.WhatsApp {
+		if err := in.Sender.CheckTemplate(r, config); err != nil {
+			return "", err
+		}
+		if config.Number != current.Number || config.Secret != current.Secret {
+			stored.HeardAt = nil // the service has to show again that it reaches this server
 		}
 	}
 	stored.Config, err = deliveries.SealConfig(r, config)
@@ -169,7 +194,7 @@ func DestroyChannel(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
-		for _, pivot := range []string{alertChannels.table, subscriptionChannels.table} {
+		for _, pivot := range []string{ofAlerts.channels.Table, ofSubscriptions.channels.Table} {
 			if _, err := db.Table(pivot).WhereEq("notification_channel_id", stored.ID).Delete(ctx); err != nil {
 				return err
 			}

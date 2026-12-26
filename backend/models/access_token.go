@@ -23,6 +23,8 @@ const (
 	// ByPasskey is both steps at once: having the device, and unlocking it.
 	ByPasskey Method = "passkey"
 	ByDemo    Method = "demo"
+	// ByHost is the own system of the organization, which already knows the person.
+	ByHost Method = "host"
 	// The next ones are not of a sign-in, but of who changed an account for somebody.
 	ByAdministrator Method = "administrator"
 	ByServer        Method = "server"
@@ -51,6 +53,12 @@ type AccessToken struct {
 	// no other. EndedIn are the ones whose administrators ended it there.
 	OnlyIn  *int64
 	EndedIn *db.JSON[[]int64]
+	// HostLoginID is the system of the organization that vouched for the person.
+	HostLoginID *int64
+	// Can is only of a session in the page of that system, which does nothing else. CustomerID is
+	// the one customer that it shows, when the person is of one.
+	Can        *db.JSON[[]string] `db:"can_json"`
+	CustomerID *int64
 	// Provider is the session of a SAML provider that this one began with, and ProviderDigest
 	// finds it by who it is of.
 	Provider       *db.JSON[ProviderSession]

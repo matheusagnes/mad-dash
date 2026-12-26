@@ -105,6 +105,7 @@ func (d *derived) with(c *customer) []string {
 	return []string{
 		goals, goals + "/" + d.goal, goals + "/" + d.goal + "/now", widgets + "/" + d.gauge, rendered(d.gauge, c.board),
 		widgets + "/" + c.card + "/closed-reports", widgets + "/" + c.card + "/closed-reports/" + report + "/file", widgets + "/" + c.card + "/question",
+		widgets + "/" + c.card + "/documents", widgets + "/" + c.card + "/documents/fields",
 		"/api/v1/lake", "/api/v1/lake/tables", "/api/v1/lake/tables/" + d.table, "/api/v1/lake/tables/" + d.table + "/runs",
 		"/api/v1/lake/datasources/" + c.source.ULID + "/table?table=orders", "/api/v1/lake/datasources/" + c.source.ULID + "/pace",
 		connecting, connecting + "/connections", connecting + "/connections/" + d.connection + "/accounts",
@@ -689,6 +690,39 @@ func TestMovingToACustomerSaysWhoStartsToSeeIt(t *testing.T) {
 	answer = a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.zulu.collection})
 	refused(t, answer, http.StatusConflict, "access.opens")
 	contains(t, answer.Body, `"customers":[{"name":"`+a.zulu.name+`","people":1}]`) // Ruth already saw it
+}
+
+// TestAPersonIsToldForAKeyThatDoesNotKnowTheCustomer: for the key the dashboard is not there any
+// more, and nobody would know why the site stopped.
+func TestAPersonIsToldForAKeyThatDoesNotKnowTheCustomer(t *testing.T) {
+	a := openClientele(t, nil)
+	common := connect(t, a.client, a.ana, func(s *models.DataSource) { s.Name = "Everybody" })
+	_, sold := modeled(t, a.client, a.ana, common, sales())
+	board := arranged(t, a.client, a.ana, "House board", a.made(widgets, map[string]any{
+		"name": "Of the house", "kind": "model", "datasetUlid": sold.ULID, "spec": tableOf("region", "revenue"),
+	}))
+	a.owner.PostJSON(board+"/publish", nil).AssertOK()
+	bot := tests.Join(t, a.client, "key@keys.example.com", models.Editor, &a.ana.Organization)
+	if err := model.Update(a.client.Context(), &bot.User, db.Values{"service": true}); err != nil {
+		t.Fatal(err)
+	}
+	a.as(bot).PostJSON(board+"/embed-token", nil).AssertStatus(http.StatusCreated)
+	a.owner.PatchJSON("/api/v1/datasets/"+sold.ULID, map[string]any{"collectionUlid": a.zulu.collection, "confirmAccess": true}).AssertOK()
+
+	before := len(a.mails.Emails())
+	ask := func(by tests.Person) {
+		refused(t, a.as(by).PostJSON(board+"/embed-token", nil), http.StatusNotFound, "resource.not_found")
+	}
+	ask(a.eva)
+	if len(a.mails.Emails()) != before {
+		t.Error("a person who cannot see it had somebody told")
+	}
+	ask(bot)
+	ask(bot)
+	told := a.mails.Emails()[before:]
+	if len(told) != 1 || !told[0].HasTo(a.ana.User.Email) || told[0].Subject != "Closed to visitors: House board" {
+		t.Errorf("told %+v", told)
+	}
 }
 
 // TestVisitorsWaitForWhatBecameOfAnotherCustomer: a link or a token of a dashboard of the house is

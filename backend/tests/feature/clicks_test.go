@@ -111,6 +111,7 @@ type opened struct {
 			Series     []struct {
 				Name   string
 				Values []float64
+				Points []float64 // of a line
 			}
 		}
 	}

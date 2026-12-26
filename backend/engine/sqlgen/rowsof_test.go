@@ -42,3 +42,45 @@ func TestTheRowsBehindAModel(t *testing.T) {
 		t.Error("a table outside of the scope was read")
 	}
 }
+
+// TestWhichValuesAFieldHasForAReader: a goal of one part is only shown to who reads all of it.
+func TestWhichValuesAFieldHasForAReader(t *testing.T) {
+	m := Shop(t, func(d *model.Definition) {
+		d.Fields = append(d.Fields, model.Field{Name: "called", Label: "called", Type: model.String, Table: "c", Column: "name"})
+	})
+	south := TableRows{Name: "customers", Column: "country", Values: []any{"BR", "AR"}}
+	open := func(names ...string) (rows []TableRows) {
+		for _, name := range names {
+			rows = append(rows, TableRows{Name: name, All: true})
+		}
+
+		return rows
+	}
+	for name, test := range map[string]struct {
+		field string
+		rows  []TableRows
+		want  []any
+		known bool
+	}{
+		"the column of the rule":          {"country", append(open("orders", "items", "payments"), south), []any{"AR", "BR"}, true},
+		"another column of that table":    {"called", append(open("orders", "items", "payments"), south), nil, false},
+		"a column of another table":       {"status", append(open("orders", "items", "payments"), south), nil, false},
+		"an expression":                   {"size", append(open("orders", "items", "payments"), south), nil, false},
+		"no such field":                   {"nothing", append(open("orders", "items", "payments"), south), nil, false},
+		"another table that is not whole": {"country", append(open("items", "payments"), south, TableRows{Name: "orders", Column: "status", Values: []any{"paid"}}), nil, false},
+		"a table that they do not read":   {"country", append(open("orders", "items"), south), nil, false},
+		"every row of every table":        {"country", open("orders", "items", "payments", "customers"), nil, false},
+	} {
+		scope, err := NewRowScope(test.rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		values, isKnown := scope.Confined(m, test.field)
+		if isKnown != test.known || !slices.Equal(values, test.want) {
+			t.Errorf("%s: got %v %v, want %v %v", name, values, isKnown, test.want, test.known)
+		}
+	}
+	if values, isKnown := EveryRow.Confined(m, "country"); isKnown || values != nil {
+		t.Errorf("who reads everything: %v", values)
+	}
+}
