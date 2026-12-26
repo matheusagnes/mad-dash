@@ -39,6 +39,19 @@ func (a *CheckAlerts) Run(ctx context.Context, c *console.Console) error {
 	return nil
 }
 
+// MarkGoals puts in the queue the goals of every organization that write how they ended.
+type MarkGoals struct{}
+
+func (*MarkGoals) Name() string        { return "mad-dash:mark-goals" }
+func (*MarkGoals) Description() string { return "Write in the timelines how the goals ended" }
+
+func (*MarkGoals) Run(ctx context.Context, c *console.Console) error {
+	count, err := deliveries.QueueGoals(ctx)
+	c.Successf("Queued %d goal(s).", count)
+
+	return err
+}
+
 // SendSubscriptions puts in the queue the subscriptions of every organization whose hour
 // has come.
 type SendSubscriptions struct{ dry bool }

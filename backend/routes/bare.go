@@ -53,7 +53,16 @@ func visitors(route *routing.Router) {
 	channel.Middleware(access.ThrottleBrand{}).Get(models.BrandFiles+"{ulid}", appearance.ShowBrandFile).Name("public.brand")
 	channel.Middleware(access.ThrottleBrand{}).Get("/api/public/v1/places/{uf}", outside.Places).Name("public.places")
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.ThrottleUnlocks{}).
-		Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
+		Group(func(route *routing.Router) {
+			route.Post("/dashboards/{token}/unlock", outside.Unlock).Name("unlock")
+			route.Post("/timelines/{token}/unlock", outside.Unlock).Name("timelines.unlock")
+		})
+	channel.Prefix("/api/public/v1/timelines/{token}").Name("public.timelines.").
+		Middleware(access.Channel{Name: models.PublicChannel}, access.TimelineLink{}, access.ThrottleVisitors{}).
+		Group(func(route *routing.Router) {
+			route.Get("/", outside.Timeline).Name("show")
+			route.Post("/visits", outside.Visited).Name("visits.store")
+		})
 	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
 		Group(func(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")

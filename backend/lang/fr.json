@@ -1,4 +1,6 @@
 {
+    "Goal met: :name (:period)": "Objectif tenu : :name (:period)",
+    "Goal missed: :name (:period)": "Objectif manqué : :name (:period)",
     ":count changes found.": {
         "one": ":count changement trouvé.",
         "other": ":count changements trouvés."
@@ -83,7 +85,7 @@
     "You receive this because you made this connection, or because you are an administrator.": "Vous recevez ce message parce que vous avez créé cette connexion, ou parce que vous êtes administrateur.",
     "Closed to visitors: :name": "Fermé aux visiteurs : :name",
     ":name has something of a customer that was not in it when it was opened to visitors, so nobody outside sees it now.": ":name contient quelque chose d’un client qui n’y était pas quand il a été ouvert aux visiteurs. Personne de l’extérieur ne le voit donc plus.",
-    "If they may see it, open the sharing of the dashboard and confirm it, or make a new token there. If not, take that part out and publish.": "S’ils peuvent le voir, ouvrez le partage du tableau de bord et confirmez, ou créez-y un nouveau jeton. Sinon, retirez cette partie et publiez.",
+    "If they may see it, open its sharing and confirm it, or make a new token there. If not, take that part out, and publish a dashboard again.": "S’ils peuvent le voir, ouvrez son partage et confirmez, ou créez-y un nouveau jeton. Sinon, retirez cette partie et, pour un tableau de bord, publiez-le à nouveau.",
     "You receive this because you shared it, or because you own the organization. It is sent once.": "Vous recevez ce message parce que vous l’avez partagé, ou parce que vous êtes propriétaire de l’organisation. Il n’est envoyé qu’une fois.",
     "Not sent any more: :name": "N’est plus envoyé : :name",
     "Nothing more is sent for :name: whoever saved it does not have the access that it needs any more, it has something of another customer now, or the dashboard lost a filter that it uses.": "Plus rien n’est envoyé pour :name : la personne qui l’a enregistré n’a plus l’accès nécessaire, il contient maintenant quelque chose d’un autre client, ou le tableau de bord a perdu un filtre qu’il utilise.",

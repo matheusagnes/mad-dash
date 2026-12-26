@@ -137,6 +137,14 @@ func (c *checks) people() {
 	c.turned("second_owner", len(owners) > 1)
 }
 
+func opens(link *models.PublicLink) (models.Kind, int64) {
+	if link.TimelineID != nil {
+		return models.TimelineKind, *link.TimelineID
+	}
+
+	return models.DashboardKind, *link.DashboardID
+}
+
 func (c *checks) outside() {
 	// The last day counts in the time zone of the organization, and one day more does not matter here.
 	yesterday := date.Now(c.ctx).AddDate(0, 0, -1).UTC().Format(time.DateOnly)
@@ -148,7 +156,8 @@ func (c *checks) outside() {
 	}
 	names := Names{}
 	for i := range links {
-		names.Want(models.DashboardKind, links[i].DashboardID)
+		kind, id := opens(&links[i])
+		names.Want(kind, id)
 	}
 	if c.err = names.Find(c.ctx); c.err != nil {
 		return
@@ -156,7 +165,7 @@ func (c *checks) outside() {
 	var bare, endless, unvisited []Subject
 	for i := range links {
 		link := &links[i]
-		board := names.Of(models.DashboardKind, link.DashboardID)
+		board := names.Of(opens(link))
 		if board == nil || board.Deleted || link.LastDay != nil && *link.LastDay < yesterday {
 			continue
 		}

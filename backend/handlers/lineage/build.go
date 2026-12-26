@@ -483,7 +483,7 @@ func (b *builder) addPublicLinks() error {
 		return err
 	}
 	found, err := rows[struct{ DashboardID int64 }](b, db.Table("public_links").WhereEq("organization_id", tenant.Organization(b.ctx).ID).
-		WhereEq("enabled", true).WhereNull("revoked_at").WhereRaw(outside.Lasting, today).Select("dashboard_id"), "dashboard_id", b.dashboards)
+		WhereNotNull("dashboard_id").WhereEq("enabled", true).WhereNull("revoked_at").WhereRaw(outside.Lasting, today).Select("dashboard_id"), "dashboard_id", b.dashboards)
 	links := map[int64]int{}
 	for _, one := range found {
 		board := b.dashboards[one.DashboardID]

@@ -69,10 +69,21 @@ const LinkKey = "X-Link-Key"
 type PublicLink struct{}
 
 func (PublicLink) Handle(r *web.Request, next web.Next) *web.Response {
+	return follow(r, next, outside.EnterWithLink)
+}
+
+// TimelineLink is PublicLink for the address of a timeline.
+type TimelineLink struct{}
+
+func (TimelineLink) Handle(r *web.Request, next web.Next) *web.Response {
+	return follow(r, next, outside.EnterTimeline)
+}
+
+func follow(r *web.Request, next web.Next, enter func(ctx context.Context, token, key string) (context.Context, error)) *web.Response {
 	if services.From(r).Settings.Demo {
 		return closed()
 	}
-	visit, err := outside.EnterWithLink(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
+	visit, err := enter(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
 	if err != nil {
 		return web.Fail(err)
 	}

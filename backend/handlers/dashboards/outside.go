@@ -28,7 +28,8 @@ import (
 	"app/tenant"
 )
 
-type publicLink struct {
+// PublicLink is what the studio shows of one, to a dashboard or to a timeline.
+type PublicLink struct {
 	Token string `json:"token"`
 	URL   string `json:"url"`
 	// Widget is the only card that it opens, or null for the whole dashboard.
@@ -45,11 +46,14 @@ type publicLink struct {
 	LastVisitedAt *string `json:"lastVisitedAt"`
 	CreatedAt     *string `json:"createdAt"`
 	RevokedAt     *string `json:"revokedAt"`
+	// Numbers tells whether the events of a timeline show theirs.
+	Numbers *bool `json:"numbers,omitzero"`
 	// Customer is who it is for.
 	Customer *customers.Name `json:"customer,omitzero"`
 }
 
-func shownLink(ctx context.Context, link *models.PublicLink) (*publicLink, error) {
+// ShownLink describes a link.
+func ShownLink(ctx context.Context, link *models.PublicLink) (*PublicLink, error) {
 	today, err := outside.Day(ctx)
 	if err != nil {
 		return nil, err
@@ -60,8 +64,14 @@ func shownLink(ctx context.Context, link *models.PublicLink) (*publicLink, error
 		customer = names[*link.CustomerID]
 	}
 
-	return &publicLink{
-		Token: link.Token, URL: services.From(ctx).Settings.StudioURL + "/p/" + link.Token, Widget: link.WidgetULID,
+	path := "/p/"
+	var numbers *bool
+	if link.TimelineID != nil {
+		path, numbers = "/p/timeline/", &link.NumbersShown
+	}
+
+	return &PublicLink{
+		Token: link.Token, URL: services.From(ctx).Settings.StudioURL + path + link.Token, Widget: link.WidgetULID, Numbers: numbers,
 		Enabled: link.Enabled, AI: link.AIEnabled, Downloads: link.DownloadsEnabled, Goals: link.GoalsShown, HasPassword: link.Password != nil,
 		LastDay: link.LastDay, Over: link.LastDay != nil && *link.LastDay < today,
 		Visits: link.Visits, LastVisitedAt: api.Time(link.LastVisitedAt), CreatedAt: api.Time(&link.CreatedAt), RevokedAt: api.Time(link.RevokedAt),
@@ -75,7 +85,7 @@ func ShowLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	to, err := outside.AudienceOf(r, board, r.URL.Query().Get(customers.Field))
+	to, err := outside.AudienceOf(r, board.CollectionID, r.URL.Query().Get(customers.Field))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -89,7 +99,7 @@ func ShowLink(r *web.Request) *web.Response {
 	if err := outside.MayLeave(r, board, ""); err != nil {
 		return web.Fail(err)
 	}
-	shown, err := shownLink(r, link)
+	shown, err := ShownLink(r, link)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -109,39 +119,48 @@ func IndexLinks(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	type listed struct {
-		*publicLink
-		Closed bool `json:"closed"`
-		// Waits: it is closed because it has something of another customer, until somebody saves it.
-		Waits bool `json:"waits"`
-	}
-	shown := make([]listed, len(links))
-	for i := range links {
-		link, err := shownLink(r, &links[i])
-		if err != nil {
-			return web.Fail(err)
-		}
-		stands, err := outside.Stands(r, board, &links[i])
-		if err != nil {
-			return web.Fail(err)
-		}
-		if shown[i] = (listed{link, stands.Closed, stands.Waits}); shown[i].Closed {
-			link.Token, link.URL = "", ""
-		}
+	shown, err := ListedLinks(r, links, func(link *models.PublicLink) (outside.Standing, error) { return outside.Stands(r, board, link) })
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	return api.OK(shown)
 }
 
+// ListedLink is a link with whether it opens something.
+type ListedLink struct {
+	*PublicLink
+	Closed bool `json:"closed"`
+	// Waits: it is closed because it has something of another customer, until somebody saves it.
+	Waits bool `json:"waits"`
+}
+
+// ListedLinks leaves out the address of the ones that open nothing.
+func ListedLinks(ctx context.Context, links []models.PublicLink, stands func(*models.PublicLink) (outside.Standing, error)) ([]ListedLink, error) {
+	shown := make([]ListedLink, len(links))
+	for i := range links {
+		link, err := ShownLink(ctx, &links[i])
+		if err != nil {
+			return nil, err
+		}
+		now, err := stands(&links[i])
+		if err != nil {
+			return nil, err
+		}
+		if shown[i] = (ListedLink{link, now.Closed, now.Waits}); shown[i].Closed {
+			link.Token, link.URL = "", ""
+		}
+	}
+
+	return shown, nil
+}
+
 // StoreLink makes the link, or changes the one there is.
 func StoreLink(r *web.Request) *web.Response {
-	data, _, err := read(r,
+	data, _, err := read(r, append(LinkFields(),
 		input.F("widget", "sometimes|nullable|string|size:26"),
-		input.F(customers.Field, "sometimes|nullable|string|max:26"),
 		input.F("ai", "sometimes|boolean"), input.F("downloads", "sometimes|boolean"), input.F("goals", "sometimes|boolean"),
-		input.F("password", "sometimes|nullable|string|min:6", input.Matching(fits)),
-		input.F("lastDay", "sometimes|nullable|string", input.Matching(isDay)),
-	)
+	)...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -149,8 +168,8 @@ func StoreLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	terms := outside.LinkTerms{}
-	if terms.For, err = outside.AudienceOf(r, document.Dashboard, data.String(customers.Field)); err != nil {
+	terms, err := TermsOf(r, data, document.Dashboard.CollectionID)
+	if err != nil {
 		return web.Fail(err)
 	}
 	if data.Has("ai") {
@@ -159,29 +178,53 @@ func StoreLink(r *web.Request) *web.Response {
 	if data.Has("goals") {
 		terms.Goals = new(data.Bool("goals"))
 	}
-	if data.Has("password") {
-		terms.Password = new(data.String("password"))
-	}
-	if data.Has("lastDay") {
-		today, err := outside.Day(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		day := data.String("lastDay")
-		if day != "" && day < today {
-			return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The last day has already passed.",
-				map[string][]string{"lastDay": {"after_or_equal"}}))
-		}
-		terms.LastDay = &day
-	}
 	if terms.Downloads, err = downloadable(r, data); err != nil {
 		return web.Fail(err)
 	}
 	link, created, err := outside.Publicize(r, document, terms)
+
+	return SavedLink(r, link, created, err)
+}
+
+// LinkFields are the terms that every link has.
+func LinkFields() []input.Field {
+	return []input.Field{
+		input.F(customers.Field, "sometimes|nullable|string|max:26"),
+		input.F("password", "sometimes|nullable|string|min:6", input.Matching(fits)),
+		input.F("lastDay", "sometimes|nullable|string", input.Matching(isDay)),
+	}
+}
+
+// TermsOf reads them, for a link to something in a collection.
+func TermsOf(ctx context.Context, data input.Data, collection *int64) (terms outside.LinkTerms, err error) {
+	if terms.For, err = outside.AudienceOf(ctx, collection, data.String(customers.Field)); err != nil {
+		return terms, err
+	}
+	if data.Has("password") {
+		terms.Password = new(data.String("password"))
+	}
+	if data.Has("lastDay") {
+		today, err := outside.Day(ctx)
+		if err != nil {
+			return terms, err
+		}
+		day := data.String("lastDay")
+		if day != "" && day < today {
+			return terms, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The last day has already passed.",
+				map[string][]string{"lastDay": {"after_or_equal"}})
+		}
+		terms.LastDay = &day
+	}
+
+	return terms, nil
+}
+
+// SavedLink is the answer to who made or changed a link.
+func SavedLink(ctx context.Context, link *models.PublicLink, created bool, err error) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown, err := shownLink(r, link)
+	shown, err := ShownLink(ctx, link)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -207,7 +250,7 @@ func DestroyLink(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	to, err := outside.AudienceOf(r, board, r.URL.Query().Get(customers.Field))
+	to, err := outside.AudienceOf(r, board.CollectionID, r.URL.Query().Get(customers.Field))
 	if err != nil {
 		return web.Fail(err)
 	}

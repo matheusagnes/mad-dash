@@ -151,6 +151,7 @@ const (
 	Home       = "organization"
 	Study      = "study"
 	Snippet    = "snippet"
+	Timeline   = "timeline"
 )
 
 func OfDashboard(d *models.Dashboard) Subject   { return Subject{Dashboard, d.ULID, d.Name} }
@@ -159,6 +160,7 @@ func OfDataset(d *models.Dataset) Subject       { return Subject{Dataset, d.ULID
 func OfDataSource(s *models.DataSource) Subject { return Subject{DataSource, s.ULID, s.Name} }
 func OfCollection(c *models.Collection) Subject { return Subject{Collection, c.ULID, c.Name} }
 func OfSnippet(s *models.SQLSnippet) Subject    { return Subject{Snippet, s.ULID, s.Name} }
+func OfTimeline(t *models.Timeline) Subject     { return Subject{Timeline, t.ULID, t.Name} }
 func OfUser(u *models.User) Subject             { return Subject{Member, u.ULID, u.Name} }
 func OfGroup(g *models.AccessGroup) Subject     { return Subject{Group, g.ULID, g.Name} }
 func OfCustomer(c *models.Customer) Subject     { return Subject{Customer, c.ULID, c.Name} }

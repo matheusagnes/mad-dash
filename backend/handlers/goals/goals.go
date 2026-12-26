@@ -32,6 +32,7 @@ import (
 	"app/rowaccess"
 	"app/semantic"
 	"app/tenant"
+	"app/timelines"
 )
 
 const (
@@ -56,8 +57,11 @@ type summary struct {
 	// By is the field with the parts that have their own numbers, or @customer.
 	By *string `json:"by"`
 	// ByLabel is how people know that field.
-	ByLabel   string  `json:"byLabel,omitzero"`
-	Dataset   named   `json:"dataset"`
+	ByLabel string `json:"byLabel,omitzero"`
+	Dataset named  `json:"dataset"`
+	// Timeline is where the end of each month and year is written. It is left out without one, and
+	// for who does not see it.
+	Timeline  *named  `json:"timeline,omitzero"`
 	CanEdit   bool    `json:"canEdit"`
 	UpdatedAt *string `json:"updatedAt"`
 	// Values are left out of a list.
@@ -100,6 +104,10 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	places, err := timelinesOf(r, may, found...)
+	if err != nil {
+		return web.Fail(err)
+	}
 	shown := []summary{}
 	open := map[int64]bool{} // by the data source
 	for i := range found {
@@ -110,7 +118,7 @@ func Index(r *web.Request) *web.Response {
 			}
 		}
 		if open[source] {
-			shown = append(shown, summarize(may, &found[i]))
+			shown = append(shown, summarize(may, &found[i], places))
 		}
 	}
 
@@ -137,14 +145,38 @@ func ignoreMissing(err error) error {
 	return err
 }
 
-func summarize(may *permissions.Permissions, goal *models.Goal) summary {
+func summarize(may *permissions.Permissions, goal *models.Goal, places map[int64]*named) summary {
+	var place *named
+	if goal.TimelineID != nil {
+		place = places[*goal.TimelineID]
+	}
 	metric, by := labelsOf(goal)
 
 	return summary{
 		ULID: goal.ULID, Name: goal.Name, Metric: goal.Metric, MetricLabel: metric, ByLabel: by, Field: goal.Field, Kind: goal.Kind, By: goal.By,
 		Dataset: named{goal.Dataset.ULID, goal.Dataset.Name}, CanEdit: may.EditContent(boards.PlaceOf(goal.Dataset)),
-		UpdatedAt: api.Time(&goal.UpdatedAt),
+		UpdatedAt: api.Time(&goal.UpdatedAt), Timeline: place,
 	}
+}
+
+// timelinesOf are the ones of the goals that the member may know of, by their ids.
+func timelinesOf(ctx context.Context, may *permissions.Permissions, goals ...models.Goal) (map[int64]*named, error) {
+	var ids []int64
+	for i := range goals {
+		if goals[i].TimelineID != nil {
+			ids = append(ids, *goals[i].TimelineID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	found, err := timelines.Query(ctx, may).WhereIn("id", ids).Get(ctx)
+	places := map[int64]*named{}
+	for i := range found {
+		places[found[i].ID] = &named{found[i].ULID, found[i].Name}
+	}
+
+	return places, err
 }
 
 // labelsOf are the names of the metric and of the field of the parts, when the model has no labels for
@@ -200,7 +232,11 @@ func show(ctx context.Context, may *permissions.Permissions, goal *models.Goal, 
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown := summarize(may, goal)
+	places, err := timelinesOf(ctx, may, *goal)
+	if err != nil {
+		return web.Fail(err)
+	}
+	shown := summarize(may, goal, places)
 	if shown.Customers, err = customersOf(ctx, goal); err != nil {
 		return web.Fail(err)
 	}
@@ -239,6 +275,9 @@ func Store(r *web.Request) *web.Response {
 	if err := check(r, may, &goal); err != nil {
 		return web.Fail(err)
 	}
+	if err := follow(r, may, &goal, data); err != nil {
+		return web.Fail(err)
+	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
 			return err
@@ -275,6 +314,9 @@ func Update(r *web.Request) *web.Response {
 	before := goal.By
 	fill(goal, data)
 	if err := check(r, may, goal); err != nil {
+		return web.Fail(err)
+	}
+	if err := follow(r, may, goal, data); err != nil {
 		return web.Fail(err)
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
@@ -439,6 +481,7 @@ func fields(need string) []input.Field {
 		input.F("field", need+"|string|max:255"),
 		input.F("kind", "sometimes|string", input.In(string(target.Reach), string(target.Limit), string(target.Minimum))),
 		input.F("by", "sometimes|nullable|string|max:255"),
+		input.F("timeline", "sometimes|nullable|string|size:26"),
 	}
 }
 
@@ -473,6 +516,45 @@ func fill(goal *models.Goal, data input.Data) {
 			goal.By = &by
 		}
 	}
+}
+
+// follow chooses the timeline where the end of each period is written, with what this member reads.
+func follow(ctx context.Context, may *permissions.Permissions, goal *models.Goal, data input.Data) error {
+	if !data.Has("timeline") {
+		return nil
+	}
+	goal.TimelineID, goal.MarksAsUserID = nil, nil
+	ulid := data.String("timeline")
+	if ulid == "" {
+		return nil
+	}
+	t, err := timelines.Query(ctx, may).WhereEq("ulid", ulid).With("dashboard").With("dataset").First(ctx)
+	if db.IsNotFound(err) {
+		return invalid("timeline", "exists")
+	}
+	if err != nil {
+		return err
+	}
+	if err := timelines.MustEdit(may, &t); err != nil {
+		return err
+	}
+	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", goal.Dataset.DataSourceID).First(ctx)
+	if err != nil {
+		return err
+	}
+	if source.PerCustomer { // there is no number of everybody together
+		return invalid("timeline", "one_database_for_each_customer")
+	}
+	whose, err := customers.Whose(ctx, goal.Dataset.CollectionID, customers.Parts{Models: []string{goal.Dataset.ULID}})
+	if err != nil {
+		return err
+	}
+	if _, err := timelines.Whose(ctx, &t, whose); err != nil {
+		return err
+	}
+	goal.TimelineID, goal.MarksAsUserID = &t.ID, tenant.Author(ctx)
+
+	return nil
 }
 
 // check refuses who may not change the model, and names that it does not have.

@@ -1,4 +1,6 @@
 {
+    "Goal met: :name (:period)": "Meta cumprida: :name (:period)",
+    "Goal missed: :name (:period)": "Meta não cumprida: :name (:period)",
     ":count changes found.": {
         "one": ":count mudança encontrada.",
         "other": ":count mudanças encontradas."
@@ -83,7 +85,7 @@
     "You receive this because you made this connection, or because you are an administrator.": "Você recebe isto porque fez esta conexão ou porque é administrador.",
     "Closed to visitors: :name": "Fechado para visitantes: :name",
     ":name has something of a customer that was not in it when it was opened to visitors, so nobody outside sees it now.": ":name tem algo de um cliente que não estava lá quando foi aberto para visitantes. Por isso, ninguém de fora vê agora.",
-    "If they may see it, open the sharing of the dashboard and confirm it, or make a new token there. If not, take that part out and publish.": "Se eles podem ver, abra o compartilhamento do painel e confirme, ou gere um token novo ali. Se não podem, tire essa parte e publique.",
+    "If they may see it, open its sharing and confirm it, or make a new token there. If not, take that part out, and publish a dashboard again.": "Se puderem ver, abra o compartilhamento e confirme, ou gere um novo token ali. Se não, tire essa parte e, em um painel, publique de novo.",
     "You receive this because you shared it, or because you own the organization. It is sent once.": "Você recebe este aviso porque compartilhou o painel ou porque é dono da organização. Ele é mandado uma vez só.",
     "Not sent any more: :name": "Não é mais enviado: :name",
     "Nothing more is sent for :name: whoever saved it does not have the access that it needs any more, it has something of another customer now, or the dashboard lost a filter that it uses.": "Nada mais é enviado de :name: quem salvou não tem mais o acesso necessário, agora há algo de outro cliente ali, ou o painel perdeu um filtro que o envio usa.",

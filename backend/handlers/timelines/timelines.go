@@ -14,6 +14,7 @@ import (
 
 	"app/api"
 	"app/content"
+	"app/customers"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -283,7 +284,7 @@ func summaries(ctx context.Context, found ...models.Timeline) ([]summary, error)
 	for i := range found {
 		ids[i] = found[i].ID
 	}
-	in, err := tenant.Query[models.TimelineEvent](ctx).WhereIn("timeline_id", ids).Pluck[int64](ctx, "timeline_id")
+	in, err := customers.Known(ctx, tenant.Query[models.TimelineEvent](ctx)).WhereIn("timeline_id", ids).Pluck[int64](ctx, "timeline_id")
 	if err != nil {
 		return nil, err
 	}

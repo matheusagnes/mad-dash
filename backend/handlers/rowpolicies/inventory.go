@@ -233,7 +233,7 @@ func (i *inspection) readPublished(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	links, err := db.Table("public_links").WhereEq("organization_id", organization).WhereEq("enabled", true).WhereNull("revoked_at").
+	links, err := db.Table("public_links").WhereEq("organization_id", organization).WhereNotNull("dashboard_id").WhereEq("enabled", true).WhereNull("revoked_at").
 		WhereRaw(outside.Lasting, today).Pluck[int64](ctx, "dashboard_id")
 	if err != nil {
 		return err

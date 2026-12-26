@@ -31,8 +31,11 @@ type event struct {
 	AllDay      bool    `json:"allDay"`
 	At          string  `json:"at"`    // on the clock of the organization
 	AtUTC       *string `json:"atUtc"` // null for a whole day, which is not a moment
-	CreatedAt   *string `json:"createdAt"`
-	UpdatedAt   *string `json:"updatedAt"`
+	// Number is what a card showed then, or how a goal ended. It is left out without one, and for
+	// who may not see where it came from.
+	Number    *Number `json:"number,omitzero"`
+	CreatedAt *string `json:"createdAt"`
+	UpdatedAt *string `json:"updatedAt"`
 }
 
 func IndexEvents(r *web.Request) *web.Response {
@@ -56,6 +59,9 @@ func IndexEvents(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := timelines.Reveal(r, page.Items(), timelines.Member(may)); err != nil {
+		return web.Fail(err)
+	}
 	shown := make([]event, len(page.Items()))
 	for i := range page.Items() {
 		shown[i] = describe(&page.Items()[i], zone)
@@ -65,7 +71,7 @@ func IndexEvents(r *web.Request) *web.Response {
 }
 
 func StoreEvent(r *web.Request) *web.Response {
-	data, may, err := read(r, eventFields("required")...)
+	data, may, err := read(r, append(eventFields("required"), numberFields()...)...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -74,12 +80,15 @@ func StoreEvent(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	e := models.TimelineEvent{TimelineID: t.ID, Timeline: t, CreatedBy: tenant.Author(r)}
+	if err := take(r, may, data, &e); err != nil {
+		return web.Fail(err)
+	}
 
-	return write(r, data, &e, api.Created, func(ctx context.Context) error { return tenant.Create(ctx, &e) })
+	return write(r, may, data, &e, api.Created, func(ctx context.Context) error { return tenant.Create(ctx, &e) })
 }
 
 func UpdateEvent(r *web.Request) *web.Response {
-	data, may, err := read(r, append(eventFields("sometimes"), input.F("timeline", "sometimes|string|size:26"))...)
+	data, may, err := read(r, append(eventFields("sometimes"), input.F("timeline", "sometimes|string|size:26"), input.F("widget", "sometimes|nullable|string"))...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -92,9 +101,23 @@ func UpdateEvent(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		e.TimelineID = e.Timeline.ID
+		if err := mustKnow(r, may, e); err != nil { // others may read it there
+			return web.Fail(err)
+		}
+		if e.CustomerID != nil {
+			if _, err := timelines.Whose(r, e.Timeline, []int64{*e.CustomerID}); err != nil {
+				return web.Fail(err)
+			}
+		}
+	}
+	if data.String("widget") != "" {
+		return web.Fail(errNumber)
+	}
+	if data.Has("widget") { // and what it came from, which a goal that ended needs, stays
+		e.Number, e.WidgetID, e.CustomerID = nil, nil, nil
 	}
 
-	return write(r, data, e, api.OK, func(ctx context.Context) error { return model.Save(ctx, e) })
+	return write(r, may, data, e, api.OK, func(ctx context.Context) error { return model.Save(ctx, e) })
 }
 
 func DestroyEvent(r *web.Request) *web.Response {
@@ -182,7 +205,7 @@ func findEvent(r *web.Request, may *permissions.Permissions) (*models.TimelineEv
 }
 
 // write fills the event with what came, and stores it.
-func write(r *web.Request, data input.Data, e *models.TimelineEvent, answer func(any) *web.Response, keep func(context.Context) error) *web.Response {
+func write(r *web.Request, may *permissions.Permissions, data input.Data, e *models.TimelineEvent, answer func(any) *web.Response, keep func(context.Context) error) *web.Response {
 	zone, err := tenant.Organization(r).Clock()
 	if err != nil {
 		return web.Fail(err)
@@ -211,18 +234,34 @@ func write(r *web.Request, data input.Data, e *models.TimelineEvent, answer func
 		}
 	}
 
-	return store(r, keep, func() *web.Response { return answer(describe(e, zone)) })
+	return store(r, keep, func() *web.Response {
+		shown := []models.TimelineEvent{*e}
+		if err := timelines.Reveal(r, shown, timelines.Member(may)); err != nil {
+			return web.Fail(err)
+		}
+
+		return answer(describe(&shown[0], zone))
+	})
+}
+
+// At is when it was, on the clock of the organization.
+func At(e *models.TimelineEvent, zone *time.Location) string {
+	if e.AllDay {
+		return e.OccurredAt.UTC().Format(time.DateOnly)
+	}
+
+	return e.OccurredAt.In(zone).Format("2006-01-02T15:04")
 }
 
 func describe(e *models.TimelineEvent, zone *time.Location) event {
-	at, moment := e.OccurredAt.In(zone).Format("2006-01-02T15:04"), api.Time(&e.OccurredAt)
+	moment := api.Time(&e.OccurredAt)
 	if e.AllDay {
-		at, moment = e.OccurredAt.UTC().Format(time.DateOnly), nil
+		moment = nil
 	}
 
 	return event{
 		ULID: e.ULID, Timeline: named{e.Timeline.ULID, e.Timeline.Name}, Title: e.Title, Description: e.Description,
-		Icon: e.Icon, Color: e.Color, AllDay: e.AllDay, At: at, AtUTC: moment,
+		Icon: e.Icon, Color: e.Color, AllDay: e.AllDay, At: At(e, zone), AtUTC: moment, Number: NumberOf(e),
 		CreatedAt: api.Time(&e.CreatedAt), UpdatedAt: api.Time(&e.UpdatedAt),
 	}
 }

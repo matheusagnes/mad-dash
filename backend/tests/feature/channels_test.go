@@ -1150,7 +1150,8 @@ func (m *market) agents(t *testing.T) {
 		"list_timelines":          {{}},
 		"list_events":             {{}, {"timelineUlid": timeline}},
 		"create_timeline":         {{"name": "By an agent", "datasetUlid": m.dataset}},
-		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}},
+		"create_event":            {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}, {"timelineUlid": timeline, "title": "Sold", "at": "2026-01-05", "widgetUlid": m.cards["rich"]}},
+		"share_timeline":          {{"timelineUlid": timeline, "numbers": true}},
 		"update_event":            {{"eventUlid": event, "title": "The store"}},
 
 		"list_notification_channels": {{}},
@@ -1172,7 +1173,7 @@ func (m *market) agents(t *testing.T) {
 	}
 	// They take things away, and say no more than that.
 	silent := []string{
-		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link",
+		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link", "revoke_timeline_link",
 		"delete_term", "delete_collection", "delete_event", "delete_alert", "delete_subscription",
 		"delete_goal", "delete_webhook",
 	}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"slices"
 
 	"go.laravel.com/db"
 	"go.laravel.com/model"
@@ -47,9 +48,10 @@ func about[M any](ctx context.Context, may *permissions.Permissions, column stri
 	})
 }
 
-// Events reads the events of the timelines that the member may know of.
+// Events reads the events of the timelines that the member may know of, but for the ones with a
+// number of a customer that they do not work for. Reveal is for the numbers.
 func Events(ctx context.Context, may *permissions.Permissions) *model.Builder[models.TimelineEvent] {
-	return tenant.Query[models.TimelineEvent](ctx).WhereIn("timeline_id", Query(ctx, may).Select("id"))
+	return customers.Known(ctx, tenant.Query[models.TimelineEvent](ctx)).WhereIn("timeline_id", Query(ctx, may).Select("id"))
 }
 
 // MustEdit refuses whoever may not change what the timeline is about. It needs the
@@ -131,6 +133,9 @@ func Annotate(ctx context.Context, b block.Block, dashboard *models.Dashboard, d
 	if err != nil {
 		return nil, err
 	}
+	if found, err = shownIn(ctx, dashboard, found); err != nil {
+		return nil, err
+	}
 	zone, err := organization.Clock()
 	if err != nil {
 		return nil, err
@@ -142,9 +147,55 @@ func Annotate(ctx context.Context, b block.Block, dashboard *models.Dashboard, d
 			ID: e.ULID, Title: e.Title, AllDay: e.AllDay, Timeline: e.Timeline.Name,
 			Icon: cmp.Or(value(e.Icon), e.Timeline.Icon), Color: cmp.Or(value(e.Color), e.Timeline.Color), Description: value(e.Description),
 		}}
+		if number := e.Number; number != nil {
+			events[i].Number = &block.EventNumber{Label: number.V.Label, Value: number.V.Value, Format: number.V.Format, Target: number.V.Target}
+		}
 	}
 
 	return axis.Mark(b, events, zone, services.From(ctx).Settings.TimelineEvents), nil
+}
+
+// shownIn leaves out the events with a number of another customer than the one of the dashboard,
+// or the one who reads it, and the numbers that are not for the reader. A visitor has none: the
+// card that a number came from may not be in the dashboard.
+func shownIn(ctx context.Context, dashboard *models.Dashboard, events []models.TimelineEvent) ([]models.TimelineEvent, error) {
+	if slices.ContainsFunc(events, func(e models.TimelineEvent) bool { return e.CustomerID != nil }) {
+		theirs, err := readers(ctx, dashboard)
+		if err != nil {
+			return nil, err
+		}
+		events = slices.DeleteFunc(events, func(e models.TimelineEvent) bool {
+			return e.CustomerID != nil && !slices.Contains(theirs, *e.CustomerID)
+		})
+	}
+	if tenant.UserID(ctx) == 0 {
+		return events, Reveal(ctx, events, Nobody)
+	}
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return events, Reveal(ctx, events, Member(may))
+}
+
+// readers are the customers whose numbers may be in a chart.
+func readers(ctx context.Context, dashboard *models.Dashboard) ([]int64, error) {
+	if dashboard != nil {
+		if owner, err := customers.Of(ctx, dashboard.CollectionID); err != nil {
+			return nil, err
+		} else if owner != nil {
+			return []int64{owner.ID}, nil
+		}
+	}
+	if reader := tenant.DatabaseOf(ctx); reader != 0 {
+		return []int64{reader}, nil
+	}
+	if !tenant.IsStaff(ctx) {
+		return nil, nil
+	}
+
+	return customers.Visible(ctx).Pluck[int64](ctx, "id")
 }
 
 func value(text *string) string {
