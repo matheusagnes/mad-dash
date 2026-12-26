@@ -20,18 +20,15 @@ func Propose(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	// Of a table that is there, what is left out stays as it is.
-	first := "required"
-	if data.String("transformUlid") != "" {
-		first = "sometimes"
-	}
 	data, err = data.Validate(r, slices.Concat([]input.Field{
 		input.F("transformUlid", "sometimes|nullable|string|max:26"),
 		input.F("dataSourceUlid", "required_without:transformUlid|nullable|string|max:26"),
 		input.F("name", "required_without:transformUlid|nullable|string|max:63"),
+		input.F("label", "required_without:transformUlid|nullable|string|max:120"),
+		input.F("mode", "required_without:transformUlid|nullable|string", input.In(models.TransformWhole, models.TransformChanged)),
 		input.F("sql", "sometimes|nullable|string|max:65535"),
 		input.F("flow", "sometimes|nullable|array"),
-	}, fields(first))...)
+	}, fields())...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -63,10 +60,10 @@ func Propose(r *web.Request) *web.Response {
 	return planned(r, plan, true)
 }
 
-// fill puts in a wish what somebody said of it, and nothing else.
+// fill puts in a wish what somebody said of it. What was left out stays as it is.
 func fill(wish *transforms.Wish, data input.Data) error {
 	sql := data.StringOrNil("sql")
-	if _, drawn := data.Get("flow"); drawn && sql == nil {
+	if drawn, _ := data.Get("flow"); drawn != nil && sql == nil {
 		blocks, err := blocksOf(data)
 		if err != nil {
 			return err

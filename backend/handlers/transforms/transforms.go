@@ -199,7 +199,9 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 	if err != nil {
 		return data, nil, err
 	}
-	data, err = data.Validate(r, slices.Concat(more, fields("required"), []input.Field{
+	data, err = data.Validate(r, slices.Concat(more, fields(), []input.Field{
+		input.F("label", "required|string|max:120"),
+		input.F("mode", "required|string", input.In(models.TransformWhole, models.TransformChanged)),
 		input.F("sql", "required_without:datasetUlid|nullable|string|max:65535"),
 		input.F("datasetUlid", "sometimes|nullable|string|max:26"),
 		input.F("question", "required_with:datasetUlid|nullable|array"),
@@ -230,11 +232,9 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 	return data, wish, nil
 }
 
-// fields are how a table is made, besides its query. The first ones are required, or only sometimes there.
-func fields(first string) []input.Field {
+// fields are what somebody may say of how a table is made.
+func fields() []input.Field {
 	return []input.Field{
-		input.F("label", first+"|string|max:120"),
-		input.F("mode", first+"|string", input.In(models.TransformWhole, models.TransformChanged)),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("changedColumn", "sometimes|nullable|string|max:191"),
 		input.F("overlap", "sometimes|integer|min:0|max:1000000000"),
