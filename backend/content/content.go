@@ -19,17 +19,25 @@ import (
 	"app/tenant"
 )
 
-// Query reads the content that the member may know of.
+// Query reads the content that the member may know of. For the people of a customer that is what
+// was published to them, and not what it is made of.
 func Query[M any](ctx context.Context, may *permissions.Permissions) *model.Builder[M] {
 	query := tenant.Query[M](ctx)
 	var row M
 	switch any(row).(type) {
 	case models.Collection:
 		return permissions.Except(query, may, models.CollectionSubject, "id")
-	case models.DataSource:
-		return permissions.Except(query, may, models.DataSourceSubject, "id")
 	case models.Dashboard: // each of its widgets has a data source, checked when it is read
+		if may.External() {
+			query = query.WhereNotNull("published_version_id")
+		}
 	default:
+		if may.External() {
+			return query.WhereIn("id", []int64{})
+		}
+		if _, isSource := any(row).(models.DataSource); isSource {
+			return permissions.Except(query, may, models.DataSourceSubject, "id")
+		}
 		query = permissions.Except(query, may, models.DataSourceSubject, "data_source_id")
 	}
 
@@ -210,6 +218,15 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 		if owner := find(owners, item.Owner); owner != nil {
 			described[i].Owner = &Person{owner.User.ULID, owner.User.Name}
 		}
+		if may.External() {
+			// Who works for the organization, and the names it gives to its databases, are its own.
+			described[i].DataSource, described[i].Owner = nil, nil
+			if item.VerifiedAt != nil && item.Stands() {
+				described[i].Verification = &Badge{State: "verified", VerifiedAt: api.Time(item.VerifiedAt)}
+			}
+
+			continue
+		}
 		if item.VerifiedAt == nil {
 			continue
 		}
@@ -318,7 +335,7 @@ func Owned(ctx context.Context, data input.Data, from *int64) (*int64, error) {
 	if ulid == "" {
 		return nil, nil
 	}
-	member, err := tenant.People(ctx).WhereNull("deactivated_at").
+	member, err := tenant.People(ctx).WhereNull("deactivated_at").WhereEq("external", false).
 		WhereIn("user_id", db.Table("users").WhereEq("ulid", ulid).Select("id")).First(ctx)
 	if db.IsNotFound(err) {
 		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The owner has to be a member of the organization.",

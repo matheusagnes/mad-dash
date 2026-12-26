@@ -355,6 +355,18 @@ var unrecorded = map[string]string{
 	"DELETE /api/v1/organizations/members/{}/sessions":      since,
 	"DELETE /api/v1/organizations/members/{}/sessions/{}":   since,
 
+	"GET /api/v1/customers":                 since,
+	"POST /api/v1/customers":                since,
+	"GET /api/v1/customers/{}":              since,
+	"PATCH /api/v1/customers/{}":            since,
+	"DELETE /api/v1/customers/{}":           since,
+	"POST /api/v1/customers/{}/archive":     since,
+	"POST /api/v1/customers/{}/reopen":      since,
+	"POST /api/v1/customers/{}/resume":      since,
+	"PUT /api/v1/customers/{}/team":         since,
+	"POST /api/v1/customers/{}/people":      since,
+	"DELETE /api/v1/customers/{}/people/{}": since,
+
 	"POST /api/v1/organizations/current/pictures":     since,
 	"GET /api/v1/organizations/current/brand":         since,
 	"PUT /api/v1/organizations/current/brand":         since,

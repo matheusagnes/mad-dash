@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/customers"
 	"app/models"
 	"app/tenant"
 )
@@ -39,13 +40,19 @@ func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 	if err := enters(r, user, chosen); err != nil {
 		return web.Fail(err)
 	}
+	ctx := tenant.WithMembership(r.Context(), chosen)
+	if chosen.External {
+		if ctx, err = asCustomer(r, ctx); err != nil {
+			return web.Fail(err)
+		}
+	}
 
 	// A person who only reads still has stars and first steps of their own. A key has not.
 	if user.Service && chosen.Role == models.Viewer && !reads(r) {
 		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "This API key only reads."))
 	}
 
-	return next(r.WithContext(tenant.WithMembership(r.Context(), chosen)))
+	return next(r.WithContext(ctx))
 }
 
 // Active refuses an account that was turned off, where there is no organization to find.
@@ -76,6 +83,12 @@ func Memberships(user *models.User) *model.Builder[models.Membership] {
 	return memberships.
 		WhereNull("deactivated_at").
 		WhereIn("organization_id", db.Table("organizations").WhereNull("deleted_at").Select("id")).
+		// Whoever is only of archived customers does not enter, nor do their keys.
+		WhereGroup(func(q *model.Builder[models.Membership]) *model.Builder[models.Membership] {
+			return q.WhereEq("external", false).OrWhereGroup(func(q *model.Builder[models.Membership]) *model.Builder[models.Membership] {
+				return q.WhereIn("organization_id", customers.OpenTo(user.ID))
+			})
+		}).
 		With("organization").
 		OrderBy("organization_id")
 }

@@ -20,6 +20,7 @@ import (
 	"app/audit"
 	"app/boards"
 	"app/content"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/look"
 	pictures "app/handlers/appearance"
@@ -63,6 +64,7 @@ type full struct {
 	Theme            *string             `json:"theme,omitzero"`
 	Look             *look.Look          `json:"look,omitzero"`
 	Collection       *content.Collection `json:"collection"`
+	Customer         *customers.Name     `json:"customer,omitzero"`
 	PublishedVersion *int64              `json:"publishedVersion"`
 	PublishedAt      *string             `json:"publishedAt"`
 	DraftUpdatedAt   *string             `json:"draftUpdatedAt"`
@@ -110,6 +112,9 @@ func Index(r *web.Request) *web.Response {
 			Collection: more.Collection, PublishedAt: api.Time(board.PublishedAt),
 			DraftUpdatedAt: api.Time(board.DraftUpdatedAt), Verification: more.Verification, UpdatedAt: api.Time(&board.UpdatedAt),
 			Marks: more.Marks,
+		}
+		if may.External() {
+			shown[i].DraftUpdatedAt = nil
 		}
 		if seen[i] == nil {
 			shown[i].Unreadable = true
@@ -385,7 +390,18 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 	if board.Timelines != nil {
 		shown.Timelines = jsontext.Value(*board.Timelines)
 	}
-	if shown.Look, err = appearance.Look(ctx, board.ThemeID); err != nil {
+	customer, err := customers.Of(ctx, board.CollectionID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if customer != nil {
+		names, err := customers.Names(ctx, []*int64{&customer.ID})
+		if err != nil {
+			return web.Fail(err)
+		}
+		shown.Customer = names[customer.ID]
+	}
+	if shown.Look, err = appearance.Look(ctx, customer, board.ThemeID); err != nil {
 		return web.Fail(err)
 	}
 	if board.ThemeID != nil {
@@ -403,6 +419,10 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 			return web.Fail(err)
 		}
 		shown.PublishedVersion = &published.Version
+	}
+
+	if may.External() {
+		shown.Theme, shown.DraftUpdatedAt = nil, nil
 	}
 
 	return answer(shown)

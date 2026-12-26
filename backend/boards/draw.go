@@ -222,7 +222,7 @@ type Joins struct {
 // Find finds the widget where the member sees it. On a dashboard they may see, a widget
 // they may not is refused and not missing: its place on the page is there for all to see.
 func Find(ctx context.Context, may *permissions.Permissions, request *Request, ulid, board string, draft bool) (*Card, error) {
-	if board == "" {
+	if board == "" { // nobody of a customer finds one, without the filters that a dashboard holds it to
 		w, err := content.Find[models.Widget](ctx, may, ulid)
 		if err != nil {
 			return nil, err
@@ -239,7 +239,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	if err != nil {
 		return nil, err
 	}
-	request.Dashboard, request.Board = shown, document.Board
+	request.Dashboard, request.Board, request.Access = shown, document.Board, AccessOf(may, document)
 	card, err := document.Card(ctx, ulid)
 	if card != nil {
 		if !card.Seen(may) {
@@ -248,6 +248,20 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	}
 
 	return card, err
+}
+
+// AccessOf is what a member may change of a dashboard. The people of a customer have what a
+// visitor of its link has: the filters that it shows.
+func AccessOf(may *permissions.Permissions, document *Document) dashboard.Access {
+	if !may.External() {
+		return dashboard.Access{Studio: true}
+	}
+	access := dashboard.Access{}
+	for i := range document.Filters {
+		access.Allowed = append(access.Allowed, document.Filters[i].Key)
+	}
+
+	return access
 }
 
 // drawer holds what the three kinds of widget have in common.

@@ -24,6 +24,7 @@ type OrganizationInvitation struct {
 	OrganizationID int64      `json:"-"`
 	Email          string     `json:"-"`
 	Role           Role       `json:"-"`
+	CustomerID     *int64     `json:"-"` // of the person, when they are of one
 	Token          string     `json:"-"`
 	InvitedBy      *int64     `json:"-"`
 	ExpiresAt      time.Time  `json:"-"`
@@ -33,9 +34,23 @@ type OrganizationInvitation struct {
 
 	Organization *Organization `json:"-" model:"belongs_to"`
 	Inviter      *User         `json:"-" model:"belongs_to,foreign_key=invited_by"`
+	Customer     *Customer     `json:"-" model:"belongs_to"`
 }
 
 func (i *OrganizationInvitation) SetOrganization(id int64) { i.OrganizationID = id }
+
+// To is the name of the place it opens. Somebody of a customer is not told the one of the
+// organization, but the one that it chose to be known by, or else the one of the customer.
+func (i *OrganizationInvitation) To(organization *Organization) string {
+	if i.Customer == nil {
+		return organization.Name
+	}
+	if brand := organization.Brand(); brand.Name != "" {
+		return brand.Name
+	}
+
+	return i.Customer.Name
+}
 
 func (i *OrganizationInvitation) Creating(ctx context.Context) error {
 	var token [32]byte

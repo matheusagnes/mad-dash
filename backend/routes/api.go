@@ -17,6 +17,7 @@ import (
 	"app/handlers/caching"
 	"app/handlers/collections"
 	"app/handlers/connectors"
+	"app/handlers/customers"
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
@@ -90,6 +91,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		boards(member)
 		notices(member)
 		tokensOfAgents(member)
+		clients(member)
 		talks(signedIn, member)
 		identity(member.Middleware(access.Person{}, access.Role{Minimum: models.Admin}))
 
@@ -97,6 +99,25 @@ func API(route *routing.Router, cfg *config.Config) {
 		invite := route.Middleware(token, access.ThrottleInvitations{}, access.Demo{}, access.Organization{}, access.Person{}, access.Role{Minimum: models.Admin})
 		invite.Post("/organizations/current/invitations", invitations.Store).Name("organizations.invitations.store")
 		invite.Post("/organizations/current/invitations/{ulid}/resend", invitations.Resend).Name("organizations.invitations.resend")
+		invite.Post("/customers/{ulid}/people", invitations.StorePerson).Name("customers.people.store")
+	})
+}
+
+// clients holds the routes about the customers of the organization. Whoever works for one sees it,
+// and administrators change them.
+func clients(member *routing.Router) {
+	member.Prefix("/customers").Name("customers.").Group(func(route *routing.Router) {
+		admin := route.Middleware(access.Person{}, access.Role{Minimum: models.Admin})
+		route.Get("/", customers.Index).Name("index")
+		route.Get("/{ulid}", customers.Show).Name("show")
+		admin.Post("/", customers.Store).Name("store")
+		admin.Patch("/{ulid}", customers.Update).Name("update")
+		admin.Delete("/{ulid}", customers.Destroy).Name("destroy")
+		admin.Post("/{ulid}/archive", customers.Archive).Name("archive")
+		admin.Post("/{ulid}/reopen", customers.Reopen).Name("reopen")
+		admin.Post("/{ulid}/resume", customers.Resume).Name("resume")
+		admin.Put("/{ulid}/team", customers.UpdateTeam).Name("team")
+		admin.Delete("/{ulid}/people/{userUlid}", customers.DestroyPerson).Name("people.destroy")
 	})
 }
 

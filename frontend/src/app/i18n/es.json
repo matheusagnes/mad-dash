@@ -4666,7 +4666,8 @@
       "hiddenParts": "Una parte de esto está oculta para ti. Solo quien lo ve todo puede guardar o exportar.",
       "administrators": "Con las reglas de acceso activadas, solo quien administra la organización puede cambiar esto.",
       "connectedAccounts": "Con las reglas de acceso activadas, solo quien administra la organización ve las cuentas conectadas.",
-      "summarizedTwice": "Este número no se puede sumar ni promediar de nuevo: ya es un promedio o un conteo distinto de cada grupo. Calcúlalo en la primera etapa, con grupos más grandes, o usa el menor, el mayor o la mediana."
+      "summarizedTwice": "Este número no se puede sumar ni promediar de nuevo: ya es un promedio o un conteo distinto de cada grupo. Calcúlalo en la primera etapa, con grupos más grandes, o usa el menor, el mayor o la mediana.",
+      "customers": "Este dashboard es de un cliente archivado, o tiene algo de otro cliente, y por eso no puede salir de aquí."
     },
     "download": {
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
@@ -4714,6 +4715,9 @@
       "private": "Esta dirección es de la red interna, y esta instalación no lo permite.",
       "not_yours": "Solo quien hizo la conexión, o un administrador, cambia lo que se lee por ella.",
       "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga."
+    },
+    "customer": {
+      "not_empty": "Este cliente todavía tiene contenido. Mueve o elimina sus colecciones y conexiones, también en la papelera."
     }
   },
   "assistant": {
@@ -4997,6 +5001,10 @@
         "restore_version": {
           "running": "Volviendo a una versión…",
           "done": "Versión restaurada"
+        },
+        "list_customers": {
+          "running": "Listando clientes…",
+          "done": "Clientes listados"
         }
       }
     },
@@ -6534,7 +6542,17 @@
       "lake_copy_discarded": "Descartó una copia que no pasó la revisión",
       "assistant_changed": "Cambió el asistente",
       "conversation_read": "Leyó una conversación con el asistente",
-      "agent_acted": "Un programa cambió algo"
+      "agent_acted": "Un programa cambió algo",
+      "customer_created": "Creó el cliente",
+      "customer_changed": "Cambió el cliente",
+      "customer_archived": "Archivó el cliente",
+      "customer_reopened": "Reabrió el cliente",
+      "customer_deliveries_resumed": "Reactivó envíos del cliente",
+      "customer_deleted": "Eliminó el cliente",
+      "customer_team_changed": "Cambió el equipo del cliente",
+      "customer_person_added": "Dio acceso a alguien de un cliente",
+      "customer_person_removed": "Quitó a alguien de un cliente",
+      "customer_content_changed": "Cambió de qué cliente es"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6544,7 +6562,8 @@
       "collection": "colección",
       "audit": "registro de auditoría",
       "theme": "tema",
-      "lake_table": "tabla del lake"
+      "lake_table": "tabla del lake",
+      "customer": "cliente"
     },
     "details": {
       "role": "rol",
@@ -6582,7 +6601,11 @@
       "about": "sobre",
       "scopes": "puede",
       "everyone": "todos conectan programas",
-      "agentTools": "herramientas de programas"
+      "agentTools": "herramientas de programas",
+      "customer": "cliente",
+      "count": "cuántos",
+      "shared": "abiertos a clientes sin regla",
+      "groups": "grupos"
     },
     "values": {
       "viewer": "lector",
@@ -6610,7 +6633,9 @@
       "visitorInstructions": "instrucciones para visitantes",
       "sharesKey": "uso de la clave de la organización",
       "readable": "lectura de conversaciones",
-      "limits": "límites"
+      "limits": "límites",
+      "look": "marca",
+      "downloads": "descargas"
     }
   },
   "brand": {
@@ -6973,6 +6998,147 @@
       "finishing": "Terminando la conexión…",
       "failed": "La conexión no se hizo",
       "again": "Intentar de nuevo"
+    }
+  },
+  "customers": {
+    "nav": "Clientes",
+    "title": "Clientes",
+    "subtitle": "Los dashboards y las conexiones de cada cliente, quién del equipo lo atiende y quién de su lado entra a verlos.",
+    "subtitleTeam": "Los clientes que atiendes.",
+    "new": "Nuevo cliente",
+    "newHint": "Empieza sin nada. Después eliges el equipo, creas el contenido e invitas a sus personas.",
+    "name": "Nombre",
+    "empty": "Ningún cliente todavía",
+    "emptyHint": "Cada cliente tiene su contenido, su marca y sus personas, y ninguno ve nada de otro.",
+    "emptyTeam": "Todavía no atiendes a ningún cliente",
+    "failed": "No se pudieron cargar los clientes.",
+    "failedOne": "No se pudo cargar este cliente.",
+    "notFound": "Este cliente no existe, o no lo atiendes.",
+    "search": "Buscar cliente",
+    "showArchived": "Mostrar archivados",
+    "nothingFound": "No se encontró nada.",
+    "archived": "Archivado",
+    "archivedOn": "Archivado el {{date}}",
+    "archivedHint": "Solo los administradores abren algo de este cliente. Sus enlaces, integraciones y envíos se detuvieron. Reabrirlo devuelve el acceso, pero tú eliges qué envíos vuelven.",
+    "archive": "Archivar",
+    "reopen": "Reabrir",
+    "of": "Cliente: {{name}}",
+    "person": "Persona de un cliente",
+    "homeHint": "Estos son tus dashboards.",
+    "accessHint": "Es de un cliente: su equipo y sus personas siempre tienen acceso, y siempre queda restringido.",
+    "switchFrom": "Cambiar de cliente. Abierto: {{name}}",
+    "switchHint": "Elige de qué cliente ver los dashboards.",
+    "part": {
+      "team": "{{name}} · equipo",
+      "people": "{{name}} · personas del cliente"
+    },
+    "counts": {
+      "dashboards_one": "{{count}} dashboard",
+      "dashboards_other": "{{count}} dashboards",
+      "dataSources_one": "{{count}} conexión",
+      "dataSources_other": "{{count}} conexiones",
+      "team_one": "{{count}} persona en el equipo",
+      "team_other": "{{count}} personas en el equipo",
+      "people_one": "{{count}} del cliente",
+      "people_other": "{{count}} del cliente",
+      "waiting_one": "{{count}} envío detenido",
+      "waiting_other": "{{count}} envíos detenidos"
+    },
+    "field": {
+      "label": "Cliente",
+      "none": "Ninguno",
+      "hint": "Solo el equipo y las personas de este cliente lo ven.",
+      "noneHint": "Es de la organización, y no de un cliente.",
+      "leaving": "Deja de ser del cliente. Sus personas ya no la verán, y sigue restringida."
+    },
+    "content": {
+      "title": "Contenido",
+      "hint": "Lo que está en estas colecciones y conexiones es solo de este cliente.",
+      "collections": "Colecciones",
+      "noCollections": "Ninguna colección.",
+      "newCollection": "Nueva colección",
+      "dataSources": "Conexiones",
+      "noDataSources": "Ninguna conexión.",
+      "newDataSource": "Nueva conexión",
+      "shared": "¿Varios clientes en la misma base? Deja la conexión sin cliente, escribe una regla de filas para las personas de cada uno y solo entonces dales acceso."
+    },
+    "team": {
+      "title": "Equipo",
+      "hint": "Quién de la organización atiende a este cliente. Los demás miembros no ven nada de él, salvo los administradores.",
+      "choose": "Elegir equipo",
+      "empty": "Nadie en el equipo. Por ahora, solo los administradores ven este cliente.",
+      "dialog": "Equipo de {{name}}",
+      "dialogHint": "Los editores pueden cambiar el contenido de este cliente. Los lectores solo lo ven.",
+      "search": "Buscar por nombre o correo",
+      "failed": "No se pudieron cargar los miembros."
+    },
+    "people": {
+      "title": "Personas del cliente",
+      "hint": "Entran con su propia cuenta y solo ven los dashboards de este cliente. No editan nada y no ven el nombre de otros clientes.",
+      "empty": "Nadie del cliente entra todavía.",
+      "email": "Correo de quien invitar",
+      "invite": "Invitar",
+      "invited": "Invitaciones que esperan respuesta",
+      "resendTo": "Reenviar la invitación a {{email}}",
+      "revokeTo": "Cancelar la invitación a {{email}}",
+      "remove": "Quitar",
+      "removeNamed": "Quitar a {{name}}"
+    },
+    "look": {
+      "title": "Marca del cliente",
+      "hint": "La ven sus personas, y aparece en los enlaces, el PDF y los correos de sus dashboards. Lo que quede vacío usa la marca de la organización."
+    },
+    "downloads": "Sus personas pueden descargar",
+    "downloadsHint": "Permite descargar los resultados en archivos. Apagado, solo los ven en la pantalla.",
+    "paused": {
+      "title": "Envíos que se detuvieron al archivar",
+      "hint": "Ninguno volvió solo. Marca los que deben continuar; los demás quedan apagados.",
+      "alert": "alerta",
+      "subscription": "suscripción",
+      "resume": "Reactivar los marcados",
+      "forget": "Dejar todos apagados"
+    },
+    "shared": {
+      "title": "Las personas del cliente verán todas las filas",
+      "hint": "Esta conexión no es solo de este cliente y ninguna regla limita lo que leen sus personas. Si hay datos de otros clientes, podrán verlos.",
+      "all": "Todas las tablas de {{source}}",
+      "tables": "{{source}}: {{tables}}",
+      "back": "Volver sin abrir",
+      "confirm": "Abrir de todos modos"
+    },
+    "ask": {
+      "archive": "¿Archivar {{name}}?",
+      "archiveHint": "Las personas y el equipo de este cliente pierden el acceso de inmediato, y los enlaces, integraciones y envíos se detienen. No se borra nada, y puedes reabrirlo.",
+      "remove": "¿Eliminar {{name}}?",
+      "removeHint": "El cliente y su marca desaparecen, y sus personas dejan de entrar. No se puede deshacer."
+    },
+    "done": {
+      "archive": "Cliente archivado.",
+      "reopen": "Cliente reabierto.",
+      "remove": "Cliente eliminado.",
+      "resume": "Envíos reactivados.",
+      "forget": "Los envíos quedaron apagados.",
+      "team": "Equipo guardado.",
+      "look": "Cliente guardado.",
+      "invite": "Invitación enviada a {{email}}.",
+      "added": "{{email}} ya entra por otro cliente y ahora también ve este.",
+      "removePerson": "{{name}} ya no ve este cliente."
+    },
+    "refused": {
+      "name": "Ya existe un cliente o un grupo con este nombre.",
+      "email": {
+        "staff": "Este correo es de alguien de la organización. Pon a la persona en el equipo.",
+        "already_invited": "Este correo ya tiene una invitación que espera respuesta.",
+        "archived": "El cliente está archivado. Reábrelo antes de invitar.",
+        "email": "Escribe un correo válido."
+      },
+      "userIds": {
+        "external": "Alguien de esta lista es de un cliente y no puede ser del equipo."
+      },
+      "chosen": {
+        "archived": "El cliente está archivado. Reábrelo antes de reactivar los envíos.",
+        "exists": "Uno de estos envíos ya no existe. Recarga la página."
+      }
     }
   }
 }

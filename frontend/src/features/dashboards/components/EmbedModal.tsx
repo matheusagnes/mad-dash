@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useMayDownload } from '@/features/downloads/api';
+import { ApiError, errorKey } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -110,7 +111,11 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
         );
       },
       onError: (error) => {
-        toast.error(error instanceof Error ? error.message : t('embedModal.error'));
+        toast.error(
+          error instanceof ApiError
+            ? t(`errors:${errorKey(error)}`, { defaultValue: error.message })
+            : t('embedModal.error'),
+        );
       },
     });
   };
