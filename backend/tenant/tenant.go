@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"go.laravel.com/date"
+	"go.laravel.com/db"
 	"go.laravel.com/log"
 	"go.laravel.com/model"
 
@@ -82,6 +83,11 @@ func membership(ctx context.Context) *models.Membership {
 // Query reads the rows of the current organization that were not deleted.
 func Query[M any](ctx context.Context) *model.Builder[M] {
 	return present[M]().WhereEq("organization_id", Organization(ctx).ID)
+}
+
+// People are the members who are somebody, and not the account of a key.
+func People(ctx context.Context) *model.Builder[models.Membership] {
+	return Query[models.Membership](ctx).WhereNotIn("user_id", db.Table("users").WhereEq("service", true).Select("id"))
 }
 
 // WithTrash is Query with the rows that are in the trash too.

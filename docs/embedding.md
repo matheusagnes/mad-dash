@@ -40,12 +40,12 @@ URL, query string, or storage. The iframe keeps it in memory.
 ## 1. Mint a token (server-side)
 
 Publish the dashboard first — unpublished dashboards cannot mint tokens (`409
-dashboard.not_published`). Then, **from your backend** (the endpoint requires a studio
-session/PAT with editor+ role; never call it from a browser):
+dashboard.not_published`). Then, **from your backend** (the endpoint takes an
+[API key](api-keys.md) with the Editor role; never call it from a browser):
 
 ```bash
 curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-token \
-  -H "Authorization: Bearer $MAD_DASH_API_TOKEN" \
+  -H "Authorization: Bearer $MAD_DASH_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "ttl": 600,
@@ -177,7 +177,7 @@ token rotation — behind one component:
 import { MadDashDashboard, useMadDashToken } from '@mad-dash/react';
 
 const token = useMadDashToken(async ({ dashboard, params }) =>
-  // YOUR backend — it holds the PAT and calls the mint endpoint above.
+  // YOUR backend — it holds the API key and calls the mint endpoint above.
   (await fetch('/api/embed-token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -364,7 +364,7 @@ and bindings that failed.
 ## Security model
 
 - **Scoped subject** — the JWT `sub` is `embed:<dashboard ulid>`. Isolation is
-  bidirectional by construction: a studio PAT is never accepted on `/api/embed/v1`,
+  bidirectional by construction: a studio session or an API key is never accepted on `/api/embed/v1`,
   and an embed JWT is never accepted on `/api/v1`.
 - **Locked params as row-level security** — the `params` minted into the token are
   applied server-side with highest precedence. Nothing inside the iframe (or a viewer

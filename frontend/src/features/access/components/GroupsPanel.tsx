@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useApiKeys } from '@/features/api-keys/api';
 import { useCurrentRole, useOrganizationMembers } from '@/features/organizations/queries';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
@@ -157,12 +158,22 @@ export function GroupsPanel() {
 function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => void }) {
   const { t } = useTranslation('common');
   const members = useOrganizationMembers();
+  // Without the list of keys the group can still be edited: the chosen ones stay.
+  const keys = useApiKeys();
   const save = useSaveGroup();
   const [name, setName] = useState(group?.name ?? '');
   const [description, setDescription] = useState(group?.description ?? '');
   const [selected, setSelected] = useState(group?.members.map((member) => member.ulid) ?? []);
   const [search, setSearch] = useState('');
-  const visible = (members.data ?? []).filter((member) =>
+  const candidates = [
+    ...(members.data ?? []),
+    ...(keys.data ?? []).map((key) => ({
+      ulid: key.account,
+      name: key.name,
+      email: t('apiKeys:account'),
+    })),
+  ];
+  const visible = candidates.filter((member) =>
     `${member.name} ${member.email}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
   );
   return (

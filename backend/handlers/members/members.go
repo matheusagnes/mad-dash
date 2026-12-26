@@ -26,7 +26,7 @@ type member struct {
 }
 
 func Index(r *web.Request) *web.Response {
-	memberships, err := tenant.Query[models.Membership](r).
+	memberships, err := tenant.People(r).
 		WhereNull("deactivated_at").
 		With("user").
 		OrderBy("id").
@@ -63,7 +63,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	user, err := model.Query[models.User]().WhereEq("email", data.String("email")).First(r)
+	user, err := model.Query[models.User]().WhereEq("email", data.String("email")).WhereEq("service", false).First(r)
 	if db.IsNotFound(err) {
 		return web.Fail(api.Fail(http.StatusNotFound, api.ResourceNotFound, "User not found."))
 	}
@@ -151,7 +151,7 @@ func find(r *web.Request, refusal string) (models.Membership, error) {
 }
 
 func byRoute(r *web.Request) (models.Membership, error) {
-	membership, err := tenant.Query[models.Membership](r).
+	membership, err := tenant.People(r).
 		WhereIn("user_id", db.Table("users").WhereEq("ulid", r.PathValue("userUlid")).Select("id")).
 		With("user").
 		First(r)

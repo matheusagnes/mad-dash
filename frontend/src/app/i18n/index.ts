@@ -36,6 +36,7 @@ void i18n
       'common',
       'operations',
       'account',
+      'apiKeys',
       'auth',
       'demo',
       'connections',

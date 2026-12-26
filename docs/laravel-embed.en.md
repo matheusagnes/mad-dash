@@ -31,8 +31,9 @@ Laravel 13 / PHP 8.4; your application's account and authorization model still n
 the explicit adaptation described in the README.
 
 - Copy the service, controller and configuration. Merge the route into `routes/web.php`.
-- Set `MAD_DASH_API_URL`, `MAD_DASH_API_TOKEN`, `MAD_DASH_DASHBOARD` and
-  `MAD_DASH_CUSTOMER_PARAMETER` on the server. The PAT never goes into a `VITE_`
+- Create a key with the **Editor** role in **Settings → Integrations → API keys**.
+- Set `MAD_DASH_API_URL`, `MAD_DASH_API_KEY`, `MAD_DASH_DASHBOARD` and
+  `MAD_DASH_CUSTOMER_PARAMETER` on the server. The key never goes into a `VITE_`
   variable or browser configuration.
 - Implement `reportingAccounts()` on the authenticated user to return current,
   authorized memberships. Store the corresponding BI identifier on each account

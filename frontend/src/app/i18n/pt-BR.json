@@ -4672,8 +4672,11 @@
     "close": "Encerrar comparação",
     "previewFailed": "A prévia não carregou ou expirou. Confira a configuração de origens do embed e inicie outra comparação.",
     "starterTitle": "Exemplo completo: backend + React",
-    "starterHint": "Baixe um projeto com suas escolhas, o SDK e instruções de execução. O backend de demonstração oferece dois acessos locais; adapte a autenticação ao seu produto. Adicione o token de API apenas no arquivo .env do servidor.",
-    "download": "Baixar projeto de integração"
+    "starterHint": "Baixe um projeto com suas escolhas, o SDK e instruções de execução. O backend de demonstração oferece dois acessos locais; adapte a autenticação ao seu produto.",
+    "download": "Baixar projeto de integração",
+    "keyHint": "O servidor do projeto precisa de uma chave de API com papel Edição, no arquivo .env.",
+    "keyLink": "Criar uma chave",
+    "keyAsk": "Peça uma a um administrador."
   },
   "demo": {
     "eyebrow": "Demonstração interativa",
@@ -4923,5 +4926,49 @@
       "page": "Página {{page}} de {{pages}}"
     },
     "failed": "Não foi possível carregar."
+  },
+  "apiKeys": {
+    "title": "Chaves de API",
+    "hint": "Para o servidor do seu produto falar com o mad-dash, por exemplo para mostrar um dashboard aos seus clientes. Uma chave é da organização: continua valendo quando quem a criou sai.",
+    "create": "Criar chave",
+    "empty": "Nenhuma chave ainda.",
+    "failed": "Não foi possível carregar as chaves.",
+    "dialogHint": "Dê o menor papel que resolve. Uma chave nunca cria outras chaves nem mexe em membros, sessões, senhas ou login único.",
+    "name": "Nome",
+    "namePlaceholder": "Portal de clientes",
+    "role": "Papel",
+    "roles": {
+      "viewer": "Leitura",
+      "editor": "Edição",
+      "admin": "Administração"
+    },
+    "roleHints": {
+      "viewer": "Consulta o que existe. Recusa qualquer gravação.",
+      "editor": "Cria e edita conteúdo e gera os tokens de embed. É o papel para um portal de clientes.",
+      "admin": "Também cuida das configurações da organização e apaga conteúdo."
+    },
+    "lasts": "Validade",
+    "days": {
+      "90": "90 dias",
+      "365": "1 ano",
+      "never": "Não vence"
+    },
+    "groupsHint": "Para limitar os dados que ela vê, coloque a chave em um grupo, em Equipe e acesso.",
+    "secretTitle": "Copie a chave agora",
+    "secretHint": "Ela não aparece de novo: o servidor guarda só um hash. Coloque-a na configuração do seu servidor, nunca no navegador nem no repositório.",
+    "secret": "Chave",
+    "copy": "Copiar",
+    "copied": "Copiada",
+    "done": "Já copiei",
+    "used": "Usada {{at}}",
+    "unused": "Nunca usada",
+    "expires": "Vence {{at}}",
+    "expired": "Vencida",
+    "by": "Criada por {{name}}",
+    "revoke": "Revogar",
+    "revokeNamed": "Revogar a chave {{name}}",
+    "revokeHint": "Ela para de funcionar na hora, e o que a usa também. O que ela criou continua aqui.",
+    "revoked": "Chave revogada.",
+    "account": "Chave de API"
   }
 }

@@ -54,7 +54,7 @@ func Change[T any](ctx context.Context, fn func(ctx context.Context) (T, error))
 
 // Members reads everybody the organization has, including who lost the access.
 func Members(ctx context.Context) *model.Builder[models.Membership] {
-	return tenant.Query[models.Membership](ctx).With("user")
+	return tenant.People(ctx).With("user")
 }
 
 // Add puts somebody new in the organization.

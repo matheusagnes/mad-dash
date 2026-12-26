@@ -32,6 +32,7 @@ func accountTables(ctx context.Context) error {
 			table.String("password")
 			table.ForeignID("current_organization_id").Nullable().References("organizations").NullOnDelete()
 			table.String("locale").Length(8).Default("en")
+			table.Boolean("service").Default(false)
 			table.Timestamp("deactivated_at").Nullable().Index()
 			table.Timestamp("demo_expires_at").Nullable()
 			table.Timestamps()
@@ -86,6 +87,20 @@ func accountTables(ctx context.Context) error {
 			table.Unique("organization_id", "user_id")
 			table.Index("organization_id", "deactivated_at")
 			table.Index("organization_id", "external_id")
+		}},
+		table{"api_keys", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Unique().Constrained().CascadeOnDelete()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.String("prefix").Length(16)
+			table.Char("hash").Length(64).Unique()
+			table.Timestamp("last_used_at").Nullable()
+			table.Timestamp("expires_at").Nullable()
+			table.Timestamp("revoked_at").Nullable()
+			table.Timestamps()
+
+			table.Index("organization_id", "revoked_at")
 		}},
 		table{"organization_invitations", func(table *schema.Blueprint) {
 			table.ID()

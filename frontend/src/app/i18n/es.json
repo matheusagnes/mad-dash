@@ -4672,8 +4672,11 @@
     "close": "Terminar comparación",
     "previewFailed": "La vista previa no cargó o caducó. Comprueba la configuración de orígenes del embed e inicia otra comparación.",
     "starterTitle": "Ejemplo completo: backend + React",
-    "starterHint": "Descarga un proyecto con tus opciones, el SDK y las instrucciones. El backend de demostración ofrece dos accesos locales; adapta la autenticación a tu producto. Añade el token de API solo al archivo .env del servidor.",
-    "download": "Descargar proyecto de integración"
+    "starterHint": "Descarga un proyecto con tus elecciones, el SDK e instrucciones de ejecución. El backend de demostración ofrece dos accesos locales; adapta la autenticación a tu producto.",
+    "download": "Descargar proyecto de integración",
+    "keyHint": "El servidor del proyecto necesita una clave de API con rol Edición, en el archivo .env.",
+    "keyLink": "Crear una clave",
+    "keyAsk": "Pide una a un administrador."
   },
   "demo": {
     "eyebrow": "Demostración interactiva",
@@ -4923,5 +4926,49 @@
       "page": "Página {{page}} de {{pages}}"
     },
     "failed": "No se pudo cargar."
+  },
+  "apiKeys": {
+    "title": "Claves de API",
+    "hint": "Para que el servidor de tu producto hable con mad-dash, por ejemplo para mostrar un dashboard a tus clientes. Una clave es de la organización: sigue funcionando cuando quien la creó se va.",
+    "create": "Crear clave",
+    "empty": "Aún no hay claves.",
+    "failed": "No se pudieron cargar las claves.",
+    "dialogHint": "Dale el menor rol que sirva. Una clave nunca crea otras claves ni toca miembros, sesiones, contraseñas o inicio de sesión único.",
+    "name": "Nombre",
+    "namePlaceholder": "Portal de clientes",
+    "role": "Rol",
+    "roles": {
+      "viewer": "Solo lectura",
+      "editor": "Edición",
+      "admin": "Administración"
+    },
+    "roleHints": {
+      "viewer": "Consulta lo que hay. Rechaza cualquier cambio.",
+      "editor": "Crea y edita contenido y genera los tokens de embed. Es el rol para un portal de clientes.",
+      "admin": "También gestiona la configuración de la organización y elimina contenido."
+    },
+    "lasts": "Validez",
+    "days": {
+      "90": "90 días",
+      "365": "1 año",
+      "never": "No vence"
+    },
+    "groupsHint": "Para limitar los datos que ve, pon la clave en un grupo, en Equipo y acceso.",
+    "secretTitle": "Copia la clave ahora",
+    "secretHint": "No se muestra de nuevo: el servidor solo guarda un hash. Ponla en la configuración de tu servidor, nunca en el navegador ni en el repositorio.",
+    "secret": "Clave",
+    "copy": "Copiar",
+    "copied": "Copiada",
+    "done": "Ya la copié",
+    "used": "Usada {{at}}",
+    "unused": "Nunca usada",
+    "expires": "Vence {{at}}",
+    "expired": "Vencida",
+    "by": "Creada por {{name}}",
+    "revoke": "Revocar",
+    "revokeNamed": "Revocar la clave {{name}}",
+    "revokeHint": "Deja de funcionar al instante, y también lo que la usa. Lo que creó permanece.",
+    "revoked": "Clave revocada.",
+    "account": "Clave de API"
   }
 }

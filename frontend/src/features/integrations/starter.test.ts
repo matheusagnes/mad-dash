@@ -3,7 +3,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { createPortalStarter } from './starter';
 
 describe('portable customer portal starter', () => {
-  it('ships the runnable source and SDK with configuration as data and no embedded PAT', () => {
+  it('ships the runnable source and SDK with configuration as data and no credential', () => {
     const config = {
       baseUrl: 'https://dash.example.test',
       dashboard: 'dashboard',
@@ -27,7 +27,7 @@ describe('portable customer portal starter', () => {
       expect(files[name], name).toBeDefined();
     expect(strFromU8(files['vite.config.mjs'])).toContain('./sdk/index.ts');
     expect(strFromU8(files['vite.config.mjs'])).not.toContain('../../packages/');
-    expect(strFromU8(files['.env.example'])).toContain('MAD_DASH_API_TOKEN=REPLACE_');
+    expect(strFromU8(files['.env.example'])).toContain('MAD_DASH_API_KEY=REPLACE_');
     expect(Object.keys(files)).not.toContain('.env');
   });
 });

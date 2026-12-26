@@ -14,11 +14,11 @@ administrators through embedding a published dashboard in a customer portal.
    changes restart the iframe with the same short-lived session.
 5. Download the complete Node + React starter. It contains configuration,
    backend broker, local demo login, frontend, SDK source, lockfile, tests and
-   license. Its `.env.example` contains only a PAT placeholder. No Studio
+   license. Its `.env.example` contains only a placeholder for the API key. No Studio
    credential is copied into the archive.
 
 The example runs on loopback at `http://127.0.0.1:4000`, with a backend on port
-4001. Follow its README to configure allowed origins and the server-only PAT.
+4001. Follow its README to configure allowed origins and the server-only API key.
 The repository version is in
 [`examples/customer-portal`](../examples/customer-portal/README.md).
 

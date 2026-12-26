@@ -18,8 +18,8 @@ those choices and includes the SDK source. From a repository checkout, edit
    as well for Studio previews), then restart/rebuild the frontend. See the
    embedding documentation for your deployment's API CORS settings. The iframe
    normally requests the API from its own origin.
-2. Copy `.env.example` to `.env` and set a mad-dash editor/admin PAT on the server.
-   The credential's account must have access to the published content.
+2. Copy `.env.example` to `.env` and set `MAD_DASH_API_KEY` to a key with the
+   Editor role, created in **Settings → Integrations → API keys**.
 3. Run `npm ci` (or `npm install` if no lockfile is present).
 4. In one terminal, run `npm run server`.
 5. In another, run `npm run dev` and open <http://127.0.0.1:4000>.
@@ -36,7 +36,7 @@ after verifying the user's authenticated session and customer membership.
 Provide its `customer.id` from that session or your database. Never take the
 customer, dashboard ULID, `params`, or `allow` from the browser request.
 
-Keep the PAT in server configuration. The React token provider sends an empty
+Keep the key in server configuration. The React token provider sends an empty
 POST to your backend, and the SDK rotates tokens in memory. Mount a fresh
 `Analytics` component when switching authenticated customers so its cached token
 is discarded. Existing issued tokens expire after up to five minutes; signing
@@ -48,6 +48,6 @@ declared but unused parameter provides no isolation. Review all analyses, model
 base queries, exports and cache behavior with two known customers before rollout.
 The comparison is a review tool, not an automatic proof of arbitrary SQL safety.
 
-`config.json` contains customer identifiers and appearance settings, but no PAT.
+`config.json` contains customer identifiers and appearance settings, but no key.
 Treat real identifiers according to your own data handling rules. The bundled
 SDK and example use the repository's AGPL-3.0-or-later license; see `LICENSE`.

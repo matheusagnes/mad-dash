@@ -5,8 +5,8 @@ role. What an administrator sees of the team is in **Settings › Team and acces
 **Settings › Security**.
 
 This is about the studio. Embeds and public links have credentials of their own, which
-expire by themselves ([embedding](embedding.md)), and so have the tokens of agents
-([MCP](mcp.md)): neither a new password nor ending a session touches them.
+expire by themselves ([embedding](embedding.md)), and so have [API keys](api-keys.md) and
+the tokens of agents ([MCP](mcp.md)): neither a new password nor ending a session touches them.
 
 ## Sessions
 

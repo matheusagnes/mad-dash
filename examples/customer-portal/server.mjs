@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { mintCustomerToken } from './broker.mjs';
 
 const config = JSON.parse(await readFile(new URL('./config.json', import.meta.url), 'utf8'));
-const apiToken = process.env.MAD_DASH_API_TOKEN;
-if (!apiToken || apiToken.startsWith('REPLACE_')) throw new Error('Set MAD_DASH_API_TOKEN in the server-only .env file.');
+const apiKey = process.env.MAD_DASH_API_KEY;
+if (!apiKey || apiKey.startsWith('REPLACE_')) throw new Error('Set MAD_DASH_API_KEY in the server-only .env file.');
 const sessions = new Map();
 const origin = 'http://127.0.0.1:4000';
 const cookie = (value, maxAge) => `portal_session=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
@@ -48,7 +48,7 @@ createServer(async (req, res) => {
       if (session.requests.length >= 20) return reply(429, { error: 'Try again shortly' });
       session.requests.push(Date.now());
       // No request-body input is used for dashboard, customer or locked params.
-      return reply(200, await mintCustomerToken({ ...config, apiUrl: process.env.MAD_DASH_API_URL || config.baseUrl, apiToken }, session.customer));
+      return reply(200, await mintCustomerToken({ ...config, apiUrl: process.env.MAD_DASH_API_URL || config.baseUrl, apiKey }, session.customer));
     }
     return reply(404, { error: 'Not found' });
   } catch {

@@ -48,7 +48,7 @@ func (j SendLink) Handle(ctx context.Context) error {
 }
 
 func mayChoose(user *models.User) bool {
-	return user.HasPassword() && user.DeactivatedAt == nil && user.DemoExpiresAt == nil
+	return user.HasPassword() && !user.Service && user.DeactivatedAt == nil && user.DemoExpiresAt == nil
 }
 
 func send(ctx context.Context, user *models.User) error {

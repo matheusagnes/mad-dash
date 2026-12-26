@@ -8,8 +8,8 @@
  * more often than necessary, and that concurrent callers share one in-flight
  * request instead of racing.
  *
- * Your `fetchToken` must call YOUR backend, which holds the mad-dash PAT and
- * calls `POST /api/v1/dashboards/{ulid}/embed-token`. The PAT must never
+ * Your `fetchToken` must call YOUR backend, which holds the mad-dash API key and
+ * calls `POST /api/v1/dashboards/{ulid}/embed-token`. The key must never
  * reach the browser.
  */
 import { useMemo, useRef } from 'react';
