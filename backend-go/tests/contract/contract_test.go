@@ -290,7 +290,7 @@ func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
 func ported(t *testing.T) map[string]bool {
 	t.Helper()
 	app, err := laravel.New(bootstrap.OptionsFrom(config.NewEnv(map[string]string{
-		"APP_ENV": "testing", "DATABASE_URL": "sqlite::memory:", "CACHE_STORE": "array",
+		"APP_ENV": "testing", "DATABASE_URL": "sqlite::memory:", "CACHE_STORE": "array", "APP_KEY": "base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
 	})))
 	if err != nil {
 		t.Fatal(err)

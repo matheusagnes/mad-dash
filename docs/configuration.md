@@ -211,7 +211,7 @@ about which one produced the number on screen.
 
 ### Retention
 
-Three tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The
+Four tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The
 windows below are the only thing standing between a busy install and unbounded growth.
 
 | Env | Default | Meaning |
@@ -222,6 +222,7 @@ windows below are the only thing standing between a busy install and unbounded g
 | `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
 | `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |
+| `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
 | `MD_TRASH_RETENTION_DAYS` | `30` | how long a deleted object stays restorable in the trash before `mad-dash:prune-trash` destroys it. The studio reads this value from the API, so the countdown in the trash always matches the server |
 
 **Query history and SQL.** `query_runs` stores the statement that was executed, and

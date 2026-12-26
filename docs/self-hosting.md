@@ -298,11 +298,12 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:refresh-rollups` | hourly | rebuilds every pre-aggregation whose schedule is due, and erases the stored tables that no pre-aggregation has |
 | `mad-dash:prune-usage` | daily | deletes `usage_events` and `dashboard_cache_stats` older than `MD_USAGE_RETENTION_DAYS` |
 | `mad-dash:prune-query-runs` | daily | deletes `query_runs` older than `MD_QUERY_RUN_RETENTION_DAYS` |
+| `mad-dash:prune-agent-calls` | daily, 03:00 | deletes what each agent token called (`mcp_access_logs`) longer ago than `MD_MCP_LOG_RETENTION_DAYS` |
 | `mad-dash:prune-demos` | every 5 min | erases the visitors of a [public demonstration](public-demo.md) whose time ended |
 | `mad-dash:prune-trash` | daily, 03:20 | permanently deletes objects trashed longer ago than `MD_TRASH_RETENTION_DAYS` |
 
-`prune-usage`, `prune-query-runs` and `prune-trash` take `--days=N`, for another age, and
-`--dry-run`, to only count. Any of them can be run by hand: `docker compose … exec app mad-dash mad-dash:check-alerts --dry-run`.
+`prune-usage`, `prune-query-runs`, `prune-agent-calls` and `prune-trash` take `--days=N`, for
+another age, and `--dry-run`, to only count. Any of them can be run by hand: `docker compose … exec app mad-dash mad-dash:check-alerts --dry-run`.
 `mad-dash schedule:list` says when each one runs next.
 
 What is deleted in the studio goes to the trash, and `mad-dash:prune-trash` is what erases it
