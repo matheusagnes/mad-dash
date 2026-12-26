@@ -187,6 +187,8 @@ jobs:
         run: |
           helm lint deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x
           helm template mad-dash deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x > /dev/null
+          helm template mad-dash deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x --set lake.enabled=true > lake.yaml
+          test "$(grep -c MD_LAKE_SOCKET lake.yaml)" = 6 && test "$(grep -c podAffinity lake.yaml)" = 3
 
   integration-sdk:
     if: ${{ !github.event.pull_request.draft }}

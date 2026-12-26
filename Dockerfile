@@ -42,7 +42,8 @@ COPY backend/ ./
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -tags timetzdata -ldflags "-s -w -X app/release.version=$VERSION" -o /out/app/mad-dash . \
- && mkdir -p /out/writable/data/sqlite /out/writable/tmp && chmod 1777 /out/writable/tmp
+ && mkdir -p /out/writable/data/sqlite /out/writable/tmp && chmod 1777 /out/writable/tmp \
+ && mkdir -m 700 /out/writable/data/lake
 
 # ------------------------------------------------------------------- typst
 FROM --platform=$BUILDPLATFORM alpine:3.22 AS typst
