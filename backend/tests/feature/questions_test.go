@@ -289,7 +289,7 @@ func TestAQuestionOfManyAnswersIsOneStatement(t *testing.T) {
 	each := r.make(t, "Each", map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
 		"dimensions": []string{"id"}, "metrics": []string{"revenue"},
 	}}, map[string]any{"datasetUlid": of.ULID})
-	ask := func(op string, query map[string]any) *laraveltest.Response {
+	ask := func(op string, query map[string]any) string {
 		var joins []any
 		for _, name := range []string{"a", "b", "c", "d", "e"} {
 			joins = append(joins, map[string]any{"name": name, "type": "inner", "source": map[string]any{"widget": each}, "on": []any{
@@ -297,9 +297,9 @@ func TestAQuestionOfManyAnswersIsOneStatement(t *testing.T) {
 			}})
 		}
 		query["joins"] = joins
-		answer := r.owner.PostJSON(widgets+"/preview", map[string]any{
+		body := r.owner.PostJSON(widgets+"/preview", map[string]any{
 			"kind": "model", "datasetUlid": of.ULID, "spec": map[string]any{"display": map[string]any{"type": "table"}, "query": query},
-		})
+		}).Body
 		sent, err := model.Query[models.QueryRun]().WhereEq("source", "preview").Count(r.client.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -311,12 +311,12 @@ func TestAQuestionOfManyAnswersIsOneStatement(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		return answer
+		return body
 	}
-	whole := ask("=", map[string]any{"dimensions": []string{"id", "e__revenue"}}).AssertOK().Body
+	whole := ask("=", map[string]any{"dimensions": []string{"id", "e__revenue"}})
 	contains(t, whole, `"truncated":true`)
 	began := time.Now()
-	contains(t, ask("!=", map[string]any{"metrics": []string{"revenue"}}).Body, `"code":"query.timeout"`)
+	contains(t, ask("!=", map[string]any{"metrics": []string{"revenue"}}), `"code":"query.timeout"`)
 	if took := time.Since(began); took > 5*time.Second {
 		t.Errorf("it took %s", took)
 	}

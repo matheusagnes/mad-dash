@@ -490,14 +490,14 @@ changing the model:
   has and of the row rules are chosen in each source before they are joined.
 - Each side of `on` is an [expression](#calculated-field-expressions) over the fields of its side. `op` is `=`,
   `!=`, `<`, `<=`, `>` or `>=`, and all the conditions have to hold.
-- `query.source`, as `{"widget": "01JB…"}`, asks a saved question in place of a model. The widget then
+- `source` of the `query` itself, as `{"widget": "01JB…"}`, asks a saved question in place of a model. The widget then
   has a `dataSourceUlid` and no `datasetUlid`.
 
 **A join never makes a number larger.** A row that matches many others is one row to the metrics of
 its own source: the total of an order with three payments counts once, and so does each payment.
 Where a table has no `key`, its rows are numbered before they are joined. A field that comes repeated,
 as the total of the country next to each order, is counted once for each row that it is of. The
-answer has the tables that were repeated in `meta.joins.dedupedAliases`.
+answer has the tables that were repeated in `meta.dedupedAliases`.
 
 The refusals have the reason in `details.reason`:
 

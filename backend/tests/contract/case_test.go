@@ -316,6 +316,11 @@ var newFields = map[string][]string{
 	"GET /api/v1/dashboards/{}/public-link":  linkFields,
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
 	"GET /api/v1/embed-tokens":               {"widget"},
+	// A widget may live only in one dashboard, out of the list of the library.
+	"GET /api/v1/widgets":      {"dashboard"},
+	"POST /api/v1/widgets":     {"dashboard"},
+	"GET /api/v1/widgets/{}":   {"dashboard"},
+	"PATCH /api/v1/widgets/{}": {"dashboard"},
 
 	"GET /api/v1/dashboards/{}/subscriptions":      ofSubscriptions,
 	"POST /api/v1/dashboards/{}/subscriptions":     ofSubscriptions,

@@ -632,8 +632,10 @@ export interface PreviewMeta {
   dataSource?: string;
   rollup?: { ulid: string; name: string };
   materializedAt?: string;
+  /** False when a join can have made a number count the same row twice. */
+  fanoutSafe?: boolean;
   /** Tables whose rows a join repeated, and that were counted once all the same. */
-  joins?: { fanoutSafe: boolean; dedupedAliases: string[] };
+  dedupedAliases?: string[];
 }
 
 export interface PreviewResult {
