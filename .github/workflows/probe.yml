@@ -1,36 +1,21 @@
 name: Probe
 on:
   push:
-    branches: [probe/old-databases]
+    branches: [probe/sybase]
 jobs:
-  vertica:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          docker run -d --name vertica --user root -p 5433:5433 --entrypoint sleep opentext/vertica-k8s:26.2.0-5 infinity
-          docker exec vertica bash -c 'ls -R /opt/vertica/config/licensing /opt/vertica/LICENSES | head -40; cat /etc/passwd | grep -i dbadmin; ls -la /home/dbadmin; /opt/vertica/bin/vcluster create_db --help 2>&1 | head -120; cat /opt/vertica/bin/manage_node_agent.sh | head -60'
-      - run: |
-          docker exec vertica bash -c 'groupadd -g 995 verticadba; useradd -u 997 -g 995 -d /home/dbadmin dbadmin; mkdir -p /data; chown -R dbadmin:verticadba /data /opt/vertica/config /opt/vertica/log /home/dbadmin; cat > /tmp/up.sh <<"SH"
-          export PATH=$PATH:/opt/vertica/bin HOME=/home/dbadmin USER=dbadmin
-          cd /tmp; (nohup /opt/vertica/bin/node_management_agent > /tmp/nma.log 2>&1 &); sleep 5; tail -5 /tmp/nma.log
-          vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret --license /opt/vertica/config/licensing/vertica_community_edition.license.key --skip-package-install --config /tmp/v.yaml --verbose 2>&1 | tail -60
-          tail -20 /tmp/nma.log
-          SH
-          setpriv --reuid=997 --regid=995 --clear-groups bash /tmp/up.sh'
-          docker exec vertica bash -c '/opt/vertica/bin/vsql -h 127.0.0.1 -U dbadmin -w secret -c "select version()" -c "select * from license_status"'
   sybase:
     runs-on: ubuntu-latest
     strategy: { fail-fast: false, matrix: { tag: ['16.0', '15.7'] } }
     steps:
       - run: docker pull -q datagrip/sybase:${{ matrix.tag }} && docker image inspect datagrip/sybase:${{ matrix.tag }} --format '{{json .Config}}'
       - run: |
-          docker run -d --name sybase -p 5000:5000 datagrip/sybase:${{ matrix.tag }}
+          sudo sysctl -w kernel.randomize_va_space=0; docker run -d -t --privileged --shm-size 1g -h dksybase --name sybase -p 5000:5000 datagrip/sybase:${{ matrix.tag }}
           cat > /tmp/up.sql <<'SQL'
           select 1
           go
           SQL
           docker cp /tmp/up.sql sybase:/tmp/up.sql
-          for i in $(seq 1 60); do docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -i /tmp/up.sql' > /tmp/up 2>&1 || true; grep -q affected /tmp/up && break; sleep 5; done; echo "up after $i"; cat /tmp/up; docker logs sybase 2>&1 | tail -15
+          for i in $(seq 1 36); do docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -i /tmp/up.sql' > /tmp/up 2>&1 || true; grep -q affected /tmp/up && break; sleep 5; done; echo "up after $i"; cat /tmp/up; docker logs sybase 2>&1 | tail -15; docker exec sybase bash -c "ps aux | head -30; tail -60 /opt/sybase/ASE*/install/MYSYBASE.log; cat /opt/sybase/ASE*/install/RUN_MYSYBASE" || true
       - run: |
           cat > /tmp/a.sql <<'SQL'
           select @@version
@@ -87,33 +72,3 @@ jobs:
           SQL
           docker cp /tmp/a.sql sybase:/tmp/a.sql
           docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -w 400 -i /tmp/a.sql'
-  druid:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - run: |
-          docker create --name druid apache/druid:39.0.0 > /dev/null 2>&1; docker cp druid:/opt/druid /tmp/druid; cd /tmp/druid; ls -la var conf/druid conf/druid/auto; env | grep JAVA
-          export JAVA_HOME=$JAVA_HOME_17_X64 DRUID_SKIP_JAVA_CHECK=1
-          sudo rm -rf var; (nohup python3 bin/start-druid-main.py -m 6g > /tmp/start.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf localhost:8888/status/health && break; sleep 2; done; echo "up $i"; tail -30 /tmp/start.log
-      - run: |
-          q() { echo "--- $1"; curl -s -m 20 -H 'Content-Type: application/json' localhost:8888/druid/v2/sql -d "$(jq -n --arg q "$1" '{query:$q,resultFormat:"arrayLines",header:true,typesHeader:true,sqlTypesHeader:true}')"; echo; }
-          for i in $(seq 1 30); do q 'SELECT 1' | grep -q INTEGER && break; sleep 3; done
-          q 'SELECT 1'
-          curl -s -H 'Content-Type: application/json' localhost:8888/druid/v2/sql/task -d "$(jq -n '{query:"REPLACE INTO shop OVERWRITE ALL SELECT TIME_PARSE(\"at\") AS __time, id, country, total, CASE WHEN paid = '"'true'"' THEN 1 ELSE 0 END AS paid FROM TABLE(EXTERN('"'"'{\"type\":\"inline\",\"data\":\"2026-01-05T10:20:30.123Z,1,BR,1.25,true\\n2026-02-05T00:00:00Z,2,,2.5,false\"}'"'"','"'"'{\"type\":\"csv\",\"findColumnsFromHeader\":false,\"columns\":[\"at\",\"id\",\"country\",\"total\",\"paid\"]}'"'"')) EXTEND (\"at\" VARCHAR, id BIGINT, country VARCHAR, total DOUBLE, paid VARCHAR) PARTITIONED BY ALL",context:{maxNumTasks:2}}')"; echo
-          for i in $(seq 1 60); do q 'SELECT * FROM shop' | grep -q BR && break; sleep 3; done
-          q 'SELECT * FROM shop'
-          q "SELECT TABLE_NAME, TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'druid'"
-          q "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'druid'"
-          q 'SELECT country, SUM(total) FROM shop GROUP BY 1 ORDER BY 2 DESC LIMIT 1 OFFSET 1'
-          q 'SELECT id, ROW_NUMBER() OVER (ORDER BY id) FROM shop'
-          q 'SELECT TIME_FLOOR(__time, '"'P1W'"', NULL, '"'America/Sao_Paulo'"') w, CAST(__time AS DATE) d, COUNT(DISTINCT id) FROM shop GROUP BY 1, 2'
-          q 'SELECT a.id FROM shop a JOIN shop b ON a.id = b.id WHERE a.total > 1'
-          q 'SELECT a.id FROM shop a LEFT JOIN shop b ON a.id = b.id AND b.total > 1 ORDER BY a.id'
-          q "SELECT id FROM shop ORDER BY total"
-          q "SELECT STDDEV_SAMP(total), VAR_SAMP(total), MEDIAN(total) FROM shop"
-          q "SELECT APPROX_QUANTILE_DS(total, 0.5) FROM shop"
-          q "SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY total) FROM shop"
-          q "SELECT * FROM (SELECT id FROM shop UNION ALL SELECT id FROM shop) z"
-          q "SELECT version()"
-          curl -s localhost:8888/status | head -c 300; free -m
