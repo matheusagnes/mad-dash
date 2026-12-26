@@ -1,39 +1,5 @@
 {
   "semanticCode": {
-    "title": "Modelos como código",
-    "subtitle": "Baixe a camada semântica da organização em YAML, versione no git e aplique de volta — aqui ou pela linha de comando.",
-    "export": {
-      "title": "Exportar",
-      "help": "Um arquivo por modelo, mais um índice. São exatamente os bytes que o comando mad-dash:export escreve: exportar duas vezes sem mudar nada gera arquivos idênticos, então o diff do git mostra só o que alguém realmente mudou.",
-      "action": "Baixar modelos (.zip)",
-      "failed": "Não foi possível baixar os modelos."
-    },
-    "import": {
-      "title": "Importar",
-      "help": "Envie um .zip com os arquivos YAML. Nada é gravado antes de você revisar o que muda.",
-      "adminOnly": "Só administradores podem aplicar uma importação — um pacote pode reescrever todos os modelos da organização.",
-      "dropzone": "Arraste o .zip aqui ou escolha um arquivo",
-      "pick": "Escolher arquivo",
-      "tooBig": "O arquivo passa de 10 MB. Um pacote de modelos tem alguns kilobytes; confira se é o .zip certo.",
-      "prune": "Remover o que não está no pacote.",
-      "pruneHelp": "Modelos que existem aqui e não têm arquivo vão para a lixeira, de onde dá para restaurar. Sem esta opção, eles ficam intactos.",
-      "review": "Revisar mudanças",
-      "apply": "Aplicar",
-      "reviewFailed": "Não foi possível ler o pacote.",
-      "applyFailed": "A importação não foi aplicada.",
-      "applied": "Importado: {{created}} criados, {{updated}} atualizados, {{removed}} na lixeira."
-    },
-    "status": {
-      "created": "novos",
-      "updated": "atualizados",
-      "unchanged": "sem mudança",
-      "conflict": "com conflito",
-      "removed": "para a lixeira",
-      "unmanaged": "fora do pacote"
-    },
-    "diff": {
-      "noChanges": "O pacote descreve exatamente o que já está aqui. Nada a aplicar."
-    },
     "sections": {
       "name": "nome",
       "description": "descrição",
@@ -50,17 +16,6 @@
       "params": "parâmetros",
       "materialization": "persistência",
       "segments": "segmentos"
-    },
-    "warnings": {
-      "index_drift": "O index.yaml lista modelos diferentes dos arquivos do pacote. Gere-o de novo com mad-dash:export.",
-      "index_unreadable": "Não foi possível ler o index.yaml. Ele é informativo: a importação usa os arquivos de modelo.",
-      "file_name_mismatch": "Um arquivo tem nome diferente do modelo que declara. A exportação nomeia cada arquivo pelo modelo.",
-      "no_models": "Nenhum arquivo de modelo no pacote (esperado models/*.yaml)."
-    },
-    "cli": {
-      "title": "Na linha de comando",
-      "help": "O fluxo completo — inclusive a checagem de pull request — roda com comandos do servidor. O mad-dash:validate lê só os arquivos, sem banco nem conexão, então funciona num runner de CI.",
-      "noGit": "O mad-dash não fala com o git: não há remoto para configurar, credencial para guardar nem webhook para receber. Quem versiona, revisa e faz merge é o seu repositório; o mad-dash lê e escreve os arquivos."
     }
   },
   "embedAssistant": {
@@ -2067,6 +2022,39 @@
       "require": "Protege de quem só escuta a rede, mas não de quem se passa pelo banco.",
       "verify-ca": "O certificado do banco precisa ser assinado pela autoridade abaixo.",
       "verify-full": "A opção mais segura: a autoridade precisa ter assinado, e o certificado precisa ser do host informado."
+    },
+    "replace": {
+      "open": "Trocar",
+      "title": "Ler de outra conexão",
+      "hint": "Todos os modelos e cartões que leem {{name}} passam para outra conexão, como o mesmo banco em um servidor novo. Nada muda antes de você ver o que quebraria.",
+      "to": "Passar a ler de",
+      "choose": "Escolha uma conexão",
+      "noOther": "Ainda não há outra conexão. Crie a nova primeiro.",
+      "check": "Conferir",
+      "action": "Trocar",
+      "moves": "Muda {{models}} modelos, {{cards}} cartões e {{dashboards}} dashboards publicados.",
+      "nothingBreaks": "A outra conexão tem todas as tabelas e colunas que eles usam.",
+      "breaks_one": "{{count}} deixaria de funcionar",
+      "breaks_other": "{{count}} deixariam de funcionar",
+      "known": "Sei que esses param de funcionar até alguém consertar",
+      "doneTitle": "Conexão trocada",
+      "done": "O que lia {{from}} agora lê {{to}}. A conexão antiga continua lá, e você pode excluir.",
+      "problems": {
+        "missing_tables": "Tabelas que não existem lá: {{names}}",
+        "missing_columns": "Colunas que não existem lá: {{names}}",
+        "other_sql": "Está escrito para o outro tipo de banco",
+        "unreadable": "O que está guardado dele não pode ser lido"
+      },
+      "warnings": {
+        "opens_content": "Esta conexão é só para algumas pessoas, e a outra é para todos: mais gente vai ler esses números.",
+        "closes_content": "A outra conexão é só para algumas pessoas: as demais param de ver esses números.",
+        "leaves_names": "Os nomes e as colunas escondidas das tabelas ficam na conexão antiga. Ajuste de novo na outra."
+      },
+      "reasons": {
+        "same_source": "Já lê desta conexão.",
+        "unprotected": "Esta conexão tem regras de linhas e a outra não, então as pessoas leriam mais do que podem. Proteja a outra primeiro.",
+        "review_stale": "Algo mudou desde que você conferiu. Confira de novo."
+      }
     }
   },
   "settings": {
@@ -4475,6 +4463,10 @@
     },
     "theme": {
       "unreadable": "Com estas cores, as pessoas não conseguiriam ler o que está escrito."
+    },
+    "repository": {
+      "invalid": "O repositório não pode ser usado assim.",
+      "unavailable": "O repositório não respondeu como esperado."
     }
   },
   "assistant": {
@@ -5905,7 +5897,8 @@
       "webhooks": "Webhooks",
       "organization": "Configurações da organização",
       "assistant": "Assistente",
-      "operation": "Uso, histórico e cache"
+      "operation": "Uso, histórico e cache",
+      "code": "Conteúdo em arquivos"
     },
     "requests_one": "{{count}} pedido em 30 dias",
     "requests_other": "{{count}} pedidos em 30 dias",
@@ -5923,7 +5916,9 @@
       "refused": "Recusados",
       "failed": "Com falha"
     },
-    "scopeReadsSQL": "Ler, e consultar com SQL"
+    "scopeReadsSQL": "Ler, e consultar com SQL",
+    "usageCommand": "Comando",
+    "usageCommands": "Por comando da linha de comando"
   },
   "exports": {
     "open": "Exportar todas as linhas…",
@@ -6114,7 +6109,11 @@
       "brand_changed": "Mudou a marca",
       "theme_created": "Criou um tema",
       "theme_changed": "Mudou um tema",
-      "theme_deleted": "Excluiu um tema"
+      "theme_deleted": "Excluiu um tema",
+      "content_applied": "Aplicou conteúdo de arquivos",
+      "content_proposed": "Propôs conteúdo no git",
+      "repository_changed": "Mudou o repositório git",
+      "source_replaced": "Trocou uma conexão no conteúdo"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6355,5 +6354,118 @@
     "save": "Salvar",
     "oldSecret": "O segredo anterior funciona até {{at}}.",
     "secretBoth": "Até {{at}}, cada mensagem vai assinada com este segredo e com o anterior, para nada se perder enquanto você troca."
+  },
+  "contentCode": {
+    "title": "Conteúdo como código",
+    "subtitle": "Dashboards, cartões, modelos e o resto do que você criou, em arquivos de texto. Guarde no git, revise as mudanças e leve para outra organização.",
+    "exportTitle": "Exportar",
+    "exportHint": "Um arquivo para cada coisa. Se nada mudou, os arquivos saem iguais. Senhas, pessoas e permissões não vão junto.",
+    "download": "Baixar os arquivos (.zip)",
+    "importTitle": "Importar",
+    "importHint": "Você vê o que mudaria antes de qualquer coisa ser gravada.",
+    "pick": "Escolher um .zip",
+    "prune": "Mover para a lixeira o que não está nos arquivos",
+    "pruneHint": "Sem isso, o que só existe aqui fica como está. Coleções e temas sempre ficam.",
+    "publish": "Publicar os dashboards marcados como publicados",
+    "publishHint": "Sem isso, as mudanças ficam nos rascunhos.",
+    "review": "Ver o que muda",
+    "apply": "Aplicar",
+    "applied": "Aplicado: {{created}} criados, {{updated}} alterados, {{removed}} na lixeira.",
+    "noChanges": "Os arquivos têm exatamente o que já está aqui.",
+    "status": {
+      "conflict": "{{count}} com problema",
+      "removed": "{{count}} para a lixeira",
+      "created": "{{count}} novos",
+      "updated": "{{count}} alterados",
+      "unmanaged": "{{count}} só aqui",
+      "unchanged": "{{count}} iguais"
+    },
+    "does": {
+      "conflict": "Problema",
+      "removed": "Para a lixeira",
+      "created": "Novo",
+      "updated": "Muda"
+    },
+    "kinds": {
+      "collections": "coleção",
+      "themes": "tema",
+      "models": "modelo",
+      "snippets": "trecho de SQL",
+      "glossary": "termo do glossário",
+      "timelines": "linha do tempo",
+      "cards": "cartão",
+      "dashboards": "dashboard"
+    },
+    "parts": {
+      "color": "cor",
+      "restricted": "acesso",
+      "look": "aparência",
+      "sql": "SQL",
+      "definition": "definição",
+      "icon": "ícone",
+      "archived": "arquivada",
+      "dashboard": "dashboard",
+      "model": "modelo",
+      "events": "eventos",
+      "kind": "tipo",
+      "spec": "conteúdo",
+      "theme": "tema",
+      "refresh": "intervalo de atualização",
+      "timelines": "linhas do tempo",
+      "filters": "filtros",
+      "layout": "layout"
+    },
+    "reasons": {
+      "review_stale": "Algo mudou desde que você olhou. Veja as mudanças de novo.",
+      "conflicts": "Alguns arquivos têm problema. Nada foi gravado.",
+      "duplicate_key": "Dois arquivos têm o mesmo nome dentro.",
+      "slug_in_trash": "Está na lixeira. Restaure ou apague, e tente de novo.",
+      "theme_unreadable": "Ninguém conseguiria ler o texto com essas cores.",
+      "unknown_reference": "Aponta para algo que não existe aqui nem nos arquivos: {{field}} {{value}}",
+      "picture_in_file": "Imagens não vão nos arquivos. Coloque no dashboard, no editor dele.",
+      "invalid_layout": "Algo neste arquivo não está escrito como deveria: {{field}}",
+      "no_files": "Não há arquivos de conteúdo ali.",
+      "access_kept": "Quem vê uma coleção não muda por arquivo. Mude na própria coleção.",
+      "nothing_to_propose": "O repositório já tem tudo como está aqui.",
+      "unreachable": "O repositório não respondeu. Confira o endereço.",
+      "refused": "O repositório recusou o token.",
+      "not_found": "Não há repositório nesse endereço, ou o token não abre ele.",
+      "empty": "O repositório está vazio. Faça o primeiro commit lá.",
+      "no_branch": "O repositório não tem esse branch.",
+      "timeout": "O repositório demorou demais para responder."
+    },
+    "invalid": {
+      "url": "Esse endereço não pode ser usado. Ele começa com https://, não leva usuário nem senha e não é de rede interna.",
+      "folder": "Um arquivo dessa pasta é grande demais para ser conteúdo.",
+      "token": "O token não pode mais ser lido. Digite de novo.",
+      "branch": "Escolha outro nome para o branch."
+    },
+    "repositoryTitle": "Repositório git",
+    "repositoryHint": "O mad-dash lê um branch e propõe mudanças em branches novos. Ele nunca grava no branch que lê, e não executa nada do que está lá.",
+    "repositoryFailed": "Não foi possível carregar o repositório.",
+    "reads": "Branch {{branch}}, pasta {{folder}}",
+    "neverApplied": "Nada foi aplicado dele ainda.",
+    "lastApplied": "Aplicado {{commit}}, {{at}}",
+    "forget": "Desconectar",
+    "connect": "Conectar",
+    "url": "Endereço do repositório",
+    "branch": "Branch para ler",
+    "branchHint": "Normalmente main. Quem aprova lá decide o que entra.",
+    "folder": "Pasta",
+    "folderHint": "Vazio para a raiz do repositório.",
+    "username": "Usuário",
+    "usernameHint": "Só se o seu serviço de git pedir um junto com o token.",
+    "token": "Token de acesso",
+    "tokenHint": "Dê a ele acesso só a este repositório. Fica guardado com criptografia e não aparece de novo.",
+    "tokenKept": "Deixe vazio para manter o que está. Outro servidor precisa do próprio token.",
+    "pullTitle": "Trazer o que está no branch",
+    "proposeTitle": "Propor o que está aqui",
+    "proposeHint": "Vai para um branch novo, para alguém revisar e aprovar lá.",
+    "message": "O que mudou",
+    "propose": "Enviar proposta",
+    "proposed_one": "{{count}} arquivo no branch {{branch}}",
+    "proposed_other": "{{count}} arquivos no branch {{branch}}",
+    "cliTitle": "Pela linha de comando",
+    "cliHint": "Para uma automação, ou para um agente que trabalha com os arquivos. Usa uma chave de API de administrador."
   }
 }

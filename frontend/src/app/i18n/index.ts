@@ -99,9 +99,10 @@ void i18n
       // usage-derived suggestions, and the "respondido por pré-agregação"
       // badge the builder and the dashboard cells draw.
       'rollups',
-      // Models as code: the export/import panel in Settings that turns the
-      // semantic layer into reviewable YAML.
+      // The names of the parts of a model, for lists of what changed.
       'semanticCode',
+      // The content as files, and its git repository (Settings › Integrations).
+      'contentCode',
       // Table metadata admin: display names, hidden columns, semantic types
       // and FK label remapping over a RAW connection (Settings › Metadados).
       'metadata',

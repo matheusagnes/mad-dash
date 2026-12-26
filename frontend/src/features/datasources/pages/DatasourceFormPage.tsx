@@ -13,6 +13,7 @@
  * admin, so it is mounted unconditionally here.
  */
 import { ArrowLeft, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
@@ -39,6 +40,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { toast } from '@/shared/ui/sonner';
 import { ConnectionForm } from '../components/ConnectionForm';
+import { ReplaceConnectionDialog } from '../components/ReplaceConnectionDialog';
 import { SchemaTree } from '../components/SchemaTree';
 import { TestConnectionPanel } from '../components/TestConnectionPanel';
 import { useDatasource, useDeleteDatasource } from '../queries';
@@ -69,6 +71,7 @@ function DatasourceDetail({
   const detail = useDatasource(isEdit ? ulid : undefined);
   const canEdit = canAuthor && detail.data?.permissions?.canEdit !== false;
   const deleteMutation = useDeleteDatasource();
+  const [replacing, setReplacing] = useState(false);
 
   const onDelete = () => {
     if (!ulid || !canDelete) return;
@@ -95,6 +98,14 @@ function DatasourceDetail({
           </Link>
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground">{title}</h1>
+        {canDelete && isEdit && detail.isSuccess && (
+          <Button variant="outline" size="sm" onClick={() => setReplacing(true)}>
+            {t('replace.open')}
+          </Button>
+        )}
+        {replacing && detail.isSuccess && (
+          <ReplaceConnectionDialog source={detail.data} onClose={() => setReplacing(false)} />
+        )}
         {canDelete && isEdit && detail.isSuccess && (
           <AlertDialog>
             <AlertDialogTrigger asChild>

@@ -100,3 +100,17 @@ export function useRefreshSchema(ulid: string) {
     },
   });
 }
+
+export function usePlanReplacement(ulid: string) {
+  return useMutation({ mutationFn: (to: string) => datasourcesApi.planReplacement(ulid, to) });
+}
+
+export function useReplaceConnection(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { to: string; review: string; allowBroken: boolean }) =>
+      datasourcesApi.replace(ulid, payload),
+    // Models, cards and published dashboards read another database now.
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+}

@@ -220,3 +220,20 @@ export interface SchemaResult {
   schema: DataSourceSchemaPayload;
   meta: SchemaMeta;
 }
+
+/** What would stop working if everything read another connection. */
+export interface ReplacementPlan {
+  models: number;
+  cards: number;
+  /** Published ones, which change for who reads them. */
+  dashboards: number;
+  problems: {
+    kind: 'dataset' | 'widget';
+    ulid: string;
+    name: string;
+    reason: 'missing_tables' | 'missing_columns' | 'other_sql' | 'unreadable';
+    missing: string[];
+  }[];
+  warnings: ('opens_content' | 'closes_content' | 'leaves_names')[];
+  review: string;
+}

@@ -156,7 +156,11 @@ it('shows what a key asked for', async () => {
     ),
     http.get(`${path}/1/usage`, () =>
       HttpResponse.json({
-        data: { days, scopes: [{ scope: 'dashboards:read', requests: 7, refused: 1, failed: 0 }] },
+        data: {
+          days,
+          scopes: [{ scope: 'dashboards:read', requests: 7, refused: 1, failed: 0 }],
+          commands: [{ command: 'export', requests: 3, refused: 0, failed: 0 }],
+        },
       }),
     ),
   );
@@ -171,4 +175,5 @@ it('shows what a key asked for', async () => {
       .getAllByRole('cell')
       .map((cell) => cell.textContent),
   ).toEqual(['7', '1', '0']);
+  expect(screen.getByRole('row', { name: 'mad-dash export 3 0 0' })).toBeInTheDocument();
 });

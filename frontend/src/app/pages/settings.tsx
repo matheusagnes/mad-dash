@@ -14,11 +14,11 @@ import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { GroupsPanel } from '@/features/access/components/GroupsPanel';
+import { ContentAsCodePanel } from '@/features/content-code/ContentAsCodePanel';
 import { DataAccessInventoryPanel } from '@/features/access/components/DataAccessInventoryPanel';
 import { MembersPanel } from '@/features/organization/components/MembersPanel';
 import { InvitationsPanel } from '@/features/organization/components/InvitationsPanel';
 import { CachePolicyPanel } from '@/features/settings/components/CachePolicyPanel';
-import { ModelsAsCodePanel } from '@/features/settings/components/ModelsAsCodePanel';
 import { EmbedIntegrationPanel } from '@/features/integrations/EmbedIntegrationPanel';
 import { SolutionPackagesPanel } from '@/features/solutions/SolutionPackagesPanel';
 import { OrganizationPanel } from '@/features/settings/components/OrganizationPanel';
@@ -135,7 +135,7 @@ export function SettingsPage() {
                 {isAdmin && <ApiKeysPanel />}
                 {isAdmin && <WebhooksPanel />}
                 <SolutionPackagesPanel />
-                <ModelsAsCodePanel />
+                {isAdmin && <ContentAsCodePanel />}
                 {isAdmin && (
                   <>
                     <McpPanel />

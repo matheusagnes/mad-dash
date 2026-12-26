@@ -23,8 +23,8 @@ vi.mock('@/features/settings/components/OrganizationPanel', () => ({
 vi.mock('@/features/notifications/components/ChannelsPanel', () => ({
   ChannelsPanel: () => 'Delivery panel',
 }));
-vi.mock('@/features/settings/components/ModelsAsCodePanel', () => ({
-  ModelsAsCodePanel: () => 'Models code panel',
+vi.mock('@/features/content-code/ContentAsCodePanel', () => ({
+  ContentAsCodePanel: () => 'Content code panel',
 }));
 vi.mock('@/features/integrations/EmbedIntegrationPanel', () => ({
   EmbedIntegrationPanel: () => <div>Embed integration panel</div>,
@@ -91,13 +91,13 @@ describe('addressable settings', () => {
     expect(screen.getByRole('link', { name: 'Organização' })).toBeInTheDocument();
   });
 
-  it('preserves models-as-code access for editors without exposing administrator integrations', async () => {
+  it('keeps the integrations of administrators, and the files of everything, from an editor', async () => {
     server.use(
       http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
     );
     renderWithProviders(<SettingsPage />, { route: '/settings/integrations' });
-    expect(await screen.findByText('Models code panel')).toBeInTheDocument();
-    expect(screen.getByText('Solution packages panel')).toBeInTheDocument();
+    expect(await screen.findByText('Solution packages panel')).toBeInTheDocument();
+    expect(screen.queryByText('Content code panel')).not.toBeInTheDocument();
     expect(screen.queryByText('SSO panel')).not.toBeInTheDocument();
     expect(screen.queryByText('MCP panel')).not.toBeInTheDocument();
     expect(screen.queryByText('API keys panel')).not.toBeInTheDocument();
