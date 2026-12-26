@@ -95,6 +95,10 @@ const (
 	TransformAdded   AuditAction = "transform_added"
 	TransformEdited  AuditAction = "transform_changed"
 	TransformRemoved AuditAction = "transform_removed"
+	// To more people than the ones who see what the table is made of.
+	TransformOpened AuditAction = "transform_opened"
+	TransformClosed AuditAction = "transform_closed"
+	TimesChanged    AuditAction = "transform_schedule_changed"
 
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
@@ -115,7 +119,7 @@ var AuditActions = []AuditAction{
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
 	LakePlanned, LakePlanLetIn, LakePlanDropped,
-	TransformAdded, TransformEdited, TransformRemoved,
+	TransformAdded, TransformEdited, TransformRemoved, TransformOpened, TransformClosed, TimesChanged,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }

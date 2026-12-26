@@ -28,6 +28,11 @@ func transformTables(ctx context.Context) error {
 			table.ForeignID("lake_table_id").Nullable().Unique().Constrained().NullOnDelete()
 			table.JSON("mark").Nullable()
 			table.String("made_of").Length(64).Default("")
+			table.String("within").Length(64).Default("")
+			table.JSON("tags")
+			table.JSON("checks")
+			table.ForeignID("converts_id").Nullable().References("datasets").NullOnDelete()
+			table.String("converts_hash").Length(64).Nullable()
 			table.BigInteger("rows").Nullable()
 			table.Timestamp("published_at").Nullable()
 			table.BigInteger("last_run_id").Nullable()
@@ -44,10 +49,13 @@ func transformTables(ctx context.Context) error {
 			table.ForeignID("transform_id").Constrained().CascadeOnDelete()
 			table.String("kind").Length(16)
 			table.ForeignID("requested_by").Nullable().References("users").NullOnDelete()
+			table.Char("round").Length(26).Nullable().Index()
 			table.String("status").Length(16)
 			table.JSON("found").Nullable()
 			table.BigInteger("rows_read").Default(0)
 			table.BigInteger("rows").Nullable()
+			table.Boolean("anyway").Default(false)
+			table.JSON("checked").Nullable()
 			table.String("error").Length(64).Nullable()
 			table.Text("said").Nullable()
 			table.Timestamp("started_at").Nullable()
@@ -58,6 +66,21 @@ func transformTables(ctx context.Context) error {
 
 			table.Index("transform_id", "id")
 			table.Index("organization_id", "status")
+		}},
+		table{"transform_schedules", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("name").Length(120)
+			table.JSON("tags")
+			table.JSON("rhythm").Nullable()
+			table.Timestamp("next_at").Nullable().Index()
+			table.Char("round").Length(26).Nullable()
+			table.Timestamp("round_at").Nullable()
+			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Index("organization_id")
 		}},
 	)
 }

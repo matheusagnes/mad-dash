@@ -131,5 +131,16 @@
     "I could not answer. Try again in a while.": "Não consegui responder. Tente de novo daqui a pouco.",
     "There is no AI account for you to ask with. Add one in the assistant of the studio, or talk to an administrator.": "Não há uma conta de IA para você usar. Adicione uma no assistente do estúdio ou fale com um administrador.",
     "The questions of this month are over.": "As perguntas deste mês acabaram.",
-    "Answered with what :person may see.": "Respondido com o que :person pode ver."
+    "Answered with what :person may see.": "Respondido com o que :person pode ver.",
+    "A generated table was not made: :name": "Uma tabela gerada não foi feita: :name",
+    ":count generated tables were not made": ":count tabelas geradas não foram feitas",
+    "These tables of :organization were not made at their time. Their dashboards still show the rows from before.": "Estas tabelas de :organization não foram feitas na hora marcada. Os painéis delas continuam mostrando as linhas de antes.",
+    "You will only get another email about them if they work again and then fail.": "Você só recebe outro email sobre elas se voltarem a funcionar e falharem de novo.",
+    "See what happened": "Ver o que aconteceu",
+    "You receive this because you made one of these tables, or because you are an administrator.": "Você recebe isto porque fez uma destas tabelas, ou porque é administrador.",
+    "A test of :model failed: :name": "Um teste de :model falhou: :name",
+    ":count tests of :model failed": ":count testes de :model falharam",
+    "A number of the model :model is not the one that was expected, or could not be read. Look before you trust the dashboards that use it.": "Um número do modelo :model não é o esperado, ou não pôde ser lido. Confira antes de confiar nos painéis que o usam.",
+    "You will only get another email about them if they pass again and then fail.": "Você só recebe outro email sobre eles se voltarem a passar e falharem de novo.",
+    "You receive this because you made one of these tests, or because you are an administrator.": "Você recebe isto porque fez um destes testes ou porque é administrador."
 }

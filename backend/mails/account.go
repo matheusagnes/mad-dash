@@ -136,3 +136,45 @@ func ConnectionNeedsYou(ctx context.Context, from Brand, user *models.User, orga
 		Brand:  from,
 	}.queue(ctx, user)
 }
+
+// TablesNotMade tells which generated tables a schedule could not make.
+func TablesNotMade(ctx context.Context, from Brand, user *models.User, organization string, tables []string, studio string) error {
+	ctx = Speaking(ctx, user)
+	subject := lang.Get(ctx, "A generated table was not made: :name", "name", tables[0])
+	if len(tables) > 1 {
+		subject = lang.Get(ctx, ":count generated tables were not made", "count", len(tables))
+	}
+
+	return Account{
+		Subject: subject,
+		Text: []string{
+			lang.Get(ctx, "These tables of :organization were not made at their time. Their dashboards still show the rows from before.", "organization", organization),
+			strings.Join(tables, ", "),
+			lang.Get(ctx, "You will only get another email about them if they work again and then fail."),
+		},
+		Action: lang.Get(ctx, "See what happened"), URL: studio + "/transforms",
+		Ending: lang.Get(ctx, "You receive this because you made one of these tables, or because you are an administrator."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// TestsFailed tells which tests of a model began to fail.
+func TestsFailed(ctx context.Context, from Brand, user *models.User, dataset string, tests []string, page string) error {
+	ctx = Speaking(ctx, user)
+	subject := lang.Get(ctx, "A test of :model failed: :name", "model", dataset, "name", tests[0])
+	if len(tests) > 1 {
+		subject = lang.Get(ctx, ":count tests of :model failed", "count", len(tests), "model", dataset)
+	}
+
+	return Account{
+		Subject: subject,
+		Text: []string{
+			lang.Get(ctx, "A number of the model :model is not the one that was expected, or could not be read. Look before you trust the dashboards that use it.", "model", dataset),
+			strings.Join(tests, ", "),
+			lang.Get(ctx, "You will only get another email about them if they pass again and then fail."),
+		},
+		Action: lang.Get(ctx, "See what happened"), URL: page,
+		Ending: lang.Get(ctx, "You receive this because you made one of these tests, or because you are an administrator."),
+		Brand:  from,
+	}.queue(ctx, user)
+}

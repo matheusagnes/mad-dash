@@ -21,6 +21,7 @@ import {
   ArrowLeft,
   Compass,
   History,
+  ListChecks,
   Pencil,
   Plus,
   Redo2,
@@ -39,6 +40,7 @@ import { useDatasetSaveGuard } from '@/features/lineage/components/DatasetSaveGu
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
 import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
+import { ConvertButton } from '@/features/transforms/components/ConvertButton';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -388,6 +390,14 @@ export function DatasetBuilderPage() {
           </Button>
           <span className="ml-auto flex flex-wrap items-center gap-2">
             {ulid && <ModelMenu ulid={ulid} owner={datasetQuery.data?.owner} />}
+            {ulid && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to={`/models/${ulid}/tests`}>
+                  <ListChecks aria-hidden className="h-4 w-4" />
+                  {t('builder.tests')}
+                </Link>
+              </Button>
+            )}
             {dirty && <Badge variant="outline">{t('builder.unsaved')}</Badge>}
             {/* Same handoff as the card menu, and gated the same way: the
                 explorer seeds from a ulid it has to be able to read back, so
@@ -399,6 +409,12 @@ export function DatasetBuilderPage() {
                   {tExplore('fromModel.action')}
                 </Link>
               </Button>
+            )}
+            {ulid && datasetQuery.data && (
+              <ConvertButton
+                model={{ ulid, label: datasetQuery.data.name }}
+                engine={datasetQuery.data.dataSource.engine}
+              />
             )}
             {/* Auto-insights needs a PERSISTED model: the prompt hands the
                 assistant a ulid it has to be able to read back. */}

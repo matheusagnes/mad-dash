@@ -18,10 +18,18 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
+import { ChecksFields, isWhole } from '../components/ChecksFields';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { HowFields, type How, type Known } from '../components/HowFields';
+import { TagsField } from '../components/TagsField';
 import { tableNameOf } from '../lib/state';
-import { useCreateTransform, useLimits, useTransform, useUpdateTransform } from '../queries';
+import {
+  useCreateTransform,
+  useLimits,
+  useTransform,
+  useTransforms,
+  useUpdateTransform,
+} from '../queries';
 import type { AskedQuestion, Transform, Wish } from '../types';
 
 export function NewTransformPage() {
@@ -117,6 +125,9 @@ function Form({
   const [name, setName] = useState<string | null>(null);
   const [description, setDescription] = useState(made?.description ?? '');
   const [sql, setSql] = useState(made?.sql ?? '');
+  const [tags, setTags] = useState(made?.tags ?? []);
+  const [checks, setChecks] = useState(made?.checks ?? []);
+  const others = useTransforms();
   const [how, setHow] = useState<How>({
     mode: made?.mode ?? 'whole',
     changedColumn: made?.changedColumn ?? '',
@@ -130,6 +141,7 @@ function Form({
     label.trim() !== '' &&
     table !== '' &&
     (ofModel !== null || sql.trim() !== '') &&
+    checks.every(isWhole) &&
     (how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
 
   const save = () => {
@@ -141,6 +153,8 @@ function Form({
       changedColumn: changed ? how.changedColumn : null,
       overlap: changed ? how.overlap : 0,
       key: changed ? how.key : [],
+      tags,
+      checks,
       ...(ofModel !== null
         ? { datasetUlid: ofModel, question: made?.question ?? question?.spec }
         : { sql }),
@@ -219,7 +233,20 @@ function Form({
         )}
       </section>
 
+      <TagsField
+        id="transform-tags"
+        label={t('tags.label')}
+        hint={t('tags.hint')}
+        value={tags}
+        known={(others.data ?? []).flatMap((one) => one.tags)}
+        onChange={setTags}
+      />
       {ofModel === null && <HowFields how={how} columns={columns} onChange={setHow} />}
+      <ChecksFields
+        checks={checks}
+        columns={columns.map((column) => column.name)}
+        onChange={setChecks}
+      />
       <p className="text-sm text-muted-foreground">
         {t('whoSees')}{' '}
         {limits.data &&

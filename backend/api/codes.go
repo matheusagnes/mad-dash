@@ -166,7 +166,14 @@ const (
 	TransformColumnMissing = "transform.column_missing" // the key or the date of change is not in the answer
 	TransformColumnMark    = "transform.column_mark"    // what tells the new rows is not a date nor a whole number
 	TransformColumnType    = "transform.column_type"    // of a kind that is not kept
+	TransformOriginFailed  = "transform.origin_failed"  // a table that it reads was not made in this round
 	TransformNoSpace       = "transform.no_space"
+	TransformCheckFailed   = "transform.check_failed" // the new rows are not what somebody expects
+
+	DataTestInvalid = "data_test.invalid"
+	// Why a test of a model has no answer. The others are the ones of the query.
+	DataTestNoSource = "data_test.no_source" // the connection is in the trash, or its rows are not for everybody
+	DataTestNoNumber = "data_test.no_number"
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied

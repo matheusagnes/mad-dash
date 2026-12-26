@@ -188,7 +188,38 @@ choose **Save as a table**: that one follows the model when it changes.
   (`MD_EXPORT_TIMEOUT_S`). Over that it fails, and never publishes a part.
 - A table may be made of other generated ones, but not of itself. One that others are made of is not deleted. An
   organization makes one at a time, in the order in which they were asked for.
+- Each time that somebody saves another query, name, label or way of making it is a **version**, with who saved it.
+  Going back to one makes the table again from it, and is a new version itself.
 - They count in the space of the organization, and in how many tables a lake may have.
+
+**When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
+with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every
+15 minutes. A table that others need is made before them, even without the label. When it fails, the
+ones made of it are not made that time and stay as they were (`transform.origin_failed`); the others go on. A schedule
+whose last round has not ended skips its turn.
+
+**When one fails**, the administrators and who created it get one email for the whole round. It is sent when a table
+begins to fail, and not again until it worked once in between. A failure that somebody is watching, because they
+asked for that table, sends nothing. How each one is also shows in **Operations**.
+
+**Checks before the new rows are in.** A generated table can expect things of its rows: at least so many rows, not
+losing more than a part of them at once, no two rows with the same values in some columns, and columns that are never
+empty. Choose what happens when one of them is not true:
+
+- **Keep the data from before** (the usual): the new rows are thrown away, the run fails with what was found, and the
+  administrators and who made the table are told as for any other failure. Nobody ever sees the wrong rows, and what
+  is made of the table waits too. **Make it again and publish anyway** lets the rows of one run in, and the next one
+  is checked again.
+- **Publish anyway**: the rows are in, and the page of the table says what is not as expected.
+
+To expect things of a metric or of a segment, see [tests of a model](semantic-layer.md#tests-of-a-model).
+
+**From a model.** A model of the lake has **Turn into a table**, which makes a generated table with its rows: one
+column for each field that is read from the database; the calculated ones, the metrics and the segments stay in the
+model. When the table is ready,
+**Use in the model** makes the model read it, and the analyses, metrics and names stay the same; the history of the
+model brings the old one back. A model with parameters in its SQL is not turned into a table, and neither is one with
+a join that may repeat rows or take some away, because the numbers would not be the same.
 
 **Who may make them** is a permission of its own, besides the role: administrators have it, and lend it to
 editors through a [group](access-groups.md). They also need to be able to edit the data source of the lake and to see
@@ -198,6 +229,12 @@ every table in it.
 with the table: whoever does not see one of them does not see the table, in any way of asking, and it only goes
 out in a dashboard of a [customer](#customers) when all of it is of that customer. The same is true when the rules
 for the rows of one of the connections were made later: from then on, the table is only for administrators.
+
+**An administrator may open one** to every member who sees the lake, for example a sum by month of a connection that
+few people see. The decision has their name and is in the [audit trail](audit.md). It is about the rows of now: another
+query, another column, or a change in a generated table that it reads closes it again before the new rows are in it,
+and so do rules for the rows of a connection that had none. It changes nothing for customers, nor for personal data, which
+stays out of the sight of a language model.
 
 **Personal data** is followed. A column that comes from one with personal data as it is, whatever the query calls it,
 does not exist for a language model either. When a column stops being copied, and when a person is

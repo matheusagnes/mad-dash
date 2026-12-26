@@ -23,6 +23,7 @@ import (
 	"app/handlers/dashboards"
 	"app/handlers/datasets"
 	"app/handlers/datasources"
+	"app/handlers/datatests"
 	"app/handlers/demo"
 	"app/handlers/dictionary"
 	"app/handlers/downloads"
@@ -321,17 +322,29 @@ func connections(route *routing.Router) {
 		people.Post("/erasures", lakes.Erase).Name("erasures.store")
 		people.Post("/erasures/{ulid}/again", lakes.EraseAgain).Name("erasures.again")
 	})
+	route.Middleware(access.Ability{Of: models.TransformsAbility}).Prefix("/transform-schedules").Name("transforms.schedules.").Group(func(route *routing.Router) {
+		route.Get("/", transforms.Schedules).Name("index")
+		route.Post("/", transforms.StoreSchedule).Name("store")
+		route.Put("/{ulid}", transforms.UpdateSchedule).Name("update")
+		route.Delete("/{ulid}", transforms.DestroySchedule).Name("destroy")
+		route.Post("/{ulid}/runs", transforms.StartSchedule).Name("runs.store")
+	})
 	route.Middleware(access.Ability{Of: models.TransformsAbility}).Prefix("/transforms").Name("transforms.").Group(func(route *routing.Router) {
 		asking := route.Middleware(access.ThrottleQueries{})
 		route.Get("/", transforms.Index).Name("index")
 		route.Get("/limits", transforms.Limits).Name("limits")
 		asking.Post("/", transforms.Store).Name("store")
+		asking.Post("/from-model", transforms.Convert).Name("convert")
 		route.Get("/{ulid}", transforms.Show).Name("show")
 		asking.Put("/{ulid}", transforms.Update).Name("update")
 		route.Delete("/{ulid}", transforms.Destroy).Name("destroy")
 		route.Get("/{ulid}/runs", transforms.Runs).Name("runs.index")
 		route.Post("/{ulid}/runs", transforms.Start).Name("runs.store")
 		route.Post("/{ulid}/runs/{run}/cancel", transforms.Cancel).Name("runs.cancel")
+		route.Get("/{ulid}/versions", transforms.Versions).Name("versions.index")
+		asking.Post("/{ulid}/versions/{version}/restore", transforms.Restore).Name("versions.restore")
+		route.Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Put("/{ulid}/opening", transforms.Opening).Name("opening")
+		asking.Post("/{ulid}/model", transforms.UseInModel).Name("model")
 	})
 	route.Prefix("/datasets").Name("datasets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -347,6 +360,11 @@ func connections(route *routing.Router) {
 		asking.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
 		pastOf(editor, models.DatasetKind)
+		editor.Get("/{ulid}/tests", datatests.Index).Name("tests.index")
+		editor.Post("/{ulid}/tests", datatests.Store).Name("tests.store")
+		editor.Put("/{ulid}/tests/{test}", datatests.Update).Name("tests.update")
+		editor.Delete("/{ulid}/tests/{test}", datatests.Destroy).Name("tests.destroy")
+		askingEditor.Post("/{ulid}/tests/{test}/runs", datatests.Start).Name("tests.runs.store")
 
 		analyst := route.Middleware(access.Ability{Of: models.DataAbility})
 		route.Get("/metrics", metrics.Index).Name("metrics.index")

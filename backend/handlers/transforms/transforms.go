@@ -2,12 +2,14 @@
 package transforms
 
 import (
+	"fmt"
 	"slices"
 
 	"go.laravel.com/web"
 
 	"app/api"
 	"app/content"
+	"app/engine/lake"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -46,12 +48,19 @@ func summaries(r *web.Request, all []models.Transform, places map[int64]*models.
 		if all[i].DatasetID != nil {
 			datasets = append(datasets, *all[i].DatasetID)
 		}
+		if all[i].ConvertsID != nil {
+			datasets = append(datasets, *all[i].ConvertsID)
+		}
 	}
 	runs, err := tenant.Query[models.TransformRun](r).WhereIn("id", last).Get(r)
 	if err != nil {
 		return nil, err
 	}
 	of, err := tenant.WithTrash[models.Dataset](r).WhereIn("id", datasets).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	openings, err := transforms.Openings(r, all)
 	if err != nil {
 		return nil, err
 	}
@@ -68,6 +77,12 @@ func summaries(r *web.Request, all []models.Transform, places map[int64]*models.
 		}
 		if shown[i], err = one.Summary(places[one.DataSourceID].ULID, dataset, run); err != nil {
 			return nil, err
+		}
+		shown[i].Opening = openings[one.ID]
+		if at := slices.IndexFunc(of, func(d models.Dataset) bool {
+			return one.ConvertsID != nil && d.ID == *one.ConvertsID && d.DeletedAt == nil
+		}); at >= 0 {
+			shown[i].Converts = &models.TransformFrom{ULID: of[at].ULID, Label: of[at].Name}
 		}
 		// Of the tables that it reads, only the ones that a transform makes have a page of theirs.
 		shown[i].From = []models.TransformFrom{}
@@ -180,13 +195,31 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 		input.F("overlap", "sometimes|integer|min:0|max:1000000000"),
 		input.F("key", "sometimes|list|max:20"),
 		input.F("key.*", "required|string|max:191"),
+		input.F("tags", "sometimes|list|max:20"),
+		input.F("tags.*", "required|string|max:40"),
+		input.F("checks", "sometimes|list|max:20"),
+		input.F("checks.*.kind", "required|string", input.In("unique", "filled", "rows", "drop")),
+		input.F("checks.*.columns", "sometimes|list|max:20"),
+		input.F("checks.*.columns.*", "required|string|max:191"),
+		input.F("checks.*.limit", "sometimes|integer|min:0"),
+		input.F("checks.*.holds", "sometimes|boolean"),
 	})...)
 	if err != nil {
 		return data, nil, err
 	}
-	wish := &transforms.Wish{Label: data.String("label"), Mode: data.String("mode"), Description: data.StringOrNil("description"), ChangedColumn: data.StringOrNil("changedColumn"), Key: data.Strings("key")}
+	wish := &transforms.Wish{Label: data.String("label"), Mode: data.String("mode"), Description: data.StringOrNil("description"), ChangedColumn: data.StringOrNil("changedColumn"), Key: data.Strings("key"), Tags: data.Strings("tags")}
 	if overlap := data.IntOrNil("overlap"); overlap != nil {
 		wish.Overlap = *overlap
+	}
+	chosen, _ := data.Get("checks")
+	list, _ := chosen.([]any)
+	for i := range list {
+		at := fmt.Sprintf("checks.%d.", i)
+		check := lake.Check{Kind: data.String(at + "kind"), Columns: data.Strings(at + "columns"), Holds: data.Bool(at + "holds")}
+		if limit := data.IntOrNil(at + "limit"); limit != nil {
+			check.Limit = *limit
+		}
+		wish.Checks = append(wish.Checks, check)
 	}
 	ulid := data.String("datasetUlid")
 	if ulid == "" {
@@ -237,20 +270,20 @@ func Runs(r *web.Request) *web.Response {
 	return api.Page(page, shown)
 }
 
-// Start makes a table now. With whole, all of it again.
+// Start makes a table now. With whole, all of it again, and with anyway, whatever its checks find.
 func Start(r *web.Request) *web.Response {
 	data, err := input.Read(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if data, err = data.Validate(r, input.F("whole", "sometimes|boolean")); err != nil {
+	if data, err = data.Validate(r, input.F("whole", "sometimes|boolean"), input.F("anyway", "sometimes|boolean")); err != nil {
 		return web.Fail(err)
 	}
 	made, _, err := find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := transforms.Ask(r, made, tenant.Author(r), data.Bool("whole")); err != nil {
+	if err := transforms.Ask(r, made, tenant.Author(r), data.Bool("whole"), data.Bool("anyway")); err != nil {
 		return web.Fail(err)
 	}
 
