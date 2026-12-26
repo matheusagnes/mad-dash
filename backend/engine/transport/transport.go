@@ -33,6 +33,8 @@ const (
 	Athena     = "athena"
 	Databricks = "databricks"
 	Spark      = "spark"
+	MongoDB    = "mongodb"
+	MotherDuck = "motherduck"
 	Lake       = "lake" // the copies that the product keeps
 )
 
@@ -44,7 +46,7 @@ type Source struct {
 	Database string // the path of the file for SQLite and Firebird, the dataset for BigQuery, the service for Oracle, the catalog for Trino and Databricks, the organization for the lake
 	SID      bool   // the database of Oracle has the old kind of name
 	Username string // the access key for Athena, and the service principal for Databricks, or empty with the token of a person
-	Password string // of the private key for Snowflake
+	Password string // of the private key for Snowflake, and the token of MotherDuck
 
 	// Identity is the cloud that vouches for this server, with no password, or empty.
 	Identity string
@@ -53,14 +55,14 @@ type Source struct {
 	// cannot, and need the guard and a login without the right to write: in SQL Server
 	// what a query writes is undone, unless the query commits. Oracle refuses to change rows,
 	// and the guard is asked here about the rest. BigQuery, Snowflake, Trino, Athena, Databricks
-	// and Spark have nothing of the kind.
+	// and Spark have nothing of the kind, and what is asked of MongoDB can only read.
 	ReadOnly bool
 
 	// PlainText and AnyCertificate are for SQL Server, and the first for ClickHouse, Trino and Spark too.
 	// They are encrypted and checked unless told otherwise.
 	PlainText      bool
 	AnyCertificate bool
-	TLS            TLS // for PostgreSQL, Redshift, MySQL and Oracle
+	TLS            TLS // for PostgreSQL, Redshift, MySQL, Oracle and MongoDB
 
 	SSH *SSH
 
@@ -77,6 +79,8 @@ type Source struct {
 	Warehouse string // in Snowflake and Databricks, and the workgroup of Athena
 	Results   string // where in S3 Athena leaves its answers, when the workgroup does not say
 	Role      string // in Snowflake and Firebird
+	SRV       bool   // the host of MongoDB is a name that has the ones of its servers in the DNS
+	AuthDB    string // where MongoDB keeps the user: admin when empty
 
 	Hidden []Hidden // from whoever asks, only in the lake
 }
@@ -115,6 +119,8 @@ type Settings struct {
 	// Rows is where the databases that answer over HTTP stop sending. It is a second limit:
 	// each query has its own.
 	Rows int
+	// Documents is how many of a collection of MongoDB a question may read.
+	Documents int
 	Size
 
 	certificates *tls.Config // of the servers of the tests
@@ -158,13 +164,16 @@ type stopped struct{ err error }
 func (s *stopped) Error() string { return s.err.Error() }
 func (s *stopped) Unwrap() error { return s.err }
 
+// ErrTooManyDocuments is about a collection of MongoDB with more of them than a question may read.
+var ErrTooManyDocuments = errors.New("the question reads too many documents")
+
 var errInterrupted = errors.New("the connection was lost before the last row")
 
 // gaveUp tells whether this side ended the query.
 func gaveUp(err error) bool {
 	_, ok := errors.AsType[*stopped](err)
 
-	return ok || errors.Is(err, ErrTooLarge)
+	return ok || errors.Is(err, ErrTooLarge) || errors.Is(err, ErrTooManyDocuments)
 }
 
 // add refuses the row that makes an answer larger than most. Half of an answer would be
@@ -251,7 +260,7 @@ func NewPools(settings Settings) *Pools {
 }
 
 // Run sends one statement. Its placeholders are the ones of the database: $1 in
-// PostgreSQL and Redshift, @p1 in SQL Server, :1 in Oracle, :md_p1 in Databricks and Spark,
+// PostgreSQL, Redshift and MotherDuck, @p1 in SQL Server, :1 in Oracle, :md_p1 in Databricks and Spark,
 // {name:Type} with a sql.NamedArg in ClickHouse, ? in the others.
 func (p *Pools) Run(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
 	return p.run(ctx, source, query, args, p.settings.Rows)
@@ -287,10 +296,10 @@ func (p *Pools) run(ctx context.Context, source Source, query string, args []any
 
 // Explain returns how the database would run a query, in its own words. SQL Server and
 // Firebird only answer that outside of a query, Oracle in a table that it writes, and the lake
-// never, so they get an empty result.
+// and MongoDB never, so they get an empty result.
 func (p *Pools) Explain(ctx context.Context, source Source, query string, args ...any) (*Result, error) {
 	switch source.Engine {
-	case SQLServer, Oracle, Firebird, Lake:
+	case SQLServer, Oracle, Firebird, Lake, MongoDB:
 		return &Result{}, nil
 	case SQLite:
 		return p.Run(ctx, source, "EXPLAIN QUERY PLAN "+query, args...)
@@ -432,7 +441,7 @@ func (p *Pools) connect(source Source) (*pool, error) {
 
 	var err error
 	switch source.Engine {
-	case Postgres, Redshift:
+	case Postgres, Redshift, MotherDuck:
 		open.engine, err = openPostgres(source, settings)
 	case MySQL:
 		open.engine, err = openMySQL(source, settings)
@@ -458,6 +467,8 @@ func (p *Pools) connect(source Source) (*pool, error) {
 		open.engine, err = openDatabricks(source, settings)
 	case Spark:
 		open.engine, err = openSpark(source, settings)
+	case MongoDB:
+		open.engine, err = openMongoDB(source, settings)
 	case Lake:
 		open.engine, err = openLake(source, settings)
 	default:
@@ -474,18 +485,18 @@ func (s Source) address(port int) string {
 }
 
 // Ports are the ones a server listens on when nobody says another.
-var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443, Oracle: 1521, Firebird: 3050, Redshift: 5439, Trino: 8443, Spark: 10000}
+var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHouse: 8443, Oracle: 1521, Firebird: 3050, Redshift: 5439, Trino: 8443, Spark: 10000, MongoDB: 27017, MotherDuck: 5432}
 
 // Tunnels tells whether an engine can be behind an SSH server. A file has no address, and the
 // services of a cloud are reached by a name that their certificate has.
 func Tunnels(engine string) bool {
-	return !slices.Contains([]string{SQLite, BigQuery, Snowflake, Athena, Databricks, Lake}, engine)
+	return !slices.Contains([]string{SQLite, BigQuery, Snowflake, Athena, Databricks, MotherDuck, Lake}, engine)
 }
 
-// Address is the host and port a connection goes to first, or empty for a file and a socket.
+// Address is the host and port a connection goes to first, or empty for what has no single one.
 func (s Source) Address() string {
 	switch {
-	case s.Engine == SQLite, s.Engine == Lake:
+	case s.Engine == SQLite, s.Engine == Lake, s.SRV && s.SSH == nil: // the servers of the last one are in the DNS
 		return ""
 	case s.SSH != nil:
 		return s.SSH.address()

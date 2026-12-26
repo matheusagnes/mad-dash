@@ -156,7 +156,7 @@ func (d *Databases) Introspect(ctx context.Context, source *models.DataSource, c
 func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource) (string, error) {
 	question := ""
 	switch source.Engine {
-	case transport.SQLite, transport.Lake:
+	case transport.SQLite, transport.Lake, transport.MongoDB:
 		return "main", nil
 	case transport.BigQuery:
 		return text(source.Database), nil
@@ -168,7 +168,7 @@ func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource
 		return strings.ToLower(cmp.Or(text(source.Database), "default")), nil
 	case transport.Trino, transport.Databricks:
 		return strings.ToLower(cmp.Or(option(source, "schema"), "default")), nil
-	case transport.Postgres, transport.Redshift:
+	case transport.Postgres, transport.Redshift, transport.MotherDuck:
 		question = "SELECT current_schema()"
 	case transport.MySQL:
 		question = "SELECT DATABASE()"

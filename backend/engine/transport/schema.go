@@ -121,6 +121,21 @@ var catalogs = map[string]catalog{
 			ORDER BY f.conname`,
 		quote: [2]string{`"`, `"`},
 	},
+	// The names of DuckDB, that also has the ones of the other databases of the account.
+	MotherDuck: {
+		tables: `SELECT table_name, table_type = 'VIEW', NULL FROM information_schema.tables
+			WHERE table_catalog = current_database() AND table_schema = current_schema() ORDER BY table_name`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable = 'YES' FROM information_schema.columns
+			WHERE table_catalog = current_database() AND table_schema = current_schema() ORDER BY table_name, ordinal_position`,
+		primary: `SELECT table_name, unnest(constraint_column_names) FROM duckdb_constraints()
+			WHERE database_name = current_database() AND schema_name = current_schema() AND constraint_type = 'PRIMARY KEY'`,
+		foreign: `SELECT table_name, unnest(constraint_column_names), referenced_table, unnest(referenced_column_names) FROM duckdb_constraints()
+			WHERE database_name = current_database() AND schema_name = current_schema() AND constraint_type = 'FOREIGN KEY'`,
+		rows: `SELECT table_name, estimated_size FROM duckdb_tables()
+			WHERE database_name = current_database() AND schema_name = current_schema()`,
+		quote:   [2]string{`"`, `"`},
+		counted: true,
+	},
 	MySQL: {
 		tables: `SELECT table_name, table_type LIKE '%VIEW%', table_rows
 			FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY table_name`,
@@ -323,6 +338,16 @@ const countUpTo = 1_000_000
 // Schema describes the tables and views of the source's own schema. Rows are only counted
 // when asked.
 func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema, error) {
+	if source.Engine == MongoDB { // it has no catalog
+		var schema *Schema
+		err := p.use(ctx, source, func(open *pool) (err error) {
+			schema, err = open.engine.(*mongoDB).schema(ctx, counts)
+
+			return err
+		})
+
+		return schema, err
+	}
 	questions, err := p.catalog(ctx, source)
 	if err != nil {
 		return nil, err

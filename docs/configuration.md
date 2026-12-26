@@ -215,6 +215,7 @@ warehouse-side roles, key generation, how the read-only guarantee works — is i
 
 | Env | Default | Meaning |
 |---|---|---|
+| `MD_MONGODB_MAX_DOCUMENTS` | `200000` | how many documents of a collection of MongoDB one question may read. They are in the memory of this server while it is answered and for a minute after, and a question that needs more is refused with the hint `too_many_documents` |
 | `MD_BIGQUERY_MAX_BYTES_BILLED` | `21474836480` (20 GiB) | **Hard per-query cost ceiling**, sent as the job's `maximumBytesBilled`. BigQuery bills what a query SCANS, so a job whose own estimate exceeds this is REFUSED before it runs and nothing is billed. A connection may override it (`options.max_bytes_billed`, editable in the connection form). Refusals surface as the `query.cost_limit` API error |
 
 Both connectors reuse `MD_STATEMENT_TIMEOUT_MS`: BigQuery gets it as the job's

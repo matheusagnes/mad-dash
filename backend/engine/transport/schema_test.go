@@ -115,7 +115,7 @@ func TestTheSchemaOfASource(t *testing.T) {
 		if source.Engine == ClickHouse {
 			t.Skip("it has no keys, and a test of its own")
 		}
-		if source.Engine == Redshift || source.Engine == Trino || source.Engine == Spark {
+		if source.Engine == Redshift || source.Engine == Trino || source.Engine == Spark || source.Engine == MongoDB {
 			t.Skip("they have fewer keys, and a test of their own")
 		}
 		suffix := strconv.FormatInt(time.Now().UnixNano(), 36)

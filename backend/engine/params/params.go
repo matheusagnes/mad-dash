@@ -106,7 +106,7 @@ func without(names, others []string) []any {
 func Native(sql, engine string, arguments int) (string, error) {
 	marker := func(int) string { return "?" }
 	switch engine {
-	case "pgsql", "redshift":
+	case "pgsql", "redshift", "motherduck":
 		marker = func(n int) string { return "$" + strconv.Itoa(n) }
 	case "sqlsrv":
 		marker = func(n int) string { return "@p" + strconv.Itoa(n) }

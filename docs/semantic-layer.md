@@ -584,10 +584,10 @@ formatting ("mar/2026" vs "Mar 2026") is the client's job.
 
 | Engine | Implementation sketch |
 |---|---|
-| PostgreSQL | `cast(date_trunc('<unit>', expr) as date)` |
+| PostgreSQL, MotherDuck | `cast(date_trunc('<unit>', expr) as date)` |
 | MySQL/MariaDB | `DATE()` / `DATE_SUB(…, INTERVAL WEEKDAY(expr) DAY)` / `MAKEDATE()` + `QUARTER()` |
 | SQL Server | `DATEFROMPARTS()`; the week shift avoids `@@DATEFIRST` by counting days from 1900-01-01 (a Monday) |
-| SQLite | `date(expr, 'start of month')`, `strftime('%w')`-based Monday shift, etc. |
+| SQLite, MongoDB | `date(expr, 'start of month')`, `strftime('%w')`-based Monday shift, etc. |
 | ClickHouse | `toDate()` / `toStartOfWeek(expr, 1)` / `toStartOfMonth|Quarter|Year()`. Mode `1` is the Monday-start week (the default mode starts on Sunday); `toDate()` rather than `toStartOfDay()`, which would return a DateTime at midnight instead of a Date. |
 | BigQuery | `date_trunc(date(expr), <unit>)`, with `week(monday)` for the week |
 | Snowflake | `to_date(date_trunc('<unit>', expr))` — except the week, computed with `DAYOFWEEKISO` arithmetic rather than `date_trunc('week', …)`, because that one obeys the account-level `WEEK_START` parameter and a bucket must not move because a DBA changed a setting |
@@ -636,6 +636,8 @@ is before the decimals). Send them together: one left out follows the language.
 | Trino, Athena | `cast(cast(expr as timestamp with time zone) at time zone '<IANA>' as timestamp)` | As right as the zones of the server, in sessions that are always in UTC. |
 | Databricks, Spark | `from_utc_timestamp(expr, '<IANA>')` | As right as the zones of the server, in sessions that are always in UTC. |
 | Firebird | `dateadd(minute, case when expr < <change of clocks> then … end, expr)` | It has no zones before version 4, so the changes of the clocks are written in the query, from ten years ago until ten from now. |
+| MotherDuck | `timezone('<IANA>', to_timestamp(epoch(expr)))` | DST-correct, no setup. |
+| MongoDB | `datetime(expr, (case when expr < <change of clocks> then … end) \|\| ' minutes')` | Its dates are moments in UTC. The questions are answered by SQLite, so the changes of the clocks are written in the query, as for Firebird. |
 | SQLite | **not supported — documented no-op** | SQLite ships no timezone database; `datetime(x,'localtime')` would silently use the *server's* zone, not the organization's, and is wrong for historical dates. Buckets on a SQLite source always use the values as stored, whatever the organization's timezone is. |
 
 Changing the timezone re-keys the query cache (the effective zone is part of every

@@ -119,13 +119,24 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
   const createMutation = useCreateDatasource();
   const updateMutation = useUpdateDatasource(dataSource?.ulid ?? '');
 
-  const [engine, mode, sshUseKey, password, sshPrivateKey, secure, identity] = useWatch({
-    control: form.control,
-    name: ['engine', 'mode', 'sshUseKey', 'password', 'sshPrivateKey', 'secure', 'identity'],
-  });
+  const [engine, mode, sshUseKey, password, sshPrivateKey, secure, addressType, identity] =
+    useWatch({
+      control: form.control,
+      name: [
+        'engine',
+        'mode',
+        'sshUseKey',
+        'password',
+        'sshPrivateKey',
+        'secure',
+        'addressType',
+        'identity',
+      ],
+    });
 
   const isSqlite = engine === 'sqlite';
   const isSqlSrv = engine === 'sqlsrv';
+  const isSrv = engine === 'mongodb' && addressType === 'srv'; // the ports are in the DNS too
   // The services of a cloud replace the whole host/credentials/SSH block.
   const isWarehouse = isWarehouseEngine(engine);
   const databaseLabel = { firebird: 'fields.firebirdPath', trino: 'fields.catalog' } as const;
@@ -266,7 +277,7 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
         <IdentityField form={form} />
 
         {isWarehouse &&
-          (engine === 'athena' || engine === 'databricks' ? (
+          (engine === 'athena' || engine === 'databricks' || engine === 'motherduck' ? (
             <CloudFields form={form} engine={engine} dataSource={dataSource} />
           ) : (
             <WarehouseFields form={form} dataSource={dataSource} />
@@ -290,7 +301,7 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
             />
           ) : (
             <>
-              <div className="grid grid-cols-[2fr_1fr] gap-4">
+              <div className={cn('grid gap-4', !isSrv && 'grid-cols-[2fr_1fr]')}>
                 <FormField
                   control={form.control}
                   name="host"
@@ -304,23 +315,25 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="port"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('fields.port')}</FormLabel>
-                      <FormControl>
-                        <Input
-                          inputMode="numeric"
-                          placeholder={defaultPortFor(engine, secure)}
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {!isSrv && (
+                  <FormField
+                    control={form.control}
+                    name="port"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t('fields.port')}</FormLabel>
+                        <FormControl>
+                          <Input
+                            inputMode="numeric"
+                            placeholder={defaultPortFor(engine, secure)}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

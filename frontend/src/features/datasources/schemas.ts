@@ -92,6 +92,10 @@ export interface ConnectionFormValues {
   nameType: 'service' | 'sid';
   /** firebird only — mapped onto options.charset, which 'auto' leaves out. */
   charset: 'auto' | FirebirdCharset;
+  /** mongodb only — 'srv' is mapped onto options.srv. */
+  addressType: 'server' | 'srv';
+  /** mongodb only — mapped onto options.auth_database. */
+  authDatabase: string;
 }
 
 export const DEFAULT_PORTS: Record<Engine, number | null> = {
@@ -111,6 +115,8 @@ export const DEFAULT_PORTS: Record<Engine, number | null> = {
   athena: null,
   databricks: null,
   spark: 10000,
+  mongodb: 27017,
+  motherduck: null,
 };
 
 /** The engines with a `secure` switch, and the default port that it leads to. */
@@ -157,8 +163,13 @@ const CLOUD_REQUIRED: Partial<
     warehouse: 'validation.warehouseRequired',
     password: 'validation.tokenRequired',
   },
+  motherduck: {
+    host: 'validation.hostRequired',
+    password: 'validation.tokenRequired',
+  },
 };
 type CloudMessage =
+  | 'validation.hostRequired'
   | 'validation.regionRequired'
   | 'validation.accessKeyRequired'
   | 'validation.secretRequired'
@@ -221,6 +232,8 @@ export function connectionFormSchema(
       role: z.string(),
       nameType: z.enum(['service', 'sid']),
       charset: z.enum(['auto', ...FIREBIRD_CHARSETS]),
+      addressType: z.enum(['server', 'srv']),
+      authDatabase: z.string(),
     })
     .superRefine((values, ctx) => {
       if (values.engine === 'sqlite') return;
@@ -291,7 +304,8 @@ export function connectionFormSchema(
       if (!values.host.trim()) {
         ctx.addIssue({ code: 'custom', path: ['host'], message: t('validation.hostRequired') });
       }
-      if (!values.username.trim()) {
+      // A MongoDB inside a network often has no users.
+      if (!values.username.trim() && values.engine !== 'mongodb') {
         ctx.addIssue({
           code: 'custom',
           path: ['username'],
@@ -366,6 +380,8 @@ export function emptyConnectionValues(): ConnectionFormValues {
     role: '',
     nameType: 'service',
     charset: 'auto',
+    addressType: 'server',
+    authDatabase: '',
   };
 }
 
@@ -409,6 +425,8 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
     role: dataSource.options?.role ?? '',
     nameType: dataSource.options?.name_type ?? 'service',
     charset: dataSource.options?.charset ?? 'auto',
+    addressType: dataSource.options?.srv === true ? 'srv' : 'server',
+    authDatabase: dataSource.options?.auth_database ?? '',
   };
 }
 
@@ -424,6 +442,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
   const ssh = !sqlite && !warehouse && values.identity === '' && values.mode === 'ssh';
   // BigQuery is ONE global endpoint keyed by project; Snowflake keeps the
   // account identifier in `host` but has no configurable port.
+  const srv = values.engine === 'mongodb' && values.addressType === 'srv';
   const hostless = sqlite || values.engine === 'bigquery';
   const noHost = hostless || values.engine === 'athena'; // its region says where it is
 
@@ -435,7 +454,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
     readOnly: values.readOnly,
     host: noHost ? null : values.host.trim() || null,
     port:
-      sqlite || warehouse
+      sqlite || warehouse || srv
         ? null
         : values.port === ''
           ? defaultPortNumberFor(values.engine, values.secure)
@@ -471,6 +490,7 @@ export function toDatasourcePayload(values: ConnectionFormValues): DataSourcePay
       ...(values.engine === 'oracle'
         ? { name_type: values.nameType, schema: values.schema.trim() }
         : {}),
+      ...(values.engine === 'mongodb' ? { srv, auth_database: values.authDatabase.trim() } : {}),
     };
   } else if (values.engine === 'firebird') {
     payload.options = {

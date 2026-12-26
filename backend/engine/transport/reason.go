@@ -33,6 +33,7 @@ const (
 	PermissionDenied Reason = "permission_denied" // to enter, too
 	SyntaxError      Reason = "syntax_error"
 	AnswerTooLarge   Reason = "answer_too_large"
+	TooManyDocuments Reason = "too_many_documents"
 )
 
 // Why a source could not be entered.
@@ -62,6 +63,9 @@ func ReasonOf(err error) Reason {
 	}
 	if errors.Is(err, ErrTooLarge) {
 		return AnswerTooLarge
+	}
+	if errors.Is(err, ErrTooManyDocuments) {
+		return TooManyDocuments
 	}
 
 	return known(err)
@@ -134,6 +138,10 @@ var codes = map[string]map[Reason][]string{
 		UnknownColumn: {"UNRESOLVED_COLUMN"}, SyntaxError: {"PARSE_SYNTAX_ERROR"}, PermissionDenied: {"INSUFFICIENT_PERMISSIONS"},
 		UnknownDatabase: {"SCHEMA_NOT_FOUND"}, AuthFailed: {"401"},
 	},
+	// What its tables answer has the words of SQLite.
+	MongoDB: {
+		PermissionDenied: {"Unauthorized"}, AuthFailed: {"AuthenticationFailed", "AtlasError"}, UnknownDatabase: {"NamespaceNotFound"},
+	},
 	MySQL: {
 		UnknownColumn: {"1054"}, SyntaxError: {"1064"}, AuthFailed: {"1045", "1698"}, UnknownDatabase: {"1049"},
 		PermissionDenied: {"1044", "1142", "1143", "1227", "1290", "1370", "1792"},
@@ -178,7 +186,9 @@ func known(err error) Reason {
 	}
 	switch {
 	case errors.As(err, &postgres):
-		return named(Postgres, postgres.Code)
+		if reason := named(Postgres, postgres.Code); reason != "" {
+			return reason
+		}
 	case errors.As(err, &ofMySQL):
 		return named(MySQL, strconv.Itoa(int(ofMySQL.Number)))
 	case errors.As(err, &sqlServer):

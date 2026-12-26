@@ -27,12 +27,14 @@ const (
 	Athena     = "athena"
 	Databricks = "databricks"
 	Spark      = "spark"
+	MongoDB    = "mongodb"
+	MotherDuck = "motherduck"
 	Lake       = "lake" // DuckDB, with the copies that the product keeps
 )
 
 // Engines lists the databases a query can be written for.
 func Engines() []string {
-	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Oracle, Firebird, Redshift, Trino, Athena, Databricks, Spark, Lake}
+	return []string{MySQL, PostgreSQL, SQLite, SQLServer, ClickHouse, BigQuery, Snowflake, Oracle, Firebird, Redshift, Trino, Athena, Databricks, Spark, MongoDB, MotherDuck, Lake}
 }
 
 // dialect is how one database spells what the others spell differently. In the templates
@@ -686,9 +688,15 @@ var dialects = map[string]*dialect{
 	},
 }
 
-// Amazon and Databricks serve the SQL of these two.
+// These serve the SQL of the others: Trino, Spark, and the DuckDB of the lake.
 func init() {
+	dialects[MotherDuck] = dialects[Lake]
 	dialects[Athena], dialects[Databricks] = dialects[Trino], dialects[Spark]
+	// SQLite answers about the documents of MongoDB. Its moments are all in UTC, which in a file
+	// of SQLite nobody knows.
+	documents := *dialects[SQLite]
+	documents.name = MongoDB
+	dialects[MongoDB] = &documents
 }
 
 // oracleMonths moves the first day of the month, and then goes to the same day or to the last
@@ -801,7 +809,7 @@ func (d *dialect) call(function string, args []fragment) fragment {
 // literal is a value written in an expression.
 func (d *dialect) literal(v any) fragment {
 	switch d.name {
-	case SQLite:
+	case SQLite, MongoDB:
 		if _, text := v.(string); !text {
 			return numeric(v)
 		}
@@ -826,7 +834,7 @@ func (d *dialect) literal(v any) fragment {
 // comparable is a value to compare with a number or a boolean.
 func (d *dialect) comparable(v any) fragment {
 	switch d.name {
-	case SQLite:
+	case SQLite, MongoDB:
 		// It compares texts with numbers by type, so 9 would come before "10".
 		return numeric(v)
 	case PostgreSQL, Redshift:
@@ -887,9 +895,11 @@ func (d *dialect) localTime(moment fragment, zone string, now time.Time) (fragme
 		return format("from_utc_timestamp({0}, '{1}')", moment, raw(zone)), nil
 	case Oracle:
 		// The session is in UTC, so that is what a moment without a zone is in.
-		return changesOfClocks(moment, "(cast(sys_extract_utc(cast({0} as timestamp with time zone)) as date) + ({1}) / 1440)", zone, now)
+		return changesOfClocks(moment, "(cast(sys_extract_utc(cast({0} as timestamp with time zone)) as date) + ({1}) / 1440)", "timestamp '?'", zone, now)
 	case Firebird:
-		return changesOfClocks(moment, "dateadd(minute, {1}, cast({0} as timestamp))", zone, now)
+		return changesOfClocks(moment, "dateadd(minute, {1}, cast({0} as timestamp))", "timestamp '?'", zone, now)
+	case MongoDB:
+		return changesOfClocks(moment, "datetime({0}, ({1}) || ' minutes')", "'?'", zone, now)
 	case Lake:
 		// Through the epoch it does not matter whether the column has a zone.
 		return format("timezone('{1}', to_timestamp(epoch({0})))", moment, raw(zone)), nil

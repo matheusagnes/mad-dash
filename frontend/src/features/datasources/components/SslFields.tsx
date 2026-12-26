@@ -1,4 +1,4 @@
-/** How the connection to PostgreSQL, Redshift, MySQL and Oracle is encrypted, and with which certificates. */
+/** How the connection to PostgreSQL, Redshift, MySQL, Oracle and MongoDB is encrypted, and with which certificates. */
 import { useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {

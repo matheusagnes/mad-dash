@@ -37,6 +37,7 @@ type Settings struct {
 	CopyRows                   int           // the most of one
 	Lake                       string        // where the copies of whole tables are
 	LakeSocket                 string        // of the engine that reads them, or empty without one
+	Documents                  int           // of MongoDB that a question may read
 	Export                     time.Duration // how long the query of a file may take
 	BlockPrivate               bool
 	IdentityHosts              []string            // see mayIdentify
@@ -74,7 +75,7 @@ func New(settings Settings) *Databases {
 	}
 	limits := transport.Settings{
 		Connect: settings.Connect, Tunnel: settings.Tunnel, Statement: settings.Statement,
-		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Size: settings.Size,
+		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Documents: settings.Documents, Size: settings.Size,
 	}
 	d.ours = transport.NewPools(limits)
 	limits.Dial, limits.Allow, limits.Enter = d.guard.DialContext, d.allow, enter(cloud.New(settings.Environment))
@@ -222,6 +223,8 @@ func address(source *models.DataSource) transport.Source {
 		}
 	case transport.Oracle:
 		to.SID = option(source, "name_type") == "sid"
+	case transport.MongoDB:
+		to.SRV, to.AuthDB = flag(source.Option("srv"), false), option(source, "auth_database")
 	case transport.Firebird:
 		to.Charset = option(source, "charset")
 	}
@@ -245,7 +248,7 @@ func address(source *models.DataSource) transport.Source {
 // HasSSLModes tells whether a source takes ssl_mode, ssl_ca and ssl_cert in its options, and
 // the private key of the last one as its credentials.
 func HasSSLModes(source *models.DataSource) bool {
-	return slices.Contains([]string{transport.Postgres, transport.Redshift, transport.MySQL, transport.Oracle}, source.Engine)
+	return slices.Contains([]string{transport.Postgres, transport.Redshift, transport.MySQL, transport.Oracle, transport.MongoDB}, source.Engine)
 }
 
 // Open reads a stored secret. Nil and empty are no secret.

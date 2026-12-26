@@ -23,6 +23,8 @@ export const DATA_SOURCE_ENGINES = [
   'athena',
   'databricks',
   'spark',
+  'mongodb',
+  'motherduck',
 ] as const;
 export type Engine = (typeof DATA_SOURCE_ENGINES)[number];
 
@@ -33,18 +35,24 @@ export type Mode = (typeof DATA_SOURCE_MODES)[number];
 export type DataSourceStatus = 'online' | 'offline' | 'unknown';
 
 /** The services of a cloud: no host:port and no SSH. */
-export const WAREHOUSE_ENGINES = ['bigquery', 'snowflake', 'athena', 'databricks'] as const;
+export const WAREHOUSE_ENGINES = [
+  'bigquery',
+  'snowflake',
+  'athena',
+  'databricks',
+  'motherduck',
+] as const;
 
 export function isWarehouseEngine(engine: Engine): boolean {
   return (WAREHOUSE_ENGINES as readonly string[]).includes(engine);
 }
 
-/** Of PostgreSQL, Redshift, MySQL and Oracle, from the weakest to the strongest. */
+/** Of PostgreSQL, Redshift, MySQL, Oracle and MongoDB, from the weakest to the strongest. */
 export const SSL_MODES = ['disable', 'prefer', 'require', 'verify-ca', 'verify-full'] as const;
 export type SslMode = (typeof SSL_MODES)[number];
 
 export const hasSslModes = (engine: Engine) =>
-  ['pgsql', 'redshift', 'mysql', 'oracle'].includes(engine);
+  ['pgsql', 'redshift', 'mysql', 'oracle', 'mongodb'].includes(engine);
 
 /** Oracle encrypts on another port, so there is nothing to prefer on this one. */
 export const sslModesOf = (engine: Engine): readonly SslMode[] =>
@@ -95,6 +103,9 @@ export const identitiesOf = (engine: Engine) =>
  * - databricks: `warehouse` (the id of the SQL warehouse) and `schema`. The username is only for
  *   the client id of a service principal.
  * - spark: `secure` is TLS, on the same port.
+ * - motherduck: none. The token is the password.
+ * - mongodb: `srv` when the host is a name that has the ones of its servers in the DNS, and
+ *   `auth_database`, where the user is: admin when missing.
  */
 export interface DataSourceOptions {
   cloud_identity?: CloudIdentity;
@@ -113,6 +124,8 @@ export interface DataSourceOptions {
   results?: string;
   name_type?: 'service' | 'sid';
   charset?: FirebirdCharset;
+  srv?: boolean;
+  auth_database?: string;
   [key: string]: unknown;
 }
 

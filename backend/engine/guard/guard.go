@@ -88,6 +88,14 @@ var (
 	firebirdFunctions     = set("gen_id set_context rdb$set_context")
 )
 
+// In MotherDuck these reach files and other servers, or run a text. A path in the place of a table
+// is a file too.
+var (
+	duckFunctions        = set("glob getenv query query_table prompt embedding which_secret duckdb_secrets sniff_csv st_read shell")
+	duckFunctionFamilies = []string{"read_", "scan_", "parquet_", "http_", "iceberg_", "load_"}
+	duckTables           = set("from join table pivot unpivot describe summarize show")
+)
+
 func set(words string) map[string]bool {
 	set := map[string]bool{}
 	for _, word := range strings.Fields(words) {
@@ -232,6 +240,9 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 	if engine == "spark" && at(1).Is(".") && !at(-1).Is(".") && sparkFile(t.Lower) && isTable(tokens[:i]) {
 		return refuse("forbidden_pattern", "path", "Reading a file by its path is not allowed. If %q is a schema, write its catalog before it.", t.Lower)
 	}
+	if engine == "motherduck" && t.Kind == sqltext.Quoted && !called && duckFile(tokens, i) {
+		return refuse("forbidden_pattern", "path", "Reading a file by its path is not allowed.")
+	}
 	if t.Kind != sqltext.Word {
 		if t.Kind == sqltext.Quoted && called && forbiddenFunction(t.Lower, engine) {
 			return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
@@ -267,15 +278,32 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 	return nil
 }
 
+var tableLists = set("from join table lateral")
+
+// duckFile tells whether a text, or a name with what only a path has, is where a table goes.
+func duckFile(tokens []sqltext.Token, i int) bool {
+	if tokens[i].Text[0] == '"' && !strings.ContainsAny(tokens[i].Lower, "./:*") || i == 0 {
+		return false
+	}
+	before := tokens[i-1]
+
+	return before.Kind == sqltext.Word && duckTables[before.Lower] || (before.Is(",") || before.Is("(")) && isTable(tokens[:i])
+}
+
 // isTable tells whether what comes after the tokens is one of the tables of a statement.
 func isTable(before []sqltext.Token) bool {
 	depth := 0
-	for _, t := range slices.Backward(before) {
+	for i, t := range slices.Backward(before) {
 		switch {
 		case t.Is(")"):
 			depth++
+		case t.Is("(") && depth > 0:
+			depth--
 		case t.Is("("):
-			depth = max(0, depth-1) // what is around it says
+			// What is around it says, unless these are the values of a function or of a list.
+			if i > 0 && before[i-1].Kind != sqltext.Symbol && !tableLists[before[i-1].Lower] {
+				return false
+			}
 		case depth > 0:
 		case t.Is("from"), t.Is("join"), t.Is("table"):
 			return true
@@ -305,6 +333,8 @@ func forbiddenFunction(name, engine string) bool {
 	case engine == "spark" && (sparkFunctions[name] || slices.ContainsFunc(sparkFamilies, hasPrefix)):
 		return true
 	case engine == "clickhouse" && (clickHouseFunctions[name] || slices.ContainsFunc(clickHouseFamilies, hasPrefix)):
+		return true
+	case engine == "motherduck" && (duckFunctions[name] || strings.HasSuffix(name, "_scan") || slices.ContainsFunc(duckFunctionFamilies, hasPrefix)):
 		return true
 	case engine == "trino" && trinoFunctions[name]:
 		return true
