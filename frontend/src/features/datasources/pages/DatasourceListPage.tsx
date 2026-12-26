@@ -39,6 +39,9 @@ export function DatasourceListPage() {
         </div>
         {canEdit && (
           <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="ghost">
+              <Link to="/connections/sent">{t('sent.title')}</Link>
+            </Button>
             <Button variant="outline" onClick={() => setUploadOpen(true)}>
               <Upload aria-hidden className="h-4 w-4" />
               {t('upload.button')}

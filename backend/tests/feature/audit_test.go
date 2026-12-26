@@ -49,7 +49,7 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 var elsewhere = append([]models.AuditAction{
 	models.SentAction, models.ConversationRead, models.AgentActed,
 	models.LakeAdded, models.LakeEdited, models.LakeRemoved, models.LakeLetIn, models.LakeTurnedAway, models.LakePersonGone,
-	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
+	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped, models.UploadDeleted,
 	models.TemplateChosen, models.TemplateApplied, models.TranslationsChanged, models.CommentShared,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
 }, aboutCustomers...)

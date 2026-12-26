@@ -382,6 +382,12 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: '/connections/sent',
+            lazy: async () => ({
+              Component: (await import('@/features/uploads/pages/SentTablesPage')).SentTablesPage,
+            }),
+          },
+          {
             path: '/connections/:ulid',
             lazy: async () => ({
               Component: (await import('@/app/pages/connections')).ConnectionViewPage,

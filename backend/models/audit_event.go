@@ -88,6 +88,8 @@ const (
 	LakeTurnedAway AuditAction = "lake_copy_discarded"
 	LakePersonGone AuditAction = "lake_person_erased"
 
+	UploadDeleted AuditAction = "uploaded_table_deleted"
+
 	LakePlanned     AuditAction = "lake_plan_proposed"
 	LakePlanLetIn   AuditAction = "lake_plan_approved"
 	LakePlanDropped AuditAction = "lake_plan_refused"
@@ -110,7 +112,7 @@ var AuditActions = []AuditAction{
 	TemplateChosen, TemplateApplied, CommentShared,
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
-	LakePlanned, LakePlanLetIn, LakePlanDropped,
+	LakePlanned, LakePlanLetIn, LakePlanDropped, UploadDeleted,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
 }

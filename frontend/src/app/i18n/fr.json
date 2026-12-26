@@ -2740,6 +2740,27 @@
         "customer": "Cette connexion appartient à un seul client.",
         "uploads": "Les fichiers de tableur de tous sont dans un seul fichier, qui ne peut pas être séparé par client ici."
       }
+    },
+    "sent": {
+      "title": "Feuilles de calcul envoyées",
+      "subtitle": "Les tables issues de feuilles de calcul, et ce qui utilise chacune.",
+      "empty": "Aucune feuille de calcul pour l’instant",
+      "emptyHint": "Envoyez une feuille de calcul : elle devient une table à interroger.",
+      "rows_one": "{{rows}} ligne",
+      "rows_other": "{{rows}} lignes",
+      "last": "{{file}}, le {{date}}",
+      "usedBy": "Utilisée par :",
+      "unused": "Rien n’utilise cette table.",
+      "copy": "Copie dans le lake",
+      "more_one": "et {{count}} de plus",
+      "more_other": "et {{count}} de plus",
+      "hidden_one": "{{count}} que vous ne pouvez pas voir",
+      "hidden_other": "{{count}} que vous ne pouvez pas voir",
+      "remove": "Supprimer",
+      "ask": "Supprimer la table {{table}} ?",
+      "askHint": "Ses données et l’historique des envois sont effacés pour toujours. C’est irréversible.",
+      "stops": "Cessera de fonctionner :",
+      "removed": "Table {{table}} supprimée."
     }
   },
   "settings": {
@@ -5578,7 +5599,8 @@
     "uploads": {
       "disabled": "L’importation de CSV est désactivée sur ce serveur.",
       "too_large": "Le fichier dépasse la limite de lignes ou de colonnes.",
-      "table_exists": "Une table porte déjà ce nom. Choisissez un autre nom ou remplacez la table."
+      "table_exists": "Une table porte déjà ce nom. Choisissez un autre nom ou remplacez la table.",
+      "table_in_use": "Quelque chose utilise cette table et cesserait de fonctionner. Voyez ce que c’est avant de la supprimer."
     },
     "plan": {
       "upgrade_required": "Cette fonction nécessite une offre supérieure."
@@ -8460,7 +8482,8 @@
       "lake_person_erased": "A effacé une personne du lake",
       "lake_plan_proposed": "A proposé un plan de copie vers le lake",
       "lake_plan_approved": "A approuvé un plan de copie vers le lake",
-      "lake_plan_refused": "A refusé un plan de copie vers le lake"
+      "lake_plan_refused": "A refusé un plan de copie vers le lake",
+      "uploaded_table_deleted": "A supprimé une table issue d’une feuille de calcul"
     },
     "subjects": {
       "dashboard": "tableau de bord",

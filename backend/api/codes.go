@@ -49,6 +49,7 @@ const (
 	VersionBreaks                 = "version.breaks"
 	AccessOpens                   = "access.opens"
 	UploadsTableExists            = "uploads.table_exists"
+	UploadsTableInUse             = "uploads.table_in_use"
 	TrashRestoreBlocked           = "trash.restore_blocked"
 	TrashPurgeBlocked             = "trash.purge_blocked"
 	ValidationFailed              = "validation.failed"

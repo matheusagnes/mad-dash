@@ -49,6 +49,18 @@ export interface SpreadsheetPreview {
   existing: { rowCount: number; columns: { name: string; type: string }[] } | null;
 }
 
+/** A table that somebody sent and that is still there, with what reads it. */
+export interface SentTable {
+  name: string;
+  rowCount: number;
+  lastImport: UploadHistoryItem;
+  usedBy: {
+    items: { id: string; type: 'dataset' | 'widget' | 'table'; name: string; href: string }[];
+    /** What the person may not know of. */
+    hidden: number;
+  };
+}
+
 export interface UploadHistoryItem {
   ulid: string;
   table: string;

@@ -2740,6 +2740,27 @@
         "customer": "Esta conexión es de un solo cliente.",
         "uploads": "Las hojas de todos están en un solo archivo, y no se pueden separar por cliente aquí."
       }
+    },
+    "sent": {
+      "title": "Hojas de cálculo enviadas",
+      "subtitle": "Las tablas que vinieron de hojas de cálculo, y qué usa cada una.",
+      "empty": "Aún no hay hojas de cálculo",
+      "emptyHint": "Envía una hoja de cálculo y se convierte en una tabla para consultar.",
+      "rows_one": "{{rows}} fila",
+      "rows_other": "{{rows}} filas",
+      "last": "{{file}}, el {{date}}",
+      "usedBy": "La usan:",
+      "unused": "Nada usa esta tabla.",
+      "copy": "Copia en el lake",
+      "more_one": "y {{count}} más",
+      "more_other": "y {{count}} más",
+      "hidden_one": "{{count}} que no puedes ver",
+      "hidden_other": "{{count}} que no puedes ver",
+      "remove": "Eliminar",
+      "ask": "¿Eliminar la tabla {{table}}?",
+      "askHint": "Sus datos y el historial de envíos se borran para siempre. No se puede deshacer.",
+      "stops": "Dejará de funcionar:",
+      "removed": "Tabla {{table}} eliminada."
     }
   },
   "settings": {
@@ -5578,7 +5599,8 @@
     "uploads": {
       "disabled": "La subida de CSV está desactivada en este servidor.",
       "too_large": "El archivo excede el límite de filas o de columnas.",
-      "table_exists": "Ya existe una tabla con ese nombre. Elige otro nombre o reemplaza la tabla."
+      "table_exists": "Ya existe una tabla con ese nombre. Elige otro nombre o reemplaza la tabla.",
+      "table_in_use": "Algo usa esta tabla y dejaría de funcionar. Mira qué es antes de eliminarla."
     },
     "plan": {
       "upgrade_required": "Esta función requiere un plan superior."
@@ -8460,7 +8482,8 @@
       "lake_person_erased": "Borró a una persona del lake",
       "lake_plan_proposed": "Propuso un plan de copia al lake",
       "lake_plan_approved": "Aprobó un plan de copia al lake",
-      "lake_plan_refused": "Rechazó un plan de copia al lake"
+      "lake_plan_refused": "Rechazó un plan de copia al lake",
+      "uploaded_table_deleted": "Eliminó una tabla que vino de una hoja de cálculo"
     },
     "subjects": {
       "dashboard": "dashboard",
