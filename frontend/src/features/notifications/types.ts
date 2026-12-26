@@ -1,6 +1,7 @@
 // Wire types for the notifications feature: scheduled dashboard digests and
 // widget threshold alerts. Both mirror the backend payloads exactly (camelCase
 // on the wire, snake_case in the database).
+import type { GaugeBlock, GoalKind } from '@/shared/blocks/types';
 
 export type ScheduleKind = 'hourly' | 'daily' | 'weekly' | 'monthly';
 
@@ -108,7 +109,7 @@ export interface SubscriptionPayload {
 export type AlertOperator = 'gt' | 'gte' | 'lt' | 'lte' | 'eq';
 
 export type AlertAggregation =
-  'first' | 'max' | 'min' | 'sum' | 'percent_change' | 'age_hours' | 'rows';
+  'first' | 'max' | 'min' | 'sum' | 'percent_change' | 'age_hours' | 'rows' | 'goal';
 
 export interface AlertEvaluation {
   status: 'started' | 'quiet' | 'accepted' | 'partial' | 'failed' | 'unavailable' | 'skipped';
@@ -124,6 +125,7 @@ export interface AlertEvaluation {
     | 'result_truncated'
     | 'sum_unavailable'
     | 'data_age_unavailable'
+    | 'goal_unavailable'
     | 'data_age_future'
     | 'data_age_truncated';
   accepted?: number;
@@ -169,9 +171,18 @@ export type AlertCondition = Pick<
   'metricPath' | 'aggregation' | 'operator' | 'threshold' | 'customerUlid'
 >;
 
+/** A goal in one period, as the server sees it now. */
+export interface GoalStanding extends NonNullable<GaugeBlock['pace']> {
+  kind: GoalKind;
+  target: number;
+  from: string;
+  to: string;
+}
+
 export interface AlertPreview {
   /** Each customer has its own numbers. */
   perCustomer?: boolean;
+  goal?: GoalStanding;
   metrics: string[];
   dateMetrics?: string[];
   freshness?: { latestAt: string; evaluatedAt: string; unit: 'hours' };
@@ -190,6 +201,7 @@ export interface AlertPreview {
     | 'sum_unavailable'
     | 'numeric_unavailable'
     | 'data_age_unavailable'
+    | 'goal_unavailable'
     | 'data_age_future'
     | 'data_age_truncated';
 }
@@ -265,6 +277,7 @@ export const ALERT_AGGREGATIONS: AlertAggregation[] = [
   'percent_change',
   'age_hours',
   'rows',
+  'goal',
 ];
 export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'webhook'];
 export const ATTACHMENT_FORMATS: AttachmentFormat[] = ['pdf', 'csv', 'xlsx'];

@@ -21,6 +21,7 @@ type EmbedToken struct {
 	Allow              string     `json:"-" db:"allow_json"`
 	AIEnabled          bool       `json:"-" db:"ai_enabled"`
 	DownloadsEnabled   bool       `json:"-"`
+	GoalsShown         bool       `json:"-"`
 	WidgetULID         *string    `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
 	ThemeID            *int64     `json:"-"`                  // before the one of the dashboard
 	CustomerID         *int64     `json:"-"`                  // who it is for, and whose databases it reads
@@ -49,6 +50,7 @@ type PublicLink struct {
 	AIEnabled      bool   `json:"-" db:"ai_enabled"`
 	// DownloadsEnabled lets the page make files of what it shows.
 	DownloadsEnabled bool    `json:"-"`
+	GoalsShown       bool    `json:"-"`                  // the ones of the organization, in its charts
 	WidgetULID       *string `json:"-" db:"widget_ulid"` // the only card that it opens, or nil for all
 	Password         *string `json:"-"`                  // hashed
 	// LastDay is the last one in which it works, in the time zone of the organization.

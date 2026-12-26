@@ -59,14 +59,16 @@ type WidgetAlert struct {
 	LastTriggeredAt *time.Time        `json:"-"`
 	LastValue       *float64          `json:"-"`
 	// LastValueScopeHash is the access LastValue was read with.
-	LastValueScopeHash *string                 `json:"-"`
-	LastEvaluation     *db.JSON[DeliveryState] `json:"-"`
-	CustomerID         *int64                  `json:"-"` // whose databases it reads, where each one has its own
-	CreatedBy          *int64                  `json:"-"`
-	CreatedAt          time.Time               `json:"-"`
-	UpdatedAt          time.Time               `json:"-"`
-	DeletedAt          *time.Time              `json:"-"`
-	DeletedBy          *int64                  `json:"-"`
+	LastValueScopeHash *string `json:"-"`
+	// LastState is the insight.Standing.Key of a goal when somebody last heard of it.
+	LastState      *string                 `json:"-"`
+	LastEvaluation *db.JSON[DeliveryState] `json:"-"`
+	CustomerID     *int64                  `json:"-"` // whose databases it reads, where each one has its own
+	CreatedBy      *int64                  `json:"-"`
+	CreatedAt      time.Time               `json:"-"`
+	UpdatedAt      time.Time               `json:"-"`
+	DeletedAt      *time.Time              `json:"-"`
+	DeletedBy      *int64                  `json:"-"`
 }
 
 func (a *WidgetAlert) SetOrganization(id int64) { a.OrganizationID = id }

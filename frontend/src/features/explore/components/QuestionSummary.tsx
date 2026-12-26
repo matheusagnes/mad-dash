@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { labelOf } from '../lib/catalog';
 import { summarized } from '../lib/question-spec';
-import { stageCatalogs } from '../lib/stages';
 import { isLimitStep, stagesOf, type ExploreQuestion } from '../types';
 
 /** A reading aid for the current projection. Editable chips retain filter/sort detail. */
@@ -11,6 +10,7 @@ export function QuestionSummary({
   catalog,
 }: {
   question: ExploreQuestion;
+  /** Of the last question of the chain. */
   catalog: CatalogItem[];
 }) {
   const { t, i18n } = useTranslation('explore');
@@ -23,17 +23,16 @@ export function QuestionSummary({
     .slice(0, -1)
     .flatMap((stage, at) => stage.filter(isLimitStep).map(({ n }) => ({ n, at })))
     .at(-1);
-  const names = stageCatalogs(question.steps, catalog)[stages.length - 1];
-  const metrics = summarized(steps).map((name) => labelOf(names, name));
+  const metrics = summarized(steps).map((name) => labelOf(catalog, name));
   const groups = steps.flatMap((step) =>
     step.kind === 'group'
       ? [
           step.bucket
             ? t('guided.groupBucket', {
-                field: labelOf(names, step.field),
+                field: labelOf(catalog, step.field),
                 bucket: t(`builder:dimension.buckets.${step.bucket}`),
               })
-            : labelOf(names, step.field),
+            : labelOf(catalog, step.field),
         ]
       : [],
   );

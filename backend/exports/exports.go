@@ -38,7 +38,7 @@ import (
 )
 
 // Formats are the kinds of file.
-var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF)}
+var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF), string(sheet.HTML)}
 
 const (
 	// These are how many an owner may have at the same time: the queue is for everybody. A link
@@ -206,47 +206,67 @@ func find(ctx context.Context, may *permissions.Permissions, widget string, data
 		return nil, nil, err
 	}
 
+	if request.Table.Path != nil {
+		return card, request, nil // it may end in a table, and reading it says so
+	}
+
 	return card, request, card.MustBeTable()
 }
 
-// File is where the file of a ready export is. Who lost the access to what is in it since
-// then does not get it.
+// File is where the file of a ready export is.
 func (o Owner) File(ctx context.Context, ulid string) (path, name string, err error) {
-	export, err := o.Find(ctx, ulid)
+	export, err := o.take(ctx, ulid)
 	if err != nil {
 		return "", "", err
 	}
-	path = where(ctx, export)
-	if _, err := os.Stat(path); export.Status != models.ExportReady || err != nil {
-		return "", "", api.Fail(http.StatusNotFound, api.ResourceNotFound, "The file is not ready, or is not there any more.")
+	if err := audit.Record(ctx, models.DownloadedAction, export.subject, audit.Details{"format": export.Format, "rows": export.RowCount}); err != nil {
+		return "", "", err
+	}
+
+	return where(ctx, export.ULID), sheet.FileName(export.Title, sheet.Format(export.Format)), nil
+}
+
+// ready is an export that its owner may take, and the cards that it is of.
+type ready struct {
+	*models.Export
+	subject audit.Subject
+	board   *models.Dashboard // nil for a table by itself
+	cards   []*boards.Card
+}
+
+// take gives a ready export. Who lost the access to what is in it since it was made does not
+// get it.
+func (o Owner) take(ctx context.Context, ulid string) (*ready, error) {
+	export, err := o.Find(ctx, ulid)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(where(ctx, export.ULID)); export.Status != models.ExportReady || err != nil {
+		return nil, api.Fail(http.StatusNotFound, api.ResourceNotFound, "The file is not ready, or is not there any more.")
 	}
 	data, err := asked(export)
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	if ctx, err = as(ctx, export); err != nil {
-		return "", "", err
+		return nil, err
 	}
 	subject, board, cards, err := o.contents(ctx, export, data)
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	if err := o.mustDownload(ctx); err != nil {
-		return "", "", err
+		return nil, err
 	}
 	scope, err := scopeOf(ctx, board, cards)
 	if err != nil {
-		return "", "", err
+		return nil, err
 	}
 	if export.Scope == nil || *export.Scope != scope {
-		return "", "", api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again.")
+		return nil, api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again.")
 	}
 
-	if err := audit.Record(ctx, models.DownloadedAction, subject, audit.Details{"format": export.Format, "rows": export.RowCount}); err != nil {
-		return "", "", err
-	}
-
-	return path, sheet.FileName(export.Title, sheet.Format(export.Format)), nil
+	return &ready{export, subject, board, cards}, nil
 }
 
 // mustDownload is about who takes the file: a member, by their groups, or a visitor, by what
@@ -307,28 +327,52 @@ func scopeOf(ctx context.Context, board *models.Dashboard, cards []*boards.Card)
 		}
 		key, known := rows[card.Source.ID]
 		if !known {
-			scope, err := rowaccess.Scope(ctx, card.Source)
-			var from *models.DataSource
-			if err == nil {
-				from, err = card.Reads(ctx, board)
-			}
-			switch _, refused := errors.AsType[*api.Error](err); {
-			case refused:
-				key = "none"
-			case err != nil:
+			var err error
+			if key, _, err = keyOf(ctx, card.Source, func() (*models.DataSource, error) { return card.Reads(ctx, board) }); err != nil {
 				return "", err
-			default:
-				if key, err = scope.Key(); err != nil {
-					return "", err
-				}
-				if from.ID != card.Source.ID { // the database of a customer
-					key += " " + from.ULID
-				}
 			}
 			rows[card.Source.ID] = key
 		}
-		keys[card.Widget.ULID] = key
+		keys[card.Widget.ULID] = within(card.Source, key)
 	}
+
+	return hashed(keys)
+}
+
+const (
+	everyRow = "every" // as sqlgen says it
+	noRow    = "none"
+)
+
+// keyOf tells what somebody may read of a source, and which one answers: each customer may have
+// its own database.
+func keyOf(ctx context.Context, source *models.DataSource, answering func() (*models.DataSource, error)) (key string, every bool, err error) {
+	scope, err := rowaccess.Scope(ctx, source)
+	var from *models.DataSource
+	if err == nil {
+		from, err = answering()
+	}
+	if _, refused := errors.AsType[*api.Error](err); refused {
+		return noRow, false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	if key, err = scope.Key(); err != nil {
+		return "", false, err
+	}
+	every = key == everyRow
+	if from.ID != source.ID {
+		key += " " + from.ULID
+	}
+
+	return key, every, nil
+}
+
+// within has the source, because a widget may be moved to another one, with other rules.
+func within(source *models.DataSource, key string) string { return source.ULID + " " + key }
+
+func hashed(keys map[string]string) (string, error) {
 	written, err := json.Marshal(keys, json.Deterministic(true))
 	sum := sha256.Sum256(written)
 
@@ -347,7 +391,7 @@ func Delete(ctx context.Context, export *models.Export) error {
 		return err
 	}
 
-	return discard(where(ctx, export))
+	return discard(where(ctx, export.ULID))
 }
 
 // Prune deletes the exports whose time is over, of every organization, and the files that
@@ -368,8 +412,13 @@ func Prune(ctx context.Context) (int, error) {
 	if err != nil {
 		return int(old), err
 	}
+	// After the exports: one that is closed between the two is in this list.
+	closed, err := tenant.Unscoped[models.ClosedReport]("the files of every organization are in one place").Pluck[string](ctx, "ulid")
+	if err != nil {
+		return int(old), err
+	}
 	known := map[string]bool{}
-	for _, ulid := range left {
+	for _, ulid := range append(left, closed...) {
 		known[ulid] = true
 	}
 	for _, file := range files {
@@ -381,8 +430,8 @@ func Prune(ctx context.Context) (int, error) {
 	return int(old), err
 }
 
-func where(ctx context.Context, export *models.Export) string {
-	return filepath.Join(services.From(ctx).Settings.Exports.Directory, export.ULID)
+func where(ctx context.Context, ulid string) string {
+	return filepath.Join(services.From(ctx).Settings.Exports.Directory, ulid)
 }
 
 func discard(path string) error {

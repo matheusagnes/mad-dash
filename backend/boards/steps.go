@@ -107,6 +107,10 @@ func (c *Card) readBy() (filters []model.Filter, ok bool) {
 		numbers[metric.Name] = true
 	}
 	for _, step := range c.Spec.Questions() {
+		// Rows that a join leaves out, or another question, are not told by any filter.
+		if step.Source != nil || slices.ContainsFunc(step.Joins, func(join sqlgen.Join) bool { return join.Type != model.LeftJoin }) {
+			return nil, false
+		}
 		// A name that the step before did not answer with is free, and may be of something else.
 		for _, column := range step.Columns {
 			delete(same, column.Name)

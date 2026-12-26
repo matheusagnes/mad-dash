@@ -2,6 +2,7 @@ package widget
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -132,6 +133,7 @@ func Parse(kind Kind, value any) (*Spec, error) {
 		r.keep(err)
 	}
 	spec.checkDisplay(root)
+	spec.checkReport(root.at("display").at("report"))
 	if r.err != nil {
 		return nil, r.err
 	}
@@ -273,6 +275,19 @@ func (s *Spec) checkDisplay(root node) {
 		groups, metrics = answered(s.Query)
 	}
 	style := &s.Display.Style
+	if slices.ContainsFunc(style.Goals, func(goal GoalLine) bool { return goal.Set != "" }) {
+		switch goals := display.at("style").at("goals"); {
+		case s.Kind != Model:
+			refuse(goals, "A goal of the organization needs an analysis of a model.", "goal_needs_model")
+		case s.Query.HasSteps():
+			refuse(goals, "A goal of the organization is about a metric of the model, and a question in steps ends with other numbers.", "goal_in_steps")
+		}
+	}
+	// The numbers of the last step are not the ones of the model, which has nothing behind them.
+	isMade := func(q sqlgen.Question) bool { return q.HasSteps() || q.IsWritten() }
+	if len(s.opened()) > 0 && slices.ContainsFunc(s.Questions(), isMade) {
+		refuse(display, "A question in steps, or with columns of its own, has no levels and no points to open.", "steps_open_nothing")
+	}
 
 	switch s.Display.Type {
 	case Gauge:
@@ -321,13 +336,20 @@ func (s *Spec) checkDisplay(root node) {
 		}
 	}
 
+	if s.Kind == SQL && s.Display.Points != nil {
+		display.at("points").refuse("needs a model.")
+	}
 	drill := s.Display.Drill
 	if drill == nil {
 		return
 	}
+	s.checkColumnDrills(display.at("drill"))
 	emit := display.at("drill").at("emit")
 	if s.Kind == SQL {
-		if drill.Enabled && len(drill.Emit) == 0 {
+		if len(drill.Levels) > 0 {
+			display.at("drill").at("levels").refuse("needs a model.")
+		}
+		if drill.Enabled && drill.Mode != "none" && len(drill.Emit) == 0 {
 			emit.refuse("is required for sql widgets (no dimensions to default from).")
 		}
 
@@ -342,6 +364,29 @@ func (s *Spec) checkDisplay(root node) {
 			}
 			from := node{emit.r, fmt.Sprintf("%s.%d.from", emit.path, i), nil}
 			from.refuse("must reference a dimension of the widget.", "known", list)
+		}
+	}
+}
+
+// checkColumnDrills refuses two values under one name: a row has one place for each.
+func (s *Spec) checkColumnDrills(drill node) {
+	if s.Display.Drill.Columns != nil && s.Display.Type != Table {
+		drill.at("columns").refuse("is only for a table.")
+	}
+	from := map[string]string{}
+	for _, emit := range s.Emit() {
+		from[emit.As] = emit.From
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.Display.Drill.Columns)) {
+		column := s.Display.Drill.Columns[name]
+		if column == nil {
+			continue
+		}
+		for _, emit := range named(column.Emit) {
+			if other, taken := from[emit.As]; taken && other != emit.From {
+				drill.at("columns").at(name).at("emit").refuse(fmt.Sprintf(`gives "%s" a value that it does not have in another click.`, emit.As))
+			}
+			from[emit.As] = emit.From
 		}
 	}
 }
@@ -449,7 +494,7 @@ func (s *Spec) Dimensions() []sqlgen.Dimension {
 // one name would be ambiguous, so the first one stays.
 func (s *Spec) Emit() []Emit {
 	drill := s.Display.Drill
-	if drill == nil || !drill.Enabled {
+	if drill == nil || !drill.Enabled || drill.Mode == "levels" || drill.Mode == "none" {
 		return nil
 	}
 	chosen := slices.Clone(drill.Emit)
@@ -458,6 +503,12 @@ func (s *Spec) Emit() []Emit {
 			chosen = append(chosen, Emit{From: name})
 		}
 	}
+
+	return named(chosen)
+}
+
+// named gives each value the name it goes under.
+func named(chosen []Emit) []Emit {
 	var out []Emit
 	seen := map[string]bool{}
 	for _, entry := range chosen {
@@ -476,16 +527,23 @@ func (s *Spec) Emit() []Emit {
 // ParseFor reads a spec that somebody saves, for a database. The model is nil when they
 // chose none, which only a SELECT allows.
 func ParseFor(kind Kind, value any, m *sqlgen.Model, engine string) (*Spec, error) {
-	if required := map[Kind]string{Model: "Model", Pivot: "Pivot"}[kind]; required != "" && m == nil {
-		return nil, failure.New(failure.InvalidWidget, required+" widgets require a dataset (datasetUlid).",
-			failure.Details("field", "datasetUlid", "reason", "dataset_required"))
-	}
-	spec, err := Parse(kind, value)
+	spec, err := ParseWith(kind, value, m)
 	if err != nil {
 		return nil, err
 	}
 
 	return spec, spec.Check(m, engine)
+}
+
+// ParseWith is ParseFor before the check, for a question that reads more than the model.
+func ParseWith(kind Kind, value any, m *sqlgen.Model) (*Spec, error) {
+	spec, err := Parse(kind, value)
+	if required := map[Kind]string{Model: "Model", Pivot: "Pivot"}[kind]; required != "" && m == nil && (err != nil || !spec.AsksQuestion()) {
+		return nil, failure.New(failure.InvalidWidget, required+" widgets require a dataset (datasetUlid).",
+			failure.Details("field", "datasetUlid", "reason", "dataset_required"))
+	}
+
+	return spec, err
 }
 
 // Check writes the query of the spec for a database, without running it, so that a
@@ -504,6 +562,9 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 		return badParams(unmatched, ":placeholders used in the SQL")
 	}
 
+	if err := s.checkPoints(m, engine); err != nil {
+		return err
+	}
 	filters, at := s.filters(), "query"
 	if s.Kind == Pivot {
 		at = "pivot"
@@ -563,6 +624,18 @@ func (s *Spec) Check(m *sqlgen.Model, engine string) error {
 	return nil
 }
 
+// checkPoints asks for each field that a click may open.
+func (s *Spec) checkPoints(m *sqlgen.Model, engine string) error {
+	for _, group := range s.opened() {
+		question := sqlgen.Question{Dimensions: []sqlgen.Dimension{wide(group)}}
+		if _, err := sqlgen.Build(m, question, engine, sqlgen.Options{Rows: sqlgen.EveryRow, Now: time.Unix(0, 0)}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // wide gives a width to the ranges that still have none.
 func wide(dimension sqlgen.Dimension) sqlgen.Dimension {
 	if dimension.NeedsStep() {
@@ -582,6 +655,50 @@ func (s *Spec) filters() []model.Filter {
 	return filters
 }
 
+// AsksQuestion is the same of a spec that nobody read yet. It is only true when it would be.
+func AsksQuestion(written any) bool {
+	for _, path := range [][]string{{"query"}, {"pivot", "from"}, {"pivot"}} {
+		at := written
+		for _, name := range path {
+			object, _ := at.(*ordered.Map)
+			if object == nil {
+				at = nil
+
+				break
+			}
+			at, _ = object.Get(name)
+		}
+		if object, ok := at.(*ordered.Map); ok && object != nil {
+			source, _ := object.Get("source")
+
+			return source != nil
+		}
+	}
+
+	return false
+}
+
+// AsksQuestion tells whether the spec reads a saved question in place of a model.
+func (s *Spec) AsksQuestion() bool {
+	questions := s.Questions()
+
+	return len(questions) > 0 && questions[0].Source != nil
+}
+
+// Sources are what the questions read besides the model, each once.
+func (s *Spec) Sources() []sqlgen.Source {
+	var sources []sqlgen.Source
+	for _, question := range s.Questions() {
+		for _, source := range question.Sources() {
+			if !slices.Contains(sources, source) {
+				sources = append(sources, source)
+			}
+		}
+	}
+
+	return sources
+}
+
 // Questions are the steps of the widget, from the one that asks the model.
 func (s *Spec) Questions() []sqlgen.Question {
 	var first sqlgen.Question
@@ -595,7 +712,7 @@ func (s *Spec) Questions() []sqlgen.Question {
 		}
 		table := sqlgen.Question{
 			Dimensions: s.Pivot.Dimensions(), Metrics: metrics, Filters: s.Pivot.Filters, Calculations: s.Pivot.Calculations,
-			Columns: s.Pivot.Written, Measures: s.Pivot.Measures,
+			Source: s.Pivot.Source, Joins: s.Pivot.Joins, Columns: s.Pivot.Written, Measures: s.Pivot.Measures,
 		}
 		if s.Pivot.From == nil {
 			return []sqlgen.Question{table}

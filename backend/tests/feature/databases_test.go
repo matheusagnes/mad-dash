@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"app/models"
@@ -504,4 +506,79 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 	give["restricted"] = false
 	owner.PutJSON(access, give).AssertOK()
 	made(editor, "Open", typed()).AssertStatus(http.StatusCreated)
+}
+
+// TestAClosedReportIsOfTheDatabaseThatItWasReadFrom: the card is the same for every customer, and
+// the rows that somebody kept are not.
+func TestAClosedReportIsOfTheDatabaseThatItWasReadFrom(t *testing.T) {
+	c := openTemplate(t, nil)
+	shelf := widgets + "/" + c.card + "/closed-reports"
+	keep := func(name, as string) string {
+		t.Helper()
+		client := c.owner
+		if as != "" {
+			client = client.WithHeader("X-Customer", as)
+		}
+		made := ulidOf(t, client.PostJSON(widgets+"/"+c.card+"/exports", map[string]any{"format": "csv"}).AssertStatus(http.StatusAccepted).Body)
+
+		return shelf + "/" + ulidOf(t, c.owner.PostJSON(files+"/"+made+"/close", map[string]any{"name": name}).AssertStatus(http.StatusCreated).Body) + "/file"
+	}
+	house, kilo := keep("Of the house", ""), keep("Of Kilo", c.kilo.ulid)
+	c.sees("the report of Kilo", c.owner.Get(kilo), "kilo")
+	c.sees("the report of the house", c.owner.Get(house), "house")
+	contains(t, c.as(c.eva).Get(shelf).AssertOK().Body, "Of Kilo")
+	c.sees("Eva", c.as(c.eva).Get(kilo), "kilo")
+	c.silentAbout("the list of Bob", c.as(c.bob).Get(shelf).AssertOK().Body, "kilo")
+	refused(t, c.as(c.bob).Get(kilo), http.StatusNotFound, "resource.not_found")
+	refused(t, c.as(c.pia).Get(kilo), http.StatusNotFound, "resource.not_found")
+}
+
+// TestEveryWayToReadACardAsksTheDatabaseOfTheCustomer is about the ones that do not only draw it: the
+// clicks, a page of a report, the sum of a column, and the question to go on in the explorer.
+func TestEveryWayToReadACardAsksTheDatabaseOfTheCustomer(t *testing.T) {
+	c := openTemplate(t, nil)
+	card := rendered(c.card, c.board)
+	kilo := c.owner.WithHeader("X-Customer", c.kilo.ulid)
+	point := func(name string) string {
+		return card + "&points=1&reading=" + url.QueryEscape(going(map[string]any{"at": map[string]any{"@0": name}, "records": "revenue"}))
+	}
+	c.sees("the records of a point", kilo.Get(point("kilosouth")), "kilo")
+	c.silentAbout("a point of the house", kilo.Get(point("housesouth")).Body, "housesouth")
+	dash := "?dash=" + strings.TrimPrefix(c.board, dashboards+"/")
+	c.silentAbout("the sum", kilo.Get(widgets+"/"+c.card+"/summary"+dash+"&column=region").AssertOK().Body, "house", "zulu")
+	kilo.Get(widgets + "/" + c.card + "/question" + dash).AssertOK()
+
+	spec := tableOf("region", "revenue")
+	spec["display"].(map[string]any)["report"] = map[string]any{"cover": map[string]any{"title": "Pages"}}
+	c.owner.PatchJSON(widgets+"/"+c.card, map[string]any{"spec": spec}).AssertOK()
+	made := ulidOf(t, kilo.PostJSON(widgets+"/"+c.card+"/exports", map[string]any{"format": "html", "locale": "en"}).AssertStatus(http.StatusAccepted).Body)
+	c.sees("the pages", c.owner.Get(files+"/"+made+"/file"), "kilo")
+}
+
+// TestAGoalIsOfTheRowsThatItWasMadeFor, which are not the ones of the database of a customer.
+func TestAGoalIsOfTheRowsThatItWasMadeFor(t *testing.T) {
+	c := openTemplate(t, nil)
+	source, err := model.Query[models.DataSource]().WhereEq("ulid", c.source).First(c.client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, amount := range map[string]string{*source.Database: "100", *c.kilo.source.Database: "77"} {
+		run(t, path, "CREATE TABLE days (day TEXT, amount REAL); INSERT INTO days VALUES ('2027-01-05', "+amount+")")
+	}
+	dataset := c.made("/api/v1/datasets", map[string]any{"name": "Days", "dataSourceUlid": c.source, "definition": map[string]any{
+		"primary": "d", "tables": []any{map[string]any{"alias": "d", "name": "days"}},
+		"fields": []any{
+			map[string]any{"name": "day", "type": "date", "table": "d", "column": "day"}, map[string]any{"name": "amount", "type": "number", "table": "d", "column": "amount"},
+		},
+		"metrics": []any{map[string]any{"name": "revenue", "agg": "sum", "field": "amount"}},
+	}})
+	goal := c.made(goals, map[string]any{"name": "Wanted", "dataset": dataset, "metric": "revenue", "field": "day"})
+	c.owner.PutJSON(goals+"/"+goal+"/values", amounts("month", "2027-01-01", 310)).AssertOK()
+	card := overDays(dataset)
+	card["spec"].(map[string]any)["goal"], card["spec"].(map[string]any)["display"] = map[string]any{"set": goal, "unit": "month"}, map[string]any{"type": "gauge"}
+	gauge := widgets + "/" + c.made(widgets, card) + "/render"
+	contains(t, c.owner.Get(gauge).AssertOK().Body, "310")
+	theirs := c.owner.WithHeader("X-Customer", c.kilo.ulid).Get(gauge).AssertOK().Body
+	contains(t, theirs, "77")
+	c.silentAbout("the card of Kilo", theirs, "310")
 }

@@ -21,6 +21,7 @@ import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
 import { gapOf } from '@/shared/look';
 import { toast } from '@/shared/ui/sonner';
 import { blockToRows } from '@/shared/blocks/blockToRows';
+import { columnFormats } from '@/shared/blocks/read-rows';
 import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
 import { hasNoRows } from '@/shared/blocks/card-style';
 import { isPart, wholeOf } from '@/shared/table/reading';
@@ -225,8 +226,8 @@ export function DashboardViewPage() {
       if (!rows) continue;
       sheets.push({
         name: xlsxSheetName(data.widget.name, used),
-        headers: rows.headers,
-        rows: rows.rows,
+        ...rows,
+        formats: columnFormats(data.block, rows.rows),
       });
     }
     if (sheets.length === 0) {

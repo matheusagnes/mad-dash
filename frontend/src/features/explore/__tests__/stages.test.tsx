@@ -115,7 +115,7 @@ describe('a chain of questions', () => {
   });
 
   it('names only what the step before gives', () => {
-    const [, second] = stageCatalogs(chain, catalog);
+    const [, second] = stageCatalogs(question(chain), catalog);
     expect(second.map(({ name, kind, type }) => `${kind} ${name} ${type}`)).toEqual([
       'field seller string',
       'field day date',
@@ -132,7 +132,7 @@ describe('a chain of questions', () => {
       { id: 'd', kind: 'next' },
       { id: 'e', kind: 'next' },
     ];
-    const names = stageCatalogs(steps, catalog)[2];
+    const names = stageCatalogs(question(steps), catalog)[2];
     const of = (name: string) => names.find((item) => item.name === name);
     expect(aggregationsFor(of('ticket'))).not.toContain('sum');
     expect(aggregationsFor(of('ticket'))).not.toContain('avg');
@@ -184,6 +184,26 @@ describe('saved over the widget it is from', () => {
   });
 });
 
+it('saves no way into the points over a question that has steps now', () => {
+  const original: ModelWidgetSpec = {
+    query: { dimensions: [{ field: 'seller' }], metrics: ['revenue'], filters: [], orderBy: [] },
+    display: {
+      type: 'table',
+      style: { title: 'Vendas' },
+      drill: { enabled: true, mode: 'levels', levels: [{ field: 'day' }] },
+      points: { by: [{ field: 'day' }] },
+    },
+  };
+  const saved = JSON.parse(
+    JSON.stringify(replacingSpec(question(chain, { viz: 'table' }), original)),
+  );
+  expect(saved.display).toEqual({
+    type: 'table',
+    style: { title: 'Vendas' },
+    drill: { enabled: true, mode: 'none' },
+  });
+});
+
 describe('the widget editor', () => {
   it('gives the steps back as they came', () => {
     const spec = saveSpec(question(chain)) as ModelWidgetSpec;
@@ -211,11 +231,13 @@ describe('on the screen', () => {
 
   function Explorer() {
     const asked = useExploreStore((s) => s.question);
+    const catalogs = stageCatalogs(asked, catalog);
+    const of = { question: asked, catalogs, dataSourceUlid: null };
     return (
       <>
-        <StepAdders question={asked} catalog={catalog} />
-        <StepTrail question={asked} catalog={catalog} sourceName="Vendas" />
-        <QuestionSummary question={asked} catalog={catalog} />
+        <StepAdders {...of} />
+        <StepTrail {...of} sourceName="Vendas" />
+        <QuestionSummary question={asked} catalog={catalogs[catalogs.length - 1]} />
       </>
     );
   }

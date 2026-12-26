@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"app/api"
@@ -22,30 +23,32 @@ const (
 type Export struct {
 	model.Model
 
-	ID             int64     `json:"-"`
-	ULID           string    `json:"-" db:"ulid"`
-	OrganizationID int64     `json:"-"`
-	UserID         *int64    `json:"-"`
-	PublicLinkID   *int64    `json:"-"`
-	EmbedTokenID   *int64    `json:"-"`
-	WidgetULID     *string   `json:"-" db:"widget_ulid"`    // of a table
-	DashboardULID  *string   `json:"-" db:"dashboard_ulid"` // of a whole dashboard
-	CustomerID     *int64    `json:"-"`                     // whose databases it reads, where each customer has its own
-	Title          string    `json:"-" db:"name"`
-	Format         string    `json:"-"`
-	Locale         *string   `json:"-"` // nil when the numbers are for a machine
-	Asked          string    `json:"-"` // JSON
-	AskedHash      string    `json:"-"`
-	Status         string    `json:"-"`
-	RowCount       int       `json:"-"` // cards, of a dashboard
-	Total          *int      `json:"-"` // of the table, when it is known
-	Bytes          int64     `json:"-"`
-	Truncated      bool      `json:"-"`
-	Error          *string   `json:"-"` // a code
-	Scope          *string   `json:"-"` // what the person could read when it was made
-	ExpiresAt      time.Time `json:"-"`
-	CreatedAt      time.Time `json:"-"`
-	UpdatedAt      time.Time `json:"-"`
+	ID             int64   `json:"-"`
+	ULID           string  `json:"-" db:"ulid"`
+	OrganizationID int64   `json:"-"`
+	UserID         *int64  `json:"-"`
+	PublicLinkID   *int64  `json:"-"`
+	EmbedTokenID   *int64  `json:"-"`
+	WidgetULID     *string `json:"-" db:"widget_ulid"`    // of a table
+	DashboardULID  *string `json:"-" db:"dashboard_ulid"` // of a whole dashboard
+	CustomerID     *int64  `json:"-"`                     // whose databases it reads, where each customer has its own
+	Title          string  `json:"-" db:"name"`
+	Format         string  `json:"-"`
+	Locale         *string `json:"-"` // nil when the numbers are for a machine
+	Asked          string  `json:"-"` // JSON
+	AskedHash      string  `json:"-"`
+	Status         string  `json:"-"`
+	RowCount       int     `json:"-"` // cards, of a dashboard
+	Total          *int    `json:"-"` // of the table, when it is known
+	Bytes          int64   `json:"-"`
+	Truncated      bool    `json:"-"`
+	Error          *string `json:"-"` // a code
+	Scope          *string `json:"-"` // what the person could read when it was made
+	// Filters are the ones that leave only some of the rows of a table in it, in words.
+	Filters   *db.JSON[[]string] `json:"-"`
+	ExpiresAt time.Time          `json:"-"`
+	CreatedAt time.Time          `json:"-"`
+	UpdatedAt time.Time          `json:"-"`
 }
 
 func (e *Export) SetOrganization(id int64) { e.OrganizationID = id }

@@ -110,6 +110,9 @@ func Update(r *web.Request) *web.Response {
 	if err := fill(r, &edited, data); err != nil {
 		return web.Fail(err)
 	}
+	if databases := services.From(r).Databases; databases.HoldsAccounts(r, source) && !databases.HoldsAccounts(r, &edited) {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.DatasourceInvalid, "The product keeps what comes from the accounts here, so the database of this connection does not change."))
+	}
 	if err := askAgain(source, &edited, data); err != nil {
 		return web.Fail(err)
 	}
