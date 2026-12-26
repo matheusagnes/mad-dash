@@ -22,9 +22,9 @@ import (
 type Session struct {
 	// HTTP goes through the guard of the network, and does not follow redirects.
 	HTTP *http.Client
-	// Plain is for a credential that goes without encryption: it only reaches the network of the
-	// installation. It is nil when nothing may be called there.
-	Plain *http.Client
+	// Secrets is the same for a request with a credential, which only goes without encryption
+	// inside the network of the installation.
+	Secrets *http.Client
 	// Fields are what the person typed, with the secrets.
 	Fields map[string]string
 	// Token is the one of OAuth.
@@ -172,11 +172,7 @@ func (s *Session) open(ctx context.Context, call *Call) (*http.Response, error) 
 		}
 		client := s.HTTP
 		if address.Host == home && call.Sign != nil {
-			if address.Scheme == "http" {
-				if client = s.Plain; client == nil {
-					return nil, fail(Refused, "insecure")
-				}
-			}
+			client = s.Secrets
 			call.Sign(request)
 		}
 		response, err := client.Do(request)
@@ -238,7 +234,7 @@ func unreachable(ctx context.Context, err error) error {
 		return ctx.Err()
 	case errors.Is(err, network.ErrPrivate):
 		return fail(Refused, "private")
-	case errors.Is(err, network.ErrPublic):
+	case errors.Is(err, network.ErrInsecure):
 		return fail(Refused, "insecure")
 	case errors.Is(err, network.ErrTooLong):
 		return fail(TooLarge, "")
