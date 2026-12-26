@@ -70,9 +70,7 @@ beforeEach(() => {
     ),
     http.get('*/api/v1/ai/reviews', () =>
       HttpResponse.json({
-        data: [
-          { id: 'c1', title: 'Sales', updatedAt: '2026-12-26T11:00:00+00:00', person: ana },
-        ],
+        data: [{ id: 'c1', title: 'Sales', updatedAt: '2026-12-26T11:00:00+00:00', person: ana }],
         meta: { page: 1, perPage: 25, total: 1 },
       }),
     ),

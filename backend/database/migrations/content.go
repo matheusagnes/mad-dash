@@ -385,6 +385,12 @@ func contentTables(ctx context.Context) error {
 
 			table.Unique("template_id", "customer_id")
 		}},
+		table{"customer_overviews", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Unique().Constrained().CascadeOnDelete()
+			table.JSON("indicators_json")
+			table.Timestamps()
+		}},
 	)
 	if err != nil {
 		return err

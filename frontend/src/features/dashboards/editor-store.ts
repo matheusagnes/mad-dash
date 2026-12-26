@@ -51,6 +51,7 @@ interface EditorState {
   /** The reader applies the filters with a button. */
   draftManualFilters: boolean;
   draftWidth: LayoutDoc['width'];
+  draftFilterBar: LayoutDoc['filterBar'];
   /** Tab the canvas is showing (null = the implicit single tab). */
   activeTabId: string | null;
   /** Snapshot taken on enterEdit — "Discard" restores (and persists) it. */
@@ -104,7 +105,10 @@ interface EditorState {
     expected: { session: number; item: AnyLayoutItem },
   ) => GeometryError | null;
   /** Replaces the WHOLE item list (bindings editor, assistant re-seed). */
-  applyAllItems: (items: AnyLayoutItem[], manualFilters?: boolean) => void;
+  applyAllItems: (
+    items: AnyLayoutItem[],
+    filters?: Pick<LayoutDoc, 'manualFilters' | 'filterBar'>,
+  ) => void;
   addWidget: (widgetUlid: string) => void;
   /** Puts cards at the end of the active tab, one next to the other as they come. */
   addItems: (items: AnyLayoutItem[]) => void;
@@ -153,6 +157,8 @@ interface EditorState {
   clearFilters: () => void;
   /** What the person left the last time, once for each dashboard that is opened. */
   startFilters: (values: Record<string, string>) => void;
+  /** What an address asks for, instead of what is chosen. */
+  openFilters: (values: Record<string, string>) => void;
 
   /** Apply a drill click: sets the filters AND pushes/refreshes their chips. */
   pushDrill: (crumbs: DrillCrumb[]) => void;
@@ -190,6 +196,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     items: get().draftLayout ?? [],
     ...(get().draftManualFilters ? { manualFilters: true } : {}),
     ...(get().draftWidth ? { width: get().draftWidth } : {}),
+    ...(get().draftFilterBar ? { filterBar: get().draftFilterBar } : {}),
   });
 
   return {
@@ -198,6 +205,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     draftTabs: [],
     draftManualFilters: false,
     draftWidth: undefined,
+    draftFilterBar: undefined,
     activeTabId: null,
     editBackup: null,
     editSession: 0,
@@ -221,6 +229,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftTabs: [],
         draftManualFilters: false,
         draftWidth: undefined,
+        draftFilterBar: undefined,
         activeTabId: null,
         editBackup: null,
         editSession: get().editSession + 1,
@@ -246,6 +255,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftTabs: next.tabs.map((tab) => ({ ...tab })),
         draftManualFilters: next.manualFilters === true,
         draftWidth: next.width,
+        draftFilterBar: next.filterBar,
         activeTabId: next.tabs[0]?.id ?? null,
         editBackup: cloneDoc(next),
         editSession: get().editSession + 1,
@@ -279,6 +289,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
         draftTabs: restored.tabs,
         draftManualFilters: restored.manualFilters === true,
         draftWidth: restored.width,
+        draftFilterBar: restored.filterBar,
         activeTabId: restored.tabs[0]?.id ?? null,
         editBackup: null,
         dirty: false,
@@ -328,9 +339,14 @@ export const useEditorStore = create<EditorState>((set, get) => {
       return null;
     },
 
-    applyAllItems: (items, manualFilters) => {
+    applyAllItems: (items, filters) => {
       if (get().draftLayout === null) return;
-      if (manualFilters !== undefined) set({ draftManualFilters: manualFilters });
+      if (filters) {
+        set({
+          draftManualFilters: filters.manualFilters === true,
+          draftFilterBar: filters.filterBar,
+        });
+      }
       commitLayout(items);
     },
 
@@ -538,6 +554,9 @@ export const useEditorStore = create<EditorState>((set, get) => {
 
     startFilters: (values) =>
       set((s) => (s.filtersStarted ? s : { filterValues: values, filtersStarted: true })),
+
+    openFilters: (values) =>
+      set({ filterValues: values, drillStack: [], filtersStarted: true }),
 
     clearFilters: () => set({ filterValues: {}, drillStack: [] }),
 

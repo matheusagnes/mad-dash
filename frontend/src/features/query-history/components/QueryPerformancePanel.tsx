@@ -29,12 +29,13 @@ import { QueryRunDetailDialog } from './QueryRunDetailDialog';
 export function QueryPerformancePanel() {
   const { t, i18n } = useTranslation('queryHistory');
   const { t: tErrors } = useTranslation('errors');
-  const { isAdmin } = useCurrentRole();
+  const { can } = useCurrentRole();
+  const allowed = can('monitoring');
   const [days, setDays] = useState<QueryStatsPeriod>(7);
   const [openRun, setOpenRun] = useState<number | null>(null);
-  const query = useQueryRunStats(days, isAdmin);
+  const query = useQueryRunStats(days, allowed);
 
-  if (!isAdmin) {
+  if (!allowed) {
     return null;
   }
 

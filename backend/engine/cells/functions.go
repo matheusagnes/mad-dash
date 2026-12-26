@@ -9,12 +9,12 @@ import (
 // names are the ones of the functions in the languages of the studio, for whoever learned them in
 // another spreadsheet.
 var names = map[string]string{
-	"SOMA": "SUM", "SUMA": "SUM",
-	"MÉDIA": "AVERAGE", "MEDIA": "AVERAGE", "PROMEDIO": "AVERAGE", "AVG": "AVERAGE",
+	"SOMA": "SUM", "SUMA": "SUM", "SOMME": "SUM",
+	"MÉDIA": "AVERAGE", "MEDIA": "AVERAGE", "PROMEDIO": "AVERAGE", "MOYENNE": "AVERAGE", "AVG": "AVERAGE",
 	"MÍNIMO": "MIN", "MINIMO": "MIN", "MÁXIMO": "MAX", "MAXIMO": "MAX",
-	"CONT.NÚM": "COUNT", "CONT.NUM": "COUNT", "CONTAR": "COUNT",
+	"CONT.NÚM": "COUNT", "CONT.NUM": "COUNT", "CONTAR": "COUNT", "NB": "COUNT",
 	"SE": "IF", "SI": "IF",
-	"ARRED": "ROUND", "REDONDEAR": "ROUND",
+	"ARRED": "ROUND", "REDONDEAR": "ROUND", "ARRONDI": "ROUND",
 }
 
 type function struct {

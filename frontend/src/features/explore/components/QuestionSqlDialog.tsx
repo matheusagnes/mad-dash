@@ -56,11 +56,7 @@ export function QuestionSqlDialog({
           </p>
         )}
         {written.data && (
-          <Shown
-            written={written.data}
-            question={question}
-            dataSourceUlid={dataSourceUlid}
-          />
+          <Shown written={written.data} question={question} dataSourceUlid={dataSourceUlid} />
         )}
       </DialogContent>
     </Dialog>
@@ -139,11 +135,7 @@ function Shown({
           )}
           <span aria-live="polite">{t(copied ? 'sql.copied' : 'sql.copy')}</span>
         </Button>
-        <Button
-          type="button"
-          disabled={tooMany || dataSourceUlid === null}
-          onClick={convert}
-        >
+        <Button type="button" disabled={tooMany || dataSourceUlid === null} onClick={convert}>
           {t('sql.convert')}
         </Button>
       </DialogFooter>

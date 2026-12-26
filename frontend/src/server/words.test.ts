@@ -13,7 +13,7 @@ const filters = [
   { key: 'vazio', label: 'Vazio', type: 'text' },
 ];
 
-it.each(['pt-BR', 'en', 'es'])(
+it.each(['pt-BR', 'en', 'es', 'fr'])(
   'says the filters in effect as the screen does, in %s',
   async (locale) => {
     const i18n = createInstance();
@@ -46,6 +46,7 @@ it('fills the texts with the filters, and never reads a style in a value', () =>
         title: 'Em {{uf}}',
         tone: 'warn',
         text: '# Vendas\n- de **{{uf}}**\n- [site](javascript:x)',
+        url: 'https://example.com/{{uf}}?a=1',
       },
     ],
   });
@@ -54,6 +55,7 @@ it('fills the texts with the filters, and never reads a style in a value', () =>
       color: '#92400e',
       fill: '#f6f0ec',
       title: 'Em **[x](https://example.com)**',
+      url: 'https://example.com/**%5Bx%5D(https%3A%2F%2Fexample.com)**?a=1',
       paragraphs: [
         { kind: 'heading', level: 1, runs: [{ text: 'Vendas' }] },
         {

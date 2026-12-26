@@ -394,6 +394,7 @@ func (s *Spec) checkDisplay(root node) {
 	if s.Kind == Model {
 		groups, metrics = answered(s.Query)
 	}
+	s.checkMix(display.at("style").at("mix"))
 	style := &s.Display.Style
 	if slices.ContainsFunc(style.Goals, func(goal GoalLine) bool { return goal.Set != "" }) {
 		switch goals := display.at("style").at("goals"); {

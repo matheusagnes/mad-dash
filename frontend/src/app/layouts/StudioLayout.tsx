@@ -17,6 +17,7 @@ import { useCurrentRole } from '@/features/organizations/queries';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { useStudioBrand } from '@/features/brand/studio-look';
 import { applyPalette } from '@/shared/blocks/palette';
+import { setFormats } from '@/shared/formats';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 export function StudioLayout() {
@@ -27,6 +28,10 @@ export function StudioLayout() {
   const palette = organization?.palette;
   const { isPending, external, customer } = useOpenCustomer();
   const { pathname } = useLocation();
+  // Before the pages, which write with them. They are drawn again when the choice changes, but
+  // for the one where it is made.
+  setFormats(organization?.formats);
+  const drawn = pathname.startsWith('/settings') ? '' : JSON.stringify(organization?.formats);
   useStudioBrand(external ? customer?.brand : organization?.brand);
   useEffect(() => {
     applyPalette(palette);
@@ -81,7 +86,7 @@ export function StudioLayout() {
           ) : external && !isOpenToCustomers(pathname) ? (
             <Navigate to="/home" replace />
           ) : (
-            <DemoWorkspaceOutlet />
+            <DemoWorkspaceOutlet key={drawn} />
           )}
         </main>
       </div>

@@ -119,7 +119,12 @@ function TotalRow({
         const value = totals.includes(c.key) ? totalOf(c, rows, sums, known) : undefined;
         const text = value === undefined ? '' : formatNumber(value, c.format);
         return (
-          <td key={ci} {...place.of(ci, cellCls(c))} data-value={ci === 0 ? undefined : value} data-name={place.isList && ci > 0 && text ? c.label : undefined}>
+          <td
+            key={ci}
+            {...place.of(ci, cellCls(c))}
+            data-value={ci === 0 ? undefined : value}
+            data-name={place.isList && ci > 0 && text ? c.label : undefined}
+          >
             {ci === 0 ? `${label}${text && `: ${text}`}` : text}
           </td>
         );
@@ -132,7 +137,11 @@ interface Place {
   /** 1 when the first column has the numbers of the rows. */
   first: 0 | 1;
   isList: boolean;
-  of: (column: number, cls: string, style?: CSSProperties) => { className: string; style?: CSSProperties };
+  of: (
+    column: number,
+    cls: string,
+    style?: CSSProperties,
+  ) => { className: string; style?: CSSProperties };
 }
 
 export function DataTable({
@@ -223,7 +232,10 @@ export function DataTable({
   const bodyRow = (row: Row, key: string | number, index: number) => (
     <tr
       key={key}
-      className={[onRowClick ? 'tbl-click' : '', stripes && index % 2 ? 'tbl-odd' : ''].join(' ').trim() || undefined}
+      className={
+        [onRowClick ? 'tbl-click' : '', stripes && index % 2 ? 'tbl-odd' : ''].join(' ').trim() ||
+        undefined
+      }
     >
       {numbers && <td {...place.of(-1, 'tbl-n')}>{formatNumber(before + index + 1)}</td>}
       {cols.map((c, ci) => {
@@ -231,16 +243,23 @@ export function DataTable({
         const isLink = c.format?.kind === 'url' || c.format?.kind === 'email';
         const look = looks.get(c.key)?.[index];
         const { cls, style } = lookProps(look);
-        const action = (ci === 0 || actions.includes(c.key)) && onRowClick ? (
-          <button
-            type="button"
-            className="data-action"
-            aria-label={dataActionLabel([grouped ? String(row[block.groupBy!] ?? '') : '', c.label, written(v, c)], index + 1)}
-            onClick={(event) => { event.stopPropagation(); onRowClick(index, c.key); }}
-          >
-            {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
-          </button>
-        ) : null;
+        const action =
+          (ci === 0 || actions.includes(c.key)) && onRowClick ? (
+            <button
+              type="button"
+              className="data-action"
+              aria-label={dataActionLabel(
+                [grouped ? String(row[block.groupBy!] ?? '') : '', c.label, written(v, c)],
+                index + 1,
+              )}
+              onClick={(event) => {
+                event.stopPropagation();
+                onRowClick(index, c.key);
+              }}
+            >
+              {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
+            </button>
+          ) : null;
         return (
           <td
             key={ci}
@@ -260,12 +279,12 @@ export function DataTable({
                 </>
               )}
             </Looked>
-            {ci === 0 && !onRowClick && reader && (
+            {ci === 0 && reader && (
               <button
                 type="button"
                 className="tbl-open"
                 aria-label={t('openRecord', { at: formatNumber(before + index + 1) })}
-                onClick={() => setRecord(index)}
+                onClick={(event) => { event.stopPropagation(); setRecord(index); }}
               >
                 <Icon name="search" size={12} />
               </button>
@@ -287,7 +306,10 @@ export function DataTable({
         aria-label={tableRegionLabel('table', block.title)}
         onCopy={copy}
       >
-        <table ref={tableRef} className={['tbl', wrap && 'tbl-wrap', isList && 'tbl-list'].filter(Boolean).join(' ')}>
+        <table
+          ref={tableRef}
+          className={['tbl', wrap && 'tbl-wrap', isList && 'tbl-list'].filter(Boolean).join(' ')}
+        >
           <thead>
             <tr>
               {numbers && (
@@ -333,26 +355,26 @@ export function DataTable({
           <tbody>
             {!grouped && block.rows.map((row, ri) => bodyRow(row, ri, ri))}
             {groups?.map((g, gi) => (
-                <Fragment key={gi}>
-                  <tr className="tbl-group">
-                    <td colSpan={cols.length + place.first}>
-                      {g.name} <span className="tbl-group-n">({g.rows.length})</span>
-                    </td>
-                  </tr>
-                  {g.rows.map((row, ri) => bodyRow(row, `${gi}-${ri}`, g.indices[ri]))}
-                  {totals.length > 0 && g.rows.length > 1 && !partial && (
-                    <TotalRow
-                      label="Subtotal"
-                      cols={cols}
-                      totals={totals}
-                      rows={g.rows}
-                      known={block.subtotalRows?.find((row) => row.group === g.label)?.values}
-                      cls="tbl-subtotal"
-                      place={place}
-                    />
-                  )}
-                </Fragment>
-              ))}
+              <Fragment key={gi}>
+                <tr className="tbl-group">
+                  <td colSpan={cols.length + place.first}>
+                    {g.name} <span className="tbl-group-n">({g.rows.length})</span>
+                  </td>
+                </tr>
+                {g.rows.map((row, ri) => bodyRow(row, `${gi}-${ri}`, g.indices[ri]))}
+                {totals.length > 0 && g.rows.length > 1 && !partial && (
+                  <TotalRow
+                    label="Subtotal"
+                    cols={cols}
+                    totals={totals}
+                    rows={g.rows}
+                    known={block.subtotalRows?.find((row) => row.group === g.label)?.values}
+                    cls="tbl-subtotal"
+                    place={place}
+                  />
+                )}
+              </Fragment>
+            ))}
             {showGrand && (
               <TotalRow
                 label="Total"

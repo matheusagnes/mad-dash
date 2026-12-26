@@ -10,6 +10,7 @@ import type { TabIcon } from '@/shared/icons/tab-icons';
 import type { CollectionRef } from '@/features/collections/types';
 import type { Verification } from '@/features/governance/types';
 import type { Block, TableBlock } from '@/shared/blocks/types';
+import type { Place } from '@/shared/filters/places';
 
 // ---- layout (layout_json) ----
 
@@ -113,6 +114,8 @@ export interface LayoutDoc {
   manualFilters?: boolean;
   /** Not wider than a page. Without it, as wide as the screen. */
   width?: 'fixed';
+  /** Where the filters are, when not in a bar over the cards. */
+  filterBar?: 'side' | 'floating';
 }
 
 /**
@@ -132,7 +135,11 @@ export type DashboardFilterType =
   | 'select'
   | 'boolean'
   /** By day, week or month: it changes how the charts group their dates. */
-  | 'period';
+  | 'period'
+  /** A place, whose name is written in full. */
+  | 'location'
+  /** The whole number or code of something. */
+  | 'id';
 
 export interface DashboardFilterOption {
   value: string;
@@ -156,6 +163,14 @@ export interface DashboardFilterDef {
   optionsSource?: DashboardFilterOptionsSource;
   default?: string | number | boolean | Array<string | number | boolean>;
   required?: boolean;
+  /** Of a location. */
+  place?: Place;
+  /** The name that some filters are under. */
+  group?: string;
+  /** The note or the widget that shows it, instead of the bar. */
+  in?: string;
+  /** The choice goes along to the other dashboards that have this filter. */
+  session?: boolean;
 }
 
 // ---- dashboards ----

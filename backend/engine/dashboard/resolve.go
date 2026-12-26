@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -69,7 +68,7 @@ type Applied struct {
 // Resolve decides the values one widget is asked with. The conditions and the destination
 // of each value come from the board, the values from whoever is allowed to give them. Periods
 // like "last-30-days" become dates, counted from today.
-func (b *Board) Resolve(ulid string, w Widget, access Access, sent Sent, today time.Time) (*Applied, error) {
+func (b *Board) Resolve(ulid string, w Widget, access Access, sent Sent, today period.Day) (*Applied, error) {
 	bindings, placed := b.Layout.bindings(ulid)
 	if !placed && !access.Studio {
 		// Its bindings are what carries a lock. In the studio, a card can be drawn before

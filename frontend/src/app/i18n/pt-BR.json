@@ -63,7 +63,8 @@
     "connection": {
       "label": "Conexão",
       "empty": "Nenhuma conexão cadastrada ainda.",
-      "emptyAction": "Conectar um banco"
+      "emptyAction": "Conectar um banco",
+      "none": "Nenhuma conexão para você descrever."
     },
     "orphans": {
       "description_one": "{{count}} metadado aponta para uma tabela ou coluna que não existe mais. Nada foi apagado — o rótulo volta sozinho se o nome voltar.",
@@ -1537,6 +1538,54 @@
       "xlsx": "XLSX — uma planilha com uma aba por análise",
       "hint": "Gerados no servidor e anexados só aos envios por e-mail. Se passarem do limite de tamanho, o e-mail chega com o link do dashboard no lugar do arquivo.",
       "denied": "Você não pode baixar resultados, então a mensagem vai sem arquivos."
+    },
+    "mail": {
+      "title": "E-mail",
+      "hint": "De quem e por onde saem os relatórios e alertas por e-mail. Os e-mails de conta, como convite e troca de senha, saem sempre pelo servidor da instalação: um erro aqui não tranca ninguém.",
+      "loadFailed": "Não foi possível carregar.",
+      "saved": "E-mail configurado",
+      "senderName": "Nome de quem envia",
+      "senderNameHint": "Em branco, vai o nome da instalação.",
+      "replyTo": "Responder para",
+      "replyToHint": "Uma assinatura com o próprio endereço de resposta usa o dela.",
+      "style": "Quando vai para várias pessoas",
+      "styles": {
+        "separate": "Um e-mail para cada uma",
+        "cc": "Um e-mail só, com cópia",
+        "bcc": "Um e-mail só, com cópia oculta"
+      },
+      "styleHints": {
+        "separate": "Ninguém sabe quem mais recebeu.",
+        "cc": "Todos veem os endereços de todos.",
+        "bcc": "Ninguém sabe quem mais recebeu, e sai um e-mail só."
+      },
+      "domains": "Domínios aprovados",
+      "domainsHint": "Separe por vírgula. Só eles e os membros da organização recebem. Em branco, qualquer endereço recebe.",
+      "own": "Usar o nosso servidor de e-mail",
+      "ownHint": "Desligado, sai pelo servidor da instalação.",
+      "host": "Servidor SMTP",
+      "port": "Porta",
+      "encryption": "Proteção",
+      "encryptions": {
+        "starttls": "STARTTLS",
+        "tls": "TLS",
+        "none": "Nenhuma"
+      },
+      "username": "Usuário",
+      "password": "Senha",
+      "passwordKept": "Já há uma senha guardada. Em branco, ela continua.",
+      "address": "Endereço de quem envia",
+      "addressHint": "O servidor precisa aceitar enviar em nome dele.",
+      "test": "Enviar teste para mim",
+      "testOk": "Teste enviado para {{to}}.",
+      "invalid": "Confira os campos: algum endereço, domínio ou porta não está certo.",
+      "reasons": {
+        "password_again": "Digite a senha outra vez: ela só vai para o servidor em que foi guardada.",
+        "open_password": "Sem proteção, a senha passaria aberta pela rede. Escolha STARTTLS ou TLS.",
+        "private": "Esta instalação não alcança endereços de rede interna.",
+        "domain": "Um domínio é como example.com, sem @ nem asterisco."
+      },
+      "refused": "Não pode receber: {{refused}}. A organização só envia para membros e para {{domains}}."
     }
   },
   "common": {
@@ -1566,7 +1615,8 @@
       "label": "Idioma",
       "ptBR": "Português (Brasil)",
       "en": "English",
-      "es": "Español"
+      "es": "Español",
+      "fr": "Français"
     },
     "nav": {
       "dashboards": "Dashboards",
@@ -1760,7 +1810,39 @@
         "tools": "Escolher o que programas de IA podem fazer",
         "toolsHint": "Para os programas que as pessoas deste grupo conectam por MCP. Desligado, valem o papel delas e o que elas permitirem. Quem está em mais de um grupo tem as ferramentas de todos. Não vale para administradores, nem para o assistente do estúdio.",
         "toolsAllowed_one": "{{count}} ferramenta para programas de IA",
-        "toolsAllowed_other": "{{count}} ferramentas para programas de IA"
+        "toolsAllowed_other": "{{count}} ferramentas para programas de IA",
+        "managerHint": "Escolha quem participa dos grupos que você cuida.",
+        "managesNamed": "{{name}} cuida do grupo",
+        "manages": "Cuida do grupo",
+        "editMembers": "Editar participantes",
+        "membersHint": "Quem entra recebe os acessos do grupo. Só um administrador tira quem cuida do grupo.",
+        "restricts": "Este grupo impede algo de quem está nele, por isso só um administrador tira pessoas daqui.",
+        "gives": "Ajuda a administrar: {{list}}",
+        "abilitiesTitle": "Ajuda a administrar",
+        "abilitiesHint": "Partes do trabalho de administrador que os editores deste grupo também fazem. Leitores continuam só lendo, e ninguém daqui muda pessoas, papéis nem regras de acesso.",
+        "abilities": {
+          "settings": {
+            "name": "Configurações da organização",
+            "hint": "Nome, fuso, marca, temas e tempo de cache."
+          },
+          "monitoring": {
+            "name": "Uso e funcionamento",
+            "hint": "Uso, desempenho, trabalho em segundo plano e conteúdo com problema. Só com o nome do que a pessoa já pode ver."
+          },
+          "deliveries": {
+            "name": "Canais de entrega",
+            "hint": "Cria, testa e apaga os canais de alertas e relatórios."
+          },
+          "data": {
+            "name": "Dados bem descritos",
+            "hint": "Dá nome a tabelas e colunas das conexões que a pessoa vê e marca o que é confiável."
+          }
+        },
+        "analysts": {
+          "start": "Começar com um grupo de analistas de dados",
+          "name": "Analistas de dados",
+          "description": "Descrevem as tabelas e marcam o que é confiável."
+        }
       },
       "levels": {
         "view": "Visualizar",
@@ -2101,6 +2183,7 @@
       "role": "Role",
       "privateKey": "Chave privada RSA",
       "keyPassphrase": "Senha da chave privada",
+      "identity": "Como entra",
       "sslMode": "SSL",
       "sslCa": "Certificado da autoridade (CA)",
       "sslCert": "Certificado do cliente (opcional)",
@@ -2188,6 +2271,8 @@
       "notFound": "Conexão não encontrada.",
       "viewerDescription": "Consulte as tabelas e veja onde estes dados são usados. A configuração da conexão é gerenciada pelos editores e administradores.",
       "sslFile": "Enviar arquivo",
+      "identityHint": "O servidor onde o mad-dash roda entra com a própria identidade na nuvem. Não há senha para guardar, e o certificado do banco é conferido.",
+      "identityHosts": "Esta instalação entra em: {{hosts}}.",
       "sslCaHint": "Em branco, vale a lista de autoridades do servidor do mad-dash. Provedores de nuvem costumam ter um arquivo próprio para baixar.",
       "sslCertHint": "Só se o banco exige que o cliente se identifique com um certificado.",
       "sslKeyHint": "Sem senha. Fica guardada com criptografia e nunca é mostrada de novo.",
@@ -2213,6 +2298,11 @@
       "secretAgain": "O servidor ou a proteção da conexão mudou. Digite de novo.",
       "accountRequired": "Informe o identificador da conta",
       "maxBytesBilledInvalid": "Informe o limite em bytes (apenas números)",
+      "projectRequired": "Diga o projeto que paga pelas consultas.",
+      "identity_closed": "Esta instalação não entra neste servidor com a própria identidade. Quem cuida dela escolhe quais.",
+      "identity_engine": "Este banco não aceita a identidade dessa nuvem.",
+      "identity_tunnel": "A identidade deste servidor não passa por um túnel SSH.",
+      "identity_tls": "O certificado do banco precisa ser conferido: escolha um SSL que confere, ou informe a autoridade.",
       "ssl_mode": "Escolha uma das opções.",
       "ssl_ca": "Isto não é um certificado em formato PEM.",
       "ssl_key_misplaced": "Há uma chave privada no campo de um certificado. Ela tem um campo próprio, onde nunca é mostrada de novo.",
@@ -2250,6 +2340,13 @@
       "rows_one": "{{count}} linha",
       "rows_other": "{{count}} linhas",
       "nullable": "null"
+    },
+    "identities": {
+      "password": "Com senha",
+      "key": "Com a chave da conta de serviço",
+      "aws": "Com a identidade deste servidor na AWS",
+      "google": "Com a identidade deste servidor no Google Cloud",
+      "azure": "Com a identidade deste servidor no Azure"
     },
     "sslModes": {
       "disable": "Desligado",
@@ -2383,6 +2480,7 @@
         "entityId": "Entity ID (Audience)",
         "acsUrl": "URL do ACS (Reply URL)",
         "loginUrl": "URL de entrada",
+        "logoutUrl": "URL de saída",
         "download": "Baixar metadata do SP",
         "downloadHint": "Todo provedor grande consegue importar este arquivo."
       },
@@ -2399,6 +2497,9 @@
         "metadataApplied_other": "Metadata lido — {{count}} certificados encontrados. Confira e salve.",
         "idpEntityId": "Entity ID do provedor de identidade",
         "idpSsoUrl": "URL de sign-on",
+        "idpSloUrl": "URL de saída (logout único)",
+        "idpSloUrlHelp": "Opcional. Com ela, quem sai daqui sai também do provedor, e quem sai do provedor sai daqui.",
+        "idpSloUrlNeedsKey": "Para sair também do provedor, gere o par de chaves abaixo: o pedido de saída vai assinado.",
         "nameIdFormat": "Formato do NameID",
         "requestBinding": "Binding da requisição",
         "bindingRedirect": "HTTP-Redirect",
@@ -2547,7 +2648,7 @@
         "adminOnly": "Apenas administradores podem alterar o idioma de publicação.",
         "notStudio": "Não muda o estúdio: cada membro continua lendo no idioma que escolheu.",
         "unsetMeaning": "Sem definição, um link público aparece no idioma do navegador de quem abre — que pode não ser o idioma do dashboard.",
-        "override": "Quem compartilha o link pode forçar outro idioma acrescentando ?lang=en (ou pt, es) no fim da URL.",
+        "override": "Quem compartilha o link pode forçar outro idioma acrescentando ?lang=en (ou pt, es, fr) no fim da URL.",
         "names": {
           "pt-BR": "Português (Brasil)",
           "en": "Inglês",
@@ -2576,6 +2677,17 @@
         "none": "A página inicial de sempre",
         "saved": "Página inicial salva.",
         "failed": "Não foi possível carregar os dashboards."
+      },
+      "formats": {
+        "label": "Datas, números e semana",
+        "help": "Valem para todos, em cartões, tabelas, arquivos, e-mails e links, seja qual for o idioma de quem lê. Datas por extenso continuam no idioma da pessoa.",
+        "firstWeekday": "A semana começa em",
+        "dates": "Datas",
+        "numbers": "Números",
+        "ofLanguage": "Como no idioma de quem lê",
+        "saved": "Formatos salvos.",
+        "weekHint": "Mudar o começo da semana muda os gráficos por semana e filtros como “esta semana”. Tabelas prontas voltam a valer depois da próxima atualização delas.",
+        "adminOnly": "Só quem administra a organização pode mudar os formatos."
       }
     },
     "usage": {
@@ -2738,6 +2850,7 @@
       "appearance": "Aparência",
       "assistant": "Assistente",
       "delivery": "Canais de entrega",
+      "email": "E-mail",
       "team": "Equipe",
       "groups": "Grupos de acesso",
       "security": "Segurança",
@@ -4336,6 +4449,17 @@
       "widthsHint": "Em pixels, de {{least}} a {{most}}. Vazio ajusta ao conteúdo.",
       "automatic": "Automática",
       "list": "Mostrar como lista"
+    },
+    "mix": {
+      "title": "Cálculo com outros cartões",
+      "hint": "Junta o número deste cartão com o de outros, como cada pessoa os vê: o gasto de duas redes, ou a receita dividida pelo gasto.",
+      "add": "Outro cartão",
+      "formula": "Conta",
+      "label": "Nome do resultado",
+      "remove": "Tirar {{name}}",
+      "unused": "Use {{name}} na conta, ou tire o cartão.",
+      "most": "No máximo 10 cartões.",
+      "unknown": "Um cartão que você não vê"
     }
   },
   "dash": {
@@ -4407,7 +4531,10 @@
       "exportXlsx": "Exportar Excel",
       "layoutPublished": "Layout publicado em {{date}}",
       "publicationHint": "Esta data se refere ao layout do dashboard, não à alteração dos dados na origem.",
-      "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita."
+      "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita.",
+      "copyAddress": "Copiar link com os filtros",
+      "addressCopied": "Link copiado, com os filtros e a aba de agora.",
+      "addressFailed": "Não foi possível copiar o link."
     },
     "text": {
       "text": "Texto",
@@ -4620,7 +4747,9 @@
         "date_range": "Período",
         "select": "Seleção",
         "boolean": "Sim/Não",
-        "period": "Agrupar datas por"
+        "period": "Agrupar datas por",
+        "location": "Lugar",
+        "id": "Código (ID)"
       },
       "optionsTitle": "Opções",
       "optionsStatic": "Fixas",
@@ -4656,7 +4785,29 @@
       "byNone": "Não depende",
       "manual": "Aplicar os filtros com um botão",
       "manualHint": "Quem lê muda vários filtros e só depois atualiza os gráficos.",
-      "sourceSeen": "Quem abre por link ou site vê só valores dos cartões deste modelo. Se o filtro só alcança cartões de SQL ou de outro modelo, vê todos."
+      "sourceSeen": "Quem abre por link ou site vê só valores dos cartões deste modelo. Se o filtro só alcança cartões de SQL ou de outro modelo, vê todos.",
+      "session": "Levar a escolha para os outros painéis",
+      "sessionHint": "Vale para os painéis que têm um filtro com a mesma chave, até fechar esta aba do navegador.",
+      "shownIn": "Onde aparece",
+      "shownInBar": "Com os outros filtros",
+      "note": "Texto: {{text}}",
+      "group": "Grupo",
+      "groupNone": "Sem grupo",
+      "place": "O que o lugar é",
+      "places": {
+        "any": "Qualquer lugar",
+        "country": "País",
+        "state": "Estado",
+        "city": "Cidade",
+        "postal": "CEP"
+      },
+      "idHint": "Procura o código exato. Com “Múltiplo”, aceita uma lista colada de uma planilha.",
+      "bar": "Onde ficam os filtros",
+      "bars": {
+        "top": "Acima dos cartões",
+        "side": "Em um painel lateral",
+        "floating": "Em um botão que acompanha a tela"
+      }
     },
     "shareModal": {
       "title": "Compartilhar dashboard",
@@ -5632,6 +5783,10 @@
         "apply_template": {
           "running": "Aplicando modelo aos clientes…",
           "done": "Modelo aplicado"
+        },
+        "compare_customers": {
+          "running": "Comparando clientes…",
+          "done": "Clientes comparados"
         }
       }
     },
@@ -5777,7 +5932,7 @@
         "embed": "Painéis incorporados",
         "link": "Links públicos",
         "digest": "Texto dos resumos",
-        "groupsHint": "Um grupo pode ter o próprio limite por pessoa, em Equipe e acesso. Quem está em vários fica com o maior.",
+        "groupsHint": "Um grupo pode ter o próprio limite por pessoa, em Grupos de acesso. Quem está em vários fica com o maior.",
         "installation": "Esta instalação permite {{limit}} perguntas por mês em painéis incorporados e links públicos, somados.",
         "visitorsOff": "Esta instalação não oferece o assistente a visitantes."
       },
@@ -5881,13 +6036,15 @@
       "dialog": {
         "createTitle": "Salvar snippet",
         "editTitle": "Editar snippet",
-        "description": "Snippets ficam disponíveis para toda a organização.",
+        "description": "Reaproveite este trecho em outras consultas.",
         "name": "Nome",
         "namePlaceholder": "Ex.: Últimos 30 dias",
         "descriptionLabel": "Descrição (opcional)",
         "descriptionPlaceholder": "Para que serve este trecho?",
         "sql": "SQL",
-        "nameRequired": "Dê um nome ao snippet."
+        "nameRequired": "Dê um nome ao snippet.",
+        "folder": "Coleção",
+        "folderHint": "Quem vê a coleção vê o snippet, e quem edita a coleção pode mudá-lo. Sem coleção, a organização inteira vê."
       },
       "deleteConfirm": {
         "title": "Excluir snippet?",
@@ -7597,7 +7754,9 @@
       "source_replaced": "Trocou uma conexão no conteúdo",
       "customer_databases_changed": "Mudou os bancos dos clientes",
       "template_chosen": "Escolheu um dashboard como modelo, ou deixou de usar",
-      "template_applied": "Aplicou um modelo a um cliente"
+      "template_applied": "Aplicou um modelo a um cliente",
+      "customer_overview_changed": "Mudou os indicadores da visão geral de clientes",
+      "mail_changed": "Mudou o e-mail da organização"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7607,6 +7766,7 @@
       "collection": "coleção",
       "audit": "trilha de auditoria",
       "theme": "tema",
+      "snippet": "snippet",
       "lake_table": "tabela do lake",
       "webhook": "webhook",
       "customer": "cliente",
@@ -7656,7 +7816,11 @@
       "shared": "abertos sem regra a clientes",
       "groups": "grupos",
       "moved": "mudou de lugar",
-      "everybody": "aberto a todos"
+      "everybody": "aberto a todos",
+      "server": "servidor",
+      "domains": "domínios",
+      "abilities": "ajuda a administrar",
+      "managers": "quem cuida"
     },
     "values": {
       "viewer": "leitor",
@@ -7812,7 +7976,8 @@
       "analytics": "Site e buscas",
       "sales": "Lojas e vendas",
       "crm": "CRM",
-      "email": "E-mail marketing"
+      "email": "E-mail marketing",
+      "calls": "Chamadas e mensagens"
     },
     "services": {
       "rest": "Qualquer endereço que responda em JSON",
@@ -7824,6 +7989,20 @@
       "google_ads": "Investimento e conversões por campanha, grupo e palavra-chave",
       "google_analytics": "Visitas, canais, páginas e eventos de um site (GA4)",
       "google_search_console": "O que as pessoas buscaram no Google antes de chegar ao site",
+      "youtube": "Visualizações, minutos assistidos e vídeos de um canal",
+      "threads": "Visualizações, seguidores e publicações de um perfil",
+      "tiktok": "Seguidores e vídeos de um perfil",
+      "tiktok_ads": "Investimento, conversões e campanhas",
+      "microsoft_ads": "Investimento, resultados e campanhas do Bing e parceiros",
+      "spotify_ads": "Investimento, resultados e campanhas do Spotify",
+      "linkedin_pages": "Alcance, seguidores e engajamento de uma página",
+      "business_profile": "Como as pessoas acham um local no Google e no Maps",
+      "local_services": "Leads e custo do Google Local Services",
+      "linkedin_ads": "Investimento, leads e campanhas",
+      "pinterest": "Impressões, seguidores e pins de um perfil",
+      "pinterest_ads": "Investimento, compras e campanhas",
+      "x_ads": "Investimento, cliques e campanhas",
+      "chatgpt_ads": "Investimento, conversões e campanhas",
       "hotmart": "Vendas, assinaturas e o que sobrou para você",
       "kiwify": "Vendas, campanhas e produtos",
       "eduzz": "Vendas, campanhas e produtos",
@@ -7832,18 +8011,30 @@
       "nuvemshop": "Pedidos, produtos e clientes de uma loja",
       "olist": "Pedidos, notas fiscais, produtos e contatos do ERP",
       "magazord": "As listas que a API da sua loja tiver",
+      "cardapio_web": "Pedidos, canais e produtos de um restaurante",
+      "repediu": "Vendas e campanhas de um restaurante",
       "rd_crm": "Negociações, funis, fontes e contatos",
       "pipedrive": "Negociações, funis e pessoas",
       "hubspot": "Negociações, funis e contatos",
       "kommo": "Leads, funis e contatos",
       "gohighlevel": "Oportunidades, funis e contatos de uma subconta",
+      "callrail": "Chamadas, origens e leads",
+      "twilio": "O custo de chamadas e mensagens",
+      "ahrefs": "Visitas do Google, links e posições",
+      "keyword_com": "A posição de cada palavra no Google",
       "rd_marketing": "E-mails, funil e páginas de conversão",
       "activecampaign": "E-mails, automações e negociações",
       "mailchimp": "E-mails enviados e tamanho das listas",
       "egoi": "E-mails enviados e seus resultados",
       "klaviyo": "E-mails, automações e receita que trouxeram",
       "hubspot_marketing": "E-mails enviados e seus resultados",
-      "airtable": "Uma tabela de uma base"
+      "airtable": "Uma tabela de uma base",
+      "ifood": "Vendas, taxas e repasses de uma loja",
+      "kwai_ads": "Investimento, cliques e conversões das campanhas",
+      "phonetrack": "As listas que a API liberar para você",
+      "greatpages": "As listas que a API liberar para você",
+      "namtab": "As listas que a API liberar para você",
+      "leaper": "As listas que a API liberar para você"
     },
     "steps": {
       "connect": "Conexão",
@@ -7897,7 +8088,13 @@
       "accountId": "ID da conta",
       "token": "Token de acesso",
       "workspace": "Endereço da conta",
-      "location": "ID da subconta"
+      "location": "ID da subconta",
+      "keySid": "SID da chave de API",
+      "keySecret": "Segredo da chave de API",
+      "developerToken": "Token de desenvolvedor",
+      "refreshToken": "Refresh token",
+      "corpId": "ID da empresa (corp ID)",
+      "agentId": "ID da agência (agent ID)"
     },
     "placeholders": {
       "url": "https://",
@@ -7910,7 +8107,8 @@
       "attribution": "Quanto tempo depois do anúncio um resultado ainda conta. Trocar depois lê tudo de novo.",
       "clientSecret": "Fica cifrado e não aparece de novo, nem para você.",
       "consumerSecret": "Fica cifrado e não aparece de novo, nem para você.",
-      "token": "Fica cifrado e não aparece de novo, nem para você."
+      "token": "Fica cifrado e não aparece de novo, nem para você.",
+      "keySecret": "Fica cifrado e não aparece de novo, nem para você."
     },
     "choices": {
       "auth": {
@@ -8110,7 +8308,7 @@
         "name": "Google",
         "steps": [
           "Em console.cloud.google.com, crie um projeto ou escolha um.",
-          "Em \"APIs e serviços\", ative as que for usar: Google Sheets API, Google Ads API, Google Analytics Data API com a Google Analytics Admin API, ou Google Search Console API.",
+          "Em \"APIs e serviços\", ative as que for usar: Google Sheets API, Google Ads API, Google Analytics Data API com a Google Analytics Admin API, Google Search Console API, ou YouTube Data API v3 com a YouTube Analytics API.",
           "Para o Google Ads, peça no console o acesso de produção do projeto. Sem ele, o Google só mostra contas de teste.",
           "Em \"Google Auth Platform\", preencha o nome do aplicativo e o público. Com público externo em teste, só entram os endereços que você listar, e o acesso vence em 7 dias.",
           "Em \"Clientes\", crie um do tipo \"Aplicativo da Web\" e cole o endereço de retorno abaixo em \"URIs de redirecionamento autorizados\".",
@@ -8160,6 +8358,98 @@
           "Cole o endereço de retorno abaixo no campo de URLs de callback.",
           "Copie o Client ID e o Client Secret para cá.",
           "As estatísticas precisam do plano Pro ou Advanced na conta que vai ser lida."
+        ]
+      },
+      "threads": {
+        "name": "Threads",
+        "steps": [
+          "Em developers.facebook.com, crie um aplicativo e escolha usar a API do Threads.",
+          "Adicione as permissões threads_basic e threads_manage_insights.",
+          "Cole o endereço de retorno abaixo nas URLs de redirecionamento do Threads.",
+          "Enquanto o aplicativo está em desenvolvimento, só entram os testadores do Threads cadastrados nele. Para outras pessoas, a Meta pede a análise do aplicativo.",
+          "Copie para cá o ID e a chave secreta do aplicativo do Threads. Não são os do aplicativo da Meta."
+        ]
+      },
+      "tiktok": {
+        "name": "TikTok",
+        "steps": [
+          "Em developers.tiktok.com, crie um aplicativo e adicione o Login Kit.",
+          "Adicione os escopos user.info.basic, user.info.profile, user.info.stats e video.list.",
+          "Cole o endereço de retorno abaixo no redirect URI do Login Kit, para web.",
+          "Envie o aplicativo para a análise do TikTok. Até lá, só entram as contas do sandbox dele.",
+          "Copie a client key e o client secret para cá. O aplicativo do TikTok Ads é outro."
+        ]
+      },
+      "tiktok_ads": {
+        "name": "TikTok Ads",
+        "steps": [
+          "Em business-api.tiktok.com, cadastre-se como desenvolvedor e crie um aplicativo.",
+          "Nas permissões, marque só as de leitura das contas de anúncios, das campanhas e dos relatórios.",
+          "Cole o endereço de retorno abaixo na URL de redirecionamento do anunciante.",
+          "Espere o TikTok aprovar o aplicativo e copie o ID e o segredo para cá."
+        ]
+      },
+      "linkedin": {
+        "name": "LinkedIn",
+        "steps": [
+          "Em linkedin.com/developers, crie um aplicativo e ligue-o à página da sua empresa.",
+          "Em \"Products\", peça a Advertising API. O LinkedIn analisa o pedido.",
+          "Em \"Auth\", cole o endereço de retorno abaixo nas URLs de redirecionamento autorizadas.",
+          "Copie o client ID e o segredo principal para cá."
+        ]
+      },
+      "pinterest": {
+        "name": "Pinterest",
+        "steps": [
+          "Em developers.pinterest.com, com uma conta comercial, peça um aplicativo.",
+          "Cole o endereço de retorno abaixo nos redirect URIs do aplicativo.",
+          "Com o acesso de teste o aplicativo já lê. Peça o acesso padrão quando mais pessoas forem usar.",
+          "Copie o ID e a chave secreta do aplicativo para cá. O mesmo aplicativo serve para os anúncios."
+        ]
+      },
+      "x": {
+        "name": "X",
+        "steps": [
+          "Em developer.x.com, crie um aplicativo e peça ao X o acesso à Ads API.",
+          "Nas configurações de autenticação de usuário, escolha aplicativo web, um cliente confidencial, e cole o endereço de retorno abaixo na URL de callback.",
+          "Peça só a permissão ads.read.",
+          "Copie para cá o client ID e o client secret do OAuth 2.0. Não são a chave da API."
+        ]
+      },
+      "linkedin_pages": {
+        "name": "Páginas do LinkedIn",
+        "steps": [
+          "Em linkedin.com/developers, crie um aplicativo só para isto e ligue-o à página da sua empresa.",
+          "Em \"Products\", peça a Community Management API. Ela tem que ser o único produto do aplicativo, e o LinkedIn analisa o pedido.",
+          "Em \"Auth\", cole o endereço de retorno abaixo nas URLs de redirecionamento autorizadas.",
+          "Copie o client ID e o segredo principal para cá."
+        ]
+      },
+      "microsoft_ads": {
+        "name": "Microsoft Ads",
+        "steps": [
+          "Em entra.microsoft.com, registre um aplicativo para contas de qualquer organização e pessoais.",
+          "Em \"Authentication\", adicione a plataforma Web com o endereço de retorno abaixo.",
+          "Em \"Certificates & secrets\", crie um segredo do cliente.",
+          "No portal de desenvolvedores do Microsoft Advertising, peça um token de desenvolvedor de produção.",
+          "Copie o ID do aplicativo, o segredo e o token para cá."
+        ]
+      },
+      "spotify": {
+        "name": "Spotify",
+        "steps": [
+          "Em developer.spotify.com/dashboard, crie um aplicativo e escolha a Ads API.",
+          "Cole o endereço de retorno abaixo nas URIs de redirecionamento.",
+          "Aceite os termos da Ads API no Ads Manager do Spotify com a mesma conta.",
+          "Copie o client ID e o client secret para cá."
+        ]
+      },
+      "cardapio_web": {
+        "name": "Cardápio Web",
+        "steps": [
+          "Na CW App Store, cadastre-se como integradora e peça um aplicativo.",
+          "Peça só as permissões \"auth\" e \"orders\" e informe o endereço de retorno abaixo como Redirect URI.",
+          "Copie o client ID para cá. Os aplicativos deste serviço não têm segredo."
         ]
       }
     },
@@ -8240,6 +8530,63 @@
         "Em airtable.com/create/tokens, crie um token.",
         "Em escopos, marque data.records:read e schema.bases:read.",
         "Em acesso, escolha as bases que podem ser lidas e copie o token para cá."
+      ],
+      "chatgpt_ads": [
+        "No Gerenciador de Anúncios do ChatGPT, abra as configurações da conta de anúncios e crie uma chave da Advertiser API.",
+        "Escolha o acesso só de leitura e cole a chave aqui. Cada chave é de uma conta de anúncios."
+      ],
+      "callrail": [
+        "No CallRail, abra Settings → Integrations → API Keys e crie uma chave para a API v3.",
+        "Cole a chave aqui. Ela abre as contas que o usuário dela vê."
+      ],
+      "twilio": [
+        "No console da Twilio, copie o Account SID, que começa com AC.",
+        "Crie uma chave de API e copie o SID dela, que começa com SK, e o segredo. O segredo só aparece uma vez.",
+        "O mad-dash só pergunta o consumo da conta."
+      ],
+      "ahrefs": [
+        "No Ahrefs, o dono ou um administrador abre Account settings → API keys e cria uma chave.",
+        "Cole a chave aqui. Cada leitura gasta unidades do seu plano."
+      ],
+      "keyword_com": [
+        "No Keyword.com, abra Settings → Account e copie o token da API.",
+        "Cole-o aqui. Este serviço não tem token só de leitura; o mad-dash só pergunta as posições."
+      ],
+      "repediu": [
+        "Peça à equipe da Repediu uma credencial de leitura pelo Open Delivery. Ela vem como client ID e client secret.",
+        "No painel da Repediu, cada restaurante ativa a sua integração.",
+        "Cole os dois aqui. Eles abrem os restaurantes que ativaram."
+      ],
+      "ifood": [
+        "Em developer.ifood.com.br, cadastre um aplicativo centralizado, com os módulos Merchant, Financial e Analytics e nenhum outro.",
+        "A pessoa dona da loja autoriza o aplicativo no portal do iFood.",
+        "Cole o client ID e o client secret aqui. Eles abrem as lojas que autorizaram."
+      ],
+      "kwai_ads": [
+        "Crie uma conta de desenvolvedor no Kwai for Business.",
+        "Peça à Kwai a Marketing API por e-mail, como a documentação dela explica, e só os relatórios (ad_mapi_report). A agência confirma quem você é.",
+        "A resposta traz o client ID, a chave secreta e o refresh token. Cole os três aqui.",
+        "Preencha o ID da empresa ou, se a credencial for de uma agência, o ID da agência."
+      ],
+      "phonetrack": [
+        "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
+        "Preencha o endereço e escolha o tipo de acesso que informaram.",
+        "Depois adicione uma tabela para cada lista, com o endereço que o serviço passou."
+      ],
+      "greatpages": [
+        "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
+        "Preencha o endereço e escolha o tipo de acesso que informaram.",
+        "Depois adicione uma tabela para cada lista, com o endereço que o serviço passou."
+      ],
+      "namtab": [
+        "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
+        "Preencha o endereço e escolha o tipo de acesso que informaram.",
+        "Depois adicione uma tabela para cada lista, com o endereço que o serviço passou."
+      ],
+      "leaper": [
+        "Peça ao suporte do serviço o acesso à API: o endereço, a chave e as listas que ela tem. Ele não publica isso.",
+        "Preencha o endereço e escolha o tipo de acesso que informaram.",
+        "Depois adicione uma tabela para cada lista, com o endereço que o serviço passou."
       ]
     },
     "documentation": "Documentação do serviço",
@@ -8473,7 +8820,85 @@
       "base": "Banco modelo",
       "failed": "Não foi possível carregar os clientes.",
       "baseHint": "Cada cliente tem o seu banco aqui. Sem escolher um, usa os números do banco modelo."
-    }
+    },
+    "overview": {
+      "title": "Visão geral",
+      "subtitle": "Os clientes lado a lado, com os mesmos indicadores.",
+      "choose": "Escolher indicadores",
+      "customer": "Cliente",
+      "days": "Período",
+      "lastDays": "Últimos {{count}} dias",
+      "team": "Equipe",
+      "everybody": "Todos",
+      "period": "De {{from}} a {{to}}, comparado com {{before}} a {{until}}",
+      "total": "Total",
+      "totalOf_one": "de {{count}} cliente",
+      "totalOf_other": "de {{count}} clientes",
+      "totalMissing_one": "falta {{count}} que não pôde ser lido",
+      "totalMissing_other": "faltam {{count}} que não puderam ser lidos",
+      "failed": "Não foi possível carregar a visão geral.",
+      "totalFailed": "Não foi possível calcular o total.",
+      "tooMany": "São mais de 300 clientes: escolha alguém da equipe para ver o total.",
+      "empty": "Nenhum indicador ainda",
+      "emptyHint": "Escolha o que acompanhar de cada cliente: investimento, vendas, retorno.",
+      "emptyTeam": "Quem administra ainda não escolheu os indicadores.",
+      "nobody": "Nenhum cliente aqui",
+      "status": {
+        "none": "Sem dados",
+        "empty": "Sem resultado",
+        "failed": "Falhou",
+        "currencies": "Moedas diferentes",
+        "no_total": "Sem total"
+      },
+      "statusHint": {
+        "none": "Não há o que ler deste cliente aqui.",
+        "empty": "A conta não tem resultado, como uma divisão por zero.",
+        "failed": "Não foi possível ler agora. Confira a conexão.",
+        "currencies": "Moedas diferentes não se somam.",
+        "no_total": "Uma média não se soma: não há total."
+      },
+      "from": "Entraram: {{names}}",
+      "change": "{{change}} em relação ao período anterior",
+      "page": "Página {{page}} de {{pages}}",
+      "previous": "Anterior",
+      "next": "Próxima"
+    },
+    "indicators": {
+      "title": "Indicadores da visão geral",
+      "hint": "Cada indicador é uma coluna. A soma junta métricas de várias fontes; a conta usa os outros indicadores.",
+      "name": "Nome",
+      "kind": "O que é",
+      "sum": "Métrica, ou soma de métricas",
+      "formula": "Conta com outros indicadores",
+      "expression": "Conta",
+      "names": "Nomes para usar: {{names}}",
+      "percent": "Mostrar como porcentagem",
+      "add": "Adicionar indicador",
+      "addReading": "Somar outra métrica",
+      "model": "Modelo",
+      "metric": "Métrica",
+      "field": "Data",
+      "by": "Campo com o código do cliente",
+      "byNone": "O modelo já é de um cliente só",
+      "remove": "Tirar {{name}}",
+      "removeReading": "Tirar esta métrica",
+      "up": "Subir {{name}}",
+      "down": "Descer {{name}}",
+      "search": "Buscar modelo",
+      "choose": "Escolher…",
+      "gone": "Um modelo que não existe mais",
+      "problems": {
+        "customers_mixed": "Este modelo tem linhas de vários clientes. Escolha o campo com o código do cliente.",
+        "adds": "Só somas e contagens se juntam. Deixe só uma métrica, ou troque esta.",
+        "readings_or_formula": "Escolha uma métrica ou escreva uma conta.",
+        "unknown_indicator": "A conta usa um nome que não é de outro indicador.",
+        "formula": "Esta conta não pode ser feita.",
+        "other": "Não foi possível salvar. Confira os indicadores."
+      }
+    },
+    "code": "Código",
+    "codeHint": "Como os seus sistemas identificam este cliente nas tabelas com linhas de vários. Usado na visão geral.",
+    "codeTaken": "Outro cliente tem este código."
   },
   "lake": {
     "nav": "Lake",
@@ -9040,6 +9465,35 @@
     },
     "names": "Campos e métricas"
   },
+  "tv": {
+    "title": "Modo TV",
+    "description": "Passa um painel depois do outro em uma tela que ninguém toca, e atualiza os números sozinho.",
+    "dashboards": "Painéis",
+    "search": "Buscar painel",
+    "turn": "Tempo de cada aba",
+    "refresh": "Atualizar os números a cada",
+    "colors": "Cores",
+    "colorsOfDevice": "As de quem abre",
+    "light": "Claras",
+    "dark": "Escuras",
+    "seconds": "{{count}} segundos",
+    "minutes_one": "{{count}} minuto",
+    "minutes_other": "{{count}} minutos",
+    "hours_one": "{{count}} hora",
+    "hours_other": "{{count}} horas",
+    "session": "A TV precisa estar com uma conta conectada, e mostra só o que essa conta pode ver.",
+    "start": "Começar",
+    "copy": "Copiar link",
+    "copied": "Copiado",
+    "nothing": "Nenhum painel para mostrar",
+    "nothingHint": "Abra um painel, escolha “Modo TV” no menu e copie o link que aparece ali.",
+    "place": "{{at}} de {{of}}",
+    "back": "Anterior",
+    "next": "Próximo",
+    "pause": "Pausar",
+    "play": "Continuar",
+    "leave": "Sair do modo TV"
+  },
   "contentCode": {
     "title": "Conteúdo como código",
     "subtitle": "Dashboards, cartões, modelos e o resto do que você criou, em arquivos de texto. Guarde no git, revise as mudanças e leve para outra organização.",
@@ -9253,6 +9707,15 @@
       "source_change_unsupported": "A cópia já lê outra conexão. Apague a cópia para começar de novo.",
       "read_only": "Você só pode ver a cópia deste cliente.",
       "other": "Alguma parte do modelo não serve para a conexão deste cliente."
+    },
+    "ready": {
+      "title": "Prontos para usar",
+      "hint": "Painéis feitos para cada serviço. Conecte a conta e o painel aparece com os números dela, no espaço do cliente dono da fonte.",
+      "search": "Buscar serviço",
+      "connect": "Conectar uma conta",
+      "more_one": "mais {{count}} conta",
+      "more_other": "mais {{count}} contas",
+      "nothing": "Nenhum serviço com este nome."
     }
   },
   "tools": {

@@ -53,16 +53,36 @@ function stickyStyle(c: PivotModelCell): CSSProperties | undefined {
 function cellClass(c: PivotModelCell): string {
   const cls: string[] = [];
   switch (c.kind) {
-    case 'corner': cls.push('pvt-h', 'pvt-corner'); break;
-    case 'colgroup': cls.push('pvt-h', 'pvt-cg'); break;
-    case 'measure': cls.push('pvt-h', 'pvt-m'); break;
-    case 'totalhead': cls.push('pvt-h', 'pvt-th-total'); break;
-    case 'rowhead': cls.push('pvt-rh'); break;
-    case 'value': cls.push('pvt-v', 'r'); break;
-    case 'subtotal-label': cls.push('pvt-rh', 'pvt-sub-lbl'); break;
-    case 'subtotal-value': cls.push('pvt-v', 'pvt-sub-v', 'r'); break;
-    case 'total-label': cls.push('pvt-rh', 'pvt-total-lbl'); break;
-    case 'total-value': cls.push('pvt-v', 'pvt-total-v', 'r'); break;
+    case 'corner':
+      cls.push('pvt-h', 'pvt-corner');
+      break;
+    case 'colgroup':
+      cls.push('pvt-h', 'pvt-cg');
+      break;
+    case 'measure':
+      cls.push('pvt-h', 'pvt-m');
+      break;
+    case 'totalhead':
+      cls.push('pvt-h', 'pvt-th-total');
+      break;
+    case 'rowhead':
+      cls.push('pvt-rh');
+      break;
+    case 'value':
+      cls.push('pvt-v', 'r');
+      break;
+    case 'subtotal-label':
+      cls.push('pvt-rh', 'pvt-sub-lbl');
+      break;
+    case 'subtotal-value':
+      cls.push('pvt-v', 'pvt-sub-v', 'r');
+      break;
+    case 'total-label':
+      cls.push('pvt-rh', 'pvt-total-lbl');
+      break;
+    case 'total-value':
+      cls.push('pvt-v', 'pvt-total-v', 'r');
+      break;
   }
   return cls.join(' ');
 }
@@ -144,18 +164,31 @@ export function PivotTable({ block: sent, reader, onCellClick }: Props) {
           <button
             type="button"
             className="data-action"
-            aria-label={dataActionLabel([...(c.rowPath ?? []), ...(c.colPath ?? []), block.measures.find((m) => m.key === c.measure)?.label, String(content ?? '')])}
-            onClick={(event) => { event.stopPropagation(); handleClick(c); }}
+            aria-label={dataActionLabel([
+              ...(c.rowPath ?? []),
+              ...(c.colPath ?? []),
+              block.measures.find((m) => m.key === c.measure)?.label,
+              String(content ?? ''),
+            ])}
+            onClick={(event) => {
+              event.stopPropagation();
+              handleClick(c);
+            }}
           >
             <Looked look={c.look}>{content || '—'}</Looked>
           </button>
-        ) : <>{group}<Looked look={c.look}>{content}</Looked></>}
+        ) : (
+          <>
+            {group}
+            <Looked look={c.look}>{content}</Looked>
+          </>
+        )}
       </Tag>
     );
   };
 
   return (
-    <div className="block block-pivot">
+    <div className="block-pivot block">
       <BlockHead title={block.title} />
       <div
         className="pvt-scroll"

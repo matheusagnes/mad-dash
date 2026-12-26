@@ -64,9 +64,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  server.use(
-    http.get('*/api/v1/snippets', () => HttpResponse.json({ data: SNIPPETS })),
-  );
+  server.use(http.get('*/api/v1/snippets', () => HttpResponse.json({ data: SNIPPETS })));
 });
 
 describe('SnippetsMenu — listing', () => {
@@ -151,6 +149,14 @@ describe('SnippetsMenu — save selection as a snippet', () => {
     const user = userEvent.setup();
     const posted: unknown[] = [];
     server.use(
+      http.get('*/api/v1/collections', () =>
+        HttpResponse.json({
+          data: [
+            { ulid: 'finance', name: 'Financeiro', permissions: { canEdit: true } },
+            { ulid: 'board', name: 'Diretoria', permissions: { canEdit: false } },
+          ],
+        }),
+      ),
       http.post('*/api/v1/snippets', async ({ request }) => {
         const body = await request.json();
         posted.push(body);
@@ -164,9 +170,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
     renderMenu({ selection: 'WHERE o.status = :status' });
 
     await user.click(screen.getByRole('button', { name: 'Snippets' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Salvar seleção como snippet' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Salvar seleção como snippet' }));
 
     // The dialog opens with the SELECTION already in the body field.
     const dialog = await screen.findByRole('dialog');
@@ -175,15 +179,66 @@ describe('SnippetsMenu — save selection as a snippet', () => {
 
     await user.type(screen.getByLabelText('Nome'), 'Filtro de status');
     await user.type(screen.getByLabelText('Descrição (opcional)'), 'Reaproveitável');
+    // Only the folders where the person writes are for choosing.
+    expect(await screen.findByRole('radio', { name: 'Diretoria' })).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'Financeiro' }));
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toEqual({
       name: 'Filtro de status',
       description: 'Reaproveitável',
+      collectionUlid: 'finance',
       sql: 'WHERE o.status = :status',
       params: [{ name: 'status', kind: 'value', type: 'string' }],
     });
+  });
+
+  it('asks again before it goes to where more people see it', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/snippets', () =>
+        HttpResponse.json({
+          data: [
+            {
+              ulid: '01jz0000000000000000000009',
+              name: 'Margem',
+              description: null,
+              sql: 'revenue - cost',
+              collection: { ulid: 'finance', name: 'Financeiro' },
+              canEdit: true,
+            },
+          ],
+        }),
+      ),
+      http.patch('*/api/v1/snippets/:ulid', async ({ request }) => {
+        const body = (await request.json()) as { confirmAccess?: boolean };
+        sent.push(body);
+        return body.confirmAccess
+          ? HttpResponse.json({ data: {} })
+          : HttpResponse.json(
+              {
+                error: {
+                  code: 'access.opens',
+                  message: 'm',
+                  details: { everybody: true, people: 3 },
+                },
+              },
+              { status: 409 },
+            );
+      }),
+    );
+    renderMenu({ selection: '' });
+
+    await user.click(screen.getByRole('button', { name: 'Snippets' }));
+    await user.click(await screen.findByRole('button', { name: /Editar/ }));
+    await user.click(await screen.findByRole('radio', { name: 'Sem coleção' }));
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mover mesmo assim' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({ collectionUlid: null, confirmAccess: true });
   });
 
   it('will not submit a snippet without a name', async () => {
@@ -191,9 +246,7 @@ describe('SnippetsMenu — save selection as a snippet', () => {
     renderMenu({ selection: 'WHERE 1 = 1' });
 
     await user.click(screen.getByRole('button', { name: 'Snippets' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Salvar seleção como snippet' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Salvar seleção como snippet' }));
     await screen.findByRole('dialog');
 
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();

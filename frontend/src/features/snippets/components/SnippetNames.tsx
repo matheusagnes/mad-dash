@@ -42,7 +42,8 @@ export function SnippetNames({
     param.kind === 'table' && names[param.name] ? [names[param.name]] : [],
   );
   // The columns are of the tables that were chosen here, when the snippet asks for some.
-  const from = chosenTables.length > 0 ? tables.filter((t) => chosenTables.includes(t.name)) : tables;
+  const from =
+    chosenTables.length > 0 ? tables.filter((t) => chosenTables.includes(t.name)) : tables;
   const columns = [...new Set(from.flatMap((table) => table.columns.map((column) => column.name)))];
 
   const choose = (param: SnippetParam, name: string) =>

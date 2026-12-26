@@ -11,6 +11,8 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CollectionPicker } from '@/features/collections/components/CollectionPicker';
+import { openingOf, OpensNotice } from '@/features/collections/components/OpensNotice';
 import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
@@ -47,6 +49,8 @@ function SnippetForm({
 
   const [name, setName] = useState(snippet?.name ?? '');
   const [description, setDescription] = useState(snippet?.description ?? '');
+  const [folder, setFolder] = useState<string | null>(snippet?.collection?.ulid ?? null);
+  const opens = openingOf(updateMutation.error);
   const [sql, setSql] = useState(snippet?.sql ?? initialSql);
   const [declared, setDeclared] = useState<SnippetParam[]>(snippet?.params ?? []);
   const params = paramsOf(sql, declared);
@@ -62,17 +66,18 @@ function SnippetForm({
     const payload = {
       name: trimmedName,
       description: description.trim() === '' ? null : description.trim(),
+      collectionUlid: folder,
       sql,
       params,
     };
     // The server's own message is the useful one here (a duplicate name is
     // the common failure), so it is surfaced verbatim when present.
     const onError = (error: unknown) =>
-      toast.error(errorText(error, t('snippets.failed')));
+      openingOf(error) === null && toast.error(errorText(error, t('snippets.failed')));
 
     if (snippet) {
       updateMutation.mutate(
-        { ulid: snippet.ulid, ...payload },
+        { ulid: snippet.ulid, ...payload, ...(opens ? { confirmAccess: true } : {}) },
         {
           onSuccess: () => {
             toast.success(t('snippets.updated'));
@@ -124,6 +129,23 @@ function SnippetForm({
         />
       </div>
 
+      <div role="group" aria-labelledby="snippet-folder" className="flex flex-col gap-1.5">
+        <p id="snippet-folder" className="text-sm font-medium">
+          {t('snippets.dialog.folder')}
+        </p>
+        <CollectionPicker
+          value={folder}
+          onChange={(next) => {
+            setFolder(next);
+            // The yes was to another folder.
+            updateMutation.reset();
+          }}
+        />
+        <p id="snippet-folder-hint" className="text-xs text-muted-foreground">
+          {t('snippets.dialog.folderHint')}
+        </p>
+      </div>
+
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="snippet-sql">{t('snippets.dialog.sql')}</Label>
         <textarea
@@ -137,12 +159,13 @@ function SnippetForm({
       </div>
       <SnippetParams params={params} onChange={setDeclared} />
 
+      {opens && <OpensNotice opens={opens} />}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {tCommon('cancel')}
         </Button>
         <Button type="submit" disabled={!canSubmit}>
-          {tCommon('save')}
+          {opens ? tCommon('collections.moveAnyway') : tCommon('save')}
         </Button>
       </DialogFooter>
     </form>

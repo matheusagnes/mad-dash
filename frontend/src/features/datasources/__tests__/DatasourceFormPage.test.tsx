@@ -35,7 +35,12 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(useCurrentRole).mockReturnValue({ role: 'viewer', isAdmin: false, isPending: false });
+  vi.mocked(useCurrentRole).mockReturnValue({
+    role: 'viewer',
+    isAdmin: false,
+    can: () => false,
+    isPending: false,
+  });
   server.use(
     http.get(`*/api/v1/datasources/${connection.ulid}`, () =>
       HttpResponse.json({ data: connection }),
@@ -87,14 +92,24 @@ describe('Connection routes by role', () => {
   });
 
   it('waits for membership before showing the creation form', () => {
-    vi.mocked(useCurrentRole).mockReturnValue({ role: null, isAdmin: false, isPending: true });
+    vi.mocked(useCurrentRole).mockReturnValue({
+      role: null,
+      isAdmin: false,
+      can: () => false,
+      isPending: true,
+    });
     renderPage('/connections/new');
     expect(ConnectionForm).not.toHaveBeenCalled();
     expect(screen.queryByText('connection library')).not.toBeInTheDocument();
   });
 
   it('lets editors configure and test connections without offering deletion', async () => {
-    vi.mocked(useCurrentRole).mockReturnValue({ role: 'editor', isAdmin: false, isPending: false });
+    vi.mocked(useCurrentRole).mockReturnValue({
+      role: 'editor',
+      isAdmin: false,
+      can: () => false,
+      isPending: false,
+    });
     renderPage();
     expect(await screen.findByRole('textbox', { name: 'connection editor' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'test connection' })).toBeVisible();
@@ -102,7 +117,12 @@ describe('Connection routes by role', () => {
   });
 
   it.each(['admin', 'owner'] as const)('allows %s to reach deletion', async (role) => {
-    vi.mocked(useCurrentRole).mockReturnValue({ role, isAdmin: true, isPending: false });
+    vi.mocked(useCurrentRole).mockReturnValue({
+      role,
+      isAdmin: true,
+      can: () => true,
+      isPending: false,
+    });
     renderPage();
     expect(await screen.findByRole('button', { name: 'Excluir' })).toBeVisible();
   });

@@ -48,6 +48,7 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
   weather in a municipality of Brazil, by its number at IBGE.
 
 `{{"{{"}}key{{"}}"}}` in a text, in a title too, becomes the value of the filter with that key.
+In a `url` too, after the site: `https://example.com/orders?state={{"{{"}}state{{"}}"}}`.
 
 ## Style of one card: `items[].style`
 
@@ -56,7 +57,8 @@ place only. With `hideEmpty` the card is not there while its answer has no rows.
 
 ## Filters: `filters`
 
-`[{key, label, type, multiple?, options?, optionsSource?, default?, required?}]`, with type one of:
+`[{key, label, type, multiple?, options?, optionsSource?, default?, required?, group?, in?,
+session?, place?}]`, with type one of:
 {{.FilterTypes}}. The value of a date_range is a period like `last-30-days` (the others are
 in the reference `widget-spec`), or two dates as in `2026-01-01..2026-01-31`. A filter gives its value to the param with its name in each widget. To
 say something else for one card:
@@ -69,6 +71,14 @@ go with the value of the other filter, as the cities of a state.
 A `period` changes by what the charts group their dates: `day`, `week`, `month`, `quarter` or
 `year`, or fewer in `options`. It reaches every widget of a model that groups by one of them. A
 SELECT gets the word in a param, for example in `date_trunc(:period, sold_at)`.
+
+A `location` is a select of places, and `place` says of what: `country`, `state`, `city` or
+`postal`. An `id` is typed, whole: a number or a code, or several with `multiple`.
+
+`group` is a name that some filters go under. `in` puts a filter inside of an item, by the `id`
+of a note or the ULID of a widget. `session: true` keeps what was chosen for the other
+dashboards with a filter of the same key that also has it. `filterBar` in the layout is `side`
+for a drawer, `floating` for a button that stays in sight, or nothing for a bar over the cards.
 
 With `manualFilters: true` in the layout nothing changes until the reader presses a button.
 

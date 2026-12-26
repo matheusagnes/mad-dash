@@ -40,6 +40,7 @@ func (r Reference) Text() string {
 		"Ops": joined(model.FilterOps), "MetricOps": joined(model.MetricOps), "Icons": joined(dashboard.Icons),
 		"FilterTypes": joined([]dashboard.FilterType{
 			dashboard.Text, dashboard.Number, dashboard.Date, dashboard.DateRange, dashboard.Select, dashboard.Boolean, dashboard.Period,
+			dashboard.Location, dashboard.ID,
 		}),
 		"MaxItems": dashboard.MaxItems, "MaxTabs": dashboard.MaxTabs, "MaxFilters": dashboard.MaxFilters, "MaxNote": dashboard.MaxNote,
 		"MaxColumns": cells.MaxColumns, "MaxRows": cells.MaxRows, "MaxSheets": cells.MaxSheets, "Formulas": strings.Join(cells.Functions(), ", "),

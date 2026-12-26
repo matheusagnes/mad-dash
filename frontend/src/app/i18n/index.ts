@@ -1,7 +1,7 @@
 /**
  * Studio i18n — static bundles (no lazy HTTP loading; each locale is ~25KB).
- * pt-BR is the product default; en and es are fallback-complete mirrors
- * enforced by scripts/check-i18n.mjs (identical key sets across all three).
+ * pt-BR is the product default; the others are fallback-complete mirrors
+ * enforced by scripts/check-i18n.mjs (the same keys in all of them).
  * The embed entry has its OWN instance in src/embed/i18n.ts and must never
  * import this module.
  */
@@ -17,15 +17,17 @@ import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
 import en from './en.json';
 import es from './es.json';
+import fr from './fr.json';
 import ptBR from './pt-BR.json';
 
-export const SUPPORTED_LOCALES = ['pt-BR', 'en', 'es'] as const;
+export const SUPPORTED_LOCALES = ['pt-BR', 'en', 'es', 'fr'] as const;
 export type Locale = (typeof SUPPORTED_LOCALES)[number];
 
 export const resources = {
   'pt-BR': ptBR,
   en,
   es,
+  fr,
 } as const;
 
 void i18n

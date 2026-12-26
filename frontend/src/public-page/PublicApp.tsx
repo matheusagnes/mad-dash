@@ -11,6 +11,7 @@ import { PAGE_WIDTH } from '@/shared/layout/responsive';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PdfButton } from '@/shared/export/PdfButton';
+import { readAddress } from '@/shared/filters/address';
 import { BrandLogo } from '@/shared/layout/BrandLogo';
 import { applyPublishedLocale } from './i18n';
 import { isTextItem, normalizeDoc } from './lib/layout';
@@ -59,7 +60,8 @@ export function PublicApp() {
     );
     return { ...whole, items };
   }, [dashboard?.layout, dashboard?.single]);
-  const tabId = activeTabId ?? doc.tabs[0]?.id ?? null;
+  const asked = readAddress(new URLSearchParams(window.location.search), [], doc.tabs);
+  const tabId = activeTabId ?? asked.tab ?? doc.tabs[0]?.id ?? null;
 
   // The document title is the dashboard's name: a shared link that sits in a
   // browser tab (or a chat unfurl) should say what it shows.
@@ -162,11 +164,7 @@ export function PublicApp() {
           <PdfButton name={dashboard.name} icon={<PIcon name="file" size={12} />} make={pdf} />
         )}
       </header>
-      <PublicFilterBar
-        defs={dashboard.filters}
-        zone={dashboard.timezone}
-        manual={doc.manualFilters}
-      />
+      <PublicFilterBar doc={doc} />
       <PublicTabBar tabs={doc.tabs} activeTabId={tabId} onSelect={setActiveTabId} />
       <PublicCanvas doc={doc} tabId={tabId} />
       <footer className="pub-foot">

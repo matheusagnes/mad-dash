@@ -15,7 +15,6 @@ import (
 	"app/engine/transport"
 	"app/input"
 	"app/models"
-	"app/permissions"
 	"app/services"
 )
 
@@ -49,7 +48,7 @@ func stored(data input.Data) (string, error) {
 // the person chose. Each has to be in the schema that they see, and goes between the quotes of
 // the database.
 func Write(r *web.Request) *web.Response {
-	snippet, err := find(r)
+	snippet, may, err := find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -58,10 +57,6 @@ func Write(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if data, err = data.Validate(r, input.F("dataSourceUlid", "required|string|max:26"), input.F("names", "sometimes|array")); err != nil {
-		return web.Fail(err)
-	}
-	may, err := permissions.Of(r)
-	if err != nil {
 		return web.Fail(err)
 	}
 	source, err := content.Find[models.DataSource](r, may, data.String("dataSourceUlid"))

@@ -139,6 +139,9 @@ func (a *asked) wants(kind string) bool {
 	if a.types != nil && !slices.Contains(a.types, kind) {
 		return false
 	}
+	if a.verified && (kind == "datasources" || kind == "collections") {
+		return false // nobody answers for one of these
+	}
 
 	return !a.inSQL || slices.Contains(written, kind)
 }

@@ -42,6 +42,17 @@ var languages = map[string]said{
 			"fog": "Niebla", "partlycloudy": "Parcialmente nublado", "cloudy": "Nublado", "fair": "Pocas nubes", "clearsky": "Cielo despejado",
 		},
 	},
+	"fr": {
+		quotes: map[string]string{
+			"usd": "Dollar (vente)", "eur": "Euro (vente)", "gbp": "Livre (vente)", "selic": "Selic (cible annuelle)", "cdi": "CDI (annuel)",
+			"ipca": "IPCA du mois", "ipca12": "IPCA sur 12 mois", "igpm": "IGP-M du mois",
+		},
+		today: "Aujourd’hui", tomorrow: "Demain", wind: "vent %s km/h", rain: "%s mm de pluie",
+		skies: map[string]string{
+			"thunder": "Orage", "snow": "Neige", "sleet": "Neige fondue", "heavyrain": "Forte pluie", "lightrain": "Pluie faible", "rain": "Pluie",
+			"fog": "Brouillard", "partlycloudy": "Partiellement nuageux", "cloudy": "Nuageux", "fair": "Peu nuageux", "clearsky": "Ciel dégagé",
+		},
+	},
 }
 
 func wordsOf(language string) said {

@@ -12,15 +12,17 @@
 // changed (paramsKey comparison), exactly as in the embed.
 import { create } from 'zustand';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
+import { readAddress } from '@/shared/filters/address';
 import type { Asked, Choices } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, type Reading } from '@/shared/table/reading';
 import { teamsHere } from '@/shared/team-browser';
 import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block } from '@/shared/blocks/types';
+import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
 import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
 import { PublicApi, PublicApiError } from './api';
-import { widgetItems } from './lib/layout';
+import { normalizeDoc, widgetItems } from './lib/layout';
 import {
   paramsForWidget,
   dashboardFiltersForWidget,
@@ -179,10 +181,14 @@ export const usePublicStore = create<PublicState>((set, get) => {
     },
 
     async loadDashboard() {
-      const { filterValues } = get();
       if (!api) return;
       try {
         const dashboard = await api.getDashboard();
+        const { filters, layout } = dashboard;
+        const search = new URLSearchParams(window.location.search);
+        const asked = readAddress(search, filters, normalizeDoc(layout).tabs);
+        // The address is how it opens. What the visitor chose since then stays.
+        const filterValues = get().dashboard ? get().filterValues : asked.values;
         // Seed every cell as loading under its resolved params key, then fire
         // the renders (the key seals each response against staleness).
         const cells: Record<string, CellState> = {};
@@ -205,8 +211,10 @@ export const usePublicStore = create<PublicState>((set, get) => {
         if (look && look.mode !== 'auto') {
           document.documentElement.setAttribute('data-theme', look.mode);
         }
+        if (asked.theme) document.documentElement.setAttribute('data-theme', asked.theme);
         applyPalette(look?.palette ?? dashboard.palette);
-        set({ dashboard, cells, status: 'ready', error: null });
+        setFormats(dashboard.formats);
+        set({ dashboard, cells, filterValues, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
         if (!isCounted) {
           isCounted = true;

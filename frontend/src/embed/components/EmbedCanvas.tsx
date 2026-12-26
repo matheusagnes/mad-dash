@@ -40,7 +40,9 @@ export function EmbedCanvas({ doc, tabId }: Props) {
     widgetItems(doc)
       .filter(({ widget, style }) => {
         const cell = s.cells[widget];
-        return style?.hideEmpty && cell?.status !== 'error' && hasNoRows(cell?.meta, cell?.reading);
+        // Without the card, nobody could change the filter that emptied it.
+        const holds = s.dashboard?.filters.some((def) => def.in === widget);
+        return style?.hideEmpty && !holds && cell?.status !== 'error' && hasNoRows(cell?.meta, cell?.reading);
       })
       .map((item) => item.widget)
       .join(),

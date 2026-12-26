@@ -19,6 +19,7 @@ import { cardFailure } from '@/shared/filters/texts';
 import { useTableReader } from '../lib/reader';
 import { useEmbedStore } from '../store';
 import type { EmbedLayoutItem } from '../types';
+import { EmbedCardFilters } from './EmbedFilterBar';
 import { EIcon } from './icons';
 
 // The cell header already shows the widget name; a block-level title would
@@ -104,6 +105,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
         </div>
       )}
 
+      <EmbedCardFilters at={item.widget} />
       <div className="ecell-body cell-block">
         <PointPath reading={table.reading} onRead={table.onRead} />
         {loading && !cell?.block && (

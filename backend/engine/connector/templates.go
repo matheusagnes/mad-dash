@@ -38,3 +38,20 @@ var magazord = template{spec: Spec{
 	Auth: Auth{Fields: filled(map[string]string{"auth": BasicKey})}, Hours: 1,
 	Limits: []Limit{{Requests: 60, Per: time.Minute}},
 }}
+
+// These four have no public documentation of an API. What was looked for is in
+// docs/connected-accounts.md.
+var (
+	phonetrack = unwritten("phonetrack", "Phonetrack", Calls, "https://phonetrack.com.br")
+	greatPages = unwritten("greatpages", "GreatPages", Analytics, "https://www.greatpages.com.br")
+	namtab     = unwritten("namtab", "NAMTAB", Analytics, "https://namtab.com")
+	leaper     = unwritten("leaper", "Leaper", Analytics, "https://leaper.com.br")
+)
+
+// unwritten is a service whose way to sign nobody outside of it knows, so the person chooses it.
+func unwritten(name, title string, category Category, site string) template {
+	return template{spec: Spec{
+		Name: name, Title: title, Category: category, Docs: site, Auth: Auth{Fields: filled(nil)}, Hours: 1,
+		Limits: []Limit{{Requests: 60, Per: time.Minute}},
+	}}
+}

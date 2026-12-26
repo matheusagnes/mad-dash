@@ -62,6 +62,34 @@ func (d *Data) InferFormats(currency string) {
 	}
 }
 
+// FirstDay puts the rows that go along the days of a week from the first one that the
+// organization chose. The databases know them from Monday.
+func (d *Data) FirstDay() {
+	at := slices.IndexFunc(d.Columns, func(column Column) bool { return column.Format != nil && column.Format.First != 0 })
+	if at < 0 {
+		return
+	}
+	compare := func(place func(float64) float64) func(a, b []any) int {
+		return func(a, b []any) int {
+			one, hasOne := number(a[at])
+			other, hasOther := number(b[at])
+			if !hasOne || !hasOther { // null is below every value
+				return cmp.Compare(map[bool]int{true: 1}[hasOne], map[bool]int{true: 1}[hasOther])
+			}
+
+			return cmp.Compare(place(one), place(other))
+		}
+	}
+	monday, first := compare(func(day float64) float64 { return day }), compare(d.Columns[at].Format.Place)
+	if slices.IsSortedFunc(d.Rows, monday) {
+		d.Rows = slices.Clone(d.Rows) // the ones of a kept answer are shared
+		slices.SortStableFunc(d.Rows, first)
+	} else if slices.IsSortedFunc(d.Rows, func(a, b []any) int { return monday(b, a) }) {
+		d.Rows = slices.Clone(d.Rows)
+		slices.SortStableFunc(d.Rows, func(a, b []any) int { return first(b, a) })
+	}
+}
+
 // Spec is what somebody chose for the answer.
 type Spec struct {
 	Type  widget.Type

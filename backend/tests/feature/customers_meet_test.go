@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/connectors"
 	"app/engine/lake"
@@ -705,7 +706,8 @@ func TestVisitorsWaitForWhatBecameOfAnotherCustomer(t *testing.T) {
 		t.Fatal(err)
 	}
 	link, embedded := public+made.Data.Token, embed+strings.TrimPrefix(board, "/api/v1")
-	bot := tests.Join(t, a.client, "key@keys.example.com", models.Editor, &a.ana.Organization)
+	// One that sees what is of every customer: the others lose the dashboard with its part.
+	bot := tests.Join(t, a.client, "key@keys.example.com", models.Admin, &a.ana.Organization)
 	if err := model.Update(a.client.Context(), &bot.User, db.Values{"service": true}); err != nil {
 		t.Fatal(err)
 	}

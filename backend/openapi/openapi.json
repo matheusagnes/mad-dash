@@ -8,6 +8,9 @@
           },
           "canManageAccess": {
             "type": "boolean"
+          },
+          "queries": {
+            "type": "string"
           }
         },
         "required": [
@@ -1250,6 +1253,20 @@
         ],
         "type": "object"
       },
+      "CachingClearing": {
+        "properties": {
+          "clearedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "clearedAt"
+        ],
+        "type": "object"
+      },
       "CachingItem": {
         "properties": {
           "definition": {
@@ -1577,33 +1594,71 @@
         ],
         "type": "object"
       },
-      "Check": {
+      "Cell": {
         "properties": {
-          "columns": {
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
             "items": {
               "type": "string"
             },
             "type": "array"
           },
-          "holds": {
-            "type": "boolean"
+          "previous": {
+            "type": [
+              "number",
+              "null"
+            ]
           },
-          "id": {
+          "status": {
             "type": "string"
           },
-          "kind": {
-            "type": "string"
-          },
-          "limit": {
-            "type": "integer"
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
         "required": [
-          "columns",
-          "holds",
-          "id",
-          "kind",
-          "limit"
+          "from",
+          "previous",
+          "status",
+          "value"
+        ],
+        "type": "object"
+      },
+      "Check": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "risk": {
+            "type": "string"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/Subject"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "count",
+          "risk",
+          "subjects"
         ],
         "type": "object"
       },
@@ -1854,6 +1909,12 @@
       },
       "CollectionsUnused": {
         "properties": {
+          "countedSince": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "counting": {
             "type": "boolean"
           },
@@ -1871,6 +1932,7 @@
           }
         },
         "required": [
+          "countedSince",
           "counting",
           "days",
           "items",
@@ -2520,6 +2582,9 @@
               "null"
             ]
           },
+          "board": {
+            "type": "boolean"
+          },
           "category": {
             "type": "string"
           },
@@ -2559,6 +2624,12 @@
             },
             "type": "array"
           },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorsSample"
+            },
+            "type": "array"
+          },
           "title": {
             "type": "string"
           },
@@ -2568,6 +2639,7 @@
         },
         "required": [
           "app",
+          "board",
           "category",
           "docs",
           "ends",
@@ -2577,8 +2649,44 @@
           "options",
           "ready",
           "rhythms",
+          "samples",
           "title",
           "writesToo"
+        ],
+        "type": "object"
+      },
+      "ConnectorsSample": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "options": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "options",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ContentPerson": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ulid"
         ],
         "type": "object"
       },
@@ -2816,6 +2924,12 @@
               }
             ]
           },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "collections": {
             "items": {
               "$ref": "#/components/schemas/Name"
@@ -2890,6 +3004,7 @@
         "required": [
           "archivedAt",
           "brand",
+          "code",
           "collections",
           "counts",
           "createdAt",
@@ -2902,6 +3017,21 @@
           "team",
           "ulid",
           "waiting"
+        ],
+        "type": "object"
+      },
+      "CustomersIndicator": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
         ],
         "type": "object"
       },
@@ -2943,6 +3073,28 @@
         ],
         "type": "object"
       },
+      "CustomersRow": {
+        "properties": {
+          "cells": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Cell"
+            },
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cells",
+          "name",
+          "ulid"
+        ],
+        "type": "object"
+      },
       "CustomersSummary": {
         "properties": {
           "archivedAt": {
@@ -2959,6 +3111,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
             ]
           },
           "counts": {
@@ -2995,6 +3153,7 @@
         "required": [
           "archivedAt",
           "brand",
+          "code",
           "counts",
           "createdAt",
           "name",
@@ -3005,9 +3164,67 @@
         ],
         "type": "object"
       },
+      "CustomersTable": {
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/Span"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/CustomersIndicator"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Span"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CustomersRow"
+            },
+            "type": "array"
+          },
+          "team": {
+            "items": {
+              "$ref": "#/components/schemas/Name"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "before",
+          "days",
+          "indicators",
+          "page",
+          "pages",
+          "period",
+          "rows",
+          "team",
+          "total"
+        ],
+        "type": "object"
+      },
       "DashboardFilter": {
         "properties": {
           "default": {},
+          "group": {
+            "type": "string"
+          },
+          "in": {
+            "type": "string"
+          },
           "key": {
             "type": "string"
           },
@@ -3033,7 +3250,13 @@
               }
             ]
           },
+          "place": {
+            "type": "string"
+          },
           "required": {
+            "type": "boolean"
+          },
+          "session": {
             "type": "boolean"
           },
           "type": {
@@ -3172,6 +3395,9 @@
           "name": {
             "type": "string"
           },
+          "perCustomer": {
+            "type": "boolean"
+          },
           "permissions": {
             "$ref": "#/components/schemas/Abilities"
           },
@@ -3198,6 +3424,9 @@
           },
           "slug": {
             "type": "string"
+          },
+          "template": {
+            "type": "boolean"
           },
           "theme": {
             "type": [
@@ -3290,6 +3519,16 @@
               "null"
             ]
           },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "downloads": {
             "type": "boolean"
           },
@@ -3332,6 +3571,9 @@
           "visits": {
             "type": "integer"
           },
+          "waits": {
+            "type": "boolean"
+          },
           "widget": {
             "type": [
               "string",
@@ -3340,7 +3582,8 @@
           }
         },
         "required": [
-          "closed"
+          "closed",
+          "waits"
         ],
         "type": "object"
       },
@@ -3368,6 +3611,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "downloads": {
@@ -3610,6 +3863,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "dashboard": {
@@ -4054,7 +4317,7 @@
           "owner": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Person"
+                "$ref": "#/components/schemas/ContentPerson"
               },
               {
                 "type": "null"
@@ -4177,6 +4440,9 @@
             "type": "string"
           },
           "options": {},
+          "perCustomer": {
+            "type": "boolean"
+          },
           "permissions": {
             "$ref": "#/components/schemas/Abilities"
           },
@@ -4325,6 +4591,73 @@
           "running",
           "total",
           "unverified"
+        ],
+        "type": "object"
+      },
+      "Delivery": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "lastSentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recipients": {
+            "type": "integer"
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Subject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Schedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signal": {
+            "$ref": "#/components/schemas/Signal"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "kind",
+          "lastSentAt",
+          "owner",
+          "recipients",
+          "resource",
+          "schedule",
+          "signal",
+          "ulid"
         ],
         "type": "object"
       },
@@ -4880,7 +5213,7 @@
           "closedBy": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Person"
+                "$ref": "#/components/schemas/ContentPerson"
               },
               {
                 "type": "null"
@@ -5021,6 +5354,67 @@
           },
           "value": {}
         },
+        "type": "object"
+      },
+      "Finding": {
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "failures": {
+            "type": "integer"
+          },
+          "group": {
+            "type": "string"
+          },
+          "hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "createdAt",
+          "deleted",
+          "kind",
+          "name",
+          "ulid"
+        ],
         "type": "object"
       },
       "ForeignKey": {
@@ -5306,6 +5700,12 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartNow"
+            },
+            "type": "array"
+          },
           "unit": {
             "type": "string"
           }
@@ -5369,8 +5769,23 @@
       },
       "GoalsSummary": {
         "properties": {
+          "by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "byLabel": {
+            "type": "string"
+          },
           "canEdit": {
             "type": "boolean"
+          },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/Name"
+            },
+            "type": "array"
           },
           "dataset": {
             "$ref": "#/components/schemas/GoalsNamed"
@@ -5407,6 +5822,7 @@
           }
         },
         "required": [
+          "by",
           "canEdit",
           "dataset",
           "field",
@@ -5421,6 +5837,9 @@
       },
       "GoalsValue": {
         "properties": {
+          "part": {
+            "type": "string"
+          },
           "startsOn": {
             "type": "string"
           },
@@ -5520,6 +5939,9 @@
           "permission": {
             "type": "string"
           },
+          "queries": {
+            "type": "string"
+          },
           "ulid": {
             "type": "string"
           }
@@ -5542,6 +5964,9 @@
           "permission": {
             "type": "string"
           },
+          "queries": {
+            "type": "string"
+          },
           "ulid": {
             "type": "string"
           }
@@ -5552,6 +5977,35 @@
           "permission",
           "ulid"
         ],
+        "type": "object"
+      },
+      "Grid": {
+        "properties": {
+          "freeze": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "list": {
+            "type": "boolean"
+          },
+          "numbers": {
+            "type": "boolean"
+          },
+          "stripes": {
+            "type": "boolean"
+          },
+          "widths": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "wrap": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "Group": {
@@ -5685,6 +6139,39 @@
         ],
         "type": "object"
       },
+      "HistoryDrawn": {
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "people": {
+            "type": "integer"
+          },
+          "renders": {
+            "type": "integer"
+          },
+          "ulid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "deleted",
+          "name",
+          "people",
+          "renders",
+          "ulid"
+        ],
+        "type": "object"
+      },
       "HistoryPerson": {
         "properties": {
           "name": {
@@ -5697,6 +6184,24 @@
         "required": [
           "name",
           "ulid"
+        ],
+        "type": "object"
+      },
+      "HistoryQuietMembers": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPerson"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -6103,6 +6608,9 @@
             ],
             "type": "object"
           },
+          "quietMembers": {
+            "$ref": "#/components/schemas/HistoryQuietMembers"
+          },
           "topDashboards": {
             "items": {
               "$ref": "#/components/schemas/HistoryViewed"
@@ -6115,6 +6623,12 @@
             },
             "type": "array"
           },
+          "topWidgets": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryDrawn"
+            },
+            "type": "array"
+          },
           "totals": {
             "$ref": "#/components/schemas/HistoryUsageTotals"
           }
@@ -6123,8 +6637,10 @@
           "byDay",
           "cacheHealth",
           "channels",
+          "quietMembers",
           "topDashboards",
           "topUsers",
+          "topWidgets",
           "totals"
         ],
         "type": "object"
@@ -6417,6 +6933,36 @@
         },
         "type": "object"
       },
+      "LakeCheck": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "holds": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "columns",
+          "holds",
+          "id",
+          "kind",
+          "limit"
+        ],
+        "type": "object"
+      },
       "LakeColumn": {
         "properties": {
           "name": {
@@ -6533,7 +7079,7 @@
           },
           "checks": {
             "items": {
-              "$ref": "#/components/schemas/Check"
+              "$ref": "#/components/schemas/LakeCheck"
             },
             "type": "array"
           },
@@ -6723,6 +7269,9 @@
       },
       "Layout": {
         "properties": {
+          "filterBar": {
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Item"
@@ -7466,6 +8015,37 @@
         ],
         "type": "object"
       },
+      "Mix": {
+        "properties": {
+          "cards": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formula": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cards",
+          "formula"
+        ],
+        "type": "object"
+      },
       "ModelField": {
         "properties": {
           "column": {
@@ -7591,6 +8171,54 @@
           "page",
           "perPage",
           "total"
+        ],
+        "type": "object"
+      },
+      "MonitoringRunShown": {
+        "properties": {
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Subject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "type": "string"
+          },
+          "tookMs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "endedAt",
+          "id",
+          "reason",
+          "status",
+          "subject",
+          "task",
+          "tookMs"
         ],
         "type": "object"
       },
@@ -7820,6 +8448,16 @@
               "null"
             ]
           },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -7993,6 +8631,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Name"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "delivery": {
@@ -8388,6 +9036,41 @@
         ],
         "type": "object"
       },
+      "PartNow": {
+        "properties": {
+          "expected": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "part": {
+            "type": "string"
+          },
+          "projection": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "target": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "part",
+          "state",
+          "target",
+          "value"
+        ],
+        "type": "object"
+      },
       "Person": {
         "properties": {
           "name": {
@@ -8529,6 +9212,64 @@
         ],
         "type": "object"
       },
+      "Planned": {
+        "properties": {
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nextAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Schedule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Subject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail",
+          "lastAt",
+          "nextAt",
+          "schedule",
+          "subject",
+          "task",
+          "ulid"
+        ],
+        "type": "object"
+      },
       "PointGroup": {
         "properties": {
           "bucket": {
@@ -8617,6 +9358,9 @@
           },
           "source": {
             "type": "string"
+          },
+          "times": {
+            "type": "integer"
           },
           "ttlS": {
             "type": "integer"
@@ -9768,6 +10512,12 @@
           },
           "ulid": {
             "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -9906,6 +10656,28 @@
           "surface",
           "surface2",
           "warn"
+        ],
+        "type": "object"
+      },
+      "Signal": {
+        "properties": {
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "checkedAt",
+          "code",
+          "state"
         ],
         "type": "object"
       },
@@ -10173,6 +10945,21 @@
         "required": [
           "name",
           "type"
+        ],
+        "type": "object"
+      },
+      "Span": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
         ],
         "type": "object"
       },
@@ -10747,6 +11534,16 @@
               "null"
             ]
           },
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "groupBy": {
             "type": "string"
           },
@@ -10793,6 +11590,16 @@
             "type": [
               "number",
               "null"
+            ]
+          },
+          "mix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mix"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "note": {
@@ -10890,6 +11697,29 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "Subject": {
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted",
+          "kind",
+          "name",
+          "ulid"
+        ],
         "type": "object"
       },
       "Suggestion": {
@@ -11039,6 +11869,203 @@
           "hidden",
           "labelColumn",
           "orphanedAt"
+        ],
+        "type": "object"
+      },
+      "TemplatesChoice": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "own": {
+            "type": "boolean"
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "own",
+          "ulid"
+        ],
+        "type": "object"
+      },
+      "TemplatesCopied": {
+        "properties": {
+          "behind": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "behind",
+          "name",
+          "ulid",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TemplatesOutcome": {
+        "properties": {
+          "changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "dashboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Opened"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "changed",
+          "customer",
+          "dashboard",
+          "status"
+        ],
+        "type": "object"
+      },
+      "TemplatesReader": {
+        "properties": {
+          "choices": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/TemplatesChoice"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/Name"
+            },
+            "type": "array"
+          },
+          "copy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TemplatesCopied"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Name"
+          },
+          "sources": {
+            "additionalProperties": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "choices",
+          "collections",
+          "copy",
+          "customer",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "TemplatesSource": {
+        "properties": {
+          "engine": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "engine",
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "TemplatesSummary": {
+        "properties": {
+          "collection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Collection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "copies": {
+            "type": "integer"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/Abilities"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "collection",
+          "copies",
+          "description",
+          "name",
+          "permissions",
+          "ulid",
+          "updatedAt"
         ],
         "type": "object"
       },
@@ -11555,7 +12582,7 @@
           "createdBy": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Person"
+                "$ref": "#/components/schemas/ContentPerson"
               },
               {
                 "type": "null"
@@ -12147,7 +13174,7 @@
           "owner": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Person"
+                "$ref": "#/components/schemas/ContentPerson"
               },
               {
                 "type": "null"
@@ -14316,6 +15343,57 @@
         "x-scope": "operation:write"
       }
     },
+    "/api/v1/cache/dashboards/{ulid}/clear": {
+      "post": {
+        "operationId": "cacheDashboardsClear",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CachingClearing"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Cache, dashboards, clear",
+        "tags": [
+          "cache"
+        ],
+        "x-role": "editor",
+        "x-scope": "operation:write"
+      }
+    },
     "/api/v1/cache/dashboards/{ulid}/warm": {
       "post": {
         "description": "WarmDashboard asks for the numbers of the dashboard while the editor waits.",
@@ -14520,6 +15598,57 @@
         "x-scope": "operation:write"
       }
     },
+    "/api/v1/cache/datasources/{ulid}/clear": {
+      "post": {
+        "operationId": "cacheDatasourcesClear",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CachingClearing"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Cache, datasources, clear",
+        "tags": [
+          "cache"
+        ],
+        "x-role": "editor",
+        "x-scope": "operation:write"
+      }
+    },
     "/api/v1/cache/organization": {
       "get": {
         "operationId": "cacheOrganizationShow",
@@ -14619,6 +15748,47 @@
           }
         },
         "summary": "Change: cache, organization",
+        "tags": [
+          "cache"
+        ],
+        "x-role": "admin",
+        "x-scope": "operation:write"
+      }
+    },
+    "/api/v1/cache/organization/clear": {
+      "post": {
+        "operationId": "cacheOrganizationClear",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CachingClearing"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Cache, organization, clear",
         "tags": [
           "cache"
         ],
@@ -15327,6 +16497,18 @@
                     "maxItems": 1000,
                     "type": "array"
                   },
+                  "groupQueries": {
+                    "items": {
+                      "enum": [
+                        "none",
+                        "builder",
+                        "sql"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  },
                   "restricted": {
                     "type": "boolean"
                   },
@@ -15343,6 +16525,18 @@
                         "view",
                         "edit",
                         "manage"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  },
+                  "userQueries": {
+                    "items": {
+                      "enum": [
+                        "none",
+                        "builder",
+                        "sql"
                       ],
                       "type": "string"
                     },
@@ -16654,6 +17848,173 @@
         "x-scope": "organization:read"
       }
     },
+    "/api/v1/customers/overview": {
+      "get": {
+        "description": "Overview has one page of the customers of the member, each with the indicators of the organization.",
+        "operationId": "customersOverview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "enum": [
+                "7",
+                "15",
+                "30",
+                null
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "member",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomersTable"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Customers, overview",
+        "tags": [
+          "customers"
+        ],
+        "x-role": "viewer",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/customers/overview/totals": {
+      "get": {
+        "description": "Totals are of all the customers that the member may see, in every page.",
+        "operationId": "customersOverviewTotals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "enum": [
+                "7",
+                "15",
+                "30",
+                null
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "member",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Customers, overview, totals",
+        "tags": [
+          "customers"
+        ],
+        "x-role": "viewer",
+        "x-scope": "organization:read"
+      }
+    },
     "/api/v1/customers/{ulid}": {
       "get": {
         "operationId": "customersShow",
@@ -17342,6 +18703,13 @@
                     "maxItems": 20,
                     "type": "array"
                   },
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "downloads": {
                     "type": "boolean"
                   },
@@ -17869,6 +19237,13 @@
           },
           {
             "in": "query",
+            "name": "customerUlid",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "widget",
             "schema": {
               "type": "string"
@@ -17905,6 +19280,13 @@
             "in": "path",
             "name": "ulid",
             "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "customerUlid",
             "schema": {
               "type": "string"
             }
@@ -17987,6 +19369,13 @@
                 "properties": {
                   "ai": {
                     "type": "boolean"
+                  },
+                  "customerUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "downloads": {
                     "type": "boolean"
@@ -20018,7 +21407,9 @@
                       "sqlsrv",
                       "clickhouse",
                       "bigquery",
-                      "snowflake"
+                      "snowflake",
+                      "oracle",
+                      "firebird"
                     ],
                     "type": "string"
                   },
@@ -20280,7 +21671,9 @@
                       "sqlsrv",
                       "clickhouse",
                       "bigquery",
-                      "snowflake"
+                      "snowflake",
+                      "oracle",
+                      "firebird"
                     ],
                     "type": "string"
                   },
@@ -20507,6 +21900,18 @@
                     "maxItems": 1000,
                     "type": "array"
                   },
+                  "groupQueries": {
+                    "items": {
+                      "enum": [
+                        "none",
+                        "builder",
+                        "sql"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  },
                   "restricted": {
                     "type": "boolean"
                   },
@@ -20523,6 +21928,18 @@
                         "view",
                         "edit",
                         "manage"
+                      ],
+                      "type": "string"
+                    },
+                    "maxItems": 1000,
+                    "type": "array"
+                  },
+                  "userQueries": {
+                    "items": {
+                      "enum": [
+                        "none",
+                        "builder",
+                        "sql"
                       ],
                       "type": "string"
                     },
@@ -21157,6 +22574,7 @@
                         "mode": {
                           "enum": [
                             "all",
+                            "chosen",
                             "filter"
                           ],
                           "type": "string"
@@ -21338,6 +22756,7 @@
                         "mode": {
                           "enum": [
                             "all",
+                            "chosen",
                             "filter"
                           ],
                           "type": "string"
@@ -21544,6 +22963,7 @@
                         "mode": {
                           "enum": [
                             "all",
+                            "chosen",
                             "filter"
                           ],
                           "type": "string"
@@ -22774,6 +24194,13 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "by": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "dataset": {
                     "maxLength": 26,
                     "type": "string"
@@ -22851,7 +24278,7 @@
     },
     "/api/v1/goals/spreadsheet": {
       "post": {
-        "description": "Read finds the goals of a spreadsheet, with the period in the first column and the number in the second one. It keeps nothing: somebody looks at them and saves them as if they had been typed.",
+        "description": "Read finds the goals of a spreadsheet, with the period in the first column, the number in the second one, and in the third one whose it is, for a goal with parts. It keeps nothing: somebody looks at them and saves them as if they had been typed.",
         "operationId": "goalsSpreadsheet",
         "requestBody": {
           "content": {
@@ -22870,6 +24297,9 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "parts": {
+                    "type": "boolean"
                   },
                   "unit": {
                     "enum": [
@@ -23036,6 +24466,13 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "by": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "field": {
                     "maxLength": 255,
                     "type": "string"
@@ -23182,6 +24619,13 @@
                   "values": {
                     "items": {
                       "properties": {
+                        "part": {
+                          "maxLength": 191,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "startsOn": {
                           "maxLength": 10,
                           "minLength": 10,
@@ -27449,6 +28893,192 @@
         "x-scope": "organization:write"
       }
     },
+    "/api/v1/operations/content": {
+      "get": {
+        "description": "ShowContent tells administrators what of the content fails, is repeated or is broken.",
+        "operationId": "operationsContent",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {}
+          },
+          {
+            "in": "query",
+            "name": "problem",
+            "schema": {
+              "enum": [
+                "failing",
+                "duplicated",
+                "broken"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Finding"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "days": {
+                          "type": "integer"
+                        },
+                        "observedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "days",
+                        "observedAt",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Operations, content",
+        "tags": [
+          "operations"
+        ],
+        "x-role": "admin",
+        "x-scope": "operation:read"
+      }
+    },
+    "/api/v1/operations/deliveries": {
+      "get": {
+        "description": "IndexDeliveries lists every alert and report, whoever made them.",
+        "operationId": "operationsDeliveries",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "alert",
+                "report",
+                null
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 100,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "show",
+            "schema": {
+              "enum": [
+                "attention",
+                "ownerless",
+                "paused",
+                null
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Delivery"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/MonitoringPageOf"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Operations, deliveries",
+        "tags": [
+          "operations"
+        ],
+        "x-role": "admin",
+        "x-scope": "operation:read"
+      }
+    },
     "/api/v1/operations/organizations": {
       "get": {
         "description": "Index lists the organizations that let the person monitor them, with nothing but totals.",
@@ -27515,6 +29145,211 @@
           "operations"
         ],
         "x-role": "viewer",
+        "x-scope": "operation:read"
+      }
+    },
+    "/api/v1/operations/runs": {
+      "get": {
+        "description": "IndexRuns lists for administrators how the work that nobody waited for went.",
+        "operationId": "operationsRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "enum": [
+                "done",
+                "quiet",
+                "failed",
+                null
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "task",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/MonitoringRunShown"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "perPage": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "perPage",
+                        "total"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Operations, runs",
+        "tags": [
+          "operations"
+        ],
+        "x-role": "admin",
+        "x-scope": "operation:read"
+      }
+    },
+    "/api/v1/operations/scheduled": {
+      "get": {
+        "description": "IndexScheduled lists what will be done in the organization, beginning with the next one.",
+        "operationId": "operationsScheduled",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Planned"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "properties": {
+                        "observedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "observedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Operations, scheduled",
+        "tags": [
+          "operations"
+        ],
+        "x-role": "admin",
+        "x-scope": "operation:read"
+      }
+    },
+    "/api/v1/operations/security": {
+      "get": {
+        "description": "ShowSecurity tells administrators what is open, and which protections are off.",
+        "operationId": "operationsSecurity",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Check"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Operations, security",
+        "tags": [
+          "operations"
+        ],
+        "x-role": "admin",
         "x-scope": "operation:read"
       }
     },
@@ -29453,11 +31288,69 @@
         "parameters": [
           {
             "in": "query",
-            "name": "q",
+            "name": "author",
             "schema": {
-              "maxLength": 120,
-              "minLength": 2,
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "in",
+            "schema": {
+              "enum": [
+                "name",
+                "sql"
+              ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {}
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "types",
+            "schema": {
+              "maxLength": 60,
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           {
@@ -30391,6 +32284,454 @@
         "summary": "Solution packages, plan",
         "tags": [
           "solution-packages"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:read"
+      }
+    },
+    "/api/v1/templates": {
+      "get": {
+        "operationId": "templatesIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TemplatesSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: templates",
+        "tags": [
+          "templates"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:read"
+      }
+    },
+    "/api/v1/templates/{ulid}": {
+      "get": {
+        "description": "Show tells which customers have a copy, and what each one can read.",
+        "operationId": "templatesShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "collection": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/Collection"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "copies": {
+                          "type": "integer"
+                        },
+                        "customers": {
+                          "items": {
+                            "$ref": "#/components/schemas/TemplatesReader"
+                          },
+                          "type": "array"
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "permissions": {
+                          "$ref": "#/components/schemas/Abilities"
+                        },
+                        "sources": {
+                          "items": {
+                            "$ref": "#/components/schemas/TemplatesSource"
+                          },
+                          "type": "array"
+                        },
+                        "ulid": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "collection",
+                        "copies",
+                        "customers",
+                        "description",
+                        "name",
+                        "permissions",
+                        "sources",
+                        "ulid",
+                        "updatedAt"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: templates",
+        "tags": [
+          "templates"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:read"
+      },
+      "put": {
+        "description": "Update makes a template of a dashboard, or an ordinary one again. The copies stay.",
+        "operationId": "templatesUpdate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "template": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "template"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": {
+                        "type": "boolean"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Change: templates",
+        "tags": [
+          "templates"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:write"
+      }
+    },
+    "/api/v1/templates/{ulid}/copies": {
+      "post": {
+        "description": "Apply makes the copies, or brings them up to date. A copy that somebody changed stays as it is.",
+        "operationId": "templatesCopiesStore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customers": {
+                    "items": {
+                      "properties": {
+                        "collectionUlid": {
+                          "maxLength": 26,
+                          "minLength": 26,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "customerUlid": {
+                          "maxLength": 26,
+                          "minLength": 26,
+                          "type": "string"
+                        },
+                        "sources": {
+                          "items": {
+                            "maxLength": 26,
+                            "minLength": 26,
+                            "type": "string"
+                          },
+                          "maxItems": 50,
+                          "type": [
+                            "array",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "customerUlid"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "customers"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TemplatesOutcome"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: templates, copies",
+        "tags": [
+          "templates"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:write"
+      }
+    },
+    "/api/v1/templates/{ulid}/plan": {
+      "post": {
+        "description": "Plan tells what Apply would do. It writes nothing.",
+        "operationId": "templatesPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "customers": {
+                    "items": {
+                      "properties": {
+                        "collectionUlid": {
+                          "maxLength": 26,
+                          "minLength": 26,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "customerUlid": {
+                          "maxLength": 26,
+                          "minLength": 26,
+                          "type": "string"
+                        },
+                        "sources": {
+                          "items": {
+                            "maxLength": 26,
+                            "minLength": 26,
+                            "type": "string"
+                          },
+                          "maxItems": 50,
+                          "type": [
+                            "array",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "customerUlid"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "customers"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/TemplatesOutcome"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Templates, plan",
+        "tags": [
+          "templates"
         ],
         "x-role": "editor",
         "x-scope": "content:read"
@@ -31809,11 +34150,38 @@
         "x-scope": "sources:write"
       }
     },
-    "/api/v1/usage/summary": {
+    "/api/v1/usage/file": {
       "get": {
-        "description": "ShowUsage tells administrators what people looked at in the last days, which are the ones of UTC.",
-        "operationId": "usageSummary",
+        "description": "UsageFile has each time that somebody looked at something, for whoever wants to count it in another way. It says who, and nothing of what they read.",
+        "operationId": "usageFile",
         "parameters": [
+          {
+            "in": "query",
+            "name": "channel",
+            "schema": {
+              "enum": [
+                "studio",
+                "embed",
+                "public",
+                null
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "dashboard",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           {
             "in": "query",
             "name": "days",
@@ -31821,6 +34189,123 @@
               "maximum": 365,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "widget",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Usage, file",
+        "tags": [
+          "usage"
+        ],
+        "x-role": "admin",
+        "x-scope": "operation:read"
+      }
+    },
+    "/api/v1/usage/summary": {
+      "get": {
+        "description": "ShowUsage tells administrators what people looked at in the last days, which are the ones of UTC.",
+        "operationId": "usageSummary",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "channel",
+            "schema": {
+              "enum": [
+                "studio",
+                "embed",
+                "public",
+                null
+              ],
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "dashboard",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "maximum": 365,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "widget",
+            "schema": {
+              "maxLength": 26,
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],
@@ -34051,6 +36536,9 @@
                             "type": "string"
                           },
                           "type": "array"
+                        },
+                        "perCustomer": {
+                          "type": "boolean"
                         },
                         "reason": {
                           "type": "string"

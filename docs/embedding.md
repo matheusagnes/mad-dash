@@ -197,7 +197,7 @@ the workspace's language — so picking the chrome's language from the visitor's
 produced *"Export PDF"* sitting on top of `Receita mensal`.
 
 An admin therefore sets **Idioma de publicação** in Settings › Preferences: one of the
-three shipped bundles, or empty for "no opinion". It is stored in the organization's
+languages of the product, or empty for "no opinion". It is stored in the organization's
 existing `settings` document (validated against `models.Locales`, an unknown value reading as *unset* rather than being handed
 to i18next) and travels on the bootstrap payload as `locale`. It changes **published
 artifacts only** — every studio user keeps reading the studio in their own language.

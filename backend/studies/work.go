@@ -114,7 +114,7 @@ type worker struct {
 }
 
 func work(ctx context.Context, study *models.Study) error {
-	w := &worker{study: study, settings: services.From(ctx).Settings.AI.Studies, reader: locale.Of(study.Locale)}
+	w := &worker{study: study, settings: services.From(ctx).Settings.AI.Studies, reader: tenant.Reader(ctx, study.Locale)}
 	limited, cancel := context.WithTimeoutCause(ctx, w.settings.Time, outOfTime)
 	defer cancel()
 	watched, end := context.WithCancelCause(limited)

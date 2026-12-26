@@ -20,6 +20,7 @@ type SQLSnippet struct {
 	Name           string     `json:"-"`
 	Description    *string    `json:"-"`
 	SQL            string     `json:"-" db:"sql"`
+	CollectionID   *int64     `json:"-"`
 	Params         string     `json:"-" db:"params_json"`
 	CreatedBy      *int64     `json:"-"`
 	CreatedAt      time.Time  `json:"-"`
@@ -44,11 +45,19 @@ type SQLSnippetSummary struct {
 	Description *string `json:"description"`
 	SQL         string  `json:"sql"`
 	// Params are the :names of the SQL that whoever uses the snippet fills in.
-	Params    jsontext.Value `json:"params"`
-	CreatedAt *string        `json:"createdAt"`
-	UpdatedAt *string        `json:"updatedAt"`
+	Params jsontext.Value `json:"params"`
+	// Collection is the folder that says who sees it and who changes it. It is nil for everybody.
+	Collection *SnippetFolder `json:"collection"`
+	CanEdit    bool           `json:"canEdit"`
+	CreatedAt  *string        `json:"createdAt"`
+	UpdatedAt  *string        `json:"updatedAt"`
 }
 
-func (s *SQLSnippet) Summary() SQLSnippetSummary {
-	return SQLSnippetSummary{s.ULID, s.Name, s.Description, s.SQL, jsontext.Value(s.Params), api.Time(&s.CreatedAt), api.Time(&s.UpdatedAt)}
+type SnippetFolder struct {
+	ULID string `json:"ulid"`
+	Name string `json:"name"`
+}
+
+func (s *SQLSnippet) Summary(folder *SnippetFolder, canEdit bool) SQLSnippetSummary {
+	return SQLSnippetSummary{s.ULID, s.Name, s.Description, s.SQL, jsontext.Value(s.Params), folder, canEdit, api.Time(&s.CreatedAt), api.Time(&s.UpdatedAt)}
 }

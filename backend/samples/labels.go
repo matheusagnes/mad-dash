@@ -30,6 +30,15 @@ var languages = map[string]labels{
 		sales:       kit.Labels{Count: "Pedidos pagados", Sum: "Ventas pagadas", Avg: "Ticket medio", KPIs: "Ventas · agosto de 2026", Trend: "Ventas pagadas · junio a agosto", Breakdown: "Ventas por vendedor · agosto"},
 		receivables: kit.Labels{Count: "Facturas vencidas", Sum: "Saldo vencido", Avg: "Saldo medio por factura", KPIs: "Cuentas vencidas · 01/09/2026", Breakdown: "Saldo vencido por cliente · 01/09/2026"},
 	},
+	"fr": {
+		source: "Petite entreprise · données fictives", dashboard: "Mon entreprise · exemple",
+		about:      "Données fictives en BRL. Ventes payées d’août 2026 ; évolution de juin à août. Créances : solde dû avec échéance avant le 01/09/2026. Objectif illustratif : 6 000 R$. Ouvrez une analyse pour l’explorer et la modifier.",
+		salesModel: "Ventes · exemple", salesAbout: "Données fictives. Une ligne par commande ; les indicateurs ne comptent que le status paid. Total des ventes payées, sans déduire les coûts ni les taxes ; ce n’est pas un bénéfice.",
+		receivablesModel: "Créances · exemple", receivableAbout: "Données fictives au 01/09/2026. Une ligne par facture ; balance est le solde après les paiements partiels. Le retard ne compte que les soldes positifs échus avant la date de référence.",
+		goal:        "Objectif de ventes · août 2026",
+		sales:       kit.Labels{Count: "Commandes payées", Sum: "Ventes payées", Avg: "Panier moyen", KPIs: "Ventes · août 2026", Trend: "Ventes payées · juin à août", Breakdown: "Ventes par vendeur · août"},
+		receivables: kit.Labels{Count: "Factures en retard", Sum: "Solde en retard", Avg: "Solde moyen par facture", KPIs: "Créances en retard · 01/09/2026", Breakdown: "Solde en retard par client · 01/09/2026"},
+	},
 	"en": {
 		source: "Small business · fictional data", dashboard: "My business · sample",
 		about:      "Fictional data in BRL. Paid sales for August 2026; trend from June to August. Receivables: outstanding balance due before 2026-09-01. Illustrative target: BRL 6,000. Open an analysis to explore and edit.",

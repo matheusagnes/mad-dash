@@ -18,18 +18,22 @@ const dashboard = {
 } as unknown as Dashboard;
 const store = () => useEditorStore.getState();
 
-function open(isLanding = false) {
+function open(isLanding = false, asked: Record<string, string> = {}) {
   store().bindDashboard('d1');
   const client = new QueryClient();
-  return renderHook(() => useKeptFilters(dashboard, isLanding, 'failed'), {
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    ),
-  });
+  return renderHook(
+    () => useKeptFilters(dashboard, { asked, isLanding, owner: 'me.org', failed: 'failed' }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
+  sessionStorage.clear();
   keep.mockClear();
   store().bindDashboard('other');
 });
@@ -65,4 +69,27 @@ it('does not take a click on a chart for a choice', () => {
 it('leaves the filters of a link alone', () => {
   open(true);
   expect(store().filterValues).toEqual({});
+});
+
+it('opens as the address asks, and does not take that for a choice', () => {
+  open(false, { city: 'Santos' });
+  expect(store().filterValues).toEqual({ city: 'Santos' });
+  act(() => void vi.advanceTimersByTime(2000));
+  expect(keep).not.toHaveBeenCalled();
+
+  act(() => store().setFilters({ uf: 'SP' }));
+  act(() => void vi.advanceTimersByTime(2000));
+  expect(keep).toHaveBeenCalledWith('d1', { city: 'Santos', uf: 'SP' });
+});
+
+it('takes the filters of the session to the next dashboard, before the ones of the last visit', () => {
+  const [uf, city] = dashboard.filters;
+  dashboard.filters = [{ ...uf, session: true }, city];
+  open();
+  act(() => store().setFilters({ uf: 'MG', city: 'Uberaba' }));
+
+  store().bindDashboard('other');
+  open();
+  expect(store().filterValues.uf).toBe('MG');
+  dashboard.filters = [uf, city];
 });

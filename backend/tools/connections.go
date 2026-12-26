@@ -64,7 +64,7 @@ var clients = []Tool{{
 	run: func(c *call) (any, error) {
 		return c.index("customers", customers.Index, nil, pick("ulid", "name", "archivedAt", "counts"))
 	},
-}}
+}, compare}
 
 var source = Argument{Name: "dataSourceUlid", Type: text, Description: "The connection.", Required: true}
 

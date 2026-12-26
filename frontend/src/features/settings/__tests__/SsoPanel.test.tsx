@@ -55,6 +55,7 @@ function connection(overrides: Record<string, unknown> = {}) {
       acsUrl: ACS,
       metadataUrl: ENTITY_ID,
       loginUrl: 'https://bi.example.test/api/v1/auth/saml/01jconn/login',
+      logoutUrl: 'https://bi.example.test/api/v1/auth/saml/01jconn/logout',
       certificate: null,
     },
     scim: { baseUrl: SCIM_BASE },
@@ -134,6 +135,26 @@ describe('SsoPanel', () => {
 
     expect(await screen.findByText('SAML ligado')).toBeInTheDocument();
     expect(screen.queryByText(/certificado do IdP/)).not.toBeInTheDocument();
+  });
+
+  it('saves where the provider ends a session, and says that it takes a key', async () => {
+    handlers();
+    let sent: Record<string, unknown> = {};
+    server.use(
+      http.put(CONNECTION, async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ data: connection() });
+      }),
+    );
+    renderWithProviders(<SsoPanel />);
+    const user = userEvent.setup();
+
+    const field = await screen.findByLabelText('URL de saída (logout único)');
+    expect(screen.getByDisplayValue(/01jconn\/logout$/)).toBeInTheDocument();
+    await user.type(field, 'https://idp.example.test/slo');
+    expect(field).toHaveAccessibleDescription(/gere o par de chaves/);
+    await user.click(screen.getByRole('button', { name: 'Salvar conexão' }));
+    await waitFor(() => expect(sent.idpSloUrl).toBe('https://idp.example.test/slo'));
   });
 
   it('offers the form even before anything is configured', async () => {

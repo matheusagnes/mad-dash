@@ -161,6 +161,9 @@ func TestWhichDatabasesMayAnswerForACustomer(t *testing.T) {
 	ruled.save(only("region", to("user", c.eva.User.ULID, "kilosouth")))
 	c.owner.PutJSON(ruled.url+"/protection", map[string]any{"mode": "rules", "baseline": ruled.baseline(), "open": []any{}}).AssertOK()
 	reason(c.assign(map[*customer]*customer{c.kilo: c.kilo}), "rules")
+	// The organization protects its data from now on, so somebody looks at the connection of the house too.
+	house := policy{t, c.owner, "/api/v1/datasources/" + c.source + "/row-policy"}
+	c.owner.PutJSON(house.url+"/protection", map[string]any{"mode": "open", "baseline": house.baseline(), "confirmShared": true}).AssertOK()
 	c.nothing("Pia, whose database has rules that nobody applied", c.as(c.pia).Get(rendered(c.card, c.board)))
 
 	refused(t, c.as(c.eva).Get(c.url), http.StatusForbidden, "auth.forbidden")
@@ -198,7 +201,8 @@ func TestALinkOrATokenReadsTheDatabaseOfItsCustomer(t *testing.T) {
 		Get(address+"?customerUlid="+c.zulu.ulid), "kilo")
 	c.nothing("a token of nobody", embedded(nil).Get(address))
 	c.nothing("a token of nobody that asks for Zulu", embedded(nil).WithHeader("X-Customer", c.zulu.ulid).Get(address+"?customerUlid="+c.zulu.ulid))
-	refused(t, c.as(c.eva).PostJSON(c.board+"/embed-token", map[string]any{"customerUlid": c.zulu.ulid}), http.StatusForbidden, "auth.forbidden")
+	// Eva does not work for Zulu, and is not told that there is one.
+	refused(t, c.as(c.eva).PostJSON(c.board+"/embed-token", map[string]any{"customerUlid": c.zulu.ulid}), http.StatusUnprocessableEntity, "validation.failed")
 
 	link := func(terms map[string]any) string {
 		t.Helper()
@@ -248,7 +252,7 @@ func TestWhatLeavesByItselfReadsTheDatabaseOfItsCustomer(t *testing.T) {
 	send(c.zulu.ulid, "boss@two.example.com")
 	refused(t, c.as(c.eva).PostJSON(widgets+"/"+c.card+"/alerts", map[string]any{
 		"metricPath": "revenue", "operator": "gt", "threshold": 1, "recipients": []string{"ops@one.example.com"}, "customerUlid": c.zulu.ulid,
-	}), http.StatusForbidden, "auth.forbidden")
+	}), http.StatusUnprocessableEntity, "validation.failed") // for her there is no Zulu
 	// Who works for one customer does not hear of what goes to another.
 	c.owner.PutJSON("/api/v1/collections/"+c.shelf+"/access", map[string]any{"restricted": true, "groupIds": []string{c.group(c.kilo, "team").ULID}, "groupPermissions": map[string]string{c.group(c.kilo, "team").ULID: "edit"}}).AssertOK()
 	c.owner.PostJSON(c.board+"/public-link", map[string]any{"customerUlid": c.zulu.ulid}).AssertStatus(http.StatusCreated)
@@ -341,7 +345,7 @@ func TestWhichTablesAreForWhom(t *testing.T) {
 	preview := func(person tests.Person, table string) *webtest.Response {
 		return client.WithToken(person.Token).PostJSON(widgets+"/preview", map[string]any{
 			"dataSourceUlid": source.ULID, "table": table, "kind": "model",
-			"spec": map[string]any{"query": map[string]any{"dimensions": []any{}, "metrics": []any{map[string]string{"metric": "row_count"}}}, "display": map[string]any{"type": "table"}},
+			"spec": map[string]any{"query": map[string]any{"dimensions": []any{}, "metrics": []any{"rows"}}, "display": map[string]any{"type": "table"}},
 		})
 	}
 	preview(eva, "costs").AssertOK()
@@ -403,6 +407,8 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 		return editor.PostJSON("/api/v1/datasources/"+source.ULID+"/draft", map[string]any{"ask": "the regions"})
 	}
 
+	owner.Post("/api/v1/browse/datasources/"+source.ULID+"/sync", nil).AssertOK()
+	most := 100
 	attempts := map[string]func() *webtest.Response{
 		"builder: a card":    func() *webtest.Response { return made(editor, "Mine", built()) },
 		"builder: a preview": func() *webtest.Response { return editor.PostJSON(widgets+"/preview", built()) },
@@ -410,7 +416,11 @@ func TestWhatEachGrantLetsPeopleAsk(t *testing.T) {
 			return editor.PostJSON("/api/v1/datasets/"+dataset.ULID+"/preview", map[string]any{"query": map[string]any{"dimensions": []any{}, "metrics": []any{map[string]string{"metric": "revenue"}}}})
 		},
 		"builder: the spec": func() *webtest.Response {
-			return editor.PatchJSON(widgets+"/"+fromTable, map[string]any{"spec": tableOf("region", "revenue")})
+			most++ // the same question again changes nothing, and asks nothing
+			spec := tableOf("region", "revenue")
+			spec["query"].(map[string]any)["limit"] = most
+
+			return editor.PatchJSON(widgets+"/"+fromTable, map[string]any{"spec": spec})
 		},
 		"builder: the rows": func() *webtest.Response {
 			return editor.Get("/api/v1/browse/tables/preview?table=orders&datasource=" + source.ULID)
