@@ -61,19 +61,24 @@ test('a script that is not ours does not run, and this suite hears of it', async
   await page.goto('/login');
   await settled(page);
   expect(refused).toEqual([]);
-  const ran = await page.evaluate(() => {
+  const ran = await page.evaluate(async () => {
     const script = document.createElement('script');
     script.textContent = 'window.ranInline = true';
     document.body.append(script);
     const holder = document.createElement('div');
     holder.innerHTML = '<img src="/nothing.png" onerror="window.ranInline = true">';
     document.body.append(holder);
-    let evaluated = true;
-    try {
-      new Function('return 1')();
-    } catch {
-      evaluated = false;
-    }
+    // The policy does not hold for what the test itself evaluates, only for what comes later.
+    const evaluated = await new Promise<boolean>((done) => {
+      setTimeout(() => {
+        try {
+          new Function('return 1')();
+          done(true);
+        } catch {
+          done(false);
+        }
+      });
+    });
     return evaluated || 'ranInline' in window;
   });
   expect(ran).toBe(false);
