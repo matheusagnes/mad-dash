@@ -55,7 +55,7 @@
     "The link works once, for :minutes minutes. If you did not ask for it, ignore this email: your password stays the same.": "El enlace funciona una vez, durante :minutes minutos. Si no lo pediste, ignora este correo: tu contraseña sigue siendo la misma.",
     "The published version, on :date.": "La versión publicada, el :date.",
     "This dashboard has no widgets.": "Este panel no tiene widgets.",
-    "This widget could not be shown.": "No se pudo mostrar este widget.",
+    "This analysis could not be shown.": "No se pudo mostrar este análisis.",
     "Two-step sign-in is on": "La verificación en dos pasos está activada",
     "Two-step sign-in was turned off": "La verificación en dos pasos se desactivó",
     "Unknown device": "Dispositivo desconocido",

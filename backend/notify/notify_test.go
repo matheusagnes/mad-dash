@@ -323,7 +323,7 @@ func TestADigest(t *testing.T) {
 	data := webhook.document(t, 0)["data"].(map[string]any)
 	broken := data["tables"].([]any)[1].(map[string]any)
 	insights := data["insights"].(map[string]any)
-	if broken["error"] != "This widget could not be shown." || len(broken["rows"].([]any)) != 0 || insights["aiUsed"] != false || len(insights["findings"].([]any)) != 1 {
+	if broken["error"] != "This analysis could not be shown." || len(broken["rows"].([]any)) != 0 || insights["aiUsed"] != false || len(insights["findings"].([]any)) != 1 {
 		t.Errorf("the data is %v", data)
 	}
 }

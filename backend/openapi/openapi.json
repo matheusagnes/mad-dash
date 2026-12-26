@@ -7909,7 +7909,7 @@
     }
   },
   "info": {
-    "description": "Dashboards, models and data sources of an organization. Every request has an API key, which an administrator makes in Settings › Integrations. x-scope is what a key with limits needs, and x-role the smallest role that may do it.",
+    "description": "Dashboards, models and data sources of an organization. Every request has an API key, which an administrator makes in Settings › API keys. x-scope is what a key with limits needs, and x-role the smallest role that may do it.",
     "license": {
       "identifier": "AGPL-3.0-or-later",
       "name": "AGPL-3.0-or-later"

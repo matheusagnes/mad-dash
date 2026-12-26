@@ -8,7 +8,7 @@ the **verified** badge.
 ## Collections (folders)
 
 A collection groups dashboards, widgets and models, and other collections. Each thing is in
-one collection, or in none. The page **Collections** (`/colecoes`) shows the tree, with
+one collection, or in none. The page **Collections** (`/collections`) shows the tree, with
 everything that is in each folder; the chips on the lists of dashboards, analyses and models
 filter by one.
 

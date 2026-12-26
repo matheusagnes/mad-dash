@@ -1,5 +1,5 @@
 /**
- * Settings › Integrations › MCP, for administrators: who may connect a program, what is connected,
+ * Settings › AI agents (MCP), for administrators: who may connect a program, what is connected,
  * and the tokens for the ones that cannot ask for access by themselves.
  *
  * The secret of a token is shown exactly once, in local state that dies with the dialog. It is never

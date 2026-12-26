@@ -604,6 +604,8 @@ export interface WidgetSummary {
   name: string;
   description: string | null;
   kind: WidgetKind;
+  /** What it is drawn as, or 'pivot'. Absent when it cannot be read. */
+  chart?: string;
   dataSource: WidgetDataSourceRef | null;
   /** Present for kind=model (the dataset the query compiles against). */
   dataset?: WidgetDatasetRef | null;

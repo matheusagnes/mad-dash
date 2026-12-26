@@ -50,8 +50,8 @@ describe('tool label mapping', () => {
 
   it('renders the expected pt-BR copy for the flagship tools', async () => {
     await i18n.changeLanguage('pt-BR');
-    expect(i18n.t(toolLabelKey('create_widget', 'running'))).toBe('Criando widget…');
-    expect(i18n.t(toolLabelKey('create_widget', 'done'))).toBe('Widget criado');
+    expect(i18n.t(toolLabelKey('create_widget', 'running'))).toBe('Criando análise…');
+    expect(i18n.t(toolLabelKey('create_widget', 'done'))).toBe('Análise criada');
     expect(i18n.t(toolLabelKey('delete_widget', 'denied'))).toBe('Recusado');
     expect(i18n.t(toolLabelKey('create_data_source', 'done'))).toBe('Conexão criada');
   });

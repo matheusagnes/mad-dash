@@ -9,7 +9,7 @@ import { ConnectProgramPage } from '../ConnectProgramPage';
 
 const server = setupTestServer();
 const ADDRESS = '*/api/v1/mcp/authorization';
-const route = '/conectar?client_id=abc&redirect_uri=http%3A%2F%2F127.0.0.1%2Fcb&state=s1&scope=read+write';
+const route = '/connect?client_id=abc&redirect_uri=http%3A%2F%2F127.0.0.1%2Fcb&state=s1&scope=read+write';
 
 const assign = vi.fn();
 let sent: Record<string, unknown> | undefined;

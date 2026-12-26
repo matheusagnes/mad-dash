@@ -55,7 +55,7 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
   { to: '/studies', labelKey: 'studies:nav', icon: FileSearch },
-  { to: '/colecoes', labelKey: 'common:collections.label', icon: Folder },
+  { to: '/collections', labelKey: 'common:collections.label', icon: Folder },
 ];
 const CUSTOMERS: NavigationItem = {
   to: '/customers',
@@ -71,16 +71,16 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/lake', labelKey: 'lake:nav', icon: Waves },
   { to: '/connectors', labelKey: 'connectors:nav', icon: Plug },
   { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
-  { to: '/metas', labelKey: 'goals:nav', icon: Target },
-  { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
+  { to: '/goals', labelKey: 'goals:nav', icon: Target },
+  { to: '/lineage', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
-const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/lake', '/metas']);
+const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/lake', '/goals']);
 /** What only an editor may open. */
 const FOR_EDITORS = new Set(['/studies', '/lake']);
 const MORE_ITEMS: NavigationItem[] = [
-  { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
-  { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },
+  { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
+  { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },
 ];
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {

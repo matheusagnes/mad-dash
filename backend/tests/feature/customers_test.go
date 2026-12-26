@@ -149,7 +149,7 @@ func (a *clientele) person(email string, of ...*customer) tests.Person {
 				a.t.Errorf("the invitation says %s", said)
 			}
 		}
-		_, token, _ := strings.Cut(link, "/convite/")
+		_, token, _ := strings.Cut(link, "/invitations/")
 		contains(a.t, a.client.Get("/api/v1/invitations/"+token).AssertOK().Body, `"organizationName":"`+c.name+`"`)
 		body := a.client.PostJSON("/api/v1/invitations/"+token+"/accept", map[string]any{"name": "Reader " + email[:3], "password": "secret-password"}).
 			AssertStatus(http.StatusCreated).Body
@@ -678,7 +678,7 @@ func TestEachRuleHoldsByItself(t *testing.T) {
 	var token string
 	for _, sent := range a.mails.Queued[mails.OrganizationInvitation]() {
 		if sent.HasTo("nina@one.example.com") {
-			_, token, _ = strings.Cut(sent.Mailable.AcceptURL, "/convite/")
+			_, token, _ = strings.Cut(sent.Mailable.AcceptURL, "/invitations/")
 		}
 	}
 	nina := tests.Join(t, a.client, "nina@one.example.com", models.Editor, &a.ana.Organization)

@@ -117,7 +117,7 @@ describe('auto-insights — the dataset trigger', () => {
     expect(message).toContain('Vendas');
     expect(message).toContain(DATASET_ULID);
     expect(message).toContain("Insights: Vendas");
-    expect(message).toContain('4 a 6 widgets');
+    expect(message).toContain('4 a 6 análises');
 
     // It lands in the transcript as a normal user message (no composer draft).
     const { messages, prefillText, context } = useChatStore.getState();

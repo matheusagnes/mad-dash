@@ -87,7 +87,7 @@ export function hrefForSubject(type: GovernanceSubject, ulid: string): string {
     case 'dataset':
       return `/models/${ulid}`;
     case 'collection':
-      return `/colecoes/${ulid}`;
+      return `/collections/${ulid}`;
   }
 }
 
