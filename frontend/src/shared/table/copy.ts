@@ -66,7 +66,10 @@ function reaches(range: Range, cell: HTMLTableCellElement): boolean {
 /** Null leaves the copy to the browser: a part of one text is only a text. */
 export function selectedCells(table: HTMLTableElement): CopiedCell[][] | null {
   const selection = window.getSelection();
-  const lines = Array.from(table.rows, (row) => Array.from(row.cells));
+  // The number of a line is not of the data.
+  const lines = Array.from(table.rows, (row) =>
+    Array.from(row.cells).filter((cell) => !cell.classList.contains('tbl-n')),
+  );
   if (!selection || selection.isCollapsed) return lines.map((cells) => cells.map(read));
 
   const ranges = Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i));

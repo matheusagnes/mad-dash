@@ -3961,7 +3961,10 @@
         "currency": "Moneda",
         "percent": "Porcentaje",
         "duration": "Duración",
-        "date": "Fecha"
+        "date": "Fecha",
+        "url": "Enlace",
+        "email": "Correo",
+        "image": "Imagen"
       },
       "byColumn": "Formato de cada columna",
       "currency": "Moneda",
@@ -3988,7 +3991,8 @@
         "month_long": "enero de 2026",
         "quarter": "T1 2026",
         "year": "2026"
-      }
+      },
+      "imageHint": "La columna debe tener la dirección https de la imagen, en uno de los sitios permitidos en esta instalación. En los demás aparece un enlace."
     },
     "conditions": {
       "title": "Colores por regla",
@@ -4186,6 +4190,21 @@
       "title": "Pregunta con etapas o cálculos propios",
       "description": "Aquí cambias la apariencia y las interacciones. Los pasos de la pregunta se editan en Explorar.",
       "edit": "Editar en Explorar"
+    },
+    "grid": {
+      "title": "Filas y columnas",
+      "freeze": "Columnas fijas",
+      "freezeHint": "Se quedan en su lugar cuando las demás se desplazan.",
+      "none": "Ninguna",
+      "columns_one": "{{count}} columna",
+      "columns_other": "{{count}} columnas",
+      "stripes": "Filas alternadas",
+      "numbers": "Numerar las filas",
+      "wrap": "Partir los textos largos",
+      "widths": "Ancho de las columnas",
+      "widthsHint": "En píxeles, de {{least}} a {{most}}. Vacío se ajusta al contenido.",
+      "automatic": "Automático",
+      "list": "Mostrar como lista"
     }
   },
   "dash": {

@@ -296,7 +296,7 @@ export function formatDate(text: string, style: DateStyle): string | null {
 export function formatLabel(text: string, f: BlockFormat | null | undefined): string {
   if (!f || text === '') return text;
   if (f.kind === 'date') return formatDate(text, f.date ?? 'short') ?? formatYearless(text) ?? text;
-  if (f.kind === 'url' || f.kind === 'email') return text;
+  if (f.kind === 'url' || f.kind === 'email' || f.kind === 'image') return text;
   const n = Number(text);
   return Number.isFinite(n) ? formatNumber(n, f) : text;
 }
@@ -336,6 +336,12 @@ export function safeLinkHref(value: unknown, kind: 'url' | 'email'): string | nu
   }
 
   return /^https?:\/\/[^\s]+$/i.test(raw) ? raw : null;
+}
+
+/** The address of a picture, which only comes over https. */
+export function safePicture(value: unknown): string | null {
+  const href = safeLinkHref(value, 'url');
+  return href && /^https:/i.test(href) ? href : null;
 }
 
 /**

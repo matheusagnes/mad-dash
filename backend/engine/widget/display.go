@@ -5,6 +5,7 @@ package widget
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"slices"
 
 	"app/engine/model"
 	"app/engine/sqlgen"
@@ -145,6 +146,31 @@ type Style struct {
 	Totals     []string        `json:"totals,omitzero"`
 	GrandTotal *bool           `json:"grandTotal,omitzero"`
 	Align      map[string]Side `json:"align,omitzero"` // by column
+	Grid       *Grid           `json:"grid,omitzero"`  // of a table
+}
+
+// Grid is how the rows and the columns of a table are laid out.
+type Grid struct {
+	// Freeze is how many columns stay in place when the others move, or nil for the first.
+	Freeze  *int           `json:"freeze,omitzero"`
+	Stripes bool           `json:"stripes,omitzero"`
+	Numbers bool           `json:"numbers,omitzero"` // of the rows, from the first one of the table
+	Wrap    bool           `json:"wrap,omitzero"`    // a long text goes on in the next line
+	List    bool           `json:"list,omitzero"`    // each row as a card
+	Widths  map[string]int `json:"widths,omitzero"`  // in pixels, by column
+}
+
+const maxFrozen, minWidth, maxWidth = 5, 48, 800
+
+// Of is the grid of a table that has only these columns.
+func (g *Grid) Of(columns []string) *Grid {
+	if g == nil {
+		return nil
+	}
+	grid := *g
+	grid.Widths = only(g.Widths, func(name string) bool { return !slices.Contains(columns, name) })
+
+	return &grid
 }
 
 // Condition colors the numbers of a column.

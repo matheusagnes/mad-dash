@@ -2524,6 +2524,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "writesToo": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2537,7 +2540,8 @@
           "options",
           "ready",
           "rhythms",
-          "title"
+          "title",
+          "writesToo"
         ],
         "type": "object"
       },
@@ -5353,6 +5357,35 @@
           "permission",
           "ulid"
         ],
+        "type": "object"
+      },
+      "Grid": {
+        "properties": {
+          "freeze": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "list": {
+            "type": "boolean"
+          },
+          "numbers": {
+            "type": "boolean"
+          },
+          "stripes": {
+            "type": "boolean"
+          },
+          "widths": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "wrap": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "Group": {
@@ -10301,6 +10334,16 @@
             "type": [
               "boolean",
               "null"
+            ]
+          },
+          "grid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Grid"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "groupBy": {
