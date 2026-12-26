@@ -11,6 +11,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -458,9 +459,10 @@ func TestADataSourceCannotReachTheServerItself(t *testing.T) {
 		"a file that is no": {"engine": "sqlite", "database": root + "/missing.sqlite"},
 	} {
 		body["name"] = name
-		response := owner.PostJSON("/api/v1/datasources", body)
-		if response.Status != http.StatusUnprocessableEntity {
-			t.Errorf("%s: %d %s", name, response.Status, response.Body)
+		for _, url := range []string{"/api/v1/datasources", "/api/v1/datasources/test"} {
+			if response := owner.PostJSON(url, body); response.Status != http.StatusUnprocessableEntity {
+				t.Errorf("%s in %s: %d %s", name, url, response.Status, response.Body)
+			}
 		}
 	}
 
@@ -591,6 +593,68 @@ func TestTheConnectionTestStopsAtWhatHasToBeFixed(t *testing.T) {
 	if stored := reload(t, client, working); !strings.Contains(body, `"ok":true`) || stored.Status != "online" || stored.ServerVersion == nil {
 		t.Error(body)
 	}
+}
+
+func TestAConnectionIsTriedBeforeItIsStored(t *testing.T) {
+	const try = "/api/v1/datasources/test"
+	client := tests.New(t, map[string]string{"MD_CONNECT_TIMEOUT_MS": "1000"})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	vic := tests.Join(t, client, "vic@example.com", models.Viewer, &ana.Organization)
+	owner := client.WithToken(ana.Token)
+	file := map[string]any{"name": "Shop", "engine": "sqlite", "database": shop(t)}
+
+	body := client.WithToken(eva.Token).PostJSON(try, file).AssertOK().Body
+	contains(t, body, `"ok":true`)
+	contains(t, body, `"step":"query"`)
+	refused(t, client.WithToken(vic.Token).PostJSON(try, file), http.StatusForbidden, "auth.forbidden")
+	refused(t, owner.PostJSON(try, map[string]any{"name": "Shop"}), http.StatusUnprocessableEntity, "validation.failed")
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		for {
+			connection, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			connection.Close()
+		}
+	}()
+	const secret = "p@ss word/7"
+	body = owner.PostJSON(try, map[string]any{
+		"name": "Store", "engine": "pgsql", "host": "127.0.0.1", "port": listener.Addr().(*net.TCPAddr).Port, "database": "x", "username": "u", "password": secret,
+	}).AssertOK().Body
+	contains(t, body, `"step":"tcp","ok":true`)
+	contains(t, body, `"ok":false`)
+	if strings.Contains(body, secret) || strings.Contains(body, url.QueryEscape(secret)) {
+		t.Error("the password came back: ", body)
+	}
+
+	// Nothing of it is there, neither the source nor what was asked.
+	if stored := owner.Get("/api/v1/datasources").AssertOK().Body; stored != `{"data":[]}` {
+		t.Error(stored)
+	}
+	for _, table := range []string{"data_sources", "query_runs"} {
+		if rows, err := db.Table(table).Count(client.Context()); err != nil || rows != 0 {
+			t.Errorf("%s has %d rows: %v", table, rows, err)
+		}
+	}
+}
+
+// Each person may try only so many hosts and passwords, stored or not.
+func TestTryingConnectionsHasALimit(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	stored := "/api/v1/datasources/" + connect(t, client, ana, nil).ULID + "/test"
+	for range 10 {
+		owner.PostJSON(stored, nil).AssertOK()
+	}
+	owner.PostJSON("/api/v1/datasources/test", map[string]any{"name": "Shop", "engine": "sqlite", "database": shop(t)}).AssertStatus(http.StatusTooManyRequests)
 }
 
 func TestAStoredPasswordDoesNotGoToAnotherServer(t *testing.T) {

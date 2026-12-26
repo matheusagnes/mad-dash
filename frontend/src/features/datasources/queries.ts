@@ -104,6 +104,11 @@ export function useTestConnection(ulid: string) {
   });
 }
 
+/** The test of what was typed and is not stored, so nothing changes with it. */
+export function useTryConnection() {
+  return useMutation({ mutationFn: datasourcesApi.try });
+}
+
 export function useCustomerDatabases(ulid: string) {
   return useQuery({
     queryKey: datasourceKeys.databases(ulid),

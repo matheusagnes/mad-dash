@@ -14,6 +14,7 @@
  */
 import type { TFunction } from 'i18next';
 import type { SchemaTable } from '@/features/datasources/types';
+import { typeAndReading } from '@/features/datasets/lib/readings';
 import type { DatasetDefinition } from '@/features/datasets/types';
 import type { WidgetPayload } from '@/features/widgets/types';
 import { adhocFieldType, humanize } from './catalog';
@@ -37,7 +38,7 @@ export function adhocDefinition(table: SchemaTable, t: TFunction<'explore'>): Da
     .map((column) => ({
       name: column.name,
       label: humanize(column.name),
-      type: adhocFieldType(column.type),
+      ...typeAndReading(adhocFieldType(column.type), column.readAs),
       table: ALIAS,
       column: column.name,
     }));

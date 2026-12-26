@@ -20,6 +20,13 @@ const (
 	DecimalComma Reading = "decimal_comma" // 1.234,56
 )
 
+// ReadAs is a type and how a value of it is written in a column. A text that is only a text has no
+// reading.
+type ReadAs struct {
+	Type FieldType `json:"type"`
+	Read Reading   `json:"read"`
+}
+
 // readings are the ones that give each type.
 var readings = map[FieldType][]Reading{
 	Number:   {DecimalPoint, DecimalComma},

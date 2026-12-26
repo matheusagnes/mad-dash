@@ -103,6 +103,12 @@ function columnDraftOf(row: MetadataColumnRow): ColumnDraft {
   };
 }
 
+/** The choice of not reading a text as what its values were found to be. */
+const AS_TEXT = 'string|';
+
+const isReadAsAnother = (row: MetadataColumnRow, draft: ColumnDraft) =>
+  draft.readAs === '' ? row.found !== undefined : draft.readAs !== AS_TEXT;
+
 const same = (a: ColumnDraft, b: ColumnDraft) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -516,7 +522,9 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
                       <div className="flex items-center gap-1">
                         <NativeSelect
                           value={draft.semanticType}
-                          disabled={row.semanticTypeOptions.length === 0 || draft.readAs !== ''}
+                          disabled={
+                            row.semanticTypeOptions.length === 0 || isReadAsAnother(row, draft)
+                          }
                           aria-label={t('columns.semanticTypeFor', { column: row.name })}
                           className="h-8"
                           onChange={(event) => {
@@ -611,13 +619,22 @@ export function TableMetadataEditor({ ulid, table }: { ulid: string; table: stri
                                   patch(row.name, {
                                     readAs: event.target.value,
                                     // What it means was chosen for the other type.
-                                    ...(event.target.value === ''
+                                    ...(event.target.value === '' || event.target.value === AS_TEXT
                                       ? {}
                                       : { semanticType: '', currency: '' }),
                                   })
                                 }
                               >
-                                <option value="">{t(`models:types.${row.type}`)}</option>
+                                <option value="">
+                                  {row.found
+                                    ? t('columns.found', {
+                                        type: t(`models:types.${row.found.type}`),
+                                      })
+                                    : t(`models:types.${row.type}`)}
+                                </option>
+                                {row.found && (
+                                  <option value={AS_TEXT}>{t('models:types.string')}</option>
+                                )}
                                 <ReadingOptions native={row.type} />
                               </NativeSelect>
                             </label>

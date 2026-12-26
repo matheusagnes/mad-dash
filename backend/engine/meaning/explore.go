@@ -19,9 +19,11 @@ func Explore(name string, columns []Column) model.Definition {
 		if !model.IsIdentifier(column.Name) {
 			continue
 		}
-		d.Fields = append(d.Fields, model.Field{
-			Name: column.Name, Label: spoken(column.Name), Type: column.Type(), Table: alias, Column: column.Name,
-		})
+		field := model.Field{Name: column.Name, Label: spoken(column.Name), Type: column.Type(), Table: alias, Column: column.Name}
+		if column.ReadAs != nil {
+			field.Read = column.ReadAs.Read
+		}
+		d.Fields = append(d.Fields, field)
 		taken = append(taken, column.Name)
 		if column.NotAdditive {
 			loose = append(loose, column.Name)
