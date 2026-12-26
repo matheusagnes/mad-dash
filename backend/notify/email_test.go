@@ -2,20 +2,30 @@ package notify_test
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"net"
 	"strings"
 	"testing"
 
 	"go.laravel.com/lang"
+	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
 
 	"app/engine/insight"
 	"app/engine/network"
 	"app/engine/sheet"
+	"app/models"
 	"app/notify"
+	"app/tenant"
 	"app/tests"
 )
+
+// within is where messages are sent from: always from an organization, which chose how dates and
+// numbers are written.
+func within(client *laraveltest.Client) context.Context {
+	return tenant.WithOrganization(client.Context(), &models.Organization{})
+}
 
 func emails(to ...string) notify.Channel {
 	return notify.Channel{ULID: "01e", Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: to}}
@@ -63,7 +73,7 @@ func TestEmailsAreInTheLanguageOfTheirReader(t *testing.T) {
 			"vendas.csv", "vendas.xlsx (6 MB) passa do limite de 5 MB", "Os arquivos não têm todas as linhas de: Países",
 		}},
 	} {
-		if result := sender.Send(lang.WithLocale(client.Context(), c.language), emails("ana@example.com"), c.message); !result.OK {
+		if result := sender.Send(lang.WithLocale(within(client), c.language), emails("ana@example.com"), c.message); !result.OK {
 			t.Fatalf("got %+v", result)
 		}
 		all := sent.Emails()
@@ -149,7 +159,7 @@ func TestEveryRecipientGetsOneEmail(t *testing.T) {
 	sender := notify.NewSender(&network.Guard{}, settings)
 
 	// PHP stopped at the first that failed, and wrote again to those already served.
-	result := sender.Send(client.Context(), emails("gone@example.com", "ana@example.com", "busy@example.com"), check)
+	result := sender.Send(within(client), emails("gone@example.com", "ana@example.com", "busy@example.com"), check)
 	if result.OK || result.Attempts != 3 || *result.Error != "1 of 3 recipients not served: SMTP 550" {
 		t.Errorf("got %+v %q", result, *result.Error)
 	}
@@ -157,17 +167,17 @@ func TestEveryRecipientGetsOneEmail(t *testing.T) {
 		t.Errorf("served %s", got)
 	}
 
-	if result := sender.Send(client.Context(), emails("ana@example.com"), check); !result.OK || result.Attempts != 1 {
+	if result := sender.Send(within(client), emails("ana@example.com"), check); !result.OK || result.Attempts != 1 {
 		t.Errorf("got %+v", result)
 	}
-	if result := sender.Send(client.Context(), emails(), check); result.OK || result.Attempts != 1 {
+	if result := sender.Send(within(client), emails(), check); result.OK || result.Attempts != 1 {
 		t.Errorf("got %+v", result)
 	}
 }
 
 func TestAMailServerThatIsDown(t *testing.T) {
 	client := tests.New(t, map[string]string{"MAIL_MAILER": "smtp", "MAIL_HOST": "127.0.0.1", "MAIL_PORT": "1"})
-	result := notify.NewSender(&network.Guard{}, settings).Send(client.Context(), emails("ana@example.com"), check)
+	result := notify.NewSender(&network.Guard{}, settings).Send(within(client), emails("ana@example.com"), check)
 	if result.OK || result.Attempts != 3 || *result.Error != "1 of 1 recipients not served: The server refused the connection." {
 		t.Errorf("got %+v %q", result, *result.Error)
 	}
