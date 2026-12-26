@@ -6,6 +6,7 @@
 import {
   BarChart3,
   Bell,
+  TableProperties,
   Boxes,
   Cable,
   Code2,
@@ -32,6 +33,7 @@ const ICONS: Record<LineageType, LucideIcon> = {
   dashboard: LayoutDashboard,
   subscription: Mail,
   alert: Bell,
+  outlet: TableProperties,
   publicLink: Link2,
   embedToken: Code2,
   share: Share2,

@@ -64,6 +64,16 @@ export function Fields({
                     </option>
                   ))}
                 </select>
+              ) : field.long ? (
+                <textarea
+                  {...shared}
+                  className={`${selectClass} h-24 py-2 font-mono text-xs`}
+                  autoComplete="off"
+                  spellCheck={false}
+                  required={field.required}
+                  placeholder={kept ? t('keptSecret') : t(`placeholders.${field.name}`)}
+                  onChange={(event) => change(event.target.value)}
+                />
               ) : (
                 <Input
                   {...shared}

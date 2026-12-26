@@ -19,9 +19,12 @@ import { Steps } from './Steps';
 /** Connects to a service: by its own page, or with a key that is typed here. */
 export function ConnectStep({
   service,
+  back,
   onConnected,
 }: {
   service: Service;
+  /** Where the page of the service brings the person back to, when it is not the list of accounts. */
+  back?: string;
   onConnected: (connection: Connection) => void;
 }) {
   const { t } = useTranslation('connectors');
@@ -42,7 +45,7 @@ export function ConnectStep({
         event.preventDefault();
         const body = { connector: service.name, fields: values };
         if (byPage) {
-          login.mutate(body, { onSuccess: ({ url }) => goTo(url) });
+          login.mutate(body, { onSuccess: ({ url }) => goTo(url, back) });
         } else connect.mutate(body, { onSuccess: onConnected });
       }}
     >
@@ -69,7 +72,14 @@ export function ConnectStep({
           />
           {byPage && (
             <p className="text-sm text-muted-foreground">
-              {t(service.writesToo ? 'loginHintWrites' : 'loginHint', { service: service.title })}
+              {t(
+                service.takes
+                  ? 'loginHintTakes'
+                  : service.writesToo
+                    ? 'loginHintWrites'
+                    : 'loginHint',
+                { service: service.title },
+              )}
             </p>
           )}
           {service.writesToo && (

@@ -9,9 +9,10 @@ export interface Field {
   required: boolean;
   choices: string[];
   default: string;
+  /** It has many lines, as a file does. */
+  long: boolean;
 }
 
-/** A service that can be connected. */
 /** Where one of the lists of a service is, to begin from. */
 export interface Sample {
   name: string;
@@ -19,6 +20,7 @@ export interface Sample {
   options: Partial<TableOptions>;
 }
 
+/** A service that can be connected. */
 export interface Service {
   name: string;
   title: string;
@@ -35,6 +37,8 @@ export interface Service {
   /** The person says what its tables are. */
   explores: boolean;
   samples: Sample[];
+  /** It takes the rows of a card, and gives none. */
+  takes: boolean;
   /** Its only permission also lets somebody change things there. */
   writesToo: boolean;
   rhythms: number[];
@@ -337,6 +341,7 @@ const REASONS: Record<string, string> = {
   connection: 'connector.not_yours',
   page: 'connector.page',
   scope: 'connector.scope',
+  outlets: 'connector.sending',
 };
 
 export function explain(code: string, reason: unknown, t: TFunction): string {
@@ -346,7 +351,7 @@ export function explain(code: string, reason: unknown, t: TFunction): string {
 
 export function problem(error: unknown, t: TFunction): string {
   return error instanceof ApiError
-    ? explain(error.code, error.details?.reason, t)
+    ? explain(error.code, error.details?.outlets ? 'outlets' : error.details?.reason, t)
     : t('errors:http.unexpected');
 }
 

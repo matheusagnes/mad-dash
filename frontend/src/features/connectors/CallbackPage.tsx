@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { Button } from '@/shared/ui/button';
 import { finishLogin, problem } from './api';
-import { cameBack } from './login';
+import { cameBack, takeBack } from './login';
 
 /**
  * Where a service sends the browser back to. The address has a code that is good once, so it goes
@@ -27,7 +27,10 @@ export function CallbackPage() {
       .then((connection) => {
         void client.invalidateQueries({ queryKey: ['connectors'] });
         const to =
-          connection.accounts > 0 ? '/connectors' : `/connectors/new?connection=${connection.ulid}`;
+          takeBack() ??
+          (connection.accounts > 0
+            ? '/connectors'
+            : `/connectors/new?connection=${connection.ulid}`);
         return navigate(to, { replace: true });
       })
       .catch((error: unknown) => setFailure(error));

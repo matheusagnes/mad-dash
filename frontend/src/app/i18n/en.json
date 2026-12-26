@@ -642,7 +642,9 @@
       "share_one": "Share",
       "share_other": "Shares",
       "segment_one": "Segment",
-      "segment_other": "Segments"
+      "segment_other": "Segments",
+      "outlet_one": "Spreadsheet or BigQuery table",
+      "outlet_other": "Spreadsheets and BigQuery tables"
     }
   },
   "explore": {
@@ -1469,6 +1471,48 @@
         "filters": "The dashboard does not have a filter that this subscription uses any more. Nothing is sent, so that no more data than intended leaves: edit the subscription."
       },
       "pdfFailed": "The PDF could not be made this time. The rest was sent."
+    },
+    "outlets": {
+      "button": "Send to a spreadsheet",
+      "title": "Send to a spreadsheet or BigQuery",
+      "description": "All the rows of this table are kept in a Google spreadsheet or in a BigQuery table, and replaced with the current ones at the time you choose. Looker Studio reads both.",
+      "empty": "This table is not sent anywhere yet.",
+      "add": "New destination",
+      "service": "Where to",
+      "connection": "With which connection",
+      "name": "Name",
+      "spreadsheetName": "Name of the spreadsheet",
+      "table": "Table in BigQuery",
+      "tableHint": "Only plain letters, numbers and _. A table that is already there and does not come from here is never replaced.",
+      "startOver": "Make another spreadsheet next time. The current one stays as it is.",
+      "whoSeesSpreadsheet": "The spreadsheet starts as yours alone, in your Google Drive. Whoever you let open it sees all the rows, even if they see fewer here.",
+      "whoSeesTable": "Whoever may read the dataset in BigQuery sees all the rows, even if they see fewer here.",
+      "saved": "Saved.",
+      "never": "Not sent yet.",
+      "sent_one": "{{count, number}} row sent on {{at}}",
+      "sent_other": "{{count, number}} rows sent on {{at}}",
+      "sending": "Sending…",
+      "hidden": "The last time it was sent with another access than the current one.",
+      "failed": "Failed on {{at}}.",
+      "paused": "Paused",
+      "toggle": "Send {{name}} at its time",
+      "sendNow": "Send now",
+      "sendNowNamed": "Send {{name}} now",
+      "asked": "It is on its way.",
+      "edit": "Edit {{name}}",
+      "remove": "Delete {{name}}",
+      "open": "Open in {{service}}",
+      "removeTitle": "Stop sending {{name}}?",
+      "removeHint": "Nothing else is sent. What is already in {{service}} stays there.",
+      "reasons": {
+        "access": "Whoever saved this may no longer see all of it. Review it and save it again.",
+        "query": "The table could not be read. Open the analysis and check it.",
+        "too_many": "The table has more rows than can be sent. Filter the analysis: a part is never sent as if it were everything.",
+        "cells": "The table does not fit in a Google spreadsheet. Filter it, take columns out or use BigQuery.",
+        "spreadsheet": "The spreadsheet was deleted, or the access to it was taken away. Edit this and ask for another one.",
+        "dataset": "The dataset does not exist, or the service account does not reach it.",
+        "table_taken": "BigQuery already has a table with this name that does not come from here. Choose another name."
+      }
     }
   },
   "channels": {
@@ -5300,7 +5344,9 @@
       "page": "The page of the service is not a file. Use the address of publication or download.",
       "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added.",
       "dashboard_hidden": "There is a dashboard for this service already, and you have no access to it. Ask whoever takes care of the dashboards.",
-      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them."
+      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them.",
+      "not_source": "This service takes rows, and has nothing to read.",
+      "sending": "First delete what is sent to other places through this connection."
     },
     "question": {
       "sourceMissing": "What this question reads is not there any more.",
@@ -6891,9 +6937,10 @@
     "deliveries": {
       "kind": "Kind",
       "kinds": {
-        "all": "Alerts and reports",
+        "all": "Alerts, reports and sent tables",
         "alert": "Alert",
-        "report": "Report"
+        "report": "Report",
+        "outlet": "Sent table"
       },
       "show": "Show",
       "shows": {
@@ -6903,7 +6950,7 @@
         "paused": "Paused"
       },
       "search": "Search by name",
-      "empty": "No alert or report here.",
+      "empty": "No alert, report or sent table here.",
       "paused": "Paused",
       "ownerless": "Without an owner",
       "owner": "Owner: {{name}}",
@@ -6921,7 +6968,8 @@
       "ownHelp": "From now on it is sent with your access: whoever gets it sees the numbers that you may see.",
       "deleteNamed": "Delete the one of {{name}}",
       "deleteTitle": "Delete the one of {{name}}?",
-      "deleteHelp": "Nobody gets it any more. You can bring it back from the trash."
+      "deleteHelp": "Nobody gets it any more. You can bring it back from the trash.",
+      "deleteHelpOutlet": "Nothing else is sent. What is already in the other service stays there."
     },
     "work": {
       "title": "Background work",
@@ -6945,7 +6993,8 @@
         "copies": "Copy of a model",
         "rollups": "Prepared summary",
         "warming": "Warm-up",
-        "tables": "Reading the tables"
+        "tables": "Reading the tables",
+        "outlets": "Sending a table"
       },
       "statuses": {
         "done": "Done",
@@ -7942,7 +7991,9 @@
       "phonetrack": "The lists that its API gives you",
       "greatpages": "The lists that its API gives you",
       "namtab": "The lists that its API gives you",
-      "leaper": "The lists that its API gives you"
+      "leaper": "The lists that its API gives you",
+      "google_sheets_out": "A spreadsheet in the Google Drive of whoever connects",
+      "bigquery": "A table in Google Cloud"
     },
     "steps": {
       "connect": "Connection",
@@ -8002,7 +8053,10 @@
       "developerToken": "Developer token",
       "refreshToken": "Refresh token",
       "corpId": "Company ID (corp ID)",
-      "agentId": "Agency ID (agent ID)"
+      "agentId": "Agency ID (agent ID)",
+      "keyFile": "Key file of the service account (JSON)",
+      "dataset": "Dataset",
+      "project": "Project"
     },
     "placeholders": {
       "url": "https://",
@@ -8016,7 +8070,10 @@
       "clientSecret": "It is encrypted and not shown again, not even to you.",
       "consumerSecret": "It is encrypted and not shown again, not even to you.",
       "token": "It is encrypted and not shown again, not even to you.",
-      "keySecret": "It is encrypted and not shown again, not even to you."
+      "keySecret": "It is encrypted and not shown again, not even to you.",
+      "keyFile": "Open the file and paste all of it here. It is encrypted and never shown again.",
+      "dataset": "Only its name, without the one of the project.",
+      "project": "Only when the dataset is in another project than the key."
     },
     "choices": {
       "auth": {
@@ -8495,11 +8552,17 @@
         "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
         "Type the address and choose the kind of access that they told you.",
         "Then add a table for each list, with the address that the service gave."
+      ],
+      "bigquery": [
+        "In Google Cloud, create a dataset for the tables.",
+        "In IAM > Service accounts, create an account. Give it \"BigQuery Data Editor\" on the dataset and \"BigQuery Job User\" on the project.",
+        "In the new account, under Keys, create a JSON key and paste the file here."
       ]
     },
     "documentation": "Documentation of the service",
     "sample": "List to begin from",
-    "otherTable": "Another one"
+    "otherTable": "Another one",
+    "loginHintTakes": "You go to the page of {{service}} and come back here. We only ask for the files that mad-dash makes, and your password never goes through here."
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8672,7 +8735,8 @@
       "alert": "alert",
       "subscription": "subscription",
       "resume": "Turn the chosen ones on",
-      "forget": "Leave all of them off"
+      "forget": "Leave all of them off",
+      "outlet": "sent table"
     },
     "shared": {
       "title": "The people of the customer will see every row",

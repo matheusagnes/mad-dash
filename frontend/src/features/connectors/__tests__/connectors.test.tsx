@@ -27,6 +27,7 @@ const field = (name: string, change = {}) => ({
   required: false,
   choices: [],
   default: '',
+  long: false,
   ...change,
 });
 const services: Service[] = [
@@ -48,6 +49,7 @@ const services: Service[] = [
     board: false,
     samples: [],
     writesToo: false,
+    takes: false,
     rhythms: [1, 24],
   },
   {
@@ -64,6 +66,7 @@ const services: Service[] = [
     board: false,
     samples: [],
     writesToo: false,
+    takes: false,
     rhythms: [1, 24],
   },
 ];

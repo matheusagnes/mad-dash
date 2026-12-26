@@ -5,6 +5,7 @@ import { ReaderInfo } from '@/shared/layout/ReaderInfo';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   BellRing,
+  TableProperties,
   Download,
   FileSpreadsheet,
   FileText,
@@ -19,6 +20,7 @@ import { useSessionStore } from '@/features/auth/session-store';
 import { download, useMayDownload } from '@/features/downloads/api';
 import { ExportModal } from '@/features/exports/components/ExportModal';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
+import { OUTLETS_OPEN, OutletsModal } from '@/features/notifications/components/OutletsModal';
 import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
 import { cn } from '@/lib/cn';
 import { downloadCsv } from '@/shared/export/csv';
@@ -69,6 +71,9 @@ export function FullscreenWidget({
   const setFilters = useEditorStore((s) => s.setFilters);
   const [tab, setTab] = useState('viz');
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [outletsOpen, setOutletsOpen] = useState(() =>
+    new URLSearchParams(window.location.search).has(OUTLETS_OPEN),
+  );
   const [exportOpen, setExportOpen] = useState(false);
   const demo = useSessionStore((s) => s.user?.demo);
   // The overlay is URL-driven, so there is no DialogTrigger. Capture the
@@ -204,7 +209,7 @@ export function FullscreenWidget({
               <DropdownMenuContent
                 align="end"
                 onCloseAutoFocus={(event) => {
-                  if (alertsOpen || exportOpen) event.preventDefault();
+                  if (alertsOpen || outletsOpen || exportOpen) event.preventDefault();
                 }}
               >
                 {canExportAll && (
@@ -235,6 +240,12 @@ export function FullscreenWidget({
                   <DropdownMenuItem onSelect={() => setAlertsOpen(true)}>
                     <BellRing aria-hidden className="h-4 w-4" />
                     {t('notifications:alerts.button')}
+                  </DropdownMenuItem>
+                )}
+                {canEdit && canExportAll && (
+                  <DropdownMenuItem onSelect={() => setOutletsOpen(true)}>
+                    <TableProperties aria-hidden className="h-4 w-4" />
+                    {t('notifications:outlets.button')}
                   </DropdownMenuItem>
                 )}
                 {!canExportShown && !canExportAll && !canExportPng && !canEdit && (
@@ -373,6 +384,17 @@ export function FullscreenWidget({
             <ExportModal
               asked={{ ...asked, reading: table.reading }}
               onClose={() => setExportOpen(false)}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                actionsRef.current?.focus();
+              }}
+            />
+          )}
+          {canEdit && canExportAll && outletsOpen && (
+            <OutletsModal
+              widgetUlid={item.widget}
+              widgetName={title}
+              onOpenChange={setOutletsOpen}
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
                 actionsRef.current?.focus();

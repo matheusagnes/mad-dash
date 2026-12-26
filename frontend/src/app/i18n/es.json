@@ -642,7 +642,9 @@
       "share_one": "Uso compartido",
       "share_other": "Usos compartidos",
       "segment_one": "Segmento",
-      "segment_other": "Segmentos"
+      "segment_other": "Segmentos",
+      "outlet_one": "Envío a planilla o BigQuery",
+      "outlet_other": "Envíos a planilla o BigQuery"
     }
   },
   "explore": {
@@ -1469,6 +1471,48 @@
         "filters": "El dashboard ya no tiene un filtro que esta suscripción usa. Para no enviar datos de más, no se envía nada: edite la suscripción."
       },
       "pdfFailed": "El PDF no se pudo hacer esta vez. El resto se envió."
+    },
+    "outlets": {
+      "button": "Enviar a una planilla",
+      "title": "Enviar a una planilla o a BigQuery",
+      "description": "Todas las filas de esta tabla quedan en una planilla de Google o en una tabla de BigQuery, y se cambian por las actuales a la hora elegida. Looker Studio lee las dos.",
+      "empty": "Esta tabla todavía no se envía a ningún lugar.",
+      "add": "Nuevo envío",
+      "service": "A dónde",
+      "connection": "Con qué conexión",
+      "name": "Nombre del envío",
+      "spreadsheetName": "Nombre de la planilla",
+      "table": "Tabla en BigQuery",
+      "tableHint": "Solo letras sin acento, números y _. Una tabla que ya existe allí y no es de este envío nunca se reemplaza.",
+      "startOver": "Crear otra planilla en el próximo envío. La actual queda como está.",
+      "whoSeesSpreadsheet": "La planilla nace solo suya, en su Google Drive. Quien pueda abrirla ve todas las filas, aunque aquí vea menos.",
+      "whoSeesTable": "Quien puede leer el conjunto de datos en BigQuery ve todas las filas, aunque aquí vea menos.",
+      "saved": "Envío guardado.",
+      "never": "Todavía no se envió.",
+      "sent_one": "{{count, number}} fila enviada el {{at}}",
+      "sent_other": "{{count, number}} filas enviadas el {{at}}",
+      "sending": "Enviando…",
+      "hidden": "El último envío usó un acceso distinto del actual.",
+      "failed": "Falló el {{at}}.",
+      "paused": "En pausa",
+      "toggle": "Enviar {{name}} a su hora",
+      "sendNow": "Enviar ahora",
+      "sendNowNamed": "Enviar {{name}} ahora",
+      "asked": "Envío pedido.",
+      "edit": "Editar {{name}}",
+      "remove": "Eliminar {{name}}",
+      "open": "Abrir en {{service}}",
+      "removeTitle": "¿Eliminar el envío {{name}}?",
+      "removeHint": "No se envía nada más. Lo que ya está en {{service}} sigue allí.",
+      "reasons": {
+        "access": "Quien guardó el envío ya no puede ver todo esto. Revíselo y guárdelo de nuevo.",
+        "query": "No se pudo leer la tabla. Abra el análisis y revíselo.",
+        "too_many": "La tabla tiene más filas de las que lleva un envío. Filtre el análisis: una parte nunca se envía como si fuera todo.",
+        "cells": "La tabla no cabe en una planilla de Google. Fíltrela, quite columnas o use BigQuery.",
+        "spreadsheet": "La planilla fue borrada o se quitó el acceso a ella. Edite el envío y pida crear otra.",
+        "dataset": "El conjunto de datos no existe, o la cuenta de servicio no llega a él.",
+        "table_taken": "BigQuery ya tiene una tabla con este nombre que no es de este envío. Elija otro nombre."
+      }
     }
   },
   "channels": {
@@ -5300,7 +5344,9 @@
       "page": "La página del servicio no es un archivo. Use la dirección de publicación o de descarga.",
       "currency": "Esta conexión de datos ya tiene cuentas en otra moneda. Guarde esta en una nueva, para que los importes no se sumen.",
       "dashboard_hidden": "Ya existe un panel de este servicio y usted no tiene acceso a él. Pídalo a quien cuida de los paneles.",
-      "scope": "Uno de los permisos quedó sin marcar en la página del servicio. Conecte de nuevo y deje todos marcados."
+      "scope": "Uno de los permisos quedó sin marcar en la página del servicio. Conecte de nuevo y deje todos marcados.",
+      "not_source": "Este servicio recibe filas, y no tiene nada que leer.",
+      "sending": "Elimine antes los envíos de tablas que usan esta conexión."
     },
     "question": {
       "sourceMissing": "Lo que esta pregunta lee ya no existe.",
@@ -6891,9 +6937,10 @@
     "deliveries": {
       "kind": "Tipo",
       "kinds": {
-        "all": "Alertas e informes",
+        "all": "Alertas, informes y envíos de tablas",
         "alert": "Alerta",
-        "report": "Informe"
+        "report": "Informe",
+        "outlet": "Envío de tabla"
       },
       "show": "Mostrar",
       "shows": {
@@ -6903,7 +6950,7 @@
         "paused": "En pausa"
       },
       "search": "Buscar por nombre",
-      "empty": "No hay alertas ni informes aquí.",
+      "empty": "No hay alertas, informes ni envíos aquí.",
       "paused": "En pausa",
       "ownerless": "Sin dueño",
       "owner": "Dueño: {{name}}",
@@ -6921,7 +6968,8 @@
       "ownHelp": "Desde ahora se envía con tu acceso: quien lo recibe ve los números que tú puedes ver.",
       "deleteNamed": "Eliminar el de {{name}}",
       "deleteTitle": "¿Eliminar el de {{name}}?",
-      "deleteHelp": "Nadie lo recibirá más. Puedes recuperarlo desde la papelera."
+      "deleteHelp": "Nadie lo recibirá más. Puedes recuperarlo desde la papelera.",
+      "deleteHelpOutlet": "No se envía nada más. Lo que ya está en el otro servicio sigue allí."
     },
     "work": {
       "title": "Trabajo en segundo plano",
@@ -6945,7 +6993,8 @@
         "copies": "Copia de un modelo",
         "rollups": "Resumen preparado",
         "warming": "Precarga",
-        "tables": "Lectura de las tablas"
+        "tables": "Lectura de las tablas",
+        "outlets": "Envío de tabla"
       },
       "statuses": {
         "done": "Hecho",
@@ -7942,7 +7991,9 @@
       "phonetrack": "Las listas que le dé su API",
       "greatpages": "Las listas que le dé su API",
       "namtab": "Las listas que le dé su API",
-      "leaper": "Las listas que le dé su API"
+      "leaper": "Las listas que le dé su API",
+      "google_sheets_out": "Una planilla en el Google Drive de quien se conecte",
+      "bigquery": "Una tabla en Google Cloud"
     },
     "steps": {
       "connect": "Conexión",
@@ -8002,7 +8053,10 @@
       "developerToken": "Token de desarrollador",
       "refreshToken": "Refresh token",
       "corpId": "ID de la empresa (corp ID)",
-      "agentId": "ID de la agencia (agent ID)"
+      "agentId": "ID de la agencia (agent ID)",
+      "keyFile": "Archivo de clave de la cuenta de servicio (JSON)",
+      "dataset": "Conjunto de datos",
+      "project": "Proyecto"
     },
     "placeholders": {
       "url": "https://",
@@ -8016,7 +8070,10 @@
       "clientSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
       "consumerSecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
       "token": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
-      "keySecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted."
+      "keySecret": "Se guarda cifrado y no se vuelve a mostrar, ni siquiera a usted.",
+      "keyFile": "Abra el archivo y pegue todo aquí. Queda cifrado y no vuelve a mostrarse.",
+      "dataset": "Solo el nombre, sin el del proyecto.",
+      "project": "Solo si el conjunto de datos es de otro proyecto que el de la clave."
     },
     "choices": {
       "auth": {
@@ -8495,11 +8552,17 @@
         "Pida al soporte del servicio el acceso a su API: la dirección, la clave y las listas que tiene. No lo publica.",
         "Escriba la dirección y elija el tipo de acceso que le indicaron.",
         "Luego añada una tabla para cada lista, con la dirección que le dio el servicio."
+      ],
+      "bigquery": [
+        "En Google Cloud, cree un conjunto de datos para recibir las tablas.",
+        "En IAM > Cuentas de servicio, cree una cuenta. Dele \"Editor de datos de BigQuery\" en el conjunto de datos y \"Usuario de trabajo de BigQuery\" en el proyecto.",
+        "En la cuenta creada, en Claves, cree una clave JSON y pegue el archivo aquí."
       ]
     },
     "documentation": "Documentación del servicio",
     "sample": "Lista para empezar",
-    "otherTable": "Otra"
+    "otherTable": "Otra",
+    "loginHintTakes": "Irá a la página de {{service}} y volverá aquí. Solo pedimos acceso a los archivos que mad-dash cree, y su contraseña nunca pasa por aquí."
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8672,7 +8735,8 @@
       "alert": "alerta",
       "subscription": "suscripción",
       "resume": "Reactivar los marcados",
-      "forget": "Dejar todos apagados"
+      "forget": "Dejar todos apagados",
+      "outlet": "envío de tabla"
     },
     "shared": {
       "title": "Las personas del cliente verán todas las filas",

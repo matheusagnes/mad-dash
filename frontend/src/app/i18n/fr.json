@@ -642,7 +642,9 @@
       "share_one": "Partage",
       "share_other": "Partages",
       "segment_one": "Segment",
-      "segment_other": "Segments"
+      "segment_other": "Segments",
+      "outlet_one": "Envoi vers un classeur ou BigQuery",
+      "outlet_other": "Envois vers un classeur ou BigQuery"
     }
   },
   "explore": {
@@ -1469,6 +1471,48 @@
         "filters": "Le tableau de bord n’a plus un filtre utilisé par cet envoi programmé. Rien n’est envoyé, pour éviter de diffuser plus de données que prévu : modifiez l’envoi programmé."
       },
       "pdfFailed": "Le PDF n’a pas pu être créé cette fois. Le reste a été envoyé."
+    },
+    "outlets": {
+      "button": "Envoyer vers un classeur",
+      "title": "Envoyer vers un classeur ou BigQuery",
+      "description": "Toutes les lignes de ce tableau sont gardées dans un classeur Google ou dans une table BigQuery, et remplacées par les lignes actuelles à l’heure choisie. Looker Studio lit les deux.",
+      "empty": "Ce tableau n’est encore envoyé nulle part.",
+      "add": "Nouvel envoi",
+      "service": "Vers où",
+      "connection": "Avec quelle connexion",
+      "name": "Nom de l’envoi",
+      "spreadsheetName": "Nom du classeur",
+      "table": "Table dans BigQuery",
+      "tableHint": "Seulement des lettres sans accent, des chiffres et _. Une table qui existe déjà et ne vient pas de cet envoi n’est jamais remplacée.",
+      "startOver": "Créer un autre classeur au prochain envoi. L’actuel reste tel quel.",
+      "whoSeesSpreadsheet": "Au départ, le classeur n’est qu’à vous, dans votre Google Drive. Qui peut l’ouvrir voit toutes les lignes, même en voyant moins ici.",
+      "whoSeesTable": "Qui peut lire l’ensemble de données dans BigQuery voit toutes les lignes, même en voyant moins ici.",
+      "saved": "Envoi enregistré.",
+      "never": "Pas encore envoyé.",
+      "sent_one": "{{count, number}} ligne envoyée le {{at}}",
+      "sent_other": "{{count, number}} lignes envoyées le {{at}}",
+      "sending": "Envoi en cours…",
+      "hidden": "Le dernier envoi utilisait un autre accès que l’actuel.",
+      "failed": "Échec le {{at}}.",
+      "paused": "En pause",
+      "toggle": "Envoyer {{name}} à son heure",
+      "sendNow": "Envoyer maintenant",
+      "sendNowNamed": "Envoyer {{name}} maintenant",
+      "asked": "Envoi demandé.",
+      "edit": "Modifier {{name}}",
+      "remove": "Supprimer {{name}}",
+      "open": "Ouvrir dans {{service}}",
+      "removeTitle": "Supprimer l’envoi {{name}} ?",
+      "removeHint": "Plus rien n’est envoyé. Ce qui est déjà dans {{service}} y reste.",
+      "reasons": {
+        "access": "La personne qui a enregistré cet envoi ne peut plus voir tout cela. Vérifiez-le et enregistrez-le de nouveau.",
+        "query": "Le tableau n’a pas pu être lu. Ouvrez l’analyse et vérifiez-la.",
+        "too_many": "Le tableau a plus de lignes qu’un envoi n’en prend. Filtrez l’analyse : une partie n’est jamais envoyée comme si c’était le tout.",
+        "cells": "Le tableau ne tient pas dans un classeur Google. Filtrez-le, retirez des colonnes ou utilisez BigQuery.",
+        "spreadsheet": "Le classeur a été supprimé, ou son accès a été retiré. Modifiez l’envoi et demandez-en un autre.",
+        "dataset": "L’ensemble de données n’existe pas, ou le compte de service n’y a pas accès.",
+        "table_taken": "BigQuery a déjà une table de ce nom qui ne vient pas de cet envoi. Choisissez un autre nom."
+      }
     }
   },
   "channels": {
@@ -5300,7 +5344,9 @@
       "page": "La page du service n’est pas un fichier. Utilisez l’adresse de publication ou de téléchargement.",
       "currency": "Cette connexion de données a déjà des comptes dans une autre devise. Placez celui-ci dans une nouvelle, pour que les montants ne soient pas additionnés.",
       "dashboard_hidden": "Il existe déjà un tableau de bord pour ce service, et vous n’y avez pas accès. Demandez à la personne qui s’occupe des tableaux de bord.",
-      "scope": "L’une des autorisations a été écartée sur la page du service. Reconnectez-vous et autorisez-les toutes."
+      "scope": "L’une des autorisations a été écartée sur la page du service. Reconnectez-vous et autorisez-les toutes.",
+      "not_source": "Ce service reçoit des lignes, et n’a rien à lire.",
+      "sending": "Supprimez d’abord les envois de tableaux qui utilisent cette connexion."
     },
     "question": {
       "sourceMissing": "Ce que lit cette question n’existe plus.",
@@ -6891,9 +6937,10 @@
     "deliveries": {
       "kind": "Type",
       "kinds": {
-        "all": "Alertes et rapports",
+        "all": "Alertes, rapports et envois de tableaux",
         "alert": "Alerte",
-        "report": "Rapport"
+        "report": "Rapport",
+        "outlet": "Envoi de tableau"
       },
       "show": "Afficher",
       "shows": {
@@ -6903,7 +6950,7 @@
         "paused": "En pause"
       },
       "search": "Rechercher par nom",
-      "empty": "Aucune alerte ni aucun rapport ici.",
+      "empty": "Aucune alerte, aucun rapport ni aucun envoi ici.",
       "paused": "En pause",
       "ownerless": "Sans propriétaire",
       "owner": "Propriétaire : {{name}}",
@@ -6921,7 +6968,8 @@
       "ownHelp": "Désormais, il est envoyé avec vos droits : les destinataires voient les chiffres que vous pouvez voir.",
       "deleteNamed": "Supprimer l’envoi de {{name}}",
       "deleteTitle": "Supprimer l’envoi de {{name}} ?",
-      "deleteHelp": "Plus personne ne le recevra. Vous pouvez le récupérer depuis la corbeille."
+      "deleteHelp": "Plus personne ne le recevra. Vous pouvez le récupérer depuis la corbeille.",
+      "deleteHelpOutlet": "Plus rien n’est envoyé. Ce qui est déjà dans l’autre service y reste."
     },
     "work": {
       "title": "Tâches en arrière-plan",
@@ -6945,7 +6993,8 @@
         "copies": "Copie d’un modèle",
         "rollups": "Résumé préparé",
         "warming": "Préparation du cache",
-        "tables": "Lecture des tables"
+        "tables": "Lecture des tables",
+        "outlets": "Envoi de tableau"
       },
       "statuses": {
         "done": "Fait",
@@ -7942,7 +7991,9 @@
       "phonetrack": "Les listes que son API vous donne",
       "greatpages": "Les listes que son API vous donne",
       "namtab": "Les listes que son API vous donne",
-      "leaper": "Les listes que son API vous donne"
+      "leaper": "Les listes que son API vous donne",
+      "google_sheets_out": "Un classeur dans le Google Drive de la personne qui se connecte",
+      "bigquery": "Une table dans Google Cloud"
     },
     "steps": {
       "connect": "Connexion",
@@ -8002,7 +8053,10 @@
       "developerToken": "Jeton de développeur",
       "refreshToken": "Jeton d’actualisation",
       "corpId": "ID de l’entreprise (corp ID)",
-      "agentId": "ID de l’agence (agent ID)"
+      "agentId": "ID de l’agence (agent ID)",
+      "keyFile": "Fichier de clé du compte de service (JSON)",
+      "dataset": "Ensemble de données",
+      "project": "Projet"
     },
     "placeholders": {
       "url": "https://",
@@ -8016,7 +8070,10 @@
       "clientSecret": "Il est chiffré et ne s’affiche plus, même pour vous.",
       "consumerSecret": "Il est chiffré et ne s’affiche plus, même pour vous.",
       "token": "Il est chiffré et ne s’affiche plus, même pour vous.",
-      "keySecret": "Il est chiffré et n’est plus jamais affiché, même à vous."
+      "keySecret": "Il est chiffré et n’est plus jamais affiché, même à vous.",
+      "keyFile": "Ouvrez le fichier et collez-le ici en entier. Il est chiffré et n’est plus jamais affiché.",
+      "dataset": "Seulement son nom, sans celui du projet.",
+      "project": "Seulement si l’ensemble de données est dans un autre projet que la clé."
     },
     "choices": {
       "auth": {
@@ -8495,11 +8552,17 @@
         "Demandez au support du service un accès à son API : l’adresse, la clé et les listes qu’elle a. Il ne les publie pas.",
         "Écrivez l’adresse et choisissez le type d’accès qu’on vous a indiqué.",
         "Ajoutez ensuite une table pour chaque liste, avec l’adresse que le service a donnée."
+      ],
+      "bigquery": [
+        "Dans Google Cloud, créez un ensemble de données pour recevoir les tables.",
+        "Dans IAM > Comptes de service, créez un compte. Donnez-lui « Éditeur de données BigQuery » sur l’ensemble de données et « Utilisateur de job BigQuery » sur le projet.",
+        "Dans ce compte, sous Clés, créez une clé JSON et collez le fichier ici."
       ]
     },
     "documentation": "Documentation du service",
     "sample": "Liste pour commencer",
-    "otherTable": "Autre"
+    "otherTable": "Autre",
+    "loginHintTakes": "Vous allez sur la page de {{service}}, puis vous revenez ici. Nous demandons seulement l’accès aux fichiers créés par mad-dash, et votre mot de passe ne passe jamais par ici."
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8672,7 +8735,8 @@
       "alert": "alerte",
       "subscription": "envoi programmé",
       "resume": "Réactiver les envois cochés",
-      "forget": "Tout laisser désactivé"
+      "forget": "Tout laisser désactivé",
+      "outlet": "envoi de tableau"
     },
     "shared": {
       "title": "Les personnes du client verront toutes les lignes",
