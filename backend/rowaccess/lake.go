@@ -1,0 +1,72 @@
+package rowaccess
+
+import (
+	"context"
+	"slices"
+
+	"go.laravel.com/db"
+
+	"app/engine/sqlgen"
+	"app/engine/transport"
+	"app/models"
+	"app/permissions"
+	"app/tenant"
+)
+
+// others are the tables of the lake that are not for the member: the ones that came from a data
+// source that they may not know of, or whose rows have rules, which a copy does not. A visitor
+// sees what somebody who may decided to show, so only the second is about them.
+func others(ctx context.Context) ([]string, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return nil, nil
+	}
+	tables, err := db.Select[struct {
+		Name         string
+		DataSourceID int64
+		Ruled        bool
+	}](ctx, `SELECT t.name, t.data_source_id, s.row_security_enabled AS ruled
+		FROM lake_tables t JOIN data_sources s ON s.id = t.data_source_id
+		WHERE t.organization_id = ?`, tenant.Organization(ctx).ID)
+	if err != nil || len(tables) == 0 {
+		return nil, err
+	}
+	var may *permissions.Permissions
+	if tenant.UserID(ctx) != 0 {
+		if may, err = permissions.Of(ctx); err != nil {
+			return nil, err
+		}
+	}
+	var names []string
+	for _, table := range tables {
+		if table.Ruled || may != nil && !may.See(models.DataSourceSubject, table.DataSourceID) {
+			names = append(names, table.Name)
+		}
+	}
+
+	return names, nil
+}
+
+// ofLake is others for a data source, which has none when it is not the lake.
+func ofLake(ctx context.Context, source *models.DataSource) ([]string, error) {
+	if source.Engine != transport.Lake {
+		return nil, nil
+	}
+
+	return others(ctx)
+}
+
+// lakeRows opens the tables of the lake that are for the member.
+func lakeRows(ctx context.Context, hidden []string) ([]sqlgen.TableRows, error) {
+	names, err := tenant.Query[models.LakeTable](ctx).OrderBy("name").Pluck[string](ctx, "name")
+	if err != nil {
+		return nil, err
+	}
+	var rows []sqlgen.TableRows
+	for _, name := range names {
+		if !slices.Contains(hidden, name) {
+			rows = append(rows, sqlgen.TableRows{Name: name, All: true})
+		}
+	}
+
+	return rows, nil
+}

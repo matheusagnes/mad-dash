@@ -323,6 +323,31 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/lake',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/LakePage')).LakePage,
+                }),
+              },
+              {
+                path: '/lake/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/NewLakePage')).NewLakePage,
+                }),
+              },
+              {
+                path: '/lake/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/LakeTablePage')).LakeTablePage,
+                }),
+              },
+              {
+                path: '/lake/:ulid/edit',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/EditLakeTablePage'))
+                    .EditLakeTablePage,
+                }),
+              },
+              {
                 path: '/widgets/new',
                 lazy: async () => ({
                   Component: (await import('@/app/pages/widgets')).WidgetNewPage,

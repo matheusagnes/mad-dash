@@ -90,8 +90,9 @@ type market struct {
 	cards         map[string]string
 	board         string
 	hook          *receiver
-	connection    string // to another service, which Ana made
-	account       string // what is read through it
+	secrets       []string // what is only for Ana
+	connection    string   // to another service, which Ana made
+	account       string   // what is read through it
 }
 
 func TestNoChannelGivesWhatARuleHides(t *testing.T) {
@@ -157,7 +158,7 @@ func (m *market) webhooks(t *testing.T, system *listener, hook madeHook) {
 
 func openMarket(t *testing.T, more map[string]string) *market {
 	t.Helper()
-	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}}
+	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}, secrets: secrets}
 	settings := map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir()), "MD_CONNECTORS_PRIVATE_NETWORKS": "true"}
 	stdmaps.Copy(settings, more)
 	m.client = assisted(t, m.model, settings)
@@ -389,7 +390,7 @@ func (m *market) copied() string {
 func (m *market) check(t *testing.T, name string, person *tests.Person, body string) (tells bool) {
 	t.Helper()
 	body = strings.ToLower(body)
-	hidden := slices.Clone(secrets)
+	hidden := slices.Clone(m.secrets)
 	switch person {
 	case &m.eva:
 		hidden = append(hidden, ofNorth...)
@@ -528,8 +529,11 @@ func (m *market) fill(uri string) []string {
 		if at < 0 {
 			continue
 		}
-		var filled []string
+		filled := []string{}
 		for _, value := range values {
+			if value == "" { // this market has none
+				continue
+			}
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
 			address = strings.ReplaceAll(address, "{version}", "1")
 			for _, filter := range []string{"where", "paper", "spots"} {
@@ -597,7 +601,12 @@ func (m *market) reads(t *testing.T) {
 			m.check(t, "a click", person, body)
 		}
 	}
-	queries := m.queries()
+	m.everywhere(t, m.queries(), loud)
+}
+
+// everywhere asks each one with every route that reads.
+func (m *market) everywhere(t *testing.T, queries map[string][]string, loud []string) {
+	t.Helper()
 	heard := map[string]bool{}
 	eachRoute(t, "/api/v1/", func(name, _, _ string) {
 		uri, isRead := strings.CutPrefix(name, "GET ")
@@ -605,7 +614,7 @@ func (m *market) reads(t *testing.T) {
 			return
 		}
 		addresses := m.fill(uri)
-		if addresses == nil || strings.Contains(addresses[0], "{") {
+		if addresses == nil || len(addresses) > 0 && strings.Contains(addresses[0], "{") {
 			t.Errorf("%s is a new way to read: say in the test how, or that it has nothing of the customers", uri)
 		}
 		asked, isAsked := queries[uri]
@@ -620,7 +629,14 @@ func (m *market) reads(t *testing.T) {
 					if person == &m.ana && answer.Status >= 400 && !slices.Contains(refusing, uri) && !strings.Contains(query, "column=") && !strings.HasPrefix(query, "field=") {
 						t.Errorf("%s?%s answers %d to an owner: %s", address, query, answer.Status, answer.Body)
 					}
-					if m.check(t, address+"?"+query, person, unpacked(t, answer)) {
+					body := unpacked(t, answer)
+					if answer.Status >= 400 {
+						// The error of a name that is not there repeats what was asked, and says nothing else.
+						for _, values := range parsed(t, query) {
+							body = strings.ReplaceAll(body, values[0], "")
+						}
+					}
+					if m.check(t, address+"?"+query, person, body) {
 						heard[uri] = true
 					}
 				}
@@ -632,6 +648,16 @@ func (m *market) reads(t *testing.T) {
 			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", uri)
 		}
 	}
+}
+
+func parsed(t *testing.T, query string) url.Values {
+	t.Helper()
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return values
 }
 
 // unpacked is the text of an answer, even of the files inside a ZIP.

@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"go.laravel.com/db"
@@ -58,7 +59,10 @@ type LakeTable struct {
 	Rows          *int64              `json:"-"`
 	Bytes         *int64              `json:"-"`
 	PublishedAt   *time.Time          `json:"-"`
-	LastRunID     *int64              `json:"-"`
+	// Fields are the columns that people read, which are the ones of the last publication: the
+	// choice may have changed since.
+	Fields    *db.JSON[[]lake.Field] `json:"-"`
+	LastRunID *int64                 `json:"-"`
 	// ForgetPast is for a column that must not be there any more: the versions from before
 	// still have it.
 	ForgetPast bool      `json:"-"`
@@ -68,6 +72,8 @@ type LakeTable struct {
 }
 
 func (t *LakeTable) SetOrganization(id int64) { t.OrganizationID = id }
+
+func (t *LakeTable) HasKey(column string) bool { return slices.Contains(t.Key.V, column) }
 
 func (t *LakeTable) Creating(ctx context.Context) error {
 	t.ULID = newULID(ctx)
@@ -160,15 +166,52 @@ type LakeTableSummary struct {
 	Bytes         *int64          `json:"bytes"`
 	PublishedAt   *string         `json:"publishedAt"`
 	LastRun       *LakeRunSummary `json:"lastRun"`
+	State         LakeState       `json:"state"`
 	CreatedAt     *string         `json:"createdAt"`
 	UpdatedAt     *string         `json:"updatedAt"`
 }
 
-func (t *LakeTable) Summary(source string, last *LakeRun) LakeTableSummary {
+// LakeState is how the copy of a table is, for people.
+type LakeState string
+
+const (
+	LakeOK      LakeState = "ok"
+	LakeEmpty   LakeState = "empty"   // nothing was published yet
+	LakeRunning LakeState = "running" // or about to
+	LakeWaits   LakeState = "held"    // for a person to decide
+	LakeBroken  LakeState = "failed"  // the last time, and what was there stays
+	LakeLate    LakeState = "late"
+)
+
+// lateAfter is how long the time of a copy may have passed before somebody should look.
+const lateAfter = 30 * time.Minute
+
+func (t *LakeTable) state(last *LakeRun, now time.Time) LakeState {
+	if last != nil {
+		switch last.Status {
+		case LakeWaiting, LakeReading, LakePublishing:
+			return LakeRunning
+		case LakeHeld:
+			return LakeWaits
+		case LakeFailed:
+			return LakeBroken
+		}
+	}
+	switch {
+	case t.NextAt != nil && now.Sub(*t.NextAt) > lateAfter:
+		return LakeLate
+	case t.PublishedAt == nil:
+		return LakeEmpty
+	}
+
+	return LakeOK
+}
+
+func (t *LakeTable) Summary(source string, last *LakeRun, now time.Time) LakeTableSummary {
 	made := LakeTableSummary{
 		ULID: t.ULID, SourceULID: source, SourceTable: t.SourceTable, Name: t.Name, Label: t.Label, Columns: t.Columns.V, Key: t.Key.V,
 		Mode: t.Mode, ChangedColumn: t.ChangedColumn, Checks: t.Checks.V, NextAt: api.Time(t.NextAt), Rows: t.Rows, Bytes: t.Bytes,
-		PublishedAt: api.Time(t.PublishedAt), CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
+		State: t.state(last, now), PublishedAt: api.Time(t.PublishedAt), CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
 	}
 	if t.Rhythm != nil {
 		made.Schedule = &t.Rhythm.V

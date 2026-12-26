@@ -243,7 +243,7 @@ func connections(route *routing.Router) {
 	accountsOfOthers(route.Prefix("/connectors").Name("connectors."))
 	route.Prefix("/lake").Name("lake.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
-		asking := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Editor})
+		asking := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Editor})
 		editor.Get("/", lakes.Show).Name("show")
 		asking.Get("/datasources/{ulid}/table", lakes.Look).Name("datasources.table")
 		editor.Get("/datasources/{ulid}/pace", lakes.ShowPace).Name("datasources.pace.show")

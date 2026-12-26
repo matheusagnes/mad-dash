@@ -575,6 +575,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Own:                own(database),
 		Copies:             kept(env, "copies"),
 		Lake:               lakeRoot(env),
+		LakeSocket:         env.String("MD_LAKE_SOCKET"),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
 		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}

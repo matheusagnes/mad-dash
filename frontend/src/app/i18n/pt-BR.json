@@ -2055,7 +2055,8 @@
       "sqlsrv": "SQL Server",
       "clickhouse": "ClickHouse",
       "bigquery": "BigQuery",
-      "snowflake": "Snowflake"
+      "snowflake": "Snowflake",
+      "lake": "Lake"
     },
     "status": {
       "online": "Online",
@@ -2067,7 +2068,8 @@
       "neverChecked": "Nunca testada",
       "ssh": "SSH",
       "readOnly": "somente leitura",
-      "restricted": "Acesso restrito"
+      "restricted": "Acesso restrito",
+      "lake": "Cópias das suas tabelas"
     },
     "tabs": {
       "connection": "Conexão",
@@ -2180,6 +2182,10 @@
       "require": "Protege de quem só escuta a rede, mas não de quem se passa pelo banco.",
       "verify-ca": "O certificado do banco precisa ser assinado pela autoridade abaixo.",
       "verify-full": "A opção mais segura: a autoridade precisa ter assinado, e o certificado precisa ser do host informado."
+    },
+    "lake": {
+      "description": "Esta é a conexão com as cópias do lake. Ela não tem endereço nem senha para configurar.",
+      "open": "Abrir o lake"
     }
   },
   "settings": {
@@ -4854,9 +4860,20 @@
       "answer_too_large": "A resposta é grande demais. Peça menos colunas ou menos linhas."
     },
     "lake": {
-      "off": "Esta instalação não tem um lake. Quem cuida do servidor pode ligar.",
-      "invalid": "Confira os dados da cópia desta tabela.",
-      "running": "Isto não pode ser feito agora com a cópia desta tabela. Atualize a página para ver como ela está.",
+      "off": "O lake não está ligado neste servidor.",
+      "invalid": "Alguma escolha não é possível. Reveja as colunas e tente de novo.",
+      "running": "Esta tabela está sendo copiada. Espere terminar, ou cancele a atualização.",
+      "fields": {
+        "sourceTable": "Esta tabela não existe mais na origem.",
+        "columns": "Reveja as colunas: pelo menos uma precisa ser copiada, e algumas não podem ser copiadas como você escolheu.",
+        "mode": "Para copiar só o que mudou, copie também as colunas que identificam cada linha.",
+        "changedColumn": "Escolha uma data que seja copiada como está.",
+        "checks": "Uma conferência usa uma coluna que não é copiada.",
+        "schedule": "Reveja quando atualizar.",
+        "hours": "Reveja os horários.",
+        "dataSourceUlid": "Ainda não dá para copiar deste tipo de banco.",
+        "engine": "O lake não tem conexão para mudar. Para excluí-lo, pare antes de copiar as tabelas."
+      },
       "no_source": "A conexão foi para a lixeira, ou as linhas dela não podem ser copiadas.",
       "source_changed": "A tabela, a chave ou a data de alteração não existe mais no banco.",
       "no_key": "Uma tabela sem chave só pode ser copiada com menos linhas. Escolha uma chave.",
@@ -7489,6 +7506,348 @@
       "chosen": {
         "archived": "O cliente está arquivado. Reabra antes de religar os envios.",
         "exists": "Um destes envios não existe mais. Recarregue a página."
+      }
+    }
+  },
+  "lake": {
+    "nav": "Lake",
+    "title": "Lake",
+    "subtitle": "Cópias organizadas dos seus dados, para dashboards rápidos que não pesam no seu banco.",
+    "add": "Copiar mais tabelas",
+    "explore": "Ver as tabelas prontas",
+    "use": "Usar esta tabela",
+    "useNamed": "Usar a tabela {{table}}",
+    "ready": "Esta tabela está pronta. Veja as linhas, crie um modelo ou gere um dashboard a partir dela.",
+    "from": "de {{source}}, tabela {{table}}",
+    "origin": "Origem",
+    "last": "Última atualização",
+    "next": "Próxima",
+    "rowsLabel": "Linhas",
+    "space": "Espaço",
+    "how": "Atualização",
+    "rowsUnknown": "número de linhas desconhecido",
+    "rows_one": "{{rows}} linha",
+    "rows_other": "{{rows}} linhas",
+    "rows_many": "{{rows}} linhas",
+    "spaceOf": "Espaço usado no lake",
+    "spaceUsed": "{{used}} usados de {{all}}",
+    "spaceNear": "O espaço está acabando. Quando acabar, o que já está no lake continua lá, mas nada novo é copiado.",
+    "spaceFull": "Acabou o espaço. Os dashboards continuam com o que já foi copiado, e nada novo é copiado. Pare de copiar uma tabela, ou peça mais espaço a quem cuida do servidor.",
+    "states": {
+      "ok": "em dia",
+      "empty": "ainda sem dados",
+      "running": "atualizando",
+      "held": "espera sua decisão",
+      "late": "atrasada",
+      "failed": "não atualizou"
+    },
+    "empty": {
+      "title": "Deixe seus dashboards rápidos sem pesar no seu banco",
+      "description": "Copiamos as tabelas que você escolher, conferimos os dados e entregamos prontos para usar. Seu banco não é alterado.",
+      "create": "Criar meu lake",
+      "connect": "Conectar um banco",
+      "upload": "Enviar uma planilha",
+      "connected": "Já conectados: {{names}}",
+      "nothing": "Para começar, conecte um banco MySQL, MariaDB ou PostgreSQL, ou envie uma planilha."
+    },
+    "missing": {
+      "title": "Falta pouco para o lake funcionar",
+      "off": "Este servidor ainda não tem o lake ligado.",
+      "stopped": "O lake está parado agora.",
+      "ask": "Fale com um administrador.",
+      "done": "pronto",
+      "pending": "falta",
+      "socket": {
+        "title": "Dizer ao mad-dash onde está o lake",
+        "how": "Quem cuida do servidor liga o serviço do lake e preenche MD_LAKE_SOCKET. O passo a passo está em docs/lake.md."
+      },
+      "engine": {
+        "title": "O serviço do lake responder",
+        "how": "O serviço do lake não respondeu. Veja se ele está ligado e se usa a mesma pasta deste servidor."
+      },
+      "folder": {
+        "title": "Os dois usarem a mesma pasta",
+        "how": "Este servidor não consegue gravar na pasta do lake (MD_LAKE_ROOT). Os dois serviços precisam da mesma pasta e do mesmo usuário, o 10001."
+      },
+      "disk": {
+        "title": "Espaço para as perguntas grandes",
+        "how": "Há {{free}} livres para as perguntas que não cabem na memória, e o lake pode precisar de {{limit}}. O que já funciona continua, mas uma pergunta grande pode falhar. Dê ao serviço uma pasta temporária em disco."
+      },
+      "small": "O lake funciona, mas tem pouco espaço temporário"
+    },
+    "new": {
+      "title": "Copiar tabelas para o lake",
+      "steps": "Passos",
+      "names": {
+        "origin": "Origem",
+        "tables": "Tabelas",
+        "rhythm": "Atualização",
+        "checks": "Conferência",
+        "review": "Revisar"
+      },
+      "questions": {
+        "origin": "De onde vêm os dados?",
+        "tables": "Quais tabelas você quer copiar?",
+        "rhythm": "De quanto em quanto tempo atualizar?",
+        "checks": "O que conferir antes de mostrar os dados?",
+        "review": "Está tudo certo?"
+      },
+      "next": "Continuar",
+      "testing": "Testando a conexão…",
+      "refused": "Não conseguimos conectar em {{name}}.",
+      "refusedOther": "O banco não respondeu como esperado.",
+      "fix": "Corrigir a conexão",
+      "others": "Ainda não dá para copiar de: {{names}}."
+    },
+    "tables": {
+      "hint": "Marque as tabelas. Ao marcar uma, lemos algumas linhas dela para achar dados pessoais, que ficam de fora até você decidir.",
+      "search": "Buscar tabela",
+      "suggested_one": "Marcar a sugerida",
+      "suggested_other": "Marcar as {{count}} sugeridas",
+      "suggestion": "sugerida",
+      "none": "Esta origem não tem tabelas.",
+      "notFound": "Nenhuma tabela com esse nome.",
+      "more_one": "Há mais {{count}} tabela. Busque pelo nome.",
+      "more_other": "Há mais {{count}} tabelas. Busque pelo nome.",
+      "chosen_zero": "Nenhuma tabela marcada",
+      "chosen_one": "{{count}} tabela marcada",
+      "chosen_other": "{{count}} tabelas marcadas",
+      "size": "cerca de {{size}} no lake",
+      "reading": "Lendo as colunas…",
+      "already": "Já está no lake. Abrir",
+      "large": "É uma tabela grande. Você precisa dela toda?",
+      "columns_one": "{{count}} de {{all}} colunas será copiada",
+      "columns_other": "{{count}} de {{all}} colunas serão copiadas",
+      "personal_one": "{{count}} dado pessoal",
+      "personal_other": "{{count}} dados pessoais",
+      "look_one": "{{count}} para olhar",
+      "look_other": "{{count}} para olhar",
+      "noColumns": "Escolha pelo menos uma coluna, ou desmarque a tabela."
+    },
+    "columns": {
+      "hint": "Encontrar dados pessoais é uma ajuda, não uma garantia. Confira a lista antes de copiar.",
+      "personalBadge": "dado pessoal",
+      "key": "identifica a linha",
+      "treatment": "O que fazer",
+      "personal": "Que dado é este",
+      "askAdmin": "Só um administrador pode copiar este dado como está.",
+      "left": "Não dá para copiar arquivos e imagens: {{columns}}."
+    },
+    "treatments": {
+      "keep": "Copiar como está",
+      "mask": "Copiar só um pedaço",
+      "code": "Trocar por um código",
+      "leave_out": "Não copiar"
+    },
+    "treatmentHints": {
+      "keep": "O lake terá o valor inteiro.",
+      "mask": "O lake terá algo como j***@exemplo.com. O valor inteiro nunca é gravado.",
+      "code": "O mesmo valor vira sempre o mesmo código, para ligar uma tabela à outra. Ainda é dado pessoal: quem tem a chave do servidor consegue saber de quem é.",
+      "leave_out": "O lake não terá esta coluna."
+    },
+    "personal": {
+      "none": "Nenhum dado pessoal",
+      "document": "Documento",
+      "card": "Cartão",
+      "email": "E-mail",
+      "phone": "Telefone",
+      "address": "Endereço",
+      "birth": "Nascimento",
+      "health": "Saúde",
+      "secret": "Senha"
+    },
+    "notes": {
+      "free_text": "Aqui as pessoas escrevem à mão. Pode haver dados pessoais no meio do texto, e nós não os encontramos.",
+      "rounded": "Os números desta coluna podem ter mais dígitos do que o lake guarda. Os últimos podem se perder."
+    },
+    "rhythm": {
+      "title": "Quando atualizar",
+      "kind": "Atualizar",
+      "kinds": {
+        "daily": "Todo dia",
+        "weekly": "Toda semana",
+        "monthly": "Todo mês",
+        "interval": "Várias vezes ao dia",
+        "manual": "Só quando eu pedir"
+      },
+      "each": "A cada",
+      "minutes_one": "{{count}} minuto",
+      "minutes_other": "{{count}} minutos",
+      "hours_one": "{{count}} hora",
+      "hours_other": "{{count}} horas",
+      "hour": "Horário",
+      "weekday": "Dia",
+      "monthday": "Dia do mês",
+      "days": {
+        "0": "domingo",
+        "1": "segunda-feira",
+        "2": "terça-feira",
+        "3": "quarta-feira",
+        "4": "quinta-feira",
+        "5": "sexta-feira",
+        "6": "sábado"
+      },
+      "zone": "No horário de {{zone}}. De madrugada pesa menos no seu banco.",
+      "manual": "só quando pedirem",
+      "manualHint": "Os dados ficam como estão até alguém clicar em “Atualizar agora”.",
+      "saysDaily": "todo dia às {{hour}}",
+      "saysWeekly": "toda semana, {{day}} às {{hour}}",
+      "saysMonthly": "todo mês, dia {{day}} às {{hour}}",
+      "saysMinutes_one": "a cada {{count}} minuto",
+      "saysMinutes_other": "a cada {{count}} minutos",
+      "saysHours_one": "a cada hora",
+      "saysHours_other": "a cada {{count}} horas"
+    },
+    "mode": {
+      "only": "Copiar só o que mudou",
+      "column": "A coluna que diz quando a linha mudou",
+      "deleted": "É mais rápido e pesa menos. Uma vez por semana conferimos também o que foi apagado na origem.",
+      "whole": "A tabela inteira é copiada a cada atualização.",
+      "noKey": "Nenhuma coluna copiada identifica cada linha, então a tabela inteira é copiada a cada atualização.",
+      "noDate": "Não achamos uma coluna que diga quando a linha mudou, então a tabela inteira é copiada a cada atualização.",
+      "created": "Esta coluna só conhece as linhas novas. As que forem alteradas depois de criadas não chegam de novo.",
+      "noIndex": "O banco não tem um índice em “{{column}}”, então procurar o que mudou pode pesar nele. Prefira a madrugada.",
+      "short": {
+        "whole": "tabela inteira",
+        "changed": "só o que mudou",
+        "keys": "conferência do que foi apagado"
+      }
+    },
+    "pace": {
+      "title": "Cuidado com o seu banco",
+      "hint": "Vale para todas as tabelas desta origem. Lemos uma tabela por vez, em partes pequenas.",
+      "speed": "Velocidade da leitura",
+      "noLimit": "Sem limite",
+      "perSecond": "até {{rows}} linhas por segundo",
+      "only": "Ler só em um horário",
+      "from": "Das",
+      "to": "Até",
+      "same": "Escolha dois horários diferentes."
+    },
+    "checks": {
+      "unique": "Não há duas linhas com o mesmo valor em {{columns}}",
+      "drop": "A tabela não perdeu metade das linhas de uma vez",
+      "filled_zero": "Colunas que não podem vir vazias",
+      "filled_one": "Colunas que não podem vir vazias ({{count}})",
+      "filled_other": "Colunas que não podem vir vazias ({{count}})",
+      "fails": "Se algo não estiver certo",
+      "holds": "Manter os dados de antes e esperar minha decisão",
+      "anyway": "Mostrar os dados novos mesmo assim"
+    },
+    "review": {
+      "copy": "O que vai acontecer",
+      "copies_one": "Copiar {{count}} tabela de {{source}}, {{when}}",
+      "copies_other": "Copiar {{count}} tabelas de {{source}}, {{when}}",
+      "space": "Espaço no lake",
+      "size": "cerca de {{size}}, no disco deste servidor",
+      "sizeOf": "cerca de {{size}}, no disco deste servidor. Ainda cabem {{free}}",
+      "weight": "Peso no seu banco",
+      "oneAtATime": "uma leitura por vez",
+      "hours": "só das {{from}} às {{to}}",
+      "personal": "Dados pessoais",
+      "noPersonal": "Nenhum encontrado nas colunas escolhidas",
+      "treated": {
+        "leave_out_one": "{{count}} coluna não copiada",
+        "leave_out_other": "{{count}} colunas não copiadas",
+        "mask_one": "{{count}} coluna só em parte",
+        "mask_other": "{{count}} colunas só em parte",
+        "code_one": "{{count}} coluna em código",
+        "code_other": "{{count}} colunas em código",
+        "keep_one": "{{count}} coluna copiada como está",
+        "keep_other": "{{count}} colunas copiadas como estão"
+      },
+      "nothingWritten": "Só lemos do seu banco. Nada é escrito nem alterado nele.",
+      "made": "já criada",
+      "begin": "Criar e copiar agora",
+      "again": "Tentar as que faltam",
+      "seeLake": "Ver meu lake"
+    },
+    "run": {
+      "now": "Atualizar agora",
+      "cancel": "Cancelar atualização",
+      "leave": "Você pode sair desta tela. A cópia continua, e os dashboards só mudam quando ela terminar inteira.",
+      "progress": "Atualização de {{table}}",
+      "waiting": "Esperando a vez. Uma tabela de cada origem é lida por vez.",
+      "reading": "{{rows}} linhas lidas",
+      "readingOf": "{{rows}} de cerca de {{total}} linhas",
+      "publishing": "Conferindo e guardando",
+      "held": "Os dados novos chegaram, mas algo não está certo",
+      "checks": {
+        "unique": "Há linhas com o mesmo valor em {{columns}}: {{found}}.",
+        "filled": "Há linhas sem valor em {{columns}}: {{found}}.",
+        "rows": "Vieram poucas linhas: {{found}}.",
+        "drop": "A tabela perdeu {{found}}% das linhas de uma vez.",
+        "other": "Uma conferência não passou."
+      },
+      "publish": "Mostrar mesmo assim",
+      "discard": "Manter os dados de antes",
+      "published": "Certo. Os dados novos entram no ar em instantes.",
+      "discarded": "Ficaram os dados de antes.",
+      "stays": "Os dashboards seguem com os dados de {{when}}.",
+      "nothingYet": "Ainda não há nenhum dado desta tabela no lake.",
+      "trying": "Vamos tentar de novo em alguns minutos.",
+      "next": "Tentamos de novo no próximo horário.",
+      "seeConnection": "Ver a conexão",
+      "review": "Rever as colunas"
+    },
+    "runs": {
+      "title": "Atualizações",
+      "none": "Nenhuma ainda.",
+      "status": {
+        "waiting": "na fila",
+        "reading": "copiando",
+        "publishing": "guardando",
+        "published": "no ar",
+        "held": "espera sua decisão",
+        "discarded": "descartada",
+        "failed": "falhou",
+        "cancelled": "cancelada"
+      },
+      "scheduled": "pela agenda",
+      "asked": "a pedido",
+      "removed_one": "{{rows}} linha apagada na origem saiu do lake",
+      "removed_other": "{{rows}} linhas apagadas na origem saíram do lake",
+      "removed_many": "{{rows}} linhas apagadas na origem saíram do lake",
+      "newer": "Mais novas",
+      "older": "Mais antigas"
+    },
+    "remove": {
+      "button": "Parar de copiar",
+      "title": "Parar de copiar “{{table}}”?",
+      "description": "A cópia sai do lake, e os modelos e análises que a usam param de funcionar. O seu banco não muda.",
+      "done": "A cópia saiu do lake."
+    },
+    "edit": {
+      "label": "Nome para as pessoas",
+      "mode": "O que copiar a cada vez",
+      "checks": "Conferência",
+      "columns": "Colunas",
+      "whole": "Se você mudar as colunas, a tabela é copiada inteira de novo. Quando uma coluna deixa de ser copiada, ela some também das versões antigas.",
+      "saved": "Mudanças salvas."
+    },
+    "problems": {
+      "lake": {
+        "no_source": "A conexão de origem foi apagada, ou não permite mais cópias.",
+        "source_changed": "A tabela mudou na origem: ela mesma, a coluna que identifica cada linha ou a data de mudança não existe mais.",
+        "no_key": "A tabela não tem nada que identifique cada linha e é grande demais para copiar assim.",
+        "too_many_rows": "A tabela tem mais linhas do que este servidor aceita copiar de uma vez. Copie só o que mudou, ou peça um limite maior.",
+        "too_long": "A cópia passou do tempo permitido. Aumente a velocidade da leitura, ou copie só o que mudou.",
+        "no_space": "Acabou o espaço do lake. Pare de copiar uma tabela, ou peça mais espaço a quem cuida do servidor.",
+        "out_of_order": "O banco devolveu as linhas fora de ordem, então paramos para não perder nenhuma.",
+        "types_changed": "Uma coluna mudou de tipo na origem e não cabe mais na cópia. Reveja as colunas para copiar tudo de novo.",
+        "engine_off": "O serviço do lake não respondeu.",
+        "engine_memory": "Faltou memória no serviço do lake.",
+        "engine_failed": "O serviço do lake não conseguiu guardar a cópia."
+      },
+      "other": "A cópia não terminou por um motivo que não conhecemos. Um administrador encontra o motivo no log.",
+      "datasource": {
+        "unreachable": "Não conseguimos falar com o banco de origem.",
+        "invalid_credentials": "O banco de origem recusou o usuário ou a senha.",
+        "invalid": "Não achamos o banco de origem. Veja se ele mudou de lugar."
+      },
+      "query": {
+        "failed": "O banco de origem recusou a leitura. Veja com quem cuida dele se o usuário desta conexão pode ler a tabela.",
+        "timeout": "O banco de origem demorou demais para responder. Tente em outro horário, ou leia mais devagar."
       }
     }
   },
