@@ -6720,6 +6720,19 @@
       "limit": "Gastos: avisa cuando el ritmo va a pasar el límite.",
       "minimum": "Existencias, caja, nota: el número nunca debe quedar por debajo."
     },
+    "by": "Un valor para cada",
+    "byNothing": "Un valor para todo",
+    "byCustomer": "Cliente",
+    "byHint": "Cada sucursal, persona o cliente puede tener su meta. Quien lee solo una parte de los datos ve la meta de esa parte.",
+    "byChanges": "Al guardar se borran los valores que cada uno tiene ahora.",
+    "forEach": "para cada {{name}}",
+    "part": "De quién",
+    "partOf": "Meta de",
+    "whole": "Todo junto",
+    "otherPart": "No está en la lista",
+    "addPart": "Agregar",
+    "partHint": "El valor de todo junto no es la suma de los demás: escríbalo también si los gráficos del total lo necesitan.",
+    "importParts": "Una tercera columna dice de quién es cada valor.",
     "empty": "Aún no hay metas",
     "emptyHint": "Empiece por el número que el equipo sigue cada mes.",
     "emptyReader": "Un editor puede crear las primeras.",
@@ -6756,6 +6769,7 @@
     "reasons": {
       "period": "no es un período",
       "number": "no es un valor, o es negativo",
+      "part": "nadie tiene este nombre aquí",
       "repeated": "el período ya apareció antes"
     },
     "leave": {
@@ -6775,6 +6789,9 @@
       "target": "Objetivo",
       "expected": "Esperado hasta hoy",
       "projection": "A este ritmo, al final",
+      "parts": "{{late}} de {{count}} fuera de la meta",
+      "partsTitle": "Cómo va cada uno",
+      "state": "Estado",
       "none": "Sin valor para el período actual.",
       "failed": "No se pudo calcular ahora."
     }

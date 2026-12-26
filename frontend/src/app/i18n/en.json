@@ -6720,6 +6720,19 @@
       "limit": "Expenses: it warns when the pace will pass the limit.",
       "minimum": "Stock, cash, a score: the number should never be below it."
     },
+    "by": "A value for each",
+    "byNothing": "One value for everything",
+    "byCustomer": "Customer",
+    "byHint": "Each branch, person or customer may have its own goal. Whoever reads only a part of the data sees the goal of that part.",
+    "byChanges": "Saving erases the values that each one has now.",
+    "forEach": "for each {{name}}",
+    "part": "Whose",
+    "partOf": "Goal of",
+    "whole": "Everything together",
+    "otherPart": "Not in the list",
+    "addPart": "Add",
+    "partHint": "The value of everything together is not the sum of the others: write it too, if the charts of the whole need it.",
+    "importParts": "A third column says whose each value is.",
     "empty": "No goals yet",
     "emptyHint": "Start with the number that the team follows every month.",
     "emptyReader": "An editor can create the first ones.",
@@ -6756,6 +6769,7 @@
     "reasons": {
       "period": "it is not a period",
       "number": "it is not a value, or it is negative",
+      "part": "nobody has this name here",
       "repeated": "the period was there before"
     },
     "leave": {
@@ -6775,6 +6789,9 @@
       "target": "Target",
       "expected": "Expected by now",
       "projection": "At this pace, in the end",
+      "parts": "{{late}} of {{count}} off the goal",
+      "partsTitle": "How each one is doing",
+      "state": "State",
       "none": "No value for the current period.",
       "failed": "It could not be worked out now."
     }

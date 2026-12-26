@@ -330,6 +330,7 @@ type drawer struct {
 	own      bool   // the model has something that is only in the question, so no copy of it answers
 	notices  []block.Notice
 	everyRow bool // whether the reader may see all the rows
+	scope    *sqlgen.RowScope
 	goals    map[string]*goal
 
 	// These are about the clicks of the reader: what the next one opens, or nil while nobody
@@ -340,7 +341,6 @@ type drawer struct {
 	// isOther: it is not the chart of the author any more. over: no click goes on from here.
 	isOther, over bool
 	listed        bool // the rows behind a number, one by one
-	apart         bool // the rows are of the database of a customer
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -487,7 +487,7 @@ func (d *drawer) veil(ctx context.Context) error {
 		return err
 	}
 	known := (*sqlgen.Model).Under
-	d.everyRow = rows == sqlgen.EveryRow
+	d.everyRow, d.scope = rows == sqlgen.EveryRow, rows
 	d.unveiled = d.Model
 	if d.Widget.ID == 0 {
 		known = (*sqlgen.Model).For
@@ -711,7 +711,7 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		return nil, err
 	}
 
-	if err := d.lines(question, &data); err != nil {
+	if err := d.lines(ctx, question, &data); err != nil {
 		return nil, err
 	}
 

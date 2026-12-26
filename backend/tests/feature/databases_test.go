@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"cmp"
+	"encoding/json/v2"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -555,23 +557,31 @@ func TestEveryWayToReadACardAsksTheDatabaseOfTheCustomer(t *testing.T) {
 	c.sees("the pages", c.owner.Get(files+"/"+made+"/file"), "kilo")
 }
 
-// TestAGoalIsOfTheRowsThatItWasMadeFor, which are not the ones of the database of a customer.
-func TestAGoalIsOfTheRowsThatItWasMadeFor(t *testing.T) {
-	c := openTemplate(t, nil)
+// days is a model of a table that each database has with another number: 100 in the one of the house,
+// 77 in the one of Kilo and 99 in the one of Zulu.
+func (c *template) days() string {
+	c.t.Helper()
 	source, err := model.Query[models.DataSource]().WhereEq("ulid", c.source).First(c.client.Context())
 	if err != nil {
-		t.Fatal(err)
+		c.t.Fatal(err)
 	}
-	for path, amount := range map[string]string{*source.Database: "100", *c.kilo.source.Database: "77"} {
-		run(t, path, "CREATE TABLE days (day TEXT, amount REAL); INSERT INTO days VALUES ('2027-01-05', "+amount+")")
+	for path, amount := range map[string]string{*source.Database: "100", *c.kilo.source.Database: "77", *c.zulu.source.Database: "99"} {
+		run(c.t, path, "CREATE TABLE days (day TEXT, amount REAL); INSERT INTO days VALUES ('2027-01-05', "+amount+")")
 	}
-	dataset := c.made("/api/v1/datasets", map[string]any{"name": "Days", "dataSourceUlid": c.source, "definition": map[string]any{
+
+	return c.made("/api/v1/datasets", map[string]any{"name": "Days", "dataSourceUlid": c.source, "collectionUlid": c.shelf, "definition": map[string]any{
 		"primary": "d", "tables": []any{map[string]any{"alias": "d", "name": "days"}},
 		"fields": []any{
 			map[string]any{"name": "day", "type": "date", "table": "d", "column": "day"}, map[string]any{"name": "amount", "type": "number", "table": "d", "column": "amount"},
 		},
 		"metrics": []any{map[string]any{"name": "revenue", "agg": "sum", "field": "amount"}},
 	}})
+}
+
+// TestAGoalIsOfTheRowsThatItWasMadeFor, which are not the ones of the database of a customer.
+func TestAGoalIsOfTheRowsThatItWasMadeFor(t *testing.T) {
+	c := openTemplate(t, nil)
+	dataset := c.days()
 	goal := c.made(goals, map[string]any{"name": "Wanted", "dataset": dataset, "metric": "revenue", "field": "day"})
 	c.owner.PutJSON(goals+"/"+goal+"/values", amounts("month", "2027-01-01", 310)).AssertOK()
 	card := overDays(dataset)
@@ -581,4 +591,58 @@ func TestAGoalIsOfTheRowsThatItWasMadeFor(t *testing.T) {
 	theirs := c.owner.WithHeader("X-Customer", c.kilo.ulid).Get(gauge).AssertOK().Body
 	contains(t, theirs, "77")
 	c.silentAbout("the card of Kilo", theirs, "310")
+}
+
+// TestEachCustomerHasItsOwnGoal, and hears of no other: its people, its team and its links.
+func TestEachCustomerHasItsOwnGoal(t *testing.T) {
+	c := openTemplate(t, nil)
+	dataset := c.days()
+	goal := c.made(goals, map[string]any{"name": "Of each one", "dataset": dataset, "metric": "revenue", "field": "day", "by": "@customer"})
+	month := func(part string, value float64) map[string]any {
+		return map[string]any{"part": part, "unit": "month", "startsOn": "2027-01-01", "value": value}
+	}
+	values := []any{month("", 7310), month(c.kilo.ulid, 7050), month(c.zulu.ulid, 7088)}
+	c.owner.PutJSON(goals+"/"+goal+"/values", map[string]any{"values": values}).AssertOK()
+	spec := overDays(dataset)
+	spec["collectionUlid"] = c.shelf
+	spec["spec"].(map[string]any)["goal"], spec["spec"].(map[string]any)["display"] = map[string]any{"set": goal, "unit": "month"}, map[string]any{"type": "gauge"}
+	card := c.made(widgets, spec)
+	board := arranged(t, c.client, c.ana, "Goals of all", card)
+	c.owner.PatchJSON(board, map[string]any{"collectionUlid": c.shelf}).AssertOK()
+	c.owner.PostJSON(board+"/publish", nil).AssertOK()
+	wants := func(who string, answer *webtest.Response, number, others string) {
+		t.Helper()
+		body := answer.AssertOK().Body
+		contains(t, body, number)
+		for _, other := range strings.Fields(others) {
+			if strings.Contains(body, other) {
+				t.Errorf("%s hears of %s: %s", who, other, body)
+			}
+		}
+	}
+	wants("Ana", c.owner.Get(rendered(card, board)), "7310", "7050 7088")
+	wants("Ana as Kilo", c.owner.WithHeader("X-Customer", c.kilo.ulid).Get(rendered(card, board)), "7050", "7310 7088")
+	wants("Pia", c.as(c.pia).Get(rendered(card, board)), "7050", "7310 7088")
+	wants("Quin", c.as(c.quin).Get(rendered(card, board)), "7088", "7310 7050")
+
+	eva := c.as(c.eva)
+	theirs := eva.Get(goals + "/" + goal).AssertOK().Body
+	contains(t, theirs, "7050")
+	c.silentAbout("Eva", theirs, "7088", c.zulu.ulid, "zulu")
+	refused(t, eva.PutJSON(goals+"/"+goal+"/values", map[string]any{"values": []any{month(c.zulu.ulid, 1)}}), http.StatusUnprocessableEntity, "validation.failed")
+	refused(t, c.as(c.pia).Get(goals+"/"+goal), http.StatusNotFound, "resource.not_found")
+
+	for shows, number := range map[bool]string{true: "7050", false: ""} {
+		var link struct{ Data struct{ Token string } }
+		made := c.owner.PostJSON(board+"/public-link", map[string]any{"customerUlid": c.kilo.ulid, "goals": shows}).Body
+		if err := json.Unmarshal([]byte(made), &link, json.MatchCaseInsensitiveNames(true)); err != nil || link.Data.Token == "" {
+			t.Fatal(made, err)
+		}
+		c.client.Travel(61 * time.Second)
+		others := "7310 7088"
+		if !shows {
+			others += " 7050 no_goal"
+		}
+		wants("a visitor", c.client.Get(public+link.Data.Token+"/widgets/"+card+"/render"), cmp.Or(number, "77"), others)
+	}
 }

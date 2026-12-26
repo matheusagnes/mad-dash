@@ -235,6 +235,7 @@ func contentTables(ctx context.Context) error {
 			table.String("metric")
 			table.String("field")
 			table.String("kind").Length(10)
+			table.String("by").Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 			table.SoftDeletes()
@@ -246,11 +247,12 @@ func contentTables(ctx context.Context) error {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
 			table.ForeignID("goal_id").References("metric_goals").CascadeOnDelete()
+			table.String("part").Length(191).Default("")
 			table.String("unit").Length(5)
 			table.String("starts_on").Length(10)
 			table.Decimal("value", 20, 6)
 
-			table.Unique("goal_id", "unit", "starts_on")
+			table.Unique("goal_id", "part", "unit", "starts_on")
 		}},
 		table{"reader_filters", func(table *schema.Blueprint) {
 			table.ID()

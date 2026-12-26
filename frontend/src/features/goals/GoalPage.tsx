@@ -30,6 +30,7 @@ import {
   GOAL_UNITS,
   type GoalChange,
   type GoalUnit,
+  type GoalValue,
   type OpenGoal,
   type ReadGoals,
   useDeleteGoal,
@@ -37,8 +38,9 @@ import {
   useReadGoals,
   useSaveValues,
 } from './api';
-import { GoalNow } from './GoalNow';
+import { GoalNow, whoseOf } from './GoalNow';
 import { GoalForm } from './GoalForm';
+import { PartChoice } from './PartChoice';
 import { pageOf, periodsOf, thisPage, titleOf, turn } from './periods';
 
 export function GoalPage() {
@@ -60,7 +62,8 @@ export function GoalPage() {
   return <Values key={ulid} goal={query.data} />;
 }
 
-const keyOf = (unit: GoalUnit, startsOn: string) => `${unit} ${startsOn}`;
+const keyOf = (part: string, unit: GoalUnit, startsOn: string) =>
+  JSON.stringify([part, unit, startsOn]);
 
 function Values({ goal }: { goal: OpenGoal }) {
   const { t, i18n } = useTranslation('goals');
@@ -76,12 +79,18 @@ function Values({ goal }: { goal: OpenGoal }) {
   const [isEditing, setIsEditing] = useState(false);
   const [found, setFound] = useState<ReadGoals | null>(null);
 
-  const saved = new Map(goal.values.map((one) => [keyOf(one.unit, one.startsOn), one.value]));
+  /** Whose the values of the grid are. Empty is of everything. */
+  const [part, setPart] = useState(() => goal.values.find((one) => one.part)?.part ?? '');
+  const [added, setAdded] = useState<string[]>([]);
+
+  const saved = new Map(
+    goal.values.map((one) => [keyOf(one.part ?? '', one.unit, one.startsOn), one.value]),
+  );
   const changes: GoalChange[] = Object.entries(edits).flatMap(([key, text]) => {
     const value = text.trim() === '' ? null : Number(text);
     if (value === (saved.get(key) ?? null)) return [];
-    const [of, startsOn] = key.split(' ');
-    return [{ unit: of as GoalUnit, startsOn, value }];
+    const [whose, of, startsOn] = JSON.parse(key) as [string, GoalUnit, string];
+    return [{ ...(whose && { part: whose }), unit: of, startsOn, value }];
   });
   const isWrong = changes.some(({ value }) => value !== null && !(value >= 0));
   const isDirty = changes.length > 0;
@@ -99,13 +108,15 @@ function Values({ goal }: { goal: OpenGoal }) {
 
   const periods = periodsOf(unit, page, i18n.language);
   const textOf = (startsOn: string) => {
-    const key = keyOf(unit, startsOn);
+    const key = keyOf(part, unit, startsOn);
     return edits[key] ?? String(saved.get(key) ?? '');
   };
-  const write = (values: [startsOn: string, text: string][]) =>
+  const write = (values: [startsOn: string, text: string, whose?: string][]) =>
     setEdits((now) => ({
       ...now,
-      ...Object.fromEntries(values.map(([startsOn, text]) => [keyOf(unit, startsOn), text])),
+      ...Object.fromEntries(
+        values.map(([startsOn, text, whose = part]) => [keyOf(whose, unit, startsOn), text]),
+      ),
     }));
   const first = periods.map(({ startsOn }) => textOf(startsOn)).find((text) => text !== '');
   const isEmpty = ({ startsOn }: { startsOn: string }) => textOf(startsOn) === '';
@@ -113,12 +124,19 @@ function Values({ goal }: { goal: OpenGoal }) {
   const open = (chosen: File) => {
     setFound(null);
     read.mutate(
-      { file: chosen, unit, locale: i18n.language },
+      { file: chosen, unit, locale: i18n.language, parts: goal.by !== null },
       {
-        onSuccess: (sheet) => {
+        onSuccess: (read) => {
+          const sheet = goal.customers ? byName(read, goal.customers) : read;
           setFound(sheet);
-          write(sheet.values.map(({ startsOn, value }) => [startsOn, String(value)]));
-          if (sheet.values.length > 0) setPage(pageOf(sheet.values[0].startsOn));
+          write(
+            sheet.values.map(({ startsOn, value, part = '' }) => [startsOn, String(value), part]),
+          );
+          const [first] = sheet.values;
+          if (!first) return;
+          setPage(pageOf(first.startsOn));
+          setPart(first.part ?? '');
+          setAdded((now) => [...now, ...sheet.values.flatMap((one) => one.part ?? [])]);
         },
       },
     );
@@ -137,6 +155,7 @@ function Values({ goal }: { goal: OpenGoal }) {
             <h1 className="break-words text-xl font-semibold">{goal.name}</h1>
             <p className="mt-1 break-words text-sm text-muted-foreground">
               {goal.dataset.name} · {goal.metricLabel} · {t(`kinds.${goal.kind}`)}
+              {goal.by && ` · ${whoseOf(goal, t)}`}
             </p>
           </div>
         </div>
@@ -168,7 +187,20 @@ function Values({ goal }: { goal: OpenGoal }) {
         )}
       </header>
 
-      <GoalNow goal={goal} />
+      <GoalNow goal={goal} isOpen />
+
+      {goal.by !== null && (
+        <PartChoice
+          goal={goal}
+          added={added}
+          value={part}
+          onChange={setPart}
+          onAdd={(name) => {
+            setAdded((now) => [...now, name]);
+            setPart(name);
+          }}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs value={unit} onValueChange={(value) => setUnit(value as GoalUnit)}>
@@ -279,6 +311,7 @@ function Values({ goal }: { goal: OpenGoal }) {
           />
           <p className="basis-full text-xs text-muted-foreground">
             {t('importHint', { unit: t(`units.${unit}`).toLocaleLowerCase(i18n.language) })}
+            {goal.by !== null && ` ${t('importParts')}`}
           </p>
         </div>
       )}
@@ -348,3 +381,17 @@ function Values({ goal }: { goal: OpenGoal }) {
 const usualUnit = ({ values }: OpenGoal): GoalUnit =>
   (['month', 'day', 'year'] as const).find((unit) => values.some((one) => one.unit === unit)) ??
   'month';
+
+/** A spreadsheet has the names of the customers. One that nobody knows is left out. */
+function byName(read: ReadGoals, customers: { ulid: string; name: string }[]): ReadGoals {
+  const known = new Map(customers.map(({ ulid, name }) => [name.toLocaleLowerCase(), ulid]));
+  const values: GoalValue[] = [];
+  const skipped = [...read.skipped];
+  for (const { part, ...one } of read.values) {
+    const ulid = part && known.get(part.toLocaleLowerCase());
+    if (!part) values.push(one);
+    else if (ulid) values.push({ ...one, part: ulid });
+    else skipped.push({ text: `${part} · ${one.startsOn}`, reason: 'part' });
+  }
+  return { values, skipped };
+}

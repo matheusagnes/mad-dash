@@ -18,7 +18,7 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useGoals } from './api';
 import { GoalForm } from './GoalForm';
-import { GoalNow } from './GoalNow';
+import { GoalNow, whoseOf } from './GoalNow';
 
 export function GoalsPage() {
   const { t } = useTranslation('goals');
@@ -74,6 +74,7 @@ export function GoalsPage() {
                   <span className="block break-words font-medium">{goal.name}</span>
                   <span className="mt-0.5 block break-words text-sm text-muted-foreground">
                     {goal.dataset.name} · {goal.metricLabel}
+                    {goal.by && ` · ${whoseOf(goal, t)}`}
                   </span>
                 </span>
                 <Badge variant="outline" className="shrink-0">
