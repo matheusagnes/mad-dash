@@ -77,6 +77,8 @@ func TestAReaderAsksToBeToldAndOnlyTheyAre(t *testing.T) {
 		other.Delete(notices + "/subscription").AssertNoContent()
 	}
 	contains(t, pia.Get(notices).AssertOK().Body, alert)
+	contains(t, pia.Get(notices).AssertOK().Body, `"widgetName":"`)
+	lacks(t, pia.Get(notices).AssertOK().Body, `"widgetName":""`)
 	pia.PatchJSON(notices+"/alerts/"+alert, map[string]any{"enabled": false}).AssertOK()
 	pia.Delete(notices + "/subscription").AssertNoContent()
 	if left := a.runs(25 * time.Hour); len(left) != 0 {
