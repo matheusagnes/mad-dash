@@ -184,6 +184,18 @@ whose last round has not ended skips its turn.
 begins to fail, and not again until it worked once in between. A failure that somebody is watching, because they
 asked for that table, sends nothing. How each one is also shows in **Operations**.
 
+**Checks before the new rows are in.** A generated table can expect things of its rows: at least so many rows, not
+losing more than a part of them at once, no two rows with the same values in some columns, and columns that are never
+empty. Choose what happens when one of them is not true:
+
+- **Keep the data from before** (the usual): the new rows are thrown away, the run fails with what was found, and the
+  administrators and who made the table are told as for any other failure. Nobody ever sees the wrong rows, and what
+  is made of the table waits too. **Make it again and publish anyway** lets the rows of one run in, and the next one
+  is checked again.
+- **Publish anyway**: the rows are in, and the page of the table says what is not as expected.
+
+To expect things of a metric or of a segment, see [tests of a model](semantic-layer.md#tests-of-a-model).
+
 **From a model.** A model of the lake has **Turn into a table**, which makes a generated table with its rows: one
 column for each field that is read from the database; the calculated ones, the metrics and the segments stay in the
 model. When the table is ready,

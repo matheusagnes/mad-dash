@@ -974,6 +974,30 @@ Result caps ([settings](configuration.md#limits)):
 
 Truncated results are flagged in `meta.truncated`, never silently cut.
 
+## Tests of a model
+
+A test says what is expected of one number of a model: a metric, or how many rows there are, in all of it or only in
+a [segment](#segments), with the least and the most that it may be. For "no order is without a customer", make a
+segment with those orders and expect 0 rows at most.
+
+**Tests**, in the page of the model, has them all, with the number that was found and when. Each one runs at its own
+hours or only when somebody asks, with the same limits as any other question to the database, and reads the database
+instead of an answer that was kept.
+
+- **As expected**, **not as expected**, or **no answer** when the number could not be read: the metric is gone, the
+  connection does not answer.
+- When tests of a model begin to fail, the administrators and who made them get one email with their names, and no
+  number. Another one is sent only when a test that passed again fails again. [Operations](operational-monitoring.md)
+  shows them too.
+- A test tells a number of every row, so it is only for who may edit the model and has nothing of it hidden from them.
+  A connection with rules for its rows has no tests, and neither has one where each customer has a database of their
+  own: in both there is not one number. When the rules are made later, the tests stop with no answer.
+- A model has up to 50 tests. Changing what a test expects forgets what was found. Tests do not go with the model to
+  another installation, and only the last answer is kept.
+
+To keep wrong rows out of a table instead of hearing about them, see the checks of the
+[generated tables](lake.md#tables-made-of-others).
+
 ## Reading and editing models in Studio
 
 The Models library is available to members who can read its underlying connection.
