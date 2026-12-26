@@ -139,7 +139,10 @@ export function QueryPerformancePanel() {
                     </thead>
                     <tbody>
                       {stats.byDataSource.map((source, index) => (
-                        <tr key={source.ulid ?? `gone-${index}`} className="border-b border-border last:border-0">
+                        <tr
+                          key={source.ulid ?? `gone-${index}`}
+                          className="border-b border-border last:border-0"
+                        >
                           <td className="px-4 py-2">
                             <span className="text-foreground">
                               {source.name ?? t('unknownSource')}
