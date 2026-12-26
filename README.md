@@ -489,6 +489,7 @@ mad-dash/
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
 | [api](docs/api.md) | the public API: its OpenAPI description, clients, a report ready to send |
+| [accounts API](docs/accounts-api.md) | the customers of another system connect their accounts of other services with a link, and it reads the rows |
 | [webhooks](docs/webhooks.md) | tells other systems what happens: events, signature, attempts |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
 | [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
@@ -496,6 +497,7 @@ mad-dash/
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |
+| [assistant in Slack](docs/slack.md) | asking about the data from Slack: the app, who asks, where it answers |
 | [mcp](docs/mcp.md) | the MCP Gateway for external agents |
 | [notifications](docs/notifications.md) | channels, subscriptions, alerts, insight digests, PDF export |
 | [governance](docs/governance.md) | collections, favorites, pins, recents, verified content |
@@ -509,6 +511,7 @@ mad-dash/
 | [customer embed · English](docs/customer-embed.en.md) / [Português](docs/customer-embed.pt-BR.md) | two-customer fixture, integration walkthrough and recording |
 | [ERP dashboard · English](docs/erp-dashboard.en.md) / [Português](docs/erp-dashboard.pt-BR.md) | indicator definitions, reconciliation and repeatable customer rollout |
 | [Laravel embed · English](docs/laravel-embed.en.md) / [Português](docs/laravel-embed.pt-BR.md) | session-backed Laravel broker and React integration files |
+| [referrals](docs/referrals.md) | the link of an organization that brings others, and the list of who came |
 | [public-demo](docs/public-demo.md) | dedicated anonymous demo, isolated workspaces, expiration, reset and hosting |
 | [api-contract](docs/api-contract.md) | recording every API request of the test suite as replayable cases, for checking another backend |
 | [engine-reference](docs/engine-reference.md) | input and output of the SQL compiler, blocks and guards for all seven engines, for checking another backend |

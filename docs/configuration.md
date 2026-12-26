@@ -188,6 +188,7 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 | `MD_FIELD_VALUES_ROWS` | `200` | distinct values returned for filter dropdowns |
 | `MD_AUTH_PER_MINUTE` | `5` | sign-in / register / invitation-accept attempts per minute per IP. This is the credential-stuffing budget — **leave it at 5 on any reachable instance**. It exists as a knob because the e2e suite signs in several times inside one minute |
 | `MD_REGISTRATION_ENABLED` | `true` | set to `false` to disable public password registration and new-workspace creation through `/auth/register`. Login, administrator invitations and configured SSO provisioning remain available. The public auth configuration drives the login/register screens; the API independently enforces the setting. |
+| `MD_REFERRALS` | `false` | give each organization [a link to bring others](referrals.md), and write down who came with it |
 | `MD_SESSION_IDLE_MINUTES` | `10080` | a session that nobody uses for this long ends (7 days). A dashboard that is open and refreshes counts as use. At least 5 |
 | `MD_SESSION_MAX_HOURS` | `720` | a session ends this long after signing in, however busy it is (30 days) |
 | `MD_PASSWORD_MIN` | `8` | characters a new password needs, from 8 to 64. Passwords that already exist keep working |
@@ -386,6 +387,7 @@ insight digest still ships.
 
 | Env | Default | Meaning |
 |---|---|---|
+| `SLACK_URL` | `https://slack.com/api` | where the API of Slack is, for the [assistant in Slack](slack.md) |
 | `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one: any [provider](assistant.md#accounts) that needs no address |
 | `MD_AI_MODEL` | `minimax/minimax-m2` | model a user gets before choosing one |
 | `MD_AI_MAX_STEPS` | `16` | tool-call rounds the **studio** assistant may take per turn |

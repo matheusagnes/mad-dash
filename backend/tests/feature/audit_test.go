@@ -513,7 +513,7 @@ var (
 	POST /api/v1/auth/login POST /api/v1/auth/login/code POST /api/v1/auth/passkey POST /api/v1/auth/register
 	POST /api/v1/auth/password/reset POST /api/v1/auth/saml/{connection}/acs POST /api/v1/invitations/{token}/accept
 	PUT /api/v1/ai/org-keys/{provider} DELETE /api/v1/ai/org-keys/{provider}
-	PUT /api/v1/ai/settings
+	PUT /api/v1/ai/settings PUT /api/v1/ai/slack DELETE /api/v1/ai/slack POST /api/v1/connectors/links DELETE /api/v1/connectors/links/{link}
 	POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id} PUT /api/v1/mcp/config POST /api/v1/mcp/authorization DELETE /api/v1/mcp/tokens/{id}
 	POST /api/v1/organizations/current/api-keys DELETE /api/v1/organizations/current/api-keys/{id}
 	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} DELETE /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret
@@ -542,7 +542,7 @@ var (
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/saml/{connection}/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",
-		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/conversations", "/api/v1/ai/studies", "/api/v1/ai/org-keys/{provider}/test",
+		"/api/v1/organizations/switch", "/api/v1/organizations/current/invitations/{ulid}/resend", "/api/v1/ai/chat", "/api/v1/ai/ask", "/api/v1/ai/slack/me", "/api/v1/referrals", "/api/v1/ai/conversations", "/api/v1/ai/studies", "/api/v1/ai/org-keys/{provider}/test",
 		"/api/v1/organizations/current/brand/files", "/api/v1/organizations/current/mail/test", "/api/v1/organizations/current/themes/check", "/api/v1/organizations/current/pictures",
 		"/api/v1/sso/connection/metadata", "/api/v1/sso/connection/test",
 		"/api/v1/webhooks/{ulid}/test", "/api/v1/webhooks/{ulid}/deliveries/",

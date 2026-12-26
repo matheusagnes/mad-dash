@@ -455,7 +455,7 @@ var quiet = strings.Fields(`
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes /api/v1/mcp/authorization
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics /api/v1/widgets/{ulid}/question
-	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews`)
+	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews /api/v1/referrals`)
 
 // queries are what some routes need to be asked for.
 func (m *market) queries() map[string][]string {
@@ -540,7 +540,7 @@ func (m *market) fill(uri string) []string {
 				continue
 			}
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
-			address = strings.ReplaceAll(address, "{version}", "1")
+			address = strings.NewReplacer("{version}", "1", "/{table}/rows", "/sales/rows").Replace(address)
 			for _, filter := range []string{"where", "paper", "spots"} {
 				if one := strings.ReplaceAll(address, "{key}", filter); !slices.Contains(filled, one) {
 					filled = append(filled, one)
@@ -700,7 +700,7 @@ var writes = strings.Fields(`
 	POST /api/v1/auth/passkey/question POST /api/v1/auth/password/forgot POST /api/v1/auth/password/reset
 	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/auth/saml/{connection}/logout POST /api/v1/invitations/{token}/accept
 	POST /api/v1/demo/reset POST /api/v1/demo/sessions
-	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
+	PUT /api/v1/ai/settings PUT /api/v1/ai/slack POST /api/v1/ai/slack/me/code POST /api/v1/referrals PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
 	POST /api/v1/ai/org-keys/{provider}/test POST /api/v1/me/llm-keys/{provider}/test
 	POST /api/v1/ai/studies POST /api/v1/ai/studies/{ulid}/start POST /api/v1/ai/studies/{ulid}/stop
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
@@ -735,7 +735,7 @@ var writes = strings.Fields(`
 	POST /api/v1/me/devices PUT /api/v1/me/devices/{id} POST /api/v1/me/devices/{id}/test POST /api/v1/sheets/calculate
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
-	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
+	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/links POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
@@ -759,7 +759,7 @@ var writes = strings.Fields(`
 	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports POST /api/v1/exports/{ulid}/close
 	POST /api/v1/dashboards/{ulid}/exports POST /api/v1/dashboards/{dashboard}/subscriptions/{subscription}/send
 	POST /api/v1/formulas/check POST /api/v1/formulas/draft
-	POST /api/v1/ai/chat PUT /api/v1/dashboards/{ulid}/chosen-filters`)
+	POST /api/v1/ai/chat POST /api/v1/ai/ask PUT /api/v1/dashboards/{ulid}/chosen-filters`)
 
 type inquiry struct {
 	route, address string

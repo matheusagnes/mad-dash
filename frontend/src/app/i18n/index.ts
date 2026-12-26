@@ -53,6 +53,8 @@ void i18n
       'account',
       'apiKeys',
       'webhooks',
+      'slack',
+      'referrals',
       'auth',
       'demo',
       'connections',

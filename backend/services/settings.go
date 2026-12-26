@@ -44,6 +44,7 @@ type Settings struct {
 	Sessions            SessionSettings
 	Passwords           PasswordSettings
 	SignInAge           time.Duration // MD_SIGN_IN_RETENTION_DAYS, until a sign-in is forgotten
+	Referrals           bool          // MD_REFERRALS, whether organizations have a link to bring others
 	SocialSignUp        bool          // MD_SOCIAL_SIGN_UP, an account for whoever comes from Google, Microsoft or GitHub
 	Captcha             captcha.Settings
 	BehindProxy         bool // MD_TRUSTED_PROXIES has some
@@ -165,6 +166,8 @@ type AISettings struct {
 	Answer int           // MD_AI_MAX_OUTPUT_TOKENS, for each one
 	Turn   time.Duration // MD_AI_TURN_TIMEOUT
 
+	Slack string // SLACK_URL, of its API
+
 	Studies  StudySettings
 	Visitors VisitorSettings
 
@@ -285,6 +288,7 @@ func settings(env *config.Env) Settings {
 			MaxAge:       time.Duration(max(0, env.Int("MD_PASSWORD_MAX_DAYS", 0))) * 24 * time.Hour,
 		},
 		SocialSignUp: env.Bool("MD_SOCIAL_SIGN_UP", false),
+		Referrals:    env.Bool("MD_REFERRALS", false),
 		Captcha:      captchaSettings(env),
 		BehindProxy:  strings.TrimSpace(env.String("MD_TRUSTED_PROXIES")) != "",
 		SignInAge:    days(env, "MD_SIGN_IN_RETENTION_DAYS", 90),
@@ -473,6 +477,7 @@ func settings(env *config.Env) Settings {
 			Tokens:   int64(env.Int("MD_AI_MAX_TOKENS", 1_000_000)),
 			Answer:   env.Int("MD_AI_MAX_OUTPUT_TOKENS", 16_384),
 			Turn:     seconds(env, "MD_AI_TURN_TIMEOUT", 600),
+			Slack:    strings.TrimRight(env.String("SLACK_URL", "https://slack.com/api"), "/"),
 			Studies: StudySettings{
 				Queries: max(1, env.Int("MD_AI_STUDY_MAX_QUERIES", 40)),
 				Tokens:  int64(max(1, env.Int("MD_AI_STUDY_MAX_TOKENS", 600_000))),

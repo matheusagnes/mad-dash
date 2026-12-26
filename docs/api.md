@@ -48,6 +48,11 @@ In place of asking again and again, wait for the [webhook](webhooks.md) `file.re
 `subject.url` is where the file is. A file is there for the time of `MD_EXPORT_HOURS`. Asking for
 the same one while it waits gives the same file.
 
+## The accounts of the customers of another system
+
+A system may ask its customers to connect their ads, shops and social networks, and read the
+rows of all of them in the same way: see [the accounts API](accounts-api.md).
+
 ## For who changes the API
 
 The description is made of the source: the rules of each field come from `input.F`, the shape of
