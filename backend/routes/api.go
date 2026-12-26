@@ -44,6 +44,7 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/owncode"
 	"app/handlers/questions"
 	"app/handlers/reference"
 	"app/handlers/rowpolicies"
@@ -740,6 +741,11 @@ func inside(route *routing.Router) {
 		settings.Get("/current/brand", appearance.ShowBrand).Name("brand.show")
 		settings.Put("/current/brand", appearance.UpdateBrand).Name("brand.update")
 		settings.Middleware(access.ThrottleQueries{}).Post("/current/brand/files", appearance.StoreBrandFile).Name("brand.files.store")
+		people.Put("/current/own-code", owncode.Update).Name("own-code.update")
+		authors := editor.Middleware(access.Person{})
+		authors.Get("/current/own-code", owncode.Show).Name("own-code.show")
+		authors.Post("/current/own-code/asked", owncode.Ask).Name("own-code.ask")
+		authors.Post("/current/own-code/allowed", owncode.Allow).Name("own-code.allow")
 		editor.Get("/current/themes", appearance.IndexThemes).Name("themes.index")
 		settings.Post("/current/themes", appearance.StoreTheme).Name("themes.store")
 		settings.Post("/current/themes/check", appearance.CheckTheme).Name("themes.check")

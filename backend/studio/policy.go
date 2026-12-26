@@ -3,6 +3,7 @@ package studio
 import (
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"app/outside"
@@ -14,10 +15,11 @@ import (
 // the charts and the SQL editor write theirs in it.
 func policyOf(r *http.Request, name string) (string, error) {
 	const own = "'self'"
-	scripts, styles, frames, connections := own, own+" 'unsafe-inline'", own, own
+	scripts, styles, frames, connections := own, own+" 'unsafe-inline'", ownPage(r, framed), own
 	ancestors := own
 	pictures := strings.Join(append([]string{own, "data:", "blob:"}, services.From(r.Context()).Settings.Sites...), " ")
 	if name == home {
+		frames += " " + ownPage(r, embedded) // the studio shows how it looks in another site
 		// Whoever signs in may have to answer a captcha, which is of another company.
 		for _, origin := range services.From(r.Context()).Settings.Captcha.Origins() {
 			scripts, styles, frames, connections = scripts+" "+origin, styles+" "+origin, frames+" "+origin, connections+" "+origin
@@ -46,6 +48,49 @@ func policyOf(r *http.Request, name string) (string, error) {
 		"frame-ancestors " + ancestors,
 	}, "; "), nil
 }
+
+// frame has the headers of the page where the code of a card runs. It has no network, and the sandbox
+// gives it an origin of its own, also when somebody opens its address: no cookie, no storage and no
+// answer of ours is for it.
+func frame(header http.Header) {
+	header.Set("Content-Security-Policy", strings.Join([]string{
+		"sandbox allow-scripts",
+		"default-src 'none'",
+		"script-src 'unsafe-inline'",
+		"style-src 'unsafe-inline'",
+		"img-src data: blob:",
+		"font-src data:",
+		"media-src data: blob:",
+		"base-uri 'none'",
+		"form-action 'none'",
+		"webrtc 'block'", // not every browser knows it
+	}, "; "))
+	header.Set("X-DNS-Prefetch-Control", "off")
+	header.Set("Referrer-Policy", "no-referrer")
+	header.Set("Permissions-Policy", "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), "+
+		"fullscreen=(), geolocation=(), gyroscope=(), hid=(), identity-credentials-get=(), microphone=(), midi=(), payment=(), "+
+		"publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), web-share=(), xr-spatial-tracking=()")
+	header.Set("Cache-Control", "no-cache")
+}
+
+// ownPage names one page of ours and no other. Code in a frame can take the frame somewhere else, and
+// the address would carry what it read: the page around it only lets it stay where it is.
+func ownPage(r *http.Request, name string) string {
+	var places []string
+	hosts := []string{r.Host} // which a proxy in front may have changed
+	if address, err := url.Parse(services.From(r.Context()).Settings.StudioURL); err == nil && address.Host != r.Host {
+		hosts = append(hosts, address.Host)
+	}
+	for _, host := range hosts {
+		if ownHost.MatchString(host) {
+			places = append(places, host+"/"+name)
+		}
+	}
+
+	return strings.Join(places, " ")
+}
+
+var ownHost = regexp.MustCompile(`\A[A-Za-z0-9.-]+(:[0-9]+)?\z`)
 
 // host is the site that shows the page, as its address says or, without it, as the browser does.
 func host(r *http.Request) string {

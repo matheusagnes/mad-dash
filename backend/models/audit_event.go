@@ -74,6 +74,11 @@ const (
 	ProcedureCalled    AuditAction = "procedure_called"
 	WritingUndone      AuditAction = "writing_undone"
 
+	// OwnCodeChanged is whether the cards may run code of the people, and CodeAllowed one that somebody
+	// let run.
+	OwnCodeChanged AuditAction = "own_code_changed"
+	CodeAllowed    AuditAction = "card_code_allowed"
+
 	BrandChanged AuditAction = "brand_changed"
 	ThemeCreated AuditAction = "theme_created"
 	ThemeChanged AuditAction = "theme_changed"
@@ -105,7 +110,7 @@ var AuditActions = []AuditAction{
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, MailChanged, SignOnChanged,
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases, OverviewChanged,
-	WritingChanged, WriteTargetChanged, RowsWritten, ProcedureCalled, WritingUndone,
+	WritingChanged, WriteTargetChanged, RowsWritten, ProcedureCalled, WritingUndone, OwnCodeChanged, CodeAllowed,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
 	TemplateChosen, TemplateApplied,
 	AssistantChanged, ConversationRead,

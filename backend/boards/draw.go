@@ -1058,7 +1058,18 @@ func (d *drawer) build(ctx context.Context, data block.Data, totals *block.Total
 		}
 	}
 
-	return block.Build(data, spec)
+	built, err := block.Build(data, spec)
+	if table, ok := built.(*block.Table); ok && display.Style.HTML != "" {
+		runs, err := owncode.Runs(ctx, display.Style.HTML)
+		if err != nil {
+			return nil, err
+		}
+		if runs {
+			table.HTML = display.Style.HTML
+		}
+	}
+
+	return built, err
 }
 
 func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {

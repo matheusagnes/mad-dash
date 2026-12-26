@@ -287,6 +287,8 @@ type Table struct {
 	SubtotalRows []SubtotalRow `json:"subtotalRows,omitzero"`
 	Looks        []ColumnLooks `json:"looks,omitzero"`
 	Grid         *widget.Grid  `json:"grid,omitzero"`
+	// HTML draws the rows in place of the table. It is for who may run it: see package owncode.
+	HTML string `json:"html,omitzero"`
 }
 
 // SubtotalRow is of the rows with one value of GroupBy.

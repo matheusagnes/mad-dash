@@ -4564,7 +4564,8 @@
       "insertFilterHint": "Shows the current value of the filter in the text",
       "image": "Picture",
       "action": "Button that writes",
-      "records": "Table to edit"
+      "records": "Table to edit",
+      "html": "Own code"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -9762,6 +9763,51 @@
       "max": "There are too many fields or options.",
       "nothing": "Choose what people can do.",
       "engine": "This kind of database is only read."
+    }
+  },
+  "owncode": {
+    "failed": "That did not work. Try again.",
+    "panel": {
+      "title": "Code in cards",
+      "name": "Let cards run your own code",
+      "hint": "Editors can draw a card with HTML and JavaScript. The code runs closed off: no network, no session of the reader, and only the data of the card. It still writes whatever it wants inside the card, so turn this on only if you trust your editors.",
+      "on": "Cards may run code now.",
+      "off": "No card runs code any more."
+    },
+    "sign": {
+      "by": "Code allowed by {{name}} on {{date}}",
+      "waiting": "This code is waiting for a person to allow it",
+      "off": "Own code is off in this organization"
+    },
+    "dialog": {
+      "hint": "HTML with styles and scripts, in one text. It cannot reach the internet: pictures and libraries go inside the text itself.",
+      "off": "Own code is off. An administrator turns it on in Settings, Security.",
+      "code": "Code",
+      "file": "Open a file",
+      "long": "The code is over 100,000 bytes.",
+      "preview": "Preview",
+      "try": "Try it",
+      "untried": "Click Try it to see how it looks.",
+      "save": "Allow and use"
+    },
+    "table": {
+      "title": "Own drawing",
+      "hint": "Your code draws the rows in place of the table. Files and alerts still have the table.",
+      "write": "Write code",
+      "change": "Change code",
+      "remove": "Back to the table"
+    },
+    "card": {
+      "title": "Card with your own code",
+      "name": "Name of the card",
+      "nameHint": "Screen readers read it.",
+      "cards": "Cards that the code may read",
+      "cardsHint": "The code gets the rows of these cards, with the filters of whoever is looking.",
+      "short": "Name in the code",
+      "card": "Card",
+      "remove": "Remove",
+      "add": "Add a card",
+      "wrongName": "Use only plain letters, numbers, - and _, each name once."
     }
   }
 }

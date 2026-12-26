@@ -12,6 +12,7 @@ import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
 import { AssistantPanel } from '@/features/assistant/components/AssistantPanel';
 import { AuditPanel } from '@/features/audit/AuditPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
+import { OwnCodePanel } from '@/features/owncode/OwnCodePanel';
 import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
@@ -99,6 +100,7 @@ const GROUPS: { id: string; pages: Page[] }[] = [
           <>
             <SecurityCenterPanel />
             <SignInRulesPanel />
+            <OwnCodePanel />
             <SignInsPanel team />
           </>
         ),

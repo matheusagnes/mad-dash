@@ -58,6 +58,8 @@ interface Props {
   filterValues?: FilterValues;
   /** Writes in the databases, for the cards that do. It has to stay the same object. */
   writer?: Writer;
+  /** What a card of code draws. */
+  own?: ReactNode;
 }
 
 export function TextCell({
@@ -74,6 +76,7 @@ export function TextCell({
   filterDefs = [],
   filterValues = NONE,
   writer,
+  own,
 }: Props) {
   const { t } = useTranslation('dash');
   const navigate = useNavigate();
@@ -97,7 +100,8 @@ export function TextCell({
       item.variant === 'link' ||
       item.variant === 'image' ||
       item.variant === 'action' ||
-      item.variant === 'records'
+      item.variant === 'records' ||
+      item.variant === 'html'
     ) {
       onLinkEdit?.(item);
       return;
@@ -366,7 +370,12 @@ export function TextCell({
           !editMode && bare && 'pt-1',
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
-          !editMode && (item.variant === 'link' || item.variant === 'image' || writes) && 'p-0',
+          !editMode &&
+            (item.variant === 'link' ||
+              item.variant === 'image' ||
+              item.variant === 'html' ||
+              writes) &&
+            'p-0',
         )}
       >
         {item.variant === 'callout'
@@ -375,9 +384,11 @@ export function TextCell({
             ? link
             : item.variant === 'image'
               ? picture
-              : writes
-                ? writes
-                : prose}
+              : item.variant === 'html'
+                ? own
+                : writes
+                  ? writes
+                  : prose}
       </div>
       {item.variant !== 'link' && item.variant !== 'image' && filters}
     </div>

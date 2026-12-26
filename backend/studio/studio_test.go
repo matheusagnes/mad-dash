@@ -30,7 +30,7 @@ func built(t *testing.T) (directory string, server *httptest.Server) {
 	io.WriteString(writer, script)
 	writer.Close()
 	for name, text := range map[string]string{
-		"index.html": "the studio", "embed.html": "the embed", "public.html": "the link", "favicon.svg": "<svg/>",
+		"index.html": "the studio", "embed.html": "the embed", "public.html": "the link", "frame.html": "the frame", "favicon.svg": "<svg/>",
 		"assets/app-1.js": script, "assets/app-1.js.gz": smaller.String(), "../secret.txt": "a secret",
 	} {
 		path := filepath.Join(directory, name)
@@ -107,6 +107,33 @@ func TestPicturesComeFromTheAllowedSitesOnly(t *testing.T) {
 		response, _ := get(t, server, path)
 		if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "; img-src 'self' data: blob: https://cdn.example.com; ") {
 			t.Errorf("%s: %s", path, policy)
+		}
+	}
+}
+
+// Code of a card could take its frame somewhere else, with what it read in the address.
+func TestTheCodeOfACardStaysInItsFrame(t *testing.T) {
+	_, server := built(t)
+	host := strings.TrimPrefix(server.URL, "http://")
+	for path, want := range map[string]string{
+		"/":           "; frame-src " + host + "/frame.html localhost:8000/frame.html " + host + "/embed.html localhost:8000/embed.html; ",
+		"/embed.html": "; frame-src " + host + "/frame.html localhost:8000/frame.html; ",
+		"/p/a-token":  "; frame-src " + host + "/frame.html localhost:8000/frame.html; ",
+	} {
+		response, _ := get(t, server, path)
+		if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, want) {
+			t.Errorf("%s: %s", path, policy)
+		}
+	}
+	response, body := get(t, server, "/frame.html")
+	policy := response.Header.Get("Content-Security-Policy")
+	if body != "the frame" || !strings.HasPrefix(policy, "sandbox allow-scripts; default-src 'none'; ") || strings.Contains(policy, "allow-same-origin") ||
+		strings.Contains(policy, "http") || strings.Contains(policy, "'self'") {
+		t.Errorf("got %q with %s", body, policy)
+	}
+	for name, want := range map[string]string{"X-DNS-Prefetch-Control": "off", "Referrer-Policy": "no-referrer", "X-Frame-Options": "", "Set-Cookie": ""} {
+		if got := response.Header.Get(name); got != want {
+			t.Errorf("%s is %q", name, got)
 		}
 	}
 }

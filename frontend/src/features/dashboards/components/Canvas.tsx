@@ -53,6 +53,7 @@ import type {
 import { CardFilterControls } from './CardFilterControls';
 import { EmptyWatch } from './EmptyWatch';
 import { useQueryClient } from '@tanstack/react-query';
+import { StudioOwnCard } from '@/features/owncode/StudioOwnCard';
 import { studioWriter } from '@/features/writes/api';
 import { TextCell } from './TextCell';
 import { WidgetCell } from './WidgetCell';
@@ -180,6 +181,18 @@ export function Canvas({
         filterDefs={filterDefs}
         filterValues={filterValues}
         writer={writer}
+        own={
+          item.variant === 'html' && (
+            <StudioOwnCard
+              item={item}
+              title={fill(item.title ?? '')}
+              items={doc.items.filter(isWidgetItem)}
+              filterDefs={filterDefs}
+              dashUlid={dashUlid}
+              editMode={editMode}
+            />
+          )
+        }
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
       />
     ) : (

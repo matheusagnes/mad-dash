@@ -12,6 +12,7 @@ import { setBlockLocale } from '@/shared/blocks/format';
 import { interpolation, textNumbers } from '@/shared/text-numbers';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { addFilterTexts } from '@/shared/filters/texts';
+import { addOwnTexts } from '@/shared/own/texts';
 import { addWriteTexts } from '@/shared/writes/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addPointTexts } from '@/shared/points/texts';
@@ -77,6 +78,8 @@ void i18n
       'dash',
       // Files with all the rows of a table, made in the background.
       'exports',
+      // Code that people write for the cards.
+      'owncode',
       'audit',
       'embed',
       'errors',
@@ -156,6 +159,7 @@ addTableTexts(i18n);
 addPointTexts(i18n);
 addFilterTexts(i18n);
 addWriteTexts(i18n);
+addOwnTexts(i18n);
 
 /*
  * Block renderers format numbers through their own module-level locale:

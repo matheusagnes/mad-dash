@@ -6,6 +6,8 @@ import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { Markdown } from '@/shared/notes/Markdown';
+import { namedCards } from '@/shared/own/data';
+import { OwnCard } from '@/shared/own/OwnCard';
 import { todayIn } from '@/shared/period/period';
 import { ActionCard } from '@/shared/writes/ActionCard';
 import { RecordsCard } from '@/shared/writes/RecordsCard';
@@ -32,6 +34,8 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
     const words = { title: fill(item.title ?? ''), text: fill(item.text) };
     return <LinkCard item={{ ...item, ...words, url }} />;
   }
+
+  if (item.variant === 'html') return <OwnNote item={item} title={fill(item.title ?? '')} />;
 
   if (item.variant === 'image' && item.picture) {
     return (
@@ -80,6 +84,26 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
         <Markdown text={item.text} fill={fill} />
       </div>
       {filters}
+    </div>
+  );
+}
+
+function OwnNote({ item, title }: { item: EmbedTextItem; title: string }) {
+  const cells = useEmbedStore((s) => s.cells);
+  const filters = useEmbedStore((s) => s.filterValues);
+  const applyFilters = useEmbedStore((s) => s.applyFilters);
+  const cards = useMemo(
+    () => namedCards(item.cards, (widget) => cells[widget]?.block),
+    [item.cards, cells],
+  );
+  return (
+    <div className="ecell etext">
+      <OwnCard
+        item={{ ...item, title }}
+        cards={cards}
+        filters={filters}
+        onFilter={(key, value) => applyFilters({ [key]: value })}
+      />
     </div>
   );
 }

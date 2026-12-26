@@ -50,7 +50,10 @@ export interface PublicTextItem extends PublicGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'html';
+  /** html only: the code that draws it, and the cards whose rows it sees, by its names for them. */
+  html?: string;
+  cards?: Record<string, string>;
   /** image only: the file, asked for with the dashboard. */
   picture?: string;
   /** callout only. Absent in snapshots frozen before callout cards existed. */

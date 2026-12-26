@@ -27,6 +27,7 @@ import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
+import { addOwnTexts } from '@/shared/own/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -446,6 +447,7 @@ addPeriodTexts(publicI18n);
 addTableTexts(publicI18n);
 addPointTexts(publicI18n);
 addFilterTexts(publicI18n);
+addOwnTexts(publicI18n);
 addPdfTexts(publicI18n);
 
 /**

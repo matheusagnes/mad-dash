@@ -48,7 +48,10 @@ export interface EmbedTextItem extends EmbedGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'action' | 'records';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'action' | 'records' | 'html';
+  /** html only: the code that draws it, and the cards whose rows it sees, by its names for them. */
+  html?: string;
+  cards?: Record<string, string>;
   /** action and records only: the table or the procedure that they write in. */
   write?: string;
   /** action and records only: which column has the value of each filter, by the key of the filter. */

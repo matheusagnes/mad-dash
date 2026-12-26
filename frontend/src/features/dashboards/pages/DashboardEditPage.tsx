@@ -1,5 +1,6 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
+import { CodeCardDialog } from '@/features/owncode/CodeCardDialog';
 import { WriteCardDialog } from '../components/WriteCardDialog';
 import { PictureCardDialog } from '../components/PictureCardDialog';
 import { errorText } from '@/lib/error-text';
@@ -93,9 +94,9 @@ function DashboardEditor() {
   const [cacheOpen, setCacheOpen] = useState(false);
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
   /** The link or the picture in the dialog. */
-  const [link, setLink] = useState<TextItem | 'new' | 'picture' | 'action' | 'records' | null>(
-    null,
-  );
+  const [link, setLink] = useState<
+    TextItem | 'new' | 'picture' | 'action' | 'records' | 'html' | null
+  >(null);
   const writing =
     link === 'action' || link === 'records'
       ? link
@@ -303,6 +304,7 @@ function DashboardEditor() {
               <DropdownMenuItem onClick={() => setLink('records')}>
                 {t('text.records')}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLink('html')}>{t('text.html')}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
@@ -389,6 +391,18 @@ function DashboardEditor() {
               typeof link === 'object' && link !== null
                 ? updateTextItem(link.id, { text, ...fields })
                 : addTextItem(writing, text, fields)
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
+        {(link === 'html' || (typeof link === 'object' && link?.variant === 'html')) && (
+          <CodeCardDialog
+            item={link === 'html' ? undefined : link}
+            items={widgetItems(draftLayout ?? [])}
+            filterDefs={dashboard.filters}
+            dashUlid={ulid}
+            onSave={(fields) =>
+              link === 'html' ? addTextItem('html', '', fields) : updateTextItem(link.id, fields)
             }
             onClose={() => setLink(null)}
           />

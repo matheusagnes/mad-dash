@@ -181,6 +181,7 @@ const SIZES: Partial<Record<TextItem['variant'], { w: number; h: number }>> = {
   image: { w: 4, h: 3 },
   action: { w: 3, h: 1 },
   records: { w: 12, h: 6 },
+  html: { w: 6, h: 4 },
 };
 
 /** Full-width text/heading/callout card appended at the bottom of the active tab. */
@@ -191,7 +192,7 @@ export function appendTextItem(
   tabId?: string | null,
   more: Pick<
     TextItem,
-    'tone' | 'title' | 'dashboard' | 'url' | 'picture' | 'write' | 'limits'
+    'tone' | 'title' | 'dashboard' | 'url' | 'picture' | 'write' | 'limits' | 'html' | 'cards'
   > = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);

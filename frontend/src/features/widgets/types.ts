@@ -257,6 +257,8 @@ export interface DisplayStyle {
   align?: Record<string, 'left' | 'right'>;
   /** table: how its rows and columns are laid out. */
   grid?: TableGrid;
+  /** table: code that draws its rows in its place. */
+  html?: string;
   [key: string]: unknown;
 }
 

@@ -25,6 +25,7 @@ func accountTables(ctx context.Context) error {
 			table.JSON("allowed_ips").Nullable()
 			table.JSON("open_hours").Nullable()
 			table.Boolean("refuses_passwords").Default(false)
+			table.Boolean("own_code").Default(false)
 			table.Timestamps()
 			table.SoftDeletes()
 		}},

@@ -24,6 +24,9 @@ var (
 	webAddress  = regexp.MustCompile(`(?i)\Ahttps?://`)
 )
 
+// MaxHTML is how much code a card may have, in bytes.
+const MaxHTML = 100_000
+
 const (
 	maxDecimals  = 6
 	maxColumns   = 6
@@ -48,6 +51,13 @@ func (n node) display(kind Kind) Display {
 		}
 	}
 	display.Style = n.at("style").style()
+	switch code := n.at("style").at("html"); {
+	case display.Style.HTML == "":
+	case display.Type != Table:
+		code.refuse("is only for a table.")
+	case len(display.Style.HTML) > MaxHTML:
+		code.refuse(fmt.Sprintf("must have at most %d bytes.", MaxHTML))
+	}
 	display.Drill = n.at("drill").drill(false)
 	display.Points = n.at("points").points()
 	display.Report = n.at("report").report()
@@ -107,6 +117,7 @@ func (n node) style() Style {
 
 		Note:    n.at("note").words(),
 		GroupBy: n.at("groupBy").column(),
+		HTML:    n.at("html").code(),
 
 		Formats:    each(n.at("formats"), "must map column names to formats.", node.format),
 		TrendLine:  n.at("trendLine").flag(),

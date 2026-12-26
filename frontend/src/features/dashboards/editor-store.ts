@@ -120,14 +120,26 @@ interface EditorState {
   addTextItem: (
     variant: TextItem['variant'],
     text: string,
-    more?: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'write' | 'limits'>,
+    more?: Pick<
+      TextItem,
+      'tone' | 'title' | 'dashboard' | 'url' | 'write' | 'limits' | 'html' | 'cards'
+    >,
   ) => void;
   updateTextItem: (
     id: string,
     patch: Partial<
       Pick<
         TextItem,
-        'text' | 'variant' | 'tone' | 'title' | 'dashboard' | 'url' | 'write' | 'limits'
+        | 'text'
+        | 'variant'
+        | 'tone'
+        | 'title'
+        | 'dashboard'
+        | 'url'
+        | 'write'
+        | 'limits'
+        | 'html'
+        | 'cards'
       >
     >,
   ) => void;
@@ -555,8 +567,7 @@ export const useEditorStore = create<EditorState>((set, get) => {
     startFilters: (values) =>
       set((s) => (s.filtersStarted ? s : { filterValues: values, filtersStarted: true })),
 
-    openFilters: (values) =>
-      set({ filterValues: values, drillStack: [], filtersStarted: true }),
+    openFilters: (values) => set({ filterValues: values, drillStack: [], filtersStarted: true }),
 
     clearFilters: () => set({ filterValues: {}, drillStack: [] }),
 

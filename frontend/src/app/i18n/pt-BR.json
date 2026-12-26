@@ -4564,7 +4564,8 @@
       "insertFilterHint": "Mostra no texto o valor atual do filtro",
       "image": "Imagem",
       "action": "Botão que grava",
-      "records": "Tabela para editar"
+      "records": "Tabela para editar",
+      "html": "Código próprio"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -9762,6 +9763,51 @@
       "max": "São campos ou opções demais.",
       "nothing": "Escolha o que as pessoas podem fazer.",
       "engine": "Este tipo de banco é só para leitura."
+    }
+  },
+  "owncode": {
+    "failed": "Não deu certo. Tente de novo.",
+    "panel": {
+      "title": "Código nos cartões",
+      "name": "Deixar os cartões rodarem código próprio",
+      "hint": "Quem edita pode desenhar um cartão com HTML e JavaScript. O código roda fechado: sem rede, sem a sessão de quem lê e só com os dados do cartão. Mesmo assim, ele escreve o que quiser dentro do cartão: ligue só se você confia em quem edita.",
+      "on": "Os cartões agora podem rodar código.",
+      "off": "Nenhum cartão roda mais código."
+    },
+    "sign": {
+      "by": "Código liberado por {{name}} em {{date}}",
+      "waiting": "Este código espera que uma pessoa o libere",
+      "off": "O código próprio está desligado nesta organização"
+    },
+    "dialog": {
+      "hint": "HTML com estilos e scripts, num só texto. Ele não acessa a internet: imagens e bibliotecas vão dentro do próprio texto.",
+      "off": "O código próprio está desligado. Um administrador liga em Configurações, Segurança.",
+      "code": "Código",
+      "file": "Abrir arquivo",
+      "long": "O código passou de 100 mil bytes.",
+      "preview": "Prévia",
+      "try": "Testar",
+      "untried": "Clique em Testar para ver como fica.",
+      "save": "Liberar e usar"
+    },
+    "table": {
+      "title": "Desenho próprio",
+      "hint": "Um código seu desenha as linhas no lugar da tabela. Arquivos e alertas continuam com a tabela.",
+      "write": "Escrever código",
+      "change": "Mudar código",
+      "remove": "Voltar à tabela"
+    },
+    "card": {
+      "title": "Cartão com código próprio",
+      "name": "Nome do cartão",
+      "nameHint": "É lido por quem usa leitor de tela.",
+      "cards": "Cartões que o código pode ler",
+      "cardsHint": "O código recebe as linhas destes cartões, com os filtros de quem está vendo.",
+      "short": "Nome no código",
+      "card": "Cartão",
+      "remove": "Tirar",
+      "add": "Incluir cartão",
+      "wrongName": "Use só letras sem acento, números, - e _, sem repetir."
     }
   }
 }
