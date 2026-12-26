@@ -1,0 +1,147 @@
+package sqltext
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Paged is Limited for the rows after the first ones. The statement keeps its own order.
+func Paged(sql, engine string, from, limit int) (string, error) {
+	if from <= 0 {
+		return Limited(sql, engine, limit)
+	}
+	c, err := clausesOf(sql, engine)
+	if err != nil {
+		return "", err
+	}
+	rows := max(1, limit) + 1
+	if engine == "sqlsrv" {
+		page := fmt.Sprintf("OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", from, rows)
+		if c.order >= 0 && !c.limited && c.end == len(c.sql) {
+			return c.sql + "\n" + page, nil
+		}
+		with, body := c.inside()
+
+		return fmt.Sprintf("%sSELECT * FROM (%s\n) AS __md ORDER BY (SELECT NULL) %s", with, body, page), nil
+	}
+	if c.own != nil {
+		// Around it, MySQL would refuse two columns with the same name.
+		own := c.own
+
+		return fmt.Sprintf("%sLIMIT %d OFFSET %d%s", c.sql[:own.start], min(rows, max(0, own.rows-from)), own.skip+from, c.sql[own.end:]), nil
+	}
+	if c.limited || engine == "clickhouse" && c.joined {
+		return fmt.Sprintf("SELECT * FROM (%s\n) AS __md LIMIT %d OFFSET %d", c.sql, rows, from), nil
+	}
+
+	return strings.TrimSpace(fmt.Sprintf("%s\nLIMIT %d OFFSET %d\n%s", c.sql[:c.end], rows, from, c.sql[c.end:])), nil
+}
+
+// Inside prepares a statement to be read by another one: body goes in its parentheses, and
+// with before its SELECT.
+func Inside(sql, engine string) (with, body string, err error) {
+	c, err := clausesOf(sql, engine)
+	if err != nil {
+		return "", "", err
+	}
+	with, body = c.inside()
+
+	return with, body, nil
+}
+
+// clauses are where the parts of a statement are that matter to what goes around it.
+type clauses struct {
+	sql, engine string
+	main        int  // where its SELECT starts, after WITH
+	order       int  // where its ORDER BY starts, or -1
+	end         int  // where the clauses after LIMIT start
+	limited     bool // it says how many rows it has
+	joined      bool // it is a UNION, or the like
+	own         *ownLimit
+}
+
+// ownLimit is a LIMIT that a statement ends with, in numbers, and where it is.
+type ownLimit struct{ rows, skip, start, end int }
+
+func ownLimitOf(tokens []Token) *ownLimit {
+	i := indexLimit(tokens)
+	if i < 0 || slices.ContainsFunc(tokens[:i], func(t Token) bool { return t.Is("offset") }) {
+		return nil
+	}
+	after := tokens[i+1:]
+	rows, ok := limitNumber(after)
+	if !ok {
+		return nil
+	}
+	skip := Token{Text: "0"}
+	if len(after) == 3 {
+		if skip = after[2]; after[1].Is(",") {
+			skip = after[0]
+		}
+	}
+	last := after[len(after)-1]
+	own := &ownLimit{start: tokens[i].Offset, end: last.Offset + len(last.Text)}
+	var err error
+	if own.rows, err = strconv.Atoi(rows.Text); err != nil {
+		return nil
+	}
+	if own.skip, err = strconv.Atoi(skip.Text); err != nil {
+		return nil
+	}
+
+	return own
+}
+
+func clausesOf(sql, engine string) (*clauses, error) {
+	sql, err := TrimSemicolon(strings.TrimSpace(sql), engine)
+	if err != nil {
+		return nil, err
+	}
+	tokens, err := Dialects(engine)[0].Tokens(sql)
+	if err != nil {
+		return nil, err
+	}
+	tokens = outermost(tokens)
+	c := &clauses{sql: sql, engine: engine, order: -1, end: len(sql)}
+	if len(tokens) > 0 && tokens[0].Is("with") {
+		if i := slices.IndexFunc(tokens, func(t Token) bool { return t.Is("select") }); i > 0 {
+			c.main = tokens[i].Offset
+		}
+	}
+	for i := range tokens {
+		if followsLimit(tokens[i:]) || engine == "sqlsrv" && startsWith(tokens[i:], "option", "(") {
+			c.end, tokens = tokens[i].Offset, tokens[:i]
+
+			break
+		}
+		// MySQL also writes FOR ORDER BY, about an index.
+		if startsWith(tokens[i:], "order", "by") && (i == 0 || !tokens[i-1].Is("for")) {
+			c.order = tokens[i].Offset
+		}
+	}
+	c.limited = indexLimit(tokens) >= 0 || hasOtherLimit(tokens, "") // an OFFSET cannot be there twice
+	c.own = ownLimitOf(tokens)
+	c.joined = slices.ContainsFunc(tokens, isSetOperation)
+
+	return c, nil
+}
+
+func (c *clauses) inside() (with, body string) {
+	switch {
+	case c.engine == "sqlsrv":
+		// WITH cannot go inside another statement there, nor ORDER BY when it has no limit.
+		end := c.end
+		if c.order >= 0 && !c.limited {
+			end = c.order
+		}
+
+		return c.sql[:c.main], c.sql[c.main:end]
+	case c.engine == "mysql" && c.order >= 0 && !c.limited:
+		// MariaDB only keeps the order of a statement that has a limit.
+		return "", c.sql[:c.end] + "\nLIMIT 18446744073709551615\n" + c.sql[c.end:]
+	}
+
+	return "", c.sql
+}

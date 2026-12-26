@@ -62,6 +62,24 @@ func newClient(settings Settings) *http.Client {
 // send returns the whole answer, whatever its status is, unless it is much larger than what
 // is written in it may be.
 func send(client *http.Client, request *http.Request, answer int) (status int, header http.Header, body []byte, err error) {
+	response, err := answered(client, request)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	defer response.Body.Close()
+	most := int64(math.MaxInt64 - 1)
+	if answer > 0 {
+		most = 2*int64(answer) + 1<<20 // JSON takes more than its values
+	}
+	if body, err = io.ReadAll(io.LimitReader(response.Body, most+1)); int64(len(body)) > most {
+		return 0, nil, nil, ErrTooLarge
+	}
+
+	return response.StatusCode, response.Header, body, err
+}
+
+// answered gives an answer to be read by the caller, who closes it.
+func answered(client *http.Client, request *http.Request) (*http.Response, error) {
 	// Every query is one that can be sent again if a connection that was waiting turns out
 	// to be closed. The empty list says it to net/http only.
 	request.Header["Idempotency-Key"] = nil
@@ -75,18 +93,10 @@ func send(client *http.Client, request *http.Request, answer int) (status int, h
 			err = &ConnectError{err}
 		}
 
-		return 0, nil, nil, err
-	}
-	defer response.Body.Close()
-	most := int64(math.MaxInt64 - 1)
-	if answer > 0 {
-		most = 2*int64(answer) + 1<<20 // JSON takes more than its values
-	}
-	if body, err = io.ReadAll(io.LimitReader(response.Body, most+1)); int64(len(body)) > most {
-		return 0, nil, nil, ErrTooLarge
+		return nil, err
 	}
 
-	return response.StatusCode, response.Header, body, err
+	return response, nil
 }
 
 // bearer keeps a token until shortly before it ends.
