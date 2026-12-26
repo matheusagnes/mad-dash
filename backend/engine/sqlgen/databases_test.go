@@ -376,6 +376,12 @@ func inSteps(t *testing.T, prefix string) []question {
 		{text: `{"columns":[{"name":"double","type":"number","expression":"total * 2"}],"dimensions":["double"],"filters":[{"field":"double","op":">","value":50}]}`,
 			want: "\n100\n200"},
 		{text: `{` + byCountry + `,"steps":[{` + all + `}]}`, rows: onlyFirst, want: "\n93.75"},
+		// The summaries that are written in the expression of a metric.
+		{text: `{"dimensions":["country"],"measures":[{"name":"last","expression":"max(day)"}],"metrics":["last"],"steps":[{"dimensions":[{"field":"last","bucket":"year"}],` +
+			`"measures":[{"name":"groups","agg":"count","field":"*"}],"metrics":["groups"]}]}`, want: "\n2025-01-01 | 3"},
+		{text: `{"measures":[{"name":"mean","expression":"sum(total) / count(*)"},{"name":"same","expression":"sum(total * 2) / 2 + revenue - sum(total)"}],` +
+			`"dimensions":["country"],"metrics":["mean","same"]}`, want: "\nBR | 31.25 | 93.75\nPT | 13.75 | 27.5\nnull | 25 | 50"},
+		{text: `{` + byCountry + `,"steps":[{"measures":[{"name":"times","expression":"sum(revenue) / max(revenue)"}],"metrics":["times"]}]}`, want: "\n1.826667"},
 		{text: `{` + byCountry + `,"steps":[{` + all + `},{}]}`, rows: onlyFirst, want: "\n93.75"},
 		// The hours of the first step are on the clocks of the organization already.
 		{text: `{"dimensions":[{"field":"sold_at","bucket":"hour"}],"metrics":["orders"],"filters":[{"field":"id","op":"=","value":1}],"steps":[` +
@@ -540,7 +546,7 @@ func expressionQuestions(t *testing.T, prefix string) []question {
 	add(model.String, false,
 		"cast(rate as text)", "cast(day as text)", "concat(lower(country), ' - ', upper(trim(status)))", "concat('a', cast(rate as text))",
 		"substr(status, 2)", "substr(status, 2, 2)", "coalesce(status, 'none')", "nullif(status, 'paid')",
-		"replace(status, 'a', 'A')", "replace(status, 'A', '-')", "left(status, 2)", "right(status, 3)", "right(status, 50)", "least(status, 'open')",
+		"replace(status, 'a', 'A')", "replace(status, 'A', '-')", "left(status, 2)", "text_before(status, 'a')", "text_after(status, 'a')", "text_after(concat('ana@shop.com/', status), '@')", "text_before(text_after('https://shop.com/a/b', '://'), '/')", "text_after('São João da', ' ')", "text_before(status, 'none')", "text_after(status, 'none')", "text_before(status, '')", "text_after(country, status)", "right(status, 3)", "right(status, 50)", "least(status, 'open')",
 		"case when paid then 'yes' when not paid then 'no' else '?' end", "case when day > '2025-01-01' then status end")
 	add(model.Date, false, "cast('2025-01-31' as date)", "cast(sold_at as date)", "coalesce(day, cast('2025-01-31' as date))",
 		"date_trunc(week, day)", "date_trunc(month, sold_at)", "date_trunc(quarter, day)", "date_trunc(year, '2025-07-09')", "date_trunc(day, sold_at)",

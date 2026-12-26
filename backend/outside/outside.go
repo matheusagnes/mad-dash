@@ -179,12 +179,12 @@ func MayLeave(ctx context.Context, board *models.Dashboard, card string) error {
 
 // closed tells whether it is of an archived customer, or has something of two of them.
 func closed(ctx context.Context, document *boards.Document) (bool, error) {
-	var sources []string
-	if !document.IsDraft() { // the cards of a draft say where they read now
-		sources, _ = document.Sources()
+	parts, err := document.Parts(ctx)
+	if err != nil {
+		return false, err
 	}
 
-	return customers.Closed(ctx, document.Dashboard.CollectionID, document.Layout.Widgets(), sources)
+	return customers.Closed(ctx, document.Dashboard.CollectionID, parts)
 }
 
 // mayLeave refuses to show outside what has rules about who reads which rows: a visitor is

@@ -8,6 +8,7 @@
 import { Globe, Loader2, Lock, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import {
@@ -70,7 +71,7 @@ function ShareForm({
           onClose();
         },
         onError: (error) => {
-          toast.error(error instanceof Error ? error.message : t('shareModal.error'));
+          toast.error(errorText(error, t('shareModal.error')));
         },
       },
     );

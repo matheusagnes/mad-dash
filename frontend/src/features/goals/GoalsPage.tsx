@@ -1,9 +1,10 @@
-/** /metas — what the organization wants of its numbers. Everybody reads, editors write. */
+/** /goals — what the organization wants of its numbers. Everybody reads, editors write. */
 import { Plus, Target } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { errorText } from '@/lib/error-text';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import {
@@ -16,14 +17,13 @@ import {
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useGoals } from './api';
-import { GoalForm, useFailure } from './GoalForm';
+import { GoalForm } from './GoalForm';
 import { GoalNow } from './GoalNow';
 
 export function GoalsPage() {
   const { t } = useTranslation('goals');
   const { role } = useCurrentRole();
   const canEdit = role !== null && role !== 'viewer';
-  const failure = useFailure();
   const navigate = useNavigate();
   const query = useGoals();
   const [isAdding, setIsAdding] = useState(false);
@@ -48,7 +48,7 @@ export function GoalsPage() {
       {query.isPending && <Skeleton className="h-40 w-full" />}
       {query.isError && (
         <div role="alert" className="flex flex-col items-start gap-3 text-sm">
-          <p className="text-destructive">{failure(query.error)}</p>
+          <p className="text-destructive">{errorText(query.error)}</p>
           <Button variant="outline" onClick={() => void query.refetch()}>
             {t('common:retry')}
           </Button>
@@ -67,7 +67,7 @@ export function GoalsPage() {
           {goals.map((goal) => (
             <li key={goal.ulid}>
               <Link
-                to={`/metas/${goal.ulid}`}
+                to={`/goals/${goal.ulid}`}
                 className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0">
@@ -96,7 +96,7 @@ export function GoalsPage() {
           </DialogHeader>
           <GoalForm
             onCancel={() => setIsAdding(false)}
-            onDone={({ ulid }) => void navigate(`/metas/${ulid}`)}
+            onDone={({ ulid }) => void navigate(`/goals/${ulid}`)}
           />
         </DialogContent>
       </Dialog>

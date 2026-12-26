@@ -108,21 +108,17 @@ describe('EmbedCanvas — layout shapes', () => {
   it('stacks every cell into one full-width column on a phone', () => {
     setViewport(390);
     const { container } = renderTab(tabbed, 'ov');
-    const grid = container.querySelector<HTMLElement>('.embed-grid')!;
-    // The phone grid is a stack of two HALF-columns: only tiles (a quarter of
-    // the authored grid or less) take one, everything else spans both.
-    expect(grid.style.getPropertyValue('--embed-cols')).toBe('2');
     expect(container.querySelector('.embed-canvas')).toHaveAttribute('data-breakpoint', 'sm');
 
-    const cells = [...container.querySelectorAll<HTMLElement>('.embed-grid > div')];
+    const cells = [...container.querySelectorAll<HTMLElement>('.phone-grid > div')];
     expect(cells).toHaveLength(2);
+    // Of two HALF-columns: only tiles (a quarter of the authored grid or less) take one.
     for (const cell of cells) expect(cell.style.gridColumn).toBe('1 / span 2');
     // Widget first (y=0), heading card below it — the document's reading order.
-    expect(cells[0].style.gridRow).toBe('1 / span 4');
-    // The heading was AUTHORED two rows tall on the desktop grid. A section
-    // rule is one line of text at any width, so below `lg` it compacts to one
-    // row instead of leaving ~150px of blank space above the next section.
-    expect(cells[1].style.gridRow).toBe('5 / span 1');
+    expect(cells.map((cell) => cell.style.gridRow)).toEqual(['1', '2']);
+    // The chart has the height of the layout, and the text the one of what it says.
+    expect(cells[0].style.getPropertyValue('--phone-tall')).toBe('324px');
+    expect(cells.map((cell) => cell.className)).toEqual(['phone-cell', 'phone-cell phone-fitted']);
   });
 
   it('keeps two half-width cards side by side on a tablet', () => {
@@ -140,7 +136,7 @@ describe('EmbedCanvas — layout shapes', () => {
 
   it('shows the empty state for an empty tab', () => {
     renderTab({ tabs: [{ id: 'a', title: 'A' }], items: [] }, 'a');
-    expect(screen.getByText('Este dashboard ainda não tem widgets.')).toBeInTheDocument();
+    expect(screen.getByText('Este dashboard ainda não tem análises.')).toBeInTheDocument();
   });
 
   it('never interprets raw HTML inside a text card', () => {

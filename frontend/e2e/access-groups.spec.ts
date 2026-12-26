@@ -57,7 +57,7 @@ test('an administrator grants and revokes real connection access through a group
   const groupName = `Finance team ${Date.now()}`;
   let groupId: string | undefined;
   try {
-    await page.goto('/settings/team');
+    await page.goto('/settings/groups');
     await page.getByRole('button', { name: 'Create group', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Create group', exact: true });
     await dialog.getByLabel('Group name', { exact: true }).fill(groupName);
@@ -92,7 +92,7 @@ test('an administrator grants and revokes real connection access through a group
         await request.get(`/api/v1/datasources/${source.ulid}`, { headers: readerHeaders })
       ).status(),
     ).toBe(200);
-    await page.goto('/settings/team');
+    await page.goto('/settings/groups');
     await page.getByRole('button', { name: `Edit group ${groupName}`, exact: true }).click();
     const edit = page.getByRole('dialog', { name: 'Edit group', exact: true });
     await edit.getByRole('textbox', { name: 'Search participants by name or email' }).fill(email);

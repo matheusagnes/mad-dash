@@ -1,4 +1,4 @@
-/** /metas/:ulid — the numbers of one goal, year by year, month by month or day by day. */
+/** /goals/:ulid — the numbers of one goal, year by year, month by month or day by day. */
 import { ArrowLeft, ChevronLeft, ChevronRight, FileUp, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/shared/ui/alert-dialog';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -37,22 +38,21 @@ import {
   useSaveValues,
 } from './api';
 import { GoalNow } from './GoalNow';
-import { GoalForm, useFailure } from './GoalForm';
+import { GoalForm } from './GoalForm';
 import { pageOf, periodsOf, thisPage, titleOf, turn } from './periods';
 
 export function GoalPage() {
   const { t } = useTranslation('goals');
   const { ulid = '' } = useParams();
-  const failure = useFailure();
   const query = useGoal(ulid);
 
   if (query.isPending) return <Skeleton className="mx-auto h-80 w-full max-w-4xl" />;
   if (query.isError) {
     return (
       <div role="alert" className="mx-auto flex max-w-4xl flex-col items-start gap-3 text-sm">
-        <p className="text-destructive">{failure(query.error)}</p>
+        <p className="text-destructive">{errorText(query.error)}</p>
         <Button variant="outline" asChild>
-          <Link to="/metas">{t('back')}</Link>
+          <Link to="/goals">{t('back')}</Link>
         </Button>
       </div>
     );
@@ -64,7 +64,6 @@ const keyOf = (unit: GoalUnit, startsOn: string) => `${unit} ${startsOn}`;
 
 function Values({ goal }: { goal: OpenGoal }) {
   const { t, i18n } = useTranslation('goals');
-  const failure = useFailure();
   const navigate = useNavigate();
   const save = useSaveValues(goal.ulid);
   const remove = useDeleteGoal();
@@ -130,7 +129,7 @@ function Values({ goal }: { goal: OpenGoal }) {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 basis-64 items-start gap-2">
           <Button variant="ghost" size="icon" asChild aria-label={t('back')}>
-            <Link to="/metas">
+            <Link to="/goals">
               <ArrowLeft aria-hidden className="h-4 w-4" />
             </Link>
           </Button>
@@ -157,9 +156,9 @@ function Values({ goal }: { goal: OpenGoal }) {
                 remove.mutate(goal.ulid, {
                   onSuccess: () => {
                     toast.success(t('removed', { name: goal.name }));
-                    void navigate('/metas');
+                    void navigate('/goals');
                   },
-                  onError: (error) => toast.error(failure(error)),
+                  onError: (error) => toast.error(errorText(error)),
                 })
               }
             >
@@ -285,7 +284,7 @@ function Values({ goal }: { goal: OpenGoal }) {
       )}
       {(save.isError || read.isError) && (
         <p role="alert" className="text-sm text-destructive">
-          {failure(save.error ?? read.error)}
+          {errorText(save.error ?? read.error)}
         </p>
       )}
       {found && (

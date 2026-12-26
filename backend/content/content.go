@@ -102,7 +102,10 @@ func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind,
 		query = query.WhereIn("id", starred(r, kind).Select("subject_id"))
 	}
 	if kind.Verifiable() && data.Bool("verified") {
-		query = query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
+		query = Verified(query)
+	}
+	if kind == models.WidgetKind && data.Bool("verified") { // it has the badge of its model
+		query = OfVerified(r, query)
 	}
 	size := 25
 	if n := data.IntOrNil("perPage"); n != nil {
@@ -110,6 +113,16 @@ func List[M any](r *web.Request, may *permissions.Permissions, kind models.Kind,
 	}
 
 	return arrange(data, query).Paginate(r, r.Page(size))
+}
+
+// Verified are the ones that an administrator answers for.
+func Verified[M any](query *model.Builder[M]) *model.Builder[M] {
+	return query.WhereNotNull("verified_at").WhereNull("verification_revoked_at")
+}
+
+// OfVerified are the widgets of a model that is verified.
+func OfVerified[M any](ctx context.Context, query *model.Builder[M]) *model.Builder[M] {
+	return query.WhereIn("dataset_id", Verified(tenant.Query[models.Dataset](ctx)).Select("id"))
 }
 
 func starred(ctx context.Context, kind models.Kind) *db.Query {
@@ -158,6 +171,7 @@ type Collection struct {
 	Permissions models.Abilities `json:"permissions"`
 	Name        string           `json:"name"`
 	Color       *string          `json:"color"`
+	Official    bool             `json:"official,omitzero"`
 }
 
 type Badge struct {
@@ -223,6 +237,7 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 		if collection := find(collections, item.Collection); collection != nil {
 			described[i].Collection = &Collection{
 				collection.ULID, may.Abilities(models.CollectionSubject, collection.ID), collection.Name, collection.Color,
+				collection.Official,
 			}
 		}
 		if owner := find(owners, item.Owner); owner != nil {
@@ -315,24 +330,6 @@ func Revoke(ctx context.Context, kind models.Kind, id int64, badge models.Verifi
 	})
 
 	return db.Values{"verification_revoked_at": now, "verification_revoked_reason": reason}, err
-}
-
-// Moved is the collection to file something in: the one sent, or none for null, or the one
-// it is in when nothing was sent.
-func Moved(ctx context.Context, may *permissions.Permissions, data input.Data, from *int64) (*int64, error) {
-	if !data.Has("collectionUlid") {
-		return from, nil
-	}
-	ulid := data.String("collectionUlid")
-	if ulid == "" {
-		return nil, nil
-	}
-	collection, err := may.Collection(ctx, ulid)
-	if err != nil {
-		return nil, err
-	}
-
-	return &collection.ID, nil
 }
 
 // Owned is who answers for something: the member who was sent, or nobody for null, or the one

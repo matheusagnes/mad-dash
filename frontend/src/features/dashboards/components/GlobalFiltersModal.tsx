@@ -16,6 +16,7 @@ import { ChevronDown, ChevronUp, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -42,7 +43,7 @@ import { toast } from '@/shared/ui/sonner';
 import { useEditorStore } from '../editor-store';
 import { isWidgetItem } from '../lib/layout';
 import { defaultValueOf } from '../lib/params';
-import { useUpdateDashboard, useWidgetLibrary } from '../queries';
+import { useUpdateDashboard, useWidgetsOf } from '../queries';
 import type {
   AnyLayoutItem,
   Dashboard,
@@ -205,7 +206,10 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const applyAllItems = useEditorStore((s) => s.applyAllItems);
 
   const queryClient = useQueryClient();
-  const libraryQuery = useWidgetLibrary('', open);
+  const libraryQuery = useWidgetsOf(
+    matrixItems.map((item) => item.widget),
+    open,
+  );
   const widgetsByUlid = useMemo(
     () => new Map((libraryQuery.data ?? []).map((w) => [w.ulid, w])),
     [libraryQuery.data],
@@ -462,6 +466,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
           layout: {
             tabs: doc.tabs,
             items: nextLayout,
+            ...(doc.width ? { width: doc.width } : {}),
             ...(isManual ? { manualFilters: true } : {}),
           },
         },
@@ -474,7 +479,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
             onOpenChange(false);
           },
           onError: (error) => {
-            toast.error(error instanceof Error ? error.message : t('gfm.error'));
+            toast.error(errorText(error, t('gfm.error')));
           },
         },
       );

@@ -3,6 +3,7 @@ package feature_test
 import (
 	"database/sql"
 	"encoding/json/v2"
+	stdmaps "maps"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/access"
+	whose "app/customers"
 	"app/exports"
 	"app/ldap/ldaptest"
 	"app/mails"
@@ -28,6 +30,7 @@ import (
 	"app/permissions"
 	"app/tenant"
 	"app/tests"
+	"app/webhooks"
 )
 
 const clients = "/api/v1/customers"
@@ -146,7 +149,7 @@ func (a *clientele) person(email string, of ...*customer) tests.Person {
 				a.t.Errorf("the invitation says %s", said)
 			}
 		}
-		_, token, _ := strings.Cut(link, "/convite/")
+		_, token, _ := strings.Cut(link, "/invitations/")
 		contains(a.t, a.client.Get("/api/v1/invitations/"+token).AssertOK().Body, `"organizationName":"`+c.name+`"`)
 		body := a.client.PostJSON("/api/v1/invitations/"+token+"/accept", map[string]any{"name": "Reader " + email[:3], "password": "secret-password"}).
 			AssertStatus(http.StatusCreated).Body
@@ -278,6 +281,29 @@ func TestNobodyHearsOfAnotherCustomer(t *testing.T) {
 }
 
 // TestWhoseItIsIsToldToTheTeamOnly: Carl was given one collection of Zulu, and hears of no customer.
+// What the team sees on a dashboard of a customer may be sent to them.
+func TestAGoalOnTheDashboardOfACustomerIsOfThatCustomer(t *testing.T) {
+	a := openClientele(t, nil)
+	total := func(dataset string, more map[string]any) string {
+		body := map[string]any{"name": "Total", "kind": "model", "datasetUlid": dataset, "spec": map[string]any{
+			"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "kpis"},
+		}}
+		stdmaps.Copy(body, more)
+
+		return a.made(widgets, body)
+	}
+	drawn := func(card string) string {
+		spec := tableOf("region", "revenue")
+		spec["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": card, "label": "Wanted"}}}
+		a.owner.PatchJSON(widgets+"/"+a.kilo.card, map[string]any{"spec": spec}).AssertOK()
+
+		return a.owner.Get(plain(a.kilo.card) + "?mode=draft&dash=" + strings.TrimPrefix(a.kilo.board, dashboards+"/")).AssertOK().Body
+	}
+	contains(t, drawn(total(a.kilo.dataset, map[string]any{"collectionUlid": a.kilo.collection})), "% Wanted")
+	lacks(t, drawn(total(a.zulu.dataset, map[string]any{"collectionUlid": a.zulu.collection})), "% Wanted")
+	lacks(t, drawn(total(a.zulu.dataset, nil)), "% Wanted")
+}
+
 func TestWhoseItIsIsToldToTheTeamOnly(t *testing.T) {
 	a := openClientele(t, nil)
 	a.owner.PutJSON("/api/v1/collections/"+a.zulu.collection+"/access", map[string]any{"restricted": true, "userIds": []string{a.carl.User.ULID}}).AssertOK()
@@ -642,13 +668,17 @@ func TestEachRuleHoldsByItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	contains(t, a.as(a.pia).Get(a.kilo.board).AssertOK().Body, `"canEdit":false`)
+	may, err = permissions.For(tenant.WithOrganization(a.client.Context(), &a.ana.Organization), a.pia.User.ID, models.Editor)
+	if err != nil || !may.See(models.CollectionSubject, shelf.ID) || may.Edit(models.CollectionSubject, shelf.ID) || may.Manage(models.CollectionSubject, shelf.ID) {
+		t.Errorf("somebody of a customer changes a collection: %v", err)
+	}
 
 	// An invitation of a customer does not let in who came to work for the organization since.
 	a.owner.PostJSON(clients+"/"+a.kilo.ulid+"/people", map[string]any{"email": "nina@one.example.com"}).AssertStatus(http.StatusCreated)
 	var token string
 	for _, sent := range a.mails.Queued[mails.OrganizationInvitation]() {
 		if sent.HasTo("nina@one.example.com") {
-			_, token, _ = strings.Cut(sent.Mailable.AcceptURL, "/convite/")
+			_, token, _ = strings.Cut(sent.Mailable.AcceptURL, "/invitations/")
 		}
 	}
 	nina := tests.Join(t, a.client, "nina@one.example.com", models.Editor, &a.ana.Organization)
@@ -669,12 +699,21 @@ func TestEachRuleHoldsByItself(t *testing.T) {
 	}}); !strings.Contains(said, "something of another one") {
 		t.Errorf("a draft with something of two customers was shared: %s", said)
 	}
+	if closed, err := whose.Closed(tenant.WithOrganization(a.client.Context(), &a.ana.Organization), &shelf.ID, whose.Parts{Cards: []string{loose}}); err != nil || !closed {
+		t.Errorf("a card may leave with the connection of another customer: %v", err)
+	}
 
 	// Who came to be of a customer has no agent any more.
 	set("organization_user", "user_id", nina.User.ID, db.Values{"role": models.Owner})
 	theirs := connected(t, a.client, nina)
 	contains(t, theirs.ask("tools/list", map[string]any{}), "list_dashboards")
 	set("organization_user", "user_id", nina.User.ID, db.Values{"external": true})
+	if err := db.Table("access_group_members").Insert(a.client.Context(), db.Values{
+		"organization_id": a.ana.Organization.ID, "access_group_id": a.group(a.kilo, "people").ID, "user_id": nina.User.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a.as(nina).Get(dashboards).AssertOK()
 	refused(t, a.client.WithToken(theirs.secret).PostJSON("/mcp/v1", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}), http.StatusUnauthorized, "auth.unauthenticated")
 
 	// An alert that somebody turned on again, of a customer that is archived, goes nowhere.
@@ -1033,8 +1072,7 @@ func TestACustomerHasItsOwnLook(t *testing.T) {
 	contains(t, a.owner.PatchJSON(clients+"/"+a.kilo.ulid, map[string]any{"name": "Kilo Two"}).AssertOK().Body, `"Kilo Two"`)
 }
 
-// TestWhatHappenedToTheHouseIsNotOnTheChartOfACustomer is about the events that explain a chart.
-func TestWhatHappenedToTheHouseIsNotOnTheChartOfACustomer(t *testing.T) {
+func TestADashboardOfTwoCustomersGoesToNobodyOutside(t *testing.T) {
 	a := openClientele(t, nil)
 	board := arranged(t, a.client, a.ana, "Mixed", a.kilo.card, a.zulu.card)
 	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection}).AssertOK()
@@ -1068,4 +1106,45 @@ func TestAnAgentOfTheTeamHearsOnlyOfItsCustomer(t *testing.T) {
 		a.silentAbout(tool, answer, "zulu", a.zulu.ulid, "quin@")
 	}
 	contains(t, agent.ask("tools/call", map[string]any{"name": "list_customers", "arguments": map[string]any{}}), "KILO")
+}
+
+// TestAnEventSaysWhoseItIs: a system of the organization may pass messages on, so each one says
+// which customer it is about.
+func TestAnEventSaysWhoseItIs(t *testing.T) {
+	a := openClientele(t, nil)
+	system := listen(t)
+	system.tell(t, a.client, a.ana.Token, webhooks.Events...)
+	a.client.Travel(61 * time.Second)
+	a.owner.Get(a.inside).AssertOK()
+	a.owner.Get(a.kilo.board).AssertOK()
+	made := a.made(widgets+"/"+a.kilo.card+"/exports", map[string]any{"format": "csv"})
+	a.owner.Get("/api/v1/exports/" + made + "/file").AssertOK()
+	a.owner.Delete(a.zulu.board).AssertNoContent()
+	a.person("rita@one.example.com", a.kilo)
+	tests.Join(t, a.client, "gus@staff.example.com", models.Editor, &a.ana.Organization)
+
+	seen := map[string]bool{}
+	for _, one := range system.all() {
+		var want *customer
+		name, _ := one.Details["customer"].(string)
+		switch {
+		case one.Event == webhooks.MemberAdded:
+			if name != a.kilo.name {
+				t.Errorf("who joined is not told to be of the customer: %s", one.body)
+			}
+		case one.Subject.ULID == strings.TrimPrefix(a.zulu.board, dashboards+"/"):
+			want = a.zulu
+		case one.Subject.ULID != strings.TrimPrefix(a.inside, dashboards+"/"):
+			want = a.kilo
+		}
+		if want == nil && one.Customer != nil || want != nil && (one.Customer == nil || one.Customer.ULID != want.ulid || one.Customer.Name != want.name) {
+			t.Errorf("%s says that it is of %+v: %s", one.Event, one.Customer, one.body)
+		}
+		seen[one.Event] = true
+	}
+	for _, event := range []string{webhooks.DashboardViewed, webhooks.FileReady, webhooks.FileDownloaded, webhooks.DashboardDeleted, webhooks.MemberAdded} {
+		if !seen[event] {
+			t.Errorf("nothing was told of %s", event)
+		}
+	}
 }

@@ -19,7 +19,7 @@ import { appendWidget, normalizeDoc } from '@/features/dashboards/lib/layout';
 import { useCreateWidget, useUpdateWidget, useWidget } from '@/features/widgets/queries';
 import type { Widget, WidgetSpec } from '@/features/widgets/types';
 import { cn } from '@/lib/cn';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -52,7 +52,6 @@ export function SaveQuestionDialog({
   defaultName: string;
 }) {
   const { t } = useTranslation('explore');
-  const { t: tErrors } = useTranslation('errors');
   const navigate = useNavigate();
   const [name, setName] = useState(defaultName);
   const [dashboard, setDashboard] = useState(NO_DASHBOARD);
@@ -73,12 +72,7 @@ export function SaveQuestionDialog({
   const [replacing, setReplacing] = useState(true);
   const updateWidget = useUpdateWidget(question.widget ?? '');
 
-  const failed = (error: unknown) =>
-    toast.error(
-      error instanceof ApiError
-        ? tErrors(errorKey(error), { ...error.details, defaultValue: error.message })
-        : t('save.failed'),
-    );
+  const failed = (error: unknown) => toast.error(errorText(error, t('save.failed')));
 
   const replace = async (widget: Widget, spec: WidgetSpec) => {
     setSaving(true);
@@ -104,7 +98,8 @@ export function SaveQuestionDialog({
           (entry) => entry.name === question.source.table,
         );
         if (!table || question.source.dataSourceUlid === null) {
-          throw new ApiError(0, 'explore.table_unavailable', t('save.tableUnavailable'));
+          toast.error(t('save.tableUnavailable'));
+          return;
         }
         const created = await createDataset.mutateAsync({
           name: table.name,
@@ -123,7 +118,7 @@ export function SaveQuestionDialog({
         const doc = await dashboardsApi.get(dashboard, 'draft');
         const layout = normalizeDoc(doc.layout);
         await dashboardsApi.update(dashboard, {
-          layout: { tabs: layout.tabs, items: appendWidget(layout, widget.ulid) },
+          layout: { ...layout, items: appendWidget(layout, widget.ulid) },
         });
       }
 

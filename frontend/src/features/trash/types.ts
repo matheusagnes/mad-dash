@@ -126,12 +126,12 @@ export function trashItemHref(type: TrashType, ulid: string): string | null {
     case 'term':
       return '/glossary';
     case 'goal':
-      return `/metas/${ulid}`;
+      return `/goals/${ulid}`;
     case 'channel':
       return '/settings';
     case 'timeline':
     case 'event':
-      return '/linhas-do-tempo';
+      return '/timelines';
     default:
       return null;
   }

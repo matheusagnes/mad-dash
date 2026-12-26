@@ -604,6 +604,8 @@ export interface WidgetSummary {
   name: string;
   description: string | null;
   kind: WidgetKind;
+  /** What it is drawn as, or 'pivot'. Absent when it cannot be read. */
+  chart?: string;
   dataSource: WidgetDataSourceRef | null;
   /** Present for kind=model (the dataset the query compiles against). */
   dataset?: WidgetDatasetRef | null;
@@ -672,6 +674,8 @@ export type ColumnType = (typeof COLUMN_TYPES)[number];
 export interface ResultColumn {
   name: string;
   type: ColumnType;
+  /** Model kind: d0, m0… */
+  key?: string;
   /** Model kind: the dataset ref behind the d0/m0 column key. */
   ref?: string;
   /** Model kind: the display label the server resolved for the column. */

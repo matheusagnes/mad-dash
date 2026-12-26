@@ -31,6 +31,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { errorText } from '@/lib/error-text';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { useCopy } from '@/lib/clipboard';
@@ -87,7 +88,9 @@ export function ChannelsPanel() {
   const emptyShown = query.isSuccess && channels.length === 0 && editing === null;
 
   const fmt = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' }) : '—';
+    iso
+      ? new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
+      : '—';
 
   const health = (channel: NotificationChannel) => {
     if (channel.lastError !== null) {
@@ -112,7 +115,7 @@ export function ChannelsPanel() {
           ...current,
           [channel.ulid]: {
             ok: false,
-            error: error instanceof Error ? error.message : t('saveFailed'),
+            error: errorText(error, t('saveFailed')),
           },
         }));
       },
@@ -177,7 +180,7 @@ export function ChannelsPanel() {
           }
           secondaryAction={
             <Button variant="ghost" asChild>
-              <Link to="/primeiros-passos">{tOnboarding('nav')}</Link>
+              <Link to="/getting-started">{tOnboarding('nav')}</Link>
             </Button>
           }
         />
@@ -290,7 +293,12 @@ export function ChannelsPanel() {
       {isAdmin ? (
         editing === null &&
         !emptyShown && (
-          <Button variant="outline" size="sm" className="self-start" onClick={() => setEditing('new')}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => setEditing('new')}
+          >
             <Plus className="h-3.5 w-3.5" /> {t('new')}
           </Button>
         )

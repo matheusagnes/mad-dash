@@ -15,7 +15,7 @@ test('a software house downloads a solution and maps it into another customer wo
   ).data;
   const originalSource = sources.find((source: { engine: string }) => source.engine === 'sqlite');
   expect(originalSource).toBeTruthy();
-  await page.goto('/settings/integrations');
+  await page.goto('/settings/packages');
   await page.getByText('Export a solution', { exact: true }).click();
   await page.getByLabel('Source dashboard', { exact: true }).selectOption({ label: 'Sales Demo' });
   const downloading = page.waitForEvent('download');
@@ -66,7 +66,7 @@ test('a software house downloads a solution and maps it into another customer wo
   const errors: string[] = [];
   destination.on('pageerror', (error) => errors.push(error.message));
   try {
-    await destination.goto(`${new URL(page.url()).origin}/settings/integrations`);
+    await destination.goto(`${new URL(page.url()).origin}/settings/packages`);
     await destination
       .getByLabel('Package file (.json)')
       .setInputFiles({ name: 'sales.mad-dash.json', mimeType: 'application/json', buffer });

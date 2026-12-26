@@ -14,7 +14,7 @@ sees that one, and nobody else sees that it exists.
 | Connections and collections | Each is of one customer, or of none. What is of a customer is never open to the whole organization |
 | Team | Members of the organization who work for it. Editors change what is of the customer |
 | People | The customer's own people. They come in by invitation, and only read |
-| Name, logo and color | On its public links and emails, and in the studio of its people, over the [brand](brand-and-themes.md) of the organization |
+| Name, logo and color | On its public links, emails and files, and in the studio of its people, over the [brand](brand-and-themes.md) of the organization. A [letterhead](reports.md) that somebody chose for a report goes over both |
 
 A dashboard, a card or a model is of the customer that its collection is of. An editor creates a
 collection or a connection for a customer that they work for; only administrators move one from a
@@ -41,7 +41,12 @@ The **people of a customer** see less than any member:
   collection, does not exist for them, unless its collection is given to their group;
 - a grant never opens what is of another customer;
 - in a dashboard, they may change the filters that it shows, and take it out in PDF, as a visitor of a
-  [public link](public-links.md) does. They do not get the columns that the author left out;
+  [public link](public-links.md) does. They do not get the columns that the author left out, and a click
+  opens only what the author lets [visitors](clicks.md) open;
+- a card with something of another customer is closed to them, also when only a question or a model that it reads is;
+- the [goals](goals.md) of the organization are not on their cards, and the [closed reports](reports.md), the connected
+  accounts and the tables of the [lake](lake.md) are only for the team;
+- no program reads for them through [MCP](mcp.md), also when the organization lets everybody connect one;
 - of the whole product, they have the first page, search, collections, dashboards, downloads and
   their own account. Everything else answers `404`, and so does a new route, until somebody adds it
   to the list in `backend/access/customer.go`;
@@ -85,17 +90,20 @@ them in. The second factor, the networks, the hours and how long a session lasts
 
 Archiving closes everything at once, for everybody but administrators, who still read it: who is only of that customer does not
 enter any more, its public links and the embed tokens that were already issued stop working, and what is
-in the queue, a file or an email, is not made nor sent. Nothing is deleted.
+in the queue, a file or an email, is not made nor sent. Its connections are not read by themselves any more, neither for
+a copy, a rollup, the lake nor a connected account. Nothing is deleted.
 
-Its alerts and subscriptions are turned off. Opening the customer again gives everything back but
-those: the page lists them, and somebody chooses which ones go on.
+Its alerts and subscriptions are turned off. Opening the customer again gives everything back, and those readings go on, but not
+the alerts and subscriptions: the page lists them, and somebody chooses which ones go on.
 
 A customer is deleted only when it has no connection and no collection, not even in the trash.
 
 ## Outside
 
-A dashboard of a customer that has a card of another one cannot have a public link nor an
-embed token, and its subscriptions are not sent.
+A dashboard of a customer that has something of another one cannot have a public link nor an
+embed token, and its subscriptions and alerts are not sent. It is so for its cards, for the models and questions
+that they read, however far, and for the options of its filters. A link that exists stops when one of those
+becomes of another customer.
 
 The events of [timelines](timelines.md) that are about the whole organization are not drawn on the charts
 of a customer, unless the dashboard chooses them.

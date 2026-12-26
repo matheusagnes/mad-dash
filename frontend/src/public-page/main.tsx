@@ -13,6 +13,11 @@
  * token stays in the path — it IS the credential, and that is deliberate: it
  * is a read-only grant on one published snapshot, revocable in one click.
  */
+import '@fontsource/manrope/400.css';
+import '@fontsource/manrope/500.css';
+import '@fontsource/manrope/600.css';
+import '@fontsource/manrope/700.css';
+import '@fontsource/manrope/800.css';
 import './public.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

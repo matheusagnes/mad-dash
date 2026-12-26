@@ -1,6 +1,7 @@
 // Labeled linear progress bars (value/max). Good for goal completion, budget
 // usage per category, utilization.
 
+import { BlockHead } from './BlockHead';
 import type { ProgressBlock } from './types';
 import { focusIfScrolls } from './focus-if-scrolls';
 import { formatNumber } from './format';
@@ -8,9 +9,7 @@ import { formatNumber } from './format';
 export function Progress({ block }: { block: ProgressBlock }) {
   return (
     <div className="block" ref={focusIfScrolls}>
-      {block.title && (
-        <div className="block-head"><span className="block-title">{block.title}</span></div>
-      )}
+      <BlockHead title={block.title} />
       <div className="prog">
         {block.items.map((it, i) => {
           const pct = it.max ? Math.max(0, Math.min(100, (it.value / it.max) * 100)) : Math.max(0, Math.min(100, it.value));

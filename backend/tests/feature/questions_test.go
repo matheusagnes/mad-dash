@@ -237,6 +237,79 @@ func TestAPublishedQuestionKeepsWhatItReads(t *testing.T) {
 	contains(t, answer.Body, "widget.missing_question_source")
 }
 
+func TestAQuestionSaysNothingOfTheOneThatItReads(t *testing.T) {
+	r := reused(t, nil)
+	reader := r.client.WithToken(r.leo.Token)
+	secret := ulidOf(t, r.owner.PostJSON(widgets, map[string]any{
+		"name": "Quiet layoffs", "kind": "sql", "dataSourceUlid": r.source.ULID,
+		"spec": map[string]any{"sql": "SELECT 1 AS n", "display": map[string]any{"type": "table"}},
+	}).AssertStatus(http.StatusCreated).Body)
+	r.owner.PatchJSON(widgets+"/"+secret, map[string]any{"collectionUlid": r.collection}).AssertOK()
+	ask := func(widget string) map[string]any {
+		return map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": about(widget)}
+	}
+	contains(t, reader.PostJSON(widgets+"/preview", ask(secret)).Body, `"reason":"source_kind"`)
+	r.restrict()
+	answer := reader.PostJSON(widgets+"/preview", ask(secret))
+	refused(t, answer, http.StatusForbidden, "auth.forbidden")
+	contains(t, answer.Body, `"reason":"source_hidden"`)
+	lacks(t, answer.Body, "Quiet")
+
+	// Nor which name it lost.
+	ofBosses := r.make(t, "Bosses", map[string]any{"display": map[string]any{"type": "table"}, "query": map[string]any{
+		"source": map[string]any{"model": r.regions.ULID}, "dimensions": []string{"called", "boss"},
+	}}, nil)
+	definition := regionModel()
+	definition["fields"] = definition["fields"].([]any)[:1]
+	r.owner.PatchJSON("/api/v1/datasets/"+r.regions.ULID, map[string]any{"definition": definition}).AssertOK()
+	answer = reader.PostJSON(widgets+"/preview", map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": map[string]any{
+		"display": map[string]any{"type": "table"}, "query": map[string]any{"source": map[string]any{"widget": ofBosses}, "dimensions": []string{"called"}},
+	}})
+	refused(t, answer, http.StatusUnprocessableEntity, "widget.invalid_spec")
+	contains(t, answer.Body, `"reason":"source_broken"`)
+	lacks(t, answer.Body, "boss")
+}
+
+// threeInARow publishes a card that reads a question about another question. Neither it nor the one
+// in the middle has a model.
+func threeInARow(t *testing.T, settings map[string]string) (r *reuse, second, third, board string) {
+	t.Helper()
+	r = reused(t, settings)
+	second = r.make(t, "Second", about(r.ofSales), nil)
+	third = r.make(t, "Third", about(second), nil)
+	board = arranged(t, r.client, r.ana, "Chain", third)
+	r.owner.PostJSON(board+"/publish", nil).AssertOK()
+
+	return r, second, third, board
+}
+
+func TestAQuestionAboutAQuestionAboutAnother(t *testing.T) {
+	r, second, third, board := threeInARow(t, nil)
+	contains(t, r.client.WithToken(r.leo.Token).Get(rendered(third, board)).AssertOK().Body, "south")
+	link, _ := (&told{t: t, client: r.client, ana: r.ana, board: board}).link()
+	contains(t, r.client.WithToken("").Get(public+link+"/widgets/"+third+"/render").AssertOK().Body, "south")
+	token, _ := issued(t, r.client, r.ana, strings.TrimPrefix(board, dashboards+"/"), nil)
+	contains(t, r.client.WithToken(token).Get(embed+"/widgets/"+third+"/render").AssertOK().Body, "south")
+
+	graph := r.owner.Get(maps + "graph?node=widget:" + third).AssertOK().Body
+	contains(t, graph, `"from":"widget:`+second+`","to":"widget:`+third+`","kind":"reads"`)
+	contains(t, graph, `"from":"widget:`+r.ofSales+`","to":"widget:`+second+`","kind":"reads"`)
+	// The table is of the model of the first one.
+	contains(t, r.owner.Get("/api/v1/organizations/current/data-access-inventory").AssertOK().Body, `"orders"`)
+}
+
+func TestAChainOfQuestionsInPages(t *testing.T) {
+	settings, seen := printer(t)
+	r, _, _, board := threeInARow(t, settings)
+	made := summaryOf(t, r.owner.PostJSON(board+"/exports", nil).AssertStatus(http.StatusAccepted).Body)
+	if made.Status != models.ExportReady {
+		t.Errorf("got %+v", made)
+	}
+	contains(t, seen(), "south")
+	_, exports := (&told{t: t, client: r.client, ana: r.ana, board: board}).link()
+	r.client.WithToken("").PostJSON(exports, nil).AssertStatus(http.StatusAccepted)
+}
+
 func TestACardThatIsOnlyOnItsDashboard(t *testing.T) {
 	r := reused(t, nil)
 	editor, reader, stranger := r.client.WithToken(r.eva.Token), r.client.WithToken(r.leo.Token), r.client.WithToken(r.bia.Token)

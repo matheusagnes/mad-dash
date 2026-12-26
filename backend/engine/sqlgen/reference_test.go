@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -220,6 +221,8 @@ func asRecorded(engine, sql string) string {
 	return strings.NewReplacer(" + cast(0 as bigint))", ")", " + 0.0)", ")", "count_big(", "count(").Replace(sql)
 }
 
+var why = regexp.MustCompile(`("token":(?:null|"[^"]*")),"reason":"\w+"`)
+
 func refusedAsRecorded(t *testing.T, c reference.Case, err error) bool {
 	t.Helper()
 	if c.Error == nil {
@@ -241,7 +244,8 @@ func refusedAsRecorded(t *testing.T, c reference.Case, err error) bool {
 		if err != nil {
 			t.Fatal(err)
 		}
-		details = string(text)
+		// The page writes what is wrong with a formula in the language of the person.
+		details = why.ReplaceAllString(string(text), "$1")
 	}
 	if refused.Code != c.Error.Code || refused.Status != c.Error.Status || refused.Message != c.Error.Message ||
 		details != string(c.Error.Details) {

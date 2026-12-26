@@ -35,7 +35,7 @@ import { TrashNotice } from '@/features/trash/components/TrashNotice';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { toast } from '@/shared/ui/sonner';
 import { cn } from '@/lib/cn';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -65,6 +65,8 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { DuplicateDialog } from '../components/DuplicateDialog';
+import type { DashboardSummary } from '../types';
 import { useCreateDashboard, useDashboardList, useDeleteDashboard } from '../queries';
 
 export function DashboardListPage() {
@@ -88,6 +90,7 @@ export function DashboardListPage() {
     setSearchParams(value ? { collection: value } : {}, { replace: true });
   const [search, setSearch] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [copied, setCopied] = useState<DashboardSummary | null>(null);
   const [deleteUlid, setDeleteUlid] = useState<string | null>(null);
   // Navigation filters: my stars, and content the org marked as official.
   const [favoriteOnly, setFavoriteOnly] = useState(false);
@@ -133,7 +136,7 @@ export function DashboardListPage() {
           void navigate(`/dashboards/${dashboard.ulid}/edit`);
         },
         onError: (error) => {
-          toast.error(error instanceof ApiError ? error.message : String(error));
+          toast.error(errorText(error));
         },
       },
     );
@@ -188,7 +191,7 @@ export function DashboardListPage() {
         <EmptyState
           icon={LayoutDashboard}
           title={t('list.errorTitle')}
-          description={list.error instanceof Error ? list.error.message : undefined}
+          description={list.error ? errorText(list.error) : undefined}
           action={
             <Button variant="outline" onClick={() => void list.refetch()}>
               {t('common:retry')}
@@ -269,7 +272,7 @@ export function DashboardListPage() {
             sampleDashboard === null ? (
               canEdit && (
                 <Button variant="ghost" asChild>
-                  <Link to="/primeiros-passos">
+                  <Link to="/getting-started">
                     <Rocket className="h-4 w-4" /> {tOnboarding('nav')}
                   </Link>
                 </Button>
@@ -373,7 +376,15 @@ export function DashboardListPage() {
                     <DropdownMenuItem onSelect={() => void navigate(`/dashboards/${d.ulid}/edit`)}>
                       {t('edit')}
                     </DropdownMenuItem>
-                    <MoveToCollectionItems kind="dashboards" ulid={d.ulid} current={d.collection} />
+                    <DropdownMenuItem onSelect={() => setCopied(d)}>
+                      {t('duplicate.action')}
+                    </DropdownMenuItem>
+                    <MoveToCollectionItems
+                      kind="dashboards"
+                      ulid={d.ulid}
+                      name={d.name}
+                      current={d.collection}
+                    />
                     <GovernanceMenuItems
                       type="dashboard"
                       ulid={d.ulid}
@@ -440,6 +451,8 @@ export function DashboardListPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {copied && <DuplicateDialog dashboard={copied} onClose={() => setCopied(null)} />}
 
       <AlertDialog open={deleteUlid !== null} onOpenChange={(open) => !open && setDeleteUlid(null)}>
         <AlertDialogContent>

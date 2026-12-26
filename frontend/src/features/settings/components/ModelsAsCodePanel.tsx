@@ -27,7 +27,8 @@ import { Download, FileArchive, Loader2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrentRole } from '@/features/organizations/queries';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
+import { ApiError } from '@/lib/http';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { toast } from '@/shared/ui/sonner';
@@ -64,7 +65,6 @@ const STATUS_TONE: Record<ModelPlanStatus, string> = {
 export function ModelsAsCodePanel() {
   const { t } = useTranslation('semanticCode');
   const { t: tCommon } = useTranslation('common');
-  const { t: tErrors } = useTranslation('errors');
   const { role, isAdmin } = useCurrentRole();
   const organization = useCurrentOrganization();
 
@@ -84,9 +84,7 @@ export function ModelsAsCodePanel() {
   if (role === 'viewer') return null;
 
   const message = (error: unknown, fallback: string) =>
-    error instanceof ApiError
-      ? tErrors(errorKey(error), { defaultValue: error.message })
-      : fallback;
+    error instanceof ApiError ? errorText(error) : fallback;
 
   const reset = () => {
     setFile(null);
@@ -279,7 +277,10 @@ export function ModelsAsCodePanel() {
         <div className="flex flex-col gap-2 border-t border-border pt-6">
           <h3 className="text-sm font-medium text-foreground">{t('cli.title')}</h3>
           <p className="text-xs text-muted-foreground">{t('cli.help')}</p>
-          <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs text-muted-foreground">
+          <pre
+            tabIndex={0}
+            className="overflow-x-auto rounded-md bg-muted p-3 text-xs text-muted-foreground"
+          >
             {`mad-dash mad-dash:export --org=${slug} --out=semantic/
 mad-dash mad-dash:validate semantic/
 mad-dash mad-dash:import semantic/ --org=${slug} --dry-run`}
@@ -356,7 +357,9 @@ function EntryDetail({
   if (entry.error) {
     return (
       <span className="text-xs text-destructive">
-        {translateError(entry.error.code, { defaultValue: entry.error.message })}
+        {translateError(entry.error.code, { defaultValue: t('import.reviewFailed') })}{' '}
+        {/* Where it is in the file, for who writes it. */}
+        <code className="font-mono">{entry.error.message}</code>
       </span>
     );
   }

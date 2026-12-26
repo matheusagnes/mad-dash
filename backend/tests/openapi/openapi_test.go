@@ -104,7 +104,7 @@ func describe(t *testing.T) []byte {
 		"info": map[string]any{
 			"title": "mad-dash", "version": "1",
 			"description": "Dashboards, models and data sources of an organization. Every request has an API key, " +
-				"which an administrator makes in Settings › Integrations. x-scope is what a key with limits needs, and x-role " +
+				"which an administrator makes in Settings › API keys. x-scope is what a key with limits needs, and x-role " +
 				"the smallest role that may do it.",
 			"license": map[string]any{"name": "AGPL-3.0-or-later", "identifier": "AGPL-3.0-or-later"},
 		},

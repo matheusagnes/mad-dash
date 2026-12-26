@@ -31,7 +31,7 @@ async function openSalesDemo(page: import('@playwright/test').Page) {
 
 /** Left edge and width of every rendered grid cell, top to bottom. */
 async function cellBoxes(page: import('@playwright/test').Page) {
-  const cells = page.locator('[data-testid="dashboard-canvas"] .react-grid-item');
+  const cells = page.locator('[data-testid="dashboard-canvas"] [data-layout-key]');
   // Read all cards in the same browser frame. Sequential boundingBox calls can
   // straddle a filter/header reflow and compare coordinates from different layouts.
   const boxes = await cells.evaluateAll((elements) =>
@@ -163,14 +163,14 @@ test('a tablet gets two columns and a desktop the authored twelve', async ({ pag
  * three did — /connections by 214px (a card grew to its min-content width
  * because the file-path line is `truncate`, i.e. nowrap), the widget builder
  * by 206px (a fixed 264+340px three-pane grid with no responsive prefixes) and
- * /linhas-do-tempo by 81px (a row of five action buttons that refused to
+ * /timelines by 81px (a row of five action buttons that refused to
  * wrap). What is asserted is the only thing that matters to a reader: no axis
  * of the page scrolls sideways, and the studio's own scroll container is not
  * hiding the overflow either.
  */
 const NO_SIDEWAYS_SCROLL = [
   { name: 'connections', path: '/connections' },
-  { name: 'timelines', path: '/linhas-do-tempo' },
+  { name: 'timelines', path: '/timelines' },
   { name: 'widget builder', path: '/widgets/new' },
   { name: 'model builder', path: '/widgets/new/model' },
   { name: 'pivot builder', path: '/widgets/new/pivot' },

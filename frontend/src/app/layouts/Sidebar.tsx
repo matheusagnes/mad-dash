@@ -14,9 +14,11 @@ import {
   BriefcaseBusiness,
   CalendarClock,
   ChevronDown,
+  Folder,
   CircleUser,
   House,
   Database,
+  FileSearch,
   LayoutDashboard,
   Network,
   PanelLeft,
@@ -33,9 +35,9 @@ import { NavLink, useLocation } from 'react-router';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import { useHasCustomers } from '@/features/customers/queries';
 import { BrandMark } from '@/features/brand/BrandMark';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { useSessionStore } from '@/features/auth/session-store';
-import { useCurrentRole } from '@/features/organizations/queries';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
@@ -52,6 +54,8 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/home', labelKey: 'common:nav.home', icon: House },
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
+  { to: '/studies', labelKey: 'studies:nav', icon: FileSearch },
+  { to: '/collections', labelKey: 'common:collections.label', icon: Folder },
 ];
 const CUSTOMERS: NavigationItem = {
   to: '/customers',
@@ -67,14 +71,16 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/lake', labelKey: 'lake:nav', icon: Waves },
   { to: '/connectors', labelKey: 'connectors:nav', icon: Plug },
   { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
-  { to: '/metas', labelKey: 'goals:nav', icon: Target },
-  { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
+  { to: '/goals', labelKey: 'goals:nav', icon: Target },
+  { to: '/lineage', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
-const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/lake', '/metas']);
+const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/lake', '/goals']);
+/** What only an editor may open. */
+const FOR_EDITORS = new Set(['/studies', '/lake']);
 const MORE_ITEMS: NavigationItem[] = [
-  { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
-  { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },
+  { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
+  { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },
 ];
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
@@ -112,9 +118,8 @@ function SidebarNav({
   const demo = useSessionStore((state) => state.user?.demo);
   const { role } = useCurrentRole();
   const canAuthor = role !== null && role !== 'viewer';
-  const data = DATA_ITEMS.filter(
-    ({ to }) => !(demo && CLOSED_IN_DEMO.has(to)) && (canAuthor || to !== '/lake'),
-  );
+  const mayOpen = ({ to }: NavigationItem) =>
+    !(demo && CLOSED_IN_DEMO.has(to)) && (canAuthor || !FOR_EDITORS.has(to));
   const { external } = useOpenCustomer();
   const hasCustomers = useHasCustomers();
   const renderLink = ({ to, labelKey, icon: Icon }: NavigationItem) => {
@@ -215,9 +220,11 @@ function SidebarNav({
       aria-label={t('common:nav.main')}
       className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
     >
-      {MAIN_ITEMS.map(renderLink)}
+      {MAIN_ITEMS.filter(
+        (item) => mayOpen(item) && !(item.to === '/studies' && (demo || external)),
+      ).map(renderLink)}
       {hasCustomers && renderLink(CUSTOMERS)}
-      {group('common:nav.data', data, Database)}
+      {group('common:nav.data', DATA_ITEMS.filter(mayOpen), Database)}
       <div className="flex-1" />
       {!demo && renderLink({ to: '/operations', labelKey: 'operations:nav', icon: Activity })}
       {!demo && group('common:nav.more', MORE_ITEMS, CalendarClock)}

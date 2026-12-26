@@ -6,6 +6,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import ptBR from '@/app/i18n/pt-BR.json';
 import i18n from '@/app/i18n';
 import { useUiStore } from '@/app/ui-store';
 import { useChatStore } from '@/features/assistant/chat-store';
@@ -101,6 +102,19 @@ describe('widgetKeys.render', () => {
   });
 });
 
+describe('WidgetCell age of the data', () => {
+  it('says only of when the data is', async () => {
+    const at = new Date();
+    at.setHours(8, 50, 0, 0);
+    captureRenderUrls({ materializedAt: at.toISOString(), rollup: { name: 'vendas_dia' } });
+    renderWithProviders(
+      <WidgetCell item={layoutItem('w1')} dashUlid={DASH_ULID} filterDefs={[]} editMode={false} />,
+    );
+    expect(await screen.findByText('Dados de 08:50')).toBeInTheDocument();
+    expect(screen.queryByText(/pré-agreg|vendas_dia/)).not.toBeInTheDocument();
+  });
+});
+
 describe('WidgetCell errors', () => {
   it('names the permission problem when the cell answers 403', async () => {
     // Granular permissions: the dashboard is legitimately visible, but this
@@ -137,7 +151,7 @@ describe('WidgetCell errors', () => {
       <WidgetCell item={layoutItem('w1')} dashUlid={DASH_ULID} filterDefs={[]} editMode={false} />,
     );
 
-    expect(await screen.findByText('no such table: orders')).toBeInTheDocument();
+    expect(await screen.findByText(ptBR.errors.query.failed)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
   });
 });
@@ -150,7 +164,7 @@ describe('WidgetCell toolbar', () => {
     );
     await screen.findByText('Vendas');
 
-    expect(screen.getByRole('button', { name: 'Editar widget' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Editar análise' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Perguntar ao assistente' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remover do painel' })).toBeInTheDocument();
   });
@@ -162,7 +176,7 @@ describe('WidgetCell toolbar', () => {
     );
     await screen.findByText('Vendas');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Editar widget' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Editar análise' }));
     expect(navigate).toHaveBeenCalledWith('/widgets/w1/edit');
   });
 
@@ -174,7 +188,7 @@ describe('WidgetCell toolbar', () => {
     await screen.findByText('Vendas');
 
     expect(screen.getByRole('button', { name: 'Perguntar ao assistente' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Editar widget' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar análise' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Atualizar' })).toBeInTheDocument();
   });
 
@@ -189,7 +203,7 @@ describe('WidgetCell toolbar', () => {
 
     expect(useUiStore.getState().assistantOpen).toBe(true);
     expect(useChatStore.getState().context?.widgetUlid).toBe('w1');
-    expect(useChatStore.getState().prefillText).toBe('Sobre o widget "Vendas": ');
+    expect(useChatStore.getState().prefillText).toBe('Sobre a análise "Vendas": ');
   });
 
   it('falls back to the ulid when the render has not named the widget yet', async () => {
@@ -211,7 +225,7 @@ describe('WidgetCell toolbar', () => {
 
     const ask = await screen.findByRole('button', { name: 'Perguntar ao assistente' });
     await userEvent.click(ask);
-    expect(useChatStore.getState().prefillText).toBe('Sobre o widget "w1": ');
+    expect(useChatStore.getState().prefillText).toBe('Sobre a análise "w1": ');
   });
 
   it('keeps the toolbar inside .wcell-actions so a click never starts a drag', async () => {
@@ -278,7 +292,7 @@ describe('WidgetCell toolbar on touch', () => {
     expect(iconButtons.map((button) => button.getAttribute('aria-label'))).toEqual([
       'Perguntar ao assistente',
       'Atualizar',
-      'Explorar a partir deste widget',
+      'Explorar a partir desta análise',
       'Informações dos dados',
     ]);
 
@@ -293,7 +307,7 @@ describe('WidgetCell toolbar on touch', () => {
     expect(items.map((item) => item.textContent)).toEqual([
       'Perguntar ao assistente',
       'Atualizar',
-      'Explorar a partir deste widget',
+      'Explorar a partir desta análise',
       'Informações dos dados',
     ]);
   });
@@ -308,7 +322,7 @@ describe('WidgetCell toolbar on touch', () => {
     const toolbar = container.querySelector('.wcell-actions') as HTMLElement;
     await userEvent.click(within(toolbar).getByRole('button', { name: 'Mais ações' }));
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Explorar a partir deste widget' }),
+      await screen.findByRole('menuitem', { name: 'Explorar a partir desta análise' }),
     );
 
     expect(navigate).toHaveBeenCalledWith('/explore?widget=w1');

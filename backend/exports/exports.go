@@ -285,9 +285,20 @@ func (o Owner) contents(ctx context.Context, export *models.Export, data input.D
 	if err != nil {
 		return audit.Subject{}, nil, err
 	}
-	card, _, err := find(ctx, may, *export.WidgetULID, data)
+	card, request, err := find(ctx, may, *export.WidgetULID, data)
+	if err != nil {
+		return audit.Subject{}, nil, err
+	}
+	cards, err := withLenders(ctx, card, request)
 
-	return audit.Subject{Kind: audit.Widget, Ref: *export.WidgetULID, Name: export.Title}, []*boards.Card{card}, err
+	return audit.Subject{Kind: audit.Widget, Ref: *export.WidgetULID, Name: export.Title}, cards, err
+}
+
+// withLenders adds the cards whose numbers are the goals of this one, and so are in its file.
+func withLenders(ctx context.Context, card *boards.Card, request *boards.Request) ([]*boards.Card, error) {
+	lenders, err := card.Lenders(ctx, request)
+
+	return append([]*boards.Card{card}, lenders...), err
 }
 
 // scopeOf tells apart what a person may read of some cards at one time and at another.
