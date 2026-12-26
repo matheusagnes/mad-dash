@@ -30,7 +30,10 @@ import (
 	"app/tools"
 )
 
-const advertised = "/api/v1/ads"
+const (
+	advertised = "/api/v1/campaigns"
+	adChanges  = advertised + "/changes"
+)
 
 // adsPlace is a fake of the network with one account, one campaign and one ad.
 type adsPlace struct {
@@ -146,9 +149,9 @@ func openAdsPlace(t *testing.T) *adsPlace {
 	return p
 }
 
-// agency is an organization that may change the ads of a bakery, up to R$ 2,000 a month. It is January
+// adsHouse is an organization that may change the ads of a bakery, up to R$ 2,000 a month. It is January
 // 13, so the month has 19 days with today.
-type agency struct {
+type adsHouse struct {
 	t                  *testing.T
 	client             *laraveltest.Client
 	place              *adsPlace
@@ -157,13 +160,13 @@ type agency struct {
 	login, account     string
 }
 
-func openAgency(t *testing.T, more map[string]string) *agency {
+func openAdsHouse(t *testing.T, more map[string]string) *adsHouse {
 	t.Helper()
 	settings := map[string]string{"MD_CONNECTORS_PRIVATE_NETWORKS": "true", "MD_STUDIO_URL": "https://bi.example.com", "MD_SESSION_IDLE_MINUTES": "1000000", "MD_SESSION_MAX_HOURS": "100000"}
 	for name, value := range more {
 		settings[name] = value
 	}
-	a := &agency{t: t, client: tests.New(t, settings), place: openAdsPlace(t)}
+	a := &adsHouse{t: t, client: tests.New(t, settings), place: openAdsPlace(t)}
 	a.mails = mailtest.New(a.client)
 	a.client.TravelTo(time.Date(2027, 1, 13, 10, 30, 0, 0, time.UTC))
 	in := services.From(a.client.Context()).Accounts
@@ -188,7 +191,7 @@ func openAgency(t *testing.T, more map[string]string) *agency {
 }
 
 // as gives time for whoever asked too much to ask again.
-func (a *agency) as(person tests.Person) *laraveltest.Client {
+func (a *adsHouse) as(person tests.Person) *laraveltest.Client {
 	a.client.Travel(3 * time.Second)
 
 	return a.client.WithToken(person.Token)
@@ -213,7 +216,7 @@ type adChange struct {
 	Asking     bool     `json:"asking"`
 }
 
-func (a *agency) proposal(kind string) map[string]any {
+func (a *adsHouse) proposal(kind string) map[string]any {
 	body := map[string]any{"accountUlid": a.account, "kind": kind, "level": "campaign", "id": "7"}
 	if kind == "creative" {
 		body["level"], body["id"], body["creativeId"] = "ad", "8", "91"
@@ -222,21 +225,21 @@ func (a *agency) proposal(kind string) map[string]any {
 	return body
 }
 
-func (a *agency) propose(kind string) adChange {
+func (a *adsHouse) propose(kind string) adChange {
 	a.t.Helper()
-	answer := a.as(a.eva).PostJSON(advertised, a.proposal(kind)).AssertStatus(http.StatusCreated)
+	answer := a.as(a.eva).PostJSON(adChanges, a.proposal(kind)).AssertStatus(http.StatusCreated)
 	answer.Status = http.StatusOK
 
 	return data[adChange](a.t, answer)
 }
 
-func (a *agency) confirm(person tests.Person, c adChange) *webtest.Response {
-	return a.as(person).PostJSON(advertised+"/"+c.ULID+"/confirm", map[string]any{"digest": c.Digest})
+func (a *adsHouse) confirm(person tests.Person, c adChange) *webtest.Response {
+	return a.as(person).PostJSON(adChanges+"/"+c.ULID+"/confirm", map[string]any{"digest": c.Digest})
 }
 
-func (a *agency) is(ulid, wanted string) adChange {
+func (a *adsHouse) is(ulid, wanted string) adChange {
 	a.t.Helper()
-	shown := data[adChange](a.t, a.as(a.eva).Get(advertised+"/"+ulid).AssertOK())
+	shown := data[adChange](a.t, a.as(a.eva).Get(adChanges+"/"+ulid).AssertOK())
 	how := shown.Status
 	if shown.Error != nil {
 		how += " " + *shown.Error
@@ -248,14 +251,14 @@ func (a *agency) is(ulid, wanted string) adChange {
 	return shown
 }
 
-func (a *agency) told(wanted ...string) {
+func (a *adsHouse) told(wanted ...string) {
 	a.t.Helper()
 	if got := a.place.told(); !slices.Equal(got, wanted) {
 		a.t.Errorf("the network was told %q, and not %q", got, wanted)
 	}
 }
 
-func (a *agency) tick(after time.Duration) {
+func (a *adsHouse) tick(after time.Duration) {
 	a.t.Helper()
 	a.client.Travel(after)
 	ctx := a.client.Context()
@@ -264,7 +267,7 @@ func (a *agency) tick(after time.Duration) {
 	}
 }
 
-func (a *agency) audited(action models.AuditAction) int {
+func (a *adsHouse) audited(action models.AuditAction) int {
 	a.t.Helper()
 	count, err := model.Query[models.AuditEvent]().WhereEq("action", action).Count(a.client.Context())
 	if err != nil {
@@ -275,7 +278,7 @@ func (a *agency) audited(action models.AuditAction) int {
 }
 
 func TestThreeChangesOfTheAds(t *testing.T) {
-	a := openAgency(t, nil)
+	a := openAdsHouse(t, nil)
 
 	paused := a.propose("pause")
 	if !paused.CanConfirm || !paused.Found.On || paused.Found.Daily != 50 || len(paused.Problems) > 0 {
@@ -309,7 +312,7 @@ func TestThreeChangesOfTheAds(t *testing.T) {
 
 // A yes is for what was on the screen: the network, and not what was stored, says how things are.
 func TestAChangeIsOnlyWhatWasSeen(t *testing.T) {
-	a := openAgency(t, nil)
+	a := openAdsHouse(t, nil)
 	a.place.set(func() { a.place.on = false })
 	c := a.propose("resume")
 	a.place.set(func() { a.place.daily = "9000" })
@@ -331,7 +334,7 @@ func TestAChangeIsOnlyWhatWasSeen(t *testing.T) {
 }
 
 func TestTheMonthHasALimit(t *testing.T) {
-	a := openAgency(t, nil)
+	a := openAdsHouse(t, nil)
 	a.place.set(func() { a.place.on, a.place.spent = false, "1050.01" })
 	c := a.propose("resume")
 	if !slices.Equal(c.Problems, []string{"over_cap"}) {
@@ -365,7 +368,7 @@ func TestTheMonthHasALimit(t *testing.T) {
 
 // What was turned on from here may still spend, also while nobody knows whether it is on.
 func TestTheLimitCountsWhatWasTurnedOn(t *testing.T) {
-	a := openAgency(t, nil)
+	a := openAdsHouse(t, nil)
 	ctx := a.client.Context()
 	stored, err := model.Query[models.AdAccount]().WhereEq("ulid", a.account).First(ctx)
 	if err != nil {
@@ -402,7 +405,7 @@ func TestAnAnswerThatWasLost(t *testing.T) {
 		"the network is silent": {true, true, "unknown no_answer"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a := openAgency(t, nil)
+			a := openAdsHouse(t, nil)
 			a.place.set(func() {
 				a.place.hangs, a.place.done = true, one.done
 				a.place.arrived = func() { a.place.set(func() { a.place.silent = one.silent }) }
@@ -435,7 +438,7 @@ func TestAnAnswerThatWasLost(t *testing.T) {
 			}
 			refused(t, a.as(a.ana).Delete(advertised+"/accounts/"+a.account), http.StatusConflict, "ad.account_in_use")
 			refused(t, a.as(a.ana).Delete(posts+"/logins/"+a.login), http.StatusConflict, "ad.account_in_use")
-			a.as(a.eva).PostJSON(advertised+"/"+c.ULID+"/resolve", map[string]any{"isDone": true}).AssertOK()
+			a.as(a.eva).PostJSON(adChanges+"/"+c.ULID+"/resolve", map[string]any{"isDone": true}).AssertOK()
 			a.is(c.ULID, "done")
 			a.told("7 PAUSED")
 		})
@@ -443,7 +446,7 @@ func TestAnAnswerThatWasLost(t *testing.T) {
 }
 
 func TestAServerThatEndedInTheMiddle(t *testing.T) {
-	a := openAgency(t, nil)
+	a := openAdsHouse(t, nil)
 	c := a.propose("pause")
 	a.confirm(a.eva, c).AssertOK()
 	ctx := a.client.Context()
@@ -456,7 +459,7 @@ func TestAServerThatEndedInTheMiddle(t *testing.T) {
 }
 
 func TestAChangeThatTheNetworkRefuses(t *testing.T) {
-	a := openAgency(t, nil)
+	a := openAdsHouse(t, nil)
 	a.place.set(func() { a.place.refuses = `{"error": {"code": 100, "message": "l0gin-token cannot"}}` })
 	c := a.propose("pause")
 	a.confirm(a.eva, c).AssertOK()
@@ -469,7 +472,7 @@ func TestAChangeThatTheNetworkRefuses(t *testing.T) {
 	a.told("7 PAUSED", "7 PAUSED")
 
 	a.place.set(func() { a.place.expired = true })
-	if answer := a.as(a.eva).PostJSON(advertised, a.proposal("resume")); answer.Status != http.StatusUnprocessableEntity || strings.Contains(answer.Body, "l0gin") {
+	if answer := a.as(a.eva).PostJSON(adChanges, a.proposal("resume")); answer.Status != http.StatusUnprocessableEntity || strings.Contains(answer.Body, "l0gin") {
 		t.Error(answer.Status, answer.Body)
 	}
 	if !strings.Contains(a.as(a.eva).Get(advertised+"/accounts").AssertOK().Body, `"works":false`) {
@@ -479,20 +482,20 @@ func TestAChangeThatTheNetworkRefuses(t *testing.T) {
 
 // Everything is looked at again when it is about to be sent.
 func TestWhatStopsAConfirmedChange(t *testing.T) {
-	for wanted, meanwhile := range map[string]func(a *agency){
-		"failed off": func(a *agency) {
+	for wanted, meanwhile := range map[string]func(a *adsHouse){
+		"failed off": func(a *adsHouse) {
 			a.as(a.ana).PatchJSON(advertised+"/accounts/"+a.account, map[string]any{"enabled": false}).AssertOK()
 		},
-		"failed person": func(a *agency) {
+		"failed person": func(a *adsHouse) {
 			if _, err := model.Query[models.Membership]().WhereEq("id", a.eva.Membership.ID).Update(a.client.Context(), map[string]any{"role": models.Viewer}); err != nil {
 				a.t.Fatal(err)
 			}
 		},
-		"failed late":    func(a *agency) { a.client.Travel(16 * time.Minute) },
-		"failed changed": func(a *agency) { a.place.set(func() { a.place.on = false }) },
+		"failed late":    func(a *adsHouse) { a.client.Travel(16 * time.Minute) },
+		"failed changed": func(a *adsHouse) { a.place.set(func() { a.place.on = false }) },
 	} {
 		t.Run(wanted, func(t *testing.T) {
-			a := openAgency(t, nil)
+			a := openAdsHouse(t, nil)
 			c := a.propose("pause")
 			ctx := a.client.Context()
 			eva, err := model.Query[models.User]().WhereEq("email", "eva@example.com").First(ctx)
@@ -506,7 +509,7 @@ func TestWhatStopsAConfirmedChange(t *testing.T) {
 			}
 			meanwhile(a)
 			a.tick(time.Second)
-			shown := data[adChange](t, a.as(a.ana).Get(advertised+"/"+c.ULID).AssertOK())
+			shown := data[adChange](t, a.as(a.ana).Get(adChanges+"/"+c.ULID).AssertOK())
 			if got := shown.Status + " " + *shown.Error; got != wanted {
 				t.Errorf("it is %q, and not %q", got, wanted)
 			}
@@ -516,9 +519,9 @@ func TestWhatStopsAConfirmedChange(t *testing.T) {
 }
 
 func TestWhoSeesTheAds(t *testing.T) {
-	a := openAgency(t, nil)
+	a := openAdsHouse(t, nil)
 	c := a.propose("pause")
-	for _, address := range []string{advertised, advertised + "/accounts", advertised + "/" + c.ULID, advertised + "/accounts/" + a.account + "/campaigns"} {
+	for _, address := range []string{adChanges, advertised + "/accounts", adChanges + "/" + c.ULID, advertised + "/accounts/" + a.account + "/campaigns"} {
 		refused(t, a.as(a.leo).Get(address), http.StatusForbidden, "auth.forbidden")
 		if answer := a.as(a.bia).Get(address); strings.Contains(answer.Body, "Summer") || strings.Contains(answer.Body, "Bakery") {
 			t.Errorf("another organization sees %s: %s", address, answer.Body)
@@ -535,10 +538,10 @@ func TestWhoSeesTheAds(t *testing.T) {
 	}
 	body := a.proposal("pause")
 	body["accountUlid"] = ulidOf(t, garage.Body)
-	refused(t, a.as(a.ana).PostJSON(advertised, body), http.StatusUnprocessableEntity, "ad.not_ready")
+	refused(t, a.as(a.ana).PostJSON(adChanges, body), http.StatusUnprocessableEntity, "ad.not_ready")
 	body = a.proposal("pause")
 	body["id"] = "77"
-	if answer := a.as(a.ana).PostJSON(advertised, body); answer.Status < 400 || strings.Contains(answer.Body, "garage") {
+	if answer := a.as(a.ana).PostJSON(adChanges, body); answer.Status < 400 || strings.Contains(answer.Body, "garage") {
 		t.Error(answer.Status, answer.Body)
 	}
 
@@ -548,14 +551,14 @@ func TestWhoSeesTheAds(t *testing.T) {
 	if answer := a.as(a.eva).Get(advertised + "/accounts").AssertOK(); strings.Contains(answer.Body, "Bakery") {
 		t.Error("an editor sees the account of a customer that is not theirs:", answer.Body)
 	}
-	a.as(a.eva).PostJSON(advertised, a.proposal("pause")).AssertNotFound()
+	a.as(a.eva).PostJSON(adChanges, a.proposal("pause")).AssertNotFound()
 	a.told()
 }
 
 // The proof that nothing but a person changes the ads goes through every route and every tool that
 // there is, so one that is made tomorrow is in it too.
 func TestOnlyAPersonChangesTheAds(t *testing.T) {
-	a := openAgency(t, map[string]string{"MD_AUTH_PER_MINUTE": "1000"})
+	a := openAdsHouse(t, map[string]string{"MD_AUTH_PER_MINUTE": "1000"})
 	parts := regexp.MustCompile(`\{([^}.]+)[^}]*\}`)
 	waiting, doubt := a.propose("pause"), a.propose("creative")
 	if _, err := model.Query[models.AdChange]().WhereEq("ulid", doubt.ULID).Update(a.client.Context(), map[string]any{"status": models.AdIsUnknown}); err != nil {
@@ -596,7 +599,7 @@ func TestOnlyAPersonChangesTheAds(t *testing.T) {
 			}
 			for who, secret := range map[string]string{"a key": key, "a program": token.secret, "nobody": "", "a reader": a.leo.Token, "somebody else": a.bia.Token} {
 				for _, c := range []adChange{waiting, doubt} {
-					if !strings.Contains(route.URI, "/ads/{change}") && c.ULID == doubt.ULID {
+					if !strings.Contains(route.URI, "/changes/{change}") && c.ULID == doubt.ULID {
 						continue
 					}
 					address := parts.ReplaceAllStringFunc(route.URI, func(part string) string {
@@ -624,7 +627,7 @@ func TestOnlyAPersonChangesTheAds(t *testing.T) {
 	if tried < 1000 {
 		t.Errorf("only %d requests were tried", tried)
 	}
-	refused(t, a.client.WithToken(key).PostJSON(advertised+"/"+waiting.ULID+"/confirm", everythingOf(waiting)), http.StatusForbidden, "auth.forbidden")
+	refused(t, a.client.WithToken(key).PostJSON(adChanges+"/"+waiting.ULID+"/confirm", everythingOf(waiting)), http.StatusForbidden, "auth.forbidden")
 
 	for i := range tools.All {
 		tool := &tools.All[i]
@@ -653,7 +656,7 @@ func TestOnlyAPersonChangesTheAds(t *testing.T) {
 	membership.Organization = &a.eva.Organization
 	inside := tenant.WithMembership(ctx, &membership)
 	for what, ctx := range map[string]context.Context{
-		"the server": inside, "the assistant": audit.ByAssistant(audit.From(inside, models.StudioChannel, "")), "a program": audit.From(inside, models.MCPChannel, ""), "a key": audit.From(inside, models.APIChannel, ""),
+		"the server": inside, "the assistant": audit.ByAssistant(audit.From(inside, models.StudioChannel, "")), "a program": audit.From(inside, models.AgentChannel, ""), "a key": audit.From(inside, models.KeyChannel, ""),
 	} {
 		if _, err := adchanges.Confirm(ctx, &stored, waiting.Digest); err == nil || !strings.Contains(err.Error(), "Only a person") {
 			t.Errorf("%s confirmed: %v", what, err)
@@ -669,7 +672,7 @@ func TestOnlyAPersonChangesTheAds(t *testing.T) {
 }
 
 func TestAProgramProposes(t *testing.T) {
-	a := openAgency(t, nil)
+	a := openAdsHouse(t, nil)
 	body := a.proposal("pause")
 	body["why"] = "R$ 300 and no result"
 	ulid := connected(t, a.client, a.eva, everything()...).must("propose_ad_change", body)["change"].(map[string]any)["ulid"].(string)
@@ -681,5 +684,5 @@ func TestAProgramProposes(t *testing.T) {
 	}
 	a.confirm(a.eva, shown).AssertOK()
 	a.told("7 PAUSED")
-	refused(t, a.as(a.eva).Delete(advertised+"/"+ulid), http.StatusConflict, "ad.is_out")
+	refused(t, a.as(a.eva).Delete(adChanges+"/"+ulid), http.StatusConflict, "ad.is_out")
 }

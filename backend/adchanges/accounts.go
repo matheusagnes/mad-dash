@@ -200,7 +200,7 @@ func PageOf(ctx context.Context, source *models.DataSource) (string, error) {
 		return "", err
 	}
 
-	return webhooks.Page(ctx, "/ads/new?account="+account.ULID), nil
+	return webhooks.Page(ctx, "/campaigns/new?account="+account.ULID), nil
 }
 
 func names() []string {

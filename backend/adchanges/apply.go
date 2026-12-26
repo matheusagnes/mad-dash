@@ -375,7 +375,7 @@ func (w *work) warn(ctx context.Context, inDoubt bool) error {
 	}
 	var failed []error
 	for i := range people {
-		failed = append(failed, mails.AdsNeedYou(ctx, brand, &people[i], change.Found.V.Name, change.AccountName, inDoubt, webhooks.Page(ctx, "/ads/"+change.ULID)))
+		failed = append(failed, mails.AdsNeedYou(ctx, brand, &people[i], change.Found.V.Name, change.AccountName, inDoubt, webhooks.Page(ctx, "/campaigns/"+change.ULID)))
 	}
 
 	return errors.Join(failed...)

@@ -76,11 +76,11 @@ Until Meta looks at the app, only the people with a role in it can connect.
 
 | | |
 |---|---|
-| `GET /api/v1/ads` | the changes, the newest first. `status`, `account` |
-| `POST /api/v1/ads` | proposes one: `accountUlid`, `kind` (`pause`, `resume`, `creative`), `level` (`campaign`, `ad`), `id`, `creativeId`, `why` |
-| `GET`, `DELETE /api/v1/ads/{change}` | reads one, or discards it while nobody confirmed it |
-| `POST /api/v1/ads/{change}/refresh` | looks at the network again |
-| `POST /api/v1/ads/{change}/confirm` | only for a person |
-| `GET /api/v1/ads/accounts` | the ad accounts |
-| `GET /api/v1/ads/accounts/{account}/campaigns` | the campaigns, or the ads of one with `campaign` |
-| `GET /api/v1/ads/accounts/{account}/creatives` | the creatives |
+| `GET /api/v1/campaigns/changes` | the changes, the newest first. `status`, `account` |
+| `POST /api/v1/campaigns/changes` | proposes one: `accountUlid`, `kind` (`pause`, `resume`, `creative`), `level` (`campaign`, `ad`), `id`, `creativeId`, `why` |
+| `GET`, `DELETE /api/v1/campaigns/changes/{change}` | reads one, or discards it while nobody confirmed it |
+| `POST /api/v1/campaigns/changes/{change}/refresh` | looks at the network again |
+| `POST /api/v1/campaigns/changes/{change}/confirm` | only for a person |
+| `GET /api/v1/campaigns/accounts` | the ad accounts |
+| `GET /api/v1/campaigns/accounts/{account}/campaigns` | the campaigns, or the ads of one with `campaign` |
+| `GET /api/v1/campaigns/accounts/{account}/creatives` | the creatives |

@@ -53,8 +53,8 @@ const (
 	OrganizationResource = "organization"
 	AssistantResource    = "assistant"
 	OperationResource    = "operation"
-	PostsResource        = "posts" // writing them: no key publishes one
-	AdsResource          = "ads"   // proposing changes: no key makes one
+	PostsResource        = "posts"     // writing them: no key publishes one
+	CampaignsResource    = "campaigns" // proposing changes: no key makes one
 )
 
 const (
@@ -65,7 +65,7 @@ const (
 // KeyScopes are what a key may be given, such as dashboards:read. Writing includes reading.
 var KeyScopes = scopesOf(
 	DashboardsResource, WidgetsResource, ModelsResource, SourcesResource, ContentResource, CodeResource, SharingResource, FilesResource,
-	DeliveriesResource, WebhooksResource, OrganizationResource, AssistantResource, OperationResource, PostsResource, AdsResource,
+	DeliveriesResource, WebhooksResource, OrganizationResource, AssistantResource, OperationResource, PostsResource, CampaignsResource,
 )
 
 func scopesOf(resources ...string) []string {

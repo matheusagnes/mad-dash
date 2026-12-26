@@ -109,7 +109,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		boards(member)
 		notices(member)
 		networks(member.Prefix("/posts").Name("posts."))
-		advertising(member.Prefix("/ads").Name("ads."))
+		advertising(member.Prefix("/campaigns").Name("campaigns."))
 		tokensOfAgents(member)
 		clients(member)
 		talks(signedIn, member)
@@ -806,7 +806,8 @@ func inside(route *routing.Router) {
 }
 
 // advertising holds the routes that change the ads of an account. Anybody who edits may propose a change,
-// also through a key. Only a person confirms one, and package adchanges says so too.
+// also through a key. Only a person confirms one, and package adchanges says so too. The addresses do not have
+// the word ads: what blocks advertisements in a browser would take them for one.
 func advertising(route *routing.Router) {
 	editor := route.Middleware(access.Role{Minimum: models.Editor})
 	asking := route.Middleware(access.ThrottleAds{}, access.Role{Minimum: models.Editor})
@@ -821,12 +822,12 @@ func advertising(route *routing.Router) {
 	admin.Patch("/accounts/{account}", ads.UpdateAccount).Name("accounts.update")
 	admin.Delete("/accounts/{account}", ads.DestroyAccount).Name("accounts.destroy")
 
-	editor.Get("/", ads.Index).Name("index")
-	asking.Post("/", ads.Store).Name("store")
-	editor.Get("/{change}", ads.Show).Name("show")
-	asking.Post("/{change}/refresh", ads.Refresh).Name("refresh")
-	editor.Delete("/{change}", ads.Destroy).Name("destroy")
-	person.Post("/{change}/confirm", ads.Confirm).Name("confirm")
-	person.Post("/{change}/look", ads.Look).Name("look")
-	person.Post("/{change}/resolve", ads.Resolve).Name("resolve")
+	editor.Get("/changes", ads.Index).Name("changes.index")
+	asking.Post("/changes", ads.Store).Name("changes.store")
+	editor.Get("/changes/{change}", ads.Show).Name("changes.show")
+	asking.Post("/changes/{change}/refresh", ads.Refresh).Name("changes.refresh")
+	editor.Delete("/changes/{change}", ads.Destroy).Name("changes.destroy")
+	person.Post("/changes/{change}/confirm", ads.Confirm).Name("changes.confirm")
+	person.Post("/changes/{change}/look", ads.Look).Name("changes.look")
+	person.Post("/changes/{change}/resolve", ads.Resolve).Name("changes.resolve")
 }
