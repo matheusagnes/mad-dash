@@ -33,7 +33,7 @@ test('open Sales Demo, filter by country, export XLSX', async ({ page }) => {
       response.ok(),
     { timeout: 15_000 },
   );
-  await page.getByLabel('Country').selectOption('BR');
+  await page.getByLabel('Country', { exact: true }).selectOption('BR');
   await filteredRender;
 
   // Export reads the query CACHE (no extra requests), so every filtered
