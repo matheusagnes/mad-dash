@@ -52,21 +52,6 @@ func accountTables(ctx context.Context) error {
 			table.Boolean("quiet_comments").Default(false)
 			table.Timestamps()
 		}},
-		table{"personal_access_tokens", func(table *schema.Blueprint) {
-			table.ID()
-			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
-			table.String("method").Length(16)
-			table.String("token").Length(64).Unique()
-			table.ForeignID("only_in").Nullable().References("organizations").CascadeOnDelete()
-			table.JSON("ended_in").Nullable()
-			table.JSON("provider").Nullable()
-			table.Char("provider_digest").Length(64).Nullable().Index()
-			table.String("ip_address").Length(45).Nullable()
-			table.String("device").Length(80).Nullable()
-			table.Timestamp("last_used_at").Nullable()
-			table.Timestamp("expires_at").Nullable().Index()
-			table.Timestamps()
-		}},
 		table{"password_links", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
