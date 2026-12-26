@@ -9,13 +9,14 @@
  * History (restore a previous run). They are rendered here rather than by the
  * parent precisely because the caret and the selection live in this module.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Monaco } from '@monaco-editor/react';
 import type { editor, IDisposable, Position } from 'monaco-editor';
 import { Loader2, Play } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DataSourceSchemaPayload } from '@/features/datasources/types';
 import { SnippetsMenu } from '@/features/snippets/components/SnippetsMenu';
+import type { SnippetParam } from '@/features/snippets/types';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -27,11 +28,13 @@ import {
   getSchemaSuggestions,
   type SqlSuggestionKind,
 } from './sql-complete';
+import { SqlTools } from './SqlTools';
 
 interface Props {
   value: string;
   onChange: (value: string) => void;
-  onRun: () => void;
+  /** With a part, only that is asked, to look at. */
+  onRun: (part?: string) => void;
   running: boolean;
   /** Editor text differs from the last successful run. */
   dirty: boolean;
@@ -42,6 +45,8 @@ interface Props {
   registerInsert?: (insert: (text: string) => void) => void;
   /** Narrows the server-side history to the connector being edited against. */
   dataSourceUlid?: string | null;
+  /** The parameters that came with a snippet. */
+  onValues?: (params: SnippetParam[]) => void;
 }
 
 function monacoKind(monaco: Monaco, kind: SqlSuggestionKind): number {
@@ -69,6 +74,7 @@ export function SqlEditorPane({
   schema,
   registerInsert,
   dataSourceUlid = null,
+  onValues,
 }: Props) {
   const { t } = useTranslation('builder');
   const { t: tErrors } = useTranslation('errors');
@@ -81,7 +87,10 @@ export function SqlEditorPane({
 
   // Refs read inside the provider/command so they always see current state.
   const candRef = useRef(buildCandidates(schema));
-  const runRef = useRef(onRun);
+  const [part, setPart] = useState('');
+  // Whoever selects everything runs the query, and not a part of it.
+  const run = () => onRun(part.trim() !== '' && part.trim() !== value.trim() ? part : undefined);
+  const runRef = useRef(run);
   const disposablesRef = useRef<IDisposable[]>([]);
   // The live editor, for caret insertion and reading the selection. Null until
   // Monaco mounts (and in tests, where the editor is stubbed out entirely).
@@ -91,8 +100,8 @@ export function SqlEditorPane({
     candRef.current = buildCandidates(schema);
   }, [schema]);
   useEffect(() => {
-    runRef.current = onRun;
-  }, [onRun]);
+    runRef.current = run;
+  });
   useEffect(
     () => () => {
       disposablesRef.current.forEach((d) => d.dispose());
@@ -143,7 +152,8 @@ export function SqlEditorPane({
         return { suggestions };
       },
     });
-    disposablesRef.current.push(provider);
+    const selected = ed.onDidChangeCursorSelection(() => setPart(readSelection()));
+    disposablesRef.current.push(provider, selected);
     // ⌘↵ / Ctrl+↵ runs the query (mirrors the Run button).
     ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current());
 
@@ -158,18 +168,30 @@ export function SqlEditorPane({
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={onRun} disabled={running || !canRun}>
+        <Button size="sm" onClick={run} disabled={running || !canRun}>
           {running ? (
             <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
           ) : (
             <Play aria-hidden className="h-4 w-4" />
           )}
-          {t('sql.run')}
+          {t(part.trim() !== '' && part.trim() !== value.trim() ? 'sql.runPart' : 'sql.run')}
           <kbd className="ml-1 rounded border border-border bg-muted px-1 font-mono text-[10px] text-muted-foreground">
             ⌘↵
           </kbd>
         </Button>
-        <SnippetsMenu onInsert={insertAtCursor} getSelection={readSelection} />
+        <SnippetsMenu
+          onInsert={insertAtCursor}
+          getSelection={readSelection}
+          dataSourceUlid={dataSourceUlid}
+          onValues={onValues}
+        />
+        <SqlTools
+          value={value}
+          onChange={onChange}
+          engine={schema?.engine ?? null}
+          dataSourceUlid={dataSourceUlid}
+          error={error}
+        />
         {/*
           Restoring REPLACES the statement, so it is confirmed whenever the
           editor holds anything at all — `dirty` alone would miss text that was

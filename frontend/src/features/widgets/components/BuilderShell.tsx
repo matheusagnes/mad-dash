@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate } from 'react-router';
-import { ArrowLeft, BellRing, Redo2, Save, Undo2 } from 'lucide-react';
+import { ArrowLeft, BellRing, Compass, Redo2, Save, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { toast } from 'sonner';
@@ -36,10 +36,12 @@ import { draftIdentityHash, draftSpec, isDirty, useBuilderStore } from '../build
 import {
   useBuilderSchema,
   useCreateWidget,
+  useRunPart,
   useRunSql,
   useSqlRunResult,
   useUpdateWidget,
 } from '../queries';
+import { extractPlaceholders, paramNames } from '../lib/sql-params';
 import type { Widget, WidgetPayload } from '../types';
 import { InteractionsSection } from './interactions/InteractionsSection';
 import { PreferencesPanel } from './prefs/PreferencesPanel';
@@ -53,6 +55,7 @@ import { VizTypeSwitcher } from './VizTypeSwitcher';
 import { ColumnMapper } from './sql/ColumnMapper';
 import { ResultsGrid } from './sql/ResultsGrid';
 import { SqlEditorPane } from './sql/SqlEditorPane';
+import { SqlReads } from './sql/SqlReads';
 import { WidgetParamsSection, type ParamsServerError } from './params/WidgetParamsSection';
 import './builder.css';
 
@@ -81,10 +84,15 @@ export function BuilderShell() {
     (datasources.data ?? []).find((ds) => ds.ulid === draft.dataSourceUlid)?.engine ?? null;
 
   const runMutation = useRunSql(draft.dataSourceUlid);
+  const partMutation = useRunPart(draft.dataSourceUlid);
   const runResult = useSqlRunResult(draft.dataSourceUlid, draft.sql.lastRunText);
   const schemaQuery = useBuilderSchema(draft.dataSourceUlid);
   const preview = useTierAPreview();
-  const columns = runResult.data?.columns ?? preview.query.data?.columns ?? [];
+  const answered = runResult.data?.columns ?? preview.query.data?.columns ?? [];
+  const columns = answered.map((column) => ({
+    ...column,
+    label: draft.sql.labels[column.name] ?? column.label,
+  }));
 
   const create = useCreateWidget();
   const update = useUpdateWidget(widgetUlid ?? '');
@@ -93,7 +101,10 @@ export function BuilderShell() {
   const sqlDirty =
     draft.sql.lastRunText !== null && draft.sql.text.trim() !== draft.sql.lastRunText.trim();
   const canRun =
-    draft.dataSourceUlid !== null && draft.sql.text.trim() !== '' && !runMutation.isPending;
+    draft.dataSourceUlid !== null &&
+    draft.sql.text.trim() !== '' &&
+    !runMutation.isPending &&
+    !partMutation.isPending;
   const canSave =
     !saving && draft.dataSourceUlid !== null && draft.sql.lastRunText !== null && !sqlDirty;
 
@@ -101,11 +112,12 @@ export function BuilderShell() {
     const state = useBuilderStore.getState();
     const text = state.draft.sql.text;
     if (!state.draft.dataSourceUlid || text.trim() === '') return;
+    partMutation.reset();
     runMutation.mutate(
-      { sql: text, params: state.draft.params },
+      { sql: text, params: state.draft.params, reads: state.draft.sql.reads },
       {
-        onSuccess: () => {
-          useBuilderStore.getState().markRun(text);
+        onSuccess: ({ columns: answered }) => {
+          useBuilderStore.getState().markRun(text, answered);
           // History is no longer written here: the run itself was audited
           // server-side (`query_runs`), and QueryHistoryPanel reads it back
           // from /api/v1/query-runs. Writing a second, browser-local copy
@@ -113,7 +125,20 @@ export function BuilderShell() {
         },
       },
     );
-  }, [runMutation]);
+  }, [runMutation, partMutation]);
+
+  /** A part has only some of the names, and its answer is not the one of the chart. */
+  const runPart = (part: string) => {
+    const { params, sql, dataSourceUlid } = useBuilderStore.getState().draft;
+    if (!dataSourceUlid) return;
+    const used = new Set(extractPlaceholders(part, engine));
+    runMutation.reset();
+    partMutation.mutate({
+      sql: part,
+      params: params.filter((param) => paramNames(param).some((name) => used.has(name))),
+      reads: sql.reads.filter((read) => used.has(read.name)),
+    });
+  };
 
   const save = useCallback(() => {
     const state = useBuilderStore.getState();
@@ -224,6 +249,20 @@ export function BuilderShell() {
         )}
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {widgetUlid && <WidgetMenu ulid={widgetUlid} />}
+          {widgetUlid !== null &&
+            (dirty || sqlDirty || draft.sql.columns.length === 0 ? (
+              <Button variant="outline" size="sm" disabled title={t('explore.saveFirst')}>
+                <Compass aria-hidden className="h-4 w-4" />
+                {t('explore.action')}
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={`/explore?question=${widgetUlid}`}>
+                  <Compass aria-hidden className="h-4 w-4" />
+                  {t('explore.action')}
+                </Link>
+              </Button>
+            ))}
           {/* Alerts need a PERSISTED widget to hang off — hidden until saved. */}
           {widgetUlid !== null && (
             <Button variant="outline" size="sm" onClick={() => setAlertsOpen(true)}>
@@ -297,22 +336,58 @@ export function BuilderShell() {
                 <SqlEditorPane
                   value={draft.sql.text}
                   onChange={(text) => store.setSqlText(text)}
-                  onRun={run}
-                  running={runMutation.isPending}
+                  onRun={(part) => (part === undefined ? run() : runPart(part))}
+                  running={runMutation.isPending || partMutation.isPending}
                   dirty={sqlDirty}
                   canRun={canRun}
-                  error={runMutation.error}
+                  error={runMutation.error ?? partMutation.error}
                   schema={schemaQuery.data?.schema ?? null}
                   registerInsert={(fn) => {
                     insertRef.current = fn;
                   }}
                   dataSourceUlid={draft.dataSourceUlid}
+                  onValues={(values) => {
+                    const { params, sql } = useBuilderStore.getState().draft;
+                    const taken = new Set([...params, ...sql.reads].map(({ name }) => name));
+                    store.setParams([
+                      ...params,
+                      ...values
+                        .filter(({ name }) => !taken.has(name))
+                        .map(({ name, type, label }) => ({
+                          name,
+                          label,
+                          kind: 'search' as const,
+                          type,
+                          default: null,
+                        })),
+                    ]);
+                  }}
                 />
               </div>
-              {runResult.data && (
-                <div className="max-h-[45%] min-h-0 overflow-hidden">
-                  <ResultsGrid result={runResult.data} />
-                </div>
+              {partMutation.data ? (
+                <section
+                  aria-label={t('sql.partResult')}
+                  className="flex max-h-[45%] min-h-0 flex-col gap-1 overflow-hidden"
+                >
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span role="status">{t('sql.partResult')}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-2 text-xs"
+                      onClick={() => partMutation.reset()}
+                    >
+                      {t('sql.closePart')}
+                    </Button>
+                  </div>
+                  <ResultsGrid result={partMutation.data} />
+                </section>
+              ) : (
+                runResult.data && (
+                  <div className="max-h-[45%] min-h-0 overflow-hidden">
+                    <ResultsGrid result={runResult.data} />
+                  </div>
+                )
               )}
             </TabsContent>
           </Tabs>
@@ -323,6 +398,13 @@ export function BuilderShell() {
           data={
             <>
               <ColumnMapper columns={columns} />
+              <SqlReads
+                engine={engine}
+                onInsert={(text) => {
+                  insertRef.current(text);
+                  setTab('sql');
+                }}
+              />
               <div className="h-80 min-h-0 border-t border-border pt-3">
                 <SchemaRail
                   dataSourceUlid={draft.dataSourceUlid}

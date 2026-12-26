@@ -950,6 +950,19 @@
       "firstWord": "First word",
       "label": "{{part}} of {{column}}",
       "joined": "{{a}} and {{b}}"
+    },
+    "sql": {
+      "action": "View SQL",
+      "title": "SQL of this question",
+      "description": "This is what the database gets. Only who may write SQL on this connection sees it.",
+      "values": "Values of the parameters",
+      "today": "Periods such as “this month” became the dates of today. In the SQL they do not move by themselves.",
+      "notWhole": "The calculations over the result and the columns of a pivot table are made after the database, and are not in this SQL.",
+      "tooMany": "This question has more than {{max}} text values, the most parameters that an analysis in SQL can have. You can copy it, but not convert it.",
+      "copy": "Copy SQL",
+      "copied": "Copied",
+      "copyFailed": "It could not be copied.",
+      "convert": "Convert to a SQL analysis"
     }
   },
   "cache": {
@@ -3363,7 +3376,10 @@
       "rowCount_one": "{{count}} row",
       "rowCount_other": "{{count}} rows",
       "execMs": "{{ms}} ms",
-      "truncated": "result truncated"
+      "truncated": "result truncated",
+      "runPart": "Run selection",
+      "partResult": "Result of the selected part only. The analysis did not change.",
+      "closePart": "Close"
     },
     "viz": {
       "kpis": "KPIs",
@@ -3526,7 +3542,8 @@
         "string": "Text",
         "number": "Number",
         "date": "Date",
-        "date_range": "Date range"
+        "date_range": "Date range",
+        "table": "Table"
       },
       "defaultPlaceholder": "Default value (optional)",
       "required": "Required",
@@ -3549,7 +3566,13 @@
         "contains": "contains",
         "starts_with": "starts with",
         "ends_with": "ends with"
-      }
+      },
+      "tables": "Tables that can be chosen",
+      "searchTables": "Search tables",
+      "loadingTables": "Loading tables…",
+      "tablesFailed": "The tables could not be loaded.",
+      "noTables": "Check at least one table.",
+      "firstTable": "Table to begin with"
     },
     "rail": {
       "datasource": "Connection",
@@ -4071,6 +4094,10 @@
       "title": "A question with steps or its own calculations",
       "description": "Here you change the look and the interactions. The steps of the question are edited in Explore.",
       "edit": "Edit in Explore"
+    },
+    "explore": {
+      "action": "Explore result",
+      "saveFirst": "Run and save the analysis to explore its result."
     }
   },
   "dash": {
@@ -4679,7 +4706,8 @@
       "stream_failed": "The assistant response was interrupted.",
       "limit_reached": "The organization has no questions left this month. They come back next month, or when an administrator raises the limit. You can also use an AI account of your own.",
       "unavailable": "The provider of the assistant did not answer, or refused the key. Check the key in the settings.",
-      "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself."
+      "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself.",
+      "no_sql": "No SQL came out of that. Say it with the names of the tables, or write it yourself."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -5316,7 +5344,69 @@
       "deleteConfirm": {
         "title": "Delete snippet?",
         "description": "\"{{name}}\" will stop appearing for the whole organization."
+      },
+      "names": {
+        "title": "Use {{name}}",
+        "description": "Choose what this snippet reads in this connection.",
+        "table": "Choose a table",
+        "column": "Choose a column",
+        "insert": "Insert",
+        "failed": "The tables could not be loaded.",
+        "noConnection": "Choose a connection first: this snippet asks for a table or a column."
+      },
+      "params": {
+        "title": "Parameters",
+        "none": "Use :name in the SQL to ask whoever uses the snippet for a value, a table or a column.",
+        "label": "Label (optional)",
+        "labelOf": "Label of {{name}}",
+        "kindOf": "What {{name}} asks for",
+        "typeOf": "Type of {{name}}",
+        "kinds": {
+          "value": "Value",
+          "table": "Table",
+          "column": "Column"
+        },
+        "types": {
+          "string": "Text",
+          "number": "Number",
+          "date": "Date"
+        }
       }
+    },
+    "format": {
+      "action": "Format",
+      "failed": "It could not be formatted. Check that the SQL is complete."
+    },
+    "assistant": {
+      "open": "Write with the assistant",
+      "fixOpen": "Fix with the assistant",
+      "title": "SQL with the assistant",
+      "sent": "The assistant gets the names and the types of the tables and columns, this SQL and the error, if there is one. It does not get the rows of the tables. Nothing is run.",
+      "ask": "Say what the query should bring, or what to change in it",
+      "askMore": "Anything else to say? (optional)",
+      "example": "e.g. total sold by month and by region this year",
+      "write": "Write",
+      "fix": "Fix",
+      "writing": "Writing…",
+      "changes": "What changes",
+      "added": "Added",
+      "removed": "Removed",
+      "nothing": "The assistant gave the same SQL back.",
+      "accept": "Use this SQL",
+      "discard": "Discard"
+    },
+    "reads": {
+      "title": "Models and analyses in the SQL",
+      "hint": "Use a model or a saved analysis as if it were a table: FROM :name.",
+      "add": "Add a model or an analysis",
+      "search": "Search models and analyses",
+      "nothing": "Nothing of this connection matches the search.",
+      "insert": "Insert {{name}}",
+      "remove": "Remove {{name}}",
+      "gone": "It is not available to you any more. Take it out of the SQL.",
+      "unused": "The SQL does not use {{name}}.",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns"
     }
   },
   "trash": {

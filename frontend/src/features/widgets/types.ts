@@ -67,6 +67,8 @@ export type ParamKind = (typeof PARAM_KINDS)[number];
 /** `table` chooses one of the tables of a list, and is only for SQL. */
 export const PARAM_TYPES = ['string', 'number', 'date', 'date_range', 'table'] as const;
 export type ParamType = (typeof PARAM_TYPES)[number];
+/** The types of a parameter that has a value. */
+export type ValueParamType = Exclude<ParamType, 'table'>;
 
 export type ParamDefault = string | number | boolean | null | Array<string | number | boolean>;
 

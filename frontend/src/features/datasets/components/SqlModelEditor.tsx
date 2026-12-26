@@ -26,6 +26,8 @@ import {
   getSchemaSuggestions,
   type SqlSuggestionKind,
 } from '@/features/widgets/components/sql/sql-complete';
+import { SqlTools } from '@/features/widgets/components/sql/SqlTools';
+import type { SnippetParam } from '@/features/snippets/types';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -39,6 +41,9 @@ interface SqlModelEditorProps {
   canRun: boolean;
   error: unknown;
   schema: DataSourceSchemaPayload | null;
+  dataSourceUlid: string | null;
+  /** The parameters that came with a snippet. */
+  onValues: (params: SnippetParam[]) => void;
 }
 
 function monacoKind(monaco: Monaco, kind: SqlSuggestionKind): number {
@@ -63,6 +68,8 @@ export function SqlModelEditor({
   canRun,
   error,
   schema,
+  dataSourceUlid,
+  onValues,
 }: SqlModelEditorProps) {
   const { t } = useTranslation('models');
   const { t: tErrors } = useTranslation('errors');
@@ -160,7 +167,19 @@ export function SqlModelEditor({
             ⌘↵
           </kbd>
         </Button>
-        <SnippetsMenu onInsert={insertAtCursor} getSelection={readSelection} />
+        <SnippetsMenu
+          onInsert={insertAtCursor}
+          getSelection={readSelection}
+          dataSourceUlid={dataSourceUlid}
+          onValues={onValues}
+        />
+        <SqlTools
+          value={value}
+          onChange={onChange}
+          engine={schema?.engine ?? null}
+          dataSourceUlid={dataSourceUlid}
+          error={error}
+        />
         {/* Restoring replaces the model's base SELECT — always confirm when
             there is something to lose. */}
         <QueryHistoryPanel
