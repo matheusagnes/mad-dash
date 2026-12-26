@@ -50,6 +50,16 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'rename_data_source',
   'test_data_source',
   'run_sql',
+  // The lake
+  'list_lake_tables',
+  'get_lake_table',
+  'inspect_lake_source',
+  'query_lake',
+  'propose_lake_plan',
+  'get_lake_plan',
+  'cancel_lake_plan',
+  'run_lake_table',
+  'cancel_lake_run',
   // Datasets (semantic models)
   'list_datasets',
   'get_dataset',

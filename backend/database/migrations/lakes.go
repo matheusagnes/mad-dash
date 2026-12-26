@@ -72,6 +72,27 @@ func lakeTables(ctx context.Context) error {
 			table.Index("lake_table_id", "id")
 			table.Index("organization_id", "status")
 		}},
+		table{"lake_plans", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
+			table.String("source_table")
+			table.Boolean("changes").Default(false)
+			table.ForeignID("lake_table_id").Nullable().Constrained().NullOnDelete()
+			table.JSON("choice")
+			table.JSON("before").Nullable()
+			table.BigInteger("rows").Nullable()
+			table.String("seal").Length(64)
+			table.String("status").Length(16)
+			table.ForeignID("proposed_by").Nullable().References("users").NullOnDelete()
+			table.ForeignID("decided_by").Nullable().References("users").NullOnDelete()
+			table.Timestamp("decided_at").Nullable()
+			table.Timestamp("expires_at")
+			table.Timestamps()
+
+			table.Index("organization_id", "status")
+		}},
 		table{"lake_erasures", func(table *schema.Blueprint) {
 			table.ID()
 			table.ULID("ulid").Unique()

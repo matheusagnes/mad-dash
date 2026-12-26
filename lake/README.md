@@ -27,7 +27,8 @@ Whoever can open the socket can ask:
   "truncated"}`. Closing the request stops the query.
   With `"lines": true` they come one in each line: the columns, each row, and `{"truncated"}` or
   `{"failure"}`. An answer without that last line is not whole. `"seconds"` is how long it may
-  take, up to 600, when it is not the usual.
+  take, up to 600, when it is not the usual. `"hide": [{"table", "column"}]` are columns that are not
+  there for this question, whatever it says: `*` does not bring them, and their names are not found.
 - `POST /lakes/{lake}/order` with one of `{"deliver"}`, `{"tidy"}`, `{"drop": "<table>"}` and
   `{"clear": true}`, which drops every table, or with `{"look"}` and `{"erase"}`. There is one order at a time in each lake, and the
   ones that wait do not keep the other lakes from writing.

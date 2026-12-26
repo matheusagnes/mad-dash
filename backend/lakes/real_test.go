@@ -581,3 +581,35 @@ func TestAPersonIsErasedForGood(t *testing.T) {
 		})
 	}
 }
+
+// The engine itself takes the column away, whatever a program writes.
+func TestAProgramDoesNotReadWhatIsPersonal(t *testing.T) {
+	d := databases(t)[0]
+	d.run(t, "DROP TABLE IF EXISTS lake_readers", "CREATE TABLE lake_readers (id BIGINT PRIMARY KEY, email VARCHAR(100), city VARCHAR(20))",
+		"INSERT INTO lake_readers VALUES (1, 'ana@example.com', 'Recife'), (2, 'bia@example.com', 'Natal')")
+	p := settle(t, d, nil)
+	if table := p.finish(p.make("lake_readers", nil)); last(table) != "published" {
+		t.Fatal(last(table))
+	}
+	token := data[struct {
+		Token string `json:"token"`
+	}](t, p.as().PostJSON("/api/v1/mcp/tokens", map[string]any{"name": "Program"}).AssertStatus(http.StatusCreated)).Token
+	asks := func(statement string) string {
+		return p.client.WithToken(token).PostJSON("/mcp/v1", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{
+			"name": "query_lake", "arguments": map[string]any{"sql": statement},
+		}}).AssertOK().Body
+	}
+	for _, statement := range []string{"SELECT * FROM lake_readers", "FROM lake_readers", "SELECT r FROM lake_readers r"} {
+		if got := asks(statement); !strings.Contains(got, "Recife") || strings.Contains(got, "@example.com") {
+			t.Errorf("%s gave %s", statement, got)
+		}
+	}
+	for _, statement := range []string{"SELECT email FROM lake_readers", "SELECT id FROM lake_readers WHERE email LIKE 'a%'", "SELECT max(email) FROM lake_readers"} {
+		if got := asks(statement); !strings.Contains(got, `"isError":true`) || strings.Contains(got, "@example.com") {
+			t.Errorf("%s gave %s", statement, got)
+		}
+	}
+	if got := p.query("SELECT count(email) FROM lake_readers"); got != "2" {
+		t.Errorf("the table has %s", got)
+	}
+}

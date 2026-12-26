@@ -25,6 +25,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/services"
+	"app/sources"
 	"app/tenant"
 	"app/tools"
 )
@@ -76,7 +77,7 @@ func as(ctx context.Context, study *models.Study) (context.Context, error) {
 	}
 	membership.Organization = &organization
 
-	return audit.From(tenant.WithMembership(ctx, &membership), models.AssistantChannel, ""), nil
+	return sources.WithoutPersonal(audit.From(tenant.WithMembership(ctx, &membership), models.AssistantChannel, "")), nil
 }
 
 // Failed is for what nobody expected.

@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json/v2"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/engine/lake"
+	"app/engine/transport"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -56,15 +58,16 @@ func pretend(t *testing.T, statements string) (socket string) {
 	})
 	mux.HandleFunc("POST /lakes/{lake}/query", func(w http.ResponseWriter, r *http.Request) {
 		var question struct {
-			SQL    string `json:"sql"`
-			Params []any  `json:"params"`
+			SQL    string             `json:"sql"`
+			Params []any              `json:"params"`
+			Hide   []transport.Hidden `json:"hide"`
 		}
 		if err := json.UnmarshalRead(r.Body, &question); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 
 			return
 		}
-		lines, err := inLines(file, question.SQL, question.Params)
+		lines, err := inLines(file, question.SQL, question.Params, question.Hide)
 		if err != nil {
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			lines = []any{map[string]string{"code": "failed", "message": err.Error()}}
@@ -81,8 +84,24 @@ func pretend(t *testing.T, statements string) (socket string) {
 	return socket
 }
 
-func inLines(file *sql.DB, query string, args []any) ([]any, error) {
-	rows, err := file.Query(query, args...)
+func inLines(file *sql.DB, query string, args []any, hide []transport.Hidden) ([]any, error) {
+	conn, err := file.Conn(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	for _, hidden := range hide { // a view with the name of the table, as in the real one
+		var left string
+		err := conn.QueryRowContext(context.Background(), "SELECT group_concat(name) FROM pragma_table_info(?) WHERE name <> ?", hidden.Table, hidden.Column).Scan(&left)
+		if err == nil {
+			_, err = conn.ExecContext(context.Background(), "CREATE TEMP VIEW "+hidden.Table+" AS SELECT "+left+" FROM main."+hidden.Table)
+		}
+		if err != nil {
+			return nil, err
+		}
+		defer conn.ExecContext(context.Background(), "DROP VIEW temp."+hidden.Table)
+	}
+	rows, err := conn.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, err
 	}

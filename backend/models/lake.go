@@ -149,6 +149,97 @@ func (r *LakeRun) Creating(ctx context.Context) error {
 	return nil
 }
 
+// The states of a LakePlan. LakePlanExpired is never stored.
+const (
+	LakePlanWaiting  = "waiting"
+	LakePlanApproved = "approved"
+	LakePlanRefused  = "refused"
+	LakePlanExpired  = "expired"
+)
+
+// LakeChoice is everything that a person decides about the copy of a table.
+type LakeChoice struct {
+	Label         string        `json:"label"`
+	Columns       []lake.Column `json:"columns"`
+	Key           []string      `json:"key"`
+	Mode          string        `json:"mode"`
+	ChangedColumn *string       `json:"changedColumn"`
+	Checks        []lake.Check  `json:"checks"`
+	Rhythm        *lake.Rhythm  `json:"schedule"`
+}
+
+// LakePlan is a copy that a program wants to be made or changed, and that waits for a person.
+type LakePlan struct {
+	model.Model
+
+	ID             int64                `json:"-"`
+	ULID           string               `json:"-" db:"ulid"`
+	OrganizationID int64                `json:"-"`
+	DataSourceID   int64                `json:"-"`
+	SourceTable    string               `json:"-"`
+	Changes        bool                 `json:"-"` // a table that is there
+	LakeTableID    *int64               `json:"-"` // the one that it changes, or the one that was made of it
+	Choice         db.JSON[LakeChoice]  `json:"-"`
+	Before         *db.JSON[LakeChoice] `json:"-"`
+	Rows           *int64               `json:"-"` // of the source, by estimate
+	Seal           string               `json:"-"` // of all that is above
+	Status         string               `json:"-"`
+	ProposedBy     *int64               `json:"-"`
+	DecidedBy      *int64               `json:"-"`
+	DecidedAt      *time.Time           `json:"-"`
+	ExpiresAt      time.Time            `json:"-"`
+	CreatedAt      time.Time            `json:"-"`
+	UpdatedAt      time.Time            `json:"-"`
+}
+
+func (p *LakePlan) SetOrganization(id int64) { p.OrganizationID = id }
+
+func (p *LakePlan) Creating(ctx context.Context) error {
+	p.ULID = newULID(ctx)
+
+	return nil
+}
+
+func (p *LakePlan) State(now time.Time) string {
+	if p.Status == LakePlanWaiting && !now.Before(p.ExpiresAt) {
+		return LakePlanExpired
+	}
+
+	return p.Status
+}
+
+type LakePlanSummary struct {
+	ULID        string      `json:"ulid"`
+	Status      string      `json:"status"`
+	SourceULID  string      `json:"dataSourceUlid"`
+	SourceName  string      `json:"dataSourceName"`
+	SourceTable string      `json:"sourceTable"`
+	Changes     bool        `json:"changes"`
+	TableULID   *string     `json:"tableUlid"`
+	Choice      LakeChoice  `json:"choice"`
+	Before      *LakeChoice `json:"before"`
+	Rows        *int64      `json:"rows"`
+	Seal        string      `json:"seal"`
+	ProposedBy  *string     `json:"proposedBy"`
+	DecidedBy   *string     `json:"decidedBy"`
+	DecidedAt   *string     `json:"decidedAt"`
+	ExpiresAt   *string     `json:"expiresAt"`
+	CreatedAt   *string     `json:"createdAt"`
+}
+
+func (p *LakePlan) Summary(source *DataSource, table, proposed, decided *string, now time.Time) LakePlanSummary {
+	made := LakePlanSummary{
+		ULID: p.ULID, Status: p.State(now), SourceULID: source.ULID, SourceName: source.Name, SourceTable: p.SourceTable, Changes: p.Changes,
+		TableULID: table, Choice: p.Choice.V, Rows: p.Rows, Seal: p.Seal, ProposedBy: proposed, DecidedBy: decided,
+		DecidedAt: api.Time(p.DecidedAt), ExpiresAt: api.Time(&p.ExpiresAt), CreatedAt: api.Time(&p.CreatedAt),
+	}
+	if p.Before != nil {
+		made.Before = &p.Before.V
+	}
+
+	return made
+}
+
 // The states of a LakeErasure.
 const (
 	LakeErasing = "erasing"

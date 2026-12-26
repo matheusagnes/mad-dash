@@ -62,6 +62,14 @@ type Source struct {
 	Schema    string // in Snowflake: PUBLIC when empty
 	Warehouse string // in Snowflake
 	Role      string // in Snowflake
+
+	Hidden []Hidden // from whoever asks, only in the lake
+}
+
+// Hidden is a column that is not there for whoever asks.
+type Hidden struct {
+	Table  string `json:"table"`
+	Column string `json:"column"`
 }
 
 // SSH is a server to go through. The private key is used when there is one.

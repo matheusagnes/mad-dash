@@ -4947,7 +4947,10 @@
       "engine_memory": "The engine of the lake had too little memory for this copy.",
       "engine_failed": "The engine of the lake could not finish the copy.",
       "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer.",
-      "something_left": "After erasing, something of this person was still in a file of the lake. Try again, and if it goes on, tell whoever runs the server."
+      "something_left": "After erasing, something of this person was still in a file of the lake. Try again, and if it goes on, tell whoever runs the server.",
+      "many_plans": "There are already 10 plans waiting for a decision. Decide one of them first.",
+      "plan_over": "This plan was already decided, or its time is over.",
+      "plan_changed": "Something changed in the database or in the table, and the plan was written again. Read it before you approve it."
     },
     "link": {
       "password_required": "This link has a password.",
@@ -5335,6 +5338,42 @@
         "duplicate_dashboard": {
           "running": "Duplicating dashboard…",
           "done": "Dashboard duplicated"
+        },
+        "list_lake_tables": {
+          "running": "Looking at the copies of the lake…",
+          "done": "Looked at the copies of the lake"
+        },
+        "get_lake_table": {
+          "running": "Looking at how the copy is…",
+          "done": "Looked at the copy"
+        },
+        "inspect_lake_source": {
+          "running": "Looking at what can be copied…",
+          "done": "Looked at the table of origin"
+        },
+        "query_lake": {
+          "running": "Asking the lake…",
+          "done": "Asked the lake"
+        },
+        "propose_lake_plan": {
+          "running": "Writing a copy plan…",
+          "done": "Copy plan ready for your decision"
+        },
+        "get_lake_plan": {
+          "running": "Looking at what was decided…",
+          "done": "Looked at the plan"
+        },
+        "cancel_lake_plan": {
+          "running": "Taking the plan back…",
+          "done": "Plan taken back"
+        },
+        "run_lake_table": {
+          "running": "Asking for a new copy…",
+          "done": "Asked for a new copy"
+        },
+        "cancel_lake_run": {
+          "running": "Stopping the copy…",
+          "done": "Copy stopped"
         }
       }
     },
@@ -6977,7 +7016,10 @@
       "customer_person_added": "Let somebody of a customer in",
       "customer_person_removed": "Removed somebody of a customer",
       "customer_content_changed": "Changed whose customer it is of",
-      "lake_person_erased": "Erased a person from the lake"
+      "lake_person_erased": "Erased a person from the lake",
+      "lake_plan_proposed": "Proposed a plan to copy to the lake",
+      "lake_plan_approved": "Approved a plan to copy to the lake",
+      "lake_plan_refused": "Refused a plan to copy to the lake"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6990,7 +7032,8 @@
       "lake_table": "table of the lake",
       "webhook": "webhook",
       "customer": "customer",
-      "study": "research"
+      "study": "research",
+      "lake_plan": "copy plan"
     },
     "details": {
       "role": "role",
@@ -8061,6 +8104,39 @@
         "erasing": "erasing",
         "done": "erased and checked",
         "failed": "did not end"
+      }
+    },
+    "plan": {
+      "title": "Copy plan",
+      "subtitle": "An assistant wrote this plan. Nothing is copied until a person approves it.",
+      "new": "Copy the table {{table}}",
+      "change": "Change the copy of the table {{table}}",
+      "waiting_one": "One plan waits for your decision",
+      "waiting_other": "{{count}} plans wait for your decision",
+      "status": {
+        "waiting": "waits for a decision",
+        "approved": "approved",
+        "refused": "refused",
+        "expired": "its time is over"
+      },
+      "by": "Asked by an assistant for {{person}}, {{when}}",
+      "decided": "Decided by {{person}}, {{when}}",
+      "was": "now: {{value}}",
+      "reads": "Your database is only read, never changed.",
+      "until": "It can be decided until {{when}}.",
+      "approve": "Approve and copy",
+      "approveChange": "Approve the change",
+      "refuse": "Refuse",
+      "did": {
+        "approve": "Approved. The copy is about to begin.",
+        "refuse": "Refused. Nothing was copied."
+      },
+      "see": "See the copy",
+      "checks": {
+        "unique": "no repeated values in {{columns}}",
+        "filled": "{{columns}} always filled in",
+        "rows": "at least {{limit}} rows",
+        "drop": "not losing more than {{limit}}% of the rows"
       }
     }
   },

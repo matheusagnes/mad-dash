@@ -686,13 +686,22 @@ func (j *job) fetch(missing int64) error {
 	return err
 }
 
+func field(column lake.Column) lake.Field {
+	field := lake.Field{Name: column.Name, Type: column.Stored()}
+	if column.Treatment == lake.Keep {
+		field.Open = column.Personal
+	}
+
+	return field
+}
+
 func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 	delivery := &lake.Delivery{
 		Run: j.name(), Table: j.table.Name, Mode: lake.ModeReplace, Files: progress.Files, Key: j.table.Key.V,
 		Checks: j.table.Checks.V, Anyway: j.run.Anyway,
 	}
 	for _, column := range (&lake.Table{Columns: progress.Columns, Key: j.table.Key.V}).Copied(progress.Range) {
-		delivery.Columns = append(delivery.Columns, lake.Field{Name: column.Name, Type: column.Stored()})
+		delivery.Columns = append(delivery.Columns, field(column))
 	}
 	switch j.run.Kind {
 	case models.LakeChanged:

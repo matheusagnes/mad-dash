@@ -118,6 +118,33 @@ export interface LakeTable {
   updatedAt: string | null;
 }
 
+/** Everything that is decided about the copy of a table. */
+export type Choice = Pick<
+  LakeTable,
+  'label' | 'columns' | 'key' | 'mode' | 'changedColumn' | 'checks' | 'schedule'
+>;
+
+/** What a program wants to be copied. It only happens when a person approves this same seal. */
+export interface LakePlan {
+  ulid: string;
+  status: 'waiting' | 'approved' | 'refused' | 'expired';
+  dataSourceUlid: string;
+  dataSourceName: string;
+  sourceTable: string;
+  /** A table that is there already. */
+  changes: boolean;
+  tableUlid: string | null;
+  choice: Choice;
+  before: Choice | null;
+  rows: number | null;
+  seal: string;
+  proposedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  expiresAt: string | null;
+  createdAt: string | null;
+}
+
 /** Where a person was found. `sure` is a column that says who somebody is. */
 export interface Place {
   tableUlid: string;

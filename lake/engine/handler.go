@@ -27,6 +27,8 @@ type question struct {
 	// Lines asks for the columns, each row and End in a line of their own, as they come. Then
 	// there is no limit of size, and the one of rows is whatever was asked for.
 	Lines bool `json:"lines"`
+	// Hide are the columns that are not there for whoever asks.
+	Hide []Hidden `json:"hide"`
 }
 
 // End is the last line. An answer without it is not whole.
@@ -48,6 +50,7 @@ const patience = 3 * time.Second
 type asker interface {
 	Query(ctx context.Context, statement string, params []any, limit int) (*Answer, error)
 	Each(ctx context.Context, statement string, params []any, limit int, begin func([]Column) error, give func([]any) error) (bool, error)
+	without(columns []Hidden) asker
 	hidden(message string) string
 }
 
@@ -90,6 +93,7 @@ func Handler(reader asker, timeout time.Duration, stuck func()) http.Handler {
 			last = most + patience/2
 		}
 		http.NewResponseController(w).SetWriteDeadline(time.Now().Add(last))
+		reader := reader.without(asked.Hide)
 		var answer *Answer
 		var err error
 		var sent *lines

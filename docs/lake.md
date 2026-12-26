@@ -136,6 +136,28 @@ What this does not reach:
 
 The assistant and agents cannot erase a person, and neither can an API key.
 
+## Assistants and agents
+
+The assistant of the studio and the programs that connect through [MCP](mcp.md) look at the copies, ask
+questions to the lake and **write plans**: which table, which columns, how often. A plan copies nothing. It
+waits for a person at **Data › Lake**, at the link that the agent gives, or in the chat itself, for 24 hours,
+with at most 10 of them at a time.
+
+- The person sees the plan that the server keeps, and not what the agent says of it. A plan that changes a
+  table says what each thing is now.
+- What is approved is what was on the screen. If the database, the table or what the person may do changed
+  since then, nothing is copied: the plan is written again, for them to read (`lake.plan_changed`).
+- Whoever approves needs to be able to copy that table by themselves, and to be signed in. An API key
+  and the token of an agent cannot.
+- A plan cannot copy personal data as it is, say that a column is not personal, nor take a check away. It has no
+  way to delete a table, to publish a copy that a check held, or to erase a person either.
+- For a language model, a column with personal data copied as it is does not exist: not in the list of columns, not
+  with `SELECT *`, and not in a condition. The engine takes it away from the question. A mask or a code is
+  there, as for everybody. This is also so in researches and for the assistant of the visitors of a dashboard: a card
+  that shows such a column has no answer for them.
+- Everything that comes from a database, names included, goes to the model marked as data that is not to be
+  obeyed, with at most 200 characters of each text.
+
 ## Who may do what
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy

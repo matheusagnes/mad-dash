@@ -99,6 +99,11 @@ var connections = []Tool{{
 	},
 	Counts: true,
 	run: func(c *call) (any, error) {
+		if lake, err := c.isLake(c.text("dataSourceUlid")); err != nil {
+			return nil, err
+		} else if lake {
+			return c.askLake(c.text("dataSourceUlid"))
+		}
 		found, err := c.send(c, request{
 			handler: datasources.Query, limits: []web.Middleware{access.ThrottleQueries{}},
 			path: at(c.text("dataSourceUlid")), body: c.only("sql", "params"),

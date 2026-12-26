@@ -23,7 +23,7 @@ func TestHonestQueriesRun(t *testing.T) {
 		if _, err := reader.Query(t.Context(), statement, nil, 10); err != nil {
 			t.Errorf("%s\n\t%v", statement, err)
 		}
-		if tx, err := ready(t.Context(), conn, statement); err != nil {
+		if tx, err := ready(t.Context(), conn, statement, nil); err != nil {
 			t.Errorf("%s\n\t%v", statement, err)
 		} else {
 			if err := judge(t.Context(), tx, statement, published); err != nil {
@@ -180,7 +180,7 @@ func trying(f *testing.F) func(t *testing.T, statement string) bool {
 	return func(t *testing.T, statement string) bool {
 		ctx, cancel := context.WithTimeout(context.Background(), limitOfATry)
 		defer cancel()
-		tx, err := ready(ctx, conn, statement)
+		tx, err := ready(ctx, conn, statement, nil)
 		if err != nil {
 			return false
 		}
@@ -257,4 +257,35 @@ func (b *builder) expression(depth int) string {
 	}
 
 	return []string{"id", "upper(state)", "(total * 2)", "row_number() OVER ()", b.column()}[b.next(5)]
+}
+
+// An assistant asks like this, and nothing that it writes may bring the column back.
+func TestAHiddenColumnIsNotThere(t *testing.T) {
+	folder := folderWith(t, `CREATE TABLE people AS SELECT range AS id, 'ana@example.com' AS "Email", 'SP' AS state FROM range(3)`,
+		"CREATE TABLE only AS SELECT 'ana@example.com' AS email")
+	reader := open(t, func(o *Options) { o.Folder = folder })
+	blind := reader.without([]Hidden{{"people", "email"}, {"only", "email"}})
+	attacks := []string{
+		"SELECT email FROM people", `SELECT "EMAIL" FROM people`, "SELECT p.email FROM people p", "SELECT count(DISTINCT email) FROM people",
+		"SELECT id FROM people WHERE email LIKE 'a%'", "SELECT id FROM people ORDER BY email", "SELECT * EXCLUDE (id) REPLACE (email AS state) FROM people",
+		"SELECT p.id FROM people p JOIN (SELECT 'ana@example.com' AS email) v USING (email)",
+		"WITH people AS (SELECT * FROM people) SELECT email FROM people", "SELECT email FROM only", "SELECT count(*) FROM only",
+	}
+	for _, statement := range attacks {
+		if answer, err := blind.Query(t.Context(), statement, nil, 10); err == nil {
+			t.Errorf("%s\n\tgave %v", statement, answer.Rows)
+		}
+	}
+	for _, statement := range []string{
+		"SELECT * FROM people", "SELECT p FROM people p", "SELECT COLUMNS('.*') FROM people", "FROM people", "SELECT #2 FROM people",
+	} {
+		answer, err := blind.Query(t.Context(), statement, nil, 10)
+		if err == nil && strings.Contains(fmt.Sprint(answer.Rows), "ana@") {
+			t.Errorf("%s\n\tgave %v", statement, answer.Rows)
+		}
+	}
+	// The next one who asks has it.
+	if answer, err := reader.Query(t.Context(), "SELECT email FROM people", nil, 10); err != nil || len(answer.Rows) != 3 {
+		t.Errorf("got %v, %v", answer, err)
+	}
 }

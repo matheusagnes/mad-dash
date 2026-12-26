@@ -258,6 +258,11 @@ func connections(route *routing.Router) {
 		editor.Post("/tables/{ulid}/runs/{run}/cancel", lakes.Cancel).Name("tables.runs.cancel")
 		editor.Post("/tables/{ulid}/runs/{run}/publish", lakes.Publish).Name("tables.runs.publish")
 		editor.Post("/tables/{ulid}/runs/{run}/discard", lakes.Discard).Name("tables.runs.discard")
+		editor.Get("/plans", lakes.Plans).Name("plans.index")
+		asking.Post("/plans", lakes.Propose).Name("plans.store")
+		editor.Get("/plans/{ulid}", lakes.ShowPlan).Name("plans.show")
+		editor.Post("/plans/{ulid}/refuse", lakes.Refuse).Name("plans.refuse")
+		asking.Middleware(access.Person{}).Post("/plans/{ulid}/approve", lakes.Approve).Name("plans.approve")
 
 		people := route.Middleware(access.ThrottlePolicies{}, access.Person{}, access.Role{Minimum: models.Admin})
 		people.Post("/people/search", lakes.Search).Name("people.search")

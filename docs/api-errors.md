@@ -146,6 +146,9 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.off` | 503 | The installation has no [lake](lake.md): `MD_LAKE_SOCKET` is empty. |
 | `lake.invalid` | 422 | A table cannot be copied as it was asked. `details.field` says what to change. |
 | `lake.running` | 409 | The table is being copied, or the copy is past the moment when that could be done to it. |
+| `lake.many_plans` | 409 | There are 10 plans of copies waiting for a person. |
+| `lake.plan_over` | 409 | The plan was decided, its 24 hours are over, or the table that it changes is gone. |
+| `lake.plan_changed` | 409 | The plan is not the one that was read, because something changed since. It was written again: read it and approve that one. |
 | `lake.no_source` | — | In a copy: its data source is in the trash, or got rules for its rows. |
 | `lake.source_changed` | — | In a copy: the table, its key or its date of change is not in the database any more. |
 | `lake.no_key` | — | In a copy: the table has more than a million rows and no key to read it in parts. |
@@ -156,6 +159,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Copy the whole table again. |
 | `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
 | `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |
+| `lake.something_left` | — | In the erasure of a person: something of them was still found afterwards. Ask for it again. |
 | `lake.engine_failed` | — | In a copy: the program could not publish it. Its log says why. |
 | `query.timeout` | 504 | The query exceeded the configured statement timeout (`MD_STATEMENT_TIMEOUT_MS`). |
 

@@ -4947,7 +4947,10 @@
       "engine_memory": "Faltou memória no motor do lake para esta cópia.",
       "engine_failed": "O motor do lake não conseguiu terminar a cópia.",
       "other_customer": "Há aqui dados que vieram de outro cliente pelo lake. Eles só podem sair em painéis desse cliente.",
-      "something_left": "Depois de apagar, ainda havia algo desta pessoa em algum arquivo do lake. Tente de novo; se continuar, avise quem cuida do servidor."
+      "something_left": "Depois de apagar, ainda havia algo desta pessoa em algum arquivo do lake. Tente de novo; se continuar, avise quem cuida do servidor.",
+      "many_plans": "Já há 10 planos esperando uma decisão. Decida um deles antes.",
+      "plan_over": "Este plano já foi decidido, ou o prazo dele acabou.",
+      "plan_changed": "Alguma coisa mudou no banco ou na tabela, e o plano foi refeito. Leia de novo antes de aprovar."
     },
     "link": {
       "password_required": "Este link tem senha.",
@@ -5335,6 +5338,42 @@
         "duplicate_dashboard": {
           "running": "Duplicando dashboard…",
           "done": "Dashboard duplicado"
+        },
+        "list_lake_tables": {
+          "running": "Consultando as cópias do lake…",
+          "done": "Cópias do lake consultadas"
+        },
+        "get_lake_table": {
+          "running": "Vendo como está a cópia…",
+          "done": "Cópia consultada"
+        },
+        "inspect_lake_source": {
+          "running": "Vendo o que dá para copiar…",
+          "done": "Tabela de origem examinada"
+        },
+        "query_lake": {
+          "running": "Consultando o lake…",
+          "done": "Lake consultado"
+        },
+        "propose_lake_plan": {
+          "running": "Montando um plano de cópia…",
+          "done": "Plano de cópia pronto para a sua decisão"
+        },
+        "get_lake_plan": {
+          "running": "Vendo o que foi decidido…",
+          "done": "Plano consultado"
+        },
+        "cancel_lake_plan": {
+          "running": "Desistindo do plano…",
+          "done": "Plano retirado"
+        },
+        "run_lake_table": {
+          "running": "Pedindo uma cópia nova…",
+          "done": "Cópia nova pedida"
+        },
+        "cancel_lake_run": {
+          "running": "Parando a cópia…",
+          "done": "Cópia parada"
         }
       }
     },
@@ -6977,7 +7016,10 @@
       "customer_person_added": "Deu acesso a alguém de um cliente",
       "customer_person_removed": "Tirou alguém de um cliente",
       "customer_content_changed": "Mudou de qual cliente é",
-      "lake_person_erased": "Apagou uma pessoa do lake"
+      "lake_person_erased": "Apagou uma pessoa do lake",
+      "lake_plan_proposed": "Propôs um plano de cópia para o lake",
+      "lake_plan_approved": "Aprovou um plano de cópia para o lake",
+      "lake_plan_refused": "Recusou um plano de cópia para o lake"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6990,7 +7032,8 @@
       "lake_table": "tabela do lake",
       "webhook": "webhook",
       "customer": "cliente",
-      "study": "pesquisa"
+      "study": "pesquisa",
+      "lake_plan": "plano de cópia"
     },
     "details": {
       "role": "papel",
@@ -8061,6 +8104,39 @@
         "erasing": "apagando",
         "done": "apagada e conferida",
         "failed": "não terminou"
+      }
+    },
+    "plan": {
+      "title": "Plano de cópia",
+      "subtitle": "Um assistente montou este plano. Nada é copiado enquanto uma pessoa não aprovar.",
+      "new": "Copiar a tabela {{table}}",
+      "change": "Mudar a cópia da tabela {{table}}",
+      "waiting_one": "Um plano espera a sua decisão",
+      "waiting_other": "{{count}} planos esperam a sua decisão",
+      "status": {
+        "waiting": "espera uma decisão",
+        "approved": "aprovado",
+        "refused": "recusado",
+        "expired": "o prazo acabou"
+      },
+      "by": "Pedido por um assistente em nome de {{person}}, {{when}}",
+      "decided": "Decidido por {{person}}, {{when}}",
+      "was": "hoje: {{value}}",
+      "reads": "O seu banco só é lido, nunca mudado.",
+      "until": "Dá para decidir até {{when}}.",
+      "approve": "Aprovar e copiar",
+      "approveChange": "Aprovar a mudança",
+      "refuse": "Recusar",
+      "did": {
+        "approve": "Aprovado. A cópia já vai começar.",
+        "refuse": "Recusado. Nada foi copiado."
+      },
+      "see": "Ver a cópia",
+      "checks": {
+        "unique": "sem valores repetidos em {{columns}}",
+        "filled": "{{columns}} sempre preenchidas",
+        "rows": "pelo menos {{limit}} linhas",
+        "drop": "não perder mais de {{limit}}% das linhas"
       }
     }
   },

@@ -113,6 +113,8 @@ type Period struct {
 type Field struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
+	// Open is what it says of a person, when it is there as it is.
+	Open Personal `json:"open,omitzero"`
 }
 
 // Check is something that has to be true after a delivery.

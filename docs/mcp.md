@@ -110,12 +110,13 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-62 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+71 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
 | Orientation | `whoami`, `search`, `list_customers`, `get_glossary`, `list_goals`, `get_goal_progress` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `sync_connected_account` |
+| [The lake](lake.md#assistants-and-agents) | `list_lake_tables`, `get_lake_table`, `inspect_lake_source`, `query_lake`, `propose_lake_plan`, `get_lake_plan`, `cancel_lake_plan`, `run_lake_table`, `cancel_lake_run` |
 | Semantic models | `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Glossary | `create_term`, `update_term`, `delete_term` |
 | Widgets | `list_widgets`, `get_widget`, `preview_widget`, `create_widget`, `update_widget`, `render_widget`, `delete_widget` |
@@ -135,6 +136,9 @@ Three of these carry most of the weight:
   over all its rows. The files with every row are only for people, in the studio.
 - **`share_dashboard`** publishes if needed and returns the `/p/{token}` URL —
   "send me a test link" in one call.
+
+A token made without choosing its tools has none of the ones that delete, nor `propose_lake_plan`,
+`cancel_lake_plan`, `run_lake_table` and `cancel_lake_run`: check them in Settings › MCP.
 
 An agent does not create or edit a **connection**, nor a **channel** of notifications: they have
 secrets, which do not travel through an agent. A person makes them once in the studio.
@@ -210,6 +214,11 @@ count in the history and in the limits of the person.
   `resource.not_found`.
 - `run_sql` goes through the same guard as every other query path — one read-only
   statement, no DML, no DDL. Prompt injection cannot turn it into a write channel.
+- An agent **proposes** a copy to the lake, and a person approves it in the studio. There is no tool that
+  approves, and the token of an agent does not open the route that does.
+- What comes from a database through the tools of the lake, names of tables and columns included, is inside
+  `untrusted_data`, with at most 200 characters of each text. Columns with personal data as it is are not
+  there for an agent, whatever its SQL says.
 - Rate limited by token (`md-mcp`, 300/min) — a runaway-loop backstop, not a
   pacing mechanism.
 

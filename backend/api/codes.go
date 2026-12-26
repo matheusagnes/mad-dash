@@ -133,6 +133,9 @@ const (
 	LakeOff                       = "lake.off"
 	LakeInvalid                   = "lake.invalid"
 	LakeRunning                   = "lake.running"
+	LakeManyPlans                 = "lake.many_plans"
+	LakePlanOver                  = "lake.plan_over"
+	LakePlanChanged               = "lake.plan_changed"
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied
