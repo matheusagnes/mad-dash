@@ -27,6 +27,7 @@ import {
   Sparkles,
   Trash2,
   Undo2,
+  Cable,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +42,7 @@ import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -475,7 +477,8 @@ export function DatasetBuilderPage() {
           ) : (
             datasetQuery.data && (
               <Badge variant="outline">
-                {datasetQuery.data.dataSource.name} · {datasetQuery.data.dataSource.engine}
+                {datasetQuery.data.dataSource.name} ·{' '}
+                {t(`connections:engines.${datasetQuery.data.dataSource.engine}`)}
               </Badge>
             )
           )}
@@ -518,7 +521,20 @@ export function DatasetBuilderPage() {
           <>
             <TabsContent value="tables" className="pt-4">
               {dataSourceUlid === null ? (
-                <p className="text-sm text-muted-foreground">{t('tables.pickDatasourceFirst')}</p>
+                askable(datasourcesQuery.data, 'builder').length === 0 &&
+                datasourcesQuery.isSuccess ? (
+                  <EmptyState
+                    icon={Cable}
+                    title={t('browse:empty.title')}
+                    action={
+                      <Button asChild>
+                        <Link to="/connections/new">{t('browse:empty.action')}</Link>
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t('tables.pickDatasourceFirst')}</p>
+                )
               ) : (
                 <TablePicker
                   schemaTables={schemaTables}

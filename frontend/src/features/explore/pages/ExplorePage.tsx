@@ -68,6 +68,14 @@ export function ExplorePage() {
   // The page of another system has no address to share, no SQL and no tables.
   const isInside = useReach().inside !== null;
 
+  // The button that was chosen is not on the next screen, and the focus would be lost with it.
+  const isReady = isSourceReady(question.source);
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      document.getElementById('main-content')?.focus({ preventScroll: true });
+    }
+  }, [isReady]);
+
   // ---- restore: link → session → seeded source ----
   const widgetUlid = searchParams.get('widget');
   const questionUlid = searchParams.get('question');
@@ -259,7 +267,7 @@ export function ExplorePage() {
     return <Skeleton className="h-64" />;
   }
 
-  if (!isSourceReady(question.source)) {
+  if (!isReady) {
     return (
       <SourcePicker tables={canSave && !isInside} onPick={(source) => store.setSource(source)} />
     );
