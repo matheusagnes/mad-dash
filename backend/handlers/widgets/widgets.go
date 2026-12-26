@@ -199,7 +199,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	edited.CollectionID = move.To
-	if edited.OwnerID, err = content.Owned(r, data, w.OwnerID); err != nil {
+	if edited.OwnerID, err = tenant.Owner(r, data, w.OwnerID); err != nil {
 		return web.Fail(err)
 	}
 	if data.Has("spec") || data.Has("kind") || data.Has("datasetUlid") || data.Has("dataSourceUlid") {

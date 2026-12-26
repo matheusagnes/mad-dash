@@ -21,6 +21,11 @@ const (
 	AuthCaptchaRefused            = "auth.captcha_refused"
 	AuthPasskeyRefused            = "auth.passkey_refused"
 	AuthCaptchaUnavailable        = "auth.captcha_unavailable"
+	LiveOff                       = "live.off"
+	LiveUnavailable               = "live.unavailable"
+	AccountDeviceUnknown          = "account.device_unknown"
+	AccountDevicesFull            = "account.devices_full"
+	AccountDeviceSilent           = "account.device_silent"
 	AuthDirectoryUnavailable      = "auth.directory_unavailable"
 	SSOCancelled                  = "sso.cancelled"
 	SSONoAccount                  = "sso.no_account"
@@ -100,6 +105,8 @@ const (
 	ConnectorInUse                = "connector.in_use"
 	ConnectorDuplicate            = "connector.duplicate"
 	ConnectorCurrency             = "connector.currency"
+	ConnectorLinkOver             = "connector.link_over"
+	ConnectorLinkFull             = "connector.link_full"
 	ConnectorTableTaken           = "connector.table_taken"
 	ConnectorDashboardHidden      = "connector.dashboard_hidden"
 	ConnectorNotShelf             = "connector.not_shelf"
@@ -110,6 +117,11 @@ const (
 	RateLimitExceeded             = "rate_limit.exceeded"
 	ExportTooMany                 = "export.too_many"
 	ExportTooLarge                = "export.too_large"
+	ExportTooWide                 = "export.too_wide"
+	ExportEmpty                   = "export.empty"
+	ExportNoConverter             = "export.no_converter"
+	ExportConverterFailed         = "export.converter_failed"
+	ExportTemplate                = "export.template"
 	ExportNoPDF                   = "export.no_pdf"
 	ExportOutdated                = "export.outdated"
 	ReportsFull                   = "report.closed_full"
@@ -130,6 +142,7 @@ const (
 	DatasourceUnreachable         = "datasource.unreachable"
 	AICatalogUnavailable          = "ai.catalog_unavailable"
 	AIUnavailable                 = "ai.unavailable"
+	SlackRefused                  = "ai.slack_refused"
 	AINoFormula                   = "ai.no_formula"
 	AINoSQL                       = "ai.no_sql"
 	AIEmbedUnavailable            = "ai.embed_unavailable"
@@ -139,6 +152,9 @@ const (
 	LakeOff                       = "lake.off"
 	LakeInvalid                   = "lake.invalid"
 	LakeRunning                   = "lake.running"
+	LakeManyPlans                 = "lake.many_plans"
+	LakePlanOver                  = "lake.plan_over"
+	LakePlanChanged               = "lake.plan_changed"
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied
@@ -152,5 +168,8 @@ const (
 	LakeEngineOff         = "lake.engine_off"
 	LakeEngineMemory      = "lake.engine_memory"
 	LakeEngineFailed      = "lake.engine_failed"
+	LakeKeyUnknown        = "lake.key_unknown"    // somebody was erased with an APP_KEY that is not here any more
+	LakeKeyChanged        = "lake.key_changed"    // in the middle of a copy that makes codes
+	LakeSomethingLeft     = "lake.something_left" // of a person who was being erased
 	MaterializationFailed = "materialization.failed"
 )

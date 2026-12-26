@@ -9,13 +9,22 @@
 import { Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
-import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { useModelStore } from '../model-store';
 import { isCalculatedField, type ColumnField } from '../types';
-import { CalculatedFieldsSection, FieldDescription, SemanticTypeControls } from './FieldList';
+import {
+  CalculatedFieldsSection,
+  FieldDescription,
+  FieldsInside,
+  FieldTypeBadge,
+  SemanticTypeControls,
+} from './FieldList';
 import type { ExpressionIssue } from './CalculatedFieldModal';
+
+/** The result of a SELECT has no more than the types of its fields. */
+const nativeOf = ({ read, type }: ColumnField) =>
+  read === undefined ? type : read === 'epoch' || read === 'epoch_ms' ? 'number' : 'string';
 
 export function SqlFieldList({ expressionIssue }: { expressionIssue: ExpressionIssue | null }) {
   const { t } = useTranslation('models');
@@ -25,7 +34,9 @@ export function SqlFieldList({ expressionIssue }: { expressionIssue: ExpressionI
   const removeField = useModelStore((state) => state.removeField);
   const endCoalesce = useModelStore((state) => state.endCoalesce);
 
-  const columnFields = fields.filter((field): field is ColumnField => !isCalculatedField(field));
+  const columnFields = fields.filter(
+    (field): field is ColumnField => !isCalculatedField(field) && !field.path,
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -62,7 +73,7 @@ export function SqlFieldList({ expressionIssue }: { expressionIssue: ExpressionI
                     onBlur={endCoalesce}
                     className="h-8 w-48"
                   />
-                  <Badge variant="secondary">{t(`types.${field.type}`)}</Badge>
+                  <FieldTypeBadge field={field} native={nativeOf(field)} />
                   <SemanticTypeControls field={field} />
                   <FieldDescription field={field} />
                   <Button
@@ -85,6 +96,7 @@ export function SqlFieldList({ expressionIssue }: { expressionIssue: ExpressionI
             );
           })}
         </ul>
+        <FieldsInside alias="" />
       </section>
 
       <CalculatedFieldsSection expressionIssue={expressionIssue} />

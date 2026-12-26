@@ -176,8 +176,13 @@ export function blockToRows(sent: Block): { headers: string[]; rows: Cell[][] } 
       };
     case 'map_br':
       return {
-        headers: [block.region ?? 'UF', block.unit ?? ''],
+        headers: [block.region ? '' : 'UF', block.unit ?? ''],
         rows: block.data.map((d) => [placeName(d), d.value]),
+      };
+    case 'map_points':
+      return {
+        headers: ['', block.unit ?? ''],
+        rows: block.pins.map((pin) => [pin.label, pin.value ?? pin.count ?? '']),
       };
     case 'funnel':
     case 'stages':

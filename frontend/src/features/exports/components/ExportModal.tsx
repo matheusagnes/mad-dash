@@ -31,11 +31,13 @@ import {
   useCreateExport,
   useDeleteExport,
   useExports,
+  useTemplates,
 } from '../queries';
 import { useMessage } from '../useMessage';
 import { ClosedReports } from './ClosedReports';
+import { Templates } from './Templates';
 
-const isForPeople = (format: ExportFormat) => format === 'pdf' || format === 'html';
+const isForPeople = (format: ExportFormat) => ['pdf', 'html', 'rtf', 'docx'].includes(format);
 
 interface Props {
   asked: AskedWidget;
@@ -45,8 +47,17 @@ interface Props {
 
 export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
   const { t, i18n } = useTranslation('exports');
-  const [format, setFormat] = useState<ExportFormat>('xlsx');
+  const [picked, setFormat] = useState<ExportFormat>('xlsx');
+  const [document, setDocument] = useState<string>();
   const [raw, setRaw] = useState(false);
+  const templates = useTemplates(asked.widget).data;
+  const template = templates?.documents.find(({ ulid }) => ulid === document);
+  // The chosen one may have been deleted here below.
+  const format = document && !template ? 'xlsx' : picked;
+  const choose = (next: ExportFormat, of?: string) => {
+    setFormat(next);
+    setDocument(of);
+  };
   const list = useExports();
   const create = useCreateExport(asked);
   const mayClose = useClosedReports(asked.widget).data?.mayClose ?? false;
@@ -66,7 +77,12 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            create.mutate({ format, raw: raw && !isForPeople(format), locale: i18n.language });
+            create.mutate({
+              format,
+              raw: raw && !isForPeople(format),
+              locale: i18n.language,
+              document: template?.ulid,
+            });
           }}
         >
           <fieldset>
@@ -76,14 +92,45 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
                 <Choice
                   key={option}
                   name="format"
-                  checked={format === option}
-                  onChoose={() => setFormat(option)}
+                  checked={!template && format === option}
+                  onChoose={() => choose(option)}
                 >
                   {t(`formats.${option}`)}
                 </Choice>
               ))}
             </div>
+            {!!templates?.documents.length && (
+              <>
+                <p className="mb-2 mt-3 text-xs font-medium text-muted-foreground">
+                  {t('templates.from')}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {templates.documents.map(({ ulid, name, kind }) => (
+                    <Choice
+                      key={ulid}
+                      name="format"
+                      checked={document === ulid}
+                      onChoose={() => choose(kind === 'labels' ? 'pdf' : 'docx', ulid)}
+                      hint={t(kind === 'labels' ? 'templates.isLabels' : 'templates.isWord')}
+                    >
+                      {name}
+                    </Choice>
+                  ))}
+                </div>
+              </>
+            )}
           </fieldset>
+          {template?.kind === 'word' && templates?.asPdf && (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={format === 'pdf'}
+                onChange={(event) => setFormat(event.target.checked ? 'pdf' : 'docx')}
+              />
+              {t('templates.asPdf')}
+            </label>
+          )}
           {/* Nobody reads pages but a person. */}
           {!isForPeople(format) && (
             <fieldset>
@@ -146,6 +193,7 @@ export function ExportModal({ asked, onClose, onCloseAutoFocus }: Props) {
             </ul>
           )}
         </section>
+        <Templates widget={asked.widget} />
         <ClosedReports widget={asked.widget} />
       </DialogContent>
     </Dialog>

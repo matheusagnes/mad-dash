@@ -468,7 +468,7 @@ func TestKillingTheWriterLosesAndRepeatsNothing(t *testing.T) {
 			t.Fatalf("seed %d, round %d: half of a delivery is there: %d rows, %d", seed, round, rows, sum)
 		}
 		outcome := order(t, lake, o, time.Minute)
-		if outcome == nil || outcome.Failure != nil || !outcome.Receipt.Published {
+		if outcome == nil || outcome.Failure != nil || !strings.Contains(string(outcome.Answer), `"published":true`) {
 			t.Fatalf("seed %d, round %d: %+v", seed, round, outcome)
 		}
 		// The ones from 1000*round on have the number of this round, and each thousand before

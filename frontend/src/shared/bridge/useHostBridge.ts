@@ -6,7 +6,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  type HostEnter,
   type HostFilters,
+  type HostHooksMessage,
   type HostInit,
   type HostTheme,
   type HostToken,
@@ -20,6 +22,8 @@ export interface HostBridgeHandlers {
   onTheme?: (m: HostTheme) => void;
   onToken?: (m: HostToken) => void;
   onFilters?: (m: HostFilters) => void;
+  onHooks?: (m: HostHooksMessage) => void;
+  onEnter?: (m: HostEnter) => void;
 }
 
 export interface HostBridge {
@@ -77,6 +81,13 @@ export function useHostBridge({ handlers, capabilities }: UseHostBridgeOptions):
           break;
         case 'host:filters':
           h.onFilters?.(msg);
+          break;
+        case 'host:hooks':
+          h.onHooks?.(msg);
+          break;
+        case 'host:enter':
+          setReady(true);
+          h.onEnter?.(msg);
           break;
       }
     }

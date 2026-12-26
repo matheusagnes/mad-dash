@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/db"
+
 	"app/api"
 	"app/engine/chart"
 	"app/engine/locale"
@@ -48,8 +50,16 @@ func Print(ctx context.Context, study *models.Study, to io.Writer) error {
 	if err != nil {
 		return err
 	}
+	about, err := dashboardOf(ctx, study)
+	if err != nil {
+		return err
+	}
+	brand, dress, err := prints.Dress(ctx, about)
+	if err != nil {
+		return err
+	}
 	its, words := services.From(ctx), printed[study.Locale]
-	board := paper.Board{Title: study.Title, Lang: study.Locale[:2], Page: words.page, About: []string{}, Scale: printScale, Sections: []paper.Section{}}
+	board := paper.Board{Title: study.Title, Lang: study.Locale[:2], Page: words.page, Brand: brand, About: []string{}, Scale: printScale, Sections: []paper.Section{}}
 	if study.Question != "" {
 		board.About = append(board.About, study.Question)
 	}
@@ -70,7 +80,7 @@ func Print(ctx context.Context, study *models.Study, to io.Writer) error {
 		}
 		card := paper.Place{Kind: paper.Card}
 		drawn, err := its.Charts.Card(ctx, prints.Written(page.Block), chart.Look{
-			Width: printWide, Height: printHigh, Locale: study.Locale, Palette: tenant.Organization(ctx).Palette(), Cells: 600, Rest: -1,
+			Width: printWide, Height: printHigh, Locale: study.Locale, Dress: dress, Cells: 600, Rest: -1,
 		})
 		switch {
 		case err != nil && ctx.Err() != nil:
@@ -86,11 +96,11 @@ func Print(ctx context.Context, study *models.Study, to io.Writer) error {
 		}
 		parts := []paper.Place{card, source}
 		if page.Text != "" {
-			about, err := plain(page.Text)
+			text, err := plain(page.Text)
 			if err != nil {
 				return err
 			}
-			parts = slices.Insert(parts, 0, about)
+			parts = slices.Insert(parts, 0, text)
 		}
 		board.Sections = append(board.Sections, paper.Section{Title: page.Title, Place: paper.Place{Kind: paper.Rows, Parts: parts}})
 	}
@@ -103,6 +113,19 @@ func Print(ctx context.Context, study *models.Study, to io.Writer) error {
 	}
 
 	return err
+}
+
+// dashboardOf is what a presentation is about. It is nil for a research, and once the dashboard is gone.
+func dashboardOf(ctx context.Context, study *models.Study) (*models.Dashboard, error) {
+	if study.DashboardULID == nil {
+		return nil, nil
+	}
+	found, err := tenant.Query[models.Dashboard](ctx).WhereEq("ulid", *study.DashboardULID).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+
+	return &found, err
 }
 
 // plain is text that is only text, whatever is in it.

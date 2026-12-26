@@ -44,7 +44,12 @@ func TestTheFiguresOfAChartAreWrittenForItsReader(t *testing.T) {
 			t.Errorf("%s is of rows that were left out", name)
 		}
 	}
-	if one := FiguresOf(revenue(7), locale.Of("en"), 3, 2)[0].Figures; one["s1.value"] == "" || one["s1.total"] != "" {
+	// A filter may leave one month, and a text about the total still has it. A card with one number has none.
+	if one := FiguresOf(revenue(7), locale.Of("en"), 3, 2)[0].Figures; one["s1.value"] == "" || one["s1.total"] != one["s1.value"] || one["s1.max"] != one["s1.value"] {
+		t.Errorf("got %v", one)
+	}
+	card := Answer{Block: &block.KPIs{Items: []block.KPI{{Label: "Revenue", Value: "7"}}}}
+	if one := FiguresOf(card, locale.Of("en"), 3, 2)[0].Figures; one["s1.value"] != "7" || one["s1.total"] != "" {
 		t.Errorf("got %v", one)
 	}
 }

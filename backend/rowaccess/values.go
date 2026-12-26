@@ -183,7 +183,7 @@ func inRange(written, name, engine string) bool {
 	bits := 32
 	size := sized.FindStringSubmatch(name)
 	switch {
-	case engine == "sqlite", strings.HasPrefix(name, "BIGINT"), name == "BIGSERIAL":
+	case engine == "sqlite", engine == "mongodb", strings.HasPrefix(name, "BIGINT"), name == "BIGSERIAL":
 		bits = 64
 	case size != nil:
 		bits, _ = strconv.Atoi(size[1])

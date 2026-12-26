@@ -1,18 +1,20 @@
 # The engine of the copies of the data: C++, so it is built and tried on each architecture.
-# Only runs when it changes.
+# Only runs when it changes. A draft builds the engine and leaves the slow jobs for when it is ready;
+# "Run workflow" does one of them before that.
 name: Lake
 
 on:
   push:
     branches: [main]
-    paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, .github/workflows/lake.yml]
+    paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, docker/**, deploy/**, backend/recovery/**, .github/workflows/lake.yml]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: *paths
   schedule:
     - cron: '50 5 * * 1'
   workflow_dispatch:
     inputs:
-      only: { description: 'One job, or empty for all of them', type: choice, options: ['', engine, copies, studio, large, fuzz] }
+      only: { description: 'One job, or empty for all of them', type: choice, options: ['', engine, copies, studio, recovery, large, fuzz] }
 
 permissions:
   contents: read
@@ -51,7 +53,7 @@ jobs:
   # From the databases that people have to the engine, with the program that people install. It is
   # killed again and again in the middle.
   copies:
-    if: contains(fromJSON('["", "copies"]'), inputs.only || '')
+    if: ${{ !github.event.pull_request.draft && contains(fromJSON('["", "copies"]'), inputs.only || '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     services:
@@ -114,7 +116,7 @@ jobs:
   # The screens, from an empty lake to a table that people use, and what they say when something
   # goes wrong. The server and the engine are the same user, as they have to be.
   studio:
-    if: contains(fromJSON('["", "studio"]'), inputs.only || '')
+    if: ${{ !github.event.pull_request.draft && contains(fromJSON('["", "studio"]'), inputs.only || '') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -128,6 +130,9 @@ jobs:
           install -d -m 700 /tmp/lake
           docker run -d --name lake --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL \
             --memory 3g --tmpfs /tmp:mode=1777,size=2g -v /tmp/lake:/data/lake mad-lake:ci
+      # Here and not while Playwright waits for the server, which it does not do for long.
+      - run: go build . ./tests/browser
+        working-directory: backend
       - working-directory: frontend
         run: |
           npm ci
@@ -142,6 +147,28 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: screens, path: frontend/test-results, retention-days: 3 }
+
+  # The installation with PostgreSQL and the lake, from the files that people use: its backup, and
+  # the same tables in another machine, without whoever was erased since.
+  recovery:
+    if: contains(fromJSON('["", "recovery"]'), inputs.only || '')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker build -t mad-dash:ci .
+          docker build --target engine -t mad-lake:ci lake
+          docker pull -q postgres:17-alpine
+      - run: python3 deploy/tests/recovery-integration.py --image mad-dash:ci --lake-image mad-lake:ci --report recovery.json
+      - name: One container and the lake
+        run: |
+          ./docker/bootstrap.sh --lake
+          export MD_IMAGE=mad-dash:ci MD_LAKE_IMAGE=mad-lake:ci
+          compose="docker compose --env-file docker/.env.prod -f docker/compose.small.yml"
+          $compose up -d --no-build --wait
+          $compose ps lake --format '{{.State}}' | grep running
+          $compose exec -T app mad-dash mad-dash:tidy-lakes
+          $compose down -v
 
   # What a large table costs. It takes long, so only in main, each week and when asked for.
   large:
@@ -161,7 +188,7 @@ jobs:
             mad-lake:test engine.test -test.v -test.run '^TestLarge$' -test.timeout 50m
 
   fuzz:
-    if: contains(fromJSON('["", "fuzz"]'), inputs.only || '')
+    if: ${{ !github.event.pull_request.draft && contains(fromJSON('["", "fuzz"]'), inputs.only || '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

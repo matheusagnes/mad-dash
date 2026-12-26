@@ -52,6 +52,12 @@ func erase(ctx context.Context, item *Item) error {
 				return err
 			}
 		}
+		if item.Kind == "widget" {
+			// Nothing else knows who could see the card, and so who may read them.
+			if _, err := tenant.Query[models.Comment](ctx).WhereEq("about", item.ULID).Delete(ctx); err != nil {
+				return err
+			}
+		}
 		if _, err := k.row(ctx, item).Delete(ctx); err != nil {
 			return err
 		}
@@ -79,6 +85,9 @@ func widgetsOut(ctx context.Context, id int64) (*models.DataSource, error) {
 	}
 	widgets, err := tenant.WithTrash[models.Widget](ctx).WhereEq("data_source_id", id).Pluck[string](ctx, "ulid")
 	if err != nil {
+		return nil, err
+	}
+	if _, err := tenant.Query[models.Comment](ctx).WhereIn("about", widgets).Delete(ctx); err != nil {
 		return nil, err
 	}
 	for _, ulid := range widgets {

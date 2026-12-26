@@ -46,7 +46,7 @@ import {
   type SubscriptionPayload,
 } from '../types';
 import { subscriptionsApi } from '../api';
-import { browserTimezone, cleanSchedule, scheduleLabel } from '../schedule';
+import { scheduleLabel, scheduleOf, subscriptionSchedule } from '../schedule';
 import { AttachmentPicker } from './AttachmentPicker';
 import { ChannelPicker } from './ChannelPicker';
 import { GroupPicker } from './GroupPicker';
@@ -85,16 +85,6 @@ interface FormState {
   enabled: boolean;
 }
 
-function scheduleOf(subscription: DashboardSubscription | null): Schedule {
-  return {
-    kind: subscription?.scheduleKind ?? 'daily',
-    hour: subscription?.hour ?? 8,
-    weekday: subscription?.weekday ?? 1,
-    monthday: subscription?.monthday ?? 1,
-    timezone: subscription?.timezone ?? browserTimezone(),
-  };
-}
-
 function seed(subscription: DashboardSubscription | null): FormState {
   return {
     customer: subscription?.customer?.ulid ?? '',
@@ -116,7 +106,6 @@ function seed(subscription: DashboardSubscription | null): FormState {
 }
 
 function toPayload(form: FormState, perCustomer: boolean): SubscriptionPayload {
-  const { kind, ...parts } = cleanSchedule(form.schedule);
   return {
     ...(perCustomer ? { customerUlid: form.customer || null } : {}),
     mode: form.mode,
@@ -133,8 +122,7 @@ function toPayload(form: FormState, perCustomer: boolean): SubscriptionPayload {
     subject: form.subject.trim() || null,
     replyTo: form.replyTo.trim() || null,
     summary: form.summary.trim() || null,
-    scheduleKind: kind,
-    ...parts,
+    ...subscriptionSchedule(form.schedule),
     enabled: form.enabled,
   };
 }

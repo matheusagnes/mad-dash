@@ -44,6 +44,7 @@ func Store(r *web.Request) *web.Response {
 		input.F("params", "sometimes|nullable"),
 		input.F("filters", "sometimes|nullable"),
 		input.F("reading", "sometimes|nullable"),
+		input.F("document", "sometimes|nullable|string|max:26"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -53,9 +54,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var locale *string
-	// Nobody reads pages but a person.
-	pages := data.String("format") == string(sheet.PDF) || data.String("format") == string(sheet.HTML)
-	if raw, _ := data.Get("raw"); raw != true || pages {
+	if raw, _ := data.Get("raw"); raw != true || exports.IsForPeople(data.String("format")) {
 		locale = Reader(r, data)
 	}
 	export, err := exports.Ask(r, may, r.PathValue("ulid"), data, data.String("format"), locale)

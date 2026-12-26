@@ -4,6 +4,7 @@ package tenant
 
 import (
 	"context"
+	"net/http"
 	"reflect"
 
 	"go.laravel.com/date"
@@ -11,8 +12,10 @@ import (
 	"go.laravel.com/log"
 	"go.laravel.com/model"
 
+	"app/api"
 	"app/engine/locale"
 	"app/engine/period"
+	"app/input"
 	"app/models"
 )
 
@@ -86,6 +89,21 @@ func Customer(ctx context.Context) int64 {
 	return customer
 }
 
+type pageKey struct{}
+
+// WithPage is for a session in the page of another system. Nobody writes SQL there, nor is shown
+// any, nor changes who sees something, whatever they may do in the studio.
+func WithPage(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pageKey{}, true)
+}
+
+// InPage tells whether the context is of WithPage.
+func InPage(ctx context.Context) bool {
+	is, _ := ctx.Value(pageKey{}).(bool)
+
+	return is
+}
+
 type databaseKey struct{}
 
 // WithDatabaseOf says which customer a connection is read for, where each one has its own
@@ -140,6 +158,26 @@ func Query[M any](ctx context.Context) *model.Builder[M] {
 // People are the members who are somebody, and not the account of a key.
 func People(ctx context.Context) *model.Builder[models.Membership] {
 	return Query[models.Membership](ctx).WhereNotIn("user_id", db.Table("users").WhereEq("service", true).Select("id"))
+}
+
+// Owner is who answers for something: the member who was sent, or nobody for null, or the one
+// of before when nothing was sent.
+func Owner(ctx context.Context, data input.Data, from *int64) (*int64, error) {
+	if !data.Has("ownerUlid") {
+		return from, nil
+	}
+	ulid := data.String("ownerUlid")
+	if ulid == "" {
+		return nil, nil
+	}
+	member, err := People(ctx).WhereNull("deactivated_at").WhereEq("external", false).
+		WhereIn("user_id", db.Table("users").WhereEq("ulid", ulid).Select("id")).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The owner has to be a member of the organization.",
+			map[string]string{"field": "ownerUlid"})
+	}
+
+	return &member.UserID, err
 }
 
 // WithTrash is Query with the rows that are in the trash too.

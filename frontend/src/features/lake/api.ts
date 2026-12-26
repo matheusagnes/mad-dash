@@ -1,5 +1,5 @@
 import { api, http } from '@/lib/http';
-import type { LakeRun, LakeState, LakeTable, Offer, Pace, Wish } from './types';
+import type { Erasure, LakePlan, LakeRun, LakeState, LakeTable, Offer, Pace, Trace, Wish } from './types';
 
 const BASE = '/api/v1/lake';
 const run = (table: string, ulid: string) => `${BASE}/tables/${table}/runs/${ulid}`;
@@ -27,4 +27,15 @@ export const lakeApi = {
     api.post<LakeTable>(`${BASE}/tables/${ulid}/runs`, { whole }),
   decide: (ulid: string, runUlid: string, what: 'cancel' | 'publish' | 'discard') =>
     api.post<LakeTable>(`${run(ulid, runUlid)}/${what}`),
+
+  plans: () => api.get<LakePlan[]>(`${BASE}/plans`),
+  plan: (ulid: string) => api.get<LakePlan>(`${BASE}/plans/${ulid}`),
+  decidePlan: (ulid: string, what: 'approve' | 'refuse', seal: string) =>
+    api.post<LakePlan>(`${BASE}/plans/${ulid}/${what}`, what === 'approve' ? { seal } : undefined),
+
+  find: (values: string[]) => api.post<Trace>(`${BASE}/people/search`, { values }),
+  erasures: () => api.get<Erasure[]>(`${BASE}/erasures`),
+  erase: (values: string[], places: { tableUlid: string; column: string }[]) =>
+    api.post<Erasure>(`${BASE}/erasures`, { values, places }),
+  eraseAgain: (ulid: string) => api.post<Erasure>(`${BASE}/erasures/${ulid}/again`),
 };

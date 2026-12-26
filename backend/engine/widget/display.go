@@ -39,7 +39,8 @@ const (
 	Waterfall Type = "waterfall"
 	Heatmap   Type = "heatmap"
 	Calendar  Type = "calendar"
-	Brazil    Type = "map_br"
+	Brazil    Type = "map_br" // or another region, by Style.Region
+	PointsMap Type = "map_points"
 	Radar     Type = "radar"
 	Treemap   Type = "treemap"
 	Sunburst  Type = "sunburst"
@@ -113,7 +114,11 @@ type Style struct {
 	TotalLabel string   `json:"totalLabel,omitzero"` // of a waterfall
 	Scale      Scale    `json:"scale,omitzero"`      // of a heat map, a calendar or a map
 	Middle     *float64 `json:"middle,omitzero"`     // of a Scale with two sides
-	Region     string   `json:"region,omitzero"`     // the UF of a map of municipalities
+	// Region of a map: the UF of the municipalities to show, one of the others of the package
+	// places, or the ULID of a map of the organization. The states of Brazil when empty.
+	Region string `json:"region,omitzero"`
+	// Cells is how many squares go across a map of points, instead of a pin for each one.
+	Cells int `json:"cells,omitzero"`
 
 	Horizontal  bool            `json:"horizontal,omitzero"`
 	Stacked     bool            `json:"stacked,omitzero"`
@@ -351,6 +356,9 @@ type Map struct {
 	StartCol  string   `json:"startCol,omitzero"`
 	EndCol    string   `json:"endCol,omitzero"`
 	Levels    []string `json:"levels,omitzero"` // of a tree, from the outside
+	LatCol    string   `json:"latCol,omitzero"` // of a map of points, with LngCol or with only PostalCol
+	LngCol    string   `json:"lngCol,omitzero"`
+	PostalCol string   `json:"postalCol,omitzero"`
 	Series    []Series `json:"series,omitzero"`
 	Items     []KPI    `json:"items,omitzero"`
 	// Comparisons of a trend. The ones of kpis are in each number.

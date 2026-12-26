@@ -16,6 +16,7 @@ const PLACES: Record<string, string> = {
   keys_without_limits: '/settings/api-keys',
   keys_without_end: '/settings/api-keys',
   keys_not_used: '/settings/api-keys',
+  systems_open_studio: '/settings/own-systems',
   reports_to_strangers: '/operations/content?view=deliveries',
 };
 

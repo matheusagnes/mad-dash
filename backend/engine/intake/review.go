@@ -7,6 +7,7 @@ import (
 	"io"
 	"iter"
 	"math"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +19,22 @@ type Format string
 const (
 	CSV  Format = "csv"
 	XLSX Format = "xlsx"
+	XLS  Format = "xls" // of Excel 97 to 2003
+	ODS  Format = "ods"
 )
+
+// Extensions are the ends of the names of the files that can be read.
+var Extensions = []string{"csv", "txt", "xlsx", "xls", "ods"}
+
+// Named is the format of a file, by the end of its name.
+func Named(name string) (Format, bool) {
+	end := strings.ToLower(strings.TrimPrefix(filepath.Ext(name), "."))
+	if end == "txt" {
+		return CSV, true
+	}
+
+	return Format(end), slices.Contains(Extensions, end)
+}
 
 // Type is what the values of a column are.
 type Type string
@@ -42,7 +58,13 @@ type Limits struct {
 type Book struct {
 	limits   Limits
 	text     func() io.Reader // of a CSV
-	workbook *workbook
+	workbook workbooks        // nil for a CSV
+}
+
+// workbooks are the kinds of file with sheets.
+type workbooks interface {
+	sheets() []string
+	rows(ctx context.Context, sheet string, columns int) iter.Seq2[line, error]
 }
 
 // Open looks at what is in a file. Nothing here goes on after the context is over.
@@ -50,12 +72,21 @@ func Open(ctx context.Context, file io.ReaderAt, size int64, format Format, limi
 	if format == CSV {
 		return &Book{limits: limits, text: func() io.Reader { return io.NewSectionReader(file, 0, size) }}, nil
 	}
-	workbook, err := openWorkbook(ctx, file, size, limits.Expanded)
+	book := &Book{limits: limits}
+	var err error
+	switch format {
+	case XLS:
+		book.workbook, err = openOldBook(ctx, file, size)
+	case ODS:
+		book.workbook, err = openDocument(ctx, file, size, limits.Expanded)
+	default:
+		book.workbook, err = openWorkbook(ctx, file, size, limits.Expanded)
+	}
 	if err != nil {
 		return nil, err
 	}
 
-	return &Book{limits: limits, workbook: workbook}, nil
+	return book, nil
 }
 
 // whileWanted reads until the context is over.
@@ -78,7 +109,7 @@ func (b *Book) Sheets() []string {
 		return []string{}
 	}
 
-	return b.workbook.names
+	return b.workbook.sheets()
 }
 
 // Review is what a table made of a sheet has. The whole sheet was read.
@@ -102,10 +133,10 @@ func (b *Book) Review(ctx context.Context, sheet string, types []Type) (*Review,
 	if b.workbook == nil {
 		r.lines = func(ctx context.Context) iter.Seq2[line, error] { return textRows(ctx, b.text) }
 	} else {
-		if sheet == "" && len(b.workbook.names) > 0 {
-			sheet = b.workbook.names[0]
+		if sheet == "" && len(b.workbook.sheets()) > 0 {
+			sheet = b.workbook.sheets()[0]
 		}
-		if !slices.Contains(b.workbook.names, sheet) {
+		if !slices.Contains(b.workbook.sheets(), sheet) {
 			return nil, refuse("sheet_missing")
 		}
 		r.Sheet = sheet

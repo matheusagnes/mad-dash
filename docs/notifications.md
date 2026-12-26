@@ -139,6 +139,19 @@ On Discord, open **Edit Channel → Integrations → Webhooks**, create one and 
 the charts and the attachments go as in Telegram. A message never calls anybody: `@everyone` in a
 name or in a summary is only text. The server has to reach `discord.com`.
 
+
+### On the phone
+
+Whoever receives a message by email also sees it in the [devices](accounts.md#the-app-and-its-notices)
+where they asked for notices. There is no list to keep: the address has to be in the recipients of the
+alert or of the subscription, or in an enabled `email` channel of it, and to belong to an active member
+of the organization. A notice has the name, the number and the limit of an alert, or the first three
+numbers of a digest, and opens the page in the studio, which asks for access like always.
+
+A lock screen shows the notice to whoever looks at it. A notice that fails is not tried again and does
+not count in the health of the delivery: the email is the one that counts. The device shows the failure
+in the account of the person, and one that does not want notices any more is removed.
+
 ### WhatsApp
 
 Messages leave through the official API (Cloud API, `v27.0`), from a number of your own WhatsApp Business
@@ -470,6 +483,20 @@ deliberate: an oversized email is rejected by the receiving MTA, which costs the
 digest, not just the file.
 
 ---
+
+### What a reader asks for
+
+Whoever reads a dashboard may ask to be told by themselves, in **Notify me**: the dashboard by email
+every day, week or month, with the filters that they chose, and a number that crosses a value, at
+most once an hour. It goes only to the address of their account, with what they see and nobody else
+in the message. When they lose the access, it stops. The number is looked at every 15 minutes. A notice
+of theirs has no channel, group or words of their own, and a file only goes with the dashboard, when they
+may download it.
+
+These are apart from the subscriptions and alerts of the editors, who neither see nor change them.
+The people of a [customer](customers.md) may ask too, and inside
+[a page of your system](host-login.md) when it lets them. The routes are under
+`/api/v1/dashboards/{ulid}/notices`.
 
 ## Alerts
 

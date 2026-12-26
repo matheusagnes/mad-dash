@@ -22,6 +22,7 @@ import (
 	"app/engine/ordered"
 	"app/engine/period"
 	"app/engine/pivot"
+	"app/engine/places"
 	"app/engine/result"
 	"app/engine/rollup"
 	"app/engine/sqlgen"
@@ -230,9 +231,11 @@ type Drawing struct {
 	Drill *widget.Drill
 }
 
-// Answer is what an alert or a report may trust of it.
+// Answer is what an alert or a report may trust of it. A page of a table is not all of it.
 func (d *Drawing) Answer() insight.Answer {
-	return insight.Answer{Block: d.Block, Rows: d.Meta.RowCount, Truncated: d.Meta.Truncated, CellsCut: slices.Contains(d.Meta.Warnings, cellsCut)}
+	cut := d.Meta.Truncated || d.Meta.Table != nil && (d.Meta.Table.More || d.Meta.Table.Page > 1)
+
+	return insight.Answer{Block: d.Block, Rows: d.Meta.RowCount, Truncated: cut, CellsCut: slices.Contains(d.Meta.Warnings, cellsCut)}
 }
 
 type Meta struct {
@@ -244,8 +247,9 @@ type Meta struct {
 	Warnings    []string `json:"warnings"`
 	*Joins
 	*Prepared
-	Table  *Read   `json:"table,omitzero"`
-	Points *Points `json:"points,omitzero"`
+	Table  *Read    `json:"table,omitzero"`
+	Points *Points  `json:"points,omitzero"`
+	Ask    *Askable `json:"ask,omitzero"`
 }
 
 // Prepared is about a table that answered in place of the data source.
@@ -286,6 +290,9 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	document, err := opened(ctx, shown, draft)
 	if err != nil {
 		return nil, err
+	}
+	if !document.IsDraft() && !document.Has(ulid) {
+		return nil, errNotPlaced
 	}
 	request.Dashboard, request.Board, request.Access = shown, document.Board, AccessOf(may, document)
 	card, err := document.Card(ctx, ulid)
@@ -341,6 +348,12 @@ type drawer struct {
 	// isOther: it is not the chart of the author any more. over: no click goes on from here.
 	isOther, over bool
 	listed        bool // the rows behind a number, one by one
+	isGuess       bool // the map inside of the place that was clicked may not be about the answer
+
+	// trusted: the credential of a visitor opens the model of this card, for all of the locks
+	// choose its rows. Of locks, by which fields.
+	trusted bool
+	locks   []string
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -382,6 +395,7 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 		d.witness(ctx)
 	}
 	if request.Points {
+		drawing.Meta.Ask = d.askable()
 		drawing.Meta.Points, err = d.opened(ctx)
 	}
 
@@ -447,7 +461,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	clock := sources.Clock(ctx)
 	d.options.Now, d.options.Timezone, d.options.Week = clock.Now, clock.Timezone, clock.Week
 	if c.Kind == widget.SQL {
-		if request.Table != nil && request.Table.Path != nil {
+		if request.Table != nil && (request.Table.Path != nil || request.Table.Ask != nil) {
 			return nil, noPoint()
 		}
 
@@ -479,6 +493,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		return nil, err
 	}
 
+	d.trust()
 	if err := d.follow(ctx); err != nil {
 		return nil, err
 	}
@@ -708,8 +723,11 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		return nil, err
 	}
 
-	d.fit(len(answer.Rows))
 	data := modeled(answer.query, answer.Rows, question)
+	if d.isGuess && !block.IsMapped(data, d.Spec.Display.Style.Region) {
+		d.Spec.Display.Type = widget.Bar
+	}
+	d.fit(len(answer.Rows))
 	if err := d.fromZero(ctx, question, &data); err != nil {
 		return nil, err
 	}
@@ -1058,7 +1076,35 @@ func (d *drawer) build(ctx context.Context, data block.Data, totals *block.Total
 		}
 	}
 
+	if display.Type == widget.PointsMap || display.Type == widget.Brazil {
+		var err error
+		if spec.Region, err = regionOf(ctx, display.Style.Region); err != nil {
+			return nil, err
+		}
+		if display.Type == widget.PointsMap {
+			if spec.Postal, err = d.settings.Postal(); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	return block.Build(data, spec)
+}
+
+// regionOf is a map of the organization, or nil for one of the program and for one that is gone.
+func regionOf(ctx context.Context, ulid string) (*places.Region, error) {
+	if ulid == "" || places.Of(ulid) != nil {
+		return nil, nil
+	}
+	stored, err := tenant.Query[models.RegionMap](ctx).WhereEq("ulid", ulid).First(ctx)
+	if db.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return places.Read([]byte(stored.Drawing))
 }
 
 func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {

@@ -16,6 +16,7 @@ import (
 	"app/handlers/browse"
 	"app/handlers/caching"
 	"app/handlers/collections"
+	"app/handlers/comments"
 	"app/handlers/connectors"
 	"app/handlers/contentcode"
 	"app/handlers/customers"
@@ -23,6 +24,7 @@ import (
 	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/demo"
+	"app/handlers/dictionary"
 	"app/handlers/downloads"
 	"app/handlers/exports"
 	"app/handlers/formulas"
@@ -39,6 +41,7 @@ import (
 	"app/handlers/lineage"
 	"app/handlers/members"
 	"app/handlers/metadata"
+	"app/handlers/metrics"
 	"app/handlers/monitoring"
 	"app/handlers/notifications"
 	"app/handlers/oauth"
@@ -46,6 +49,8 @@ import (
 	"app/handlers/organizations"
 	"app/handlers/questions"
 	"app/handlers/reference"
+	"app/handlers/regions"
+	"app/handlers/referrals"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -62,7 +67,6 @@ import (
 	"app/handlers/webhooks"
 	"app/handlers/widgets"
 	"app/models"
-	"app/tokens"
 )
 
 // API holds the routes of the studio and of the integrations.
@@ -75,7 +79,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		watched.Get("/metrics", health.Metrics).Name("health.metrics")
 		watched.Get("/metrics/processes", health.Processes).Name("health.processes")
 
-		token := auth.Via(tokens.User)
+		token := auth.Via(access.User)
 		route.Get("/demo/config", demo.Config).Name("demo.config")
 		route.Middleware(access.ThrottleDemo{}).Post("/demo/sessions", demo.Start).Name("demo.start")
 		route.Middleware(token, access.ThrottleDemo{}, access.Demo{}).Post("/demo/reset", demo.Reset).Name("demo.reset")
@@ -108,6 +112,7 @@ func API(route *routing.Router, cfg *config.Config) {
 		notices(member)
 		tokensOfAgents(member)
 		clients(member)
+		invitesOthers(member)
 		talks(signedIn, member)
 		identity(member.Middleware(access.Person{}, access.Role{Minimum: models.Admin}))
 
@@ -116,6 +121,14 @@ func API(route *routing.Router, cfg *config.Config) {
 		invite.Post("/organizations/current/invitations", invitations.Store).Name("organizations.invitations.store")
 		invite.Post("/organizations/current/invitations/{ulid}/resend", invitations.Resend).Name("organizations.invitations.resend")
 		invite.Post("/customers/{ulid}/people", invitations.StorePerson).Name("customers.people.store")
+	})
+}
+
+// invitesOthers holds the link that an organization shares.
+func invitesOthers(member *routing.Router) {
+	member.Prefix("/referrals").Name("referrals.").Middleware(access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/", referrals.Show).Name("show")
+		route.Post("/", referrals.Join).Name("join")
 	})
 }
 
@@ -152,6 +165,7 @@ func talks(signedIn, member *routing.Router) {
 	own.Middleware(access.ThrottleConnectionTests{}).Post("/{provider}/test", assistant.TestPersonalKey).Name("test")
 
 	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/chat", assistant.Chat).Name("ai.chat")
+	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/ask", assistant.Ask).Name("ai.ask")
 	member.Prefix("/ai/conversations").Name("ai.conversations.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexConversations).Name("index")
 		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
@@ -173,6 +187,14 @@ func talks(signedIn, member *routing.Router) {
 		route.Get("/usage", assistant.Usage).Name("usage")
 		route.Get("/reviews", assistant.IndexReviews).Name("reviews.index")
 		route.Get("/reviews/{conversation}", assistant.ShowReview).Name("reviews.show")
+		route.Get("/slack", assistant.ShowSlack).Name("slack.show")
+		route.Put("/slack", assistant.UpdateSlack).Name("slack.update")
+		route.Delete("/slack", assistant.DestroySlack).Name("slack.destroy")
+	})
+	member.Prefix("/ai/slack/me").Name("ai.slack.me.").Middleware(access.Person{}, access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
+		route.Get("/", assistant.ShowSlackPerson).Name("show")
+		route.Post("/code", assistant.StoreSlackCode).Name("code")
+		route.Delete("/", assistant.DestroySlackPerson).Name("destroy")
 	})
 	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexKeys).Name("index")
@@ -211,7 +233,13 @@ func accountsOfOthers(route *routing.Router) {
 	calling.Post("/logins", connectors.StartLogin).Name("logins.store")
 	calling.Post("/logins/finish", connectors.FinishLogin).Name("logins.finish")
 
+	admin := route.Middleware(access.Role{Minimum: models.Admin}).Prefix("/links").Name("links.")
+	admin.Get("/", connectors.IndexLinks).Name("index")
+	admin.Post("/", connectors.StoreLink).Name("store")
+	admin.Delete("/{link}", connectors.DestroyLink).Name("destroy")
+
 	route.Get("/accounts", connectors.IndexAccounts).Name("accounts.index")
+	route.Middleware(access.ThrottleQueries{}).Get("/accounts/{account}/tables/{table}/rows", connectors.Rows).Name("accounts.rows")
 	route.Get("/accounts/{account}", connectors.ShowAccount).Name("accounts.show")
 	calling.Post("/accounts", connectors.StoreAccounts).Name("accounts.store")
 	editor.Patch("/accounts/{account}", connectors.UpdateAccount).Name("accounts.update")
@@ -280,6 +308,17 @@ func connections(route *routing.Router) {
 		editor.Post("/tables/{ulid}/runs/{run}/cancel", lakes.Cancel).Name("tables.runs.cancel")
 		editor.Post("/tables/{ulid}/runs/{run}/publish", lakes.Publish).Name("tables.runs.publish")
 		editor.Post("/tables/{ulid}/runs/{run}/discard", lakes.Discard).Name("tables.runs.discard")
+		editor.Get("/plans", lakes.Plans).Name("plans.index")
+		asking.Post("/plans", lakes.Propose).Name("plans.store")
+		editor.Get("/plans/{ulid}", lakes.ShowPlan).Name("plans.show")
+		editor.Post("/plans/{ulid}/refuse", lakes.Refuse).Name("plans.refuse")
+		asking.Middleware(access.Person{}).Post("/plans/{ulid}/approve", lakes.Approve).Name("plans.approve")
+
+		people := route.Middleware(access.ThrottlePolicies{}, access.Person{}, access.Role{Minimum: models.Admin})
+		people.Post("/people/search", lakes.Search).Name("people.search")
+		people.Get("/erasures", lakes.Erasures).Name("erasures.index")
+		people.Post("/erasures", lakes.Erase).Name("erasures.store")
+		people.Post("/erasures/{ulid}/again", lakes.EraseAgain).Name("erasures.again")
 	})
 	route.Prefix("/datasets").Name("datasets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
@@ -295,6 +334,13 @@ func connections(route *routing.Router) {
 		asking.Post("/{ulid}/preview", datasets.Preview).Name("preview")
 		asking.Get("/{ulid}/field-values", datasets.FieldValues).Name("field-values")
 		pastOf(editor, models.DatasetKind)
+
+		analyst := route.Middleware(access.Ability{Of: models.DataAbility})
+		route.Get("/metrics", metrics.Index).Name("metrics.index")
+		route.Get("/{ulid}/metrics/{metric}", metrics.Show).Name("metrics.show")
+		editor.Patch("/{ulid}/metrics/{metric}", metrics.Update).Name("metrics.update")
+		analyst.Put("/{ulid}/metrics/{metric}/verification", metrics.Verify).Name("metrics.verification.store")
+		analyst.Delete("/{ulid}/metrics/{metric}/verification", metrics.Unverify).Name("metrics.verification.destroy")
 
 		route.Get("/{ulid}/materialization", caching.ShowCopy).Name("materialization.show")
 		editor.Put("/{ulid}/materialization", caching.UpdateCopy).Name("materialization.update")
@@ -327,12 +373,14 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleSchemas{}).Post("/datasources/{ulid}/sync", browse.Sync).Name("datasources.sync")
 		queries.Get("/tables/preview", browse.Preview).Name("tables.preview")
 		queries.Get("/tables/profile", browse.Profile).Name("tables.profile")
+		route.Get("/tables/dictionary", browse.Dictionary).Name("tables.dictionary")
 		route.Middleware(access.ThrottleSearches{}).Get("/tables", browse.Tables).Name("tables")
 		editor.Post("/models", datasets.StoreFromTable).Name("models.store")
 		editor.Get("/business-kits/fields", dashboards.KitFields).Name("business-kits.fields")
 		editor.Post("/business-kits/preview", dashboards.PreviewKit).Name("business-kits.preview")
 		builder := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor})
 		builder.Post("/business-kits", dashboards.StoreKit).Name("business-kits.store")
+		builder.Post("/business-kits/example", dashboards.StoreKitExample).Name("business-kits.example")
 		builder.Post("/xray", dashboards.StoreXray).Name("xray.store")
 		route.Get("/xray/{ulid}", dashboards.ShowXray).Name("xray.show")
 		editor.Delete("/xray/{ulid}", dashboards.DestroyXray).Name("xray.destroy")
@@ -399,6 +447,13 @@ func connections(route *routing.Router) {
 		editor.Patch("/{ulid}", letterheads.Update).Name("update")
 		editor.Delete("/{ulid}", letterheads.Destroy).Name("destroy")
 	})
+	route.Prefix("/regions").Name("regions.").Group(func(route *routing.Router) {
+		editor := route.Middleware(access.Role{Minimum: models.Editor})
+		editor.Get("/", regions.Index).Name("index")
+		editor.Post("/", regions.Store).Name("store")
+		editor.Patch("/{ulid}", regions.Update).Name("update")
+		editor.Delete("/{ulid}", regions.Destroy).Name("destroy")
+	})
 	route.Prefix("/goals").Name("goals.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", goals.Index).Name("index")
@@ -424,6 +479,7 @@ func connections(route *routing.Router) {
 // boards holds the routes about what people look at.
 func boards(route *routing.Router) {
 	route.Middleware(access.ThrottleSearches{}).Get("/search", search.Index).Name("search")
+	route.Middleware(access.ThrottleQueries{}).Get("/search/records", datasets.Records).Name("search.records")
 	route.Prefix("/lineage").Name("lineage.").Group(func(route *routing.Router) {
 		route.Get("/graph", lineage.Show).Name("graph")
 		route.Get("/impact", lineage.Impact).Name("impact")
@@ -476,12 +532,22 @@ func boards(route *routing.Router) {
 		pastOf(editor, models.WidgetKind)
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/figures", widgets.Figures).Name("figures.index")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/question", widgets.Question).Name("question")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.Store).Name("exports.store")
 		route.Get("/{widget}/closed-reports", exports.IndexClosed).Name("closed-reports.index")
 		route.Get("/{widget}/closed-reports/{report}/file", exports.FileClosed).Name("closed-reports.file")
 		editor.Delete("/{widget}/closed-reports/{report}", exports.DestroyClosed).Name("closed-reports.destroy")
+		route.Get("/{widget}/documents", exports.IndexDocuments).Name("documents.index")
+		editor.Middleware(access.ThrottleQueries{}).Get("/{widget}/documents/fields", exports.DocumentFields).Name("documents.fields")
+		editor.Middleware(access.ThrottleQueries{}).Get("/{widget}/documents/starter", exports.StarterDocument).Name("documents.starter")
+		editor.Middleware(access.Uploads{}, access.ThrottleQueries{}).Post("/{widget}/documents", exports.StoreDocument).Name("documents.store")
+		editor.Middleware(access.Uploads{}, access.ThrottleQueries{}).Patch("/{widget}/documents/{document}", exports.UpdateDocument).Name("documents.update")
+		editor.Get("/{widget}/documents/{document}/file", exports.FileDocument).Name("documents.file")
+		editor.Delete("/{widget}/documents/{document}", exports.DestroyDocument).Name("documents.destroy")
 	})
+	route.Middleware(access.Role{Minimum: models.Editor}).Post("/sheets/calculate", dashboards.Calculate).Name("sheets.calculate")
+	route.Get("/live", dashboards.Live).Name("live.show")
 	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", dashboards.Index).Name("index")
@@ -489,9 +555,15 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}", dashboards.Show).Name("show")
 		route.Get("/{ulid}/pictures/{picture}", dashboards.Picture).Name("pictures.show")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/filters/{key}/options", dashboards.Options).Name("filters.options")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/figures", dashboards.Figures).Name("figures.index")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.StoreBoard).Name("exports.store")
 		route.Put("/{ulid}/chosen-filters", dashboards.KeepChosen).Name("chosen-filters.update")
 		route.Delete("/{ulid}/chosen-filters", dashboards.ForgetChosen).Name("chosen-filters.destroy")
+		route.Get("/{ulid}/comments", comments.Index).Name("comments.index")
+		route.Middleware(access.ThrottleSearches{}).Get("/{ulid}/comments/people", comments.People).Name("comments.people")
+		route.Middleware(access.ThrottleComments{}).Post("/{ulid}/comments", comments.Store).Name("comments.store")
+		route.Middleware(access.ThrottleComments{}).Patch("/{ulid}/comments/{comment}", comments.Update).Name("comments.update")
+		route.Delete("/{ulid}/comments/{comment}", comments.Destroy).Name("comments.destroy")
 		editor.Patch("/{ulid}", dashboards.Update).Name("update")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", dashboards.Destroy).Name("destroy")
 		editor.Post("/{ulid}/copies", dashboards.Duplicate).Name("copies")
@@ -603,6 +675,16 @@ func notices(route *routing.Router) {
 		editor.Patch("/{alert}", notifications.UpdateAlert).Name("update")
 		editor.Delete("/{alert}", notifications.DestroyAlert).Name("destroy")
 	})
+	// What somebody asks for themselves, who may only read.
+	route.Prefix("/dashboards/{dashboard}/notices").Name("dashboards.notices.").Middleware(access.Person{}).Group(func(route *routing.Router) {
+		route.Get("/", notifications.IndexNotices).Name("index")
+		route.Middleware(access.ThrottleRenders{}).Get("/cards/{widget}", notifications.ShowMetrics).Name("metrics")
+		route.Put("/subscription", notifications.Follow).Name("subscription.update")
+		route.Delete("/subscription", notifications.Unfollow).Name("subscription.destroy")
+		route.Middleware(access.ThrottleRenders{}).Post("/alerts", notifications.StoreNotice).Name("alerts.store")
+		route.Middleware(access.ThrottleRenders{}).Patch("/alerts/{alert}", notifications.UpdateNotice).Name("alerts.update")
+		route.Delete("/alerts/{alert}", notifications.DestroyNotice).Name("alerts.destroy")
+	})
 	route.Prefix("/dashboards/{dashboard}/subscriptions").Name("dashboards.subscriptions.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Person{}, access.Role{Minimum: models.Editor})
 		route.Get("/", notifications.IndexSubscriptions).Name("index")
@@ -641,6 +723,11 @@ func identity(admin *routing.Router) {
 		route.Post("/connection/keypair", sso.RenewKeys).Name("connection.keypair")
 		route.Post("/connection/test", sso.TestConnection).Name("connection.test")
 
+		route.Get("/host-logins", sso.IndexHosts).Name("host-logins.index")
+		route.Post("/host-logins", sso.StoreHost).Name("host-logins.store")
+		route.Put("/host-logins/{ulid}", sso.UpdateHost).Name("host-logins.update")
+		route.Delete("/host-logins/{ulid}", sso.DestroyHost).Name("host-logins.destroy")
+
 		route.Get("/scim/tokens", sso.IndexTokens).Name("scim.tokens.index")
 		route.Post("/scim/tokens", sso.StoreToken).Name("scim.tokens.store")
 		route.Delete("/scim/tokens/{id}", sso.DestroyToken).Name("scim.tokens.destroy")
@@ -656,6 +743,7 @@ func signOn(route *routing.Router) {
 	browser := route.Middleware(middleware.EncryptCookies{}, middleware.StartSession{})
 	browser.Get("/auth/social/{provider}/redirect", signon.RedirectSocial).Name("auth.social.redirect")
 	browser.Get("/auth/social/{provider}/callback", signon.CallbackSocial).Name("auth.social.callback")
+	route.Post("/auth/host", signon.EnterStudio).Name("auth.host")
 	route.Get("/auth/saml/{connection}/login", signon.Login).Name("auth.saml.login")
 	route.Post("/auth/saml/{connection}/acs", signon.Consume).Name("auth.saml.acs")
 	route.Get("/auth/saml/{connection}/logout", signon.Leave).Name("auth.saml.logout")
@@ -677,6 +765,7 @@ func public(route *routing.Router) {
 func own(route *routing.Router) {
 	route.Get("/account", accounts.ShowAccount).Name("account")
 	route.Put("/password", accounts.UpdatePassword).Name("password")
+	route.Put("/emails", accounts.UpdateEmails).Name("emails")
 	route.Post("/second-factor", accounts.BeginFactor).Name("second-factor.begin")
 	route.Post("/second-factor/confirm", accounts.ConfirmFactor).Name("second-factor.confirm")
 	route.Post("/second-factor/recovery-codes", accounts.RenewRecoveryCodes).Name("second-factor.recovery-codes")
@@ -685,6 +774,11 @@ func own(route *routing.Router) {
 	route.Post("/passkeys/question", accounts.BeginPasskey).Name("passkeys.begin")
 	route.Post("/passkeys", accounts.StorePasskey).Name("passkeys.store")
 	route.Delete("/passkeys/{id}", accounts.RemovePasskey).Name("passkeys.destroy")
+	route.Get("/devices", accounts.IndexDevices).Name("devices.index")
+	route.Post("/devices", accounts.StoreDevice).Name("devices.store")
+	route.Put("/devices/{id}", accounts.RenewDevice).Name("devices.renew")
+	route.Middleware(access.ThrottleConnectionTests{}).Post("/devices/{id}/test", accounts.TestDevice).Name("devices.test")
+	route.Delete("/devices/{id}", accounts.DestroyDevice).Name("devices.destroy")
 	route.Get("/sessions", accounts.IndexSessions).Name("sessions.index")
 	route.Delete("/sessions", accounts.DestroyOtherSessions).Name("sessions.others")
 	route.Delete("/sessions/{id}", accounts.DestroySession).Name("sessions.destroy")
@@ -732,6 +826,10 @@ func inside(route *routing.Router) {
 		settings.Post("/current/themes/check", appearance.CheckTheme).Name("themes.check")
 		settings.Put("/current/themes/{theme}", appearance.UpdateTheme).Name("themes.update")
 		settings.Delete("/current/themes/{theme}", appearance.DestroyTheme).Name("themes.destroy")
+		// They have the words of every dashboard, and values of the data.
+		admin.Get("/current/translations", dictionary.Index).Name("translations.index")
+		admin.Get("/current/translations/{locale}", dictionary.Show).Name("translations.show")
+		admin.Put("/current/translations/{locale}", dictionary.Update).Name("translations.update")
 		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
 		people.Get("/current/mail", notifications.ShowMail).Name("mail.show")
 		people.Put("/current/mail", notifications.UpdateMail).Name("mail.update")
