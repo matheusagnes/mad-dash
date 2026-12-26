@@ -1,0 +1,323 @@
+﻿2026-12-26T16:41:20.8957760Z Current runner version: '2.338.2'
+2026-12-26T16:41:20.8991894Z ##[group]Runner Image Provisioner
+2026-12-26T16:41:20.8993322Z Hosted Compute Agent
+2026-12-26T16:41:20.8994304Z Version: 20261207.648
+2026-12-26T16:41:20.8995454Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-26T16:41:20.8996636Z Build Date: 2026-12-07T12:11:09Z
+2026-12-26T16:41:20.8997722Z Worker ID: {fd4db078-44ad-450a-9c36-039dd2e1fafb}
+2026-12-26T16:41:20.8998997Z Region: westus3
+2026-12-26T16:41:20.8999888Z Cloud: Azure
+2026-12-26T16:41:20.9001285Z ##[endgroup]
+2026-12-26T16:41:20.9003098Z ##[group]Operating System
+2026-12-26T16:41:20.9003996Z Ubuntu
+2026-12-26T16:41:20.9004984Z 26.04.1
+2026-12-26T16:41:20.9005864Z LTS
+2026-12-26T16:41:20.9006813Z ##[endgroup]
+2026-12-26T16:41:20.9007875Z ##[group]Runner Image
+2026-12-26T16:41:20.9008845Z Image: ubuntu-26.04
+2026-12-26T16:41:20.9009840Z Version: 20261214.36.1
+2026-12-26T16:41:20.9012105Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261214.36/images/ubuntu/Ubuntu2604-Readme.md
+2026-12-26T16:41:20.9014898Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261214.36
+2026-12-26T16:41:20.9016795Z ##[endgroup]
+2026-12-26T16:41:20.9018735Z ##[group]GITHUB_TOKEN Permissions
+2026-12-26T16:41:20.9021556Z Contents: read
+2026-12-26T16:41:20.9022717Z Metadata: read
+2026-12-26T16:41:20.9023727Z ##[endgroup]
+2026-12-26T16:41:20.9026871Z Secret source: Actions
+2026-12-26T16:41:20.9028396Z Cache mode: write
+2026-12-26T16:41:20.9029472Z Prepare workflow directory
+2026-12-26T16:41:20.9556251Z Prepare all required actions
+2026-12-26T16:41:20.9650080Z Getting action download info
+2026-12-26T16:41:21.3486879Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-26T16:41:21.5697300Z Complete job name: recovery
+2026-12-26T16:41:21.6688276Z ##[group]Run actions/checkout@v4
+2026-12-26T16:41:21.6689207Z with:
+2026-12-26T16:41:21.6689675Z   repository: matheusagnes/mad-dash
+2026-12-26T16:41:21.6693896Z   token: ***
+2026-12-26T16:41:21.6694349Z   ssh-strict: true
+2026-12-26T16:41:21.6694788Z   ssh-user: git
+2026-12-26T16:41:21.6695238Z   persist-credentials: true
+2026-12-26T16:41:21.6695721Z   clean: true
+2026-12-26T16:41:21.6696170Z   sparse-checkout-cone-mode: true
+2026-12-26T16:41:21.6696693Z   fetch-depth: 1
+2026-12-26T16:41:21.6697127Z   fetch-tags: false
+2026-12-26T16:41:21.6697567Z   show-progress: true
+2026-12-26T16:41:21.6698008Z   lfs: false
+2026-12-26T16:41:21.6698410Z   submodules: false
+2026-12-26T16:41:21.6698855Z   set-safe-directory: true
+2026-12-26T16:41:21.6699362Z   allow-unsafe-pr-checkout: false
+2026-12-26T16:41:21.6700177Z ##[endgroup]
+2026-12-26T16:41:21.7852939Z Syncing repository: matheusagnes/mad-dash
+2026-12-26T16:41:21.7855741Z ##[group]Getting Git version info
+2026-12-26T16:41:21.7857041Z Working directory is '/home/runner/work/mad-dash/mad-dash'
+2026-12-26T16:41:21.7858694Z [command]/usr/bin/git version
+2026-12-26T16:41:21.7872750Z git version 2.56.1
+2026-12-26T16:41:21.7904876Z ##[endgroup]
+2026-12-26T16:41:21.7919284Z Temporarily overriding HOME='/home/runner/work/_temp/9a061654-bc36-466e-bbdd-79a067ecb619' before making global git config changes
+2026-12-26T16:41:21.7929117Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T16:41:21.7931137Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/mad-dash/mad-dash
+2026-12-26T16:41:21.7992650Z Deleting the contents of '/home/runner/work/mad-dash/mad-dash'
+2026-12-26T16:41:21.7998130Z ##[group]Initializing the repository
+2026-12-26T16:41:21.8005463Z [command]/usr/bin/git init /home/runner/work/mad-dash/mad-dash
+2026-12-26T16:41:21.8131865Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-26T16:41:21.8134055Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-26T16:41:21.8135931Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-26T16:41:21.8137413Z hint: call:
+2026-12-26T16:41:21.8138757Z hint:
+2026-12-26T16:41:21.8139962Z hint: 	git config --global init.defaultBranch <name>
+2026-12-26T16:41:21.8141455Z hint:
+2026-12-26T16:41:21.8142568Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-26T16:41:21.8144412Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-26T16:41:21.8145996Z hint:
+2026-12-26T16:41:21.8148197Z hint: 	git branch -m <name>
+2026-12-26T16:41:21.8149328Z hint:
+2026-12-26T16:41:21.8150905Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-26T16:41:21.8152981Z Initialized empty Git repository in /home/runner/work/mad-dash/mad-dash/.git/
+2026-12-26T16:41:21.8157597Z [command]/usr/bin/git remote add origin https://github.com/matheusagnes/mad-dash
+2026-12-26T16:41:21.8223742Z ##[endgroup]
+2026-12-26T16:41:21.8226136Z ##[group]Disabling automatic garbage collection
+2026-12-26T16:41:21.8238678Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-26T16:41:21.8323635Z ##[endgroup]
+2026-12-26T16:41:21.8326424Z ##[group]Setting up auth
+2026-12-26T16:41:21.8327404Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T16:41:21.8357942Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T16:41:21.8937493Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T16:41:21.8978084Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T16:41:21.9276868Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T16:41:21.9322213Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T16:41:21.9642029Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-26T16:41:21.9691447Z ##[endgroup]
+2026-12-26T16:41:21.9693041Z ##[group]Fetching the repository
+2026-12-26T16:41:21.9703948Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +500deee1ae02a32e3a805b0e88b80e19dae85084:refs/remotes/pull/117/merge
+2026-12-26T16:41:24.8347757Z From https://github.com/matheusagnes/mad-dash
+2026-12-26T16:41:24.8349739Z  * [new ref]         500deee1ae02a32e3a805b0e88b80e19dae85084 -> pull/117/merge
+2026-12-26T16:41:24.8367905Z ##[endgroup]
+2026-12-26T16:41:24.8368867Z ##[group]Determining the checkout info
+2026-12-26T16:41:24.8369933Z ##[endgroup]
+2026-12-26T16:41:24.8370919Z [command]/usr/bin/git sparse-checkout disable
+2026-12-26T16:41:24.8437011Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-26T16:41:24.8478795Z ##[group]Checking out the ref
+2026-12-26T16:41:24.8481764Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/117/merge
+2026-12-26T16:41:25.1164346Z Note: switching to 'refs/remotes/pull/117/merge'.
+2026-12-26T16:41:25.1165414Z 
+2026-12-26T16:41:25.1166273Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-26T16:41:25.1168088Z changes and commit them, and you can discard any commits you make in this
+2026-12-26T16:41:25.1169906Z state without impacting any branches by switching back to a branch.
+2026-12-26T16:41:25.1171216Z 
+2026-12-26T16:41:25.1172064Z If you want to create a new branch to retain commits you create, you may
+2026-12-26T16:41:25.1173528Z do so (now or later) by using -c with the switch command. Example:
+2026-12-26T16:41:25.1174337Z 
+2026-12-26T16:41:25.1174879Z   git switch -c <new-branch-name>
+2026-12-26T16:41:25.1175476Z 
+2026-12-26T16:41:25.1175945Z Or undo this operation with:
+2026-12-26T16:41:25.1176641Z 
+2026-12-26T16:41:25.1177178Z   git switch -
+2026-12-26T16:41:25.1178021Z 
+2026-12-26T16:41:25.1178897Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-26T16:41:25.1179954Z 
+2026-12-26T16:41:25.1181693Z HEAD is now at 500deee Merge 3d4b00fbdb80d9532877ef90cf1c272c08f76120 into be045e2c9bdd9cb906ea61a5d9421df84a2a8b21
+2026-12-26T16:41:25.1186135Z ##[endgroup]
+2026-12-26T16:41:25.1237947Z [command]/usr/bin/git log -1 --format=%H
+2026-12-26T16:41:25.1266271Z 500deee1ae02a32e3a805b0e88b80e19dae85084
+2026-12-26T16:41:25.1555668Z ##[group]Run docker build -t mad-dash:ci .
+2026-12-26T16:41:25.1557251Z [36;1mdocker build -t mad-dash:ci .[0m
+2026-12-26T16:41:25.1558807Z [36;1mdocker build --target engine -t mad-lake:ci lake[0m
+2026-12-26T16:41:25.1560564Z [36;1mdocker pull -q postgres:17-alpine[0m
+2026-12-26T16:41:25.1605044Z shell: /usr/bin/bash -e {0}
+2026-12-26T16:41:25.1606285Z ##[endgroup]
+2026-12-26T16:41:25.7351451Z #0 building with "default" instance using docker driver
+2026-12-26T16:41:25.7352004Z 
+2026-12-26T16:41:25.7352286Z #1 [internal] load build definition from Dockerfile
+2026-12-26T16:41:25.7352814Z #1 transferring dockerfile: 3.49kB done
+2026-12-26T16:41:25.7353226Z #1 DONE 0.0s
+2026-12-26T16:41:25.7353415Z 
+2026-12-26T16:41:25.7353790Z #2 resolve image config for docker-image://docker.io/docker/dockerfile:1.7
+2026-12-26T16:41:25.9107917Z #2 ...
+2026-12-26T16:41:25.9108184Z 
+2026-12-26T16:41:25.9108451Z #3 [auth] docker/dockerfile:pull token for registry-1.docker.io
+2026-12-26T16:41:25.9109023Z #3 DONE 0.0s
+2026-12-26T16:41:26.0611151Z 
+2026-12-26T16:41:26.0612071Z #2 resolve image config for docker-image://docker.io/docker/dockerfile:1.7
+2026-12-26T16:41:26.3324858Z #2 DONE 0.7s
+2026-12-26T16:41:26.3326636Z 
+2026-12-26T16:41:26.3328307Z #4 docker-image://docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
+2026-12-26T16:41:26.4756300Z #4 resolve docker.io/docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e 0.0s done
+2026-12-26T16:41:26.4757992Z #4 sha256:96918c57e42509b97f10c074d80672ecdbd3bb7dcd38c1bd95960cf291207416 11.98MB / 11.98MB 0.1s done
+2026-12-26T16:41:26.5969999Z #4 extracting sha256:96918c57e42509b97f10c074d80672ecdbd3bb7dcd38c1bd95960cf291207416 0.1s done
+2026-12-26T16:41:26.5970988Z #4 DONE 0.3s
+2026-12-26T16:41:26.8461419Z 
+2026-12-26T16:41:26.8462081Z #5 [internal] load metadata for docker.io/library/node:22-alpine
+2026-12-26T16:41:27.0026268Z #5 ...
+2026-12-26T16:41:27.0026623Z 
+2026-12-26T16:41:27.0026988Z #6 [auth] library/node:pull token for registry-1.docker.io
+2026-12-26T16:41:27.0027420Z #6 DONE 0.0s
+2026-12-26T16:41:27.0027572Z 
+2026-12-26T16:41:27.0027759Z #7 [auth] library/alpine:pull token for registry-1.docker.io
+2026-12-26T16:41:27.0028211Z #7 DONE 0.0s
+2026-12-26T16:41:27.0028395Z 
+2026-12-26T16:41:27.0028585Z #8 [auth] library/golang:pull token for registry-1.docker.io
+2026-12-26T16:41:27.0028950Z #8 DONE 0.0s
+2026-12-26T16:41:27.1529833Z 
+2026-12-26T16:41:27.1530677Z #9 [internal] load metadata for docker.io/library/golang:1.27-alpine
+2026-12-26T16:41:27.3648040Z #9 ...
+2026-12-26T16:41:27.3648891Z 
+2026-12-26T16:41:27.3650087Z #10 [internal] load metadata for docker.io/library/alpine:3.22
+2026-12-26T16:41:27.3661228Z #10 DONE 0.7s
+2026-12-26T16:41:27.5485354Z 
+2026-12-26T16:41:27.5485977Z #5 [internal] load metadata for docker.io/library/node:22-alpine
+2026-12-26T16:41:27.5486536Z #5 DONE 0.7s
+2026-12-26T16:41:27.5486701Z 
+2026-12-26T16:41:27.9242602Z #9 [internal] load metadata for docker.io/library/golang:1.27-alpine
+2026-12-26T16:41:27.9243371Z #9 DONE 0.7s
+2026-12-26T16:41:27.9243584Z 
+2026-12-26T16:41:27.9243743Z #11 [internal] load .dockerignore
+2026-12-26T16:41:27.9244200Z #11 transferring context: 606B done
+2026-12-26T16:41:27.9244613Z #11 DONE 0.0s
+2026-12-26T16:41:27.9244789Z 
+2026-12-26T16:41:27.9245969Z #12 [frontend 1/8] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+2026-12-26T16:41:27.9249410Z #12 resolve docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 0.0s done
+2026-12-26T16:41:27.9253753Z #12 DONE 0.1s
+2026-12-26T16:41:27.9254330Z 
+2026-12-26T16:41:27.9255186Z #13 [typst 1/3] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+2026-12-26T16:41:27.9256789Z #13 resolve docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f 0.0s done
+2026-12-26T16:41:28.0316130Z #13 sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 3.79MB / 3.79MB 0.1s done
+2026-12-26T16:41:28.0384218Z #13 extracting sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72
+2026-12-26T16:41:28.2515366Z #13 extracting sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72 0.2s done
+2026-12-26T16:41:28.2525899Z #13 DONE 0.4s
+2026-12-26T16:41:28.2526614Z 
+2026-12-26T16:41:28.2527364Z #14 [server 1/7] FROM docker.io/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+2026-12-26T16:41:28.2528984Z #14 resolve docker.io/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa 0.0s done
+2026-12-26T16:41:28.2530498Z #14 sha256:852e6a3346083c22030da3d28792cb920a32718361f00f7a5a353c1012462881 126B / 126B 0.1s done
+2026-12-26T16:41:28.2531697Z #14 sha256:529755a50dabfd72137e4ded7c6cd0cb7e973a80653d457c7b95d19883c2e659 244.47kB / 244.47kB 0.1s done
+2026-12-26T16:41:28.2532929Z #14 sha256:690722e8f1df5048295007d73ea58a54f9aa14d3b57620d0c399b4aea0e5ad19 3.15MB / 71.31MB 0.2s
+2026-12-26T16:41:28.2534097Z #14 sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1 3.87MB / 3.87MB 0.2s
+2026-12-26T16:41:28.3631875Z #14 sha256:690722e8f1df5048295007d73ea58a54f9aa14d3b57620d0c399b4aea0e5ad19 17.83MB / 71.31MB 0.3s
+2026-12-26T16:41:28.3635049Z #14 sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1 3.87MB / 3.87MB 0.2s done
+2026-12-26T16:41:28.3641349Z #14 extracting sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1
+2026-12-26T16:41:28.4833584Z #14 ...
+2026-12-26T16:41:28.4834192Z 
+2026-12-26T16:41:28.4834766Z #15 [internal] load build context
+2026-12-26T16:41:28.4839478Z #15 transferring context: 23.18MB 0.6s done
+2026-12-26T16:41:28.4840612Z #15 DONE 0.6s
+2026-12-26T16:41:28.4849615Z 
+2026-12-26T16:41:28.4850829Z #14 [server 1/7] FROM docker.io/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+2026-12-26T16:41:28.4853223Z #14 sha256:690722e8f1df5048295007d73ea58a54f9aa14d3b57620d0c399b4aea0e5ad19 39.85MB / 71.31MB 0.5s
+2026-12-26T16:41:28.5856290Z #14 extracting sha256:da0a1c98e295b19bf90c5840431e659b00b7b814a34fb0f154b38040131cf2a1 0.2s done
+2026-12-26T16:41:28.5857551Z #14 extracting sha256:529755a50dabfd72137e4ded7c6cd0cb7e973a80653d457c7b95d19883c2e659
+2026-12-26T16:41:28.8214055Z #14 ...
+2026-12-26T16:41:28.8214699Z 
+2026-12-26T16:41:28.8215119Z #16 [typst 2/3] COPY backend/typst.sh /
+2026-12-26T16:41:28.8215905Z #16 DONE 0.1s
+2026-12-26T16:41:28.8216114Z 
+2026-12-26T16:41:28.8216808Z #14 [server 1/7] FROM docker.io/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+2026-12-26T16:41:28.8218298Z #14 sha256:690722e8f1df5048295007d73ea58a54f9aa14d3b57620d0c399b4aea0e5ad19 71.31MB / 71.31MB 0.6s done
+2026-12-26T16:41:28.8219505Z #14 extracting sha256:529755a50dabfd72137e4ded7c6cd0cb7e973a80653d457c7b95d19883c2e659 0.1s done
+2026-12-26T16:41:28.8220794Z #14 extracting sha256:690722e8f1df5048295007d73ea58a54f9aa14d3b57620d0c399b4aea0e5ad19
+2026-12-26T16:41:30.0701537Z #14 ...
+2026-12-26T16:41:30.0720670Z 
+2026-12-26T16:41:30.0732834Z #12 [frontend 1/8] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+2026-12-26T16:41:30.0734653Z #12 sha256:b010ad9adf5f04721b3d939e2f79006fb3dd308516cd46b158ea4a160e6b619b 443B / 443B 0.1s done
+2026-12-26T16:41:30.0736183Z #12 sha256:34f7e5454db8005f1bf9cb55b9ae2c677913e09b69ffe9ff96b079a45ccc01ec 1.26MB / 1.26MB 0.1s done
+2026-12-26T16:41:30.0738066Z #12 sha256:25ad975b7712601868a3a575df797d4f90fd9a626aae8f4696e85363030992ae 56.41MB / 56.41MB 0.6s done
+2026-12-26T16:41:30.0739587Z #12 extracting sha256:25ad975b7712601868a3a575df797d4f90fd9a626aae8f4696e85363030992ae 1.5s done
+2026-12-26T16:41:30.0740881Z #12 DONE 2.2s
+2026-12-26T16:41:30.2661932Z 
+2026-12-26T16:41:30.2663802Z #12 [frontend 1/8] FROM docker.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+2026-12-26T16:41:30.2665044Z #12 extracting sha256:34f7e5454db8005f1bf9cb55b9ae2c677913e09b69ffe9ff96b079a45ccc01ec 0.0s done
+2026-12-26T16:41:30.2666205Z #12 extracting sha256:b010ad9adf5f04721b3d939e2f79006fb3dd308516cd46b158ea4a160e6b619b done
+2026-12-26T16:41:30.2666852Z #12 DONE 2.3s
+2026-12-26T16:41:30.2666984Z 
+2026-12-26T16:41:30.2667182Z #17 [frontend 2/8] WORKDIR /build/frontend
+2026-12-26T16:41:30.7509666Z #17 DONE 0.6s
+2026-12-26T16:41:30.7510907Z 
+2026-12-26T16:41:30.7512456Z #18 [typst 3/3] RUN /typst.sh /out/typst "amd64"
+2026-12-26T16:41:30.9469762Z #18 ...
+2026-12-26T16:41:30.9471933Z 
+2026-12-26T16:41:30.9472692Z #19 [frontend 3/8] COPY frontend/package.json frontend/package-lock.json ./
+2026-12-26T16:41:30.9474148Z #19 DONE 0.2s
+2026-12-26T16:41:31.0975488Z 
+2026-12-26T16:41:31.1001487Z #20 [frontend 4/8] RUN npm ci --no-audit --no-fund
+2026-12-26T16:41:32.1093329Z #20 ...
+2026-12-26T16:41:32.1093684Z 
+2026-12-26T16:41:32.1094228Z #18 [typst 3/3] RUN /typst.sh /out/typst "amd64"
+2026-12-26T16:41:32.1094815Z #18 DONE 3.5s
+2026-12-26T16:41:32.2610950Z 
+2026-12-26T16:41:32.2612155Z #14 [server 1/7] FROM docker.io/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+2026-12-26T16:41:33.1627655Z #14 extracting sha256:690722e8f1df5048295007d73ea58a54f9aa14d3b57620d0c399b4aea0e5ad19 4.5s done
+2026-12-26T16:41:33.1631309Z #14 DONE 5.3s
+2026-12-26T16:41:33.1631568Z 
+2026-12-26T16:41:33.1631818Z #20 [frontend 4/8] RUN npm ci --no-audit --no-fund
+2026-12-26T16:41:33.3121463Z #20 ...
+2026-12-26T16:41:33.3122976Z 
+2026-12-26T16:41:33.3131852Z #14 [server 1/7] FROM docker.io/library/golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+2026-12-26T16:41:33.3133253Z #14 extracting sha256:852e6a3346083c22030da3d28792cb920a32718361f00f7a5a353c1012462881 done
+2026-12-26T16:41:33.3134380Z #14 extracting sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1 done
+2026-12-26T16:41:33.3135166Z #14 DONE 5.4s
+2026-12-26T16:41:33.3135379Z 
+2026-12-26T16:41:33.3135523Z #21 [server 2/7] WORKDIR /build
+2026-12-26T16:41:33.3135903Z #21 DONE 0.1s
+2026-12-26T16:41:33.5165189Z 
+2026-12-26T16:41:33.5169718Z #22 [server 3/7] COPY backend/go.mod backend/go.sum ./
+2026-12-26T16:41:33.5171038Z #22 DONE 0.0s
+2026-12-26T16:41:33.5171973Z 
+2026-12-26T16:41:33.5172604Z #23 [server 4/7] COPY backend/third_party/ ./third_party/
+2026-12-26T16:41:33.5173522Z #23 DONE 0.0s
+2026-12-26T16:41:33.5174218Z 
+2026-12-26T16:41:33.5175412Z #24 [server 5/7] RUN --mount=type=cache,target=/go/pkg/mod go mod download
+2026-12-26T16:41:44.8259107Z #24 ...
+2026-12-26T16:41:44.8260504Z 
+2026-12-26T16:41:44.8261811Z #20 [frontend 4/8] RUN npm ci --no-audit --no-fund
+2026-12-26T16:41:44.8263365Z #20 13.88 
+2026-12-26T16:41:44.8269255Z #20 13.88 added 583 packages in 14s
+2026-12-26T16:41:44.9774406Z #20 13.88 npm notice
+2026-12-26T16:41:44.9775181Z #20 13.88 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+2026-12-26T16:41:44.9776110Z #20 13.88 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+2026-12-26T16:41:44.9776943Z #20 13.88 npm notice To update run: npm install -g npm@12.2.3
+2026-12-26T16:41:44.9777486Z #20 13.88 npm notice
+2026-12-26T16:41:47.0228155Z #20 ...
+2026-12-26T16:41:47.0228468Z 
+2026-12-26T16:41:47.0228850Z #24 [server 5/7] RUN --mount=type=cache,target=/go/pkg/mod go mod download
+2026-12-26T16:41:47.0229493Z #24 DONE 13.7s
+2026-12-26T16:41:47.1749442Z 
+2026-12-26T16:41:47.1750566Z #20 [frontend 4/8] RUN npm ci --no-audit --no-fund
+2026-12-26T16:41:47.1751016Z #20 DONE 16.1s
+2026-12-26T16:41:47.1751136Z 
+2026-12-26T16:41:47.1751237Z #25 [frontend 5/8] COPY frontend/ ./
+2026-12-26T16:41:47.4924263Z #25 DONE 0.5s
+2026-12-26T16:41:47.4924568Z 
+2026-12-26T16:41:47.4924736Z #26 [server 6/7] COPY backend/ ./
+2026-12-26T16:41:47.7054351Z #26 DONE 0.5s
+2026-12-26T16:41:47.7054796Z 
+2026-12-26T16:41:47.7056189Z #27 [frontend 6/8] COPY packages/mad-dash-react/src/ /build/packages/mad-dash-react/src/
+2026-12-26T16:41:47.7057119Z #27 DONE 0.0s
+2026-12-26T16:41:47.7057304Z 
+2026-12-26T16:41:47.7057985Z #28 [frontend 7/8] COPY examples/customer-portal/ /build/examples/customer-portal/
+2026-12-26T16:41:47.7058913Z #28 DONE 0.0s
+2026-12-26T16:41:47.7059116Z 
+2026-12-26T16:41:47.7059979Z #29 [frontend 8/8] RUN npm run build  && find dist -type f ( -name '*.js' -o -name '*.css' -o -name '*.svg' ) -size +1k -exec gzip -9 -k {} +
+2026-12-26T16:41:47.9807516Z #29 0.424 
+2026-12-26T16:41:47.9808306Z #29 0.424 > mad-dash-frontend@0.1.0 build
+2026-12-26T16:41:47.9809439Z #29 0.424 > tsc -b && vite build && npm run build:charts
+2026-12-26T16:41:47.9810162Z #29 0.424 
+2026-12-26T16:41:57.5811304Z #29 ...
+2026-12-26T16:41:57.5811586Z 
+2026-12-26T16:41:57.5813927Z #30 [server 7/7] RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build     CGO_ENABLED=0 GOOS=linux GOARCH=amd64     go build -trimpath -tags timetzdata -ldflags "-s -w -X app/release.version=" -o /out/app/mad-dash .  && mkdir -p /out/writable/data/sqlite /out/writable/tmp && chmod 1777 /out/writable/tmp  && mkdir -m 700 /out/writable/data/lake
+2026-12-26T16:41:59.9763952Z ##[error]The operation was canceled.
+2026-12-26T16:42:00.0129886Z Post job cleanup.
+2026-12-26T16:42:00.2375992Z [command]/usr/bin/git version
+2026-12-26T16:42:00.2632130Z git version 2.56.1
+2026-12-26T16:42:00.2790744Z Temporarily overriding HOME='/home/runner/work/_temp/e40f5769-26a1-43f7-862f-0310ad8e225f' before making global git config changes
+2026-12-26T16:42:00.2845122Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-26T16:42:00.2871513Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/mad-dash/mad-dash
+2026-12-26T16:42:00.3041666Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-26T16:42:00.3202293Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-26T16:42:00.4601616Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-26T16:42:00.4663132Z http.https://github.com/.extraheader
+2026-12-26T16:42:00.4699794Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-26T16:42:00.4933262Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-26T16:42:00.6256704Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-26T16:42:00.6363742Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-26T16:42:00.7762904Z Cleaning up orphan processes
+2026-12-26T16:42:00.8337882Z Terminate orphan process: pid (2437) (docker)
+2026-12-26T16:42:00.8381228Z Terminate orphan process: pid (2459) (docker-buildx)
+2026-12-26T16:42:00.8830625Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

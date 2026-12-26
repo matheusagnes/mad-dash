@@ -108,6 +108,9 @@ func (c *Card) hidden(ctx context.Context) (func(name string) bool, error) {
 
 // Conceals tells the same of a stored widget. One that cannot be read shows nothing.
 func Conceals(ctx context.Context, w *models.Widget) (bool, error) {
+	if tenant.InPage(ctx) && w.Kind == string(widget.SQL) {
+		return true, nil
+	}
 	if tenant.Role(ctx).Includes(models.Admin) {
 		return false, nil
 	}
@@ -180,28 +183,39 @@ func (d *Document) Veil(ctx context.Context) (bool, error) {
 	}
 
 	veiled := false
-	d.Layout = d.Layout.Own()
-	for _, source := range d.Layout.Sources() {
-		if len(source.Bindings) == 0 {
-			continue
+	known := func(ulid string, bindings map[string]dashboard.Binding) (map[string]dashboard.Binding, error) {
+		if len(bindings) == 0 {
+			return bindings, nil
 		}
-		card, err := d.Card(ctx, source.Widget)
+		card, err := d.Card(ctx, ulid)
 		if err != nil {
-			continue // it draws nothing either
+			return bindings, nil // it draws nothing either
 		}
 		hidden, err := card.hidden(ctx)
-		if err != nil {
-			return false, err
+		if err != nil || hidden == nil {
+			return bindings, err
 		}
-		if hidden == nil {
-			continue
-		}
-		source.Bindings = maps.Clone(source.Bindings)
-		for key, binding := range source.Bindings {
+		bindings = maps.Clone(bindings)
+		for key, binding := range bindings {
 			if binding.Field != "" && hidden(binding.Field) {
 				binding.Field, veiled = "", true
-				source.Bindings[key] = binding
+				bindings[key] = binding
 			}
+		}
+
+		return bindings, nil
+	}
+	d.Layout = d.Layout.Own()
+	for _, source := range d.Layout.Sources() {
+		if source.Bindings, err = known(source.Widget, source.Bindings); err != nil {
+			return false, err
+		}
+	}
+	d.Layout.Figures = slices.Clone(d.Layout.Figures)
+	for i := range d.Layout.Figures {
+		figure := &d.Layout.Figures[i]
+		if figure.Bindings, err = known(figure.Widget, figure.Bindings); err != nil {
+			return false, err
 		}
 	}
 
@@ -266,11 +280,17 @@ func (s *snapshot) blank() error {
 	if err != nil {
 		return err
 	}
-	for _, source := range layout.Sources() {
-		for key, binding := range source.Bindings {
+	nameless := func(bindings map[string]dashboard.Binding) {
+		for key, binding := range bindings {
 			binding.Field = ""
-			source.Bindings[key] = binding
+			bindings[key] = binding
 		}
+	}
+	for _, source := range layout.Sources() {
+		nameless(source.Bindings)
+	}
+	for _, figure := range layout.Figures {
+		nameless(figure.Bindings)
 	}
 	filters, err := filtersOf(string(s.Filters))
 	if err != nil {

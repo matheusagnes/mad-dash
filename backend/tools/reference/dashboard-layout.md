@@ -41,6 +41,16 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
   `dark` or `accent`, and the widget has to show one number (kpis, trend, gauge or progress).
 - `variant: "page"`: a page of another site, with a `title` and an https `url`. Only sites that
   the installation allows are accepted.
+- `variant: "sheet"`: a small spreadsheet, with a `title` and
+  `sheet: {"columns": [{"label": "Branch"}, {"label": "Goal", "format": {"kind": "currency", "currency": "BRL"}}],
+  "rows": [["South", 1000], ["Total", "=SUM(B1:B1)"]]}`. The format is number, currency or percent,
+  with `decimals`; 0.1 is written as 10%. The first row is 1 and the names of the columns are not
+  a row. A formula has + - * / ^ & %, comparisons, and {{.Formulas}}. It only reads cells of its own
+  sheet: for numbers of the data make a widget. The `block` in the answers has the results, and is
+  ignored when you send it.
+- `variant: "live"`: public numbers that come from who publishes them, with a `title` and
+  `live: {"quotes": [{{.Quotes}}]}`, some of these, or `live: {"city": "3550308"}` for the
+  weather in a municipality of Brazil, by its number at IBGE.
 
 The Markdown of a text has headings, bold, italics, lists, links, quotes (`>`), tables, code
 between ` ``` ` and pictures that a person sent: `![what it is](picture:<ulid>)`. HTML is
@@ -48,6 +58,30 @@ shown as it is written.
 
 `{{"{{"}}key{{"}}"}}` in a text, in a title too, becomes the value of the filter with that key.
 In a `url` too, after the site: `https://example.com/orders?state={{"{{"}}state{{"}}"}}`.
+
+## Numbers in a text
+
+A text tells the numbers of a saved widget by their names, and never has them typed in it: they
+change with the data, the filters and what the reader may see.
+
+```json
+{
+  "items": [{ "kind": "text", "id": "t1", "variant": "text", "x": 0, "y": 0, "w": 12, "h": 2,
+    "text": "We sold **{{"{{"}}revenue.s1.total{{"}}"}}**, and {{"{{"}}revenue.s1.max.at{{"}}"}} sold the most." }],
+  "figures": [{ "key": "revenue", "widget": "<ulid>" }]
+}
+```
+
+`figures` gives a key to each widget. After the key goes the name of a number, from
+`list_figures`. A figure may have `bindings`, like a card. The widget does not need to be on the
+dashboard too.
+
+## Documents
+
+A dashboard that was created with `form: "document"` is a text with cards in it, one under the
+other, in the order of `items`. Only `h` counts of the place of an item, and there are no tabs.
+Write the text in notes with `variant: "text"`, in Markdown with `##` titles, and put each card
+between the texts that talk about it.
 
 ## Style of one card: `items[].style`
 
@@ -95,4 +129,7 @@ With `manualFilters: true` in the layout nothing changes until the reader presse
 
 ## Limits
 
-{{.MaxItems}} items, {{.MaxTabs}} tabs, {{.MaxFilters}} filters, and {{.MaxNote}} characters in a note.
+{{.MaxItems}} items, {{.MaxTabs}} tabs, {{.MaxFilters}} filters, and {{.MaxNote}} characters in a note. A sheet has {{.MaxColumns}} columns and
+{{.MaxRows}} rows, and a dashboard has {{.MaxSheets}} of them.
+A document has {{.MaxParts}} items, {{.MaxItems}} of them cards, and {{.MaxPassage}} characters in a text.
+There are {{.MaxFigures}} figures at most.

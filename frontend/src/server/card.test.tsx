@@ -263,6 +263,13 @@ it('takes as a color nothing that is not one', () => {
   expect(JSON.stringify(describe({ type: 'stages', steps: [step] }))).not.toContain('script');
 });
 
+it('paints the small chart as the author chose, and the number as the screen does', () => {
+  const [figures] = describe({ ...blocks.trend, accent: '#123456' } as Block);
+  if (figures.kind !== 'figures') throw new Error(figures.kind);
+  expect(figures.items[0].svg).toContain('#123456');
+  expect(figures.items[0].color).toBeUndefined();
+});
+
 it('says how many rows are not on the page, and keeps the total', () => {
   const rows = Array.from({ length: 300 }, (_, i) => ({ n: i, x: 'a' }));
   const columns = [

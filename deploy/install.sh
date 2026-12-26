@@ -6,7 +6,8 @@
 #   sudo ./deploy/install.sh                           # http on port 8080
 #   sudo ./deploy/install.sh --small                   # one container, without PostgreSQL
 #
-# Options: --domain NAME, --email ADDRESS (for Let's Encrypt), --dir PATH, --small.
+# Options: --domain NAME, --email ADDRESS (for Let's Encrypt), --dir PATH, --small, --lake (copies
+# of whole tables, which need about 3 GB of memory more).
 #
 # It installs Docker when it is missing (it asks first), writes the settings and the secrets
 # to /opt/mad-dash once, starts the containers, and a systemd unit brings them back after a
@@ -18,6 +19,7 @@ INSTALL_DIR="${MD_INSTALL_DIR:-/opt/mad-dash}"
 DOMAIN=""
 EMAIL=""
 SMALL=""
+LAKE=""
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -33,8 +35,9 @@ while [ $# -gt 0 ]; do
     --email)  EMAIL="${2:-}";  shift 2 ;;
     --dir)    INSTALL_DIR="${2:-}"; shift 2 ;;
     --small)  SMALL=true; shift ;;
+    --lake)   LAKE=true; shift ;;
     -h|--help)
-      sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0 ;;
     *) die "unknown option: $1 (try --help)" ;;
   esac
@@ -101,6 +104,10 @@ set_value() {
 fill APP_KEY "base64:$(openssl rand -base64 32)"
 fill MD_EMBED_SECRET "$(openssl rand -hex 32)"
 fill POSTGRES_PASSWORD "$(openssl rand -hex 24)"
+if [ -n "$LAKE" ]; then
+  set_value COMPOSE_PROFILES lake
+  set_value MD_LAKE_SOCKET /data/lake/engine.sock
+fi
 
 # --------------------------------------------------------------------- TLS
 if [ -n "$DOMAIN" ]; then

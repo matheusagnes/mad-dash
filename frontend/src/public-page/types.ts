@@ -14,7 +14,7 @@ import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
 import type { Scenario, Source, Spot } from '@/shared/layout/sources';
 import type { CardStyle } from '@/shared/blocks/card-style';
-import type { Block } from '@/shared/blocks/types';
+import type { Block, TableBlock } from '@/shared/blocks/types';
 import type { Place } from '@/shared/filters/places';
 import type { AssistantFace, Brand, Look } from '@/shared/look';
 
@@ -53,7 +53,9 @@ export interface PublicTextItem extends PublicGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'page';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'page' | 'sheet' | 'live';
+  /** sheet only: the results, without the formulas. */
+  block?: TableBlock;
   /** image only: the file, asked for with the dashboard. */
   picture?: string;
   /** Numbers over the picture. */
@@ -85,6 +87,10 @@ export interface PublicLayoutDoc {
   /** Where the filters are, when not in a bar over the cards. */
   filterBar?: 'side' | 'floating';
   scenarios?: Scenario[];
+  /** A text with cards in it, in one column. */
+  form?: 'document';
+  /** The questions that the texts have numbers of. */
+  figures?: Array<{ key: string; widget: string }>;
 }
 
 /**

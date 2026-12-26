@@ -13,7 +13,7 @@
 // View mode: read-only prose. Edit mode: ✕ / pencil in the corner + grip;
 // the pencil flips the cell into an in-place textarea with a live preview
 // beside it, committing on "Salvar" (Escape cancels, Cmd/Ctrl+Enter saves).
-import { Check, GripVertical, Move, Pencil, X } from 'lucide-react';
+import { Check, GripVertical, Hash, Move, Pencil, X } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -21,13 +21,17 @@ import { cn } from '@/lib/cn';
 import { Callout } from '@/shared/blocks/Callout';
 import type { Fill } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
+import { LiveCard } from '@/shared/layout/LiveCard';
 import { PageCard } from '@/shared/layout/PageCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
+import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { dashboardsApi } from '../api';
+import { askLive } from '../lib/live';
 import { MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
-import { markdownClasses } from '../lib/markdown-classes';
+import { markdownClasses, passageClasses } from '../lib/markdown-classes';
 import type { DashboardFilterDef, TextItem, TextTone } from '../types';
 
 interface Props {
@@ -52,6 +56,10 @@ interface Props {
   filters?: ReactNode;
   /** The filters that a text may show. */
   filterDefs?: DashboardFilterDef[];
+  /** In a document: the texts are the page, and not notes between the cards. */
+  isPassage?: boolean;
+  /** Opens the numbers of the questions, and gets the mark of the chosen one. */
+  onNumber?: (insert: (text: string) => void) => void;
 }
 
 export function TextCell({
@@ -67,6 +75,8 @@ export function TextCell({
   over,
   filters,
   filterDefs = [],
+  isPassage = false,
+  onNumber,
 }: Props) {
   const { t } = useTranslation('dash');
   const navigate = useNavigate();
@@ -80,7 +90,7 @@ export function TextCell({
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (['link', 'image', 'page'].includes(item.variant)) {
+    if (['link', 'image', 'page', 'sheet', 'live'].includes(item.variant)) {
       onLinkEdit?.(item);
       return;
     }
@@ -93,9 +103,8 @@ export function TextCell({
     if (value !== item.text) onChange?.(item.id, { text: value });
   };
 
-  const insert = (key: string) => {
+  const insert = (mark: string) => {
     const at = textareaRef.current?.selectionStart ?? value.length;
-    const mark = `{{${key}}}`;
     if (value.length + mark.length > MAX_TEXT_LENGTH) return;
     setValue(value.slice(0, at) + mark + value.slice(at));
     textareaRef.current?.focus();
@@ -114,20 +123,28 @@ export function TextCell({
   const body = empty ? (
     <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
   ) : (
-    <Markdown text={item.text} fill={fill} classes={markdownClasses} load={loadPicture} />
+    <Markdown
+      text={item.text}
+      fill={fill}
+      classes={isPassage ? passageClasses : markdownClasses}
+      load={loadPicture}
+    />
   );
 
   const prose = (
     <div
       className={cn(
-        'space-y-2 break-words text-sm',
-        item.variant === 'heading' &&
+        'break-words',
+        isPassage ? 'space-y-3 text-base leading-7' : 'space-y-2 text-sm',
+        isPassage && item.variant === 'heading' && 'text-2xl font-bold tracking-tight',
+        !isPassage &&
+          item.variant === 'heading' &&
           'flex items-center gap-2.5 space-y-0 pt-2 [&_*]:!m-0 [&_*]:!text-[11px] [&_*]:!font-extrabold [&_*]:uppercase [&_*]:tracking-[0.08em] [&_*]:!text-muted-foreground',
       )}
       data-testid="text-card-body"
     >
       {body}
-      {item.variant === 'heading' && (
+      {item.variant === 'heading' && !isPassage && (
         <span className="h-px min-w-4 flex-1 bg-border" aria-hidden="true" />
       )}
     </div>
@@ -175,6 +192,18 @@ export function TextCell({
   const page = (
     <div className="h-full" inert={editMode || onArrange !== undefined}>
       <PageCard title={fill(item.title ?? '')} url={url} closed={item.closed} />
+    </div>
+  );
+
+  const sheet = item.block && (
+    <div className="cell-block md-blocks h-full" inert={editMode || onArrange !== undefined}>
+      <SheetCard title={fill(item.title ?? '')} block={item.block} />
+    </div>
+  );
+
+  const live = item.live && (
+    <div className="cell-block md-blocks h-full" inert={editMode || onArrange !== undefined}>
+      <LiveCard title={fill(item.title ?? '')} ask={askLive(item.live)} load={dashboardsApi.live} />
     </div>
   );
 
@@ -247,7 +276,7 @@ export function TextCell({
               aria-label={t('text.insertFilter')}
               title={t('text.insertFilterHint')}
               value=""
-              onChange={(e) => insert(e.target.value)}
+              onChange={(e) => insert(`{{${e.target.value}}}`)}
             >
               <option value="">{t('text.insertFilter')}</option>
               {filterDefs.map((def) => (
@@ -256,6 +285,17 @@ export function TextCell({
                 </option>
               ))}
             </select>
+          )}
+
+          {onNumber && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => onNumber(insert)}
+            >
+              <Hash aria-hidden className="h-3 w-3" /> {t('documents:number.action')}
+            </Button>
           )}
 
           <span className="mr-auto text-[10px] text-muted-foreground">
@@ -274,7 +314,7 @@ export function TextCell({
 
   // heading and callout bring their OWN chrome (a rule, a banner) — the boxed
   // card frame would draw a second one around it.
-  const bare = item.variant !== 'text';
+  const bare = item.variant !== 'text' || isPassage;
 
   return (
     <div
@@ -337,13 +377,14 @@ export function TextCell({
 
       <div
         className={cn(
-          'min-h-0 flex-1 overflow-auto',
+          'min-h-0 flex-1',
+          !isPassage && 'overflow-auto',
           bare ? 'px-1 pb-1' : 'px-3 pb-2',
           !editMode && !bare && 'pt-3',
           !editMode && bare && 'pt-1',
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
-          !editMode && ['link', 'image', 'page'].includes(item.variant) && 'p-0',
+          !editMode && ['link', 'image', 'page', 'sheet', 'live'].includes(item.variant) && 'p-0',
         )}
       >
         {item.variant === 'callout'
@@ -354,7 +395,11 @@ export function TextCell({
               ? picture
               : item.variant === 'page'
                 ? page
-                : prose}
+                : item.variant === 'sheet'
+                  ? sheet
+                  : item.variant === 'live'
+                    ? live
+                    : prose}
       </div>
       {!['link', 'image', 'page'].includes(item.variant) && filters}
     </div>

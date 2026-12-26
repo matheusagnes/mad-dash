@@ -5,9 +5,11 @@ package places
 import (
 	"embed"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode"
@@ -63,6 +65,50 @@ const (
 	// micro is after the UF, or after BR, for the microregions.
 	micro = "-micro"
 )
+
+// The centers come from the same service: code, latitude and longitude, with two decimals, which
+// is about a kilometer.
+//
+//go:embed centers.csv
+var centers string
+
+var byCode = sync.OnceValue(func() map[string]Center {
+	all := map[string]Center{}
+	for line := range strings.Lines(centers) {
+		parts := strings.Split(strings.TrimSpace(line), ",")
+		latitude, first := strconv.ParseFloat(parts[1], 64)
+		longitude, second := strconv.ParseFloat(parts[2], 64)
+		if err := errors.Join(first, second); err != nil {
+			panic(err)
+		}
+		all[parts[0]] = Center{latitude, longitude}
+	}
+
+	return all
+})
+
+type Center struct{ Latitude, Longitude float64 }
+
+// CenterOf is the middle of a municipality, by its number.
+func CenterOf(code string) (Center, bool) {
+	center, isKnown := byCode()[code]
+
+	return center, isKnown
+}
+
+// Municipal finds a municipality by its number alone.
+func Municipal(code string) (one One, uf string, isKnown bool) {
+	if len(code) != 7 {
+		return one, "", false
+	}
+	uf, isKnown = Find(code[:2])
+	if !isKnown {
+		return one, "", false
+	}
+	one, isKnown = Of(uf).Find(code)
+
+	return one, uf, isKnown
+}
 
 // Region is a drawing whose places have names: the municipalities or the microregions of a
 // state, the countries of the world, or the shapes that an organization sent.

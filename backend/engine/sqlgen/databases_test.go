@@ -73,6 +73,7 @@ func stock() map[string][][]any {
 			{1, 1, "ink", 2}, {2, 1, "pen", 3}, {3, 1, "pen", 5}, {4, 2, "pen", 1}, {5, 5, "pink", 0}, {6, 4, "cap", nil},
 		},
 		"payments": {{1, 60}, {1, 40}, {2, 7}, {5, 20}},
+		"old":      oldRows,
 	}
 }
 
@@ -111,7 +112,7 @@ func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 
 func everyQuestion(t *testing.T, prefix string) []question {
 	return slices.Concat(shopQuestions(t, prefix), inSteps(t, prefix), inJoins(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
-		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix), recordQuestions(t, prefix), citations(t, prefix))
+		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix), listings(t, prefix), conditions(prefix), recordQuestions(t, prefix), citations(t, prefix), readings(t, prefix))
 }
 
 // Oracle only takes the word before the name of a column. Its server is not in every run, so
@@ -198,6 +199,9 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 					(strings.Contains(query.SQL, "over (") || strings.Contains(query.SQL, "_samp(")) {
 					continue
 				}
+				if err != nil && d.Name == "oracle" && strings.Contains(query.SQL, "json_value(") {
+					continue // it came in version 12
+				}
 				if err != nil {
 					t.Errorf("%s: %v\n%s\n%v", q.name, err, query.SQL, query.Args)
 
@@ -212,6 +216,11 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 				}
 				if q.close {
 					tolerance = 1e-6
+				}
+				if len(result.Columns) != len(query.Columns) {
+					t.Errorf("%s has %d columns, want %d\n%s", q.name, len(result.Columns), len(query.Columns), query.SQL)
+
+					continue
 				}
 				answers[i] = answer(query.Columns, result.Rows, q.ordered)
 				if q.want != "" && !same(answers[i], q.want, tolerance) {
@@ -238,6 +247,7 @@ func fill(t *testing.T, d dbtest.Database, pools *transport.Pools, source transp
 		"items":     "id integer null, order_id integer null, product varchar(20) null, qty integer null",
 		"payments":  "order_id integer null, amount integer null",
 		"visits":    "day date null, sold_at " + d.Datetime + " null, moment " + d.Moment + " null",
+		"old":       oldColumns,
 	}
 	for name, rows := range stock() {
 		d.Table(t, pools, source, prefix+name, columns[name], rows)
@@ -941,7 +951,7 @@ func otherQuestions(t *testing.T, prefix string) []question {
 
 			return described(query, err, model.Number, model.String)
 		}},
-		question{name: "preview", want: "\n1 | BR\n2 | PT\n3 | null", build: func(engine string) (*sqlgen.Query, error) {
+		question{name: "preview", want: "\n1 | BR\n2 | PT\n3 | null", skip: map[string]string{sqlgen.MongoDB: "each document has a key too"}, build: func(engine string) (*sqlgen.Query, error) {
 			query, err := sqlgen.Preview(sqlgen.EveryRow, prefix+"customers", engine, 5)
 
 			return described(query, err, model.Number, model.String)

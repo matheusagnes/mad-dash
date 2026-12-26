@@ -10,17 +10,20 @@
 // Filter changes re-render ONLY the cells whose resolved params actually
 // changed (paramsKey comparison — the embed's cache-key analogue).
 import { create } from 'zustand';
-import type { HostFilterValues, HostInit } from '@/shared/bridge/protocol';
+import type { HostFilterValues, HostHooks, HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
-import type { Asked, Choices } from '@/shared/filters/filters';
+import type { Asked, Choices, Figures } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, isPart, type Reading, wholeOf } from '@/shared/table/reading';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
+import type { Point } from '@/shared/points/points';
 import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
+import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
 import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
-import { sourcesOf } from './lib/layout';
+import { normalizeDoc, sourcesOf } from './lib/layout';
 import {
   paramsForWidget,
   dashboardFiltersForWidget,
@@ -56,15 +59,26 @@ interface EmbedState {
   dashboard: EmbedDashboard | null;
   cells: Record<string, CellState>;
   filterValues: FilterValues;
+  /** The numbers in the texts. Undefined until they come. */
+  figures?: Figures;
   fullscreenId: string | null;
   error: { code: string; message: string } | null;
+  /** What the page asked to do in place of this. It counts only with a token that says so. */
+  hooks: HostHooks;
 
   /** Site is the origin of the page that shows the iframe, when it is not ours. */
   applyInit(msg: HostInit, site?: string): void;
   applyTheme(theme: ThemeConfig): void;
   applyToken(token: string): void;
+  applyHooks(hooks: HostHooks): void;
+  /** Tells the page what was clicked. True when the card has nothing else to do. */
+  tellClick(widgetUlid: string, point: Point): boolean;
+  /** Tells the page where a link goes, when it is the one that opens them. */
+  tellLink(url: string): boolean;
   loadDashboard(): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
+  /** Brings the numbers in the texts, for the filters as they are. */
+  tellFigures(locale: string): Promise<void>;
   /** Sort, filter or turn the page of a table. */
   readTable(widgetUlid: string, reading: Reading): void;
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
@@ -78,6 +92,8 @@ interface EmbedState {
   ): Promise<Blob>;
   /** One of the pictures in the dashboard. */
   picture(ulid: string): Promise<Blob>;
+  /** The numbers of a live card, by its id. */
+  live(item: string, locale: string): Promise<LiveShown>;
   /** Rejects when the server does not let a file be made. */
   askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
@@ -98,6 +114,10 @@ interface EmbedState {
 let api: EmbedApi | null = null;
 let emit: (msg: OutboundInput) => void = () => {};
 
+/** The language that the numbers in the texts were asked in. */
+let figuresIn = '';
+const takeFigures = lastOnly<Told>();
+
 /** Wired by the app once the host bridge exists (embed:error / embed:filter). */
 export function bindBridge(send: (msg: OutboundInput) => void): void {
   emit = send;
@@ -106,6 +126,13 @@ export function bindBridge(send: (msg: OutboundInput) => void): void {
 /** Test seam: swap the API instance (store.test.ts binds a fake). */
 export function bindApi(instance: EmbedApi | null): void {
   api = instance;
+}
+
+const NOTHING: HostHooks = {};
+
+/** What the page does in place of this, which is nothing without the token for it. */
+export function hooksOf({ dashboard, hooks }: Pick<EmbedState, 'dashboard' | 'hooks'>): HostHooks {
+  return dashboard?.can?.includes('hooks') ? hooks : NOTHING;
 }
 
 /** A value as the controls of the page write it. */
@@ -197,6 +224,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     filterValues: {},
     fullscreenId: null,
     error: null,
+    hooks: {},
 
     applyInit(msg, site) {
       sessionEpoch += 1;
@@ -210,14 +238,20 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         dashboard: null,
         cells: {},
         filterValues: {},
+        figures: undefined,
         fullscreenId: null,
         error: null,
         apiBase,
         dashboardUlid,
         token: session.token ?? null,
         locale: msg.locale ?? get().locale,
+        hooks: msg.hooks ?? {},
       });
-      api = new EmbedApi(apiBase, () => useEmbedStore.getState().token);
+      api = new EmbedApi(
+        apiBase,
+        () => useEmbedStore.getState().token,
+        () => useEmbedStore.getState().locale,
+      );
       if (msg.theme) get().applyTheme(msg.theme);
     },
 
@@ -243,6 +277,32 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       }
     },
 
+    applyHooks(hooks) {
+      set({ hooks });
+    },
+
+    tellClick(widgetUlid, { at, label }) {
+      const { clicks } = hooksOf(get());
+      if (!clicks) return false;
+      const { '#': metric, ...places } = at;
+      emit({
+        type: 'embed:click',
+        card: { ulid: widgetUlid, name: get().cells[widgetUlid]?.name ?? '' },
+        label,
+        values: Object.keys(places)
+          .sort((one, other) => Number(one.slice(1)) - Number(other.slice(1)))
+          .map((place) => places[place] ?? null),
+        ...(typeof metric === 'string' ? { metric } : {}),
+      });
+      return clicks === 'only';
+    },
+
+    tellLink(url) {
+      if (hooksOf(get()).links !== true) return false;
+      emit({ type: 'embed:navigate', target: { url } });
+      return true;
+    },
+
     applyToken(token) {
       sessionEpoch += 1;
       set({
@@ -250,6 +310,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
         status: 'connecting',
         dashboard: null,
         cells: {},
+        figures: undefined,
         fullscreenId: null,
         error: null,
       });
@@ -343,6 +404,22 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       }
     },
 
+    async tellFigures(locale) {
+      const { dashboard, filterValues } = get();
+      if (!api || !dashboard) return;
+      figuresIn = locale;
+      if (!normalizeDoc(dashboard.layout).figures?.length) {
+        set({ figures: {} });
+        return;
+      }
+      const asked = figureParams(dashboard.filters, filterValues, locale);
+      await takeFigures(
+        // Without them the texts say that there is no number, and the cards are still right.
+        api.figures(get().dashboardUlid, asked).catch(() => ({ figures: {}, failed: {} })),
+        ({ figures }) => set({ figures }),
+      );
+    },
+
     readTable(widgetUlid, reading) {
       set((s) => ({
         cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], reading } },
@@ -364,6 +441,11 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     async picture(ulid) {
       if (!api) throw new Error('There is no dashboard');
       return api.picture(get().dashboardUlid, ulid);
+    },
+
+    async live(item, locale) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.live(get().dashboardUlid, item, locale);
     },
 
     async askDownload(format, widgetUlid) {
@@ -431,6 +513,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
       // same 401 on every tick.
       if (!dashboard || status !== 'ready') return;
       for (const item of sourcesOf(dashboard.layout)) void get().renderCell(item.widget);
+      void get().tellFigures(figuresIn);
     },
   };
 });

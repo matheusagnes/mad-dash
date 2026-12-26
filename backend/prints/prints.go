@@ -23,6 +23,7 @@ import (
 	"app/engine/failure"
 	"app/engine/locale"
 	"app/engine/paper"
+	"app/live"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -160,12 +161,8 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 		return nil, err
 	}
 	if !b.Embedded {
-		logo, err := appearance.Logo(ctx, d.dress.of)
-		if err != nil {
+		if err := d.dress.sign(ctx); err != nil {
 			return nil, err
-		}
-		if logo != nil {
-			d.dress.Logo = logo.Content
 		}
 	}
 	items := b.Document.Layout.Items
@@ -180,10 +177,18 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 			texts = append(texts, chart.Text{Title: item.Heading, Text: item.Text, Tone: item.Tone, URL: item.Note.URL})
 		}
 	}
-	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Dress: d.dress.charts}); err != nil {
+	told, err := b.Document.Tell(ctx, d.reader, func(ctx context.Context, ulid string) (*boards.Drawing, error) {
+		_, drawing, err := b.Card(ctx, ulid)
+
+		return drawing, err
+	})
+	if err != nil {
 		return nil, err
 	}
-	total, done, cards, text := len(b.Document.Layout.Widgets()), 0, 0, 0
+	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Figures: told.Figures, Dress: d.dress.charts}); err != nil {
+		return nil, err
+	}
+	total, done, cards, text := len(b.Document.Layout.Cards()), 0, 0, 0
 	if err := tell(0, total); err != nil {
 		return nil, err
 	}
@@ -229,21 +234,35 @@ func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Parag
 	if note.Dashboard != "" {
 		place.URL = d.Studio + "/dashboards/" + note.Dashboard
 	}
-	if note.Variant != dashboard.PictureNote {
-		for _, ulid := range note.TextPictures() {
-			file, err := d.attached(ctx, ulid)
-			if err != nil {
-				return nil, err
-			}
-			if file != nil {
-				d.widths["picture-"+ulid] = float64(file.Width) / float64(item.W*boardWide/columns-gap)
-			}
+	switch note.Variant {
+	case dashboard.PictureNote:
+		return place, d.picture(ctx, place, item)
+	case dashboard.SheetNote:
+		place = &paper.Place{Kind: paper.Card, Title: text.Title}
+
+		return place, d.pieces(ctx, place, item, note.Sheet.Table(), 0)
+	case dashboard.LiveNote:
+		place = &paper.Place{Kind: paper.Card, Title: text.Title}
+		shown, err := live.Show(ctx, note.Live, d.Locale)
+		if err != nil {
+			place.Warning = d.words.failed
+
+			return place, ctx.Err()
 		}
 
-		return place, nil
+		return place, d.pieces(ctx, place, item, shown.Block, 0)
+	}
+	for _, ulid := range note.TextPictures() {
+		file, err := d.attached(ctx, ulid)
+		if err != nil {
+			return nil, err
+		}
+		if file != nil {
+			d.widths["picture-"+ulid] = float64(file.Width) / float64(item.W*d.wide()/columns-gap)
+		}
 	}
 
-	return place, d.picture(ctx, place, item)
+	return place, nil
 }
 
 // attached reads a picture into the files. It is nil when it is not there any more.
@@ -268,7 +287,7 @@ func (d *drawer) picture(ctx context.Context, place *paper.Place, item dashboard
 	}
 	place.Kind, place.File = paper.Image, "picture-"+file.ULID
 	// It is never larger than itself, nor than its place.
-	wide, high := float64(item.W*boardWide/columns-gap), float64(item.H*(rowHeight+gap)-gap)
+	wide, high := float64(item.W*d.wide()/columns-gap), float64(item.H*(rowHeight+gap)-gap)
 	place.Width = min(float64(file.Width), wide, high*float64(file.Width)/float64(max(file.Height, 1)))
 	for _, spot := range item.Spots {
 		if err := d.spot(ctx, place, spot); err != nil {
@@ -319,9 +338,9 @@ func (d *drawer) spot(ctx context.Context, place *paper.Place, spot dashboard.Sp
 }
 
 // others are the widgets of the same card that the reader may see.
-func (d *drawer) others(ctx context.Context, item dashboard.Item) []chart.Other {
+func (d *drawer) others(ctx context.Context, with []dashboard.Source) []chart.Other {
 	var others []chart.Other
-	for _, source := range item.With {
+	for _, source := range with {
 		name, drawing, err := d.Card(ctx, source.Widget)
 		if err != nil {
 			slog.WarnContext(ctx, "a card was drawn without one of its widgets", "dashboard", d.Document.Dashboard.ULID, "widget", source.Widget, "error", err)
@@ -345,7 +364,7 @@ func (d *drawer) card(ctx context.Context, item dashboard.Item) (*paper.Place, e
 		if drawing.Meta.RowCount == 0 && item.Style != nil && item.Style.HideEmpty {
 			return nil, nil
 		}
-		if err = d.pieces(ctx, place, item, drawing); err == nil && item.Style != nil && item.Style.Title != "" {
+		if err = d.pieces(ctx, place, item, drawing.Block, rest(drawing)); err == nil && item.Style != nil && item.Style.Title != "" {
 			place.Title = item.Style.Title
 		}
 	}
@@ -377,23 +396,28 @@ func (d *drawer) card(ctx context.Context, item dashboard.Item) (*paper.Place, e
 	return place, nil
 }
 
-func (d *drawer) pieces(ctx context.Context, place *paper.Place, item dashboard.Item, drawing *boards.Drawing) error {
-	drawn, err := services.From(ctx).Charts.Card(ctx, drawing.Block, chart.Look{
-		Width:  item.W*boardWide/columns - around,
+func (d *drawer) pieces(ctx context.Context, place *paper.Place, item dashboard.Item, card block.Block, rest int) error {
+	var style *dashboard.CardStyle
+	var others []chart.Other
+	if item.Card != nil {
+		style, others = item.Style, d.others(ctx, item.With)
+	}
+	drawn, err := services.From(ctx).Charts.Card(ctx, card, chart.Look{
+		Width:  item.W*d.wide()/columns - around,
 		Height: max(item.H*(rowHeight+gap)-gap-around-head, 140),
-		Locale: d.Locale, Dress: d.dress.charts, Style: item.Style, Cells: min(d.left, cardCells), Rest: rest(drawing),
-		Name: place.Title, With: d.others(ctx, item),
+		Locale: d.Locale, Dress: d.dress.charts, Style: style, Cells: min(d.left, cardCells), Rest: rest,
+		Name: place.Title, With: others,
 	})
 	if err != nil {
 		return err
 	}
 	d.left = max(0, d.left-drawn.Cells)
 	place.Pieces, place.Unit = drawn.Pieces, drawn.Unit
-	if item.Style != nil && item.Style.HideTitle {
+	if style != nil && style.HideTitle {
 		place.Title = drawn.Title
 	}
-	table, isTable := drawing.Block.(*block.Table)
-	_, isPivot := drawing.Block.(*block.Pivot)
+	table, isTable := card.(*block.Table)
+	_, isPivot := card.(*block.Pivot)
 	place.Long = isPivot || isTable && len(table.Rows.Cells) > longRows
 
 	return nil
@@ -439,6 +463,9 @@ func (d *drawer) document() paper.Board {
 	board := paper.Board{
 		Title: d.Name, Lang: d.Locale[:2], Page: d.words.page, Scale: pageWide / boardWide,
 		About: d.about(), Sections: []paper.Section{}, Brand: d.dress.Brand, Files: d.files, Pictures: d.widths,
+	}
+	if d.isText() {
+		board.Upright, board.Scale = true, textWide/columnWide
 	}
 	add := func(title, id string) {
 		if places := d.tabs[id]; len(places) > 0 {

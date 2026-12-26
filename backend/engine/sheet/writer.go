@@ -21,6 +21,10 @@ const (
 	JSON Format = "json" // a list with an object for each row
 	PDF  Format = "pdf"  // package exports writes it, with a program
 	HTML Format = "html" // only for a report: a page that needs nothing else
+	ODS  Format = "ods"
+	RTF  Format = "rtf"
+	XLS  Format = "xls"  // of Excel 97 to 2003
+	DOCX Format = "docx" // only with a template: package exports writes it
 )
 
 // Writer writes a table row by row, and keeps none.
@@ -40,6 +44,12 @@ func NewWriter(to io.Writer, format Format, name string, reader *locale.Locale) 
 		book.open(name)
 
 		return book
+	case ODS:
+		return newDocument(to, name, reader)
+	case RTF:
+		return newRich(to, name, reader)
+	case XLS:
+		return newOldBook(to, name, reader != nil)
 	case JSON:
 		return &list{out: bufio.NewWriter(to), reader: reader}
 	}

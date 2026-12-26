@@ -68,7 +68,9 @@ func (m *Metadata) Define(table *models.BrowseTable, seen map[string]meaning.Ran
 		if said.Description != nil {
 			field.Description = *said.Description
 		}
-		if said.SemanticType != nil {
+		if as := said.ReadAs(); as != nil {
+			field.Type, field.Read = as.Type, as.Read
+		} else if said.SemanticType != nil {
 			// The type of the column may have changed since somebody said it.
 			for _, fits := range model.Meanings(field.Type) {
 				if fits == *said.SemanticType {

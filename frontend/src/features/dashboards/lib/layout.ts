@@ -38,10 +38,15 @@ export const GRID_GAP = RESPONSIVE_GAP;
 export const MAX_TABS = 10;
 export const MAX_TAB_TITLE = 60;
 export const MAX_TEXT_LENGTH = 4000;
+/** Of a text in a document. */
+export const MAX_PASSAGE_LENGTH = 20_000;
 export const MAX_TEXT_TITLE = 120;
 
 /** Mirror of the tones of the server (= the block contract's CalloutIntent). */
 export const TEXT_TONES = ['info', 'pos', 'warn', 'neg'] as const;
+
+/** The most rows that a card is tall. */
+export const MAX_ROWS = 40;
 
 export const EMPTY_LAYOUT: LayoutDoc = { tabs: [], items: [] };
 
@@ -69,6 +74,8 @@ export function normalizeDoc(layout: LayoutSource | null | undefined): LayoutDoc
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
     ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
     ...(layout.scenarios?.length ? { scenarios: layout.scenarios } : {}),
+    ...(layout.form ? { form: layout.form } : {}),
+    ...(layout.figures ? { figures: layout.figures } : {}),
   };
 }
 
@@ -204,7 +211,19 @@ const SIZES: Record<TextItem['variant'], { w: number; h: number }> = {
   link: { w: 4, h: 1 },
   image: { w: 4, h: 3 },
   page: { w: 12, h: 6 },
+  sheet: { w: 6, h: 4 },
+  live: { w: 6, h: 3 },
 };
+
+/** The parts of a document one under the other, in the order that they have. */
+export function inColumn(items: AnyLayoutItem[]): AnyLayoutItem[] {
+  let top = 0;
+  return items.map((item) => {
+    const placed = { ...item, x: 0, y: top, w: GRID_COLS };
+    top += item.h;
+    return placed;
+  });
+}
 
 /** Full-width text/heading/callout card appended at the bottom of the active tab. */
 export function appendTextItem(
@@ -212,7 +231,10 @@ export function appendTextItem(
   variant: TextItem['variant'],
   text: string,
   tabId?: string | null,
-  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'picture' | 'spots'> = {},
+  more: Pick<
+    TextItem,
+    'tone' | 'title' | 'dashboard' | 'url' | 'picture' | 'spots' | 'sheet' | 'block' | 'live'
+  > = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);
   const { tone = 'info', ...rest } = more;

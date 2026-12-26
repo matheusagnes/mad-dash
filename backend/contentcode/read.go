@@ -449,19 +449,22 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	}
 	items, _ := input.NewData(whole).Get("items")
 	list, _ := items.([]any)
-	shows := slices.Clone(list) // and the ones that are in the chart of another
+	written, _ := input.NewData(whole).Get("figures")
+	figures, _ := written.([]any)
+	shows := slices.Concat(list, figures)
+	drawn := 0
 	for _, one := range list {
-		others, _ := input.NewData(one).Get("with")
+		if input.NewData(one).String("widget") != "" {
+			drawn++
+		}
+		others, _ := input.NewData(one).Get("with") // the ones that are in its chart
 		for _, other := range ordered.Entries(others) {
 			shows = append(shows, other)
+			drawn++
 		}
 	}
-	count := 0
 	for _, one := range shows {
 		slug := input.NewData(one).String("widget")
-		if slug != "" {
-			count++
-		}
 		if slug != "" && w.cards.stored[slug] == nil && !w.has(Cards, slug) {
 			return nil, unknown("card", slug)
 		}
@@ -470,16 +473,19 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 			return nil, refuse(fmt.Sprintf("The card %q is only for the dashboard %q.", slug, shown.dashboard), "field", "layout", "reason", "only_on_dashboard")
 		}
 	}
-	written, err := lead(whole, w.ulids.Layout)
+	leading, err := lead(whole, w.ulids.Layout)
 	if err != nil {
 		return nil, err
 	}
-	layout, err := dashboard.ParseLayout(written)
+	layout, err := dashboard.ParseLayout(leading)
 	if err != nil {
 		return nil, err
 	}
-	if len(layout.Items) != len(list) || len(layout.Widgets()) < count {
+	if len(layout.Items) != len(list) || len(layout.Figures) != len(figures) || len(layout.Cards()) < drawn {
 		return nil, lost("layout")
+	}
+	if keys := layout.Unnamed(); len(keys) > 0 {
+		return nil, refuse(fmt.Sprintf("A text has a number of %q, which is not in the figures of the layout.", keys[0]), "reason", "unknown_figure", "field", "layout", "value", keys[0])
 	}
 	if now == nil {
 		if slices.ContainsFunc(layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Picture != "" }) {
@@ -496,18 +502,7 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	if err != nil {
 		return nil, err
 	}
-	for _, item := range before.Items {
-		if item.Note == nil || item.Picture == "" {
-			continue
-		}
-		if !slices.ContainsFunc(layout.Tabs, func(tab dashboard.Tab) bool { return tab.ID == item.TabID }) {
-			item.TabID = ""
-		}
-		note, used := *item.Note, layout.Widgets()
-		note.Spots = slices.DeleteFunc(slices.Clone(note.Spots), func(spot dashboard.Spot) bool { return slices.Contains(used, spot.Widget) })
-		item.Note = &note
-		layout.Items = append(layout.Items, item)
-	}
+	layout.PicturesOf(&before)
 
 	return &layout, nil
 }

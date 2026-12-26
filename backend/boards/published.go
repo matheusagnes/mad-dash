@@ -33,7 +33,7 @@ type PublishedWidget struct {
 // Published is only for a document that is a version.
 func (d *Document) Published() Published {
 	published := Published{d.version.Dashboard.Name, d.version.Dashboard.Description, d.number, []PublishedWidget{}}
-	for _, ulid := range d.Layout.Widgets() {
+	for _, ulid := range d.Layout.Cards() {
 		if frozen := d.version.Widgets[ulid]; frozen != nil {
 			published.Widgets = append(published.Widgets, PublishedWidget{ulid, frozen.Name, frozen.Kind})
 		}
@@ -79,8 +79,9 @@ func (d *Document) Only(ulid string) (bool, error) {
 // Single is the ULID of the only card that Only left, and empty for a whole dashboard.
 func (d *Document) Single() string { return d.single }
 
-// Has tells whether a widget is on the dashboard.
-func (d *Document) Has(ulid string) bool { return slices.Contains(d.Layout.Widgets(), ulid) }
+// Has tells whether a widget is drawn on the dashboard. Who reads a number of one in a text does
+// not get the rest of it.
+func (d *Document) Has(ulid string) bool { return slices.Contains(d.Layout.Cards(), ulid) }
 
 // Sources are the ULIDs of every data source that a version reads. It is not complete when
 // some widget, or some filter with options, does not say which is its own.

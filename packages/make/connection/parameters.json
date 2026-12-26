@@ -1,0 +1,17 @@
+[
+  {
+    "name": "url",
+    "label": "Address of mad-dash",
+    "type": "url",
+    "required": true,
+    "help": "Such as https://analytics.example.com, with nothing after it."
+  },
+  {
+    "name": "key",
+    "label": "API key",
+    "type": "password",
+    "editable": true,
+    "required": true,
+    "help": "An administrator makes one in Settings › API keys."
+  }
+]

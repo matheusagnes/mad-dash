@@ -9,9 +9,9 @@
 // list is sent whole, and removing a chip removes that address.
 //
 // Field-level errors come from one domain code (`notification.channel_invalid`
-// with `details.field`) rather than validation rule keys: the three types have
-// nothing in common, so the server names the offending key and the message is
-// rendered verbatim under it.
+// with `details.field`) rather than validation rule keys: the types have
+// nothing in common, so the server names the offending key. What a chat asks for
+// has its own words here, and the rest is rendered verbatim under it.
 import { refusedRecipients } from '../mail';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
@@ -22,15 +22,21 @@ import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { Skeleton } from '@/shared/ui/skeleton';
 import { Switch } from '@/shared/ui/switch';
 import { RecipientsInput } from './RecipientsInput';
-import { useCreateChannel, useUpdateChannel } from '../queries';
+import { seedWhatsApp, WhatsAppFields } from './WhatsAppFields';
+import { useCreateChannel, useUpdateChannel, useWhatsApp } from '../queries';
 import {
   CHANNEL_TYPES,
+  CHAT_FIELDS,
   type ChannelConfig,
   type ChannelPayload,
   type ChannelType,
+  type ChatField,
   type NotificationChannel,
+  type WhatsAppDetails,
+  type WhatsAppForm,
 } from '../types';
 
 const MAX_RECIPIENTS = 20;
@@ -53,10 +59,12 @@ interface FormState {
   url: string;
   secret: string;
   rotateSecret: boolean;
+  chat: Record<ChatField['name'], string>;
+  whatsapp: WhatsAppForm;
   enabled: boolean;
 }
 
-function seed(channel: NotificationChannel | null): FormState {
+function seed(channel: NotificationChannel | null, whatsapp: WhatsAppDetails | null): FormState {
   return {
     type: channel?.type ?? 'email',
     name: channel?.name ?? '',
@@ -66,6 +74,8 @@ function seed(channel: NotificationChannel | null): FormState {
     url: '',
     secret: '',
     rotateSecret: false,
+    chat: { token: '', chat: channel?.chat ?? '', url: '' },
+    whatsapp: seedWhatsApp(whatsapp),
     enabled: channel?.enabled ?? true,
   };
 }
@@ -73,12 +83,25 @@ function seed(channel: NotificationChannel | null): FormState {
 /** Only the keys the user actually filled in — see the module docblock. */
 function toConfig(form: FormState, creating: boolean): ChannelConfig | null {
   const config: ChannelConfig = {};
+  const fields = CHAT_FIELDS[form.type];
 
   if (form.type === 'email') {
     // Always authoritative: the input was prefilled with the stored list, so
     // an empty one means "you removed everyone" — which the server rejects
     // with an inline error rather than being read as "keep what you had".
     config.recipients = form.recipients;
+  } else if (form.type === 'whatsapp') {
+    const { token, secret, people, ...rest } = form.whatsapp;
+    Object.assign(config, rest, {
+      people: people.map(({ phone, name, how }) => ({ phone, name, how })),
+    });
+    if (token.trim() !== '') config.token = token.trim();
+    if (secret.trim() !== '') config.secret = secret.trim();
+  } else if (fields) {
+    for (const { name, secret } of fields) {
+      const typed = form.chat[name].trim();
+      if (creating || !secret || typed !== '') config[name] = typed;
+    }
   } else {
     if (creating || form.url.trim() !== '') config.url = form.url.trim();
     if (form.type === 'webhook') {
@@ -90,9 +113,27 @@ function toConfig(form: FormState, creating: boolean): ChannelConfig | null {
   return Object.keys(config).length === 0 ? null : config;
 }
 
-export function ChannelForm({ channel, onSaved, onCancel }: Props) {
+export function ChannelForm(props: Props) {
   const { t } = useTranslation('channels');
-  const [form, setForm] = useState<FormState>(() => seed(channel));
+  const isWhatsApp = props.channel?.type === 'whatsapp';
+  const details = useWhatsApp(props.channel?.ulid ?? '', isWhatsApp);
+
+  if (isWhatsApp && details.isError) {
+    return <p className="text-xs text-destructive">{t('whatsapp.setup.failed')}</p>;
+  }
+  if (isWhatsApp && !details.data) return <Skeleton className="h-40" />;
+
+  return <Form {...props} whatsapp={details.data ?? null} />;
+}
+
+function Form({
+  channel,
+  whatsapp,
+  onSaved,
+  onCancel,
+}: Props & { whatsapp: WhatsAppDetails | null }) {
+  const { t } = useTranslation('channels');
+  const [form, setForm] = useState<FormState>(() => seed(channel, whatsapp));
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
 
   const createMutation = useCreateChannel();
@@ -102,15 +143,24 @@ export function ChannelForm({ channel, onSaved, onCancel }: Props) {
 
   const fail = (error: unknown) => {
     if (error instanceof ApiError && error.code === 'notification.channel_invalid') {
+      const field = String(error.details?.field ?? '');
+      const isOfChat = CHAT_FIELDS[form.type]?.some(({ name }) => name === field) ?? false;
       setFieldError({
-        field: String(error.details?.field ?? ''),
-        message: refusedRecipients(error, t) ?? error.message,
+        field,
+        message:
+          refusedRecipients(error, t) ??
+          (form.type === 'whatsapp'
+            ? t(`whatsapp.wrong.${field}`, { defaultValue: error.message })
+            : isOfChat
+              ? t(`chat.${form.type}.${field}.wrong`)
+              : error.message),
       });
       return;
     }
     setFieldError({ field: '', message: errorText(error, t('saveFailed')) });
   };
 
+  const fields = CHAT_FIELDS[form.type];
   const errorFor = (field: string) =>
     fieldError !== null && fieldError.field === field ? fieldError.message : null;
 
@@ -202,6 +252,43 @@ export function ChannelForm({ channel, onSaved, onCancel }: Props) {
             </p>
           )}
         </div>
+      ) : form.type === 'whatsapp' ? (
+        <WhatsAppFields
+          ulid={channel?.ulid ?? null}
+          value={form.whatsapp}
+          onChange={(value) => setForm((f) => ({ ...f, whatsapp: value }))}
+          errorFor={errorFor}
+        />
+      ) : fields ? (
+        fields.map(({ name, secret, placeholder }) => (
+          <div key={name} className="space-y-1">
+            <Label htmlFor={`channel-${name}`} className="text-xs">
+              {t(`chat.${form.type}.${name}.label`)}
+            </Label>
+            <Input
+              id={`channel-${name}`}
+              type={secret ? 'password' : 'text'}
+              autoComplete="off"
+              className="h-8 font-mono text-xs"
+              placeholder={placeholder}
+              aria-invalid={errorFor(name) !== null}
+              aria-describedby={`channel-${name}-hint`}
+              value={form.chat[name]}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, chat: { ...f.chat, [name]: e.target.value } }))
+              }
+            />
+            <p id={`channel-${name}-hint`} className="text-[10px] text-muted-foreground">
+              {t(`chat.${form.type}.${name}.hint`)}
+              {secret && !creating && ` ${t('chat.keep')}`}
+            </p>
+            {errorFor(name) !== null && (
+              <p role="alert" className="text-[10px] text-destructive">
+                {errorFor(name)}
+              </p>
+            )}
+          </div>
+        ))
       ) : (
         <div className="space-y-1">
           <Label htmlFor="channel-url" className="text-xs">

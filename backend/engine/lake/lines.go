@@ -53,8 +53,12 @@ func Create(path string, columns []Column, hide *Hider) (*File, error) {
 	}, nil
 }
 
-// Add writes the cells of a row, in the order of the columns.
+// Add writes the cells of a row, in the order of the columns. The rows of a person who was erased
+// are left out.
 func (f *File) Add(row []any) error {
+	if f.hide.erased(f.columns, row) {
+		return nil
+	}
 	line := append(f.line[:0], '{')
 	for i, column := range f.columns {
 		cell := f.hide.treat(column, value(column.Type, row[i]))

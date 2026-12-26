@@ -853,8 +853,7 @@ export interface TrendBlock extends BlockMeta {
   /** Grey caption under the big number naming the COMPARISON, e.g. "vs the
    *  same period last month". Distinct from `label`, which captions the value. */
   caption?: string;
-  /** Accent for the value, the delta pill and the sparkline: a CSS color or,
-   *  preferably, `var(--c-N)`. Sets --blk-accent on the block. */
+  /** The color of the sparkline: of CSS or, preferably, `var(--c-N)`. */
   accent?: string;
   /** 'plain' (default) = today's stacked layout. 'kpi' = an executive card:
    *  small uppercase title + ⓘ, the delta as a pill in the TOP-RIGHT corner,

@@ -21,7 +21,9 @@ type Board struct {
 	Scale    float64   `json:"scale"` // points for each pixel of the screen
 	Sections []Section `json:"sections"`
 	// Picture is for one page as large as what is in it, without a title.
-	Picture bool  `json:"picture"`
+	Picture bool `json:"picture"`
+	// Upright is for what is read as a text: taller than wide, with larger letters.
+	Upright bool  `json:"upright"`
 	Brand   Brand `json:"brand"`
 	// Files are the pictures that the places name.
 	Files map[string][]byte `json:"-"`

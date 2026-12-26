@@ -28,6 +28,8 @@ func monthly(hour, day int, zone string) Schedule {
 	return Schedule{Kind: Monthly, Hour: hour, Monthday: &day, Timezone: zone}
 }
 
+func expression(text, zone string) Schedule { return Schedule{Kind: Cron, Cron: text, Timezone: zone} }
+
 func TestLastAndNext(t *testing.T) {
 	for name, c := range map[string]struct {
 		schedule        Schedule
@@ -92,6 +94,16 @@ func TestLastAndNext(t *testing.T) {
 		"on the hour":          {Schedule{Kind: Hourly, Timezone: "UTC"}, "2026-03-10T15:00:00Z", "2026-03-10T15:00:00Z", "2026-03-10T16:00:00Z"},
 		"half an hour away":    {Schedule{Kind: Hourly, Timezone: "Asia/Kolkata"}, "2026-03-10T15:20:00Z", "2026-03-10T14:30:00Z", "2026-03-10T15:30:00Z"},
 		"while clocks go back": {Schedule{Kind: Hourly, Timezone: "America/New_York"}, "2026-11-01T06:10:00Z", "2026-11-01T06:00:00Z", "2026-11-01T07:00:00Z"},
+		"every five minutes":   {Schedule{Kind: Minutes, Every: 5, Timezone: "UTC"}, "2026-03-10T15:23:30Z", "2026-03-10T15:20:00Z", "2026-03-10T15:25:00Z"},
+		"every minute":         {Schedule{Kind: Minutes, Every: 1, Timezone: "Asia/Kolkata"}, "2026-03-10T15:23:30Z", "2026-03-10T15:23:00Z", "2026-03-10T15:24:00Z"},
+		"on workdays":          {expression("30 8 * * 1-5", "UTC"), "2026-03-07T12:00:00Z", "2026-03-06T08:30:00Z", "2026-03-09T08:30:00Z"},
+		"twice a day":          {expression("0 9,18 * * *", "America/Sao_Paulo"), "2026-03-10T15:00:00Z", "2026-03-10T12:00:00Z", "2026-03-10T21:00:00Z"},
+		"every ten minutes":    {expression("*/10 * * * *", "UTC"), "2026-03-10T23:55:00Z", "2026-03-10T23:50:00Z", "2026-03-11T00:00:00Z"},
+		"at this minute":       {expression("0 9 * * *", "UTC"), "2026-03-10T09:00:00Z", "2026-03-10T09:00:00Z", "2026-03-11T09:00:00Z"},
+		"a day of either":      {expression("0 0 13 * 5", "UTC"), "2026-03-10T00:00:00Z", "2026-03-06T00:00:00Z", "2026-03-13T00:00:00Z"},
+		"Sunday is 7 too":      {expression("0 0 * * 7", "UTC"), "2026-03-10T00:00:00Z", "2026-03-08T00:00:00Z", "2026-03-15T00:00:00Z"},
+		"in leap years":        {expression("0 0 29 2 *", "UTC"), "2096-03-01T00:00:00Z", "2096-02-29T00:00:00Z", "2104-02-29T00:00:00Z"},
+		"an hour with no cron": {expression("30 2 * * *", "America/New_York"), "2026-03-08T12:00:00Z", "2026-03-08T07:00:00Z", "2026-03-09T06:30:00Z"},
 		"a name nobody offers": {daily(9, "Asia/Calcutta"), "2026-03-10T15:00:00Z", "2026-03-10T03:30:00Z", "2026-03-11T03:30:00Z"},
 	} {
 		last, err := c.schedule.Last(at(c.now))
@@ -108,6 +120,7 @@ func TestEveryOccurrenceIsDueOnce(t *testing.T) {
 	for _, s := range []Schedule{
 		daily(2, "America/New_York"), daily(1, "America/New_York"), daily(2, "Australia/Lord_Howe"),
 		daily(0, "Africa/Cairo"), daily(23, "Asia/Kolkata"),
+		expression("30 1 * * *", "America/New_York"), expression("15 2 * * 0-6", "Australia/Lord_Howe"),
 	} {
 		happened, since := 0, at("2026-01-01T12:00:00Z")
 		for now := since; now.Before(at("2027-01-01T12:00:00Z")); now = now.Add(time.Hour) {
@@ -148,7 +161,13 @@ func TestDue(t *testing.T) {
 func TestCheck(t *testing.T) {
 	sunday, eighth, none := time.Sunday, time.Weekday(8), 0
 	for field, wrong := range map[string][]Schedule{
-		"kind":     {{Timezone: "UTC"}, {Kind: "yearly", Timezone: "UTC"}},
+		"kind":  {{Timezone: "UTC"}, {Kind: "yearly", Timezone: "UTC"}},
+		"every": {{Kind: Minutes, Timezone: "UTC"}, {Kind: Minutes, Every: 7, Timezone: "UTC"}, {Kind: Minutes, Every: 60, Timezone: "UTC"}},
+		"cron": {
+			expression("", "UTC"), expression("* * * *", "UTC"), expression("60 * * * *", "UTC"), expression("* 24 * * *", "UTC"),
+			expression("* * 0 * *", "UTC"), expression("* * 31 2,4 *", "UTC"), expression("5-1 * * * *", "UTC"), expression("*/0 * * * *", "UTC"),
+			expression("*/99999999999999999999 * * * *", "UTC"), expression("a * * * *", "UTC"), expression(", * * * *", "UTC"), expression("-1 * * * *", "UTC"),
+		},
 		"hour":     {daily(24, "UTC"), daily(-1, "UTC")},
 		"weekday":  {{Kind: Weekly, Timezone: "UTC"}, {Kind: Weekly, Weekday: &eighth, Timezone: "UTC"}},
 		"monthday": {{Kind: Monthly, Timezone: "UTC"}, {Kind: Monthly, Monthday: &none, Timezone: "UTC"}, monthly(1, 32, "UTC")},

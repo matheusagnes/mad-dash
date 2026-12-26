@@ -56,7 +56,7 @@ type Dress struct {
 
 func (d *Dress) letters() *font.Font {
 	if d.Font == nil {
-		return font.Inter()
+		return font.Ours()
 	}
 
 	return d.Font
@@ -111,6 +111,8 @@ type Asking struct {
 	Filters any            `json:"filters"`
 	Values  map[string]any `json:"values"` // by the key of the filter
 	Texts   []Text         `json:"texts"`
+	// Figures are the numbers in the texts, by name. One that is not here has none for the reader.
+	Figures map[string]string `json:"figures,omitzero"`
 	// Conditions are the ones that somebody chose in a table: a list of label, type, op and value.
 	Conditions any `json:"conditions,omitzero"`
 	// Dress has the color of a callout.
@@ -174,7 +176,7 @@ func (p *Painter) start() (*engine, error) {
 		return nil, fmt.Errorf("chart: %w", err)
 	}
 	vm := goja.New()
-	e := &engine{vm: vm, font: font.Inter()}
+	e := &engine{vm: vm, font: font.Ours()}
 	// The drawing ends when it returns: nothing waits for a clock.
 	noop := func(goja.FunctionCall) goja.Value { return vm.ToValue(0) }
 	err = errors.Join(

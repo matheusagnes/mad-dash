@@ -43,6 +43,7 @@ import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { useEditorStore } from '../editor-store';
 import { sourcesIn } from '@/shared/layout/sources';
+import { apartFromCited, withCited } from '../lib/figures';
 import { changeSource, isWidgetItem } from '../lib/layout';
 import { keptScenarios, ScenarioEditor } from './ScenarioEditor';
 import { defaultValueOf } from '../lib/params';
@@ -217,8 +218,9 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const [defs, setDefs] = useState<DashboardFilterDef[]>(() =>
     dashboard.filters.map((d) => ({ ...d })),
   );
+  /** With the questions of the texts, which filters change too. */
   const [workingLayout, setWorkingLayout] = useState<AnyLayoutItem[]>(() =>
-    doc.items.map((item) =>
+    withCited(doc).map((item) =>
       isWidgetItem(item)
         ? { ...item, bindings: item.bindings ? { ...item.bindings } : undefined }
         : { ...item },
@@ -492,7 +494,9 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const save = () => {
     commitAndThen(({ defs: nextDefs, layout: nextLayout }) => {
       const kept = keptScenarios(scenarios, nextDefs);
-      const shown: Pick<LayoutDoc, 'manualFilters' | 'filterBar' | 'scenarios'> = {
+      const { items, figures } = apartFromCited(nextLayout, doc.figures);
+      const shown: Pick<LayoutDoc, 'manualFilters' | 'filterBar' | 'scenarios' | 'figures'> = {
+        ...(figures.length > 0 ? { figures } : {}),
         ...(isManual ? { manualFilters: true } : {}),
         ...(bar === 'top' ? {} : { filterBar: bar }),
         ...(kept.length > 0 ? { scenarios: kept } : {}),
@@ -504,8 +508,9 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
           filters: nextDefs,
           layout: {
             tabs: doc.tabs,
-            items: nextLayout,
+            items,
             ...(doc.width ? { width: doc.width } : {}),
+            ...(doc.form ? { form: doc.form } : {}),
             ...shown,
           },
         },
@@ -513,7 +518,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
           onSuccess: () => {
             // Re-seed the editor draft so the debounced autosave persists the
             // SAME bindings instead of overwriting them with stale ones.
-            applyAllItems(nextLayout, shown);
+            applyAllItems(items, shown);
             toast.success(t('gfm.saved'));
             onOpenChange(false);
           },
@@ -540,7 +545,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const selectedDef = defs.find((d) => d.key === selectedKey) ?? null;
   const parents = selectedKey === null ? [] : possibleParents(defs, selectedKey);
   /** Cards that have room for a filter: a link and a picture are one target each. */
-  const holders = workingLayout.flatMap((item) => {
+  const holders = doc.items.flatMap((item) => {
     if (isWidgetItem(item)) {
       return { at: item.widget, name: widgetsByUlid.get(item.widget)?.name ?? '' };
     }
@@ -726,7 +731,10 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                         {t('gfm.multiple')}
                       </label>
                     )}
-                    <label className="flex items-center gap-1.5 text-xs" title={t('gfm.sessionHint')}>
+                    <label
+                      className="flex items-center gap-1.5 text-xs"
+                      title={t('gfm.sessionHint')}
+                    >
                       <input type="checkbox" {...form.register('session')} />
                       {t('gfm.session')}
                     </label>

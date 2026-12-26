@@ -1,0 +1,21 @@
+{
+  "url": "{{parameters.url}}/api/v1/organizations/current",
+  "headers": {
+    "authorization": "Bearer {{parameters.key}}",
+    "accept": "application/json"
+  },
+  "response": {
+    "metadata": {
+      "type": "text",
+      "value": "{{body.data.name}}"
+    },
+    "error": {
+      "message": "[{{statusCode}}] {{body.error.message}}"
+    }
+  },
+  "log": {
+    "sanitize": [
+      "request.headers.authorization"
+    ]
+  }
+}

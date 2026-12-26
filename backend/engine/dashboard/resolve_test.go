@@ -435,3 +435,36 @@ func TestParseValues(t *testing.T) {
 		}
 	}
 }
+
+// A visitor may go further into a card only when every lock of the token chooses its rows.
+func TestWhichLocksChooseTheRowsOfACard(t *testing.T) {
+	filters := []dashboard.Filter{{Key: "uf", Type: "text"}, {Key: "since", Type: "date"}}
+	with := func(op string) dashboard.Binding {
+		return dashboard.Binding{Target: dashboard.ToField, Field: "country", Op: op}
+	}
+	w := dashboard.Widget{Model: orders(t), Params: map[string]any{"place": nil}}
+	for name, c := range map[string]struct {
+		card           bindings
+		locks          map[string]any
+		fields, params []string
+		ok             bool
+	}{
+		"without a lock":          {card: bindings{}, ok: true},
+		"by a field":              {card: bindings{"uf": field("country")}, locks: map[string]any{"uf": "SP"}, fields: []string{"country"}, ok: true},
+		"by some of its values":   {card: bindings{"uf": with("in")}, locks: map[string]any{"uf": []any{"SP"}}, fields: []string{"country"}, ok: true},
+		"by all but one":          {card: bindings{"uf": with("!=")}, locks: map[string]any{"uf": "SP"}},
+		"by a part of the text":   {card: bindings{"uf": with("contains")}, locks: map[string]any{"uf": "S"}},
+		"by a parameter":          {card: bindings{"uf": param("place")}, locks: map[string]any{"uf": "SP"}, params: []string{"place"}, ok: true},
+		"by the parameter itself": {card: bindings{}, locks: map[string]any{"place": "SP"}, params: []string{"place"}, ok: true},
+		"by nothing":              {card: bindings{"uf": {Target: dashboard.Ignore}}, locks: map[string]any{"uf": "SP"}},
+		"by a name of nobody":     {card: bindings{}, locks: map[string]any{"tenant": "1"}},
+		"by one of two":           {card: bindings{"uf": field("country"), "since": {Target: dashboard.Ignore}}, locks: map[string]any{"uf": "SP", "since": "2025-01-01"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fields, params, ok := board(filters, c.card).Hold(first, w, dashboard.Access{Locked: c.locks})
+			if ok != c.ok || ok && (!slices.Equal(fields, c.fields) || !slices.Equal(params, c.params)) {
+				t.Errorf("held by %v, %v, %v", fields, params, ok)
+			}
+		})
+	}
+}

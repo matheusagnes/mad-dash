@@ -72,7 +72,7 @@ func Rollback(ctx context.Context, board *models.Dashboard, number int64) (*mode
 		version.Notes = new(fmt.Sprintf("rollback to v%d", old.Version))
 
 		return add(ctx, board, last, version, db.Values{
-			"layout_json": edited.Layout, "filters_json": edited.Filters, "draft_updated_at": date.Now(ctx),
+			"layout_json": edited.Layout, "form": edited.Form, "filters_json": edited.Filters, "draft_updated_at": date.Now(ctx),
 		})
 	})
 
@@ -203,11 +203,11 @@ func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
 		widgets[found[i].ULID] = &found[i]
 	}
 
-	var issues []Issue
-	for _, source := range document.Layout.Sources() {
-		w := widgets[source.Widget]
+	issues := unnamed(&document.Layout)
+	for _, ulid := range document.Layout.Widgets() {
+		w := widgets[ulid]
 		if w == nil {
-			issues = append(issues, unknownWidget(source.Widget))
+			issues = append(issues, unknownWidget(ulid))
 
 			continue
 		}
@@ -215,7 +215,7 @@ func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		wrong, err := problems(ctx, document.Filters, source.Bindings, card)
+		wrong, err := problems(ctx, document.Filters, document.Layout.Bindings(ulid), card)
 		if err != nil {
 			return nil, err
 		}
@@ -249,6 +249,15 @@ func freeze(ctx context.Context, board *models.Dashboard) ([]byte, error) {
 	}
 
 	return json.Marshal(frozen, json.Deterministic(true))
+}
+
+// unnamed are the numbers of a text whose question is not in the layout.
+func unnamed(layout *dashboard.Layout) (issues []Issue) {
+	for _, key := range layout.Unnamed() {
+		issues = append(issues, Issue{Code: "layout.unknown_figure", Param: key, Message: "A text has a number of `" + key + "`, which is no question of the dashboard."})
+	}
+
+	return issues
 }
 
 func (s *snapshot) keep(card *Card) {

@@ -44,6 +44,8 @@ export function normalizeDoc(layout: PublicLayoutSource | null | undefined): Pub
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
     ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
     ...(layout.scenarios ? { scenarios: layout.scenarios } : {}),
+    ...(layout.form ? { form: layout.form } : {}),
+    ...(layout.figures ? { figures: layout.figures } : {}),
   };
 }
 

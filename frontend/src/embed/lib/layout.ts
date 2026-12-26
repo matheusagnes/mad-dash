@@ -42,6 +42,8 @@ export function normalizeDoc(layout: EmbedLayoutSource | null | undefined): Embe
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
     ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
     ...(layout.scenarios ? { scenarios: layout.scenarios } : {}),
+    ...(layout.form ? { form: layout.form } : {}),
+    ...(layout.figures ? { figures: layout.figures } : {}),
   };
 }
 
