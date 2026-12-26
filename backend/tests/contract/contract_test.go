@@ -267,6 +267,16 @@ var better = map[string]string{
 
 	"Feature/DatasetRollupTest/test-a-query-the-rollup-cannot-prove-falls-back-to-the-source-with-data-set-ordering-by-a-re-derived-average--f57b08-04": "an average is made of its sum and its count in the query, so it can be ordered by",
 	"Feature/PivotWidgetRenderTest/test-count-distinct-totals-are-null-with-a-warning-577e9e-01":                                                        "the totals that the cells do not add up to are asked for",
+
+	"Feature/Ai/OrgLlmKeyTest/test-an-admin-sees-one-entry-per-provider-and-the-months-usage-12865c-01":  "there are more providers, and an account may have an address",
+	"Feature/Ai/OrgLlmKeyTest/test-a-model-only-row-does-not-count-as-a-configured-key-d9a81b-01":        "there are more providers, and an account may have an address",
+	"Feature/Ai/OrgLlmKeyTest/test-the-key-is-stored-encrypted-and-only-its-suffix-comes-back-a36ca7-01": "there are more providers, and an account may have an address",
+	"Feature/UserLlmKeyTest/test-delete-removes-the-stored-key-0d77f3-03":                                "there are more providers, and an account may have an address",
+	"Feature/UserLlmKeyTest/test-storing-a-key-returns-only-its-suffix-and-never-the-key-bcd815-02":      "there are more providers, and an account may have an address",
+	"Feature/UserLlmKeyTest/test-unknown-provider-is-rejected-on-every-verb-4d5ff5-01":                   "anthropic is a provider now",
+	"Feature/UserLlmKeyTest/test-unknown-provider-is-rejected-on-every-verb-4d5ff5-02":                   "anthropic is a provider now",
+	"Feature/UserLlmKeyTest/test-unknown-provider-is-rejected-on-every-verb-4d5ff5-03":                   "anthropic is a provider now",
+	"Feature/Ai/OrgLlmKeyTest/test-an-unknown-provider-is-refused-with-the-supported-list-0807ba-01":     "anthropic is a provider now",
 }
 
 // waiting lists the tests that need something still to be ported.
@@ -276,6 +286,16 @@ const since = "PHP did not have it"
 
 // unrecorded routes answer what no recording can repeat. Their tests are in tests/feature.
 var unrecorded = map[string]string{
+	"GET /api/v1/ai/assistant":                           since,
+	"GET /api/v1/ai/settings":                            since,
+	"PUT /api/v1/ai/settings":                            since,
+	"GET /api/v1/ai/usage":                               since,
+	"GET /api/v1/ai/reviews":                             since,
+	"GET /api/v1/ai/reviews/{}":                          since,
+	"POST /api/v1/ai/org-keys/{}/test":                   since,
+	"POST /api/v1/me/llm-keys/{}/test":                   since,
+	"PUT /api/v1/ai/conversations/{}/messages/{}/rating": since,
+
 	"GET /api/v1/organizations/members/{}/attributes":   since,
 	"PUT /api/v1/organizations/members/{}/attributes":   since,
 	"GET /api/v1/organizations/current/attributes":      since,
