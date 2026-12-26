@@ -529,6 +529,35 @@ describe('chat-store — resume', () => {
     expect(useChatStore.getState().messages[0].id.startsWith('h:')).toBe(true);
   });
 
+  it('does not bring a thread back over what the person did meanwhile', async () => {
+    let answer: (detail: ConversationDetail) => void = () => {};
+    const late = () =>
+      fetchConversation.mockReturnValueOnce(
+        new Promise<ConversationDetail>((resolve) => {
+          answer = resolve;
+        }),
+      );
+
+    late();
+    let opening = useChatStore.getState().resume('conv-9');
+    useChatStore.getState().newConversation();
+    answer(DETAIL);
+    await expect(opening).resolves.toBe(false);
+    expect(useChatStore.getState()).toMatchObject({
+      conversationId: null,
+      messages: [],
+      hydrating: false,
+    });
+
+    late();
+    opening = useChatStore.getState().resume('conv-9');
+    openChatStream.mockImplementationOnce(streamOf([{ type: 'finish' }]));
+    await useChatStore.getState().send('outra coisa');
+    answer(DETAIL);
+    await expect(opening).resolves.toBe(false);
+    expect(useChatStore.getState().lastUserMessage).toBe('outra coisa');
+  });
+
   it('forgets a 404 thread instead of keeping the pointer', async () => {
     useChatStore.setState({ conversationId: 'conv-gone' });
     fetchConversation.mockRejectedValue(new ApiError(404, 'ai.conversation_not_found', 'gone'));

@@ -127,6 +127,12 @@ export function resetChatIds(): void {
 export const useChatStore = create<ChatState>()((set, get) => {
   let queryClient: QueryClient | null = null;
   let controller: AbortController | null = null;
+  /** The thread being opened. Writing or opening something else meanwhile leaves it behind. */
+  let replay = 0;
+  const leaveReplay = (): void => {
+    replay += 1;
+    set({ hydrating: false });
+  };
 
   /** Mutates one message in place (immutably) by id. */
   const patchMessage = (messageId: string, patch: (message: ChatMessage) => ChatMessage): void => {
@@ -408,6 +414,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     send: async (message) => {
       const text = message.trim();
       if (text === '' || get().streaming) return;
+      leaveReplay();
       set((state) => ({
         lastUserMessage: text,
         // Writing instead of deciding is a "no": the server drops them too.
@@ -450,10 +457,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
 
     resume: async (conversationId) => {
       const revision = sessionRevision();
+      replay += 1;
+      const own = replay;
       set({ hydrating: true });
       try {
         const detail = await assistantApi.conversation(conversationId);
         assertSession(revision);
+        if (own !== replay) return false;
         const messages = messagesFromConversation(detail);
         controller?.abort();
         controller = null;
@@ -468,7 +478,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         storeConversationId(conversationId);
         return true;
       } catch (error) {
-        if (sessionRevision() !== revision) return false;
+        if (sessionRevision() !== revision || own !== replay) return false;
         // Gone / never ours: forget the pointer instead of retrying forever.
         if (error instanceof ApiError && error.status === 404) {
           clearStoredConversationId();
@@ -476,7 +486,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         }
         return false;
       } finally {
-        if (sessionRevision() === revision) set({ hydrating: false });
+        if (sessionRevision() === revision && own === replay) set({ hydrating: false });
       }
     },
 
@@ -495,6 +505,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     },
 
     newConversation: () => {
+      leaveReplay();
       controller?.abort();
       controller = null;
       clearStoredConversationId();
