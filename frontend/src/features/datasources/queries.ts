@@ -26,8 +26,9 @@ export const datasourceKeys = {
   schema: (ulid: string) => [...datasourceKeys.all, 'schema', ulid] as const,
 };
 
-export function useDatasources() {
+export function useDatasources(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: datasourceKeys.list(),
     queryFn: () => datasourcesApi.list(),
   });
@@ -44,6 +45,16 @@ export function useDatasource(ulid: string | undefined) {
     queryKey: datasourceKeys.detail(ulid ?? ''),
     queryFn: () => datasourcesApi.get(ulid as string),
     enabled: Boolean(ulid),
+  });
+}
+
+/** For administrators, who are the ones that may choose it. */
+export function useIdentityHosts(enabled: boolean) {
+  return useQuery({
+    queryKey: [...datasourceKeys.all, 'identity'],
+    queryFn: () => datasourcesApi.identity(),
+    staleTime: Infinity,
+    enabled,
   });
 }
 

@@ -16,6 +16,7 @@ import type { Asked, Choices } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, isPart, type Reading, wholeOf } from '@/shared/table/reading';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
+import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
 import { fontCss, lookCss, writeStyle } from '@/shared/look';
 import { EmbedApi, EmbedApiError } from './api';
@@ -305,6 +306,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
           document.documentElement.setAttribute('data-theme', look.mode);
         }
         applyPalette(look?.palette ?? dashboard.palette, isBranded ? 1 : 0);
+        setFormats(dashboard.formats);
         set({ dashboard, filterValues, cells, status: 'ready', error: null });
         emit({ type: 'embed:loaded', name: dashboard.name });
         for (const item of renderable) void get().renderCell(item.widget);

@@ -63,7 +63,7 @@ var kinds = []kind{
 	{"dataset", models.Admin, "datasets", nil, "t.name", "t.collection_id", "t.data_source_id", nothing},
 	{"datasource", models.Admin, "data_sources", nil, "t.name", nobody, "t.id", nothing},
 	{"collection", models.Admin, "collections", nil, "t.name", "t.id", nobody, nothing},
-	{"snippet", models.Editor, "sql_snippets", nil, "t.name", nobody, nobody, nothing},
+	{"snippet", models.Editor, "sql_snippets", nil, "t.name", "t.collection_id", nobody, nothing},
 	{"term", models.Editor, "glossary_terms", nil, "t.name", nobody, nobody, nothing},
 	{"goal", models.Editor, "metric_goals", func(q *db.Query) *db.Query {
 		return q.Join("datasets as p", "p.id", "=", "t.dataset_id")

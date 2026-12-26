@@ -15,6 +15,7 @@ import (
 
 	"go.laravel.com/crypt"
 
+	"app/engine/cloud"
 	"app/engine/failure"
 	"app/engine/network"
 	"app/engine/transport"
@@ -38,6 +39,8 @@ type Settings struct {
 	LakeSocket                 string        // of the engine that reads them, or empty without one
 	Export                     time.Duration // how long the query of a file may take
 	BlockPrivate               bool
+	IdentityHosts              []string            // see mayIdentify
+	Environment                func(string) string // where the clouds say who this machine is
 	BigQueryMaxBytes           int64
 	Own                        []network.Source // the databases of the product itself
 	// Observe is told of each query that ran, and of how many milliseconds it took when
@@ -75,7 +78,7 @@ func New(settings Settings) *Databases {
 		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Size: settings.Size,
 	}
 	d.ours = transport.NewPools(limits)
-	limits.Dial, limits.Allow = d.guard.DialContext, d.allow
+	limits.Dial, limits.Allow, limits.Enter = d.guard.DialContext, d.allow, enter(cloud.New(settings.Environment))
 	d.pools = transport.NewPools(limits)
 	limits.Open = 2
 	d.writers = transport.NewPools(limits)
@@ -102,6 +105,9 @@ func (d *Databases) Check(ctx context.Context, source *models.DataSource) error 
 	}
 
 	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
+		return err
+	}
+	if err := d.mayIdentify(ctx, to); err != nil {
 		return err
 	}
 	if to.TLS == (transport.TLS{}) {
@@ -167,6 +173,9 @@ func (d *Databases) connection(ctx context.Context, source *models.DataSource) (
 	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return to, err
 	}
+	if err := d.mayIdentify(ctx, to); err != nil {
+		return to, err
+	}
 	switch source.Engine {
 	case transport.BigQuery:
 		to.MaxBytes = cmp.Or(max(0, whole(source.Option("max_bytes_billed"))), d.settings.BigQueryMaxBytes)
@@ -204,7 +213,7 @@ func address(source *models.DataSource) transport.Source {
 		Engine: source.Engine, Host: text(source.Host), Port: int(number(source.Port)), Database: text(source.Database),
 		Username: text(source.Username), ReadOnly: source.ReadOnly,
 		Project: option(source, "project_id"), Location: option(source, "location"),
-		Schema: option(source, "schema"), Warehouse: option(source, "warehouse"), Role: option(source, "role"),
+		Identity: option(source, identityOption), Schema: option(source, "schema"), Warehouse: option(source, "warehouse"), Role: option(source, "role"),
 	}
 	switch source.Engine {
 	case transport.SQLite:

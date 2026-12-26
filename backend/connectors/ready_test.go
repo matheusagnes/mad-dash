@@ -101,7 +101,7 @@ func TestEveryServiceHasADashboardThatDraws(t *testing.T) {
 			names := filled(t, path, tables)
 
 			// As a file, for another organization, it is a package like any other.
-			for _, language := range []string{"en", "pt-BR", "es"} {
+			for _, language := range []string{"en", "pt-BR", "es", "fr"} {
 				document, err := ready.Document(name, names, language, "BRL")
 				if err != nil {
 					t.Fatal(err)

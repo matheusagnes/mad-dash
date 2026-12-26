@@ -1,5 +1,5 @@
 /**
- * The four values an IdP admin pastes into Okta / Entra ID / Google Workspace.
+ * The values an IdP admin pastes into Okta / Entra ID / Google Workspace.
  *
  * This card exists because that copy-paste is where SAML setups actually go
  * wrong: a trailing slash on the ACS URL or an entity id typed by hand is an
@@ -57,6 +57,7 @@ export function SpDetailsCard({ connection }: { connection: SamlConnection }) {
       <CopyableField label={t('sso.sp.entityId')} value={connection.sp.entityId} />
       <CopyableField label={t('sso.sp.acsUrl')} value={connection.sp.acsUrl} />
       <CopyableField label={t('sso.sp.loginUrl')} value={connection.sp.loginUrl} />
+      <CopyableField label={t('sso.sp.logoutUrl')} value={connection.sp.logoutUrl} />
 
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="outline" size="sm">

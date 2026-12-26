@@ -89,7 +89,11 @@ export function ColumnMapper({ columns }: { columns: ResultColumn[] }) {
 
   const onDragStart = (event: DragStartEvent) => {
     const id = String(event.active.id);
-    const name = id.startsWith('col:') ? id.slice(4) : id.startsWith('chip:') ? id.split(':')[2] : null;
+    const name = id.startsWith('col:')
+      ? id.slice(4)
+      : id.startsWith('chip:')
+        ? id.split(':')[2]
+        : null;
     setActive(columns.find((c) => c.name === name) ?? null);
   };
 
@@ -124,10 +128,7 @@ export function ColumnMapper({ columns }: { columns: ResultColumn[] }) {
     add(well, col.name);
   };
 
-  const mappedNames = new Set([
-    ...groupsOf(mapping),
-    ...mapping.valueCols,
-  ]);
+  const mappedNames = new Set([...groupsOf(mapping), ...mapping.valueCols]);
 
   return (
     <DndContext

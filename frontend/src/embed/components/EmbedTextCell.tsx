@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
-import { fillWith } from '@/shared/filters/filters';
+import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { Markdown } from '@/shared/notes/Markdown';
@@ -12,6 +12,7 @@ import { RecordsCard } from '@/shared/writes/RecordsCard';
 import { whereOf } from '@/shared/writes/values';
 import { useEmbedStore } from '../store';
 import type { EmbedTextItem } from '../types';
+import { EmbedCardFilters } from './EmbedFilterBar';
 
 export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
   const { i18n } = useTranslation();
@@ -20,23 +21,21 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
   const values = useEmbedStore((s) => s.filterValues);
   const getWriter = useEmbedStore((s) => s.writer);
   const { limits } = item;
-  const filters = dashboard?.filters;
-  const where = useMemo(() => whereOf(limits, filters ?? [], values), [limits, filters, values]);
-  const fill = fillWith(dashboard?.filters ?? [], values, i18n, todayIn(dashboard?.timezone));
+  const known = dashboard?.filters;
+  const where = useMemo(() => whereOf(limits, known ?? [], values), [limits, known, values]);
+  const defs = known ?? [];
+  const fill = fillWith(defs, values, i18n, todayIn(dashboard?.timezone));
+  const url = item.url && fillAddress(item.url, defs, values);
+  const filters = inCard(defs, item.id).length > 0 && <EmbedCardFilters at={item.id} />;
 
   if (item.variant === 'link') {
     const words = { title: fill(item.title ?? ''), text: fill(item.text) };
-    return <LinkCard item={{ ...item, ...words }} />;
+    return <LinkCard item={{ ...item, ...words, url }} />;
   }
 
   if (item.variant === 'image' && item.picture) {
     return (
-      <PictureCard
-        picture={item.picture}
-        text={fill(item.text)}
-        load={loadPicture}
-        url={item.url}
-      />
+      <PictureCard picture={item.picture} text={fill(item.text)} load={loadPicture} url={url} />
     );
   }
 
@@ -69,6 +68,7 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
           }}
         >
           <Markdown text={item.text} fill={fill} />
+          {filters}
         </Callout>
       </div>
     );
@@ -79,6 +79,7 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
       <div className="etext-body">
         <Markdown text={item.text} fill={fill} />
       </div>
+      {filters}
     </div>
   );
 }

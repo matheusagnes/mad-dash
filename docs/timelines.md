@@ -157,8 +157,8 @@ Paste (or drop) a CSV with a date column and a title column. The import is delib
 forgiving about **shape** and strict about **content**:
 
 * the delimiter is sniffed (`,` or `;` — European exports use the latter);
-* header names are matched in three languages: `date/data/fecha/when/quando/at/timestamp`,
-  `title/titulo/name/nome/event/evento`, `description/descricao/descripcion/notes/notas`;
+* header names are matched in the languages of the studio: `date/data/fecha/when/quando/quand/at/timestamp`,
+  `title/titulo/titre/name/nome/nom/event/evento/evenement`, `description/descricao/descripcion/notes/notas`;
 * `YYYY-MM-DD`, `YYYY-MM-DD HH:MM[:SS]`, the `T` variants and `dd/mm/yyyy` are read;
   anything else, and a day that does not exist, is **reported with its line number**, never guessed (`strtotime` would
   happily read "13/08/2026" as a US date and put the marker four months away);

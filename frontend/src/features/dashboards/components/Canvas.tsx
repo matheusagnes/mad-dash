@@ -23,8 +23,8 @@ import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { useCurrentOrganization } from '@/features/settings/queries';
-import { fillWith } from '@/shared/filters/filters';
-import { PhoneGrid } from '@/shared/layout/PhoneGrid';
+import { fillAddress, fillWith, inCard } from '@/shared/filters/filters';
+import { StaticGrid } from '@/shared/layout/StaticGrid';
 import {
   resolveLayoutDoc,
   resolvedTabItems,
@@ -50,6 +50,7 @@ import type {
   LayoutDoc,
   TextItem,
 } from '../types';
+import { CardFilterControls } from './CardFilterControls';
 import { EmptyWatch } from './EmptyWatch';
 import { useQueryClient } from '@tanstack/react-query';
 import { studioWriter } from '@/features/writes/api';
@@ -123,7 +124,8 @@ export function Canvas({
     ? []
     : selectTabItems(doc.tabs, doc.items, tabId)
         .filter(isWidgetItem)
-        .filter((item) => item.style?.hideEmpty);
+        // With a filter in it, it would take away the way back too.
+        .filter((item) => item.style?.hideEmpty && inCard(filterDefs, item.widget).length === 0);
   const [empty, setEmpty] = useState<ReadonlySet<string>>(new Set());
   const onEmpty = useCallback(
     (widget: string, isEmpty: boolean) =>
@@ -173,6 +175,8 @@ export function Canvas({
         onLinkEdit={onLinkEdit}
         loadPicture={loadPicture}
         fill={fill}
+        url={item.url && fillAddress(item.url, filterDefs, filterValues)}
+        filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
         filterDefs={filterDefs}
         filterValues={filterValues}
         writer={writer}
@@ -262,9 +266,9 @@ export function Canvas({
       ) : (
         <>
           {mounted && resolved.breakpoint === 'sm' && (
-            <PhoneGrid cells={cells} keyOf={itemKey}>
+            <StaticGrid cells={cells} keyOf={itemKey}>
               {draw}
-            </PhoneGrid>
+            </StaticGrid>
           )}
           {mounted && resolved.breakpoint !== 'sm' && (
             <GridLayout

@@ -55,6 +55,7 @@ func Open(ctx context.Context, dataset *models.Dataset) (*Model, error) {
 func (m *Model) source(ctx context.Context) (rollup.Source, error) {
 	connection, err := rowaccess.Fingerprint(m.Source)
 	from := rollup.Source{Model: m.Opened, Connection: connection, Engine: m.Source.Engine}
+	from.Week = tenant.Organization(ctx).Formats().Week()
 	if zone := tenant.Organization(ctx).Timezone; zone != nil {
 		from.Timezone = *zone
 	}

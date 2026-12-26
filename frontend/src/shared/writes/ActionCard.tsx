@@ -122,7 +122,7 @@ function ActionSheet({
       const why = failureOf(error);
       setFailure(why);
       if (why.code === 'validation.failed') setRequest(null);
-      if (why.code === 'write.unknown') writer.wrote();
+      if (why.code === 'write.unknown' || why.code === 'write.failed') writer.wrote();
     } finally {
       setBusy(false);
     }

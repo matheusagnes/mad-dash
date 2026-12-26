@@ -248,4 +248,38 @@ describe('GlobalFiltersModal', () => {
       'year',
     ]);
   });
+
+  it('says where a filter is, what place it is and that it goes along', async () => {
+    let body: DashboardUpdatePayload | undefined;
+    useDefaultHandlers((sent) => {
+      body = sent;
+    });
+    useEditorStore.getState().enterEdit(DASH_ULID, dashboard.layout);
+    const user = userEvent.setup();
+    renderModal();
+    await screen.findByRole('option', { name: 'SQL Sales' });
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'location');
+    await user.selectOptions(screen.getByLabelText('O que o lugar é'), 'state');
+    await user.click(screen.getByRole('checkbox', { name: 'Múltiplo' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Levar a escolha para os outros painéis' }),
+    );
+    await user.selectOptions(screen.getByLabelText('Onde aparece'), 'wsql');
+    await user.type(screen.getByLabelText('Grupo'), ' Onde ');
+    await user.selectOptions(screen.getByLabelText('Onde ficam os filtros'), 'side');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(body).toBeDefined());
+    expect(body?.filters?.[0]).toMatchObject({
+      type: 'location',
+      place: 'state',
+      multiple: true,
+      session: true,
+      in: 'wsql',
+      group: 'Onde',
+    });
+    expect(normalizeDoc(body?.layout).filterBar).toBe('side');
+    // What the editor saves next has it too.
+    await waitFor(() => expect(useEditorStore.getState().draftDoc().filterBar).toBe('side'));
+  });
 });

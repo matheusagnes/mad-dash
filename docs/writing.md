@@ -19,7 +19,8 @@ In **Connections › a connection › Writing**, which only administrators see:
    GRANT SELECT, INSERT, UPDATE ON orders TO dash_writer;
    ```
 
-   It is erased when the connection goes to another server, database, tunnel or kind of database, and
+   It always enters with its password, also when the one that reads uses the identity of a cloud. It is
+   erased when the connection goes to another server, database, tunnel or kind of database, and
    when the connection goes to the trash.
 2. **What can be written.** A table, with its fields, or a procedure, with its parameters.
 3. **Who uses it.** People and groups. An editor does not write because they edit dashboards, and a reader
@@ -42,13 +43,17 @@ The name of the procedure and its parameters, each with a kind. People fill in t
 theirs gets there. A parameter marked as secret is not kept in the history. What a procedure does inside is not
 known here, so it cannot be undone from here, and people who only see some rows cannot run one.
 
+A procedure can also keep a part by itself, with a `COMMIT` of its own, and fail after. So each run is in the
+history before it starts, and one that fails stays there, as *failed, and may have changed something*.
+
 ## On a dashboard
 
 In the editor, **Text › Button that writes** or **Table to edit**. A filter of the dashboard can give its
 value to a field: it chooses the rows of the table and is already filled in the form.
 
 - Nothing is saved while somebody types. They review what is there **before** and **after**, and confirm.
-- All the changes of one action are kept, or none.
+- All the changes of one action in a table are kept, or none. In MySQL this takes a table of InnoDB, as they are
+  by default: MyISAM keeps each row at once.
 - When somebody else changed the row in the meantime, nothing is saved and the person is told.
 - The same request sent twice, after a lost connection, writes once.
 - Whoever may not write sees the dashboard without the card. A PDF, a subscription and a public link never
@@ -83,10 +88,15 @@ Whoever asks for the token has to be somebody who may write there. When it is th
 in the card, or the token is refused: the visitor would write outside of what it locks. `subject` is the name in the history. Taking the
 permission away from the table closes it for every token at once.
 
+> **A token with `writes` and no `params` writes in any row of the table**, or runs the procedure with any
+> values. That is right for a portal of your own team. For a page of your customers, lock in `params` what
+> says whose each row is. The studio warns when nothing is locked.
+
 ## Undoing, and what is kept
 
 **History** in the table shows what was written, by whom and when, with the values before and after. People see
-their own, and administrators see all. **Undo** puts the rows back while they still are as that change left
+their own, and administrators see all. The rules about rows do not reach
+administrators, here as everywhere. **Undo** puts the rows back while they still are as that change left
 them. It is not possible when somebody changed the row after, for a procedure, and for a deleted row that had
 columns that are not among the fields.
 
@@ -94,7 +104,8 @@ The values are encrypted in the database of mad-dash, and are forgotten with the
 `MD_AUDIT_RETENTION_DAYS`. The trail itself has who, when, where and how many rows, and never a value.
 
 If the connection is lost while the database is saving, the answer is `write.unknown`: it may have been saved,
-and the history says that it was not confirmed. Look at the rows before trying again.
+and the history says that it was not confirmed. A procedure that fails answers `write.failed`. Look at the rows
+before trying again, in both.
 
 ## API
 

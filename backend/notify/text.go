@@ -14,6 +14,7 @@ import (
 	"app/engine/model"
 	"app/engine/sheet"
 	"app/engine/target"
+	"app/tenant"
 )
 
 // writer writes in the language of the context, that whoever sends sets to the one of the
@@ -23,7 +24,7 @@ type writer struct {
 	locale.Locale
 }
 
-func write(ctx context.Context) writer { return writer{ctx, locale.Of(lang.Locale(ctx))} }
+func write(ctx context.Context) writer { return writer{ctx, tenant.Reader(ctx, lang.Locale(ctx))} }
 
 func (w writer) text(text string, pairs ...any) string { return lang.Get(w.ctx, text, pairs...) }
 

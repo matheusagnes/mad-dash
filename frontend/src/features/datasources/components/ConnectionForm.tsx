@@ -43,6 +43,7 @@ import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { useCreateDatasource, useUpdateDatasource } from '../queries';
 import { EngineFields } from './EngineFields';
+import { IdentityField } from './IdentityField';
 import { SslFields } from './SslFields';
 import { WarehouseFields } from './WarehouseFields';
 import {
@@ -57,6 +58,7 @@ import {
 import {
   DATA_SOURCE_ENGINES,
   hasSslModes,
+  identitiesOf,
   isWarehouseEngine,
   sslModesOf,
   type DataSource,
@@ -105,9 +107,9 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
   const createMutation = useCreateDatasource();
   const updateMutation = useUpdateDatasource(dataSource?.ulid ?? '');
 
-  const [engine, mode, sshUseKey, password, sshPrivateKey, secure] = useWatch({
+  const [engine, mode, sshUseKey, password, sshPrivateKey, secure, identity] = useWatch({
     control: form.control,
-    name: ['engine', 'mode', 'sshUseKey', 'password', 'sshPrivateKey', 'secure'],
+    name: ['engine', 'mode', 'sshUseKey', 'password', 'sshPrivateKey', 'secure', 'identity'],
   });
 
   const isSqlite = engine === 'sqlite';
@@ -128,6 +130,8 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
     if (next !== 'sqlite' && (port === '' || isDefaultPort(port))) {
       form.setValue('port', defaultPortFor(next, form.getValues('secure')));
     }
+    const entered = form.getValues('identity');
+    if (entered !== '' && !identitiesOf(next).includes(entered)) form.setValue('identity', '');
     if (!sslModesOf(next).includes(form.getValues('sslMode'))) form.setValue('sslMode', 'disable');
     form.clearErrors();
   };
@@ -172,6 +176,10 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
       const wrong = SSL_PROBLEMS[String(details.reason)];
       if (wrong) {
         form.setError(wrong, { message: t(`validation.${String(details.reason)}`) });
+        return;
+      }
+      if (String(details.reason).startsWith('identity_')) {
+        form.setError('identity', { message: t(`validation.${String(details.reason)}`) });
         return;
       }
       const code = error instanceof ApiError ? error.code : 'http.unexpected';
@@ -240,6 +248,8 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
             </FormItem>
           )}
         />
+
+        <IdentityField form={form} />
 
         {isWarehouse && <WarehouseFields form={form} dataSource={dataSource} />}
 
@@ -331,25 +341,29 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
                 />
               </div>
 
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('fields.password')}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="password"
-                        autoComplete="new-password"
-                        placeholder={passwordSaved ? t('form.secretSaved') : undefined}
-                        {...field}
-                      />
-                    </FormControl>
-                    {passwordSaved && <FormDescription>{t('form.secretKeepHint')}</FormDescription>}
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {identity === '' && (
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t('fields.password')}</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          autoComplete="new-password"
+                          placeholder={passwordSaved ? t('form.secretSaved') : undefined}
+                          {...field}
+                        />
+                      </FormControl>
+                      {passwordSaved && (
+                        <FormDescription>{t('form.secretKeepHint')}</FormDescription>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
               <EngineFields form={form} engine={engine} />
 
@@ -421,134 +435,136 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
                 </div>
               )}
 
-              <Accordion
-                type="single"
-                collapsible
-                value={mode === 'ssh' ? 'ssh' : ''}
-                onValueChange={(value) =>
-                  form.setValue('mode', value === 'ssh' ? 'ssh' : 'direct', { shouldDirty: true })
-                }
-                className="rounded-md border border-border px-4"
-              >
-                <AccordionItem value="ssh" className="border-b-0">
-                  <AccordionTrigger>
-                    <span className="flex items-center gap-2">
-                      {t('form.sshSection')}
-                      {mode === 'ssh' && (
-                        <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                          {t('form.sshEnabled')}
-                        </Badge>
+              {identity === '' && (
+                <Accordion
+                  type="single"
+                  collapsible
+                  value={mode === 'ssh' ? 'ssh' : ''}
+                  onValueChange={(value) =>
+                    form.setValue('mode', value === 'ssh' ? 'ssh' : 'direct', { shouldDirty: true })
+                  }
+                  className="rounded-md border border-border px-4"
+                >
+                  <AccordionItem value="ssh" className="border-b-0">
+                    <AccordionTrigger>
+                      <span className="flex items-center gap-2">
+                        {t('form.sshSection')}
+                        {mode === 'ssh' && (
+                          <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                            {t('form.sshEnabled')}
+                          </Badge>
+                        )}
+                      </span>
+                    </AccordionTrigger>
+                    <AccordionContent className="flex flex-col gap-4">
+                      <p className="text-xs text-muted-foreground">{t('form.sshSectionHint')}</p>
+
+                      <div className="grid grid-cols-[2fr_1fr] gap-4">
+                        <FormField
+                          control={form.control}
+                          name="sshHost"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{t('fields.sshHost')}</FormLabel>
+                              <FormControl>
+                                <Input placeholder="bastion.example.com" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="sshPort"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{t('fields.sshPort')}</FormLabel>
+                              <FormControl>
+                                <Input inputMode="numeric" placeholder="22" {...field} />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <FormField
+                        control={form.control}
+                        name="sshUser"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>{t('fields.sshUser')}</FormLabel>
+                            <FormControl>
+                              <Input autoComplete="off" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="sshUseKey"
+                        render={({ field }) => (
+                          <FormItem className="flex-row items-center justify-between gap-3 rounded-md border border-border p-3">
+                            <FormLabel className="font-normal">{t('fields.sshUseKey')}</FormLabel>
+                            <FormControl>
+                              <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+
+                      {sshUseKey ? (
+                        <FormField
+                          control={form.control}
+                          name="sshPrivateKey"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{t('fields.sshPrivateKey')}</FormLabel>
+                              <FormControl>
+                                <textarea
+                                  rows={4}
+                                  spellCheck={false}
+                                  placeholder={
+                                    sshKeySaved
+                                      ? t('form.sshKeySaved')
+                                      : '-----BEGIN OPENSSH PRIVATE KEY-----'
+                                  }
+                                  className={cn(
+                                    'w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs',
+                                    'placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                  )}
+                                  {...field}
+                                />
+                              </FormControl>
+                              {sshKeySaved && (
+                                <FormDescription>{t('form.sshKeyKeepHint')}</FormDescription>
+                              )}
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      ) : (
+                        <FormField
+                          control={form.control}
+                          name="sshPassword"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>{t('fields.sshPassword')}</FormLabel>
+                              <FormControl>
+                                <Input type="password" autoComplete="new-password" {...field} />
+                              </FormControl>
+                              <FormDescription>{t('form.secretKeepHint')}</FormDescription>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
                       )}
-                    </span>
-                  </AccordionTrigger>
-                  <AccordionContent className="flex flex-col gap-4">
-                    <p className="text-xs text-muted-foreground">{t('form.sshSectionHint')}</p>
-
-                    <div className="grid grid-cols-[2fr_1fr] gap-4">
-                      <FormField
-                        control={form.control}
-                        name="sshHost"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('fields.sshHost')}</FormLabel>
-                            <FormControl>
-                              <Input placeholder="bastion.example.com" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
-                        control={form.control}
-                        name="sshPort"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('fields.sshPort')}</FormLabel>
-                            <FormControl>
-                              <Input inputMode="numeric" placeholder="22" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <FormField
-                      control={form.control}
-                      name="sshUser"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('fields.sshUser')}</FormLabel>
-                          <FormControl>
-                            <Input autoComplete="off" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name="sshUseKey"
-                      render={({ field }) => (
-                        <FormItem className="flex-row items-center justify-between gap-3 rounded-md border border-border p-3">
-                          <FormLabel className="font-normal">{t('fields.sshUseKey')}</FormLabel>
-                          <FormControl>
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-
-                    {sshUseKey ? (
-                      <FormField
-                        control={form.control}
-                        name="sshPrivateKey"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('fields.sshPrivateKey')}</FormLabel>
-                            <FormControl>
-                              <textarea
-                                rows={4}
-                                spellCheck={false}
-                                placeholder={
-                                  sshKeySaved
-                                    ? t('form.sshKeySaved')
-                                    : '-----BEGIN OPENSSH PRIVATE KEY-----'
-                                }
-                                className={cn(
-                                  'w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs',
-                                  'placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                )}
-                                {...field}
-                              />
-                            </FormControl>
-                            {sshKeySaved && (
-                              <FormDescription>{t('form.sshKeyKeepHint')}</FormDescription>
-                            )}
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    ) : (
-                      <FormField
-                        control={form.control}
-                        name="sshPassword"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{t('fields.sshPassword')}</FormLabel>
-                            <FormControl>
-                              <Input type="password" autoComplete="new-password" {...field} />
-                            </FormControl>
-                            <FormDescription>{t('form.secretKeepHint')}</FormDescription>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    )}
-                  </AccordionContent>
-                </AccordionItem>
-              </Accordion>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              )}
             </>
           ))}
 

@@ -101,7 +101,9 @@ export function BuilderShell() {
   const saving = create.isPending || update.isPending;
 
   // Nobody can ask for a column like the one of `count(*)`.
-  const unnamed = draft.sql.columns.map(({ name }) => name).filter((name) => !IDENTIFIER_RE.test(name));
+  const unnamed = draft.sql.columns
+    .map(({ name }) => name)
+    .filter((name) => !IDENTIFIER_RE.test(name));
   const sqlDirty =
     draft.sql.lastRunText !== null && draft.sql.text.trim() !== draft.sql.lastRunText.trim();
   const canRun =

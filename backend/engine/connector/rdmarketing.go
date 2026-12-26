@@ -16,8 +16,8 @@ var rdMarketing = &lister{
 		Name: "rd_marketing", Title: "RD Station Marketing", Category: Email, Version: "2.0", Docs: "https://developers.rdstation.com/reference/estatisticas",
 		Auth: Auth{OAuth: &OAuth{
 			App: "rd_marketing", Authorize: rdAPI + "/auth/dialog", Token: rdAPI + "/auth/token", JSON: true,
-			WritesToo: true, Asks: []Ask{{http.MethodGet, rdAPI, "/platform/analytics/*"}},
-		}},
+			WritesToo: true,
+		}, Asks: []Ask{{http.MethodGet, rdAPI, "/platform/analytics/*"}}},
 		Limits: []Limit{{Requests: 100, Per: time.Minute}}, Hours: 1,
 	},
 	who: func(ctx context.Context, s *Session) (*Identity, error) {

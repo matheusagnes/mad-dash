@@ -20,6 +20,7 @@ afterEach(async () => {
 describe('public-page i18n — detectLocale', () => {
   it('lets ?lang= override the browser', () => {
     expect(detectLocale('?lang=es', 'pt-BR')).toBe('es');
+    expect(detectLocale('?lang=fr', 'pt-BR')).toBe('fr');
     expect(detectLocale('?lang=en', 'pt-BR')).toBe('en');
     expect(detectLocale('?lang=pt', 'en-US')).toBe('pt-BR');
   });

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"app/appearance"
+	"app/mailroom"
 	"app/models"
 	"app/notify"
 	"app/services"
@@ -51,7 +52,11 @@ func TellStopped(ctx context.Context, kind notify.Kind, saved *int64, name, path
 	if err != nil {
 		return err
 	}
-	message := notify.Message{Kind: kind, Brand: brand, Title: name, URL: services.From(ctx).Settings.StudioURL + path}
+	envelope, err := mailroom.Envelope(ctx)
+	if err != nil {
+		return err
+	}
+	message := notify.Message{Kind: kind, Brand: brand, Envelope: envelope, Title: name, URL: services.From(ctx).Settings.StudioURL + path}
 	for _, address := range author {
 		result := services.From(ctx).Sender.Send(ctx, notify.Channel{
 			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: []string{address}},

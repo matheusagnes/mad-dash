@@ -62,8 +62,7 @@ func Find(ctx context.Context, ulid string) (*Access, error) {
 	if err != nil {
 		return nil, err
 	}
-	// The record has the values of rows, and the rules hold for administrators too.
-	access.Undoes = tenant.Role(ctx).Includes(models.Admin) && !access.restricted()
+	access.Undoes = tenant.Role(ctx).Includes(models.Admin) // who has every row, whatever the rules
 	if may.External() && !access.Source.PerCustomer && access.Source.CustomerID == nil && access.rows == sqlgen.EveryRow {
 		// Nothing in this database says which rows are of their customer.
 		return nil, api.NotFound()

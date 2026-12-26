@@ -428,6 +428,44 @@ When the connection test fails for one of these, its `reason` says which:
 
 ---
 
+## The identity of the server in a cloud
+
+A server that runs in AWS, Google Cloud or Azure can enter a database as itself, with a token that
+lasts minutes. There is no password to keep, to leak or to change.
+
+| Cloud | Databases | Who the server is |
+|---|---|---|
+| AWS | PostgreSQL and MySQL in RDS and Aurora | the role of the machine (EC2), of the task (ECS), of the pod (EKS), or the keys in `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` |
+| Google Cloud | PostgreSQL and MySQL in Cloud SQL, and BigQuery | the service account of the machine, of the service or of the pod, or the key file of `GOOGLE_APPLICATION_CREDENTIALS` |
+| Azure | PostgreSQL, MySQL and Azure SQL | the managed identity of the machine or of the app, or the workload identity of the pod. `AZURE_CLIENT_ID` says which one when there are several |
+
+1. In the cloud, let that identity enter the database: `rds-db:connect` and a user with `rds_iam` in
+   RDS, `roles/cloudsql.instanceUser` and a user of the type IAM in Cloud SQL, `roles/bigquery.jobUser`
+   and `roles/bigquery.dataViewer` in BigQuery, a user made from the Entra identity in Azure. Give it
+   only the right to read.
+2. In the server, name the databases in `MD_CLOUD_IDENTITY_HOSTS`, each one with the organization that
+   may enter it: `01JD…/shop.abc.eu-west-1.rds.amazonaws.com`. Without it nothing changes.
+3. In the connection, an administrator chooses **How it enters**. The user is the one that the
+   database knows the identity by, and BigQuery needs the project that pays.
+
+> The identity opens whatever the server may open, and every administrator of the organization can
+> use it for the databases that the list gives to it. A database with no organization in the list is
+> for an installation that has only one. When a second organization is made, it closes for both,
+> with the connections that were there, until the list says whose it is.
+
+So that nobody else gets the token:
+
+- it only goes to the names in the list, and the list is read again at each query;
+- the certificate of the server is always checked: *verify-full*, or *verify-ca* with the authority
+  of that server in the connection (Cloud SQL has one for each instance). RDS needs the
+  [certificates of AWS](https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem) as the
+  authority;
+- it does not go through an SSH tunnel;
+- only administrators choose it, or change the server, the user or the database of a connection
+  that has it.
+
+Files of the type `external_account` are not read in `GOOGLE_APPLICATION_CREDENTIALS`.
+
 ## Troubleshooting
 
 The **Testar conexão** panel runs DNS → TCP → handshake → trivial query and shows

@@ -802,7 +802,9 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           return { title, sub: str(it.sub), right: str(it.right), badge: badge(it.badge) };
         })
         .filter((x): x is ListItem => x !== null);
-      return items.length ? { type: 'list', title: str(raw.title), items, format: blockFormat(raw.format) } : null;
+      return items.length
+        ? { type: 'list', title: str(raw.title), items, format: blockFormat(raw.format) }
+        : null;
     }
 
     case 'badges': {

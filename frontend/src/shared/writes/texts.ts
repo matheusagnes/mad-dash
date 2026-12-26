@@ -69,6 +69,7 @@ const ptBR = {
   kind_undo: 'Desfez uma mudança',
   status_pending: 'Sem confirmação do banco',
   status_unknown: 'Sem confirmação do banco',
+  status_failed: 'Falhou, e pode ter mudado algo',
   reason: {
     required: 'preencha',
     kind: 'valor em formato errado',
@@ -86,6 +87,8 @@ const ptBR = {
     changed: 'Outra pessoa mudou uma destas linhas enquanto você editava. Nada foi gravado.',
     gone: 'Uma destas linhas não existe mais. Nada foi gravado.',
     unknown: 'O banco não confirmou se gravou. Veja as linhas antes de tentar de novo.',
+    failed:
+      'A procedure falhou, e pode ter mudado algo antes disso. Veja as linhas antes de tentar de novo.',
     repeated: 'Esta mudança já tinha sido enviada. Veja as linhas.',
     forbidden: 'Isto não é permitido nesta tabela.',
     refused: 'O banco não aceitou a mudança, e nada foi gravado.',
@@ -174,6 +177,7 @@ const en: typeof ptBR = {
   kind_undo: 'Undid a change',
   status_pending: 'Not confirmed by the database',
   status_unknown: 'Not confirmed by the database',
+  status_failed: 'Failed, and may have changed something',
   reason: {
     required: 'fill it in',
     kind: 'wrong format',
@@ -191,6 +195,8 @@ const en: typeof ptBR = {
     changed: 'Someone else changed one of these rows while you were editing. Nothing was saved.',
     gone: 'One of these rows is no longer there. Nothing was saved.',
     unknown: 'The database did not confirm that it saved. Look at the rows before you try again.',
+    failed:
+      'The procedure failed, and may have changed something before that. Look at the rows before you try again.',
     repeated: 'This change was already sent. Look at the rows.',
     forbidden: 'This is not allowed in this table.',
     refused: 'The database did not accept the change, and nothing was saved.',
@@ -279,6 +285,7 @@ const es: typeof ptBR = {
   kind_undo: 'Deshizo un cambio',
   status_pending: 'Sin confirmación de la base',
   status_unknown: 'Sin confirmación de la base',
+  status_failed: 'Falló, y puede haber cambiado algo',
   reason: {
     required: 'complétalo',
     kind: 'formato incorrecto',
@@ -296,6 +303,8 @@ const es: typeof ptBR = {
     changed: 'Otra persona cambió una de estas filas mientras editabas. No se guardó nada.',
     gone: 'Una de estas filas ya no existe. No se guardó nada.',
     unknown: 'La base no confirmó si guardó. Mira las filas antes de intentarlo de nuevo.',
+    failed:
+      'El procedimiento falló, y puede haber cambiado algo antes. Mira las filas antes de intentarlo de nuevo.',
     repeated: 'Este cambio ya se había enviado. Mira las filas.',
     forbidden: 'Esto no está permitido en esta tabla.',
     refused: 'La base no aceptó el cambio y no se guardó nada.',
@@ -316,8 +325,117 @@ const es: typeof ptBR = {
   },
 };
 
+const fr: typeof ptBR = {
+  loading: 'Chargement…',
+  retry: 'Réessayer',
+  failed: 'Chargement impossible.',
+  closed: 'Vous ne pouvez pas écrire ici.',
+  unwritable_login:
+    'Personne n’écrit encore ici : cette connexion n’a pas d’utilisateur pour écrire. Un administrateur l’ajoute dans Connexions.',
+  unwritable_engine: 'Ce type de base est en lecture seule.',
+  open: 'Ouvrir',
+  close: 'Fermer',
+  cancel: 'Annuler',
+  back: 'Retour',
+  search: 'Rechercher',
+  add: 'Nouvelle ligne',
+  edit: 'Modifier',
+  editRow: 'Modifier la ligne {{row}}',
+  remove: 'Supprimer',
+  removeRow: 'Supprimer la ligne {{row}}',
+  keep: 'Garder',
+  forget: 'Abandonner',
+  forgetRow: 'Abandonner la modification de la ligne {{row}}',
+  history: 'Historique',
+  empty: 'Aucune ligne.',
+  actions: 'Actions',
+  previous: 'Page précédente',
+  next: 'Page suivante',
+  page: 'Page {{page}}',
+  sortBy: 'Trier par {{label}}',
+  staged_one: '{{count}} modification pas encore enregistrée',
+  staged_other: '{{count}} modifications pas encore enregistrées',
+  tooMany: 'Au plus {{count}} lignes à la fois.',
+  leave:
+    'Des modifications ne sont pas enregistrées. Enregistrez-les ou abandonnez-les avant de changer de page.',
+  review: 'Vérifier',
+  reviewTitle: 'Vérifiez avant d’enregistrer',
+  reviewHint: 'Cela modifie la vraie base de données.',
+  confirm: 'Enregistrer',
+  confirmCall: 'Exécuter',
+  saving: 'Enregistrement…',
+  field: 'Champ',
+  before: 'Avant',
+  after: 'Après',
+  new: 'Nouvelle ligne',
+  removed: 'Sera supprimée',
+  row: 'Ligne {{row}}',
+  nothing: 'vide',
+  hidden: 'non affiché',
+  choose: 'Choisir',
+  required: 'obligatoire',
+  noFields: 'Rien à remplir.',
+  done: 'Enregistré.',
+  doneCall: 'Terminé.',
+  undo: 'Annuler la modification',
+  undone: 'Annulée',
+  undoDone: 'Modification annulée. Les lignes sont comme avant.',
+  past: 'Ce qui a été écrit',
+  pastEmpty: 'Rien n’a encore été écrit.',
+  by: '{{who}}, {{when}}',
+  someone: 'Quelqu’un',
+  did_create_one: '{{count}} ligne créée',
+  did_create_other: '{{count}} lignes créées',
+  did_update_one: '{{count}} ligne modifiée',
+  did_update_other: '{{count}} lignes modifiées',
+  did_delete_one: '{{count}} ligne supprimée',
+  did_delete_other: '{{count}} lignes supprimées',
+  did_call: 'Procédure exécutée',
+  kind_undo: 'A annulé une modification',
+  status_pending: 'Non confirmé par la base',
+  status_unknown: 'Non confirmé par la base',
+  status_failed: 'A échoué, et a pu modifier quelque chose',
+  reason: {
+    required: 'à remplir',
+    kind: 'format incorrect',
+    option: 'choisissez une des options',
+    min: 'plus petit que permis',
+    max: 'plus grand que permis',
+    length: 'texte trop long',
+    forbidden: 'ce champ ne peut pas être modifié',
+  },
+  error: {
+    unexpected: 'Un problème est survenu et rien n’a été enregistré. Réessayez.',
+    network:
+      'Pas de réponse du serveur. L’enregistrement a peut-être eu lieu : réessayez, la même modification n’est jamais faite deux fois.',
+    invalid: 'Corrigez les champs ci-dessous.',
+    changed: 'Quelqu’un d’autre a modifié une de ces lignes entre-temps. Rien n’a été enregistré.',
+    gone: 'Une de ces lignes n’existe plus. Rien n’a été enregistré.',
+    unknown: 'La base n’a pas confirmé l’enregistrement. Regardez les lignes avant de réessayer.',
+    failed:
+      'La procédure a échoué, et a pu modifier quelque chose avant. Regardez les lignes avant de réessayer.',
+    repeated: 'Cette modification a déjà été envoyée. Regardez les lignes.',
+    forbidden: 'Ce n’est pas permis dans cette table.',
+    refused: 'La base n’a pas accepté la modification, et rien n’a été enregistré.',
+    unique: 'Une ligne a déjà cette valeur. Rien n’a été enregistré.',
+    value_missing: 'Il manque une valeur dont la base a besoin. Rien n’a été enregistré.',
+    reference:
+      'Une autre table a besoin de cette ligne, ou la valeur n’est pas dans l’autre table. Rien n’a été enregistré.',
+    check: 'Une règle de la table n’accepte pas cette valeur. Rien n’a été enregistré.',
+    value_invalid: 'Une valeur ne convient pas à sa colonne. Rien n’a été enregistré.',
+    busy: 'Quelqu’un modifie les mêmes lignes en ce moment. Réessayez.',
+    outside: 'La ligne serait hors de ce que vous pouvez voir. Rien n’a été enregistré.',
+    key: 'La base n’a pas donné la clé de la nouvelle ligne. Demandez à un administrateur d’ajouter la clé au formulaire.',
+    undo_kind: 'Cela ne peut pas être annulé.',
+    undo_status: 'Cela ne peut pas être annulé.',
+    undo_columns:
+      'La ligne supprimée avait des colonnes qui ne sont pas affichées ici : elle ne peut pas revenir entière.',
+    reload: 'Recharger les lignes',
+  },
+};
+
 export function addWriteTexts(i18n: I18n): void {
-  for (const [language, texts] of Object.entries({ 'pt-BR': ptBR, en, es })) {
+  for (const [language, texts] of Object.entries({ 'pt-BR': ptBR, en, es, fr })) {
     i18n.addResourceBundle(language, 'writes', texts);
   }
 }
@@ -334,6 +452,8 @@ export function failureText(code: string, details: Record<string, unknown>): str
       return reason === 'gone' ? 'error.gone' : 'error.changed';
     case 'write.unknown':
       return 'error.unknown';
+    case 'write.failed':
+      return 'error.failed';
     case 'write.repeated':
       return 'error.repeated';
     case 'auth.forbidden':

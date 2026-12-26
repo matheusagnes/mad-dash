@@ -73,6 +73,9 @@ func IndexScheduled(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if all, err = monitoring.Seen(r, all, func(p *monitoring.Planned) *monitoring.Subject { return p.Subject }); err != nil {
+		return web.Fail(err)
+	}
 	now := date.Now(r)
 
 	return api.WithMeta(all, struct {

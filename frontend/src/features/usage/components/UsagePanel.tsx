@@ -41,7 +41,8 @@ import { UsageBars } from './UsageBars';
 export function UsagePanel() {
   const { t, i18n } = useTranslation('settings');
   const { t: tErrors } = useTranslation('errors');
-  const { isAdmin } = useCurrentRole();
+  const { can } = useCurrentRole();
+  const allowed = can('monitoring');
   const [filters, setFilters] = useState<UsageFilters>({
     days: 30,
     dashboard: '',
@@ -50,9 +51,9 @@ export function UsagePanel() {
   });
   const [saving, setSaving] = useState(false);
   const { days } = filters;
-  const query = useUsageSummary(filters, isAdmin);
+  const query = useUsageSummary(filters, allowed);
 
-  if (!isAdmin) {
+  if (!allowed) {
     return null;
   }
 

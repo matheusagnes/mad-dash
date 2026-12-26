@@ -70,7 +70,7 @@ export interface Change {
 export interface Written {
   ulid: string;
   kind: 'rows' | 'call' | 'undo';
-  status: 'pending' | 'done' | 'unknown';
+  status: 'pending' | 'done' | 'unknown' | 'failed';
   by: string | null;
   at: string | null;
   entries: { do: '' | Change['do']; key?: Value[]; before?: Values; after?: Values }[];

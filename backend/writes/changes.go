@@ -29,8 +29,7 @@ type Past struct {
 	Undone   bool `json:"undone"`
 }
 
-// Changes are the last ones of a target. Each person has their own, and administrators who see every
-// row have everybody's.
+// Changes are the last ones of a target. Each person has their own, and administrators everybody's.
 func (a *Access) Changes(ctx context.Context) *model.Builder[models.WriteChange] {
 	query := tenant.Query[models.WriteChange](ctx).WhereEq("write_target_id", a.Target.ID).OrderByDesc("id")
 	switch {

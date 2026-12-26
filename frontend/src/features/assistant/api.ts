@@ -120,9 +120,7 @@ export interface AssistantSettings {
   limits: AssistantLimits;
 }
 
-export type AssistantSettingsPatch = Partial<
-  Omit<AssistantSettings, 'face' | 'readableSince'>
->;
+export type AssistantSettingsPatch = Partial<Omit<AssistantSettings, 'face' | 'readableSince'>>;
 
 export interface AssistantSettingsResult {
   settings: AssistantSettings;
@@ -150,11 +148,7 @@ export interface AssistantUsage {
   period: string;
   origins: (AssistantSpent & {
     origin:
-      | 'studio_assistant'
-      | 'studio_own_account'
-      | 'embed_assistant'
-      | 'link_assistant'
-      | 'digest';
+      'studio_assistant' | 'studio_own_account' | 'embed_assistant' | 'link_assistant' | 'digest';
   })[];
   people: (AssistantPerson & AssistantSpent & { good: number; bad: number })[];
 }
@@ -265,7 +259,8 @@ export const assistantApi = {
     api.get<LlmModelOption[]>(`/api/v1/me/llm-keys/${provider}/models`),
 
   info: () => api.get<AssistantInfo>('/api/v1/ai/assistant'),
-  settings: async () => settingsOf(await http<AssistantSettings>('/api/v1/ai/settings', { method: 'GET' })),
+  settings: async () =>
+    settingsOf(await http<AssistantSettings>('/api/v1/ai/settings', { method: 'GET' })),
   updateSettings: async (patch: AssistantSettingsPatch) =>
     settingsOf(
       await http<AssistantSettings>('/api/v1/ai/settings', {

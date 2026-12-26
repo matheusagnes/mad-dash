@@ -46,7 +46,8 @@ func (d *Databases) writer(ctx context.Context, source *models.DataSource) (tran
 	if err != nil {
 		return to, err
 	}
-	to.Username, to.ReadOnly = text(source.WriteUsername), false
+	// The cloud vouches for this server whatever the login, so with it the one that reads would write.
+	to.Username, to.Identity, to.ReadOnly = text(source.WriteUsername), "", false
 	to.Password, err = Open(ctx, source.WritePassword)
 
 	return to, err

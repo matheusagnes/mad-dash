@@ -326,6 +326,11 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
                 </label>
               ))}
               <p className="text-[10px] text-muted-foreground">{t('embedModal.writesHint')}</p>
+              {writes.length > 0 && paramRows.every(({ key }) => key.trim() === '') && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t('embedModal.writesEverywhere')}
+                </p>
+              )}
             </fieldset>
           )}
 

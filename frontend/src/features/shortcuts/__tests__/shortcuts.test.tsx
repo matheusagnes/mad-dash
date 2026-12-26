@@ -63,7 +63,12 @@ function pressMod(key: string, init: Partial<KeyboardEventInit> = {}, target?: E
 const path = () => screen.getByTestId('path').textContent;
 
 beforeEach(async () => {
-  vi.mocked(useCurrentRole).mockReturnValue({ role: 'editor', isAdmin: false, isPending: false });
+  vi.mocked(useCurrentRole).mockReturnValue({
+    role: 'editor',
+    isAdmin: false,
+    can: () => false,
+    isPending: false,
+  });
   useShortcutStore.setState({ cheatSheetOpen: false, handlers: {} });
   if (i18n.language !== 'pt-BR') await i18n.changeLanguage('pt-BR');
 });
@@ -106,7 +111,12 @@ describe('isTypingTarget', () => {
 
 describe('sequence shortcuts', () => {
   it('keeps reader destinations available without dispatching creation-page shortcuts', () => {
-    vi.mocked(useCurrentRole).mockReturnValue({ role: 'viewer', isAdmin: false, isPending: false });
+    vi.mocked(useCurrentRole).mockReturnValue({
+      role: 'viewer',
+      isAdmin: false,
+      can: () => false,
+      isPending: false,
+    });
     renderLayer(undefined, '/widgets');
     press('g');
     press('e');
@@ -362,7 +372,7 @@ describe('the registry itself', () => {
   });
 
   it('gives every binding a label in all three locales', async () => {
-    for (const locale of ['pt-BR', 'en', 'es'] as const) {
+    for (const locale of ['pt-BR', 'en', 'es', 'fr'] as const) {
       await i18n.changeLanguage(locale);
       for (const shortcut of SHORTCUTS) {
         const key = `shortcuts:items.${shortcut.id}`;

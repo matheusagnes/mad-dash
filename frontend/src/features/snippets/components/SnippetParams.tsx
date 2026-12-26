@@ -14,7 +14,8 @@ import {
 /** One for each `:name` of the text, as it was before when it was there. */
 export function paramsOf(sql: string, before: SnippetParam[]): SnippetParam[] {
   return extractPlaceholders(sql).map(
-    (name) => before.find((param) => param.name === name) ?? { name, kind: 'value', type: 'string' },
+    (name) =>
+      before.find((param) => param.name === name) ?? { name, kind: 'value', type: 'string' },
   );
 }
 

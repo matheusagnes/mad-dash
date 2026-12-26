@@ -60,6 +60,18 @@ type Format struct {
 	Signed bool `json:"signed,omitzero"`
 	// Step is how far a range goes: 20 is from 20 to 30 when it is 10.
 	Step float64 `json:"step,omitzero"`
+	// First is where the days of a week begin, as the days after Monday.
+	First int `json:"first,omitzero"`
+}
+
+// Place is where a number that stands for a name goes among the others: the days of a week
+// come from the first one that the organization chose.
+func (f *Format) Place(number float64) float64 {
+	if f != nil && f.Kind == Weekday && number > float64(f.First) {
+		return number - 7
+	}
+
+	return number
 }
 
 // Formats of numbers that stand for a name: 1 is Monday or January.

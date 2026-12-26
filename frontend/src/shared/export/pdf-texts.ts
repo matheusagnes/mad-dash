@@ -35,6 +35,17 @@ const texts = {
     busy: 'Hay muchas solicitudes ahora. Inténtelo de nuevo en un minuto.',
     unavailable: 'Esta instalación no hace PDF.',
   },
+  fr: {
+    button: 'Exporter en PDF',
+    waiting: 'PDF en file d’attente…',
+    progress: 'Génération du PDF… {{done}} cartes sur {{total}}',
+    cancel: 'Annuler',
+    cancelled: 'Export annulé.',
+    failed: 'Impossible de générer le PDF. Réessayez.',
+    tooLarge: 'Le tableau de bord est trop grand pour un PDF. Utilisez les filtres.',
+    busy: 'Il y a beaucoup de demandes en ce moment. Réessayez dans une minute.',
+    unavailable: 'Cette installation ne génère pas de PDF.',
+  },
 };
 
 export function addPdfTexts(i18n: I18n): void {

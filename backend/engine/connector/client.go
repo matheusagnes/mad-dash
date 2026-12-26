@@ -46,8 +46,8 @@ type Session struct {
 	Bases map[string]string
 	// Renew gives another token when the service refuses the one there is.
 	Renew func(context.Context) (string, error)
-	// locked is the login that Lock keeps the session to.
-	locked *OAuth
+	// asks are what Lock keeps the session to.
+	asks []Ask
 }
 
 // Call is a request. It has either a form or a JSON body, or none.
@@ -64,6 +64,11 @@ type Call struct {
 	// Judge is for a service whose errors do not follow the status. It gives nil when there is
 	// none.
 	Judge func(*Answer) error
+	// Alone is for an answer that may come as a list with the page inside of it.
+	Alone bool
+	// File is for an address that the service made for one download. It takes no credential, so
+	// that what the permission allows does not matter there.
+	File bool
 }
 
 type Answer struct {
@@ -175,7 +180,8 @@ func (s *Session) open(ctx context.Context, call *Call) (*http.Response, error) 
 			return nil, err
 		}
 		// A header may turn one method into another.
-		if !s.allows(request.Method, address) || s.locked != nil && request.Header.Get("X-Http-Method-Override") != "" {
+		free := call.File && call.Sign == nil && request.Method == http.MethodGet
+		if !free && !s.allows(request.Method, address) || s.asks != nil && request.Header.Get("X-Http-Method-Override") != "" {
 			return nil, fail(Refused, "writes")
 		}
 		client := s.HTTP
@@ -356,6 +362,9 @@ func (s *Session) ask(ctx context.Context, call *Call) (any, *Answer, error) {
 	decoded, err := ordered.Decode(answer.Body)
 	if err != nil {
 		return nil, nil, fail(Unexpected, "json")
+	}
+	if list, ok := decoded.([]any); ok && call.Alone && len(list) == 1 {
+		decoded = list[0]
 	}
 
 	return decoded, answer, nil

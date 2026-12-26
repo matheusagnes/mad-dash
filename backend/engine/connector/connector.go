@@ -73,6 +73,9 @@ type Auth struct {
 	// Enter trades the fields for a token, in the services where a key alone opens nothing. The
 	// token is kept until it ends.
 	Enter func(ctx context.Context, s *Session, now time.Time) (*Tokens, error)
+	// Asks are the only requests that leave, besides the ones for a token, when the credential may
+	// also change something at the service, or nobody here can tell.
+	Asks []Ask
 }
 
 // Field is something that a person types or chooses.

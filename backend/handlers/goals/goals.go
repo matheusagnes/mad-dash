@@ -349,7 +349,7 @@ func UpdateValues(r *web.Request) *web.Response {
 		unit, startsOn := one.String("unit"), one.String("startsOn")
 		at := "values." + strconv.Itoa(i)
 		day, err := time.Parse(time.DateOnly, startsOn)
-		if err != nil || !period.Start(day, unit).Equal(day) {
+		if err != nil || !period.Week(0).Start(day, unit).Equal(day) {
 			return web.Fail(invalid(at+".startsOn", "first_day"))
 		}
 		part := one.String("part")

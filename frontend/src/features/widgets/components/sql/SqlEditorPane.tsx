@@ -24,11 +24,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import SqlEditor from '@/shared/ui/sql-editor';
 import { useUiStore } from '@/app/ui-store';
 import { QueryHistoryPanel } from '@/features/query-history/components/QueryHistoryPanel';
-import {
-  buildCandidates,
-  getSchemaSuggestions,
-  type SqlSuggestionKind,
-} from './sql-complete';
+import { buildCandidates, getSchemaSuggestions, type SqlSuggestionKind } from './sql-complete';
 import { SqlTools } from './SqlTools';
 
 interface Props {
@@ -200,7 +196,9 @@ export function SqlEditorPane({
           dirty={dirty || value.trim() !== ''}
           dataSourceUlid={dataSourceUlid}
         />
-        {!canRun && <span className="text-xs text-muted-foreground">{t('sql.pickDatasource')}</span>}
+        {!canRun && (
+          <span className="text-xs text-muted-foreground">{t('sql.pickDatasource')}</span>
+        )}
         {dirty && canRun && (
           <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
             {t('sql.dirty')}

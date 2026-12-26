@@ -279,6 +279,45 @@ func TestRowsAreWrittenAndComeBack(t *testing.T) {
 	}
 }
 
+func TestAProcedureThatFailsHalfwayIsNotForgotten(t *testing.T) {
+	for engine, body := range map[string]string{
+		"mysql":     " BEGIN UPDATE %s SET amount = 1; COMMIT; SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'too late'; END",
+		"sqlserver": " AS BEGIN UPDATE %s SET amount = 1; COMMIT; THROW 50000, 'too late', 1; END",
+		"postgres":  " LANGUAGE plpgsql AS $$ BEGIN UPDATE %s SET amount = 1; COMMIT; RAISE EXCEPTION 'too late'; END $$",
+	} {
+		t.Run(engine, func(t *testing.T) {
+			l := openLedger(t, engine)
+			l.turnOn()
+			name := "half_" + strings.TrimPrefix(l.table, "orders_")
+			writer, parentheses, kind := "w_"+strings.TrimPrefix(l.table, "orders_"), "()", "PROCEDURE "
+			if engine == "sqlserver" {
+				parentheses, kind = "", ""
+			}
+			l.run("CREATE PROCEDURE " + name + parentheses + fmt.Sprintf(body, l.table))
+			t.Cleanup(func() { l.run("DROP PROCEDURE " + name) })
+			l.run("GRANT EXECUTE ON " + kind + name + " TO " + writer)
+			before := l.rows()
+
+			address := writesURL + "/" + l.opened(map[string]any{"kind": "procedure", "subject": name, "name": "Half", "fields": []any{}})
+			call := map[string]any{"request": "a-procedure-that-breaks", "values": map[string]any{}}
+			answer := l.owner.PostJSON(address+"/calls", call)
+			refused(t, answer, http.StatusUnprocessableEntity, "write.failed")
+			lacks(t, answer.Body, "nothing changed")
+			if changed := l.rows() != before; changed != (engine != "postgres") {
+				t.Errorf("changed is %t, and there is %s", changed, l.rows())
+			}
+			contains(t, l.owner.Get(address+"/changes").AssertOK().Body, `"status":"failed"`)
+			again := l.owner.PostJSON(address+"/calls", call)
+			refused(t, again, http.StatusConflict, "write.repeated")
+			contains(t, again.Body, `"status":"failed"`)
+			told := lines(t, l.client, l.ana, "action=procedure_called")
+			if len(told) != 1 || told[0].Details["status"] != "failed" {
+				t.Errorf("the trail has %+v", told)
+			}
+		})
+	}
+}
+
 func TestTwoPeopleDoNotEraseEachOther(t *testing.T) {
 	l := openLedger(t, "postgres")
 	l.turnOn()
@@ -493,6 +532,13 @@ func TestTheRulesAboutRowsHoldForWriting(t *testing.T) {
 	contains(t, reader.Get(address).AssertOK().Body, `"held":["region"]`)
 	l.sends(reader, address, adds(map[string]any{"note": "auto"})).AssertStatus(http.StatusCreated)
 	contains(t, l.rows(), "south <nil> auto")
+
+	// The history has values, so nobody with a rule reads what others wrote in it.
+	hers := ulidOf(t, l.sends(l.owner, address, edits(all[1], map[string]any{"note": "far"})).AssertStatus(http.StatusCreated).Body)
+	past := reader.Get(address + "/changes").AssertOK().Body
+	lacks(t, past, hers)
+	lacks(t, past, "far")
+	refused(t, reader.PostJSON(address+"/changes/"+hers+"/undo", nil), http.StatusNotFound, "resource.not_found")
 
 	// A procedure may touch any row.
 	procedure := l.opened(map[string]any{"kind": "procedure", "subject": "close_" + strings.TrimPrefix(l.table, "orders_"), "userIds": []string{leo.User.ULID}, "fields": []any{}})

@@ -10,6 +10,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -222,6 +223,9 @@ func renewNow(ctx context.Context, connection *models.ConnectorConnection, kept 
 	if err != nil {
 		return err
 	}
+	if service.Spec().Auth.Enter != nil {
+		maps.Copy(kept.Fields, tokens.Kept)
+	}
 	kept.Access, kept.Refresh = tokens.Access, tokens.Refresh
 	sealed, err := kept.seal(ctx)
 	if err != nil {
@@ -256,7 +260,8 @@ func again(ctx context.Context, spec *connector.Spec, connection *models.Connect
 	return login.Renew(ctx, session(ctx, spec, fields), app, had, date.Now(ctx))
 }
 
-// enters checks what somebody typed, and gives the token that it was traded for, if there is one.
+// enters checks what somebody typed, and gives the token that it was traded for, if there is one. A field that
+// the service changes with each token is changed here too.
 func enters(ctx context.Context, service connector.Connector, fields map[string]string) (*connector.Identity, *connector.Tokens, error) {
 	s, tokens := session(ctx, service.Spec(), fields), &connector.Tokens{}
 	if enter := service.Spec().Auth.Enter; enter != nil {
@@ -265,6 +270,7 @@ func enters(ctx context.Context, service connector.Connector, fields map[string]
 			return nil, nil, Explain(err)
 		}
 		s.Token = tokens.Access
+		maps.Copy(fields, tokens.Kept)
 	}
 	identity, err := service.Check(ctx, s)
 	if err != nil {

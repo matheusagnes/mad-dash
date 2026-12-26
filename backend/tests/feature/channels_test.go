@@ -710,8 +710,9 @@ var writes = strings.Fields(`
 	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
 	POST /api/v1/onboarding/start POST /api/v1/onboarding/steps/{step}
 	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/groups
-	PUT /api/v1/organizations/current/groups/{ulid} POST /api/v1/organizations/current/invitations
+	PUT /api/v1/organizations/current/groups/{ulid} PUT /api/v1/organizations/current/groups/{ulid}/members POST /api/v1/organizations/current/invitations
 	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
+	PUT /api/v1/organizations/current/mail POST /api/v1/organizations/current/mail/test
 	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid}
 	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
 	POST /api/v1/webhooks PATCH /api/v1/webhooks/{ulid} POST /api/v1/webhooks/{ulid}/secret POST /api/v1/webhooks/{ulid}/test
@@ -722,7 +723,7 @@ var writes = strings.Fields(`
 	POST /api/v1/collections/mine POST /api/v1/collections/move POST /api/v1/collections/trash
 	POST /api/v1/customers PATCH /api/v1/customers/{ulid} POST /api/v1/customers/{ulid}/archive POST /api/v1/customers/{ulid}/reopen
 	POST /api/v1/customers/{ulid}/resume PUT /api/v1/customers/{ulid}/team POST /api/v1/customers/{ulid}/people
-	PUT /api/v1/datasources/{ulid}/databases
+	PUT /api/v1/datasources/{ulid}/databases PUT /api/v1/customers/overview/indicators
 	PUT /api/v1/templates/{ulid} POST /api/v1/templates/{ulid}/plan POST /api/v1/templates/{ulid}/copies
 	POST /api/v1/collections PATCH /api/v1/collections/{ulid} PUT /api/v1/collections/{ulid}/access
 	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
@@ -1084,6 +1085,7 @@ func (m *market) agents(t *testing.T) {
 	folder, term := made("/api/v1/collections", map[string]any{"name": "Agents"}), made("/api/v1/glossary", map[string]any{"name": "Spot", "definition": "Where we sell."})
 	timeline := made("/api/v1/timelines", map[string]any{"name": "Agents"})
 	event := made("/api/v1/timelines/"+timeline+"/events", map[string]any{"title": "New store", "at": "2026-01-03"})
+	webhook := made(hooks, map[string]any{"name": "Agents", "url": "http://127.0.0.1:9/", "events": []string{"member.added"}})
 	condition := func(more map[string]any) map[string]any {
 		stdmaps.Copy(more, map[string]any{"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum"})
 
@@ -1094,6 +1096,7 @@ func (m *market) agents(t *testing.T) {
 	arguments := map[string][]map[string]any{
 		"whoami":                  {{}},
 		"list_customers":          {{}},
+		"compare_customers":       {{}, {"days": "7", "totals": true}},
 		"search":                  {{"q": "customers"}, {"q": "qxpay"}},
 		"list_data_sources":       {{}},
 		"get_data_source_schema":  {{"dataSourceUlid": source}, {"dataSourceUlid": source, "tableFilter": "qx"}, {"dataSourceUlid": source, "refresh": true}},
@@ -1114,7 +1117,15 @@ func (m *market) agents(t *testing.T) {
 		"list_datasets":           {{}},
 		"get_glossary":            {{}, {"search": "a"}},
 		"list_goals":              {{}},
+		"get_goal":                {{"goalUlid": m.places["goal"]}},
 		"get_goal_progress":       {{"goalUlid": m.places["goal"]}},
+		"create_goal":             {{"datasetUlid": m.dataset, "name": "By an agent", "metric": "revenue", "field": "day"}},
+		"update_goal":             {{"goalUlid": m.places["goal"], "name": "Wanted"}},
+		"set_goal_values":         {{"goalUlid": m.places["goal"], "values": []any{}}},
+		"list_webhooks":           {{}},
+		"create_webhook":          {{"name": "By an agent", "url": "http://127.0.0.1:9/", "events": []string{"member.added"}}},
+		"update_webhook":          {{"webhookUlid": webhook, "enabled": false}},
+		"test_webhook":            {{"webhookUlid": webhook}},
 		"get_dataset_usage":       {{"datasetUlid": m.dataset}},
 		"list_versions":           {{"datasetUlid": m.dataset}, {"datasetUlid": m.dataset, "name": "qxpay"}, {"widgetUlid": m.cards["changed"]}},
 		"restore_version":         {{"datasetUlid": m.dataset, "version": 1}, {"widgetUlid": m.cards["persons"], "version": 1}},
@@ -1163,6 +1174,7 @@ func (m *market) agents(t *testing.T) {
 	silent := []string{
 		"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link",
 		"delete_term", "delete_collection", "delete_event", "delete_alert", "delete_subscription",
+		"delete_goal", "delete_webhook",
 	}
 	heard := map[string]bool{}
 	for _, person := range m.people() {

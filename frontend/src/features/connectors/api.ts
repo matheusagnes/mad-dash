@@ -28,6 +28,8 @@ export interface Service {
   /** What has to be registered at the service first, or null for one with a key. */
   app: string | null;
   ready: boolean;
+  /** Whether there is a dashboard to make for its accounts. */
+  board: boolean;
   fields: Field[];
   options: Field[];
   /** The person says what its tables are. */
@@ -44,6 +46,8 @@ export interface AppState {
   clientId: string;
   fields: string[];
   callback: string;
+  /** The apps of the service have no secret. */
+  public: boolean;
   connections: number;
 }
 

@@ -182,6 +182,15 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads []string, err
 			leads = append(leads, board)
 		}
 	}
+	cards := inside(inside(inside(inside(spec, "display"), "style"), "mix"), "cards")
+	for _, card := range ordered.Entries(cards) {
+		ulid, _ := card.(string)
+		more, err := g.addWidget(ctx, ulid)
+		if err != nil {
+			return nil, err
+		}
+		leads = append(leads, more...)
+	}
 	if question, err := boards.Reads(w); err != nil || len(question) > 0 {
 		return nil, cmp.Or(err, refuse("question_sources", ""))
 	}
@@ -261,7 +270,11 @@ func (g *graph) document(root string) (*Document, error) {
 			Source: keys.Sources[g.byID.sources[dataset.DataSourceID]], Definition: jsontext.Value(dataset.Definition), Status: dataset.Status,
 		})
 	}
-	for _, w := range oldest(g.widgets, func(w *models.Widget) int64 { return w.ID }) {
+	widgets := oldest(g.widgets, func(w *models.Widget) int64 { return w.ID })
+	slices.SortStableFunc(widgets, func(a, b *models.Widget) int {
+		return cmp.Compare(rank(jsontext.Value(a.Spec)), rank(jsontext.Value(b.Spec)))
+	})
+	for _, w := range widgets {
 		spec, err := rewritten(keys.Spec(jsontext.Value(w.Spec)))
 		if err != nil {
 			return nil, err
@@ -279,7 +292,7 @@ func (g *graph) document(root string) (*Document, error) {
 		draft := g.documents[board.ULID]
 		draft.Layout.WithoutWrites()
 		if g.inside {
-			document.themes[keys.boards[board.ULID]] = board.ThemeID
+			document.themes[keys.Boards[board.ULID]] = board.ThemeID
 		} else {
 			// A package is a text to read and compare, so the pictures stay.
 			draft.Layout.WithoutPictures()
@@ -342,4 +355,13 @@ func digest(text string) string {
 	sum := sha256.Sum256([]byte(text))
 
 	return hex.EncodeToString(sum[:])[:24]
+}
+
+// rank puts the widgets that read others after them.
+func rank(spec jsontext.Value) int {
+	if len(mixed(spec)) > 0 {
+		return 1
+	}
+
+	return 0
 }

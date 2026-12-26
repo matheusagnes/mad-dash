@@ -142,6 +142,42 @@ the alerts and subscriptions: the page lists them, and somebody chooses which on
 
 A customer is deleted only when it has no connection and no collection, not even in the trash.
 
+## Side by side
+
+**Customers → Overview** has a row for each customer and a column for each number that the organization
+follows: what was spent, what was sold, what came back for it. The period is the last 7, 15 or 30 days,
+up to yesterday, and each number says how much it changed from the same number of days before.
+
+Administrators choose the indicators. One is either:
+
+- **a metric**, or the sum of several, as what was spent in each network. Each number says which models
+  are in it. Only sums and counts are added up;
+- **a formula** over the others, as `revenue / spend`, in the language of a metric made of others.
+
+The number of a customer comes from what is of that customer:
+
+| The model | What is read |
+|---|---|
+| is of a customer | that customer only |
+| is in a [template](templates.md) | the copy of each customer |
+| is over a connection with [one database for each customer](#one-database-for-each-customer) | the database of each one |
+| has the rows of all of them | the rows whose field has the **code** of the customer, which is in its page |
+
+One that has the rows of all of them and no field to tell them apart is refused. No two customers have
+the same code, however it is written.
+
+Everybody sees the customers that they work for, and the numbers that they would see in a card. The
+total is of those customers alone, in every page of the list:
+
+- a number that could not be read says so, and the total says how many are missing. It is never a zero;
+- one that has nothing to read, or that the person may not see, is empty. The answer does not say which;
+- amounts in two currencies are not added up: the total has one line for each;
+- a formula is worked out again from the totals, because the sum of some ratios is the ratio of nothing;
+- an average has no total.
+
+The list is also of who works for whom: choose somebody to see only their customers. Archived customers
+are not in it. More than 300 customers have no total.
+
 ## Outside
 
 A dashboard of a customer that has something of another one cannot have a public link nor an
@@ -170,7 +206,10 @@ the first page to it, for its people. From a member of the organization it only 
 | Method | Address | |
 |---|---|---|
 | GET | `/api/v1/customers`, `/api/v1/customers/{ulid}` | The ones that you may see |
-| POST | `/api/v1/customers` | `name`, and optionally `accent`, `logo` and `logoDark`, the `ulid` of files of the brand |
+| GET | `/api/v1/customers/overview` | `days` (`7`, `15` or `30`), `member` and `page` |
+| GET | `/api/v1/customers/overview/totals` | The same, without `page` |
+| GET, PUT | `/api/v1/customers/overview/indicators` | `indicators`, all of them: `key`, `name`, and `readings` (`dataset`, `metric`, `field`, `by`) or `formula` with `percent`. Only administrators |
+| POST | `/api/v1/customers` | `name`, and optionally `code`, `accent`, `logo` and `logoDark`, the `ulid` of files of the brand |
 | PATCH | `/api/v1/customers/{ulid}` | The same, and `downloads`: whether its people may take results out in files |
 | DELETE | `/api/v1/customers/{ulid}` | `409 customer.not_empty` while it has something |
 | PUT | `/api/v1/customers/{ulid}/team` | `userIds`, all of them |
@@ -182,4 +221,5 @@ the first page to it, for its people. From a member of the organization it only 
 | POST | `/api/v1/customers/{ulid}/resume` | `chosen`: the `ulid` of the alerts and subscriptions that go on. The others are forgotten |
 
 `customerUlid` says whose a collection or a connection is, when it is created or changed. All but the
-reading is for administrators, and is in the [audit trail](audit.md). [Agents](mcp.md) have `list_customers`.
+reading is for administrators, and is in the [audit trail](audit.md). [Agents](mcp.md) have `list_customers` and
+`compare_customers`, which is the overview.

@@ -118,6 +118,15 @@ func mail(more ...card) []card {
 	}, more...)
 }
 
+// campaigns is for the networks of ads that are read by campaign.
+func campaigns(more ...card) []card {
+	return append([]card{
+		summary("totals", "spend", "impressions", "clicks", "click_through"),
+		daily("totals", 8, "spend"), share("by_campaign", "campaign", 4, "spend"),
+		top("by_campaign", "campaign", 6, "clicks"), daily("totals", 6, "clicks"),
+	}, more...)
+}
+
 // recipes are the dashboards, by the name of the connector. A service without one has none to
 // offer. A card is left out when its table is not read.
 var recipes = map[string][]card{
@@ -167,6 +176,110 @@ var recipes = map[string][]card{
 		share("posts", "format", 4, "views"), daily("days", 8, "new_followers"),
 		list("posts", []string{day, "post"}, "views", "likes", "comments", "saves", "shares"),
 		list("stories", []string{day}, "views", "replies", "shares"),
+	},
+	"youtube": {
+		summary("days", "views", "watch_minutes", "new_followers", "lost_followers"),
+		each("followers", 6, "followers"), daily("days", 6, "views"),
+		share("traffic", "source", 6, "views"), share("devices", "device", 6, "watch_minutes"),
+		list("posts", []string{day, "post"}, "views", "likes", "comments"),
+	},
+	"threads": {
+		summary("days", "views", "likes", "replies", "reposts"),
+		each("followers", 6, "followers"), daily("days", 6, "views"),
+		share("posts", "format", 4, "views"), daily("days", 8, "link_clicks"),
+		list("posts", []string{day, "post"}, "views", "likes", "replies", "reposts", "quotes", "shares"),
+	},
+	"tiktok": {
+		summary("posts", "views", "likes", "comments", "shares"),
+		each("followers", 6, "followers"), daily("posts", 6, "views"),
+		top("posts", "post", 6, "views"), top("posts", "post", 6, "likes"),
+		list("posts", []string{day, "post"}, "views", "likes", "comments", "shares"),
+	},
+	"pinterest": {
+		summary("days", "impressions", "engagement", "clicks", "link_clicks"),
+		each("followers", 6, "followers"), daily("days", 6, "impressions"), daily("days", 6, "saves"), daily("days", 6, "link_clicks"),
+		list("posts", []string{day, "post"}, "impressions", "clicks", "link_clicks", "reactions"),
+	},
+	"tiktok_ads": campaigns(
+		summary("totals", "conversions", "cost_per_conversion", "purchases", "purchase_return"), each("totals", 6, "reach"), daily("totals", 6, "video_views"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "leads", "purchases", "purchase_return"),
+	),
+	"microsoft_ads": campaigns(
+		summary("totals", "conversions", "cost_per_conversion", "conversion_value", "conversion_return"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "conversion_return"),
+	),
+	"spotify_ads": campaigns(
+		summary("totals", "completes", "leads", "purchases", "purchase_value"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "completes", "clicks", "leads", "purchases"),
+	),
+	"linkedin_pages": {
+		summary("days", "impressions", "clicks", "likes", "comments", "shares"),
+		each("followers", 6, "followers"), each("days", 6, "reach"), daily("days", 6, "impressions"), daily("new_followers_by_day", 6, "organic_followers"),
+		list("days", []string{day}, "impressions", "clicks", "likes", "comments", "shares"),
+	},
+	"business_profile": {
+		summary("days", "website_clicks", "call_clicks", "direction_requests", "message_clicks"),
+		daily("days", 6, "search_mobile_views", "search_desktop_views"), daily("days", 6, "map_mobile_views", "map_desktop_views"),
+		daily("days", 6, "website_clicks"), daily("days", 6, "direction_requests"),
+		list("days", []string{day}, "website_clicks", "call_clicks", "direction_requests", "message_clicks", "bookings"),
+	},
+	"local_services": {
+		summary("leads", count), tile("leads", 6, count).when("is_charged"), tile("by_campaign", 6, "spend"),
+		daily("leads", 8, count), share("leads", "lead_type", 4, count), top("leads", "campaign", 6, count), daily("by_campaign", 6, "spend"),
+		list("leads", []string{"category", "lead_status"}, count),
+	},
+	"linkedin_ads": campaigns(
+		summary("totals", "leads", "cost_per_lead", "conversions", "conversion_return"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "leads", "cost_per_lead", "conversions"),
+	),
+	"pinterest_ads": campaigns(
+		summary("totals", "purchases", "cost_per_purchase", "purchase_value", "purchase_return"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "leads", "purchases", "purchase_return"),
+	),
+	"x_ads": campaigns(
+		summary("totals", "link_clicks", "engagement", "video_views", "new_followers"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "link_clicks", "engagement", "video_views"),
+	),
+	"chatgpt_ads": campaigns(
+		summary("totals", "conversions", "cost_per_conversion", "purchase_value", "purchase_return"),
+		list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "click_through", "conversions", "cost_per_conversion", "purchase_return"),
+	),
+	"cardapio_web": {
+		summary("days", "revenue", "orders", "revenue_per_order"), daily("days", 8, "revenue"), share("by_channel", "channel", 4, "revenue"),
+		daily("days", 6, "orders"), top("products_by_day", "product", 6, "revenue"),
+		list("products_by_day", []string{"product", "category"}, "quantity", "revenue"),
+	},
+	"repediu": {
+		summary("days", "revenue", "orders", "revenue_per_order"), tile("conversions_list", 6, "amount", count), tile("conversions_list", 6, "amount").when("is_recovered"),
+		daily("days", 6, "revenue"), daily("conversions_list", 6, "amount"),
+		top("conversions_list", "campaign", 6, "amount"), daily("by_campaign", 6, "messages"),
+		list("by_campaign", []string{"campaign"}, "messages", "delivered", "messages_read", "clicks", "spend"),
+	},
+	"ifood": {
+		summary("orders", "total", count, "average_order", "net").when("is_concluded"), daily("orders", 8, "total").when("is_concluded"),
+		share("by_channel", "channel", 4, "revenue"), top("orders", "payment_method", 6, "total").when("is_concluded"),
+		daily("payouts", 6, "amount").when("is_payout"), top("charges", "charge", 6, "amount").when("is_in_payout"), top("orders", "status", 6, count),
+	},
+	"kwai_ads": campaigns(list("by_campaign", []string{"campaign"}, "spend", "impressions", "clicks", "conversions")),
+	"callrail": {
+		summary("calls", count, "duration_seconds"), tile("calls", 6, count).when("is_answered"), tile("calls", 6, count).when("is_first_call"),
+		daily("calls", 8, count), share("calls", "direction", 4, count), top("calls", "source", 6, count), top("calls", "campaign", 6, count),
+		list("calls", []string{"source", "campaign"}, count, "duration_seconds"),
+	},
+	"twilio": {
+		summary("totals", "spend"), daily("totals", 8, "spend"), share("usage", "service", 4, "spend"),
+		split("usage", "service", 6, "spend"), top("usage", "service", 6, "spend"),
+		list("usage", []string{"service"}, "uses", "spend"),
+	},
+	"ahrefs": {
+		each("search_traffic", 6, "organic_visits"), each("search_traffic", 6, "paid_visits"),
+		each("referring_sites", 6, "domains"), each("authority", 6, "domain_rating"),
+		list("keywords", []string{day}, "average_rank", "ranked"), list("mobile_keywords", []string{day}, "average_rank", "ranked"),
+	},
+	"keyword_com": {
+		tile("keywords", 6, "average_rank"), tile("keywords", 6, "ranked"),
+		split("keywords", account, 6, "average_rank"), daily("keywords", 6, "ranked"),
+		top("keywords", "page", 12, "ranked"), list("keywords", []string{"keyword", "location"}, "average_rank"),
 	},
 	"shopify":     shop(share("orders", "sales_channel", 6, "total").when("is_paid"), top("order_items", "product", 6, "quantity").when("is_paid")),
 	"woocommerce": shop(),
@@ -220,37 +333,39 @@ type ratio struct {
 	is          string // the meaning of the number, as in a model
 	suffix      string
 	lower       bool // going down is good
-	titles      [3]string
+	titles      [4]string
 }
 
 // ratios go in every table that has both of their columns.
 var ratios = []ratio{
-	{name: "click_through", part: "clicks", whole: "impressions", is: "percent", titles: [3]string{"Click rate", "Taxa de cliques", "Tasa de clics"}},
-	{name: "cost_per_click", part: "spend", whole: "clicks", is: "currency", lower: true, titles: [3]string{"Cost per click", "Custo por clique", "Costo por clic"}},
-	{name: "cost_per_mille", part: "spend", whole: "impressions", times: 1000, is: "currency", lower: true, titles: [3]string{"Cost per thousand impressions", "Custo por mil impressões", "Costo por mil impresiones"}},
-	{name: "cost_per_lead", part: "spend", whole: "leads", is: "currency", lower: true, titles: [3]string{"Cost per lead", "Custo por lead", "Costo por lead"}},
-	{name: "cost_per_purchase", part: "spend", whole: "purchases", is: "currency", lower: true, titles: [3]string{"Cost per purchase", "Custo por compra", "Costo por compra"}},
-	{name: "cost_per_conversion", part: "spend", whole: "conversions", is: "currency", lower: true, titles: [3]string{"Cost per conversion", "Custo por conversão", "Costo por conversión"}},
-	{name: "purchase_return", part: "purchase_value", whole: "spend", is: "quantity", suffix: "x", titles: [3]string{"Return on ad spend", "Retorno do investimento", "Retorno de la inversión"}},
-	{name: "conversion_return", part: "conversion_value", whole: "spend", is: "quantity", suffix: "x", titles: [3]string{"Return on ad spend", "Retorno do investimento", "Retorno de la inversión"}},
-	{name: "conversion_rate", part: "conversions", whole: "sessions", is: "percent", titles: [3]string{"Conversions per session", "Conversões por sessão", "Conversiones por sesión"}},
-	{name: "engagement_rate", part: "engaged_sessions", whole: "sessions", is: "percent", titles: [3]string{"Engaged sessions", "Sessões com interação", "Sesiones con interacción"}},
-	{name: "session_length", part: "session_seconds", whole: "sessions", weigh: true, is: "duration", titles: [3]string{"Average session", "Duração média da sessão", "Duración media de la sesión"}},
-	{name: "average_order", part: "total", whole: count, needs: "order_number", is: "currency", titles: [3]string{"Average order", "Ticket médio", "Valor medio del pedido"}},
-	{name: "open_rate", part: "unique_opens", whole: "delivered", is: "percent", titles: [3]string{"Open rate", "Taxa de abertura", "Tasa de apertura"}},
-	{name: "people_click_rate", part: "unique_clicks", whole: "delivered", is: "percent", titles: [3]string{"Click rate", "Taxa de cliques", "Tasa de clics"}},
-	{name: "unsubscribe_rate", part: "unsubscribes", whole: "delivered", is: "percent", lower: true, titles: [3]string{"Unsubscribe rate", "Taxa de descadastro", "Tasa de bajas"}},
-	{name: "visit_conversion", part: "conversions", whole: "visits", is: "percent", titles: [3]string{"Conversion rate", "Taxa de conversão", "Tasa de conversión"}},
-	{name: "average_position", part: "position", whole: "impressions", weigh: true, is: "quantity", lower: true, titles: [3]string{"Average position", "Posição média", "Posición media"}},
+	{name: "click_through", part: "clicks", whole: "impressions", is: "percent", titles: [4]string{"Click rate", "Taxa de cliques", "Tasa de clics", "Taux de clics"}},
+	{name: "cost_per_click", part: "spend", whole: "clicks", is: "currency", lower: true, titles: [4]string{"Cost per click", "Custo por clique", "Costo por clic", "Coût par clic"}},
+	{name: "cost_per_mille", part: "spend", whole: "impressions", times: 1000, is: "currency", lower: true, titles: [4]string{"Cost per thousand impressions", "Custo por mil impressões", "Costo por mil impresiones", "Coût pour mille impressions"}},
+	{name: "cost_per_lead", part: "spend", whole: "leads", is: "currency", lower: true, titles: [4]string{"Cost per lead", "Custo por lead", "Costo por lead", "Coût par prospect"}},
+	{name: "cost_per_purchase", part: "spend", whole: "purchases", is: "currency", lower: true, titles: [4]string{"Cost per purchase", "Custo por compra", "Costo por compra", "Coût par achat"}},
+	{name: "cost_per_conversion", part: "spend", whole: "conversions", is: "currency", lower: true, titles: [4]string{"Cost per conversion", "Custo por conversão", "Costo por conversión", "Coût par conversion"}},
+	{name: "purchase_return", part: "purchase_value", whole: "spend", is: "quantity", suffix: "x", titles: [4]string{"Return on ad spend", "Retorno do investimento", "Retorno de la inversión", "Retour sur les dépenses publicitaires"}},
+	{name: "conversion_return", part: "conversion_value", whole: "spend", is: "quantity", suffix: "x", titles: [4]string{"Return on ad spend", "Retorno do investimento", "Retorno de la inversión", "Retour sur les dépenses publicitaires"}},
+	{name: "conversion_rate", part: "conversions", whole: "sessions", is: "percent", titles: [4]string{"Conversions per session", "Conversões por sessão", "Conversiones por sesión", "Conversions par session"}},
+	{name: "engagement_rate", part: "engaged_sessions", whole: "sessions", is: "percent", titles: [4]string{"Engaged sessions", "Sessões com interação", "Sesiones con interacción", "Sessions avec engagement"}},
+	{name: "session_length", part: "session_seconds", whole: "sessions", weigh: true, is: "duration", titles: [4]string{"Average session", "Duração média da sessão", "Duración media de la sesión", "Durée moyenne de la session"}},
+	{name: "average_order", part: "total", whole: count, needs: "order_number", is: "currency", titles: [4]string{"Average order", "Ticket médio", "Valor medio del pedido", "Panier moyen"}},
+	{name: "open_rate", part: "unique_opens", whole: "delivered", is: "percent", titles: [4]string{"Open rate", "Taxa de abertura", "Tasa de apertura", "Taux d’ouverture"}},
+	{name: "people_click_rate", part: "unique_clicks", whole: "delivered", is: "percent", titles: [4]string{"Click rate", "Taxa de cliques", "Tasa de clics", "Taux de clics"}},
+	{name: "unsubscribe_rate", part: "unsubscribes", whole: "delivered", is: "percent", lower: true, titles: [4]string{"Unsubscribe rate", "Taxa de descadastro", "Tasa de bajas", "Taux de désabonnement"}},
+	{name: "visit_conversion", part: "conversions", whole: "visits", is: "percent", titles: [4]string{"Conversion rate", "Taxa de conversão", "Tasa de conversión", "Taux de conversion"}},
+	{name: "revenue_per_order", part: "revenue", whole: "orders", is: "currency", titles: [4]string{"Average order", "Ticket médio", "Valor medio del pedido", "Panier moyen"}},
+	{name: "average_rank", part: "rank", whole: "ranked", weigh: true, is: "quantity", lower: true, titles: [4]string{"Average position", "Posição média", "Posición media", "Position moyenne"}},
+	{name: "average_position", part: "position", whole: "impressions", weigh: true, is: "quantity", lower: true, titles: [4]string{"Average position", "Posição média", "Posición media", "Position moyenne"}},
 }
 
 var (
-	summaryWord  = [3]string{"Summary", "Resumo", "Resumen"}
-	beforeWord   = [3]string{"than the period before", "que no período anterior", "que en el período anterior"}
-	periodWord   = [3]string{"Period", "Período", "Período"}
-	accountWord  = [3]string{"Account", "Conta", "Cuenta"}
-	dayWord      = [3]string{"day", "dia", "día"}
-	byWord       = [3]string{"by", "por", "por"}
-	perWeight    = [3]string{"%s weighed by %s", "%s ponderado por %s", "%s ponderado por %s"}
-	highestWords = [3]string{"%s (highest day)", "%s (maior dia)", "%s (día más alto)"}
+	summaryWord  = [4]string{"Summary", "Resumo", "Resumen", "Résumé"}
+	beforeWord   = [4]string{"than the period before", "que no período anterior", "que en el período anterior", "par rapport à la période précédente"}
+	periodWord   = [4]string{"Period", "Período", "Período", "Période"}
+	accountWord  = [4]string{"Account", "Conta", "Cuenta", "Compte"}
+	dayWord      = [4]string{"day", "dia", "día", "jour"}
+	byWord       = [4]string{"by", "por", "por", "par"}
+	perWeight    = [4]string{"%s weighed by %s", "%s ponderado por %s", "%s ponderado por %s", "%s pondéré par %s"}
+	highestWords = [4]string{"%s (highest day)", "%s (maior dia)", "%s (día más alto)", "%s (jour le plus haut)"}
 )

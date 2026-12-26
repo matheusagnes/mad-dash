@@ -468,8 +468,7 @@ function RollupForm({
       },
     };
 
-    const onError = (error: unknown) =>
-      toast.error(errorText(error));
+    const onError = (error: unknown) => toast.error(errorText(error));
 
     if (rollup === null) {
       create.mutate(payload, {

@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"app/engine/failure"
 	"app/engine/model"
@@ -26,6 +25,15 @@ type Filter struct {
 	Source   *OptionsSource `json:"optionsSource,omitzero"`
 	Default  any            `json:"default,omitzero"` // a scalar or a list of them
 	Required bool           `json:"required,omitzero"`
+	// Place is what a location says: a country, a state, a city or a postal code.
+	Place string `json:"place,omitzero"`
+	// Group is the name that some filters are shown under.
+	Group string `json:"group,omitzero"`
+	// In is the note or the widget that shows the filter. It is with the others when empty, and
+	// when there is nothing like that anymore.
+	In string `json:"in,omitzero"`
+	// Session keeps the choice for the other dashboards that somebody opens after this one.
+	Session bool `json:"session,omitzero"`
 }
 
 type FilterType string
@@ -39,6 +47,10 @@ const (
 	Boolean   FilterType = "boolean" // 1 or 0
 	// Period changes how the charts group their dates: by day, week, month, quarter or year.
 	Period FilterType = "period"
+	// Location is a name of a place, which the reader sees in full.
+	Location FilterType = "location"
+	// ID is the exact number or code of something, or several of them.
+	ID FilterType = "id"
 )
 
 type Option struct {
@@ -88,20 +100,31 @@ func parseFilter(object *ordered.Map) (filter Filter, ok bool, err error) {
 		Multiple: get[bool](object, "multiple"),
 		Source:   parseSource(object),
 		Required: get[bool](object, "required"),
+		Group:    cut(strings.TrimSpace(get[string](object, "group")), maxTab),
+		In:       get[string](object, "in"),
+		Session:  get[bool](object, "session"),
+	}
+	if !clientID.MatchString(filter.In) {
+		filter.In = ""
 	}
 	if filter.Label == "" {
 		filter.Label = filter.Key
 	}
 	if written, _ := object.Get("type"); written != nil {
 		filter.Type = FilterType(oneOf(get[string](object, "type"),
-			string(Text), string(Number), string(Date), string(DateRange), string(Select), string(Boolean), string(Period)))
+			string(Text), string(Number), string(Date), string(DateRange), string(Select), string(Boolean), string(Period), string(Location), string(ID)))
 	}
 	if value, _ := object.Get("default"); isDefault(value) {
 		filter.Default = value
 	}
 	filter.Options, err = parseOptions(object)
-	if filter.Type == Period {
+	switch filter.Type {
+	case Period:
 		filter.periods()
+	case Location:
+		filter.Place = oneOf(get[string](object, "place"), "country", "state", "city", "postal")
+	case ID:
+		filter.Options, filter.Source = nil, nil // whoever has the number types it
 	}
 
 	return filter, filter.Key != "" && filter.Type != "", err
@@ -262,7 +285,7 @@ func (f *Filter) blank(value any) bool {
 
 // dated gives a filter of dates the days of a period. Where only one day fits, it is the
 // first one.
-func (f *Filter) dated(value any, today time.Time) any {
+func (f *Filter) dated(value any, today period.Day) any {
 	switch f.Type {
 	case Date:
 		if text, ok := value.(string); ok {

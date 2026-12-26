@@ -30,7 +30,7 @@ func (v Values) Set(unit string, day time.Time, value float64) {
 	if v[unit] == nil {
 		v[unit] = map[string]float64{}
 	}
-	v[unit][period.Start(day, unit).Format(time.DateOnly)] = value
+	v[unit][period.Week(0).Start(day, unit).Format(time.DateOnly)] = value
 }
 
 // For is the number of the period that begins in a day. Without one of its own, a period has the
@@ -66,7 +66,7 @@ type Span struct{ From, To time.Time }
 
 // Of is the period of a unit that a day is in.
 func Of(unit string, day time.Time) Span {
-	start := period.Start(day, unit)
+	start := period.Week(0).Start(day, unit)
 
 	return Span{start, period.Add(start, unit, 1).AddDate(0, 0, -1)}
 }

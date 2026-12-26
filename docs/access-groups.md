@@ -108,9 +108,41 @@ answers for each of its people every month with the account of the organization.
 A group may choose which tools the programs of its people use through
 [MCP](mcp.md#what-each-group-may-use).
 
+## Who takes care of a group
+
+An administrator marks some people of a group as the ones who take care of it. In **Settings →
+Access groups** they see that group and choose who else is in it, and nothing more: the name, the
+access and the rest are still of administrators. They are in the group themselves, so nobody gets
+from them what they do not have.
+
+- They do not take out somebody else who takes care of it.
+- When the group keeps something from its people, such as downloads, a hidden column, the
+  questions of a month or the tools of an agent, only
+  administrators take somebody out of it: outside, the person would have more than before.
+- The groups of a [customer](customers.md) change with the customer, and not here.
+
+## Parts of the administration
+
+A group may lend its people a part of the work of administrators:
+
+| Part | What they do |
+| --- | --- |
+| `settings` | the name, the time zone, the formats, the look and the cache of the organization |
+| `monitoring` | see how the content goes, the background work, the queries and who uses what. The names of what is closed to them are not shown |
+| `deliveries` | the channels of notifications |
+| `data` | the group of analysts: describe the tables of the connections that they see, and verify content |
+
+The role is the ceiling: an editor gets it, and somebody who only reads does not. None of the
+parts decides who enters, what somebody may do or which rows they read, so nobody can use one to
+have more. Those stay with administrators, and so does the [server of emails](notifications.md#emails-of-the-organization),
+which has a password.
+
+To give somebody **one connection to take care of**, choose *Manage access* for it: that person
+describes its tables and gives access to it, and has nothing of the others.
+
 ## API
 
-All group endpoints require organization administrator or owner privileges:
+Most of the group endpoints require organization administrator or owner privileges:
 
 | Method | Endpoint | Behavior |
 | --- | --- | --- |
@@ -118,11 +150,12 @@ All group endpoints require organization administrator or owner privileges:
 | POST | `/api/v1/organizations/current/groups` | Create a group |
 | PUT | `/api/v1/organizations/current/groups/{ulid}` | Replace its name, description and membership |
 | DELETE | `/api/v1/organizations/current/groups/{ulid}` | Delete the group and its grants |
+| PUT | `/api/v1/organizations/current/groups/{ulid}/members` | Replace who is in it, with `userIds`. Also for who takes care of the group |
 
 Create/update accepts `downloads` (true when left out of a new group), `name` (unique within the organization, up to 160 characters),
-optional nullable `description` (up to 1,000 characters), optional nullable `assistantMonthly`, optional nullable `agentTools` (names of tools; `[]` is none and `null` does not choose), and `userIds` (an explicit
+optional nullable `description` (up to 1,000 characters), optional nullable `assistantMonthly`, optional `managerIds` (the ones in `userIds` who take care of it), optional `abilities` (`settings`, `monitoring`, `deliveries`, `data`), optional nullable `agentTools` (names of tools; `[]` is none and `null` does not choose), and `userIds` (an explicit
 array of active organization-member ULIDs, including an empty array). Responses
-include `ulid`, `name`, `description`, and `members: [{ulid, name, email}]`.
+include `ulid`, `name`, `description`, and `members: [{ulid, name, email, manages}]`.
 Unknown or inactive members fail with `validation.failed` before any group changes.
 A foreign group's URL returns 404. Membership and group references are additionally
 protected by composite organization foreign keys.

@@ -9,7 +9,7 @@ Every mad-dash API error uses one envelope:
 `code` is a **stable, machine-readable, dot-namespaced identifier** — it doubles as
 the frontend's i18n key (`errors` namespace), so renaming one is a breaking API
 change. `message` is minimal English for logs; localize by `code`, not by `message`. A test
-asks for words in the three languages of the studio for every code (`error-text.test.ts`). Who writes a query also gets `details.driverMessage` below
+asks for words in every language of the studio for every code (`error-text.test.ts`). Who writes a query also gets `details.driverMessage` below
 our words, when the server sends it.
 `details` carries structured extras per code (field maps, `line`/`col`, `hint`, …);
 raw driver errors appear only for owner/admin users in `details.driverMessage`.
@@ -65,6 +65,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `write.refused` | 422 | The database did not accept the changes, and nothing changed. `details.reason` may say why: `unique`, `value_missing`, `reference`, `check`, `value_invalid`, `busy`, `refused`, `outside` (the row would not be one that this person sees) or `key`. Whoever does not see every row is not always told. |
 | `write.conflict` | 409 | The row is not as it was read: `details.reason` is `changed` or `gone`, and `details.change` the place of the change in the request. Nothing changed. Read the row again. |
 | `write.repeated` | 409 | A change with this `request` was already sent. `details.status` says how it ended. |
+| `write.failed` | 422 | The procedure failed, and may have changed something before that, by a `COMMIT` of its own. It is in the history as `failed`. `details` are the ones of `write.refused`, when the database gave a reason. Look at the rows before running it again. |
 | `write.unknown` | 502 | The connection was lost while the database was saving. Look at the rows before sending anything again. |
 | `customer.not_empty` | 409 | The [customer](customers.md#archive) still has collections or connections, maybe in the trash. Move them or erase them, or archive the customer. |
 | `theme.unreadable` | 422 | People could not read what is written with the colors of a [theme](brand-and-themes.md#themes) or of the brand. `details.problems` has each one: `mode`, `what` (`text` or `accent`), `on` (`card` or `page`), its `ratio` and the one that it `needs`. |

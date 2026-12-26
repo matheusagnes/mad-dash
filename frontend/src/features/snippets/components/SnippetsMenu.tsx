@@ -44,12 +44,7 @@ interface Props {
   onValues?: (params: SnippetParam[]) => void;
 }
 
-export function SnippetsMenu({
-  onInsert,
-  getSelection,
-  dataSourceUlid = null,
-  onValues,
-}: Props) {
+export function SnippetsMenu({ onInsert, getSelection, dataSourceUlid = null, onValues }: Props) {
   const { t } = useTranslation('sql');
   const { t: tCommon } = useTranslation('common');
   const { t: tHelp } = useTranslation('help');
@@ -157,7 +152,10 @@ export function SnippetsMenu({
 
               <ul>
                 {snippets.map((snippet) => (
-                  <li key={snippet.ulid} className="group flex items-center gap-1 rounded-md hover:bg-accent">
+                  <li
+                    key={snippet.ulid}
+                    className="group flex items-center gap-1 rounded-md hover:bg-accent"
+                  >
                     <button
                       type="button"
                       onClick={() => insert(snippet)}
@@ -165,28 +163,34 @@ export function SnippetsMenu({
                       className="min-w-0 flex-1 px-2 py-1.5 text-left"
                     >
                       <span className="block truncate text-sm text-foreground">{snippet.name}</span>
-                      {snippet.description && (
+                      {(snippet.description || snippet.collection) && (
                         <span className="block truncate text-xs text-muted-foreground">
-                          {snippet.description}
+                          {[snippet.collection?.name, snippet.description]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       )}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditing(snippet)}
-                      aria-label={t('snippets.rename', { name: snippet.name })}
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
-                    >
-                      <Pencil aria-hidden className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPendingDelete(snippet)}
-                      aria-label={t('snippets.remove', { name: snippet.name })}
-                      className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 aria-hidden className="h-3.5 w-3.5" />
-                    </button>
+                    {snippet.canEdit !== false && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(snippet)}
+                          aria-label={t('snippets.rename', { name: snippet.name })}
+                          className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
+                        >
+                          <Pencil aria-hidden className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPendingDelete(snippet)}
+                          aria-label={t('snippets.remove', { name: snippet.name })}
+                          className="mr-1 grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 aria-hidden className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>

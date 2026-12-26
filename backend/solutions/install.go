@@ -883,3 +883,27 @@ func differences(now, next string, parts []string, rest string) ([]string, error
 
 	return changed, nil
 }
+
+// ModelKey is what a model is called in the packages that it is in.
+func ModelKey(dataset *models.Dataset) string { return short(dataset.Slug) }
+
+// ModelsOf are the ULIDs of the models that some installations made, by the key of each one.
+func ModelsOf(ctx context.Context, installations []string) (map[string]map[string]string, error) {
+	found, err := tenant.Query[models.SolutionInstallation](ctx).WhereIn("key", installations).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	made := map[string]map[string]string{}
+	for _, one := range found {
+		var installed resources
+		if err := json.Unmarshal([]byte(one.Resources), &installed); err != nil {
+			return nil, err
+		}
+		made[one.Key] = map[string]string{}
+		for key, model := range installed.Models {
+			made[one.Key][key] = model.ULID
+		}
+	}
+
+	return made, nil
+}
