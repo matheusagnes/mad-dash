@@ -33,9 +33,10 @@ const DEFAULT_INDENT = 8;
 const shade = (hue: string, surface: string, i: number) =>
   mix(hue, surface, Math.max(0.28, 1 - i * 0.16));
 
-/** The pixels of a step and of the text after it, at their full size (shapes.css). */
-const STEP = 60;
-const NOTE = 26;
+/** The pixels of a step and of the text after it, at their least and at their most (shapes.css). */
+const STEP = [38.5, 58.2] as const;
+const NOTE = [16, 23.4] as const;
+const AROUND = 11;
 
 /** Width/offset of bar `i`, in percent. */
 function geometry(block: StagesBlock, i: number, max: number, value: number) {
@@ -75,6 +76,8 @@ export function Stages({ block }: { block: StagesBlock }) {
   const after = new Map<number, StageAnnotation>();
   for (const a of block.annotations ?? []) after.set(a.after, a);
 
+  const [least, most] = [0, 1].map((i) => steps.length * STEP[i]! + after.size * NOTE[i]! + AROUND);
+
   return (
     <div className="block-pad block">
       {(title || unit) && (
@@ -87,7 +90,7 @@ export function Stages({ block }: { block: StagesBlock }) {
         <div
           className="stg"
           style={
-            { '--stg-tall': String(steps.length * STEP + after.size * NOTE + 10) } as CSSProperties
+            { '--stg-least': `${least}px`, '--stg-spare': String(most - least) } as CSSProperties
           }
         >
           {steps.map((step, i) => {

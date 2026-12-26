@@ -295,22 +295,23 @@ button.gantt-bar:focus-visible {
 
 /* ---- stages: an indented ladder, with a text between the steps ----
    In a card the steps shrink to fit, down to what is still read, and then the ladder scrolls.
-   --stg-tall is the height of all of them at their full size, so each size here is its part of
-   the height of the card. The colors come from Stages.tsx, with a text that is read over them. */
+   Stages.tsx knows how tall they are at their least and what they have to spare: --stg-more
+   goes from 0px to 1px with how much of that the card has room for. So do their colors come
+   from there, with a text that is read over them. */
 .cell-block .stg-box {
   flex: 1;
   min-height: 0;
   overflow: hidden auto;
   container-type: size;
 }
-.stg-box {
-  --stg-room: 100cqh;
-}
 .stg {
-  --stg-px: calc(var(--stg-room) / var(--stg-tall));
+  --stg-more: 1px;
   display: flex;
   flex-direction: column;
   padding: 4px 2px 6px;
+}
+.cell-block .stg {
+  --stg-more: clamp(0px, calc((100cqh - var(--stg-least)) / var(--stg-spare)), 1px);
 }
 .stg-step {
   box-sizing: border-box;
@@ -318,12 +319,12 @@ button.gantt-bar:focus-visible {
 .stg-bar {
   min-width: 0;
   margin-bottom: 4px;
-  padding: clamp(3px, 9 * var(--stg-px), 9px) 12px;
+  padding: calc(3px + 6 * var(--stg-more)) 12px;
   border-radius: var(--r-md);
 }
 .stg-cap {
   overflow: hidden;
-  font-size: clamp(9px, 9.5 * var(--stg-px), 9.5px);
+  font-size: calc(9px + 0.5 * var(--stg-more));
   font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1.5;
@@ -332,7 +333,7 @@ button.gantt-bar:focus-visible {
   white-space: nowrap;
 }
 .stg-val {
-  font-size: clamp(13px, 19 * var(--stg-px), 19px);
+  font-size: calc(13px + 6 * var(--stg-more));
   font-variant-numeric: tabular-nums;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -343,10 +344,11 @@ button.gantt-bar:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: clamp(0px, 3 * var(--stg-px), 3px) 0 clamp(2px, 5 * var(--stg-px), 5px);
+  padding: calc(3 * var(--stg-more)) 0 calc(2px + 3 * var(--stg-more));
   color: var(--muted);
-  font-size: clamp(10px, 11 * var(--stg-px), 11px);
+  font-size: calc(10px + 1 * var(--stg-more));
   font-weight: 700;
+  line-height: 1.4;
 }
 .stg-note-txt {
   font-weight: 600;

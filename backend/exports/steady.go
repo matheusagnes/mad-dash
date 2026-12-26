@@ -4,7 +4,8 @@ import "app/engine/sheet"
 
 // enough is how many rows are seen before the first one is written, to know how many decimals
 // each column has. A number after them that needs more only changes the ones that follow it.
-const enough = 1000
+// It is what a table asks for at a time, so that the size of the file is known after the first.
+const enough = 500
 
 // steady gives what goes to a file with the same decimals in all the numbers of a column.
 type steady[T any] struct {

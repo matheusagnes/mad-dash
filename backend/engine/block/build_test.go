@@ -122,7 +122,7 @@ func TestBlocks(t *testing.T) {
 			Spec{Type: widget.KPIs, Map: &widget.Map{Items: []widget.KPI{
 				{Col: "n", SubCol: "since", DeltaCol: "was", Dir: "up", Tone: widget.Positive}, {Label: "Fixed", Value: "7", Sub: "s", Delta: "d"}, {Col: "none"},
 			}}},
-			`{"type":"kpis","items":[{"label":"n","value":"0.3","sub":"May","delta":"3","dir":"up","tone":"pos"},{"label":"Fixed","value":"7","sub":"s","delta":"d"},{"label":"none","value":""}]}`,
+			`{"type":"kpis","items":[{"label":"n","value":"0.3","sub":"May","delta":"3","dir":"up","tone":"pos","format":{"kind":"number"}},{"label":"Fixed","value":"7","sub":"s","delta":"d"},{"label":"none","value":""}]}`,
 		},
 		"how much a number changed": {
 			Data{
@@ -134,8 +134,8 @@ func TestBlocks(t *testing.T) {
 				Rows: [][]any{{int64(3), nil, 0.5, int64(-1), int64(0), int64(9)}},
 			},
 			Spec{Type: widget.KPIs},
-			`{"type":"kpis","items":[{"label":"n","value":"3","format":{"kind":"number"},"comparisons":[{"label":"Last year","value":""},{"label":"up","value":"0.5","format":{"kind":"number","signed":true},"dir":"up","tone":"pos"},` +
-				`{"label":"down","value":"-1","format":{"kind":"number","signed":true},"dir":"down","tone":"neg"},{"label":"same","value":"0","format":{"kind":"number","signed":true}}]},{"label":"Alone","value":"9"}]}`,
+			`{"type":"kpis","items":[{"label":"n","value":"3","format":{"kind":"number"},"comparisons":[{"label":"Last year","value":"","format":{"kind":"number"}},{"label":"up","value":"0.5","format":{"kind":"number","signed":true},"dir":"up","tone":"pos"},` +
+				`{"label":"down","value":"-1","format":{"kind":"number","signed":true},"dir":"down","tone":"neg"},{"label":"same","value":"0","format":{"kind":"number","signed":true}}]},{"label":"Alone","value":"9","format":{"kind":"number"}}]}`,
 		},
 		"less is better": {
 			Data{
@@ -154,7 +154,7 @@ func TestBlocks(t *testing.T) {
 		},
 		"a list": {
 			answer("a:string b:string n", []any{"x", "y", int64(1)}, []any{nil, nil, nil}), Spec{Type: widget.List},
-			`{"type":"list","items":[{"title":"x","sub":"y","right":"1"},{"title":""}]}`,
+			`{"type":"list","items":[{"title":"x","sub":"y","right":"1"},{"title":""}],"format":{"kind":"number"}}`,
 		},
 		"progress": {
 			answer("a:string n most sub:string", []any{"x", int64(1), int64(3), nil}, []any{"y", int64(1), nil, "s"}, []any{"z", nil, nil, nil}, []any{"w", int64(5), int64(0), nil}),

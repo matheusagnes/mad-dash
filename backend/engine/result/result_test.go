@@ -266,7 +266,7 @@ func TestMeaningOfNames(t *testing.T) {
 		{"total valor preço avg_ticket mrr2 salario x_fee tax orçamento", "currency", "currency", none, "currency"},
 		// Amounts of a year, and not the year.
 		{"receita_ano_anterior total_ano_passado sales_year_ago", "currency", "currency", none, "currency"},
-		{"ano_anterior year_to_date", some, some, none, some},
+		{"ano_anterior year_to_date", none, some, none, none},
 		{"value qty weight media score lat coffee", some, some, none, some},
 	} {
 		for name := range strings.FieldsSeq(c.names) {

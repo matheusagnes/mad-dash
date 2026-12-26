@@ -106,7 +106,7 @@ func TestTheDatesOfAQueryAreReadByPeopleAndKeptInFiles(t *testing.T) {
 		Rows:    [][]any{{"2026-11", "2026-12-27", "2026-11", "2026-13"}, {nil, nil, "A-1", "2026-14"}},
 	}
 	data.InferFormats("")
-	built, err := block.Build(data, &widget.Spec{Display: widget.Display{Type: widget.Table}})
+	built, err := block.Build(data, block.Spec{Type: widget.Table})
 	if err != nil {
 		t.Fatal(err)
 	}
