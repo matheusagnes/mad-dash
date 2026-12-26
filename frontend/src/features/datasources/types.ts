@@ -42,7 +42,7 @@ export const hasSslModes = (engine: Engine) =>
   engine === 'pgsql' || engine === 'mysql' || engine === 'oracle';
 
 /** Oracle encrypts on another port, so there is nothing to prefer on this one. */
-export const sslModesOf = (engine: Engine) =>
+export const sslModesOf = (engine: Engine): readonly SslMode[] =>
   engine === 'oracle' ? SSL_MODES.filter((mode) => mode !== 'prefer') : SSL_MODES;
 
 /** Which certificates a mode has a use for. */

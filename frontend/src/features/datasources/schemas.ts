@@ -316,7 +316,8 @@ export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValu
     sshPassword: '',
     sshPrivateKey: '',
     readOnly: dataSource.readOnly,
-    sslMode: dataSource.options?.ssl_mode ?? (dataSource.engine === 'oracle' ? 'disable' : 'prefer'),
+    sslMode:
+      dataSource.options?.ssl_mode ?? (dataSource.engine === 'oracle' ? 'disable' : 'prefer'),
     sslCa: dataSource.options?.ssl_ca ?? '',
     sslCert: dataSource.options?.ssl_cert ?? '',
     encrypt: dataSource.options?.encrypt !== false,
