@@ -184,5 +184,14 @@
   "The network did not answer when the change was sent to :account, so it may be done or not. Nothing was sent again. Look at the account and say in the studio how it is.": "La red no respondió cuando el cambio se envió a :account, así que puede haberse hecho o no. No se envió nada de nuevo. Mira la cuenta y di en el estudio cómo quedó.",
   "Open the change": "Abrir el cambio",
   "You receive this because you confirmed this change, or administer the account.": "Recibes este aviso porque confirmaste este cambio o administras la cuenta.",
-  "Change the ads": "Cambiar los anuncios"
+  "Change the ads": "Cambiar los anuncios",
+  "viewer": "lector",
+  "editor": "editor",
+  "administrator": "administrador",
+  "You were invited to :organization on :product": "Invitación a :organization en :product",
+  "You were invited to join :organization on :product. Your role: :role.": "Recibiste una invitación para unirte a :organization en :product. Tu rol: :role.",
+  ":name invited you to join :organization on :product. Your role: :role.": ":name te invitó a unirte a :organization en :product. Tu rol: :role.",
+  "Accept the invitation": "Aceptar la invitación",
+  "If the button does not work, copy this address into your browser:": "Si el botón no funciona, copia esta dirección en el navegador:",
+  "This invitation ends on :date and can be used once. If you were not expecting it, ignore this email: nothing happens until the link is opened.": "Esta invitación vale hasta :date y solo se puede usar una vez. Si no la esperabas, ignora este correo: no pasa nada mientras no se abra el enlace."
 }
