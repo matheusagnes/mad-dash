@@ -135,6 +135,8 @@ func stored(t *testing.T, spec *Spec) string {
 
 // clearer are the refusals that say something else than PHP, by what it said.
 var clearer = map[string]string{
+	// A click may go down through levels, or do nothing.
+	"spec.display.drill.mode must be one of: filter, dashboard, url.": "spec.display.drill.mode must be one of: filter, dashboard, url, levels, none.",
 	// Of a goal over {"metrics": "revenue"}: PHP counted what is not a list.
 	"A period goal needs one metric and no grouping.": `"metrics" must be a list.`,
 	// There is one more type.
@@ -177,4 +179,34 @@ func decode(t testing.TB, data []byte) any {
 	}
 
 	return value
+}
+
+func TestTheLookOfAQuestionIsAboutItsColumns(t *testing.T) {
+	number := &model.Format{Kind: "number"}
+	spec := Spec{
+		Query: &sqlgen.Question{
+			Dimensions: []sqlgen.Dimension{{Field: "country"}}, Metrics: []string{"revenue"},
+			Filters:      []model.Filter{{Field: "salary"}},
+			Calculations: []sqlgen.Calculation{{Name: "share", Metric: "revenue"}},
+		},
+	}
+	style := Style{
+		Labels: map[string]string{"country": "Country", "salary": "Pay"}, Formats: map[string]*model.Format{"share": number, "gone": number},
+		ComboRoles: map[string]Role{"gone": "line"}, Align: map[string]Side{"revenue": "right", "gone": "left"},
+		Conditions: []Condition{{Col: "revenue"}, {Col: "gone"}, {Col: "revenue", ValueCol: "gone"}},
+		Goals:      []GoalLine{{Of: "revenue"}, {}, {Col: "gone", Of: "revenue"}, {Of: "gone"}},
+		GroupBy:    "gone", Totals: []string{"revenue", "gone"}, Legend: "off",
+	}
+	got := style.About(spec.Columns())
+	want := Style{
+		Labels: map[string]string{"country": "Country"}, Formats: map[string]*model.Format{"share": number},
+		ComboRoles: map[string]Role{}, Align: map[string]Side{"revenue": "right"},
+		Conditions: []Condition{{Col: "revenue"}}, Goals: []GoalLine{{Of: "revenue"}, {}}, Totals: []string{"revenue"}, Legend: "off",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if len(style.Conditions) != 3 || style.Conditions[1].Col != "gone" {
+		t.Error("the look of the card changed too")
+	}
 }

@@ -5,6 +5,7 @@ import { mix } from '../color';
 import { formatNumber } from '../format';
 import { gaps } from '../gaps';
 import { blockTexts } from '../texts';
+import { withUnit } from '../unit';
 import { fmtBR, resolveColor, type ResolvedTheme } from './theme';
 
 type Option = Record<string, unknown>;
@@ -45,7 +46,7 @@ export const catAxis = (t: ResolvedTheme, labels: string[], horizontal = false, 
 });
 
 export const valAxis = (t: ResolvedTheme, format?: BlockFormat, axes?: Axes) => ({
-  type: axes?.log ? ('log' as const) : ('value' as const),
+  type: axes?.scale === 'log' ? ('log' as const) : ('value' as const),
   ...axisBase(t),
   ...titleOf(t, axes?.y),
   min: axes?.min,
@@ -97,17 +98,9 @@ export function frame(
   return { legend, grid };
 }
 
-/**
- * Tooltip/label value formatter. A `format` descriptor renders the value
- * itself (currency symbol, percent, decimals); `unit` remains the free-text
- * suffix it always was, and is suppressed for currencies so "R$ 12 USD"
- * cannot happen.
- */
-export const money = (unit?: string, format?: BlockFormat) => (v: number | null) => {
-  if (typeof v !== 'number') return '—';
-  const text = fmtBR(v, format);
-  return unit && format?.kind !== 'currency' ? `${text} ${unit}` : text;
-};
+/** The value of a tooltip or a label, with its unit. */
+export const money = (unit?: string, format?: BlockFormat) => (v: number | null) =>
+  typeof v === 'number' ? withUnit(fmtBR(v, format), unit, format) : '—';
 
 /** The one descriptor a multi-series chart can put on a shared value axis:
  *  only when every series agrees, otherwise the axis stays neutral. */

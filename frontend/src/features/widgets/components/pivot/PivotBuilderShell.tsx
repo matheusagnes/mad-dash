@@ -20,7 +20,7 @@ import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { Link, useBlocker, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useDataset } from '@/features/datasets/queries';
-import { ApiError } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import {
   Accordion,
   AccordionContent,
@@ -59,6 +59,7 @@ import { SpecSummaryBar } from '../SpecSummaryBar';
 import { DataRail } from '../model/DataRail';
 import { InteractionsSection } from '../interactions/InteractionsSection';
 import { ModelFiltersSection } from '../model/ModelFiltersSection';
+import { scopeOf } from '../../lib/scope';
 import { StepsNotice } from '../StepsNotice';
 import { PivotZones } from './PivotZones';
 import { PivotPreferences } from './PivotPreferences';
@@ -102,7 +103,7 @@ export function PivotBuilderShell() {
   const saving = create.isPending || update.isPending;
 
   const runnable = isPivotRunnable(draft.pivot);
-  const canSave = !saving && draft.pivot.datasetUlid !== null && runnable;
+  const canSave = !saving && scopeOf('pivot', draft) !== null && runnable;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -211,12 +212,13 @@ export function PivotBuilderShell() {
   const save = useCallback(() => {
     const state = useBuilderStore.getState();
     const { draft: current } = state;
-    if (saving || current.pivot.datasetUlid === null || !isPivotRunnable(current.pivot)) return;
+    const scope = scopeOf('pivot', current);
+    if (saving || scope === null || !isPivotRunnable(current.pivot)) return;
 
     const payload: WidgetPayload = {
       name: current.name.trim() || t('untitled'),
       description: current.description.trim() === '' ? null : current.description.trim(),
-      datasetUlid: current.pivot.datasetUlid,
+      ...scope,
       kind: 'pivot',
       spec: draftSpec(current, 'pivot'),
     };
@@ -244,7 +246,7 @@ export function PivotBuilderShell() {
       }
     };
     const onError = (error: unknown) => {
-      toast.error(error instanceof ApiError ? error.message : t('save.failed'));
+      toast.error(errorText(error, t('save.failed')));
     };
 
     if (state.widgetUlid !== null) update.mutate(payload, { onSuccess, onError });
@@ -370,6 +372,8 @@ export function PivotBuilderShell() {
               <InteractionsSection
                 kind="pivot"
                 dimensionRefs={[...draft.pivot.rows, ...draft.pivot.cols].map((e) => e.field)}
+                catalog={catalog}
+                isInSteps={draft.pivot.written !== undefined}
               />
             }
           />

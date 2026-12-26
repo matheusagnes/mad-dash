@@ -8,7 +8,13 @@ export function ResultFreshness({
   meta,
 }: {
   meta:
-    | { generatedAt?: unknown; materializedAt?: unknown; cache?: unknown; warnings?: unknown }
+    | {
+        generatedAt?: unknown;
+        materializedAt?: unknown;
+        rollup?: { name: string };
+        cache?: unknown;
+        warnings?: unknown;
+      }
     | undefined;
 }) {
   const { t, i18n } = useTranslation('builder');
@@ -27,6 +33,7 @@ export function ResultFreshness({
     <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
       {calculated && <span>{t('freshness.calculated', { at: calculated })}</span>}
       {stored && <span>{t('freshness.stored', { at: stored })}</span>}
+      {stored && meta?.rollup && <span>{t('freshness.rollup', { name: meta.rollup.name })}</span>}
       {warnings.map((code) => (
         <span key={code} role="status">
           {t(`freshness.warnings.${code}`)}

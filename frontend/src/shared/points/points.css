@@ -1,0 +1,140 @@
+/* The menu of a point and the way back, on the tokens that the studio, the iframe and the
+ * public page have in common (see table.css). */
+.pt-menu {
+  position: fixed;
+  inset: auto;
+  z-index: 60; /* only for a browser without a top layer */
+  box-sizing: border-box;
+  width: min(260px, calc(100vw - 16px));
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  font: 12.5px/1.4 var(--font-sans);
+  text-align: left;
+}
+.pt-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 6px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.pt-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pt-back {
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
+}
+.pt-menu ul {
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pt-menu button,
+.pt-path button {
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pt-menu .pt-item {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  text-align: left;
+}
+.pt-menu button:hover,
+.pt-path button:hover {
+  background: var(--surface-2);
+}
+.pt-search {
+  box-sizing: border-box;
+  width: calc(100% - 16px);
+  height: 32px;
+  margin: 0 8px 6px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.pt-none {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--muted);
+}
+
+.pt-path {
+  flex: none;
+  padding: 2px 8px 4px;
+  color: var(--muted);
+  font: 11.5px/1.4 var(--font-sans);
+}
+.pt-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pt-path li {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.pt-path li + li::before {
+  content: '›';
+  margin-right: 4px;
+}
+.pt-path button {
+  min-height: 24px;
+  padding: 2px 4px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pt-path [aria-current] {
+  padding: 2px 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.pt-menu button:focus-visible,
+.pt-path button:focus-visible,
+.pt-search:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+
+@media (hover: none) {
+  .pt-menu .pt-item,
+  .pt-search {
+    min-height: 44px;
+  }
+  .pt-back,
+  .pt-path button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}

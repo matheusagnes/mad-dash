@@ -4,9 +4,10 @@
 // Below, the active token list with one-click revoke (DELETE
 // /embed-tokens/{jti}). The user's session PAT NEVER appears in the snippet —
 // hosts must mint tokens server-side. Mount only while open.
-import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, X } from 'lucide-react';
+import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, Target, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useMayDownload } from '@/features/downloads/api';
 import { Button } from '@/shared/ui/button';
@@ -60,9 +61,11 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   const mayDownload = useMayDownload();
   const [wantsDownloads, setDownloads] = useState(true);
   const downloads = wantsDownloads && mayDownload;
+  const [goals, setGoals] = useState(false);
   const cards = usePublishedCards(dashboard.ulid, dashboard.publishedVersion ?? null);
   const [card, setCard] = useState<string | null>(null);
   const [snippet, setSnippet] = useState<string | null>(null);
+  const [readsOthers, setReadsOthers] = useState<string[]>([]);
 
   const tokensQuery = useEmbedTokens(dashboard.ulid, open);
   const createMutation = useCreateEmbedToken(dashboard.ulid);
@@ -92,9 +95,11 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
       ...(latest ? { latest: true } : {}),
       ...(ai ? { ai: true } : {}),
       downloads,
+      ...(goals ? { goals: true } : {}),
     };
     createMutation.mutate(payload, {
-      onSuccess: ({ token }) => {
+      onSuccess: ({ token, readsOthers: cards }) => {
+        setReadsOthers(cards ?? []);
         const embedOrigin = import.meta.env.VITE_EMBED_ORIGIN ?? window.location.origin;
         const apiOrigin = import.meta.env.VITE_API_URL || embedOrigin;
         setSnippet(
@@ -108,7 +113,7 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
         );
       },
       onError: (error) => {
-        toast.error(error instanceof Error ? error.message : t('embedModal.error'));
+        toast.error(errorText(error, t('embedModal.error')));
       },
     });
   };
@@ -263,6 +268,19 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             </p>
           </div>
 
+          <div className="flex flex-col gap-1 rounded-md border bg-muted/20 p-2">
+            <div className="flex items-center gap-2">
+              <Target aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <p className="flex-1 text-xs font-medium">{t('publicLink.goals')}</p>
+              <Switch
+                aria-label={t('publicLink.goals')}
+                checked={goals}
+                onCheckedChange={setGoals}
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground">{t('publicLink.goalsHint')}</p>
+          </div>
+
           {/* Embedded assistant — a SPEND decision, hence off by default and
               stated in full: read-only, locked to this token's filters, paid
               for with the organization's AI key rather than the viewer's. */}
@@ -285,6 +303,13 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             {t('embedModal.generate')}
           </Button>
 
+          {snippet && readsOthers.length > 0 && (
+            <p role="alert" className="rounded-md border border-amber-500/50 p-2 text-xs">
+              {t('embedModal.readsOthers', {
+                cards: new Intl.ListFormat(i18n.language).format(readsOthers),
+              })}
+            </p>
+          )}
           {snippet && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">

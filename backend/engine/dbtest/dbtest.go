@@ -2,6 +2,7 @@
 package dbtest
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"app/engine/lake"
 	"app/engine/sqlgen"
 	"app/engine/sqltext"
 	"app/engine/transport"
@@ -57,6 +59,9 @@ var All = []Database{
 		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp", Tolerance: 1e-9},
 	{Name: "firebird5", Engine: sqlgen.Firebird, Variable: "MD_TEST_FIREBIRD5",
 		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamp with time zone", Tolerance: 1e-9},
+	// The variable has the folder of an engine that is running, with its socket in engine.sock.
+	{Name: "lake", Engine: sqlgen.Lake, Variable: "MD_TEST_LAKE",
+		Boolean: "boolean", Datetime: "timestamp", Moment: "timestamptz", Tolerance: 1e-9},
 }
 
 // Source is how to reach it. The one of SQLite is an empty file.
@@ -74,6 +79,9 @@ func (d Database) Source(t *testing.T) transport.Source {
 	if text == "" {
 		t.Skip("needs " + d.Variable)
 	}
+	if d.Engine == sqlgen.Lake {
+		return transport.Source{Engine: d.Engine, Host: filepath.Join(text, "engine.sock"), Database: fmt.Sprintf("%026d", time.Now().UnixNano()), ReadOnly: true}
+	}
 	address, err := url.Parse(text)
 	if err != nil {
 		t.Fatal(err)
@@ -88,54 +96,88 @@ func (d Database) Source(t *testing.T) transport.Source {
 	}
 }
 
-// Create is the statement that makes a table. Where names are kept in upper case, these are
-// in quotes to stay as the models have them.
-func (d Database) Create(table string, columns ...[2]string) string {
-	upper := d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird
-	written := make([]string, len(columns))
-	for i, column := range columns {
-		name, kind := column[0], column[1]
-		if upper {
-			name = `"` + name + `"`
-		} else {
-			kind += " null"
+// Table makes one that is gone after the test. The columns are as in SQL, and each one says that
+// it takes null, which ClickHouse leaves out otherwise.
+func (d Database) Table(t *testing.T, pools *transport.Pools, source transport.Source, name, columns string, rows [][]any) {
+	t.Helper()
+	types := d.types(columns)
+	rows = slices.Clone(rows)
+	for i := range rows {
+		rows[i] = slices.Clone(rows[i])
+		for j, cell := range rows[i] {
+			if cell != nil && types[j] == "timestamptz" {
+				rows[i][j] = fmt.Sprint(cell, "+00") // whatever the zone of the session is
+			}
 		}
-		written[i] = name + " " + kind
 	}
+	if d.Engine == sqlgen.Lake {
+		d.deliver(t, source, name, columns, rows)
 
-	return "CREATE TABLE " + d.Table(table) + " (" + strings.Join(written, ", ") + ")" + d.Storage
-}
-
-// Table is its name in a statement.
-func (d Database) Table(name string) string {
-	if d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird {
-		return `"` + name + `"`
+		return
 	}
-
-	return name
-}
-
-// Insert has a statement for each row where one cannot have many.
-func (d Database) Insert(table string, rows [][]any) (statements []string, args [][]any) {
-	if d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird {
+	run := func(ctx context.Context, query string, args ...any) {
+		query, args = d.Native(query, args)
+		if _, err := pools.Run(ctx, source, query, args...); err != nil {
+			t.Fatalf("%v\n%s\n%v", err, query, args)
+		}
+	}
+	drop := "DROP TABLE IF EXISTS " + name
+	if d.upper() {
+		drop = `DROP TABLE "` + name + `"`
+	}
+	t.Cleanup(func() {
+		if _, err := pools.Run(context.Background(), source, drop); err != nil {
+			t.Errorf("the table %s stays behind: %v", name, err)
+		}
+	})
+	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
+	if d.upper() {
+		// Every column takes null there, and a statement has the values of one row.
+		names := columnNames(columns)
+		for i, kind := range types {
+			names[i] = `"` + names[i] + `" ` + kind
+		}
+		run(t.Context(), `CREATE TABLE "`+name+`" (`+strings.Join(names, ", ")+")")
+		insert := `INSERT INTO "` + name + `" VALUES ` + marks
+		if d.Engine == sqlgen.Oracle { // its driver takes the values of the bare statement for lists of them
+			insert = "BEGIN " + insert + "; END;"
+		}
 		for _, row := range rows {
 			if d.Datetime == "date" {
 				row = withoutFractions(row)
 			}
-			statement, values := d.Native("INSERT INTO "+d.Table(table)+" VALUES (?"+strings.Repeat(", ?", len(row)-1)+")", row)
-			if d.Engine == sqlgen.Oracle { // its driver takes the values of the bare statement for lists of them
-				statement = "BEGIN " + statement + "; END;"
-			}
-			statements, args = append(statements, statement), append(args, values)
+			run(t.Context(), insert, row...)
 		}
 
-		return statements, args
+		return
 	}
-	marks := "(?" + strings.Repeat(", ?", len(rows[0])-1) + ")"
-	statement, values := d.Native("INSERT INTO "+table+" VALUES "+marks+strings.Repeat(", "+marks, len(rows)-1), slices.Concat(rows...))
-
-	return []string{statement}, [][]any{values}
+	run(t.Context(), "CREATE TABLE "+name+" ("+columns+")"+d.Storage)
+	for part := range slices.Chunk(rows, 50) {
+		run(t.Context(), "INSERT INTO "+name+" VALUES "+marks+strings.Repeat(", "+marks, len(part)-1), slices.Concat(part...)...)
+	}
 }
+
+func (d Database) types(columns string) []string {
+	types := strings.Split(strings.TrimSuffix(columns, " null"), " null, ")
+	for i, column := range types {
+		_, types[i], _ = strings.Cut(column, " ")
+	}
+
+	return types
+}
+
+func columnNames(columns string) []string {
+	names := strings.Split(strings.TrimSuffix(columns, " null"), " null, ")
+	for i, column := range names {
+		names[i], _, _ = strings.Cut(column, " ")
+	}
+
+	return names
+}
+
+// upper: names are kept in upper case, so the ones of the tests are in quotes to stay as the
+// models have them.
+func (d Database) upper() bool { return d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird }
 
 // withoutFractions is a row for the DATE of Oracle, which has whole seconds.
 func withoutFractions(row []any) []any {
@@ -154,7 +196,7 @@ func withoutFractions(row []any) []any {
 // Handwritten quotes the names of a statement that a person wrote, because the tables of the
 // tests have names in lower case where nobody would have them.
 func (d Database) Handwritten(query string) (string, error) {
-	if d.Engine != sqlgen.Oracle && d.Engine != sqlgen.Firebird {
+	if !d.upper() {
 		return query, nil
 	}
 	pieces, err := sqltext.Split(query, d.Engine)
@@ -175,13 +217,50 @@ func (d Database) Handwritten(query string) (string, error) {
 
 var names = regexp.MustCompile(`(\b[a-z]\.)?\b(md[0-9a-z]+_[a-z]+|id|status|total|country|customer_id|day|sold_at)\b`)
 
-// Drop is the statement that deletes a table. Only some can say that it may not be there.
-func (d Database) Drop(table string) string {
-	if d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird {
-		return "DROP TABLE " + d.Table(table)
+// deliver is for the lake, where no query can write.
+func (d Database) deliver(t *testing.T, source transport.Source, name, columns string, rows [][]any) {
+	t.Helper()
+	const run, part = "test", "part.json.gz"
+	root := filepath.Dir(source.Host)
+	client := lake.Dial(root, source.Host)
+	t.Cleanup(func() {
+		if err := client.Delete(source.Database); err != nil {
+			t.Errorf("the lake of %s stays behind: %v", name, err)
+		}
+	})
+	folder := client.Arrivals(source.Database, run+name)
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
 	}
-
-	return "DROP TABLE IF EXISTS " + table
+	delivery := &lake.Delivery{Run: run + name, Table: name, Mode: lake.ModeReplace, Files: []string{part}, Key: []string{}, Checks: []lake.Check{}}
+	names := columnNames(columns)
+	var kept []lake.Column
+	for i, native := range d.types(columns) {
+		kind, _ := lake.TypeOf(transport.Postgres, native)
+		kept = append(kept, lake.Column{Name: names[i], Type: kind, Treatment: lake.Keep})
+		delivery.Columns = append(delivery.Columns, lake.Field{Name: names[i], Type: kind})
+	}
+	file, err := lake.Create(filepath.Join(folder, part), kept, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Discard()
+	for _, row := range rows {
+		for i, cell := range row {
+			if number, ok := cell.(int); ok {
+				row[i] = int64(number)
+			}
+		}
+		if err := file.Add(row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := file.Done(); err != nil {
+		t.Fatal(err)
+	}
+	if receipt, err := client.Deliver(t.Context(), source.Database, delivery); err != nil || !receipt.Published {
+		t.Fatalf("the table %s: %+v, %v", name, receipt, err)
+	}
 }
 
 // Native writes the ? marks and their values the way the transport wants them.

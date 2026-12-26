@@ -13,6 +13,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/customers"
 	"app/input"
 	"app/models"
 	"app/passwords"
@@ -222,6 +223,9 @@ func Me(r *web.Request) *web.Response {
 		SecondFactorMissing bool `json:"secondFactorMissing,omitzero"`
 		// Another rule of the organization keeps the person out now, by its code.
 		RefusedBy string `json:"refusedBy,omitzero"`
+		// External is for the people of the customers, and Customers are theirs.
+		External  bool             `json:"external,omitzero"`
+		Customers []customers.Open `json:"customers,omitzero"`
 	}
 	organizations := make([]organization, len(memberships))
 	for i, m := range memberships {
@@ -233,11 +237,18 @@ func Me(r *web.Request) *web.Response {
 		if missing {
 			refusal = ""
 		}
+		door, mine, err := customers.Door(r, &m)
+		if err != nil {
+			return web.Fail(err)
+		}
 		downloads, err := permissions.MayDownload(tenant.WithMembership(r, &m))
 		if err != nil {
 			return web.Fail(err)
 		}
-		organizations[i] = organization{m.Organization.Summary(), m.Role, current != nil && m.ID == current.ID, downloads, missing, refusal}
+		organizations[i] = organization{
+			OrganizationSummary: door, Role: m.Role, Current: current != nil && m.ID == current.ID, Downloads: downloads,
+			SecondFactorMissing: missing, RefusedBy: refusal, External: m.External, Customers: mine,
+		}
 	}
 
 	type account struct {

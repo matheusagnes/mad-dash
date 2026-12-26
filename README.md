@@ -93,6 +93,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   workspace. Review the diff before applying; repeat imports update the installation
   without duplicating content, and local edits produce conflicts. Imports use ordinary
   writers and leave dashboards as drafts. [Reference →](docs/solution-packages.md)
+- **Customers** — keep each client, branch or project apart: its connections and dashboards,
+  the team that works for it, its own people, its logo and color. Whoever is of one never
+  hears of another. [Reference →](docs/customers.md)
 - **Customer portal integration** — inspect published parameter coverage, compare
   two real customer sessions, adjust appearance and download a complete Node + React
   starter with the SDK. [Reference →](docs/integration-center.md)
@@ -119,6 +122,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   a dedicated reader with parameter filters and a result table; viewers enter it
   without an authoring specification. Result/copy timestamps remain separate from
   saved configuration. [Reference →](docs/analysis-editor.md)
+- **Reports on pages** — any table becomes a document: groups inside of groups with their
+  subtotals, a cover, a header and a footer with "page X of Y", in PDF, Excel, CSV or HTML.
+  [Reference →](docs/reports.md)
 - **Period goals** — compare one metric with a target over fixed inclusive dates,
   preserving filters and showing the period in shared dashboards and exports.
   [Reference →](docs/analysis-editor.md#period-goals)
@@ -189,8 +195,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   [Scope guarantees →](docs/embedding.md#the-embedded-assistant)
 - **MCP Gateway** — point **Claude Code** (or any MCP client) at your workspace and let
   it explore the database, validate widget specs, assemble a dashboard, publish it and
-  hand back a shareable link. Tokens are per-organization, carry a per-tool allowlist
-  (deletes off by default) and log every call. [Reference →](docs/mcp.md)
+  hand back a shareable link. People connect it from the browser and choose what it may do,
+  its charts show inside the conversation, and what it changes is in the audit trail. [Reference →](docs/mcp.md)
 
 ### Share
 
@@ -204,6 +210,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   the published snapshot and nothing else, with a password and a last day if you want, and a
   count of visits. Revocable in one click; re-enabling mints a different token.
   [Reference →](docs/public-links.md)
+- **Customers** — clients, branches or projects, each with its own connections, dashboards, team,
+  people and logo. Nobody of one sees that another exists. [Reference →](docs/customers.md)
 - **Your brand** — name, logo, icon, color and font in the page to sign in, the studio, emails,
   public links and embeds, and saved themes that a dashboard or an embed names. Colors that
   nobody could read are refused. [Reference →](docs/brand-and-themes.md)
@@ -299,6 +307,10 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   ("Dados de 08:00") on the model and on every widget built from it, and an automatic
   fallback to the source when a refresh fails or the copy ages out.
   [Reference →](docs/caching.md)
+- **The lake** — copies of whole tables in your own server, chosen in five questions, all of them
+  or only what changed, read in small parts so that the database does not notice, with personal
+  data left out by default. Nothing is written to your database.
+  [Reference →](docs/lake.md)
 - **Pre-aggregations (aggregate-aware routing)** — a model can store one *aggregate* of
   itself ("receita e pedidos, por país e por mês") and the router answers a chart from
   those few thousand rows instead of the fact table. A query is routed that way only when
@@ -450,6 +462,7 @@ mad-dash/
 | [caching](docs/caching.md) | cache policies, copies of models and pre-aggregations |
 | [guided recovery](docs/recovery.md) | consistent Compose backups, isolated restore and migration rehearsals, recovery checklist |
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
+| [connected accounts](docs/connected-accounts.md) | spreadsheets, APIs and other services, read on a schedule into tables |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
 | [models-as-code](docs/models-as-code.md) | the YAML format, export/import/validate, CI |
 | [solution-packages](docs/solution-packages.md) | portable dashboard solutions, connection mapping, reviewed imports and updates |
@@ -457,15 +470,20 @@ mad-dash/
 | [browse-and-xray](docs/browse-and-xray.md) | the table browser and the X-ray heuristics |
 | [explore](docs/explore.md) | ad-hoc exploration and how a question becomes a widget |
 | [charts](docs/charts.md) | what each chart needs, colors by rule, goals, trend lines, axes, formats and the colors of the organization |
+| [goals](docs/goals.md) | what is wanted of each number by year, month or day, the pace, spreadsheets, alerts |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
+| [clicking on a number](docs/clicks.md) | records, other groups, levels and what a visitor may open |
 | [accessibility](docs/accessibility.md) | keyboard navigation, default contrast checks, audit coverage and outstanding findings |
 | [session-isolation](docs/session-isolation.md) | separate browser sessions, draft/cache cleanup and late-response handling |
 | [accounts](docs/accounts.md) | sessions, passwords, wrong attempts, who may enter an organization and the sign-in history |
 | [sign-in providers](docs/sign-in-providers.md) | Google, Microsoft, GitHub and LDAP |
 | [operational-monitoring](docs/operational-monitoring.md) | explicitly authorized partner portfolio, recorded health signals and customer switching per tab |
 | [api-keys](docs/api-keys.md) | keys for the servers of a customer: roles, expiry, what a key may not do |
+| [api](docs/api.md) | the public API: its OpenAPI description, clients, a report ready to send |
+| [webhooks](docs/webhooks.md) | tells other systems what happens: events, signature, attempts |
 | [public links](docs/public-links.md) | dashboards and cards for anyone with the address: password, last day, visits |
+| [customers](docs/customers.md) | clients, branches or projects with their own connections, dashboards, people and logo |
 | [brand and themes](docs/brand-and-themes.md) | name, logo, icon, color, font, saved themes and pictures in dashboards |
 | [embedding](docs/embedding.md) | iframe embeds, scoped JWTs, locked params, the embedded assistant |
 | [assistant](docs/assistant.md) | the Studio assistant: BYOK keys, its tools, its limits |

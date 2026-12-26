@@ -18,8 +18,8 @@ import (
 const keyPrefix = "mdkey_"
 
 // IssueKey makes a key and its account, and returns the secret, which cannot be read
-// again. Without days it does not expire.
-func IssueKey(ctx context.Context, name string, role models.Role, days *int64) (*models.APIKey, string, error) {
+// again. Without scopes it may do all that the role does, and without days it does not expire.
+func IssueKey(ctx context.Context, name string, role models.Role, scopes []string, days *int64) (*models.APIKey, string, error) {
 	var random [32]byte
 	rand.Read(random[:])
 	secret := keyPrefix + hex.EncodeToString(random[:])
@@ -29,7 +29,10 @@ func IssueKey(ctx context.Context, name string, role models.Role, days *int64) (
 	account := &models.User{
 		Name: name, Email: "key-" + strings.ToLower(rand.Text()) + "@keys.invalid", Service: true, CurrentOrganizationID: &home.ID, Locale: "en",
 	}
-	key := &models.APIKey{CreatedBy: tenant.Author(ctx), Prefix: secret[:14], Hash: digest(secret)}
+	key := &models.APIKey{CreatedBy: tenant.Author(ctx), Prefix: secret[:14], Hash: Digest(secret)}
+	if scopes != nil {
+		key.Scopes = new(db.NewJSON(scopes))
+	}
 	if days != nil {
 		key.ExpiresAt = new(now.AddDate(0, 0, int(*days)))
 	}
@@ -64,6 +67,10 @@ func RevokeKey(ctx context.Context, key *models.APIKey) error {
 		if _, err := tenant.Query[models.Membership](ctx).WhereEq("user_id", key.UserID).Delete(ctx); err != nil {
 			return err
 		}
+		// They would go on telling somebody what happens here.
+		if _, err := tenant.Query[models.Webhook](ctx).WhereEq("created_by", key.UserID).Delete(ctx); err != nil {
+			return err
+		}
 		_, err := model.Query[models.User]().WhereEq("id", key.UserID).Update(ctx, db.Values{"deactivated_at": now})
 
 		return err
@@ -75,7 +82,7 @@ func RevokeKey(ctx context.Context, key *models.APIKey) error {
 func byKey(r *web.Request, secret string) (*models.User, error) {
 	now := date.Now(r)
 	key, err := tenant.Unscoped[models.APIKey]("the key is what tells the organization").
-		WhereEq("hash", digest(secret)).
+		WhereEq("hash", Digest(secret)).
 		WhereNull("revoked_at").
 		WhereRaw("(expires_at IS NULL OR expires_at > ?)", now).
 		With("user").
@@ -86,7 +93,10 @@ func byKey(r *web.Request, secret string) (*models.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	key.User.OnlyIn = key.OrganizationID
+	key.User.OnlyIn, key.User.KeyID = key.OrganizationID, key.ID
+	if key.Scopes != nil {
+		key.User.Scopes = key.Scopes.V
+	}
 	if key.LastUsedAt == nil || now.Sub(*key.LastUsedAt) >= touchEvery {
 		err = model.Update(r, &key, db.Values{"last_used_at": now})
 	}

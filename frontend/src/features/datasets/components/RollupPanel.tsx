@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { ApiError, errorKey } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -292,7 +293,7 @@ function RollupRow({
             disabled={refresh.isPending}
             onClick={() =>
               refresh.mutate(rollup.ulid, {
-                onSuccess: (next) => toast.success(t('refreshed', { rows: next.rowCount ?? 0 })),
+                onSuccess: (next) => toast.success(t('refreshed', { count: next.rowCount ?? 0 })),
                 onError: failure,
               })
             }
@@ -329,7 +330,7 @@ function RollupRow({
         {rollup.lastRunAt === null
           ? t('neverRun')
           : t('lastRun', {
-              rows: rollup.rowCount ?? 0,
+              count: rollup.rowCount ?? 0,
               at: new Date(rollup.lastRunAt).toLocaleString(i18n.language),
             })}
       </p>
@@ -439,7 +440,6 @@ function RollupForm({
   onDone: () => void;
 }) {
   const { t } = useTranslation('rollups');
-  const { t: tErrors } = useTranslation('errors');
   const create = useCreateRollup(datasetUlid);
   const update = useUpdateRollup(datasetUlid);
 
@@ -469,11 +469,7 @@ function RollupForm({
     };
 
     const onError = (error: unknown) =>
-      toast.error(
-        error instanceof ApiError && typeof error.message === 'string' && error.message !== ''
-          ? error.message
-          : tErrors('http.unexpected'),
-      );
+      toast.error(errorText(error));
 
     if (rollup === null) {
       create.mutate(payload, {

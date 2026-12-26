@@ -16,7 +16,7 @@ The result occupies the main area. A task inspector groups configuration into:
 - **Visual:** title, unit, number formatting and compact display first. Expand
   **More visualization options** for the existing chart-specific controls, colors,
   legends and row limit.
-- **Interactions:** drill actions and, for SQL analyses, named query parameters.
+- **Interactions:** [what a click opens](clicks.md) and, for SQL analyses, named query parameters.
 
 Switching inspector tabs retains edits in the builder store. Save, undo/redo and
 the unsaved-navigation confirmation retain their existing behavior. **Changes
@@ -30,6 +30,10 @@ gallery; unavailable choices retain an explanation. Arrow keys, Home and End mov
 among compatible choices without changing their reading order.
 
 On narrow screens the result and inspector stack.
+
+When a parameter is required and has no default value, the result asks for one to see the
+analysis with (**Value of account for the preview**). It stays on the screen, and is not saved
+with the analysis: on a dashboard, the value comes from a filter.
 
 What each chart needs, colors by rule, goals, trend lines, axes and formats are in
 [charts](charts.md).
@@ -157,6 +161,10 @@ timestamps from render metadata:
 | Cached result | The response reused a cached result; calculation time remains the original timestamp |
 | Changes saved | The analysis configuration has no unsaved changes |
 
+A card tells only how old a copy is (**Data from 08:50**, or the day when it is not from today),
+after its title, and leaves that out when there is no room for both. That a pre-aggregation
+answered, and which one, is in **Data information**.
+
 Timestamps use the interface locale and browser timezone. Missing or invalid
 timestamps are omitted. A recent calculation can still read an older materialized
 copy. Neither timestamp asserts that the source system has received all of its
@@ -167,7 +175,7 @@ meaning: which saved layout and filters readers see.
 
 The reading header prioritizes refreshing results and sharing. Delivery settings,
 embedding, Excel/PDF exports and version history use the same keyboard-accessible
-menu on desktop and mobile. Editors retain an edit link; viewers retain refresh,
+menu on desktop and mobile. Editors retain an edit link, which goes to that menu on a phone; viewers retain refresh,
 exports and history without write controls. Titles allow two lines, with favorite
 and verification controls beside them; publication metadata occupies a separate
 line. **Layout published on** identifies the saved layout date, not data age.
@@ -179,6 +187,9 @@ dashboard. It follows existing server cache/materialization rules, so it is not 
 promise to bypass cache or reload the source database. Existing automatic refresh
 uses the same scope. The refresh button reports activity and prevents repeated
 clicks while results are loading.
+
+On a phone the cards come one after the other. Numbers and texts are as tall as what they say,
+and the others keep the height of the layout. Public links and embeds do the same.
 
 **Full screen** leaves only the dashboard, without menus or filters, for a wall or a
 meeting. There the person chooses how often it refreshes, and whether its tabs change by
@@ -338,7 +349,7 @@ parameter. Without it a render gives up to `MD_RENDER_ROWS` rows, as before.
 ### All the rows in a file
 
 **Export all rows…**, in the actions of the expanded reader and on the page of a saved
-analysis, makes a CSV, Excel, JSON or PDF file with the whole table, in the order and with the
+analysis, makes a CSV, Excel, JSON, HTML or PDF file with the whole table, in the order and with the
 conditions on the screen. The queue makes it, so the window can be closed. The numbers are
 written **as on the screen**, where Excel still has numbers with a format and the file ends
 with the total, or **unformatted**, for another system. Asking again for a file that is not
@@ -347,7 +358,11 @@ ready yet gives the same one.
 The **PDF** is a table to print, always with the numbers as on the screen: its title and the
 moment it was made are on every page, and so are the names of the columns. With more than six
 columns the pages are wide. It has at most 50,000 rows, and says on the last page when there
-are more.
+are more. The paper, the groups with their subtotals and the texts of each page are chosen in
+the **Pages** tab of the editor: see [Reports on pages](reports.md).
+
+The **HTML** is one page that opens in any browser without a connection, also always as on the
+screen.
 
 A file is only of who asked for it, even among administrators. It has the rows that this
 person may read, and it is not handed over any more after they lose the access to the
@@ -390,9 +405,9 @@ another visualization, grouping or selecting multiple metrics.
 
 Public and embedded dashboards show the goal from their published snapshot until
 republished. The period is included in the accessible data table, CSV/XLSX data,
-notification tables and PNG chart export. This is a fixed-period comparison, not
-an automatic recurring target, forecast or target-triggered notification rule.
-Alert conditions are configured separately.
+notification tables and PNG chart export. For a period that follows the calendar, choose a
+[goal of the organization](goals.md) in place of typed dates. That page also says what the gauge
+tells about the pace, and how an alert waits for it.
 
 The optional model specification property is:
 
@@ -408,7 +423,7 @@ The optional model specification property is:
 ```
 
 It requires `display.type: "gauge"`, one metric and no dimensions. `field` must
-reference an existing date/datetime field. Target must be a positive JSON number;
-invalid dates, reversed bounds, extra options and unsupported analysis kinds are
+reference an existing date/datetime field. Target must be a positive JSON number.
+`kind` is optional: `reach`, `limit` or `minimum`. Invalid dates, reversed bounds, extra options and unsupported analysis kinds are
 rejected. The goal target determines gauge min/max regardless of presentation
 settings. No migration is needed; the goal travels in the saved JSON specification.

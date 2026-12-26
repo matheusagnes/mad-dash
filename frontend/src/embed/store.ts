@@ -13,7 +13,7 @@ import { create } from 'zustand';
 import type { HostFilterValues, HostInit } from '@/shared/bridge/protocol';
 import type { OutboundInput } from '@/shared/bridge/protocol';
 import type { Asked, Choices } from '@/shared/filters/filters';
-import { type ColumnSummary, isPart, type Reading, turned, wholeOf } from '@/shared/table/reading';
+import { carried, type ColumnSummary, isPart, type Reading, wholeOf } from '@/shared/table/reading';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Block, ThemeConfig } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
@@ -168,8 +168,8 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
     const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
     const key = renderParamsKey(params, filters);
     const { reading, paramsKey } = cells[widgetUlid] ?? {};
-    const isPast = reading?.page !== undefined && paramsKey !== key;
-    return { params, filters, key, reading: isPast ? turned(reading, 1) : reading };
+    const isPast = (reading?.page ?? reading?.path) !== undefined && paramsKey !== key;
+    return { params, filters, key, reading: reading && isPast ? carried(reading) : reading };
   }
 
   /** Re-render exactly the cells whose resolved params changed. */
@@ -331,7 +331,7 @@ export const useEmbedStore = create<EmbedState>((set, get) => {
           fail(e);
           return;
         }
-        patch({ status: 'error', error: e instanceof Error ? e.message : 'Render failed' });
+        patch({ status: 'error', error: e instanceof EmbedApiError ? e.code : undefined });
         // A way of reading that was refused would be refused again.
         if (reading && e instanceof EmbedApiError && e.status === 422) {
           set((s) => ({

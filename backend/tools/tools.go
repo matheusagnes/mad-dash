@@ -27,10 +27,16 @@ type Tool struct {
 	Name        string
 	Description string
 	Minimum     models.Role
+	// Writes is for what changes something that everybody inside already sees.
+	Writes bool
 	// Destructive is for what takes something away. Nobody gets it without asking.
 	Destructive bool
 	// Exposes is for what lets others see more, or changes what they see.
-	Exposes   bool
+	Exposes bool
+	// Counts is for the ones whose answer has numbers of the data.
+	Counts bool
+	// Draws is for the ones whose answer is a card.
+	Draws     bool
 	Arguments []Argument
 
 	run func(*call) (any, error)
@@ -46,10 +52,37 @@ type Argument struct {
 const (
 	text    = "string"
 	integer = "integer"
+	number  = "number"
 	boolean = "boolean"
 	object  = "object"
 	list    = "array"
 )
+
+// Scope is what a person lets a program do, in few enough parts to read before agreeing.
+type Scope string
+
+const (
+	ToRead   Scope = "read"
+	ToWrite  Scope = "write"
+	ToShare  Scope = "share"
+	ToDelete Scope = "delete"
+)
+
+// Scopes are all of them, from the one that matters least.
+var Scopes = []Scope{ToRead, ToWrite, ToShare, ToDelete}
+
+func (t *Tool) Scope() Scope {
+	switch {
+	case t.Destructive:
+		return ToDelete
+	case t.Exposes:
+		return ToShare
+	case t.Writes:
+		return ToWrite
+	default:
+		return ToRead
+	}
+}
 
 // Find returns nil when there is no tool with the name.
 func Find(name string) *Tool {
@@ -59,6 +92,16 @@ func Find(name string) *Tool {
 	}
 
 	return &All[i]
+}
+
+// Names are of every tool.
+func Names() []string {
+	names := make([]string, len(All))
+	for i := range All {
+		names[i] = All[i].Name
+	}
+
+	return names
 }
 
 // Defaults are the tools that a token allows when nobody chose them.
@@ -99,6 +142,8 @@ type Result struct {
 	JSON jsontext.Value
 	// Code is the one of the error, or empty.
 	Code string
+	// Drawing is the whole block of a card that was drawn, for who can show it.
+	Drawing jsontext.Value
 }
 
 // Run needs a request that already knows the person and the organization.
@@ -118,7 +163,13 @@ func (t *Tool) Run(r *web.Request, arguments jsontext.Value) (result Result) {
 	if err != nil {
 		return Refuse(r, err)
 	}
-	answer, err := t.run(&call{r.WithContext(audit.ByAssistant(usage.WithoutViews(r.Context()))), read})
+	asked := &call{Request: r.WithContext(audit.ByAssistant(usage.WithoutViews(r.Context()))), sent: read}
+	if t.Counts {
+		if err := asked.mustBeTrusted(); err != nil {
+			return Refuse(r, err)
+		}
+	}
+	answer, err := t.run(asked)
 	if err != nil {
 		if web.StatusOf(err) >= http.StatusInternalServerError {
 			slog.ErrorContext(r, "A tool failed.", "tool", t.Name, "error", err)
@@ -131,7 +182,7 @@ func (t *Tool) Run(r *web.Request, arguments jsontext.Value) (result Result) {
 		return Refuse(r, err)
 	}
 
-	return Result{JSON: body}
+	return Result{JSON: body, Drawing: asked.drawing}
 }
 
 // Refuse is the result of an error.
@@ -205,7 +256,7 @@ func typed(value jsontext.Value, want string) (jsontext.Value, bool) {
 	switch want {
 	case text:
 		return value, kind == '"'
-	case integer:
+	case integer, number:
 		return value, kind == '0'
 	case boolean:
 		return value, kind == 't' || kind == 'f'

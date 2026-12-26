@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { type SharedRows, sharedRowsOf } from '@/features/customers/api';
+import { SharedRowsDialog } from '@/features/customers/SharedRowsDialog';
 import type { DataAccessInventory } from '../inventory';
 import { rowPolicyPath, useRowPolicy } from '../row-policy';
 
@@ -36,15 +38,18 @@ export function ProtectionDialog({
   const policy = useRowPolicy(source.ulid);
   const [mode, setMode] = useState<Mode>(source.review === 'unrestricted' ? 'open' : 'rules');
   const [open, setOpen] = useState<string[]>([]);
+  const [opens, setOpens] = useState<SharedRows[] | null>(null);
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (confirmShared: boolean) =>
       api.put(`${rowPolicyPath(source.ulid)}/protection`, {
         mode,
         baseline: policy.data!.baseline,
         open: others
           .filter((other) => open.includes(other.ulid))
           .map(({ ulid, seal }) => ({ ulid, seal })),
+        ...(confirmShared ? { confirmShared } : {}),
       }),
+    onError: (error) => setOpens(sharedRowsOf(error)),
     onSuccess: async () => {
       // Everything else that was read before may show less, or more.
       await client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'row-policy' });
@@ -153,7 +158,7 @@ export function ProtectionDialog({
                 )}
               </>
             )}
-            {save.isError && (
+            {save.isError && !sharedRowsOf(save.error) && (
               <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 p-3">
                 <p>{t(stale ? 'protection.stale' : 'protection.failed')}</p>
                 {stale && (
@@ -171,11 +176,16 @@ export function ProtectionDialog({
           </Button>
           <Button
             disabled={!policy.isSuccess || policy.isFetching || save.isPending || stale}
-            onClick={() => save.mutate()}
+            onClick={() => save.mutate(false)}
           >
             {t(save.isPending ? 'rowPolicy.saving' : `protection.${mode}.confirm`)}
           </Button>
         </DialogFooter>
+        <SharedRowsDialog
+          opens={opens}
+          onClose={() => setOpens(null)}
+          onConfirm={() => save.mutate(true)}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -39,7 +39,8 @@ export function MobileWorkspaceName() {
   );
 }
 
-export function WorkspaceSwitcher() {
+/** `stay` keeps the person on the page, for one that is about any organization. */
+export function WorkspaceSwitcher({ stay = false }: { stay?: boolean }) {
   const { t } = useTranslation('operations');
   const { t: errors } = useTranslation('errors');
   const demo = useSessionStore((state) => state.user?.demo);
@@ -53,12 +54,15 @@ export function WorkspaceSwitcher() {
   const navigate = useNavigate();
   const current = query.data?.organizations.find((organization) => organization.current);
   if (demo || !current) return null;
+  // They have nothing to do with the organization, and the customer has its own switcher.
+  if (current.external && query.data?.organizations.length === 1) return null;
   const choose = async (ulid: string) => {
     if (ulid === current.ulid) return;
     setPending(true);
     try {
       await useSessionStore.getState().chooseOrganization(ulid);
-      navigate('/home');
+      if (!stay) navigate('/home');
+      setPending(false);
     } catch (error) {
       toast.error(errors(error instanceof ApiError ? error.code : 'http.unexpected'));
       setPending(false);
@@ -74,7 +78,7 @@ export function WorkspaceSwitcher() {
           aria-label={t('switchLabel', { name: current.name })}
         >
           <Building2 aria-hidden className="h-4 w-4 shrink-0" />
-          <span className="hidden truncate sm:inline">{current.name}</span>
+          <span className={stay ? 'truncate' : 'hidden truncate sm:inline'}>{current.name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-80">

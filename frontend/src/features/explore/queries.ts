@@ -11,14 +11,14 @@
  * wires that runner to React and nothing else.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useDataset } from '@/features/datasets/queries';
 import { datasourcesApi } from '@/features/datasources/api';
 import { datasourceKeys } from '@/features/datasources/queries';
 import { querySpecHash } from '@/features/widgets/lib/spec-hash';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
-import type { PreviewResult, ResultColumn } from '@/features/widgets/types';
+import type { PreviewResult, QuestionSource, ResultColumn } from '@/features/widgets/types';
 import { exploreApi } from './api';
 import {
   catalogColumns,
@@ -28,7 +28,8 @@ import {
 } from './lib/catalog';
 import { PreviewRunner, type RunnerState } from './lib/preview-runner';
 import { isQuestionRunnable, previewSpec, questionKind } from './lib/question-spec';
-import type { ExploreQuestion, ExploreSource } from './types';
+import { sourceItems, sourceKey, stageCatalogs, type SourceFields } from './lib/stages';
+import { isJoinStep, namedSource, type ExploreQuestion, type ExploreSource } from './types';
 
 /** Debounce window before a step edit becomes a request. */
 export const PREVIEW_DEBOUNCE_MS = 350;
@@ -48,7 +49,54 @@ export function useExploreSchema(ulid: string | null) {
   });
 }
 
+/** The name and the fields of something that a question can read. */
+const described = (source: QuestionSource, dataSource: string | null) =>
+  queryOptions({
+    queryKey: ['explore', 'source', sourceKey(source), source.table ? dataSource : null] as const,
+    queryFn: () => exploreApi.source(source, dataSource),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+export const useQuestionSource = (source: QuestionSource | null, dataSource: string | null) =>
+  useQuery({ ...described(source ?? {}, dataSource), enabled: source !== null });
+
+export const useSuggestedJoins = (source: QuestionSource, dataSource: string | null) =>
+  useQuery({
+    queryKey: ['explore', 'joins', sourceKey(source), source.table ? dataSource : null] as const,
+    queryFn: () => exploreApi.joins(source, dataSource),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+/** What each step of the chain can name, with the fields that it joins as they arrive. */
+export function useStageCatalogs(
+  question: ExploreQuestion,
+  { items, dataSourceUlid }: Pick<ExploreCatalog, 'items' | 'dataSourceUlid'>,
+): CatalogItem[][] {
+  const { source, steps } = question;
+  const joins = useMemo(
+    () => [...new Map(steps.filter(isJoinStep).map(({ join }) => [sourceKey(join.source), join]))],
+    [steps],
+  );
+  const answers = useQueries({
+    queries: joins.map(([, join]) => ({
+      ...described(join.source, dataSourceUlid),
+      enabled: !join.source.table || dataSourceUlid !== null,
+    })),
+    combine: (results) => results.map((result) => result.data),
+  });
+  return useMemo(() => {
+    const fields: SourceFields = Object.fromEntries(
+      joins.map(([key], at) => [key, answers[at]?.fields]),
+    );
+    return stageCatalogs({ source, steps }, items, fields);
+  }, [source, steps, items, joins, answers]);
+}
+
 export interface ExploreCatalog {
+  /** The connection, which is the only one that the question can read. */
+  dataSourceUlid: string | null;
   items: CatalogItem[];
   columns: ResultColumn[];
   /** Human name of the source (model name / table name). */
@@ -64,12 +112,28 @@ export function useExploreCatalog(source: ExploreSource): ExploreCatalog {
     source.kind === 'dataset' ? (source.datasetUlid ?? undefined) : undefined,
   );
   const schemaQuery = useExploreSchema(source.kind === 'table' ? source.dataSourceUlid : null);
+  const questionQuery = useQuestionSource(
+    source.kind === 'question' ? namedSource(source) : null,
+    source.dataSourceUlid,
+  );
 
   return useMemo(() => {
+    if (source.kind === 'question') {
+      const items = sourceItems(questionQuery.data?.fields ?? []);
+      return {
+        items,
+        dataSourceUlid: source.dataSourceUlid,
+        columns: catalogColumns(items),
+        sourceName: questionQuery.data?.name ?? null,
+        isPending: questionQuery.isPending,
+        isError: questionQuery.isError,
+      };
+    }
     if (source.kind === 'dataset') {
       const items = catalogFromDataset(datasetQuery.data);
       return {
         items,
+        dataSourceUlid: datasetQuery.data?.dataSource.ulid ?? null,
         columns: catalogColumns(items),
         sourceName: datasetQuery.data?.name ?? null,
         isPending: source.datasetUlid !== null && datasetQuery.isPending,
@@ -80,6 +144,7 @@ export function useExploreCatalog(source: ExploreSource): ExploreCatalog {
     const items = table ? localizedTableCatalog(catalogFromTable(table), t) : [];
     return {
       items,
+      dataSourceUlid: source.dataSourceUlid,
       columns: catalogColumns(items),
       sourceName: table?.name ?? null,
       isPending: source.dataSourceUlid !== null && schemaQuery.isPending,
@@ -91,6 +156,9 @@ export function useExploreCatalog(source: ExploreSource): ExploreCatalog {
     datasetQuery.data,
     datasetQuery.isPending,
     datasetQuery.isError,
+    questionQuery.data,
+    questionQuery.isPending,
+    questionQuery.isError,
     schemaQuery.data,
     schemaQuery.isPending,
     schemaQuery.isError,
@@ -143,7 +211,7 @@ export function useExplorePreview(question: ExploreQuestion): ExplorePreview {
     const scope =
       source.kind === 'dataset'
         ? `d:${source.datasetUlid}`
-        : `t:${source.dataSourceUlid}/${source.table}`;
+        : `${source.kind}:${source.dataSourceUlid}/${source.table}`;
     return `${nonce}|${scope}|${kind}|${querySpecHash(spec)}`;
   }, [spec, source, kind, nonce]);
 
@@ -157,7 +225,7 @@ export function useExplorePreview(question: ExploreQuestion): ExplorePreview {
         {
           kind,
           datasetUlid: source.kind === 'dataset' ? source.datasetUlid : null,
-          dataSourceUlid: source.kind === 'table' ? source.dataSourceUlid : null,
+          dataSourceUlid: source.kind === 'dataset' ? null : source.dataSourceUlid,
           table: source.kind === 'table' ? source.table : null,
           spec,
         },

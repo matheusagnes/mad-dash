@@ -67,6 +67,8 @@ var catalogs = map[string]catalog{
 			ORDER BY c.relname`,
 		columns: `SELECT c.relname, a.attname, CASE
 				WHEN t.typcategory = 'A' THEN 'ARRAY'
+				WHEN a.atttypid = 'numeric'::regtype THEN format_type(a.atttypid, a.atttypmod)
+				WHEN t.typbasetype = 'numeric'::regtype THEN format_type(t.typbasetype, t.typtypmod)
 				WHEN t.typtype = 'd' THEN format_type(t.typbasetype, NULL)
 				WHEN tn.nspname = 'pg_catalog' THEN format_type(a.atttypid, NULL)
 				ELSE 'USER-DEFINED' END, NOT a.attnotnull

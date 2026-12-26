@@ -154,14 +154,7 @@ func TestEveryDatabaseGivesTheSameColumns(t *testing.T) {
 
 				return answer.Rows
 			}
-			t.Cleanup(func() { run(context.Background(), d.Drop(table)) })
-			run(t.Context(), d.Create(table, [][2]string{{"day", "date"}, {"shop", "varchar(9)"}, {"amount", "numeric(10, 2)"}, {"buyer", "integer"}}...))
-			statements, args := d.Insert(table, sales)
-			for i, statement := range statements {
-				if _, err := pools.Run(t.Context(), source, statement, args[i]...); err != nil {
-					t.Fatal(err)
-				}
-			}
+			d.Table(t, pools, source, table, "day date null, shop varchar(9) null, amount numeric(10, 2) null, buyer integer null", sales)
 			m := shop(t, table)
 
 			for _, c := range cases {

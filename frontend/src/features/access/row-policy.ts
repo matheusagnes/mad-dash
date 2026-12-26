@@ -41,7 +41,7 @@ export interface RowPolicyDocument {
     columns: { name: string; type: string; inputKind: 'text' | 'boolean' | 'unsupported' }[];
   }[];
   members: { ulid: string; name: string; email: string; role: string; active: boolean }[];
-  groups: { ulid: string; name: string }[];
+  groups: { ulid: string; name: string; part?: 'team' | 'people' }[];
 }
 export interface RowPolicyReview {
   reviewToken: string;

@@ -27,14 +27,15 @@ const (
 	Snowflake  = "snowflake"
 	Oracle     = "oracle"
 	Firebird   = "firebird"
+	Lake       = "lake" // the copies that the product keeps
 )
 
 // Source is where a database is and how to enter.
 type Source struct {
 	Engine   string
-	Host     string // the account for Snowflake
+	Host     string // the account for Snowflake, the socket for the lake
 	Port     int
-	Database string // the path of the file for SQLite and Firebird, the dataset for BigQuery, the service for Oracle
+	Database string // the path of the file for SQLite and Firebird, the dataset for BigQuery, the service for Oracle, the organization for the lake
 	SID      bool   // the database of Oracle has the old kind of name
 	Username string
 	Password string // of the private key for Snowflake
@@ -400,7 +401,7 @@ func (p *Pools) drop(key [sha256.Size]byte, open *pool) {
 func (p *Pools) connect(source Source) (*pool, error) {
 	settings, open := p.settings, &pool{}
 	if source.SSH != nil {
-		if source.Engine == SQLite || source.Engine == BigQuery || source.Engine == Snowflake {
+		if source.Engine == SQLite || source.Engine == BigQuery || source.Engine == Snowflake || source.Engine == Lake {
 			return nil, fmt.Errorf("transport: %s cannot be behind an SSH tunnel", source.Engine)
 		}
 		open.tunnel = &tunnel{server: *source.SSH, timeout: settings.Tunnel, dial: settings.Dial}
@@ -447,7 +448,7 @@ var Ports = map[string]int{Postgres: 5432, MySQL: 3306, SQLServer: 1433, ClickHo
 // Address is the host and port a connection goes to first, or empty for a file.
 func (s Source) Address() string {
 	switch {
-	case s.Engine == SQLite:
+	case s.Engine == SQLite, s.Engine == Lake:
 		return ""
 	case s.SSH != nil:
 		return s.SSH.address()

@@ -1,11 +1,12 @@
 /** Who answers for a saved model or widget, and the way to its history. */
-import { History, UserRound } from 'lucide-react';
+import { History, Library, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useMembers } from '@/features/organization/queries';
 import { useUpdateDataset } from '@/features/datasets/queries';
 import { useUpdateWidget, useWidget } from '@/features/widgets/queries';
+import type { Widget } from '@/features/widgets/types';
 import { Button } from '@/shared/ui/button';
 import {
   DropdownMenu,
@@ -96,12 +97,40 @@ export function ModelMenu({ ulid, owner }: { ulid: string; owner: Owner | null |
   );
 }
 
+/** Takes a widget out of the only dashboard that it was for: others can use it too. */
+function LibraryButton({ widget }: { widget: Widget }) {
+  const { t } = useTranslation('history');
+  const { mutate, isPending } = useUpdateWidget(widget.ulid);
+  if (!widget.dashboard) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={isPending}
+      title={t('library.hint', { name: widget.dashboard.name })}
+      onClick={() =>
+        mutate(
+          { dashboardUlid: null },
+          {
+            onSuccess: () => void toast.success(t('library.done')),
+            onError: () => void toast.error(t('library.failed')),
+          },
+        )
+      }
+    >
+      <Library aria-hidden className="h-4 w-4" />
+      {t('library.action')}
+    </Button>
+  );
+}
+
 export function WidgetMenu({ ulid }: { ulid: string }) {
   const { data } = useWidget(ulid);
   const { mutate } = useUpdateWidget(ulid);
   const toasts = useOwnerToasts();
   return (
     <>
+      {data && <LibraryButton widget={data} />}
       <OwnerMenu owner={data?.owner} onChange={(ownerUlid) => mutate({ ownerUlid }, toasts)} />
       <HistoryLink to={`/widgets/${ulid}`} />
     </>

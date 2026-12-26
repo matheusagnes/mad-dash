@@ -15,6 +15,7 @@
 import { type CSSProperties, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasNoRows } from '@/shared/blocks/card-style';
+import { PhoneGrid } from '@/shared/layout/PhoneGrid';
 import { resolvedTabItems, withoutCards } from '@/shared/layout/responsive';
 import { useResponsiveLayout } from '@/shared/layout/useResponsiveLayout';
 import { isTextItem, itemKey, widgetItems } from '../lib/layout';
@@ -64,6 +65,12 @@ export function EmbedCanvas({ doc, tabId }: Props) {
     <div className="embed-canvas" data-breakpoint={layout.breakpoint} ref={ref}>
       {cells.length === 0 ? (
         <p className="embed-empty">{empty === '' ? t('canvas.empty') : t('filters:nothingLeft')}</p>
+      ) : layout.breakpoint === 'sm' ? (
+        <PhoneGrid cells={cells} keyOf={itemKey}>
+          {(item) =>
+            isTextItem(item) ? <EmbedTextCell item={item} /> : <EmbedWidgetCell item={item} />
+          }
+        </PhoneGrid>
       ) : (
         <div className="embed-grid" style={{ '--embed-cols': columns } as CSSProperties}>
           {cells.map(({ item, x, y, w, h }) => (

@@ -19,6 +19,7 @@ import (
 	"app/engine/network"
 	"app/engine/transport"
 	"app/models"
+	"app/tenant"
 )
 
 // Settings are the rules of an installation.
@@ -33,6 +34,8 @@ type Settings struct {
 	Uploads                    string        // where the product keeps the files it made
 	Copies                     string        // where it keeps the copies of the rows of a source
 	CopyRows                   int           // the most of one
+	Lake                       string        // where the copies of whole tables are
+	LakeSocket                 string        // of the engine that reads them, or empty without one
 	Export                     time.Duration // how long the query of a file may take
 	BlockPrivate               bool
 	BigQueryMaxBytes           int64
@@ -94,7 +97,7 @@ func (d *Databases) Check(ctx context.Context, source *models.DataSource) error 
 		return err
 	}
 
-	if err := d.leaveOthersAlone(ctx, to); err != nil {
+	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return err
 	}
 	if to.TLS == (transport.TLS{}) {
@@ -109,6 +112,9 @@ func (d *Databases) Check(ctx context.Context, source *models.DataSource) error 
 }
 
 func (d *Databases) allow(ctx context.Context, source transport.Source) error {
+	if source.Engine == transport.Lake {
+		return nil // it goes to a socket that nobody chose
+	}
 	if source.Engine == transport.SQLite {
 		if err := d.allowFile(source.Database); err != nil {
 			return err
@@ -128,7 +134,7 @@ func (d *Databases) allowFile(path string) error {
 	if !d.settings.AllowSQLite {
 		return invalid("SQLite data sources are disabled on this server.")
 	}
-	if holds(d.settings.Copies, path) {
+	if holds(d.settings.Copies, path) || holds(d.settings.Lake, path) {
 		return invalid("SQLite database path is outside the allowed directory.")
 	}
 	if d.settings.SQLiteRoot == "" {
@@ -154,11 +160,18 @@ func invalid(message string) error { return failure.New(failure.InvalidDatasourc
 // connection is how to connect to a source, with its secrets in the clear.
 func (d *Databases) connection(ctx context.Context, source *models.DataSource) (transport.Source, error) {
 	to := address(source)
-	if err := d.leaveOthersAlone(ctx, to); err != nil {
+	if err := d.leaveOthersAlone(ctx, source, to); err != nil {
 		return to, err
 	}
-	if source.Engine == transport.BigQuery {
+	switch source.Engine {
+	case transport.BigQuery:
 		to.MaxBytes = cmp.Or(max(0, whole(source.Option("max_bytes_billed"))), d.settings.BigQueryMaxBytes)
+	case transport.Lake:
+		if d.settings.LakeSocket == "" {
+			return to, invalid("This installation has no lake.")
+		}
+		// Nothing of it comes from what is stored: each organization has only its own.
+		return transport.Source{Engine: transport.Lake, Host: d.settings.LakeSocket, Database: tenant.Organization(ctx).ULID, ReadOnly: true}, nil
 	}
 
 	var err error

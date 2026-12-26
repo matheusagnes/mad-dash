@@ -1,9 +1,12 @@
 /** What a chart is read against: goals, a trend line, the axes and the order of the labels. */
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useGoals } from '@/features/goals/api';
 import type { Axes, Block } from '@/shared/blocks/types';
 import { Button } from '@/shared/ui/button';
 import { useBuilderStore } from '../../builder-store';
+import { useWidget, useWidgets } from '../../queries';
 import type { ShownColumn } from '../../lib/shown-columns';
 import type { BlockType, GoalLine } from '../../types';
 import { ChoiceField, NumberField, Section, SwitchField, TextField } from './fields';
@@ -13,6 +16,51 @@ const GOALS: BlockType[] = [...LINES, 'kpis', 'trend', 'gauge', 'progress', 'tab
 const TRENDS: BlockType[] = ['bar', 'bars', 'line', 'area', 'combo', 'scatter'];
 const ORDERED: BlockType[] = ['bar', 'donut', 'pie', 'funnel', 'progress', 'stages', 'waterfall'];
 const FIXED = '__fixed';
+const SET = '__set:';
+const CARD = '__card';
+/** engine/widget: how many goals may be the numbers of other cards. */
+const MOST_BORROWED = 5;
+
+/** A goal of the organization already says which number it is of. */
+const sourceOf = (from: string, of?: string): GoalLine =>
+  from === FIXED
+    ? { value: 0, of }
+    : from.startsWith(SET)
+      ? { set: from.slice(SET.length) }
+      : { col: from, of };
+
+/** Another card, whose number is the goal. */
+function CardPicker({ value, onChange }: { value?: string; onChange: (ulid: string) => void }) {
+  const { t } = useTranslation('builder');
+  const [search, setSearch] = useState('');
+  const { data, isError } = useWidgets({ search: useDeferredValue(search), perPage: 20 });
+  const { data: chosen } = useWidget(value);
+  const found = (data?.widgets ?? []).filter(
+    ({ ulid, unreadable }) => ulid !== value && !unreadable,
+  );
+  return (
+    <>
+      <TextField
+        label={t('goals.cardSearch')}
+        maxLength={100}
+        value={search}
+        onChange={(text) => setSearch(text ?? '')}
+      />
+      <ChoiceField
+        label={t('goals.card')}
+        hint={t(isError ? 'goals.cardFailed' : 'goals.cardHint')}
+        value={value ?? ''}
+        onChange={(ulid) => ulid && onChange(ulid)}
+        options={[
+          value
+            ? { value, label: chosen?.name ?? t('goals.cardUnknown') }
+            : { value: '', label: t('goals.cardNone') },
+          ...found.map(({ ulid, name }) => ({ value: ulid, label: name })),
+        ]}
+      />
+    </>
+  );
+}
 
 export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const { t } = useTranslation('builder');
@@ -20,10 +68,21 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
   const endCoalesce = useBuilderStore((s) => s.endCoalesce);
   const type = useBuilderStore((s) => s.draft.display.type);
   const goals = useBuilderStore((s) => s.draft.display.style.goals) ?? [];
+  const dataset = useBuilderStore((s) =>
+    s.kind === 'model' && !s.draft.model.written?.steps ? s.draft.model.datasetUlid : null,
+  );
   const hasPeriodGoal = useBuilderStore((s) => s.kind === 'model' && s.draft.model.goal);
-  if (!GOALS.includes(type) || hasPeriodGoal) return null;
+  // Nothing changes in the goal until somebody chooses the card.
+  const [picking, setPicking] = useState<number | null>(null);
+  const isShown = GOALS.includes(type) && !hasPeriodGoal;
+  const { data: allSets = [] } = useGoals(isShown && dataset !== null);
+  if (!isShown) return null;
 
   const numbers = columns.filter((column) => column.isNumber);
+  const sets = allSets.filter(
+    (set) => set.dataset.ulid === dataset && numbers.some(({ name }) => name === set.metric),
+  );
+  const canBorrow = goals.filter((goal) => goal.card).length < MOST_BORROWED;
   const save = (next: GoalLine[], coalesce?: string) =>
     patchStyle({ goals: next.length ? next : undefined }, coalesce);
   // Each number of a scorecard, and each column of a table, may have its own.
@@ -42,6 +101,7 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
             `goals.${i}`,
           );
         const name = t('goals.nth', { n: i + 1 });
+        const isCard = goal.card !== undefined || picking === i;
         return (
           <fieldset key={i} className="flex flex-col gap-3 rounded-md border border-border p-3">
             <legend className="sr-only">{name}</legend>
@@ -56,12 +116,15 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
                 className="h-7 w-7"
                 aria-label={t('goals.remove', { name })}
                 title={t('goals.remove', { name })}
-                onClick={() => save(goals.toSpliced(i, 1))}
+                onClick={() => {
+                  setPicking(null);
+                  save(goals.toSpliced(i, 1));
+                }}
               >
                 <Trash2 aria-hidden className="h-4 w-4" />
               </Button>
             </div>
-            {hasMany && numbers.length > 1 && (
+            {hasMany && numbers.length > 1 && !goal.set && (
               <ChoiceField
                 label={t('goals.of')}
                 value={goal.of ?? numbers[0].name}
@@ -71,27 +134,47 @@ export function GoalsEditor({ columns }: { columns: ShownColumn[] }) {
                   .map((c) => ({ value: c.name, label: c.label }))}
               />
             )}
-            {numbers.length > 1 && (
-              <ChoiceField
-                label={t('goals.from')}
-                hint={t('goals.fromHint')}
-                value={goal.col ?? FIXED}
-                onChange={(col) =>
-                  change(
-                    col === FIXED
-                      ? { ...goal, value: 0, col: undefined }
-                      : { ...goal, value: undefined, col },
-                  )
-                }
-                options={[
-                  { value: FIXED, label: t('goals.fixed') },
-                  ...numbers
-                    .filter((c) => c.name !== goal.of)
-                    .map((c) => ({ value: c.name, label: c.label })),
-                ]}
+            <ChoiceField
+              label={t('goals.from')}
+              hint={
+                isCard
+                  ? undefined
+                  : goal.set
+                    ? t('goals.setHint')
+                    : numbers.length > 1
+                      ? t('goals.fromHint')
+                      : undefined
+              }
+              value={isCard ? CARD : goal.set ? SET + goal.set : (goal.col ?? FIXED)}
+              onChange={(from) => {
+                setPicking(from === CARD ? i : null);
+                if (from !== CARD) change({ label: goal.label, ...sourceOf(from, goal.of) });
+              }}
+              options={[
+                { value: FIXED, label: t('goals.fixed') },
+                ...(numbers.length > 1 ? numbers : [])
+                  .filter((c) => c.name !== goal.of)
+                  .map((c) => ({ value: c.name, label: c.label })),
+                ...(isCard || canBorrow ? [{ value: CARD, label: t('goals.cardSource') }] : []),
+                ...sets.map(({ ulid, name }) => ({
+                  value: SET + ulid,
+                  label: `${t('goals.sets')}: ${name}`,
+                })),
+                ...(goal.set && !sets.some(({ ulid }) => ulid === goal.set)
+                  ? [{ value: SET + goal.set, label: t('goal.unknown') }]
+                  : []),
+              ]}
+            />
+            {isCard && (
+              <CardPicker
+                value={goal.card}
+                onChange={(card) => {
+                  setPicking(null);
+                  change({ label: goal.label, of: goal.of, card });
+                }}
               />
             )}
-            {goal.col === undefined && (
+            {!isCard && goal.col === undefined && !goal.set && (
               <NumberField
                 label={t('goals.value')}
                 value={goal.value}
@@ -151,7 +234,7 @@ export function GuideFields({ preview }: { preview: Block | null }) {
           onChange={(on) =>
             patchStyle({
               percent: on || undefined,
-              ...(on && axes.log ? { axes: { ...axes, log: undefined } } : {}),
+              ...(on && axes.scale ? { axes: { ...axes, scale: undefined } } : {}),
             })
           }
         />
@@ -240,11 +323,15 @@ export function GuideFields({ preview }: { preview: Block | null }) {
             onChange={(on) => setAxes({ zero: on ? undefined : false })}
           />
           {!isStacked && (
-            <SwitchField
-              label={t('axes.log')}
-              hint={t('axes.logHint')}
-              value={axes.log === true}
-              onChange={(on) => setAxes({ log: on || undefined })}
+            <ChoiceField
+              label={t('axes.scale')}
+              hint={t(`axes.scaleHints.${axes.scale ?? 'even'}`)}
+              value={axes.scale ?? 'even'}
+              onChange={(scale) => setAxes({ scale: scale === 'even' ? undefined : scale })}
+              options={(['even', 'power', 'log'] as const).map((value) => ({
+                value,
+                label: t(`axes.scales.${value}`),
+              }))}
             />
           )}
         </Section>

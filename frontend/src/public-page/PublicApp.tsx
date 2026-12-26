@@ -44,7 +44,6 @@ export function PublicApp() {
   const status = usePublicStore((s) => s.status);
   const dashboard = usePublicStore((s) => s.dashboard);
   const fullscreenId = usePublicStore((s) => s.fullscreenId);
-  const error = usePublicStore((s) => s.error);
   const pdf = usePublicStore((s) => s.pdf);
 
   /** Read-only tab selection (null = the document's first/implicit tab). */
@@ -69,8 +68,10 @@ export function PublicApp() {
 
   // …and, for the same reason, the chrome speaks the language the dashboard
   // was PUBLISHED in rather than the one this particular visitor's browser
-  // happens to be set to. `?lang=` still wins — see i18n.ts.
-  const publishedLocale = dashboard?.locale ?? null;
+  // happens to be set to. `?lang=` still wins — see i18n.ts. The page that asks
+  // for the password does the same.
+  const lockedLocale = usePublicStore((s) => s.lockedLocale);
+  const publishedLocale = dashboard?.locale ?? lockedLocale;
   useEffect(() => {
     applyPublishedLocale(publishedLocale);
   }, [publishedLocale]);
@@ -130,7 +131,7 @@ export function PublicApp() {
     return (
       <div className="embed-state" role="alert">
         <h2 className="embed-state__title">{t('error')}</h2>
-        {error && <p className="embed-state__desc">{error.message}</p>}
+        <p className="embed-state__desc">{t('filters:boardFailed')}</p>
         <button
           type="button"
           className="embed-btn"

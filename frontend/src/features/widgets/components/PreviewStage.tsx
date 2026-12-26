@@ -15,19 +15,23 @@
  * is display-only yet — so the cached block renders as-is (no applyDisplay,
  * which would strip the server-emitted title against the unused draft style).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useId, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { TableProperties } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { debounce } from '@/lib/debounce';
-import { ApiError, errorKey } from '@/lib/http';
+import { ApiError } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
-import { blockToRows } from '@/shared/blocks/blockToRows';
+import { readRows } from '@/shared/blocks/read-rows';
 import type { Block } from '@/shared/blocks/types';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
 import { draftSpec, isModelRunnable, isPivotRunnable, useBuilderStore } from '../builder-store';
+import { QueryError } from './QueryError';
 import { applyDisplay } from '../lib/apply-display';
+import { scopeOf, scopeUlid } from '../lib/scope';
 import { querySpecHash } from '../lib/spec-hash';
 import { mappingSatisfies } from '../lib/spec-map';
 import { useWidgetPreview, widgetKeys } from '../queries';
@@ -41,6 +45,9 @@ export interface TierAPreview {
   /** Result columns behind the block — what the preferences panel offers as
    *  groupable / summable columns for a table ([] before the first result). */
   columns: ResultColumn[];
+  /** Values for the parameters, only to see the analysis: they are not saved with it. */
+  testValues: Record<string, string>;
+  setTestValue: (param: string, value: string) => void;
 }
 
 /** Single Tier A subscription for the whole builder (call once, share). */
@@ -52,20 +59,17 @@ export function useTierAPreview(): TierAPreview {
   const spec = useMemo(() => draftSpec(draft, kind), [draft, kind]);
   const targetHash = useMemo(() => querySpecHash(spec), [spec]);
 
-  const scopeUlid =
-    kind === 'pivot'
-      ? draft.pivot.datasetUlid
-      : kind === 'model'
-        ? draft.model.datasetUlid
-        : draft.dataSourceUlid;
+  const scope = scopeOf(kind, draft);
   const enabled =
     kind === 'pivot'
-      ? draft.pivot.datasetUlid !== null && isPivotRunnable(draft.pivot)
+      ? isPivotRunnable(draft.pivot)
       : kind === 'model'
-        ? draft.model.datasetUlid !== null && isModelRunnable(draft.model)
-        : draft.sql.lastRunText !== null &&
-          draft.dataSourceUlid !== null &&
-          mappingSatisfies(draft.display.type, draft.mapping);
+        ? isModelRunnable(draft.model)
+        : draft.sql.lastRunText !== null && mappingSatisfies(draft.display.type, draft.mapping);
+
+  const [testValues, setTestValues] = useState<Record<string, string>>({});
+  const setTestValue = (param: string, value: string) =>
+    setTestValues((all) => ({ ...all, [param]: value }));
 
   // Debounced hash: the queryKey trails the draft by 400ms while typing…
   const [debouncedHash, setDebouncedHash] = useState(targetHash);
@@ -78,13 +82,14 @@ export function useTierAPreview(): TierAPreview {
   // …but jumps immediately when the target result is already cached
   // (undo/redo replays hit the cache with zero delay and zero network).
   const targetCached =
-    queryClient.getQueryData(widgetKeys.preview(scopeUlid ?? '', targetHash)) !== undefined;
+    queryClient.getQueryData([...widgetKeys.preview(scopeUlid(scope), targetHash), testValues]) !==
+    undefined;
   const effectiveHash = targetCached ? targetHash : debouncedHash;
 
   const query = useWidgetPreview({
+    params: testValues,
     kind,
-    dataSourceUlid: draft.dataSourceUlid,
-    datasetUlid: kind === 'pivot' ? draft.pivot.datasetUlid : draft.model.datasetUlid,
+    scope,
     spec,
     queryHash: effectiveHash,
     enabled,
@@ -97,7 +102,14 @@ export function useTierAPreview(): TierAPreview {
     [data, draft.display, kind],
   );
 
-  return { query, enabled, block, columns: data?.columns ?? EMPTY_COLUMNS };
+  return {
+    query,
+    enabled,
+    block,
+    columns: data?.columns ?? EMPTY_COLUMNS,
+    testValues,
+    setTestValue,
+  };
 }
 
 /** Stable identity so `columns` never re-triggers a memo on its own. */
@@ -115,7 +127,6 @@ export function PreviewStage({
   emptyDescriptionKey?: string;
 }) {
   const { t } = useTranslation('builder');
-  const { t: tErrors } = useTranslation('errors');
   const { query, enabled, block } = preview;
 
   if (!enabled && block === null) {
@@ -134,7 +145,9 @@ export function PreviewStage({
   }
 
   const error = query.error instanceof ApiError ? query.error : null;
-  const hint = typeof error?.details?.hint === 'string' ? error.details.hint : null;
+  const refused = error?.code === 'params.invalid' ? error.details?.param : undefined;
+  // The one that is missing, or else the ones already given, to try others.
+  const asked = typeof refused === 'string' ? [refused] : Object.keys(preview.testValues);
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
@@ -144,18 +157,18 @@ export function PreviewStage({
         </div>
       )}
 
-      {query.isError && (
-        <div
-          role="alert"
-          className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
-        >
-          <p className="font-medium text-destructive">
-            {error !== null
-              ? tErrors(errorKey(error), { defaultValue: error.message })
-              : tErrors('http.unexpected')}
-          </p>
-          {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-        </div>
+      {asked.map((param) => (
+        <TestValue
+          key={param}
+          param={param}
+          value={preview.testValues[param] ?? ''}
+          isRefused={param === refused && !query.isFetching && param in preview.testValues}
+          onSubmit={(value) => preview.setTestValue(param, value)}
+        />
+      ))}
+
+      {query.isError && typeof refused !== 'string' && (
+        <QueryError error={query.error} className="mb-2" />
       )}
 
       <div
@@ -166,17 +179,65 @@ export function PreviewStage({
         {block !== null ? (
           <BlockRenderer block={block} />
         ) : (
-          <p className="p-6 text-sm text-muted-foreground">{t('preview.loading')}</p>
+          !query.isError && (
+            <p className="p-6 text-sm text-muted-foreground">{t('preview.loading')}</p>
+          )
         )}
       </div>
     </div>
   );
 }
 
+/** Asks for the value of a parameter that an analysis cannot be drawn without. */
+function TestValue({
+  param,
+  value,
+  isRefused,
+  onSubmit,
+}: {
+  param: string;
+  value: string;
+  isRefused: boolean;
+  onSubmit: (value: string) => void;
+}) {
+  const { t } = useTranslation('builder');
+  const [written, setWritten] = useState(value);
+  const id = useId();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    onSubmit(written);
+  };
+  return (
+    <form onSubmit={submit} className="mb-2 space-y-1.5 rounded-md border px-3 py-2">
+      <Label htmlFor={id}>{t('preview.testValue', { param })}</Label>
+      <div className="flex max-w-md gap-2">
+        <Input
+          id={id}
+          value={written}
+          onChange={(event) => setWritten(event.target.value)}
+          aria-describedby={`${id}-hint`}
+          aria-invalid={isRefused}
+        />
+        <Button type="submit" variant="outline" disabled={written === ''}>
+          {t('preview.testValueUse')}
+        </Button>
+      </div>
+      {isRefused && (
+        <p role="alert" className="text-xs text-destructive">
+          {t('preview.testValueRefused')}
+        </p>
+      )}
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {t('preview.testValueHint')}
+      </p>
+    </form>
+  );
+}
+
 /** "Dados" tab — tabular view of the RENDERED block (no extra request). */
 export function PreviewDataTab({ preview }: { preview: TierAPreview }) {
   const { t } = useTranslation('builder');
-  const rows = preview.block !== null ? blockToRows(preview.block) : null;
+  const rows = preview.block !== null ? readRows(preview.block) : null;
 
   if (rows === null) {
     return <p className="p-6 text-sm text-muted-foreground">{t('preview.noData')}</p>;
@@ -204,9 +265,9 @@ export function PreviewDataTab({ preview }: { preview: TierAPreview }) {
               {row.map((cell, j) => (
                 <td
                   key={j}
-                  className={`px-3 py-1.5 ${typeof cell === 'number' ? 'text-right font-mono tabular-nums' : ''}`}
+                  className={`px-3 py-1.5 ${cell.isNumber ? 'text-right font-mono tabular-nums' : ''}`}
                 >
-                  {String(cell)}
+                  {cell.text}
                 </td>
               ))}
             </tr>

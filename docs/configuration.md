@@ -16,7 +16,7 @@ variable that the server reads is in no document, or the other way around.
 ## Contents
 
 [The server](#the-server) · [Embed](#embed) · [Security](#security) ·
-[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads-csv-and-xlsx) ·
+[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads-csv-and-xlsx) · [Connected accounts](#connected-accounts) ·
 [Limits](#limits) · [Timeouts](#timeouts) · [Warehouses](#cloud-warehouses-bigquery--snowflake) ·
 [Cache](#cache) · [Copies](#dataset-materialization-and-pre-aggregations) ·
 [Retention](#retention) · [Notifications](#notifications--delivery-channels) ·
@@ -245,6 +245,7 @@ every hour.
 | `MD_EXPORT_MAX_MB` | `500` | the most one file may weigh; it also ends there, and says so |
 | `MD_EXPORT_HOURS` | `24` | for how long a file can be downloaded |
 | `MD_PICTURE_HOURS` | `24` | for how long Slack can bring the [chart of a message](notifications.md#charts-in-the-message) from here |
+| `MD_CLOSED_REPORTS_MAX_MB` | `2048` | how much the [closed reports](reports.md#closed-reports) of one organization may weigh, all of them. They stay until somebody deletes them |
 | `MD_EXPORT_TIMEOUT_S` | `540` | for how long the query of a file may run, in place of `MD_STATEMENT_TIMEOUT_MS`; 570 at most |
 | `MD_TYPST_PATH` | `typst` | the program that makes the PDF files, [Typst](https://github.com/typst/typst): a path, or a name in `PATH`. The image has it. From the source, `backend/typst.sh DIRECTORY` brings the version that is tested. Without it everything else works, and who asks for a PDF is told |
 | `MD_PDF_MAX_ROWS` | `50000` | the most lines of a PDF. A table with more gives the first ones, and says so |
@@ -277,6 +278,22 @@ Pre-aggregations share `MD_MATERIALIZE_ENABLED`, `MD_MATERIALIZE_MAX_AGE_S` and
 ("how old may a stored answer be?"), and two staleness knobs would eventually disagree
 about which one produced the number on screen.
 
+### Copies of whole tables
+
+Another program keeps them (see [The lake](lake.md)). Nothing of this works without its socket.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_LAKE_SOCKET` | — | where the engine answers, as `/data/lake/engine.sock`. Empty turns the lake off |
+| `MD_LAKE_ROOT` | `/data/lake` | the folder that the server and the engine share, with one folder for each organization. No data source may be in it |
+| `MD_LAKE_COPIES` | `2` | tables copied at the same time in the whole installation, from 1 to 32. Each one takes a place in the queue, so keep it below the `--concurrency` of the workers |
+| `MD_LAKE_COPIES_PER_ORG` | `2` | and in one organization. A database is always read one table at a time |
+| `MD_LAKE_PART_ROWS` | `1000000` | rows read before writing down how far it got. A server that stops loses at most this, or one minute |
+| `MD_LAKE_MAX_ROWS` | `50000000` | rows read by one copy; over it the copy fails (`lake.too_many_rows`) and what was published stays |
+| `MD_LAKE_MAX_MINUTES` | `120` | minutes that one copy may read, without the waiting (`lake.too_long`) |
+| `MD_LAKE_MAX_GB` | `20` | what one organization may keep, with what is on the way. Over it there are no new copies (`lake.no_space`), and what is there can still be read |
+| `MD_LAKE_VERSIONS_DAYS` | `30` | days until the files of an old version of a table are deleted |
+
 ### Retention
 
 Five tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The
@@ -285,13 +302,14 @@ windows below are the only thing standing between a busy install and unbounded g
 | Env | Default | Meaning |
 |---|---|---|
 | `MD_USAGE_ENABLED` | `true` | master switch for the usage instrumentation (Settings › Usage, cache health, "vistos recentemente"). Off, no rows are written at all and the summary endpoint reports zeros |
-| `MD_USAGE_RETENTION_DAYS` | `90` | `usage_events` older than this are deleted by `mad-dash:prune-usage` |
+| `MD_USAGE_RETENTION_DAYS` | `90` | `usage_events`, and the days of the [API keys](api-keys.md#what-each-key-asks-for), older than this are deleted by `mad-dash:prune-usage` |
 | `MD_USAGE_VIEW_DEDUPE_S` | `60` | how long a dashboard view suppresses further views of the same dashboard by the same viewer, so auto-refresh and tab switches do not inflate the count. The visits of [public links](public-links.md#visits) follow it too; `0` disables the dedupe |
 | `MD_USAGE_SAMPLE_RENDERS` | `1.0` | fraction of widget **renders** recorded, `0.0`–`1.0`. One page view is a dozen renders, so this is the knob that matters at scale; views are never sampled |
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
 | `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Performance may aggregate over |
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
 | `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md) older than this are deleted by `mad-dash:prune-audit` |
+| `MD_WEBHOOK_RETENTION_DAYS` | `30` | messages of [webhooks](webhooks.md) older than this are deleted by `mad-dash:prune-webhooks`, with what each one was answered |
 | `MD_SIGN_IN_RETENTION_DAYS` | `90` | sign-ins and refused attempts (`sign_ins`) older than this are deleted by `mad-dash:prune-sign-ins`, with the sessions and password links that ended |
 | `MD_TRASH_RETENTION_DAYS` | `30` | how long a deleted object stays restorable in the trash before `mad-dash:prune-trash` destroys it. The studio reads this value from the API, so the countdown in the trash always matches the server |
 
@@ -349,22 +367,27 @@ receiver's signature verification actually work, without waiting for 09:00.
 ### AI assistants
 
 Three separate features share one config block, and **none of them holds a key in
-env**. The studio assistant is bring-your-own-key **per user**; the embedded assistant
-and insight digests spend the **organization's** key. Both are stored encrypted with
+env**. The studio assistant uses the account of each **person**, or the one of the
+organization when it [shares it](assistant.md#accounts); the embedded assistant
+and insight digests spend the **organization's**. Both are stored encrypted with
 `APP_KEY`, so the variables below only bound cost and choose defaults — with no key
 configured anywhere, every AI surface is simply absent and the deterministic half of an
 insight digest still ships.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one. `openrouter` or `minimax` |
+| `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one: any [provider](assistant.md#accounts) that needs no address |
 | `MD_AI_MODEL` | `minimax/minimax-m2` | model a user gets before choosing one |
 | `MD_AI_MAX_STEPS` | `16` | tool-call rounds the **studio** assistant may take per turn |
 | `MD_AI_TIMEOUT` | `120` | seconds for each answer of the model |
 | `MD_AI_TURN_TIMEOUT` | `600` | seconds for a whole studio turn, with its tools |
 | `MD_AI_MAX_TOKENS` | `1000000` | tokens a studio turn may spend before it has to end with a text |
 | `MD_AI_MAX_OUTPUT_TOKENS` | `16384` | tokens of each answer |
-| `OPENROUTER_URL` / `MINIMAX_URL` | the address of each provider | another address for the same API, such as a gateway of yours. With `MD_BLOCK_PRIVATE_NETWORKS=true` it has to be a public address |
+| `MD_AI_STUDY_MAX_QUERIES` | `40` | charts that a research or a presentation may ask the databases for |
+| `MD_AI_STUDY_MAX_TOKENS` | `600000` | tokens that each one may spend |
+| `MD_AI_STUDY_TIMEOUT` | `600` | seconds that each one may take, up to 29 minutes |
+| `OPENROUTER_URL` / `MINIMAX_URL` / `ANTHROPIC_URL` / `OPENAI_URL` / `GEMINI_URL` | the address of each provider | another address for the same API, such as a gateway of yours. With `MD_BLOCK_PRIVATE_NETWORKS=true` it has to be a public address, and a public address needs `https` |
+| `BEDROCK_URL` | the address of the region | the same, for Amazon Bedrock |
 
 The **embedded** assistant (`docs/embedding.md` § [The embedded
 assistant](embedding.md#the-embedded-assistant)) is answered by a much tighter loop,
@@ -397,6 +420,19 @@ first two rows tunes it, not the model.
 | `MD_AI_DIGEST_POP_THRESHOLD` | `0.25` | relative change against the previous period (same weekday a week back, on a daily series) worth reporting |
 | `MD_AI_DIGEST_Z_THRESHOLD` | `3.5` | robust z-score (median/MAD) past which the last reading is outside its own history's band |
 | `MD_AI_DIGEST_MIN_POINTS` | `6` | history needed before the z-rule means anything; below it the rule stands down rather than guessing from three numbers |
+
+### Connected accounts
+
+See [connected accounts](connected-accounts.md). Without the settings of a service, each
+organization registers its own app there, in the studio.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_CONNECTOR_GOOGLE_CLIENT_ID` / `MD_CONNECTOR_GOOGLE_CLIENT_SECRET` | — | the app of this installation at Google, for every organization without one of its own. Its return address is `/connectors/callback` in the studio |
+| `MD_CONNECTOR_META_CLIENT_ID` / `MD_CONNECTOR_META_CLIENT_SECRET` | — | the same for Facebook, Instagram and Meta Ads: the ID and the secret of an app at Meta |
+| `MD_CONNECTORS_AT_ONCE` | `3` | tables being read at the same time, in all of the installation |
+| `MD_CONNECTORS_MAX_MB` | `2048` | space for the tables of each data source. From there on, readings stop with `connector.no_space` |
+| `MD_CONNECTORS_PRIVATE_NETWORKS` | `false` | allow addresses of the internal network. Only when everybody who edits may reach them |
 
 ### Monitoring
 

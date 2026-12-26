@@ -34,6 +34,14 @@ func (d *Databases) Schema(ctx context.Context, source *models.DataSource, refre
 	if err != nil {
 		return nil, err
 	}
+	if source.Engine == transport.Lake {
+		schema, err := lakeSchema(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		return &Described{Schema: shown(schema, rows), At: date.Now(ctx)}, nil
+	}
 	if !refresh {
 		known, err := d.remembered(ctx, source)
 		if err != nil {
@@ -52,6 +60,17 @@ func (d *Databases) Schema(ctx context.Context, source *models.DataSource, refre
 	}
 
 	return described, err
+}
+
+// Whole is the schema with what the rules hide too. It is for a question that somebody else
+// saved: whoever reads it is told that a permission is missing, and never one of these names.
+func (d *Databases) Whole(ctx context.Context, source *models.DataSource) (*Described, error) {
+	known, err := d.remembered(ctx, source)
+	if err != nil || known != nil {
+		return known, err
+	}
+
+	return d.describe(ctx, source, false)
 }
 
 // shown leaves out the tables and the columns that the member may not know of.
@@ -106,6 +125,9 @@ func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (
 
 // Introspect reads the tables of a source as they are now, and remembers nothing.
 func (d *Databases) Introspect(ctx context.Context, source *models.DataSource, counts bool) (*transport.Schema, error) {
+	if source.Engine == transport.Lake {
+		return lakeSchema(ctx)
+	}
 	to, err := d.connection(ctx, source)
 	if err != nil {
 		return nil, err
@@ -129,7 +151,7 @@ func (d *Databases) Introspect(ctx context.Context, source *models.DataSource, c
 func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource) (string, error) {
 	question := ""
 	switch source.Engine {
-	case transport.SQLite:
+	case transport.SQLite, transport.Lake:
 		return "main", nil
 	case transport.BigQuery:
 		return text(source.Database), nil

@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/webtest"
 
 	"app/models"
+	"app/tenant"
 	"app/tests"
 	"app/tools"
 )
@@ -135,8 +136,8 @@ func keyed(t *testing.T, client *laraveltest.Client, as tests.Person) {
 }
 
 type frame struct {
-	Type, Delta, ToolCallID, ToolName, Subject, ErrorText string
-	Input, Output                                         jsontext.Value
+	Type, MessageID, Delta, ToolCallID, ToolName, Subject, ErrorText string
+	Input, Output                                                    jsontext.Value
 }
 
 // heard are the frames of an answer, and the conversation they are of.
@@ -404,8 +405,10 @@ func TestTheChatAsksBeforeItShowsDataToOthers(t *testing.T) {
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	_ = ana
 	want := []string{
-		"create_data_source", "create_embed_token", "delete_dashboard", "delete_dataset", "delete_widget", "publish_dashboard",
-		"rename_data_source", "revoke_public_link", "rollback_dashboard", "share_dashboard",
+		"create_alert", "create_data_source", "create_embed_token", "create_subscription", "delete_alert", "delete_collection",
+		"delete_dashboard", "delete_dataset", "delete_event", "delete_subscription", "delete_term", "delete_widget",
+		"move_to_collection", "publish_dashboard", "rename_data_source", "revoke_public_link", "rollback_dashboard",
+		"share_dashboard", "update_alert", "update_subscription",
 	}
 	var got []string
 	for _, tool := range tools.Chat(models.Owner) {
@@ -623,6 +626,50 @@ func TestTheWordsOfTheGlossaryGoWithTheMessage(t *testing.T) {
 	for _, not := range []string{"Left this month.", "Not a word of it.", "Of another organization."} {
 		if strings.Contains(model.last(), not) {
 			t.Errorf("the model was told %q", not)
+		}
+	}
+}
+
+func TestHowAServiceIsCountedGoesWithTheMessage(t *testing.T) {
+	model := speaks(t)
+	client := assisted(t, model, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	keyed(t, client, ana)
+	keyed(t, client, bia)
+	ctx := tenant.WithMembership(client.Context(), &models.Membership{Organization: &ana.Organization, UserID: ana.User.ID, Role: models.Owner})
+	source := models.DataSource{Name: "Ads", Engine: "sqlite", Mode: "direct", ReadOnly: true, Status: "ok", Restricted: true}
+	if err := tenant.Create(ctx, &source); err != nil {
+		t.Fatal(err)
+	}
+	connection := models.ConnectorConnection{Connector: "google_ads", Name: "Ana", Fields: db.NewJSON(map[string]string{}), Status: models.ConnectionActive}
+	if err := tenant.Create(ctx, &connection); err != nil {
+		t.Fatal(err)
+	}
+	account := models.ConnectorAccount{
+		ConnectorConnectionID: connection.ID, DataSourceID: source.ID, Connector: "google_ads", Reference: "1", Name: "Shop",
+		Details: db.NewJSON(map[string]string{}), Options: db.NewJSON(map[string]any{}), EveryHours: 24,
+	}
+	if err := tenant.Create(ctx, &account); err != nil {
+		t.Fatal(err)
+	}
+
+	const told = "Conversions are of the day of the click"
+	for _, one := range []struct {
+		who     tests.Person
+		message string
+		told    bool
+	}{
+		{ana, "Quanto gastei no Google Ads?", true},
+		{ana, "Quantos pedidos tivemos?", false},
+		{leo, "Quanto gastei no Google Ads?", false}, // the connection is not open to them
+		{bia, "Quanto gastei no Google Ads?", false},
+	} {
+		model.will(saying("ok"))
+		heard(t, client.WithToken(one.who.Token).PostJSON(chat, map[string]any{"message": one.message}))
+		if strings.Contains(model.last(), told) != one.told {
+			t.Errorf("%s, %s: it should be %v", one.who.User.Email, one.message, one.told)
 		}
 	}
 }

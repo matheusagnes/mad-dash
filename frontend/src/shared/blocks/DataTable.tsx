@@ -1,9 +1,17 @@
-import { type ClipboardEvent, Fragment, type MouseEvent, useRef, useState } from 'react';
+import {
+  type ClipboardEvent,
+  Fragment,
+  type MouseEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from 'react';
 import { ColumnMenu } from '../table/ColumnMenu';
 import { asHtml, asText, selectedCells } from '../table/copy';
 import { type ColumnType, isPart, type TableReader } from '../table/reading';
 import { SortableHeader } from '../table/SortableHeader';
 import { TablePager } from '../table/TablePager';
+import { BlockHead } from './BlockHead';
 import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { BadgeItem, TableBlock, TableColumn } from './types';
 import { Icon } from './Icon';
@@ -87,13 +95,19 @@ function TotalRow({
 export function DataTable({
   block,
   onRowClick,
+  actions = [],
   reader,
+  headerOf,
 }: {
   block: TableBlock;
+  /** What goes next to the name of a column, when there is no reader. */
+  headerOf?: (column: TableColumn) => ReactNode;
   /** Without it the table is only what `rows` has. */
   reader?: TableReader;
   /** Fired with the ORIGINAL row index (aligned with block.rows / block.k) — feeds drill-down. */
-  onRowClick?: (rowIndex: number) => void;
+  onRowClick?: (rowIndex: number, column: string) => void;
+  /** Columns that do something else, which need a button of their own. */
+  actions?: string[];
 }) {
   const meta = reader?.meta;
   const partial = isPart(meta);
@@ -129,19 +143,18 @@ export function DataTable({
     <tr
       key={key}
       className={onRowClick ? 'tbl-click' : undefined}
-      onClick={onRowClick ? () => onRowClick(index) : undefined}
     >
       {cols.map((c, ci) => {
         const v = row[c.key];
         const isLink = c.format?.kind === 'url' || c.format?.kind === 'email';
         const look = looks.get(c.key)?.[index];
         const { cls, style } = lookProps(look);
-        const action = ci === 0 && onRowClick ? (
+        const action = (ci === 0 || actions.includes(c.key)) && onRowClick ? (
           <button
             type="button"
             className="data-action"
             aria-label={dataActionLabel([grouped ? String(row[block.groupBy!] ?? '') : '', c.label, written(v, c)], index + 1)}
-            onClick={(event) => { event.stopPropagation(); onRowClick(index); }}
+            onClick={(event) => { event.stopPropagation(); onRowClick(index, c.key); }}
           >
             {isLink ? <Icon name="search" size={14} /> : <Cell c={c} v={v} />}
           </button>
@@ -152,9 +165,18 @@ export function DataTable({
             className={cellCls(c) + cls}
             style={style}
             data-value={typeof v === 'number' ? v : undefined}
+            onClick={onRowClick ? () => onRowClick(index, c.key) : undefined}
+            data-label={c.format?.kind === 'date' ? String(v ?? '') : undefined}
           >
             <Looked look={look}>
-              {action && !isLink ? action : <><Cell c={c} v={v} />{action}</>}
+              {action && !isLink ? (
+                action
+              ) : (
+                <>
+                  <Cell c={c} v={v} />
+                  {action}
+                </>
+              )}
             </Looked>
           </td>
         );
@@ -164,9 +186,7 @@ export function DataTable({
 
   return (
     <div className="block">
-      <div className="block-head">
-        <span className="block-title">{block.title}</span>
-      </div>
+      <BlockHead title={block.title} />
       <div
         ref={region}
         className={reader?.busy ? 'tbl-scroll tbl-busy' : 'tbl-scroll'}
@@ -194,6 +214,7 @@ export function DataTable({
                 ) : (
                   <th key={i} className={c.align === 'right' ? 'r' : ''}>
                     {c.label}
+                    {headerOf?.(c)}
                   </th>
                 ),
               )}
@@ -205,7 +226,7 @@ export function DataTable({
                 <Fragment key={gi}>
                   <tr className="tbl-group">
                     <td colSpan={cols.length}>
-                      {g.label} <span className="tbl-group-n">({g.rows.length})</span>
+                      {g.name} <span className="tbl-group-n">({g.rows.length})</span>
                     </td>
                   </tr>
                   {g.rows.map((row, ri) => bodyRow(row, `${gi}-${ri}`, g.indices[ri]))}

@@ -4,6 +4,7 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
 import { useAttributeNames } from '../attributes';
+import { groupName } from '../group-name';
 import { draftGrant, type DraftGrant, type DraftRule, type RowPolicyDocument } from '../row-policy';
 
 /** What people read of one table: which rows, and which columns are hidden from them. */
@@ -168,7 +169,7 @@ function RowFilter({ id, rule, document: doc, onChange }: PartProps) {
               <optgroup label={t('rowPolicy.groups')}>
                 {doc.groups.map((group) => (
                   <option key={group.ulid} value={`group:${group.ulid}`}>
-                    {group.name}
+                    {groupName(group)}
                   </option>
                 ))}
               </optgroup>
@@ -302,7 +303,7 @@ function HiddenColumns({ id, rule, document: doc, onChange }: PartProps) {
                       })
                     }
                   />
-                  {group.name}
+                  {groupName(group)}
                 </label>
               ))}
             </div>

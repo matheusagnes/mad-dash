@@ -15,6 +15,7 @@
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
@@ -106,7 +107,7 @@ export function ChannelForm({ channel, onSaved, onCancel }: Props) {
       });
       return;
     }
-    setFieldError({ field: '', message: error instanceof Error ? error.message : t('saveFailed') });
+    setFieldError({ field: '', message: errorText(error, t('saveFailed')) });
   };
 
   const errorFor = (field: string) =>

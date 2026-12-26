@@ -41,34 +41,12 @@ func newWorld(t *testing.T, d dbtest.Database) *world {
 		file:  copies.File{Path: filepath.Join(t.TempDir(), "uploads", "org.sqlite")},
 	}
 	t.Cleanup(w.pools.Close)
-	const integer, text = "integer", "varchar(20)"
-	w.table(t, "customers", [][2]string{{"id", integer}, {"country", text}}, [][]any{{1, "BR"}, {2, "PT"}, {3, nil}, {4, "Ásia"}})
-	w.table(t, "items", [][2]string{{"id", integer}, {"order_id", integer}, {"product", text}, {"qty", integer}}, items())
-	w.table(t, "orders", [][2]string{
-		{"id", integer}, {"customer_id", integer}, {"total", "numeric(10, 2)"}, {"rate", integer},
-		{"status", text}, {"paid", d.Boolean}, {"day", "date"}, {"sold_at", d.Datetime},
-	}, orders())
+	d.Table(t, w.pools, w.source, w.prefix+"customers", "id integer null, country varchar(20) null", [][]any{{1, "BR"}, {2, "PT"}, {3, nil}, {4, "Ásia"}})
+	d.Table(t, w.pools, w.source, w.prefix+"items", "id integer null, order_id integer null, product varchar(20) null, qty integer null", items())
+	d.Table(t, w.pools, w.source, w.prefix+"orders", "id integer null, customer_id integer null, total numeric(10, 2) null, rate integer null, "+
+		"status varchar(20) null, paid "+d.Boolean+" null, day date null, sold_at "+d.Datetime+" null", orders())
 
 	return w
-}
-
-func (w *world) table(t *testing.T, name string, columns [][2]string, rows [][]any) {
-	t.Helper()
-	name = w.prefix + name
-	t.Cleanup(func() {
-		if _, err := w.pools.Run(context.Background(), w.source, w.database.Drop(name)); err != nil {
-			t.Errorf("the table %s stays behind: %v", name, err)
-		}
-	})
-	w.run(t, w.database.Create(name, columns...))
-	for part := range slices.Chunk(rows, 50) {
-		statements, args := w.database.Insert(name, part)
-		for i, statement := range statements {
-			if _, err := w.pools.Run(t.Context(), w.source, statement, args[i]...); err != nil {
-				t.Fatalf("%v\n%s\n%v", err, statement, args[i])
-			}
-		}
-	}
 }
 
 func (w *world) run(t *testing.T, query string, args ...any) [][]any {
@@ -346,6 +324,9 @@ func asks(random *rand.Rand) sqlgen.Question {
 
 func TestATableGivesTheAnswerOfItsSource(t *testing.T) {
 	for _, d := range dbtest.All {
+		if d.Engine == sqlgen.Lake {
+			continue // it is one copy already, and has no others
+		}
 		t.Run(d.Name, func(t *testing.T) {
 			t.Parallel()
 			w := newWorld(t, d)

@@ -25,6 +25,7 @@ import (
 	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/engine/widget"
+	"app/lakes"
 	"app/models"
 	"app/outside"
 	"app/permissions"
@@ -64,6 +65,9 @@ func build(ctx context.Context) (*lineage.Graph, error) {
 	for i := range sources {
 		b.addSource(&sources[i])
 	}
+	if b.copies, err = copies(ctx, may); err != nil {
+		return nil, err
+	}
 	// A model may be seen by who may not know of its data source.
 	if b.scopes, err = semantic.Scopes(ctx, datasets...); err != nil {
 		return nil, err
@@ -79,6 +83,7 @@ func build(ctx context.Context) (*lineage.Graph, error) {
 	for i := range widgets {
 		b.addWidget(&widgets[i])
 	}
+	b.addAnswers(widgets)
 	if err := b.addDashboards(dashboards); err != nil {
 		return nil, err
 	}
@@ -91,6 +96,7 @@ type builder struct {
 	graph *lineage.Graph
 	most  int // of each kind
 
+	copies     map[string]*models.LakeTable // by their name in the lake
 	sources    map[int64]*models.DataSource
 	scopes     map[int64]*sqlgen.RowScope // what the member may know of each source
 	datasets   map[int64]*knownModel
@@ -153,7 +159,27 @@ func (b *builder) addTables(source *models.DataSource, reader string, confidence
 		table := b.add(lineage.Table, source.ULID+":"+name, nil, name, "/connections/"+source.ULID, map[string]any{"dataSource": source.Name})
 		b.graph.Link(lineage.ID(lineage.Source, source.ULID), table, lineage.Defines, lineage.Certain)
 		b.graph.Link(table, reader, lineage.Reads, confidence)
+		if copied := b.copies[name]; copied != nil && source.Engine == models.LakeEngine {
+			if from := b.sources[copied.DataSourceID]; from != nil {
+				b.addTables(from, table, lineage.Certain, copied.SourceTable)
+			}
+		}
 	}
+}
+
+// copies are the tables of the lake that the member may know of.
+func copies(ctx context.Context, may *permissions.Permissions) (map[string]*models.LakeTable, error) {
+	query, err := lakes.Tables(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	tables, err := query.Get(ctx)
+	byName := map[string]*models.LakeTable{}
+	for i := range tables {
+		byName[tables[i].Name] = &tables[i]
+	}
+
+	return byName, err
 }
 
 func (b *builder) addDataset(dataset *models.Dataset) {
@@ -259,11 +285,7 @@ func (b *builder) addDataset(dataset *models.Dataset) {
 func (b *builder) addWidget(w *models.Widget) {
 	b.widgets[w.ID] = w
 	id := b.add(lineage.Widget, w.ULID, &w.ULID, w.Name, "/widgets/"+w.ULID+"/edit", map[string]any{"kind": w.Kind})
-	var spec *widget.Spec
-	stored, err := ordered.Decode([]byte(w.Spec))
-	if err == nil {
-		spec, err = widget.Parse(widget.Kind(w.Kind), stored)
-	}
+	spec, err := specOf(w)
 	if err != nil {
 		b.unreadable("widget", w.ID, err)
 		spec = &widget.Spec{}
@@ -292,6 +314,43 @@ func (b *builder) addWidget(w *models.Widget) {
 	}
 	for _, name := range spec.Segments() {
 		b.graph.Link(lineage.ID(lineage.Segment, dataset.ulid+":"+name), id, lineage.UsesSegment, lineage.Certain)
+	}
+}
+
+func specOf(w *models.Widget) (*widget.Spec, error) {
+	stored, err := ordered.Decode([]byte(w.Spec))
+	if err != nil {
+		return nil, err
+	}
+
+	return widget.Parse(widget.Kind(w.Kind), stored)
+}
+
+// addAnswers links the widgets to what else their questions read. One that reads the answer of
+// another comes after both are in the graph.
+func (b *builder) addAnswers(widgets []models.Widget) {
+	for i := range widgets {
+		w := &widgets[i]
+		spec, err := specOf(w)
+		if err != nil {
+			continue // addWidget told it
+		}
+		id := lineage.ID(lineage.Widget, w.ULID)
+		for _, source := range spec.Sources() {
+			switch {
+			case source.Widget != "":
+				b.graph.Link(lineage.ID(lineage.Widget, source.Widget), id, lineage.Reads, lineage.Certain)
+			case source.Model != "":
+				b.graph.Link(lineage.ID(lineage.Dataset, source.Model), id, lineage.Reads, lineage.Certain)
+				for _, name := range spec.RefsTo(source) {
+					if field := lineage.ID(lineage.Field, source.Model+":"+name); b.graph.Has(field) {
+						b.graph.Link(field, id, lineage.UsesField, lineage.Certain)
+					}
+				}
+			case b.sources[w.DataSourceID] != nil:
+				b.addTables(b.sources[w.DataSourceID], id, lineage.Certain, strings.ToLower(source.Table))
+			}
+		}
 	}
 }
 

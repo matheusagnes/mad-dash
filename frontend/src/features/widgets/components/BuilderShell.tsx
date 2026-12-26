@@ -10,6 +10,7 @@ import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { toast } from 'sonner';
 import { useDatasources } from '@/features/datasources/queries';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import {
   Accordion,
@@ -45,6 +46,8 @@ import { InteractionsSection } from './interactions/InteractionsSection';
 import { PreferencesPanel } from './prefs/PreferencesPanel';
 import { PreviewDataTab, PreviewStage, useTierAPreview } from './PreviewStage';
 import { BuilderInspector } from './BuilderInspector';
+import { ReportPages } from './report/ReportPages';
+import { ReportPanel } from './report/ReportPanel';
 import { SchemaRail } from './SchemaRail';
 import { SpecSummaryBar } from './SpecSummaryBar';
 import { VizTypeSwitcher } from './VizTypeSwitcher';
@@ -66,9 +69,10 @@ export function BuilderShell() {
   const canUndo = useBuilderStore((s) => s.past.length > 0);
   const canRedo = useBuilderStore((s) => s.future.length > 0);
 
-  const [tab, setTab] = useState<'viz' | 'data' | 'sql'>(
+  const [tab, setTab] = useState<'viz' | 'data' | 'sql' | 'pages'>(
     draft.sql.lastRunText === null ? 'sql' : 'viz',
   );
+  const isReport = draft.display.type === 'table' && draft.display.report !== undefined;
   const [serverError, setServerError] = useState<ParamsServerError | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const insertRef = useRef<(text: string) => void>(() => undefined);
@@ -159,7 +163,7 @@ export function BuilderShell() {
           : [];
         if (missing.length > 0 || undeclared.length > 0) setServerError({ missing, undeclared });
       }
-      toast.error(error instanceof ApiError ? error.message : t('save.failed'));
+      toast.error(errorText(error, t('save.failed')));
     };
 
     if (state.widgetUlid !== null) update.mutate(payload, { onSuccess, onError });
@@ -264,13 +268,14 @@ export function BuilderShell() {
         <section className="flex min-h-[60vh] min-w-0 flex-col gap-2 p-4 lg:min-h-0">
           <VizTypeSwitcher columns={columns} />
           <Tabs
-            value={tab}
+            value={tab === 'pages' && !isReport ? 'viz' : tab}
             onValueChange={(value) => setTab(value as typeof tab)}
             className="flex min-h-0 flex-1 flex-col"
           >
             <TabsList className="self-start">
               <TabsTrigger value="viz">{t('tabs.viz')}</TabsTrigger>
               <TabsTrigger value="data">{t('tabs.data')}</TabsTrigger>
+              {isReport && <TabsTrigger value="pages">{t('tabs.pages')}</TabsTrigger>}
               <TabsTrigger value="sql">{t('tabs.sql')}</TabsTrigger>
             </TabsList>
             <TabsContent value="viz" className="min-h-0 flex-1 data-[state=inactive]:hidden">
@@ -279,6 +284,11 @@ export function BuilderShell() {
             <TabsContent value="data" className="min-h-0 flex-1 data-[state=inactive]:hidden">
               <PreviewDataTab preview={preview} />
             </TabsContent>
+            {isReport && (
+              <TabsContent value="pages" className="min-h-0 flex-1 data-[state=inactive]:hidden">
+                <ReportPages enabled={preview.enabled} />
+              </TabsContent>
+            )}
             <TabsContent
               value="sql"
               forceMount
@@ -326,7 +336,12 @@ export function BuilderShell() {
               </div>
             </>
           }
-          visual={<PreferencesPanel columns={preview.columns} preview={preview.block} />}
+          visual={
+            <div className="flex flex-col gap-4">
+              <PreferencesPanel columns={preview.columns} preview={preview.block} />
+              <ReportPanel columns={preview.columns} onStart={() => setTab('pages')} />
+            </div>
+          }
           interactions={
             <>
               <Accordion type="multiple" defaultValue={['params']}>

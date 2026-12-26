@@ -308,7 +308,8 @@ export function emptyConnectionValues(): ConnectionFormValues {
 export function valuesFromDatasource(dataSource: DataSource): ConnectionFormValues {
   return {
     name: dataSource.name,
-    engine: dataSource.engine,
+    // The lake has no form: its page sends people to /lake.
+    engine: dataSource.engine as Engine,
     mode: dataSource.mode,
     host: dataSource.host ?? '',
     port: dataSource.port === null ? '' : String(dataSource.port),

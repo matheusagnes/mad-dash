@@ -10,9 +10,10 @@
 // cell computes its own `left` from its depth.
 
 import { useMemo, type CSSProperties } from 'react';
+import { BlockHead } from './BlockHead';
 import { dataActionLabel, tableRegionLabel } from './accessibility';
 import type { PivotBlock } from './types';
-import { buildPivotModel, type PivotModelCell } from './pivot-model';
+import { buildPivotModel, measureFormats, type PivotModelCell } from './pivot-model';
 
 import { formatLabel, formatNumber } from './format';
 import { Looked } from './Look';
@@ -61,6 +62,7 @@ function cellClass(c: PivotModelCell): string {
 
 export function PivotTable({ block, onCellClick }: Props) {
   const model = useMemo(() => buildPivotModel(block), [block]);
+  const formats = useMemo(() => measureFormats(block), [block]);
 
   const clickable = (c: PivotModelCell): boolean =>
     onCellClick !== undefined &&
@@ -86,7 +88,7 @@ export function PivotTable({ block, onCellClick }: Props) {
     const content = isValue
       ? c.value == null
         ? ''
-        : formatNumber(c.value, block.measures.find((m) => m.key === c.measure)?.format)
+        : formatNumber(c.value, formats.get(c.measure ?? ''))
       : formatLabel(c.text ?? '', c.format);
     const canClick = clickable(c);
     const { cls, style } = lookProps(c.look);
@@ -116,9 +118,7 @@ export function PivotTable({ block, onCellClick }: Props) {
 
   return (
     <div className="block block-pivot">
-      {block.title && (
-        <div className="block-head"><span className="block-title">{block.title}</span></div>
-      )}
+      <BlockHead title={block.title} />
       <div
         className="pvt-scroll"
         tabIndex={0}

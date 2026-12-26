@@ -143,6 +143,8 @@ func read(t *testing.T, path string, into any) {
 var (
 	ulid      = regexp.MustCompile(`(?i)\b01[0-9a-hjkmnp-tv-z]{24}\b`)
 	generated = regexp.MustCompile(`\b(?:[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})\b|\bmd(?:mcp|scim)_[0-9a-f]+|\b\d+\|[A-Za-z0-9]{48}\b|\bey[\w-]+\.[\w-]+\.[\w-]+|\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}`)
+	// What is wrong with a formula, for the page to write it in the language of the person.
+	why = regexp.MustCompile(`("token":(?:null|"[^"]*")),"reason":"\w+"`)
 	// PHP found out why a query failed each time it showed it.
 	reasoned  = regexp.MustCompile(`,"error_code":(null|"[^"]*"),"error_hint":(null|"[^"]*")`)
 	took      = regexp.MustCompile(`"(durationMs|duration_ms|exec_ms|render_ms|elapsedMs|execMs|latencyMs|ms)":\s*[\d.]+`)
@@ -257,6 +259,7 @@ func (c *recorded) comparable(text string) string {
 	text = empty.ReplaceAllString(text, `"$1":{}`)
 	text = strings.NewReplacer(`"params_json":"[]"`, `"params_json":"{}"`, `"settings":"[]"`, `"settings":"{}"`).Replace(text)
 	text = reasoned.ReplaceAllString(text, "")
+	text = why.ReplaceAllString(text, "$1")
 	text = strings.ReplaceAll(text, `"params":[],"subject"`, `"params":{},"subject"`)
 	text = onBoard.ReplaceAllString(text, `$1`)
 	text = unsaid.ReplaceAllString(text, "")
@@ -315,14 +318,26 @@ var newFields = map[string][]string{
 	// A link may be of one card, have a password and a last day, and counts who opened it.
 	"GET /api/v1/dashboards/{}/public-link":  linkFields,
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
-	"GET /api/v1/embed-tokens":               {"widget"},
+	"GET /api/v1/embed-tokens":               {"goals", "widget"},
+	// A person may connect a program, which chooses scopes and not tools.
+	"GET /api/v1/mcp/config":      {"everyone"},
+	"GET /api/v1/mcp/tokens":      {"mine", "scopes"},
+	"POST /api/v1/mcp/tokens":     {"mine", "scopes"},
+	"PATCH /api/v1/mcp/tokens/{}": {"mine", "scopes"},
+	// An account of a language model may have an address and a smaller model.
+	"PUT /api/v1/me/llm-keys/{}": {"asks", "inUse", "keyless", "listsModels", "place", "ready", "smallModel"},
+	// A widget may live only in one dashboard, out of the list of the library.
+	"GET /api/v1/widgets":      {"dashboard"},
+	"POST /api/v1/widgets":     {"dashboard"},
+	"GET /api/v1/widgets/{}":   {"dashboard"},
+	"PATCH /api/v1/widgets/{}": {"dashboard"},
 
 	"GET /api/v1/dashboards/{}/subscriptions":      ofSubscriptions,
 	"POST /api/v1/dashboards/{}/subscriptions":     ofSubscriptions,
 	"PATCH /api/v1/dashboards/{}/subscriptions/{}": ofSubscriptions,
 }
 
-var linkFields = []string{"hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
+var linkFields = []string{"goals", "hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
 
 var ofSubscriptions = []string{"filters", "charts", "onlyWithRows", "subject", "replyTo"}
 
@@ -401,12 +416,22 @@ var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{
 // tell them from the ones that are zero.
 var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
+// pace is how a gauge is doing against its goal. PHP left that to whoever read it.
+var pace = regexp.MustCompile(`,"pace":\{[^{}]*"state":"[a-z_]+"\}`)
+
 // seal is of the settings of a connection, for whoever decides who reads it. PHP could not
 // turn the rules on, and said so.
 var seal = regexp.MustCompile(`,"seal":"[^"]*"`)
 
 // downloads tells whether results may leave in a file, which PHP let everybody do.
 var downloads = regexp.MustCompile(`,"downloads":(true|false)`)
+
+// asked is what the assistant and the programs have now: the limit and the tools of a group,
+// and an answer that has an id,
+// for the person to say what they thought of it.
+var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,|"agentTools":null,`)
+
+var finished = regexp.MustCompile(`("type":"finish"),"messageId":"[^"]+"`)
 
 // dates are how the labels, the headers and the columns with dates are written, which PHP
 // left as the database gave them.
@@ -419,18 +444,18 @@ var owned = regexp.MustCompile(`"owner":(?:null|\{"\w+":"[^"]*","\w+":"[^"]*"\})
 var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
-	`"snippet","term"`, `"snippet"`, "snippet,term,", "snippet,",
-	"get_glossary,get_dataset_usage,list_versions,restore_version,", "",
+	`"snippet","term","goal","letterhead"`, `"snippet"`, "snippet,term,goal,letterhead,", "snippet,",
+	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "", "list_customers,", "",
 )
 
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	for _, added := range []*regexp.Regexp{downloads, missing, seal} {
+	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal, asked} {
 		got = added.ReplaceAllString(got, "")
 	}
-	got = owned.ReplaceAllString(more.Replace(got), "")
+	got = finished.ReplaceAllString(owned.ReplaceAllString(more.Replace(got), ""), "$1")
 	want = strings.ReplaceAll(want, `"activationAvailable":false,`, "")
 	if dates.MatchString(got) {
 		got = strings.ReplaceAll(dates.ReplaceAllString(got, ""), ",}", "}")

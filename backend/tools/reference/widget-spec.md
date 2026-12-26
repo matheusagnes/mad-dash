@@ -112,8 +112,29 @@ once. `orderBy` takes the name of a calculation too.
 A step takes the same keys as `query`, but `steps`. It only knows the columns of the step before, by
 the same names, so its metrics are its own `measures`. Without dimensions and metrics it keeps every
 column, to filter, sort or add to them. `columns`: `{name, label?, type, expression}`, also in the
-first question. `calculations` go in the last step. The sum and the average of an average, of a
+first question. A measure is also `{name, label?, expression}`, a formula over summaries and metrics:
+`sum(total) / count_distinct(customer_id)`, with `sum`, `avg`, `count`, `count_distinct`, `min`, `max`,
+`median`, `stddev` and `variance`. `count(*)` is of the rows. `calculations` go in the last step. The sum and the average of an average, of a
 distinct count or of a ratio are refused. In a pivot, `pivot.from` is the question before the table.
+
+### Joins and saved questions
+
+`query.joins`, also of a step or of a pivot, puts another source of the same connection next to the
+question:
+
+```json
+{"query": {"joins": [{"name": "customers", "type": "left", "source": {"model": "01JA…"},
+   "on": [{"left": "customer_id", "op": "=", "right": "id"}]}],
+  "dimensions": ["customers__city"], "metrics": ["revenue"]},
+ "display": {"type": "bar"}}
+```
+
+`source` has one of `model`, `widget` (a saved question) or `table`. `type`: `left`, `inner`,
+`right`, `full`. Each side of `on` is an expression, `op` one of `=`, `!=`, `<`, `<=`, `>`, `>=`.
+The fields are `<name>__<field>`, and the metrics of the source are not there: write them in
+`measures`. A row that is repeated by the join still counts once. `query.source`, as
+`{"widget": "01JB…"}`, asks a saved question in place of the model: send the `dataSourceUlid`, and no
+model.
 
 ## Periods
 
@@ -175,7 +196,7 @@ country. With SQL that is `splitCol`, the column whose values are the series.
 | scatter | `{xCol, yCol, sizeCol?, labelCol?, colorCol?}` |
 | heatmap | `{xCol, yCol, valueCol}` |
 | calendar | `{xCol, valueCol}`, where xCol is a day |
-| map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35 |
+| map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35. With `style.region: "SP"` it is a municipality of that state: Campinas, Campinas - SP or 3509502 |
 | treemap, sunburst | `{levels: [col, …], valueCol}`, from the largest group to the smallest |
 | sankey | `{labelCol, toCol, valueCol}`: from, to and how much |
 | boxplot | `{labelCol, valueCol}`. Each row is one number: group by something else too, such as the order |
@@ -203,16 +224,26 @@ is for one column each.
   - `{col, kind: "bar", min?, max?}` (table, pivot) draws a bar in the cell.
 - **bar, bars, line, area, combo, scatter**: `goals: [{value, label}]`, or `{col, label}` for a
   metric of the query, which is then a line and not one more series. `trendLine: true`.
-  `axes: {x, y, min, max, zero, log, ticks}`: the titles, the range, `zero: false` to begin near
-  the least number, `log: true` for numbers above zero that are not in a stack.
+  `axes: {x, y, min, max, zero, scale, ticks}`: the titles, the range, `zero: false` to begin near
+  the least number, `scale: "log"` for numbers above zero, or `scale: "power"` (the square root) for any, when they
+  are not in a stack.
 - **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
   column of a table it is for, and a table gets a column with how much of the goal each row is.
   A goal without a `label` is called "Goal": readers never see the name of its column.
+- In a widget of a model without `steps`, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
+  each year, month or day of the query gets its own number. It is for the metric that the goal is
+  of, and is left out when the query is not by one of those periods.
+- `{card: ulid, label}` is the number of another widget, a kpis or a gauge, as each reader sees it there.
+  Visitors only get it when that widget is on the same published dashboard. At most 5 for each widget.
+- A **gauge** of one metric and no dimensions takes `goal` beside `query`: `{set, unit: year|month|day}`
+  for the period of today, or `{field, from, to, target, kind?: reach|limit|minimum}` for fixed
+  dates. It says how much was expected by now, and where the pace leads.
 - **line, bars**: `byYear: true` draws each year as a series, with the same months together. The
   query needs a date by day, week, month or quarter, and rows of more than one year.
 - **bars, area**: `percent: true` makes 100% of each category.
 - **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
   chart with labels.
+- **map_br**: `region`, the abbreviation of a state, shows its municipalities in place of the states.
 - **heatmap, calendar, map_br**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
 - `legend: auto|bottom|right|off` and `showValues`.
 
@@ -230,5 +261,16 @@ is for one column each.
 
 ## display.drill
 
-What a click does: `{enabled, mode: filter|dashboard|url, emit: [{from, as}], target}`.
+What a click does: `{enabled, mode: filter|dashboard|url|levels|none, emit: [{from, as}], target}`.
+`levels: ["state", "city"]` goes with `mode: "levels"`: each click opens the next one.
+`columns: {col: {mode: filter|dashboard|url, emit, target}}` is for the click on one column of
+a table, with `mode: "none"` when the rest of it does nothing.
 With kind=sql, `emit` is required: nobody knows the columns before the query runs.
+
+## display.points
+
+The menu of a number, for kind=model and kind=pivot: `{by: ["product", {field, bucket}],
+records: ["day", "customer"], outside: [filter|records|by|zoom]}`. `by` is what it can be broken
+down by, `records` the fields of the rows behind it. Without them members get the fields of the
+model. `outside` is what visitors of public links and embeds may do, and nothing when absent.
+A question with `steps`, `columns` or `measures` has neither this nor `drill.levels`.

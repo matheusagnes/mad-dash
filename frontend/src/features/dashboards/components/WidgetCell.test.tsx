@@ -6,6 +6,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import ptBR from '@/app/i18n/pt-BR.json';
 import i18n from '@/app/i18n';
 import { useUiStore } from '@/app/ui-store';
 import { useChatStore } from '@/features/assistant/chat-store';
@@ -101,6 +102,19 @@ describe('widgetKeys.render', () => {
   });
 });
 
+describe('WidgetCell age of the data', () => {
+  it('says only of when the data is', async () => {
+    const at = new Date();
+    at.setHours(8, 50, 0, 0);
+    captureRenderUrls({ materializedAt: at.toISOString(), rollup: { name: 'vendas_dia' } });
+    renderWithProviders(
+      <WidgetCell item={layoutItem('w1')} dashUlid={DASH_ULID} filterDefs={[]} editMode={false} />,
+    );
+    expect(await screen.findByText('Dados de 08:50')).toBeInTheDocument();
+    expect(screen.queryByText(/pré-agreg|vendas_dia/)).not.toBeInTheDocument();
+  });
+});
+
 describe('WidgetCell errors', () => {
   it('names the permission problem when the cell answers 403', async () => {
     // Granular permissions: the dashboard is legitimately visible, but this
@@ -137,7 +151,7 @@ describe('WidgetCell errors', () => {
       <WidgetCell item={layoutItem('w1')} dashUlid={DASH_ULID} filterDefs={[]} editMode={false} />,
     );
 
-    expect(await screen.findByText('no such table: orders')).toBeInTheDocument();
+    expect(await screen.findByText(ptBR.errors.query.failed)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
   });
 });
@@ -239,6 +253,27 @@ describe('WidgetCell toolbar', () => {
  * form factor, and the title row reserves the corner the visible one occupies.
  */
 describe('WidgetCell toolbar on touch', () => {
+  it('opens the menu of the numbers, which stays when the button has the focus again', async () => {
+    captureRenderUrls({
+      points: { groups: [], whole: true, parts: true, by: [{ field: 'city', label: 'Cidade' }] },
+    });
+    renderWithProviders(
+      <WidgetCell item={layoutItem('w1')} dashUlid={DASH_ULID} filterDefs={[]} editMode={false} />,
+    );
+    await screen.findByText('Vendas');
+    const more = screen.getByRole('button', { name: 'Mais ações' });
+    await userEvent.click(more);
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Explorar os números deste cartão' }),
+    );
+    const opened = await screen.findByRole('dialog', { hidden: true });
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    expect(opened).toBeInTheDocument();
+    expect(opened).toContainElement(document.activeElement as HTMLElement);
+    await userEvent.keyboard('{Escape}');
+    expect(more).toHaveFocus();
+  });
+
   const TOUCH_ONLY = '[@media(hover:none)]:hidden';
 
   it('offers every action twice — as a button and as a menu item', async () => {

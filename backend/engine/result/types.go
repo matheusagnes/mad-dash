@@ -103,6 +103,15 @@ var types = map[string]map[string]Type{
 		// A text without a limit is a BLOB too. The cells that are not text are found one by one.
 		String: "CHAR VARCHAR TIME BLOB",
 	}),
+	"lake": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INTEGER BIGINT HUGEINT UTINYINT USMALLINT UINTEGER UBIGINT UHUGEINT FLOAT DOUBLE DECIMAL",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMPTZ TIMESTAMP_S TIMESTAMP_MS TIMESTAMP_NS",
+		JSON:     "STRUCT MAP",
+		Bytes:    "BLOB",
+		String:   "VARCHAR TIME INTERVAL UUID ENUM LIST ARRAY",
+	}),
 }
 
 var (

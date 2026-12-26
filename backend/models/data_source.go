@@ -10,7 +10,11 @@ import (
 	"app/engine/ordered"
 )
 
-// Engines are the databases a data source can be in.
+// LakeEngine is the one of the data source with the copies of the organization. Nobody chooses it:
+// the first table that is copied brings it.
+const LakeEngine = "lake"
+
+// Engines are the databases that somebody can connect a data source to.
 var Engines = []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird"}
 
 // DataSource is a database of a customer. Password, Credentials, SSHPassword and
@@ -44,6 +48,7 @@ type DataSource struct {
 	CachePolicy               *string    `json:"-"` // JSON
 	LastCheckedAt             *time.Time `json:"-"`
 	Restricted                bool       `json:"-"`
+	CustomerID                *int64     `json:"-"` // restricted, when there is one
 	RowSecurityEnabled        bool       `json:"-"` // whoever turns it on calls semantic.ForgetCopies
 	RowSecurityConnectionHash *string    `json:"-"`
 	CreatedBy                 *int64     `json:"-"`
@@ -52,6 +57,10 @@ type DataSource struct {
 	DeletedAt                 *time.Time `json:"-"`
 	DeletedBy                 *int64     `json:"-"`
 }
+
+// HasCopies tells whether the results of its models may be kept apart. A copy has every row, and
+// the lake is one already.
+func (d *DataSource) HasCopies() bool { return !d.RowSecurityEnabled && d.Engine != LakeEngine }
 
 func (d *DataSource) SetOrganization(id int64) { d.OrganizationID = id }
 

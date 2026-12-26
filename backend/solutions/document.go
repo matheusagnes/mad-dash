@@ -20,9 +20,13 @@ import (
 // MaxKB is the size of a package.
 const MaxKB = 8192
 
+// Format and Version say what a file is.
 const (
-	format       = "mad-dash.solution"
-	version      = 1
+	Format  = "mad-dash.solution"
+	Version = 1
+)
+
+const (
 	maxSources   = 30
 	maxModels    = 100
 	maxWidgets   = 200
@@ -117,7 +121,7 @@ func Read(ctx context.Context, contents []byte) (*Document, error) {
 	if !ok {
 		return nil, refuse("invalid_document", "")
 	}
-	if written, _ := object.Get("version"); written != int64(version) {
+	if written, _ := object.Get("version"); written != int64(Version) {
 		return nil, refuse("unsupported_version", "")
 	}
 	parts := []string{"format", "version", "key", "name", string(sourceKind), string(modelKind), string(widgetKind), string(boardKind)}
@@ -141,7 +145,7 @@ func fields() []input.Field {
 	isKey := input.Matching(IsKey)
 	name := fmt.Sprintf("required|string|max:%d", longestName)
 	fields := []input.Field{
-		input.F("format", "required", input.In(format)),
+		input.F("format", "required", input.In(Format)),
 		input.F("key", "required", isKey),
 		input.F("name", name),
 		input.F("sources.*", "array:key,name,engine"),
@@ -251,12 +255,55 @@ func (r references) spec(written jsontext.Value) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	at := tree
-	for _, name := range []string{"display", "drill", "target"} {
-		at = inside(at, name)
+	for _, target := range targets(tree) {
+		if err := change(target, "dashboard", r.boards, "drill"); err != nil {
+			return nil, err
+		}
 	}
 
-	return tree, change(at, "dashboard", r.boards, "drill")
+	return withoutGoals(tree), nil
+}
+
+// withoutGoals takes out the goals of the organization, whose numbers are its own business, and
+// the ones of other cards, which may not be in the file. A
+// gauge that had only one of them to end at shows its number.
+func withoutGoals(tree any) any {
+	if inside(inside(tree, "goal"), "set") != nil {
+		tree = without(tree, "goal")
+		if display, ok := inside(tree, "display").(*ordered.Map); ok {
+			display.Set("type", string(widget.KPIs))
+		}
+	}
+	style, _ := inside(inside(tree, "display"), "style").(*ordered.Map)
+	if lines, ok := inside(style, "goals").([]any); ok {
+		style.Set("goals", slices.DeleteFunc(lines, func(line any) bool { return inside(line, "set") != nil || inside(line, "card") != nil }))
+	}
+
+	return tree
+}
+
+func without(tree any, name string) any {
+	object, _ := tree.(*ordered.Map)
+	rest := &ordered.Map{}
+	for key, value := range object.All() {
+		if key != name {
+			rest.Set(key, value)
+		}
+	}
+
+	return rest
+}
+
+// targets are where the clicks on a widget go: the one of the chart, and the ones of the
+// columns of a table.
+func targets(spec any) []any {
+	drill := inside(inside(spec, "display"), "drill")
+	all := []any{inside(drill, "target")}
+	for _, column := range ordered.Entries(inside(drill, "columns")) {
+		all = append(all, inside(column, "target"))
+	}
+
+	return all
 }
 
 func (r references) layout(written jsontext.Value) (any, error) {

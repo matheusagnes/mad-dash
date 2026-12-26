@@ -7,11 +7,12 @@
  * half-filled row: an incomplete step would only produce a query the server
  * has to refuse.
  */
-import { useState } from 'react';
+import { useState, type KeyboardEventHandler } from 'react';
 import {
   ArrowDownUp,
   Filter,
   Layers,
+  Combine,
   ListFilter,
   Percent,
   Sigma,
@@ -19,6 +20,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import type { NamedMetric } from '@/features/datasets/types';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import {
   MODEL_FILTER_OP_KEYS,
@@ -31,6 +33,7 @@ import { FilterTargets, SEGMENT } from '@/features/widgets/components/FilterTarg
 import { GroupingField } from '@/features/widgets/components/GroupingField';
 import { groupingOf, type Grouping } from '@/features/widgets/lib/grouping';
 import type { ModelFilterOp } from '@/features/widgets/types';
+import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -48,19 +51,22 @@ import { useExploreStore } from '../store';
 import {
   EXPLORE_ROW_CAP,
   declaredRefs,
+  canGoOn,
   isTogether,
   questionContext,
   summarized,
 } from '../lib/question-spec';
 import { fieldTypeOf } from '../lib/catalog';
-import { stageCatalogs } from '../lib/stages';
 import { ColumnForm } from './ColumnForm';
+import { JoinForm } from './JoinForm';
 import { MeasureForm } from './MeasureForm';
+import { SummaryForm } from './SummaryForm';
 import { sortedBy } from './StepTrail';
-import { stagesOf, type ExploreQuestion } from '../types';
+import { isJoinStep, stagesOf, type ExploreQuestion } from '../types';
 
 /** As many as the server takes after the first one (engine/sqlgen). */
 const MAX_NEXT = 5;
+const MAX_JOINS = 5;
 
 interface AdderProps {
   /** With the steps of one question of the chain only. */
@@ -75,6 +81,8 @@ function AdderPopover({
   children,
   open,
   onOpenChange,
+  wide,
+  onKeyDownCapture,
 }: {
   icon: typeof Filter;
   label: string;
@@ -82,6 +90,8 @@ function AdderPopover({
   children: React.ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  wide?: boolean;
+  onKeyDownCapture?: KeyboardEventHandler;
 }) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -91,7 +101,15 @@ function AdderPopover({
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent aria-label={label} className="flex w-72 flex-col gap-3" align="start">
+      <PopoverContent
+        aria-label={label}
+        onKeyDownCapture={onKeyDownCapture}
+        className={cn(
+          'flex max-h-[min(36rem,var(--radix-popover-content-available-height))] flex-col gap-3 overflow-y-auto',
+          wide ? 'w-[min(92vw,26rem)]' : 'w-72',
+        )}
+        align="start"
+      >
         {children}
       </PopoverContent>
     </Popover>
@@ -340,6 +358,7 @@ function ColumnAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
       label={t('steps.addColumn')}
       open={open}
       onOpenChange={setOpen}
+      wide
     >
       <ColumnForm
         catalog={catalog}
@@ -352,8 +371,50 @@ function ColumnAdder({ catalog }: Pick<AdderProps, 'catalog'>) {
   );
 }
 
-/** A metric of the source, or another one that is made here. */
+function JoinAdder({
+  question,
+  stage,
+  catalog,
+  dataSourceUlid,
+}: {
+  /** With all of its steps. */
+  question: ExploreQuestion;
+  stage: number;
+  /** What the step can name before the join. */
+  catalog: CatalogItem[];
+  dataSourceUlid: string | null;
+}) {
+  const { t } = useTranslation('explore');
+  const addStep = useExploreStore((s) => s.addStep);
+  const [open, setOpen] = useState(false);
+  const joins = stagesOf(question.steps)[stage].filter(isJoinStep).length;
+
+  return (
+    <AdderPopover
+      icon={Combine}
+      label={t('steps.addJoin')}
+      disabled={catalog.length === 0 || dataSourceUlid === null || joins >= MAX_JOINS}
+      open={open}
+      onOpenChange={setOpen}
+      wide
+    >
+      <JoinForm
+        question={question}
+        stage={stage}
+        catalog={catalog}
+        dataSourceUlid={dataSourceUlid}
+        onSubmit={(join) => {
+          addStep({ kind: 'join', join });
+          setOpen(false);
+        }}
+      />
+    </AdderPopover>
+  );
+}
+
+/** A metric of the source, or another one that is made here, with a form or with a formula. */
 const WRITTEN = '*';
+const FORMULA = '=';
 
 function AggregateAdder({ question, catalog }: AdderProps) {
   const { t } = useTranslation('explore');
@@ -363,7 +424,13 @@ function AggregateAdder({ question, catalog }: AdderProps) {
 
   const used = new Set(summarized(question.steps));
   const metrics = catalog.filter((item) => item.kind === 'metric' && !used.has(item.name));
-  const writes = metric === WRITTEN || metrics.length === 0;
+  const formula = metric === FORMULA;
+  const writes = !formula && (metric === WRITTEN || metrics.length === 0);
+  const add = (measure: NamedMetric) => {
+    addStep({ kind: 'measure', measure });
+    setOpen(false);
+    setMetric('');
+  };
 
   return (
     <AdderPopover
@@ -375,8 +442,16 @@ function AggregateAdder({ question, catalog }: AdderProps) {
         setOpen(next);
         if (!next) setMetric('');
       }}
+      wide={formula}
+      onKeyDownCapture={(event) => {
+        // As in a spreadsheet, in any part of the panel but the fields to write in.
+        if (event.key !== '=' || (event.target as HTMLElement).closest('input, textarea')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setMetric(FORMULA);
+      }}
     >
-      {metrics.length > 0 && (
+      {(metrics.length > 0 || formula) && (
         <div className="flex flex-col gap-1.5">
           <Label>{t('steps.metric')}</Label>
           <Select value={metric} onValueChange={setMetric}>
@@ -390,20 +465,23 @@ function AggregateAdder({ question, catalog }: AdderProps) {
                 </SelectItem>
               ))}
               <SelectItem value={WRITTEN}>{t('measure.other')}</SelectItem>
+              <SelectItem value={FORMULA}>{t('measure.formula')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
       )}
-      {writes ? (
-        <MeasureForm
-          catalog={catalog}
-          onSubmit={(measure) => {
-            addStep({ kind: 'measure', measure });
-            setOpen(false);
-            setMetric('');
-          }}
-        />
-      ) : (
+      {formula && <SummaryForm catalog={catalog} onSubmit={add} />}
+      {writes && (
+        <>
+          <MeasureForm catalog={catalog} onSubmit={add} />
+          {metrics.length === 0 && (
+            <Button type="button" size="sm" variant="ghost" onClick={() => setMetric(FORMULA)}>
+              {t('measure.formula')}
+            </Button>
+          )}
+        </>
+      )}
+      {!formula && !writes && (
         <Button
           type="button"
           size="sm"
@@ -554,7 +632,7 @@ function NextAdder({ question }: { question: ExploreQuestion }) {
   const { t } = useTranslation('explore');
   const addStep = useExploreStore((s) => s.addStep);
   const stages = stagesOf(question.steps);
-  const first = isTogether(stages[0]);
+  const first = canGoOn(question);
   const ready = first && stages[stages.length - 1].length > 0 && stages.length <= MAX_NEXT;
 
   return (
@@ -573,20 +651,34 @@ function NextAdder({ question }: { question: ExploreQuestion }) {
 }
 
 /** They are for the chosen question of the chain, which is the last one until somebody says. */
-export function StepAdders({ question, catalog }: AdderProps) {
+export function StepAdders({
+  question,
+  catalogs,
+  dataSourceUlid,
+}: {
+  question: ExploreQuestion;
+  /** What each question of the chain can name. */
+  catalogs: CatalogItem[][];
+  dataSourceUlid: string | null;
+}) {
   const chosen = useExploreStore((s) => s.stage);
   const stages = stagesOf(question.steps);
   const at = Math.min(chosen ?? stages.length - 1, stages.length - 1);
   const one = { ...question, steps: stages[at] };
-  const names = stageCatalogs(question.steps, catalog)[at];
+  const names = catalogs[at];
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <JoinAdder question={question} stage={at} catalog={names} dataSourceUlid={dataSourceUlid} />
       <FilterAdder question={one} catalog={names} />
       <ColumnAdder catalog={names} />
       <GroupAdder question={one} catalog={names} />
       <AggregateAdder question={one} catalog={names} />
       {at === stages.length - 1 && <CalculationAdder question={one} catalog={names} />}
-      <SortAdder question={one} catalog={names} given={at > 0} />
+      <SortAdder
+        question={one}
+        catalog={names}
+        given={at > 0 || question.source.kind === 'question'}
+      />
       <LimitAdder />
       <NextAdder question={question} />
     </div>

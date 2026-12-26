@@ -36,6 +36,11 @@ func (s *Spec) Values(sent map[string]any, today time.Time) (map[string]any, err
 	return values, nil
 }
 
+// With completes the filters of the steps of a question with values.
+func With(values map[string]any) sqlgen.Fill {
+	return func(_ *sqlgen.Model, filters []model.Filter) []model.Filter { return Filled(filters, values) }
+}
+
 // Filled gives the filters that wait for a parameter its value. One without a value is
 // left out.
 func Filled(filters []model.Filter, values map[string]any) []model.Filter {

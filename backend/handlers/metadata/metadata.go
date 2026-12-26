@@ -178,13 +178,14 @@ func Columns(r *web.Request) *web.Response {
 		SemanticType        *string               `json:"semanticType"`
 		FormatOptions       *engine.FormatOptions `json:"formatOptions"`
 		FK                  *models.ForeignKey    `json:"fk"`
+		NotAdditive         bool                  `json:"notAdditive,omitzero"`
 	}
 	shown := make([]column, len(columns))
 	for i, c := range columns {
 		said, of := known.Column(t.TableTitle, c.Name), meaning.Type(c.Type, c.Name)
 		shown[i] = column{
 			c.Name, c.Type, of, c.IsPrimary, c.IsForeign, engine.Meanings(of),
-			said.DisplayName, said.Description, said.Hidden, said.SemanticType, said.Options(), said.ForeignKey(),
+			said.DisplayName, said.Description, said.Hidden, said.SemanticType, said.Options(), said.ForeignKey(), said.NotAdditive,
 		}
 	}
 
@@ -244,6 +245,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("columns.*.displayName", name),
 		input.F("columns.*.description", note),
 		input.F("columns.*.hidden", "sometimes|boolean"),
+		input.F("columns.*.notAdditive", "sometimes|boolean"),
 		input.F("columns.*.semanticType", "sometimes|nullable|string|max:32"),
 		input.F("columns.*.formatOptions", "sometimes|nullable|array"),
 		input.F("columns.*.fk", "sometimes|nullable|array"),

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockRenderer } from './BlockRenderer';
 import { blockToRows } from './blockToRows';
@@ -254,6 +254,41 @@ describe('the map of Brazil and the plan', () => {
       screen.getByText(/3 linhas não são estados do Brasil e ficaram fora: Lisboa, XX…/),
     ).toBeTruthy();
   });
+  it('draws the municipalities of a state, and offers to load them again', async () => {
+    const answer = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          view: '0 0 10 10',
+          places: [
+            ['3509502', 'Campinas', 'M0 0l1 0 0 1z'],
+            ['3548500', 'Santos', 'M2 2l1 0 0 1z'],
+            ['3500000', '<img src=x>', ''],
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', answer);
+    const city = (code: string, name: string, value: number) => ({ uf: 'SP', code, name, value });
+    const { container } = render(
+      <BlockRenderer
+        block={valid({
+          type: 'map_br',
+          region: 'SP',
+          data: [city('3509502', 'Campinas', 3), city('3500000', '<img src=x>', 7)],
+        })}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByLabelText('Campinas: 3')).toBeTruthy();
+    expect(answer.mock.calls[1]![0]).toBe('/api/public/v1/places/SP');
+    expect(container.querySelector('[aria-hidden="true"] title')?.textContent).toBe(
+      'Santos: Sem dados',
+    );
+    expect(screen.getByText('Ainda sem lugar no desenho: <img src=x> 7')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
   it('filters by a state with the keyboard', () => {
     const block = valid(map);
     const onClick = vi.fn();
@@ -379,4 +414,47 @@ it('exports every shape as rows', () => {
     ['a', 0],
     ['b', ''],
   ]);
+});
+
+describe('the ladder', () => {
+  const steps = Array.from({ length: 8 }, (_, i) => ({ label: `Step ${i}`, value: 1000 + i }));
+  const read = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>('.stg-bar')].map((bar) => {
+      const { backgroundColor, color } = getComputedStyle(bar);
+      return contrast(backgroundColor, color);
+    });
+
+  afterEach(() => document.documentElement.removeAttribute('style'));
+
+  it.each([
+    ['#ffffff', '#1e55e8'],
+    ['#151b28', '#7aa2ff'],
+    ['#fff8e1', '#e8930c'],
+  ])('has texts that are read over every step, on %s with %s', (surface, accent) => {
+    document.documentElement.style.setProperty('--surface', surface);
+    document.documentElement.style.setProperty('--c-1', accent);
+    const { container } = render(<BlockRenderer block={{ type: 'stages', steps }} />);
+    const found = read(container);
+    expect(found).toHaveLength(8);
+    for (const ratio of found) expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('follows a color of the author, and the theme when it changes', async () => {
+    const { container } = render(
+      <BlockRenderer block={{ type: 'stages', steps: [{ ...steps[0], color: 'var(--c-3)' }] }} />,
+    );
+    const bar = container.querySelector<HTMLElement>('.stg-bar')!;
+    expect(bar.style.color).toBe('rgb(17, 24, 39)');
+    document.documentElement.style.setProperty('--c-3', '#101080');
+    await waitFor(() => expect(bar.style.color).toBe('rgb(255, 255, 255)'));
+  });
+});
+
+it('finds a text for every color', () => {
+  for (let red = 0; red < 256; red += 15)
+    for (let green = 0; green < 256; green += 15)
+      for (let blue = 0; blue < 256; blue += 15) {
+        const color = mix(`rgb(${red}, ${green}, ${blue})`, '#ffffff', 1);
+        expect(contrast(color, inkOn(color)), color).toBeGreaterThanOrEqual(4.5);
+      }
 });

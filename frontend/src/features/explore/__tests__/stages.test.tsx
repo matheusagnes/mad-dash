@@ -1,13 +1,15 @@
 /** A question about the answer to another one, on the screen, in the link and when it is saved. */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import type { CatalogItem } from '@/features/widgets/lib/model-fields';
 import { hydrateModelDraft, modelDraftSpec } from '@/features/widgets/lib/model-spec';
 import { hydratePivotDraft, pivotDraftSpec } from '@/features/widgets/lib/pivot-spec';
 import { querySpecHash } from '@/features/widgets/lib/spec-hash';
 import type { ModelWidgetSpec, PivotWidgetSpec, Widget } from '@/features/widgets/types';
+import { formulasApi } from '@/features/formulas/api';
 import { QuestionSummary } from '../components/QuestionSummary';
 import { StepAdders } from '../components/StepAdders';
 import { StepTrail } from '../components/StepTrail';
@@ -115,7 +117,7 @@ describe('a chain of questions', () => {
   });
 
   it('names only what the step before gives', () => {
-    const [, second] = stageCatalogs(chain, catalog);
+    const [, second] = stageCatalogs(question(chain), catalog);
     expect(second.map(({ name, kind, type }) => `${kind} ${name} ${type}`)).toEqual([
       'field seller string',
       'field day date',
@@ -132,7 +134,7 @@ describe('a chain of questions', () => {
       { id: 'd', kind: 'next' },
       { id: 'e', kind: 'next' },
     ];
-    const names = stageCatalogs(steps, catalog)[2];
+    const names = stageCatalogs(question(steps), catalog)[2];
     const of = (name: string) => names.find((item) => item.name === name);
     expect(aggregationsFor(of('ticket'))).not.toContain('sum');
     expect(aggregationsFor(of('ticket'))).not.toContain('avg');
@@ -184,6 +186,26 @@ describe('saved over the widget it is from', () => {
   });
 });
 
+it('saves no way into the points over a question that has steps now', () => {
+  const original: ModelWidgetSpec = {
+    query: { dimensions: [{ field: 'seller' }], metrics: ['revenue'], filters: [], orderBy: [] },
+    display: {
+      type: 'table',
+      style: { title: 'Vendas' },
+      drill: { enabled: true, mode: 'levels', levels: [{ field: 'day' }] },
+      points: { by: [{ field: 'day' }] },
+    },
+  };
+  const saved = JSON.parse(
+    JSON.stringify(replacingSpec(question(chain, { viz: 'table' }), original)),
+  );
+  expect(saved.display).toEqual({
+    type: 'table',
+    style: { title: 'Vendas' },
+    drill: { enabled: true, mode: 'none' },
+  });
+});
+
 describe('the widget editor', () => {
   it('gives the steps back as they came', () => {
     const spec = saveSpec(question(chain)) as ModelWidgetSpec;
@@ -207,22 +229,34 @@ describe('on the screen', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('pt-BR');
     useExploreStore.getState().hydrate(question(chain.slice(0, 5)));
+    vi.spyOn(formulasApi, 'functions').mockResolvedValue([]);
+    vi.spyOn(formulasApi, 'check').mockImplementation(async ({ text }) => ({
+      text,
+      type: 'number',
+      problem: null,
+    }));
   });
 
   function Explorer() {
     const asked = useExploreStore((s) => s.question);
+    const catalogs = stageCatalogs(asked, catalog);
+    const of = { question: asked, catalogs, dataSourceUlid: null };
     return (
       <>
-        <StepAdders question={asked} catalog={catalog} />
-        <StepTrail question={asked} catalog={catalog} sourceName="Vendas" />
-        <QuestionSummary question={asked} catalog={catalog} />
+        <StepAdders {...of} />
+        <StepTrail {...of} sourceName="Vendas" />
+        <QuestionSummary question={asked} catalog={catalogs[catalogs.length - 1]} />
       </>
     );
   }
 
   it('summarizes the summary, says of how many rows, and takes the step away again', async () => {
     const user = userEvent.setup();
-    render(<Explorer />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Explorer />
+      </QueryClientProvider>,
+    );
     await user.click(screen.getByRole('button', { name: 'Nova etapa' }));
     await user.click(screen.getByRole('button', { name: 'Resumir' }));
     await user.click(screen.getByRole('combobox', { name: 'Resumir' }));
@@ -246,15 +280,41 @@ describe('on the screen', () => {
   it('adds to the step that is chosen', async () => {
     const user = userEvent.setup();
     useExploreStore.getState().hydrate(question(chain));
-    render(<Explorer />);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Explorer />
+      </QueryClientProvider>,
+    );
     await user.click(screen.getByRole('button', { name: 'Etapa 1' }));
     await user.click(screen.getByRole('button', { name: 'Coluna' }));
     await user.type(screen.getByLabelText('Nome da coluna'), 'Comissão');
+    await user.click(screen.getByText('Campos e funções'));
     await user.click(screen.getByRole('button', { name: 'Total' }));
     await user.type(screen.getByLabelText('Fórmula'), ' * 0.1');
     await user.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(saveSpec(useExploreStore.getState().question)).toMatchObject({
       query: { columns: [{ name: 'comissao', expression: 'total * 0.1', type: 'number' }] },
     });
+  });
+
+  it('opens the formula of a summary with =, as a spreadsheet does', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Explorer />
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Resumir' }));
+    await user.keyboard('=');
+    const input = await screen.findByRole('textbox', { name: 'Fórmula' });
+    await user.type(input, 'sum(total) / count(*)');
+    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Valor médio');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    const { question: asked } = useExploreStore.getState();
+    expect(asked.steps.at(-1)).toMatchObject({
+      measure: { name: 'valor_medio', label: 'Valor médio', expression: 'sum(total) / count(*)' },
+    });
+    const again = decodeQuestion(encodeQuestion(asked));
+    expect(again && saveSpec(again)).toEqual(saveSpec(asked));
   });
 });

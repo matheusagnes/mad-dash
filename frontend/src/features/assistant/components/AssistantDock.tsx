@@ -16,19 +16,20 @@
  * restores the conversation.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import { MessageSquarePlus, Settings, Sparkles, X } from 'lucide-react';
+import { MessageSquarePlus, Settings, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
-import type { ChatContext } from '../api';
+import { CHANNELS, type ChatContext } from '../api';
 import { useChatStore } from '../chat-store';
 import { readStoredConversationId } from '../conversation-storage';
 import { preloadMarkdown } from '../lib/markdown';
-import { useHasLlmKey } from '../queries';
+import { assistantKeys, useAssistantInfo, useCanAsk } from '../queries';
 import { AiSettings } from './AiSettings';
+import { AssistantIcon } from './AssistantIcon';
 import { ChatInput } from './ChatInput';
 import { ContextChip } from './ContextChip';
 import { DockResizeHandle } from './DockResizeHandle';
@@ -47,14 +48,16 @@ export function contextFromPathname(pathname: string): ChatContext {
 }
 
 /** Empty-state prompts. `needsDashboard` ones only make sense in context. */
-const SUGGESTIONS = [
+const SUGGESTIONS: { key: string; needsDashboard: boolean }[] = [
   { key: 'connectors', needsDashboard: false },
   { key: 'widget', needsDashboard: false },
   { key: 'summarize', needsDashboard: true },
-] as const;
+];
+/** For a conversation about a channel. */
+const OF_CHANNEL = ['result', 'compare', 'attention'];
 
 export function AssistantDock() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const open = useUiStore((state) => state.assistantOpen);
   const toggle = useUiStore((state) => state.toggleAssistant);
   const width = useUiStore((state) => state.assistantWidth);
@@ -76,8 +79,13 @@ export function AssistantDock() {
   const newConversation = useChatStore((state) => state.newConversation);
   const bindQueryClient = useChatStore((state) => state.bindQueryClient);
   const setContext = useChatStore((state) => state.setContext);
+  const channel = useChatStore((state) => state.channel);
+  const setChannel = useChatStore((state) => state.setChannel);
 
-  const { hasKey, isPending: keysPending } = useHasLlmKey(open);
+  const { canAsk, isPending: accountsPending } = useCanAsk(open);
+  const about = useAssistantInfo(open);
+  const info = about.data;
+  const quota = info?.quota ?? null;
 
   // StrictMode double-invokes effects; the replay must be attempted once.
   const resumed = useRef(false);
@@ -89,6 +97,11 @@ export function AssistantDock() {
   useEffect(() => {
     setContext(contextFromPathname(location.pathname));
   }, [location.pathname, setContext]);
+
+  // Each answer takes one more from what is left of the month.
+  useEffect(() => {
+    if (open && !streaming) void queryClient.invalidateQueries({ queryKey: assistantKeys.info() });
+  }, [open, streaming, queryClient]);
 
   // Opening the dock is the earliest reliable signal that an answer is coming;
   // fetching the markdown chunk now hides its latency behind the model's.
@@ -108,9 +121,11 @@ export function AssistantDock() {
   if (!open) return null;
 
   const empty = messages.length === 0 && pendingApprovals.length === 0;
-  const suggestions = SUGGESTIONS.filter(
-    (suggestion) => !suggestion.needsDashboard || context?.dashboardUlid !== undefined,
-  );
+  const suggestions = channel
+    ? OF_CHANNEL.map((key) => `channels.${channel}.${key}`)
+    : SUGGESTIONS.filter(
+        ({ needsDashboard }) => !needsDashboard || context?.dashboardUlid !== undefined,
+      ).map(({ key }) => `suggestions.${key}`);
 
   return (
     <aside
@@ -129,8 +144,10 @@ export function AssistantDock() {
       <DockResizeHandle />
 
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border px-2">
-        <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-        <span className="flex-1 truncate text-sm font-semibold">{t('assistant:title')}</span>
+        <AssistantIcon face={info} className="h-4 w-4" />
+        <span className="flex-1 truncate text-sm font-semibold">
+          {info?.name || t('assistant:title')}
+        </span>
         <HistoryMenu onSelect={(id) => void resume(id)} />
         <Button
           variant="ghost"
@@ -163,7 +180,7 @@ export function AssistantDock() {
 
       {empty ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center">
-          {!hasKey && !keysPending ? (
+          {!canAsk && !accountsPending ? (
             <>
               <p className="text-xs text-muted-foreground">{t('assistant:noKey.description')}</p>
               <Button size="sm" onClick={() => setSettingsOpen(true)}>
@@ -174,13 +191,32 @@ export function AssistantDock() {
             <>
               <p className="text-sm font-semibold">{t('assistant:empty.title')}</p>
               <p className="text-xs text-muted-foreground">{t('assistant:empty.description')}</p>
+              <div
+                role="group"
+                aria-label={t('assistant:channels.label')}
+                className="flex flex-wrap justify-center gap-1"
+              >
+                {CHANNELS.map((name) => (
+                  <Button
+                    key={name}
+                    size="sm"
+                    variant={channel === name ? 'secondary' : 'ghost'}
+                    aria-pressed={channel === name}
+                    className="h-7 px-2 text-xs"
+                    onClick={() => setChannel(channel === name ? null : name)}
+                  >
+                    {t(`assistant:channels.${name}.name`)}
+                  </Button>
+                ))}
+              </div>
               <div className="flex flex-wrap justify-center gap-1.5" data-testid="suggestions">
                 {suggestions.map((suggestion) => {
-                  const label = t(`assistant:suggestions.${suggestion.key}`);
+                  const label = t(`assistant:${suggestion}`);
                   return (
                     <button
-                      key={suggestion.key}
+                      key={suggestion}
                       type="button"
+                      disabled={about.isPending}
                       className="rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       onClick={() => void send(label)}
                     >
@@ -204,9 +240,9 @@ export function AssistantDock() {
       {error !== null && (
         <div className="flex shrink-0 items-center gap-2 border-t border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           <p className="min-w-0 flex-1">
-            {t(`errors:${error.code}`, { defaultValue: error.message })}
+            {t(`errors:${error.code}`, { defaultValue: t('errors:http.unexpected') })}
           </p>
-          {lastUserMessage !== null && !streaming && (
+          {lastUserMessage !== null && !streaming && error.code !== 'ai.limit_reached' && (
             <Button
               size="sm"
               variant="outline"
@@ -221,11 +257,23 @@ export function AssistantDock() {
 
       <div className="shrink-0 px-2 pt-1.5">
         <ContextChip context={context} />
+        <p className="px-1 pt-1.5 text-[11px] text-muted-foreground" data-testid="assistant-notice">
+          {info !== undefined
+            ? t(info.readable ? 'assistant:notice.readable' : 'assistant:notice.counted')
+            : about.isError && t('assistant:notice.unknown')}
+          {quota !== null &&
+            ` ${t('assistant:notice.quota', {
+              count: quota.remaining,
+              left: quota.remaining.toLocaleString(i18n.language),
+              limit: quota.limit.toLocaleString(i18n.language),
+            })}`}
+        </p>
       </div>
 
       <ChatInput
         streaming={streaming}
-        disabled={!hasKey && !keysPending}
+        disabled={!canAsk && !accountsPending}
+        held={about.isPending}
         onSend={(message) => void send(message)}
         onAbort={abort}
       />

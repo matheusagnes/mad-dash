@@ -18,7 +18,8 @@ type selection struct {
 	having  []fragment
 	order   []fragment
 	limit   int
-	skip    int // rows before the first one
+	skip    int     // rows before the first one
+	others  *others // rows that one of the joins misses, for rows to add
 }
 
 func (d *dialect) selection(s selection) fragment {

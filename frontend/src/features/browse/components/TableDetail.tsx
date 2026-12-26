@@ -14,6 +14,7 @@ import { Boxes, Loader2, Sparkles, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -45,9 +46,9 @@ function errorMessage(
   if (error instanceof ApiError) {
     const reason = (error.details ?? {}).reason;
     if (typeof reason === 'string') {
-      return translate(`errors.${reason}`, { defaultValue: error.message });
+      return translate(`errors.${reason}`, { defaultValue: errorText(error) });
     }
-    return error.message;
+    return errorText(error);
   }
   return fallback;
 }
@@ -55,7 +56,7 @@ function errorMessage(
 export function TableDetail({ address }: { address: TableAddress }) {
   const { role } = useCurrentRole();
   const canEdit = role !== null && role !== 'viewer';
-  const { t, i18n } = useTranslation('browse');
+  const { t } = useTranslation('browse');
   const { t: tXray } = useTranslation('xray');
   // The metadata namespace owns the copy about hidden columns and remaps.
   const { t: tMeta } = useTranslation('metadata');
@@ -182,10 +183,7 @@ export function TableDetail({ address }: { address: TableAddress }) {
         <Badge variant="secondary">{t('table.columns', { count: data.columns.length })}</Badge>
         {rowEstimate !== null && (
           <Badge variant="outline">
-            {t('table.rowEstimate', {
-              count: rowEstimate,
-              formatted: new Intl.NumberFormat(i18n.language).format(rowEstimate),
-            })}
+            {t('table.rowEstimate', { count: rowEstimate })}
           </Badge>
         )}
         {data.table.type === 'view' && <Badge variant="outline">{t('table.view')}</Badge>}

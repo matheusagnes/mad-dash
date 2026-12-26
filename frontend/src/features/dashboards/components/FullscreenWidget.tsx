@@ -1,5 +1,6 @@
 // Reads the same render/cache/filter scope as its dashboard cell. The Data
 // tab and downloads derive only from that returned block, with no extra query.
+import { errorText } from '@/lib/error-text';
 import { ReaderInfo } from '@/shared/layout/ReaderInfo';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
@@ -24,9 +25,11 @@ import { downloadCsv } from '@/shared/export/csv';
 import { exportFileName } from '@/shared/export/filename';
 import { downloadChartPng } from '@/shared/export/png';
 import { downloadXlsx } from '@/shared/export/xlsx';
-import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { blockToRows } from '@/shared/blocks/blockToRows';
+import { columnFormats, readRows } from '@/shared/blocks/read-rows';
 import { isEChartable } from '@/shared/blocks/echarts/options';
+import { PointedBlock } from '@/shared/points/PointedBlock';
+import { PointPath } from '@/shared/points/PointPath';
 import { isPart } from '@/shared/table/reading';
 import { Button } from '@/shared/ui/button';
 import {
@@ -38,6 +41,7 @@ import {
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useEditorStore } from '../editor-store';
+import { useOpenInExplorer } from '../lib/explorer';
 import { useDashboardWidget } from '../lib/reader';
 import { paramsForWidget, dashboardFiltersForWidget, renderParamsKey } from '../lib/params';
 import { xlsxSheetName } from '../lib/export';
@@ -62,6 +66,7 @@ export function FullscreenWidget({
 }: Props) {
   const { t } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
+  const setFilters = useEditorStore((s) => s.setFilters);
   const [tab, setTab] = useState('viz');
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -82,9 +87,11 @@ export function FullscreenWidget({
     ...asked,
     paramsKey: renderParamsKey(params, dashboardFilters),
   });
+  const openInExplorer = useOpenInExplorer({ ...asked, reading: table.reading });
   const title = query.data?.widget.name || t('widget.expand');
   const block = query.data?.block ?? null;
   const data = block ? blockToRows(block) : null;
+  const read = tab === 'data' && block ? readRows(block) : null;
   const canRead = query.data !== undefined && !query.isError;
   const mayDownload = useMayDownload();
   const canDownload = canRead && !query.isFetching;
@@ -100,7 +107,11 @@ export function FullscreenWidget({
     if (!data || !canDownload) return;
     save('xlsx', () =>
       downloadXlsx(`${xlsxSheetName(title)}.xlsx`, [
-        { name: xlsxSheetName(title), headers: data.headers, rows: data.rows },
+        {
+          name: xlsxSheetName(title),
+          ...data,
+          formats: block ? columnFormats(block, data.rows) : [],
+        },
       ]),
     );
   };
@@ -272,7 +283,7 @@ export function FullscreenWidget({
                 role="alert"
                 className="m-4 rounded-md border border-destructive/30 p-4 text-sm text-destructive"
               >
-                {query.error instanceof Error ? query.error.message : t('widget.error')}
+                {errorText(query.error, t('widget.error'))}
               </p>
             )}
             {canRead && (
@@ -295,7 +306,18 @@ export function FullscreenWidget({
                     <Skeleton className="min-h-24 flex-1" />
                   </div>
                 )}
-                {canRead && block && <BlockRenderer block={block} table={table} />}
+                <PointPath reading={table.reading} onRead={table.onRead} />
+                {canRead && block && (
+                  <PointedBlock
+                    block={block}
+                    meta={query.data?.meta}
+                    table={table}
+                    drill={null}
+                    filters={filterDefs}
+                    onFilter={setFilters}
+                    onExplore={(point) => void openInExplorer(point)}
+                  />
+                )}
               </div>
             </TabsContent>
             <TabsContent
@@ -326,11 +348,17 @@ export function FullscreenWidget({
                       </tr>
                     </thead>
                     <tbody>
-                      {data.rows.map((row, i) => (
+                      {read?.rows.map((row, i) => (
                         <tr key={i} className="border-b last:border-b-0 hover:bg-secondary/40">
                           {row.map((cell, j) => (
-                            <td key={j} className="whitespace-nowrap px-3 py-1.5">
-                              {cell}
+                            <td
+                              key={j}
+                              className={cn(
+                                'whitespace-nowrap px-3 py-1.5',
+                                cell.isNumber && 'text-right tabular-nums',
+                              )}
+                            >
+                              {cell.text}
                             </td>
                           ))}
                         </tr>

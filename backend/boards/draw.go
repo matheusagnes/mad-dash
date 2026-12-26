@@ -44,8 +44,12 @@ type Card struct {
 	Name    string
 	Spec    *widget.Spec
 	Dataset *models.Dataset // nil when a SELECT does not read a model
-	Model   *sqlgen.Model   // of the dataset
+	Model   *sqlgen.Model   // of the dataset, or the answer that it reads in its place
 	Source  *models.DataSource
+	stored  *sqlgen.Model // of the dataset, whatever the question reads
+	feeds   *feeds        // nil when it only reads its model
+
+	document *Document // nil for a widget by itself
 }
 
 // Live is a widget as it is now.
@@ -55,7 +59,7 @@ func Live(ctx context.Context, w *models.Widget) (*Card, error) {
 		return nil, err
 	}
 
-	return card, card.open(w.Spec)
+	return card, card.open(w.Spec, kept(ctx, card.Source))
 }
 
 // read finds what the widget reads. What was deleted stays nil.
@@ -84,35 +88,71 @@ func read(ctx context.Context, w *models.Widget) (*Card, error) {
 
 // Try is a widget that nobody saved yet.
 func Try(ctx context.Context, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
-	card := &Card{Widget: &models.Widget{}, Kind: widget.Kind(kind), Dataset: dataset, Source: source}
+	return compose(ctx, &models.Widget{}, kind, written, dataset, source)
+}
+
+// compose is a card with a spec that somebody sent, after checking that it can be asked to the
+// database.
+func compose(ctx context.Context, w *models.Widget, kind string, written any, dataset *models.Dataset, source *models.DataSource) (*Card, error) {
+	card := &Card{Widget: w, Kind: widget.Kind(kind), Name: w.Name, Dataset: dataset, Source: source}
 	var err error
 	if dataset != nil {
-		if card.Model, err = openFor(ctx, dataset, source); err != nil {
+		if card.stored, err = openFor(ctx, dataset, source); err != nil {
+			return nil, err
+		}
+		card.Model = card.stored
+	}
+	if card.Spec, err = widget.ParseWith(card.Kind, written, card.Model); err != nil {
+		return nil, err
+	}
+	if card.Spec.AsksQuestion() {
+		card.Dataset, card.stored, card.Model = nil, nil, nil
+	}
+	if len(card.Spec.Sources()) > 0 {
+		may, err := permissions.Of(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if err := card.feed(ctx, may); err != nil {
 			return nil, err
 		}
 	}
-	card.Spec, err = widget.ParseFor(card.Kind, written, card.Model, source.Engine)
 
-	return card, err
+	return card, card.Spec.Check(card.Model, source.Engine)
 }
 
 // open reads what is stored, and tells what is missing to draw it.
-func (c *Card) open(spec string) error {
+func (c *Card) open(spec string, find finder) error {
+	var unreadable error
+	c.Spec, unreadable = specOf(string(c.Kind), spec)
 	switch {
-	case c.Dataset == nil && c.Kind != widget.SQL:
+	case c.lacksModel():
 		return failure.New(failure.InvalidWidget, "The widget's dataset no longer exists.", failure.Details("reason", "dataset_missing"))
 	case c.Source == nil:
 		return api.Fail(http.StatusUnprocessableEntity, api.DatasourceInvalid, "The widget's data source no longer exists.")
 	}
 	var err error
 	if c.Dataset != nil {
-		if c.Model, err = semantic.Open(c.Dataset); err != nil {
+		if c.stored, err = semantic.Open(c.Dataset); err != nil {
 			return err
 		}
+		c.Model = c.stored
 	}
-	c.Spec, err = specOf(string(c.Kind), spec)
+	if unreadable != nil {
+		return unreadable
+	}
+	if err := c.fed(find); err != nil || c.feeds == nil {
+		return err
+	}
+	// Only its fields matter until somebody asks, and no day changes them.
+	c.Model, err = c.view(time.Unix(0, 0), func(m *sqlgen.Model) *sqlgen.Model { return m })
 
 	return err
+}
+
+// lacksModel tells whether the model that the card asks was deleted.
+func (c *Card) lacksModel() bool {
+	return c.Dataset == nil && c.Kind != widget.SQL && (c.Spec == nil || !c.Spec.AsksQuestion())
 }
 
 // DatasetID is nil when it reads none that is stored.
@@ -137,6 +177,10 @@ type Request struct {
 	// Table is how somebody reads a table, or nil for as many rows as there may be. The
 	// other cards ignore it.
 	Table *Reading
+	// Points asks what a click on the numbers opens.
+	Points bool
+	// borrowed is for a card whose number another one shows as its goal.
+	borrowed bool
 }
 
 // Read takes what somebody sent: the values of the parameters and of the filters, and how
@@ -148,6 +192,7 @@ func (r *Request) Read(data input.Data) (err error) {
 	if r.Sent.Filters, err = values(data, "filters"); err != nil {
 		return err
 	}
+	r.Points = data.String("points") == "1"
 	if _, isRead := data.Get("reading"); !isRead {
 		return nil
 	}
@@ -179,8 +224,9 @@ type Drawing struct {
 	Block   block.Block
 	Columns any // of the answer, as the studio lists them
 	Meta    Meta
-	// Emit is what a click on it sends.
-	Emit []widget.Emit
+	// Emit is what a click on it sends, and Drill where the click goes, for who reads it.
+	Emit  []widget.Emit
+	Drill *widget.Drill
 }
 
 // Answer is what an alert or a report may trust of it.
@@ -197,7 +243,8 @@ type Meta struct {
 	Warnings    []string `json:"warnings"`
 	*Joins
 	*Prepared
-	Table *Read `json:"table,omitzero"`
+	Table  *Read   `json:"table,omitzero"`
+	Points *Points `json:"points,omitzero"`
 }
 
 // Prepared is about a table that answered in place of the data source.
@@ -217,13 +264,18 @@ type Joins struct {
 // Find finds the widget where the member sees it. On a dashboard they may see, a widget
 // they may not is refused and not missing: its place on the page is there for all to see.
 func Find(ctx context.Context, may *permissions.Permissions, request *Request, ulid, board string, draft bool) (*Card, error) {
-	if board == "" {
+	if board == "" { // nobody of a customer finds one, without the filters that a dashboard holds it to
 		w, err := content.Find[models.Widget](ctx, may, ulid)
 		if err != nil {
 			return nil, err
 		}
 
-		return Live(ctx, w)
+		card, err := Live(ctx, w)
+		if err == nil && !card.Sees(may) {
+			return nil, ErrFeed
+		}
+
+		return card, err
 	}
 
 	shown, err := content.Find[models.Dashboard](ctx, may, board)
@@ -234,7 +286,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	if err != nil {
 		return nil, err
 	}
-	request.Dashboard, request.Board = shown, document.Board
+	request.Dashboard, request.Board, request.Access = shown, document.Board, AccessOf(may, document)
 	card, err := document.Card(ctx, ulid)
 	if card != nil {
 		if !card.Seen(may) {
@@ -245,9 +297,24 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	return card, err
 }
 
+// AccessOf is what a member may change of a dashboard. The people of a customer have what a
+// visitor of its link has: the filters that it shows.
+func AccessOf(may *permissions.Permissions, document *Document) dashboard.Access {
+	if !may.External() {
+		return dashboard.Access{Studio: true}
+	}
+	access := dashboard.Access{}
+	for i := range document.Filters {
+		access.Allowed = append(access.Allowed, document.Filters[i].Key)
+	}
+
+	return access
+}
+
 // drawer holds what the three kinds of widget have in common.
 type drawer struct {
 	*Card
+	unveiled *sqlgen.Model // with what is hidden from the person too
 	request  *Request
 	settings *services.Settings
 	keep     sources.Keep
@@ -257,9 +324,21 @@ type drawer struct {
 	options  sqlgen.Options // but for the rows, which depend on who answers
 	today    time.Time
 	emit     []widget.Emit
+	drill    *widget.Drill
 	table    *table // when it is read as one
 	own      bool   // the model has something that is only in the question, so no copy of it answers
 	notices  []block.Notice
+	everyRow bool // whether the reader may see all the rows
+	goals    map[string]*goal
+
+	// These are about the clicks of the reader: what the next one opens, or nil while nobody
+	// asked, the fields that have only one value by now, and the point to compare.
+	points *Points
+	pinned []string
+	rest   []model.Filter
+	// isOther: it is not the chart of the author any more. over: no click goes on from here.
+	isOther, over bool
+	listed        bool // the rows behind a number, one by one
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -275,7 +354,7 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 		}
 	}
 	var drawing *Drawing
-	switch c.Kind {
+	switch d.Kind {
 	case widget.Model:
 		drawing, err = d.model(ctx)
 	case widget.Pivot:
@@ -289,12 +368,19 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	if err != nil {
 		return nil, err
 	}
+	drawing.Emit, drawing.Drill = d.emit, d.drill
+	if d.listed {
+		d.witness(ctx)
+	}
+	if request.Points {
+		drawing.Meta.Points, err = d.opened(ctx)
+	}
 
-	return drawing, nil
+	return drawing, err
 }
 
 func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
-	d := &drawer{Card: c, request: request, settings: &services.From(ctx).Settings, emit: c.Spec.Emit()}
+	d := &drawer{Card: c, request: request, settings: &services.From(ctx).Settings, emit: c.Spec.Emit(), drill: c.Spec.Display.Drill}
 	var err error
 	if d.today, err = tenant.Today(ctx); err != nil {
 		return nil, err
@@ -306,7 +392,9 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		return nil, err
 	}
 	if !request.Access.Studio {
-		d.emit = dashboard.EmitOutside(c.Spec.Display.Drill, d.emit, request.Board.Filters)
+		if d.drill = dashboard.Outside(d.drill, d.emit, request.Board.Filters); d.drill != nil {
+			d.emit = d.drill.Emit
+		}
 	}
 	d.origin.Name, d.origin.EmbedJTI = request.Origin, request.EmbedJTI
 	if c.Widget.ID != 0 {
@@ -328,7 +416,15 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		d.options.Timezone = *chosen
 	}
 	if c.Kind == widget.SQL {
-		return d, nil
+		if request.Table != nil && request.Table.Path != nil {
+			return nil, noPoint()
+		}
+
+		if err := d.period(ctx); err != nil {
+			return nil, err
+		}
+
+		return d, d.borrow(ctx)
 	}
 	if err = d.veil(ctx); err != nil {
 		return nil, err
@@ -338,8 +434,19 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	}
 	d.values = maps.Clone(d.values)
 	maps.Copy(d.values, d.options.Params)
+	if err := d.advance(ctx); err != nil {
+		return nil, err
+	}
 
-	return d, d.advance(ctx)
+	if err := d.period(ctx); err != nil {
+		return nil, err
+	}
+
+	if err := d.follow(ctx); err != nil {
+		return nil, err
+	}
+
+	return d, d.borrow(ctx)
 }
 
 // veil leaves in the model of the card what the person may know of. Whoever is still writing
@@ -349,15 +456,25 @@ func (d *drawer) veil(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	card := *d.Card
+	known := (*sqlgen.Model).Under
+	d.everyRow = rows == sqlgen.EveryRow
+	d.unveiled = d.Model
 	if d.Widget.ID == 0 {
-		card.Model = d.Model.For(rows)
-	} else {
-		card.Model = d.Model.Under(rows)
+		known = (*sqlgen.Model).For
 	}
+	card := *d.Card
+	card.Model, err = d.view(d.today, func(m *sqlgen.Model) *sqlgen.Model { return known(m, rows) })
 	d.Card = &card
 
-	return nil
+	return err
+}
+
+// hidden is the one of the card, whose model has already lost what it is about.
+func (d *drawer) hidden(ctx context.Context) (func(name string) bool, error) {
+	card := *d.Card
+	card.Model = d.unveiled
+
+	return card.hidden(ctx)
 }
 
 // reach is what the filters of a dashboard can touch in the card.
@@ -535,6 +652,9 @@ func (d *drawer) calculatedPage(ctx context.Context, most int, question sqlgen.Q
 }
 
 func (d *drawer) model(ctx context.Context) (*Drawing, error) {
+	if d.rest != nil {
+		return d.compared(ctx)
+	}
 	var listing *sqlgen.Listing
 	if d.table != nil {
 		var err error
@@ -551,9 +671,17 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		return nil, err
 	}
 
+	d.fit(len(answer.Rows))
 	data := modeled(answer.query, answer.Rows, question)
+	if err := d.fromZero(ctx, question, &data); err != nil {
+		return nil, err
+	}
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := d.lines(question, &data); err != nil {
 		return nil, err
 	}
 
@@ -649,18 +777,15 @@ func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns [
 	asked := d.Spec.Display.Type == widget.Table && slices.ContainsFunc(columns[groups:], func(c block.Column) bool {
 		return c.Format != nil && c.Format.NoSum && slices.Contains(style.Totals, c.Name)
 	})
-	chosen := func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }
-	if !asked || question.Every || answer.Truncated && d.table == nil || slices.ContainsFunc(question.Filters, chosen) {
+	if !asked || answer.Truncated && d.table == nil {
 		return nil, nil
 	}
-	if d.table != nil {
-		read, ok := d.table.filters(question)
-		// A share or a place is of all the rows, also of the ones that a condition hides.
-		hides := len(question.Calculations) > 0 && len(d.table.reading.Where) > 0
-		if !ok || hides || question.Limit > 0 && (answer.Truncated || d.table.reading.Page > 1 || len(answer.Rows) >= question.Limit) {
-			return nil, nil
-		}
-		question.Filters = slices.Concat(question.Filters, read)
+	if d.table != nil && question.Limit > 0 && (answer.Truncated || d.table.reading.Page > 1 || len(answer.Rows) >= question.Limit) {
+		return nil, nil
+	}
+	question, ok := d.whole(question)
+	if !ok {
+		return nil, nil
 	}
 
 	by := [][]sqlgen.Dimension{nil}
@@ -683,6 +808,25 @@ func (d *drawer) totals(ctx context.Context, question sqlgen.Question, columns [
 	}
 
 	return totals, nil
+}
+
+// whole is the question with the conditions of the reader, to ask it for other groups. It is
+// not ok when some rows are hidden in a way that other groups would not hide.
+func (d *drawer) whole(question sqlgen.Question) (sqlgen.Question, bool) {
+	if question.Every || slices.ContainsFunc(question.Filters, func(f model.Filter) bool { return d.Model.Metric(f.Field) != nil }) {
+		return question, false
+	}
+	if d.table == nil {
+		return question, true
+	}
+	read, ok := d.table.filters(question)
+	// A share or a place is of all the rows, also of the ones that a condition hides.
+	if !ok || len(question.Calculations) > 0 && len(d.table.reading.Where) > 0 {
+		return question, false
+	}
+	question.Filters = slices.Concat(question.Filters, read)
+
+	return question, true
 }
 
 // grouped answers a question for other groups.
@@ -758,7 +902,7 @@ func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 		pivot.Notices = d.notices
 	}
 	answer.noPeriod = plan.NoPeriod
-	drawing := &Drawing{Block: drawn, Columns: plan.Shown, Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit}
+	drawing := &Drawing{Block: drawn, Columns: plan.Shown, Meta: metaOf(answer, d.request.Access.Studio)}
 	drawing.Meta.Warnings = append(drawing.Meta.Warnings, warnings...)
 
 	return drawing, nil
@@ -844,12 +988,40 @@ func (d *drawer) read(ctx context.Context, rows int, listing *sqlgen.Listing, wr
 	return &answered{Answer: answer, query: asked.query}, nil
 }
 
-func (d *drawer) build(data block.Data, totals *block.Totals) (block.Block, error) {
+func (d *drawer) build(ctx context.Context, data block.Data, totals *block.Totals) (block.Block, error) {
 	display := &d.Spec.Display
+	spec := block.Spec{
+		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Today: d.today, Emit: d.emit, Totals: totals, Notices: d.notices,
+	}
+	if d.drill != nil && d.drill.Columns != nil {
+		// A column that the table does not show is nobody's to click, or to know of.
+		drill, shown := *d.drill, block.Shows(data.Columns, spec)
+		drill.Columns = maps.Clone(drill.Columns)
+		maps.DeleteFunc(drill.Columns, func(name string, _ *widget.Drill) bool { return !slices.Contains(shown, name) })
+		d.drill = &drill
+		// The names of the columns are never two values: the spec was refused if they were.
+		for _, name := range slices.Sorted(maps.Keys(drill.Columns)) {
+			for _, emit := range drill.Columns[name].Emit {
+				if !slices.Contains(spec.Emit, emit) {
+					spec.Emit = append(slices.Clone(spec.Emit), emit)
+				}
+			}
+		}
+	}
+	if d.request.Points {
+		points, err := d.opened(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if points != nil && !points.Whole {
+			spec.Points = []widget.Emit{}
+			for i := range points.Groups {
+				spec.Points = append(spec.Points, widget.Emit{From: data.Columns[i].Name, As: place(i)})
+			}
+		}
+	}
 
-	return block.Build(data, block.Spec{
-		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit, Totals: totals, Notices: d.notices,
-	})
+	return block.Build(data, spec)
 }
 
 func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {
@@ -858,12 +1030,12 @@ func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer
 			return nil, err
 		}
 	}
-	built, err := d.build(data, totals)
+	built, err := d.build(ctx, data, totals)
 	if err != nil {
 		return nil, err
 	}
 
-	return &Drawing{Block: built, Columns: columns, Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit}, nil
+	return &Drawing{Block: built, Columns: columns, Meta: metaOf(answer, d.request.Access.Studio)}, nil
 }
 
 const cellsCut = "cells_truncated"

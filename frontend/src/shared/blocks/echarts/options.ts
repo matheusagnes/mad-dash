@@ -34,8 +34,10 @@ import {
   zoom,
   ZOOM_ROOM,
 } from './parts';
+import { bent, powered } from './power';
 import { shapeToOption, type ShapeBlock } from './shapes';
 import { lines, tip, tooltipOf } from './tip';
+import { namedByUnit } from '../unit';
 import { baseOption, fmtBR, resolveColor, resolveTheme, type ResolvedTheme } from './theme';
 
 export type EChartableBlock =
@@ -190,7 +192,13 @@ export function blockToOption(
   /** Collapsed event markers to draw (see shared/blocks/annotations.ts). */
   markers: EventMarker[] = [],
 ): Record<string, unknown> {
-  const block = withSeriesNames(given);
+  const block = namedByUnit(withSeriesNames(given));
+  const option = plainOption(block, markers);
+  if (!('axes' in block) || block.axes?.scale !== 'power') return option;
+  return powered(option, 'horizontal' in block && block.horizontal ? 'xAxis' : 'yAxis');
+}
+
+function plainOption(block: EChartableBlock, markers: EventMarker[]): Record<string, unknown> {
   const t = resolveTheme();
   const base = baseOption(t);
   const tooltip = base.tooltip as object;
@@ -396,7 +404,7 @@ export function blockToOption(
         tooltip: tooltipOf(
           base,
           ({ name, value }: { name: string; value: number }) =>
-            tip`${name}<br/><b>${fmtBR(value, block.format)}</b> (${share(value)})`,
+            tip`${name}<br/><b>${money(block.unit, block.format)(value)}</b> (${share(value)})`,
           { trigger: 'item' },
         ),
         legend: {
@@ -468,8 +476,7 @@ export function blockToOption(
               color: t.ink,
               fontSize: 20,
               fontWeight: 700,
-              formatter: (v: number) =>
-                `${fmtBR(v, block.format)}${block.unit && block.format?.kind !== 'currency' ? ` ${block.unit}` : ''}`,
+              formatter: money(block.unit, block.format),
             },
             data: [{ value: block.value, name: block.label ?? '' }],
           },
@@ -535,16 +542,16 @@ export function blockToOption(
         ...base,
         tooltip: tooltipOf(
           base,
-          ({ data }: { data: { name?: string; value: [number, number] } }) =>
+          ({ data }: { data: { name?: string; value: [number, number]; y: number } }) =>
             lines(
               tip`${data.name ?? ''}`,
               tip`${xTitle ?? 'x'}: <b>${fmtBR(data.value[0])}</b>`,
-              tip`${yTitle ?? 'y'}: <b>${fmtBR(data.value[1])}</b>`,
+              tip`${yTitle ?? 'y'}: <b>${fmtBR(data.y)}</b>`,
             ),
           { trigger: 'item' },
         ),
         grid,
-        // The range, the zero and the logarithm are of the vertical axis, as in the other charts.
+        // The range, the zero and the scale are of the vertical axis, as in the other charts.
         xAxis: { ...valAxis(t, undefined, { y: xTitle }), scale: axes.zero === false },
         yAxis: valAxis(t, undefined, axes),
         series: [
@@ -553,6 +560,7 @@ export function blockToOption(
             data: block.points.map((p) => ({
               name: formatLabel(p.label ?? '', block.labelFormat) || undefined,
               value: [p.x, p.y],
+              y: p.y,
               symbolSize: sizeOf(p),
               // Per-point category color; falls back to the series color below.
               itemStyle: p.color ? { color: resolveColor(p.color, t.palette[0]) } : undefined,
@@ -564,7 +572,7 @@ export function blockToOption(
             ? [
                 {
                   type: 'line',
-                  data: block.trendLine,
+                  data: axes.scale ? bent(block.trendLine, axes.scale) : block.trendLine,
                   symbol: 'none',
                   silent: true,
                   lineStyle: { color: t.ink2, width: 1.8, type: [2, 4], cap: 'round' },

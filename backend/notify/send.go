@@ -206,30 +206,47 @@ func emails(ctx context.Context, recipients []string, email mail.Mailable) func(
 var code = regexp.MustCompile(`^[a-z_]{1,64}$`)
 
 func (s *Sender) post(ctx context.Context, channel Channel, body []byte, header http.Header) *failure {
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, channel.Config.URL, bytes.NewReader(body))
+	_, failed := s.call(ctx, channel.Config.URL, body, header, channel.Type == Slack)
+
+	return failed
+}
+
+// Post sends a signed body once. It gives the status of the answer, or 0 without one, and what
+// went wrong, or "", which can be shown and stored.
+func (s *Sender) Post(ctx context.Context, address string, body []byte, header http.Header) (int, string) {
+	status, failed := s.call(ctx, address, body, header, false)
+	if failed != nil {
+		return status, failed.text
+	}
+
+	return status, ""
+}
+
+func (s *Sender) call(ctx context.Context, address string, body []byte, header http.Header, isSlack bool) (int, *failure) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(body))
 	if err != nil || request.URL.Host == "" {
-		return &failure{"This channel has no valid address.", false}
+		return 0, &failure{"This channel has no valid address.", false}
 	}
 	request.Header = header
 	request.Header.Set("Content-Type", "application/json")
 	response, err := s.client.Do(request)
 	if err != nil {
-		return &failure{explain(err), !errors.Is(err, network.ErrPrivate)}
+		return 0, &failure{explain(err), !errors.Is(err, network.ErrPrivate)}
 	}
 	defer response.Body.Close()
 	if response.StatusCode >= 200 && response.StatusCode < 300 {
-		return nil
+		return response.StatusCode, nil
 	}
 	text := "HTTP " + strconv.Itoa(response.StatusCode)
 	// What a webhook answers is not repeated: it could be a page of an internal server.
-	if channel.Type == Slack {
+	if isSlack {
 		answer, _ := io.ReadAll(io.LimitReader(response.Body, 65))
 		if word := strings.TrimSpace(string(answer)); code.MatchString(word) {
 			text += ": " + word
 		}
 	}
 
-	return &failure{text, response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500}
+	return response.StatusCode, &failure{text, response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= 500}
 }
 
 // explain says why nothing answered, without the text of the error: it has the address,

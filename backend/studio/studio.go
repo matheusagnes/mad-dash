@@ -45,7 +45,7 @@ func Handler(directory string) web.Handler {
 		first, _, _ := strings.Cut(name, "/")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		switch {
-		case slices.Contains([]string{"api", "scim", "mcp", ".well-known"}, first):
+		case slices.Contains([]string{"api", "scim", "mcp", "oauth", ".well-known"}, first):
 			http.NotFound(w, r) // programs call these, and a page would look like an answer
 		case strings.HasPrefix(name, "p/"):
 			page(w, r, files, public) // it reads the token in the address

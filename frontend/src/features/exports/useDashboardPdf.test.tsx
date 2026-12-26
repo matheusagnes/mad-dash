@@ -53,7 +53,7 @@ it('asks with the filters of the screen, follows the file and saves it', async (
   await waitFor(() => expect(download).toHaveBeenCalled(), { timeout: 3_000 });
   expect(download.mock.lastCall![1]).toMatch(/^Vendas-2026-.*\.pdf$/);
   expect(sent).toEqual({ filters: { country: 'BR' }, locale: 'pt-BR' });
-  expect(result.current.progress).toBeNull();
+  await waitFor(() => expect(result.current.progress).toBeNull());
 });
 
 it('throws the file away when the person cancels, and keeps it when they leave', async () => {

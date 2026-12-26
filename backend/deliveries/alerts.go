@@ -13,12 +13,14 @@ import (
 	"go.laravel.com/queue"
 
 	"app/boards"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/insight"
 	"app/models"
 	"app/notify"
 	"app/services"
 	"app/tenant"
+	"app/webhooks"
 )
 
 // DueAlerts are the ones to look at now, of every organization.
@@ -155,6 +157,13 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 		return nil, err
 	}
 	values := db.Values{"last_value": storable(reading.Value), "last_value_scope_hash": owner.key}
+	if goal := reading.Goal; goal != nil {
+		last := ""
+		if alert.LastState != nil && alert.LastValueScopeHash != nil && *alert.LastValueScopeHash == owner.key {
+			last = *alert.LastState
+		}
+		met, values["last_state"] = goal.Tells(last), goal.Key()
+	}
 	if !met {
 		t.state.Status = "quiet"
 
@@ -176,12 +185,19 @@ func check(ctx context.Context, t *try[models.WidgetAlert], alert *models.Widget
 			Alert:        &notify.Thing{ULID: alert.ULID},
 			Organization: &notify.Thing{ULID: organization.ULID, Name: organization.Name},
 		}, settings.Notify, readerOf(ctx))
-	counts, stopped := deliver(ctx, message, alert.Recipients.V, channels, still)
+	customer, err := customers.Of(ctx, card.Widget.CollectionID)
+	if err != nil {
+		return nil, err
+	}
+	counts, stopped := deliver(ctx, message, customer, alert.Recipients.V, channels, still)
 	t.sent(counts, stopped, false)
 	if counts.Accepted == 0 && counts.Failed > 0 {
 		// Nobody knows yet, so it does not rest.
-		return db.Values{"last_triggered_at": alert.LastTriggeredAt}, nil
+		return db.Values{"last_triggered_at": alert.LastTriggeredAt, "last_state": alert.LastState}, nil
 	}
+	webhooks.Emit(ctx, webhooks.AlertTriggered, webhooks.Subject{
+		Kind: "widget", ULID: card.Widget.ULID, Name: card.Name, URL: webhooks.Page(ctx, "/widgets/"+card.Widget.ULID),
+	}, map[string]any{"alert": alert.ULID})
 
 	return nil, nil
 }
@@ -202,6 +218,18 @@ func allowAlert(ctx context.Context, alert *models.WidgetAlert) (*permit, *board
 	card, err := boards.Live(ctx, &w)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	parts, err := boards.PartsOf(ctx, w.ULID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if card.Source != nil {
+		parts.Sources = []string{card.Source.ULID}
+	}
+	if closed, err := customers.Closed(ctx, w.CollectionID, parts); err != nil {
+		return nil, nil, nil, err
+	} else if closed {
+		return nil, nil, nil, errDenied
 	}
 	seen, err := owner.sees(ctx, card)
 	if err != nil {

@@ -41,13 +41,18 @@ organization says so to the page. Neither the address nor the browser of a visit
 ## How it looks
 
 The page has the logo, the color and the font of the [brand](brand-and-themes.md), and the theme of
-the dashboard. The page that asks for the password has none of them.
+the dashboard. The page that asks for the password has none of them, and is in the font of the product. An
+embedded dashboard goes on with the font of the page around it, unless the brand has one.
 
 ## What visitors may do
 
-They change filters, sort and read. **Visitors may download** and the **assistant** are
+They change filters, sort and read. A click on a number opens what the author marked in the
+card, and [nothing else](clicks.md#visitors). **Visitors may download** and the **assistant** are
 switches of the link: the second one spends the AI key of the organization. Nobody lets others
 download what they may not download themselves.
+
+**Goals of the organization** is another switch, off in a new link. While it is off, a chart that
+[uses a goal](goals.md) comes without it, and nothing says that there is one.
 
 No answer has SQL, columns that the dashboard does not show, or the names of connections. While
 the [data access rules](studio-row-security.md) are on, a link to data with rules opens nothing.
@@ -59,7 +64,7 @@ Making, changing and ending a link goes to the [audit trail](audit.md), without 
 | Request | |
 |---|---|
 | `GET /api/v1/dashboards/{ulid}/public-links` | The link of the dashboard and the ones of its cards. `closed` is one that opens nothing now, and comes without its address |
-| `POST /api/v1/dashboards/{ulid}/public-link` | Makes one or changes it. `widget`, `password`, `lastDay` (`YYYY-MM-DD`), `downloads`, `ai`. What is left out stays as it is, and `null` takes the password or the day away |
+| `POST /api/v1/dashboards/{ulid}/public-link` | Makes one or changes it. `widget`, `password`, `lastDay` (`YYYY-MM-DD`), `downloads`, `goals`, `ai`. What is left out stays as it is, and `null` takes the password or the day away |
 | `DELETE /api/v1/dashboards/{ulid}/public-link?widget=` | Ends it for good |
 
 The page of the visitors uses these, without an account:

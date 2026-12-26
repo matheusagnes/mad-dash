@@ -187,13 +187,13 @@ func named(engine, code string) Reason {
 	return ""
 }
 
-// messages are for SQLite and BigQuery, which have one code for all of these and always
-// write in English.
+// messages are for SQLite, BigQuery and the lake, which have one code for all of these and
+// always write in English.
 var messages = []struct {
 	reason  Reason
 	pattern *regexp.Regexp
 }{
-	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name`)},
+	{UnknownColumn, regexp.MustCompile(`no such column|Unrecognized name|Referenced column`)},
 	{SyntaxError, regexp.MustCompile(`(?i)syntax error`)},
 	{PermissionDenied, regexp.MustCompile(`readonly database|not authorized`)},
 	{AnswerTooLarge, regexp.MustCompile(`string or blob too big|too many columns in result set`)},

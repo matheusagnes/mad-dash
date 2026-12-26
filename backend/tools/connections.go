@@ -9,6 +9,9 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/engine/connector"
+	"app/handlers/connectors"
+	"app/handlers/customers"
 	"app/handlers/datasources"
 	"app/handlers/search"
 	"app/models"
@@ -46,9 +49,20 @@ var orientation = []Tool{{
 	Minimum:   models.Viewer,
 	Arguments: []Argument{{Name: "q", Type: text, Description: "At least 2 characters.", Required: true}},
 	run: func(c *call) (any, error) {
-		found, err := c.send(c, request{handler: search.Index, limits: []web.Middleware{access.ThrottleSearches{}}, body: c.only("q")})
+		found, err := c.send(c, request{handler: search.Index, limits: []web.Middleware{access.ThrottleSearches{}}, body: c.trusted(c.only("q"))})
 
 		return found.Data, err
+	},
+}}
+
+var clients = []Tool{{
+	Name: "list_customers",
+	Description: "The customers of this organization that you may see: clients, branches or projects, each with its own connections, " +
+		"collections and dashboards that the others never see. To file something with one, use a collection of it.",
+	Minimum:   models.Viewer,
+	Arguments: paged,
+	run: func(c *call) (any, error) {
+		return c.index("customers", customers.Index, nil, pick("ulid", "name", "archivedAt", "counts"))
 	},
 }}
 
@@ -83,6 +97,7 @@ var connections = []Tool{{
 		{Name: "sql", Type: text, Description: "A single read-only SELECT (or WITH ... SELECT).", Required: true},
 		{Name: "params", Type: object, Description: "Values for the :named placeholders in the SQL."},
 	},
+	Counts: true,
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{
 			handler: datasources.Query, limits: []web.Middleware{access.ThrottleQueries{}},
@@ -100,6 +115,47 @@ var connections = []Tool{{
 		found, err := c.send(c, request{
 			handler: datasources.Test, limits: []web.Middleware{access.ThrottleConnectionTests{}}, path: at(c.text("dataSourceUlid")),
 		})
+
+		return found.Data, err
+	},
+}}
+
+var account = Argument{Name: "accountUlid", Type: text, Description: "The connected account.", Required: true}
+
+// Connecting needs somebody's credential, so there is no tool for it.
+var connectedAccounts = []Tool{{
+	Name: "list_connected_accounts",
+	Description: "List the accounts of other services (ads, shops, spreadsheets, APIs) whose tables are kept up to date here: the tables of each one, " +
+		"until when they were read, what failed, and the dataSourceUlid to query them. Check it before saying that a number is wrong or missing. `guides` says how the numbers of each service are counted.",
+	Minimum: models.Viewer,
+	run: func(c *call) (any, error) {
+		guides := map[string]string{}
+		shown := pick("ulid", "connector", "name", "currency", "timezone", "everyHours", "enabled", "nextAt", "dataSource", "customer", "dashboard", "tables")
+		found, err := c.index("accounts", connectors.IndexAccounts, nil, func(from jsontext.Value) (jsontext.Value, error) {
+			var account struct{ Connector string }
+			if err := json.Unmarshal(from, &account, json.MatchCaseInsensitiveNames(true)); err != nil {
+				return nil, err
+			}
+			if guide := connector.Guide(account.Connector); guide != "" {
+				guides[account.Connector] = guide
+			}
+
+			return shown(from)
+		})
+		if answer, ok := found.(map[string]any); ok {
+			answer["guides"] = guides
+		}
+
+		return found, err
+	},
+}, {
+	Name:        "sync_connected_account",
+	Description: "Read a connected account again now, instead of waiting for its time. It goes on after the answer: call list_connected_accounts to see when it ends.",
+	Minimum:     models.Editor,
+	Writes:      true,
+	Arguments:   []Argument{account},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: connectors.Sync, path: map[string]string{"account": c.text("accountUlid")}})
 
 		return found.Data, err
 	},
