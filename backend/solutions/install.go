@@ -17,7 +17,7 @@ import (
 	"app/content"
 	"app/engine/dashboard"
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
@@ -398,7 +398,7 @@ func (w *work) defineModel(entry Model) func(*models.Dataset) error {
 			return refuse("source_change_unsupported", "")
 		}
 		dataset.Name, dataset.Description, dataset.Status, dataset.DataSourceID = entry.Name, entry.Description, entry.Status, source.ID
-		definition, err := phpjson.Decode(entry.Definition)
+		definition, err := ordered.Decode(entry.Definition)
 		if err != nil {
 			return err
 		}
@@ -464,7 +464,7 @@ func complete(stored string, sent any) error {
 	if err != nil {
 		return err
 	}
-	whole, err := phpjson.Hash(sent)
+	whole, err := ordered.Hash(sent)
 	if err == nil && kept != whole {
 		return refuse("invalid_layout", "")
 	}
@@ -473,12 +473,12 @@ func complete(stored string, sent any) error {
 }
 
 func hash(stored string) (string, error) {
-	tree, err := phpjson.Decode([]byte(stored))
+	tree, err := ordered.Decode([]byte(stored))
 	if err != nil {
 		return "", err
 	}
 
-	return phpjson.Hash(tree)
+	return ordered.Hash(tree)
 }
 
 // sign gives the token of a review: it is good for this plan only, and only while what the
@@ -644,11 +644,11 @@ func (w *work) remember(ctx context.Context) error {
 // collection or copying a model is not an edit that the next version would undo.
 
 func stateOfModel(d *models.Dataset) (string, error) {
-	return phpjson.Hash([]any{d.Name, text(d.Description), d.DataSourceID, d.DefinitionHash, d.Status})
+	return ordered.Hash([]any{d.Name, text(d.Description), d.DataSourceID, d.DefinitionHash, d.Status})
 }
 
 func stateOfWidget(w *models.Widget) (string, error) {
-	return phpjson.Hash([]any{w.Name, text(w.Description), w.DataSourceID, number(w.DatasetID), w.Kind, w.SpecHash})
+	return ordered.Hash([]any{w.Name, text(w.Description), w.DataSourceID, number(w.DatasetID), w.Kind, w.SpecHash})
 }
 
 func stateOfBoard(d *models.Dashboard) (string, error) {
@@ -661,7 +661,7 @@ func stateOfBoard(d *models.Dashboard) (string, error) {
 		return "", err
 	}
 
-	return phpjson.Hash([]any{d.Name, text(d.Description), layout, filters, number(d.RefreshIntervalS)})
+	return ordered.Hash([]any{d.Name, text(d.Description), layout, filters, number(d.RefreshIntervalS)})
 }
 
 func text(value *string) any {
@@ -742,27 +742,27 @@ func appendIf(changed []string, is bool, name string) []string {
 // differences names the parts that are not the same. What has no name of its own goes by
 // the name rest.
 func differences(now, next string, parts []string, rest string) ([]string, error) {
-	before, err := phpjson.Decode([]byte(now))
+	before, err := ordered.Decode([]byte(now))
 	if err != nil {
 		return nil, err
 	}
-	after, err := phpjson.Decode([]byte(next))
+	after, err := ordered.Decode([]byte(next))
 	if err != nil {
 		return nil, err
 	}
 	names := map[string]bool{}
 	for _, tree := range []any{before, after} {
-		for name := range phpjson.Entries(tree) {
+		for name := range ordered.Entries(tree) {
 			names[name] = true
 		}
 	}
 	var changed []string
 	add := func(part, name string) error {
-		a, err := phpjson.Hash(inside(before, part))
+		a, err := ordered.Hash(inside(before, part))
 		if err != nil {
 			return err
 		}
-		b, err := phpjson.Hash(inside(after, part))
+		b, err := ordered.Hash(inside(after, part))
 		if err == nil && a != b && !slices.Contains(changed, name) {
 			changed = append(changed, name)
 		}

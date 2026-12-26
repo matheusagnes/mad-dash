@@ -12,7 +12,7 @@ import (
 	"slices"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/widget"
 	"app/input"
 )
@@ -109,11 +109,11 @@ func Read(ctx context.Context, contents []byte) (*Document, error) {
 	if len(contents) > MaxKB<<10 {
 		return nil, refuse("package_too_large", "")
 	}
-	tree, err := phpjson.Decode(contents)
+	tree, err := ordered.Decode(contents)
 	if err != nil {
 		return nil, refuse("invalid_json", "")
 	}
-	object, ok := tree.(*phpjson.Map)
+	object, ok := tree.(*ordered.Map)
 	if !ok {
 		return nil, refuse("invalid_document", "")
 	}
@@ -187,12 +187,12 @@ func (d *Document) canonical() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	tree, err := phpjson.Decode(written)
+	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
 	}
 
-	return phpjson.Canonical(tree)
+	return ordered.Canonical(tree)
 }
 
 // checkReferences refuses a package that would lose a card or a filter on the way.
@@ -247,7 +247,7 @@ type references struct {
 }
 
 func (r references) spec(written jsontext.Value) (any, error) {
-	tree, err := phpjson.Decode(written)
+	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +260,7 @@ func (r references) spec(written jsontext.Value) (any, error) {
 }
 
 func (r references) layout(written jsontext.Value) (any, error) {
-	tree, err := phpjson.Decode(written)
+	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +284,7 @@ func (r references) layout(written jsontext.Value) (any, error) {
 }
 
 func (r references) filters(written jsontext.Value) (any, error) {
-	tree, err := phpjson.Decode(written)
+	tree, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
 	}
@@ -302,7 +302,7 @@ func (r references) filters(written jsontext.Value) (any, error) {
 }
 
 func inside(tree any, name string) any {
-	object, _ := tree.(*phpjson.Map)
+	object, _ := tree.(*ordered.Map)
 	if object == nil {
 		return nil
 	}
@@ -320,7 +320,7 @@ func change(object any, name string, to map[string]string, field string) error {
 	if to[from] == "" {
 		return refuse("unknown_reference", field)
 	}
-	object.(*phpjson.Map).Set(name, to[from])
+	object.(*ordered.Map).Set(name, to[from])
 
 	return nil
 }

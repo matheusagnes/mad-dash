@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Error is a failure the client is told about.
@@ -35,7 +35,7 @@ func Fail(status int, code, message string, details ...any) *Error {
 }
 
 // Invalid lists the rules each field broke.
-func Invalid(failures *phpjson.Map) *Error {
+func Invalid(failures *ordered.Map) *Error {
 	return Fail(http.StatusUnprocessableEntity, ValidationFailed, "The request payload is invalid.", failures)
 }
 

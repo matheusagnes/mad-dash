@@ -11,7 +11,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/widget"
 )
 
@@ -266,7 +266,7 @@ func parseItem(value any) (item Item, name string, err error) {
 	return item, "", nil
 }
 
-func parseNote(object *phpjson.Map) *Note {
+func parseNote(object *ordered.Map) *Note {
 	note := &Note{
 		Kind:    "text",
 		ID:      get[string](object, "id"),
@@ -287,8 +287,8 @@ func parseNote(object *phpjson.Map) *Note {
 	return note
 }
 
-func parseStyle(item *phpjson.Map) *CardStyle {
-	object := get[*phpjson.Map](item, "style")
+func parseStyle(item *ordered.Map) *CardStyle {
+	object := get[*ordered.Map](item, "style")
 	if object == nil {
 		return nil
 	}
@@ -310,8 +310,8 @@ func parseStyle(item *phpjson.Map) *CardStyle {
 
 // parseBindings keeps a binding that points nowhere: without it, the card would show
 // everything as if the filter had been applied. It is refused when somebody uses it.
-func parseBindings(item *phpjson.Map) (map[string]Binding, error) {
-	object := get[*phpjson.Map](item, "bindings")
+func parseBindings(item *ordered.Map) (map[string]Binding, error) {
+	object := get[*ordered.Map](item, "bindings")
 	if object == nil {
 		return nil, nil
 	}
@@ -345,26 +345,26 @@ func parseBindings(item *phpjson.Map) (map[string]Binding, error) {
 	return bindings, nil
 }
 
-// asObject takes an empty list for an empty object, which is what phpjson.Decode makes of
+// asObject takes an empty list for an empty object, which is what ordered.Decode makes of
 // it. The map is never nil.
-func asObject(value any) (*phpjson.Map, bool) {
-	if object, ok := value.(*phpjson.Map); ok {
+func asObject(value any) (*ordered.Map, bool) {
+	if object, ok := value.(*ordered.Map); ok {
 		return object, true
 	}
 	items, ok := value.([]any)
 
-	return &phpjson.Map{}, ok && len(items) == 0
+	return &ordered.Map{}, ok && len(items) == 0
 }
 
 // get is the zero of the type when the value is missing or of another type.
-func get[T any](object *phpjson.Map, key string) T {
+func get[T any](object *ordered.Map, key string) T {
 	value, _ := object.Get(key)
 	typed, _ := value.(T)
 
 	return typed
 }
 
-func list(object *phpjson.Map, of, key string, most int) ([]any, error) {
+func list(object *ordered.Map, of, key string, most int) ([]any, error) {
 	items := get[[]any](object, key)
 	if len(items) > most {
 		return nil, tooMany(key, of+"."+key, most)
@@ -377,7 +377,7 @@ func tooMany(what, field string, most int) error {
 	return failure.New(failure.Invalid, fmt.Sprintf("Too many %s (max %d).", what, most), failure.Details("field", field))
 }
 
-func identifier(object *phpjson.Map, key string) string {
+func identifier(object *ordered.Map, key string) string {
 	if name := get[string](object, key); model.IsIdentifier(name) {
 		return name
 	}
@@ -385,7 +385,7 @@ func identifier(object *phpjson.Map, key string) string {
 	return ""
 }
 
-func between(object *phpjson.Map, key string, missing, low, high int) int {
+func between(object *ordered.Map, key string, missing, low, high int) int {
 	value, _ := object.Get(key)
 	n := float64(missing)
 	switch value := value.(type) {

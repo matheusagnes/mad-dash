@@ -11,7 +11,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
@@ -86,7 +86,7 @@ func become(ctx context.Context, user *int64, bound bool) (*permit, error) {
 
 // seal closes the permit over what it was given for.
 func (p *permit) seal(parts ...any) error {
-	text, err := phpjson.Canonical(append([]any{p.owner.UserID}, parts...))
+	text, err := ordered.Canonical(append([]any{p.owner.UserID}, parts...))
 	if err != nil {
 		return err
 	}

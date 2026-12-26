@@ -7,7 +7,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 )
 
@@ -67,9 +67,9 @@ type Weights struct{ Sum, Count int }
 
 // Parse reads the decoded JSON of a pivot: {rows, cols?, values, filters?, options?}.
 func Parse(value any) (Spec, error) {
-	object, _ := value.(*phpjson.Map)
+	object, _ := value.(*ordered.Map)
 	if object == nil {
-		object = &phpjson.Map{}
+		object = &ordered.Map{}
 	}
 
 	var spec Spec
@@ -110,7 +110,7 @@ func (s *Spec) Dimensions() []sqlgen.Dimension {
 	return append(append([]sqlgen.Dimension{}, s.Rows...), s.Columns...)
 }
 
-func axis(object *phpjson.Map, key string, fewest, most int) ([]sqlgen.Dimension, error) {
+func axis(object *ordered.Map, key string, fewest, most int) ([]sqlgen.Dimension, error) {
 	items, err := list(object, key, "dimensions", fewest, most)
 	if err != nil {
 		return nil, err
@@ -127,7 +127,7 @@ func axis(object *phpjson.Map, key string, fewest, most int) ([]sqlgen.Dimension
 	return dimensions, nil
 }
 
-func values(object *phpjson.Map) ([]Value, error) {
+func values(object *ordered.Map) ([]Value, error) {
 	items, err := list(object, "values", "{metric} entries", 1, maxValues)
 	if err != nil {
 		return nil, err
@@ -136,7 +136,7 @@ func values(object *phpjson.Map) ([]Value, error) {
 	seen := map[string]bool{}
 	for i, item := range items {
 		var value Value
-		if entry, ok := item.(*phpjson.Map); ok {
+		if entry, ok := item.(*ordered.Map); ok {
 			metric, _ := entry.Get("metric")
 			value.Metric, _ = metric.(string)
 			if label, _ := entry.Get("label"); label != nil {
@@ -162,13 +162,13 @@ func values(object *phpjson.Map) ([]Value, error) {
 	return out, nil
 }
 
-func totals(object *phpjson.Map) (Totals, error) {
+func totals(object *ordered.Map) (Totals, error) {
 	var out Totals
 	options, _ := object.Get("options")
 	if items, ok := options.([]any); options == nil || ok && len(items) == 0 {
 		return out, nil
 	}
-	chosen, ok := options.(*phpjson.Map)
+	chosen, ok := options.(*ordered.Map)
 	if !ok {
 		return out, refuse("options", "spec.pivot.options must be an object of booleans.")
 	}
@@ -197,7 +197,7 @@ func totals(object *phpjson.Map) (Totals, error) {
 	return out, nil
 }
 
-func list(object *phpjson.Map, key, of string, fewest, most int) ([]any, error) {
+func list(object *ordered.Map, key, of string, fewest, most int) ([]any, error) {
 	value, _ := object.Get(key)
 	items, ok := value.([]any)
 	if value != nil && !ok {

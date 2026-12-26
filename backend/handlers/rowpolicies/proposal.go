@@ -13,7 +13,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/transport"
 	"app/models"
 	"app/rowaccess"
@@ -151,7 +151,7 @@ func (s *state) saved(users, groups map[int64]string) ([]savedRule, error) {
 			if grant.Rule != rule.ID {
 				continue
 			}
-			decoded, err := phpjson.Decode([]byte(grant.Values))
+			decoded, err := ordered.Decode([]byte(grant.Values))
 			if err != nil {
 				return nil, err
 			}

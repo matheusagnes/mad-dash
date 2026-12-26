@@ -10,7 +10,7 @@ import (
 	"go.yaml.in/yaml/v4/plugin/loaderlimits"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const (
@@ -21,9 +21,9 @@ const (
 	maxValues = 100_000
 )
 
-// parse reads a file into the values phpjson.Decode gives, which is what model.Parse
+// parse reads a file into the values ordered.Decode gives, which is what model.Parse
 // takes. Only an empty mapping stays a mapping.
-func parse(path, contents string) (*phpjson.Map, error) {
+func parse(path, contents string) (*ordered.Map, error) {
 	if len(contents) > maxFile {
 		return nil, tooLarge(path)
 	}
@@ -50,7 +50,7 @@ func parse(path, contents string) (*phpjson.Map, error) {
 	if err != nil {
 		return nil, err
 	}
-	object, ok := value.(*phpjson.Map)
+	object, ok := value.(*ordered.Map)
 	if !ok {
 		return nil, malformed(path, 0, "it must contain a mapping at the top level")
 	}
@@ -87,7 +87,7 @@ func (r *reader) value(node *yaml.Node, depth int) (any, error) {
 
 		return list, nil
 	case yaml.MappingNode:
-		object := &phpjson.Map{}
+		object := &ordered.Map{}
 		for i := 0; i+1 < len(node.Content); i += 2 {
 			key := node.Content[i]
 			if key.Kind != yaml.ScalarNode {
@@ -209,7 +209,7 @@ func scalar(value any) *yaml.Node {
 	case int, int64:
 		node.Tag, node.Value = "!!int", fmt.Sprint(value)
 	case float64:
-		node.Tag, node.Value = "!!float", phpjson.FormatFloat(value)
+		node.Tag, node.Value = "!!float", ordered.FormatFloat(value)
 		if !strings.ContainsAny(node.Value, ".e") {
 			node.Value += ".0"
 		}
@@ -218,7 +218,7 @@ func scalar(value any) *yaml.Node {
 		for _, item := range value {
 			node.Content = append(node.Content, scalar(item))
 		}
-	case *phpjson.Map:
+	case *ordered.Map:
 		node.Kind = yaml.MappingNode
 		for key, item := range value.All() {
 			node.Content = append(node.Content, scalar(key), scalar(item))

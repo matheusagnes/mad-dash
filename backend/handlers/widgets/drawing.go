@@ -13,7 +13,7 @@ import (
 	"app/content"
 	"app/engine/block"
 	"app/engine/dashboard"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/widget"
 	"app/input"
 	"app/models"
@@ -191,7 +191,7 @@ func values(data input.Data, field string) (map[string]any, error) {
 		return dashboard.ParseValues(text)
 	}
 	found := map[string]any{}
-	for name, value := range phpjson.Entries(sent) {
+	for name, value := range ordered.Entries(sent) {
 		found[name] = value
 	}
 

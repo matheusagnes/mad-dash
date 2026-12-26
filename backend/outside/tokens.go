@@ -20,7 +20,7 @@ import (
 
 	"app/api"
 	"app/boards"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -174,7 +174,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 	if err != nil {
 		return nil, err
 	}
-	params, err := phpjson.Decode(c.Params)
+	params, err := ordered.Decode(c.Params)
 	if err != nil {
 		return nil, InvalidToken()
 	}
@@ -182,7 +182,7 @@ func EnterWithToken(ctx context.Context, token string) (context.Context, error) 
 		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI,
 		versionID: c.Version, allowed: c.Allow, locked: map[string]any{},
 	}
-	for name, value := range phpjson.Entries(params) {
+	for name, value := range ordered.Entries(params) {
 		visit.locked[name] = value
 	}
 	ctx = Enter(ctx, organization, visit)

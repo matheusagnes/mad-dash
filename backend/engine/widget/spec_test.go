@@ -9,7 +9,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 	"app/engine/sqlgen"
 )
@@ -19,7 +19,7 @@ func TestEveryRecordedSpec(t *testing.T) {
 		kind, _ := decode(t, c.In["kind"]).(string)
 		engine, _ := decode(t, c.In["engine"]).(string)
 		var m *sqlgen.Model
-		if dataset, ok := decode(t, c.In["dataset"]).(*phpjson.Map); ok {
+		if dataset, ok := decode(t, c.In["dataset"]).(*ordered.Map); ok {
 			definition, _ := dataset.Get("$datasetModel")
 			var err error
 			if m, err = sqlgen.Parse(definition, engine); err != nil {
@@ -79,7 +79,7 @@ func TestEveryRecordedGoal(t *testing.T) {
 			return // refused before the goal is read
 		}
 		spec := &Spec{Kind: Model, Query: &question}
-		if written, ok := decode(t, c.In["spec"]).(*phpjson.Map).Get("goal"); ok {
+		if written, ok := decode(t, c.In["spec"]).(*ordered.Map).Get("goal"); ok {
 			spec.Goal, err = ParseGoal(written)
 		}
 		var got sqlgen.Question
@@ -155,7 +155,7 @@ func refusedAsRecorded(t *testing.T, c reference.Case, err error) bool {
 
 func decode(t testing.TB, data []byte) any {
 	t.Helper()
-	value, err := phpjson.Decode(data)
+	value, err := ordered.Decode(data)
 	if err != nil {
 		t.Fatalf("%s: %v", data, err)
 	}

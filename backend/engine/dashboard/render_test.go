@@ -20,8 +20,8 @@ import (
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/model"
+	"app/engine/ordered"
 	"app/engine/params"
-	"app/engine/phpjson"
 	"app/engine/pivot"
 	"app/engine/reference"
 	"app/engine/result"
@@ -88,9 +88,9 @@ type body struct {
 	Value any
 }
 
-func (b body) decode(t *testing.T) *phpjson.Map {
+func (b body) decode(t *testing.T) *ordered.Map {
 	text, _ := b.Value.(string)
-	object, _ := decode(t, text).(*phpjson.Map)
+	object, _ := decode(t, text).(*ordered.Map)
 
 	return object
 }
@@ -116,7 +116,7 @@ func eachRequest(t *testing.T, tests string, check func(t *testing.T, c recorded
 
 func decode(t *testing.T, text string) any {
 	t.Helper()
-	value, err := phpjson.Decode([]byte(cmp.Or(text, "null")))
+	value, err := ordered.Decode([]byte(cmp.Or(text, "null")))
 	if err != nil {
 		t.Fatalf("%v in %s", err, text)
 	}
@@ -126,7 +126,7 @@ func decode(t *testing.T, text string) any {
 
 func at(value any, path ...string) any {
 	for _, key := range path {
-		object, _ := value.(*phpjson.Map)
+		object, _ := value.(*ordered.Map)
 		if object == nil {
 			return nil
 		}
@@ -141,15 +141,15 @@ func at(value any, path ...string) any {
 func document(t *testing.T, layout, filters any) dashboard.Board {
 	t.Helper()
 	if items, ok := layout.([]any); ok {
-		object := &phpjson.Map{}
+		object := &ordered.Map{}
 		object.Set("items", items)
 		layout = object
 	}
 	items, _ := at(layout, "items").([]any)
 	for _, item := range items {
-		for _, binding := range phpjson.Entries(at(item, "bindings")) {
+		for _, binding := range ordered.Entries(at(item, "bindings")) {
 			if at(binding, "op") == "eq" {
-				binding.(*phpjson.Map).Set("op", "=")
+				binding.(*ordered.Map).Set("op", "=")
 			}
 		}
 	}
@@ -215,10 +215,10 @@ func prepare(t *testing.T, c recorded) *ask {
 			version = int(pinned)
 		}
 		a.access.Locked = map[string]any{}
-		for name, value := range phpjson.Entries(at(claims, "params")) {
+		for name, value := range ordered.Entries(at(claims, "params")) {
 			a.access.Locked[name] = value
 		}
-		for _, name := range phpjson.Entries(at(claims, "allow")) {
+		for _, name := range ordered.Entries(at(claims, "allow")) {
 			a.access.Allowed = append(a.access.Allowed, name.(string))
 		}
 	case strings.HasPrefix(uri.Path, "/api/public/"):
@@ -269,7 +269,7 @@ func prepare(t *testing.T, c recorded) *ask {
 			}
 			snapshot := decode(t, v.Snapshot)
 			a.board = document(t, at(snapshot, "layout"), at(snapshot, "filters"))
-			for ulid, w := range phpjson.Entries(at(snapshot, "widgets")) {
+			for ulid, w := range ordered.Entries(at(snapshot, "widgets")) {
 				var definition any
 				if dataset, ok := at(w, "dataset").(string); ok {
 					definition = at(snapshot, "datasets", dataset, "definition")
@@ -492,10 +492,10 @@ func TestRecordedAnswers(t *testing.T) {
 			if a.outside && spec.Display.Drill != nil && spec.Display.Drill.Mode != "filter" {
 				// Outside, a chart without a click carries nothing for it.
 				for _, item := range want.([]any) {
-					item.(*phpjson.Map).Set("k", nil)
+					item.(*ordered.Map).Set("k", nil)
 				}
 				for _, item := range got {
-					item.(*phpjson.Map).Set("k", nil)
+					item.(*ordered.Map).Set("k", nil)
 				}
 			}
 			if !reflect.DeepEqual(any(got), want) {

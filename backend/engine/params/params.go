@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqltext"
 )
 
@@ -46,7 +46,7 @@ func Placeholders(sql, engine string) ([]string, error) {
 // Unmatched details the names that are used and not declared, which would silently be
 // null, and those declared and not used, which would be filters that do nothing. It is
 // nil when there are none.
-func Unmatched(used, declared []string) *phpjson.Map {
+func Unmatched(used, declared []string) *ordered.Map {
 	undeclared, missing := without(used, declared), without(declared, used)
 	if len(undeclared)+len(missing) == 0 {
 		return nil

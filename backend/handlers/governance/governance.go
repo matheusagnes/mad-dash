@@ -17,7 +17,7 @@ import (
 
 	"app/api"
 	"app/content"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -241,7 +241,7 @@ func Order(r *web.Request) *web.Response {
 	}
 	var first []content.Ref
 	items, _ := data.Get("items")
-	for _, item := range phpjson.Entries(items) {
+	for _, item := range ordered.Entries(items) {
 		sent := input.NewData(item)
 		subject, err := content.Resolve(r, may, models.Kind(sent.String("type")), sent.String("ulid"))
 		if web.StatusOf(err) == http.StatusNotFound {

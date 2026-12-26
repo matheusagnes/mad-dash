@@ -8,7 +8,7 @@ import (
 
 	"app/engine/kit"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 )
@@ -60,7 +60,7 @@ func saved(t *testing.T, subject kit.Subject, cards []kit.Card) []string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		decoded, err := phpjson.Decode(written)
+		decoded, err := ordered.Decode(written)
 		if err != nil {
 			t.Fatal(err)
 		}

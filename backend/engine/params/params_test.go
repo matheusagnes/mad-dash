@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 	"app/engine/sqltext"
 )
@@ -26,7 +26,7 @@ func text(t *testing.T, c reference.Case, name string) string {
 
 func decode(t *testing.T, data []byte) any {
 	t.Helper()
-	value, err := phpjson.Decode(data)
+	value, err := ordered.Decode(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func equal(t *testing.T, sql string, got, want any) {
 func TestEveryRecordedBinding(t *testing.T) {
 	reference.Each(t, "NamedParamBinder.bind", func(t *testing.T, c reference.Case) {
 		sql := text(t, c, "sql")
-		bound, bindings, err := Bind(sql, text(t, c, "engine"), maps.Collect(phpjson.Entries(decode(t, c.In["values"]))))
+		bound, bindings, err := Bind(sql, text(t, c, "engine"), maps.Collect(ordered.Entries(decode(t, c.In["values"]))))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +69,7 @@ func TestEveryRecordedClickHouseStatement(t *testing.T) {
 		query := text(t, c, "sql")
 		var positional []any
 		named := map[string]any{}
-		for key, value := range phpjson.Entries(decode(t, c.In["params"])) {
+		for key, value := range ordered.Entries(decode(t, c.In["params"])) {
 			if key >= "0" && key <= "9" {
 				positional = append(positional, value)
 			} else {
@@ -86,7 +86,7 @@ func TestEveryRecordedClickHouseStatement(t *testing.T) {
 		for _, arg := range args {
 			values[arg.(sql.NamedArg).Name] = arg.(sql.NamedArg).Value
 		}
-		equal(t, query, values, maps.Collect(phpjson.Entries(want[1])))
+		equal(t, query, values, maps.Collect(ordered.Entries(want[1])))
 	})
 	for i, function := range []string{"NamedParamBinder.clickHouseType", "NamedParamBinder.clickHouseValue"} {
 		reference.Each(t, function, func(t *testing.T, c reference.Case) {

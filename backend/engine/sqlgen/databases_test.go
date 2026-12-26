@@ -14,7 +14,7 @@ import (
 
 	"app/engine/dbtest"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/pivot"
 	"app/engine/sqlgen"
 	"app/engine/transport"
@@ -582,7 +582,7 @@ func otherQuestions(t *testing.T, prefix string) []question {
 		`{"rows":["country"],"cols":["product"],"values":["revenue","average"],"options":{"rowTotals":true}}`,
 		`{"rows":["country",{"field":"day","bucket":"month"}],"values":["average","orders"],"filters":[{"field":"total","op":">","value":0}]}`,
 	} {
-		value, err := phpjson.Decode([]byte(text))
+		value, err := ordered.Decode([]byte(text))
 		if err != nil {
 			t.Fatal(err)
 		}

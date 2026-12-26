@@ -14,7 +14,7 @@ import (
 
 	"app/api"
 	"app/engine/network"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Channel is where an organization wants to be told.
@@ -95,7 +95,7 @@ func Configure(ctx context.Context, guard *network.Guard, settings Settings, kin
 }
 
 func invalid(field, message string) error {
-	details := &phpjson.Map{}
+	details := &ordered.Map{}
 	details.Set("field", field)
 
 	return api.Fail(http.StatusUnprocessableEntity, api.NotificationChannelInvalid, message, details)

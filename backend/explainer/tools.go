@@ -16,7 +16,7 @@ import (
 	"app/engine/failure"
 	"app/engine/insight"
 	"app/engine/llm"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sheet"
 	"app/outside"
 	"app/services"
@@ -87,11 +87,11 @@ func (s *sent) UnmarshalJSONFrom(decoder *jsontext.Decoder) error {
 		value = jsontext.Value(text)
 	}
 	*s = sent{}
-	decoded, err := phpjson.Decode(value)
+	decoded, err := ordered.Decode(value)
 	if err != nil {
 		return nil // nothing was asked for, and the locks hold
 	}
-	for name, one := range phpjson.Entries(decoded) {
+	for name, one := range ordered.Entries(decoded) {
 		switch one.(type) {
 		case string, bool, int64, float64:
 			(*s)[name] = one

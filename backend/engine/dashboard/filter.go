@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const maxOptionsRead = 200
@@ -71,7 +71,7 @@ func ParseFilters(value any) ([]Filter, error) {
 	return filters, nil
 }
 
-func parseFilter(object *phpjson.Map) (filter Filter, ok bool, err error) {
+func parseFilter(object *ordered.Map) (filter Filter, ok bool, err error) {
 	filter = Filter{
 		Key:      identifier(object, "key"),
 		Label:    cut(strings.TrimSpace(get[string](object, "label")), maxLabel),
@@ -95,7 +95,7 @@ func parseFilter(object *phpjson.Map) (filter Filter, ok bool, err error) {
 	return filter, filter.Key != "" && filter.Type != "", err
 }
 
-func parseOptions(object *phpjson.Map) ([]Option, error) {
+func parseOptions(object *ordered.Map) ([]Option, error) {
 	values, err := list(object, "filters", "options", maxOptions)
 	if err != nil {
 		return nil, err
@@ -103,7 +103,7 @@ func parseOptions(object *phpjson.Map) ([]Option, error) {
 	var options []Option
 	for _, value := range values {
 		label := value
-		if object, ok := value.(*phpjson.Map); ok {
+		if object, ok := value.(*ordered.Map); ok {
 			value, _ = object.Get("value")
 			label, _ = object.Get("label")
 		}
@@ -119,8 +119,8 @@ func parseOptions(object *phpjson.Map) ([]Option, error) {
 	return options, nil
 }
 
-func parseSource(filter *phpjson.Map) *OptionsSource {
-	object := get[*phpjson.Map](filter, "optionsSource")
+func parseSource(filter *ordered.Map) *OptionsSource {
+	object := get[*ordered.Map](filter, "optionsSource")
 	if object == nil {
 		return nil
 	}
@@ -157,7 +157,7 @@ func ParseValues(text string) (map[string]any, error) {
 	if text == "" {
 		return nil, nil
 	}
-	value, err := phpjson.Decode([]byte(text))
+	value, err := ordered.Decode([]byte(text))
 	object, ok := asObject(value)
 	if err != nil || !ok {
 		return nil, failure.New(failure.InvalidParams, "The values must be a JSON object.", failure.Details("reason", "invalid_json"))
@@ -221,7 +221,7 @@ func scalarText(value any) string {
 	case int64:
 		return strconv.FormatInt(value, 10)
 	case float64:
-		return phpjson.FormatFloat(value)
+		return ordered.FormatFloat(value)
 	case bool:
 		if value {
 			return "1"

@@ -11,7 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/tenant"
@@ -78,7 +78,7 @@ func Store(r *web.Request) *web.Response {
 		err = tenant.Create(r, &models.Membership{UserID: user.ID, Role: role, JoinedAt: &now})
 	case err != nil:
 	case existing.DeactivatedAt == nil:
-		failure := &phpjson.Map{}
+		failure := &ordered.Map{}
 		failure.Set("email", []any{"already_member"})
 		err = api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Already a member.", failure)
 	default:

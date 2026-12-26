@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"app/engine/dashboard"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const (
@@ -33,7 +33,7 @@ func TestRecordedLayouts(t *testing.T) {
 		sent, wanted := c.Request.Body.decode(t), at(c.Response.Body.decode(t), "data")
 		if layout := at(sent, "layout"); layout != nil {
 			if items, ok := layout.([]any); ok {
-				object := &phpjson.Map{}
+				object := &ordered.Map{}
 				object.Set("items", items)
 				layout = object
 			}
@@ -67,13 +67,13 @@ func compareLayout(t *testing.T, sent, want any) {
 	t.Helper()
 	board := document(t, sent, nil)
 	for _, item := range at(want, "items").([]any) {
-		object := item.(*phpjson.Map)
+		object := item.(*ordered.Map)
 		if x, w := at(item, "x").(int64), at(item, "w").(int64); x+w > 12 {
 			object.Set("x", 12-w) // it used to stick out of the grid
 		}
-		for _, binding := range phpjson.Entries(at(item, "bindings")) {
+		for _, binding := range ordered.Entries(at(item, "bindings")) {
 			if at(binding, "op") == "eq" {
-				binding.(*phpjson.Map).Set("op", "=")
+				binding.(*ordered.Map).Set("op", "=")
 			}
 		}
 	}
@@ -108,11 +108,11 @@ func same(a, b any) bool {
 
 		return true
 	}
-	object, ok := a.(*phpjson.Map)
+	object, ok := a.(*ordered.Map)
 	if !ok {
 		return reflect.DeepEqual(a, b)
 	}
-	other, ok := b.(*phpjson.Map)
+	other, ok := b.(*ordered.Map)
 	if !ok || object.Len() != other.Len() {
 		return false
 	}

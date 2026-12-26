@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 )
 
@@ -102,7 +102,7 @@ func FuzzModel(f *testing.F) {
 	f.Add([]byte(`{"base":"sql","sql":"select :p as a -- :q","params":[{"name":"p","default":1.0}],"fields":[{"name":"a","type":"number","column":"a","semanticType":"currency","formatOptions":{"decimals":2}}]}`))
 	f.Add([]byte(`{"primary":"o","tables":[{"alias":"o","name":"s.orders","key":"id"}],"fields":[{"name":"b","type":"number","expression":"a % a"},{"name":"a","type":"number","table":"o","column":"a"}],"metrics":[{"name":"m","agg":"sum","field":"b","filter":{"field":"a","op":"between","value":[1,2.0]}}]}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		value, err := phpjson.Decode(data)
+		value, err := ordered.Decode(data)
 		if err != nil {
 			return
 		}

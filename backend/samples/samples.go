@@ -18,7 +18,7 @@ import (
 	"app/catalog"
 	"app/engine/kit"
 	enginemodel "app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
@@ -87,16 +87,16 @@ func find(ctx context.Context, organization *models.Organization) (*Sample, erro
 	return &Sample{Source: source, Dataset: dataset, Dashboard: board}, nil
 }
 
-func settingsOf(organization *models.Organization) (*phpjson.Map, error) {
+func settingsOf(organization *models.Organization) (*ordered.Map, error) {
 	if organization.Settings == nil {
-		return &phpjson.Map{}, nil
+		return &ordered.Map{}, nil
 	}
-	written, err := phpjson.Decode([]byte(*organization.Settings))
-	if settings, ok := written.(*phpjson.Map); ok {
+	written, err := ordered.Decode([]byte(*organization.Settings))
+	if settings, ok := written.(*ordered.Map); ok {
 		return settings, nil
 	}
 
-	return &phpjson.Map{}, err
+	return &ordered.Map{}, err
 }
 
 func one[M any](found M, err error) (*M, error) {

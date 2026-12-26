@@ -14,7 +14,7 @@ import (
 	"app/content"
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/result"
 	"app/engine/sqlgen"
 	"app/input"
@@ -82,7 +82,7 @@ func Probe(r *web.Request) *web.Response {
 // defaultsOf reads the values that the parameters of the SQL have when nobody sends one.
 func defaultsOf(params any) (map[string]any, error) {
 	values := map[string]any{}
-	for _, param := range phpjson.Entries(params) {
+	for _, param := range ordered.Entries(params) {
 		data := input.NewData(param)
 		name := data.String("name")
 		if name == "" {
@@ -123,7 +123,7 @@ func Preview(r *web.Request) *web.Response {
 	}
 	sent := map[string]any{}
 	if params, _ := data.Get("params"); params != nil {
-		for name, value := range phpjson.Entries(params) {
+		for name, value := range ordered.Entries(params) {
 			sent[name] = value
 		}
 	}

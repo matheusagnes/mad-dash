@@ -19,7 +19,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 	"app/engine/schedule"
 	"app/engine/sqlgen"
@@ -555,7 +555,7 @@ func TestUploadsOfPHP(t *testing.T) {
 			if stored.Description != nil || stored.Materialization != nil || stored.Deleted != nil {
 				t.Fatalf("%s: this test does not read that", path)
 			}
-			value, err := phpjson.Decode([]byte(stored.Definition))
+			value, err := ordered.Decode([]byte(stored.Definition))
 			if err != nil {
 				t.Fatal(err)
 			}

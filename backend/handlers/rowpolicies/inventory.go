@@ -13,7 +13,7 @@ import (
 	"app/api"
 	"app/boards"
 	enginemodel "app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/widget"
 	"app/models"
 	"app/rowaccess"
@@ -188,7 +188,7 @@ func (i *inspection) readContent(ctx context.Context) error {
 func ofModel(kind widget.Kind) bool { return kind == widget.Model || kind == widget.Pivot }
 
 func parse(stored []byte) (enginemodel.Definition, error) {
-	value, err := phpjson.Decode(stored)
+	value, err := ordered.Decode(stored)
 	if err != nil {
 		return enginemodel.Definition{}, err
 	}

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 )
 
@@ -37,7 +37,7 @@ func TestParseEveryRecordedExpression(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%q: %v", source, err)
 		}
-		want, err := phpjson.Decode(c.Out)
+		want, err := ordered.Decode(c.Out)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,8 +49,8 @@ func TestParseEveryRecordedExpression(t *testing.T) {
 
 // recorded writes a tree in the form of the recording.
 func recorded(node Node) any {
-	out := &phpjson.Map{}
-	set := func(kind string, pairs ...any) *phpjson.Map {
+	out := &ordered.Map{}
+	set := func(kind string, pairs ...any) *ordered.Map {
 		out.Set("$node", kind)
 		out.Set("line", int64(node.At().Line))
 		out.Set("col", int64(node.At().Col))

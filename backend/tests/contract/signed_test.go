@@ -8,7 +8,7 @@ import (
 
 	"go.laravel.com/webtest"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 )
 
@@ -21,11 +21,11 @@ func (c *recorded) sign(t *testing.T) {
 	if !strings.Contains(c.Route, policy) || c.Request.Body == nil || c.Response.Body == nil {
 		return
 	}
-	decoded, err := phpjson.Decode([]byte(c.Request.Body.Value))
+	decoded, err := ordered.Decode([]byte(c.Request.Body.Value))
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, ok := decoded.(*phpjson.Map)
+	body, ok := decoded.(*ordered.Map)
 	if !ok {
 		return
 	}
@@ -35,7 +35,7 @@ func (c *recorded) sign(t *testing.T) {
 			return
 		}
 		root, _, _ := strings.Cut(c.Request.URI, policy)
-		answer, err := phpjson.Decode([]byte(ask(root + policy).AssertOK().Body))
+		answer, err := ordered.Decode([]byte(ask(root + policy).AssertOK().Body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,15 +67,15 @@ func (c *recorded) signSolution(t *testing.T) {
 	}
 	plan := *c
 	plan.Request.URI = strings.TrimSuffix(c.Request.URI, "apply") + "plan"
-	answer, err := phpjson.Decode([]byte(c.start(t).Do(plan.request(t)).AssertOK().Body))
+	answer, err := ordered.Decode([]byte(c.start(t).Do(plan.request(t)).AssertOK().Body))
 	if err != nil {
 		t.Fatal(err)
 	}
-	sent, err := phpjson.Decode(c.Request.Parameters)
+	sent, err := ordered.Decode(c.Request.Parameters)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sent.(*phpjson.Map).Set("reviewToken", input.NewData(answer).String("data.reviewToken"))
+	sent.(*ordered.Map).Set("reviewToken", input.NewData(answer).String("data.reviewToken"))
 	if c.Request.Parameters, err = json.Marshal(sent); err != nil {
 		t.Fatal(err)
 	}

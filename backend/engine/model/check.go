@@ -8,8 +8,8 @@ import (
 	"app/engine/expr"
 	"app/engine/failure"
 	"app/engine/guard"
+	"app/engine/ordered"
 	"app/engine/params"
-	"app/engine/phpjson"
 )
 
 const (
@@ -293,7 +293,7 @@ func (c *Checked) fields() error {
 }
 
 // source is where the value of a field comes from.
-func (c *Checked) source(i int, field *Field, details *phpjson.Map) error {
+func (c *Checked) source(i int, field *Field, details *ordered.Map) error {
 	places := "table+column"
 	if c.Definition.IsSQL() {
 		places = "a column"
@@ -325,7 +325,7 @@ func (c *Checked) source(i int, field *Field, details *phpjson.Map) error {
 
 // meaning checks how a field is presented. An amount of money in a text would be a hint
 // that nothing can follow.
-func meaning(i int, field *Field, details *phpjson.Map) error {
+func meaning(i int, field *Field, details *ordered.Map) error {
 	options := field.FormatOptions
 	if field.SemanticType == "" {
 		if options != nil {
@@ -360,7 +360,7 @@ func meaning(i int, field *Field, details *phpjson.Map) error {
 
 // checkOptions takes the details of an option that does not go with the type, and of one
 // that is wrong by itself.
-func checkOptions(options *FormatOptions, semanticType, at string, mismatch, wrong *phpjson.Map) error {
+func checkOptions(options *FormatOptions, semanticType, at string, mismatch, wrong *ordered.Map) error {
 	if !slices.Contains(Meanings(Number), semanticType) {
 		return invalid(mismatch, `%s does not apply to semanticType "%s".`, at, semanticType)
 	}
@@ -502,13 +502,13 @@ func checkName(name, at string, args ...any) error {
 	if IsIdentifier(name) {
 		return nil
 	}
-	details := &phpjson.Map{}
+	details := &ordered.Map{}
 	details.Set("value", name)
 
 	return invalid(details, "%s must match /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.", fmt.Sprintf(at, args...))
 }
 
-func oneOf[T ~string](allowed []T, value T, details *phpjson.Map, at string, args ...any) error {
+func oneOf[T ~string](allowed []T, value T, details *ordered.Map, at string, args ...any) error {
 	if slices.Contains(allowed, value) {
 		return nil
 	}
@@ -520,6 +520,6 @@ func oneOf[T ~string](allowed []T, value T, details *phpjson.Map, at string, arg
 	return invalid(details, "%s must be one of: %s.", fmt.Sprintf(at, args...), strings.Join(names, ", "))
 }
 
-func invalid(details *phpjson.Map, message string, args ...any) error {
+func invalid(details *ordered.Map, message string, args ...any) error {
 	return failure.New(failure.Invalid, fmt.Sprintf(message, args...), details)
 }

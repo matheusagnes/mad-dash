@@ -15,7 +15,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/schedule"
 	"app/input"
 	"app/models"
@@ -175,9 +175,9 @@ func policy(r *web.Request) (*string, error) {
 	if sent == nil {
 		return nil, nil
 	}
-	object, _ := sent.(*phpjson.Map)
+	object, _ := sent.(*ordered.Map)
 	if object == nil {
-		object = &phpjson.Map{}
+		object = &ordered.Map{}
 	}
 
 	mode, _ := object.Get("mode")

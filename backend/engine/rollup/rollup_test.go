@@ -12,14 +12,14 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/rollup"
 	"app/engine/sqlgen"
 )
 
 func decode(t testing.TB, text string) any {
 	t.Helper()
-	value, err := phpjson.Decode([]byte(text))
+	value, err := ordered.Decode([]byte(text))
 	if err != nil {
 		t.Fatalf("%s: %v", text, err)
 	}

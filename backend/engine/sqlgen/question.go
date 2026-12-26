@@ -8,7 +8,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const (
@@ -56,9 +56,9 @@ func (o Order) MarshalJSONTo(encoder *jsontext.Encoder) error {
 // {dimensions?, metrics?, filters?, orderBy?, limit?}.
 func ParseQuestion(value any) (Question, error) {
 	var q Question
-	object, _ := value.(*phpjson.Map)
+	object, _ := value.(*ordered.Map)
 	if object == nil {
-		object = &phpjson.Map{}
+		object = &ordered.Map{}
 	}
 
 	dimensions, err := list(object, "dimensions", maxDimensions)
@@ -124,7 +124,7 @@ func ParseDimension(value any) (Dimension, bool) {
 	field, ok := text(value, "field")
 	label, _ := text(value, "label")
 	bucket := ""
-	if object, isObject := value.(*phpjson.Map); isObject {
+	if object, isObject := value.(*ordered.Map); isObject {
 		if written, _ := object.Get("bucket"); written != nil {
 			bucket = fmt.Sprint(written) // what is not a bucket is refused by name
 		}
@@ -135,7 +135,7 @@ func ParseDimension(value any) (Dimension, bool) {
 
 // ParseFilters reads a list of {field, op, value?}. Nil is an empty one.
 func ParseFilters(value any) ([]model.Filter, error) {
-	object := &phpjson.Map{}
+	object := &ordered.Map{}
 	object.Set("filters", value)
 	items, err := list(object, "filters", maxFilters)
 	if err != nil {
@@ -143,7 +143,7 @@ func ParseFilters(value any) ([]model.Filter, error) {
 	}
 	var filters []model.Filter
 	for i, item := range items {
-		if _, ok := item.(*phpjson.Map); !ok {
+		if _, ok := item.(*ordered.Map); !ok {
 			return nil, failure.New(failure.Invalid, fmt.Sprintf("filters[%d] must be an object.", i), nil)
 		}
 		filters = append(filters, model.ParseFilter(item))
@@ -152,7 +152,7 @@ func ParseFilters(value any) ([]model.Filter, error) {
 	return filters, nil
 }
 
-func list(object *phpjson.Map, key string, most int) ([]any, error) {
+func list(object *ordered.Map, key string, most int) ([]any, error) {
 	value, _ := object.Get(key)
 	if value == nil {
 		return nil, nil
@@ -169,7 +169,7 @@ func list(object *phpjson.Map, key string, most int) ([]any, error) {
 }
 
 func text(value any, key string) (string, bool) {
-	object, ok := value.(*phpjson.Map)
+	object, ok := value.(*ordered.Map)
 	if !ok {
 		return "", false
 	}

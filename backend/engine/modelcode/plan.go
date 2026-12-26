@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Status is what applying a set of files does to a model.
@@ -169,7 +169,7 @@ func (p *Plan) Refusal() error {
 	var conflicts []any
 	for _, entry := range p.Entries {
 		if entry.Status == Conflict {
-			details := &phpjson.Map{}
+			details := &ordered.Map{}
 			details.Set("model", entry.Model)
 			details.Set("error", *entry.Error)
 			conflicts = append(conflicts, details)
@@ -194,14 +194,14 @@ func (p *Plan) Counts() map[Status]int {
 
 func (p *Plan) MarshalJSON() ([]byte, error) {
 	counts := p.Counts()
-	all := &phpjson.Map{}
+	all := &ordered.Map{}
 	for _, status := range statuses {
 		all.Set(string(status), counts[status])
 	}
 
 	return json.Marshal(struct {
 		Prune     bool         `json:"prune"`
-		Counts    *phpjson.Map `json:"counts"`
+		Counts    *ordered.Map `json:"counts"`
 		Conflicts int          `json:"conflicts"`
 		Entries   []Entry      `json:"entries"`
 		Notices   []Notice     `json:"warnings"`
@@ -218,7 +218,7 @@ func problemOf(err error) (*Notice, error) {
 	}
 	details := refused.Details
 	if details == nil {
-		details = &phpjson.Map{}
+		details = &ordered.Map{}
 	}
 
 	return &Notice{refused.Code, refused.Message, details}, nil

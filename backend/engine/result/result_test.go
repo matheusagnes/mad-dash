@@ -10,13 +10,13 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 )
 
 func decode(t *testing.T, data []byte) any {
 	t.Helper()
-	value, err := phpjson.Decode(data)
+	value, err := ordered.Decode(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func decode(t *testing.T, data []byte) any {
 }
 
 func field(value any, name string) any {
-	if object, ok := value.(*phpjson.Map); ok {
+	if object, ok := value.(*ordered.Map); ok {
 		value, _ := object.Get(name)
 
 		return value

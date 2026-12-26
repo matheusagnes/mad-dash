@@ -21,7 +21,7 @@ import (
 	"app/engine/dbtest"
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/pivot"
 	"app/engine/rollup"
 	"app/engine/sqlgen"
@@ -30,7 +30,7 @@ import (
 
 func decode(t testing.TB, text string) any {
 	t.Helper()
-	value, err := phpjson.Decode([]byte(text))
+	value, err := ordered.Decode([]byte(text))
 	if err != nil {
 		t.Fatal(err)
 	}

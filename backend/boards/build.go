@@ -9,7 +9,7 @@ import (
 	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/kit"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/models"
 	"app/tenant"
 )
@@ -73,7 +73,7 @@ func FromCard(card kit.Card, dataset *models.Dataset, source *models.DataSource)
 	if err != nil {
 		return nil, err
 	}
-	spec, err := phpjson.Decode(written)
+	spec, err := ordered.Decode(written)
 	if err != nil {
 		return nil, err
 	}

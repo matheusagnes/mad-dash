@@ -15,7 +15,7 @@ import (
 
 	"go.laravel.com/web"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Read returns the body and the query string as one map, the body winning. Text is
@@ -42,7 +42,7 @@ func ReadExact(r *web.Request) (Data, error) {
 			return Data{}, err
 		}
 		// A body that is not an object says nothing, and the rules will tell.
-		if decoded, err := phpjson.Decode(body); err == nil {
+		if decoded, err := ordered.Decode(body); err == nil {
 			merge(merged, decoded)
 		}
 	case contentType == "application/x-www-form-urlencoded":
@@ -62,11 +62,11 @@ func ReadExact(r *web.Request) (Data, error) {
 	return Data{merged}, nil
 }
 
-// tree gives the fields of a form the types of phpjson. A file stays a *web.Upload.
+// tree gives the fields of a form the types of ordered. A file stays a *web.Upload.
 func tree(value any) any {
 	switch value := value.(type) {
 	case map[string]any:
-		out := &phpjson.Map{}
+		out := &ordered.Map{}
 		for _, key := range slices.Sorted(maps.Keys(value)) {
 			out.Set(key, tree(value[key]))
 		}
@@ -81,8 +81,8 @@ func tree(value any) any {
 	return value
 }
 
-func merge(into *phpjson.Map, values any) {
-	for key, value := range phpjson.Entries(values) {
+func merge(into *ordered.Map, values any) {
+	for key, value := range ordered.Entries(values) {
 		into.Set(key, value)
 	}
 }
@@ -105,7 +105,7 @@ func clean(path string, value any) any {
 		for i, item := range value {
 			value[i] = clean(join(path, strconv.Itoa(i)), item)
 		}
-	case *phpjson.Map:
+	case *ordered.Map:
 		for key, item := range value.All() {
 			value.Set(key, clean(join(path, key), item))
 		}
@@ -122,8 +122,8 @@ const invisible = "\x00\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b\u2
 func blank(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(invisible, r) }
 
 // parseQuery reads a[b]=c&a[]=d into nested maps.
-func parseQuery(query string) *phpjson.Map {
-	out := &phpjson.Map{}
+func parseQuery(query string) *ordered.Map {
+	out := &ordered.Map{}
 	for pair := range strings.SplitSeq(query, "&") {
 		name, value, _ := strings.Cut(pair, "=")
 		name, nameErr := url.QueryUnescape(name)
@@ -142,13 +142,13 @@ func parseQuery(query string) *phpjson.Map {
 		assign(out, path, value)
 	}
 	for key, value := range out.All() {
-		out.Set(key, phpjson.Simplify(value))
+		out.Set(key, ordered.Simplify(value))
 	}
 
 	return out
 }
 
-func assign(target *phpjson.Map, path []string, value string) {
+func assign(target *ordered.Map, path []string, value string) {
 	for i, key := range path {
 		if key == "" && i > 0 {
 			key = strconv.Itoa(target.Len())
@@ -158,9 +158,9 @@ func assign(target *phpjson.Map, path []string, value string) {
 			return
 		}
 		next, _ := target.Get(key)
-		nested, ok := next.(*phpjson.Map)
+		nested, ok := next.(*ordered.Map)
 		if !ok {
-			nested = &phpjson.Map{}
+			nested = &ordered.Map{}
 			target.Set(key, nested)
 		}
 		target = nested

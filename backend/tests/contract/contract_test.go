@@ -16,7 +16,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 	"app/models"
 	"app/tests"
@@ -425,8 +425,8 @@ func (c *recorded) request(t *testing.T) *http.Request {
 		content = strings.Replace(content, `clientCapabilities":[]`, `clientCapabilities":{}`, 1)
 	}
 	if strings.Contains(c.Route, "/dashboards") {
-		if sent, err := phpjson.Decode([]byte(content)); err == nil && isObject(sent) {
-			arrange(sent.(*phpjson.Map), "layout")
+		if sent, err := ordered.Decode([]byte(content)); err == nil && isObject(sent) {
+			arrange(sent.(*ordered.Map), "layout")
 			written, err := plain(sent)
 			if err != nil {
 				t.Fatal(err)
@@ -481,7 +481,7 @@ func (c *recorded) form(t *testing.T, content *string) string {
 			t.Fatal(err)
 		}
 	}
-	parameters, err := phpjson.Decode(c.Request.Parameters)
+	parameters, err := ordered.Decode(c.Request.Parameters)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -490,14 +490,14 @@ func (c *recorded) form(t *testing.T, content *string) string {
 			return ""
 		}
 		fields := url.Values{}
-		for field, value := range phpjson.Entries(parameters) {
+		for field, value := range ordered.Entries(parameters) {
 			fields.Set(field, fmt.Sprint(value))
 		}
 		*content = fields.Encode()
 
 		return "application/x-www-form-urlencoded"
 	}
-	for field, value := range phpjson.Entries(parameters) {
+	for field, value := range ordered.Entries(parameters) {
 		if err := form.WriteField(field, fmt.Sprint(value)); err != nil {
 			t.Fatal(err)
 		}
@@ -539,18 +539,18 @@ func (c *recorded) recordedChanges(t *testing.T, ctx context.Context) string {
 	}
 	today := tablesOf(all)
 	var lines []string
-	tables, err := phpjson.Decode(c.Changes)
+	tables, err := ordered.Decode(c.Changes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for table, change := range phpjson.Entries(tables) {
-		for verb, rows := range phpjson.Entries(change) {
-			for _, row := range phpjson.Entries(rows) {
-				if row = today.now(t, table, row); row.(*phpjson.Map) == nil {
+	for table, change := range ordered.Entries(tables) {
+		for verb, rows := range ordered.Entries(change) {
+			for _, row := range ordered.Entries(rows) {
+				if row = today.now(t, table, row); row.(*ordered.Map) == nil {
 					continue
 				}
-				modern(t, table, row, phpjson.Canonical)
-				if !place(table, row.(*phpjson.Map)) && !strings.Contains(c.Route, "uploads") {
+				modern(t, table, row, ordered.Canonical)
+				if !place(table, row.(*ordered.Map)) && !strings.Contains(c.Route, "uploads") {
 					continue
 				}
 				if table == "widgets" {

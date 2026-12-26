@@ -12,7 +12,7 @@ import (
 
 	"app/boards"
 	"app/content"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/models"
 	"app/permissions"
 )
@@ -139,7 +139,7 @@ func (g *graph) addWidget(ctx context.Context, ulid string) (leads string, err e
 	if err := g.addSource(ctx, w.DataSourceID); err != nil {
 		return "", err
 	}
-	spec, err := phpjson.Decode([]byte(w.Spec))
+	spec, err := ordered.Decode([]byte(w.Spec))
 	if err != nil {
 		return "", fmt.Errorf("the widget %d: %w", w.ID, err)
 	}

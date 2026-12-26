@@ -13,7 +13,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 )
 
@@ -142,7 +142,7 @@ func recordedScope(t *testing.T, data []byte) *RowScope {
 type phpValues []any
 
 func (v *phpValues) UnmarshalJSON(data []byte) error {
-	value, err := phpjson.Decode(data)
+	value, err := ordered.Decode(data)
 	*v, _ = value.([]any)
 
 	return err
@@ -250,7 +250,7 @@ func unmarshal[T any](t *testing.T, data []byte) T {
 
 func decode(t *testing.T, data []byte) any {
 	t.Helper()
-	value, err := phpjson.Decode(data)
+	value, err := ordered.Decode(data)
 	if err != nil {
 		t.Fatalf("%s: %v", data, err)
 	}
@@ -258,7 +258,7 @@ func decode(t *testing.T, data []byte) any {
 	return value
 }
 
-func entries(value any) map[string]any { return maps.Collect(phpjson.Entries(value)) }
+func entries(value any) map[string]any { return maps.Collect(ordered.Entries(value)) }
 
 //go:embed testdata/differences.txt
 var differencesText string

@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 type Organization struct {
@@ -43,11 +43,11 @@ func (o *Organization) Locale() *string {
 	if o.Settings == nil {
 		return nil
 	}
-	settings, err := phpjson.Decode([]byte(*o.Settings))
+	settings, err := ordered.Decode([]byte(*o.Settings))
 	if err != nil {
 		return nil
 	}
-	for key, value := range phpjson.Entries(settings) {
+	for key, value := range ordered.Entries(settings) {
 		if locale, ok := value.(string); ok && key == "locale" && slices.Contains(Locales, locale) {
 			return &locale
 		}
@@ -58,13 +58,13 @@ func (o *Organization) Locale() *string {
 
 // Speak chooses the language, or none with nil. The other settings stay.
 func (o *Organization) Speak(locale *string) error {
-	settings := &phpjson.Map{}
+	settings := &ordered.Map{}
 	if o.Settings != nil {
-		stored, err := phpjson.Decode([]byte(*o.Settings))
+		stored, err := ordered.Decode([]byte(*o.Settings))
 		if err != nil {
 			return err
 		}
-		for key, value := range phpjson.Entries(stored) {
+		for key, value := range ordered.Entries(stored) {
 			if key != "locale" {
 				settings.Set(key, value)
 			}

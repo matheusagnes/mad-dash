@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 type kind int
@@ -116,7 +116,7 @@ func Union(lists ...[]any) []any {
 }
 
 func identity(value any) string {
-	canonical, err := phpjson.Canonical([]any{value})
+	canonical, err := ordered.Canonical([]any{value})
 	if err != nil {
 		return fmt.Sprintf("%T %v", value, value)
 	}

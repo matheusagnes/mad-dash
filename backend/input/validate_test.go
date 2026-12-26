@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 )
 
@@ -20,12 +20,12 @@ func TestRulesAnswerAsPHPDoes(t *testing.T) {
 		if err := json.Unmarshal(c.In["body"], &body); err != nil {
 			t.Fatal(err)
 		}
-		rules, err := phpjson.Decode(c.In["rules"])
+		rules, err := ordered.Decode(c.In["rules"])
 		if err != nil {
 			t.Fatal(err)
 		}
 		var fields []Field
-		for name, rule := range phpjson.Entries(rules) {
+		for name, rule := range ordered.Entries(rules) {
 			fields = append(fields, F(name, rule))
 		}
 
@@ -58,11 +58,11 @@ func canonical(t *testing.T, value any) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := phpjson.Decode(text)
+	decoded, err := ordered.Decode(text)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := phpjson.Canonical(decoded)
+	out, err := ordered.Canonical(decoded)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 )
 
@@ -87,7 +87,7 @@ func TestIdentifiers(t *testing.T) {
 			t.Errorf("%q: got %v", name, got)
 		}
 	}
-	if ParseFilter([]any{}) != (Filter{}) || ParseFilter(&phpjson.Map{}).Field != "" {
+	if ParseFilter([]any{}) != (Filter{}) || ParseFilter(&ordered.Map{}).Field != "" {
 		t.Error("an empty object is not an empty filter")
 	}
 }

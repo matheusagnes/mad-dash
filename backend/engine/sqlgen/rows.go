@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const (
@@ -81,7 +81,7 @@ func (s *RowScope) Key() (string, error) {
 		table := s.tables[name]
 		tables = append(tables, []any{table.Schema, table.Name, table.All, table.Column, append([]any{}, table.Values...)})
 	}
-	key, err := phpjson.Canonical(tables)
+	key, err := ordered.Canonical(tables)
 
 	return string(key), err
 }
@@ -111,7 +111,7 @@ func distinct(values []any) ([]any, error) {
 		default:
 			return nil, fmt.Errorf("sqlgen: a row scope cannot hold a %T", value)
 		}
-		text, err := phpjson.Canonical([]any{value})
+		text, err := ordered.Canonical([]any{value})
 		if err != nil {
 			return nil, err
 		}

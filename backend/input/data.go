@@ -7,10 +7,10 @@ import (
 
 	"go.laravel.com/web"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
-// Data is a tree of what phpjson.Decode returns. Paths have dots: "query.filters.0".
+// Data is a tree of what ordered.Decode returns. Paths have dots: "query.filters.0".
 type Data struct{ root any }
 
 // NewData wraps a decoded value.
@@ -85,7 +85,7 @@ func (d Data) File(path string) *web.Upload {
 func (d Data) Strings(path string) []string {
 	value, _ := d.Get(path)
 	var out []string
-	for _, item := range phpjson.Entries(value) {
+	for _, item := range ordered.Entries(value) {
 		if text, ok := item.(string); ok {
 			out = append(out, text)
 		}
@@ -98,12 +98,12 @@ func (d Data) Strings(path string) []string {
 func (d Data) Map(path string) map[string]any {
 	value, _ := d.Get(path)
 
-	return maps.Collect(phpjson.Entries(value))
+	return maps.Collect(ordered.Entries(value))
 }
 
 func step(value any, key string) (any, bool) {
 	switch value := value.(type) {
-	case *phpjson.Map:
+	case *ordered.Map:
 		return value.Get(key)
 	case []any:
 		if i, err := strconv.Atoi(key); err == nil && i >= 0 && i < len(value) && strconv.Itoa(i) == key {

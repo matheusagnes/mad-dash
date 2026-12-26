@@ -7,7 +7,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const (
@@ -44,7 +44,7 @@ var coarser = map[string][]string{
 // metrics is for New.
 func Parse(value any) (Definition, error) {
 	var d Definition
-	object, ok := value.(*phpjson.Map)
+	object, ok := value.(*ordered.Map)
 	if !ok {
 		return d, invalid("definition", "A rollup definition is required.")
 	}
@@ -70,7 +70,7 @@ func Parse(value any) (Definition, error) {
 	return d, err
 }
 
-func names(object *phpjson.Map, key, one string, most int) ([]string, error) {
+func names(object *ordered.Map, key, one string, most int) ([]string, error) {
 	value, _ := object.Get(key)
 	items, ok := value.([]any)
 	if value != nil && !ok {
@@ -94,14 +94,14 @@ func names(object *phpjson.Map, key, one string, most int) ([]string, error) {
 	return out, nil
 }
 
-func parseTime(object *phpjson.Map, dimensions []string) (*Time, error) {
+func parseTime(object *ordered.Map, dimensions []string) (*Time, error) {
 	value, _ := object.Get("timeDimension")
 	if value == nil {
 		return nil, nil
 	}
-	given, ok := value.(*phpjson.Map)
+	given, ok := value.(*ordered.Map)
 	if !ok {
-		given = &phpjson.Map{}
+		given = &ordered.Map{}
 	}
 	field, _ := given.Get("field")
 	grain, _ := given.Get("grain")
@@ -119,7 +119,7 @@ func parseTime(object *phpjson.Map, dimensions []string) (*Time, error) {
 	return time, nil
 }
 
-func parseFilters(object *phpjson.Map) ([]model.Filter, error) {
+func parseFilters(object *ordered.Map) ([]model.Filter, error) {
 	value, _ := object.Get("filters")
 	items, ok := value.([]any)
 	if value != nil && !ok {

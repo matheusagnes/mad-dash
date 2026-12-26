@@ -1,6 +1,7 @@
-// Package phpjson reads JSON the way PHP does, which has one type for lists and objects, and
-// gives a hash to what it read. A hash that is stored tells whether something changed.
-package phpjson
+// Package ordered reads JSON and remembers the order of the keys, which is the one that
+// people wrote. It has one type for lists and objects: {} is read as an empty list. The hash
+// of what it read, when it is stored, tells whether something changed.
+package ordered
 
 import (
 	"bytes"
@@ -14,7 +15,7 @@ import (
 	"strings"
 )
 
-// Map is a PHP array that is not a list. It remembers the order of its keys.
+// Map is an object. It remembers the order of its keys.
 type Map struct {
 	keys   []string
 	values map[string]any
@@ -67,7 +68,7 @@ func (m *Map) MarshalJSONTo(encoder *jsontext.Encoder) error {
 	return encoder.WriteToken(jsontext.EndObject)
 }
 
-// isList tells whether PHP reads the map as a list: its keys count up from zero.
+// isList tells whether the keys count up from zero, as they do when there is none.
 func (m *Map) isList() bool {
 	for i, key := range m.keys {
 		if key != strconv.Itoa(i) {
@@ -78,8 +79,8 @@ func (m *Map) isList() bool {
 	return true
 }
 
-// Decode returns nil, bool, int64, float64, string, []any or *Map. PHP has one array
-// type, so {} becomes an empty list, and so does an object whose keys are 0, 1, 2...
+// Decode returns nil, bool, int64, float64, string, []any or *Map. An object without keys
+// becomes an empty list, and one whose keys are 0, 1, 2... becomes a list.
 func Decode(data []byte) (any, error) {
 	decoder := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowDuplicateNames(true))
 	value, err := decode(decoder)
@@ -87,7 +88,7 @@ func Decode(data []byte) (any, error) {
 		return nil, err
 	}
 	if _, err := decoder.ReadToken(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("phpjson: more than one value")
+		return nil, errors.New("ordered: more than one value")
 	}
 
 	return value, nil
@@ -142,8 +143,8 @@ func decode(decoder *jsontext.Decoder) (any, error) {
 	return object.simplify(), nil
 }
 
-// Entries ranges over a map or a list with its keys as PHP numbers them. Any other
-// value has none.
+// Entries ranges over a map or a list with its keys, which count up from zero
+// in a list. Any other value has none.
 func Entries(value any) func(yield func(string, any) bool) {
 	switch value := value.(type) {
 	case *Map:
@@ -186,7 +187,7 @@ func (m *Map) simplify() any {
 	return list
 }
 
-// number is an integer when it is written as one and fits, like in PHP.
+// number is an integer when it is written as one and fits.
 func number(text string) (any, error) {
 	if !strings.ContainsAny(text, ".eE") {
 		if n, err := strconv.ParseInt(text, 10, 64); err == nil {

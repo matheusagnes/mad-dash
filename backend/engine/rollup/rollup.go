@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 )
 
@@ -160,7 +160,7 @@ func partsOf(metric model.Metric) ([]part, error) {
 			}
 			key = append(key, text)
 		}
-		text, err := phpjson.Canonical(key)
+		text, err := ordered.Canonical(key)
 		if err != nil {
 			return nil, err
 		}
@@ -172,7 +172,7 @@ func partsOf(metric model.Metric) ([]part, error) {
 
 // signature is the same for filters that say the same.
 func signature(filter model.Filter) (string, error) {
-	text, err := phpjson.Canonical([]any{filter.Field, filter.Op, filter.Value})
+	text, err := ordered.Canonical([]any{filter.Field, filter.Op, filter.Value})
 
 	return string(text), err
 }

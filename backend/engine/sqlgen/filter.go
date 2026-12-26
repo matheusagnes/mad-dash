@@ -11,7 +11,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const (
@@ -224,7 +224,7 @@ func toText(v any) (string, bool) {
 	case int64:
 		return strconv.FormatInt(v, 10), true
 	case float64:
-		return phpjson.FormatFloat(v), true
+		return ordered.FormatFloat(v), true
 	}
 
 	return "", false

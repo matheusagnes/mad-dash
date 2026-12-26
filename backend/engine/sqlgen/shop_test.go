@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Shop is orders with the customer of each, their items, and payments of which nobody
@@ -73,7 +73,7 @@ func WithField(name string, kind model.FieldType, expression string) func(*model
 
 func ParseText(t testing.TB, question string) Question {
 	t.Helper()
-	value, err := phpjson.Decode([]byte(question))
+	value, err := ordered.Decode([]byte(question))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ import (
 	"app/content"
 	"app/engine/lineage"
 	enginemodel "app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
@@ -136,7 +136,7 @@ func (b *builder) addTables(source *models.DataSource, reader string, confidence
 
 func (b *builder) addDataset(dataset *models.Dataset) {
 	var definition enginemodel.Definition
-	stored, err := phpjson.Decode([]byte(dataset.Definition))
+	stored, err := ordered.Decode([]byte(dataset.Definition))
 	if err == nil {
 		definition, err = enginemodel.Parse(stored)
 	}
@@ -183,7 +183,7 @@ func (b *builder) addWidget(w *models.Widget) {
 	b.widgets[w.ID] = w
 	id := b.add(lineage.Widget, w.ULID, &w.ULID, w.Name, "/widgets/"+w.ULID+"/edit", map[string]any{"kind": w.Kind})
 	var spec *widget.Spec
-	stored, err := phpjson.Decode([]byte(w.Spec))
+	stored, err := ordered.Decode([]byte(w.Spec))
 	if err == nil {
 		spec, err = widget.Parse(widget.Kind(w.Kind), stored)
 	}

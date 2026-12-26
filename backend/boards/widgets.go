@@ -15,7 +15,7 @@ import (
 
 	"app/api"
 	"app/engine/dashboard"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/engine/widget"
 	"app/models"
@@ -57,12 +57,12 @@ func check(kind string, written any, dataset *models.Dataset, source *models.Dat
 }
 
 func hash(stored []byte) (string, error) {
-	value, err := phpjson.Decode(stored)
+	value, err := ordered.Decode(stored)
 	if err != nil {
 		return "", err
 	}
 
-	return phpjson.Hash(value)
+	return ordered.Hash(value)
 }
 
 // SaveWidget writes what is different in edited.
@@ -148,7 +148,7 @@ func InTrash(ctx context.Context, dashboard int64) (int, error) {
 }
 
 func specOf(kind, stored string) (*widget.Spec, error) {
-	value, err := phpjson.Decode([]byte(stored))
+	value, err := ordered.Decode([]byte(stored))
 	if err != nil {
 		return nil, err
 	}
@@ -157,7 +157,7 @@ func specOf(kind, stored string) (*widget.Spec, error) {
 }
 
 func layoutOf(stored string) (dashboard.Layout, error) {
-	value, err := phpjson.Decode([]byte(stored))
+	value, err := ordered.Decode([]byte(stored))
 	if err != nil {
 		return dashboard.Layout{}, err
 	}
@@ -166,7 +166,7 @@ func layoutOf(stored string) (dashboard.Layout, error) {
 }
 
 func filtersOf(stored string) ([]dashboard.Filter, error) {
-	value, err := phpjson.Decode([]byte(stored))
+	value, err := ordered.Decode([]byte(stored))
 	if err != nil {
 		return nil, err
 	}

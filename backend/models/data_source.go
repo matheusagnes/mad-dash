@@ -7,7 +7,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Engines are the databases a data source can be in.
@@ -63,7 +63,7 @@ func (d *DataSource) Creating(ctx context.Context) error {
 
 // Option is one of the settings only some engines have, or nil.
 func (d *DataSource) Option(name string) any {
-	options, _ := d.options().(*phpjson.Map)
+	options, _ := d.options().(*ordered.Map)
 	if options == nil {
 		return nil
 	}
@@ -76,7 +76,7 @@ func (d *DataSource) options() any {
 	if d.Options == nil {
 		return nil
 	}
-	options, _ := phpjson.Decode([]byte(*d.Options))
+	options, _ := ordered.Decode([]byte(*d.Options))
 
 	return options
 }

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // tables has the columns of each table, in their order.
@@ -42,9 +42,9 @@ var counters = strings.NewReplacer(
 )
 
 // now gives a row that PHP stored the columns of today, or nil when its table is gone.
-func (of tables) now(t *testing.T, table string, row any) *phpjson.Map {
+func (of tables) now(t *testing.T, table string, row any) *ordered.Map {
 	t.Helper()
-	old := row.(*phpjson.Map)
+	old := row.(*ordered.Map)
 	without, listed := gone[table]
 	if listed && without == nil {
 		return nil
@@ -54,7 +54,7 @@ func (of tables) now(t *testing.T, table string, row any) *phpjson.Map {
 			t.Fatalf("%s has no column %s, and nothing says why", table, name)
 		}
 	}
-	today := &phpjson.Map{}
+	today := &ordered.Map{}
 	for _, name := range of[table] {
 		for before, value := range old.All() {
 			if renamedTo(table, before) != name {

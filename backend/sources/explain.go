@@ -8,7 +8,7 @@ import (
 	"app/api"
 	"app/engine/failure"
 	"app/engine/network"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/transport"
 	"app/models"
 	"app/tenant"
@@ -28,7 +28,7 @@ func (d *Databases) explain(ctx context.Context, err error) error {
 	}
 
 	answer := kind(err)
-	details := &phpjson.Map{}
+	details := &ordered.Map{}
 	if answer.hint != "" {
 		details.Set("hint", answer.hint)
 	}

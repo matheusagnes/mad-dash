@@ -18,7 +18,7 @@ import (
 	"app/api"
 	"app/content"
 	enginemodel "app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/models"
 	"app/tenant"
@@ -30,7 +30,7 @@ var ErrUnreadable = api.Fail(http.StatusUnprocessableEntity, api.ValidationFaile
 
 // Open reads a stored model.
 func Open(dataset *models.Dataset) (*sqlgen.Model, error) {
-	stored, err := phpjson.Decode([]byte(dataset.Definition))
+	stored, err := ordered.Decode([]byte(dataset.Definition))
 	if err != nil {
 		return nil, errors.Join(ErrUnreadable, fmt.Errorf("the model %d: %w", dataset.ID, err))
 	}
@@ -76,12 +76,12 @@ func store(dataset *models.Dataset, checked enginemodel.Definition) error {
 	if err != nil {
 		return err
 	}
-	written, err := phpjson.Decode(definition)
+	written, err := ordered.Decode(definition)
 	if err != nil {
 		return err
 	}
 	dataset.Definition = string(definition)
-	dataset.DefinitionHash, err = phpjson.Hash(written)
+	dataset.DefinitionHash, err = ordered.Hash(written)
 
 	return err
 }

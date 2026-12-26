@@ -11,7 +11,7 @@ import (
 
 	"go.laravel.com/db"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/models"
 	"app/tenant"
@@ -64,7 +64,7 @@ func Scope(ctx context.Context, source *models.DataSource) (*sqlgen.RowScope, er
 		if row.AllowedValues == nil {
 			continue
 		}
-		decoded, err := phpjson.Decode([]byte(*row.AllowedValues))
+		decoded, err := ordered.Decode([]byte(*row.AllowedValues))
 		values, ok := decoded.([]any)
 		if err != nil || !ok {
 			return nil, Refused("row_scope_invalid_policy")

@@ -21,7 +21,7 @@ import (
 	"app/access"
 	"app/api"
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/models"
 	"app/tenant"
 	"app/tools"
@@ -182,12 +182,12 @@ const longestSummary = 500
 // summary tells what a call was about, and is not enough to repeat it: a document is only
 // its size.
 func summary(arguments jsontext.Value) *string {
-	decoded, _ := phpjson.Decode(arguments)
-	sent, ok := decoded.(*phpjson.Map)
+	decoded, _ := ordered.Decode(arguments)
+	sent, ok := decoded.(*ordered.Map)
 	if !ok || sent.Len() == 0 {
 		return nil
 	}
-	short := &phpjson.Map{} // in the order they were sent
+	short := &ordered.Map{} // in the order they were sent
 	for name, value := range sent.All() {
 		switch document, err := json.Marshal(value); {
 		case secret.MatchString(name):

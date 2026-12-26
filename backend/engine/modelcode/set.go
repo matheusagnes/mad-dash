@@ -11,14 +11,14 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Notice is something untidy that stops nothing.
 type Notice struct {
 	Code    string       `json:"code"`
 	Message string       `json:"message"`
-	Details *phpjson.Map `json:"details"`
+	Details *ordered.Map `json:"details"`
 }
 
 // item is a file of a set, read or refused.
@@ -101,7 +101,7 @@ func checkIndex(files Files, found []string) []Notice {
 	models, _ := index.Get("models")
 	entries, _ := models.([]any)
 	for _, entry := range entries {
-		if entry, ok := entry.(*phpjson.Map); ok {
+		if entry, ok := entry.(*ordered.Map); ok {
 			if name, _ := entry.Get("model"); name != nil {
 				if name, ok := name.(string); ok {
 					listed = append(listed, name)

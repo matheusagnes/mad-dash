@@ -12,7 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Field is a name with its rules. They are the text that Laravel has in PHP,
@@ -50,7 +50,7 @@ var implicit = []string{"required", "required_without", "present"}
 
 // Validate returns the validated fields, or the 422 that lists every failed rule.
 func (d Data) Validate(ctx context.Context, fields ...Field) (Data, error) {
-	failures := &phpjson.Map{}
+	failures := &ordered.Map{}
 	var checked []attribute
 	for _, field := range fields {
 		rules := parse(field.Rules)
@@ -183,7 +183,7 @@ func (a attribute) passes(rule Rule, value any, present bool) bool {
 		if !isArray(value) {
 			return false
 		}
-		for key := range phpjson.Entries(value) {
+		for key := range ordered.Entries(value) {
 			if len(rule.Parameters) > 0 && !slices.Contains(rule.Parameters, key) {
 				return false
 			}
@@ -235,7 +235,7 @@ func (a attribute) in(rule Rule, value any) bool {
 		if !a.has("array") {
 			return false
 		}
-		for _, item := range phpjson.Entries(value) {
+		for _, item := range ordered.Entries(value) {
 			if isArray(item) || !slices.Contains(rule.Parameters, Text(item)) {
 				return false
 			}
@@ -256,7 +256,7 @@ func (a attribute) compareSize(rule Rule, value any) bool {
 		size, ok = size.SetString(number)
 	case isArray(value):
 		count := 0
-		for range phpjson.Entries(value) {
+		for range ordered.Entries(value) {
 			count++
 		}
 		size.SetInt64(int64(count))
@@ -312,7 +312,7 @@ func (d Data) expand(name string) []string {
 		value, _ = d.Get(parent)
 	}
 	var paths []string
-	for key := range phpjson.Entries(value) {
+	for key := range ordered.Entries(value) {
 		paths = append(paths, d.expand(join(parent, key)+after)...)
 	}
 
@@ -322,7 +322,7 @@ func (d Data) expand(name string) []string {
 // only keeps the fields that have rules. An array with rules for its entries keeps
 // just those entries.
 func (d Data) only(checked []attribute) Data {
-	out := &phpjson.Map{}
+	out := &ordered.Map{}
 	for _, a := range checked {
 		value, ok := d.Get(a.path)
 		if !ok {
@@ -338,19 +338,19 @@ func (d Data) only(checked []attribute) Data {
 		set(out, strings.Split(a.path, "."), value)
 	}
 	for key, value := range out.All() {
-		out.Set(key, phpjson.Simplify(value))
+		out.Set(key, ordered.Simplify(value))
 	}
 
 	return Data{out}
 }
 
-func set(target *phpjson.Map, path []string, value any) {
+func set(target *ordered.Map, path []string, value any) {
 	for _, key := range path[:len(path)-1] {
 		next, _ := target.Get(key)
-		nested, ok := next.(*phpjson.Map)
+		nested, ok := next.(*ordered.Map)
 		if !ok {
-			nested = &phpjson.Map{}
-			for key, item := range phpjson.Entries(next) {
+			nested = &ordered.Map{}
+			for key, item := range ordered.Entries(next) {
 				nested.Set(key, item)
 			}
 			target.Set(key, nested)
@@ -362,7 +362,7 @@ func set(target *phpjson.Map, path []string, value any) {
 
 func isArray(value any) bool {
 	switch value.(type) {
-	case []any, *phpjson.Map:
+	case []any, *ordered.Map:
 		return true
 	}
 
@@ -377,7 +377,7 @@ func filled(value any) bool {
 		return strings.Trim(value, " \t\n\r\x00\v") != ""
 	case []any:
 		return len(value) > 0
-	case *phpjson.Map:
+	case *ordered.Map:
 		return value.Len() > 0
 	}
 
@@ -396,7 +396,7 @@ func Text(value any) string {
 	case int64:
 		return strconv.FormatInt(value, 10)
 	case float64:
-		return phpjson.FormatFloat(value)
+		return ordered.FormatFloat(value)
 	}
 
 	return ""

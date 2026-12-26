@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 )
 
@@ -249,7 +249,7 @@ func FuzzSpec(f *testing.F) {
 	f.Add("sql", []byte(`{"sql":"select 1","map":{"labelCol":null},"display":{"type":"combo"}}`)) // a map that says nothing
 	m := sales(f)
 	f.Fuzz(func(t *testing.T, kind string, data []byte) {
-		value, err := phpjson.Decode(data)
+		value, err := ordered.Decode(data)
 		if err != nil {
 			return
 		}

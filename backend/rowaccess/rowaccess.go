@@ -16,7 +16,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/models"
 	"app/tenant"
 )
@@ -140,11 +140,11 @@ func Fingerprint(source *models.DataSource) (string, error) {
 	var options any
 	if source.Options != nil {
 		var err error
-		if options, err = phpjson.Decode([]byte(*source.Options)); err != nil {
+		if options, err = ordered.Decode([]byte(*source.Options)); err != nil {
 			return "", err
 		}
 	}
-	settings := &phpjson.Map{}
+	settings := &ordered.Map{}
 	for name, value := range map[string]any{
 		"engine": source.Engine, "mode": source.Mode, "host": value(source.Host), "port": value(source.Port),
 		"database": value(source.Database), "username": value(source.Username),
@@ -155,7 +155,7 @@ func Fingerprint(source *models.DataSource) (string, error) {
 	} {
 		settings.Set(name, value)
 	}
-	canonical, err := phpjson.Canonical(settings)
+	canonical, err := ordered.Canonical(settings)
 	if err != nil {
 		return "", err
 	}

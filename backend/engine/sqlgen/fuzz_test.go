@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // harmless fails if the text of a user reached the SQL. What stays after removing the
@@ -89,7 +89,7 @@ func FuzzQuestion(f *testing.F) {
 	}
 	m := Shop(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
-		value, err := phpjson.Decode(data)
+		value, err := ordered.Decode(data)
 		if err != nil {
 			return
 		}

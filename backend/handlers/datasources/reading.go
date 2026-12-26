@@ -4,7 +4,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/services"
 	"app/sources"
@@ -67,10 +67,10 @@ func Query(r *web.Request) *web.Response {
 		SQL: data.String("sql"), Values: map[string]any{}, Limit: services.From(r).Settings.PreviewRows,
 	}
 	params, _ := data.Get("params")
-	if named, ok := params.(*phpjson.Map); ok {
+	if named, ok := params.(*ordered.Map); ok {
 		for name, value := range named.All() {
 			switch value.(type) {
-			case []any, *phpjson.Map: // stays null, as one that was not sent
+			case []any, *ordered.Map: // stays null, as one that was not sent
 			default:
 				question.Values[name] = value
 			}

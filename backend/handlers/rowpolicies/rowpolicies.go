@@ -16,7 +16,7 @@ import (
 
 	"app/api"
 	semantic "app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/input"
 	"app/models"
@@ -420,7 +420,7 @@ func values(of input.Data) []any {
 }
 
 func list(of any) []any {
-	found, _ := phpjson.Simplify(of).([]any)
+	found, _ := ordered.Simplify(of).([]any)
 
 	return found
 }

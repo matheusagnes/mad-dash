@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/models"
 	"app/prepared"
 	"app/tenant"
@@ -112,7 +112,7 @@ var copied = map[string]bool{"query_runs": true, "dataset_rollups": true, "datas
 
 // place takes away of a row where a copy is and how it was read. It gives false for the
 // data source that PHP added for the file of its copies.
-func place(table string, row *phpjson.Map) bool {
+func place(table string, row *ordered.Map) bool {
 	get := func(name string) string {
 		value, _ := row.Get(name)
 		text, _ := value.(string)
@@ -136,10 +136,10 @@ func place(table string, row *phpjson.Map) bool {
 			row.Set(name, nil)
 		}
 	case "datasets":
-		stored, err := phpjson.Decode([]byte(get("materialization")))
-		if copied, ok := stored.(*phpjson.Map); ok && err == nil {
-			kept := &phpjson.Map{}
-			for name, value := range phpjson.Entries(copied) {
+		stored, err := ordered.Decode([]byte(get("materialization")))
+		if copied, ok := stored.(*ordered.Map); ok && err == nil {
+			kept := &ordered.Map{}
+			for name, value := range ordered.Entries(copied) {
 				switch name {
 				case "token", "columns", "timezone", "fingerprint":
 				case "last_run_at":
@@ -151,7 +151,7 @@ func place(table string, row *phpjson.Map) bool {
 					kept.Set(name, value)
 				}
 			}
-			written, _ := phpjson.Canonical(kept)
+			written, _ := ordered.Canonical(kept)
 			row.Set("materialization", string(written))
 		}
 	}

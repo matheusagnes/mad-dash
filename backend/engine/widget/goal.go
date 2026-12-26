@@ -8,7 +8,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 )
 
@@ -24,7 +24,7 @@ func ParseGoal(value any) (*Goal, error) {
 	if target := n.at("target").number(); target != nil {
 		goal.Target = *target
 	}
-	object, _ := value.(*phpjson.Map)
+	object, _ := value.(*ordered.Map)
 	_, err := days(goal.From, goal.To)
 	if object == nil || object.Len() != 4 || r.err != nil || err != nil ||
 		strings.TrimSpace(goal.Field) == "" || goal.Target <= 0 || math.IsInf(goal.Target, 0) {

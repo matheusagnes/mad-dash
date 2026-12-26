@@ -13,7 +13,7 @@ import (
 
 	"go.laravel.com/cache"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/models"
 	"app/rowaccess"
 )
@@ -86,7 +86,7 @@ func again(ctx context.Context, key string) *Answer {
 	}
 	var rows any
 	if err == nil {
-		rows, err = phpjson.Decode(kept.Rows) // which keeps the integers whole
+		rows, err = ordered.Decode(kept.Rows) // which keeps the integers whole
 	}
 	answer := &Answer{
 		Columns: kept.Columns, Rows: [][]any{}, Truncated: kept.Truncated, Capped: kept.Capped, Cached: true,

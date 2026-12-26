@@ -16,7 +16,7 @@ import (
 	"app/engine/failure"
 	"app/engine/meaning"
 	engine "app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/tenant"
@@ -298,7 +298,7 @@ func (e *editor) point(row *models.ColumnMetadata, data input.Data) error {
 }
 
 func empty(value any) bool {
-	for range phpjson.Entries(value) {
+	for range ordered.Entries(value) {
 		return false
 	}
 

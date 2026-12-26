@@ -18,7 +18,7 @@ import (
 
 	"app/api"
 	"app/directory"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/saml"
@@ -89,7 +89,7 @@ func UpdateConnection(r *web.Request) *web.Response {
 	// The names of the groups are not paths: many have a dot.
 	sent, _ := data.Get("groupRoleMap")
 	given := map[string]models.Role{}
-	for group, value := range phpjson.Entries(sent) {
+	for group, value := range ordered.Entries(sent) {
 		given[group] = models.Role(input.Text(value))
 		if !slices.Contains(models.Assignable, given[group]) {
 			return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The request payload is invalid.",

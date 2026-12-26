@@ -8,7 +8,7 @@ import (
 	"app/catalog"
 	"app/engine/meaning"
 	engine "app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -256,7 +256,7 @@ func Update(r *web.Request) *web.Response {
 	attributes, _ := data.Get("attributes")
 	patches, _ := data.Get("columns")
 	var columns []any
-	for _, patch := range phpjson.Entries(patches) {
+	for _, patch := range ordered.Entries(patches) {
 		columns = append(columns, patch)
 	}
 	edited, err := catalog.Edit(r, source, data.String("table"), attributes, columns)

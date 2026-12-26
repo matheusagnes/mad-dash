@@ -6,7 +6,7 @@ import (
 	"encoding/json/v2"
 	"regexp"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Definition reads either tables joined from Primary, or the SELECT in SQL.
@@ -121,7 +121,7 @@ type Filter struct {
 // is refused when the query is built.
 func ParseFilter(value any) Filter {
 	var filter Filter
-	if object, ok := value.(*phpjson.Map); ok {
+	if object, ok := value.(*ordered.Map); ok {
 		filter.Field, _ = text(object, "field")
 		filter.Op, _ = text(object, "op")
 		if filter.Param, _ = text(object, "param"); filter.Param == "" {
@@ -134,7 +134,7 @@ func ParseFilter(value any) Filter {
 
 // Values keep the difference between 1 and 1.0, which encoding/json loses.
 func (f *Filter) UnmarshalJSON(data []byte) error {
-	value, err := phpjson.Decode(data)
+	value, err := ordered.Decode(data)
 	if err != nil {
 		return err
 	}
@@ -148,18 +148,18 @@ func (p *Param) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, (*plain)(p)); err != nil {
 		return err
 	}
-	value, err := phpjson.Decode(data)
+	value, err := ordered.Decode(data)
 	if err != nil {
 		return err
 	}
-	if object, ok := value.(*phpjson.Map); ok {
+	if object, ok := value.(*ordered.Map); ok {
 		p.Default, _ = object.Get("default")
 	}
 
 	return nil
 }
 
-func text(object *phpjson.Map, key string) (string, bool) {
+func text(object *ordered.Map, key string) (string, bool) {
 	value, _ := object.Get(key)
 	s, ok := value.(string)
 

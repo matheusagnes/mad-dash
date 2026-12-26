@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/timezone"
 )
 
@@ -45,7 +45,7 @@ func (e *Invalid) In(name string) string {
 
 // Parse reads the decoded JSON of a schedule. UTC is the zone of one that does not say it.
 func Parse(value any) (Schedule, error) {
-	object, ok := value.(*phpjson.Map)
+	object, ok := value.(*ordered.Map)
 	if !ok {
 		return Schedule{}, &Invalid{"", "A schedule is required."}
 	}

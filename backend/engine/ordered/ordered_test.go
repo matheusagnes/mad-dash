@@ -1,4 +1,4 @@
-package phpjson
+package ordered
 
 import (
 	"encoding/json/jsontext"

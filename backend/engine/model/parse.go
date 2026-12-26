@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Parse reads the decoded JSON of a definition into its normal form, the one to store.
@@ -38,7 +38,7 @@ func Parse(value any) (Definition, error) {
 	return d, r.err
 }
 
-func (r *reader) table(object *phpjson.Map, at string) Table {
+func (r *reader) table(object *ordered.Map, at string) Table {
 	table := Table{
 		Alias:  r.text(object, "alias", at+".alias"),
 		Name:   r.text(object, "name", at+".name"),
@@ -76,13 +76,13 @@ func (r *reader) table(object *phpjson.Map, at string) Table {
 	return table
 }
 
-func (r *reader) join(object *phpjson.Map, at string) Join {
+func (r *reader) join(object *ordered.Map, at string) Join {
 	join := Join{
 		Left:        r.text(object, "left", at+".left"),
 		Right:       r.text(object, "right", at+".right"),
 		Type:        JoinType(r.text(object, "type", at+".type")),
 		Cardinality: Cardinality(r.text(object, "cardinality", at+".cardinality")),
-		On: list(r, object, "on", at+".", func(pair *phpjson.Map, at string) Pair {
+		On: list(r, object, "on", at+".", func(pair *ordered.Map, at string) Pair {
 			return Pair{r.text(pair, "left", at+".left"), r.text(pair, "right", at+".right")}
 		}),
 	}
@@ -93,7 +93,7 @@ func (r *reader) join(object *phpjson.Map, at string) Join {
 	return join
 }
 
-func (r *reader) param(object *phpjson.Map, at string) Param {
+func (r *reader) param(object *ordered.Map, at string) Param {
 	param := Param{
 		Name:     r.text(object, "name", at+".name"),
 		Type:     FieldType(r.text(object, "type", at+".type")),
@@ -107,7 +107,7 @@ func (r *reader) param(object *phpjson.Map, at string) Param {
 	return param
 }
 
-func (r *reader) field(object *phpjson.Map, at string) Field {
+func (r *reader) field(object *ordered.Map, at string) Field {
 	field := Field{
 		Name:         r.text(object, "name", at+".name"),
 		Type:         FieldType(r.text(object, "type", at+".type")),
@@ -154,7 +154,7 @@ func (r *reader) formatOptions(value any, at string) *FormatOptions {
 		}
 	}
 	if names != nil {
-		details := &phpjson.Map{}
+		details := &ordered.Map{}
 		if r.of != nil {
 			for key, value := range r.of.All() {
 				details.Set(key, value)
@@ -182,7 +182,7 @@ func ParseFormatOptions(value any, semanticType string) (*FormatOptions, error) 
 	return options, checkOptions(options, semanticType, "formatOptions", nil, nil)
 }
 
-func (r *reader) metric(object *phpjson.Map, at string) Metric {
+func (r *reader) metric(object *ordered.Map, at string) Metric {
 	metric := Metric{
 		Name:  r.text(object, "name", at+".name"),
 		Agg:   Aggregation(r.text(object, "agg", at+".agg")),
@@ -190,7 +190,7 @@ func (r *reader) metric(object *phpjson.Map, at string) Metric {
 	}
 	metric.Label = label(object, metric.Name)
 	filters, _ := object.Get("filter")
-	if _, one := filters.(*phpjson.Map); one {
+	if _, one := filters.(*ordered.Map); one {
 		filters = []any{filters}
 	}
 	conditions, ok := filters.([]any)
@@ -205,7 +205,7 @@ func (r *reader) metric(object *phpjson.Map, at string) Metric {
 }
 
 // label falls back to the name: every field and metric is shown somewhere.
-func label(object *phpjson.Map, name string) string {
+func label(object *ordered.Map, name string) string {
 	if label, _ := text(object, "label"); label != "" {
 		return label
 	}
@@ -216,18 +216,18 @@ func label(object *phpjson.Map, name string) string {
 // reader keeps the first thing that was of the wrong kind.
 type reader struct {
 	err error
-	of  *phpjson.Map // details of every error, when set
+	of  *ordered.Map // details of every error, when set
 }
 
-func (r *reader) refuse(details *phpjson.Map, message string, args ...any) {
+func (r *reader) refuse(details *ordered.Map, message string, args ...any) {
 	if r.err == nil {
 		r.err = invalid(details, message, args...)
 	}
 }
 
-// object takes an empty list for an empty object, which is what phpjson.Decode makes of it.
-func (r *reader) object(value any, at string) *phpjson.Map {
-	object, ok := value.(*phpjson.Map)
+// object takes an empty list for an empty object, which is what ordered.Decode makes of it.
+func (r *reader) object(value any, at string) *ordered.Map {
+	object, ok := value.(*ordered.Map)
 	if ok {
 		return object
 	}
@@ -235,10 +235,10 @@ func (r *reader) object(value any, at string) *phpjson.Map {
 		r.refuse(r.of, "%s must be an object.", at)
 	}
 
-	return &phpjson.Map{}
+	return &ordered.Map{}
 }
 
-func (r *reader) text(object *phpjson.Map, key, at string) string {
+func (r *reader) text(object *ordered.Map, key, at string) string {
 	value, _ := object.Get(key)
 	written, ok := value.(string)
 	if value != nil && !ok {
@@ -248,7 +248,7 @@ func (r *reader) text(object *phpjson.Map, key, at string) string {
 	return written
 }
 
-func (r *reader) flag(object *phpjson.Map, key, at string) bool {
+func (r *reader) flag(object *ordered.Map, key, at string) bool {
 	value, _ := object.Get(key)
 	on, ok := value.(bool)
 	if value != nil && !ok {
@@ -258,7 +258,7 @@ func (r *reader) flag(object *phpjson.Map, key, at string) bool {
 	return on
 }
 
-func list[T any](r *reader, object *phpjson.Map, key, in string, item func(*phpjson.Map, string) T) []T {
+func list[T any](r *reader, object *ordered.Map, key, in string, item func(*ordered.Map, string) T) []T {
 	value, _ := object.Get(key)
 	values, ok := value.([]any)
 	if value != nil && !ok {
@@ -273,7 +273,7 @@ func list[T any](r *reader, object *phpjson.Map, key, in string, item func(*phpj
 	return items
 }
 
-func given(object *phpjson.Map, key string) bool {
+func given(object *ordered.Map, key string) bool {
 	value, _ := object.Get(key)
 
 	return value != nil

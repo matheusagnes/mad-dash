@@ -11,7 +11,7 @@ import (
 
 	"app/api"
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/permissions"
 	"app/services"
@@ -127,10 +127,10 @@ func chosen(r *web.Request, more ...input.Field) (install solutions.Install, rev
 	if err != nil {
 		return install, "", err
 	}
-	mapping, err := phpjson.Decode([]byte(data.String("mapping")))
-	named, ok := mapping.(*phpjson.Map)
+	mapping, err := ordered.Decode([]byte(data.String("mapping")))
+	named, ok := mapping.(*ordered.Map)
 	if list, isList := mapping.([]any); isList && len(list) == 0 { // {} is read as one
-		named, ok = &phpjson.Map{}, true
+		named, ok = &ordered.Map{}, true
 	}
 	if err != nil || !ok {
 		return install, "", failure.New(failure.Invalid, "The connection mapping is invalid.", failure.Details("reason", "invalid_mapping"))

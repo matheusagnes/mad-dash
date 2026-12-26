@@ -5,7 +5,7 @@ package failure
 import (
 	"net/http"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 // Codes a client can receive from the engine. They are keys of the frontend's
@@ -35,7 +35,7 @@ type Error struct {
 	Code    string
 	Message string
 	// Details is nil when there is nothing to add.
-	Details *phpjson.Map
+	Details *ordered.Map
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Message }
@@ -44,13 +44,13 @@ func (e *Error) Error() string { return e.Code + ": " + e.Message }
 func (e *Error) StatusCode() int { return e.Status }
 
 // New refuses with status 422.
-func New(code, message string, details *phpjson.Map) *Error {
+func New(code, message string, details *ordered.Map) *Error {
 	return &Error{Status: http.StatusUnprocessableEntity, Code: code, Message: message, Details: details}
 }
 
 // Details builds the map from names and values in turn. An empty value is left out.
-func Details(pairs ...any) *phpjson.Map {
-	details := &phpjson.Map{}
+func Details(pairs ...any) *ordered.Map {
+	details := &ordered.Map{}
 	for i := 0; i+1 < len(pairs); i += 2 {
 		if value := pairs[i+1]; value != "" {
 			details.Set(pairs[i].(string), value)

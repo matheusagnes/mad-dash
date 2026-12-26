@@ -11,7 +11,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 func TestFilterValues(t *testing.T) {
@@ -131,7 +131,7 @@ func TestRefusedQuestions(t *testing.T) {
 		`{"metrics":["orders"],"orderBy":[{"ref":"day"}]}`:  "orderBy ref 'day' must be one of the queried dimensions or metrics.",
 		`{"metrics":["orders"],"orderBy":[{"ref":"dya"}]}`:  "Unknown orderBy ref 'dya'.",
 	} {
-		value, err := phpjson.Decode([]byte(question))
+		value, err := ordered.Decode([]byte(question))
 		if err != nil {
 			t.Fatal(err)
 		}

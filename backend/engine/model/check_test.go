@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const orders = `{"primary":"o","tables":[{"alias":"o","name":"orders","key":["id"]},{"alias":"c","name":"shop.customers"}],
@@ -18,7 +18,7 @@ const query = `{"base":"sql","sql":"select 1 as a","fields":[{"name":"a","type":
 
 func check(t *testing.T, text string) error {
 	t.Helper()
-	value, err := phpjson.Decode([]byte(text))
+	value, err := ordered.Decode([]byte(text))
 	if err != nil {
 		t.Fatalf("%s: %v", text, err)
 	}

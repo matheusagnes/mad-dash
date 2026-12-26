@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqltext"
 )
 
@@ -95,7 +95,7 @@ func AssertRead(sql, engine string) error {
 	return err
 }
 
-func warehouseReason(details *phpjson.Map) string {
+func warehouseReason(details *ordered.Map) string {
 	reason, _ := details.Get("reason")
 	word, _ := details.Get("keyword")
 	keyword, _ := word.(string)

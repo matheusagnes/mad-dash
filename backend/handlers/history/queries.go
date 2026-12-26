@@ -14,7 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -252,7 +252,7 @@ func (v *viewer) filter(ctx context.Context, query *model.Builder[models.QueryRu
 		}
 		day, err := time.Parse(time.DateOnly, data.String(field))
 		if err != nil {
-			failures := &phpjson.Map{}
+			failures := &ordered.Map{}
 			failures.Set(field, []string{"date_format:Y-m-d"})
 
 			return nil, api.Invalid(failures)

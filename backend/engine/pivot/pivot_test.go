@@ -10,7 +10,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/reference"
 	"app/engine/sqlgen"
 )
@@ -20,7 +20,7 @@ func TestEveryRecordedPivot(t *testing.T) {
 		spec, err := Parse(decode(t, c.In["pivot"]))
 		var plan *Plan
 		if err == nil {
-			params := maps.Collect(phpjson.Entries(decode(t, c.In["baseParams"])))
+			params := maps.Collect(ordered.Entries(decode(t, c.In["baseParams"])))
 			options := sqlgen.Options{MaxRows: 20000, Rows: scope(t, c.In["rowScope"]), Params: params}
 			if limit := c.Config["limits.pivot_cells"]; limit != nil {
 				read(t, limit, &options.MaxRows)
@@ -155,7 +155,7 @@ func FuzzParse(f *testing.F) {
 	f.Add([]byte(`{"rows":["a",{"field":"b","bucket":"day"}],"cols":["c"],"values":["m",{"metric":"n","label":"N"}],"options":{"rowTotals":true}}`))
 	f.Add([]byte(`{"rows":[["a"]],"values":[{}],"filters":[{"field":"a","op":"in","value":[1]}],"options":[]}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		value, err := phpjson.Decode(data)
+		value, err := ordered.Decode(data)
 		if err != nil {
 			return
 		}
@@ -218,7 +218,7 @@ func read(t *testing.T, data []byte, target any) {
 
 func decode(t *testing.T, data []byte) any {
 	t.Helper()
-	value, err := phpjson.Decode(data)
+	value, err := ordered.Decode(data)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -242,7 +242,7 @@ func replace[M any](ctx context.Context, of *resource, column string, chosen map
 func levels(data input.Data, field string, chosen []string) (map[string]string, error) {
 	levels := map[string]string{}
 	sent, _ := data.Get(field)
-	for ulid, level := range phpjson.Entries(sent) {
+	for ulid, level := range ordered.Entries(sent) {
 		if !slices.Contains(chosen, ulid) {
 			return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
 				"Permissions must refer to selected members or groups.")

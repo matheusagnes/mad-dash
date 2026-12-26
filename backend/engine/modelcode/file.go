@@ -15,7 +15,7 @@ import (
 	"go.yaml.in/yaml/v4"
 
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/sqlgen"
 )
 
@@ -218,8 +218,8 @@ func format(options *model.FormatOptions) *yaml.Node {
 }
 
 // rename gives the object of a file the names a definition has, down to the last list.
-func rename(object *phpjson.Map, keys []key, at string) (*phpjson.Map, error) {
-	out := &phpjson.Map{}
+func rename(object *ordered.Map, keys []key, at string) (*ordered.Map, error) {
+	out := &ordered.Map{}
 	var unknown []any
 	var written []string
 	suggestion := ""
@@ -277,8 +277,8 @@ func rename(object *phpjson.Map, keys []key, at string) (*phpjson.Map, error) {
 	return nil, refuse(message, "field", at, "unknown", unknown, "suggestion", suggestion)
 }
 
-func asMapping(value any, at string) (*phpjson.Map, error) {
-	object, ok := value.(*phpjson.Map)
+func asMapping(value any, at string) (*ordered.Map, error) {
+	object, ok := value.(*ordered.Map)
 	if !ok {
 		return nil, refuse(at+" must be a mapping.", "field", at)
 	}
@@ -288,7 +288,7 @@ func asMapping(value any, at string) (*phpjson.Map, error) {
 
 // checkVersion comes before anything else: a newer file can have keys this program does
 // not know.
-func checkVersion(document *phpjson.Map) error {
+func checkVersion(document *ordered.Map) error {
 	switch written, _ := document.Get("version"); written {
 	case int64(version):
 		return nil

@@ -16,7 +16,7 @@ import (
 	"app/deliveries"
 	"app/engine/dashboard"
 	"app/engine/insight"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/input"
 	"app/models"
 	"app/permissions"
@@ -241,7 +241,7 @@ func changeRule(data input.Data, row *models.WidgetAlert) error {
 		}
 	}
 	if row.Aggregation == string(insight.AgeHours) && row.Threshold < 0 {
-		failures := &phpjson.Map{}
+		failures := &ordered.Map{}
 		failures.Set("threshold", []any{"min:0"})
 
 		return api.Invalid(failures)

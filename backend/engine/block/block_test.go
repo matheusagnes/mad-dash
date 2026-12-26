@@ -14,7 +14,7 @@ import (
 
 	"app/engine/failure"
 	"app/engine/model"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/pivot"
 	"app/engine/reference"
 	"app/engine/result"
@@ -282,12 +282,12 @@ func TestEveryRecordedShape(t *testing.T) {
 
 func entries(t *testing.T, object jsontext.Value) func(yield func(string, any) bool) {
 	t.Helper()
-	value, err := phpjson.Decode(object)
+	value, err := ordered.Decode(object)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return phpjson.Entries(value)
+	return ordered.Entries(value)
 }
 
 func TestEveryRecordedGoal(t *testing.T) {

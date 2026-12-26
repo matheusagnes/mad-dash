@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 func at(text string) time.Time {
@@ -188,7 +188,7 @@ func TestParse(t *testing.T) {
 		`{"kind":"daily","hour":4,"timezone":""}`: "schedule.timezone",
 		`{"kind":"daily","hour":4,"timezone":3}`:  "schedule.timezone",
 	} {
-		value, err := phpjson.Decode([]byte(text))
+		value, err := ordered.Decode([]byte(text))
 		if err != nil {
 			t.Fatal(err)
 		}

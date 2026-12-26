@@ -17,7 +17,7 @@ import (
 
 	"go.laravel.com/db"
 
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/tests"
 )
 
@@ -63,20 +63,20 @@ func (c *recorded) fill(t *testing.T, ctx context.Context) error {
 		types[[2]string{column.Table, column.Name}] = column.Type
 	}
 
-	tables, err := phpjson.Decode(c.Before)
+	tables, err := ordered.Decode(c.Before)
 	if err != nil {
 		return err
 	}
 	last := c.usedIDs()
-	for table, rows := range phpjson.Entries(tables) {
-		for _, row := range phpjson.Entries(rows) {
-			if row = today.now(t, table, row); row.(*phpjson.Map) == nil {
+	for table, rows := range ordered.Entries(tables) {
+		for _, row := range ordered.Entries(rows) {
+			if row = today.now(t, table, row); row.(*ordered.Map) == nil {
 				continue
 			}
 			modern(t, table, row, plain)
 			var names, marks []string
 			var values []any
-			for name, value := range phpjson.Entries(row) {
+			for name, value := range ordered.Entries(row) {
 				if id, ok := value.(int64); ok && name == "id" {
 					last[table] = max(last[table], id)
 				}
@@ -197,12 +197,12 @@ func rows(t *testing.T, ctx context.Context) map[string][]string {
 		}
 		for _, text := range texts {
 			if documents[table] != nil || copied[table] {
-				row, err := phpjson.Decode([]byte(text.Row))
+				row, err := ordered.Decode([]byte(text.Row))
 				if err != nil {
 					t.Fatal(err)
 				}
-				modern(t, table, row, phpjson.Canonical)
-				place(table, row.(*phpjson.Map))
+				modern(t, table, row, ordered.Canonical)
+				place(table, row.(*ordered.Map))
 				written, err := plain(row)
 				if err != nil {
 					t.Fatal(err)

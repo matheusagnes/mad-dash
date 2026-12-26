@@ -12,7 +12,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 	"app/engine/widget"
 	"app/input"
 	"app/models"
@@ -237,7 +237,7 @@ func redefine(ctx context.Context, may *permissions.Permissions, w *models.Widge
 	}
 	spec, sent := data.Get("spec")
 	if !sent {
-		if spec, err = phpjson.Decode([]byte(w.Spec)); err != nil {
+		if spec, err = ordered.Decode([]byte(w.Spec)); err != nil {
 			return err
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"app/engine/failure"
-	"app/engine/phpjson"
+	"app/engine/ordered"
 )
 
 const (
@@ -52,16 +52,16 @@ func (n node) at(key string) node {
 		path = n.path + "." + key
 	}
 	var value any
-	if object, ok := n.value.(*phpjson.Map); ok {
+	if object, ok := n.value.(*ordered.Map); ok {
 		value, _ = object.Get(key)
 	}
 
 	return node{n.r, path, value}
 }
 
-// isObject takes an empty list for an empty object, which is what phpjson.Decode makes of it.
+// isObject takes an empty list for an empty object, which is what ordered.Decode makes of it.
 func (n node) isObject() bool {
-	if _, ok := n.value.(*phpjson.Map); ok {
+	if _, ok := n.value.(*ordered.Map); ok {
 		return true
 	}
 	items, ok := n.value.([]any)
@@ -79,7 +79,7 @@ func (n node) object(problem string) bool {
 }
 
 func (n node) entries() []string {
-	object, ok := n.value.(*phpjson.Map)
+	object, ok := n.value.(*ordered.Map)
 	if !ok {
 		return nil
 	}
@@ -120,7 +120,7 @@ func (n node) words() string {
 	case int64:
 		return fmt.Sprint(value)
 	case float64:
-		return phpjson.FormatFloat(value)
+		return ordered.FormatFloat(value)
 	}
 
 	return n.text("must be a text.")
