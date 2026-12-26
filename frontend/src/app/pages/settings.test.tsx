@@ -32,6 +32,7 @@ vi.mock('@/features/integrations/EmbedIntegrationPanel', () => ({
 vi.mock('@/features/solutions/SolutionPackagesPanel', () => ({
   SolutionPackagesPanel: () => <div>Solution packages panel</div>,
 }));
+vi.mock('@/features/api-keys/ApiKeysPanel', () => ({ ApiKeysPanel: () => 'API keys panel' }));
 vi.mock('@/features/mcp/components/McpPanel', () => ({ McpPanel: () => 'MCP panel' }));
 vi.mock('@/features/settings/components/sso/SsoPanel', () => ({ SsoPanel: () => 'SSO panel' }));
 vi.mock('@/features/settings/components/CachePolicyPanel', () => ({
@@ -99,5 +100,6 @@ describe('addressable settings', () => {
     expect(screen.getByText('Solution packages panel')).toBeInTheDocument();
     expect(screen.queryByText('SSO panel')).not.toBeInTheDocument();
     expect(screen.queryByText('MCP panel')).not.toBeInTheDocument();
+    expect(screen.queryByText('API keys panel')).not.toBeInTheDocument();
   });
 });

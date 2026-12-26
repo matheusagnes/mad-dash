@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Settings } from 'lucide-react';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { AccountPanels } from '@/features/account/AccountPanels';
+import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
@@ -112,6 +113,7 @@ export function SettingsPage() {
             {current.id === 'integrations' && (
               <>
                 <EmbedIntegrationPanel />
+                {isAdmin && <ApiKeysPanel />}
                 <SolutionPackagesPanel />
                 <ModelsAsCodePanel />
                 {isAdmin && (

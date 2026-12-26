@@ -106,6 +106,7 @@ function IntegrationWorkflow() {
 }
 
 function DashboardIntegration({ dashboard }: { dashboard: string }) {
+  const { isAdmin } = useCurrentRole();
   const { t, i18n } = useTranslation('integration');
   const report = useQuery({
     queryKey: ['embed-integration', dashboard],
@@ -288,6 +289,16 @@ function DashboardIntegration({ dashboard }: { dashboard: string }) {
       <details className="rounded-lg border p-4">
         <summary className="cursor-pointer font-medium">{t('starterTitle')}</summary>
         <p className="my-3 max-w-3xl text-sm text-muted-foreground">{t('starterHint')}</p>
+        <p className="my-3 max-w-3xl text-sm text-muted-foreground">
+          {t('keyHint')}{' '}
+          {isAdmin ? (
+            <a href="#api-keys" className="font-medium text-primary underline">
+              {t('keyLink')}
+            </a>
+          ) : (
+            t('keyAsk')
+          )}
+        </p>
         <Button
           variant="outline"
           disabled={

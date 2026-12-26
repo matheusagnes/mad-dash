@@ -37,7 +37,7 @@ export function createPortalStarter(config: {
   files['config.json'] = strToU8(`${JSON.stringify(config, null, 2)}\n`);
   files['LICENSE'] = strToU8(license);
   files['.env.example'] = strToU8(
-    '# Server only. Never prefix this with VITE_.\nMAD_DASH_API_TOKEN=REPLACE_WITH_EDITOR_OR_ADMIN_PAT\n',
+    '# Server only. Never prefix this with VITE_.\nMAD_DASH_API_KEY=REPLACE_WITH_AN_API_KEY\n',
   );
   files['.gitignore'] = strToU8('.env\nnode_modules/\ndist/\n');
   return zipSync(files);

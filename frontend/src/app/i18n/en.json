@@ -4628,8 +4628,11 @@
     "close": "End comparison",
     "previewFailed": "The preview failed to load or expired. Check the embed origin configuration and start another comparison.",
     "starterTitle": "Complete example: backend + React",
-    "starterHint": "Download a project with your choices, the SDK and setup instructions. The demo backend offers two local logins; adapt authentication to your product. Add the API token only to the server .env file.",
-    "download": "Download integration starter"
+    "starterHint": "Download a project with your choices, the SDK and instructions to run it. The demonstration backend has two local sign-ins; adapt authentication to your product.",
+    "download": "Download integration starter",
+    "keyHint": "The project's server needs an API key with the Editor role, in the .env file.",
+    "keyLink": "Create a key",
+    "keyAsk": "Ask an administrator for one."
   },
   "demo": {
     "eyebrow": "Interactive demonstration",
@@ -4879,5 +4882,49 @@
       "page": "Page {{page}} of {{pages}}"
     },
     "failed": "Could not load this."
+  },
+  "apiKeys": {
+    "title": "API keys",
+    "hint": "For your product's server to talk to mad-dash, for example to show a dashboard to your customers. A key belongs to the organization: it goes on working when whoever created it leaves.",
+    "create": "Create key",
+    "empty": "No keys yet.",
+    "failed": "Could not load the keys.",
+    "dialogHint": "Give it the smallest role that works. A key never creates other keys nor touches members, sessions, passwords or single sign-on.",
+    "name": "Name",
+    "namePlaceholder": "Customer portal",
+    "role": "Role",
+    "roles": {
+      "viewer": "Read only",
+      "editor": "Editor",
+      "admin": "Administrator"
+    },
+    "roleHints": {
+      "viewer": "Reads what is there. Any change is refused.",
+      "editor": "Creates and edits content and issues embed tokens. This is the role for a customer portal.",
+      "admin": "Also manages the organization's settings and deletes content."
+    },
+    "lasts": "Expires in",
+    "days": {
+      "90": "90 days",
+      "365": "1 year",
+      "never": "Never"
+    },
+    "groupsHint": "To limit the data it sees, put the key in a group, in Team and access.",
+    "secretTitle": "Copy the key now",
+    "secretHint": "It is not shown again: the server only keeps a hash. Put it in your server's configuration, never in the browser or the repository.",
+    "secret": "Key",
+    "copy": "Copy",
+    "copied": "Copied",
+    "done": "I copied it",
+    "used": "Used {{at}}",
+    "unused": "Never used",
+    "expires": "Expires {{at}}",
+    "expired": "Expired",
+    "by": "Created by {{name}}",
+    "revoke": "Revoke",
+    "revokeNamed": "Revoke the key {{name}}",
+    "revokeHint": "It stops working at once, and so does whatever uses it. What it created stays.",
+    "revoked": "Key revoked.",
+    "account": "API key"
   }
 }
