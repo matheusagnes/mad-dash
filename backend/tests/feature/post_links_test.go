@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
@@ -88,6 +89,9 @@ func (n *newsroom) answer(l postLink, a string, body map[string]any) *webtest.Re
 
 func TestACustomerApprovesWithoutAnAccount(t *testing.T) {
 	n := openNewsroom(t, nil)
+	if err := model.Update(n.client.Context(), &n.eva.User, db.Values{"name": "Eva"}); err != nil {
+		t.Fatal(err)
+	}
 	made := n.write(map[string]any{"title": "Only for the team", "publishAt": postMorning})
 	other := n.write(map[string]any{"text": "Not in the link"})
 	n.as(n.eva).PostJSON(posts+"/"+made.ULID+"/notes", map[string]any{"kind": "comment", "text": "They pay late"}).AssertOK()
@@ -98,7 +102,7 @@ func TestACustomerApprovesWithoutAnAccount(t *testing.T) {
 	}
 
 	page := n.visit(link).AssertOK()
-	if page.Header.Get("X-Robots-Tag") != "noindex" || !strings.Contains(page.Header.Get("Cache-Control"), "no-store") {
+	if page.Header.Get("X-Robots-Tag") != "noindex" || !strings.Contains(page.Header.Get("Cache-Control"), "private") {
 		t.Error(page.Header)
 	}
 	for _, hidden := range []string{"Only for the team", "They pay late", "Not in the link", n.profile, "eva@example.com"} {
