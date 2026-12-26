@@ -39,7 +39,9 @@ export function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-/** Black or white, whichever is read better over a color. */
+/** Black or white, whichever is read better over a color: always 4.5 to 1, or more. */
 export function inkOn(color: string): string {
-  return contrast(color, '#ffffff') >= contrast(color, '#111827') ? '#ffffff' : '#111827';
+  const best = contrast(color, '#ffffff') >= contrast(color, '#111827') ? '#ffffff' : '#111827';
+  // Between the two there are a few colors that only a full black is read on.
+  return contrast(color, best) >= 4.5 ? best : '#000000';
 }

@@ -15,7 +15,7 @@ import {
   type NamedMetric,
 } from '@/features/datasets/types';
 import type { Bucket } from './grouping';
-import { endingOf, type WrittenQuery } from './steps';
+import { endingOf, type Ending, type WrittenQuery } from './steps';
 import type { ColumnType, ModelFilterOp, ResultColumn, WellMapping } from '../types';
 
 /** Grouping key of expression fields in the catalog (not a table alias). */
@@ -71,38 +71,35 @@ export function compatColumns(definition: DatasetDefinition | null): ResultColum
   }));
 }
 
+interface Wells {
+  dimensions: Array<{ field: string }>;
+  metrics: Array<{ ref: string }>;
+  written?: WrittenQuery;
+}
+
+const endOf = (model: Wells): Ending =>
+  endingOf({
+    dimensions: model.dimensions.map(({ field }) => ({ field })),
+    metrics: model.metrics.map((m) => m.ref),
+    steps: model.written?.steps,
+  });
+
+/** The fields that each row of the answer is of, after all the steps. */
+export const finalGroups = (model: Wells): string[] => endOf(model).groups;
+
 /**
  * WellMapping view of the model wells — feeds the viz registry's accepts()
  * and suggestViz() unchanged (first dimension plays the label column role).
  */
-export function modelCompatMapping(model: {
-  dimensions: Array<{ field: string }>;
-  metrics: Array<{ ref: string }>;
-  calculations: Array<{ name: string }>;
-  written?: WrittenQuery;
-}): WellMapping {
-  if (model.written?.steps) {
-    const { groups, numbers, calculations } = endingOf({
-      steps: [
-        {
-          dimensions: model.dimensions,
-          metrics: model.metrics.map((m) => m.ref),
-        },
-        ...model.written.steps,
-      ],
-    });
-    return {
-      labelCol: groups[0] ?? null,
-      groupCols: groups.slice(1),
-      valueCols: numbers,
-      calculations,
-    };
-  }
+export function modelCompatMapping(
+  model: Wells & { calculations: Array<{ name: string }> },
+): WellMapping {
+  const { groups, numbers, calculations } = endOf(model);
   return {
-    labelCol: model.dimensions[0]?.field ?? null,
-    groupCols: model.dimensions.slice(1).map((d) => d.field),
-    valueCols: model.metrics.map((m) => m.ref),
-    calculations: model.calculations.map((c) => c.name),
+    labelCol: groups[0] ?? null,
+    groupCols: groups.slice(1),
+    valueCols: numbers,
+    calculations: model.written?.steps ? calculations : model.calculations.map((c) => c.name),
   };
 }
 

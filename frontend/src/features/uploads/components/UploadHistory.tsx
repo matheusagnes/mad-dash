@@ -38,7 +38,7 @@ export function UploadHistory({ onUpdate }: { onUpdate: (table: string) => void 
               </p>
               <p className="text-xs text-muted-foreground">
                 {t('upload.historyEntry', {
-                  rows: item.rowCount,
+                  count: item.rowCount,
                   date: new Date(item.createdAt).toLocaleString(i18n.language),
                 })}
               </p>

@@ -3,7 +3,7 @@
 #let board = json("board.json")
 
 #set document(title: board.title)
-#set text(font: "Inter", size: 8pt, lang: board.lang, number-width: "tabular", hyphenate: false)
+#set text(font: board.font, size: 8pt, lang: board.lang, number-width: "tabular", hyphenate: false)
 #set par(leading: 0.5em, spacing: 0.7em)
 #set page(..if board.picture { (width: 480pt, height: auto, margin: 8pt) } else { (
   paper: "a4",
@@ -21,6 +21,16 @@
 ) })
 
 #let faded = luma(110)
+#let accent = if board.brand.accent != "" { rgb(board.brand.accent) }
+#let strong-ink = if board.brand.strong != "" { rgb(board.brand.strong) } else { luma(0) }
+// Its kind is in its first bytes.
+#let logo = if board.logo {
+  let drawing = read("logo", encoding: none)
+  context {
+    let it = image(drawing, height: 1cm)
+    if measure(it).width > 6cm { image(drawing, width: 6cm) } else { it }
+  }
+}
 #let hairline = 0.5pt + luma(220)
 
 // A text with the color, the weight and the ground that it has on the screen.
@@ -124,7 +134,7 @@
 #let note(it) = {
   let body = {
     if it.title != "" { block(strong(text(it.title))) }
-    it.paragraphs.map(paragraph).join()
+    if it.paragraphs != none { it.paragraphs.map(paragraph).join() }
     if it.at("url", default: "") != "" { block(link(it.url, text(size: 7pt, fill: faded, it.url))) }
   }
   if it.variant == "callout" {
@@ -155,23 +165,43 @@
   },
 )
 
+// A picture of the author, as large as on the screen.
+#let photo(it) = layout(size => {
+  let shown = image(read(it.file, encoding: none), width: calc.min(it.width * board.scale * 1pt, size.width), alt: if it.title != "" { it.title })
+  align(center, if it.url != "" { link(it.url, shown) } else { shown })
+})
+
+// A block only keeps a title with what follows it when it is not inside another one, so the row
+// that has nothing but titles has to say it.
+#let is-title(it) = {
+  if it.kind == "columns" {
+    let parts = it.parts.filter(one => one.kind != "blank")
+    parts.len() > 0 and parts.all(is-title)
+  } else { it.kind == "text" and it.variant == "heading" }
+}
+
 #let place-of(it) = {
-  if it.kind == "card" { card(it) } else if it.kind == "text" { note(it) } else if it.kind == "rows" {
-    for one in it.parts { block(width: 100%, spacing: 8pt, place-of(one)) }
+  if it.kind == "card" { card(it) } else if it.kind == "image" { photo(it) } else if it.kind == "text" { note(it) } else if it.kind == "rows" {
+    for one in it.parts { block(width: 100%, spacing: 8pt, sticky: is-title(one), place-of(one)) }
   } else if it.kind == "columns" {
     grid(columns: it.widths.map(one => one * 1fr), gutter: 8pt, ..it.parts.map(place-of))
   }
 }
 
-#if not board.picture { block(below: 10pt, {
-  text(size: 15pt, weight: "bold", board.title)
-  for it in board.about { parbreak(); text(fill: faded, it) }
-}) }
+#if not board.picture { block(width: 100%, below: 10pt, inset: (bottom: if accent != none { 6pt } else { 0pt }), stroke: (bottom: if accent != none { 1.5pt + accent }), grid(
+  columns: (1fr, auto),
+  column-gutter: 1em,
+  {
+    text(size: 15pt, weight: "bold", board.title)
+    for it in board.about { parbreak(); text(fill: faded, it) }
+  },
+  logo,
+)) }
 
 #for (i, section) in board.sections.enumerate() {
   if i > 0 { pagebreak() }
   if section.title != "" {
-    heading(level: 1, block(below: 8pt, text(size: 11.5pt, section.title)))
+    heading(level: 1, block(below: 8pt, text(size: 11.5pt, fill: strong-ink, section.title)))
   }
   place-of(section.place)
 }

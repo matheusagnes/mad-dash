@@ -86,7 +86,7 @@ function TableRow({
   metadata: Pick<MetadataMap, 'tables' | 'columns'> | undefined;
   allowInsights: boolean;
 }) {
-  const { t, i18n } = useTranslation('connections');
+  const { t } = useTranslation('connections');
   const { t: tAssistant } = useTranslation('assistant');
   const [expanded, setExpanded] = useState(false);
   const insights = useInsightActions();
@@ -122,9 +122,7 @@ function TableRow({
           </span>
           {table.rowCount !== null && (
             <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-              {t('schemaTree.rows', {
-                n: new Intl.NumberFormat(i18n.language).format(table.rowCount),
-              })}
+              {t('schemaTree.rows', { count: table.rowCount })}
             </span>
           )}
         </button>
@@ -223,7 +221,7 @@ export function SchemaTree({
           {metaLine && (
             <p className="text-xs text-muted-foreground" title={syncedAtLabel}>
               {metaLine}
-              {meta && ` · ${t('schemaTree.tables', { n: meta.tablesCount })}`}
+              {meta && ` · ${t('schemaTree.tables', { count: meta.tablesCount })}`}
             </p>
           )}
         </div>

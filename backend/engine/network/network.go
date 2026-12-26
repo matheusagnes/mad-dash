@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"net/url"
 	"syscall"
 
 	"app/engine/failure"
@@ -13,6 +14,9 @@ import (
 
 // ErrPrivate is in the error of every connection that was refused.
 var ErrPrivate = errors.New("the address is private or reserved")
+
+// ErrInsecure is about a secret that would cross the internet for anybody to read.
+var ErrInsecure = errors.New("the address is public and has no https")
 
 type Guard struct {
 	// BlockPrivate refuses the machine itself, its network and every reserved address.
@@ -24,6 +28,8 @@ type Guard struct {
 	Own []Source
 
 	resolver *net.Resolver
+	// plain is for connections without TLS that carry a secret: they stay in the private network.
+	plain bool
 }
 
 // Source is what a data source says of the database it reads.
@@ -66,12 +72,36 @@ func (g *Guard) check(ip netip.Addr) error {
 	if g.OnlyPrivate && !isPrivate(ip) {
 		return ErrPublic
 	}
+	if g.plain && !isPrivate(ip) {
+		return ErrInsecure
+	}
 
 	return nil
 }
 
 // ErrPublic is for an address outside of the network of the installation.
 var ErrPublic = errors.New("the address is public")
+
+// CheckSecret tells, when somebody saves an address that will get a secret, what ClientForSecrets
+// would refuse later. Without https it has to be known to be private, so its name has to exist.
+func (g *Guard) CheckSecret(ctx context.Context, address *url.URL) error {
+	guard := g
+	if address.Scheme != "https" {
+		guard = g.withoutTLS()
+		if len(g.lookup(ctx, address.Hostname())) == 0 {
+			return ErrInsecure
+		}
+	}
+
+	return guard.CheckHost(ctx, address.Hostname())
+}
+
+func (g *Guard) withoutTLS() *Guard {
+	plain := *g
+	plain.plain = true
+
+	return &plain
+}
 
 // CheckHost tells, when somebody saves an address, what DialContext would refuse later. A
 // name that does not exist passes: it cannot be connected to either.

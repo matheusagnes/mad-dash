@@ -37,6 +37,10 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 
 	s.Command((&SyncAccounts{}).Name()).EveryMinute().OnOneRunner().WithoutOverlappingFor(10 * time.Minute)
 	s.Command((&PruneReadings{}).Name()).DailyAt("03:50").OnOneRunner()
+	if services.From(ctx).Lake != nil {
+		s.Command((&CopyTables{}).Name()).EveryMinute().OnOneRunner().WithoutOverlappingFor(10 * time.Minute)
+		s.Command((&TidyLakes{}).Name()).DailyAt("04:00").OnOneRunner().WithoutOverlappingFor(6 * time.Hour)
+	}
 	s.Command("workflow:recover").EveryFiveMinutes().OnOneRunner()
 	s.Command("workflow:prune").DailyAt("03:40").OnOneRunner()
 	s.Command((&PrunePictures{}).Name()).DailyAt("03:40").OnOneRunner()

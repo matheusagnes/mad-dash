@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/console"
 
 	"app/engine/chart"
+	"app/engine/lake"
 	"app/engine/llm"
 	"app/engine/network"
 	"app/engine/paper"
@@ -47,6 +48,8 @@ type Services struct {
 	Metrics *metrics.Metrics
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
+	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
+	Lake *lake.Client
 	// Charts draws cards. It is nil where the compiled frontend is not beside the program.
 	Charts *chart.Painter
 }
@@ -81,10 +84,16 @@ func New(env *config.Env, app *laravel.App) Services {
 	ofSources := sourceSettings(env, app.Config().Database)
 	ofSources.Observe = counts.Queried
 	guard := &network.Guard{BlockPrivate: env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false)}
+	var ofLake *lake.Client
+	if read.Lake.Socket != "" {
+		ofLake = lake.Dial(read.Lake.Root, read.Lake.Socket)
+	}
 	// Without one of these, who asks for a PDF is told.
 	press, _ := paper.Find(read.Paper.Program, read.Paper.Limits)
 	beside := filepath.Join(app.Config().App.BasePath, "frontend", "server", "charts.js")
 	painter, _ := chart.Find(cmp.Or(read.Charts.Path, beside), read.Charts.Limits)
+
+	address := func(name, usual string) string { return strings.TrimRight(env.String(name, usual), "/") }
 
 	return Services{
 		Settings:   read,
@@ -96,13 +105,18 @@ func New(env *config.Env, app *laravel.App) Services {
 		Guard:      guard,
 		Sender:     notify.NewSender(guard, read.Notify),
 		Accounts:   accounts(env.Bool("MD_CONNECTORS_PRIVATE_NETWORKS", false), max(64<<20, int64(read.UploadKB)<<10+1)),
-		Models:     &llm.Client{HTTP: network.ClientFor(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
-		Providers: llm.Providers(
-			strings.TrimRight(env.String("OPENROUTER_URL", "https://openrouter.ai/api/v1"), "/"),
-			strings.TrimRight(env.String("MINIMAX_URL", "https://api.minimax.io/v1"), "/"),
-		),
+		Models:     &llm.Client{HTTP: network.ClientForSecrets(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
+		Providers: llm.Providers(llm.Addresses{
+			OpenRouter: address("OPENROUTER_URL", "https://openrouter.ai/api/v1"),
+			MiniMax:    address("MINIMAX_URL", "https://api.minimax.io/v1"),
+			Anthropic:  address("ANTHROPIC_URL", "https://api.anthropic.com/v1"),
+			OpenAI:     address("OPENAI_URL", "https://api.openai.com/v1"),
+			Gemini:     address("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
+			Bedrock:    address("BEDROCK_URL", "https://bedrock-runtime.{region}.amazonaws.com"),
+		}),
 		Metrics: counts,
 		Paper:   press,
+		Lake:    ofLake,
 		Charts:  painter,
 	}
 }

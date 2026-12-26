@@ -101,7 +101,7 @@ func (a *allowance) chart(ctx context.Context, card *boards.Card, drawing *board
 		}
 	}
 
-	return prints.Chart(ctx, marked, style, language(ctx))
+	return prints.Chart(ctx, marked, style, language(ctx), a.board.Dashboard.ThemeID)
 }
 
 // pdf has the whole dashboard, with what was already drawn for the message.

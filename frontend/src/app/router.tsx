@@ -83,6 +83,21 @@ export const router = createBrowserRouter([
       {
         element: (
           <OrganizationGate>
+            <AuthLayout />
+          </OrganizationGate>
+        ),
+        children: [
+          {
+            path: '/conectar',
+            lazy: async () => ({
+              Component: (await import('@/features/mcp/ConnectProgramPage')).ConnectProgramPage,
+            }),
+          },
+        ],
+      },
+      {
+        element: (
+          <OrganizationGate>
             <StudioLayout />
           </OrganizationGate>
         ),
@@ -171,6 +186,18 @@ export const router = createBrowserRouter([
             path: '/glossary',
             lazy: async () => ({
               Component: (await import('@/features/glossary/GlossaryPage')).GlossaryPage,
+            }),
+          },
+          {
+            path: '/metas',
+            lazy: async () => ({
+              Component: (await import('@/features/goals/GoalsPage')).GoalsPage,
+            }),
+          },
+          {
+            path: '/metas/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/goals/GoalPage')).GoalPage,
             }),
           },
           {

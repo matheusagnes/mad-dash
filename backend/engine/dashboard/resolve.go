@@ -44,6 +44,8 @@ type Access struct {
 	Allowed []string
 	// Locked are values that nobody can change, by the name of a filter or a parameter.
 	Locked map[string]any
+	// Goals lets a visitor see the goals of the organization in the cards that have them.
+	Goals bool
 }
 
 // Sent is what came in the URL. Nothing in it is trusted.

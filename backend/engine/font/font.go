@@ -13,13 +13,59 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// Family is the name to ask for in an SVG or in a document.
+// Family is the name of the one of the product.
 const Family = "Inter"
 
 // Files are the fonts, for the programs that read them from a directory.
 //
 //go:embed *.ttf
 var Files embed.FS
+
+// Font is what a text is written with: Inter, or the one of an organization.
+type Font struct {
+	Family string
+	// Content is the file of one that is not in Files.
+	Content       []byte
+	regular, bold *face
+}
+
+// Inter is the one of the product.
+var Inter = sync.OnceValue(func() *Font {
+	load := func(name string) *face {
+		content, err := Files.ReadFile(name)
+		if err != nil {
+			panic(err)
+		}
+		read, err := open(content)
+		if err != nil {
+			panic(err)
+		}
+
+		return read
+	}
+
+	return &Font{Family: Family, regular: load("Inter-Regular.ttf"), bold: load("Inter-Bold.ttf")}
+})
+
+// Read opens the file of an organization, which has one weight. The family is the name that
+// Typst knows it by.
+func Read(family string, content []byte) (*Font, error) {
+	one, err := open(content)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Font{family, content, one, one}, nil
+}
+
+// CSS asks for it in a drawing. A name may begin with a number, or have one in it.
+func (f *Font) CSS() string {
+	if f.Content == nil {
+		return f.Family
+	}
+
+	return "'" + f.Family + "', " + Family
+}
 
 // face knows the width of each letter, in units of the font.
 type face struct {
@@ -30,19 +76,13 @@ type face struct {
 	widths map[rune]float64
 }
 
-var regular, bold = sync.OnceValue(func() *face { return load("Inter-Regular.ttf") }), sync.OnceValue(func() *face { return load("Inter-Bold.ttf") })
-
-func load(name string) *face {
-	data, err := Files.ReadFile(name)
+func open(content []byte) (*face, error) {
+	parsed, err := sfnt.Parse(content)
 	if err != nil {
-		panic(err)
-	}
-	parsed, err := sfnt.Parse(data)
-	if err != nil {
-		panic(err)
+		return nil, err
 	}
 
-	return &face{font: parsed, units: fixed.Int26_6(parsed.UnitsPerEm()) << 6, widths: map[rune]float64{}}
+	return &face{font: parsed, units: fixed.Int26_6(parsed.UnitsPerEm()) << 6, widths: map[rune]float64{}}, nil
 }
 
 // width is a part of the size of the font. A letter that it does not have takes the place
@@ -65,16 +105,16 @@ func (f *face) width(letter rune) float64 {
 }
 
 // Width measures a text of one line, for a size.
-func Width(text string, size float64, isBold bool) float64 {
-	f := regular()
+func (f *Font) Width(text string, size float64, isBold bool) float64 {
+	letters := f.regular
 	if isBold {
-		f = bold()
+		letters = f.bold
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
+	letters.mu.Lock()
+	defer letters.mu.Unlock()
 	total := 0.0
 	for _, letter := range text {
-		total += f.width(letter)
+		total += letters.width(letter)
 	}
 
 	return total * size
@@ -83,7 +123,7 @@ func Width(text string, size float64, isBold bool) float64 {
 var pixels = regexp.MustCompile(`([\d.]+)px`)
 
 // WidthCSS is Width for a font as CSS writes it: "bold 12px Inter, sans-serif".
-func WidthCSS(text, css string) float64 {
+func (f *Font) WidthCSS(text, css string) float64 {
 	size := 12.0
 	if found := pixels.FindStringSubmatchIndex(css); found != nil {
 		if n, err := strconv.ParseFloat(css[found[2]:found[3]], 64); err == nil {
@@ -97,5 +137,5 @@ func WidthCSS(text, css string) float64 {
 		isBold = isBold || word == "bold" || word == "bolder" || weight >= 600
 	}
 
-	return Width(text, size, isBold)
+	return f.Width(text, size, isBold)
 }
