@@ -372,6 +372,17 @@ func TestAPageAsksAndEditsOnlyForWhoMay(t *testing.T) {
 	lacks(t, shown, "SELECT")
 	contains(t, shown, `"withheld":true`)
 	contains(t, a.as(a.eva).Get(widgets+"/"+typed).AssertOK().Body, "SELECT")
+	// Only the text is withheld: whoever sees the dashboard sees the rows, there as in the studio.
+	eva.PatchJSON(board, map[string]any{"layout": showing(made, typed)}).AssertOK()
+	eva.PostJSON(board+"/publish", nil).AssertOK()
+	reads := h.opens(a.pia.User.Email, map[string]any{"customer": a.kilo.ulid})
+	for who, client := range map[string]*laraveltest.Client{"an editor": eva, "somebody of the customer": reads} {
+		drawn := client.Get(widgets + "/" + typed + "/render?dashboard=" + strings.TrimPrefix(board, dashboards+"/")).AssertOK().Body
+		lacks(t, drawn, "SELECT")
+		if !strings.Contains(string(drawn), `"rows":[{`) {
+			t.Errorf("%s does not see the rows of a card made with SQL: %.300s", who, drawn)
+		}
+	}
 	for _, address := range []string{"/api/v1/datasets", "/api/v1/datasets/" + a.kilo.dataset} {
 		body := eva.Get(address).AssertOK().Body
 		contains(t, body, `"name":"revenue"`)
