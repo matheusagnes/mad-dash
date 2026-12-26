@@ -25,6 +25,8 @@ type feed struct {
 	calls   func(s *Session, r *Request) []*Call
 	records string
 	paging  Paging
+	// changes takes the place of calls and paging in a list that is read by when its records changed.
+	changes *changes
 	// items gives the rows that are inside of a record. Without it, the record is the row.
 	items func(ctx context.Context, s *Session, record any) ([]any, error)
 	// made are the values that are at the end of no path, by column.
@@ -125,6 +127,14 @@ func (f *feed) read(ctx context.Context, s *Session, r *Request, row func([]any)
 
 		return nil
 	}
+	if f.changes != nil {
+		next, err := f.changes.read(ctx, s, r, f.records, each)
+		if err != nil {
+			return nil, err
+		}
+
+		return &Next{Page: next, Missing: mapper.Missing()}, nil
+	}
 	next := ""
 	for _, call := range f.calls(s, r) {
 		pages := 0
@@ -214,7 +224,10 @@ func joined(path, name string) func(record, item any) any {
 		list, _ := At(item, path).([]any)
 		var names []string
 		for _, one := range list {
-			if text := plain(At(one, name)); text != "" {
+			if name != "" {
+				one = At(one, name)
+			}
+			if text := plain(one); text != "" {
 				names = append(names, text)
 			}
 		}
