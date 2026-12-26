@@ -181,6 +181,7 @@ type LakeSettings struct {
 	// Copies are how many tables are read at the same time in the installation, and PerHome in
 	// an organization.
 	Copies, PerHome int           // MD_LAKE_COPIES and MD_LAKE_COPIES_PER_ORG
+	PartRows        int           // MD_LAKE_PART_ROWS, that are read before saying how far it got
 	Rows            int64         // MD_LAKE_MAX_ROWS, of one time that a table is copied
 	Time            time.Duration // MD_LAKE_MAX_MINUTES, reading them
 	Space           int64         // MD_LAKE_MAX_GB, of an organization
@@ -335,14 +336,15 @@ func settings(env *config.Env) Settings {
 			RollupBudget: seconds(env, "MD_ROLLUP_BUDGET_S", 300),
 		},
 		Lake: LakeSettings{
-			Socket:  env.String("MD_LAKE_SOCKET"),
-			Root:    lakeRoot(env),
-			Copies:  within(env.Int("MD_LAKE_COPIES", 2), 1, 32),
-			PerHome: max(1, env.Int("MD_LAKE_COPIES_PER_ORG", 2)),
-			Rows:    int64(max(1, env.Int("MD_LAKE_MAX_ROWS", 50_000_000))),
-			Time:    time.Duration(max(1, env.Int("MD_LAKE_MAX_MINUTES", 120))) * time.Minute,
-			Space:   int64(max(1, env.Int("MD_LAKE_MAX_GB", 20))) << 30,
-			Past:    days(env, "MD_LAKE_VERSIONS_DAYS", 30),
+			Socket:   env.String("MD_LAKE_SOCKET"),
+			Root:     lakeRoot(env),
+			Copies:   within(env.Int("MD_LAKE_COPIES", 2), 1, 32),
+			PerHome:  max(1, env.Int("MD_LAKE_COPIES_PER_ORG", 2)),
+			PartRows: max(1, env.Int("MD_LAKE_PART_ROWS", 1_000_000)),
+			Rows:     int64(max(1, env.Int("MD_LAKE_MAX_ROWS", 50_000_000))),
+			Time:     time.Duration(max(1, env.Int("MD_LAKE_MAX_MINUTES", 120))) * time.Minute,
+			Space:    int64(max(1, env.Int("MD_LAKE_MAX_GB", 20))) << 30,
+			Past:     days(env, "MD_LAKE_VERSIONS_DAYS", 30),
 		},
 		RenderRows: env.Int("MD_RENDER_ROWS", 1000),
 		Exports: ExportSettings{

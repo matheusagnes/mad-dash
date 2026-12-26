@@ -96,6 +96,19 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `datasource.unreachable` | 502 | mad-dash could not reach the data source: connection refused, DNS failure, or SSH tunnel down. |
 | `ai.embed_unavailable` | 503 | The embedded assistant is enabled but cannot answer: the organization has no LLM key configured (embedded assistants spend the ORGANIZATION's key, never the viewer's), or the provider call failed. Deliberately undifferentiated — the viewer is the host's customer and must not learn anything about the host's AI configuration. |
 | `service.not_ready` | 503 | Returned by `GET /api/v1/ready` when a required dependency (the app database, the cache store or the queue connection) is unavailable. Load balancers and Kubernetes readiness probes should take the instance out of rotation; `/api/v1/health` stays 200 because the process itself is alive. The per-check breakdown appears in `details.checks` only for loopback callers or a request carrying `MD_PROBE_TOKEN`. |
+| `lake.off` | 503 | The installation has no [lake](lake.md): `MD_LAKE_SOCKET` is empty. |
+| `lake.invalid` | 422 | A table cannot be copied as it was asked. `details.field` says what to change. |
+| `lake.running` | 409 | The table is being copied, or the copy is past the moment when that could be done to it. |
+| `lake.no_source` | — | In a copy: its data source is in the trash, or got rules for its rows. |
+| `lake.source_changed` | — | In a copy: the table, its key or its date of change is not in the database any more. |
+| `lake.no_key` | — | In a copy: the table has more than a million rows and no key to read it in parts. |
+| `lake.too_many_rows` | — | In a copy: more rows than `MD_LAKE_MAX_ROWS`. |
+| `lake.too_long` | — | In a copy: it read for longer than `MD_LAKE_MAX_MINUTES`. Copy only what changed. |
+| `lake.no_space` | — | In a copy: the organization has `MD_LAKE_MAX_GB` in the lake. |
+| `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Copy the whole table again. |
+| `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
+| `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |
+| `lake.engine_failed` | — | In a copy: the program could not publish it. Its log says why. |
 | `query.timeout` | 504 | The query exceeded the configured statement timeout (`MD_STATEMENT_TIMEOUT_MS`). |
 
 The codes are in `backend/api/codes.go`, and a test fails when one of them is not here.

@@ -24,21 +24,6 @@ var (
 	withFiles = append(slices.Clone(going), models.LakeHeld)
 )
 
-// Why a run failed. The other reasons are the codes of the queries of a source.
-const (
-	noSource      = "lake.no_source"      // it is in the trash, or its rows may not be copied any more
-	sourceChanged = "lake.source_changed" // the table, its key or the column of what changed is not there
-	noKey         = "lake.no_key"         // too many rows for a table without one
-	tooManyRows   = "lake.too_many_rows"
-	tooLong       = "lake.too_long"
-	noSpace       = "lake.no_space"
-	typesChanged  = "lake.types_changed" // the columns do not fit in the published table
-	engineFailed  = "lake.engine_failed"
-	engineMemory  = "lake.engine_memory"
-	engineOff     = "lake.engine_off"
-	unexpected    = "internal.unexpected"
-)
-
 // Ask leaves a run of a table in the queue. By a schedule, nobody asked for it.
 func Ask(ctx context.Context, table *models.LakeTable, by *int64, whole bool) error {
 	if _, err := Must(ctx); err != nil {

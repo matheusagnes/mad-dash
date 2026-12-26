@@ -1,0 +1,412 @@
+package lakes_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/v2"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+
+	"app/engine/transport"
+	"app/lakes"
+	"app/models"
+	"app/tests"
+)
+
+// These have the engine that people install and the databases that people have. MD_TEST_LAKE is
+// the folder of the engine, with its socket in engine.sock.
+
+type database struct {
+	name, engine, address string
+	pools                 *transport.Pools
+	source                transport.Source
+}
+
+func databases(t *testing.T) []*database {
+	t.Helper()
+	if os.Getenv("MD_TEST_LAKE") == "" {
+		t.Skip("MD_TEST_LAKE is the folder of an engine that is running")
+	}
+	var found []*database
+	for _, one := range []database{
+		{name: "MySQL", engine: transport.MySQL, address: os.Getenv("MD_TEST_MYSQL")},
+		{name: "MariaDB", engine: transport.MySQL, address: os.Getenv("MD_TEST_MARIADB")},
+		{name: "PostgreSQL", engine: transport.Postgres, address: os.Getenv("MD_TEST_POSTGRES")},
+	} {
+		if one.address == "" {
+			continue
+		}
+		at, err := url.Parse(one.address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		port, _ := strconv.Atoi(at.Port())
+		password, _ := at.User.Password()
+		one.source = transport.Source{Engine: one.engine, Host: at.Hostname(), Port: port, Username: at.User.Username(), Password: password, Database: strings.Trim(at.Path, "/")}
+		one.pools = transport.NewPools(transport.Settings{Connect: 10 * time.Second, Statement: 10 * time.Minute, Open: 2, Idle: time.Minute})
+		t.Cleanup(one.pools.Close)
+		found = append(found, &one)
+	}
+	if len(found) == 0 {
+		t.Fatal("there is no database to copy")
+	}
+
+	return found
+}
+
+func (d *database) run(t *testing.T, statements ...string) *transport.Result {
+	t.Helper()
+	var last *transport.Result
+	for _, statement := range statements {
+		var err error
+		if last, err = d.pools.Run(t.Context(), d.source, statement); err != nil {
+			t.Fatalf("%s: %v\n%s", d.name, err, statement)
+		}
+	}
+
+	return last
+}
+
+// place is an organization with one of the databases.
+type place struct {
+	t      *testing.T
+	client *laraveltest.Client
+	ana    tests.Person
+	source string
+}
+
+func settle(t *testing.T, d *database, variables map[string]string) *place {
+	t.Helper()
+	root := os.Getenv("MD_TEST_LAKE")
+	settings := map[string]string{"MD_LAKE_SOCKET": filepath.Join(root, "engine.sock"), "MD_LAKE_ROOT": root}
+	for name, value := range variables {
+		settings[name] = value
+	}
+	client := tests.New(t, settings)
+	p := &place{t: t, client: client, ana: tests.Join(t, client, "ana@example.com", models.Owner, nil)}
+	made := p.as().PostJSON("/api/v1/datasources", map[string]any{
+		"name": d.name, "engine": d.engine, "mode": "direct", "host": d.source.Host, "port": d.source.Port,
+		"database": d.source.Database, "username": d.source.Username, "password": d.source.Password, "readOnly": true,
+	}).AssertStatus(http.StatusCreated)
+	p.source = data[models.DataSourceSummary](t, made).ULID
+
+	return p
+}
+
+func (p *place) as() *laraveltest.Client { return p.client.WithToken(p.ana.Token) }
+
+// make copies a table with all of its columns as they are.
+func (p *place) make(table string, more map[string]any) models.LakeTableSummary {
+	p.t.Helper()
+	offer := data[lakes.Offer](p.t, p.as().Get("/api/v1/lake/datasources/"+p.source+"/table?table="+table).AssertOK())
+	columns := []any{}
+	for _, column := range offer.Columns {
+		columns = append(columns, map[string]any{"name": column.Name, "treatment": "keep"})
+	}
+	wish := map[string]any{"dataSourceUlid": p.source, "sourceTable": table, "label": table, "mode": "whole", "columns": columns}
+	for name, value := range more {
+		wish[name] = value
+	}
+
+	return data[models.LakeTableSummary](p.t, p.as().PostJSON(tables, wish).AssertStatus(http.StatusCreated))
+}
+
+func (p *place) show(table models.LakeTableSummary) models.LakeTableSummary {
+	p.t.Helper()
+
+	return data[models.LakeTableSummary](p.t, p.as().Get(tables+"/"+table.ULID).AssertOK())
+}
+
+// query asks the engine, as the lake will be read.
+func (p *place) query(sql string) string {
+	p.t.Helper()
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "unix", filepath.Join(os.Getenv("MD_TEST_LAKE"), "engine.sock"))
+	}}}
+	body, err := json.Marshal(map[string]any{"sql": sql, "params": []any{}, "limit": 1000})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	response, err := client.Post("http://lake/lakes/"+p.ana.Organization.ULID+"/query", "application/json", bytes.NewReader(body))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var answer struct {
+		Rows    [][]any `json:"rows"`
+		Message string  `json:"message"`
+	}
+	if err := json.UnmarshalRead(response.Body, &answer); err != nil {
+		p.t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusOK {
+		return "refused: " + answer.Message
+	}
+	var lines []string
+	for _, row := range answer.Rows {
+		cells := make([]string, len(row))
+		for i, cell := range row {
+			cells[i] = fmt.Sprint(cell)
+		}
+		lines = append(lines, strings.Join(cells, "|"))
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+func (p *place) copy(table models.LakeTableSummary, body map[string]any) models.LakeTableSummary {
+	p.t.Helper()
+	p.as().PostJSON(tables+"/"+table.ULID+"/runs", body).AssertOK()
+
+	return p.show(table)
+}
+
+// The values where a type is most often lost on the way.
+var awkward = map[string][]string{
+	transport.MySQL: {
+		"DROP TABLE IF EXISTS lake_types",
+		"SET SESSION sql_mode = ''",
+		`CREATE TABLE lake_types (id BIGINT UNSIGNED PRIMARY KEY, small TINYINT, price DECIMAL(38,10), words VARCHAR(100), day DATE, at DATETIME(6), hour TIME, ok BOOLEAN, rate DOUBLE, kind ENUM('a','b'), extra JSON, picture BLOB) CHARACTER SET utf8mb4`,
+		`INSERT INTO lake_types VALUES
+			(18446744073709551615, -128, 1234567890123456789012345678.0123456789, 'ação "x" \\ 日本 🙂\nnew line', '2024-02-29', '2024-02-29 23:59:59.123456', '-100:20:30', 1, 0.1, 'b', '{"a": 1}', x'FF00'),
+			(1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+			(2, 0, -0.0000000001, '', '1000-01-01', '1000-01-01 00:00:00', '00:00:00', 0, -1e300, 'a', '[]', '')`,
+	},
+	transport.Postgres: {
+		"DROP TABLE IF EXISTS lake_types",
+		`CREATE TABLE lake_types (id NUMERIC(20,0) PRIMARY KEY, small SMALLINT, price NUMERIC(38,10), words TEXT, day DATE, at TIMESTAMP(6), hour TIME, ok BOOLEAN, rate DOUBLE PRECISION, kind UUID, extra JSONB, picture BYTEA, moment TIMESTAMPTZ)`,
+		`INSERT INTO lake_types VALUES
+			(18446744073709551615, -128, 1234567890123456789012345678.0123456789, E'ação "x" \\ 日本 🙂\nnew line', '2024-02-29', '2024-02-29 23:59:59.123456', '10:20:30', true, 0.1, '00000000-0000-0000-0000-000000000001', '{"a": 1}', '\xFF00', '2024-02-29 20:59:59.123456-03'),
+			(1, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+			(2, 0, -0.0000000001, '', '1000-01-01', '1000-01-01 00:00:00', '00:00:00', false, 'NaN', '00000000-0000-0000-0000-000000000002', '[]', '', 'infinity')`,
+	},
+}
+
+func TestValuesArriveAsTheyWere(t *testing.T) {
+	for _, d := range databases(t) {
+		t.Run(d.name, func(t *testing.T) {
+			d.run(t, slices.DeleteFunc(slices.Clone(awkward[d.engine]), func(statement string) bool { return strings.HasPrefix(statement, "SET ") })...)
+			p := settle(t, d, nil)
+			table := p.show(p.make("lake_types", nil))
+			if last(table) != "published" || *table.Rows != 3 {
+				t.Fatalf("%s: %+v", last(table), table.LastRun)
+			}
+			got := p.query("SELECT CAST(id AS VARCHAR), small, CAST(price AS VARCHAR), words, CAST(day AS VARCHAR), CAST(at AS VARCHAR), hour, CAST(ok AS INTEGER), rate, extra FROM lake_types ORDER BY id")
+			want := []string{
+				"1|<nil>|<nil>|<nil>|<nil>|<nil>|<nil>|<nil>|<nil>|<nil>",
+				"2|0|-0.0000000001||1000-01-01|1000-01-01 00:00:00|00:00:00|0|-1e+300|[]",
+				"18446744073709551615|-128|1234567890123456789012345678.0123456789|ação \"x\" \\ 日本 🙂\nnew line|2024-02-29|2024-02-29 23:59:59.123456|-100:20:30|1|0.1|{\"a\": 1}",
+			}
+			if d.engine == transport.Postgres {
+				want[1] = strings.Replace(want[1], "-1e+300", "<nil>", 1)
+				want[2] = strings.Replace(want[2], "-100:", "10:", 1)
+				if moment := p.query("SELECT epoch_ms(moment) FROM lake_types WHERE small = -128"); moment != "1.709251199123e+12" && moment != "1709251199123" {
+					t.Errorf("the moment is %s", moment)
+				}
+			}
+			if d.name == "MariaDB" {
+				got = strings.ReplaceAll(got, `{"a":1}`, `{"a": 1}`)
+			}
+			if got != strings.Join(want, "\n") {
+				t.Errorf("got\n%s\nand not\n%s", got, strings.Join(want, "\n"))
+			}
+		})
+	}
+}
+
+// grow gives a table of sales with so many rows.
+func (d *database) grow(t *testing.T, table string, rows int) {
+	t.Helper()
+	d.run(t, "DROP TABLE IF EXISTS "+table,
+		"CREATE TABLE "+table+" (id BIGINT PRIMARY KEY, customer INT, total DECIMAL(12,2), state VARCHAR(2), updated_at TIMESTAMP(6) NULL)")
+	const some = 100_000
+	for from := 0; from < rows; from += some {
+		to := min(from+some, rows)
+		numbers := fmt.Sprintf("SELECT g AS n FROM generate_series(%d, %d) AS g", from+1, to)
+		day := "TIMESTAMP '2026-01-01 00:00:00' + n * INTERVAL '1 second'"
+		if d.engine == transport.MySQL {
+			digit := "(SELECT 0 AS d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)"
+			numbers = fmt.Sprintf("SELECT %d + a.d + 10 * b.d + 100 * c.d + 1000 * e.d + 10000 * f.d AS n FROM %[2]s a, %[2]s b, %[2]s c, %[2]s e, %[2]s f", from+1, digit)
+			day = "TIMESTAMP('2026-01-01 00:00:00') + INTERVAL n SECOND"
+		}
+		d.run(t, fmt.Sprintf("INSERT INTO %s SELECT n, n %% 5000, (n %% 100000) / 100.0, CASE n %% 3 WHEN 0 THEN 'SP' WHEN 1 THEN 'RS' ELSE NULL END, %s FROM (%s) AS numbers WHERE n <= %d", table, day, numbers, to))
+	}
+}
+
+// sums say whether two tables have the same rows, without looking at each one.
+const sums = "SELECT COUNT(*), COUNT(DISTINCT id), CAST(SUM(id) AS DECIMAL(38,0)), CAST(SUM(total) AS DECIMAL(38,2)), COUNT(state), CAST(SUM(id * customer) AS DECIMAL(38,0)) FROM "
+
+func (d *database) sums(t *testing.T, table string) string {
+	t.Helper()
+	cells := []string{}
+	for _, cell := range d.run(t, sums+table).Rows[0] {
+		cells = append(cells, fmt.Sprint(cell))
+	}
+
+	return strings.Join(cells, "|")
+}
+
+func TestOnlyWhatChangedOfARealDatabase(t *testing.T) {
+	for _, d := range databases(t) {
+		t.Run(d.name, func(t *testing.T) {
+			d.grow(t, "lake_sales", 60_000)
+			p := settle(t, d, nil)
+			table := p.show(p.make("lake_sales", map[string]any{"mode": "changed", "changedColumn": "updated_at"}))
+			if got, want := p.query(sums+"lake_sales"), d.sums(t, "lake_sales"); last(table) != "published" || got != want {
+				t.Fatalf("%s: got %s, and not %s", last(table), got, want)
+			}
+			d.run(t, "UPDATE lake_sales SET total = 7, updated_at = '2026-02-01 00:00:00' WHERE id % 1000 = 0",
+				"INSERT INTO lake_sales VALUES (90001, 1, 1, 'SP', '2026-02-01 00:00:00'), (90002, 1, 1, 'SP', '2026-02-01 00:00:00')",
+				"DELETE FROM lake_sales WHERE id % 777 = 0")
+			// The first one of only what changed also looks for what was deleted.
+			table = p.copy(table, nil)
+			if got, want := p.query(sums+"lake_sales"), d.sums(t, "lake_sales"); last(table) != "published" || got != want {
+				t.Fatalf("%s: got %s, and not %s", last(table), got, want)
+			}
+			runs := data[[]models.LakeRunSummary](t, p.as().Get(tables+"/"+table.ULID+"/runs").AssertOK())
+			for _, run := range runs {
+				if run.Kind == models.LakeChanged && run.RowsRead > 5000 {
+					t.Errorf("it read %d rows to copy 62", run.RowsRead)
+				}
+			}
+		})
+	}
+}
+
+// TestKillingAnythingLosesAndRepeatsNothing has the program that people install, killed again and
+// again while it copies, and the engine too. MD_TEST_APP is the program, and MD_TEST_LAKE_KILL
+// a command that kills the engine and starts it again.
+func TestKillingAnythingLosesAndRepeatsNothing(t *testing.T) {
+	program := os.Getenv("MD_TEST_APP")
+	if program == "" {
+		t.Skip("MD_TEST_APP is the program")
+	}
+	rows := 1_000_000
+	if asked, err := strconv.Atoi(os.Getenv("MD_TEST_LAKE_ROWS")); err == nil {
+		rows = asked
+	}
+	for _, d := range databases(t) {
+		t.Run(d.name, func(t *testing.T) {
+			d.grow(t, "lake_many", rows)
+			root := os.Getenv("MD_TEST_LAKE")
+			settings := map[string]string{
+				"DATABASE_URL": "sqlite:" + filepath.Join(t.TempDir(), "app.sqlite"), "QUEUE_CONNECTION": "database", "WORKFLOW_STORE": "database",
+				"CACHE_STORE": "database", "MD_LAKE_PART_ROWS": strconv.Itoa(rows / 10),
+			}
+			environment := append(os.Environ(), "APP_ENV=production", "APP_KEY=base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+				"APP_URL=http://localhost", "MD_LAKE_ROOT="+root, "MD_LAKE_SOCKET="+filepath.Join(root, "engine.sock"))
+			for name, value := range settings {
+				environment = append(environment, name+"="+value)
+			}
+			log := new(bytes.Buffer)
+			command := func(arguments ...string) *exec.Cmd {
+				made := exec.Command(program, arguments...)
+				made.Env, made.Stdout, made.Stderr = environment, log, log
+
+				return made
+			}
+			if err := command("migrate", "--force").Run(); err != nil {
+				t.Fatalf("%v\n%s", err, log)
+			}
+			p := settle(t, d, settings)
+			p.make("lake_many", map[string]any{"mode": "changed", "changedColumn": "updated_at"})
+
+			most := int64(0)
+			kills := map[string]int{}
+			work := func(until func(run *models.LakeRun) bool) {
+				t.Helper()
+				worker := command("queue:work", "--concurrency=2", "--sleep=1")
+				if err := worker.Start(); err != nil {
+					t.Fatal(err)
+				}
+				defer func() {
+					most = max(most, memory(worker.Process.Pid))
+					worker.Process.Kill()
+					worker.Wait()
+				}()
+				for late := time.Now().Add(5 * time.Minute); ; {
+					run, err := model.Query[models.LakeRun]().OrderByDesc("id").First(p.client.Context())
+					if err != nil {
+						t.Fatal(err)
+					}
+					if until(&run) {
+						return
+					}
+					if time.Now().After(late) {
+						t.Fatalf("it stopped at %s %v with %d rows\n%s", run.Status, run.Error, run.RowsRead, log)
+					}
+					time.Sleep(20 * time.Millisecond)
+				}
+			}
+			// What a killed worker had is taken again after a minute.
+			for _, at := range []int64{0, int64(rows / 10), int64(rows / 2)} {
+				work(func(run *models.LakeRun) bool { return run.Status == models.LakeReading && run.RowsRead >= at })
+				time.Sleep(200 * time.Millisecond)
+				kills["reading"]++
+				if err := command("workflow:recover").Run(); err != nil {
+					t.Fatalf("%v\n%s", err, log)
+				}
+			}
+			work(func(run *models.LakeRun) bool {
+				return run.Status == models.LakePublishing || run.Status == models.LakePublished
+			})
+			kills["publishing"]++
+			if restart := os.Getenv("MD_TEST_LAKE_KILL"); restart != "" {
+				if said, err := exec.Command("sh", "-c", restart).CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, said)
+				}
+				kills["engine"]++
+			}
+			if err := command("workflow:recover").Run(); err != nil {
+				t.Fatalf("%v\n%s", err, log)
+			}
+			work(func(run *models.LakeRun) bool {
+				if run.Status == models.LakeFailed {
+					t.Fatalf("it failed: %s\n%s", *run.Error, log)
+				}
+
+				return run.Status == models.LakePublished
+			})
+			if got, want := p.query(sums+"lake_many"), d.sums(t, "lake_many"); got != want {
+				t.Errorf("got %s, and not %s", got, want)
+			}
+			if left, _ := filepath.Glob(filepath.Join(root, p.ana.Organization.ULID, "arrivals", "*", "*")); len(left) > 0 {
+				t.Errorf("there are files left: %v", left)
+			}
+			t.Logf("%s: %d rows, killed %v, and the worker had %d MB at most", d.name, rows, kills, most>>20)
+			if most > 300<<20 {
+				t.Errorf("the worker had %d MB", most>>20)
+			}
+		})
+	}
+}
+
+// memory is the most that a process had, where Linux tells it.
+func memory(process int) int64 {
+	status, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", process))
+	if err != nil {
+		return 0
+	}
+	for line := range strings.Lines(string(status)) {
+		if fields := strings.Fields(line); len(fields) > 1 && fields[0] == "VmHWM:" {
+			kilobytes, _ := strconv.ParseInt(fields[1], 10, 64)
+
+			return kilobytes << 10
+		}
+	}
+
+	return 0
+}

@@ -451,8 +451,7 @@ func TestNothingPersonalGetsToTheDisk(t *testing.T) {
 }
 
 func TestATableTakesSeveralParts(t *testing.T) {
-	lakes.SmallParts(t, 100, 40)
-	s := open(t, nil)
+	s := open(t, map[string]string{"MD_LAKE_PART_ROWS": "100"})
 	s.exec(s.source, `WITH RECURSIVE n(i) AS (SELECT 4 UNION ALL SELECT i + 1 FROM n WHERE i < 1000)
 		INSERT INTO orders (id, customer, total, updated_at) SELECT i, 'c' || i, i / 10.0, datetime('2026-01-01', '+' || (i / 7) || ' seconds') FROM n`)
 	table := s.make(nil)
@@ -482,8 +481,7 @@ func TestATableTakesSeveralParts(t *testing.T) {
 }
 
 func TestAPartThatFailsIsReadAgain(t *testing.T) {
-	lakes.SmallParts(t, 2, 1)
-	s := open(t, nil)
+	s := open(t, map[string]string{"MD_LAKE_PART_ROWS": "2"})
 	table := s.make(map[string]any{"mode": "whole", "changedColumn": nil})
 	s.is(table, "reading")
 	s.exec(s.source, "ALTER TABLE orders RENAME TO away")
@@ -592,8 +590,7 @@ func TestTheScheduleAsksOnce(t *testing.T) {
 }
 
 func TestADatabaseIsReadOneTableAtATimeAndInItsHours(t *testing.T) {
-	lakes.SmallParts(t, 2, 1)
-	s := open(t, map[string]string{"MD_LAKE_COPIES": "2"})
+	s := open(t, map[string]string{"MD_LAKE_PART_ROWS": "2"})
 	pace := "/api/v1/lake/datasources/" + s.source.ULID + "/pace"
 	first := s.make(map[string]any{"mode": "whole", "changedColumn": nil})
 	second := s.make(map[string]any{"mode": "whole", "changedColumn": nil})
@@ -632,8 +629,7 @@ func TestADatabaseIsReadOneTableAtATimeAndInItsHours(t *testing.T) {
 }
 
 func TestACopyStops(t *testing.T) {
-	lakes.SmallParts(t, 2, 1)
-	s := open(t, nil)
+	s := open(t, map[string]string{"MD_LAKE_PART_ROWS": "2"})
 	table := s.make(map[string]any{"mode": "whole", "changedColumn": nil})
 	run := s.show(table).LastRun
 	s.as(s.ana).PutJSON(tables+"/"+table.ULID, s.wish(map[string]any{"mode": "whole", "changedColumn": nil, "columns": []any{map[string]any{"name": "id", "treatment": "keep"}}})).

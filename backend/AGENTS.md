@@ -73,6 +73,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `prepared/`: the copies and rollups of a model: when each one is made, and which one
   answers a question. `copies/`: the file they are in, which no data source may reach.
 - `recovery/`: whether a restored copy of an installation can be read.
+- `lakes/`: which tables of the customers are copied whole, when, and how each copy goes.
+  `../lake` is the program that keeps them, with a module of its own.
 - `deliveries/`: alerts and subscriptions: who is due, with whose access each one is drawn,
   and that nothing is sent twice. `notify/`: what a message says in each channel.
 - `mails/`, `resources/views/mails/`: the emails. `smtp/` delivers them.
@@ -89,6 +91,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
     repeat the key.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
+  - `lake/`: reads a table in parts, hides what is personal and talks to the engine of `../lake`.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
   `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser

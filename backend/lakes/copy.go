@@ -35,14 +35,9 @@ type Copy struct {
 
 func (Copy) WorkflowName() string { return "lakes.copy" }
 
-// How many rows are read in one part, and by one query. They are smaller in the tests.
-var (
-	partRows int64 = 1_000_000
-	pageRows       = 10_000
-)
-
 const (
 	partTime    = time.Minute
+	pageRows    = 10_000 // by one query
 	keylessRows = 1_000_000
 	keysEvery   = 7 * 24 * time.Hour
 	// A file waits this long after its version is gone, for the queries that were reading it.
@@ -82,7 +77,7 @@ func (c Copy) Failed(ctx context.Context, _ error) error {
 		return err
 	}
 
-	return end(job.ctx, job.run, models.LakeFailed, db.Values{"error": cmpOr(job.run.Error, unexpected)})
+	return end(job.ctx, job.run, models.LakeFailed, db.Values{"error": cmpOr(job.run.Error, api.InternalUnexpected)})
 }
 
 func cmpOr(text *string, otherwise string) string {
@@ -184,15 +179,15 @@ func codeOf(err error) string {
 	if said, ok := errors.AsType[*lake.Failure](err); ok {
 		switch said.Code {
 		case lake.Memory:
-			return engineMemory
+			return api.LakeEngineMemory
 		case lake.Off:
-			return engineOff
+			return api.LakeEngineOff
 		}
 
-		return engineFailed
+		return api.LakeEngineFailed
 	}
 
-	return unexpected
+	return api.InternalUnexpected
 }
 
 func (j *job) read() (next, error) {
@@ -201,10 +196,10 @@ func (j *job) read() (next, error) {
 		return publish, nil // a person let it through
 	}
 	if j.source == nil {
-		return nothing, problem(noSource)
+		return nothing, problem(api.LakeNoSource)
 	}
 	if j.engine == nil {
-		return nothing, problem(engineOff)
+		return nothing, problem(api.LakeEngineOff)
 	}
 	if !progress.Planned {
 		if err := j.plan(progress); err != nil {
@@ -253,7 +248,7 @@ func (j *job) plan(progress *models.LakeProgress) error {
 		return err
 	}
 	if used >= services.From(j.ctx).Settings.Lake.Space {
-		return problem(noSpace)
+		return problem(api.LakeNoSpace)
 	}
 	now, err := j.described(true)
 	if err != nil {
@@ -336,7 +331,7 @@ func (j *job) latest() (*lake.Mark, error) {
 func (j *job) described(must bool) (map[string]*transport.Field, error) {
 	table, err := described(j.ctx, j.source, j.table.SourceTable, false)
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.LakeInvalid {
-		return nil, problem(sourceChanged)
+		return nil, problem(api.LakeSourceChanged)
 	}
 	if err != nil {
 		return nil, err
@@ -348,7 +343,7 @@ func (j *job) described(must bool) (map[string]*transport.Field, error) {
 	if must {
 		for _, name := range j.needed() {
 			if columns[name] == nil {
-				return nil, problem(sourceChanged)
+				return nil, problem(api.LakeSourceChanged)
 			}
 		}
 	}
@@ -417,9 +412,9 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	progress.Seconds += time.Since(started).Seconds()
 	switch rows := j.run.RowsRead + file.Rows; {
 	case rows > limits.Rows:
-		return nothing, problem(tooManyRows)
+		return nothing, problem(api.LakeTooManyRows)
 	case !done && progress.Seconds > limits.Time.Seconds():
-		return nothing, problem(tooLong)
+		return nothing, problem(api.LakeTooLong)
 	default:
 		j.run.RowsRead = rows
 	}
@@ -432,7 +427,7 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 	if used, err := j.engine.Size(home); err != nil {
 		return nothing, err
 	} else if used > limits.Space {
-		return nothing, problem(noSpace)
+		return nothing, problem(api.LakeNoSpace)
 	}
 	progress.After, progress.Ready = after, done
 
@@ -454,9 +449,9 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 
 // pages reads until there is no more, or the part is large enough.
 func (j *job) pages(table *lake.Table, progress *models.LakeProgress, file *lake.File, pace *lake.Pace) (after []lake.Mark, done bool, err error) {
-	databases := services.From(j.ctx).Databases
+	databases, partRows := services.From(j.ctx).Databases, services.From(j.ctx).Settings.Lake.PartRows
 	after = progress.After
-	limit, marks := pageRows, table.Marks(progress.Range)
+	limit, marks := min(pageRows, partRows), table.Marks(progress.Range)
 	if marks == 0 {
 		limit = keylessRows + 1
 	}
@@ -468,7 +463,7 @@ func (j *job) pages(table *lake.Table, progress *models.LakeProgress, file *lake
 			count++
 			var ok bool
 			if last, ok = table.MarksOf(progress.Range, row); !ok {
-				return problem(noKey)
+				return problem(api.LakeNoKey)
 			}
 
 			return file.Add(row[marks:])
@@ -478,7 +473,7 @@ func (j *job) pages(table *lake.Table, progress *models.LakeProgress, file *lake
 		}
 		if marks == 0 {
 			if count > keylessRows {
-				return nil, false, problem(noKey)
+				return nil, false, problem(api.LakeNoKey)
 			}
 
 			return nil, true, nil
@@ -492,7 +487,7 @@ func (j *job) pages(table *lake.Table, progress *models.LakeProgress, file *lake
 		if err := pace.After(j.ctx, count); err != nil {
 			return nil, false, err
 		}
-		if time.Since(started) > partTime || file.Rows >= partRows {
+		if time.Since(started) > partTime || file.Rows >= int64(partRows) {
 			return after, false, nil
 		}
 	}
@@ -512,7 +507,7 @@ func (c Copy) publish(ctx context.Context) error {
 
 func (j *job) publish() error {
 	if j.engine == nil {
-		return problem(engineOff)
+		return problem(api.LakeEngineOff)
 	}
 	if count, err := j.running().Update(j.ctx, db.Values{"status": models.LakePublishing}); err != nil || count == 0 {
 		return err
@@ -523,12 +518,12 @@ func (j *job) publish() error {
 		slog.WarnContext(j.ctx, "The lake refused a delivery.", "run", j.run.ULID, "code", said.Code, "message", said.Message)
 		switch said.Code {
 		case lake.Changed:
-			return problem(typesChanged)
+			return problem(api.LakeTypesChanged)
 		case lake.Memory:
-			return problem(engineMemory)
+			return problem(api.LakeEngineMemory)
 		}
 
-		return problem(engineFailed)
+		return problem(api.LakeEngineFailed)
 	}
 	if err != nil {
 		return err
