@@ -294,6 +294,7 @@ func boards(route *routing.Router) {
 		pastOf(editor, models.WidgetKind)
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/render", widgets.Render).Name("render")
 		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/summary", widgets.Summary).Name("summary")
+		route.Middleware(access.ThrottleRenders{}).Get("/{ulid}/question", widgets.Question).Name("question")
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.Store).Name("exports.store")
 	})
 	route.Prefix("/dashboards").Name("dashboards.").Group(func(route *routing.Router) {

@@ -137,6 +137,8 @@ type Request struct {
 	// Table is how somebody reads a table, or nil for as many rows as there may be. The
 	// other cards ignore it.
 	Table *Reading
+	// Points asks what a click on the numbers opens.
+	Points bool
 }
 
 // Read takes what somebody sent: the values of the parameters and of the filters, and how
@@ -148,6 +150,7 @@ func (r *Request) Read(data input.Data) (err error) {
 	if r.Sent.Filters, err = values(data, "filters"); err != nil {
 		return err
 	}
+	r.Points = data.String("points") == "1"
 	if _, isRead := data.Get("reading"); !isRead {
 		return nil
 	}
@@ -179,8 +182,9 @@ type Drawing struct {
 	Block   block.Block
 	Columns any // of the answer, as the studio lists them
 	Meta    Meta
-	// Emit is what a click on it sends.
-	Emit []widget.Emit
+	// Emit is what a click on it sends, and Drill where the click goes, for who reads it.
+	Emit  []widget.Emit
+	Drill *widget.Drill
 }
 
 // Answer is what an alert or a report may trust of it.
@@ -197,7 +201,8 @@ type Meta struct {
 	Warnings    []string `json:"warnings"`
 	*Joins
 	*Prepared
-	Table *Read `json:"table,omitzero"`
+	Table  *Read   `json:"table,omitzero"`
+	Points *Points `json:"points,omitzero"`
 }
 
 // Prepared is about a table that answered in place of the data source.
@@ -257,8 +262,17 @@ type drawer struct {
 	options  sqlgen.Options // but for the rows, which depend on who answers
 	today    time.Time
 	emit     []widget.Emit
+	drill    *widget.Drill
 	table    *table // when it is read as one
 	notices  []block.Notice
+
+	// These are about the clicks of the reader: what the next one opens, or nil while nobody
+	// asked, the fields that have only one value by now, and the point to compare.
+	points *Points
+	pinned []string
+	rest   []model.Filter
+	// isOther: it is not the chart of the author any more. over: no click goes on from here.
+	isOther, over bool
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -274,7 +288,7 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 		}
 	}
 	var drawing *Drawing
-	switch c.Kind {
+	switch d.Kind {
 	case widget.Model:
 		drawing, err = d.model(ctx)
 	case widget.Pivot:
@@ -288,12 +302,16 @@ func (c *Card) Draw(ctx context.Context, request *Request) (*Drawing, error) {
 	if err != nil {
 		return nil, err
 	}
+	drawing.Emit, drawing.Drill = d.emit, d.drill
+	if request.Points {
+		drawing.Meta.Points, err = d.opened(ctx)
+	}
 
-	return drawing, nil
+	return drawing, err
 }
 
 func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
-	d := &drawer{Card: c, request: request, settings: &services.From(ctx).Settings, emit: c.Spec.Emit()}
+	d := &drawer{Card: c, request: request, settings: &services.From(ctx).Settings, emit: c.Spec.Emit(), drill: c.Spec.Display.Drill}
 	var err error
 	if d.today, err = tenant.Today(ctx); err != nil {
 		return nil, err
@@ -305,7 +323,9 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		return nil, err
 	}
 	if !request.Access.Studio {
-		d.emit = dashboard.EmitOutside(c.Spec.Display.Drill, d.emit, request.Board.Filters)
+		if d.drill = dashboard.Outside(d.drill, d.emit, request.Board.Filters); d.drill != nil {
+			d.emit = d.drill.Emit
+		}
 	}
 	d.origin.Name, d.origin.EmbedJTI = request.Origin, request.EmbedJTI
 	if c.Widget.ID != 0 {
@@ -327,6 +347,10 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		d.options.Timezone = *chosen
 	}
 	if c.Kind == widget.SQL {
+		if request.Table != nil && request.Table.Path != nil {
+			return nil, noPoint()
+		}
+
 		return d, nil
 	}
 	if err = d.veil(ctx); err != nil {
@@ -338,7 +362,11 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	d.values = maps.Clone(d.values)
 	maps.Copy(d.values, d.options.Params)
 
-	return d, d.regroup(ctx)
+	if err = d.regroup(ctx); err != nil {
+		return nil, err
+	}
+
+	return d, d.follow(ctx)
 }
 
 // veil leaves in the model of the card what the person may know of. Whoever is still writing
@@ -534,6 +562,9 @@ func (d *drawer) calculatedPage(ctx context.Context, most int, question sqlgen.Q
 }
 
 func (d *drawer) model(ctx context.Context) (*Drawing, error) {
+	if d.rest != nil {
+		return d.compared(ctx)
+	}
 	var listing *sqlgen.Listing
 	if d.table != nil {
 		var err error
@@ -550,6 +581,7 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 		return nil, err
 	}
 
+	d.fit(len(answer.Rows))
 	data := modeled(answer.query, answer.Rows, question)
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
@@ -757,7 +789,7 @@ func (d *drawer) pivot(ctx context.Context) (*Drawing, error) {
 		pivot.Notices = d.notices
 	}
 	answer.noPeriod = plan.NoPeriod
-	drawing := &Drawing{Block: drawn, Columns: plan.Shown, Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit}
+	drawing := &Drawing{Block: drawn, Columns: plan.Shown, Meta: metaOf(answer, d.request.Access.Studio)}
 	drawing.Meta.Warnings = append(drawing.Meta.Warnings, warnings...)
 
 	return drawing, nil
@@ -843,12 +875,35 @@ func (d *drawer) read(ctx context.Context, rows int, listing *sqlgen.Listing, wr
 	return &answered{Answer: answer, query: asked.query}, nil
 }
 
-func (d *drawer) build(data block.Data, totals *block.Totals) (block.Block, error) {
+func (d *drawer) build(ctx context.Context, data block.Data, totals *block.Totals) (block.Block, error) {
 	display := &d.Spec.Display
-
-	return block.Build(data, block.Spec{
+	spec := block.Spec{
 		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit, Totals: totals, Notices: d.notices,
-	})
+	}
+	if d.drill != nil {
+		// The names of the columns are never two values: the spec was refused if they were.
+		for _, name := range slices.Sorted(maps.Keys(d.drill.Columns)) {
+			for _, emit := range d.drill.Columns[name].Emit {
+				if !slices.Contains(spec.Emit, emit) {
+					spec.Emit = append(slices.Clone(spec.Emit), emit)
+				}
+			}
+		}
+	}
+	if d.request.Points {
+		points, err := d.opened(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if points != nil && !points.Whole {
+			spec.Points = []widget.Emit{}
+			for i := range points.Groups {
+				spec.Points = append(spec.Points, widget.Emit{From: data.Columns[i].Name, As: place(i)})
+			}
+		}
+	}
+
+	return block.Build(data, spec)
 }
 
 func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer *answered, totals *block.Totals) (*Drawing, error) {
@@ -857,12 +912,12 @@ func (d *drawer) drawn(ctx context.Context, data block.Data, columns any, answer
 			return nil, err
 		}
 	}
-	built, err := d.build(data, totals)
+	built, err := d.build(ctx, data, totals)
 	if err != nil {
 		return nil, err
 	}
 
-	return &Drawing{Block: built, Columns: columns, Meta: metaOf(answer, d.request.Access.Studio), Emit: d.emit}, nil
+	return &Drawing{Block: built, Columns: columns, Meta: metaOf(answer, d.request.Access.Studio)}, nil
 }
 
 const cellsCut = "cells_truncated"

@@ -42,6 +42,19 @@ func (s *Spec) Refs() []string {
 	if s.Goal != nil {
 		add(s.Goal.Field)
 	}
+	if drill := s.Display.Drill; drill != nil {
+		for _, level := range drill.Levels {
+			add(level.Field)
+		}
+	}
+	if points := s.Display.Points; points != nil {
+		for _, dimension := range points.By {
+			add(dimension.Field)
+		}
+		for _, name := range points.Records {
+			add(name)
+		}
+	}
 	if s.Pivot != nil {
 		for _, dimension := range s.Pivot.Rows {
 			add(dimension.Field)

@@ -82,6 +82,9 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	if len(question.Calculations) > 0 {
 		return nil, errors.New("sqlgen: calculations are not for a query")
 	}
+	if question.Records != nil {
+		return w.records(question)
+	}
 	if len(question.Dimensions) == 0 && len(question.Metrics) == 0 {
 		return nil, failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil)
 	}
@@ -137,14 +140,9 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	if len(question.Any) > 0 {
 		var either []fragment
 		for _, filters := range question.Any {
-			var all []fragment
-			for _, filter := range m.Conditions(filters) {
-				where, err := w.where(filter)
-				if err != nil {
-					return nil, err
-				}
-				all = append(all, where.fragment)
-				used.reads(where.tables...)
+			all, err := w.conditions(filters, &used)
+			if err != nil {
+				return nil, err
 			}
 			either = append(either, format("({0})", joinAll(all, " and ")))
 		}
@@ -215,19 +213,24 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		}
 	}
 
-	if options.Listing != nil {
-		return query, w.list(query, rows, order, question.Limit)
+	return query, w.end(query, rows, order, question.Limit)
+}
+
+// end writes the query with its order and as many rows as it may have.
+func (w *writer) end(query *Query, rows selection, order []sorting, first int) error {
+	if w.options.Listing != nil {
+		return w.list(query, rows, order, first)
 	}
 	rows.order = w.sorted(order)
-	query.Limit = max(1, options.MaxRows)
-	if question.Limit > 0 {
-		query.Limit = min(query.Limit, question.Limit)
+	query.Limit = max(1, w.options.MaxRows)
+	if first > 0 {
+		query.Limit = min(query.Limit, first)
 	}
 	rows.limit = query.Limit + 1
 	sql := w.selection(rows)
 	query.SQL, query.Args = sql.sql, sql.args
 
-	return query, nil
+	return nil
 }
 
 // grouped starts the SELECT that puts the rows of a plan together by some groups. It gives
@@ -356,12 +359,16 @@ func (w *writer) read(p plan, query *Query) (selection, error) {
 	}
 	for _, table := range p.joined {
 		edge := w.model.parents[table]
-		join, err := w.join(edge.join, table, w.options.Rows)
+		how := *edge.join
+		if slices.Contains(w.outer, table) {
+			how.Type = model.LeftJoin
+		}
+		join, err := w.join(&how, table, w.options.Rows)
 		if err != nil {
 			return rows, err
 		}
 		rows.joins = append(rows.joins, join)
-		query.Joined = append(query.Joined, Joined{table, edge.join.Type == model.InnerJoin, edge.many})
+		query.Joined = append(query.Joined, Joined{table, how.Type == model.InnerJoin, edge.many})
 	}
 
 	return rows, nil

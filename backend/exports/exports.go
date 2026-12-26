@@ -202,6 +202,10 @@ func find(ctx context.Context, may *permissions.Permissions, widget string, data
 		return nil, nil, err
 	}
 
+	if request.Table.Path != nil {
+		return card, request, nil // it may end in a table, and reading it says so
+	}
+
 	return card, request, card.MustBeTable()
 }
 

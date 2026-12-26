@@ -34,6 +34,7 @@ func Preview(r *web.Request) *web.Response {
 		input.F("spec", "required|array"),
 		input.F("params", "sometimes|array"),
 		input.F("reading", "sometimes|nullable"),
+		input.F("points", "sometimes|nullable"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -142,6 +143,21 @@ func Summarize(r *web.Request, card *boards.Card, request *boards.Request) *web.
 	return api.OK(summary)
 }
 
+// Question gives what a card asks, as the person is reading it, for them to go on in the
+// explorer.
+func Question(r *web.Request) *web.Response {
+	card, request, _, err := Asked(r, "render")
+	if err != nil {
+		return web.Fail(err)
+	}
+	explored, err := card.Explore(r, request)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(explored)
+}
+
 // AnswerOutside draws a card for somebody without an account, whom a click takes nowhere.
 func AnswerOutside(r *web.Request, card *boards.Card, request *boards.Request, reader usage.Reader) *web.Response {
 	return answer(r, card, request, reader, named(card), nil)
@@ -172,7 +188,7 @@ func answer(r *web.Request, card *boards.Card, request *boards.Request, reader u
 		drawing.Columns, open = nil, func(string) (bool, error) { return false, nil }
 	}
 
-	click, warnings, err := dashboard.OnClick(card.Spec.Display.Drill, drawing.Emit, request.Board.Filters, open)
+	click, warnings, err := dashboard.OnClick(drawing.Drill, drawing.Emit, request.Board.Filters, open)
 	if err != nil {
 		return web.Fail(err)
 	}

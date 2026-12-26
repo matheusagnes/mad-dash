@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"app/engine/model"
+	"app/engine/sqlgen"
 )
 
 // Types are all of them, in the order they are offered.
@@ -29,6 +30,7 @@ const (
 	maxTicks     = 20
 	maxGaps      = 20
 	maxStageNote = 80
+	maxGroups    = 20
 )
 
 func (n node) display(kind Kind) Display {
@@ -45,7 +47,8 @@ func (n node) display(kind Kind) Display {
 		}
 	}
 	display.Style = n.at("style").style()
-	display.Drill = n.at("drill").drill()
+	display.Drill = n.at("drill").drill(false)
+	display.Points = n.at("points").points()
 
 	if ttl := n.at("cacheTtl"); ttl.given() {
 		seconds := ttl.number()
@@ -505,13 +508,14 @@ func (n node) columns() *Map {
 	return &m
 }
 
-func (n node) drill() *Drill {
+func (n node) drill(on bool) *Drill {
 	if !n.object("must be an object.") {
 		return nil
 	}
 	drill := &Drill{
-		Enabled: n.at("enabled").flag(),
-		Mode:    choice(n.at("mode"), "", "filter", "dashboard", "url"),
+		Enabled: on || n.at("enabled").flag(),
+		Mode:    choice(n.at("mode"), "", "filter", "dashboard", "url", "levels", "none"),
+		Levels:  n.at("levels").groups(),
 	}
 	if drill.Mode == "" {
 		drill.Mode = "filter"
@@ -554,8 +558,76 @@ func (n node) drill() *Drill {
 	if (chosen.URLTemplate != "" || drill.Enabled && drill.Mode == "url") && !webAddress.MatchString(chosen.URLTemplate) {
 		target.at("urlTemplate").refuse(`must be an http(s) URL for mode "url".`)
 	}
+	if drill.Enabled && drill.Mode == "levels" && len(drill.Levels) == 0 {
+		n.at("levels").refuse(`is required for mode "levels".`)
+	}
+	drill.Columns = each(n.at("columns"), "must map column names to clicks.", node.columnDrill)
 
 	return drill
+}
+
+// columnDrill is the click on one column, which has no levels and no columns.
+func (n node) columnDrill() *Drill {
+	drill := n.drill(true)
+	switch {
+	case drill == nil:
+		n.refuse("must be an object.")
+	case drill.Mode == "levels" || drill.Mode == "none" || drill.Columns != nil:
+		n.at("mode").refuse("must be one of: filter, dashboard, url.")
+	case len(drill.Emit) == 0:
+		n.at("emit").refuse("is required for the click on a column.")
+	default:
+		drill.Emit = named(drill.Emit)
+	}
+
+	return drill
+}
+
+func (n node) groups() []sqlgen.Dimension {
+	items := n.items("must be a list of dimensions.")
+	if len(items) > maxGroups {
+		n.fail(fmt.Sprintf("Too many entries in spec.%s (max %d).", n.path, maxGroups))
+	}
+	var groups []sqlgen.Dimension
+	for _, item := range items {
+		dimension, ok := sqlgen.ParseDimension(item.value)
+		if !ok || dimension.Field == "" {
+			item.refuse("must be a field name or {field, bucket?, step?}.")
+		}
+		groups = append(groups, dimension)
+	}
+
+	return groups
+}
+
+func (n node) points() *Points {
+	if !n.object("must be an object.") {
+		return nil
+	}
+	points := &Points{By: n.at("by").groups()}
+	records := n.at("records").items("must be a list of field names.")
+	if len(records) > maxGroups {
+		n.at("records").fail(fmt.Sprintf("Too many entries in spec.%s.records (max %d).", n.path, maxGroups))
+	}
+	for _, item := range records {
+		name := item.column()
+		if name == "" {
+			item.refuse("must be a field name.")
+		}
+		points.Records = append(points.Records, name)
+	}
+	for _, item := range n.at("outside").items("must be a list.") {
+		opening := choice(item, "", OpenFilter, OpenRecords, OpenBy, OpenZoom)
+		// Whoever has no account sees what somebody chose to show, and never the whole model.
+		if opening == OpenRecords && points.Records == nil || opening == OpenBy && points.By == nil {
+			item.refuse(fmt.Sprintf("needs the fields to show, in spec.%s.%s.", n.path, opening))
+		}
+		if !slices.Contains(points.Outside, opening) {
+			points.Outside = append(points.Outside, opening)
+		}
+	}
+
+	return points
 }
 
 func (n node) targetParams() map[string]string {

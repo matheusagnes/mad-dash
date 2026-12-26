@@ -47,6 +47,7 @@ func (b *builder) split(label string, m *widget.Map) ([]widget.Series, error) {
 	rowOf, groupOf := at(labels), at(groups)
 	cells := make([][]Cell, len(labels))
 	first := make([][]any, len(labels)) // the first row of each label
+	values := map[string]any{}          // the ones that the groups are the text of
 	for i := range cells {
 		cells[i] = empty(len(from) * len(groups))
 	}
@@ -55,6 +56,7 @@ func (b *builder) split(label string, m *widget.Map) ([]widget.Series, error) {
 		if first[i] == nil {
 			first[i] = row
 		}
+		values[text(row[by])] = row[by]
 		group, shown := groupOf[text(row[by])]
 		if !shown {
 			continue
@@ -79,6 +81,9 @@ func (b *builder) split(label string, m *widget.Map) ([]widget.Series, error) {
 			own.Name, own.Label, own.Format = s.Col+" "+group, name, b.format(from[j])
 			columns = append(columns, own)
 			chosen = append(chosen, widget.Series{Name: name, Col: own.Name, Dashed: s.Dashed, Area: s.Area})
+			if as := b.point(by); as != "" {
+				b.points[own.Name] = b.of(Keys{{as, values[group]}}, s.Col)
+			}
 		}
 	}
 	rows := make([][]any, len(labels))

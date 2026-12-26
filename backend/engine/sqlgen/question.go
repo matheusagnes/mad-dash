@@ -31,6 +31,18 @@ type Question struct {
 	// Any keeps the rows that pass all the filters of one of its lists, besides Filters. No
 	// list is empty.
 	Any [][]model.Filter `json:"-"`
+	// Records, when not nil, lists rows in place of groups. The Dimensions are then the fields
+	// to show of each one.
+	Records *Records `json:"-"`
+}
+
+// Records are the rows that a metric puts together in the answer to a question, each of them
+// once.
+type Records struct {
+	Metric string
+	// Among are the fields and the metrics of that question. They are there for its joins,
+	// which may leave rows out.
+	Among []string
 }
 
 // Dimension groups by a field, or by a bucket of a date or of a number.

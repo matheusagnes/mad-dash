@@ -43,9 +43,32 @@ func (w *writer) where(filter model.Filter) (operand, error) {
 	if err != nil {
 		return operand{}, err
 	}
-	out.fragment, err = w.compare(out.fragment, field.Type, filter)
+	kind := field.Type
+	if filter.Bucket != "" {
+		var column Column
+		if out.fragment, column, err = w.bucket(out.fragment, field, Dimension{Field: filter.Field, Bucket: filter.Bucket}); err != nil {
+			return operand{}, err
+		}
+		kind = column.Type
+	}
+	out.fragment, err = w.compare(out.fragment, kind, filter)
 
 	return out, err
+}
+
+// conditions writes the filters on fields that must all hold, and notes the tables they read.
+func (w *writer) conditions(filters []model.Filter, used *operand) ([]fragment, error) {
+	var all []fragment
+	for _, filter := range w.model.Conditions(filters) {
+		where, err := w.where(filter)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, where.fragment)
+		used.reads(where.tables...)
+	}
+
+	return all, nil
 }
 
 // having writes a condition on the result of a metric.

@@ -111,6 +111,9 @@ type Heatmap struct {
 	// The filters that a click fills with the labels.
 	XKey string `json:"xKey,omitzero"`
 	YKey string `json:"yKey,omitzero"`
+	// XPoint and YPoint say it for who asks for points.
+	XPoint string `json:"xPoint,omitzero"`
+	YPoint string `json:"yPoint,omitzero"`
 	Shown
 }
 
@@ -130,7 +133,7 @@ func (b *builder) heatmap(m *widget.Map) (Block, error) {
 	across, down := b.labelsOf(x), b.labelsOf(y)
 	block := &Heatmap{
 		XLabels: across, YLabels: down, Title: b.style.Title, Unit: b.style.Unit, Format: b.format(value), Shown: b.shown(),
-		XKey: b.key(x), YKey: b.key(y),
+		XKey: b.key(x), YKey: b.key(y), XPoint: b.point(x), YPoint: b.point(y),
 	}
 	for range down {
 		block.Values = append(block.Values, empty(len(across)))
@@ -228,7 +231,18 @@ func (b *builder) labelsOf(column int) []string {
 // key is the filter that a click on a label of the column fills, or nothing.
 func (b *builder) key(column int) string {
 	for _, emit := range b.emit {
-		if emit.column == column {
+		if emit.column == column && !strings.HasPrefix(emit.as, "@") {
+			return emit.as
+		}
+	}
+
+	return ""
+}
+
+// point is the name of a column in a point, or nothing.
+func (b *builder) point(column int) string {
+	for _, emit := range b.emit {
+		if emit.column == column && strings.HasPrefix(emit.as, "@") {
 			return emit.as
 		}
 	}
@@ -384,8 +398,8 @@ func (b *builder) tree(m *widget.Map) (Block, error) {
 func (b *builder) path(row []any, columns []int) Keys {
 	var keys Keys
 	for _, emit := range b.emit {
-		if value := row[emit.column]; value != nil && slices.Contains(columns, emit.column) {
-			keys = append(keys, Key{emit.as, value})
+		if key, ok := emit.key(row); ok && slices.Contains(columns, emit.column) {
+			keys = append(keys, key)
 		}
 	}
 
