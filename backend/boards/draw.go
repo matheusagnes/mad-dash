@@ -253,6 +253,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 // drawer holds what the three kinds of widget have in common.
 type drawer struct {
 	*Card
+	whole    *sqlgen.Model // with what is hidden from the person too
 	request  *Request
 	settings *services.Settings
 	keep     sources.Keep
@@ -381,6 +382,7 @@ func (d *drawer) veil(ctx context.Context) error {
 		return err
 	}
 	card := *d.Card
+	d.whole = d.Model
 	if d.Widget.ID == 0 {
 		card.Model = d.Model.For(rows)
 	} else {
@@ -389,6 +391,14 @@ func (d *drawer) veil(ctx context.Context) error {
 	d.Card = &card
 
 	return nil
+}
+
+// hidden is the one of the card, whose model has already lost what it is about.
+func (d *drawer) hidden(ctx context.Context) (func(name string) bool, error) {
+	card := *d.Card
+	card.Model = d.whole
+
+	return card.hidden(ctx)
 }
 
 // reach is what the filters of a dashboard can touch in the card.

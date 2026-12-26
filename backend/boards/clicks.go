@@ -3,7 +3,6 @@ package boards
 import (
 	"cmp"
 	"context"
-	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"reflect"
@@ -11,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"go.laravel.com/lang"
 
 	"app/audit"
 	"app/content"
@@ -845,6 +842,7 @@ func (d *drawer) compared(ctx context.Context) (*Drawing, error) {
 	}
 	data := modeled(answers[0].query, nil, question)
 	number := data.Columns[1]
+	// The screen has these in the language of who reads.
 	point, others := "This point", "The rest"
 	if adds {
 		// The names say it, or somebody would read a part as the number itself.
@@ -852,8 +850,8 @@ func (d *drawer) compared(ctx context.Context) (*Drawing, error) {
 		number.Format = &model.Format{Kind: "percent", NoSum: true}
 	}
 	rest := number
-	number.Name, number.Label = "the point", lang.Get(ctx, point)
-	rest.Name, rest.Label = "the rest", lang.Get(ctx, others)
+	number.Name, number.Label = "the point", point
+	rest.Name, rest.Label = "the rest", others
 	data.Rows, data.Columns = rows, []block.Column{data.Columns[0], number, rest}
 	inOrder := question.Dimensions[0].Bucket != ""
 	slices.SortStableFunc(data.Rows, func(one, other []any) int {
@@ -922,73 +920,9 @@ func (c *Card) Explore(ctx context.Context, request *Request) (*Explored, error)
 		spec.Pivot.Filters = d.filters(spec.Pivot.Filters)
 	}
 	spec.Params, spec.Display.Drill, spec.Display.Points = []widget.Param{}, nil, nil
-	hidden, err := d.hidden(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if hidden != nil {
-		if spec.Display, err = displayWithout(spec.Display, hidden); err != nil {
-			return nil, err
-		}
-	}
+	// The look of a card may still name columns that it does not have, and that the person may
+	// not know of. Only what they get in the answer is left in it.
+	spec.Display.Style = spec.Display.Style.About(spec.Columns())
 
 	return &Explored{d.Dataset.ULID, d.Kind, spec}, nil
-}
-
-// displayWithout leaves out the colors, formats and marks of the columns that the person may
-// not know of. The card draws without them too.
-func displayWithout(display widget.Display, hidden func(name string) bool) (widget.Display, error) {
-	written, err := json.Marshal(display)
-	if err != nil {
-		return display, err
-	}
-	var parts any
-	if err := json.Unmarshal(written, &parts); err != nil {
-		return display, err
-	}
-	parts, _ = without(parts, hidden)
-	if written, err = json.Marshal(parts); err != nil {
-		return display, err
-	}
-	kept := widget.Display{}
-	err = json.Unmarshal(written, &kept)
-	kept.Type = display.Type // it may be the name of a column too
-
-	return kept, err
-}
-
-// without takes out of a JSON value what is about a hidden name, and tells whether there is
-// something left of it.
-func without(value any, hidden func(name string) bool) (any, bool) {
-	switch value := value.(type) {
-	case string:
-		return value, value == "" || !hidden(value)
-	case []any:
-		kept := []any{}
-		for _, one := range value {
-			if one, ok := without(one, hidden); ok {
-				kept = append(kept, one)
-			}
-		}
-
-		return kept, true
-	case map[string]any:
-		kept := map[string]any{}
-		for key, one := range value {
-			if hidden(key) {
-				continue
-			}
-			left, ok := without(one, hidden)
-			if _, isName := one.(string); isName && !ok {
-				return nil, false // a rule about it, and not a list with it
-			}
-			if ok {
-				kept[key] = left
-			}
-		}
-
-		return kept, true
-	}
-
-	return value, true
 }
