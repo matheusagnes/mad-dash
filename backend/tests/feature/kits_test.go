@@ -46,7 +46,7 @@ func TestEveryKitHasAnExample(t *testing.T) {
 			t.Errorf("%s has %d cards", name, len(shown.Data.Layout.Items))
 		}
 		for _, item := range shown.Data.Layout.Items {
-			contains(t, editor.Get(rendered(item.Widget, dashboards+"/"+first[name])).AssertOK().Body, `"status":"ok"`)
+			contains(t, editor.Get(rendered(item.Widget, dashboards+"/"+first[name])).AssertOK().Body, `"rowCount":`)
 		}
 	}
 	left(t, client, "data_sources", 1)
@@ -58,7 +58,7 @@ func TestEveryKitHasAnExample(t *testing.T) {
 			t.Errorf("%s was made twice", name)
 		}
 	}
-	editor.Delete(dashboards + "/" + first[kit.Cash]).AssertNoContent()
+	client.WithToken(ana.Token).Delete(dashboards + "/" + first[kit.Cash]).AssertNoContent()
 	if again := ulidOf(t, editor.PostJSON(kitExample, asked(kit.Cash)).AssertOK().Body); again == first[kit.Cash] {
 		t.Error("the one in the trash was opened")
 	}

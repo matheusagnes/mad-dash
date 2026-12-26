@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"go.laravel.com/console"
-	"go.laravel.com/model"
 
 	"app/models"
+	"app/tenant"
 )
 
 // ListReferrals is for whoever pays the ones who brought others. Paying is not done here.
@@ -27,7 +27,7 @@ func (l *ListReferrals) Flags(flags *flag.FlagSet) {
 }
 
 func (l *ListReferrals) Run(ctx context.Context, c *console.Console) error {
-	query := model.Query[models.Referral]().With("organization", "brought").OrderBy("id")
+	query := tenant.Unscoped[models.Referral]("whoever runs the installation asks for every one").With("organization", "brought").OrderBy("id")
 	for _, limit := range []struct {
 		text, comparison string
 		days             int

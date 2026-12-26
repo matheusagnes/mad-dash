@@ -3,6 +3,8 @@ package comments
 
 import (
 	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"net/http"
 	"slices"
 
@@ -22,6 +24,13 @@ import (
 )
 
 const maxReplies = 200
+
+// tally is always written in the same order.
+type tally map[string]int
+
+func (t tally) MarshalJSONTo(encoder *jsontext.Encoder) error {
+	return json.MarshalEncode(encoder, map[string]int(t), json.Deterministic(true))
+}
 
 type comment struct {
 	ULID      string           `json:"ulid"`
@@ -94,16 +103,16 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	counts := map[string]int{}
+	counts := tally{}
 	for _, about := range open {
 		counts[about]++
 	}
 
 	return api.WithMeta(shown, struct {
-		Page    int            `json:"page"`
-		PerPage int            `json:"perPage"`
-		Total   int            `json:"total"`
-		Open    map[string]int `json:"open"` // the conversations that go on, by what they are about
+		Page    int   `json:"page"`
+		PerPage int   `json:"perPage"`
+		Total   int   `json:"total"`
+		Open    tally `json:"open"` // the conversations that go on, by what they are about
 		// Customer is who a conversation may be shared with, for who may do it.
 		Customer *customers.Name `json:"customer"`
 	}{page.CurrentPage(), page.PerPage(), page.Total(), counts, shareable(view)})
