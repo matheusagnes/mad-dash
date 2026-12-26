@@ -73,7 +73,6 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var home *models.Dashboard
-	// The list reads the body, which can only be read once.
 	if ulid := r.URL.Query().Get("dashboard"); ulid != "" {
 		if home, err = content.Find[models.Dashboard](r, may, ulid); err != nil {
 			return web.Fail(err)
