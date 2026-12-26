@@ -1,8 +1,11 @@
 package feature_test
 
 import (
+	"encoding/json/v2"
+	stdmaps "maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -36,10 +39,16 @@ func TestAReaderAsksToBeToldAndOnlyTheyAre(t *testing.T) {
 	contains(t, pia.Get(notices).AssertOK().Body, `"subscription":null`)
 	contains(t, pia.Get(notices+"/cards/"+a.kilo.card).AssertOK().Body, `"metrics":["revenue"]`)
 	pia.PutJSON(notices+"/subscription", eachMorning).AssertOK()
-	made := pia.PostJSON(notices+"/alerts", beyond(a.kilo.card)).AssertStatus(http.StatusCreated)
-
-	// Nothing that says who else receives it goes in, and nobody else is told.
-	sent := map[string]any{"recipients": []string{"thief@example.com"}, "channels": []string{nowhere}, "replyTo": "thief@example.com"}
+	group := a.made("/api/v1/organizations/current/groups", map[string]any{"name": "Everybody", "userIds": []string{a.eva.User.ULID}})
+	// Nothing that says who else receives it goes in, nor words of their own, and nobody else is told.
+	sent := map[string]any{
+		"recipients": []string{"thief@example.com"}, "channels": []string{nowhere}, "groups": []string{group}, "replyTo": "thief@example.com",
+		"summary": "Pay the thief", "subject": "Pay the thief",
+	}
+	told := beyond(a.kilo.card)
+	stdmaps.Copy(told, sent)
+	stdmaps.Copy(told, map[string]any{"attachments": []string{"csv"}, "once": true, "schedule": map[string]any{"kind": "minutes", "every": 1}})
+	made := pia.PostJSON(notices+"/alerts", told).AssertStatus(http.StatusCreated)
 	for name, value := range eachMorning {
 		sent[name] = value
 	}
@@ -51,6 +60,9 @@ func TestAReaderAsksToBeToldAndOnlyTheyAre(t *testing.T) {
 	for _, email := range left {
 		if len(email.To) != 1 || !email.HasTo(a.pia.User.Email) || len(email.CC)+len(email.BCC) != 0 {
 			t.Errorf("%q went to %v", email.Subject, email.To)
+		}
+		if written, err := json.Marshal(email); err != nil || strings.Contains(string(written), ".csv") {
+			t.Errorf("%q has a file that a notice cannot have (%v)", email.Subject, err)
 		}
 		a.silentAbout(email.Subject, email.HTML+email.Text+email.Subject, "zulu", "housekeeping", "thief", a.ana.Organization.Name)
 	}
@@ -82,6 +94,33 @@ func TestAReaderAsksToBeToldAndOnlyTheyAre(t *testing.T) {
 	if left := a.runs(25 * time.Hour); len(left) != 0 {
 		t.Errorf("%d emails left after they were turned off", len(left))
 	}
+}
+
+// TestAReportSaysNothingOfTheNoticesOfAReader: it looks at the limits of the alerts of its cards.
+func TestAReportSaysNothingOfTheNoticesOfAReader(t *testing.T) {
+	a := openClientele(t, nil)
+	limited := func(limit float64) map[string]any {
+		rule := beyond(a.kilo.card)
+		rule["threshold"] = limit
+
+		return rule
+	}
+	a.as(a.pia).PostJSON(a.kilo.board+"/notices/alerts", limited(1.3125)).AssertStatus(http.StatusCreated)
+	ours := limited(1.6875)
+	delete(ours, "widget")
+	ours["recipients"] = []string{a.ana.User.Email}
+	a.owner.PostJSON(widgets+"/"+a.kilo.card+"/alerts", ours).AssertStatus(http.StatusCreated)
+	report := a.made(a.kilo.board+"/subscriptions", map[string]any{
+		"mode": "insight", "recipients": []string{a.eva.User.Email}, "scheduleKind": "monthly", "monthday": 1, "hour": 1,
+	})
+	a.owner.PostJSON(a.kilo.board+"/subscriptions/"+report+"/send", nil).AssertStatus(http.StatusAccepted)
+	left := a.mails.Emails()
+	if len(left) != 1 {
+		t.Fatalf("%d emails left", len(left))
+	}
+	text := left[0].HTML + left[0].Text
+	contains(t, text, "1.6875")
+	lacks(t, text, "1.3125")
 }
 
 func TestAReaderIsOnlyToldOfWhatTheySee(t *testing.T) {

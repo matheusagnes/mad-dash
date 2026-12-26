@@ -1,4 +1,4 @@
-// Package notify tells people about their numbers, by email, on Slack or through a webhook.
+// Package notify tells people about their numbers, by email, in the chats that they use or through a webhook.
 package notify
 
 import (
@@ -28,10 +28,19 @@ type Channel struct {
 type ChannelType string
 
 const (
-	Email   ChannelType = "email"
-	Slack   ChannelType = "slack"
-	Webhook ChannelType = "webhook"
+	Email    ChannelType = "email"
+	Slack    ChannelType = "slack"
+	Webhook  ChannelType = "webhook"
+	Telegram ChannelType = "telegram"
+	Discord  ChannelType = "discord"
+	SlackApp ChannelType = "slack_app"
 )
+
+// ChannelTypes are all that an organization may choose.
+var ChannelTypes = []ChannelType{Email, Slack, Webhook, Telegram, Discord, SlackApp}
+
+// TakesFiles tells whether the files of a message go there.
+func (t ChannelType) TakesFiles() bool { return t != Slack && t != Webhook }
 
 // Config has what only its type uses. It is a secret: whoever has the address of a Slack
 // channel can write there. It is kept encrypted, and printing it only gives the host.
@@ -39,6 +48,8 @@ type Config struct {
 	Recipients []string `json:"recipients,omitzero"`
 	URL        string   `json:"url,omitzero"`
 	Secret     string   `json:"secret,omitzero"` // signs what goes to a webhook
+	Token      string   `json:"token,omitzero"`  // of the bot that writes in a chat
+	Chat       string   `json:"chat,omitzero"`   // where it writes, which is not a secret
 }
 
 func (c Config) String() string       { return "{" + c.Host() + "}" }
@@ -64,6 +75,7 @@ type Changes struct {
 	URL          *string
 	Secret       *string
 	RotateSecret bool
+	Token, Chat  *string
 }
 
 // Configure checks the changes against the type. The secret it made, if it did, is to be
@@ -89,9 +101,30 @@ func Configure(ctx context.Context, guard *network.Guard, settings Settings, kin
 		config.Secret, secret, err = signingSecret(changes, stored)
 
 		return config, secret, err
+	case Telegram:
+		config, err = telegramConfig(changes, stored)
+
+		return config, "", err
+	case Discord:
+		config, err = discordConfig(changes, stored)
+
+		return config, "", err
+	case SlackApp:
+		config, err = slackAppConfig(changes, stored)
+
+		return config, "", err
 	}
 
 	return Config{}, "", invalid("type", "Unknown channel type.")
+}
+
+// chosen is what somebody typed, or else what there is.
+func chosen(typed *string, stored string) string {
+	if typed == nil || strings.TrimSpace(*typed) == "" {
+		return stored
+	}
+
+	return strings.TrimSpace(*typed)
 }
 
 func invalid(field, message string) error {

@@ -10,7 +10,7 @@ import (
 	"app/webhooks"
 )
 
-// CheckAlerts puts in the queue the alerts of every organization that are not resting.
+// CheckAlerts puts in the queue the alerts of every organization that are due.
 type CheckAlerts struct{ dry bool }
 
 func (*CheckAlerts) Name() string        { return "mad-dash:check-alerts" }

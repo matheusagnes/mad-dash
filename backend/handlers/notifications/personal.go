@@ -219,7 +219,7 @@ func Follow(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if err := attach(r, data, &row); err != nil {
+	if err := attachAll(r, data, &row); err != nil {
 		return web.Fail(err)
 	}
 	if data.Has("filters") {

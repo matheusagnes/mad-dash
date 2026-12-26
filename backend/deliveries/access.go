@@ -61,13 +61,14 @@ func (p *permit) as(ctx context.Context) context.Context {
 	return ctx
 }
 
-// to are the addresses of the delivery. The one of a person is read each time, for it may change.
-func (p *permit) to(recipients []string) []string {
+// audience is who receives the delivery. The address of a person is read each time, for it may
+// change, and nothing else that was stored counts.
+func (p *permit) audience(ctx context.Context, recipients []string, groups []int64) (audience, error) {
 	if p.personal {
-		return []string{p.owner.User.Email}
+		return audience{whole: []string{p.owner.User.Email}}, nil
 	}
 
-	return recipients
+	return audienceOf(ctx, recipients, groups)
 }
 
 // look is the customer whose logo and color the message has.
@@ -251,15 +252,20 @@ func place(w *models.Widget) permissions.Place {
 	return permissions.Place{Collection: w.CollectionID, Source: &w.DataSourceID}
 }
 
-// destinations are the channels of a delivery, and what identifies them in a permit.
-func destinations(ctx context.Context, pivot, column string, id int64) ([]models.NotificationChannel, []any, error) {
+// destinations are the channels and the groups of a delivery, and what identifies them in a
+// permit. Who is in a group may change without anybody saving the delivery again.
+func destinations(ctx context.Context, to, in Used, id int64) ([]models.NotificationChannel, []int64, []any, error) {
 	channels, err := tenant.Query[models.NotificationChannel](ctx).
-		WhereIn("id", db.Table(pivot).WhereEq(column, id).Select("notification_channel_id")).
+		WhereIn("id", db.Table(to.Table).WhereEq(to.Owner, id).Select(to.What)).
 		OrderBy("id").Get(ctx)
-	parts := []any{}
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	groups, err := db.Table(in.Table).WhereEq(in.Owner, id).OrderBy(in.What).Pluck[int64](ctx, in.What)
+	parts := []any{groups}
 	for _, c := range channels {
 		parts = append(parts, []any{c.ID, c.Type, c.Config, c.Enabled})
 	}
 
-	return channels, parts, err
+	return channels, groups, parts, err
 }

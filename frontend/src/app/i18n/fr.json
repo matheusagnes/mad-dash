@@ -374,7 +374,7 @@
         "hint": "Une connexion est un accès en lecture à votre base. Elle est stockée chiffrée et ne sert jamais à écrire — ici, mad-dash ne fait qu’interroger."
       },
       "channels": {
-        "hint": "Un canal est l’endroit où partent les alertes et les condensés programmés : une adresse e-mail, un canal Slack ou votre propre webhook. Sans canal, les avis restent dans mad-dash."
+        "hint": "Un canal est l’endroit où partent les alertes et les condensés programmés : une adresse e-mail, une discussion Slack, Telegram ou Discord, ou votre propre webhook. Sans canal, les avis restent dans mad-dash."
       },
       "timelines": {
         "hint": "Une chronologie marque les dates importantes sur les graphiques temporels : une chute apparaît à côté du déploiement qui l’a causée."
@@ -1234,7 +1234,7 @@
     "subscriptions": {
       "button": "Envois programmés",
       "title": "Envois programmés",
-      "description": "Envoyez ce tableau de bord par e-mail, Slack ou webhook selon un calendrier.",
+      "description": "Envoyez ce tableau de bord par e-mail, dans une discussion ou à un webhook selon un calendrier.",
       "empty": "Aucun envoi programmé.",
       "new": "Nouvel envoi programmé",
       "editTitle": "Modifier l’envoi programmé",
@@ -1252,7 +1252,7 @@
       "sendNow": "Envoyer maintenant",
       "sendNowNamed": "Envoyer maintenant l’envoi programmé {{schedule}}",
       "charts": "Afficher les graphiques dans le message",
-      "chartsHint": "Dans les e-mails et sur Slack. Ce qui n’est pas un graphique est envoyé en tableau. Pour Slack, chaque image reste 7 jours à une adresse secrète de ce serveur.",
+      "chartsHint": "Dans les e-mails et les discussions. Ce qui n’est pas un graphique est envoyé en tableau. Pour un webhook de Slack, chaque image reste 1 jour à une adresse secrète de ce serveur.",
       "onlyWithRows": "Ne pas envoyer s’il est vide",
       "onlyWithRowsHint": "Quand aucune carte n’a de ligne, rien n’est envoyé et la raison est notée ici.",
       "subject": "Objet de l’e-mail",
@@ -1272,8 +1272,8 @@
     "alerts": {
       "button": "Alertes",
       "title": "Alertes de seuil",
-      "description": "Recevez un e-mail quand cette analyse franchit une valeur.",
-      "descriptionFor": "Recevez un e-mail quand « {{widget}} » franchit une valeur.",
+      "description": "Recevez un message quand cette analyse franchit une valeur.",
+      "descriptionFor": "Recevez un message quand « {{widget}} » franchit une valeur.",
       "empty": "Aucune alerte.",
       "new": "Nouvelle alerte",
       "editTitle": "Modifier l’alerte",
@@ -1294,7 +1294,7 @@
       "operatorLabel": "Condition",
       "thresholdLabel": "Seuil",
       "cooldownLabel": "Délai entre alertes (minutes)",
-      "cooldownHint": "Pendant ce délai, une condition qui reste vraie n’envoie pas de nouvel e-mail.",
+      "cooldownHint": "Pendant ce délai, une condition qui reste vraie n’envoie pas de nouveau message.",
       "percentThreshold": "Seuil de variation (%)",
       "percentHint": "Compare les deux derniers jours ou mois consécutifs du résultat. Passer de 100 à 75 est une baisse de 25 %. Les périodes peuvent être en cours ; ajustez le filtre de date de l’analyse si vous voulez des périodes complètes.",
       "dropPreset": "Baisse de plus de 10 %",
@@ -1333,7 +1333,10 @@
       "rowsHint": "Prévient selon le nombre de lignes du résultat. Avec « supérieur à 0 », prévient dès qu’il y a un résultat.",
       "goalChanges": "Quand l’état de l’objectif change",
       "goalHint": "Vous prévient une fois à chaque changement : retard sur le rythme, objectif atteint, limite sur le point d’être dépassée ou dépassée. Sur une nouvelle période, seules les mauvaises nouvelles sont signalées.",
-      "goalUnavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur."
+      "goalUnavailable": "Utilisez une jauge avec un objectif de période. La période du jour a besoin d’une valeur.",
+      "once": "prévient une fois",
+      "onceLabel": "Prévenir une seule fois",
+      "onceHint": "Dès que quelqu’un l’a reçue, l’alerte se désactive."
     },
     "schedule": {
       "kindLabel": "Fréquence",
@@ -1346,12 +1349,21 @@
       "weeklyAt": "Chaque {{day}} à {{hour}}",
       "monthlyAt": "Le {{day}} de chaque mois à {{hour}}",
       "kind": {
+        "minutes": "Toutes les quelques minutes",
         "hourly": "Toutes les heures",
         "daily": "Quotidien",
         "weekly": "Hebdomadaire",
-        "monthly": "Mensuel"
+        "monthly": "Mensuel",
+        "cron": "Personnalisée (cron)"
       },
-      "everyHour": "Toutes les heures"
+      "everyHour": "Toutes les heures",
+      "everyLabel": "Intervalle",
+      "minutes_one": "Chaque minute",
+      "minutes_other": "Toutes les {{count}} minutes",
+      "everyMinutes_one": "Chaque minute",
+      "everyMinutes_other": "Toutes les {{count}} minutes",
+      "cronLabel": "Expression cron",
+      "cronHint": "Minute, heure, jour du mois, mois et jour de la semaine. « 0 9 * * 1-5 » signifie 9 h les jours ouvrés."
     },
     "weekday": {
       "0": "dimanche",
@@ -1391,7 +1403,7 @@
       "loadFailed": "Impossible de charger la liste.",
       "saveFailed": "Impossible d’enregistrer.",
       "noRecipients": "Ajoutez au moins un destinataire.",
-      "noDestination": "Ajoutez au moins un destinataire ou un canal.",
+      "noDestination": "Ajoutez au moins un destinataire, un groupe ou un canal.",
       "noMetric": "Choisissez la métrique à surveiller.",
       "badThreshold": "Saisissez un seuil numérique."
     },
@@ -1468,7 +1480,29 @@
         "empty": "Aucune carte n’avait de résultat. Il n’y avait rien à envoyer.",
         "filters": "Le tableau de bord n’a plus un filtre utilisé par cet envoi programmé. Rien n’est envoyé, pour éviter de diffuser plus de données que prévu : modifiez l’envoi programmé."
       },
-      "pdfFailed": "Le PDF n’a pas pu être créé cette fois. Le reste a été envoyé."
+      "pdfFailed": "Le PDF n’a pas pu être créé cette fois. Le reste a été envoyé.",
+      "unsaid_one": "Le résumé cite {{count}} nom que rien ne portait.",
+      "unsaid_other": "Le résumé cite {{count}} noms que rien ne portait."
+    },
+    "groups": {
+      "label": "Groupes",
+      "hint": "Les personnes présentes dans le groupe au moment de l’envoi le reçoivent par e-mail.",
+      "loadFailed": "Impossible de charger les groupes.",
+      "people_one": "{{count}} personne",
+      "people_other": "{{count}} personnes",
+      "count_one": "{{count}} groupe",
+      "count_other": "{{count}} groupes"
+    },
+    "summary": {
+      "label": "Texte du résumé",
+      "placeholder": "Aujourd’hui, nous avons vendu {{Ventes}}.",
+      "hint": "Il ouvre le message, à l’identique dans tous les canaux. Un nom entre doubles accolades devient le nombre au moment de l’envoi.",
+      "preview": "Voir le résultat",
+      "insert": "Insérer un nombre",
+      "failed": "Impossible de préparer le résumé.",
+      "noNumbers": "Il n’y a aucun nombre à afficher pour le moment.",
+      "missing": "Rien ne porte ce nom, « — » le remplace : {{names}}",
+      "needsCondition": "Complétez la condition pour voir les nombres."
     },
     "own": {
       "title": "Mes avis",
@@ -1506,10 +1540,10 @@
   },
   "channels": {
     "title": "Notifications",
-    "subtitle": "Où arrivent les envois programmés et les alertes : e-mail, Slack ou votre propre webhook.",
+    "subtitle": "Où partent les envois programmés et les alertes : e-mail, Slack, Telegram, Discord ou un webhook à vous.",
     "empty": {
       "title": "Aucun canal pour l’instant",
-      "description": "Créez-en un pour envoyer des alertes vers Slack, une boîte de réception ou votre propre système."
+      "description": "Créez-en un pour envoyer les alertes à Slack, à Telegram, à Discord, par e-mail ou à un de vos systèmes."
     },
     "loadFailed": "Impossible de charger les canaux.",
     "saveFailed": "Impossible d’enregistrer le canal.",
@@ -1530,12 +1564,52 @@
     "type": {
       "email": "E-mail",
       "slack": "Slack",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "slack_app": "Slack (application)",
       "webhook": "Webhook"
     },
     "typeHint": {
       "email": "Une liste d’adresses réutilisable. Reçoit le résumé en tableau et les pièces jointes.",
       "slack": "Une URL de webhook entrant Slack. Le message contient les chiffres principaux et un lien.",
+      "telegram": "Un bot à vous écrit dans la discussion. Le message contient les nombres, les graphiques et les fichiers.",
+      "discord": "Un webhook d’un salon Discord. Le message contient les nombres, les graphiques et les fichiers.",
+      "slack_app": "Une application à vous sur Slack. En plus des nombres, elle envoie directement les graphiques et les fichiers, sans image à une adresse publique.",
       "webhook": "Votre propre point de terminaison. Reçoit du JSON signé en HMAC-SHA256 dans l’en-tête X-MadDash-Signature."
+    },
+    "chat": {
+      "keep": "Vide, la valeur enregistrée reste.",
+      "telegram": {
+        "token": {
+          "label": "Jeton du bot",
+          "hint": "Sur Telegram, écrivez à @BotFather, envoyez /newbot et copiez le jeton.",
+          "wrong": "Cela ne ressemble pas à un jeton de @BotFather, comme 123456789:AAH…"
+        },
+        "chat": {
+          "label": "Discussion",
+          "hint": "Ajoutez le bot au groupe ou au canal. Utilisez le numéro de la discussion, qui commence par - dans les groupes, ou le @nom d’un canal public.",
+          "wrong": "Une discussion est un numéro, comme -1001234567890, ou le @nom d’un canal public."
+        }
+      },
+      "discord": {
+        "url": {
+          "label": "URL du webhook",
+          "hint": "Sur Discord, ouvrez Modifier le salon › Intégrations › Webhooks, créez-en un et copiez son URL.",
+          "wrong": "L’URL d’un webhook Discord commence par https://discord.com/api/webhooks/."
+        }
+      },
+      "slack_app": {
+        "token": {
+          "label": "Jeton du bot",
+          "hint": "Sur api.slack.com/apps, créez une application avec les scopes chat:write et files:write, installez-la dans votre Slack et copiez le Bot User OAuth Token.",
+          "wrong": "Le jeton du bot commence par xoxb-."
+        },
+        "chat": {
+          "label": "Canal",
+          "hint": "Le #nom du canal ou son ID, comme C0123456789. Invitez d’abord l’application dans le canal avec /invite.",
+          "wrong": "Un canal est un #nom ou un ID, comme C0123456789."
+        }
+      }
     },
     "urlLabel": "URL",
     "urlHintSlack": "Créez-la sur api.slack.com › Incoming Webhooks. Elle commence par https://hooks.slack.com/services/.",
@@ -1559,7 +1633,7 @@
       "label": "Canaux",
       "none": "Aucun canal configuré. Créez-en un dans Paramètres › Canaux d’envoi.",
       "loadFailed": "Impossible de charger les canaux.",
-      "delivery": "Slack et les webhooks reçoivent les chiffres principaux et un lien ; les pièces jointes partent par e-mail uniquement.",
+      "delivery": "L’e-mail, Telegram, Discord et l’application Slack reçoivent les graphiques et les pièces jointes. Les webhooks, ceux de Slack aussi, reçoivent les nombres principaux et un lien.",
       "count_one": "{{count}} canal",
       "count_other": "{{count}} canaux",
       "disabled": "Désactivé"
@@ -1569,7 +1643,7 @@
       "pdf": "PDF — le tableau de bord entier, comme à l’écran",
       "csv": "CSV — un fichier par analyse",
       "xlsx": "XLSX — un classeur avec une feuille par analyse",
-      "hint": "Générées sur le serveur et jointes aux envois par e-mail uniquement. Tout ce qui dépasse la limite de taille est remplacé par un lien vers le tableau de bord, et l’e-mail le signale.",
+      "hint": "Créés sur le serveur et envoyés par e-mail et dans les discussions, sauf à un webhook de Slack. Au-delà de la taille limite, le message arrive avec le lien du tableau de bord à la place du fichier.",
       "denied": "Vous n’avez pas le droit de télécharger les résultats : le message part sans fichiers."
     },
     "mail": {

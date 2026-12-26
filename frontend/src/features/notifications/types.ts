@@ -3,9 +3,39 @@
 // on the wire, snake_case in the database).
 import type { GaugeBlock, GoalKind } from '@/shared/blocks/types';
 
-export type ScheduleKind = 'hourly' | 'daily' | 'weekly' | 'monthly';
+export type ScheduleKind = 'minutes' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'cron';
 
-/** Formats a digest can carry as real files (email deliveries only). */
+export interface Schedule {
+  kind: ScheduleKind;
+  /** 0-23, in `timezone`. */
+  hour: number;
+  /** 0 = Sunday … 6 = Saturday. Only of `weekly`. */
+  weekday: number | null;
+  /** 1-31. A shorter month uses its last day. */
+  monthday: number | null;
+  /** IANA identifier of the clocks that it follows. */
+  timezone: string;
+  /** Of `minutes`. */
+  every?: number;
+  /** Of `cron`: five fields. */
+  cron?: string;
+}
+
+/** A group that something may be sent to. */
+export interface RecipientGroup {
+  ulid: string;
+  name: string;
+  people: number;
+}
+
+/** What a summary says now, and the names that it may have. */
+export interface Said {
+  text: string;
+  missing: string[];
+  tokens: { name: string; text: string }[];
+}
+
+/** Formats a digest can carry as real files. Slack and webhooks take none. */
 export type AttachmentFormat = 'pdf' | 'csv' | 'xlsx';
 
 /**
@@ -45,6 +75,8 @@ export interface SubscriptionDelivery {
   unavailableWidgets?: number;
   omittedWidgets?: number;
   attachmentWarnings?: number;
+  /** Names in the summary that nothing had. */
+  unsaid?: number;
   pdfFailed?: boolean;
   version?: number;
 }
@@ -58,6 +90,8 @@ export interface DashboardSubscription {
   recipients: string[];
   /** Channel ULIDs. ADDITIVE to `recipients` — a subscription may use both. */
   channels: string[];
+  /** ULIDs of groups: whoever is in them when it is sent gets it by email. */
+  groups: string[];
   attachments: AttachmentFormat[];
   /** Values of filters of the dashboard, by their keys, in place of its own. */
   filters: Record<string, string>;
@@ -67,6 +101,8 @@ export interface DashboardSubscription {
   /** Of the email, in place of the name of the dashboard. */
   subject: string | null;
   replyTo: string | null;
+  /** The text that opens the message. */
+  summary: string | null;
   scheduleKind: ScheduleKind;
   /** 0-23, in `timezone`. */
   hour: number;
@@ -92,12 +128,14 @@ export interface SubscriptionPayload {
   insight?: InsightOptions;
   recipients: string[];
   channels: string[];
+  groups: string[];
   attachments: AttachmentFormat[];
   filters: Record<string, string>;
   charts: boolean;
   onlyWithRows: boolean;
   subject: string | null;
   replyTo: string | null;
+  summary: string | null;
   scheduleKind: ScheduleKind;
   hour: number;
   weekday?: number | null;
@@ -144,7 +182,14 @@ export interface WidgetAlert {
   recipients: string[];
   /** Channel ULIDs. ADDITIVE to `recipients` — an alert may use both. */
   channels: string[];
+  groups: string[];
+  schedule: Schedule;
+  nextCheckAt: string | null;
   cooldownMinutes: number;
+  /** It turns itself off after it tells somebody. */
+  once: boolean;
+  attachments: AttachmentFormat[];
+  summary: string | null;
   enabled: boolean;
   lastTriggeredAt: string | null;
   needsAccessReview?: boolean;
@@ -162,7 +207,12 @@ export interface AlertPayload {
   aggregation: AlertAggregation;
   recipients: string[];
   channels: string[];
+  groups: string[];
+  schedule: Schedule;
   cooldownMinutes: number;
+  once: boolean;
+  attachments: AttachmentFormat[];
+  summary: string | null;
   enabled?: boolean;
 }
 
@@ -193,6 +243,8 @@ export interface AlertPreview {
   truncated: boolean;
   value?: number;
   conditionMet?: boolean;
+  /** Only when there is a number to tell. */
+  summary?: Said;
   comparison?: { previous: number; current: number; from: string; to: string };
   reason?:
     | 'metric_unavailable'
@@ -255,7 +307,7 @@ export interface Notices {
 
 // ---- notification channels -------------------------------------------------
 
-export type ChannelType = 'email' | 'slack' | 'webhook';
+export type ChannelType = 'email' | 'slack' | 'slack_app' | 'telegram' | 'discord' | 'webhook';
 
 /**
  * A reusable delivery destination, org-scoped.
@@ -271,9 +323,11 @@ export interface NotificationChannel {
   type: ChannelType;
   name: string;
   enabled: boolean;
-  /** Redacted: mailbox list for email, host only for slack/webhook. */
+  /** Redacted: mailbox list for email, the chat of a bot, host only for slack/webhook. */
   summary: string;
   hasSecret: boolean;
+  /** Where a bot writes. */
+  chat?: string;
   /** Email channels only — always empty for slack/webhook. */
   recipients: string[];
   recipientCount: number;
@@ -291,6 +345,9 @@ export interface ChannelConfig {
   secret?: string;
   /** Webhook only: ask the server for a freshly generated signing secret. */
   rotateSecret?: boolean;
+  /** Of a bot. Omitted keeps the stored one. */
+  token?: string;
+  chat?: string;
 }
 
 export interface ChannelPayload {
@@ -314,6 +371,14 @@ export interface ChannelTestResult {
 }
 
 export const SCHEDULE_KINDS: ScheduleKind[] = ['hourly', 'daily', 'weekly', 'monthly'];
+export const ALERT_SCHEDULES: ScheduleKind[] = [
+  'minutes',
+  'hourly',
+  'daily',
+  'weekly',
+  'monthly',
+  'cron',
+];
 export const SUBSCRIPTION_MODES: SubscriptionMode[] = ['digest', 'insight'];
 export const ALERT_OPERATORS: AlertOperator[] = ['gt', 'gte', 'lt', 'lte', 'eq'];
 export const ALERT_AGGREGATIONS: AlertAggregation[] = [
@@ -326,5 +391,33 @@ export const ALERT_AGGREGATIONS: AlertAggregation[] = [
   'rows',
   'goal',
 ];
-export const CHANNEL_TYPES: ChannelType[] = ['email', 'slack', 'webhook'];
+export const CHANNEL_TYPES: ChannelType[] = [
+  'email',
+  'slack',
+  'slack_app',
+  'telegram',
+  'discord',
+  'webhook',
+];
+
+/** What a chat asks for, besides an address. A secret is never shown again. */
+export interface ChatField {
+  name: 'token' | 'chat' | 'url';
+  secret: boolean;
+  placeholder: string;
+}
+
+export const CHAT_FIELDS: Partial<Record<ChannelType, ChatField[]>> = {
+  slack_app: [
+    { name: 'token', secret: true, placeholder: 'xoxb-…' },
+    { name: 'chat', secret: false, placeholder: '#sales' },
+  ],
+  telegram: [
+    { name: 'token', secret: true, placeholder: '123456789:AAH…' },
+    { name: 'chat', secret: false, placeholder: '-1001234567890' },
+  ],
+  discord: [{ name: 'url', secret: true, placeholder: 'https://discord.com/api/webhooks/…' }],
+};
 export const ATTACHMENT_FORMATS: AttachmentFormat[] = ['pdf', 'csv', 'xlsx'];
+/** One widget has no pages. */
+export const TABLE_FORMATS: AttachmentFormat[] = ['csv', 'xlsx'];

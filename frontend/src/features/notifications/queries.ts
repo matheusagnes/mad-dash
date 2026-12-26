@@ -49,6 +49,10 @@ export function useNoticeChange<T>(dashboard: string, change: (value: T) => Prom
   });
 }
 
+export function useRecipientGroups() {
+  return useQuery({ queryKey: ['recipient-groups'], queryFn: channelsApi.groups });
+}
+
 // ---- subscriptions ---------------------------------------------------------
 
 export function useSubscriptions(dashboardUlid: string, enabled = true) {

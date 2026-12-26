@@ -52,6 +52,7 @@ var resources = map[string]string{
 	"widgets.closed-reports":                models.FilesResource,
 	"dashboards.exports":                    models.FilesResource,
 	"notification-channels":                 models.DeliveriesResource,
+	"recipient-groups":                      models.DeliveriesResource,
 	"widgets.alerts":                        models.DeliveriesResource,
 	"dashboards.subscriptions":              models.DeliveriesResource,
 	"webhooks":                              models.WebhooksResource,
@@ -76,7 +77,7 @@ var resources = map[string]string{
 // asks are the routes that change nothing although their method says so: what they need does
 // not fit in an address. A key that only reads may call them, if its role may.
 var asks = []string{
-	"widgets.preview", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
+	"widgets.preview", "widgets.alerts.preview", "dashboards.subscriptions.summary", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
 	"downloads.store", "widgets.exports.store", "dashboards.exports.store",
 	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan",
 }
