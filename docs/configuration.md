@@ -27,6 +27,7 @@ variable that the server reads is in no document, or the other way around.
 | Env | Default | Meaning |
 |---|---|---|
 | `APP_KEY` | — | encrypts the passwords of the connections, the notification channels and the AI keys. The server does not start without it. `docker run --rm mad-dash key:generate --show` makes one. **Whoever loses it loses every stored password** |
+| `APP_PREVIOUS_KEYS` | — | the keys that `APP_KEY` had before, separated by commas. What was encrypted with them still opens, and [whoever was erased from the lake](lake.md#changing-app_key) is still recognized. Keep them |
 | `APP_URL` | `http://localhost` | where people open mad-dash. Links in emails and sign-in with SSO use it |
 | `DATABASE_URL` | `sqlite:/data/mad-dash.sqlite` in the image | mad-dash's own database: `postgres://user:password@host:5432/name?sslmode=…` or `sqlite:` and a path |
 | `CACHE_STORE` | `database` | `database`, `redis` or `memory`. With more than one container it has to be one that they share |

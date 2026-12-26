@@ -5255,6 +5255,8 @@
       "engine_failed": "O motor do lake não conseguiu terminar a cópia.",
       "other_customer": "Há aqui dados que vieram de outro cliente pelo lake. Eles só podem sair em painéis desse cliente.",
       "something_left": "Depois de apagar, ainda havia algo desta pessoa em algum arquivo do lake. Tente de novo; se continuar, avise quem cuida do servidor.",
+      "key_unknown": "Alguém foi apagado do lake quando o servidor usava outra APP_KEY, e sem ela a pessoa voltaria na cópia. Peça a quem cuida do servidor para pôr a chave anterior em APP_PREVIOUS_KEYS.",
+      "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo.",
       "many_plans": "Já há 10 planos esperando uma decisão. Decida um deles antes.",
       "plan_over": "Este plano já foi decidido, ou o prazo dele acabou.",
       "plan_changed": "Alguma coisa mudou no banco ou na tabela, e o plano foi refeito. Leia de novo antes de aprovar."
@@ -6802,6 +6804,7 @@
         "delivery_ownerless": "O dono saiu, então nada é enviado. Assuma para voltar a funcionar.",
         "lake_ok": "A última cópia deu certo e a próxima está no prazo.",
         "lake_failed": "A última cópia falhou. Os dashboards continuam com a versão anterior. Abra a tabela para ver o motivo.",
+        "lake_key_unknown": "A cópia está parada: alguém foi apagado do lake com uma APP_KEY que o servidor não tem mais. Ponha a chave anterior em APP_PREVIOUS_KEYS.",
         "lake_held": "Uma conferência segurou a cópia. Abra a tabela e decida se ela é publicada.",
         "lake_late": "A cópia passou mais de 30 minutos da hora. Confira o agendador e a fila.",
         "lake_running": "A tabela está sendo copiada.",
@@ -9189,7 +9192,9 @@
         "types_changed": "Uma coluna mudou de tipo na origem e não cabe mais na cópia. Reveja as colunas para copiar tudo de novo.",
         "engine_off": "O serviço do lake não respondeu.",
         "engine_memory": "Faltou memória no serviço do lake.",
-        "engine_failed": "O serviço do lake não conseguiu guardar a cópia."
+        "engine_failed": "O serviço do lake não conseguiu guardar a cópia.",
+        "key_unknown": "Alguém foi apagado do lake quando o servidor usava outra APP_KEY, e sem ela a pessoa voltaria na cópia. Peça a quem cuida do servidor para pôr a chave anterior em APP_PREVIOUS_KEYS.",
+        "key_changed": "A chave do servidor mudou no meio da cópia, e ela começou de novo."
       },
       "other": "A cópia não terminou por um motivo que não conhecemos. Um administrador encontra o motivo no log.",
       "datasource": {

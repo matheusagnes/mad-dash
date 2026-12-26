@@ -5255,6 +5255,8 @@
       "engine_failed": "The engine of the lake could not finish the copy.",
       "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer.",
       "something_left": "After erasing, something of this person was still in a file of the lake. Try again, and if it goes on, tell whoever runs the server.",
+      "key_unknown": "Somebody was erased from the lake when the server had another APP_KEY, and without it the copy would bring them back. Ask whoever runs the server to put the previous key in APP_PREVIOUS_KEYS.",
+      "key_changed": "The key of the server changed in the middle of the copy, and it began again.",
       "many_plans": "There are already 10 plans waiting for a decision. Decide one of them first.",
       "plan_over": "This plan was already decided, or its time is over.",
       "plan_changed": "Something changed in the database or in the table, and the plan was written again. Read it before you approve it."
@@ -6802,6 +6804,7 @@
         "delivery_ownerless": "Its owner left, so nothing is sent. Take it over to turn it on again.",
         "lake_ok": "The last copy went well, and the next one is on time.",
         "lake_failed": "The last copy failed. Dashboards stay with the version from before. Open the table to see why.",
+        "lake_key_unknown": "The copy is stopped: somebody was erased from the lake with an APP_KEY that the server does not have any more. Put the previous key in APP_PREVIOUS_KEYS.",
         "lake_held": "A check held the copy. Open the table and decide whether it is published.",
         "lake_late": "The copy is more than 30 minutes late. Check the scheduler and the queue.",
         "lake_running": "The table is being copied.",
@@ -9189,7 +9192,9 @@
         "types_changed": "A column has another type at the origin and does not fit in the copy any more. Review the columns to copy everything again.",
         "engine_off": "The service of the lake did not answer.",
         "engine_memory": "The service of the lake ran out of memory.",
-        "engine_failed": "The service of the lake could not store the copy."
+        "engine_failed": "The service of the lake could not store the copy.",
+        "key_unknown": "Somebody was erased from the lake when the server had another APP_KEY, and without it the copy would bring them back. Ask whoever runs the server to put the previous key in APP_PREVIOUS_KEYS.",
+        "key_changed": "The key of the server changed in the middle of the copy, and it began again."
       },
       "other": "The copy did not end, and we do not know why. An administrator finds the reason in the log.",
       "datasource": {

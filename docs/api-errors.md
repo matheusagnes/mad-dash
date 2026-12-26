@@ -165,6 +165,8 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
 | `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |
 | `lake.something_left` | — | In the erasure of a person: something of them was still found afterwards. Ask for it again. |
+| `lake.key_unknown` | 409 | In a copy, or when looking for a person: the codes were made with an `APP_KEY` that the server does not have. Put it in `APP_PREVIOUS_KEYS`. When only the codes of a table are of that key, copying the table again is enough. |
+| `lake.key_changed` | — | In a copy: `APP_KEY` changed in the middle of it. Another run, of the whole table, began by itself. |
 | `lake.engine_failed` | — | In a copy: the program could not publish it. Its log says why. |
 | `query.timeout` | 504 | The query exceeded the configured statement timeout (`MD_STATEMENT_TIMEOUT_MS`). |
 

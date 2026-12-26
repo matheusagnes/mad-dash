@@ -65,10 +65,12 @@ type LakeTable struct {
 	LastRunID *int64                 `json:"-"`
 	// ForgetPast is for a column that must not be there any more: the versions from before
 	// still have it.
-	ForgetPast bool      `json:"-"`
-	CreatedBy  *int64    `json:"-"`
-	CreatedAt  time.Time `json:"-"`
-	UpdatedAt  time.Time `json:"-"`
+	ForgetPast bool `json:"-"`
+	// CodedWith tells which key made the codes that the table has.
+	CodedWith *string   `json:"-"`
+	CreatedBy *int64    `json:"-"`
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 }
 
 func (t *LakeTable) SetOrganization(id int64) { t.OrganizationID = id }
@@ -97,6 +99,7 @@ const (
 // there.
 type LakeProgress struct {
 	Planned bool          `json:"planned"`
+	Print   string        `json:"print"` // of the key that makes the codes
 	Columns []lake.Column `json:"columns"`
 	Range   lake.Range    `json:"range"`
 	Walk    lake.Walk     `json:"walk"`
@@ -269,6 +272,8 @@ type LakeErasure struct {
 	RequestedBy    *int64              `json:"-"`
 	Status         string              `json:"-"`
 	Signs          db.JSON[[]LakeSign] `json:"-"`
+	// Prints tell which keys made the codes. Without any of them nobody can be recognized.
+	Prints db.JSON[[]string] `json:"-"`
 	// Sealed is who it is, and it is only there until they are erased.
 	Sealed     *string    `json:"-"`
 	Error      *string    `json:"-"`

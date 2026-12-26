@@ -223,6 +223,9 @@ func isPhone(text string) bool {
 type Hider struct {
 	// Key makes the codes of an organization different from the ones of another.
 	Key []byte
+	// Before are the keys that made codes in the past. A value is looked for by the codes of all of
+	// them, and written with the one of Key.
+	Before [][]byte
 	// Erased are the codes of the people who may not come back, by the column that says who it is.
 	Erased map[string]map[string]bool
 }
@@ -232,7 +235,11 @@ func (h *Hider) erased(columns []Column, row []any) bool {
 		return false
 	}
 	for i, column := range columns {
-		if codes := h.Erased[column.Name]; codes != nil && row[i] != nil && codes[h.Code(fmt.Sprint(value(column.Type, row[i])))] {
+		codes := h.Erased[column.Name]
+		if codes == nil || row[i] == nil {
+			continue
+		}
+		if slices.ContainsFunc(h.Codes(fmt.Sprint(value(column.Type, row[i]))), func(code string) bool { return codes[code] }) {
 			return true
 		}
 	}
@@ -259,8 +266,34 @@ func (h *Hider) treat(column Column, cell any) any {
 
 // Code is always the same for a value: spaces around it and capital letters do not count.
 func (h *Hider) Code(text string) string {
-	made := hmac.New(sha256.New, h.Key)
-	made.Write([]byte(strings.ToLower(strings.TrimSpace(text))))
+	return code(h.Key, strings.ToLower(strings.TrimSpace(text)))
+}
+
+// Codes are the ones that a value has with each key, beginning with the one of now.
+func (h *Hider) Codes(text string) []string {
+	text = strings.ToLower(strings.TrimSpace(text))
+	codes := []string{code(h.Key, text)}
+	for _, key := range h.Before {
+		codes = append(codes, code(key, text))
+	}
+
+	return codes
+}
+
+// Prints tell which keys there are without saying what they are, in the order of Codes.
+func (h *Hider) Prints() []string {
+	const about = "which key made these codes"
+	prints := []string{code(h.Key, about)}
+	for _, key := range h.Before {
+		prints = append(prints, code(key, about))
+	}
+
+	return prints
+}
+
+func code(key []byte, text string) string {
+	made := hmac.New(sha256.New, key)
+	made.Write([]byte(text))
 
 	return hex.EncodeToString(made.Sum(nil)[:16])
 }

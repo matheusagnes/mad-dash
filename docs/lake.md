@@ -136,6 +136,23 @@ What this does not reach:
 
 The assistant and agents cannot erase a person, and neither can an API key.
 
+### Changing `APP_KEY`
+
+The codes come from `APP_KEY`. When you change it, put the one from before in `APP_PREVIOUS_KEYS`, and leave it
+there:
+
+- **whoever was erased** is still recognized, with any of the keys, and does not come back;
+- **every code of a column that became one changes**, because it is made with the new key. A table with such a
+  column is copied whole the next time, and until then its codes are the old ones: a join by code between a
+  table that was copied again and one that was not finds nothing. Copy them all after changing the key.
+  Whatever was saved with a code in it, as a filter, has to be chosen again.
+
+Without the previous key, nobody can tell who was erased, so the tables that somebody was erased from are **not
+copied any more**: the copy fails with `lake.key_unknown`, the screen and the monitoring say it, and what was
+published stays. Give the key back in `APP_PREVIOUS_KEYS`. If it is lost for good, so are the passwords of the
+connections: a new connection to the same database begins without the erasures, and each person has to be
+erased again there.
+
 ## Assistants and agents
 
 The assistant of the studio and the programs that connect through [MCP](mcp.md) look at the copies, ask

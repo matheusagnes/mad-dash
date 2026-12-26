@@ -5255,6 +5255,8 @@
       "engine_failed": "Le moteur du Lake n’a pas pu terminer la copie.",
       "other_customer": "Il y a ici des données d’un autre client, venues du lake. Elles ne peuvent sortir que dans les tableaux de bord de ce client.",
       "something_left": "Après l’effacement, il restait quelque chose de cette personne dans un fichier du lake. Réessayez et, si cela continue, prévenez la personne qui gère le serveur.",
+      "key_unknown": "Quelqu’un a été effacé du lake quand le serveur avait une autre APP_KEY, et sans elle la copie ramènerait cette personne. Demandez à la personne qui gère le serveur de mettre la clé précédente dans APP_PREVIOUS_KEYS.",
+      "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé.",
       "many_plans": "Il y a déjà 10 plans en attente d’une décision. Décidez d’abord pour l’un d’eux.",
       "plan_over": "Ce plan a déjà été décidé, ou son délai est passé.",
       "plan_changed": "Quelque chose a changé dans la base ou dans la table, et le plan a été réécrit. Relisez-le avant de l’approuver."
@@ -6802,6 +6804,7 @@
         "delivery_ownerless": "Le propriétaire est parti, donc rien n’est envoyé. Reprenez la propriété pour relancer l’envoi.",
         "lake_ok": "La dernière copie a réussi et la prochaine est dans les temps.",
         "lake_failed": "La dernière copie a échoué. Les tableaux de bord gardent la version précédente. Ouvrez la table pour voir pourquoi.",
+        "lake_key_unknown": "La copie est arrêtée : quelqu’un a été effacé du lake avec une APP_KEY que le serveur n’a plus. Mettez la clé précédente dans APP_PREVIOUS_KEYS.",
         "lake_held": "Un contrôle a retenu la copie. Ouvrez la table et décidez si elle est publiée.",
         "lake_late": "La copie a plus de 30 minutes de retard. Vérifiez le planificateur et la file d’attente.",
         "lake_running": "La table est en cours de copie.",
@@ -9189,7 +9192,9 @@
         "types_changed": "Une colonne a changé de type à l’origine et ne rentre plus dans la copie. Revoyez les colonnes pour tout recopier.",
         "engine_off": "Le service du lake n’a pas répondu.",
         "engine_memory": "Le service du lake a manqué de mémoire.",
-        "engine_failed": "Le service du lake n’a pas pu enregistrer la copie."
+        "engine_failed": "Le service du lake n’a pas pu enregistrer la copie.",
+        "key_unknown": "Quelqu’un a été effacé du lake quand le serveur avait une autre APP_KEY, et sans elle la copie ramènerait cette personne. Demandez à la personne qui gère le serveur de mettre la clé précédente dans APP_PREVIOUS_KEYS.",
+        "key_changed": "La clé du serveur a changé pendant la copie, qui a recommencé."
       },
       "other": "La copie ne s’est pas terminée, pour une raison inconnue. Un administrateur la trouvera dans le journal.",
       "datasource": {

@@ -184,7 +184,10 @@ docker compose -p minha-bi --env-file docker/.env.prod -f docker/compose.prod.ym
   exec -T app mad-dash mad-dash:lake-erasures > /secure/erasures/list
 ```
 
-Ela tem códigos, e não os dados da pessoa; só a `APP_KEY` da instalação sabe compará-los. O usuário
+Ela tem códigos, e não os dados da pessoa; só a `APP_KEY` da instalação sabe compará-los. Se a chave mudou
+depois de algum apagamento, a anterior precisa estar em `APP_PREVIOUS_KEYS`: sem ela o comando para com erro, em
+vez de deixar a pessoa voltar, e as cópias das tabelas dela também param
+([o que muda ao trocar a chave](lake.md#changing-app_key)). O usuário
 10001 do contêiner precisa conseguir ler o arquivo. Rode `mad-dash:lake-erase-again` **antes** de iniciar
 a aplicação: até lá ninguém vê o lake restaurado. Sem uma lista, rode sem `--list`: ele repete os
 apagamentos que o próprio backup conhece.

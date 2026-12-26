@@ -5255,6 +5255,8 @@
       "engine_failed": "El motor del lake no pudo terminar la copia.",
       "other_customer": "Aquí hay datos que vinieron de otro cliente por el lake. Solo pueden salir en paneles de ese cliente.",
       "something_left": "Después de borrar, aún quedaba algo de esta persona en algún archivo del lake. Intente de nuevo; si sigue igual, avise a quien cuida el servidor.",
+      "key_unknown": "Alguien fue borrado del lake cuando el servidor usaba otra APP_KEY, y sin ella la persona volvería con la copia. Pida a quien cuida el servidor que ponga la clave anterior en APP_PREVIOUS_KEYS.",
+      "key_changed": "La clave del servidor cambió en medio de la copia, y esta empezó de nuevo.",
       "many_plans": "Ya hay 10 planes esperando una decisión. Decida uno de ellos antes.",
       "plan_over": "Este plan ya fue decidido, o su plazo terminó.",
       "plan_changed": "Algo cambió en la base o en la tabla, y el plan se rehízo. Léalo de nuevo antes de aprobarlo."
@@ -6802,6 +6804,7 @@
         "delivery_ownerless": "Su dueño se fue, así que no se envía nada. Asúmelo para que vuelva a funcionar.",
         "lake_ok": "La última copia salió bien y la próxima está en plazo.",
         "lake_failed": "La última copia falló. Los dashboards siguen con la versión anterior. Abra la tabla para ver el motivo.",
+        "lake_key_unknown": "La copia está detenida: alguien fue borrado del lake con una APP_KEY que el servidor ya no tiene. Ponga la clave anterior en APP_PREVIOUS_KEYS.",
         "lake_held": "Una comprobación retuvo la copia. Abra la tabla y decida si se publica.",
         "lake_late": "La copia lleva más de 30 minutos de retraso. Revise el programador y la cola.",
         "lake_running": "La tabla se está copiando.",
@@ -9189,7 +9192,9 @@
         "types_changed": "Una columna cambió de tipo en el origen y ya no cabe en la copia. Revisa las columnas para copiar todo de nuevo.",
         "engine_off": "El servicio del lake no respondió.",
         "engine_memory": "Al servicio del lake le faltó memoria.",
-        "engine_failed": "El servicio del lake no pudo guardar la copia."
+        "engine_failed": "El servicio del lake no pudo guardar la copia.",
+        "key_unknown": "Alguien fue borrado del lake cuando el servidor usaba otra APP_KEY, y sin ella la persona volvería con la copia. Pida a quien cuida el servidor que ponga la clave anterior en APP_PREVIOUS_KEYS.",
+        "key_changed": "La clave del servidor cambió en medio de la copia, y esta empezó de nuevo."
       },
       "other": "La copia no terminó por un motivo que no conocemos. Un administrador encuentra el motivo en el registro.",
       "datasource": {
