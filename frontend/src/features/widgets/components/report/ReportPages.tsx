@@ -1,5 +1,6 @@
 /** The first page of a report as the PDF will have it, while somebody writes it. */
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -21,7 +22,7 @@ export function ReportPages({ enabled }: { enabled: boolean }) {
       >
         <span>
           {error instanceof ApiError
-            ? t(`errors:${error.code}`, { defaultValue: error.message })
+            ? errorText(error)
             : t('errors:http.unexpected')}
         </span>
         <Button variant="outline" size="sm" onClick={() => void pages.refetch()}>

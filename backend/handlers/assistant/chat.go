@@ -33,6 +33,7 @@ func Chat(r *web.Request) *web.Response {
 		input.F("context.dashboardUlid", "sometimes|nullable|string|max:26"),
 		input.F("context.datasetUlid", "sometimes|nullable|string|max:26"),
 		input.F("context.widgetUlid", "sometimes|nullable|string|max:26"),
+		input.F("channel", "sometimes|nullable|string", input.In(conversations.Channels...)),
 		input.F("provider", "sometimes|nullable|string", input.In(aikeys.Names(r)...)),
 		input.F("model", "sometimes|nullable|string|max:120"),
 		input.F("told", "sometimes|boolean"),
@@ -92,7 +93,7 @@ func prepare(r *web.Request, turn *conversations.Turn, data input.Data, decision
 		turn.Decided, err = conversations.Decide(r, turn.Conversation, decisions)
 	case turn.Conversation == nil:
 		turn.Opening = message
-		if turn.Conversation, err = conversations.Start(r, message, turn.Told); err == nil {
+		if turn.Conversation, err = conversations.Start(r, message, data.String("channel"), turn.Told); err == nil {
 			err = conversations.Ask(r, turn.Conversation, message, turn.Told)
 		}
 	default:

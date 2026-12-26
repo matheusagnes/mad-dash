@@ -55,6 +55,7 @@ type settings struct {
 	Instructions        string                 `json:"instructions"`
 	VisitorInstructions string                 `json:"visitorInstructions"`
 	SharesKey           bool                   `json:"sharesKey"`
+	OnlyVerified        bool                   `json:"onlyVerified"`
 	Readable            bool                   `json:"readable"`
 	ReadableSince       *string                `json:"readableSince"`
 	Limits              models.AssistantLimits `json:"limits"`
@@ -68,7 +69,7 @@ func configured(r *web.Request, organization *models.Organization) *web.Response
 	of := organization.Assistant()
 	shown := settings{
 		Name: of.Name, Face: of.Face(), Instructions: of.Instructions, VisitorInstructions: of.VisitorInstructions,
-		SharesKey: of.SharesKey, Readable: of.ReadableSince != nil, ReadableSince: api.Time(of.ReadableSince), Limits: of.Limits,
+		SharesKey: of.SharesKey, OnlyVerified: of.OnlyVerified, Readable: of.ReadableSince != nil, ReadableSince: api.Time(of.ReadableSince), Limits: of.Limits,
 	}
 	if of.Icon != nil {
 		shown.Icon = &of.Icon.ULID
@@ -98,6 +99,7 @@ func UpdateSettings(r *web.Request) *web.Response {
 		input.F("visitorInstructions", "sometimes|nullable|string|max:2000"),
 		input.F("sharesKey", "sometimes|boolean"),
 		input.F("readable", "sometimes|boolean"),
+		input.F("onlyVerified", "sometimes|boolean"),
 		input.F("limits", "sometimes|nullable|array:person,studio,embed,link,digest"),
 		input.F("limits.person", monthly), input.F("limits.studio", monthly), input.F("limits.embed", monthly),
 		input.F("limits.link", monthly), input.F("limits.digest", monthly),
@@ -126,6 +128,9 @@ func UpdateSettings(r *web.Request) *web.Response {
 		}
 		if data.Has("sharesKey") && data.Bool("sharesKey") != of.SharesKey {
 			of.SharesKey, parts = data.Bool("sharesKey"), append(parts, "sharesKey")
+		}
+		if data.Has("onlyVerified") && data.Bool("onlyVerified") != of.OnlyVerified {
+			of.OnlyVerified, parts = data.Bool("onlyVerified"), append(parts, "onlyVerified")
 		}
 		if data.Has("readable") && data.Bool("readable") != (of.ReadableSince != nil) {
 			// Only from now on: nobody was told about what is there.

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, errorKey } from '@/lib/http';
+import { errorText } from '@/lib/error-text';
 import { specHash } from '@/features/widgets/lib/spec-hash';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { Button } from '@/shared/ui/button';
@@ -17,7 +17,6 @@ const ROWS = 10;
 
 function FirstRows({ question, stage }: { question: ExploreQuestion; stage: number }) {
   const { t } = useTranslation('explore');
-  const { t: tErrors } = useTranslation('errors');
   const spec = stageSpec(question, stage);
   const { source } = question;
   const preview = useQuery({
@@ -30,12 +29,9 @@ function FirstRows({ question, stage }: { question: ExploreQuestion; stage: numb
 
   if (preview.isPending) return <Skeleton className="h-40" aria-label={t('result.loading')} />;
   if (preview.isError) {
-    const { error } = preview;
     return (
       <p role="alert" className="text-sm text-destructive">
-        {error instanceof ApiError
-          ? tErrors(errorKey(error), { defaultValue: error.message })
-          : tErrors('http.unexpected')}
+        {errorText(preview.error)}
       </p>
     );
   }

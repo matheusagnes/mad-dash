@@ -12,7 +12,7 @@ import (
 
 func (g *Guard) isOwn(ctx context.Context, source Source) bool {
 	switch source.Engine {
-	case "bigquery", "snowflake":
+	case "bigquery", "snowflake", "lake":
 		return false
 	case "sqlite":
 		return slices.ContainsFunc(g.Own, func(own Source) bool {

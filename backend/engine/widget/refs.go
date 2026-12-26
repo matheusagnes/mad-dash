@@ -43,7 +43,7 @@ func (s *Spec) RefsTo(source sqlgen.Source) []string {
 			if join.Source != source {
 				continue
 			}
-			for _, name := range namesIn(question) {
+			for _, name := range namesOf(question) {
 				if field, ok := strings.CutPrefix(name, join.Name+sqlgen.JoinedBy); ok {
 					add(field)
 				}
@@ -62,11 +62,11 @@ func (s *Spec) RefsTo(source sqlgen.Source) []string {
 }
 
 func refsOf(question sqlgen.Question) []string {
-	return slices.DeleteFunc(namesIn(question), func(name string) bool { return joins(question, name) })
+	return slices.DeleteFunc(namesOf(question), func(name string) bool { return joins(question, name) })
 }
 
-// namesIn are the names that a question uses and does not make, of its model and of its joins.
-func namesIn(question sqlgen.Question) []string {
+// namesOf are the names that a question uses and does not make, of its model and of its joins.
+func namesOf(question sqlgen.Question) []string {
 	var refs []string
 	own := map[string]bool{"": true, model.AllRows: true} // what the question itself makes, and no name
 	for _, column := range question.Columns {

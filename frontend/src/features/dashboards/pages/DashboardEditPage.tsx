@@ -1,6 +1,7 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
 import { PictureCardDialog } from '../components/PictureCardDialog';
+import { errorText } from '@/lib/error-text';
 import { useDashboardLook } from '@/features/brand/studio-look';
 import { ThemeSelect } from '@/features/brand/ThemeSelect';
 import { usePictures } from '../hooks/usePictures';
@@ -212,7 +213,7 @@ function DashboardEditor() {
     return (
       <div className="mx-auto max-w-2xl py-16 text-center">
         <p className="text-sm text-muted-foreground">
-          {query.error instanceof Error ? query.error.message : t('view.notFound')}
+          {errorText(query.error, t('view.notFound'))}
         </p>
         <Button variant="outline" className="mt-4" onClick={() => void query.refetch()}>
           {t('common:retry')}

@@ -5,6 +5,7 @@
 import { Loader2, Rocket } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -75,7 +76,7 @@ export function PublishModal({
       setNotes('');
       onOpenChange(false);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('publishModal.error'));
+      toast.error(errorText(error, t('publishModal.error')));
     } finally {
       setPreparing(false);
     }

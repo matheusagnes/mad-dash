@@ -38,7 +38,7 @@ test('a new workspace goes from CSV to a real dashboard without SQL or manual sc
   await expect
     .poll(() =>
       page
-        .locator('.react-grid-item')
+        .locator('[data-layout-key]')
         .evaluateAll((cells) =>
           cells.every((cell) => cell.getBoundingClientRect().right <= window.innerWidth),
         ),

@@ -111,12 +111,20 @@ export function useWidgetPreview(input: {
   scope: WidgetScope | null;
   spec: WidgetSpec;
   queryHash: string;
+  /** Values for the parameters, which are not part of the analysis. */
+  params: Record<string, string>;
   enabled: boolean;
 }) {
-  const { kind, scope, spec, queryHash, enabled } = input;
+  const { kind, scope, spec, queryHash, params, enabled } = input;
   return useQuery({
-    queryKey: widgetKeys.preview(scopeUlid(scope), queryHash),
-    queryFn: () => widgetsApi.preview({ ...scope, kind, spec }),
+    queryKey: [...widgetKeys.preview(scopeUlid(scope), queryHash), params],
+    queryFn: () =>
+      widgetsApi.preview({
+        ...scope,
+        kind,
+        spec,
+        ...(Object.keys(params).length > 0 && { params }),
+      }),
     enabled: enabled && scope !== null,
     placeholderData: keepPreviousData,
     staleTime: 5 * 60_000,
