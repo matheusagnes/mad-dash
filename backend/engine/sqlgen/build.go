@@ -574,7 +574,11 @@ func (w *writer) from(query *Query) (fragment, error) {
 		return w.table(w.model.tables[w.model.primary], w.options.Rows)
 	}
 	// Checked on every query: a SELECT that was stored is still something somebody wrote.
-	if err := w.model.definition.CheckSQL(w.name); err != nil {
+	definition := w.model.definition
+	if w.model.entire {
+		definition.Params = w.model.declared
+	}
+	if err := definition.CheckSQL(w.name); err != nil {
 		return fragment{}, err
 	}
 	sql, err := sqltext.TrimSemicolon(w.model.definition.SQL, w.name)

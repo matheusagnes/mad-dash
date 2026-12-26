@@ -40,6 +40,8 @@ type Model struct {
 	step *step
 	// entire is a SELECT that is asked as the answer of a step is: with nothing chosen, all of it.
 	entire bool
+	// declared are the :names of that SELECT, whose values are already chosen.
+	declared []model.Param
 	// sources are what the joins of a question can name.
 	sources map[Source]*Model
 	// params are the values for its SELECT, when they are not the ones of the question.
@@ -234,20 +236,20 @@ func (m *Model) with(fields []model.Field, metrics []model.Metric) (*Model, erro
 			more.parents[table], more.order = m.parents[table], append(more.order, table)
 		}
 	}
-	more.veiled, more.veiledSegments, more.step, more.entire = m.veiled, m.veiledSegments, m.step, m.entire
+	more.veiled, more.veiledSegments, more.step, more.entire, more.declared = m.veiled, m.veiledSegments, m.step, m.entire, m.declared
 	more.sources, more.params, more.traits = m.sources, m.params, m.traits
 
 	return more, nil
 }
 
 // PrepareRows is Prepare for the rows of a SELECT that somebody saved, which a question reads as
-// the answer to another one.
-func PrepareRows(definition model.Definition) (*Model, error) {
+// the answer to another one. The values of its :names come with Filled.
+func PrepareRows(definition model.Definition, declared []model.Param) (*Model, error) {
 	m, err := Prepare(definition)
 	if err != nil {
 		return nil, err
 	}
-	m.entire, m.traits = true, traits{}.clone()
+	m.entire, m.declared, m.traits = true, declared, traits{}.clone()
 	for _, field := range definition.Fields {
 		if field.Type == model.Number {
 			m.traits.numbers = append(m.traits.numbers, field.Name)

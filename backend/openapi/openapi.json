@@ -376,6 +376,21 @@
         ],
         "type": "object"
       },
+      "Answered": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
       "AppearanceAttachment": {
         "properties": {
           "family": {
@@ -7315,6 +7330,39 @@
         ],
         "type": "object"
       },
+      "ModelParam": {
+        "properties": {
+          "column": {
+            "type": "string"
+          },
+          "default": {},
+          "multiple": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "time": {
+            "type": "boolean"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "default",
+          "name",
+          "required",
+          "type"
+        ],
+        "type": "object"
+      },
       "MonitoringIdentified": {
         "properties": {
           "name": {
@@ -9390,6 +9438,7 @@
           "name": {
             "type": "string"
           },
+          "params": {},
           "sql": {
             "type": "string"
           },
@@ -9407,6 +9456,7 @@
           "createdAt",
           "description",
           "name",
+          "params",
           "sql",
           "ulid",
           "updatedAt"
@@ -9712,6 +9762,27 @@
         ],
         "type": "object"
       },
+      "SnippetsParam": {
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
       "SolutionsCounts": {
         "properties": {
           "dashboards": {
@@ -9786,6 +9857,12 @@
       },
       "Spec": {
         "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Answered"
+            },
+            "type": "array"
+          },
           "display": {
             "$ref": "#/components/schemas/Display"
           },
@@ -9838,6 +9915,12 @@
               }
             ]
           },
+          "reads": {
+            "items": {
+              "$ref": "#/components/schemas/WidgetRead"
+            },
+            "type": "array"
+          },
           "sql": {
             "type": "string"
           }
@@ -9845,6 +9928,42 @@
         "required": [
           "display",
           "params"
+        ],
+        "type": "object"
+      },
+      "SqlgenColumn": {
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "ref",
+          "type"
         ],
         "type": "object"
       },
@@ -11523,6 +11642,26 @@
         },
         "type": "object"
       },
+      "WidgetRead": {
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
+          "widget": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "WidgetReport": {
         "properties": {
           "accent": {
@@ -11762,6 +11901,35 @@
           "from",
           "timezone",
           "to"
+        ],
+        "type": "object"
+      },
+      "Written": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/SqlgenColumn"
+            },
+            "type": "array"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/ModelParam"
+            },
+            "type": "array"
+          },
+          "sql": {
+            "type": "string"
+          },
+          "whole": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "columns",
+          "params",
+          "sql",
+          "whole"
         ],
         "type": "object"
       },
@@ -19484,6 +19652,99 @@
         "x-scope": "sources:write"
       }
     },
+    "/api/v1/datasources/{ulid}/draft": {
+      "post": {
+        "description": "Draft writes a SELECT from words, or corrects the one that is there, with the key of the person. It comes out only when it does nothing but read, and nobody runs it here: the person sees what changes and accepts it first. The model gets names and types, and no data.",
+        "operationId": "datasourcesDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ask": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "error": {
+                    "maxLength": 2000,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "sql": {
+                    "maxLength": 65535,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "sql": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "sql"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Datasources, draft",
+        "tags": [
+          "datasources"
+        ],
+        "x-role": "editor",
+        "x-scope": "sources:write"
+      }
+    },
     "/api/v1/datasources/{ulid}/query": {
       "post": {
         "description": "Query runs what somebody types in the SQL studio.",
@@ -19504,6 +19765,7 @@
               "schema": {
                 "properties": {
                   "params": {},
+                  "reads": {},
                   "sql": {
                     "maxLength": 65535,
                     "type": "string"
@@ -28371,6 +28633,50 @@
                     "maxLength": 80,
                     "type": "string"
                   },
+                  "params": {
+                    "items": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "value",
+                            "table",
+                            "column"
+                          ],
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 100,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "maxLength": 64,
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "string",
+                            "number",
+                            "date",
+                            null
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
                   "sql": {
                     "maxLength": 20000,
                     "type": "string"
@@ -28536,6 +28842,50 @@
                     "maxLength": 80,
                     "type": "string"
                   },
+                  "params": {
+                    "items": {
+                      "properties": {
+                        "kind": {
+                          "enum": [
+                            "value",
+                            "table",
+                            "column"
+                          ],
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 100,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "name": {
+                          "maxLength": 64,
+                          "type": "string"
+                        },
+                        "type": {
+                          "enum": [
+                            "string",
+                            "number",
+                            "date",
+                            null
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": "array"
+                  },
                   "sql": {
                     "maxLength": 20000,
                     "type": "string"
@@ -28583,6 +28933,93 @@
         ],
         "x-role": "editor",
         "x-scope": "models:write"
+      }
+    },
+    "/api/v1/snippets/{ulid}/write": {
+      "post": {
+        "description": "Write gives the SQL of a snippet for a data source, with the tables and the columns that the person chose. Each has to be in the schema that they see, and goes between the quotes of the database.",
+        "operationId": "snippetsWrite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dataSourceUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "names": {}
+                },
+                "required": [
+                  "dataSourceUlid"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "params": {
+                          "items": {
+                            "$ref": "#/components/schemas/SnippetsParam"
+                          },
+                          "type": "array"
+                        },
+                        "sql": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "params",
+                        "sql"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Snippets, write",
+        "tags": [
+          "snippets"
+        ],
+        "x-role": "editor",
+        "x-scope": "models:read"
       }
     },
     "/api/v1/solution-packages/apply": {
@@ -31427,6 +31864,115 @@
         ],
         "x-role": "editor",
         "x-scope": "widgets:write"
+      }
+    },
+    "/api/v1/widgets/sql": {
+      "post": {
+        "description": "Written gives the SQL of a question that was not saved. It asks for the same as writing it by hand: an editor, who sees the data source and every row of it.",
+        "operationId": "widgetsSql",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "dataSourceUlid": {
+                    "maxLength": 26,
+                    "type": "string"
+                  },
+                  "datasetUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "locale": {
+                    "enum": [
+                      "pt-BR",
+                      "en",
+                      "es",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "name": {
+                    "maxLength": 255,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "params": {},
+                  "points": {},
+                  "reading": {},
+                  "spec": {},
+                  "table": {
+                    "maxLength": 128,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "spec"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Written"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Widgets, sql",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "widgets:read"
       }
     },
     "/api/v1/widgets/{ulid}": {
