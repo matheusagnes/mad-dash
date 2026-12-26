@@ -33,6 +33,8 @@ type Reading struct {
 	Size  int
 	// Path are the clicks that lead from the card to the table, or to another chart.
 	Path []Step
+	// Ask is another question for the model of the card, before any click.
+	Ask *Ask
 }
 
 type Sorted struct {
@@ -44,7 +46,7 @@ type Sorted struct {
 func FirstPage() *Reading { return &Reading{Page: 1, Size: TableRows} }
 
 // ParseReading reads {sort?: {column, dir}, where?: [{column, op, value}], page?, size?,
-// path?: [{at, by? | records? | rest?}]}, as it came in JSON. Without anything it is the first
+// path?: [{at, by? | records? | rest?}], ask?}, as it came in JSON. Without anything it is the first
 // page.
 func ParseReading(written map[string]any) (*Reading, error) {
 	refuse := func(message string) error {
@@ -91,7 +93,12 @@ func ParseReading(written map[string]any) (*Reading, error) {
 		reading.Where = append(reading.Where, model.Filter{Field: name, Op: operator, Value: value})
 	}
 	var err error
-	reading.Path, err = parsePath(written["path"])
+	if reading.Path, err = parsePath(written["path"]); err != nil {
+		return nil, err
+	}
+	if asked, sent := written["ask"]; sent {
+		reading.Ask, err = parseAsk(asked)
+	}
 
 	return reading, err
 }

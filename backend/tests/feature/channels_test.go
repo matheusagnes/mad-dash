@@ -737,7 +737,7 @@ var writes = strings.Fields(`
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
-	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand
+	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes
 	POST /api/v1/organizations/current/themes/check PUT /api/v1/organizations/current/themes/{theme}
 	PUT /api/v1/datasources/{ulid}/row-policy POST /api/v1/datasources/{ulid}/row-policy/preview

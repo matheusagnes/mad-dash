@@ -22,6 +22,7 @@ import (
 	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/demo"
+	"app/handlers/dictionary"
 	"app/handlers/downloads"
 	"app/handlers/exports"
 	"app/handlers/formulas"
@@ -688,6 +689,9 @@ func inside(route *routing.Router) {
 		admin.Post("/current/themes/check", appearance.CheckTheme).Name("themes.check")
 		admin.Put("/current/themes/{theme}", appearance.UpdateTheme).Name("themes.update")
 		admin.Delete("/current/themes/{theme}", appearance.DestroyTheme).Name("themes.destroy")
+		admin.Get("/current/translations", dictionary.Index).Name("translations.index")
+		admin.Get("/current/translations/{locale}", dictionary.Show).Name("translations.show")
+		admin.Put("/current/translations/{locale}", dictionary.Update).Name("translations.update")
 		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
 		people.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")
 

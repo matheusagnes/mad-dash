@@ -49,10 +49,25 @@ type claims struct {
 	AI           bool           `json:"ai"`
 	Downloads    bool           `json:"dl"`
 	Goals        bool           `json:"goals,omitzero"`
+	Can          []string       `json:"can,omitzero"`
 	EndUser      *string        `json:"eu"`
 	IssuedAt     int64          `json:"iat"`
 	Expires      int64          `json:"exp"`
 }
+
+// What a token may be given besides seeing the dashboard. Each one is off until it is asked for.
+const (
+	// Drill opens the whole menu of a click, whatever the author of each card marked.
+	Drill = "drill"
+	// Explore lets the visitor ask the model of a card something else.
+	Explore = "explore"
+	// Hooks tells the page that has the iframe what was clicked.
+	Hooks = "hooks"
+	// Translations says the texts of the dashboard in the language of the page.
+	Translations = "translations"
+)
+
+var Abilities = []string{Drill, Explore, Hooks, Translations}
 
 // Terms are what somebody asks a token to allow.
 type Terms struct {
@@ -65,6 +80,7 @@ type Terms struct {
 	// Downloads lets the visitor make files of what they see.
 	Downloads bool
 	Goals     bool             // show the ones of the organization in the charts
+	Can       []string         // of Abilities
 	ThemeID   *int64           // before the one of the dashboard
 	Customer  *models.Customer // who it is for, and whose databases it reads
 }
@@ -121,6 +137,9 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 		AIEnabled: terms.AI, DownloadsEnabled: terms.Downloads, GoalsShown: terms.Goals, WidgetULID: optional(document.Single()), ThemeID: terms.ThemeID, IssuedBy: tenant.Author(ctx), ExpiresAt: now.Add(ttl),
 		Customers: db.JSON[[]int64]{V: theirs},
 	}
+	if len(terms.Can) > 0 {
+		row.Can = &db.JSON[[]string]{V: terms.Can}
+	}
 	if terms.Customer != nil {
 		row.CustomerID = &terms.Customer.ID
 	}
@@ -136,7 +155,7 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 	payload, err := json.Marshal(claims{
 		Issuer: issuer, Audience: audience, Subject: subject + board.ULID, ID: row.JTI,
 		Organization: tenant.Organization(ctx).ULID, Dashboard: board.ULID, Card: document.Single(), Version: row.DashboardVersionID,
-		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, Goals: terms.Goals, EndUser: terms.Subject,
+		Params: params, Allow: allow, AI: terms.AI, Downloads: terms.Downloads, Goals: terms.Goals, Can: terms.Can, EndUser: terms.Subject,
 		IssuedAt: now.Unix(), Expires: row.ExpiresAt.Unix(),
 	})
 	if err != nil {
@@ -159,6 +178,9 @@ func Issue(ctx context.Context, document *boards.Document, terms Terms) (*Token,
 
 	// Who it is for and what it locks are of the customer who asks, and stay out of the trail.
 	details := audit.Details{"token": row.JTI, "ai": terms.AI, "downloads": terms.Downloads, "goals": terms.Goals}
+	if len(terms.Can) > 0 {
+		details["can"] = terms.Can
+	}
 	if terms.Customer != nil {
 		details["customer"] = terms.Customer.Name
 	}
@@ -248,6 +270,9 @@ func AgainWithToken(ctx context.Context, id int64) (context.Context, error) {
 		return nil, err
 	}
 	c := claims{ID: row.JTI, Card: text(row.WidgetULID), Version: row.DashboardVersionID, Params: jsontext.Value(row.Params), AI: row.AIEnabled, Downloads: row.DownloadsEnabled, Goals: row.GoalsShown}
+	if row.Can != nil {
+		c.Can = row.Can.V
+	}
 	if err := json.Unmarshal([]byte(row.Allow), &c.Allow); err != nil {
 		return nil, err
 	}
@@ -267,7 +292,7 @@ func (c *claims) visit(board *models.Dashboard) (*Visit, error) {
 	}
 	visit := &Visit{
 		Reader: usage.Reader{Channel: models.EmbedChannel, EmbedJTI: c.ID}, Dashboard: board, AI: c.AI, Downloads: c.Downloads, Goals: c.Goals,
-		versionID: c.Version, card: c.Card, allowed: c.Allow, locked: map[string]any{},
+		Can: c.Can, versionID: c.Version, card: c.Card, allowed: c.Allow, locked: map[string]any{},
 	}
 	for name, value := range ordered.Entries(params) {
 		visit.locked[name] = value
