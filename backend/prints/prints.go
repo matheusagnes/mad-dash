@@ -67,28 +67,29 @@ func Missing(ctx context.Context) bool {
 
 type words struct {
 	page, data, filters, none string
+	effect                    string // the name of a sheet
 	failed, denied, tooMuch   string
 }
 
 // The words of the cards are in the frontend.
 var said = map[string]words{
 	"pt-BR": {
-		page: "Página {page} de {pages}", data: "Dados de ", filters: "Filtros: ", none: "Sem filtros",
+		page: "Página {page} de {pages}", data: "Dados de ", filters: "Filtros: ", none: "Sem filtros", effect: "Filtros",
 		failed: "Este cartão não pôde ser desenhado.", denied: "Você não tem acesso a este cartão.",
 		tooMuch: "Este gráfico tem pontos demais para o arquivo.",
 	},
 	"en": {
-		page: "Page {page} of {pages}", data: "Data from ", filters: "Filters: ", none: "No filters",
+		page: "Page {page} of {pages}", data: "Data from ", filters: "Filters: ", none: "No filters", effect: "Filters",
 		failed: "This card could not be drawn.", denied: "You do not have access to this card.",
 		tooMuch: "This chart has too many points for the file.",
 	},
 	"es": {
-		page: "Página {page} de {pages}", data: "Datos de ", filters: "Filtros: ", none: "Sin filtros",
+		page: "Página {page} de {pages}", data: "Datos de ", filters: "Filtros: ", none: "Sin filtros", effect: "Filtros",
 		failed: "No se pudo dibujar esta tarjeta.", denied: "No tiene acceso a esta tarjeta.",
 		tooMuch: "Este gráfico tiene demasiados puntos para el archivo.",
 	},
 	"fr": {
-		page: "Page {page} sur {pages}", data: "Données du ", filters: "Filtres : ", none: "Aucun filtre",
+		page: "Page {page} sur {pages}", data: "Données du ", filters: "Filtres : ", none: "Aucun filtre", effect: "Filtres",
 		failed: "Impossible de dessiner cette carte.", denied: "Vous n’avez pas accès à cette carte.",
 		tooMuch: "Ce graphique a trop de points pour le fichier.",
 	},
@@ -100,6 +101,8 @@ type Result struct {
 	Cards int
 	// Failed are the cards with a warning in the place of their numbers.
 	Failed int
+	// Cut tells that a card has more rows than the workbook.
+	Cut bool
 }
 
 // Write makes the PDF. After each card it tells how many are done, and stops when that fails.

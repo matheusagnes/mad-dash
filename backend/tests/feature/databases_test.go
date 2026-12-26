@@ -257,6 +257,15 @@ func TestWhatLeavesByItselfReadsTheDatabaseOfItsCustomer(t *testing.T) {
 	summary := map[string]any{"summary": "{{dashboard}}", "customerUlid": c.zulu.ulid}
 	refused(t, c.as(c.eva).PostJSON(c.board+"/subscriptions/summary", summary), http.StatusUnprocessableEntity, "validation.failed")
 	contains(t, c.owner.PostJSON(c.board+"/subscriptions/summary", summary).AssertOK().Body, `"text":"Everybody's board"`)
+	// An agent chooses among the customers of its person too.
+	asked := map[string]any{"widgetUlid": c.card, "metricPath": "revenue", "operator": "gt", "threshold": 1, "recipients": []string{"ops@one.example.com"}, "customerUlid": c.zulu.ulid}
+	connected(t, c.client, c.eva, everything()...).fails("validation.failed", "create_alert", asked)
+	asked["recipients"] = []string{"ops@two.example.com"}
+	made := connected(t, c.client, c.ana, everything()...).must("create_alert", asked)["alert"].(map[string]any)
+	if of, _ := made["customer"].(map[string]any); of["ulid"] != c.zulu.ulid {
+		t.Errorf("the alert is of %v", made["customer"])
+	}
+	c.owner.Delete(widgets + "/" + c.card + "/alerts/" + made["ulid"].(string)).AssertNoContent()
 	// Who works for one customer does not hear of what goes to another.
 	c.owner.PutJSON("/api/v1/collections/"+c.shelf+"/access", map[string]any{"restricted": true, "groupIds": []string{c.group(c.kilo, "team").ULID}, "groupPermissions": map[string]string{c.group(c.kilo, "team").ULID: "edit"}}).AssertOK()
 	c.owner.PostJSON(c.board+"/public-link", map[string]any{"customerUlid": c.zulu.ulid}).AssertStatus(http.StatusCreated)
