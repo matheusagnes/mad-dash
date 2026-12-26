@@ -1242,10 +1242,10 @@ body {
 .trend.tone-neg .trend-spark-area {
   fill: var(--neg);
 }
-.trend-accented .trend-spark-line {
+.trend.trend-accented .trend-spark-line {
   stroke: var(--blk-accent);
 }
-.trend-accented .trend-spark-area {
+.trend.trend-accented .trend-spark-area {
   fill: var(--blk-accent);
 }
 
