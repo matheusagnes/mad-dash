@@ -252,7 +252,8 @@ Delete takes one away.
 - For a join, the count also says how many of its keys are in the second table more than once. Each row with one
   of them becomes several, and a sum after the join would count it as many times: the page warns about it.
 - A table that is made of a question over a model shows the question as blocks. **Change in the explorer** opens it
-  there, with the rows of each step, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model.
+  there, with the rows of each step, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model. Its rows
+  show, and are counted, at the end of each part of the question, which is where they are put together.
 
 **When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
 with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every

@@ -250,6 +250,37 @@ it('shows a question over a model as blocks, which change in the explorer', asyn
     .map((item) => item.querySelector('p')?.textContent);
   expect(names).toEqual(['Modelo', 'Filtrar', 'AgruparVira a tabela']);
   expect(within(drawing()).getAllByRole('button')).toHaveLength(3);
+
+  // Its rows are counted by one more step over its answer, and only where there are some.
+  const asked: { spec: { query: { metrics: string[]; steps?: { measures: object[] }[] } } }[] = [];
+  server.use(
+    http.post('*/api/v1/widgets/preview', async ({ request }) => {
+      const sent = (await request.json()) as (typeof asked)[number];
+      asked.push(sent);
+      const key = sent.spec.query.steps ? 'n' : 'state';
+      return HttpResponse.json({
+        data: {
+          block: {
+            type: 'table',
+            id: 't',
+            columns: [{ key, label: key }],
+            rows: [{ [key]: key === 'n' ? 27 : 'SP' }],
+          },
+          columns: [],
+        },
+      });
+    }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Ver as linhas e contar' }));
+  expect(await screen.findByText('Saem 27 linhas')).toBeVisible();
+  expect(await screen.findByText('SP')).toBeVisible();
+  expect(asked.find(({ spec }) => spec.query.steps)?.spec.query).toMatchObject({
+    metrics: ['bought'],
+    steps: [{ measures: [{ agg: 'count', field: '*' }] }],
+  });
+  await user.click(within(drawing()).getByRole('button', { name: /^Filtrar/ }));
+  expect(screen.getByText('As linhas desta pergunta aparecem em: Agrupar.')).toBeVisible();
+
   await user.click(screen.getByRole('link', { name: 'Mudar no Explorar' }));
   expect(await screen.findByText(/^explorer \?q=.+&generated=one$/)).toBeVisible();
 });

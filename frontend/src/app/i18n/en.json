@@ -12992,7 +12992,8 @@
         "summary": "A number of “{{block}}” is not finished.",
         "sql": "The SQL of “{{block}}” is not one whole query.",
         "other": "The block “{{block}}” is not right."
-      }
+      },
+      "rowsAt": "The rows of this question show at: {{what}}."
     },
     "plan": {
       "title": "Plan of a generated table",

@@ -12992,7 +12992,8 @@
         "summary": "Un nombre de « {{block}} » n’est pas terminé.",
         "sql": "Le SQL de « {{block}} » n’est pas une requête entière.",
         "other": "Le bloc « {{block}} » n’est pas correct."
-      }
+      },
+      "rowsAt": "Les lignes de cette question apparaissent dans : {{what}}."
     },
     "plan": {
       "title": "Plan de table générée",

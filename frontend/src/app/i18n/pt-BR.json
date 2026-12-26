@@ -12992,7 +12992,8 @@
         "summary": "Falta terminar um número de “{{block}}”.",
         "sql": "O SQL de “{{block}}” não é uma consulta inteira.",
         "other": "O bloco “{{block}}” não está certo."
-      }
+      },
+      "rowsAt": "As linhas desta pergunta aparecem em: {{what}}."
     },
     "plan": {
       "title": "Plano de tabela gerada",

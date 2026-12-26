@@ -14,6 +14,7 @@ import type { AskedQuestion } from '../types';
 import { freeId, type Block, type BlockKind, type Flow } from './flow';
 import { FlowList } from './FlowList';
 import { FlowMap } from './FlowMap';
+import { QuestionRows } from './QuestionRows';
 
 const KINDS: [BlockKind, ExploreStep['kind'][]][] = [
   ['calculate', ['column']],
@@ -46,6 +47,8 @@ export function QuestionFlow({ asked, made }: { asked: AskedQuestion; made: stri
     flow.blocks.push(block);
     return block.id;
   };
+  // The rows of a question exist where they were put together, which is at the end of each part of it.
+  const ends = new Map<string, number>();
   let last = add('table', catalog.sourceName ?? t('flow.model'), t('flow.says.model'), []);
   stagesOf(question.steps).forEach((steps, at) => {
     const words = (some: ExploreStep[]) =>
@@ -60,9 +63,11 @@ export function QuestionFlow({ asked, made }: { asked: AskedQuestion; made: stri
       const some = steps.filter((one) => of.includes(one.kind));
       if (some.length > 0) last = add(kind, t(`flow.kinds.${kind}`), words(some), [last]);
     }
+    ends.set(last, at);
   });
   flow.result = last;
 
+  const at = chosen ?? flow.result;
   const shown = { flow, chosen, unfinished: null, onChoose: setChosen };
   const address = `/explore?${QUESTION_PARAM}=${encodeQuestion(question)}${made ? `&${TABLE_PARAM}=${made}` : ''}`;
   return (
@@ -72,6 +77,13 @@ export function QuestionFlow({ asked, made }: { asked: AskedQuestion; made: stri
         {!isPhone && <FlowMap {...shown} />}
         <FlowList {...shown} />
       </div>
+      {ends.has(at) ? (
+        <QuestionRows question={question} stage={ends.get(at) ?? 0} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t('flow.rowsAt', { what: [...ends.keys()].join(', ') })}
+        </p>
+      )}
       <Button asChild variant="outline" className="self-start">
         <Link to={address}>{t('flow.inExplorer')}</Link>
       </Button>
