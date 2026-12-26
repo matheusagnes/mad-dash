@@ -20963,7 +20963,8 @@
         "tags": [
           "formulas"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "models:read"
       }
     },
     "/api/v1/formulas/draft": {
@@ -21084,7 +21085,8 @@
         "tags": [
           "formulas"
         ],
-        "x-role": "editor"
+        "x-role": "editor",
+        "x-scope": "models:write"
       }
     },
     "/api/v1/formulas/functions": {
@@ -21128,7 +21130,8 @@
         "tags": [
           "formulas"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "models:read"
       }
     },
     "/api/v1/glossary": {

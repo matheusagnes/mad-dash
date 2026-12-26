@@ -73,6 +73,15 @@ func moveOne(ctx context.Context, may *permissions.Permissions, item *content.Su
 	if err := may.MustEditContent(item.Place); err != nil {
 		return err
 	}
+	if item.Kind == models.WidgetKind { // nobody is asked about what cannot be done
+		w, err := tenant.Query[models.Widget](ctx).WhereEq("id", item.ID).First(ctx)
+		if err != nil {
+			return err
+		}
+		if w.DashboardID != nil {
+			return boards.OnlyThere()
+		}
+	}
 	move, err := content.Into(ctx, may, folder, item.Kind, item.ID, item.Collection)
 	if err != nil {
 		return err
@@ -96,9 +105,6 @@ func moveOne(ctx context.Context, may *permissions.Permissions, item *content.Su
 			w, err := tenant.Query[models.Widget](ctx).WhereEq("id", item.ID).First(ctx)
 			if err != nil {
 				return err
-			}
-			if w.DashboardID != nil {
-				return boards.OnlyThere()
 			}
 
 			return model.Update(ctx, &w, db.Values{"collection_id": move.To})
