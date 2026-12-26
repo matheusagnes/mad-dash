@@ -550,9 +550,10 @@ func TestLarge(t *testing.T) {
 	t.Logf("%d MB in %d files", bytes>>20, files)
 
 	p := start(t, lake.Published())
+	const byMonth = "SELECT state, date_trunc('month', sold_at) AS month, sum(total) FROM sales GROUP BY ALL"
 	for _, statement := range []string{
 		"SELECT count(*) FROM sales",
-		"SELECT state, date_trunc('month', sold_at) AS month, sum(total) FROM sales GROUP BY ALL",
+		byMonth,
 		"SELECT customer, count(DISTINCT state), sum(total) FROM sales GROUP BY 1 ORDER BY 3 DESC LIMIT 10",
 		"SELECT * FROM sales WHERE id = 1234567",
 	} {
@@ -567,4 +568,5 @@ func TestLarge(t *testing.T) {
 		t.Logf("median %v: %s", median(times), statement)
 	}
 	t.Logf("the reader had %d MB", p.peak())
+	together(t, p, byMonth)
 }
