@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>card</title>
+    <style>
+      html,
+      body,
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        border: 0;
+      }
+    </style>
+    <!-- Holds code.html, where the code of a card runs. A code can take its own frame to another
+         address, with what it read in it, and only the page around the frame says where it may go.
+         This page lets it go nowhere: ours may show other sites, which an administrator allowed. -->
+  </head>
+  <body>
+    <script>
+      const frame = document.createElement('iframe');
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.title = 'card';
+      frame.src = '/code.html';
+      const ready = new Promise((done) => frame.addEventListener('load', done, { once: true }));
+      window.addEventListener('message', ({ source, data, ports }) => {
+        if (source !== window.parent) return;
+        // Another scheme than the one of the code would paint a background behind it.
+        document.documentElement.style.colorScheme = data.theme;
+        if (ports[0]) ready.then(() => frame.contentWindow.postMessage(data, '*', [ports[0]]));
+      });
+      document.body.append(frame);
+    </script>
+  </body>
+</html>

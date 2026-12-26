@@ -5049,7 +5049,8 @@
       "sheet": "Feuille de calcul",
       "live": "Cours et météo",
       "action": "Bouton qui écrit",
-      "records": "Table à modifier"
+      "records": "Table à modifier",
+      "html": "Code personnel"
     },
     "tabs": {
       "label": "Onglets du tableau de bord",
@@ -12413,6 +12414,51 @@
       "max": "Il y a trop de champs ou d’options.",
       "nothing": "Choisissez ce que les personnes peuvent faire.",
       "engine": "Ce type de base est en lecture seule."
+    }
+  },
+  "owncode": {
+    "failed": "Cela n’a pas fonctionné. Réessayez.",
+    "panel": {
+      "title": "Code dans les cartes",
+      "name": "Laisser les cartes exécuter votre propre code",
+      "hint": "Les éditeurs peuvent dessiner une carte en HTML et JavaScript. Le code tourne isolé : sans réseau, sans la session du lecteur et avec les seules données de la carte. Il écrit tout de même ce qu’il veut dans la carte : activez-le seulement si vous faites confiance aux éditeurs.",
+      "on": "Les cartes peuvent maintenant exécuter du code.",
+      "off": "Plus aucune carte n’exécute de code."
+    },
+    "sign": {
+      "by": "Code autorisé par {{name}} le {{date}}",
+      "waiting": "Ce code attend qu’une personne l’autorise",
+      "off": "Le code personnel est désactivé dans cette organisation"
+    },
+    "dialog": {
+      "hint": "Du HTML avec styles et scripts, en un seul texte. Il n’accède pas à internet : images et bibliothèques vont dans le texte lui-même.",
+      "off": "Le code personnel est désactivé. Un administrateur l’active dans Paramètres, Sécurité.",
+      "code": "Code",
+      "file": "Ouvrir un fichier",
+      "long": "Le code dépasse 100 000 octets.",
+      "preview": "Aperçu",
+      "try": "Essayer",
+      "untried": "Cliquez sur Essayer pour voir le résultat.",
+      "save": "Autoriser et utiliser"
+    },
+    "table": {
+      "title": "Dessin personnel",
+      "hint": "Votre code dessine les lignes à la place du tableau. Les fichiers et alertes gardent le tableau.",
+      "write": "Écrire du code",
+      "change": "Modifier le code",
+      "remove": "Revenir au tableau"
+    },
+    "card": {
+      "title": "Carte avec votre propre code",
+      "name": "Nom de la carte",
+      "nameHint": "Les lecteurs d’écran le lisent.",
+      "cards": "Cartes que le code peut lire",
+      "cardsHint": "Le code reçoit les lignes de ces cartes, avec les filtres de la personne qui regarde.",
+      "short": "Nom dans le code",
+      "card": "Carte",
+      "remove": "Retirer",
+      "add": "Ajouter une carte",
+      "wrongName": "Utilisez seulement des lettres sans accent, chiffres, - et _, chaque nom une fois."
     }
   },
   "transforms": {

@@ -5049,7 +5049,8 @@
       "sheet": "Hoja de cálculo",
       "live": "Cotizaciones y clima",
       "action": "Botón que escribe",
-      "records": "Tabla para editar"
+      "records": "Tabla para editar",
+      "html": "Código propio"
     },
     "tabs": {
       "label": "Pestañas del dashboard",
@@ -12413,6 +12414,51 @@
       "max": "Hay demasiados campos u opciones.",
       "nothing": "Elige lo que las personas pueden hacer.",
       "engine": "Este tipo de base es solo de lectura."
+    }
+  },
+  "owncode": {
+    "failed": "No funcionó. Inténtalo de nuevo.",
+    "panel": {
+      "title": "Código en las tarjetas",
+      "name": "Permitir que las tarjetas ejecuten código propio",
+      "hint": "Quien edita puede dibujar una tarjeta con HTML y JavaScript. El código se ejecuta aislado: sin red, sin la sesión de quien lee y solo con los datos de la tarjeta. Aun así, escribe lo que quiera dentro de la tarjeta: actívalo solo si confías en quien edita.",
+      "on": "Las tarjetas ya pueden ejecutar código.",
+      "off": "Ninguna tarjeta ejecuta código."
+    },
+    "sign": {
+      "by": "Código permitido por {{name}} el {{date}}",
+      "waiting": "Este código espera que una persona lo permita",
+      "off": "El código propio está desactivado en esta organización"
+    },
+    "dialog": {
+      "hint": "HTML con estilos y scripts, en un solo texto. No accede a internet: las imágenes y bibliotecas van dentro del propio texto.",
+      "off": "El código propio está desactivado. Un administrador lo activa en Configuración, Seguridad.",
+      "code": "Código",
+      "file": "Abrir archivo",
+      "long": "El código supera los 100 mil bytes.",
+      "preview": "Vista previa",
+      "try": "Probar",
+      "untried": "Haz clic en Probar para ver cómo queda.",
+      "save": "Permitir y usar"
+    },
+    "table": {
+      "title": "Dibujo propio",
+      "hint": "Tu código dibuja las filas en lugar de la tabla. Los archivos y alertas siguen con la tabla.",
+      "write": "Escribir código",
+      "change": "Cambiar código",
+      "remove": "Volver a la tabla"
+    },
+    "card": {
+      "title": "Tarjeta con código propio",
+      "name": "Nombre de la tarjeta",
+      "nameHint": "Lo leen los lectores de pantalla.",
+      "cards": "Tarjetas que el código puede leer",
+      "cardsHint": "El código recibe las filas de estas tarjetas, con los filtros de quien mira.",
+      "short": "Nombre en el código",
+      "card": "Tarjeta",
+      "remove": "Quitar",
+      "add": "Agregar tarjeta",
+      "wrongName": "Usa solo letras sin acento, números, - y _, sin repetir."
     }
   },
   "transforms": {

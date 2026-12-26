@@ -90,6 +90,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `writes/`: changes rows in the databases of the customers, and is the only thing that does. It takes no SQL:
   `engine/writing` makes the few statements, of what an administrator opened, and `sources.Write` sends them
   with a login of its own. No key and no agent gets there.
+- `owncode/`: which code that people wrote for the cards may run in the browser of a reader. A person lets each
+  text run, once; no key, no agent and no file does.
 - `prepared/`: the copies and rollups of a model: when each one is made, and which one
   answers a question. `copies/`: the file they are in, which no data source may reach.
 - `recovery/`: whether a restored copy of an installation can be read.

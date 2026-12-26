@@ -220,6 +220,9 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   your own PostgreSQL, MySQL or SQL Server. Another login, off by default; only what an administrator
   opened, with the rules about rows, before and after to confirm, history and undo.
   [Reference →](docs/writing.md)
+- **Your own code** — draw a table your way, or write a small application inside of a dashboard, in HTML and
+  JavaScript. It runs in a closed frame: no network, no session, only the rows of its cards. Off by default, and
+  a person lets each text run. [Reference →](docs/own-code.md)
 - **Customers** — clients, branches or projects, each with its own connections, dashboards, team,
   people and logo. Nobody of one sees that another exists. [Reference →](docs/customers.md)
 - **Your brand** — name, logo, icon, color and font in the page to sign in, the studio, emails,

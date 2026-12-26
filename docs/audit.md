@@ -33,6 +33,7 @@ line, and the application refuses to do either.
 | `template_applied` | the customer, the template, and whether the copy was made or updated |
 | `customer_content_changed` | a collection or a connection is of another customer now, or of none |
 | `brand_changed`, `theme_created`, `theme_changed`, `theme_deleted` | how the organization [looks](brand-and-themes.md) to others: which parts changed, and not what is in the files |
+| `own_code_changed`, `card_code_allowed` | [code in the cards](own-code.md): whether it is on, and that somebody let one run, with the start of its SHA-256 and not the code |
 | `outlet_created`, `outlet_changed`, `outlet_deleted` | the rows of a card that are [kept at another service](sending-tables.md): which service, whether it is on, and which parts changed, such as the destination or whose access it reads with. Not the address of the spreadsheet, nor the name of the account |
 | `writing_changed`, `write_target_changed` | [writing in the databases](writing.md): whether the login that writes is on, and what it may write, by how many people |
 | `rows_written`, `procedure_called`, `writing_undone` | somebody wrote in a database: where, and how many rows were created, changed and deleted. The values are in the history of the table, and not here |

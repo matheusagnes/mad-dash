@@ -220,6 +220,7 @@ const SIZES: Record<TextItem['variant'], { w: number; h: number }> = {
   page: { w: 12, h: 6 },
   sheet: { w: 6, h: 4 },
   live: { w: 6, h: 3 },
+  html: { w: 6, h: 4 },
 };
 
 /** The parts of a document one under the other, in the order that they have. */
@@ -251,6 +252,8 @@ export function appendTextItem(
     | 'sheet'
     | 'block'
     | 'live'
+    | 'html'
+    | 'cards'
   > = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);

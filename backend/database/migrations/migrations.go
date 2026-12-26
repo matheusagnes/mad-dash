@@ -34,6 +34,7 @@ var All = []db.Migration{
 	{Name: "2026_12_26_000005_create_writing_tables", Run: writingTables},
 	{Name: "2026_12_26_000006_create_post_tables", Run: postTables},
 	{Name: "2026_12_26_000007_create_data_test_tables", Run: testTables},
+	{Name: "2026_12_26_000008_create_own_code_table", Run: ownCodeTables},
 }
 
 type table struct {
