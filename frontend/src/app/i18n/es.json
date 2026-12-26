@@ -4948,16 +4948,14 @@
       "title": "¿Eliminar dashboard?",
       "description": "Las versiones publicadas y las incrustaciones dejarán de funcionar."
     },
-    "exportEmpty": "No hay análisis cargados para exportar.",
     "exportFailed": "La exportación falló. Inténtalo de nuevo.",
-    "pdf": {
-      "button": "Exportar PDF",
-      "waiting": "PDF en la cola…",
-      "progress": "Generando PDF… {{done}} de {{total}} tarjetas",
+    "file": {
+      "waiting": "{{kind}} en la cola…",
+      "progress": "Generando {{kind}}… {{done}} de {{total}} tarjetas",
       "cancel": "Cancelar",
       "cancelled": "Exportación cancelada.",
-      "done": "PDF generado.",
-      "failed": "No se pudo generar el PDF."
+      "done": "{{kind}} generado.",
+      "failed": "No se pudo generar el {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -4984,8 +4982,9 @@
       "refreshing": "Actualizando resultados…",
       "refreshHint": "Recarga los resultados siguiendo la configuración de caché y actualización de la conexión.",
       "distribution": "Envíos e integración",
-      "downloads": "Descargar resultados cargados",
+      "downloads": "Descargar el panel",
       "exportXlsx": "Exportar Excel",
+      "exportPdf": "Exportar PDF",
       "layoutPublished": "Diseño publicado el {{date}}",
       "publicationHint": "Esta fecha se refiere al diseño del dashboard, no a cambios en los datos de origen.",
       "filtersNotKept": "No se pudieron guardar los filtros para la próxima visita.",

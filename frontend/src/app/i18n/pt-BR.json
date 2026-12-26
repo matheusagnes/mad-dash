@@ -4948,16 +4948,14 @@
       "title": "Excluir dashboard?",
       "description": "Versões publicadas e embeds deixarão de funcionar."
     },
-    "exportEmpty": "Nenhuma análise carregada para exportar.",
     "exportFailed": "A exportação falhou. Tente de novo.",
-    "pdf": {
-      "button": "Exportar PDF",
-      "waiting": "PDF na fila…",
-      "progress": "Gerando PDF… {{done}} de {{total}} cartões",
+    "file": {
+      "waiting": "{{kind}} na fila…",
+      "progress": "Gerando {{kind}}… {{done}} de {{total}} cartões",
       "cancel": "Cancelar",
       "cancelled": "Exportação cancelada.",
-      "done": "PDF gerado.",
-      "failed": "Não foi possível gerar o PDF."
+      "done": "{{kind}} gerado.",
+      "failed": "Não foi possível gerar o {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -4984,8 +4982,9 @@
       "refreshing": "Atualizando resultados…",
       "refreshHint": "Recarrega os resultados seguindo as configurações de cache e atualização da conexão.",
       "distribution": "Entregas e integração",
-      "downloads": "Baixar resultados carregados",
+      "downloads": "Baixar o painel",
       "exportXlsx": "Exportar Excel",
+      "exportPdf": "Exportar PDF",
       "layoutPublished": "Layout publicado em {{date}}",
       "publicationHint": "Esta data se refere ao layout do dashboard, não à alteração dos dados na origem.",
       "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita.",

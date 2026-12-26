@@ -4948,16 +4948,14 @@
       "title": "Supprimer le tableau de bord ?",
       "description": "Les versions publiées et les intégrations cesseront de fonctionner."
     },
-    "exportEmpty": "Aucune analyse chargée à exporter.",
     "exportFailed": "L’export a échoué. Réessayez.",
-    "pdf": {
-      "button": "Exporter en PDF",
-      "waiting": "PDF en file d’attente…",
-      "progress": "Création du PDF… {{done}} sur {{total}} cartes",
+    "file": {
+      "waiting": "Fichier {{kind}} en file d’attente…",
+      "progress": "Création du fichier {{kind}}… {{done}} sur {{total}} cartes",
       "cancel": "Annuler",
       "cancelled": "Export annulé.",
-      "done": "PDF prêt.",
-      "failed": "Impossible de créer le PDF."
+      "done": "Fichier {{kind}} prêt.",
+      "failed": "Impossible de créer le fichier {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Rechercher des tableaux de bord…",
@@ -4984,8 +4982,9 @@
       "refreshing": "Actualisation des résultats…",
       "refreshHint": "Recharger les résultats selon les réglages de cache et d’actualisation de la connexion.",
       "distribution": "Envoi et intégration",
-      "downloads": "Télécharger les résultats chargés",
+      "downloads": "Télécharger le tableau de bord",
       "exportXlsx": "Exporter en Excel",
+      "exportPdf": "Exporter en PDF",
       "layoutPublished": "Mise en page publiée le {{date}}",
       "publicationHint": "Cette date concerne la mise en page du tableau de bord, pas le changement des données sources.",
       "filtersNotKept": "Les filtres n’ont pas pu être conservés pour votre prochaine visite.",

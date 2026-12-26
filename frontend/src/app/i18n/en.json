@@ -4948,16 +4948,14 @@
       "title": "Delete dashboard?",
       "description": "Published versions and embeds will stop working."
     },
-    "exportEmpty": "No loaded analyses to export.",
     "exportFailed": "The export failed. Try again.",
-    "pdf": {
-      "button": "Export PDF",
-      "waiting": "PDF in the queue…",
-      "progress": "Building PDF… {{done}} of {{total}} cards",
+    "file": {
+      "waiting": "{{kind}} in the queue…",
+      "progress": "Building {{kind}}… {{done}} of {{total}} cards",
       "cancel": "Cancel",
       "cancelled": "Export cancelled.",
-      "done": "PDF ready.",
-      "failed": "Could not build the PDF."
+      "done": "{{kind}} ready.",
+      "failed": "Could not build the {{kind}} file."
     },
     "list": {
       "searchPlaceholder": "Search dashboards…",
@@ -4984,8 +4982,9 @@
       "refreshing": "Refreshing results…",
       "refreshHint": "Reload results using the connection’s cache and refresh settings.",
       "distribution": "Delivery and integration",
-      "downloads": "Download loaded results",
+      "downloads": "Download the dashboard",
       "exportXlsx": "Export Excel",
+      "exportPdf": "Export PDF",
       "layoutPublished": "Layout published on {{date}}",
       "publicationHint": "This date describes the dashboard layout, not when the source data changed.",
       "filtersNotKept": "The filters could not be kept for your next visit.",
