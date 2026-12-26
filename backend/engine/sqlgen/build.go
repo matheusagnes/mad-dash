@@ -529,7 +529,7 @@ func (w *writer) order(order Order, question Question) (sorting, error) {
 	}
 
 	if slices.Contains(w.model.veiled, ref) {
-		return sorting{}, errHidden()
+		return sorting{}, ErrHidden
 	}
 
 	return sorting{}, failure.New(failure.UnknownField, fmt.Sprintf("Unknown orderBy ref '%s'.", ref), failure.Details(

@@ -17,6 +17,7 @@ import (
 	"app/engine/insight"
 	"app/engine/schedule"
 	"app/engine/sheet"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/notify"
 	"app/permissions"
@@ -165,9 +166,9 @@ func send(ctx context.Context, t *try[models.DashboardSubscription], s *models.D
 		switch {
 		case ctx.Err() != nil:
 			return nil, ctx.Err()
-		case isDenied(err):
+		case isDenied(err) && !errors.Is(err, sqlgen.ErrHidden):
 			return nil, err
-		case err != nil:
+		case err != nil: // a card with a hidden column is as empty as on the screen of its owner
 			contents.UnavailableWidgets++
 			slog.WarnContext(ctx, "a widget of a subscription was not drawn", "dashboard", allowed.board.Dashboard.ULID, "widget", card.ulid, "error", explain(err))
 		default:

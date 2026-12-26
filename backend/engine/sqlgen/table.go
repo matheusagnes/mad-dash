@@ -67,7 +67,7 @@ func Profile(rows *RowScope, table, engine string, columns []ProfileColumn, samp
 			return nil, fmt.Errorf("sqlgen: cannot profile the column %q", column.Name)
 		}
 		if schema, name := split(table); rows.Hides(schema, name, column.Name) {
-			return nil, errHidden()
+			return nil, ErrHidden
 		}
 		add := func(function, prefix string) {
 			profile.columns = append(profile.columns, raw(fmt.Sprintf("%s%s) as %s",
@@ -96,7 +96,7 @@ func Labels(rows *RowScope, table, engine, keyColumn, labelColumn string, keys [
 		return nil, fmt.Errorf("sqlgen: cannot read labels from %q and %q", keyColumn, labelColumn)
 	}
 	if schema, name := split(table); rows.Hides(schema, name, keyColumn) || rows.Hides(schema, name, labelColumn) {
-		return nil, errHidden()
+		return nil, ErrHidden
 	}
 	limit := max(1, len(keys))
 	visible.columns = []fragment{

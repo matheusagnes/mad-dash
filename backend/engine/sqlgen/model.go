@@ -265,7 +265,7 @@ func constant(node expr.Node) (float64, bool) {
 // UnknownMetric is the error for a name that is not of a metric.
 func (m *Model) UnknownMetric(name string) error {
 	if slices.Contains(m.veiled, name) {
-		return errHidden()
+		return ErrHidden
 	}
 	if m.fields[name] != nil {
 		return failure.New(failure.UnknownField,

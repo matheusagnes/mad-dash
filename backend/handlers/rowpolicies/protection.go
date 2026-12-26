@@ -88,13 +88,21 @@ func Protect(r *web.Request) *web.Response {
 			return nil
 		}
 
-		return model.Update(ctx, new(*tenant.Organization(ctx)), db.Values{"row_security_enforced": true})
+		return enforce(ctx, true)
 	})
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return Show(r)
+}
+
+// enforce remembers that the organization protects its data, even without a connection that
+// has rules.
+func enforce(ctx context.Context, protects bool) error {
+	_, err := db.Table("organizations").WhereEq("id", tenant.Organization(ctx).ID).Update(ctx, db.Values{"row_security_enforced": protects})
+
+	return err
 }
 
 func decide(ctx context.Context, source *models.DataSource, byRules bool, field string) error {
@@ -141,7 +149,7 @@ func Unprotect(r *web.Request) *web.Response {
 				map[string]string{"reason": "row_policy_connections_with_rules"})
 		}
 
-		return model.Update(ctx, new(*tenant.Organization(ctx)), db.Values{"row_security_enforced": false})
+		return enforce(ctx, false)
 	})
 	if err != nil {
 		return web.Fail(err)

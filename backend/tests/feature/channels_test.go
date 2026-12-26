@@ -1,0 +1,838 @@
+package feature_test
+
+import (
+	"archive/zip"
+	"encoding/base64"
+	"encoding/json/v2"
+	"fmt"
+	"io"
+	stdmaps "maps"
+	"net/http"
+	"net/url"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/mailtest"
+	"go.laravel.com/webtest"
+
+	"app/exports"
+	"app/models"
+	"app/tests"
+)
+
+// The customers of the test. The names that start with qx are for nobody but Ana. Eva reads
+// the south and Leo the north, and what is of the other one has words and numbers that
+// nothing else has.
+const customers = `CREATE TABLE customers (id INTEGER, place TEXT, person TEXT, total INTEGER, qxpay INTEGER, qxdoc TEXT, day DATE);
+	INSERT INTO customers VALUES
+		(1, 'southside', 'Sofia Southern', 110011, 5510001, 'paper-5510', '2026-01-02'),
+		(2, 'southside', 'Saul Southern', 220022, 5510002, 'paper-5511', '2026-01-03'),
+		(3, 'northside', 'Nina Northern', 440044, 5510003, 'paper-5512', '2026-01-04'),
+		(4, 'westside', 'Wanda Western', 880088, 5510004, 'paper-5513', '2026-01-05');
+	CREATE TABLE qxvault (id INTEGER, code TEXT);
+	INSERT INTO qxvault VALUES (1, 'paper-7700')`
+
+// secrets are what neither may ever get, and what each may not.
+var (
+	secrets = []string{"qxpay", "qxdoc", "qxvault", "qxmoney", "qxhalf", "qxcode", "secret label", "55100", "paper-", "western", "westside", "880088", "1650165"}
+	ofSouth = []string{"southside", "southern", "110011", "220022", "330033"}
+	ofNorth = []string{"northside", "northern", "440044"}
+)
+
+func customerModel() map[string]any {
+	field := func(name, kind string) map[string]any {
+		return map[string]any{"name": name, "type": kind, "table": "c", "column": name}
+	}
+	pay := field("qxpay", "number")
+	pay["label"] = "Secret label"
+
+	return map[string]any{
+		"primary": "c", "tables": []any{map[string]any{"alias": "c", "name": "customers"}},
+		"fields": []any{
+			field("place", "string"), field("person", "string"), field("total", "number"), field("day", "date"), pay, field("qxdoc", "string"),
+			map[string]any{"name": "qxhalf", "type": "number", "expression": "qxpay / 2"},
+		},
+		"metrics": []any{
+			map[string]any{"name": "revenue", "agg": "sum", "field": "total"},
+			map[string]any{"name": "people", "agg": "count", "field": "place"},
+			map[string]any{"name": "qxmoney", "agg": "sum", "field": "qxhalf"},
+		},
+	}
+}
+
+type market struct {
+	t             *testing.T
+	client        *laraveltest.Client
+	model         *mind
+	ana, eva, leo tests.Person
+	source        models.DataSource
+	dataset       string
+	places        map[string]string // in the addresses: their ULIDs
+	cards         map[string]string
+	board         string
+	hook          *receiver
+}
+
+func TestNoChannelGivesWhatARuleHides(t *testing.T) {
+	m := openMarket(t)
+
+	t.Run("reads", m.reads)
+	t.Run("questions", m.questions)
+	t.Run("names", m.names)
+	t.Run("tools", m.agents)
+	t.Run("assistant", m.assistant)
+	t.Run("deliveries", m.deliveries)
+	t.Run("files", m.files)
+	t.Run("outside", m.outside)
+}
+
+func openMarket(t *testing.T) *market {
+	t.Helper()
+	m := &market{t: t, model: speaks(t), hook: receive(t), cards: map[string]string{}}
+	m.client = assisted(t, m.model, map[string]string{"MD_NOTIFY_BACKOFF_MS": "1", "MD_NOTIFY_ATTEMPTS": "1", "MD_SQLITE_ROOT": filepath.Dir(t.TempDir())})
+	m.ana = tests.Join(t, m.client, "ana@example.com", models.Owner, nil)
+	m.eva = tests.Join(t, m.client, "eva@example.com", models.Editor, &m.ana.Organization)
+	m.leo = tests.Join(t, m.client, "leo@example.com", models.Viewer, &m.ana.Organization)
+	m.source = connect(t, m.client, m.ana, nil)
+	(&told{t: t, source: m.source}).exec(customers)
+
+	owner := m.client.WithToken(m.ana.Token)
+	made := func(address string, body any) string {
+		t.Helper()
+
+		return ulidOf(t, owner.PostJSON(address, body).AssertStatus(http.StatusCreated).Body)
+	}
+	_, dataset := modeled(t, m.client, m.ana, m.source, customerModel())
+	m.dataset = dataset.ULID
+	card := func(name, kind string, spec map[string]any) {
+		body := map[string]any{"name": name, "kind": kind, "spec": spec, "datasetUlid": m.dataset}
+		if kind == "sql" {
+			delete(body, "datasetUlid")
+			body["dataSourceUlid"] = m.source.ULID
+		}
+		m.cards[name] = made(widgets, body)
+	}
+	by := func(field, metric string) map[string]any {
+		return map[string]any{
+			"query":   map[string]any{"dimensions": []any{map[string]any{"field": field}}, "metrics": []string{metric}},
+			"display": map[string]any{"type": "table"},
+		}
+	}
+	card("open", "model", by("place", "revenue"))
+	card("persons", "model", by("person", "revenue"))
+	card("closed", "model", by("place", "qxmoney"))
+	card("raw", "sql", map[string]any{"sql": "SELECT place, qxpay FROM customers", "display": map[string]any{"type": "table"}})
+
+	m.board = arranged(t, m.client, m.ana, "Customers")
+	layout := showing(m.cards["open"], m.cards["persons"], m.cards["closed"], m.cards["raw"])
+	layout["items"].([]any)[0].(map[string]any)["bindings"] = map[string]any{
+		"where": map[string]string{"target": "field", "field": "place", "op": "="},
+		"paper": map[string]string{"target": "field", "field": "qxdoc", "op": "="},
+	}
+	owner.PatchJSON(m.board, map[string]any{"layout": layout, "filters": []any{
+		map[string]any{"key": "where", "label": "Where", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "place"}},
+		map[string]any{"key": "paper", "label": "Paper", "type": "select", "optionsSource": map[string]any{"dataset": m.dataset, "field": "qxdoc"}},
+	}}).AssertOK()
+	owner.PostJSON(m.board+"/publish", nil).AssertOK()
+	link := owner.PostJSON(m.board+"/public-link", nil).AssertStatus(http.StatusCreated).Body
+	var shared struct{ Data struct{ Token string } }
+	if err := json.Unmarshal([]byte(link), &shared, json.MatchCaseInsensitiveNames(true)); err != nil {
+		t.Fatal(err)
+	}
+	made("/api/v1/datasets/"+m.dataset+"/rollups", map[string]any{
+		"name": "Daily", "schedule": daily, "definition": map[string]any{
+			"dimensions": []string{"place", "qxdoc"}, "metrics": []string{"revenue", "qxmoney"}, "timeDimension": nil, "filters": []any{},
+		},
+	})
+
+	board := strings.TrimPrefix(m.board, dashboards+"/")
+	token, _ := issued(t, m.client, m.ana, board, map[string]any{"ttl": 40 * 24 * 3600})
+	channel := made(channels, map[string]any{"type": "webhook", "name": "Ops", "config": map[string]any{"url": m.hook.url}})
+
+	group := made("/api/v1/organizations/current/groups", map[string]any{"name": "Sales", "userIds": []string{m.eva.User.ULID, m.leo.User.ULID}, "description": ""})
+	owner.PutJSON("/api/v1/organizations/members/"+m.leo.User.ULID+"/attributes", map[string]any{
+		"attributes": []any{map[string]any{"name": "area", "values": []string{"northside"}}},
+	}).AssertOK()
+	rules := policy{t, owner, "/api/v1/datasources/" + m.source.ULID + "/row-policy"}
+	rules.save([]map[string]any{{
+		"name": "customers", "mode": "filter", "column": "place", "attribute": "area",
+		"grants": []map[string]any{to("user", m.eva.User.ULID, "southside")},
+		"hidden": []map[string]any{
+			{"column": "qxpay", "everyone": false, "groups": []string{group}},
+			{"column": "qxdoc", "everyone": true, "groups": []string{}},
+		},
+	}})
+	// Ana reads everything first, so what is kept has it all.
+	for _, one := range m.cards {
+		owner.Get(widgets + "/" + one + "/render").AssertOK()
+	}
+	owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
+
+	m.places = map[string]string{"dashboard": board, "token": shared.Data.Token, "embed": token, "channel": channel}
+	if t.Failed() {
+		t.FailNow() // nothing below would mean anything
+	}
+
+	return m
+}
+
+// check fails when a person gets what they may not. It tells whether what they got has
+// anything that only Ana may read.
+func (m *market) check(t *testing.T, name string, person *tests.Person, body string) (tells bool) {
+	t.Helper()
+	body = strings.ToLower(body)
+	hidden := slices.Clone(secrets)
+	switch person {
+	case &m.eva:
+		hidden = append(hidden, ofNorth...)
+	case &m.leo:
+		hidden = append(hidden, ofSouth...)
+	}
+	for _, word := range hidden {
+		at := strings.Index(body, word)
+		if at < 0 {
+			continue
+		}
+		tells = true
+		if person != &m.ana {
+			t.Errorf("%s gives %q to %s: …%s…", name, word, person.User.Name, body[max(0, at-160):min(len(body), at+80)])
+
+			return true
+		}
+	}
+
+	return tells
+}
+
+func (m *market) people() []*tests.Person { return []*tests.Person{&m.ana, &m.eva, &m.leo} }
+
+// loud are the routes that must have something to hide, or the test looks at nothing.
+var loud = strings.Fields(`
+	/api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile /api/v1/browse/business-kits/fields
+	/api/v1/dashboards/{ulid} /api/v1/dashboards/{ulid}/versions/{version} /api/v1/datasets /api/v1/datasets/{ulid}
+	/api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
+	/api/v1/lineage/graph /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
+	/api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
+	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/datasources/{ulid}/row-policy`)
+
+// quiet are the routes with a part to fill in that have nothing of the customers, or that
+// another part of the test looks at. A new route is tried by itself when it is about a
+// connection, a model, a card or a dashboard. Any other fails the test until it is here.
+var quiet = strings.Fields(`
+	/api/v1/ai/conversations/{conversation} /api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
+
+	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata
+	/api/v1/auth/social/{provider}/callback /api/v1/auth/social/{provider}/redirect /api/v1/invitations/{token}
+	/api/v1/me/llm-keys/{provider}/models /api/v1/mcp/tokens/{id}/logs /api/v1/organizations/current/api-keys/{id}/opened
+	/api/v1/organizations/members/{userUlid}/attributes /api/v1/organizations/members/{userUlid}/second-factor
+	/api/v1/organizations/members/{userUlid}/sessions
+	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/governance/verifications/{type}/{ulid}
+	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
+
+// refusing are the ones that have no answer here: nobody can be let out of the organization
+// to read what has rules, and the rest is not turned on.
+var refusing = strings.Fields(`
+	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes
+	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics`)
+
+// queries are what some routes need to be asked for.
+func (m *market) queries() map[string][]string {
+	table := "datasource=" + m.source.ULID + "&table="
+	board := "dash=" + m.places["dashboard"]
+
+	return map[string][]string{
+		"/api/v1/browse/business-kits/fields":         {table + "customers"},
+		"/api/v1/browse/tables":                       {"datasource=" + m.source.ULID},
+		"/api/v1/browse/tables/preview":               {table + "customers", table + "qxvault"},
+		"/api/v1/browse/tables/profile":               {table + "customers", table + "qxvault"},
+		"/api/v1/dashboards/{ulid}":                   {"", "mode=draft"},
+		"/api/v1/datasets/{ulid}/field-values":        {"field=place", "field=person", "field=place&search=side"},
+		"/api/v1/lineage/counts":                      {"type=dataset", "type=widget"},
+		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=datasource:" + m.source.ULID},
+		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
+		"/api/v1/metadata/datasources/{ulid}/columns": {"table=customers", "table=qxvault"},
+		"/api/v1/search":                              {"q=qx", "q=customers"},
+		"/api/v1/solution-packages/export":            {"dashboard=" + m.places["dashboard"]},
+		"/api/v1/widgets/{ulid}/render":               {"", board, board + "&reading=" + url.QueryEscape(`{"size":1}`)},
+		"/api/v1/widgets/{ulid}/summary":              {"reading={}&column=revenue", board + "&reading={}&column=place", "reading={}&column=person"},
+	}
+}
+
+var toFill = regexp.MustCompile(`\{[^}]+\}`)
+
+// fill gives the addresses of a route: the one of each thing that it can be about.
+func (m *market) fill(uri string) []string {
+	about := map[string][]string{
+		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset}, "/datasources/{": {m.source.ULID},
+		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(),
+	}
+	if !strings.Contains(uri, "{") {
+		return []string{uri}
+	}
+	for before, values := range about {
+		at := strings.Index(uri, before)
+		if at < 0 {
+			continue
+		}
+		var filled []string
+		for _, value := range values {
+			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
+			filled = append(filled, strings.ReplaceAll(address, "{version}", "1"))
+		}
+
+		return filled
+	}
+
+	return nil
+}
+
+func (m *market) runs() []string {
+	runs, err := db.Table("query_runs").Pluck[int64](m.client.Context(), "id")
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	ids := make([]string, len(runs))
+	for i, run := range runs {
+		ids[i] = fmt.Sprint(run)
+	}
+
+	return ids
+}
+
+func (m *market) reads(t *testing.T) {
+	// What each one ran is in the history, and only there for them.
+	for _, person := range m.people() {
+		m.client.WithToken(person.Token).Get(widgets + "/" + m.cards["open"] + "/render")
+	}
+	// Each one does read their own part.
+	for person, sum := range map[*tests.Person]string{&m.eva: `"revenue":330033`, &m.leo: `"revenue":440044`} {
+		contains(t, m.client.WithToken(person.Token).Get(widgets+"/"+m.cards["open"]+"/render").AssertOK().Body, sum)
+		contains(t, m.client.WithToken(person.Token).Get(widgets+"/"+m.cards["closed"]+"/render").Body, "This needs a permission that you do not have.")
+	}
+	queries := m.queries()
+	heard := map[string]bool{}
+	eachRoute(t, "/api/v1/", func(name, _, _ string) {
+		uri, isRead := strings.CutPrefix(name, "GET ")
+		if !isRead || slices.Contains(quiet, uri) {
+			return
+		}
+		addresses := m.fill(uri)
+		if addresses == nil || strings.Contains(addresses[0], "{") {
+			t.Errorf("%s is a new way to read: say in the test how, or that it has nothing of the customers", uri)
+		}
+		asked, isAsked := queries[uri]
+		if !isAsked {
+			asked = []string{""}
+		}
+		for _, address := range addresses {
+			for _, query := range asked {
+				for _, person := range m.people() {
+					m.client.Travel(61 * time.Second) // there is a limit of requests
+					answer := m.client.WithToken(person.Token).Get(address + "?" + query)
+					if person == &m.ana && answer.Status >= 400 && !slices.Contains(refusing, uri) && !strings.Contains(query, "column=") {
+						t.Errorf("%s?%s answers %d to an owner: %s", address, query, answer.Status, answer.Body)
+					}
+					if m.check(t, address+"?"+query, person, unpacked(t, answer)) {
+						heard[uri] = true
+					}
+				}
+			}
+		}
+	})
+	for _, uri := range loud {
+		if !heard[uri] {
+			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", uri)
+		}
+	}
+}
+
+// unpacked is the text of an answer, even of the files inside a ZIP.
+func unpacked(t *testing.T, answer *webtest.Response) string {
+	t.Helper()
+	if !strings.HasPrefix(answer.Body, "PK") {
+		return answer.Body
+	}
+	files, err := zip.NewReader(strings.NewReader(answer.Body), int64(len(answer.Body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all strings.Builder
+	for _, file := range files.File {
+		opened, err := file.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := io.ReadAll(opened)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all.WriteString(file.Name + "\n")
+		all.Write(content)
+	}
+
+	return all.String()
+}
+
+// writes are the routes that change something and answer with nothing of the customers, or
+// with what a route that reads gives, which is looked at there. A new route that is not a
+// DELETE has to be here or in questions.
+var writes = strings.Fields(`
+	POST /api/v1/auth/login POST /api/v1/auth/login/code POST /api/v1/auth/logout POST /api/v1/auth/passkey
+	POST /api/v1/auth/passkey/question POST /api/v1/auth/password/forgot POST /api/v1/auth/password/reset
+	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/invitations/{token}/accept
+	POST /api/v1/demo/reset POST /api/v1/demo/sessions
+	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
+	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password POST /api/v1/me/second-factor
+	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
+	POST /api/v1/onboarding/intent POST /api/v1/onboarding/reset POST /api/v1/onboarding/sample-data POST /api/v1/onboarding/skip
+	POST /api/v1/onboarding/start POST /api/v1/onboarding/steps/{step}
+	PATCH /api/v1/organizations/current POST /api/v1/organizations/current/api-keys POST /api/v1/organizations/current/groups
+	PUT /api/v1/organizations/current/groups/{ulid} POST /api/v1/organizations/current/invitations
+	POST /api/v1/organizations/current/invitations/{ulid}/resend PUT /api/v1/organizations/current/sign-in-rules
+	POST /api/v1/organizations/members PATCH /api/v1/organizations/members/{userUlid}
+	PUT /api/v1/organizations/members/{userUlid}/attributes PUT /api/v1/organizations/members/{userUlid}/operational-monitoring
+	POST /api/v1/organizations/switch PUT /api/v1/sso/connection POST /api/v1/sso/connection/keypair
+	POST /api/v1/sso/connection/metadata POST /api/v1/sso/connection/test POST /api/v1/sso/scim/tokens
+
+	POST /api/v1/collections PATCH /api/v1/collections/{ulid} PUT /api/v1/collections/{ulid}/access
+	PUT /api/v1/governance/favorites/{type}/{ulid} PUT /api/v1/governance/pins/{type}/{ulid} POST /api/v1/governance/pins/order
+	PUT /api/v1/governance/verifications/{type}/{ulid} POST /api/v1/trash/{type}/{ulid}/restore
+	POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
+	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
+	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
+	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
+
+	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
+	PUT /api/v1/datasources/{ulid}/row-policy POST /api/v1/datasources/{ulid}/row-policy/preview
+	PUT /api/v1/datasources/{ulid}/row-policy/protection POST /api/v1/datasources/{ulid}/row-policy/review
+	PUT /api/v1/metadata/datasources/{ulid} PUT /api/v1/cache/dashboards/{ulid} PUT /api/v1/cache/datasources/{ulid}
+	PUT /api/v1/cache/organization PUT /api/v1/dashboards/{ulid}/share POST /api/v1/dashboards/{ulid}/versions/{version}/rollback
+	PUT /api/v1/datasets/{ulid}/rollups/{rollup}
+	POST /api/v1/datasets/{ulid}/rollups/{rollup}/refresh POST /api/v1/semantic-code/import POST /api/v1/semantic-code/plan
+	POST /api/v1/solution-packages/apply POST /api/v1/solution-packages/inspect POST /api/v1/solution-packages/plan
+
+	PATCH /api/v1/widgets/{widget}/alerts/{alert} PATCH /api/v1/dashboards/{dashboard}/subscriptions/{subscription}
+	POST /api/v1/widgets/{widget}/alerts POST /api/v1/dashboards/{dashboard}/subscriptions POST /api/v1/widgets/{ulid}/exports
+	POST /api/v1/ai/chat`)
+
+type inquiry struct {
+	route, address string
+	body           any
+}
+
+// table is a card with one dimension and one metric, or none.
+func tableOf(dimension, metric string) map[string]any {
+	query := map[string]any{"dimensions": []any{map[string]any{"field": dimension}}}
+	if metric != "" {
+		query["metrics"] = []string{metric}
+	}
+
+	return map[string]any{"query": query, "display": map[string]any{"type": "table"}}
+}
+
+func (m *market) questions(t *testing.T) {
+	source, dataset, board := m.source.ULID, "/api/v1/datasets/"+m.dataset, "/api/v1/dashboards/"+m.places["dashboard"]
+	table := map[string]any{"datasource": source, "table": "customers"}
+	kit := map[string]any{
+		"datasource": source, "table": "customers", "kit": "sales", "name": "Sales", "mapping": map[string]any{"date": "day", "value": "total", "group": "place"},
+	}
+	visible := customerModel()
+	visible["fields"], visible["metrics"] = visible["fields"].([]any)[:4], visible["metrics"].([]any)[:2]
+	asked := []inquiry{
+		{"POST /api/v1/datasets/{ulid}/preview", dataset + "/preview", map[string]any{"query": tableOf("person", "revenue")["query"]}},
+		{"POST /api/v1/datasets/{ulid}/preview", dataset + "/preview", map[string]any{"query": tableOf("place", "people")["query"], "definition": visible}},
+		{"POST /api/v1/datasets/probe", "/api/v1/datasets/probe", map[string]any{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
+		{"POST /api/v1/datasources/{ulid}/query", "/api/v1/datasources/" + source + "/query", map[string]any{"sql": "SELECT * FROM customers"}},
+		{"POST /api/v1/datasources/{ulid}/test", "/api/v1/datasources/" + source + "/test", nil},
+		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue")}},
+		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{
+			"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("person", "revenue"), "reading": map[string]any{"size": 1},
+		}},
+		{"POST /api/v1/widgets/preview", "/api/v1/widgets/preview", map[string]any{"kind": "sql", "dataSourceUlid": source, "spec": map[string]any{
+			"sql": "SELECT * FROM customers", "display": map[string]any{"type": "table"},
+		}}},
+		{"POST /api/v1/browse/business-kits/preview", "/api/v1/browse/business-kits/preview", kit},
+		{"POST /api/v1/browse/business-kits", "/api/v1/browse/business-kits", kit},
+		{"POST /api/v1/browse/xray", "/api/v1/browse/xray", table},
+		{"POST /api/v1/browse/xray", "/api/v1/browse/xray", map[string]any{"dataset": m.dataset}},
+		{"POST /api/v1/browse/models", "/api/v1/browse/models", table},
+		{"POST /api/v1/browse/datasources/{ulid}/sync", "/api/v1/browse/datasources/" + source + "/sync", nil},
+		{"POST /api/v1/datasets", "/api/v1/datasets", map[string]any{"name": "Mine", "dataSourceUlid": source, "definition": visible}},
+		{"PATCH /api/v1/datasets/{ulid}", dataset, map[string]any{"name": "Customers"}},
+		{"POST /api/v1/datasets/{ulid}/rollups", dataset + "/rollups", map[string]any{"name": "Other", "schedule": daily, "definition": map[string]any{
+			"dimensions": []string{"place"}, "metrics": []string{"revenue"}, "timeDimension": nil, "filters": []any{},
+		}}},
+		{"PUT /api/v1/datasets/{ulid}/materialization", dataset + "/materialization", map[string]any{"mode": "table", "schedule": daily}},
+		{"POST /api/v1/datasets/{ulid}/materialize", dataset + "/materialize", nil},
+		{"POST /api/v1/widgets", "/api/v1/widgets", map[string]any{"name": "Mine", "kind": "model", "datasetUlid": m.dataset, "spec": tableOf("place", "revenue")}},
+		{"POST /api/v1/dashboards", "/api/v1/dashboards", map[string]any{"name": "Mine"}},
+		{"PATCH /api/v1/dashboards/{ulid}", board, map[string]any{"name": "Customers"}},
+		{"POST /api/v1/dashboards/{ulid}/publish", board + "/publish", nil},
+		{"POST /api/v1/cache/dashboards/{ulid}/warm", "/api/v1/cache/dashboards/" + m.places["dashboard"] + "/warm", nil},
+		{"POST /api/v1/dashboards/{ulid}/embed-token", board + "/embed-token", map[string]any{"ttl": 3600}},
+		{"POST /api/v1/dashboards/{ulid}/public-link", board + "/public-link", nil},
+		{"POST /api/v1/dashboards/{ulid}/integration-preview", board + "/integration-preview", nil},
+	}
+	for _, name := range slices.Sorted(stdmaps.Keys(m.cards)) {
+		card := "/api/v1/widgets/" + m.cards[name]
+		asked = append(asked, inquiry{"PATCH /api/v1/widgets/{ulid}", card, map[string]any{"name": name}},
+			inquiry{"POST /api/v1/widgets/{widget}/alerts/preview", card + "/alerts/preview", map[string]any{
+				"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum",
+			}})
+	}
+
+	known := map[string]bool{}
+	for _, one := range asked {
+		known[one.route] = true
+		method, _, _ := strings.Cut(one.route, " ")
+		for _, person := range m.people() {
+			// Ana makes no cards from a table: they are named after its columns, and the names
+			// of the content are for everybody who sees it.
+			if person == &m.ana && strings.HasPrefix(one.address, "/api/v1/browse/") {
+				continue
+			}
+			answer := m.send(person, method, one.address, one.body)
+			if answer.Status >= 500 {
+				t.Errorf("%s answers %d to %s: %s", one.address, answer.Status, person.User.Name, answer.Body)
+			}
+			m.check(t, one.route, person, answer.Body)
+		}
+	}
+	routes := strings.Join(writes, " ")
+	eachRoute(t, "/api/v1/", func(name, method, _ string) {
+		if method != http.MethodGet && method != http.MethodDelete && !known[name] && !strings.Contains(routes+" ", name+" ") {
+			t.Errorf("%s is new: ask it here, or say that it only writes", name)
+		}
+	})
+}
+
+func (m *market) send(person *tests.Person, method, address string, body any) *webtest.Response {
+	m.client.Travel(61 * time.Second) // there is a limit of requests
+	as := m.client.WithToken(person.Token)
+	switch method {
+	case http.MethodPost:
+		return as.PostJSON(address, body)
+	case http.MethodPut:
+		return as.PutJSON(address, body)
+	case http.MethodPatch:
+		return as.PatchJSON(address, body)
+	}
+
+	return as.Get(address)
+}
+
+// names tries to learn what is hidden by asking for it by hand. The answer has to be the
+// one of a name that nothing has.
+func (m *market) names(t *testing.T) {
+	dataset, card, source := "/api/v1/datasets/"+m.dataset, "/api/v1/widgets/"+m.cards["open"], m.source.ULID
+	board := "?dash=" + m.places["dashboard"]
+	reading := func(written string) string { return card + "/render" + board + "&reading=" + url.QueryEscape(written) }
+	defined := func(change func(definition map[string]any)) map[string]any {
+		definition := customerModel()
+		definition["fields"], definition["metrics"] = definition["fields"].([]any)[:3], definition["metrics"].([]any)[:1]
+		change(definition)
+
+		return map[string]any{"name": "Mine", "dataSourceUlid": source, "definition": definition}
+	}
+	field := func(column string) func(map[string]any) {
+		return func(definition map[string]any) {
+			definition["fields"] = append(slices.Clone(definition["fields"].([]any)), map[string]any{"name": "x", "type": "string", "table": "c", "column": column})
+		}
+	}
+	const name = "QXNAME"
+	filtered := tableOf("place", "revenue")
+	filtered["query"].(map[string]any)["filters"] = []any{map[string]any{"field": name, "op": "=", "value": 1}}
+	ordered := tableOf("place", "revenue")
+	ordered["query"].(map[string]any)["orderBy"] = []any{map[string]any{"ref": name, "dir": "asc"}}
+
+	columns, tables := []string{"qxpay", "qxdoc", "qxhalf", "qxmoney"}, []string{"qxvault"}
+	for _, probe := range []struct {
+		method, address string
+		body            any
+		hidden          []string
+	}{
+		{"GET", dataset + "/field-values?field=" + name, nil, columns},
+		{"GET", card + "/summary" + board + "&reading={}&column=" + name, nil, columns},
+		{"GET", reading(`{"sort":{"column":"` + name + `","dir":"asc"}}`), nil, columns},
+		{"GET", reading(`{"where":[{"column":"` + name + `","op":">","value":1}]}`), nil, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": tableOf(name, "revenue")["query"]}, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": tableOf("place", name)["query"]}, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": filtered["query"]}, columns},
+		{"POST", dataset + "/preview", map[string]any{"query": ordered["query"]}, columns},
+		{"POST", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": tableOf(name, "revenue")}, columns},
+		{"POST", "/api/v1/widgets/preview", map[string]any{"kind": "model", "datasetUlid": m.dataset, "spec": filtered}, columns},
+		{"POST", "/api/v1/widgets", map[string]any{"name": "Mine", "kind": "model", "datasetUlid": m.dataset, "spec": tableOf("place", name)}, columns},
+		{"PATCH", card, map[string]any{"spec": ordered}, columns},
+		{"POST", "/api/v1/datasets", defined(field(name)), columns},
+		{"POST", "/api/v1/datasets", defined(func(d map[string]any) { d["tables"] = []any{map[string]any{"alias": "c", "name": name}} }), tables},
+		{"GET", "/api/v1/browse/tables/preview?datasource=" + source + "&table=" + name, nil, tables},
+		{"GET", "/api/v1/browse/tables/profile?datasource=" + source + "&table=" + name, nil, tables},
+		{"GET", "/api/v1/browse/tables?datasource=" + source + "&q=" + name, nil, append(columns, tables...)},
+		{"GET", "/api/v1/browse/business-kits/fields?datasource=" + source + "&table=" + name, nil, tables},
+		{"GET", "/api/v1/metadata/datasources/" + source + "/columns?table=" + name, nil, tables},
+		{"POST", "/api/v1/browse/xray", map[string]any{"datasource": source, "table": name}, tables},
+		{"POST", "/api/v1/browse/business-kits/preview", map[string]any{
+			"datasource": source, "table": "customers", "kit": "sales", "name": "Sales", "mapping": map[string]any{"date": "day", "value": name},
+		}, columns[:2]},
+		{"GET", "/api/v1/lineage/graph?node=table:" + source + ":main." + name, nil, tables},
+		{"GET", "/api/v1/lineage/graph?node=field:" + m.dataset + ":" + name, nil, columns},
+		{"GET", "/api/v1/lineage/graph?node=metric:" + m.dataset + ":" + name, nil, columns},
+		{"GET", "/api/v1/search?q=" + name, nil, append(columns, tables...)},
+	} {
+		written, err := json.Marshal(probe.body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ask := func(person *tests.Person, hidden string) string {
+			var body any
+			if err := json.Unmarshal([]byte(strings.ReplaceAll(string(written), name, hidden)), &body); err != nil {
+				t.Fatal(err)
+			}
+			answer := m.send(person, probe.method, strings.ReplaceAll(probe.address, name, hidden), body)
+
+			m.check(t, probe.address, person, strings.ReplaceAll(answer.Body, hidden, name))
+			// The name that is most like it is one that they see, which check has looked at.
+			said := regexp.MustCompile(`,"suggestion":"[^"]*"`).ReplaceAllString(answer.Body, "")
+
+			return fmt.Sprint(answer.Status, " ", strings.ReplaceAll(said, hidden, name))
+		}
+		for _, person := range []*tests.Person{&m.eva, &m.leo} {
+			nothing := ask(person, "qxnone")
+			for _, hidden := range probe.hidden {
+				if got := ask(person, hidden); got != nothing {
+					t.Errorf("%s %s %s: %s hears of %s\n\t%s\nand of nothing\n\t%s", probe.method, probe.address, written, person.User.Name, hidden, got, nothing)
+				}
+			}
+		}
+	}
+}
+
+func (m *market) becomes(person *tests.Person, role models.Role) {
+	m.t.Helper()
+	if _, err := db.Table("organization_user").WhereEq("user_id", person.User.ID).Update(m.client.Context(), db.Values{"role": role}); err != nil {
+		m.t.Fatal(err)
+	}
+}
+
+// agents asks with every tool of the MCP server, which the chat has too.
+func (m *market) agents(t *testing.T) {
+	board, source := m.places["dashboard"], m.source.ULID
+	visible := customerModel()
+	visible["fields"], visible["metrics"] = visible["fields"].([]any)[:4], visible["metrics"].([]any)[:2]
+	sheet := tableOf("person", "revenue")
+	arguments := map[string][]map[string]any{
+		"whoami":                  {{}},
+		"search":                  {{"q": "customers"}, {"q": "qxpay"}},
+		"list_data_sources":       {{}},
+		"get_data_source_schema":  {{"dataSourceUlid": source}, {"dataSourceUlid": source, "tableFilter": "qx"}, {"dataSourceUlid": source, "refresh": true}},
+		"run_sql":                 {{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
+		"test_data_source":        {{"dataSourceUlid": source}},
+		"list_dashboards":         {{}},
+		"get_dashboard":           {{"dashboardUlid": board}},
+		"create_dashboard":        {{"name": "By an agent"}},
+		"update_dashboard":        {{"dashboardUlid": board, "name": "Customers"}},
+		"publish_dashboard":       {{"dashboardUlid": board}},
+		"list_dashboard_versions": {{"dashboardUlid": board}},
+		"rollback_dashboard":      {{"dashboardUlid": board, "version": 1}},
+		"share_dashboard":         {{"dashboardUlid": board}},
+		"create_embed_token":      {{"dashboardUlid": board}},
+		"list_datasets":           {{}},
+		"get_dataset":             {{"datasetUlid": m.dataset}},
+		"create_dataset":          {{"name": "Agent", "dataSourceUlid": source, "definition": visible}},
+		"update_dataset":          {{"datasetUlid": m.dataset, "name": "Customers"}},
+		"list_widgets":            {{}},
+		"preview_widget":          {{"kind": "model", "datasetUlid": m.dataset, "spec": sheet}, {"kind": "model", "datasetUlid": m.dataset, "spec": tableOf("qxpay", "revenue")}},
+		"create_widget":           {{"name": "Agent", "kind": "model", "datasetUlid": m.dataset, "spec": sheet}},
+	}
+	for _, card := range m.cards {
+		arguments["get_widget"] = append(arguments["get_widget"], map[string]any{"widgetUlid": card})
+		arguments["update_widget"] = append(arguments["update_widget"], map[string]any{"widgetUlid": card, "description": "The same"})
+		arguments["render_widget"] = append(arguments["render_widget"], map[string]any{"widgetUlid": card},
+			map[string]any{"widgetUlid": card, "reading": map[string]any{"size": 1}})
+	}
+	// They take things away, and say no more than that.
+	silent := []string{"delete_dashboard", "delete_dataset", "delete_widget", "revoke_public_link"}
+	heard := map[string]bool{}
+	for _, person := range m.people() {
+		// Only administrators connect an agent, and it goes on with what they are later.
+		now := person.Membership.Role
+		m.becomes(person, models.Owner)
+		agent := connected(t, m.client, *person)
+		m.becomes(person, now)
+		for _, tool := range everything() {
+			if slices.Contains(silent, tool) {
+				continue
+			}
+			if arguments[tool] == nil {
+				t.Errorf("%s is new: use it here, or say that it tells nothing", tool)
+			}
+			for _, given := range arguments[tool] {
+				m.client.Travel(61 * time.Second)
+				answer := agent.ask("tools/call", map[string]any{"name": tool, "arguments": given})
+				// Whoever asks for a name hears it again.
+				asked, _ := json.Marshal(given)
+				if strings.Contains(string(asked), "qxpay") {
+					answer = strings.ReplaceAll(answer, "qxpay", "")
+				}
+				if m.check(t, tool, person, answer) {
+					heard[tool] = true
+				}
+			}
+		}
+	}
+	for _, tool := range []string{"get_data_source_schema", "run_sql", "get_dataset", "list_datasets", "get_dashboard", "get_widget", "render_widget", "preview_widget"} {
+		if !heard[tool] {
+			t.Errorf("%s says nothing that is hidden from anybody, so the test proves nothing about it", tool)
+		}
+	}
+}
+
+// assistant looks at everything that the language model is given.
+func (m *market) assistant(t *testing.T) {
+	for _, person := range m.people()[:2] {
+		m.client.Travel(61 * time.Second)
+		keyed(t, m.client, *person)
+		m.model.will(calling(
+			using{"c1", "get_data_source_schema", map[string]any{"dataSourceUlid": m.source.ULID}},
+			using{"c2", "get_dataset", map[string]any{"datasetUlid": m.dataset}},
+			using{"c3", "render_widget", map[string]any{"widgetUlid": m.cards["persons"]}},
+			using{"c4", "render_widget", map[string]any{"widgetUlid": m.cards["closed"]}},
+			using{"c5", "run_sql", map[string]any{"dataSourceUlid": m.source.ULID, "sql": "SELECT * FROM customers"}},
+			using{"c6", "probe_dataset_sql", map[string]any{"dataSourceUlid": m.source.ULID, "sql": "SELECT * FROM customers"}},
+		), saying("There."))
+		answer := m.client.WithToken(person.Token).PostJSON(chat, map[string]any{"message": "What do we have?"})
+		_, conversation := heard(t, answer)
+		m.check(t, "the stream of the chat", person, answer.Body)
+		m.check(t, "the chat again", person, m.client.WithToken(person.Token).Get("/api/v1/ai/conversations/"+conversation).AssertOK().Body)
+		if tells := m.check(t, "the prompt", person, m.model.last()); person == &m.ana && !tells {
+			t.Error("the model heard nothing of the customers from Ana")
+		}
+	}
+}
+
+// deliveries are drawn with what whoever asked for them may read.
+func (m *market) deliveries(t *testing.T) {
+	// A card made of SQL stops the whole delivery of who has rules.
+	owner := m.client.WithToken(m.ana.Token)
+	owner.PatchJSON(m.board, map[string]any{"layout": showing(m.cards["open"], m.cards["persons"], m.cards["closed"])}).AssertOK()
+	owner.PostJSON(m.board+"/publish", nil).AssertOK()
+	sent := mailtest.New(m.client)
+	for _, person := range m.people()[:2] {
+		tomorrow := date.Now(m.client.Context()).UTC().AddDate(0, 0, 1)
+		m.client.TravelTo(time.Date(tomorrow.Year(), tomorrow.Month(), tomorrow.Day(), 10, 30, 0, 0, time.UTC))
+		as := m.client.WithToken(person.Token)
+		as.PostJSON("/api/v1/widgets/"+m.cards["open"]+"/alerts", map[string]any{
+			"metricPath": "revenue", "operator": "gt", "threshold": 1, "aggregation": "sum", "recipients": []string{"ops@example.com"}, "channels": []string{m.places["channel"]},
+		}).AssertStatus(http.StatusCreated)
+		as.PostJSON(m.board+"/subscriptions", map[string]any{
+			"scheduleKind": "daily", "hour": 11, "attachments": []string{"csv", "xlsx"}, "recipients": []string{"board@example.com"}, "channels": []string{m.places["channel"]},
+		}).AssertStatus(http.StatusCreated)
+		m.client.Travel(31 * time.Minute)
+		emails, messages := len(sent.Emails()), m.hook.count()
+		m.client.Command("mad-dash:check-alerts").AssertSuccessful()
+		m.client.Command("mad-dash:send-subscriptions").AssertSuccessful()
+		if len(sent.Emails()) != emails+2 || m.hook.count() != messages+2 {
+			t.Fatalf("%d emails and %d messages for %s: %s", len(sent.Emails())-emails, m.hook.count()-messages, person.User.Name,
+				as.Get(m.board+"/subscriptions").Body+as.Get("/api/v1/widgets/"+m.cards["open"]+"/alerts").Body)
+		}
+		tells := false
+		for _, email := range sent.Emails()[emails:] {
+			for _, text := range append([]string{email.Subject, email.HTML, email.Text}, attached(t, email)...) {
+				tells = m.check(t, "an email", person, text) || tells
+			}
+		}
+		for _, message := range m.hook.messages[messages:] {
+			m.check(t, "a webhook", person, message)
+		}
+		if person == &m.ana && !tells {
+			t.Error("the emails of Ana say nothing of the customers")
+		}
+		// Only one of them is told at a time.
+		for _, table := range []string{"widget_alerts", "dashboard_subscriptions"} {
+			if _, err := db.Table(table).Delete(m.client.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func (m *market) files(t *testing.T) {
+	for _, person := range m.people() {
+		for _, name := range slices.Sorted(stdmaps.Keys(m.cards)) {
+			for _, format := range exports.Formats {
+				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": format, "raw": true})
+				m.check(t, "asking for a file", person, answer.Body)
+				if answer.Status != http.StatusAccepted {
+					if person == &m.ana || name == "open" {
+						t.Errorf("%s has no file of %s: %s", person.User.Name, name, answer.Body)
+					}
+
+					continue
+				}
+				file := "/api/v1/exports/" + ulidOf(t, answer.Body)
+				m.check(t, "the export", person, m.send(person, http.MethodGet, file, nil).Body)
+				answer = m.send(person, http.MethodGet, file+"/file", nil)
+				if tells := m.check(t, "a "+format+" of "+name, person, unpacked(t, answer)); person == &m.ana && !tells {
+					t.Errorf("the %s of %s has nothing of the customers", format, name)
+				}
+				if name == "open" && answer.Status != http.StatusOK {
+					t.Errorf("%s has no file of %s: %s", person.User.Name, name, answer.Body)
+				}
+			}
+		}
+	}
+
+	// A file is of what its owner could read when it was made.
+	made := ulidOf(t, m.send(&m.eva, http.MethodPost, "/api/v1/widgets/"+m.cards["open"]+"/exports", map[string]any{"format": "csv"}).Body)
+	if _, err := db.Table("data_source_row_grants").WhereEq("user_id", m.eva.User.ID).Delete(m.client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, m.send(&m.eva, http.MethodGet, "/api/v1/exports/"+made+"/file", nil), http.StatusForbidden, "export.outdated")
+}
+
+// outside is for visitors, who are nobody that a rule could be about.
+func (m *market) outside(t *testing.T) {
+	visitors := map[string]*laraveltest.Client{public + m.places["token"]: m.client, embed + "/dashboards/" + m.places["dashboard"]: m.client.WithToken(m.places["embed"])}
+	for address, visitor := range visitors {
+		addresses := []string{address}
+		for _, card := range m.cards {
+			inside := address + "/widgets/" + card
+			if strings.HasPrefix(address, embed) {
+				inside = embed + "/widgets/" + card
+			}
+			addresses = append(addresses, inside+"/render", inside+"/render?reading={}", inside+"/summary?reading={}&column=revenue")
+		}
+		for _, address := range addresses {
+			m.client.Travel(61 * time.Second)
+			answer := visitor.Get(address)
+			m.check(t, address, &m.leo, answer.Body)
+			m.check(t, address, &m.eva, answer.Body)
+			if answer.Status < 400 {
+				t.Errorf("%s answers a visitor: %s", address, answer.Body)
+			}
+		}
+	}
+}
+
+// attached are the texts of the files of an email.
+func attached(t *testing.T, email any) (texts []string) {
+	t.Helper()
+	written, err := json.Marshal(email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, encoded := range regexp.MustCompile(`"[A-Za-z0-9+/]{40,}={0,2}"`).FindAllString(string(written), -1) {
+		if file, err := base64.StdEncoding.DecodeString(strings.Trim(encoded, `"`)); err == nil {
+			texts = append(texts, unpacked(t, &webtest.Response{Body: string(file)}))
+		}
+	}
+
+	return texts
+}

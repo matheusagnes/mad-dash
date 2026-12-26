@@ -164,10 +164,9 @@ func (s *RowScope) Visible(schema, name string) bool {
 	return s.every || ok
 }
 
-// errHidden does not say which column: its name is part of what is hidden.
-func errHidden() error {
-	return forbidden("This needs a permission that you do not have.", "column_hidden")
-}
+// ErrHidden is for a question that somebody else wrote. It does not say which column is
+// missing: its name is part of what is hidden.
+var ErrHidden = forbidden("This needs a permission that you do not have.", "column_hidden")
 
 func errNoTable() error {
 	return forbidden("The query reads a table without a resolved row scope.", "row_scope_table_missing")
