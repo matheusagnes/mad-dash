@@ -195,6 +195,18 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import('@/app/pages/models')).ModelViewPage }),
           },
           {
+            path: '/studies',
+            lazy: async () => ({
+              Component: (await import('@/features/studies/StudiesPage')).StudiesPage,
+            }),
+          },
+          {
+            path: '/studies/:ulid',
+            lazy: async () => ({
+              Component: (await import('@/features/studies/StudyPage')).StudyPage,
+            }),
+          },
+          {
             path: '/glossary',
             lazy: async () => ({
               Component: (await import('@/features/glossary/GlossaryPage')).GlossaryPage,
@@ -308,6 +320,31 @@ export const router = createBrowserRouter([
                 path: '/widgets/:ulid/versions',
                 lazy: async () => ({
                   Component: (await import('@/features/history/HistoryPage')).WidgetHistoryPage,
+                }),
+              },
+              {
+                path: '/lake',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/LakePage')).LakePage,
+                }),
+              },
+              {
+                path: '/lake/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/NewLakePage')).NewLakePage,
+                }),
+              },
+              {
+                path: '/lake/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/LakeTablePage')).LakeTablePage,
+                }),
+              },
+              {
+                path: '/lake/:ulid/edit',
+                lazy: async () => ({
+                  Component: (await import('@/features/lake/pages/EditLakeTablePage'))
+                    .EditLakeTablePage,
                 }),
               },
               {

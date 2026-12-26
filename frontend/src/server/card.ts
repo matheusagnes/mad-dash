@@ -16,6 +16,7 @@ import {
 import { mix, toHex } from '@/shared/blocks/color';
 import type { EChartableBlock } from '@/shared/blocks/echarts/options';
 import { resolveColor, resolveTheme } from '@/shared/blocks/echarts/theme';
+import { withUnit } from '@/shared/blocks/unit';
 import {
   canonicalValue,
   formatCompact,
@@ -393,7 +394,11 @@ function stages(block: StagesBlock): Piece[] {
         [
           { text: step.label, bar: { from, to, color } },
           {
-            text: formatNumber(step.value, step.format ?? block.format),
+            text: withUnit(
+              formatNumber(step.value, step.format ?? block.format),
+              block.unit,
+              step.format ?? block.format,
+            ),
             right: true,
             bold: true,
             color: toneColor(step.tone),

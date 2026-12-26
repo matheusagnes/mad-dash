@@ -361,8 +361,11 @@ func allowSubscription(ctx context.Context, s *models.DashboardSubscription) (*a
 	if a.board, err = boards.At(&board, &version); err != nil {
 		return nil, err
 	}
-	sources, _ := a.board.Sources()
-	if closed, err := customers.Closed(ctx, board.CollectionID, a.board.Layout.Widgets(), sources); err != nil {
+	parts, err := a.board.Parts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if closed, err := customers.Closed(ctx, board.CollectionID, parts); err != nil {
 		return nil, err
 	} else if closed {
 		return nil, errDenied

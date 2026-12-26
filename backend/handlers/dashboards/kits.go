@@ -2,6 +2,7 @@ package dashboards
 
 import (
 	"context"
+	"net/http"
 
 	"go.laravel.com/db"
 	"go.laravel.com/web"
@@ -28,7 +29,7 @@ func KitFields(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	_, _, definition, err := tableModel(r, data)
+	_, _, known, definition, err := tableModel(r, data)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -37,9 +38,12 @@ func KitFields(r *web.Request) *web.Response {
 		Label string          `json:"label"`
 		Type  model.FieldType `json:"type"`
 	}
-	fields := make([]field, len(definition.Fields))
-	for i, f := range definition.Fields {
-		fields[i] = field{f.Name, f.Label, f.Type}
+	fields := []field{}
+	for _, f := range definition.Fields {
+		// A kit adds up the number that somebody chooses.
+		if !known.Column(data.String("table"), f.Column).NotAdditive {
+			fields = append(fields, field{f.Name, f.Label, f.Type})
+		}
 	}
 
 	return api.OK(fields)
@@ -124,9 +128,13 @@ func planKit(r *web.Request) (*plannedKit, error) {
 	if err != nil {
 		return nil, err
 	}
-	may, source, definition, err := tableModel(r, data)
+	may, source, known, definition, err := tableModel(r, data)
 	if err != nil {
 		return nil, err
+	}
+	if value := data.String("mapping.value"); known.Column(data.String("table"), value).NotAdditive {
+		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The numbers of this column cannot be added up.",
+			map[string]string{"field": "mapping.value", "reason": "not_additive"})
 	}
 	label := func(name string) string { return data.String("labels." + name) }
 
@@ -143,16 +151,16 @@ func planKit(r *web.Request) (*plannedKit, error) {
 	return &plannedKit{plan, data.String("name"), data.StringOrNil("description"), source, may}, err
 }
 
-func tableModel(r *web.Request, data input.Data) (*permissions.Permissions, *models.DataSource, *model.Definition, error) {
+func tableModel(r *web.Request, data input.Data) (*permissions.Permissions, *models.DataSource, *catalog.Metadata, *model.Definition, error) {
 	may, err := permissions.Of(r)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	source, table, known, err := catalog.Find(r, may, data.String("datasource"), data.String("table"))
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	definition, err := known.Define(table, nil, catalog.English, "")
 
-	return may, source, definition, err
+	return may, source, known, definition, err
 }

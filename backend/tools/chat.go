@@ -34,6 +34,7 @@ var inTheChat = []Tool{{
 		{Name: "sql", Type: text, Description: "A single read-only SELECT.", Required: true},
 		{Name: "params", Type: list, Description: "[{name, type, default}] for the :placeholders."},
 	},
+	Counts: true,
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{
 			handler: datasets.Probe, limits: []web.Middleware{access.ThrottleQueries{}}, body: c.only("dataSourceUlid", "sql", "params"),
