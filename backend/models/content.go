@@ -14,6 +14,8 @@ const (
 	WidgetKind     Kind = "widget"
 	DatasetKind    Kind = "dataset"
 	CollectionKind Kind = "collection"
+	// MetricKind has a badge of its own, and nobody stars or pins one.
+	MetricKind Kind = "metric"
 )
 
 var Kinds = []Kind{DashboardKind, WidgetKind, DatasetKind, CollectionKind}

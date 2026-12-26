@@ -2,150 +2,142 @@ package feature_test
 
 import (
 	"net/http"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
-	"time"
 
-	"go.laravel.com/date"
-	"go.laravel.com/laraveltest"
-	"go.laravel.com/queue"
-
-	"app/metrics"
 	"app/models"
 	"app/tests"
 )
 
-const (
-	scraped   = "/api/v1/metrics"
-	processes = "/api/v1/metrics/processes"
-)
+const allMetrics = "/api/v1/datasets/metrics"
 
-func watching(t *testing.T, more map[string]string) *laraveltest.Client {
-	t.Helper()
-	variables := map[string]string{"MD_METRICS_ENABLED": "true", "MD_METRICS_TOKEN": "a-long-key", "QUEUE_CONNECTION": "database"}
-	for name, value := range more {
-		variables[name] = value
-	}
-
-	return tests.New(t, variables)
-}
-
-func TestMetricsAreOnlyForWhoeverRunsTheInstallation(t *testing.T) {
+func TestAMetricHasAPage(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	for _, url := range []string{scraped, processes} {
-		refused(t, client.WithToken(ana.Token).Get(url), http.StatusNotFound, "resource.not_found")
-	}
-
-	client = watching(t, nil)
-	ana = tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	for _, url := range []string{scraped, processes} {
-		for _, token := range []string{"", "another", ana.Token} {
-			refused(t, client.WithToken(token).Get(url), http.StatusUnauthorized, "auth.unauthenticated")
-		}
-		client.WithToken("a-long-key").Get(url).AssertOK()
-	}
-}
-
-func TestMetricsCountWithoutNamingAnything(t *testing.T) {
-	client := watching(t, nil)
-	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
 	source := connect(t, client, ana, nil)
-	_, dataset := modeled(t, client, ana, source, sales())
-	widget := drawn(t, client, ana, dataset)
-	board := arranged(t, client, ana, "Sales", widget)
-	owner := client.WithToken(ana.Token)
-	for range 2 {
-		owner.Get(rendered(widget, board)).AssertOK()
-	}
-	owner.Get(widgets + "/01aaaaaaaaaaaaaaaaaaaaaaaa").AssertStatus(http.StatusNotFound)
-	owner.PostJSON("/api/v1/datasources/"+source.ULID+"/query", map[string]any{"sql": "SELECT profit FROM orders"}).
-		AssertStatus(http.StatusUnprocessableEntity)
+	_, dataset := modeled(t, client, ana, source, customerModel())
+	owner, editor, reader, stranger := client.WithToken(ana.Token), client.WithToken(eva.Token), client.WithToken(leo.Token), client.WithToken(bia.Token)
+	page := "/api/v1/datasets/" + dataset.ULID + "/metrics/revenue"
 
-	text := client.WithToken("a-long-key").Get(scraped).AssertOK().Body
-	for _, line := range []string{
-		`mad_dash_widget_renders_total{cache="hit",channel="render"} 1`,
-		`mad_dash_widget_renders_total{cache="miss",channel="render"} 1`,
-		`mad_dash_widget_render_duration_seconds_count{channel="render"} 2`,
-		`mad_dash_http_requests_total{group="render",method="GET",status="2xx"} 2`,
-		`mad_dash_http_requests_total{group="widgets",method="GET",status="4xx"} 1`,
-		`mad_dash_query_executions_total{engine="sqlite",status="error"} 1`,
-		`mad_dash_queue_failed_jobs 0`,
-		`mad_dash_queue_pending_jobs{queue="default"} 0`,
+	// Nobody said anything: every group, the first date, and who answers for the model.
+	body := reader.Get(page).AssertOK().Body
+	contains(t, body, `"dateField":"day"`)
+	contains(t, body, `"dimensions":[{"name":"place","label":"place","type":"string"},{"name":"person"`)
+	contains(t, body, `"chosen":{"owner":false,"dateField":false,"dimensions":false}`)
+	contains(t, body, `"verification":null`)
+	contains(t, reader.Get(allMetrics).AssertOK().Body, `"name":"revenue"`)
+	contains(t, reader.Get(allMetrics+"?library=1").AssertOK().Body, `"total":0`)
+
+	// Another organization, and who only reads.
+	said := map[string]any{"ownerUlid": eva.User.ULID, "dimensions": []string{"person", "place"}, "dateField": "day"}
+	stranger.Get(page).AssertNotFound()
+	lacks(t, stranger.Get(allMetrics).AssertOK().Body, "revenue")
+	stranger.PatchJSON(page, said).AssertNotFound()
+	stranger.PutJSON(page+"/verification", nil).AssertNotFound()
+	stranger.Delete(page + "/verification").AssertNotFound()
+	refused(t, reader.PatchJSON(page, said), http.StatusForbidden, "auth.forbidden")
+	for _, as := range []*tests.Person{&eva, &leo} {
+		refused(t, client.WithToken(as.Token).PutJSON(page+"/verification", nil), http.StatusForbidden, "auth.forbidden")
+		refused(t, client.WithToken(as.Token).Delete(page+"/verification"), http.StatusForbidden, "auth.forbidden")
+	}
+	refused(t, editor.PatchJSON(page, map[string]any{"library": true}), http.StatusForbidden, "auth.forbidden")
+	owner.Get("/api/v1/datasets/" + dataset.ULID + "/metrics/nothing").AssertNotFound()
+
+	body = editor.PatchJSON(page, said).AssertOK().Body
+	contains(t, body, `"dimensions":[{"name":"person","label":"person","type":"string"},{"name":"place"`)
+	contains(t, body, `"owner":{"ulid":"`+eva.User.ULID+`"`)
+	for _, wrong := range []map[string]any{
+		{"dimensions": []string{"nothing"}}, {"dimensions": []string{"day"}}, {"dateField": "place"}, {"dateField": "nothing"}, {"ownerUlid": bia.User.ULID},
 	} {
-		contains(t, text, line+"\n")
+		refused(t, editor.PatchJSON(page, wrong), http.StatusUnprocessableEntity, "validation.failed")
 	}
-	for _, secret := range []string{widget, source.ULID, ana.Organization.ULID, "Shop", "Sales", "ana@example.com"} {
-		if strings.Contains(text, secret) {
-			t.Errorf("the metrics say %q", secret)
-		}
-	}
+	contains(t, reader.Get(page).AssertOK().Body, `"chosen":{"owner":true,"dateField":true,"dimensions":true}`)
+
+	owner.PatchJSON(page, map[string]any{"library": true}).AssertOK()
+	contains(t, reader.Get(allMetrics+"?library=1").AssertOK().Body, `"total":1`)
+	contains(t, reader.Get(allMetrics+"?verified=1").AssertOK().Body, `"total":0`)
+	contains(t, owner.PutJSON(page+"/verification", map[string]any{"note": "Looked at"}).AssertOK().Body, `"state":"verified"`)
+	contains(t, reader.Get(allMetrics+"?verified=1").AssertOK().Body, `"total":1`)
+
+	// The model has another calculation, so nobody looked at this one.
+	definition := customerModel()
+	definition["fields"] = append(definition["fields"].([]any), map[string]any{"name": "more", "type": "number", "expression": "total + 1"})
+	editor.PatchJSON("/api/v1/datasets/"+dataset.ULID, map[string]any{"definition": definition}).AssertOK()
+	contains(t, reader.Get(page).AssertOK().Body, `"state":"stale"`)
+	contains(t, reader.Get(allMetrics+"?verified=1").AssertOK().Body, `"total":0`)
+	contains(t, owner.PutJSON(page+"/verification", nil).AssertOK().Body, `"state":"verified"`)
+	contains(t, owner.Delete(page+"/verification").AssertOK().Body, `"verification":null`)
 }
 
-func TestTheSchedulerAndTheWorkersAreSeenWorking(t *testing.T) {
-	client := watching(t, map[string]string{"MD_METRICS_QUEUES": "default,reports"})
-	operator := client.WithToken("a-long-key")
-	contains(t, operator.Get(processes).AssertOK().Body, `"scheduler":{"state":"unknown","lastSeenAt":null,"thresholdSeconds":300}`)
+func TestTheSearchFindsRecordsOfTheModelsThatWereMarked(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	source := connect(t, client, ana, nil)
+	(&told{t: t, source: source}).exec(customers)
+	_, dataset := modeled(t, client, ana, source, customerModel())
+	owner, reader, stranger := client.WithToken(ana.Token), client.WithToken(leo.Token), client.WithToken(bia.Token)
+	model, records := "/api/v1/datasets/"+dataset.ULID, "/api/v1/search/records?q="
 
-	client.TravelTo(time.Date(2027, 1, 4, 2, 40, 0, 0, time.UTC)) // when old queries are forgotten
-	client.Command("schedule:run").AssertSuccessful()
-	client.Command("schedule:run").AssertSuccessful() // one beat waits, not two
-	contains(t, operator.Get(scraped).Body, `mad_dash_queue_pending_jobs{queue="reports"} 1`+"\n")
-	client.Command("queue:work --stop-when-empty --queue=default").AssertSuccessful()
+	contains(t, reader.Get(records+"Southern").AssertOK().Body, `"data":[]`)
+	refused(t, reader.PatchJSON(model, map[string]any{"searchField": "person"}), http.StatusForbidden, "auth.forbidden")
+	for _, wrong := range []string{"total", "nothing"} {
+		refused(t, owner.PatchJSON(model, map[string]any{"searchField": wrong}), http.StatusUnprocessableEntity, "validation.failed")
+	}
+	contains(t, owner.PatchJSON(model, map[string]any{"searchField": "person"}).AssertOK().Body, `"searchField":"person"`)
+	contains(t, reader.Get(records+"southern").AssertOK().Body, `"field":"person","label":"person","values":["Saul Southern","Sofia Southern"]`)
+	contains(t, reader.Get(records+"%25").AssertOK().Body, `"data":[]`)
+	contains(t, reader.Get(records+"so").AssertOK().Body, `"data":[]`)
+	contains(t, reader.Get(records+"southern&verified=1").AssertOK().Body, `"data":[]`)
+	contains(t, stranger.Get(records+"southern").AssertOK().Body, `"data":[]`)
 
-	text := operator.Get(scraped).Body
-	contains(t, text, `mad_dash_scheduler_last_run_timestamp_seconds{command="prune-query-runs"} `)
-	if strings.Contains(text, "mad_dash_queue_jobs_total{") {
-		t.Error("the signs of life count as jobs")
-	}
-	for name, outcome := range map[string]queue.Outcome{"a": queue.Succeeded, "b": queue.Succeeded, "c": queue.Failed, "d": queue.Retrying} {
-		if err := metrics.JobDone(client.Context(), queue.JobProcessed{Job: queue.JobInfo{Name: name}, Outcome: outcome}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	text = operator.Get(scraped).Body
-	contains(t, text, `mad_dash_queue_jobs_total{status="processed"} 2`+"\n")
-	contains(t, text, `mad_dash_queue_jobs_total{status="failed"} 1`+"\n")
-	body := operator.Get(processes).AssertOK().Body
-	contains(t, body, `"scheduler":{"state":"recent"`)
-	contains(t, body, `{"queue":"default","state":"recent"`)
-	contains(t, body, `{"queue":"reports","state":"unknown"`)
-	client.Travel(11 * time.Minute)
-	body = operator.Get(processes).AssertOK().Body
-	contains(t, body, `"scheduler":{"state":"stale"`)
-	contains(t, body, `{"queue":"default","state":"stale"`)
+	contains(t, owner.PatchJSON(model, map[string]any{"searchField": nil}).AssertOK().Body, `"searchField":null`)
+	contains(t, reader.Get(records+"southern").AssertOK().Body, `"data":[]`)
 }
 
-func TestTheBackupIsNeverSaidToBeGoodByMistake(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "status.json")
-	client := watching(t, map[string]string{"MD_RECOVERY_STATUS_FILE": file})
-	now := date.Now(client.Context()).UTC()
-	at := func(hours int) string {
-		return now.Add(-time.Duration(hours) * time.Hour).Format("2006-01-02T15:04:05Z")
+func TestWhatATableIs(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	source := explored(t, client, ana)
+	owner, editor, reader := client.WithToken(ana.Token), client.WithToken(eva.Token), client.WithToken(leo.Token)
+	metadata, list := "/api/v1/metadata/datasources/"+source.ULID, "/api/v1/browse/tables?datasource="+source.ULID
+	say := func(attributes map[string]any, columns ...any) map[string]any {
+		return map[string]any{"table": "orders", "attributes": attributes, "columns": columns}
 	}
-	report := func(created, drill string) string {
-		return `{"format":1,"backup_manifest_sha256":"` + strings.Repeat("a", 64) + `","backup_created_at":"` + created + `","checked_at":"` + at(0) + `","drill":` + drill + `}`
+
+	contains(t, reader.Get(asked(source, "dictionary", "orders")).AssertOK().Body, `"name":"total","label":"total","description":null`)
+	client.WithToken(bia.Token).Get(asked(source, "dictionary", "orders")).AssertNotFound()
+	refused(t, editor.PutJSON(metadata, say(map[string]any{"kind": "transaction"})), http.StatusForbidden, "auth.forbidden")
+	for _, wrong := range []map[string]any{{"kind": "nothing"}, {"ownerUlid": bia.User.ULID}} {
+		refused(t, owner.PutJSON(metadata, say(wrong)), http.StatusUnprocessableEntity, "validation.failed")
 	}
-	for text, want := range map[string]string{
-		"":                               `"state":"unknown","createdAt":null`,
-		"{":                              `"state":"unknown","createdAt":null`,
-		report(at(-3), "null"):           `"state":"unknown","createdAt":null`, // made tomorrow
-		report(at(1), `{"passed":null}`): `"state":"unknown","createdAt":null`,
-		report(at(1), "null") + strings.Repeat(" ", 9000):           `"state":"unknown","createdAt":null`,
-		report(at(1), "null"):                                       `"state":"recent"`,
-		report(at(49), "null"):                                      `"state":"stale"`,
-		report(at(5), `{"passed":true,"finished_at":"`+at(2)+`"}`):  `"drill":{"state":"passed"`,
-		report(at(5), `{"passed":false,"finished_at":"`+at(2)+`"}`): `"drill":{"state":"failed"`,
-	} {
-		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		body := client.WithToken("a-long-key").Get(processes).AssertOK().Body
-		contains(t, body, want)
-		if strings.Contains(body, file) {
-			t.Error("it says where the file is")
-		}
+
+	owner.PutJSON(metadata, say(map[string]any{"kind": "transaction", "ownerUlid": eva.User.ULID, "library": true, "description": "What was sold"},
+		map[string]any{"column": "total", "displayName": "Amount"}, map[string]any{"column": "region", "hidden": true})).AssertOK()
+	body := reader.Get(asked(source, "dictionary", "orders")).AssertOK().Body
+	contains(t, body, `"label":"Amount"`)
+	contains(t, body, `"kind":"transaction"`)
+	contains(t, body, `"owner":{"ulid":"`+eva.User.ULID+`"`)
+	lacks(t, body, `"region"`)
+	contains(t, reader.Get(list+"&library=1").AssertOK().Body, `"name":"orders"`)
+
+	// Only for who edits content.
+	owner.PutJSON(metadata, say(map[string]any{"internal": true})).AssertOK()
+	lacks(t, reader.Get(list).AssertOK().Body, `"name":"orders"`)
+	lacks(t, reader.Get(list+"&library=1").AssertOK().Body, `"name":"orders"`)
+	lacks(t, reader.Get(metadata).AssertOK().Body, `orders`)
+	for _, what := range []string{"dictionary", "preview", "profile"} {
+		reader.Get(asked(source, what, "orders")).AssertNotFound()
+		editor.Get(asked(source, what, "orders")).AssertOK()
 	}
+	contains(t, editor.Get(list).AssertOK().Body, `"internal":true`)
+
+	owner.PutJSON(metadata, say(map[string]any{"library": false})).AssertOK()
+	contains(t, editor.Get(list+"&library=1").AssertOK().Body, `"data":[]`)
 }

@@ -250,6 +250,12 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	}})
 	card("boxes", "model", by("qxcode", "boxes"))
 	m.boxes, m.dataset = m.dataset, dataset.ULID
+	// The search finds names that not everybody reads, and codes that are hidden.
+	for ulid, field := range map[string]string{m.dataset: "person", m.boxes: "qxcode"} {
+		owner.PatchJSON("/api/v1/datasets/"+ulid, map[string]any{"searchField": field}).AssertOK()
+	}
+	owner.PatchJSON("/api/v1/datasets/"+m.dataset+"/metrics/revenue", map[string]any{"dimensions": []string{"qxdoc", "place"}, "library": true}).AssertOK()
+	owner.PatchJSON("/api/v1/datasets/"+m.dataset+"/metrics/qxmoney", map[string]any{"library": true}).AssertOK()
 	// The label of a hidden column would head the table, and its values would name the series.
 	split := func(second string) map[string]any {
 		spec := by("place", "revenue")
@@ -424,6 +430,7 @@ var loud = strings.Fields(`
 	/api/v1/browse/tables /api/v1/browse/tables/preview /api/v1/browse/tables/profile /api/v1/browse/business-kits/fields
 	/api/v1/dashboards/{ulid} /api/v1/dashboards/{ulid}/versions/{version} /api/v1/datasets /api/v1/datasets/{ulid}
 	/api/v1/datasets/{ulid}/versions /api/v1/datasets/{ulid}/versions/{version} /api/v1/lineage/datasets/{ulid}/usage
+	/api/v1/datasets/metrics /api/v1/datasets/{ulid}/metrics/{metric} /api/v1/browse/tables/dictionary /api/v1/search/records
 	/api/v1/widgets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
 	/api/v1/lineage/graph /api/v1/questions/source /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
 	/api/v1/connectors/accounts /api/v1/connectors/accounts/{account} /api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
@@ -467,6 +474,8 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/browse/tables":                       {"datasource=" + m.source.ULID},
 		"/api/v1/browse/tables/preview":               {table + "customers", table + "qxvault"},
 		"/api/v1/browse/tables/profile":               {table + "customers", table + "qxvault"},
+		"/api/v1/browse/tables/dictionary":            {table + "customers", table + "qxvault"},
+		"/api/v1/search/records":                      {"q=ern", "q=paper"},
 		"/api/v1/dashboards/{ulid}":                   {"", "mode=draft"},
 		"/api/v1/datasets/{ulid}/field-values":        {"field=place", "field=person", "field=place&search=side"},
 		"/api/v1/lake/datasources/{ulid}/table":       {"table=customers", "table=qxvault"},
@@ -539,7 +548,7 @@ func (m *market) fill(uri string) []string {
 				continue
 			}
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
-			address = strings.ReplaceAll(address, "{version}", "1")
+			address = strings.ReplaceAll(strings.ReplaceAll(address, "{version}", "1"), "{metric}", "revenue")
 			for _, filter := range []string{"where", "paper", "spots"} {
 				if one := strings.ReplaceAll(address, "{key}", filter); !slices.Contains(filled, one) {
 					filled = append(filled, one)
@@ -742,7 +751,7 @@ var writes = strings.Fields(`
 	PUT /api/v1/datasources/{ulid}/row-policy/protection POST /api/v1/datasources/{ulid}/row-policy/review
 	PUT /api/v1/metadata/datasources/{ulid} PUT /api/v1/cache/dashboards/{ulid} PUT /api/v1/cache/datasources/{ulid}
 	PUT /api/v1/cache/organization PUT /api/v1/dashboards/{ulid}/share POST /api/v1/dashboards/{ulid}/versions/{version}/rollback
-	PUT /api/v1/datasets/{ulid}/rollups/{rollup}
+	PUT /api/v1/datasets/{ulid}/rollups/{rollup} PATCH /api/v1/datasets/{ulid}/metrics/{metric} PUT /api/v1/datasets/{ulid}/metrics/{metric}/verification
 	POST /api/v1/datasets/{ulid}/rollups/{rollup}/refresh POST /api/v1/semantic-code/import POST /api/v1/semantic-code/plan
 	POST /api/v1/solution-packages/apply POST /api/v1/solution-packages/inspect POST /api/v1/solution-packages/plan
 
@@ -996,6 +1005,11 @@ func (m *market) names(t *testing.T) {
 		{"GET", "/api/v1/browse/tables/preview?datasource=" + source + "&table=" + name, nil, tables},
 		{"GET", "/api/v1/browse/tables/profile?datasource=" + source + "&table=" + name, nil, tables},
 		{"GET", "/api/v1/browse/tables?datasource=" + source + "&q=" + name, nil, append(columns, tables...)},
+		{"GET", "/api/v1/browse/tables/dictionary?datasource=" + source + "&table=" + name, nil, tables},
+		{"GET", dataset + "/metrics/" + name, nil, []string{"qxmoney", "qxpaid"}},
+		{"GET", "/api/v1/datasets/metrics?search=" + name, nil, []string{"qxmoney", "qxpaid"}},
+		{"PATCH", dataset + "/metrics/revenue", map[string]any{"dimensions": []string{name}}, columns},
+		{"PATCH", dataset, map[string]any{"searchField": name}, columns},
 		{"GET", "/api/v1/browse/business-kits/fields?datasource=" + source + "&table=" + name, nil, tables},
 		{"GET", "/api/v1/metadata/datasources/" + source + "/columns?table=" + name, nil, tables},
 		{"POST", "/api/v1/browse/xray", map[string]any{"datasource": source, "table": name}, tables},
@@ -1107,6 +1121,8 @@ func (m *market) agents(t *testing.T) {
 		"list_datasets":           {{}},
 		"get_glossary":            {{}, {"search": "a"}},
 		"list_goals":              {{}},
+		"list_metrics":            {{}, {"search": "qx"}},
+		"search_records":          {{"q": "ern"}, {"q": "paper"}},
 		"get_goal_progress":       {{"goalUlid": m.places["goal"]}},
 		"get_dataset_usage":       {{"datasetUlid": m.dataset}},
 		"list_versions":           {{"datasetUlid": m.dataset}, {"datasetUlid": m.dataset, "name": "qxpay"}, {"widgetUlid": m.cards["changed"]}},

@@ -155,7 +155,7 @@ func save(ctx context.Context, dataset, edited *models.Dataset, restored *int64)
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		values := db.Values{
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
-			"owner_id": edited.OwnerID, "status": edited.Status, "materialization": edited.Materialization, "definition": edited.Definition,
+			"owner_id": edited.OwnerID, "search_field": edited.SearchField, "status": edited.Status, "materialization": edited.Materialization, "definition": edited.Definition,
 		}
 		unused := false // a table of the model
 		if edited.DefinitionHash != dataset.DefinitionHash {
@@ -174,6 +174,9 @@ func save(ctx context.Context, dataset, edited *models.Dataset, restored *int64)
 				return err
 			}
 			maps.Copy(values, badge)
+			if err := revokeMetrics(ctx, dataset); err != nil {
+				return err
+			}
 		}
 
 		unused = unused || dataset.Materialization != nil
@@ -193,6 +196,26 @@ func save(ctx context.Context, dataset, edited *models.Dataset, restored *int64)
 
 		return sweepLater(ctx)
 	})
+}
+
+// revokeMetrics takes the badges of the metrics away: any part of a model can change a number.
+func revokeMetrics(ctx context.Context, dataset *models.Dataset) error {
+	trusted, err := tenant.Query[models.MetricDetails](ctx).WhereEq("dataset_id", dataset.ID).
+		WhereNotNull("verified_at").WhereNull("verification_revoked_at").Get(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range trusted {
+		badge, err := content.Revoke(ctx, models.MetricKind, trusted[i].ID, trusted[i].Verification, "model_changed")
+		if err != nil {
+			return err
+		}
+		if err := model.Update(ctx, &trusted[i], badge); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // Delete moves a model to the trash. Its copy does not come back with it: the rows of a
