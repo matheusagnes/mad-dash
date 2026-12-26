@@ -39,7 +39,7 @@ func citations(t *testing.T, prefix string) []question {
 	// What a question asks is the same when somebody reads its SQL and runs it.
 	for text, want := range map[string]string{
 		`{"dimensions":["country"],"metrics":["revenue","orders"]}`:                                                                                     "",
-		`{"dimensions":["id"],"filters":[{"field":"total","op":">","value":-7.5},{"field":"status","op":"in","value":["paid","[a-z]","' or 1=1 --"]}]}`: "\n1",
+		`{"dimensions":["id"],"filters":[{"field":"total","op":">","value":-7.5},{"field":"status","op":"in","value":["paid","[a-z]","' or 1=1 --"]}]}`: "\n1\n6",
 		`{"dimensions":["id"],"filters":[{"field":"status","op":"contains","value":"%"}]}`:                                                              "\n2",
 	} {
 		asks := sqlgen.ParseText(t, text)
