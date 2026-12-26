@@ -16,6 +16,7 @@ import (
 	"app/handlers/browse"
 	"app/handlers/caching"
 	"app/handlers/collections"
+	"app/handlers/comments"
 	"app/handlers/connectors"
 	"app/handlers/contentcode"
 	"app/handlers/customers"
@@ -526,6 +527,11 @@ func boards(route *routing.Router) {
 		route.Middleware(access.ThrottleQueries{}).Post("/{ulid}/exports", exports.StoreBoard).Name("exports.store")
 		route.Put("/{ulid}/chosen-filters", dashboards.KeepChosen).Name("chosen-filters.update")
 		route.Delete("/{ulid}/chosen-filters", dashboards.ForgetChosen).Name("chosen-filters.destroy")
+		route.Get("/{ulid}/comments", comments.Index).Name("comments.index")
+		route.Middleware(access.ThrottleSearches{}).Get("/{ulid}/comments/people", comments.People).Name("comments.people")
+		route.Middleware(access.ThrottleComments{}).Post("/{ulid}/comments", comments.Store).Name("comments.store")
+		route.Middleware(access.ThrottleComments{}).Patch("/{ulid}/comments/{comment}", comments.Update).Name("comments.update")
+		route.Delete("/{ulid}/comments/{comment}", comments.Destroy).Name("comments.destroy")
 		editor.Patch("/{ulid}", dashboards.Update).Name("update")
 		route.Middleware(access.Role{Minimum: models.Admin}).Delete("/{ulid}", dashboards.Destroy).Name("destroy")
 		editor.Post("/{ulid}/copies", dashboards.Duplicate).Name("copies")
@@ -711,6 +717,7 @@ func public(route *routing.Router) {
 func own(route *routing.Router) {
 	route.Get("/account", accounts.ShowAccount).Name("account")
 	route.Put("/password", accounts.UpdatePassword).Name("password")
+	route.Put("/emails", accounts.UpdateEmails).Name("emails")
 	route.Post("/second-factor", accounts.BeginFactor).Name("second-factor.begin")
 	route.Post("/second-factor/confirm", accounts.ConfirmFactor).Name("second-factor.confirm")
 	route.Post("/second-factor/recovery-codes", accounts.RenewRecoveryCodes).Name("second-factor.recovery-codes")

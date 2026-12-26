@@ -76,6 +76,8 @@ const (
 	TemplateChosen  AuditAction = "template_chosen"
 	TemplateApplied AuditAction = "template_applied"
 
+	CommentShared AuditAction = "comment_shared"
+
 	AssistantChanged AuditAction = "assistant_changed"
 	ConversationRead AuditAction = "conversation_read"
 
@@ -105,7 +107,7 @@ var AuditActions = []AuditAction{
 	CustomerCreated, CustomerChanged, CustomerArchived, CustomerReopened, CustomerResumed, CustomerDeleted,
 	CustomerTeamChanged, CustomerPersonAdded, CustomerPersonRemoved, CustomerContent, CustomerDatabases, OverviewChanged,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted, TranslationsChanged,
-	TemplateChosen, TemplateApplied,
+	TemplateChosen, TemplateApplied, CommentShared,
 	AssistantChanged, ConversationRead,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakePersonGone,
 	LakePlanned, LakePlanLetIn, LakePlanDropped,

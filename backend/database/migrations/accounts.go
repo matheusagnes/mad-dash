@@ -41,6 +41,7 @@ func accountTables(ctx context.Context) error {
 			table.Boolean("service").Default(false)
 			table.Timestamp("deactivated_at").Nullable().Index()
 			table.Timestamp("demo_expires_at").Nullable()
+			table.Boolean("quiet_comments").Default(false)
 			table.Timestamps()
 		}},
 		table{"personal_access_tokens", func(table *schema.Blueprint) {

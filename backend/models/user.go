@@ -26,6 +26,7 @@ type User struct {
 	Service               bool       `json:"-"` // the account of a key, which nobody signs in to
 	DeactivatedAt         *time.Time `json:"-"`
 	DemoExpiresAt         *time.Time `json:"-"`
+	QuietComments         bool       `json:"-"` // no emails about comments
 	CreatedAt             time.Time  `json:"-"`
 	UpdatedAt             time.Time  `json:"-"`
 

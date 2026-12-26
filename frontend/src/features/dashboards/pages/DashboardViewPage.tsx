@@ -14,6 +14,7 @@ import { errorText } from '@/lib/error-text';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useComments } from '@/features/comments/useComments';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import { ReaderChoice } from '@/features/customers/ReaderChoice';
 import { useSeenAs } from '@/features/customers/seen-as';
@@ -62,7 +63,7 @@ import { dashboardsApi } from '../api';
 import { ApiError } from '@/lib/http';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
-import { normalizeDoc, widgetItems } from '../lib/layout';
+import { itemKey, normalizeDoc, widgetItems } from '../lib/layout';
 import {
   effectiveFilterDefs,
   paramsForWidget,
@@ -143,6 +144,21 @@ export function DashboardViewPage() {
   }, [searchParams, defs, doc.tabs]);
   useAskedTheme(asked.theme);
   const tabId = activeTabId ?? asked.tab ?? doc.tabs[0]?.id ?? null;
+
+  /** Brings a card or a text to the middle of the screen, from any tab. */
+  const goTo = (about: string) => {
+    const item = doc.items.find((one) => (one.kind === 'text' ? one.id : one.widget) === about);
+    if (!item) return;
+    if (doc.tabs.length > 0) setActiveTabId(item.tabId ?? doc.tabs[0].id);
+    requestAnimationFrame(() => {
+      const cell = document.querySelector<HTMLElement>(
+        `[data-layout-key="${CSS.escape(itemKey(item))}"]`,
+      );
+      cell?.scrollIntoView({ block: 'center' });
+      cell?.focus({ preventScroll: true });
+    });
+  };
+  const comments = useComments({ dashboard: ulid, items: doc.items, onGo: goTo });
 
   const { refreshing, refresh } = useDashboardRefresh(ulid);
   const hasCustomers = useHasCustomers();
@@ -364,6 +380,7 @@ export function DashboardViewPage() {
               />
             )}
             {canEdit && !demo && <DashboardTimelinesButton ulid={ulid} />}
+            {comments.button}
             <ViewActions
               dashboardUlid={ulid}
               published={published}
@@ -450,7 +467,11 @@ export function DashboardViewPage() {
         filterDefs={defs}
         editMode={false}
         onExpand={expand}
+        comments={comments.open}
+        onComment={presenting ? undefined : comments.show}
       />
+
+      {!presenting && comments.panel}
 
       {fullscreenItem && (
         <FullscreenWidget

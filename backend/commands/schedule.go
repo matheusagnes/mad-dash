@@ -24,6 +24,7 @@ func Schedule(ctx context.Context, s *schedule.Schedule) {
 	s.Command((&SendSubscriptions{}).Name()).EveryFifteenMinutes().OnOneRunner()
 	answersAhead(s)
 	s.Command((&SendWebhooks{}).Name()).EveryMinute().OnOneRunner()
+	s.Command((&TellComments{}).Name()).EveryMinute().OnOneRunner()
 	s.Command((&PruneDemos{}).Name()).EveryFiveMinutes().OnOneRunner()
 	s.Command((&PruneExports{}).Name()).Hourly().OnOneRunner()
 	s.Command((&SyncSchemas{}).Name() + " --due").EveryFifteenMinutes().OnOneRunner()

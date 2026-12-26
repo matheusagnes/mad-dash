@@ -387,6 +387,42 @@ func contentTables(ctx context.Context) error {
 			table.Index("timeline_id", "occurred_at")
 			table.Index("organization_id", "deleted_at")
 		}},
+		table{"comments", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Constrained().CascadeOnDelete()
+			table.ForeignID("parent_id").Nullable().References("comments").CascadeOnDelete()
+			table.String("about").Length(64).Default("")
+			table.Text("text")
+			table.JSON("mentions")
+			table.ForeignID("author_id").Nullable().References("users").NullOnDelete()
+			table.ForeignID("customer_id").Nullable().Constrained().NullOnDelete()
+			table.Timestamp("edited_at").Nullable()
+			table.Timestamp("resolved_at").Nullable()
+			table.ForeignID("resolved_by").Nullable().References("users").NullOnDelete()
+			table.Timestamps()
+
+			table.Index("dashboard_id", "parent_id")
+		}},
+		table{"comment_follows", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("comment_id").Constrained().CascadeOnDelete()
+			table.ForeignID("user_id").Constrained().CascadeOnDelete()
+			table.Boolean("following").Nullable()
+			table.Timestamp("told_at").Nullable()
+
+			table.Unique("comment_id", "user_id")
+		}},
+		table{"comment_notices", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("follow_id").References("comment_follows").CascadeOnDelete()
+			table.ForeignID("comment_id").Constrained().CascadeOnDelete()
+
+			table.Unique("follow_id", "comment_id")
+		}},
 		table{"xray_runs", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()

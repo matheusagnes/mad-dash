@@ -5993,6 +5993,14 @@
           "running": "Leyendo datos del análisis…",
           "done": "Datos del análisis leídos"
         },
+        "list_comments": {
+          "running": "Leyendo los comentarios…",
+          "done": "Comentarios leídos"
+        },
+        "add_comment": {
+          "running": "Escribiendo el comentario…",
+          "done": "Comentario escrito"
+        },
         "list_figures": {
           "running": "Leyendo los números del análisis…",
           "done": "Números del análisis leídos"
@@ -7721,6 +7729,12 @@
       "already": "Este dispositivo ya tiene una llave de acceso de tu cuenta.",
       "stopped": "No se confirmó nada en el dispositivo. Inténtalo de nuevo, o usa otra forma si no tiene una llave de aquí."
     },
+    "emails": {
+      "title": "Correos",
+      "comments": "Comentarios de los paneles",
+      "hint": "Cuando alguien te menciona o escribe en una conversación que sigues. Como máximo un correo cada 10 minutos por conversación.",
+      "saved": "Guardado."
+    },
     "devices": {
       "title": "Aplicación y avisos en este dispositivo",
       "hint": "Las alertas y los resúmenes que recibes por correo también aparecen en la pantalla del móvil o del ordenador, incluso con el estudio cerrado. El aviso muestra el número, así que lo puede leer quien vea tu pantalla.",
@@ -8167,6 +8181,7 @@
       "customer_databases_changed": "Cambió las bases de los clientes",
       "template_chosen": "Eligió un dashboard como modelo, o dejó de usarlo",
       "template_applied": "Aplicó un modelo a un cliente",
+      "comment_shared": "Compartió una conversación con un cliente, o dejó de hacerlo",
       "customer_overview_changed": "Cambió los indicadores del panorama de clientes",
       "mail_changed": "Cambió el correo de la organización",
       "lake_person_erased": "Borró a una persona del lake",
@@ -10204,6 +10219,66 @@
       "more_other": "{{count}} cuentas más",
       "nothing": "Ningún servicio tiene este nombre."
     }
+  },
+  "comments": {
+    "title": "Comentarios",
+    "hint": "Quien abre este contenido lee los comentarios. Escribe @ para llamar a alguien.",
+    "hintCustomer": "El equipo lee y responde lo que escribas aquí.",
+    "open": "Abiertos",
+    "closed": "Resueltos",
+    "show": "Qué conversaciones mostrar",
+    "whole": "Sobre todo",
+    "part": "Sobre una parte",
+    "about": "Sobre: {{place}}",
+    "all": "Ver todos",
+    "one": "Una conversación",
+    "new": "Escribe un comentario",
+    "reply": "Responder",
+    "send": "Enviar",
+    "change": "Cambiar el comentario",
+    "people": "Personas para mencionar",
+    "nobody": "Nadie con ese nombre puede abrir esta conversación.",
+    "failed": "No se pudo guardar. Inténtalo de nuevo.",
+    "none": "Ninguna conversación abierta",
+    "noneClosed": "Ninguna conversación resuelta",
+    "more": "Mostrar más",
+    "by": "Comentario de {{name}}",
+    "options": "Opciones del comentario de {{name}}",
+    "team": "Equipo",
+    "left": "Alguien que se fue",
+    "edited": "editado",
+    "replies": "Respuestas",
+    "gone": "Ya no está aquí",
+    "shared": "Compartido con el cliente",
+    "sharedWith": "Compartido con {{name}}",
+    "go": "Ir a {{place}}",
+    "resolve": "Resolver",
+    "reopen": "Reabrir",
+    "resolved": "Resuelto",
+    "resolvedBy": "Resuelto por {{name}}",
+    "share": "Compartir con {{name}}",
+    "shareNew": "Mostrar también a las personas de {{name}}",
+    "shareHint": "Las personas de {{name}} leerán toda la conversación, también lo que ya se escribió, y podrán responder. No ven quién del equipo escribió.",
+    "shareYes": "Compartir",
+    "unshare": "Dejar de compartir",
+    "customerReads": "Las personas de {{name}} leen esta conversación.",
+    "removeOne": "¿Eliminar el comentario?",
+    "removeOneHint": "Desaparece para todos y no vuelve.",
+    "removeAll": "¿Eliminar la conversación?",
+    "removeAllHint": "El comentario y todas sus respuestas desaparecen para todos y no vuelven.",
+    "here": "Comentar aquí",
+    "countHere_one": "{{count}} conversación aquí",
+    "countHere_other": "{{count}} conversaciones aquí",
+    "button": "Comentarios",
+    "buttonCount_one": "Comentarios: {{count}} conversación abierta",
+    "buttonCount_other": "Comentarios: {{count}} conversaciones abiertas",
+    "follow": "Seguir",
+    "unfollow": "Dejar de seguir",
+    "followHint": "Recibir un correo cuando alguien escriba aquí",
+    "unfollowHint": "No recibir más correos de esta conversación, salvo que alguien te mencione",
+    "unfollowed": "Ya no recibes correos de esta conversación.",
+    "shareReplies_one": "Tiene {{count}} respuesta que también van a leer.",
+    "shareReplies_other": "Tiene {{count}} respuestas que también van a leer."
   },
   "translations": {
     "title": "Traducciones del contenido",
