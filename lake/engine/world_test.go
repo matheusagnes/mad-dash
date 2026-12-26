@@ -109,7 +109,7 @@ func writeAll(folder string, statements []string) error {
 func options(folder string) Options {
 	return Options{
 		Folder: folder, Extensions: os.Getenv("MD_LAKE_EXTENSIONS"), Temporary: filepath.Join(world.root, "temporary"),
-		Memory: "256MB", Queries: 4, Wait: 5 * time.Second, Bytes: 8 << 20,
+		Disk: "128MB", Memory: "256MB", Queries: 4, Wait: 5 * time.Second, Bytes: 8 << 20,
 	}
 }
 

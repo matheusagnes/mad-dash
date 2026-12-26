@@ -22,6 +22,7 @@ func main() {
 	socket := flag.String("socket", "", "where to answer")
 	extensions := flag.String("extensions", "/opt/duckdb", "the extensions of DuckDB")
 	temporary := flag.String("temporary", os.TempDir(), "where large queries write")
+	disk := flag.String("disk", "1GB", "what they may write")
 	memory := flag.String("memory", "256MB", "what DuckDB may use")
 	queries := flag.Int("queries", 4, "how many run at the same time")
 	timeout := flag.Duration("timeout", 15*time.Second, "how long a query may take")
@@ -30,7 +31,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	reader, err := engine.Open(ctx, engine.Options{
-		Folder: *folder, Extensions: *extensions, Temporary: *temporary, Memory: *memory,
+		Folder: *folder, Extensions: *extensions, Temporary: *temporary, Disk: *disk, Memory: *memory,
 		Queries: *queries, Wait: 5 * time.Second, Bytes: 32 << 20,
 	})
 	if err != nil {

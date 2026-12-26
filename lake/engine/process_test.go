@@ -32,7 +32,7 @@ func start(t *testing.T, folder string) *process {
 	}
 	socket := filepath.Join(t.TempDir(), "s")
 	command := exec.Command(program, "-folder", folder, "-socket", socket, "-extensions", os.Getenv("MD_LAKE_EXTENSIONS"),
-		"-temporary", t.TempDir(), "-timeout", "2s")
+		"-temporary", t.TempDir(), "-disk", "128MB", "-timeout", "2s")
 	command.Env = []string{} // it needs nothing from around it
 	command.Stderr = os.Stderr
 	if err := command.Start(); err != nil {
@@ -92,7 +92,8 @@ func TestTheProcess(t *testing.T) {
 		{"SELECT * FROM read_csv('/etc/passwd')", 422, `"code":"refused"`},
 		{"SELECT nothing FROM orders", 422, `"code":"failed"`},
 		{"SELECT list(a.id ORDER BY b.id) FROM orders a, orders b", 422, `"code":"memory"`},
-		{"SELECT count(*) FROM range(1000000000) a, range(1000000000) b WHERE a.range * b.range = 7", 504, `"code":"timeout"`},
+		{"SELECT count(*) FROM range(1000000000) a, range(1000000000) b WHERE a.range * b.range = 7", 422, `"code":"memory"`}, // and no more disk
+		{"SELECT count(*) FROM range(1000000000000) WHERE md5(range::VARCHAR) = 'x'", 504, `"code":"timeout"`},
 	} {
 		status, body, err := p.ask(c.statement)
 		if err != nil || status != c.status || !strings.Contains(body, c.has) || strings.Contains(body, world.root) {

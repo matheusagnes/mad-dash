@@ -29,7 +29,8 @@ No layer is enough alone. The tests try each one without the others.
 
 1. **One process for each organization**, which is only given the folder of its published tables.
 2. **The locks of DuckDB** (`engine/reader.go`): one folder, no download of extensions, the
-   catalog attached to read, and then no more access to the outside and no change of settings.
+   catalog attached to read, limits of memory and of temporary disk, and then no more access to
+   the outside and no change of settings.
 3. **The guard** (`engine/guard.go`). DuckDB reads the statement and gives its tree. The guard
    walks all of it and accepts only what is in `engine/names.go`: clauses, published tables,
    types, and functions that compute a value. Whatever it does not know is refused.

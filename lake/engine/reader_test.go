@@ -115,7 +115,7 @@ func TestLimits(t *testing.T) {
 		t.Errorf("a query without enough memory gave %v", err)
 	}
 
-	const endless = "SELECT count(*) FROM range(1000000000) a, range(1000000000) b WHERE a.range * b.range = 7"
+	const endless = "SELECT count(*) FROM range(1000000000000) WHERE md5(range::VARCHAR) = 'x'"
 	ctx, cancel := context.WithTimeout(t.Context(), limitOfATry)
 	defer cancel()
 	started := time.Now()

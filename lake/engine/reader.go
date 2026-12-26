@@ -26,8 +26,10 @@ type Options struct {
 	Folder string
 	// Extensions has the ones of DuckDB, which are never downloaded here.
 	Extensions string
-	// Temporary is where a query that does not fit in memory writes.
+	// Temporary is where a query that does not fit in memory writes, and Disk how much: a
+	// hostile one fills a gigabyte in a second.
 	Temporary string
+	Disk      string
 	// Memory is what DuckDB may use, as in 256MB. The process needs more.
 	Memory string
 	// Queries is how many run at the same time, and Wait how long another one waits for them.
@@ -101,7 +103,7 @@ func (r *Reader) lock(ctx context.Context, o Options) error {
 		"SET threads = 2",
 		"SET memory_limit = "+quoted(o.Memory),
 		"SET temp_directory = "+quoted(o.Temporary),
-		"SET max_temp_directory_size = '2GB'",
+		"SET max_temp_directory_size = "+quoted(o.Disk),
 		"LOAD sqlite",
 		"LOAD ducklake",
 		"ATTACH "+quoted("ducklake:sqlite:"+filepath.Join(o.Folder, "catalog.sqlite"))+" AS "+Catalog+" (READ_ONLY)",
