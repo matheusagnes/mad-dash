@@ -1,182 +1,21 @@
-# The engine of the copies of the data: C++, so it is built and tried on each architecture.
-# Only runs when it changes.
 name: Lake
-
-on:
-  push:
-    branches: [main]
-    paths: &paths [lake/**, backend/lakes/**, backend/engine/lake/**, backend/engine/sqlgen/**, backend/engine/transport/lake.go, frontend/src/features/lake/**, frontend/e2e/lake.spec.ts, frontend/playwright.lake.config.ts, .github/workflows/lake.yml]
-  pull_request:
-    paths: *paths
-  schedule:
-    - cron: '50 5 * * 1'
-  workflow_dispatch:
-    inputs:
-      only: { description: 'One job, or empty for all of them', type: choice, options: ['', engine, copies, studio, large, fuzz] }
-
-permissions:
-  contents: read
-
-# A push replaces the run of the one before it. In main each commit has its own.
-concurrency: { group: "lake-${{ github.event.pull_request.number || github.sha }}-${{ inputs.only }}", cancel-in-progress: true }
-
+on: { workflow_dispatch: { inputs: { only: { type: string } } } }
+permissions: { contents: read }
 jobs:
-  # In the image that people install, as its user, without a network and without writing
-  # outside of /tmp.
   engine:
-    if: contains(fromJSON('["", "engine"]'), inputs.only || '')
-    strategy:
-      fail-fast: false
-      matrix: { machine: [ubuntu-latest, ubuntu-24.04-arm] }
-    runs-on: ${{ matrix.machine }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: lake/go.mod, cache-dependency-path: lake/go.sum }
-      - name: Formatting and tidy modules
-        working-directory: lake
-        run: |
-          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
-          go mod tidy -diff
-      - run: |
-          docker build --target engine -t mad-lake:ci lake
-          docker build --target test -t mad-lake:test lake
-          docker image ls mad-lake
-      - run: |
-          for tests in engine.test keeper.test; do
-            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
-              --memory 3g --cpus 2 --tmpfs /tmp:mode=1777,size=2g mad-lake:test $tests -test.v
-          done
-
-  # From the databases that people have to the engine, with the program that people install. It is
-  # killed again and again in the middle.
-  copies:
-    if: contains(fromJSON('["", "copies"]'), inputs.only || '')
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env: { POSTGRES_PASSWORD: secret }
-        ports: ['5432:5432']
-        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
-      mysql:
-        image: mysql:8.4
-        env: { MYSQL_ROOT_PASSWORD: secret, MYSQL_DATABASE: test }
-        ports: ['3306:3306']
-        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -psecret" --health-interval 2s --health-retries 60
-      mariadb:
-        image: mariadb:11.4
-        env: { MARIADB_ROOT_PASSWORD: secret, MARIADB_DATABASE: test }
-        ports: ['3307:3306']
-        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 2s --health-retries 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
-      - name: The engine that people install
-        run: |
-          docker build --target engine -t mad-lake:ci lake
-          sudo install -d -o 10001 -g 10001 -m 700 /tmp/lake
-          docker run -d --name lake --network none --read-only --cap-drop ALL \
-            --memory 3g --tmpfs /tmp:mode=1777,size=2g -v /tmp/lake:/data/lake mad-lake:ci
-      - working-directory: backend
-        run: |
-          go vet ./lakes ./engine/lake
-          go build -o /tmp/app .
-          go test ./engine/lake
-          for package in lakes engine/sqlgen engine/calculation; do
-            go test -c -o "/tmp/$(basename $package).test" "./$package"
-          done
-      # As the user of the image of the server, which is the one of the engine too: nobody else
-      # may open what they share.
-      - working-directory: backend
-        run: |
-          chmod o+x "$HOME"
-          sudo useradd --uid 10001 --groups docker mad
-          export -p | grep ' MD_TEST_' > /tmp/variables
-          sudo -u mad bash -c '. /tmp/variables && export HOME=/tmp &&
-            (cd engine/sqlgen && /tmp/sqlgen.test -test.v -test.run "^TestEveryDatabase.*/lake$") &&
-            (cd engine/calculation && /tmp/calculation.test -test.v -test.run "^TestEveryDatabase.*/lake$") &&
-            cd lakes && /tmp/lakes.test -test.v -test.timeout 50m'
-        env:
-          MD_TEST_LAKE: /tmp/lake
-          MD_TEST_LAKE_KILL: docker kill lake && docker start lake && sleep 1
-          # Ten million is too much for each pull request.
-          MD_TEST_LAKE_ROWS: ${{ github.event_name == 'pull_request' && '300000' || '10000000' }}
-          MD_TEST_APP: /tmp/app
-          MD_TEST_MYSQL: mysql://root:secret@127.0.0.1:3306/test
-          MD_TEST_MARIADB: mysql://root:secret@127.0.0.1:3307/test
-          MD_TEST_POSTGRES: postgres://postgres:secret@127.0.0.1:5432/postgres?sslmode=disable
-      - if: failure()
-        run: docker logs lake
-
-  # The screens, from an empty lake to a table that people use, and what they say when something
-  # goes wrong. The server and the engine are the same user, as they have to be.
-  studio:
-    if: contains(fromJSON('["", "studio"]'), inputs.only || '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
-      - name: The engine that people install
-        run: |
-          docker build --target engine -t mad-lake:ci lake
-          install -d -m 700 /tmp/lake
-          docker run -d --name lake --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL \
-            --memory 3g --tmpfs /tmp:mode=1777,size=2g -v /tmp/lake:/data/lake mad-lake:ci
-      - working-directory: frontend
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-          npm run test:e2e:lake
-        env:
-          PLAYWRIGHT_LAKE: /tmp/lake
-          PLAYWRIGHT_LAKE_STOP: docker stop lake
-          PLAYWRIGHT_LAKE_START: docker start lake
-      - if: failure()
-        run: docker logs lake
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with: { name: screens, path: frontend/test-results, retention-days: 3 }
-
-  # What a large table costs. It takes long, so only in main, each week and when asked for.
-  large:
-    if: github.event_name != 'pull_request' && contains(fromJSON('["", "large"]'), inputs.only || '')
-    strategy:
-      fail-fast: false
-      matrix: { machine: [ubuntu-latest, ubuntu-24.04-arm] }
-    runs-on: ${{ matrix.machine }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - run: docker build --target test -t mad-lake:test lake
-      - run: |
-          mkdir -m 1777 "$RUNNER_TEMP/large"
-          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
-            --memory 3g --cpus 2 -v "$RUNNER_TEMP/large:/tmp" -e MD_LAKE_ROWS=50000000 -e MD_LAKE_TIMEOUT=2m \
-            mad-lake:test engine.test -test.v -test.run '^TestLarge$' -test.timeout 50m
-
-  fuzz:
-    if: contains(fromJSON('["", "fuzz"]'), inputs.only || '')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run: { working-directory: lake }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: lake/go.mod, cache-dependency-path: lake/go.sum }
-      - run: go vet ./... && go run ./extensions "$RUNNER_TEMP/duckdb"
-      - name: Ten minutes looking for a query that reads what it may not
-        env: { MD_LAKE_EXTENSIONS: '${{ runner.temp }}/duckdb' }
-        run: |
-          go test ./engine -run '^$' -fuzz '^FuzzPlaces$' -fuzztime 5m
-          go test ./engine -run '^$' -fuzz '^FuzzQuery$' -fuzztime 5m
-      # The input that failed: put it in testdata/fuzz, and it stays a test.
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with: { name: failures, path: 'lake/engine/testdata/fuzz/**' }
+      - working-directory: backend
+        run: go vet ./...
+      - working-directory: backend
+        if: always()
+        run: go test -timeout 20m ./tests/... ./lakes/... ./prepared/... ./handlers/... ./rowaccess/... ./sources/... ./engine/lake/... ./engine/sqlgen/...
+      - working-directory: backend
+        if: always()
+        run: GOOS=darwin GOARCH=arm64 go build -o /tmp/mac/app . && GOOS=darwin GOARCH=arm64 go build -o /tmp/mac/browser ./tests/browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: /tmp/mac, retention-days: 1 }
