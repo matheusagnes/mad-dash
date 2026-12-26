@@ -80,6 +80,14 @@ func TypeOf(engine, native string) (string, bool) {
 		}
 
 		return Integer, true
+	case "utinyint", "usmallint":
+		return Integer, true
+	case "uinteger":
+		return Bigint, true
+	case "ubigint":
+		return "DECIMAL(20,0)", true
+	case "hugeint", "uhugeint": // what the lake gives for the sum of integers
+		return "DECIMAL(38,0)", true
 	case "bigint", "int8", "oid":
 		if unsigned {
 			return "DECIMAL(20,0)", true

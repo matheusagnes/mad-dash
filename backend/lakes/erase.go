@@ -171,7 +171,7 @@ func Search(ctx context.Context, values []string) (*Trace, error) {
 				signs, of = append(signs, sign), append(of, len(trace.Places))
 			}
 			trace.Places = append(trace.Places, Place{
-				TableULID: table.ULID, Table: table.Label, Column: field.Name, Sure: column != nil && column.Personal != "",
+				TableULID: table.ULID, Table: table.Label, Column: field.Name, Sure: field.Open != "" || column != nil && column.Personal != "",
 			})
 		}
 	}
@@ -452,6 +452,15 @@ func eraseFrom(ctx context.Context, erasure *models.LakeErasure, before time.Tim
 	if err != nil {
 		return err
 	}
+	var origins []int64
+	var named []string
+	for _, table := range tables {
+		origins, named = append(origins, table.From()...), append(named, table.Name)
+	}
+	made, err := retire(ctx, engine, origins, named)
+	if err != nil {
+		return err
+	}
 	hide := hider(ctx)
 	var signs []lake.Sign
 	var of []int // the place of each one in the erasure
@@ -494,6 +503,9 @@ func eraseFrom(ctx context.Context, erasure *models.LakeErasure, before time.Tim
 			}
 		}
 		tell(ctx)
+	}
+	if err := remake(ctx, made); err != nil {
+		return err
 	}
 	err = model.Update(ctx, erasure, db.Values{
 		"status": models.LakeErased, "signs": db.NewJSON(places), "sealed": nil, "error": nil, "finished_at": date.Now(ctx),

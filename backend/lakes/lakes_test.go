@@ -43,6 +43,7 @@ type engine struct {
 
 	mu       sync.Mutex
 	tables   map[string][]map[string]any // by organization/table
+	columns  map[string][]lake.Field     // of the last delivery of each one
 	receipts map[string]*lake.Receipt
 	got      []lake.Delivery
 	tidied   []lake.Tidying
@@ -61,7 +62,7 @@ func start(t *testing.T) (*engine, map[string]string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(folder) })
-	e := &engine{root: filepath.Join(folder, "root"), tables: map[string][]map[string]any{}, receipts: map[string]*lake.Receipt{}}
+	e := &engine{root: filepath.Join(folder, "root"), tables: map[string][]map[string]any{}, columns: map[string][]lake.Field{}, receipts: map[string]*lake.Receipt{}}
 	listener, err := net.Listen("unix", filepath.Join(folder, "s"))
 	if err != nil {
 		t.Fatal(err)
@@ -71,6 +72,7 @@ func start(t *testing.T) (*engine, map[string]string) {
 		fmt.Fprint(w, `{"temporary":{"limit":2048,"free":4096,"enough":true}}`)
 	})
 	mux.HandleFunc("POST /lakes/{lake}/order", e.order)
+	mux.HandleFunc("POST /lakes/{lake}/query", e.query)
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: mux}}
 	server.Start()
 	t.Cleanup(server.Close)
@@ -209,7 +211,7 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 		receipt.Published = receipt.Published && (ok || !check.Holds || d.Anyway)
 	}
 	if receipt.Published {
-		e.tables[at], e.receipts[d.Run] = now, receipt
+		e.tables[at], e.columns[at], e.receipts[d.Run] = now, d.Columns, receipt
 		os.RemoveAll(folder)
 	}
 

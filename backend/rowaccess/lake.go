@@ -28,7 +28,8 @@ func GoingTo(ctx context.Context, customer *models.Customer) context.Context {
 }
 
 // others are the tables of the lake that are not for the member: the ones that came from a data
-// source that they may not know of, or whose rows have rules, which a copy does not. A visitor
+// source that they may not know of, or whose rows have rules, which a copy does not, and the ones that
+// were made of any of those. A visitor
 // sees what somebody who may decided to show, so only the second is about them, and whose
 // customer it is.
 func others(ctx context.Context) ([]string, error) {
@@ -37,16 +38,17 @@ func others(ctx context.Context) ([]string, error) {
 	if all && !leaves {
 		return nil, nil
 	}
-	tables, err := db.Select[struct {
-		Name         string
-		DataSourceID int64
-		CustomerID   *int64
-		Ruled        bool
-	}](ctx, `SELECT t.name, t.data_source_id, s.customer_id, s.row_security_enabled AS ruled
-		FROM lake_tables t JOIN data_sources s ON s.id = t.data_source_id
-		WHERE t.organization_id = ?`, tenant.Organization(ctx).ID)
+	tables, err := tenant.Query[models.LakeTable](ctx).Get(ctx)
 	if err != nil || len(tables) == 0 {
 		return nil, err
+	}
+	sources, err := tenant.WithTrash[models.DataSource](ctx).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byID := map[int64]*models.DataSource{}
+	for i := range sources {
+		byID[sources[i].ID] = &sources[i]
 	}
 	var may *permissions.Permissions
 	if !all && tenant.UserID(ctx) != 0 {
@@ -55,9 +57,16 @@ func others(ctx context.Context) ([]string, error) {
 		}
 	}
 	var names []string
-	for _, table := range tables {
-		if leaves && table.CustomerID != nil && *table.CustomerID != customer ||
-			!all && (table.Ruled || may != nil && !may.See(models.DataSourceSubject, table.DataSourceID)) {
+	for i := range tables {
+		table := &tables[i]
+		hidden := table.Generated && table.Origins == nil // nobody knows yet what is in it
+		for _, origin := range table.From() {
+			source := byID[origin]
+			hidden = hidden || source == nil ||
+				leaves && source.CustomerID != nil && *source.CustomerID != customer ||
+				!all && (source.RowSecurityEnabled || may != nil && !may.See(models.DataSourceSubject, origin))
+		}
+		if hidden {
 			names = append(names, table.Name)
 		}
 	}

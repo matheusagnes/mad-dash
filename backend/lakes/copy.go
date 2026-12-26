@@ -652,7 +652,14 @@ func (j *job) publish() (next, error) {
 		values["keys_checked_at"] = now
 	}
 	if j.table.ForgetPast {
+		made, err := retire(j.ctx, j.engine, []int64{j.table.DataSourceID}, nil)
+		if err != nil {
+			return nothing, err
+		}
 		if err := j.engine.Tidy(j.ctx, home, lake.Tidying{Grace: int64(grace)}); err != nil {
+			return nothing, err
+		}
+		if err := remake(j.ctx, made); err != nil {
 			return nothing, err
 		}
 		values["forget_past"] = false

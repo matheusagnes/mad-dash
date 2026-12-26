@@ -105,7 +105,7 @@ func Sum(ctx context.Context, organizations []int64) (map[int64]*Totals, error) 
 		}
 	}
 
-	tables, err := tenant.Unscoped[models.LakeTable]("whoever monitors sees totals of every organization that let them").WhereIn("organization_id", organizations).Get(ctx)
+	tables, err := tenant.Unscoped[models.LakeTable]("whoever monitors sees totals of every organization that let them").WhereIn("organization_id", organizations).WhereEq("generated", false).Get(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -81,9 +81,11 @@ const (
 	DeliveriesAbility Ability = "deliveries"
 	// DataAbility is the one of analysts: to describe the tables and to verify content.
 	DataAbility Ability = "data"
+	// TransformsAbility is to make tables of others, where they may already read every row.
+	TransformsAbility Ability = "transforms"
 )
 
-var LentAbilities = []Ability{SettingsAbility, MonitoringAbility, DeliveriesAbility, DataAbility}
+var LentAbilities = []Ability{SettingsAbility, MonitoringAbility, DeliveriesAbility, DataAbility, TransformsAbility}
 
 // Can tells whether the member has an ability. The role is the ceiling: whoever only reads
 // gets none, whatever their groups say.
