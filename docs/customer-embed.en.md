@@ -45,7 +45,7 @@ Allow the local parent origin `http://127.0.0.1:4000` in the mad-dash embed fron
 
 Copy `.env.example` to `.env` in the extracted directory. Set `MAD_DASH_API_TOKEN` to an editor/admin PAT authorized for the published content. Keep it on the server: never put it in `config.json`, the browser or a `VITE_` variable.
 
-If the API address differs from the Studio’s `baseUrl`, also set `MAD_DASH_API_URL` on the backend. On a password-login installation, a server-side `POST /api/v1/auth/login` with `email` and `password` returns the PAT in `data.token`. Use an authorized evaluation account and keep only the token in `.env`; do not save the password or record the response in a video. The [authentication routes](../backend/routes/api/auth.php) define this contract.
+If the API address differs from the Studio’s `baseUrl`, also set `MAD_DASH_API_URL` on the backend. On a password-login installation, a server-side `POST /api/v1/auth/login` with `email` and `password` returns the PAT in `data.token`. Use an authorized evaluation account and keep only the token in `.env`; do not save the password or record the response in a video. The [authentication routes](../backend-go/routes/api.go) define this contract.
 
 Run:
 

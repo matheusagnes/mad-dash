@@ -133,3 +133,21 @@ func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {
 		}
 	})
 }
+
+// A dashboard asks for all of its cards again every minute. That is not somebody who tries
+// one query after another.
+func TestDrawingCardsDoesNotUseUpTheQueries(t *testing.T) {
+	client := tests.New(t, nil)
+	client = client.WithToken(tests.Join(t, client, "ana@example.com", models.Owner, nil).Token)
+	for range 70 {
+		if answer := client.Get("/api/v1/widgets/01hzzzzzzzzzzzzzzzzzzzzzzz/render"); answer.Status != http.StatusNotFound {
+			t.Fatalf("got %d: %s", answer.Status, answer.Body)
+		}
+	}
+	for i := range 61 {
+		answer := client.PostJSON("/api/v1/widgets/preview", nil)
+		if tooMany := answer.Status == http.StatusTooManyRequests; tooMany != (i == 60) {
+			t.Fatalf("query %d got %d", i+1, answer.Status)
+		}
+	}
+}
