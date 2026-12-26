@@ -426,6 +426,20 @@ func Propose(r *web.Request) *web.Response {
 			files[name] = text
 		}
 	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	same, err := contentcode.Same(r, may, before)
+	if err != nil {
+		return web.Fail(err)
+	}
+	// Nor is what a person wrote in another way a change to review.
+	for name := range files {
+		if same[name] {
+			files[name] = before[name]
+		}
+	}
 	now := date.Now(r).UTC()
 	branch := data.String("branch")
 	if branch == "" {

@@ -141,7 +141,11 @@ func TestRulesAreComparedTableByTable(t *testing.T) {
 		change func(rule map[string]any)
 		want   string
 	}{
-		"every row":     {func(rule map[string]any) { rule["mode"], rule["column"], rule["grants"] = "all", nil, []any{} }, moving.MoreRows},
+		"every row": {func(rule map[string]any) {
+			rule["mode"] = "all"
+			delete(rule, "column")
+			delete(rule, "grants")
+		}, moving.MoreRows},
 		"another value": {func(rule map[string]any) { rule["grants"] = []any{to("user", w.eva.User.ULID, "south", "north")} }, moving.MoreRows},
 		"another person": {func(rule map[string]any) {
 			rule["grants"] = []any{to("user", w.eva.User.ULID, "south"), to("group", group, "south")}
