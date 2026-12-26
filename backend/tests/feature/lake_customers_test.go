@@ -60,7 +60,7 @@ func (s *shoreline) board(name, collection string, cards ...string) string {
 	s.t.Helper()
 	url := arranged(s.t, s.client, s.ana, name, cards...)
 	if collection != "" {
-		s.owner.PatchJSON(url, map[string]any{"collectionUlid": collection}).AssertOK()
+		s.owner.PatchJSON(url, map[string]any{"collectionUlid": collection, "confirmAccess": true}).AssertOK()
 	}
 	s.owner.PostJSON(url+"/publish", nil).AssertOK()
 
@@ -125,7 +125,7 @@ func TestWhatWasCopiedFromACustomerOnlyGoesOutInItsDashboards(t *testing.T) {
 	own := s.board("For Kilo", kilo.collection, s.kilo)
 	s.owner.PostJSON(own+"/public-link", nil).AssertStatus(http.StatusCreated)
 	s.owner.PostJSON(own+"/subscriptions", subscribed).AssertStatus(http.StatusCreated)
-	s.owner.PatchJSON(widgets+"/"+s.kilo, map[string]any{"collectionUlid": kilo.collection}).AssertOK()
+	s.owner.PatchJSON(widgets+"/"+s.kilo, map[string]any{"collectionUlid": kilo.collection, "confirmAccess": true}).AssertOK()
 	s.owner.PostJSON(widgets+"/"+s.kilo+"/alerts", alerted).AssertStatus(http.StatusCreated)
 }
 
@@ -162,7 +162,7 @@ func TestThePeopleOfACustomerSeeTheCardAndNotTheLake(t *testing.T) {
 	pia := s.as(s.pia)
 	board := s.board("For Kilo", kilo.collection, s.kilo, s.common)
 	for _, one := range []string{widgets + "/" + s.kilo, "/api/v1/datasets/" + s.kilos} {
-		s.owner.PatchJSON(one, map[string]any{"collectionUlid": kilo.collection}).AssertOK()
+		s.owner.PatchJSON(one, map[string]any{"collectionUlid": kilo.collection, "confirmAccess": true}).AssertOK()
 	}
 	pia.Get(board).AssertOK()
 	refused(t, pia.Get(rendered(s.kilo, board)), http.StatusNotFound, "resource.not_found")
@@ -193,7 +193,7 @@ func TestWhatOthersHaveInTheLakeClosesNothingElse(t *testing.T) {
 
 	files := unpacked(t, bob.Get(code+"archive").AssertOK())
 	contains(t, files, "zulu sales")
-	contains(t, files, "name: places")
+	contains(t, files, "table: places")
 	s.silentAbout("the files of the models", files, "kilo")
 	contains(t, unpacked(t, s.as(s.eva).Get(code+"archive").AssertOK()), "kilosales")
 
