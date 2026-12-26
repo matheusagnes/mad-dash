@@ -497,6 +497,41 @@ func Closed(ctx context.Context, collection *int64, parts Parts) (bool, error) {
 	return false, nil
 }
 
+// Whose are the customers that something in a collection has anything of, in order.
+func Whose(ctx context.Context, collection *int64, parts Parts) ([]int64, error) {
+	of := func(table string) *db.Query {
+		return db.Table(table).WhereEq("organization_id", tenant.Organization(ctx).ID)
+	}
+	collections := []int64{}
+	if collection != nil {
+		collections = append(collections, *collection)
+	}
+	sources, err := of("data_sources").WhereIn("ulid", parts.Sources).Pluck[int64](ctx, "id")
+	if err != nil {
+		return nil, err
+	}
+	for table, ulids := range map[string][]string{"widgets": parts.Cards, "datasets": parts.Models} {
+		for column, ids := range map[string]*[]int64{"collection_id": &collections, "data_source_id": &sources} {
+			found, err := of(table).WhereIn("ulid", ulids).WhereNotNull(column).Pluck[int64](ctx, column)
+			if err != nil {
+				return nil, err
+			}
+			*ids = append(*ids, found...)
+		}
+	}
+	whose := []int64{}
+	for table, ids := range map[string][]int64{"collections": collections, "data_sources": sources} {
+		found, err := of(table).WhereIn("id", ids).WhereNotNull("customer_id").Pluck[int64](ctx, "customer_id")
+		if err != nil {
+			return nil, err
+		}
+		whose = append(whose, found...)
+	}
+	slices.Sort(whose)
+
+	return slices.Compact(whose), nil
+}
+
 // Chosen is whose something is after a request that may say it. Whoever makes something says it
 // for a customer that they work for; only administrators change it later.
 func Chosen(ctx context.Context, data input.Data, from *int64, isNew bool) (*int64, error) {
