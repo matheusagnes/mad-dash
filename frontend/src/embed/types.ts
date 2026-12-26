@@ -45,10 +45,13 @@ export interface EmbedTextItem extends EmbedGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout';
+  variant: 'text' | 'heading' | 'callout' | 'link';
   /** callout only. Absent in snapshots frozen before callout cards existed. */
   tone?: 'info' | 'pos' | 'warn' | 'neg';
   title?: string;
+  /** link only: an address outside. The ones of other dashboards do not come. */
+  url?: string;
+  closed?: boolean;
 }
 
 export type EmbedAnyItem = EmbedLayoutItem | EmbedTextItem;
@@ -63,6 +66,8 @@ export interface EmbedTab {
 export interface EmbedLayoutDoc {
   tabs: EmbedTab[];
   items: EmbedAnyItem[];
+  /** The person applies the filters with a button. */
+  manualFilters?: boolean;
 }
 
 /**
@@ -72,7 +77,8 @@ export interface EmbedLayoutDoc {
  */
 export type EmbedLayoutSource = EmbedLayoutDoc | EmbedAnyItem[];
 
-export type EmbedFilterType = 'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean';
+export type EmbedFilterType =
+  'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean' | 'period';
 
 export interface EmbedFilterOption {
   value: string;
@@ -85,6 +91,8 @@ export interface EmbedFilterDef {
   type: EmbedFilterType;
   multiple?: boolean;
   options?: EmbedFilterOption[];
+  /** Its options are asked for, and depend on the filters with these keys. */
+  choices?: { by: string[] };
   default?: string | number | boolean | Array<string | number | boolean>;
   required?: boolean;
   /** Pinned by the token or not allow-listed — read-only chip in the UI. */

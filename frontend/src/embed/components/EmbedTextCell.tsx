@@ -5,18 +5,37 @@
 // variant 'callout' draws the shared block banner instead, with the rendered
 // markdown passed as children — same component the studio and the public page
 // use, so an authored banner looks identical everywhere.
+import { useTranslation } from 'react-i18next';
 import { Callout } from '@/shared/blocks/Callout';
+import { fillWith } from '@/shared/filters/filters';
+import { LinkCard } from '@/shared/layout/LinkCard';
 import { renderMarkdown } from '../lib/markdown';
+import { useEmbedStore } from '../store';
 import type { EmbedTextItem } from '../types';
 
 export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
+  const { i18n } = useTranslation();
+  const dashboard = useEmbedStore((s) => s.dashboard);
+  const values = useEmbedStore((s) => s.filterValues);
+  const fill = fillWith(dashboard?.filters ?? [], values, i18n, dashboard?.timezone);
+
+  if (item.variant === 'link') {
+    const words = { title: fill(item.title ?? ''), text: fill(item.text) };
+    return <LinkCard item={{ ...item, ...words }} />;
+  }
+
   if (item.variant === 'callout') {
     return (
       <div className="ecell etext etext-callout">
         <Callout
-          block={{ type: 'callout', intent: item.tone ?? 'info', title: item.title, text: '' }}
+          block={{
+            type: 'callout',
+            intent: item.tone ?? 'info',
+            title: item.title && fill(item.title),
+            text: '',
+          }}
         >
-          {renderMarkdown(item.text)}
+          {renderMarkdown(item.text, fill)}
         </Callout>
       </div>
     );
@@ -24,7 +43,7 @@ export function EmbedTextCell({ item }: { item: EmbedTextItem }) {
 
   return (
     <div className={'ecell etext' + (item.variant === 'heading' ? ' etext-heading' : '')}>
-      <div className="etext-body">{renderMarkdown(item.text)}</div>
+      <div className="etext-body">{renderMarkdown(item.text, fill)}</div>
     </div>
   );
 }

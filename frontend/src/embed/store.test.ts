@@ -154,7 +154,7 @@ describe('token transport (EmbedApi over fetch)', () => {
   });
 });
 
-describe('loadDashboard / applyFilter', () => {
+describe('loadDashboard / applyFilters', () => {
   it('loads the snapshot and renders every cell once', async () => {
     useEmbedStore.getState().applyInit(init());
     const f = fakeApi();
@@ -179,7 +179,7 @@ describe('loadDashboard / applyFilter', () => {
     f.renderWidget.mockClear();
 
     // w1 auto-binds `region`; w2 has an explicit 'ignore' binding for it.
-    useEmbedStore.getState().applyFilter('region', 'sul');
+    useEmbedStore.getState().applyFilters({ region: 'sul' });
     await vi.waitFor(() => expect(f.renderWidget).toHaveBeenCalled());
     expect(f.renderWidget).toHaveBeenCalledTimes(1);
     // Locked `uf` (default RS) always resolves; the new region joins it.
@@ -201,20 +201,20 @@ describe('loadDashboard / applyFilter', () => {
     await vi.waitFor(() => expect(useEmbedStore.getState().cells.w1?.status).toBe('ready'));
     f.renderWidget.mockClear();
 
-    useEmbedStore.getState().applyFilter('region', 'sul');
+    useEmbedStore.getState().applyFilters({ region: 'sul' });
     expect(sent.some((m) => m.type === 'embed:filter')).toBe(true);
     await vi.waitFor(() => expect(f.renderWidget).toHaveBeenCalledTimes(1));
 
     // Same value again → same paramsKey on every cell → zero re-renders.
     f.renderWidget.mockClear();
-    useEmbedStore.getState().applyFilter('region', 'sul');
+    useEmbedStore.getState().applyFilters({ region: 'sul' });
     expect(f.renderWidget).not.toHaveBeenCalled();
   });
 
-  it('ignores applyFilter on locked defs', () => {
+  it('ignores applyFilters on locked defs', () => {
     useEmbedStore.getState().applyInit(init());
     useEmbedStore.setState({ dashboard: structuredClone(dashboard) });
-    useEmbedStore.getState().applyFilter('uf', 'SP');
+    useEmbedStore.getState().applyFilters({ uf: 'SP' });
     expect(useEmbedStore.getState().filterValues).toEqual({});
   });
 });
@@ -281,7 +281,7 @@ describe('drill-down (filter mode — the only embed mode)', () => {
     const action = resolveDrill(drill!, hit!, nonLockedKeys);
     expect(action).toEqual({ kind: 'filter', entries: [['region', 'sul']] });
     if (action?.kind !== 'filter') return;
-    for (const [key, value] of action.entries) useEmbedStore.getState().applyFilter(key, value);
+    useEmbedStore.getState().applyFilters(Object.fromEntries(action.entries));
 
     // w1 auto-binds `region`; w2 explicitly ignores it → exactly one re-render.
     await vi.waitFor(() => expect(f.renderWidget).toHaveBeenCalled());
@@ -378,7 +378,7 @@ describe('layout shape tolerance', () => {
     await vi.waitFor(() => expect(useEmbedStore.getState().cells.w2?.status).toBe('ready'));
     api.renderWidget.mockClear();
 
-    useEmbedStore.getState().applyFilter('region', 'sul');
+    useEmbedStore.getState().applyFilters({ region: 'sul' });
     await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalled());
 
     // w1 (tab "ov") re-renders; w2 ignores the filter, whatever tab it is on.
@@ -437,13 +437,13 @@ it('sends field selections separately, rerenders only bound cells and clears a d
   await vi.waitFor(() => expect(useEmbedStore.getState().cells.w1.status).toBe('ready'));
   expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'BR' }, undefined);
   api.renderWidget.mockClear();
-  useEmbedStore.getState().applyFilter('region', 'JP');
+  useEmbedStore.getState().applyFilters({ region: 'JP' });
   await vi.waitFor(() =>
     expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'JP' }, undefined),
   );
   expect(api.renderWidget).toHaveBeenCalledTimes(1);
   api.renderWidget.mockClear();
-  useEmbedStore.getState().applyFilter('region', '');
+  useEmbedStore.getState().applyFilters({ region: '' });
   await vi.waitFor(() =>
     expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: '' }, undefined),
   );
@@ -485,7 +485,7 @@ it('refreshes active-token permissions, removes old selections and ignores a lat
     { region: 'norte' },
     undefined,
   );
-  useEmbedStore.getState().applyFilter('region', 'sul');
+  useEmbedStore.getState().applyFilters({ region: 'sul' });
   expect(useEmbedStore.getState().filterValues).toEqual({});
   // The previous credential cannot replace the newly bootstrapped cell.
   late.resolve({

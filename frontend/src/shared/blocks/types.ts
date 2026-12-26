@@ -22,7 +22,18 @@ export type Tone = 'pos' | 'warn' | 'neg' | 'neutral';
  * per COLUMN on tables, per ITEM on kpis, per MEASURE on pivots.
  */
 export interface BlockFormat {
-  kind: 'number' | 'currency' | 'percent' | 'url' | 'email';
+  kind:
+    | 'number'
+    | 'currency'
+    | 'percent'
+    | 'url'
+    | 'email'
+    // Numbers that stand for a name: 1 is Monday or January, 9 is 09:00, and 20 is
+    // the range from there until the next one, `step` further.
+    | 'weekday'
+    | 'month'
+    | 'hour'
+    | 'range';
   /** ISO 4217 code; only meaningful with kind 'currency'. */
   currency?: string;
   /** Fixed fraction digits (0–6). Absent → the locale/kind default. */
@@ -31,6 +42,8 @@ export interface BlockFormat {
   compact?: boolean;
   /** The numbers do not add up (averages, ratios): a total comes from the server or is blank. */
   noSum?: boolean;
+  /** How wide the ranges are; only with kind 'range'. */
+  step?: number;
   /** A difference: its sign is always written. */
   signed?: boolean;
 }
@@ -109,6 +122,8 @@ export interface BlockMeta {
   events?: BlockEvent[];
   /** Events inside the range the server did NOT send (payload cap). */
   eventsDropped?: number;
+  /** What the labels are, when they are numbers that stand for a name (see names.ts). */
+  labels?: BlockFormat;
 }
 
 /**
@@ -154,6 +169,8 @@ export interface BarBlock extends BlockMeta {
   unit?: string;
   format?: BlockFormat;
   horizontal?: boolean;
+  /** The bars are ranges that follow one another: no space between them, one color. */
+  histogram?: boolean;
   data: BarDatum[];
 }
 
@@ -534,6 +551,9 @@ export interface PivotBlock extends BlockMeta {
   rowFields: string[];
   /** Labels of the fields nested on the column axis, outermost first. */
   colFields: string[];
+  /** What the headers of each field are, when they stand for a name (see names.ts). */
+  rowFormats?: Array<BlockFormat | null>;
+  colFormats?: Array<BlockFormat | null>;
   /** One tuple per body row (length === rowFields.length), outermost first. */
   rowHeaders: string[][];
   /** One tuple per leaf column group (length === colFields.length).

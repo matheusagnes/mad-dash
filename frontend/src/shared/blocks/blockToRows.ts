@@ -4,7 +4,9 @@
 // needs a string (table render) converts at the edge.
 // Types without an obvious tabular form (callout/badges/confirm/dashboard) → null.
 
+import { formatNumber, isNameFormat } from './format';
 import { gaps } from './gaps';
+import { named } from './names';
 import type { BadgeItem, Block, PivotBlock } from './types';
 
 export type Cell = string | number;
@@ -49,7 +51,8 @@ function pivotToRows(block: PivotBlock): { headers: string[]; rows: Cell[][] } {
   return { headers, rows };
 }
 
-export function blockToRows(block: Block): { headers: string[]; rows: Cell[][] } | null {
+export function blockToRows(sent: Block): { headers: string[]; rows: Cell[][] } | null {
+  const block = named(sent);
   const s = (v: unknown): Cell => (v == null ? '' : typeof v === 'number' ? v : String(v));
   switch (block.type) {
     case 'table':
@@ -58,6 +61,7 @@ export function blockToRows(block: Block): { headers: string[]; rows: Cell[][] }
         rows: block.rows.map((r) =>
           block.columns.map((c) => {
             const v = r[c.key];
+            if (typeof v === 'number' && isNameFormat(c.format)) return formatNumber(v, c.format);
             return typeof v === 'object' && v !== null ? (v as BadgeItem).label : s(v);
           }),
         ),

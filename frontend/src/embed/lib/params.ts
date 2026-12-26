@@ -6,18 +6,11 @@
 // module graph; enforced by scripts/check-shared-css.mjs), so the logic is
 // copied here against the embed's own types and covered by its own tests
 // (lib/params.test.ts). Keep the semantics in sync with the studio copy.
+import { defaultValueOf, type FilterValues } from '@/shared/filters/filters';
 import type { EmbedFilterDef, EmbedLayoutItem } from '../types';
 
-/** Session value shape for filters (key → applied value). */
-export type FilterValues = Record<string, string>;
-
-/** Normalizes a def's default (scalar or list) into the session string form. */
-export function defaultValueOf(def: EmbedFilterDef): string {
-  const raw = def.default;
-  if (raw === undefined) return '';
-  if (Array.isArray(raw)) return raw.map(String).join(def.type === 'date_range' ? '..' : ',');
-  return String(raw);
-}
+export { defaultValueOf };
+export type { FilterValues };
 
 /**
  * Param values to send when rendering ONE widget: for each filter def, the

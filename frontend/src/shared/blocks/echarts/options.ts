@@ -213,7 +213,7 @@ export function blockToOption(
       const labels = block.data.map((d) => d.label);
       const values = block.data.map((d) => ({
         value: d.value,
-        itemStyle: { color: col(d.color, d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+        itemStyle: { color: block.histogram ? resolveColor(d.color, t.palette[0]) : col(d.color, d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
       }));
       return {
         ...base,
@@ -224,7 +224,7 @@ export function blockToOption(
         series: withMarkLine([{
           type: 'bar',
           data: values,
-          barMaxWidth: 38,
+          ...(block.histogram ? { barCategoryGap: '4%' } : { barMaxWidth: 38 }),
           label: { show: block.data.length <= 14, position: horizontal ? 'right' : 'top', color: t.ink2, fontSize: 10.5, formatter: ({ value }: { value: number }) => fmtBR(value, block.format) },
         }]),
       };

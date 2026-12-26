@@ -111,7 +111,7 @@ describe('filters', () => {
     await vi.waitFor(() => expect(usePublicStore.getState().cells.w2?.status).toBe('ready'));
     api.renderWidget.mockClear();
 
-    usePublicStore.getState().applyFilter('region', 'sul');
+    usePublicStore.getState().applyFilters({ region: 'sul' });
     await vi.waitFor(() => expect(api.renderWidget).toHaveBeenCalled());
 
     // w2 ignores `region` (binding target 'ignore'), so its params key is
@@ -133,7 +133,7 @@ describe('filters', () => {
     await vi.waitFor(() => expect(usePublicStore.getState().cells.w2?.status).toBe('ready'));
     api.renderWidget.mockClear();
 
-    usePublicStore.getState().applyFilter('secret', 'x');
+    usePublicStore.getState().applyFilters({ secret: 'x' });
 
     expect(usePublicStore.getState().filterValues).toEqual({});
     expect(api.renderWidget).not.toHaveBeenCalled();
@@ -220,13 +220,13 @@ it('sends field selections separately, rerenders only bound cells and clears a d
   await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('ready'));
   expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'BR' }, undefined);
   api.renderWidget.mockClear();
-  usePublicStore.getState().applyFilter('region', 'JP');
+  usePublicStore.getState().applyFilters({ region: 'JP' });
   await vi.waitFor(() =>
     expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: 'JP' }, undefined),
   );
   expect(api.renderWidget).toHaveBeenCalledTimes(1);
   api.renderWidget.mockClear();
-  usePublicStore.getState().applyFilter('region', '');
+  usePublicStore.getState().applyFilters({ region: '' });
   await vi.waitFor(() =>
     expect(api.renderWidget).toHaveBeenCalledWith('w1', {}, { region: '' }, undefined),
   );
@@ -266,7 +266,7 @@ it('reads a table by pages, and starts again when the filters change', async () 
   expect(api.renderWidget.mock.lastCall![3]).toEqual({ size: 1000, sort });
 
   expect(filterValues).toEqual({});
-  usePublicStore.getState().applyFilter('region', 'sul');
+  usePublicStore.getState().applyFilters({ region: 'sul' });
   await vi.waitFor(() => expect(usePublicStore.getState().cells.w1.status).toBe('ready'));
   expect(usePublicStore.getState().cells.w1.reading).toEqual({ sort });
 

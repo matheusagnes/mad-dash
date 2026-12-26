@@ -1,5 +1,7 @@
 @import '../shared/period/period.css';
 @import '../shared/table/table.css';
+@import '../shared/filters/filters.css';
+@import '../shared/layout/link-card.css';
 @import '../shared/reduced-motion.css';
 @import '../shared/forced-colors.css';
 
@@ -335,6 +337,7 @@ body {
  * own markdown renderer (lib/markdown.tsx) lives here. */
 
 .etext {
+  box-sizing: border-box;
   padding: 10px 12px;
   overflow: auto;
 }

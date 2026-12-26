@@ -76,7 +76,17 @@ function cssColor(x: unknown): string | undefined {
   const c = x.trim();
   return CSS_COLOR.test(c) ? c : undefined;
 }
-const FORMAT_KINDS = ['number', 'currency', 'percent', 'url', 'email'];
+const FORMAT_KINDS = [
+  'number',
+  'currency',
+  'percent',
+  'url',
+  'email',
+  'weekday',
+  'month',
+  'hour',
+  'range',
+];
 /**
  * Presentation descriptor — mirror of engine/block.
  * An unknown/absent kind drops the WHOLE descriptor (a hint no renderer
@@ -89,6 +99,8 @@ function blockFormat(x: unknown): BlockFormat | undefined {
   if (kind === undefined || !FORMAT_KINDS.includes(kind)) return undefined;
   const currency = str(x.currency);
   const decimals = x.decimals;
+  const step = num(x.step);
+  if (kind === 'range' && !(step !== undefined && step > 0)) return undefined;
   return {
     kind: kind as BlockFormat['kind'],
     currency:
@@ -100,6 +112,7 @@ function blockFormat(x: unknown): BlockFormat | undefined {
     compact: x.compact === true ? true : undefined,
     noSum: x.noSum === true ? true : undefined,
     signed: x.signed === true ? true : undefined,
+    ...(kind === 'range' ? { step } : {}),
   };
 }
 /** Indexes of a list, or undefined when there are none. */
@@ -195,6 +208,7 @@ function withMeta(raw: Record<string, unknown>, block: Block): Block {
     source?: BlockSource;
     events?: BlockEvent[];
     eventsDropped?: number;
+    labels?: BlockFormat;
   };
   const id = str(raw.id);
   if (id !== undefined) out.id = id;
@@ -205,6 +219,8 @@ function withMeta(raw: Record<string, unknown>, block: Block): Block {
       out.source = { tool, args: isObj(s.args) ? (s.args as Record<string, unknown>) : {} };
     }
   }
+  const labels = blockFormat(raw.labels);
+  if (labels !== undefined) out.labels = labels;
   const events = blockEvents(raw.events);
   if (events !== undefined) {
     out.events = events;
@@ -281,6 +297,17 @@ function strTuple(x: unknown, len: number): string[] | null {
 function cellRow(x: unknown, len: number): Array<number | null> | null {
   if (!Array.isArray(x) || x.length !== len) return null;
   return x.map((v) => (v == null ? null : (num(v) ?? null)));
+}
+
+/** One format or null for each field of an axis; a list of another size is dropped. */
+function headerFormats(
+  raw: Record<string, unknown>,
+  key: 'rowFormats' | 'colFormats',
+  size: number,
+): Partial<Pick<PivotBlock, 'rowFormats' | 'colFormats'>> {
+  const list = raw[key];
+  if (!Array.isArray(list) || list.length !== size) return {};
+  return { [key]: list.map((format) => blockFormat(format) ?? null) };
 }
 
 /**
@@ -365,6 +392,8 @@ export function validatePivot(raw: Record<string, unknown>): PivotBlock | null {
     title: str(raw.title),
     rowFields,
     colFields,
+    ...headerFormats(raw, 'rowFormats', rowFields.length),
+    ...headerFormats(raw, 'colFormats', colFields.length),
     rowHeaders,
     colHeaders,
     measures,
@@ -432,6 +461,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
             unit: str(raw.unit),
             format: blockFormat(raw.format),
             horizontal: raw.horizontal === true,
+            ...(raw.histogram === true ? { histogram: true } : {}),
             data,
           }
         : null;

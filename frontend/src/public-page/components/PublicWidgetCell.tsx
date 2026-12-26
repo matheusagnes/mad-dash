@@ -46,7 +46,7 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
 
   const table = useTableReader(item.widget);
 
-  const applyFilter = usePublicStore((s) => s.applyFilter);
+  const applyFilters = usePublicStore((s) => s.applyFilters);
   const filterDefs = usePublicStore((s) => s.dashboard?.filters);
   const filterKeys = (filterDefs ?? []).map((def) => def.key);
 
@@ -59,7 +59,7 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
     if (!hit || !drill) return;
     const action = resolveDrill(drill, hit, filterKeys);
     if (action?.kind !== 'filter') return; // navigation never happens in public scope
-    for (const [key, value] of action.entries) applyFilter(key, value);
+    applyFilters(Object.fromEntries(action.entries));
   };
   const clickHandlers =
     drill && block

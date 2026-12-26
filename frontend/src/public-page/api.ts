@@ -8,6 +8,7 @@
 // — the page reads the token out of its own path (/p/{token}) and self-fetches
 // the same-origin public API with it. That is safe precisely because the
 // token grants exactly one thing: read access to one published snapshot.
+import { type Asked, askedParams, type Choices, choicesFrom } from '@/shared/filters/filters';
 import type { ColumnSummary, Reading } from '@/shared/table/reading';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { PublicDashboard, PublicRenderResult } from './types';
@@ -123,6 +124,16 @@ export class PublicApi {
       block,
       meta: (meta ?? {}) as PublicRenderResult['meta'],
     };
+  }
+
+  /** The options of a filter that are read from the data, for the values of the others. */
+  async choices(key: string, asked: Asked): Promise<Choices> {
+    const search = new URLSearchParams(askedParams(asked));
+    return choicesFrom(
+      await this.get<{ values: unknown[] }>(
+        `/filters/${encodeURIComponent(key)}/options?${search}`,
+      ),
+    );
   }
 
   /** One column of a table, summed up over all its rows. */

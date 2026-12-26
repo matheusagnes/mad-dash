@@ -16,6 +16,7 @@ import { Detail } from './Detail';
 import { Kpis } from './Kpis';
 import { Stages } from './Stages';
 import { ListCard } from './ListCard';
+import { named } from './names';
 import { PivotTable, type PivotCellClickInfo } from './PivotTable';
 import { Progress } from './Progress';
 import { Timeline } from './Timeline';
@@ -34,12 +35,13 @@ interface Props {
 }
 
 export function BlockRenderer({
-  block,
+  block: sent,
   table,
   onDataClick,
   onPivotCellClick,
   onTableRowClick,
 }: Props) {
+  const block = named(sent);
   switch (block.type) {
     case 'kpis':
       return <Kpis block={block} />;
