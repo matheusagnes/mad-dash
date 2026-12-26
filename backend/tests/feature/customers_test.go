@@ -3,7 +3,7 @@ package feature_test
 import (
 	"database/sql"
 	"encoding/json/v2"
-	"maps"
+	stdmaps "maps"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -287,7 +287,7 @@ func TestAGoalOnTheDashboardOfACustomerIsOfThatCustomer(t *testing.T) {
 		body := map[string]any{"name": "Total", "kind": "model", "datasetUlid": dataset, "spec": map[string]any{
 			"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "kpis"},
 		}}
-		maps.Copy(body, more)
+		stdmaps.Copy(body, more)
 
 		return a.made(widgets, body)
 	}
