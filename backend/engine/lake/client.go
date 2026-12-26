@@ -68,7 +68,9 @@ func (c *Client) Lakes() ([]string, error) {
 // What a delivery does with the rows that are already there.
 const (
 	ModeReplace = "replace"
+	ModeAppend  = "append"
 	ModeUpdate  = "update"
+	ModeWindow  = "window" // the ones of a period
 	ModeKeep    = "keep" // the rows are the keys that still exist
 )
 
@@ -80,8 +82,16 @@ type Delivery struct {
 	Files   []string `json:"files"`
 	Key     []string `json:"key"`
 	Newest  string   `json:"newest,omitzero"`
+	Period  *Period  `json:"period,omitzero"`
 	Checks  []Check  `json:"checks"`
 	Anyway  bool     `json:"anyway"`
+}
+
+// Period has the rows with From <= Column < To. A row outside of it refuses the delivery.
+type Period struct {
+	Column string `json:"column"`
+	From   string `json:"from"`
+	To     string `json:"to"`
 }
 
 type Field struct {
