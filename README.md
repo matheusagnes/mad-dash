@@ -284,7 +284,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   what is upstream and what is downstream; a **quem usa isto** badge sits on the cards;
   and every delete confirmation states the damage first ("3 widgets em 2 dashboards, 1
   assinatura semanal, 1 link público") with links. The model editor stops a rename or a
-  removal that would break a saved widget and names the widgets. `/linhagem` draws the
+  removal that would break a saved widget and names the widgets. `/lineage` draws the
   whole workspace as a searchable, collapsible map. The graph is **derived** from the
   stored definitions — no second source of truth to drift — and table-level edges read out
   of raw SQL are labelled *inferred*, never presented as fact.

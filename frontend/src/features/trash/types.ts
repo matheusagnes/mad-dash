@@ -127,7 +127,7 @@ export function trashItemHref(type: TrashType, ulid: string): string | null {
       return '/settings';
     case 'timeline':
     case 'event':
-      return '/linhas-do-tempo';
+      return '/timelines';
     default:
       return null;
   }

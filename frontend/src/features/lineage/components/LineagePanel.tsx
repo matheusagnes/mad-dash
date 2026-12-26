@@ -42,7 +42,9 @@ export function LineagePanel({
 
     const byId = new Map(graph.nodes.map((entry) => [entry.id, entry]));
     const pick = (ids: Set<string>) =>
-      [...ids].map((id) => byId.get(id)).filter((entry): entry is LineageNode => entry !== undefined);
+      [...ids]
+        .map((id) => byId.get(id))
+        .filter((entry): entry is LineageNode => entry !== undefined);
 
     return {
       downstream: groupForImpact(pick(reachable(graph, node, 'downstream'))),
@@ -62,7 +64,7 @@ export function LineagePanel({
           {t('panel.title')}
         </CardTitle>
         <Link
-          to={`/linhagem?node=${encodeURIComponent(node)}`}
+          to={`/lineage?node=${encodeURIComponent(node)}`}
           className="text-xs font-medium text-primary hover:underline"
         >
           {t('panel.openGraph')}
@@ -108,7 +110,12 @@ export function LineagePanel({
                   {t('panel.upstream')}
                 </h4>
                 {split.upstream.map((group) => (
-                  <LineageNodeGroup key={group.type} type={group.type} items={group.items} defaultOpen={false} />
+                  <LineageNodeGroup
+                    key={group.type}
+                    type={group.type}
+                    items={group.items}
+                    defaultOpen={false}
+                  />
                 ))}
               </section>
             )}

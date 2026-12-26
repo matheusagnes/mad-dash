@@ -37,7 +37,7 @@ export interface InvitationPayload {
 }
 
 /**
- * What the PUBLIC /convite/{token} page gets before anyone signs in.
+ * What the PUBLIC /invitations/{token} page gets before anyone signs in.
  * `expired` folds "past its expiry" and "already accepted" into one dead end;
  * `hasAccount` decides between the create-account form and "sign in to
  * accept".

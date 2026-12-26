@@ -19,7 +19,7 @@ nothing to keep in sync, nothing to drift.
 | Model and widget cards | A **quem usa isto** badge with the downstream count, linking into the map. |
 | Every delete confirmation | An impact notice: *"4 objetos dependem disto — 2 análises, 1 assinatura, 1 link público"*, with links. |
 | The model editor's save | A warning when the edit [changes the numbers of a widget](history-and-glossary.md#what-asks-first) or removes what it reads. It names the widgets, with a way to cancel. |
-| `/linhagem` | The whole workspace as one map or as lists: four layers, folded, searchable. |
+| `/lineage` | The whole workspace as one map or as lists: four layers, folded, searchable. |
 
 The map opens **folded**: fields, metrics and segments are inside their model, tables inside
 their connection, analyses inside the dashboards that show them, and what is sent or shared

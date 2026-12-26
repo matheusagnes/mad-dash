@@ -159,7 +159,7 @@ export function LoginPage() {
               {form.formState.isSubmitting ? t('login.submitting') : t('login.submit')}
             </Button>
             <Link
-              to="/esqueci-senha"
+              to="/forgot-password"
               className="self-center text-sm font-medium text-primary hover:underline"
             >
               {t('login.forgot')}

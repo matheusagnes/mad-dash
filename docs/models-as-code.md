@@ -410,7 +410,7 @@ here and has no file is reported as `unmanaged` and left alone — the right def
 organization that keeps some models in git and builds others in the UI.
 
 With it, those models are moved to the **trash** (a soft delete), so a mistaken prune is
-undone from `/lixeira` rather than from a backup. An interactive run asks for
+undone from `/trash` rather than from a backup. An interactive run asks for
 confirmation first; in CI (non-interactive) the flag *is* the confirmation.
 
 ### All or nothing

@@ -93,7 +93,7 @@ describe('dashboards', () => {
     renderWithProviders(<DashboardListPage />, { route: '/dashboards' });
 
     const link = await screen.findByRole('link', { name: /Primeiros passos/ });
-    expect(link).toHaveAttribute('href', '/primeiros-passos');
+    expect(link).toHaveAttribute('href', '/getting-started');
   });
 
   it('offers "ver exemplo" once the sample dashboard exists', async () => {
@@ -195,7 +195,7 @@ describe('models', () => {
 describe('trash', () => {
   it('separates "a lixeira está vazia" from "esse filtro não achou nada"', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<TrashPage />, { route: '/lixeira' });
+    renderWithProviders(<TrashPage />, { route: '/trash' });
 
     // Empty trash: the reassuring copy, no "clear filters" button.
     expect(await screen.findByText('A lixeira está vazia')).toBeInTheDocument();

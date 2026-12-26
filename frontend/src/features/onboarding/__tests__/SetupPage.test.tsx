@@ -290,7 +290,7 @@ describe('SetupPage', () => {
     const button = await screen.findByRole('button', { name: /Carregar dados de exemplo/ });
     await userEvent.setup().click(button);
     await waitFor(() => expect(button).toBeEnabled());
-    expect(screen.getByTestId('path')).toHaveTextContent('/primeiros-passos');
+    expect(screen.getByTestId('path')).toHaveTextContent('/getting-started');
     expect(xrayBodies).not.toHaveBeenCalled();
   });
 

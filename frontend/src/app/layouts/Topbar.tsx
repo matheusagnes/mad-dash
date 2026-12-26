@@ -147,7 +147,7 @@ export function Topbar() {
           <DropdownMenuContent align="end" className="min-w-[15rem]">
             <DropdownMenuLabel>{t('help:menu')}</DropdownMenuLabel>
             {canEdit && (
-              <DropdownMenuItem onSelect={() => void navigate('/primeiros-passos')}>
+              <DropdownMenuItem onSelect={() => void navigate('/getting-started')}>
                 <Rocket className="h-4 w-4" />
                 <span className="flex-1">{t('onboarding:nav')}</span>
               </DropdownMenuItem>

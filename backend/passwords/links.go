@@ -78,7 +78,7 @@ func send(ctx context.Context, user *models.User) error {
 		}
 
 		// What is after # reaches no server, so the secret is in no log.
-		return mails.ChoosePassword(ctx, from, user, services.From(ctx).Settings.StudioURL+"/redefinir-senha#token="+secret, linkLasts)
+		return mails.ChoosePassword(ctx, from, user, services.From(ctx).Settings.StudioURL+"/reset-password#token="+secret, linkLasts)
 	})
 }
 

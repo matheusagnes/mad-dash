@@ -30,7 +30,7 @@ export function LineageBadge({
 
   return (
     <Link
-      to={`/linhagem?node=${encodeURIComponent(nodeId(type, ulid))}`}
+      to={`/lineage?node=${encodeURIComponent(nodeId(type, ulid))}`}
       title={t('badge.tooltip')}
       className={cn(
         'inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5',

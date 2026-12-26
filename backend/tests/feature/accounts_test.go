@@ -241,7 +241,7 @@ var withEmail = map[string]string{"MAIL_MAILER": "smtp", "MD_AUTH_PER_MINUTE": "
 func links(emails *mailtest.Fake) []string {
 	var found []string
 	for _, sent := range emails.Queued[mails.Account]() {
-		if _, secret, ok := strings.Cut(sent.Mailable.URL, "https://bi.example.com/redefinir-senha#token="); ok {
+		if _, secret, ok := strings.Cut(sent.Mailable.URL, "https://bi.example.com/reset-password#token="); ok {
 			found = append(found, secret)
 		}
 	}
@@ -352,7 +352,7 @@ func TestTheRuleForPasswordsIsTheSameEverywhere(t *testing.T) {
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	owner := client.WithToken(ana.Token)
 	owner.PostJSON("/api/v1/organizations/current/invitations", map[string]any{"email": "new@example.com", "role": "viewer"}).AssertStatus(http.StatusCreated)
-	_, invitation, _ := strings.Cut(emails.Queued[mails.OrganizationInvitation]()[0].Mailable.AcceptURL, "/convite/")
+	_, invitation, _ := strings.Cut(emails.Queued[mails.OrganizationInvitation]()[0].Mailable.AcceptURL, "/invitations/")
 
 	for password, rule := range map[string]string{"eleven char": `"min:12"`, "password2026": `"common"`} {
 		for name, answer := range map[string]*webtest.Response{

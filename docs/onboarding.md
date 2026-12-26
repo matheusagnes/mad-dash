@@ -26,7 +26,7 @@ Everything that answers the question a fresh install cannot answer for itself:
 
 Four pieces, each usable on its own:
 
-1. **First-run setup** (`/primeiros-passos`) — a three-step, skippable,
+1. **First-run setup** (`/getting-started`) — a three-step, skippable,
    resumable checklist that gets a brand-new workspace from empty to a real
    dashboard with real numbers.
 2. **Empty states that teach** — every list says what the missing object *is*,
@@ -42,7 +42,7 @@ Four pieces, each usable on its own:
 ### What the user sees
 
 Registering creates the account **and** its first organization. Because that
-organization is empty, the studio opens on `/primeiros-passos` instead of an
+organization is empty, the studio opens on `/getting-started` instead of an
 empty dashboard list:
 
 | Step | What it does | Skippable |
@@ -224,7 +224,7 @@ Every list page answers three questions instead of one:
 "Ver exemplo" is offered **only when the sample object genuinely exists**
 (`facts.sampleDashboard` / `facts.sampleModel`). A link to a demo nobody
 installed is worse than no link; without one, the dashboards list points at
-`/primeiros-passos` instead.
+`/getting-started` instead.
 
 Three empties are deliberately kept apart, because they mean different things
 and need different answers:

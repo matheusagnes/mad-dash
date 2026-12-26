@@ -143,7 +143,7 @@ the chart had nothing else to do with.
 
 ### The management screen
 
-`/linhas-do-tempo` lists timelines, each expandable into its events (fetched only when
+`/timelines` lists timelines, each expandable into its events (fetched only when
 the row is opened). From the row: add an event, import a CSV, edit, **archive** and
 delete. The events of a timeline are never fetched for a collapsed row.
 

@@ -18,7 +18,7 @@ Element.prototype.setPointerCapture ??= function setPointerCapture() {};
 Element.prototype.releasePointerCapture ??= function releasePointerCapture() {};
 
 /** Fresh QueryClient (no retries — errors surface immediately) + MemoryRouter. */
-export function renderWithProviders(ui: ReactElement, { route = '/linhagem' } = {}) {
+export function renderWithProviders(ui: ReactElement, { route = '/lineage' } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -30,4 +30,12 @@ export function renderWithProviders(ui: ReactElement, { route = '/linhagem' } = 
   );
 }
 
-export { DATASET_ULID, WIDGET_ULID, DASH_ULID, SOURCE_ULID, node, edge, makeGraph } from './fixtures';
+export {
+  DATASET_ULID,
+  WIDGET_ULID,
+  DASH_ULID,
+  SOURCE_ULID,
+  node,
+  edge,
+  makeGraph,
+} from './fixtures';

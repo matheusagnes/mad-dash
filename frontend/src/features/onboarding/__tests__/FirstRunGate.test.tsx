@@ -30,18 +30,18 @@ const path = () => screen.getByTestId('path').textContent;
 describe('FirstRunGate', () => {
   it('guides a new member who lands on the dedicated home', async () => {
     renderWithProviders(<FirstRunGate />, { route: '/home' });
-    await waitFor(() => expect(path()).toBe('/primeiros-passos'));
+    await waitFor(() => expect(path()).toBe('/getting-started'));
   });
   it('sends a fresh member from the landing route to the setup flow', async () => {
     renderWithProviders(<FirstRunGate />, { route: '/dashboards' });
 
-    await waitFor(() => expect(path()).toBe('/primeiros-passos'));
+    await waitFor(() => expect(path()).toBe('/getting-started'));
   });
 
   it('also catches the bare root', async () => {
     renderWithProviders(<FirstRunGate />, { route: '/' });
 
-    await waitFor(() => expect(path()).toBe('/primeiros-passos'));
+    await waitFor(() => expect(path()).toBe('/getting-started'));
   });
 
   it('never hijacks a deep link someone shared', async () => {
@@ -82,7 +82,7 @@ describe('FirstRunGate', () => {
   });
 
   it('renders no chrome of its own', () => {
-    const { container } = renderWithProviders(<FirstRunGate />, { route: '/lixeira' });
+    const { container } = renderWithProviders(<FirstRunGate />, { route: '/trash' });
     // Only the location probe the harness mounts.
     expect(container.querySelectorAll('[data-testid="path"]')).toHaveLength(1);
   });

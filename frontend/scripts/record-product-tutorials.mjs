@@ -75,7 +75,7 @@ async function end() {
 }
 try {
   let page = await begin('first-dashboard', 'pt-BR');
-  await page.goto(`${studio}/primeiros-passos`);
+  await page.goto(`${studio}/getting-started`);
   await expect(page.getByRole('button', { name: 'Enviar planilha CSV ou XLSX' })).toBeVisible();
   await cue(
     'Comece com uma planilha de vendas. Este exemplo contém apenas dados fictícios.',

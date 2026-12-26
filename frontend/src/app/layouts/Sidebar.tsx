@@ -50,13 +50,13 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
   { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
-  { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
+  { to: '/lineage', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
 const CLOSED_IN_DEMO = new Set(['/connections', '/glossary']);
 const MORE_ITEMS: NavigationItem[] = [
-  { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
-  { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },
+  { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
+  { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },
 ];
 
 function Brand({ collapsed = false }: { collapsed?: boolean }) {

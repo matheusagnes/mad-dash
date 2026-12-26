@@ -1,5 +1,5 @@
 /**
- * /lixeira — everything the organization deleted, grouped by type.
+ * /trash — everything the organization deleted, grouped by type.
  *
  * The page exists to make deletion reversible, so three things are load-bearing
  * in the layout: the retention countdown (a row says when it stops being
@@ -195,9 +195,7 @@ export function TrashPage() {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold text-foreground">{t('title')}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t('subtitle', { days: retentionDays })}
-        </p>
+        <p className="text-sm text-muted-foreground">{t('subtitle', { days: retentionDays })}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3">

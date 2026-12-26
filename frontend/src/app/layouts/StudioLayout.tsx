@@ -45,7 +45,7 @@ export function StudioLayout() {
       {/* Keyboard layer + `?` cheat sheet: mounted once, for every studio
           screen. Renders no chrome of its own. */}
       <ShortcutLayer />
-      {/* Sends a brand-new member to /primeiros-passos exactly once. */}
+      {/* Sends a brand-new member to /getting-started exactly once. */}
       {canEdit && <FirstRunGate />}
       {/* Two shapes of the same navigation: a rail from `lg` up, an overlay
           drawer below it (only one is ever visible). */}

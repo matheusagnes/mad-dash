@@ -16,7 +16,7 @@ export function HomePage() {
     ...(canCreate
       ? [
           { href: '/explore?new=1', key: 'analysis', icon: Compass },
-          { href: '/primeiros-passos', key: 'data', icon: Database },
+          { href: '/getting-started', key: 'data', icon: Database },
           { href: '/kits', key: 'kits', icon: PackageOpen },
         ]
       : [{ href: '/explore?new=1', key: 'explore', icon: Compass }]),
@@ -51,7 +51,7 @@ export function HomePage() {
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-dashed border-border p-5">
           <p className="text-sm text-muted-foreground">{t('home.firstDashboard')}</p>
           <Button asChild>
-            <Link to="/primeiros-passos">{t('home.getStarted')}</Link>
+            <Link to="/getting-started">{t('home.getStarted')}</Link>
           </Button>
         </div>
       )}

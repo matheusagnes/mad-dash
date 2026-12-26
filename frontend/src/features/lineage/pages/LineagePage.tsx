@@ -21,7 +21,7 @@ const LineageGraphView = lazy(() =>
   import('../components/LineageGraphView').then((module) => ({ default: module.LineageGraphView })),
 );
 
-/** `/linhagem` — the workspace map, plus one object's panel when focused. */
+/** `/lineage` — the workspace map, plus one object's panel when focused. */
 export function LineagePage() {
   const { t } = useTranslation('lineage');
   const [searchParams, setSearchParams] = useSearchParams();

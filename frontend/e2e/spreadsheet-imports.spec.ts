@@ -25,7 +25,7 @@ test('a small business selects an Excel sheet and updates the same table through
   await page.addInitScript((value) => sessionStorage.setItem('md.session.token', value), token);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/primeiros-passos');
+  await page.goto('/getting-started');
   await page.getByRole('button', { name: 'Upload a CSV or XLSX spreadsheet' }).click();
   await page.getByLabel('CSV or XLSX file').setInputFiles(fixture('sales.xlsx'));
   await page.getByLabel('Worksheet', { exact: true }).selectOption('Sales');
