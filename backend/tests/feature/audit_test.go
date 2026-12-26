@@ -46,7 +46,7 @@ func lines(t *testing.T, client *laraveltest.Client, as tests.Person, query stri
 
 // elsewhere are the actions that this test does not make: the tests of each one look for its
 // line.
-var elsewhere = []models.AuditAction{models.SentAction}
+var elsewhere = []models.AuditAction{models.SentAction, models.ConversationRead}
 
 func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	w := tell(t, nil)
@@ -146,6 +146,7 @@ func TestTheTrailHasEveryActionAndNoSecret(t *testing.T) {
 	did("DELETE", "/api/v1/mcp/tokens/"+agent, nil)
 	did("PUT", "/api/v1/ai/org-keys/openrouter", map[string]any{"key": "sk-qxsecret-1234"})
 	did("DELETE", "/api/v1/ai/org-keys/openrouter", nil)
+	did("PUT", "/api/v1/ai/settings", map[string]any{"name": "Nina"})
 	scim := idOf(secret(did("POST", "/api/v1/sso/scim/tokens", map[string]any{"name": "Directory"}), "token"))
 	did("DELETE", "/api/v1/sso/scim/tokens/"+scim, nil)
 

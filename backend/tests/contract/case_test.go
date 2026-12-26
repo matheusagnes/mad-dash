@@ -317,11 +317,7 @@ var newFields = map[string][]string{
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
 	"GET /api/v1/embed-tokens":               {"widget"},
 	// An account of a language model may have an address and a smaller model.
-	"PUT /api/v1/me/llm-keys/{}": {"place", "smallModel"},
-	// A group may limit the questions to the assistant.
-	"GET /api/v1/organizations/current/groups":    {"assistantMonthly"},
-	"POST /api/v1/organizations/current/groups":   {"assistantMonthly"},
-	"PUT /api/v1/organizations/current/groups/{}": {"assistantMonthly"},
+	"PUT /api/v1/me/llm-keys/{}": {"asks", "inUse", "keyless", "listsModels", "place", "ready", "smallModel"},
 }
 
 var linkFields = []string{"hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
@@ -408,8 +404,9 @@ var seal = regexp.MustCompile(`,"seal":"[^"]*"`)
 // downloads tells whether results may leave in a file, which PHP let everybody do.
 var downloads = regexp.MustCompile(`,"downloads":(true|false)`)
 
-// rating is what the person thought of an answer of the assistant.
-var rating = regexp.MustCompile(`"rating":null,`)
+// asked is what the assistant has now: the limit of a group, and an answer that has an id,
+// for the person to say what they thought of it.
+var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,|,"messageId":"<uuid:\d+>"`)
 
 // dates are how the labels, the headers and the columns with dates are written, which PHP
 // left as the database gave them.
@@ -430,7 +427,7 @@ var more = strings.NewReplacer(
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	for _, added := range []*regexp.Regexp{downloads, missing, seal, rating} {
+	for _, added := range []*regexp.Regexp{downloads, missing, seal, asked} {
 		got = added.ReplaceAllString(got, "")
 	}
 	got = owned.ReplaceAllString(more.Replace(got), "")
