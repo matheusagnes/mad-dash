@@ -403,7 +403,11 @@ func show(ctx context.Context, may *permissions.Permissions, document *boards.Do
 		return web.Fail(err)
 	}
 	if customer != nil {
-		shown.Customer = &customers.Name{ULID: customer.ULID, Name: customer.Name}
+		names, err := customers.Names(ctx, []*int64{&customer.ID})
+		if err != nil {
+			return web.Fail(err)
+		}
+		shown.Customer = names[customer.ID]
 	}
 	if shown.Look, err = appearance.Look(ctx, customer, board.ThemeID); err != nil {
 		return web.Fail(err)

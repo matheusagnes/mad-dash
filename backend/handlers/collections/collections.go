@@ -246,7 +246,7 @@ func summaries(ctx context.Context, may *permissions.Permissions, collections ..
 			Marks: details[i].Marks,
 		}
 		if c.CustomerID != nil {
-			shown[i].Customer = new(names[*c.CustomerID])
+			shown[i].Customer = names[*c.CustomerID]
 		}
 	}
 

@@ -34,9 +34,9 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown := make([]models.DataSourceSummary, len(found))
-	for i := range found {
-		shown[i] = summary(&found[i], may)
+	shown, err := summaries(r, may, found...)
+	if err != nil {
+		return web.Fail(err)
 	}
 
 	return api.OK(shown)
@@ -48,7 +48,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(summary(source, may))
+	return show(r, may, source, api.OK)
 }
 
 func Store(r *web.Request) *web.Response {
@@ -88,7 +88,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.Created(summary(&source, may))
+	return show(r, may, &source, api.Created)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -138,7 +138,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(summary(source, may))
+	return show(r, may, source, api.OK)
 }
 
 func save(ctx context.Context, source, edited *models.DataSource) error {
@@ -212,8 +212,38 @@ func Destroy(r *web.Request) *web.Response {
 	return web.NoContent()
 }
 
-func summary(source *models.DataSource, may *permissions.Permissions) models.DataSourceSummary {
-	return source.Summary(may.Abilities(models.DataSourceSubject, source.ID))
+type summary struct {
+	models.DataSourceSummary
+	Customer *customers.Name `json:"customer,omitzero"`
+}
+
+func summaries(ctx context.Context, may *permissions.Permissions, found ...models.DataSource) ([]summary, error) {
+	of := make([]*int64, len(found))
+	for i := range found {
+		of[i] = found[i].CustomerID
+	}
+	names, err := customers.Names(ctx, of)
+	if err != nil {
+		return nil, err
+	}
+	shown := make([]summary, len(found))
+	for i := range found {
+		shown[i].DataSourceSummary = found[i].Summary(may.Abilities(models.DataSourceSubject, found[i].ID))
+		if of[i] != nil {
+			shown[i].Customer = names[*of[i]]
+		}
+	}
+
+	return shown, nil
+}
+
+func show(ctx context.Context, may *permissions.Permissions, source *models.DataSource, answer func(any) *web.Response) *web.Response {
+	shown, err := summaries(ctx, may, *source)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return answer(shown[0])
 }
 
 // visible leaves out the sources that the member may not know of.

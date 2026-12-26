@@ -503,8 +503,9 @@ func Moved(ctx context.Context, subject audit.Subject, from, to *int64, values d
 	return audit.Record(ctx, models.CustomerContent, subject, audit.Details{"customer": name})
 }
 
-// Names are the ULIDs of the customers, by their id.
-func Names(ctx context.Context, ids []*int64) (map[int64]Name, error) {
+// Names are the customers that the member may know of, by their id. Somebody who was given one
+// collection is not told whose it is.
+func Names(ctx context.Context, ids []*int64) (map[int64]*Name, error) {
 	var known []int64
 	for _, id := range ids {
 		if id != nil {
@@ -514,10 +515,10 @@ func Names(ctx context.Context, ids []*int64) (map[int64]Name, error) {
 	if known == nil {
 		return nil, nil
 	}
-	found, err := tenant.Query[models.Customer](ctx).WhereIn("id", known).Get(ctx)
-	names := map[int64]Name{}
+	found, err := Visible(ctx).WhereIn("id", known).Get(ctx)
+	names := map[int64]*Name{}
 	for _, c := range found {
-		names[c.ID] = Name{c.ULID, c.Name}
+		names[c.ID] = &Name{c.ULID, c.Name}
 	}
 
 	return names, err
