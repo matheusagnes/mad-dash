@@ -32,6 +32,14 @@ const ptBR = {
   pictureLoading: 'Carregando a imagem…',
   pictureFailed: 'A imagem não carregou.',
   pictureLink: 'Imagem com link',
+  filters: 'Filtros',
+  active_one: '{{count}} filtro ativo',
+  active_other: '{{count}} filtros ativos',
+  clear: 'Limpar filtros',
+  close: 'Fechar',
+  locked: 'Quem compartilhou fixou este filtro',
+  applyOne: 'Aplicar',
+  manyIds: 'Um ou mais, separados por vírgula',
 };
 
 const en: typeof ptBR = {
@@ -65,6 +73,14 @@ const en: typeof ptBR = {
   pictureLoading: 'Loading the picture…',
   pictureFailed: 'The picture did not load.',
   pictureLink: 'Picture with a link',
+  filters: 'Filters',
+  active_one: '{{count}} active filter',
+  active_other: '{{count}} active filters',
+  clear: 'Clear filters',
+  close: 'Close',
+  locked: 'Whoever shared this fixed this filter',
+  applyOne: 'Apply',
+  manyIds: 'One or more, separated by commas',
 };
 
 const es: typeof ptBR = {
@@ -98,6 +114,14 @@ const es: typeof ptBR = {
   pictureLoading: 'Cargando la imagen…',
   pictureFailed: 'La imagen no cargó.',
   pictureLink: 'Imagen con enlace',
+  filters: 'Filtros',
+  active_one: '{{count}} filtro activo',
+  active_other: '{{count}} filtros activos',
+  clear: 'Limpiar filtros',
+  close: 'Cerrar',
+  locked: 'Quien compartió fijó este filtro',
+  applyOne: 'Aplicar',
+  manyIds: 'Uno o más, separados por comas',
 };
 
 export function addFilterTexts(i18n: I18n): void {

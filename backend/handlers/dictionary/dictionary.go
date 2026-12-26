@@ -27,13 +27,13 @@ type entry struct {
 
 // Index lists the languages that have something written.
 func Index(r *web.Request) *web.Response {
-	rows, err := tenant.Query[models.Translation](r).Select("locale").Get(r)
+	locales, err := tenant.Query[models.Translation](r).Pluck[string](r, "locale")
 	if err != nil {
 		return web.Fail(err)
 	}
 	counts := map[string]int{}
-	for _, row := range rows {
-		counts[row.Locale]++
+	for _, locale := range locales {
+		counts[locale]++
 	}
 	type language struct {
 		Locale string `json:"locale"`

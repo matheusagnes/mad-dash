@@ -55,6 +55,7 @@ import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
 import { MarkEventLauncher } from '@/features/timelines/components/MarkEventLauncher';
 import { eventDateAt, temporalAxisOf } from '@/features/timelines/lib/mark-event';
 import { useEditorStore } from '../editor-store';
+import { CardFilterControls } from './CardFilterControls';
 import { CardStylePopover } from './CardStylePopover';
 import { drillMetaOf, performNavigation } from '../lib/drill';
 import {
@@ -554,6 +555,7 @@ export function WidgetCell({
         </div>
       )}
 
+      <CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.widget} />
       <div ref={bodyRef} className="cell-block md-blocks min-h-0 flex-1 overflow-hidden">
         <PointPath reading={table.reading} onRead={table.onRead} />
         {query.isPending && (

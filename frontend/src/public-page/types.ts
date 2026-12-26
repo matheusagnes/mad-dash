@@ -13,6 +13,7 @@
 import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Block } from '@/shared/blocks/types';
+import type { Place } from '@/shared/filters/places';
 import type { AssistantFace, Brand, Look } from '@/shared/look';
 
 /** Explicit filter→widget binding stored on a layout item. */
@@ -75,6 +76,8 @@ export interface PublicLayoutDoc {
   manualFilters?: boolean;
   /** Not wider than a page. Without it, as wide as the screen. */
   width?: 'fixed';
+  /** Where the filters are, when not in a bar over the cards. */
+  filterBar?: 'side' | 'floating';
 }
 
 /**
@@ -85,7 +88,7 @@ export interface PublicLayoutDoc {
 export type PublicLayoutSource = PublicLayoutDoc | PublicAnyItem[];
 
 export type PublicFilterType =
-  'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean' | 'period';
+  'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean' | 'period' | 'location' | 'id';
 
 export interface PublicFilterOption {
   value: string;
@@ -102,6 +105,10 @@ export interface PublicFilterDef {
   choices?: { by: string[] };
   default?: string | number | boolean | Array<string | number | boolean>;
   required?: boolean;
+  place?: Place;
+  group?: string;
+  /** The note or the widget that shows it. */
+  in?: string;
 }
 
 export interface PublicWidgetSummary {

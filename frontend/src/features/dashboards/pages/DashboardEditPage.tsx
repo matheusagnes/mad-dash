@@ -109,6 +109,7 @@ function DashboardEditor() {
   const draftTabs = useEditorStore((s) => s.draftTabs);
   const draftManualFilters = useEditorStore((s) => s.draftManualFilters);
   const draftWidth = useEditorStore((s) => s.draftWidth);
+  const draftFilterBar = useEditorStore((s) => s.draftFilterBar);
   const setWidth = useEditorStore((s) => s.setWidth);
   const [copyingTab, setCopyingTab] = useState<DashboardTab | null>(null);
   const [sectionOpen, setSectionOpen] = useState(false);
@@ -206,8 +207,9 @@ function DashboardEditor() {
             items: draftLayout,
             ...(draftManualFilters ? { manualFilters: true } : {}),
             ...(draftWidth ? { width: draftWidth } : {}),
+            ...(draftFilterBar ? { filterBar: draftFilterBar } : {}),
           },
-    [draftLayout, draftTabs, draftManualFilters, draftWidth, dashboard?.layout],
+    [draftLayout, draftTabs, draftManualFilters, draftWidth, draftFilterBar, dashboard?.layout],
   );
 
   /** ✕ on a tab: silent when empty, confirmed when it would move items. */

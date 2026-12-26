@@ -12,6 +12,7 @@ import type { TableMeta } from '@/shared/table/reading';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Askable } from '@/shared/points/AskPanel';
 import type { Block } from '@/shared/blocks/types';
+import type { Place } from '@/shared/filters/places';
 import type { AssistantFace, Brand, Look } from '@/shared/look';
 
 /** Explicit filter→widget binding stored on a layout item. */
@@ -74,6 +75,8 @@ export interface EmbedLayoutDoc {
   manualFilters?: boolean;
   /** Not wider than a page. Without it, as wide as the screen. */
   width?: 'fixed';
+  /** Where the filters are, when not in a bar over the cards. */
+  filterBar?: 'side' | 'floating';
 }
 
 /**
@@ -84,7 +87,7 @@ export interface EmbedLayoutDoc {
 export type EmbedLayoutSource = EmbedLayoutDoc | EmbedAnyItem[];
 
 export type EmbedFilterType =
-  'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean' | 'period';
+  'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean' | 'period' | 'location' | 'id';
 
 export interface EmbedFilterOption {
   value: string;
@@ -101,6 +104,10 @@ export interface EmbedFilterDef {
   choices?: { by: string[] };
   default?: string | number | boolean | Array<string | number | boolean>;
   required?: boolean;
+  place?: Place;
+  group?: string;
+  /** The note or the widget that shows it. */
+  in?: string;
   /** Pinned by the token or not allow-listed — read-only chip in the UI. */
   locked?: boolean;
   /** Read-only destinations have distinct token-pinned values. */

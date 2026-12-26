@@ -40,6 +40,8 @@ export type HostInit = Envelope & {
   locale?: string;
   filters?: HostFilterValues;
   hooks?: HostHooks;
+  /** The tab that opens first, by its id or its name. */
+  tab?: string;
 };
 
 /** What the page does in place of the iframe. The token has to be given `hooks`. */

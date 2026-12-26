@@ -13,6 +13,7 @@ import {
   type FilterValues,
   isSourced,
   namedOptions,
+  typedIn,
   valueIn,
 } from '@/shared/filters/filters';
 import { ManyChoice } from '@/shared/filters/ManyChoice';
@@ -110,45 +111,39 @@ export function FilterControl({ def, values, ask, onChange, live = false }: Prop
   const current = valueIn(values, def);
   const apply = (value: string) => {
     setDraft(null);
-    onChange(value);
+    onChange(typedIn(def, value));
   };
   const type = live ? onChange : setDraft;
 
-  switch (def.type) {
-    case 'select':
-    case 'period': {
-      if (isSourced(def)) {
-        return (
-          <ChoiceSelect
-            def={def}
-            values={values}
-            ask={ask}
-            onChange={apply}
-            selectClass={SELECT}
-            inputClass={cn(SELECT, 'w-40')}
-          />
-        );
-      }
-      if (def.multiple) {
-        return (
-          <ManyChoice
-            def={def}
-            value={current}
-            options={namedOptions(def, i18n)}
-            onChange={apply}
-          />
-        );
-      }
-      return (
-        <SelectControl
-          def={def}
-          current={current}
-          onApply={apply}
-          options={namedOptions(def, i18n)}
-          none={t(def.type === 'period' ? 'filters:asSaved' : 'filterbar.all')}
-        />
-      );
+  if (isSourced(def)) {
+    return (
+      <ChoiceSelect
+        def={def}
+        values={values}
+        ask={ask}
+        onChange={apply}
+        selectClass={SELECT}
+        inputClass={cn(SELECT, 'w-40')}
+      />
+    );
+  }
+  const options = namedOptions(def, i18n);
+  if (def.type === 'select' || def.type === 'period' || options.length > 0) {
+    if (def.multiple) {
+      return <ManyChoice def={def} value={current} options={options} onChange={apply} />;
     }
+    return (
+      <SelectControl
+        def={def}
+        current={current}
+        onApply={apply}
+        options={options}
+        none={t(def.type === 'period' ? 'filters:asSaved' : 'filterbar.all')}
+      />
+    );
+  }
+
+  switch (def.type) {
     case 'boolean':
       return (
         <Segmented
@@ -173,7 +168,7 @@ export function FilterControl({ def, values, ask, onChange, live = false }: Prop
         />
       );
     default: {
-      // text | number
+      // text | number | id | location
       const value = draft ?? current;
       return (
         <div className="flex items-center gap-1">
@@ -182,7 +177,11 @@ export function FilterControl({ def, values, ask, onChange, live = false }: Prop
             <Input
               type={def.type === 'number' ? 'number' : 'text'}
               aria-label={def.label}
-              placeholder={def.label || t('filterbar.searchPlaceholder')}
+              placeholder={
+                def.type === 'id' && def.multiple
+                  ? t('filters:manyIds')
+                  : def.label || t('filterbar.searchPlaceholder')
+              }
               className="h-8 w-40 pl-7 text-xs"
               value={value}
               onChange={(e) => type(e.target.value)}

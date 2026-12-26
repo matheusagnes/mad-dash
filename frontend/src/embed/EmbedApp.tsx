@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { PdfButton } from '@/shared/export/PdfButton';
+import { readAddress } from '@/shared/filters/address';
 import { useHostBridge } from '@/shared/bridge/useHostBridge';
 import { useHostLinks } from './lib/host-links';
 import { embedI18n, resolveLocale } from './i18n';
@@ -51,7 +52,10 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   // Either stored shape: pre-tabs snapshots are still a bare item list.
   const doc = useMemo(() => normalizeDoc(dashboard?.layout), [dashboard?.layout]);
-  const tabId = activeTabId ?? doc.tabs[0]?.id ?? null;
+  /** The one that the page of the customer asked for. */
+  const [firstTab, setFirstTab] = useState('');
+  const asked = readAddress(new URLSearchParams({ tab: firstTab }), [], doc.tabs);
+  const tabId = activeTabId ?? asked.tab ?? doc.tabs[0]?.id ?? null;
 
   useHostLinks();
   const bridge = useHostBridge({
@@ -61,6 +65,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
         const s = useEmbedStore.getState();
         // Our own pages need no permission to show it.
         s.applyInit(msg, origin === window.location.origin ? undefined : origin);
+        setFirstTab(typeof msg.tab === 'string' ? msg.tab : '');
         void s.loadDashboard();
       },
       onTheme: (msg) => useEmbedStore.getState().applyTheme(msg.theme),
@@ -174,11 +179,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
       style={doc.width === 'fixed' ? { maxWidth: PAGE_WIDTH, marginInline: 'auto' } : undefined}
     >
       {dev && <div className="embed-dev">{t('dev.banner')}</div>}
-      <EmbedFilterBar
-        defs={dashboard.filters}
-        zone={dashboard.timezone}
-        manual={doc.manualFilters}
-      />
+      <EmbedFilterBar doc={doc} />
       {dashboard.downloads !== false && (
         <div className="embed-tools">
           <PdfButton name={dashboard.name} icon={<EIcon name="file" size={12} />} make={pdf} />

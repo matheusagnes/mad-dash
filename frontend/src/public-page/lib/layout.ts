@@ -40,6 +40,7 @@ export function normalizeDoc(layout: PublicLayoutSource | null | undefined): Pub
     items: Array.isArray(layout.items) ? layout.items : [],
     ...(layout.manualFilters === true ? { manualFilters: true } : {}),
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
+    ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
   };
 }
 

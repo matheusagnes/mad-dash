@@ -63,7 +63,7 @@ func Write(ctx context.Context, locale string, texts map[string]string) error {
 					"created_at": now, "updated_at": now,
 				}
 			}
-			if _, err := db.Table("translations").Insert(ctx, rows); err != nil {
+			if err := db.Table("translations").Insert(ctx, rows...); err != nil {
 				return err
 			}
 		}

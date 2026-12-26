@@ -4419,7 +4419,10 @@
       "exportXlsx": "Exportar Excel",
       "layoutPublished": "Layout publicado em {{date}}",
       "publicationHint": "Esta data se refere ao layout do dashboard, não à alteração dos dados na origem.",
-      "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita."
+      "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita.",
+      "copyAddress": "Copiar link com os filtros",
+      "addressCopied": "Link copiado, com os filtros e a aba de agora.",
+      "addressFailed": "Não foi possível copiar o link."
     },
     "text": {
       "text": "Texto",
@@ -4630,7 +4633,9 @@
         "date_range": "Período",
         "select": "Seleção",
         "boolean": "Sim/Não",
-        "period": "Agrupar datas por"
+        "period": "Agrupar datas por",
+        "location": "Lugar",
+        "id": "Código (ID)"
       },
       "optionsTitle": "Opções",
       "optionsStatic": "Fixas",
@@ -4666,7 +4671,29 @@
       "byNone": "Não depende",
       "manual": "Aplicar os filtros com um botão",
       "manualHint": "Quem lê muda vários filtros e só depois atualiza os gráficos.",
-      "sourceSeen": "Quem abre por link ou site vê só valores dos cartões deste modelo. Se o filtro só alcança cartões de SQL ou de outro modelo, vê todos."
+      "sourceSeen": "Quem abre por link ou site vê só valores dos cartões deste modelo. Se o filtro só alcança cartões de SQL ou de outro modelo, vê todos.",
+      "session": "Levar a escolha para os outros painéis",
+      "sessionHint": "Vale para os painéis que têm um filtro com a mesma chave, até fechar esta aba do navegador.",
+      "shownIn": "Onde aparece",
+      "shownInBar": "Com os outros filtros",
+      "note": "Texto: {{text}}",
+      "group": "Grupo",
+      "groupNone": "Sem grupo",
+      "place": "O que o lugar é",
+      "places": {
+        "any": "Qualquer lugar",
+        "country": "País",
+        "state": "Estado",
+        "city": "Cidade",
+        "postal": "CEP"
+      },
+      "idHint": "Procura o código exato. Com “Múltiplo”, aceita uma lista colada de uma planilha.",
+      "bar": "Onde ficam os filtros",
+      "bars": {
+        "top": "Acima dos cartões",
+        "side": "Em um painel lateral",
+        "floating": "Em um botão que acompanha a tela"
+      }
     },
     "shareModal": {
       "title": "Compartilhar dashboard",
@@ -9054,6 +9081,35 @@
       "date_alone": "A menor ou a maior data tem que ser a fórmula inteira, como em max(data)."
     },
     "names": "Campos e métricas"
+  },
+  "tv": {
+    "title": "Modo TV",
+    "description": "Passa um painel depois do outro em uma tela que ninguém toca, e atualiza os números sozinho.",
+    "dashboards": "Painéis",
+    "search": "Buscar painel",
+    "turn": "Tempo de cada aba",
+    "refresh": "Atualizar os números a cada",
+    "colors": "Cores",
+    "colorsOfDevice": "As de quem abre",
+    "light": "Claras",
+    "dark": "Escuras",
+    "seconds": "{{count}} segundos",
+    "minutes_one": "{{count}} minuto",
+    "minutes_other": "{{count}} minutos",
+    "hours_one": "{{count}} hora",
+    "hours_other": "{{count}} horas",
+    "session": "A TV precisa estar com uma conta conectada, e mostra só o que essa conta pode ver.",
+    "start": "Começar",
+    "copy": "Copiar link",
+    "copied": "Copiado",
+    "nothing": "Nenhum painel para mostrar",
+    "nothingHint": "Abra um painel, escolha “Modo TV” no menu e copie o link que aparece ali.",
+    "place": "{{at}} de {{of}}",
+    "back": "Anterior",
+    "next": "Próximo",
+    "pause": "Pausar",
+    "play": "Continuar",
+    "leave": "Sair do modo TV"
   },
   "contentCode": {
     "title": "Conteúdo como código",
