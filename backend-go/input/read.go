@@ -1,5 +1,5 @@
 // Package input reads and validates what a client sends, with the rules and the
-// failures of the PHP backend. Clients show a message for each failed rule, so the
+// failures of Laravel in PHP. Clients show a message for each failed rule, so the
 // name and the parameters of the rule are part of the API.
 package input
 
@@ -114,14 +114,14 @@ func clean(path string, value any) any {
 	return value
 }
 
-// invisible characters count as blanks: Str::INVISIBLE_CHARACTERS in PHP.
+// invisible characters count as blanks.
 const invisible = "\x00\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b\u200c\u200d\u200e\u200f" +
 	"\u2060\u2061\u2062\u2063\u2064\u2065\u206a\u206b\u206c\u206d\u206e\u206f\u2800\u3164\ufeff\uffa0" +
 	"\U0001d159\U0001d173\U0001d174\U0001d175\U0001d176\U0001d177\U0001d178\U0001d179\U0001d17a\U000e0020"
 
 func blank(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(invisible, r) }
 
-// parseQuery reads a[b]=c&a[]=d into nested maps, as PHP does.
+// parseQuery reads a[b]=c&a[]=d into nested maps.
 func parseQuery(query string) *phpjson.Map {
 	out := &phpjson.Map{}
 	for pair := range strings.SplitSeq(query, "&") {
