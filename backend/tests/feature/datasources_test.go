@@ -1,12 +1,19 @@
 package feature_test
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"database/sql"
+	"encoding/pem"
+	"math/big"
 	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/crypt"
 	"go.laravel.com/db"
@@ -130,6 +137,71 @@ func TestSecretsOfADataSource(t *testing.T) {
 	if body := owner.PostJSON(url+"/test", nil).AssertOK().Body; !strings.Contains(body, "Type it again") {
 		t.Error(body)
 	}
+}
+
+func TestThePrivateKeyOfAConnectionNeverComesBack(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	certificate, key := pair(t)
+	_, other := pair(t)
+	body := func(options map[string]any, credentials any) map[string]any {
+		return map[string]any{
+			"name": "Shop", "engine": "pgsql", "host": "db.customer.example", "database": "sales", "username": "reader",
+			"options": options, "credentials": credentials,
+		}
+	}
+	shown := map[string]any{"ssl_mode": "verify-full", "ssl_ca": certificate, "ssl_cert": certificate}
+	created := owner.PostJSON("/api/v1/datasources", body(shown, key)).AssertStatus(http.StatusCreated)
+	source, err := model.Query[models.DataSource]().First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := "/api/v1/datasources/" + source.ULID
+	secret := strings.Split(key, "\n")[1]
+	for _, answer := range []string{
+		created.Body, owner.Get(url).Body, owner.Get("/api/v1/datasources").Body, *source.Credentials,
+		owner.PatchJSON(url, map[string]any{"name": "Store"}).AssertOK().Body, owner.PostJSON(url+"/test", nil).AssertOK().Body,
+	} {
+		if strings.Contains(answer, secret) || strings.Contains(answer, "PRIVATE KEY") {
+			t.Error("the private key went out:", answer)
+		}
+	}
+	contains(t, created.Body, `"hasCredentials":true`)
+	contains(t, owner.PatchJSON(url, map[string]any{"options": map[string]any{"ssl_mode": "verify-full"}}).AssertOK().Body, `"hasCredentials":false`)
+
+	for name, wrong := range map[string]map[string]any{
+		"the key of another certificate":    body(shown, other),
+		"no key":                            body(shown, nil),
+		"the key beside the certificate":    body(map[string]any{"ssl_cert": certificate + key}, key),
+		"the key in place of the authority": body(map[string]any{"ssl_mode": "verify-ca", "ssl_ca": key}, nil),
+		"a mode that does not exist":        body(map[string]any{"ssl_mode": "maybe"}, nil),
+	} {
+		answer := owner.PostJSON("/api/v1/datasources", wrong)
+		if answer.Status != http.StatusUnprocessableEntity || !strings.Contains(answer.Body, "datasource.invalid") || strings.Contains(answer.Body, secret) {
+			t.Errorf("%s: %d %s", name, answer.Status, answer.Body)
+		}
+	}
+}
+
+// pair is a certificate that signs itself, and its private key.
+func pair(t *testing.T) (certificate, key string) {
+	t.Helper()
+	private, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: time.Now().Add(time.Hour)}
+	public, err := x509.CreateCertificate(rand.Reader, template, template, &private.PublicKey, private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := x509.MarshalPKCS8PrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: public})), string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: secret}))
 }
 
 func TestQueriesOnlyRead(t *testing.T) {
@@ -424,6 +496,8 @@ func TestAStoredPasswordDoesNotGoToAnotherServer(t *testing.T) {
 		source.Mode, source.SSHHost, source.SSHUser = "ssh", new("8.8.4.4"), new("tunnel")
 		source.SSHPassword = seal("s3cret-tunnel")
 	}
+	checked := func(source *models.DataSource) { source.Options = new(`{"ssl_mode":"verify-ca"}`) }
+	authority, _ := pair(t)
 	owner := client.WithToken(ana.Token)
 	for name, attempt := range map[string]struct {
 		source func(*models.DataSource)
@@ -441,6 +515,9 @@ func TestAStoredPasswordDoesNotGoToAnotherServer(t *testing.T) {
 		"only the name":         {tunneled, map[string]any{"name": "Shop 2", "host": "8.8.8.8", "sshHost": "8.8.4.4", "sshPort": 22}, nil},
 		"one without secrets":   {func(source *models.DataSource) { source.Password = nil }, map[string]any{"host": "1.1.1.1"}, nil},
 		"encryption turned off": {func(source *models.DataSource) { source.Engine = "sqlsrv" }, map[string]any{"options": map[string]any{"encrypt": false}}, []string{"password"}},
+		"a weaker mode":         {checked, map[string]any{"options": map[string]any{"ssl_mode": "require"}}, []string{"password"}},
+		"another authority":     {checked, map[string]any{"options": map[string]any{"ssl_mode": "verify-ca", "ssl_ca": authority}}, []string{"password"}},
+		"a stronger mode":       {nil, map[string]any{"options": map[string]any{"ssl_mode": "verify-full"}}, nil},
 	} {
 		source := fresh(attempt.source)
 		answer := owner.PatchJSON("/api/v1/datasources/"+source.ULID, attempt.change)

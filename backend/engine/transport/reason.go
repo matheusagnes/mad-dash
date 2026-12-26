@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/go-sql-driver/mysql"
@@ -35,6 +36,9 @@ const (
 const (
 	AuthFailed        Reason = "auth_failed"
 	TLSFailed         Reason = "tls_failed"
+	TLSUnsupported    Reason = "tls_unsupported" // by the server
+	Untrusted         Reason = "certificate_untrusted"
+	OtherHost         Reason = "certificate_host"
 	HostUnresolved    Reason = "host_unresolved"
 	ConnectTimedOut   Reason = "timed_out"
 	ConnectionRefused Reason = "connection_refused"
@@ -61,23 +65,32 @@ func ReasonOf(err error) Reason {
 }
 
 func whyNotEntered(err error) Reason {
-	if reason := known(err); reason != "" {
-		return reason
-	}
 	var (
 		name      *net.DNSError
 		untrusted *tls.CertificateVerificationError
 		authority x509.UnknownAuthorityError
 		host      x509.HostnameError
 		record    tls.RecordHeaderError
-		alert     tls.AlertError
+		alert     *net.OpError
 		timeout   net.Error
 	)
 	switch {
+	case errors.As(err, &host):
+		return OtherHost
+	case errors.As(err, &untrusted), errors.As(err, &authority):
+		return Untrusted
+	}
+	// After the certificates, whose errors may have the words that it looks for.
+	if reason := known(err); reason != "" {
+		return reason
+	}
+	switch {
 	case errors.As(err, &name) && !name.IsTimeout:
 		return HostUnresolved
-	case errors.As(err, &untrusted), errors.As(err, &authority), errors.As(err, &host), errors.As(err, &record), errors.As(err, &alert):
+	case errors.As(err, &record), errors.As(err, &alert) && alert.Op == "remote error": // of the other side of the TLS
 		return TLSFailed
+	case errors.Is(err, mysql.ErrNoTLS), strings.Contains(err.Error(), "server refused TLS connection"):
+		return TLSUnsupported
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded),
 		errors.Is(err, syscall.ETIMEDOUT), errors.As(err, &timeout) && timeout.Timeout():
 		return ConnectTimedOut

@@ -89,6 +89,7 @@ var inTheChat = []Tool{{
 
 var engineOptions = []string{
 	"project_id", "location", "schema", "warehouse", "role", "max_bytes_billed", "secure", "encrypt", "trust_server_certificate",
+	"ssl_mode", "ssl_ca",
 }
 
 // Chat has the tools of the chat that a role can use.
