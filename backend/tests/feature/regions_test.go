@@ -2,7 +2,7 @@ package feature_test
 
 import (
 	"encoding/json/v2"
-	"maps"
+	stdmaps "maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -219,7 +219,7 @@ func TestAMapIsAFileOfTheContent(t *testing.T) {
 	}
 	other := client.WithToken(bia.Token)
 	other.PostJSON(contentCode+"import", map[string]any{"files": files}).AssertOK()
-	if copied := asFiles(t, client, bia); !maps.Equal(copied, files) {
+	if copied := asFiles(t, client, bia); !stdmaps.Equal(copied, files) {
 		t.Errorf("the copy is %v\nand not %v", copied, files)
 	}
 	contains(t, other.Get(widgets+"/"+firstULID(t, other.Get(widgets).AssertOK().Body)+"/render").AssertOK().Body, `"code":"s1","name":"North"`)
