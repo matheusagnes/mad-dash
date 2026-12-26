@@ -205,6 +205,7 @@ var better = map[string]string{
 	"Feature/OnboardingTest/test-sample-data-ticks-the-connect-step-and-reports-the-snapshot-76edd5-01":                                  "the only example is the one of a small business",
 	"Feature/OnboardingTest/test-sample-data-ticks-the-connect-step-and-reports-the-snapshot-76edd5-02":                                  "the only example is the one of a small business",
 	"Feature/OperationalMonitoringTest/test-deleted-organizations-and-inactive-accounts-cannot-monitor-357bbc-03":                        "every route says it with the same words",
+	"Feature/PeriodGoalTest/test-empty-sum-is-unavailable-while-an-actual-zero-is-renderable-191648-02":                                  "nothing was sold in a period without rows, and the gauge of its goal says so",
 	"Feature/PeriodGoalTest/test-goal-validation-refuses-ambiguous-periods-dimensions-and-non-date-fields-4627fd-14":                     "the metrics are not a list, and that is said first",
 	"Feature/PivotWidgetRenderTest/test-param-filter-narrows-the-pivot-8ef757-01":                                                        "PHP put the columns of a pivot in the order of the first row that has each",
 	"Feature/PivotWidgetRenderTest/test-pivot-renders-summed-cells-and-totals-from-one-flat-query-e768ba-01":                             "PHP put the columns of a pivot in the order of the first row that has each",

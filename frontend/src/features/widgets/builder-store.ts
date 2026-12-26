@@ -53,7 +53,6 @@ import {
   type ReportSettings,
   type SqlWidgetSpec,
   type WellMapping,
-  type WidgetDisplay,
   type WidgetKind,
   type WidgetParam,
   type WidgetSpec,
