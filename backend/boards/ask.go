@@ -83,7 +83,7 @@ type Askable struct {
 	Metrics []Number   `json:"metrics"`
 	Fields  []AskField `json:"fields"`
 	// Now is what the card asks, for the reader to go on from there.
-	Now Asked `json:"now"`
+	Now AskedNow `json:"now"`
 }
 
 type AskField struct {
@@ -92,7 +92,7 @@ type AskField struct {
 	Type  model.FieldType `json:"type"`
 }
 
-type Asked struct {
+type AskedNow struct {
 	Metrics []string           `json:"metrics"`
 	By      []sqlgen.Dimension `json:"by"`
 	Type    widget.Type        `json:"type"`
@@ -131,7 +131,7 @@ func (d *drawer) askable() *Askable {
 	if !d.trusted || !d.request.Access.Asks || d.over {
 		return nil
 	}
-	may := &Askable{Metrics: []Number{}, Fields: []AskField{}, Now: Asked{Metrics: d.metrics(), By: d.Spec.Dimensions(), Type: d.Spec.Display.Type}}
+	may := &Askable{Metrics: []Number{}, Fields: []AskField{}, Now: AskedNow{Metrics: d.metrics(), By: d.Spec.Dimensions(), Type: d.Spec.Display.Type}}
 	for _, metric := range d.Model.Definition().Metrics {
 		may.Metrics = append(may.Metrics, Number{metric.Name, metric.Label})
 	}
