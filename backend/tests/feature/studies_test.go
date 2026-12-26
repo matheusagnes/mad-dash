@@ -245,9 +245,9 @@ func TestAStudyHasOnlyWhatThePersonMayRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored.Pages.V = append(stored.Pages.V, stored.Pages.V[0])
-	stored.Pages.V[1].Title, stored.Pages.V[1].Scope = "The north leads", "of other rows"
-	if err := model.Update(a.client.Context(), &stored, db.Values{"pages": stored.Pages}); err != nil {
+	pages := []models.StudyPage{stored.Pages.V[0], stored.Pages.V[0]}
+	pages[1].Title, pages[1].Scope = "The north leads", "of other rows"
+	if err := model.Update(a.client.Context(), &stored, db.Values{"pages": db.NewJSON(pages)}); err != nil {
 		t.Fatal(err)
 	}
 	half := studyOf(t, eva.as.Get(studied+"/"+done.ULID).AssertOK().Body)
@@ -309,7 +309,7 @@ func TestAPresentationHasTheNumbersOfItsDashboard(t *testing.T) {
 	ulid := a.toPrint()
 	slides := func(text string) http.HandlerFunc {
 		return calling(using{"s1", "write_slides", map[string]any{"slides": []any{
-			map[string]any{"chart": "c1", "title": "All of it <img src=x onerror=alert(1)>", "text": text},
+			map[string]any{"chart": "c1", "title": "All of it <img src=x onerror=alert()>", "text": text},
 		}}})
 	}
 	a.mind.will(slides("It was 5 in all."), slides("{{s1.value}} in all."))
@@ -324,7 +324,7 @@ func TestAPresentationHasTheNumbersOfItsDashboard(t *testing.T) {
 		t.Errorf("got %s", file.Header.Get("Content-Type"))
 	}
 	page := seen()
-	for _, want := range []string{"5 in all.", "All of it", "Source: Revenue", "<img src=x onerror=alert(1)>"} {
+	for _, want := range []string{"5 in all.", "All of it", "Source: Revenue", "<img src=x onerror=alert()>"} {
 		contains(t, page, want)
 	}
 	if got := lines(t, a.client, a.ana, "action=downloaded"); len(got) != 1 || got[0].Subject.Kind != "study" {

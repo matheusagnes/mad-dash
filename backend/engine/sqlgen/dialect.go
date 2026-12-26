@@ -345,7 +345,8 @@ var dialects = map[string]*dialect{
 		concat: "concat(",
 		functions: map[string]string{
 			"length": "char_length({0})", // length counts bytes, and so do the others
-			"left":   "leftUTF8({0}, {1})", "right": "rightUTF8({0}, {1})", "lower": "lowerUTF8({0})", "upper": "upperUTF8({0})",
+			"substr": "substringUTF8({0}, {1}, {2})", "substr2": "substringUTF8({0}, {1})",
+			"left": "leftUTF8({0}, {1})", "right": "rightUTF8({0}, {1})", "lower": "lowerUTF8({0})", "upper": "upperUTF8({0})",
 			// They do not read decimals.
 			"sqrt": "case when {0} >= 0 then sqrt(toFloat64({0})) end", "exp": "exp(toFloat64({0}))",
 			"ln": "case when {0} > 0 then log(toFloat64({0})) end", "log10": "case when {0} > 0 then log10(toFloat64({0})) end",

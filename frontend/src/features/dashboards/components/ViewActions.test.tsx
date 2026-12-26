@@ -97,9 +97,11 @@ describe('dashboard reading actions', () => {
       addEventListener: noop,
       removeEventListener: noop,
     }));
-    renderActions();
+    renderActions({ canDistribute: false, canDownload: false, hasVersions: false });
     expect(screen.queryByRole('link', { name: /Editar/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Mais ações' }));
+    const more = screen.getByRole('button', { name: 'Mais ações' });
+    expect(more).not.toHaveClass('hidden');
+    await user.click(more);
     expect(await screen.findByRole('menuitem', { name: 'Editar' })).toHaveAttribute(
       'href',
       '/dashboards/dashboard/edit',

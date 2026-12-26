@@ -21,7 +21,7 @@ import (
 
 // Export gives the SQL in the file, to an editor who asked for it. No other answer has it.
 func Export(r *web.Request) *web.Response {
-	if err := rowaccess.MustNotBeLimited(r); err != nil {
+	if err := rowaccess.MustNotBeRuled(r); err != nil {
 		return web.Fail(err)
 	}
 	data, err := input.Read(r)
@@ -67,7 +67,7 @@ func Inspect(r *web.Request) *web.Response {
 
 // Plan writes nothing, not even the file: it is sent again to be applied.
 func Plan(r *web.Request) *web.Response {
-	if err := rowaccess.MustNotBeLimited(r); err != nil {
+	if err := rowaccess.MustNotBeRuled(r); err != nil {
 		return web.Fail(err)
 	}
 	install, _, err := chosen(r)

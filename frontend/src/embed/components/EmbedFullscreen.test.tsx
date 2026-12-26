@@ -47,7 +47,7 @@ for (const channel of ['embed', 'public'] as const) {
       const id = channel === 'embed' ? embedId : publicId;
       return (
         <div className="embed-app" tabIndex={-1}>
-          <button onClick={() => store.getState().openFullscreen('w1')}>Open analysis</button>
+          <button aria-label="Expand" onClick={() => store.getState().openFullscreen('w1')} />
           <button>Outside</button>
           {id && <Reader widgetUlid={id} />}
         </div>
@@ -62,7 +62,7 @@ for (const channel of ['embed', 'public'] as const) {
         </I18nextProvider>,
       );
       const user = userEvent.setup();
-      const opener = screen.getByRole('button', { name: 'Open analysis' });
+      const opener = screen.getByRole('button', { name: 'Expand' });
       await user.click(opener);
       return { user, opener, dialog: screen.getByRole('dialog', { name: 'Sales' }) };
     }
@@ -80,13 +80,23 @@ for (const channel of ['embed', 'public'] as const) {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       expect(opener).toHaveFocus();
     });
+    it('goes back to the button of the same card when the cards were drawn again', async () => {
+      const { user, opener } = await open();
+      const card = document.createElement('div');
+      card.dataset.widget = 'w1';
+      card.innerHTML =
+        '<button aria-label="Refresh"></button><button aria-label="Expand"></button>';
+      opener.after(card);
+      opener.remove();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(within(card).getByRole('button', { name: 'Expand' })).toHaveFocus();
+    });
     it('withholds failed data, then restores the selected tab after a successful refresh', async () => {
       const { user } = await open();
       await user.click(screen.getByRole('tab', { name: 'Data' }));
-      act(() =>
-        setState({ cells: { w1: { ...ready, status: 'error', error: 'Access changed' } } }),
-      );
-      expect(screen.getByRole('alert')).toHaveTextContent('Access changed');
+      act(() => setState({ cells: { w1: { ...ready, status: 'error', error: 'query.failed' } } }));
+      expect(screen.getByRole('alert')).toHaveTextContent(/^Could not draw the analysis\.$/);
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       if (channel === 'embed') {
         await user.click(screen.getByRole('button', { name: 'Downloads' }));
@@ -104,6 +114,13 @@ for (const channel of ['embed', 'public'] as const) {
       expect(screen.getByRole('tab', { name: 'Data' })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByRole('table')).toHaveTextContent('80');
       expect(screen.queryByText('600')).not.toBeInTheDocument();
+    });
+    it('says what to do about a failure that has a text of its own', async () => {
+      await open();
+      act(() =>
+        setState({ cells: { w1: { ...ready, status: 'error', error: 'rate_limit.exceeded' } } }),
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent('Too many requests in a row.');
     });
     it('keeps each channel’s download boundary and announces loading', async () => {
       const { user, dialog } = await open();

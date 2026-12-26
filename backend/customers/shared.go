@@ -61,6 +61,9 @@ func (now Rows) Opened(before *Rows, groups []Reading) []Whole {
 // whole are the tables that everybody of the group, or somebody, reads every row of. Nil is
 // all of them.
 func (now Rows) whole(group *Reading) []string {
+	if now.Source.Engine == models.LakeEngine {
+		return []string{} // a table of it opens with the connection that it was copied from
+	}
 	if !now.ByRules {
 		return nil
 	}

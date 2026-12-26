@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/access"
 	"app/api"
 	"app/audit"
 	"app/boards"
@@ -72,6 +73,15 @@ func moveOne(ctx context.Context, may *permissions.Permissions, item *content.Su
 	if err := may.MustEditContent(item.Place); err != nil {
 		return err
 	}
+	if item.Kind == models.WidgetKind { // nobody is asked about what cannot be done
+		w, err := tenant.Query[models.Widget](ctx).WhereEq("id", item.ID).First(ctx)
+		if err != nil {
+			return err
+		}
+		if w.DashboardID != nil {
+			return boards.OnlyThere()
+		}
+	}
 	move, err := content.Into(ctx, may, folder, item.Kind, item.ID, item.Collection)
 	if err != nil {
 		return err
@@ -95,9 +105,6 @@ func moveOne(ctx context.Context, may *permissions.Permissions, item *content.Su
 			w, err := tenant.Query[models.Widget](ctx).WhereEq("id", item.ID).First(ctx)
 			if err != nil {
 				return err
-			}
-			if w.DashboardID != nil {
-				return boards.OnlyThere()
 			}
 
 			return model.Update(ctx, &w, db.Values{"collection_id": move.To})
@@ -186,7 +193,11 @@ func all(r *web.Request, data input.Data, may *permissions.Permissions, do func(
 		items, _ := data.Get("items")
 		for _, item := range ordered.Entries(items) {
 			sent := input.NewData(item)
-			subject, err := content.Resolve(ctx, may, models.Kind(sent.String("type")), sent.String("ulid"))
+			kind := models.Kind(sent.String("type"))
+			if err := access.MustChange(r, kind); err != nil {
+				return err
+			}
+			subject, err := content.Resolve(ctx, may, kind, sent.String("ulid"))
 			if err != nil {
 				return err
 			}

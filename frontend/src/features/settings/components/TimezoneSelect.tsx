@@ -98,7 +98,7 @@ export function TimezoneSelect({
           </CommandItem>
         </CommandGroup>
 
-        <CommandSeparator />
+        <CommandSeparator aria-hidden />
 
         <CommandGroup>
           {visible.map((zone) => (
@@ -108,22 +108,22 @@ export function TimezoneSelect({
             </CommandItem>
           ))}
         </CommandGroup>
-
-        {/* Our own empty state, not <CommandEmpty>: with shouldFilter={false}
-            cmdk counts every mounted item as a match, and the clear row is
-            always mounted — so its built-in empty state would never fire. */}
-        {total === 0 && (
-          <p className="px-3 py-4 text-center text-xs text-muted-foreground">
-            {t('organization.timezone.noMatch')}
-          </p>
-        )}
-
-        {total > visible.length && (
-          <p className="px-3 py-2 text-xs text-muted-foreground">
-            {t('organization.timezone.narrow', { shown: visible.length, total })}
-          </p>
-        )}
       </CommandList>
+
+      {/* Our own empty state, not <CommandEmpty>: with shouldFilter={false}
+          cmdk counts every mounted item as a match, and the clear row is
+          always mounted — so its built-in empty state would never fire. */}
+      {total === 0 && (
+        <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+          {t('organization.timezone.noMatch')}
+        </p>
+      )}
+
+      {total > visible.length && (
+        <p className="px-3 py-2 text-xs text-muted-foreground">
+          {t('organization.timezone.narrow', { shown: visible.length, total })}
+        </p>
+      )}
     </Command>
   );
 }
