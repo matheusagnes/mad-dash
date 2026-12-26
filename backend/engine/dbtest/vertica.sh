@@ -29,10 +29,13 @@ export PATH=$PATH:/opt/vertica/bin HOME=/home/dbadmin USER=dbadmin
 cd /tmp
 (nohup node_management_agent > /tmp/agent.log 2>&1 &)
 sleep 5
-timeout 180 vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret \
-	--license /opt/vertica/config/licensing/vertica_community_edition.license.key --skip-package-install --config /tmp/v.yaml ||
-	tail -40 /tmp/agent.log
+timeout 600 vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret \
+	--license /opt/vertica/config/licensing/vertica_community_edition.license.key --config /tmp/v.yaml > /tmp/made.log 2>&1 ||
+	tail -40 /tmp/made.log /tmp/agent.log
+# What reads JSON, and lists of rows, is in packages.
+ls /opt/vertica/packages
+timeout 300 vcluster install_packages --force-reinstall --config /tmp/v.yaml --password secret 2>&1 | grep -v 'in progress' | tail -40
 UP
 setpriv --reuid=997 --regid=995 --clear-groups bash /tmp/up.sh
 SH
-docker exec vertica /opt/vertica/bin/vsql -h 127.0.0.1 -U dbadmin -w secret -c 'select version()'
+docker exec vertica /opt/vertica/bin/vsql -h 127.0.0.1 -U dbadmin -w secret -c 'select version()' -c "select lib_name from user_libraries"

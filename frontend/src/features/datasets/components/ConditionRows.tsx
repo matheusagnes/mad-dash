@@ -98,6 +98,7 @@ function FilterValue({
                 />
                 {row.op !== 'between' && (
                   <Button
+                    type="button"
                     variant="ghost"
                     size="icon"
                     aria-label={t('metricsTab.removeValue', {
@@ -117,6 +118,7 @@ function FilterValue({
           )}
           {row.op !== 'between' && (
             <Button
+              type="button"
               variant="outline"
               size="sm"
               className="self-start"
@@ -208,6 +210,7 @@ export function ConditionRows({
             />
           )}
           <Button
+            type="button"
             variant="ghost"
             size="sm"
             aria-label={t('metricsTab.removeCondition')}
@@ -223,6 +226,7 @@ export function ConditionRows({
         </p>
       )}
       <Button
+        type="button"
         variant="ghost"
         size="sm"
         className="self-start"

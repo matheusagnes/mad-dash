@@ -110,14 +110,14 @@ person can bring it back.
 
 ## 3. What the agent can do
 
-102 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
+119 tools. Each one asks for a role too: a `viewer` reads, and an `editor` builds and publishes.
 
 | Group | Tools |
 |---|---|
 | Orientation | `whoami`, `search`, `search_records`, `list_customers`, `compare_customers`, `get_glossary` |
 | Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `check_ad_account`, `sync_connected_account` |
 | [The lake](lake.md#assistants-and-agents) | `list_lake_tables`, `get_lake_table`, `inspect_lake_source`, `query_lake`, `propose_lake_plan`, `get_lake_plan`, `cancel_lake_plan`, `run_lake_table`, `cancel_lake_run` |
-| [Generated tables](lake.md#tables-made-of-others), with the permission to make them | `list_transforms`, `get_transform`, `create_transform`, `run_transform` |
+| [Generated tables](lake.md#tables-made-of-others), with the permission to make them | `list_transforms`, `get_transform`, `inspect_transform`, `create_transform`, `run_transform` |
 | Semantic models | `list_metrics`, `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Posts of the social networks. They end in a draft: a person [confirms it](social-posts.md#who-publishes) in the studio | `list_post_profiles`, `list_post_choices`, `list_post_snippets`, `list_posts`, `get_post`, `create_post`, `update_post`, `comment_on_post`, `delete_post` |
 | Changes of ads. They end in a proposal: a person [confirms it](ad-changes.md#who-changes-them) in the studio | `list_ads`, `list_ad_creatives`, `propose_ad_change`, `propose_ad_boost`, `list_ad_changes` |
@@ -129,7 +129,7 @@ person can bring it back.
 | Comments | `list_comments`, `add_comment` |
 | Templates | `list_templates`, `get_template`, `apply_template` |
 | Collections | `list_collections`, `create_collection`, `update_collection`, `move_to_collection`, `delete_collection` |
-| Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event`, `share_timeline`, `revoke_timeline_link` |
+| Timelines | `list_timelines`, `list_events`, `create_timeline`, `create_event`, `update_event`, `delete_event`, `share_timeline`, `revoke_timeline_link`, `create_timeline_embed_token` |
 | Sharing | `share_dashboard`, `revoke_public_link`, `create_embed_token` |
 | Alerts and subscriptions | `list_notification_channels`, `list_recipient_groups`, `list_alerts`, `preview_alert`, `create_alert`, `update_alert`, `delete_alert`, `list_subscriptions`, `preview_subscription_summary`, `create_subscription`, `update_subscription`, `delete_subscription` |
 | Webhooks, for administrators | `list_webhooks`, `create_webhook`, `update_webhook`, `test_webhook`, `delete_webhook` |

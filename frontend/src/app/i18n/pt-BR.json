@@ -2801,6 +2801,27 @@
         "customer": "Esta conexão é de um cliente só.",
         "uploads": "As planilhas de todos ficam num arquivo só, e não dá para separar por cliente aqui."
       }
+    },
+    "sent": {
+      "title": "Planilhas enviadas",
+      "subtitle": "As tabelas que vieram de planilhas, e o que usa cada uma.",
+      "empty": "Nenhuma planilha enviada",
+      "emptyHint": "Envie uma planilha e ela vira uma tabela para consultar.",
+      "rows_one": "{{rows}} linha",
+      "rows_other": "{{rows}} linhas",
+      "last": "{{file}}, em {{date}}",
+      "usedBy": "Usada por:",
+      "unused": "Nada usa esta tabela.",
+      "copy": "Cópia no lake",
+      "more_one": "e mais {{count}}",
+      "more_other": "e mais {{count}}",
+      "hidden_one": "{{count}} que você não pode ver",
+      "hidden_other": "{{count}} que você não pode ver",
+      "remove": "Excluir",
+      "ask": "Excluir a tabela {{table}}?",
+      "askHint": "Os dados e o histórico de envios são apagados para sempre. Não dá para desfazer.",
+      "stops": "Vai parar de funcionar:",
+      "removed": "Tabela {{table}} excluída."
     }
   },
   "settings": {
@@ -4948,16 +4969,14 @@
       "title": "Excluir dashboard?",
       "description": "Versões publicadas e embeds deixarão de funcionar."
     },
-    "exportEmpty": "Nenhuma análise carregada para exportar.",
     "exportFailed": "A exportação falhou. Tente de novo.",
-    "pdf": {
-      "button": "Exportar PDF",
-      "waiting": "PDF na fila…",
-      "progress": "Gerando PDF… {{done}} de {{total}} cartões",
+    "file": {
+      "waiting": "{{kind}} na fila…",
+      "progress": "Gerando {{kind}}… {{done}} de {{total}} cartões",
       "cancel": "Cancelar",
       "cancelled": "Exportação cancelada.",
-      "done": "PDF gerado.",
-      "failed": "Não foi possível gerar o PDF."
+      "done": "{{kind}} gerado.",
+      "failed": "Não foi possível gerar o {{kind}}."
     },
     "list": {
       "searchPlaceholder": "Buscar dashboards…",
@@ -4984,8 +5003,9 @@
       "refreshing": "Atualizando resultados…",
       "refreshHint": "Recarrega os resultados seguindo as configurações de cache e atualização da conexão.",
       "distribution": "Entregas e integração",
-      "downloads": "Baixar resultados carregados",
+      "downloads": "Baixar o painel",
       "exportXlsx": "Exportar Excel",
+      "exportPdf": "Exportar PDF",
       "layoutPublished": "Layout publicado em {{date}}",
       "publicationHint": "Esta data se refere ao layout do dashboard, não à alteração dos dados na origem.",
       "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita.",
@@ -5392,7 +5412,10 @@
       "writes": "Quem abre pode gravar em",
       "writesHint": "O visitante grava com o banco de verdade, dentro dos valores travados acima.",
       "writesUnavailable": "Isto não pode ser gravado por este token. Confira a permissão para incorporar e se cada valor travado tem um campo no cartão.",
-      "writesEverywhere": "Nenhum valor está travado: quem abrir pode gravar em qualquer linha da tabela. Trave um valor acima para limitar às linhas da pessoa."
+      "writesEverywhere": "Nenhum valor está travado: quem abrir pode gravar em qualquer linha da tabela. Trave um valor acima para limitar às linhas da pessoa.",
+      "tokensFailed": "Não foi possível carregar os tokens.",
+      "revokeError": "Não foi possível revogar o token.",
+      "withNumbers": "com números"
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -5741,7 +5764,8 @@
     "uploads": {
       "disabled": "O envio de CSV está desativado neste servidor.",
       "too_large": "O arquivo excede o limite de linhas ou de colunas.",
-      "table_exists": "Já existe uma tabela com esse nome. Escolha outro nome ou substitua a tabela."
+      "table_exists": "Já existe uma tabela com esse nome. Escolha outro nome ou substitua a tabela.",
+      "table_in_use": "Alguma coisa usa esta tabela e pararia de funcionar. Veja o que é antes de excluir."
     },
     "plan": {
       "upgrade_required": "Este recurso requer um plano superior."
@@ -6352,6 +6376,10 @@
           "running": "Revogando link da linha do tempo…",
           "done": "Link da linha do tempo revogado"
         },
+        "create_timeline_embed_token": {
+          "running": "Criando token da linha do tempo…",
+          "done": "Token da linha do tempo criado"
+        },
         "create_embed_token": {
           "running": "Criando token de incorporação…",
           "done": "Token de incorporação criado"
@@ -6579,6 +6607,10 @@
         "get_transform": {
           "running": "Vendo a tabela gerada…",
           "done": "Tabela gerada consultada"
+        },
+        "inspect_transform": {
+          "running": "Inspecionando a tabela gerada…",
+          "done": "Tabela gerada inspecionada"
         },
         "create_transform": {
           "running": "Criando uma tabela gerada…",
@@ -7265,9 +7297,14 @@
     },
     "share": {
       "title": "Compartilhar “{{name}}”",
-      "description": "Um endereço que mostra os eventos desta linha do tempo sem login.",
+      "description": "Mostre os eventos desta linha do tempo a quem não tem login: por um endereço ou dentro de outro site.",
       "nobodyHint": "Só os eventos que não têm números de um cliente.",
-      "customerHint": "Os eventos gerais e os que têm números deste cliente."
+      "customerHint": "Os eventos gerais e os que têm números deste cliente.",
+      "link": "Link público",
+      "embed": "Incorporar",
+      "sitesHint": "Sites que podem mostrar esta linha do tempo. Vale na hora. Sem nenhum, vale a lista da instalação.",
+      "sitesFailed": "Não foi possível carregar os sites permitidos.",
+      "sitesError": "Não foi possível salvar os sites. Use só o endereço, sem página: https://app.exemplo.com"
     },
     "dashboard": {
       "button": "Eventos",
@@ -8864,6 +8901,7 @@
       "lake_plan_proposed": "Propôs um plano de cópia para o lake",
       "lake_plan_approved": "Aprovou um plano de cópia para o lake",
       "lake_plan_refused": "Recusou um plano de cópia para o lake",
+      "uploaded_table_deleted": "Excluiu uma tabela que veio de planilha",
       "post_confirmed": "Confirmou um post",
       "post_cancelled": "Cancelou um post",
       "post_published": "Post saiu",
@@ -10341,7 +10379,9 @@
       "short": {
         "whole": "tabela inteira",
         "changed": "só o que mudou",
-        "keys": "conferência do que foi apagado"
+        "keys": "conferência do que foi apagado",
+        "account": "uma conta conectada",
+        "left": "linhas retiradas"
       }
     },
     "pace": {
@@ -12495,6 +12535,76 @@
         "drop": "A tabela perderia {{found}} linhas de uma vez, mais de {{limit}}%.",
         "unique": "Linhas repetidas em {{columns}}: {{found}}.",
         "filled": "Linhas sem valor em {{columns}}: {{found}}."
+      }
+    },
+    "inspect": {
+      "open": "Inspecionar",
+      "title": "“{{table}}” saiu certa?",
+      "subtitle": "De onde ela veio, o que cada junção achou e o que há em cada coluna.",
+      "notMade": "Esta tabela ainda não foi gerada. Quando tiver linhas, elas aparecem aqui.",
+      "looking": "Olhando as tabelas. Na primeira vez pode levar alguns segundos.",
+      "again": "Tentar de novo o que faltou",
+      "slow": "Demorou mais do que uma inspeção pode. O que já foi lido fica guardado: tente de novo para continuar dali.",
+      "failed": "Não foi possível ler os números agora.",
+      "attention": {
+        "title": "Vale conferir",
+        "none": "Nada aqui chamou atenção.",
+        "changed": "A consulta mudou, e as linhas ainda são da anterior. O que depende da consulta aparece depois que a tabela for gerada de novo.",
+        "unread": "A consulta não pode mais ser lida, então nada se diz das junções nem de onde vieram as colunas.",
+        "repeats": "{{rows}} de {{left}} acharam mais de uma em {{right}}, até {{most}}. Elas se repetem, e uma soma sobre elas conta mais do que devia. São {{after}} depois da junção.",
+        "noPairs": "Nenhuma linha de {{left}} achou par em {{right}}. Confira as colunas comparadas.",
+        "allEmpty": "A coluna {{column}} está vazia em todas as linhas.",
+        "newer": "{{table}} mudou depois que esta tabela foi gerada. Os números dela são os de agora."
+      },
+      "tables": {
+        "title": "De onde veio e o que saiu",
+        "columns": "Colunas",
+        "none": "A consulta não lê nenhuma tabela do lake."
+      },
+      "joins": {
+        "title": "Junções",
+        "hint": "Contadas nas tabelas inteiras, antes das condições da consulta.",
+        "none": "A consulta não junta tabelas.",
+        "others_one": "Há mais 1 junção em uma parte da consulta que não é lida aqui, como dentro de uma condição. Não se sabe nada dela.",
+        "others_other": "Há mais {{count}} junções em partes da consulta que não são lidas aqui, como dentro de uma condição. Não se sabe nada delas.",
+        "kind": {
+          "inner": "{{left}} com {{right}}, só as linhas com par",
+          "left": "Tudo de {{left}}, com o que houver de {{right}}",
+          "right": "Tudo de {{right}}, com o que houver de {{left}}",
+          "full": "Tudo de {{left}} e tudo de {{right}}"
+        },
+        "repeats": "Esta junção repete linhas: {{many}} acharam mais de uma. Eram {{before}}, e são {{after}} depois dela.",
+        "matched": "Achou par",
+        "aloneStays": "Sem par: fica, sem nada da outra",
+        "aloneLeaves": "Sem par: fica de fora",
+        "empty": "Sem valor para comparar",
+        "most": "cada uma aparece até {{most}} vezes",
+        "after": "Depois da junção: {{rows}}.",
+        "sampled": "Estimado com 1 em cada {{count}} valores.",
+        "unknown": {
+          "cross": "Esta junta cada linha com todas as da outra, então não há pares para contar.",
+          "part": "Um dos lados é uma consulta dentro desta, e não uma tabela. Não se sabe quantas linhas acharam par.",
+          "condition": "A condição não é só de colunas iguais, ou não está claro de qual tabela elas são. Não se sabe quantas linhas acharam par.",
+          "kind": "Junções deste tipo não são contadas aqui.",
+          "hidden": "Uma coluna desta junção está escondida no catálogo, então não há números.",
+          "types": "As colunas são de tipos diferentes e são convertidas para comparar. Não se sabe quantas linhas acharam par.",
+          "many": "A consulta tem muitas junções, e só as primeiras são contadas."
+        }
+      },
+      "columns": {
+        "title": "O que há em cada coluna",
+        "sampled": "Os números são de uma amostra de {{rows}} linhas, tirada da tabela toda.",
+        "more_one": "Mais 1 coluna não está aqui.",
+        "more_other": "Mais {{count}} colunas não estão aqui.",
+        "hidden_one": "1 coluna está escondida no catálogo.",
+        "hidden_other": "{{count}} colunas estão escondidas no catálogo.",
+        "empty": "Vazio",
+        "distinct": "Distintos",
+        "min": "Menor",
+        "max": "Maior",
+        "blank": "(texto em branco)",
+        "origin": "Veio de",
+        "originUnread": "Não foi possível ler agora os números de onde ela veio."
       }
     }
   },

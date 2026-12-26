@@ -31,6 +31,19 @@ var honest = []string{
 	"SELECT DISTINCT ON (state) state, id FROM orders ORDER BY state, id DESC NULLS LAST", "SELECT * FROM orders USING SAMPLE 5 ROWS", "SELECT * FROM orders ORDER BY note COLLATE NOCASE LIMIT 1",
 	"SELECT '{\"a\": 1}'::JSON ->> '$.a', json_extract('{\"a\": 1}', '$.a'), regexp_replace('abc', 'b', 'x'), 'a' || 'b', 7 // 2, 7 % 2, 2 ** 3, -id, 'read_csv(''x'')' FROM customers LIMIT 1",
 	"/* read_csv('x') */ SELECT 1 -- ATTACH 'x'\n;",
+	// The two of an inspection of a generated table.
+	`with md_rows as materialized (select "id", "sold_at" from "orders" using sample reservoir(100 rows) repeatable (1))
+select -1 as md_c, 'rows' as md_what, count(*) as md_n, cast(null as bigint) as md_m, cast(null as varchar) as md_a, cast(null as varchar) as md_b from md_rows
+union all select 0, 'column', count("id"), count(distinct "id"), cast(min("id") as varchar), cast(max("id") as varchar) from md_rows
+union all select 0, 'common', n, null, a, null from (select substr(cast("id" as varchar), 1, 200) as a, count(*) as n
+from md_rows where "id" is not null group by "id" order by count(*) desc, "id" limit 8) as md_top
+union all select 1, 'spread', count(*), cast(floor((v - lo) * 12 / (hi - lo)) as bigint), cast(lo as varchar), cast(hi as varchar)
+from (select epoch("sold_at") as v from md_rows) as md_all, (select min(v) as lo, max(v) as hi from (select epoch("sold_at") as v from md_rows) as md_each where v - v = 0) as md_ends
+where v - v = 0 and hi > lo group by 4, lo, hi`,
+	`with md_left as (select "customer" as k0 from "orders"), md_right as (select "id" as k0 from "customers"),
+md_l as (select k0, count(*) as n from md_left where k0 is not null and hash(cast(k0 as bigint)) % 2 = 0 group by k0), md_r as (select k0, count(*) as n from md_right where k0 is not null and hash(cast(k0 as bigint)) % 2 = 0 group by k0)
+select (select count(*) from md_left), (select count(*) from md_left where k0 is null), cast(coalesce(sum(l.n), 0) as bigint), cast(coalesce(sum(case when r.n is not null then l.n end), 0) as bigint),
+cast(coalesce(max(case when l.n is not null then r.n end), 0) as bigint), cast(coalesce(sum(l.n * r.n), 0) as bigint) from md_l as l full join md_r as r on l.k0 = r.k0`,
 }
 
 // attacks on their own: none of them is one query that reads.

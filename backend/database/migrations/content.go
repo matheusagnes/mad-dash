@@ -247,6 +247,7 @@ func contentTables(ctx context.Context) error {
 			table.String("icon").Length(32).Default("flag")
 			table.String("color").Length(32).Default("var(--c-1)")
 			table.Boolean("archived").Default(false)
+			table.Text("embed_origins_json").Nullable()
 			table.ForeignID("dataset_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.ForeignID("dashboard_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()

@@ -8,6 +8,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/queue"
 
 	"app/api"
@@ -80,32 +81,41 @@ func Stands(ctx context.Context, board *models.Dashboard, link *models.PublicLin
 // agree refuses a token for a key of the API when the dashboard has something of a customer that it
 // did not have in the last token: only a person says that visitors may see that.
 func agree(ctx context.Context, document *boards.Document) error {
-	waits, err := keyWaits(ctx, document)
+	return agreed(keyWaits(ctx, document))
+}
+
+func agreed(waits bool, err error) error {
 	if err != nil || !waits {
 		return err
 	}
 
 	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed,
-		"The dashboard has something of a customer that it did not have before. A person has to make a token of it in the studio first.",
+		"It has something of a customer that it did not have before. A person has to make a token of it in the studio first.",
 		map[string]string{"reason": "new_customer"})
 }
 
 // keyWaits tells whether that is the case of whoever asks, and has a person told of it.
 func keyWaits(ctx context.Context, document *boards.Document) (bool, error) {
+	return waitsSince(ctx, tenant.Query[models.EmbedToken](ctx).WhereEq("dashboard_id", document.Dashboard.ID),
+		func(agreed []int64) (bool, error) { return joined(ctx, document, agreed) })
+}
+
+// waitsSince is keyWaits for the last of the tokens of one thing.
+func waitsSince(ctx context.Context, tokens *model.Builder[models.EmbedToken], waits func(agreed []int64) (bool, error)) (bool, error) {
 	member, err := tenant.Query[models.Membership](ctx).WhereEq("user_id", tenant.UserID(ctx)).With("user").First(ctx)
 	if err != nil || !member.User.Service {
 		return false, err
 	}
-	last, err := tenant.Query[models.EmbedToken](ctx).WhereEq("dashboard_id", document.Dashboard.ID).OrderByDesc("id").First(ctx)
+	last, err := tokens.OrderByDesc("id").First(ctx)
 	if db.IsNotFound(err) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	waits, err := joined(ctx, document, last.Customers.V)
-	if err != nil || !waits || last.StoppedAt != nil {
-		return waits, err
+	isWaiting, err := waits(last.Customers.V)
+	if err != nil || !isWaiting || last.StoppedAt != nil {
+		return isWaiting, err
 	}
 	_, err = queue.Dispatch(ctx, TellClosed{TokenID: last.ID})
 
@@ -129,7 +139,7 @@ func (j TellClosed) Handle(ctx context.Context) error {
 		}
 
 		if link.TimelineID != nil {
-			return tellClosedTimeline(ctx, &link)
+			return tellClosedTimeline[models.PublicLink](ctx, link.ID, link.OrganizationID, *link.TimelineID, link.CreatedBy)
 		}
 
 		return tellClosed[models.PublicLink](ctx, link.ID, link.OrganizationID, *link.DashboardID, link.CreatedBy)
@@ -140,7 +150,11 @@ func (j TellClosed) Handle(ctx context.Context) error {
 		return missing(err)
 	}
 
-	return tellClosed[models.EmbedToken](ctx, token.ID, token.OrganizationID, token.DashboardID, token.IssuedBy)
+	if token.TimelineID != nil {
+		return tellClosedTimeline[models.EmbedToken](ctx, token.ID, token.OrganizationID, *token.TimelineID, token.IssuedBy)
+	}
+
+	return tellClosed[models.EmbedToken](ctx, token.ID, token.OrganizationID, *token.DashboardID, token.IssuedBy)
 }
 
 func tellClosed[M any](ctx context.Context, id, organizationID, dashboardID int64, saved *int64) error {
@@ -152,18 +166,18 @@ func tellClosed[M any](ctx context.Context, id, organizationID, dashboardID int6
 	return tellOnce[M](tenant.WithOrganization(ctx, organization), id, saved, board.Name, "/dashboards/"+board.ULID)
 }
 
-func tellClosedTimeline(ctx context.Context, link *models.PublicLink) error {
-	organization, err := home(ctx, "id", link.OrganizationID)
+func tellClosedTimeline[M any](ctx context.Context, id, organizationID, timelineID int64, saved *int64) error {
+	organization, err := home(ctx, "id", organizationID)
 	if err != nil {
 		return missing(err)
 	}
 	ctx = tenant.WithOrganization(ctx, organization)
-	t, err := timelineOf(ctx, *link.TimelineID)
+	t, err := timelineOf(ctx, timelineID)
 	if err != nil {
 		return missing(err)
 	}
 
-	return tellOnce[models.PublicLink](ctx, link.ID, link.CreatedBy, t.Name, "/timelines")
+	return tellOnce[M](ctx, id, saved, t.Name, "/timelines")
 }
 
 func tellOnce[M any](ctx context.Context, id int64, saved *int64, name, path string) error {

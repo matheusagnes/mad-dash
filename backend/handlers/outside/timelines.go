@@ -42,11 +42,14 @@ type happened struct {
 	Number      *timelines.Number `json:"number,omitzero"`
 }
 
-// Timeline is all that the page of a link to one shows.
+// Timeline is all that the page of a link to one shows, or its embed.
 func Timeline(r *web.Request) *web.Response {
 	visit := outside.Of(r)
 	events, err := visit.Events(r)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := mustWelcome(r, visit); err != nil {
 		return web.Fail(err)
 	}
 	organization := tenant.Organization(r)
@@ -71,11 +74,10 @@ func Timeline(r *web.Request) *web.Response {
 			At: timelines.At(e, zone), AllDay: e.AllDay, Number: timelines.NumberOf(e),
 		}
 	}
-	if answer.Look, err = appearance.Look(r, customer); err != nil {
+	if answer.Look, err = appearance.Look(r, customer, visit.ThemeID); err != nil {
 		return web.Fail(err)
 	}
-	brand := appearance.Brand(r, customer)
-	answer.Brand = brand.Summary()
+	answer.Brand = brandFor(r, visit, customer)
 	audit.Viewed(r, audit.OfTimeline(t), visit.Credential(), nil)
 
 	return api.OK(answer)

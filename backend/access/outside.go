@@ -21,8 +21,26 @@ import (
 type Embed struct{}
 
 func (Embed) Handle(r *web.Request, next web.Next) *web.Response {
+	return embedded(r, next, func(visit *outside.Visit) bool {
+		// A dashboard in the address has to be the one of the token.
+		named := r.PathValue("dashboard")
+
+		return visit.Dashboard != nil && (named == "" || named == visit.Dashboard.ULID)
+	})
+}
+
+// EmbedTimeline is Embed for a token of a timeline. Neither opens what the other is for.
+type EmbedTimeline struct{}
+
+func (EmbedTimeline) Handle(r *web.Request, next web.Next) *web.Response {
+	return embedded(r, next, func(visit *outside.Visit) bool {
+		return visit.Timeline != nil && visit.Timeline.ULID == r.PathValue("timeline")
+	})
+}
+
+func embedded(r *web.Request, next web.Next, opens func(*outside.Visit) bool) *web.Response {
 	origin := outside.Origin(r.Header.Get("Origin"))
-	visit, response := enterWithToken(r, next)
+	visit, response := enterWithToken(r, next, opens)
 	welcome := false
 	if origin != "" {
 		var err error
@@ -43,7 +61,7 @@ func (Embed) Handle(r *web.Request, next web.Next) *web.Response {
 	return response
 }
 
-func enterWithToken(r *web.Request, next web.Next) (context.Context, *web.Response) {
+func enterWithToken(r *web.Request, next web.Next, opens func(*outside.Visit) bool) (context.Context, *web.Response) {
 	if services.From(r).Settings.Demo {
 		return nil, closed()
 	}
@@ -55,8 +73,7 @@ func enterWithToken(r *web.Request, next web.Next) (context.Context, *web.Respon
 	if err != nil {
 		return nil, web.Fail(err)
 	}
-	// A dashboard in the address has to be the one of the token.
-	if named := r.PathValue("dashboard"); named != "" && named != outside.Of(visit).Dashboard.ULID {
+	if !opens(outside.Of(visit)) {
 		return nil, web.Fail(outside.InvalidToken())
 	}
 

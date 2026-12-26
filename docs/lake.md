@@ -70,6 +70,22 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
   the lake, empty in the rows that come from then on. When the table, its key or its date of change
   goes away, the copy stops with `lake.source_changed`, and what was there stays.
 
+### Connected accounts
+
+The tables of [connected accounts](connected-accounts.md) have the rows of many accounts together, and each account is
+read at its own time.
+
+- When an account was read, only its rows are replaced in the tables of the lake that have a schedule, without waiting
+  for it. The rows of the other accounts are not read again. A table that is copied only when somebody asks stays as
+  it is.
+- When an account is removed, its rows leave every table of the lake, with or without a schedule, and so do the
+  versions from before that have them. The [generated tables](#tables-made-of-others) with rows of that connection are
+  emptied and made again. If the lake does not answer, this is tried again each hour until it is done.
+- When a column with personal data stops being read, the table is copied again without its values, and the versions
+  from before go away.
+- This takes the column `account_id`, copied as it is. Without it nobody knows whose a row is, so the whole table is
+  copied each time.
+
 ## Your database comes first
 
 A table is read in short queries of ten thousand rows by its key, never by counting rows to skip,
@@ -225,6 +241,34 @@ does not exist for a language model either. When a column stops being copied, an
 [erased](#erasing-a-person), the generated tables with rows of that connection are emptied first and made again, so
 they have no data for some minutes. Taking a table out of the lake does **not** take away what was made of it: delete
 that too.
+
+### Is the table right?
+
+**Inspect**, in the page of a generated table, answers without any SQL:
+
+- **What it was made of and what came out**: each table that the query reads beside the generated one, with the rows
+  and the columns of each. One that changed after the table was made says so, because the numbers are not of the
+  same moment.
+- **Joins**: how many rows of each side found a pair, how many did not, and how many have no value to compare. A
+  join where one row finds more than one is marked, with how many rows there are after it: this is where a sum
+  becomes too large. These numbers are of the whole tables, before the conditions of the query.
+- **Columns**: how much is empty, how many distinct values there are, the lowest and the highest, and a small chart
+  of the most common values or of how they are spread. A column that is one of another table as it is shows how it
+  was there too.
+
+It only says what is certain. A join is counted when it compares columns of two tables that are equal (`ON a.x = b.y
+AND …`, or `USING`), of the same type. For a condition of another kind, a side that is a query, or a join inside of a
+condition, the screen says that it does not know. The same is true of where a column came from: a calculated one
+has no origin. While the rows are still of the query from before, nothing is said of the query.
+
+A table with more than `MD_INSPECT_ROWS` rows is read by a sample from all over it, and a join by some of the values,
+the same ones on both sides: the screen says how many. The answers are kept until a table is published
+again, and all of the queries together have `MD_INSPECT_SECONDS`.
+
+It is for who may open the generated table in **Generated tables**, so for who sees every row of what it is made of.
+A column that an administrator hid is left out, and so is one with personal data for a language model. It is a page of the
+studio and a tool of [MCP](mcp.md) and of the assistant, `inspect_transform`; dashboards, links and embedded pages do not have it.
+In the API it is `GET /api/v1/transforms/{ulid}/inspection`.
 
 ## Assistants and agents
 

@@ -4,6 +4,7 @@ import { api, http } from '@/lib/http';
 import type {
   CsvUploadPayload,
   CsvUploadResult,
+  SentTable,
   SpreadsheetPreview,
   UploadHistoryItem,
 } from './types';
@@ -27,6 +28,10 @@ export const uploadsApi = {
     ),
   preview: (payload: CsvUploadPayload) =>
     api.post<SpreadsheetPreview>('/api/v1/uploads/preview', uploadForm(payload)),
+  tables: () => api.get<SentTable[]>('/api/v1/uploads/tables'),
+  remove: (table: string) =>
+    // The person saw what uses it before saying yes.
+    api.delete<null>(`/api/v1/uploads/tables/${encodeURIComponent(table)}?anyway=1`),
   history: (page = 1) =>
     http<UploadHistoryItem[]>(`/api/v1/uploads/history?page=${page}`, { method: 'GET' }),
 };
