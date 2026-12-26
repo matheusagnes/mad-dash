@@ -15,6 +15,8 @@ const TAKEN = new Set([
   'd',
   'turn',
   'refresh',
+  'comment',
+  'comments',
 ]);
 
 export interface Asked {

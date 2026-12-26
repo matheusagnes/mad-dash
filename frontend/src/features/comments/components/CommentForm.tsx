@@ -208,16 +208,19 @@ export function CommentForm({
           {failed}
         </p>
       )}
-      <div className="flex items-center justify-end gap-2">
-        {onCancel && (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-            {t('common:cancel')}
+      {/* A conversation that nobody is answering has no button to press. */}
+      {(!replyTo || first || text) && (
+        <div className="flex items-center justify-end gap-2">
+          {onCancel && (
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+              {t('common:cancel')}
+            </Button>
+          )}
+          <Button type="submit" size="sm" disabled={!text.trim() || isSending}>
+            {submit}
           </Button>
-        )}
-        <Button type="submit" size="sm" disabled={!text.trim() || isSending}>
-          {submit}
-        </Button>
-      </div>
+        </div>
+      )}
     </form>
   );
 }
