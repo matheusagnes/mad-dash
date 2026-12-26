@@ -88,7 +88,7 @@ func openVertica(source Source, settings Settings) (engine, error) {
 		opened.accept = func(query string) (string, error) {
 			return query, guard.Validate(strings.TrimPrefix(query, "EXPLAIN "), Vertica)
 		}
-		opened.lost = func(err error) bool { return errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) }
+		opened.lost = func(err error) bool { return errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) }
 	}
 
 	return opened, nil
@@ -243,7 +243,7 @@ var errVertica = errors.New("the server does not talk as Vertica does")
 func (c *verticaConnection) receive() (message, error) {
 	var head [5]byte
 	if _, err := io.ReadFull(c.from, head[:]); err != nil {
-		return message{}, err
+		return message{}, unfinished(err)
 	}
 	size := int64(binary.BigEndian.Uint32(head[1:])) - 4
 	if size < 0 {
@@ -255,10 +255,20 @@ func (c *verticaConnection) receive() (message, error) {
 	// What the server says of the size is only room when it comes.
 	var body bytes.Buffer
 	if _, err := io.CopyN(&body, c.from, size); err != nil {
-		return message{}, err
+		return message{}, unfinished(err)
 	}
 
 	return message{head[0], body.Bytes()}, nil
+}
+
+// unfinished tells a connection that fell from the end of the rows, which is what io.EOF says to who
+// reads them.
+func unfinished(err error) error {
+	if err == io.EOF {
+		return io.ErrUnexpectedEOF
+	}
+
+	return err
 }
 
 func (c *verticaConnection) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
@@ -517,7 +527,7 @@ func (r *verticaRows) Next(into []driver.Value) error {
 		}
 	}
 	from := verticaReader{rest: row}
-	if count := int(from.short()); count != len(into) {
+	if count := int(from.short()); count != len(into) || count != len(r.columns) {
 		return r.connection.fail(errVertica)
 	}
 	for i := range into {
