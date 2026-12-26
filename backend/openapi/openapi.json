@@ -2524,6 +2524,9 @@
           },
           "title": {
             "type": "string"
+          },
+          "writesToo": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -2537,7 +2540,8 @@
           "options",
           "ready",
           "rhythms",
-          "title"
+          "title",
+          "writesToo"
         ],
         "type": "object"
       },
