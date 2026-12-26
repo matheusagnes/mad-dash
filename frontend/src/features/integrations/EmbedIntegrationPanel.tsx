@@ -337,7 +337,6 @@ function DashboardIntegration({ dashboard }: { dashboard: string }) {
               <MadDashDashboard
                 key={`${session.jti}:${locale}`}
                 baseUrl={import.meta.env.VITE_EMBED_ORIGIN ?? window.location.origin}
-                apiBase={`${import.meta.env.VITE_API_URL || window.location.origin}/api/embed/v1`}
                 dashboard={dashboard}
                 token={session.token}
                 theme={{ mode, accent }}

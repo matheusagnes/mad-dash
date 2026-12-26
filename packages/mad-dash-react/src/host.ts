@@ -33,7 +33,6 @@ export interface HostOptions {
   theme?: MadDashTheme;
   locale?: string;
   filters?: MadDashFilters;
-  apiBase?: string;
   onReady?: () => void;
   onLoad?: (loaded: { name: string }) => void;
   onError?: (error: MadDashError) => void;
@@ -112,7 +111,6 @@ export class EmbedHost {
     if (!this.isReady) return;
     if (
       before.dashboard !== options.dashboard ||
-      before.apiBase !== options.apiBase ||
       textOf(before.params) !== textOf(options.params)
     ) {
       void this.init();
@@ -196,11 +194,12 @@ export class EmbedHost {
 
   private init(): Promise<boolean> {
     return this.mint('sdk.token_failed', (token, ttl) => {
-      const { baseUrl, apiBase, dashboard, theme, locale, filters } = this.options;
+      const { baseUrl, dashboard, theme, locale, filters } = this.options;
       this.post({
         type: 'host:init',
         session: {
-          apiBase: apiBase ?? `${trimmed(baseUrl)}/api/embed/v1`,
+          // Its page may only talk to its own server.
+          apiBase: `${trimmed(baseUrl)}/api/embed/v1`,
           dashboardUlid: dashboard,
           token,
           ttl,

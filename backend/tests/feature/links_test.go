@@ -140,6 +140,46 @@ func TestALinkOrATokenOfOneCardOpensNothingElse(t *testing.T) {
 	}
 }
 
+// The other card still has the filter, so the dashboard has it too.
+func TestACardThatLosesTheFilterOfALockCloses(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	board, first, second := twoCards(t, client, ana)
+	owner, address := client.WithToken(ana.Token), dashboards+"/"+board
+	locked := func(more map[string]any) *laraveltest.Client {
+		more["params"] = map[string]string{"place": "north"}
+		token, _ := issued(t, client, ana, board, more)
+
+		return client.WithToken(token)
+	}
+	latest, pinned := locked(map[string]any{"widget": first, "latest": true}), locked(map[string]any{"widget": first})
+	whole := locked(map[string]any{"latest": true})
+	page, card := embed+"/dashboards/"+board, embed+"/widgets/"+first
+	paths := []string{page, card + "/render", card + "/summary?column=revenue&reading={}", page + "/filters/place/options"}
+	onlyNorth := func(name string, visitor *laraveltest.Client) {
+		t.Helper()
+		if body := visitor.Get(card + "/render").AssertOK().Body; !strings.Contains(body, "north") || strings.Contains(body, "south") {
+			t.Errorf("%s: the lock does not hold: %s", name, body)
+		}
+	}
+	onlyNorth("latest", latest)
+	onlyNorth("pinned", pinned)
+
+	layout := showing(first, second)
+	for i, target := range []map[string]string{{"target": "ignore"}, {"target": "field", "field": "region", "op": "="}} {
+		layout["items"].([]any)[i].(map[string]any)["bindings"] = map[string]any{"place": target, "kind": map[string]string{"target": "ignore"}}
+	}
+	owner.PatchJSON(address, map[string]any{"layout": layout}).AssertOK()
+	latest.Get(page).AssertOK() // it is only a draft
+	owner.PostJSON(address+"/publish", nil).AssertOK()
+	for _, path := range paths {
+		refused(t, latest.Get(path), http.StatusUnauthorized, "embed.invalid_token")
+	}
+	onlyNorth("pinned", pinned)
+	whole.Get(page).AssertOK()
+	refused(t, owner.PostJSON(address+"/embed-token", map[string]any{"widget": first, "params": map[string]string{"place": "north"}}), http.StatusUnprocessableEntity, "validation.failed")
+}
+
 func TestAPasswordClosesALink(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)

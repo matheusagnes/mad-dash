@@ -65,22 +65,6 @@ describe('handshake', () => {
     expect(onReady).toHaveBeenCalledTimes(1);
   });
 
-  it('honours an explicit apiBase override', async () => {
-    const { container } = render(
-      <MadDashDashboard
-        baseUrl={EMBED_BASE}
-        dashboard={DASH}
-        token="t"
-        apiBase="https://api.example.com/api/embed/v1"
-      />,
-    );
-    const h = harness(container);
-    await h.fromEmbed(READY);
-    expect((h.ofType('host:init')[0]!.session as Record<string, unknown>).apiBase).toBe(
-      'https://api.example.com/api/embed/v1',
-    );
-  });
-
   it('ignores messages from a wrong origin', async () => {
     const onReady = vi.fn();
     const { container } = render(

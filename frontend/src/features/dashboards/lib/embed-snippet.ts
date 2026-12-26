@@ -20,7 +20,6 @@ export function embedSnippet({
   const attributes = [
     `dashboard="${dashboard}"`,
     ...(widget === null ? [] : [`widget="${widget}"`]),
-    ...(apiOrigin === embedOrigin ? [] : [`api-base="${apiOrigin}/api/embed/v1"`]),
     `token="${token}"`,
   ];
   return `<script src="${embedOrigin}/embed.js" async></script>

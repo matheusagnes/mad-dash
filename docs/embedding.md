@@ -105,7 +105,7 @@ it was refused. It fits its height to the content.
 | `locale` | `pt-BR`, `en` or `es` |
 | `min-height` | In pixels, 480 when left out |
 | `title` | What a screen reader says of the iframe |
-| `base-url`, `api-base` | When the pages, or the API, are not where the script came from |
+| `base-url` | The server of the dashboards, when the script came from another place |
 
 All of them can change at any time. From a script, `element.filters` takes an object, and
 `element.token` a token or a function that gives one.
@@ -166,7 +166,7 @@ the iframe. It is not a secret and proves nothing: the browser compares it with 
 
 | From your page | |
 |---|---|
-| `host:init` | `session: { apiBase, dashboardUlid, token, ttl }`, and optional `theme`, `locale` and `filters`. The answer to `embed:ready` |
+| `host:init` | `session: { apiBase, dashboardUlid, token, ttl }`, and optional `theme`, `locale` and `filters`. The answer to `embed:ready`. `apiBase` is `/api/embed/v1` of the server that gives `embed.html`: its content policy lets the page talk to no other |
 | `host:token` | `token`, `ttl`: another one, before the first ends |
 | `host:filters` | `filters`, as above |
 | `host:theme` | `theme: { mode, accent }` |
