@@ -79,21 +79,50 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	if err != nil {
 		return nil, err
 	}
+	query, rows, order, err := w.answer(question)
+	if err != nil {
+		return nil, err
+	}
+	if options.Listing != nil {
+		return query, w.list(query, rows, order, question.Limit)
+	}
+	rows.order = w.sorted(order)
+	query.Limit = max(1, options.MaxRows)
+	if question.Limit > 0 {
+		query.Limit = min(query.Limit, question.Limit)
+	}
+	rows.limit = query.Limit + 1
+	sql := w.selection(rows)
+	query.SQL, query.Args = sql.sql, sql.args
+
+	return query, nil
+}
+
+// answer is the SELECT of a question, with neither its order nor its limit.
+func (w *writer) answer(question Question) (*Query, selection, []sorting, error) {
+	refused := func(err error) (*Query, selection, []sorting, error) { return nil, selection{}, nil, err }
+	m := w.model
 	if len(question.Calculations) > 0 {
-		return nil, errors.New("sqlgen: calculations are not for a query")
+		return refused(errors.New("sqlgen: calculations are not for a query"))
+	}
+	if question.HasSteps() || question.IsWritten() {
+		return refused(errors.New("sqlgen: the steps of the question are still to be taken"))
+	}
+	if question.Records != nil {
+		return w.records(question)
 	}
 	if len(question.Dimensions) == 0 && len(question.Metrics) == 0 {
-		return nil, failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil)
+		return refused(failure.New(failure.Invalid, "Query must have at least one dimension or metric.", nil))
 	}
 
-	query := &Query{Rows: options.Rows}
+	query := &Query{Rows: w.options.Rows}
 	var used operand // for its tables
 
 	var dims []fragment
 	for i, dimension := range question.Dimensions {
 		dim, column, err := w.dimension(dimension)
 		if err != nil {
-			return nil, err
+			return refused(err)
 		}
 		column.Key = fmt.Sprintf("d%d", i)
 		query.Columns = append(query.Columns, column)
@@ -107,12 +136,23 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	if len(dims) > 0 {
 		w.all = newLevel()
 	}
+	var numbers []fragment
 	for _, name := range question.Metrics {
+		if question.Every {
+			number, err := w.field(name)
+			if err != nil {
+				return refused(err)
+			}
+			numbers = append(numbers, number.fragment)
+			used.reads(number.tables...)
+
+			continue
+		}
 		if m.metrics[name] == nil {
-			return nil, m.UnknownMetric(name)
+			return refused(m.UnknownMetric(name))
 		}
 		if err := w.gather(name, groups, &used); err != nil {
-			return nil, err
+			return refused(err)
 		}
 	}
 
@@ -120,8 +160,11 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	var havings []model.Filter
 	for _, filter := range m.Conditions(question.Filters) {
 		if m.metrics[filter.Field] != nil {
+			if question.Every {
+				return refused(refuse(filter.Field, "'%s' is a metric, and nothing is put together in this step.", filter.Field))
+			}
 			if err := w.gather(filter.Field, groups, &used); err != nil {
-				return nil, err
+				return refused(err)
 			}
 			havings = append(havings, filter)
 
@@ -129,7 +172,7 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		}
 		where, err := w.where(filter)
 		if err != nil {
-			return nil, err
+			return refused(err)
 		}
 		wheres = append(wheres, where.fragment)
 		used.reads(where.tables...)
@@ -137,14 +180,9 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	if len(question.Any) > 0 {
 		var either []fragment
 		for _, filters := range question.Any {
-			var all []fragment
-			for _, filter := range m.Conditions(filters) {
-				where, err := w.where(filter)
-				if err != nil {
-					return nil, err
-				}
-				all = append(all, where.fragment)
-				used.reads(where.tables...)
+			all, err := w.conditions(filters, &used)
+			if err != nil {
+				return refused(err)
 			}
 			either = append(either, format("({0})", joinAll(all, " and ")))
 		}
@@ -152,28 +190,45 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	}
 
 	p := m.plan(used.tables)
+	if question.Every {
+		rows, err := w.read(p, query)
+		if err != nil {
+			return refused(err)
+		}
+		rows.where = wheres
+		for i, dim := range dims {
+			rows.columns = append(rows.columns, w.as(dim, w.mark+"d", i))
+		}
+		for i, name := range question.Metrics {
+			rows.columns = append(rows.columns, w.as(numbers[i], w.mark+"m", i))
+			query.Columns = append(query.Columns, m.number(name, fmt.Sprintf("m%d", i)))
+		}
+		order, err := w.orders(question)
+
+		return query, rows, order, err
+	}
 	rows, columns, err := w.grouped(p, query, wheres, dims, by, groups)
 	if err != nil {
-		return nil, err
+		return refused(err)
 	}
 	if w.all != groups && len(w.all.measures) > 0 {
 		total, err := w.total(p, query, wheres)
 		if err != nil {
-			return nil, err
+			return refused(err)
 		}
 		rows.joins = append(rows.joins, total)
 	}
 
 	for i, column := range columns {
-		rows.columns = append(rows.columns, w.as(column, "d", i))
+		rows.columns = append(rows.columns, w.as(column, w.mark+"d", i))
 		rows.group = append(rows.group, column)
 	}
 	for i, name := range question.Metrics {
 		figure, err := w.figure(name, groups)
 		if err != nil {
-			return nil, err
+			return refused(err)
 		}
-		rows.columns = append(rows.columns, w.as(figure, "m", i))
+		rows.columns = append(rows.columns, w.as(figure, w.mark+"m", i))
 
 		metric := m.metrics[name]
 		column := Column{
@@ -190,14 +245,20 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 	for _, filter := range havings {
 		figure, err := w.figure(filter.Field, groups)
 		if err != nil {
-			return nil, err
+			return refused(err)
 		}
 		condition, err := w.having(figure, filter)
 		if err != nil {
-			return nil, err
+			return refused(err)
 		}
 		rows.having = append(rows.having, condition)
 	}
+	order, err := w.orders(question)
+
+	return query, rows, order, err
+}
+
+func (w *writer) orders(question Question) ([]sorting, error) {
 	var order []sorting
 	for _, chosen := range question.OrderBy {
 		by, err := w.order(chosen, question)
@@ -210,24 +271,12 @@ func Build(m *Model, question Question, engine string, options Options) (*Query,
 		for i, dimension := range question.Dimensions {
 			// Nobody reads Friday before Monday, or 20 to 30 before 10 to 20.
 			if !dimension.IsValue() {
-				order = append(order, sorting{column: fmt.Sprintf("d%d", i)})
+				order = append(order, sorting{column: fmt.Sprintf("%sd%d", w.mark, i)})
 			}
 		}
 	}
 
-	if options.Listing != nil {
-		return query, w.list(query, rows, order, question.Limit)
-	}
-	rows.order = w.sorted(order)
-	query.Limit = max(1, options.MaxRows)
-	if question.Limit > 0 {
-		query.Limit = min(query.Limit, question.Limit)
-	}
-	rows.limit = query.Limit + 1
-	sql := w.selection(rows)
-	query.SQL, query.Args = sql.sql, sql.args
-
-	return query, nil
+	return order, nil
 }
 
 // grouped starts the SELECT that puts the rows of a plan together by some groups. It gives
@@ -339,7 +388,7 @@ func newWriter(m *Model, engine string, options Options) (*writer, error) {
 	if options.Timezone != "" && !timezone.Valid(options.Timezone) {
 		return nil, fmt.Errorf("sqlgen: unknown time zone %q", options.Timezone)
 	}
-	if m.definition.IsSQL() && !options.Rows.every {
+	if m.definition.IsSQL() && m.step == nil && !options.Rows.every {
 		return nil, forbidden("A table row scope requires a table-based model.", "row_scope_sql_base")
 	}
 
@@ -351,17 +400,21 @@ func (w *writer) read(p plan, query *Query) (selection, error) {
 	var rows selection
 	var err error
 	query.Joined = nil
-	if rows.from, err = w.from(); err != nil {
+	if rows.from, err = w.from(query); err != nil {
 		return rows, err
 	}
 	for _, table := range p.joined {
 		edge := w.model.parents[table]
-		join, err := w.join(edge.join, table, w.options.Rows)
+		how := *edge.join
+		if slices.Contains(w.outer, table) {
+			how.Type = model.LeftJoin
+		}
+		join, err := w.join(&how, table, w.options.Rows)
 		if err != nil {
 			return rows, err
 		}
 		rows.joins = append(rows.joins, join)
-		query.Joined = append(query.Joined, Joined{table, edge.join.Type == model.InnerJoin, edge.many})
+		query.Joined = append(query.Joined, Joined{table, how.Type == model.InnerJoin, edge.many})
 	}
 
 	return rows, nil
@@ -457,7 +510,7 @@ func (w *writer) dimension(dimension Dimension) (operand, Column, error) {
 		return operand{}, Column{}, err
 	}
 	if dimension.Bucket == "" {
-		column.Format = field.Format()
+		column.Format = w.model.format(field)
 
 		return out, column, nil
 	}
@@ -472,7 +525,10 @@ func (w *writer) dimension(dimension Dimension) (operand, Column, error) {
 	return out, column, nil
 }
 
-func (w *writer) from() (fragment, error) {
+func (w *writer) from(query *Query) (fragment, error) {
+	if w.model.step != nil {
+		return w.before(query)
+	}
 	if !w.model.definition.IsSQL() {
 		return w.table(w.model.tables[w.model.primary], w.options.Rows)
 	}
@@ -524,12 +580,12 @@ func (w *writer) join(join *model.Join, table string, rows *RowScope) (fragment,
 func (w *writer) order(order Order, question Question) (sorting, error) {
 	for i, dimension := range question.Dimensions {
 		if dimension.Field == order.Ref {
-			return sorting{fmt.Sprintf("d%d", i), order.Descending}, nil
+			return sorting{fmt.Sprintf("%sd%d", w.mark, i), order.Descending}, nil
 		}
 	}
 	for i, metric := range question.Metrics {
 		if metric == order.Ref {
-			return sorting{fmt.Sprintf("m%d", i), order.Descending}, nil
+			return sorting{fmt.Sprintf("%sm%d", w.mark, i), order.Descending}, nil
 		}
 	}
 

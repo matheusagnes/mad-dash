@@ -13,7 +13,7 @@
  *   /explore?datasource=<ulid>&table=<name>   start on a raw table
  *   /explore?widget=<ulid>                    start from a saved widget's spec
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, Redo2, RotateCcw, Save, Share2, SquarePen, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -31,10 +31,12 @@ import { SourcePicker } from '../components/SourcePicker';
 import { StepAdders } from '../components/StepAdders';
 import { StepTrail } from '../components/StepTrail';
 import { VizSwitcher } from '../components/VizSwitcher';
+import { catalogColumns } from '../lib/catalog';
 import { detailQuestion, filterStepsFromHit } from '../lib/drill-steps';
 import { questionFromWidget } from '../lib/from-widget';
 import { stashHandoff } from '../lib/handoff';
 import { isQuestionRunnable, questionKind, saveSpec } from '../lib/question-spec';
+import { stageCatalogs } from '../lib/stages';
 import {
   encodeQuestion,
   decodeQuestion,
@@ -45,7 +47,7 @@ import {
 import { fallbackViz } from '../lib/viz-compat';
 import { useExploreCatalog, useExplorePreview } from '../queries';
 import { nextStepId, useExploreStore } from '../store';
-import { emptyQuestion, isSourceReady, type ExploreQuestion } from '../types';
+import { emptyQuestion, isSourceReady, stagesOf, type ExploreQuestion } from '../types';
 
 export function ExplorePage() {
   const { t } = useTranslation('explore');
@@ -148,6 +150,13 @@ export function ExplorePage() {
   }, [question, setSearchParams]);
 
   const catalog = useExploreCatalog(question.source);
+  /** What the last question of the chain can name, which is what the result shows. */
+  const names = useMemo(
+    () => stageCatalogs(question.steps, catalog.items).at(-1) ?? [],
+    [question.steps, catalog.items],
+  );
+  const columns = useMemo(() => catalogColumns(names), [names]);
+  const chained = question.steps.some((step) => step.kind === 'next');
   const preview = useExplorePreview(question);
   const runnable = isQuestionRunnable(question);
 
@@ -156,8 +165,8 @@ export function ExplorePage() {
   // the correction is NOT history (see store.forceViz).
   const forceViz = store.forceViz;
   useEffect(() => {
-    forceViz(fallbackViz(question, catalog.columns));
-  }, [question, catalog.columns, forceViz]);
+    forceViz(fallbackViz(question, columns));
+  }, [question, columns, forceViz]);
 
   // ⌘Z / ⇧⌘Z — the same shortcuts the builder uses.
   useEffect(() => {
@@ -176,11 +185,11 @@ export function ExplorePage() {
 
   const applyFilterHit = useCallback(
     (hit: DrillHit) => {
-      const steps = filterStepsFromHit(hit, catalog.items, question.steps);
+      const steps = filterStepsFromHit(hit, names, stagesOf(question.steps).at(-1));
       if (steps.length === 0) return;
       useExploreStore.getState().addSteps(steps);
     },
-    [catalog.items, question.steps],
+    [names, question.steps],
   );
 
   const applyDetailHit = useCallback(
@@ -309,16 +318,16 @@ export function ExplorePage() {
             compact
           />
         )}
-        <VizSwitcher question={question} columns={catalog.columns} onPick={store.setViz} />
+        <VizSwitcher question={question} columns={columns} onPick={store.setViz} />
       </div>
 
       <div className="min-h-0 flex-1 rounded-md border border-border p-3">
         <ResultStage
           preview={preview}
-          catalog={catalog.items}
+          catalog={names}
           runnable={runnable}
           onFilterBy={applyFilterHit}
-          onDetail={applyDetailHit}
+          onDetail={chained ? undefined : applyDetailHit}
         />
       </div>
 

@@ -95,7 +95,7 @@ describe('MaterializationPanel', () => {
     renderPanel(<MaterializationPanel datasetUlid={ULID} />);
 
     expect(await screen.findByText(/^Dados de /)).toBeInTheDocument();
-    expect(screen.getByText('1200 linha(s) na última execução.')).toBeInTheDocument();
+    expect(screen.getByText('1.200 linhas na última execução.')).toBeInTheDocument();
   });
 
   it('marks the copy stale instead of claiming it is current', async () => {
@@ -199,7 +199,7 @@ describe('MaterializationPanel', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /Atualizar agora/ }));
 
-    expect(await screen.findByText('42 linha(s) na última execução.')).toBeInTheDocument();
+    expect(await screen.findByText('42 linhas na última execução.')).toBeInTheDocument();
   });
 
   it('renders nothing before the model has been saved', () => {

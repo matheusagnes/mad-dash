@@ -37,6 +37,12 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `uploads.table_exists` | 409 | A CSV upload with `mode=create` targets a table that already exists in the organization's Uploads database. Pick another name, or resend with `mode=replace` to drop and rebuild that one table. |
 | `version.breaks` | 409 | Widgets would lose something or have other numbers, when a model goes back to a version or is saved with `anyway: false`. `details.consequences` lists each part with `kind` (`field`, `metric`, `segment`, or `dataset` for all of the model), `name`, `change` (`removed` or `changed`), `usedBy`, and `hidden`, the number of widgets that you may not see. Send `anyway: true` to go on. |
 | `version.conflict` | 409 | The dashboard changed since it was read — reload the latest state and retry the operation. |
+| `connector.in_use` | 409 | Accounts are still read through the connection. Remove them first. |
+| `connector.duplicate` | 409 | The account is already read into this data source. |
+| `connector.table_taken` | 409 | The data source has a table with this name, of another account. |
+| `connector.paused` | 409 | The account is paused. |
+| `connector.running` | 409 | The account is being read already, or nothing of it can be read again. |
+| `connector.no_source` | 409 | The data source of the account was deleted. |
 | `auth.reset_invalid` | 422 | The link to choose a new password was already used, is older than one hour, or never existed. Ask for another. |
 | `ai.key_required` | 422 | The signed-in user has no AI account ready to use, and the organization does not share its own. Add one under the assistant settings. |
 | `ai.provider_invalid` | 422 | The requested AI provider is not one mad-dash supports; `details.supported` lists the valid names. |
@@ -60,7 +66,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `query.failed` | 422 | The data source rejected the query. `details.hint` suggests a likely cause (`answer_too_large`: more than 64 MiB, so ask for fewer columns or rows); the raw driver message appears only for owners/admins (`MD_EXPOSE_DRIVER_ERRORS`). |
 | `rollup.invalid` | 422 | The pre-aggregation cannot be built as described: an unknown field or metric, a time dimension that is not a date, a metric whose value at one grain says nothing about its value at another (`countDistinct`), or a dimension taken from the to-many side of a join, whose stored groups repeat rows other aggregates deduplicate. `details.reason` names which, and `details.field` the offending key. |
 | `semantic.fanout_key_missing` | 422 | A model declares a to-many join (`joins[].cardinality: "many"`) that repeats the rows of a table, but that table declares no `tables[].key`, so the compiler cannot aggregate over deduplicated rows without double counting; `details.alias` names the table alias that needs the key and `details.fannedBy` the joins that multiply it. |
-| `semantic.invalid_calculation` | 422 | A calculation over the answer of a question cannot be made: `details.reason` is `shape`, `name`, `needs_date`, `not_additive`, `unit`, `within` or `date`, explained in [Calculations over time](semantic-layer.md#calculations-over-the-answer). |
+| `semantic.invalid_calculation` | 422 | A calculation over the answer of a question cannot be made: `details.reason` is `shape`, `name`, `needs_date`, `not_additive`, `unit`, `within` or `date`, explained in [Calculations over time](semantic-layer.md#calculations-over-the-answer), or `summarized_twice`, `not_last` or `nothing_together`, explained in [Questions in steps](semantic-layer.md#questions-in-steps). |
 | `semantic.too_many_groups` | 422 | A calculation needs every group of the question, and there are more than `MD_PIVOT_CELLS`. Add a filter or group by something larger. |
 | `sql.forbidden` | 422 | The SQL statement was rejected by the guard: only a single read-only SELECT (or WITH … SELECT) statement is allowed. |
 | `sql.parameter_list` | 422 | A parameter that takes several values is not between parentheses, as in `IN (:name)`; `details.param` names it. |
@@ -95,8 +101,28 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `download.forbidden` | 403 | Taking results out in a file is turned off: for a [group](access-groups.md#downloads) of the person, or in the [embed token or public link](embedding.md) of the visitor. |
 | `export.outdated` | 403 | What the person may read changed after the file was made. Ask for the file again. |
 | `export.too_many` | 429 | The person already has three files waiting or being made, or the public link or the token of the embed has ten. Wait for one, or delete it. |
+| `report.closed_full` | 422 | The organization has no more room for closed reports; `details.maxMegabytes` is how much it has. Delete some, or raise `MD_CLOSED_REPORTS_MAX_MB`. |
 | `export.no_pdf` | 422 | A PDF was asked for, and the server does not have Typst, the program that makes them, or for a dashboard the compiled code of the charts. The image has both. See [configuration](configuration.md#files-with-all-the-rows-of-a-table). |
 | `export.too_large` | - | The `error` of a PDF that would have too many pages or bytes, or take too long. Use filters, or ask for the tables in another format. |
+| `connector.unknown` | 422 | There is no service with this name. |
+| `connector.unauthorized` | 422 | The service refused the credential. Connect again, or check the key. |
+| `connector.forbidden` | 422 | The credential works, and may not read what was asked for. |
+| `connector.limited` | 422 | The service asked to wait. A reading goes on later by itself. |
+| `connector.unavailable` | 422 | The service did not answer. A reading tries again by itself. |
+| `connector.address` | 422 | The address cannot be called. `details.reason` is `private` for one of the internal network, and `insecure` for a key that would go without `https`. |
+| `connector.rejected` | 422 | The service did not accept the request. `details.reason` is the code that it gives. |
+| `connector.missing` | 422 | The service does not have what was asked for, or the connection does not reach it. |
+| `connector.unexpected` | 422 | The answer of the service is not as its documentation says. |
+| `connector.too_large` | 422 | The file or the answer of the service is above the limit. |
+| `connector.values` | 422 | A value does not fit in the type of its column, which is in `details.reason`. |
+| `connector.no_app` | 422 | Nobody [registered an app](connected-accounts.md#connect-one) at the service. `details.app` says which. |
+| `connector.needs_login` | 422 | The service is connected through its own page, and not with a key. |
+| `connector.needs_key` | 422 | The service is connected with a key, and not through a page. |
+| `connector.login_expired` | 422 | The `state` of a sign-in is unknown, was used, is older than fifteen minutes, or is of another person or organization. All are reported identically. |
+| `connector.login_refused` | 422 | The service did not give the access, or the person said no. |
+| `connector.other_person` | 422 | A connection was made again with another account of the service. |
+| `connector.not_shelf` | 422 | The data source does not keep connected accounts. |
+| `connector.no_space` | 422 | The tables of the data source reached `MD_CONNECTORS_MAX_MB`. It is the reason of a reading that failed. |
 | `rate_limit.exceeded` | 429 | Too many requests against a rate-limited operation; retry after the window resets (`Retry-After` header). |
 | `internal.error` | 500 | Unexpected server-side failure — nothing actionable in the request itself. Check the server logs. |
 | `internal.unexpected` | 500 | An exception no endpoint anticipated. Unlike `internal.error` (which a service raised deliberately) this one means a bug: the API answers the standard envelope with no detail, and the real exception is in the server log under the request's `X-Request-Id`. Raw driver text is added as `details.driverMessage` only for an owner/admin caller while `MD_EXPOSE_DRIVER_ERRORS` is on. |
@@ -105,6 +131,20 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `datasource.unreachable` | 502 | mad-dash could not reach the data source: connection refused, DNS failure, or SSH tunnel down. |
 | `ai.embed_unavailable` | 503 | The embedded assistant is enabled but cannot answer: the organization has no LLM key configured (embedded assistants spend the ORGANIZATION's key, never the viewer's), or the provider call failed. Deliberately undifferentiated — the viewer is the host's customer and must not learn anything about the host's AI configuration. |
 | `service.not_ready` | 503 | Returned by `GET /api/v1/ready` when a required dependency (the app database, the cache store or the queue connection) is unavailable. Load balancers and Kubernetes readiness probes should take the instance out of rotation; `/api/v1/health` stays 200 because the process itself is alive. The per-check breakdown appears in `details.checks` only for loopback callers or a request carrying `MD_PROBE_TOKEN`. |
+| `lake.off` | 503 | The installation has no [lake](lake.md): `MD_LAKE_SOCKET` is empty. |
+| `lake.invalid` | 422 | A table cannot be copied as it was asked. `details.field` says what to change. |
+| `lake.running` | 409 | The table is being copied, or the copy is past the moment when that could be done to it. |
+| `lake.no_source` | — | In a copy: its data source is in the trash, or got rules for its rows. |
+| `lake.source_changed` | — | In a copy: the table, its key or its date of change is not in the database any more. |
+| `lake.no_key` | — | In a copy: the table has more than a million rows and no key to read it in parts. |
+| `lake.too_many_rows` | — | In a copy: more rows than `MD_LAKE_MAX_ROWS`. |
+| `lake.too_long` | — | In a copy: it read for longer than `MD_LAKE_MAX_MINUTES`. Copy only what changed. |
+| `lake.no_space` | — | In a copy: the organization has `MD_LAKE_MAX_GB` in the lake. |
+| `lake.out_of_order` | — | In a copy: the database gave rows that are not after the last ones, because it does not order the key of the table as it compares it. |
+| `lake.types_changed` | — | In a copy: the type of a column changed to one that does not fit in what was published. Copy the whole table again. |
+| `lake.engine_off` | — | In a copy: the program that keeps the lake does not answer. |
+| `lake.engine_memory` | — | In a copy: the program needed more memory or temporary disk than it may use. |
+| `lake.engine_failed` | — | In a copy: the program could not publish it. Its log says why. |
 | `query.timeout` | 504 | The query exceeded the configured statement timeout (`MD_STATEMENT_TIMEOUT_MS`). |
 
 The codes are in `backend/api/codes.go`, and a test fails when one of them is not here.

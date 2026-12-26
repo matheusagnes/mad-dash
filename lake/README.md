@@ -75,6 +75,9 @@ What a delivery promises:
 - **`mode`** says what becomes of the rows that are there: `replace` puts these in their place,
   `append` adds these, `update` changes the ones with the same `key` and adds the others, `window`
   changes the ones of a `period`, `{"column", "from", "to"}` without its end, and `keep` takes away the ones whose key did not come.
+- **What is not there is told.** A delivery of `keep` with `"missing": "<another run>"` leaves the
+  keys that came and that the table does not have in `missing.json.gz`, in the arrivals of that
+  run, as texts. Whoever delivers sends their rows with it.
 - **The same period again** does not repeat rows. A delivery with a row that is not in its period
   is `refused`, because the next one would not take it away.
 - **Out of order is fine.** With `newest`, a row never takes the place of a newer one, in the

@@ -1,5 +1,5 @@
 import { formatNumber, getBlockLocale } from './format';
-import type { Notice, Tone } from './types';
+import type { GoalKind, GoalState, Notice, Tone } from './types';
 
 // The words that the blocks themselves say. They cannot use the translations of the studio:
 // the embed and the public page draw the same blocks.
@@ -8,8 +8,22 @@ const pt = {
   goal: 'Meta',
   reached: 'da meta',
   goalPeriod: (from: string, to: string) => `Período da meta: ${from} a ${to}`,
-  goalProgress: (value: string, target: string, percent: string) =>
-    `${value} de ${target} · ${percent} da meta`,
+  goalProgress: (value: string, target: string, percent: string, kind: GoalKind) =>
+    `${value} de ${target} · ${percent} ${{ reach: 'da meta', limit: 'do limite', minimum: 'do mínimo' }[kind]}`,
+  goalExpected: (value: string) => `esperado até hoje: ${value}`,
+  goalProjection: (value: string) => `neste ritmo: ${value} no fim`,
+  goalStates: {
+    not_started: 'Ainda não começou',
+    reached: 'Meta atingida',
+    on_pace: 'No ritmo',
+    behind: 'Abaixo do ritmo',
+    missed: 'Meta não atingida',
+    within: 'Dentro do limite',
+    at_risk: 'Vai passar do limite',
+    exceeded: 'Passou do limite',
+    above: 'No mínimo ou acima',
+    below: 'Abaixo do mínimo',
+  } as Record<GoalState, string>,
   trend: 'Tendência',
   trendOf: (name: string) => `Tendência de ${name}`,
   total: 'Total',
@@ -65,8 +79,12 @@ const pt = {
       n === 1
         ? '1 série menor ficou fora: o gráfico mostra as 50 maiores'
         : `${n} séries menores ficaram fora: o gráfico mostra as 50 maiores`,
+    no_goal: () =>
+      'Uma meta deste cartão não vale para o que está na tela, ou não tem valor neste período',
     other_period: () =>
       'Metas e limites escritos para outro período não valem neste agrupamento e ficaram fora',
+    cut_before: () =>
+      'As etapas anteriores deixam só parte dos períodos: comparações sem o período anterior ficam vazias, e médias e acumulados começam no primeiro período que restou',
   } as Record<string, (n: number) => string>,
 };
 
@@ -76,7 +94,22 @@ const en: Texts = {
   goal: 'Goal',
   reached: 'of the goal',
   goalPeriod: (from, to) => `Goal period: ${from} to ${to}`,
-  goalProgress: (value, target, percent) => `${value} of ${target} · ${percent} of goal`,
+  goalProgress: (value, target, percent, kind) =>
+    `${value} of ${target} · ${percent} of ${{ reach: 'goal', limit: 'limit', minimum: 'minimum' }[kind]}`,
+  goalExpected: (value) => `expected by now: ${value}`,
+  goalProjection: (value) => `at this pace: ${value} in the end`,
+  goalStates: {
+    not_started: 'Not started yet',
+    reached: 'Goal reached',
+    on_pace: 'On pace',
+    behind: 'Behind the pace',
+    missed: 'Goal missed',
+    within: 'Within the limit',
+    at_risk: 'About to pass the limit',
+    exceeded: 'Over the limit',
+    above: 'At or above the minimum',
+    below: 'Below the minimum',
+  },
   trend: 'Trend',
   trendOf: (name) => `Trend of ${name}`,
   total: 'Total',
@@ -132,8 +165,12 @@ const en: Texts = {
       n === 1
         ? '1 smaller series was left out: the chart shows the 50 largest'
         : `${n} smaller series were left out: the chart shows the 50 largest`,
+    no_goal: () =>
+      'A goal of this card is not about what is on the screen, or has no value for this period',
     other_period: () =>
       'Goals and limits written for another period do not fit this one and are out',
+    cut_before: () =>
+      'The earlier steps leave only some of the periods: comparisons without the period before are empty, and averages and accumulated values start at the first period left',
   },
 };
 
@@ -141,7 +178,22 @@ const es: Texts = {
   goal: 'Meta',
   reached: 'de la meta',
   goalPeriod: (from, to) => `Período de la meta: ${from} a ${to}`,
-  goalProgress: (value, target, percent) => `${value} de ${target} · ${percent} de la meta`,
+  goalProgress: (value, target, percent, kind) =>
+    `${value} de ${target} · ${percent} ${{ reach: 'de la meta', limit: 'del límite', minimum: 'del mínimo' }[kind]}`,
+  goalExpected: (value) => `esperado hasta hoy: ${value}`,
+  goalProjection: (value) => `a este ritmo: ${value} al final`,
+  goalStates: {
+    not_started: 'Aún no empezó',
+    reached: 'Meta alcanzada',
+    on_pace: 'Al ritmo',
+    behind: 'Por debajo del ritmo',
+    missed: 'Meta no alcanzada',
+    within: 'Dentro del límite',
+    at_risk: 'Va a pasar el límite',
+    exceeded: 'Pasó el límite',
+    above: 'En el mínimo o por encima',
+    below: 'Por debajo del mínimo',
+  },
   trend: 'Tendencia',
   trendOf: (name) => `Tendencia de ${name}`,
   total: 'Total',
@@ -197,8 +249,12 @@ const es: Texts = {
       n === 1
         ? '1 serie menor quedó fuera: el gráfico muestra las 50 mayores'
         : `${n} series menores quedaron fuera: el gráfico muestra las 50 mayores`,
+    no_goal: () =>
+      'Una meta de esta tarjeta no vale para lo que está en pantalla, o no tiene valor en este período',
     other_period: () =>
       'Las metas y los límites escritos para otro período no valen en esta agrupación y quedaron fuera',
+    cut_before: () =>
+      'Las etapas anteriores dejan solo parte de los períodos: las comparaciones sin el período anterior quedan vacías, y los promedios y acumulados empiezan en el primer período que quedó',
   },
 };
 

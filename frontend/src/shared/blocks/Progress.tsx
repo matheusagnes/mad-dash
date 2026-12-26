@@ -2,11 +2,12 @@
 // usage per category, utilization.
 
 import type { ProgressBlock } from './types';
+import { focusIfScrolls } from './focus-if-scrolls';
 import { formatNumber } from './format';
 
 export function Progress({ block }: { block: ProgressBlock }) {
   return (
-    <div className="block">
+    <div className="block" ref={focusIfScrolls}>
       {block.title && (
         <div className="block-head"><span className="block-title">{block.title}</span></div>
       )}

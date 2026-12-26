@@ -3,14 +3,17 @@ package services
 import (
 	"cmp"
 	"context"
+	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 
 	"app/engine/chart"
+	"app/engine/lake"
 	"app/engine/llm"
 	"app/engine/network"
 	"app/engine/paper"
@@ -36,6 +39,8 @@ type Services struct {
 	// Guard decides which addresses the server may call, and Sender delivers messages.
 	Guard  *network.Guard
 	Sender *notify.Sender
+	// Accounts talks to the services whose accounts are read here.
+	Accounts *Accounts
 	// Models are asked with the key of a person or of an organization.
 	Models    *llm.Client
 	Providers []llm.Provider
@@ -43,8 +48,31 @@ type Services struct {
 	Metrics *metrics.Metrics
 	// Paper makes PDF files. It is nil where its program is not installed.
 	Paper *paper.Press
+	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
+	Lake *lake.Client
 	// Charts draws cards. It is nil where the compiled frontend is not beside the program.
 	Charts *chart.Painter
+}
+
+// Accounts is how to reach other services. A test puts its own server in the place of theirs.
+type Accounts struct {
+	HTTP  *http.Client
+	Plain *http.Client // for a credential without encryption, or nil
+	Bases map[string]string
+	Sleep func(context.Context, time.Duration) error
+}
+
+// accounts keeps the network of the installation closed unless somebody opens it for this:
+// whoever types an address there chooses where the server calls.
+func accounts(private bool, most int64) *Accounts {
+	const patience = 2 * time.Minute
+
+	made := &Accounts{HTTP: network.ClientFor(&network.Guard{BlockPrivate: !private}, patience, most)}
+	if private {
+		made.Plain = network.ClientFor(&network.Guard{OnlyPrivate: true}, patience, most)
+	}
+
+	return made
 }
 
 func New(env *config.Env, app *laravel.App) Services {
@@ -56,6 +84,10 @@ func New(env *config.Env, app *laravel.App) Services {
 	ofSources := sourceSettings(env, app.Config().Database)
 	ofSources.Observe = counts.Queried
 	guard := &network.Guard{BlockPrivate: env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false)}
+	var ofLake *lake.Client
+	if read.Lake.Socket != "" {
+		ofLake = lake.Dial(read.Lake.Root, read.Lake.Socket)
+	}
 	// Without one of these, who asks for a PDF is told.
 	press, _ := paper.Find(read.Paper.Program, read.Paper.Limits)
 	beside := filepath.Join(app.Config().App.BasePath, "frontend", "server", "charts.js")
@@ -72,6 +104,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		LDAP:       ldap.New(ldapSettings(env)),
 		Guard:      guard,
 		Sender:     notify.NewSender(guard, read.Notify),
+		Accounts:   accounts(env.Bool("MD_CONNECTORS_PRIVATE_NETWORKS", false), max(64<<20, int64(read.UploadKB)<<10+1)),
 		Models:     &llm.Client{HTTP: network.ClientForSecrets(guard, 0, llm.MaxStream), Timeout: read.AI.Timeout},
 		Providers: llm.Providers(llm.Addresses{
 			OpenRouter: address("OPENROUTER_URL", "https://openrouter.ai/api/v1"),
@@ -83,6 +116,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		}),
 		Metrics: counts,
 		Paper:   press,
+		Lake:    ofLake,
 		Charts:  painter,
 	}
 }

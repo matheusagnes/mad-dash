@@ -3,7 +3,7 @@ import { createInstance } from 'i18next';
 import { sayFilter } from '@/shared/filters/filters';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
-import { boardWords } from './words';
+import { boardWords, type ChosenCondition } from './words';
 
 const today = '2026-12-26';
 const filters = [
@@ -67,4 +67,30 @@ it('fills the texts with the filters, and never reads a style in a value', () =>
       ],
     },
   ]);
+});
+
+it('says what the reader of a table chose, and never as more than text', () => {
+  const said = (locale: string, conditions: ChosenCondition[]) =>
+    boardWords({ locale, today, filters: [], values: {}, texts: [], conditions }).filters.map(
+      ({ label, value }) => `${label}: ${value}`,
+    );
+  const asked = [
+    { label: 'Cliente', type: 'string', op: 'contains', value: '<img src=x>' },
+    { label: 'UF', type: 'string', op: 'in', value: ['SP', 'RJ'] },
+    { label: 'Valor', type: 'number', op: '>=', value: 1234.5 },
+    { label: 'Dia', type: 'date', op: '=', value: '2026-01-02..2026-01-31' },
+    { label: 'Pago', type: 'boolean', op: '=', value: true },
+    { label: 'Obs', type: 'string', op: 'is_null', value: null },
+    { label: 'loja', type: 'string', op: '', value: 'Centro' },
+  ];
+  expect(said('pt-BR', asked)).toEqual([
+    'Cliente: contém <img src=x>',
+    'UF: SP, RJ',
+    'Valor: maior ou igual a 1.234,5',
+    expect.stringMatching(/^Dia: .*2026/),
+    'Pago: Sim',
+    'Obs: está vazio',
+    'loja: Centro',
+  ]);
+  expect(said('en', asked.slice(2, 3))).toEqual(['Valor: is at least 1,234.5']);
 });

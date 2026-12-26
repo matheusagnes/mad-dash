@@ -153,7 +153,7 @@ export function UsagePanel() {
                       </p>
                     </div>
                     <span className="shrink-0 text-sm tabular-nums text-foreground">
-                      {t('usage.viewCount', { views: dashboard.views })}
+                      {t('usage.viewCount', { count: dashboard.views })}
                     </span>
                   </li>
                 ))}
@@ -176,7 +176,7 @@ export function UsagePanel() {
                       {user.name ?? t('usage.users.unknown')}
                     </span>
                     <span className="shrink-0 text-sm tabular-nums text-foreground">
-                      {t('usage.viewCount', { views: user.views })}
+                      {t('usage.viewCount', { count: user.views })}
                     </span>
                   </li>
                 ))}

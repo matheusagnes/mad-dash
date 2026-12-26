@@ -53,8 +53,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var locale *string
-	// Nobody reads a PDF but a person.
-	if raw, _ := data.Get("raw"); raw != true || data.String("format") == string(sheet.PDF) {
+	// Nobody reads pages but a person.
+	pages := data.String("format") == string(sheet.PDF) || data.String("format") == string(sheet.HTML)
+	if raw, _ := data.Get("raw"); raw != true || pages {
 		locale = Reader(r, data)
 	}
 	export, err := exports.Ask(r, may, r.PathValue("ulid"), data, data.String("format"), locale)

@@ -315,7 +315,7 @@ var newFields = map[string][]string{
 	// A link may be of one card, have a password and a last day, and counts who opened it.
 	"GET /api/v1/dashboards/{}/public-link":  linkFields,
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
-	"GET /api/v1/embed-tokens":               {"widget"},
+	"GET /api/v1/embed-tokens":               {"goals", "widget"},
 	// A person may connect a program, which chooses scopes and not tools.
 	"GET /api/v1/mcp/config":      {"everyone"},
 	"GET /api/v1/mcp/tokens":      {"mine", "scopes"},
@@ -329,7 +329,7 @@ var newFields = map[string][]string{
 	"PATCH /api/v1/dashboards/{}/subscriptions/{}": ofSubscriptions,
 }
 
-var linkFields = []string{"hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
+var linkFields = []string{"goals", "hasPassword", "lastDay", "lastVisitedAt", "over", "visits", "widget"}
 
 var ofSubscriptions = []string{"filters", "charts", "onlyWithRows", "subject", "replyTo"}
 
@@ -408,6 +408,9 @@ var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{
 // tell them from the ones that are zero.
 var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
+// pace is how a gauge is doing against its goal. PHP left that to whoever read it.
+var pace = regexp.MustCompile(`,"pace":\{[^{}]*"state":"[a-z_]+"\}`)
+
 // seal is of the settings of a connection, for whoever decides who reads it. PHP could not
 // turn the rules on, and said so.
 var seal = regexp.MustCompile(`,"seal":"[^"]*"`)
@@ -433,15 +436,15 @@ var owned = regexp.MustCompile(`"owner":(?:null|\{"\w+":"[^"]*","\w+":"[^"]*"\})
 var more = strings.NewReplacer(
 	"trend, stages, pie, waterfall, heatmap, calendar, map_br, radar, treemap, sunburst, sankey, boxplot, gantt.", "trend, stages.",
 	"quantity, duration,", "quantity,", `"quantity","duration"`, `"quantity"`,
-	`"snippet","term"`, `"snippet"`, "snippet,term,", "snippet,",
-	"get_glossary,get_dataset_usage,list_versions,restore_version,", "",
+	`"snippet","term","goal","letterhead"`, `"snippet"`, "snippet,term,goal,letterhead,", "snippet,",
+	"get_glossary,list_goals,get_goal_progress,get_dataset_usage,list_versions,restore_version,", "",
 )
 
 // alike leaves out that the numbers of a column do not add up, which PHP did not say: it
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	for _, added := range []*regexp.Regexp{downloads, missing, seal, asked} {
+	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal, asked} {
 		got = added.ReplaceAllString(got, "")
 	}
 	got = finished.ReplaceAllString(owned.ReplaceAllString(more.Replace(got), ""), "$1")

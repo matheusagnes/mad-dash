@@ -69,6 +69,7 @@ curl -X POST https://your-mad-dash.example.com/api/v1/dashboards/01j8.../embed-t
 | `ai` | `false` (default): the [embedded assistant](#the-embedded-assistant) is off for this token. `true`: this viewer may ask questions about the dashboard, within the same locked `params`. Costs your organization's LLM credits — see the cost section below |
 | `theme` | The name of a [theme](brand-and-themes.md#themes) for this viewer, in place of the one of the dashboard. A name that does not exist is ignored |
 | `downloads` | `true` (default): the viewer may make a CSV or a spreadsheet of what they see, and a [PDF of the dashboard](notifications.md#pdf-export). `false`: the page has no button for it, and the API refuses. When whoever asks for the token [may not download](access-groups.md#downloads), it is `false`, and asking for `true` is refused |
+| `goals` | `false` (default). `true`: the charts show the [goals of the organization](goals.md#when-a-goal-is-left-out) that they use |
 
 Response (`201`):
 
@@ -215,7 +216,8 @@ Precedence, deliberately different per channel:
 The host wins in an embed because whoever embedded the dashboard already made a
 deliberate choice about the page it lives in; on a public link there is no host, so the
 explicit `?lang=` takes that slot. Both entries boot on the fallback and adopt the
-workspace's choice as soon as the snapshot arrives — the same late binding `host:init`
+workspace's choice as soon as the snapshot arrives (a link with a password says it before, in
+`error.details.locale` of the answer that asks for it) — the same late binding `host:init`
 already uses — and both push the tag to the block renderers too, so numbers and the
 "+N eventos" marker follow the words.
 
@@ -506,6 +508,11 @@ while the previous credential was still valid. Old cards/fullscreen content are
 cleared during the transition; late responses or errors from that credential cannot
 replace the new content. Reading selections are retained only for keys that remain
 adjustable. See [dashboard filters and parameter mappings](dashboard-filters.md).
+
+### Clicks on the numbers
+
+A visitor opens from a number only what the author of the card marked, with the locked filters
+of the token in every step. See [clicking on a number](clicks.md#visitors).
 
 ### Expanded reading on keyboard and phones
 

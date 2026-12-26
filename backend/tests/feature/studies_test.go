@@ -317,6 +317,8 @@ func TestTheAssistantMayKeepToWhatIsVerified(t *testing.T) {
 		"render_widget":  {"widgetUlid": a.widget},
 		"preview_widget": {"kind": "model", "datasetUlid": a.dataset.ULID, "spec": bars("bar")},
 	}
+	progress := map[string]any{"goalUlid": a.aimed(a.dataset.ULID)}
+	contains(t, used("get_goal_progress", progress), "ai.not_verified")
 	for tool, arguments := range counts {
 		contains(t, used(tool, arguments), "ai.not_verified")
 	}
@@ -330,6 +332,7 @@ func TestTheAssistantMayKeepToWhatIsVerified(t *testing.T) {
 	for tool, arguments := range counts {
 		contains(t, used(tool, arguments), "south")
 	}
+	contains(t, used("get_goal_progress", progress), `"now":`)
 	contains(t, used("list_datasets", map[string]any{}), a.dataset.ULID)
 	contains(t, used("list_widgets", map[string]any{}), a.widget)
 	contains(t, used("search", map[string]any{"q": "Sales"}), a.dataset.ULID)

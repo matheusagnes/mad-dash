@@ -62,6 +62,9 @@ A question is one **source** plus an ordered chain of **steps**, drawn as a viz.
 | `aggregate` | one **named metric** of the source |
 | `sort` | a declared ref (a grouped field or an aggregated metric), asc/desc |
 | `limit` | how many rows |
+| `column` | a field written as a formula, only for this question |
+| `measure` | another calculation: a function over a column, or the count of the rows |
+| `next` | starts another question, about the answer so far |
 
 The source is either a saved **model** (dataset) or a **table of a connection**.
 
@@ -125,6 +128,19 @@ dashboards, embed and public renderers already use; the preview spec simply
 declares `display.drill`, which is display-only and therefore free (it does not
 change the query hash, so it never causes a refetch).
 
+## Another step
+
+**New step** goes on from the result: filter the summary, add a column to it, or summarize it again
+(the average of each month's sales, how many customers bought more than 1,000). Up to five after
+the first one, each drawn in a line of its own. The buttons add to the step that is chosen, which
+is the last one until somebody clicks another; the eye shows up to 10 rows of what a step gives;
+and removing a step removes the ones after it. When a step has a limit, **Current question** says
+that what follows only counts those rows. **See detail** is not offered: the numbers are of other
+answers, and not of rows of the source.
+
+The rules are the ones of [questions in steps](semantic-layer.md#questions-in-steps). An average is
+not offered as something to add up.
+
 ## Filtering before and after summarizing
 
 A filter on a field chooses rows before anything is added up. Under **After summarizing**,
@@ -157,6 +173,11 @@ A **table** question has no model to attach to, so saving it first promotes the
 ad-hoc model into a real one (the same definition the preview ran against) and
 then saves the widget against it. The dialog says so before doing it.
 
+A question that came from a saved widget (`?widget=`) can be **saved over it**. It changes the
+question and keeps the look, the parameters of the filters and every row: the 100 of the preview
+are not a choice. The full editor changes the look of a question with steps or its own columns, and
+sends whoever wants to change the question back here.
+
 **Abrir no editor completo** hands the current state to the widget builder. The
 spec is too big for a bookmarkable URL, so it rides in `sessionStorage` and is
 consumed once.
@@ -174,6 +195,9 @@ step := ['f', field, fieldType, op, value, value2]   filter
       | ['a', metric]                                 aggregate
       | ['s', ref, dir]                               sort
       | ['l', n]                                      limit
+      | ['x', column]                                 a column of the question
+      | ['m', measure]                                a metric of the question
+      | ['n']                                         another step
 ```
 
 The leading `1` is the format version: a token from an unknown format is refused

@@ -16,14 +16,15 @@
 import { groupingOf, type Grouping } from './grouping';
 import {
   PIVOT_OPTION_DEFAULTS,
-  type DisplayStyle,
-  type DrillConfig,
+  type WidgetDisplay,
   type PivotOptions,
   type PivotWidgetSpec,
   type PivotAxisFieldSpec,
 } from '../types';
 import type { Calculation } from './calculations';
+import { writtenInPivot, type WrittenPivot } from './steps';
 import {
+  clicksOf,
   compileFilterDrafts,
   hydrateFilterDraft,
   nextId,
@@ -63,6 +64,8 @@ export interface PivotDraft {
   options: PivotOptions;
   filters: ModelFilterDraft[];
   calculations: Calculation[];
+  /** What Explore made, which goes back as it came. */
+  written?: WrittenPivot;
 }
 
 export const emptyPivot = (): PivotDraft => ({
@@ -87,8 +90,10 @@ export function isPivotRunnable(pivot: PivotDraft): boolean {
  *  The style and the drill are the ones of the shared draft.display. */
 export function pivotDraftSpec(
   pivot: PivotDraft,
-  { style = {}, drill }: { style?: DisplayStyle; drill?: DrillConfig } = {},
+  display: Partial<WidgetDisplay> = {},
 ): PivotWidgetSpec {
+  const { style = {} } = display;
+  const clicks = clicksOf(display, pivot.written !== undefined);
   const hasStyle = Object.values(style).some((choice) => choice !== undefined);
   const params = paramsFromFilterDrafts(pivot.filters);
   return {
@@ -105,10 +110,11 @@ export function pivotDraftSpec(
       options: { ...pivot.options },
       filters: compileFilterDrafts(pivot.filters),
       ...(pivot.calculations.length > 0 ? { calculations: pivot.calculations } : {}),
+      ...pivot.written,
     },
     ...(params.length > 0 ? { params } : {}),
-    ...(hasStyle || drill !== undefined
-      ? { display: { ...(hasStyle ? { style } : {}), ...(drill !== undefined ? { drill } : {}) } }
+    ...(hasStyle || Object.keys(clicks).length > 0
+      ? { display: { ...(hasStyle ? { style } : {}), ...clicks } }
       : {}),
   };
 }
@@ -127,6 +133,7 @@ export function hydratePivotDraft(spec: PivotWidgetSpec, datasetUlid: string | n
   // Every list is optional on the wire (hand-written/seeded specs) — never
   // assume presence during hydration.
   const pivot = spec.pivot ?? {};
+  const written = writtenInPivot(pivot);
 
   return {
     datasetUlid,
@@ -136,5 +143,6 @@ export function hydratePivotDraft(spec: PivotWidgetSpec, datasetUlid: string | n
     options: { ...PIVOT_OPTION_DEFAULTS, ...(pivot.options ?? {}) },
     filters: (pivot.filters ?? []).map(hydrateFilterDraft),
     calculations: pivot.calculations ?? [],
+    ...(written ? { written } : {}),
   };
 }

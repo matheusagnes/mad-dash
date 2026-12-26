@@ -98,6 +98,23 @@ be one: with `"value": "month-to-date"` and `back: 1, unit: "year"`, the same da
 year. In `kpis` and `trend` each one goes under its number, and several may be there at
 once. `orderBy` takes the name of a calculation too.
 
+### Steps
+
+`query.steps` is a list of up to 5 more questions, each about the answer to the one before:
+
+```json
+{"query": {"dimensions": ["customer"], "metrics": ["revenue"], "steps": [
+  {"metrics": ["mean", "many"], "measures": [
+    {"name": "mean", "agg": "avg", "field": "revenue"}, {"name": "many", "agg": "count", "field": "*"}]}]},
+ "display": {"type": "kpis"}}
+```
+
+A step takes the same keys as `query`, but `steps`. It only knows the columns of the step before, by
+the same names, so its metrics are its own `measures`. Without dimensions and metrics it keeps every
+column, to filter, sort or add to them. `columns`: `{name, label?, type, expression}`, also in the
+first question. `calculations` go in the last step. The sum and the average of an average, of a
+distinct count or of a ratio are refused. In a pivot, `pivot.from` is the question before the table.
+
 ## Periods
 
 Wherever a date goes, a period goes too. It is stored as it is written, and becomes dates
@@ -186,11 +203,18 @@ is for one column each.
   - `{col, kind: "bar", min?, max?}` (table, pivot) draws a bar in the cell.
 - **bar, bars, line, area, combo, scatter**: `goals: [{value, label}]`, or `{col, label}` for a
   metric of the query, which is then a line and not one more series. `trendLine: true`.
-  `axes: {x, y, min, max, zero, log, ticks}`: the titles, the range, `zero: false` to begin near
-  the least number, `log: true` for numbers above zero that are not in a stack.
+  `axes: {x, y, min, max, zero, scale, ticks}`: the titles, the range, `zero: false` to begin near
+  the least number, `scale: "log"` for numbers above zero, or `scale: "power"` (the square root) for any, when they
+  are not in a stack.
 - **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
   column of a table it is for, and a table gets a column with how much of the goal each row is.
   A goal without a `label` is called "Goal": readers never see the name of its column.
+- In a widget of a model without `steps`, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
+  each year, month or day of the query gets its own number. It is for the metric that the goal is
+  of, and is left out when the query is not by one of those periods.
+- A **gauge** of one metric and no dimensions takes `goal` beside `query`: `{set, unit: year|month|day}`
+  for the period of today, or `{field, from, to, target, kind?: reach|limit|minimum}` for fixed
+  dates. It says how much was expected by now, and where the pace leads.
 - **line, bars**: `byYear: true` draws each year as a series, with the same months together. The
   query needs a date by day, week, month or quarter, and rows of more than one year.
 - **bars, area**: `percent: true` makes 100% of each category.
@@ -213,5 +237,16 @@ is for one column each.
 
 ## display.drill
 
-What a click does: `{enabled, mode: filter|dashboard|url, emit: [{from, as}], target}`.
+What a click does: `{enabled, mode: filter|dashboard|url|levels|none, emit: [{from, as}], target}`.
+`levels: ["state", "city"]` goes with `mode: "levels"`: each click opens the next one.
+`columns: {col: {mode: filter|dashboard|url, emit, target}}` is for the click on one column of
+a table, with `mode: "none"` when the rest of it does nothing.
 With kind=sql, `emit` is required: nobody knows the columns before the query runs.
+
+## display.points
+
+The menu of a number, for kind=model and kind=pivot: `{by: ["product", {field, bucket}],
+records: ["day", "customer"], outside: [filter|records|by|zoom]}`. `by` is what it can be broken
+down by, `records` the fields of the rows behind it. Without them members get the fields of the
+model. `outside` is what visitors of public links and embeds may do, and nothing when absent.
+A question with `steps`, `columns` or `measures` has neither this nor `drill.levels`.

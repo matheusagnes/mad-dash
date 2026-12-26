@@ -36,7 +36,7 @@ var gone = map[string][]string{
 var news = map[string][]string{
 	"sign_ins": nil, "password_links": nil, "api_keys": nil, "second_factors": nil, "recovery_codes": nil, "social_accounts": nil, "passkeys": nil,
 	"member_attributes": nil, "data_source_hidden_columns": nil, "data_source_hidden_column_groups": nil, "audit_events": nil,
-	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "ai_member_usage": nil, "oauth_clients": nil, "oauth_grants": nil, "studies": nil,
+	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "letterheads": nil, "closed_reports": nil, "metric_goals": nil, "goal_targets": nil, "ai_member_usage": nil, "oauth_clients": nil, "oauth_grants": nil, "studies": nil,
 
 	"dashboard_subscriptions":     {"filters", "charts", "only_with_rows", "subject", "reply_to"},
 	"data_source_row_rules":       {"column_type", "attribute_name", "known_columns"},
@@ -47,9 +47,10 @@ var news = map[string][]string{
 	"agent_conversation_messages": {"rating", "remark", "told"},
 	"user_llm_keys":               {"small_model", "place", "chosen_at"},
 	"organization_llm_keys":       {"small_model", "place", "chosen_at"},
-	"embed_tokens":                {"downloads_enabled", "widget_ulid", "theme_id"},
+	"embed_tokens":                {"downloads_enabled", "widget_ulid", "theme_id", "goals_shown"},
 	"dashboards":                  {"theme_id"},
-	"public_links":                {"downloads_enabled", "widget_ulid", "password", "last_day", "visits", "last_visited_at"},
+	"public_links":                {"downloads_enabled", "widget_ulid", "password", "last_day", "visits", "last_visited_at", "goals_shown"},
+	"widget_alerts":               {"last_state"},
 	"users":                       {"service", "password_changed_at"},
 	"organizations":               {"requires_second_factor", "allowed_ips", "open_hours", "refuses_passwords"},
 	"datasets":                    {"owner_id"},

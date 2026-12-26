@@ -22,6 +22,8 @@ type Guard struct {
 	// BlockPrivate refuses the machine itself, its network and every reserved address.
 	// The addresses where clouds hand out credentials are always refused.
 	BlockPrivate bool
+	// OnlyPrivate refuses everything else, for what must not cross the internet.
+	OnlyPrivate bool
 	// Own are the databases of the product. Nobody may use one as a source.
 	Own []Source
 
@@ -67,12 +69,18 @@ func (g *Guard) check(ip netip.Addr) error {
 	if isMetadata(ip) || g.BlockPrivate && isPrivate(ip) {
 		return ErrPrivate
 	}
+	if g.OnlyPrivate && !isPrivate(ip) {
+		return ErrPublic
+	}
 	if g.plain && !isPrivate(ip) {
 		return ErrInsecure
 	}
 
 	return nil
 }
+
+// ErrPublic is for an address outside of the network of the installation.
+var ErrPublic = errors.New("the address is public")
 
 // CheckSecret tells, when somebody saves an address that will get a secret, what ClientForSecrets
 // would refuse later. Without https it has to be known to be private, so its name has to exist.

@@ -53,6 +53,12 @@ const (
 	AssistantChanged AuditAction = "assistant_changed"
 	ConversationRead AuditAction = "conversation_read"
 
+	LakeAdded      AuditAction = "lake_table_added"
+	LakeEdited     AuditAction = "lake_table_changed"
+	LakeRemoved    AuditAction = "lake_table_removed"
+	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
+	LakeTurnedAway AuditAction = "lake_copy_discarded"
+
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
@@ -67,6 +73,7 @@ var AuditActions = []AuditAction{
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
 	AssistantChanged, ConversationRead,
+	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 }
 

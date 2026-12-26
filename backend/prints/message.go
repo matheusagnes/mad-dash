@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"app/boards"
@@ -31,8 +33,8 @@ type piece struct {
 
 // Chart draws a card as a PNG for a message, or gives nil for one that is not a chart: the
 // others say more as text.
-func Chart(ctx context.Context, drawing *boards.Drawing, style *dashboard.CardStyle, locale string) ([]byte, error) {
-	return picture(ctx, drawing.Block, style, locale)
+func Chart(ctx context.Context, drawing *boards.Drawing, style *dashboard.CardStyle, locale string, theme *int64) ([]byte, error) {
+	return picture(ctx, drawing.Block, style, locale, theme)
 }
 
 // Sent draws a block that was already written for who asked for it.
@@ -41,7 +43,7 @@ func Sent(ctx context.Context, written jsontext.Value, locale string) ([]byte, e
 		return nil, nil
 	}
 
-	return picture(ctx, Written(written), nil, locale)
+	return picture(ctx, Written(written), nil, locale, nil)
 }
 
 // Written is a block as it was sent to somebody, to draw it again.
@@ -54,10 +56,14 @@ type sent struct {
 
 func (s sent) MarshalJSONTo(to *jsontext.Encoder) error { return to.WriteValue(s.text) }
 
-func picture(ctx context.Context, card block.Block, style *dashboard.CardStyle, locale string) ([]byte, error) {
+func picture(ctx context.Context, card block.Block, style *dashboard.CardStyle, locale string, theme *int64) ([]byte, error) {
 	its := services.From(ctx)
+	dress, err := dressed(ctx, theme)
+	if err != nil {
+		return nil, err
+	}
 	drawn, err := its.Charts.Card(ctx, card, chart.Look{
-		Width: chartWide, Height: chartHigh, Locale: locale, Palette: tenant.Organization(ctx).Palette(), Style: style,
+		Width: chartWide, Height: chartHigh, Locale: locale, Dress: dress.charts, Style: style,
 	})
 	if err != nil {
 		return nil, err
@@ -71,7 +77,7 @@ func picture(ctx context.Context, card block.Block, style *dashboard.CardStyle, 
 	}
 	var drawing bytes.Buffer
 	err = its.Paper.Picture(ctx, paper.Board{
-		Lang: locale[:2], About: []string{}, Scale: pictureWide / chartWide,
+		Lang: locale[:2], About: []string{}, Scale: pictureWide / chartWide, Brand: dress.Brand,
 		Sections: []paper.Section{{Place: paper.Place{Kind: paper.Card, Unit: drawn.Unit, Pieces: drawn.Pieces}}},
 	}, &drawing)
 
@@ -79,31 +85,38 @@ func picture(ctx context.Context, card block.Block, style *dashboard.CardStyle, 
 }
 
 // Filters are the ones in effect, each as "Region: South". When the code of the frontend cannot
-// say them, only the ones that were sent are there, with their values as they are.
-func Filters(ctx context.Context, document *boards.Document, values map[string]any, locale string) []string {
+// say them, their values are as they are.
+func Filters(ctx context.Context, effect boards.Effect, locale string) []string {
 	lines := []string{}
-	if len(document.Filters) == 0 {
+	if len(effect.Filters)+len(effect.Chosen) == 0 {
 		return lines
 	}
-	words, err := say(ctx, document.Filters, values, locale, nil)
-	if err != nil {
-		for _, filter := range document.Filters {
-			if value, _ := values[filter.Key].(string); value != "" {
-				lines = append(lines, filter.Label+": "+value)
-			}
+	words, err := say(ctx, chart.Asking{Locale: locale, Filters: effect.Filters, Values: effect.Values, Conditions: effect.Chosen})
+	if err == nil {
+		for _, filter := range words.Filters {
+			lines = append(lines, filter.Label+": "+filter.Value)
 		}
 
 		return lines
 	}
-	for _, filter := range words.Filters {
-		lines = append(lines, filter.Label+": "+filter.Value)
+	for _, filter := range effect.Filters {
+		if value := effect.Values[filter.Key]; value != nil && value != "" {
+			lines = append(lines, fmt.Sprint(filter.Label, ": ", value))
+		}
+	}
+	for _, chosen := range effect.Chosen {
+		value := chosen.Value
+		if value == nil {
+			value = ""
+		}
+		lines = append(lines, strings.TrimSpace(fmt.Sprint(chosen.Label, ": ", strings.TrimPrefix(chosen.Op+" ", " "), value)))
 	}
 
 	return lines
 }
 
 // say asks for the words of the filters and of the texts.
-func say(ctx context.Context, filters any, values map[string]any, locale string, texts []chart.Text) (*chart.Words, error) {
+func say(ctx context.Context, asking chart.Asking) (*chart.Words, error) {
 	painter := services.From(ctx).Charts
 	if painter == nil {
 		return nil, NoPDF()
@@ -112,8 +125,7 @@ func say(ctx context.Context, filters any, values map[string]any, locale string,
 	if err != nil {
 		return nil, err
 	}
+	asking.Today = today.Format(time.DateOnly)
 
-	return painter.Words(ctx, chart.Asking{
-		Locale: locale, Today: today.Format(time.DateOnly), Filters: filters, Values: values, Texts: texts,
-	})
+	return painter.Words(ctx, asking)
 }

@@ -173,6 +173,13 @@ func (c *call) mustBeTrusted() error {
 			return err
 		}
 		badge = found.Verification
+	} else if ulid := c.text("goalUlid"); ulid != "" {
+		goal, err := tenant.Query[models.Goal](c).WhereEq("ulid", ulid).
+			WhereIn("dataset_id", content.Query[models.Dataset](c, may).Select("id")).With("dataset").First(c)
+		if err != nil {
+			return err
+		}
+		badge = goal.Dataset.Verification
 	}
 
 	return content.MustBeTrusted(c, badge)
