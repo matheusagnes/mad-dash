@@ -5,11 +5,14 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { useUiStore } from '@/app/ui-store';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { Sidebar, SidebarDrawer } from './Sidebar';
 import { TooltipProvider } from '@/shared/ui/tooltip';
+
+vi.mock('@/features/organizations/queries', () => ({ useCurrentRole: vi.fn() }));
 
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.setPointerCapture ??= () => {};
@@ -30,8 +33,23 @@ beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
 });
 
+const as = (role: 'viewer' | 'editor') =>
+  vi.mocked(useCurrentRole).mockReturnValue({ role, isAdmin: false, isPending: false });
+
 beforeEach(() => {
+  as('editor');
   useUiStore.setState({ mobileNavOpen: false, sidebarCollapsed: false });
+});
+
+it('has the lake only for whoever makes content', () => {
+  useUiStore.setState({ mobileNavOpen: true });
+  const drawer = renderDrawer();
+  expect(screen.getByRole('link', { name: 'Lake', hidden: true })).toBeInTheDocument();
+  drawer.unmount();
+
+  as('viewer');
+  renderDrawer();
+  expect(screen.queryByRole('link', { name: 'Lake', hidden: true })).not.toBeInTheDocument();
 });
 
 describe('Collapsed sidebar', () => {

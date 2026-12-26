@@ -21,11 +21,13 @@ import {
   PanelLeftClose,
   Settings,
   Trash2,
+  Waves,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 import { useSessionStore } from '@/features/auth/session-store';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useUiStore } from '@/app/ui-store';
 import { cn } from '@/lib/cn';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
@@ -49,11 +51,12 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/browse', labelKey: 'browse:nav', icon: Database },
   { to: '/models', labelKey: 'common:nav.models', icon: Boxes },
   { to: '/connections', labelKey: 'common:nav.connections', icon: Cable },
+  { to: '/lake', labelKey: 'lake:nav', icon: Waves },
   { to: '/glossary', labelKey: 'glossary:nav', icon: BookA },
   { to: '/linhagem', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
-const CLOSED_IN_DEMO = new Set(['/connections', '/glossary']);
+const CLOSED_IN_DEMO = new Set(['/connections', '/glossary', '/lake']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/linhas-do-tempo', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/lixeira', labelKey: 'trash:nav', icon: Trash2 },
@@ -96,6 +99,11 @@ function SidebarNav({
 
   const location = useLocation();
   const demo = useSessionStore((state) => state.user?.demo);
+  const { role } = useCurrentRole();
+  const canAuthor = role !== null && role !== 'viewer';
+  const data = DATA_ITEMS.filter(
+    ({ to }) => !(demo && CLOSED_IN_DEMO.has(to)) && (canAuthor || to !== '/lake'),
+  );
   const renderLink = ({ to, labelKey, icon: Icon }: NavigationItem) => {
     const link = (
       <NavLink
@@ -179,11 +187,7 @@ function SidebarNav({
       className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
     >
       {MAIN_ITEMS.map(renderLink)}
-      {group(
-        'common:nav.data',
-        demo ? DATA_ITEMS.filter((item) => !CLOSED_IN_DEMO.has(item.to)) : DATA_ITEMS,
-        Database,
-      )}
+      {group('common:nav.data', data, Database)}
       <div className="flex-1" />
       {!demo && renderLink({ to: '/operations', labelKey: 'operations:nav', icon: Activity })}
       {!demo && group('common:nav.more', MORE_ITEMS, CalendarClock)}

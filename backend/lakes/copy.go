@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -330,17 +331,17 @@ func (j *job) latest() (*lake.Mark, error) {
 
 // described are the columns that the table has now. The run ends when what it needs is gone.
 func (j *job) described() (map[string]*transport.Field, error) {
-	columns, err := j.columns(false)
+	columns, err := j.columns(math.MaxInt64)
 	if errors.Is(err, problem(api.LakeSourceChanged)) {
 		// What is remembered may be from before it came back.
-		return j.columns(true)
+		return j.columns(0)
 	}
 
 	return columns, err
 }
 
-func (j *job) columns(refresh bool) (map[string]*transport.Field, error) {
-	table, err := described(j.ctx, j.source, j.table.SourceTable, refresh)
+func (j *job) columns(oldest time.Duration) (map[string]*transport.Field, error) {
+	table, err := described(j.ctx, j.source, j.table.SourceTable, oldest)
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Code == api.LakeInvalid {
 		return nil, problem(api.LakeSourceChanged)
 	}

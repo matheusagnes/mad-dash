@@ -65,7 +65,9 @@ func start(t *testing.T) (*engine, map[string]string) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthy", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("GET /healthy", func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"temporary":{"limit":2048,"free":4096,"enough":true}}`)
+	})
 	mux.HandleFunc("POST /lakes/{lake}/order", e.order)
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: mux}}
 	server.Start()

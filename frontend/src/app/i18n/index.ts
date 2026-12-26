@@ -44,6 +44,8 @@ void i18n
       'auth',
       'demo',
       'connections',
+      // Copies of whole tables: /lake and its assistant.
+      'lake',
       'models',
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.

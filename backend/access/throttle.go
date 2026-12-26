@@ -64,7 +64,7 @@ func (ThrottleSchemas) Handle(r *web.Request, next web.Next) *web.Response {
 }
 
 // ThrottlePolicies also reads the schema, and has room for an administrator who tries the
-// rules as one person after another.
+// rules as one person after another, or for somebody who chooses many tables for the lake.
 type ThrottlePolicies struct{}
 
 func (ThrottlePolicies) Handle(r *web.Request, next web.Next) *web.Response {
