@@ -243,10 +243,13 @@ func follow(ctx context.Context, column string, value any) (context.Context, *mo
 	if err != nil {
 		return nil, nil, err
 	}
-	ctx = Enter(ctx, organization, &Visit{
+	ctx, err = Enter(ctx, organization, &Visit{
 		Reader: usage.Reader{Channel: models.PublicChannel, LinkID: link.ID}, Dashboard: board,
 		AI: link.AIEnabled, Downloads: link.DownloadsEnabled, Goals: link.GoalsShown, card: text(link.WidgetULID),
 	})
+	if err != nil {
+		return nil, nil, err
+	}
 	today, err := Day(ctx)
 	if err != nil {
 		return nil, nil, err

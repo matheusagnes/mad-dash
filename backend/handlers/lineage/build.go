@@ -25,6 +25,7 @@ import (
 	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/engine/widget"
+	"app/lakes"
 	"app/models"
 	"app/outside"
 	"app/permissions"
@@ -64,6 +65,9 @@ func build(ctx context.Context) (*lineage.Graph, error) {
 	for i := range sources {
 		b.addSource(&sources[i])
 	}
+	if b.copies, err = copies(ctx, may); err != nil {
+		return nil, err
+	}
 	// A model may be seen by who may not know of its data source.
 	if b.scopes, err = semantic.Scopes(ctx, datasets...); err != nil {
 		return nil, err
@@ -92,6 +96,7 @@ type builder struct {
 	graph *lineage.Graph
 	most  int // of each kind
 
+	copies     map[string]*models.LakeTable // by their name in the lake
 	sources    map[int64]*models.DataSource
 	scopes     map[int64]*sqlgen.RowScope // what the member may know of each source
 	datasets   map[int64]*knownModel
@@ -154,7 +159,27 @@ func (b *builder) addTables(source *models.DataSource, reader string, confidence
 		table := b.add(lineage.Table, source.ULID+":"+name, nil, name, "/connections/"+source.ULID, map[string]any{"dataSource": source.Name})
 		b.graph.Link(lineage.ID(lineage.Source, source.ULID), table, lineage.Defines, lineage.Certain)
 		b.graph.Link(table, reader, lineage.Reads, confidence)
+		if copied := b.copies[name]; copied != nil && source.Engine == models.LakeEngine {
+			if from := b.sources[copied.DataSourceID]; from != nil {
+				b.addTables(from, table, lineage.Certain, copied.SourceTable)
+			}
+		}
 	}
+}
+
+// copies are the tables of the lake that the member may know of.
+func copies(ctx context.Context, may *permissions.Permissions) (map[string]*models.LakeTable, error) {
+	query, err := lakes.Tables(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	tables, err := query.Get(ctx)
+	byName := map[string]*models.LakeTable{}
+	for i := range tables {
+		byName[tables[i].Name] = &tables[i]
+	}
+
+	return byName, err
 }
 
 func (b *builder) addDataset(dataset *models.Dataset) {
@@ -311,6 +336,11 @@ func (b *builder) addAnswers(widgets []models.Widget) {
 			continue // addWidget told it
 		}
 		id := lineage.ID(lineage.Widget, w.ULID)
+		for _, goal := range spec.Display.Style.Goals {
+			if goal.Card != "" {
+				b.graph.Link(lineage.ID(lineage.Widget, goal.Card), id, lineage.Reads, lineage.Certain)
+			}
+		}
 		for _, source := range spec.Sources() {
 			switch {
 			case source.Widget != "":

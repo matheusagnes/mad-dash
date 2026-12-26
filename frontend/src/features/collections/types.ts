@@ -1,4 +1,6 @@
 import type { ResourcePermissions } from '@/features/access/permissions';
+import type { GovernanceCard } from '@/features/governance/types';
+
 /**
  * Frontend mirror of the collections contract:
  * - Collection     = a collection of the API
@@ -45,7 +47,13 @@ export interface Collection extends CollectionRef {
    * receives the row at all.
    */
   restricted: boolean;
-  /** Whose it is, when it is of a customer. */
+  /** The folder around it, when this member may see that one. */
+  parentUlid: string | null;
+  /** The organization goes by what is in it. Only administrators say so. */
+  official: boolean;
+  /** Whose personal folder it is. */
+  person?: { ulid: string; name: string; you: boolean } | null;
+  /** Whose it is, when it is of a customer. It is the one of the folder around it too. */
   customer?: { ulid: string; name: string } | null;
   counts: CollectionCounts;
   createdAt: string | null;
@@ -60,8 +68,35 @@ export interface CollectionPayload {
   name: string;
   description?: string | null;
   color?: CollectionColor | null;
+  parentUlid?: string | null;
+  official?: boolean;
   /** Null is of no customer. */
   customerUlid?: string | null;
+}
+
+/** What goes together to a folder or to the trash. */
+export interface FiledItem {
+  type: 'dashboard' | 'widget' | 'dataset' | 'collection';
+  ulid: string;
+  name: string;
+}
+
+/** Who else sees something where it goes. */
+export interface Opening {
+  everybody?: boolean;
+  /** Of the organization. */
+  people: number;
+  /** Of customers. Without a name, of the ones that this member does not know of. */
+  customers?: { name?: string; people: number }[];
+  /** What the people of customers would read every row of. */
+  shared?: { dataSource: { name: string }; customer: { name: string } }[];
+}
+
+export interface Unused {
+  counting: boolean;
+  days: number;
+  items: GovernanceCard[];
+  more: boolean;
 }
 
 /** Domains an item can be filed from — also the API path segment. */
@@ -76,3 +111,9 @@ export type CollectionFilter = string;
 
 export const COLLECTION_FILTER_ALL: CollectionFilter = '';
 export const COLLECTION_FILTER_NONE: CollectionFilter = 'none';
+
+export const TYPE_OF = {
+  dashboards: 'dashboard',
+  widgets: 'widget',
+  datasets: 'dataset',
+} as const satisfies Record<CollectionItemKind, FiledItem['type']>;

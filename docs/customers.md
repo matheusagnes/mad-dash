@@ -21,6 +21,10 @@ collection or a connection for a customer that they work for; only administrator
 customer to another, or to none. What stops being of a customer stays restricted, until somebody
 [opens it](access-groups.md).
 
+A collection inside of another is always of the same customer, and says nothing else about it. To move
+one into a collection of another customer, or of none, takes an administrator, and changes all that is
+in it. One that is taken out to the first level stays of its customer.
+
 ## Who sees what
 
 There is one rule for all the access, the one of [groups and grants](access-groups.md). A customer has
@@ -56,6 +60,12 @@ The **people of a customer** see less than any member:
 
 Somebody can be of more than one customer. They choose which one is open, and the lists, the logo and
 the color are the ones of it. Nobody is of the team and of the customer in the same organization.
+
+### The lake
+
+The [lake](lake.md#customers) is one data source for the whole organization, and each table of it is of
+the customer of the connection that it was copied from: only its team and its people see it, and it
+only goes out in a dashboard of that customer.
 
 ### A connection that everybody shares
 
@@ -98,6 +108,10 @@ A dashboard of a customer that has something of another one cannot have a public
 embed token, and its subscriptions and alerts are not sent. It is so for its cards, for the models and questions
 that they read, however far, and for the options of its filters. A link that exists stops when one of those
 becomes of another customer.
+
+A dashboard or a card of the house may have something of a customer, because it is for the team. When a part of it
+becomes of a customer after somebody chose who receives a subscription or an alert, it is not sent any more, and
+that person is told by email. Saving it again says that the recipients may have it.
 
 The events of [timelines](timelines.md) that are about the whole organization are not drawn on the charts
 of a customer, unless the dashboard chooses them.

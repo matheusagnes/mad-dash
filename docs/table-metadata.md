@@ -173,7 +173,7 @@ two bulk `UPDATE`s per table — never a query per column.
 
 ## 7. The admin UI
 
-**Settings › Metadados de tabelas**, admin only (the panel renders itself away
+**Settings › Metadata**, admin only (the panel renders itself away
 for anyone below admin, and the API enforces the same rule).
 
 Pick a connection → find a table (search + `Todas / Visíveis / Ocultas`) → edit

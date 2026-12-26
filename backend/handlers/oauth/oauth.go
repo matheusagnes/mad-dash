@@ -30,7 +30,7 @@ const (
 	TokenPath      = "/oauth/token"
 	RevokePath     = "/oauth/revoke"
 	// consent is the page of the studio where the person agrees.
-	consent = "/conectar"
+	consent = "/connect"
 )
 
 func resource(ctx context.Context) string { return oauth.Issuer(ctx) + access.AgentsPath }

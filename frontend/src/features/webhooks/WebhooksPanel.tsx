@@ -20,7 +20,7 @@ import { useDeleteWebhook, useTestWebhook, useTurnWebhook, useWebhooks, type Web
 import { DeliveriesDialog } from './DeliveriesDialog';
 import { WebhookDialog } from './WebhookDialog';
 
-/** Settings › Integrations, for administrators: the systems that are told of what happens. */
+/** Settings › Webhooks, for administrators: the systems that are told of what happens. */
 export function WebhooksPanel() {
   const { t, i18n } = useTranslation('webhooks');
   const query = useWebhooks();

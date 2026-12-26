@@ -13,6 +13,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
+	"app/customers"
 	"app/deliveries"
 	"app/engine/dashboard"
 	"app/engine/insight"
@@ -20,7 +21,6 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
-	"app/rowaccess"
 	"app/tenant"
 )
 
@@ -42,7 +42,7 @@ type alert struct {
 	UpdatedAt         *string                 `json:"updatedAt"`
 }
 
-func presentAlerts(ctx context.Context, rows ...models.WidgetAlert) ([]alert, error) {
+func presentAlerts(ctx context.Context, w *models.Widget, rows ...models.WidgetAlert) ([]alert, error) {
 	var ids, people []int64
 	for i := range rows {
 		ids = append(ids, rows[i].ID)
@@ -58,7 +58,7 @@ func presentAlerts(ctx context.Context, rows ...models.WidgetAlert) ([]alert, er
 	if err != nil {
 		return nil, err
 	}
-	enforced, err := rowaccess.Enforced(ctx)
+	guard, err := deliveries.GuardOf(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func presentAlerts(ctx context.Context, rows ...models.WidgetAlert) ([]alert, er
 	for i := range rows {
 		row := &rows[i]
 		to := destinations{channels: channels[row.ID]}
-		how := deliveries.ShowAlert(ctx, enforced, row)
+		how := deliveries.ShowAlert(ctx, guard.Alert(w), row)
 		shown[i] = alert{
 			ULID: row.ULID, MetricPath: row.MetricPath, Operator: row.Operator, Threshold: row.Threshold, Aggregation: row.Aggregation,
 			Recipients: append([]string{}, row.Recipients.V...), Channels: to.ulids(),
@@ -94,7 +94,7 @@ func IndexAlerts(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown, err := presentAlerts(r, rows...)
+	shown, err := presentAlerts(r, w, rows...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -109,11 +109,11 @@ func StoreAlert(r *web.Request) *web.Response {
 	}
 	row := models.WidgetAlert{WidgetID: w.ID, Aggregation: string(insight.First), CooldownMinutes: 60, Enabled: true, CreatedBy: tenant.Author(r)}
 
-	return saveAlert(r, &row, destinations{}, "required", api.Created)
+	return saveAlert(r, w, &row, destinations{}, "required", api.Created)
 }
 
 func UpdateAlert(r *web.Request) *web.Response {
-	row, err := findAlert(r)
+	row, w, err := findAlert(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -122,11 +122,11 @@ func UpdateAlert(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return saveAlert(r, row, destinations{row.Recipients.V, channels[row.ID]}, "sometimes", api.OK)
+	return saveAlert(r, w, row, destinations{row.Recipients.V, channels[row.ID]}, "sometimes", api.OK)
 }
 
 func DestroyAlert(r *web.Request) *web.Response {
-	row, err := findAlert(r)
+	row, _, err := findAlert(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -138,7 +138,7 @@ func DestroyAlert(r *web.Request) *web.Response {
 }
 
 // saveAlert makes whoever saves it the one whose access it is sent with.
-func saveAlert(r *web.Request, row *models.WidgetAlert, to destinations, presence string, answer func(any) *web.Response) *web.Response {
+func saveAlert(r *web.Request, w *models.Widget, row *models.WidgetAlert, to destinations, presence string, answer func(any) *web.Response) *web.Response {
 	data, err := read(r, append(condition(presence),
 		append(destinationFields(r),
 			input.F("cooldownMinutes", "sometimes|integer|between:0,10080"), // zero is for every time it is looked at
@@ -165,7 +165,13 @@ func saveAlert(r *web.Request, row *models.WidgetAlert, to destinations, presenc
 		// They are of the other condition: a percentage would be read as a value.
 		row.LastValue, row.LastValueScopeHash, row.LastTriggeredAt, row.LastState = nil, nil, nil, nil
 	}
+	if err := mayBeAbout(r, w); err != nil {
+		return web.Fail(err)
+	}
 	row.RunAsUserID, row.ExecutionBound, row.LastEvaluation = tenant.Author(r), true, nil
+	if row.Customers.V, err = deliveries.AlertIsOf(r, w); err != nil {
+		return web.Fail(err)
+	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := saveRow(ctx, row, row.ID); err != nil {
 			return err
@@ -176,12 +182,27 @@ func saveAlert(r *web.Request, row *models.WidgetAlert, to destinations, presenc
 	if err != nil {
 		return web.Fail(err)
 	}
-	shown, err := presentAlerts(r, *row)
+	shown, err := presentAlerts(r, w, *row)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return answer(shown[0])
+}
+
+// mayBeAbout says why an alert about the card would never be sent. One that cannot be read now may
+// be corrected later.
+func mayBeAbout(ctx context.Context, w *models.Widget) error {
+	customer, err := customers.Of(ctx, w.CollectionID)
+	if err != nil {
+		return err
+	}
+	card, err := boards.Live(ctx, w)
+	if err != nil {
+		return nil
+	}
+
+	return card.MayGoTo(ctx, customer)
 }
 
 func saveRow[M any, P interface {
@@ -357,12 +378,12 @@ func editableWidget(r *web.Request) (*models.Widget, error) {
 	return w, may.MustEditContent(permissions.Place{Collection: w.CollectionID, Source: &w.DataSourceID})
 }
 
-func findAlert(r *web.Request) (*models.WidgetAlert, error) {
+func findAlert(r *web.Request) (*models.WidgetAlert, *models.Widget, error) {
 	w, err := editableWidget(r)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	found, err := tenant.Query[models.WidgetAlert](r).WhereEq("widget_id", w.ID).WhereEq("ulid", r.PathValue("alert")).First(r)
 
-	return &found, err
+	return &found, w, err
 }

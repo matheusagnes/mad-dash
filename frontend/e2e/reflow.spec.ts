@@ -33,7 +33,7 @@ test('core pages reflow at equivalent 200 and 400 percent viewport sizes', async
     await page.setViewportSize({ width, height });
     for (const [name, route] of [
       ['home', '/home'],
-      ['onboarding', '/primeiros-passos'],
+      ['onboarding', '/getting-started'],
       ['kits', `/kits?datasource=${sources[0].ulid}&table=orders`],
       ['explore', `/explore?datasource=${sources[0].ulid}&table=orders`],
       ['settings', '/settings/team'],

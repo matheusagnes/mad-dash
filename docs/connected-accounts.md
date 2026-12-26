@@ -12,7 +12,7 @@ use those tables like any others. This is about services; for databases, see
 | Meta Ads | signing in to Facebook, only to read | the ad accounts, and how purchases and leads are counted |
 | Instagram | signing in to Facebook, only to read | the professional profiles of the pages of the person |
 | Facebook | signing in to Facebook, only to read | the pages |
-| Google Ads | signing in to Google, only to read | the accounts, also the ones of a manager account |
+| Google Ads | signing in to Google. Its permission also lets campaigns be changed (see [below](#credentials-and-network)) | the accounts, also the ones of a manager account |
 | Google Analytics | signing in to Google, only to read | the properties of Google Analytics 4 |
 | Google Search Console | signing in to Google, only to read | the sites |
 | Hotmart, Kiwify, Eduzz | keys that the person makes there | the account of the keys |
@@ -181,6 +181,10 @@ change the address of a connection to another server, the key is asked again.
 Addresses of the internal network are refused, also after a redirect and when a name changes
 to one. `MD_CONNECTORS_PRIVATE_NETWORKS=true` allows them. A key is only sent through `https`,
 except to an internal address that was allowed.
+
+Google Ads has no permission only to read: the one that it gives also lets campaigns be changed. mad-dash only reads. The
+screen says so and asks the person to confirm before the login, and a request that is not in the closed list of the
+service (`Asks` in its file of `backend/engine/connector`, by method and address) is refused before it leaves the server.
 
 What a service sends is data: a name with HTML is shown as text, and the assistant takes a name with an
 instruction as a name.

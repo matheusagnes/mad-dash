@@ -30,7 +30,8 @@ export const resources = {
 
 void i18n
   .use(LanguageDetector)
-  .use(textNumbers).use(initReactI18next)
+  .use(textNumbers)
+  .use(initReactI18next)
   .init({
     resources,
     fallbackLng: 'pt-BR',
@@ -52,6 +53,8 @@ void i18n
       'auth',
       'demo',
       'connections',
+      // Copies of whole tables: /lake and its assistant.
+      'lake',
       // The accounts of other services that are read on a schedule.
       'connectors',
       'models',
@@ -88,17 +91,17 @@ void i18n
       // Shared by the two Monaco surfaces (widget SQL builder + sql-mode
       // model builder): snippets and query history.
       'sql',
-      // Soft deletes made visible: the /lixeira screen and the copy the
+      // Soft deletes made visible: the /trash screen and the copy the
       // delete confirmations borrow from it.
       'trash',
-      // Timelines & events: the /linhas-do-tempo screen, the "marcar evento
+      // Timelines & events: the /timelines screen, the "marcar evento
       // aqui" flow on a chart and the per-dashboard toggle.
       'timelines',
       // Server-side query history: the editors' "Histórico" panel and the
       // admin performance panel in Settings.
       'queryHistory',
       // Lineage & impact analysis: the "Uso e dependências" panels, the
-      // impact notices in delete confirmations and the /linhagem graph.
+      // impact notices in delete confirmations and the /lineage graph.
       'lineage',
       // Caching policies (org / connection / dashboard), the warm-up button
       // and the cache-health rollup in Settings › Uso.
@@ -119,7 +122,7 @@ void i18n
       // Navigation & trust: favorites, pinned items, "vistos recentemente"
       // and the verified badge (with its expiry copy).
       'governance',
-      // First-run setup: the /primeiros-passos checklist and the one-click
+      // First-run setup: the /getting-started checklist and the one-click
       // sample warehouse.
       'onboarding',
       // Contextual help: the "?" concept popovers and the teaching copy the

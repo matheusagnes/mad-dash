@@ -634,10 +634,11 @@ func TestHowAServiceIsCountedGoesWithTheMessage(t *testing.T) {
 	model := speaks(t)
 	client := assisted(t, model, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
-	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Editor, &ana.Organization)
 	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
 	keyed(t, client, ana)
 	keyed(t, client, bia)
+	keyed(t, client, leo)
 	ctx := tenant.WithMembership(client.Context(), &models.Membership{Organization: &ana.Organization, UserID: ana.User.ID, Role: models.Owner})
 	source := models.DataSource{Name: "Ads", Engine: "sqlite", Mode: "direct", ReadOnly: true, Status: "ok", Restricted: true}
 	if err := tenant.Create(ctx, &source); err != nil {

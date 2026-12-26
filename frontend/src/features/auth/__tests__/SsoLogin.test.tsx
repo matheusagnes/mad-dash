@@ -134,8 +134,8 @@ describe('SsoCallbackPage', () => {
       const { pathname, search } = useLocation();
       return <p>{pathname + search}</p>;
     };
-    keepDestination('/conectar?client_id=abc');
-    for (const place of ['/conectar?client_id=abc', '/dashboards']) {
+    keepDestination('/connect?client_id=abc');
+    for (const place of ['/connect?client_id=abc', '/dashboards']) {
       window.location.hash = '#token=sso-issued-token';
       const { unmount } = renderWithProviders(
         <Routes>

@@ -29,7 +29,7 @@ test('personal onboarding intent survives reload and leads to the existing workf
     ).toBe(true);
     await page.addInitScript((value) => sessionStorage.setItem('md.session.token', value), token);
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.goto('/primeiros-passos');
+    await page.goto('/getting-started');
     const business = page.getByRole('radio', { name: 'Acompanhar meu negócio' });
     const embed = page.getByRole('radio', { name: 'Entregar no meu sistema' });
     await expect(business).not.toBeChecked();
@@ -39,7 +39,7 @@ test('personal onboarding intent survives reload and leads to the existing workf
     await page.getByRole('link', { name: 'Escolher um kit de negócio' }).click();
     await expect(page).toHaveURL(/\/kits$/);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.goto('/primeiros-passos');
+    await page.goto('/getting-started');
     await expect(business).toBeChecked();
     await embed.click();
     await expect(page.getByRole('link', { name: 'Abrir assistente de integração' })).toBeVisible();
@@ -68,14 +68,14 @@ test('personal onboarding intent survives reload and leads to the existing workf
     ).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('intent-mobile.png'), fullPage: true });
     await page.getByRole('link', { name: 'Abrir assistente de integração' }).click();
-    await expect(page).toHaveURL(/\/settings\/integrations$/);
+    await expect(page).toHaveURL(/\/settings\/embed$/);
     await expect(page.locator('#integration-title')).toBeVisible();
     const saved = (await (await request.get(`${apiUrl}/api/v1/onboarding`, { headers })).json())
       .data;
     expect(saved.intent).toBe('embed');
     expect(saved.steps).toEqual(initial.steps);
     expect(saved.done).toEqual(initial.done);
-    await page.goto('/primeiros-passos');
+    await page.goto('/getting-started');
     await page.getByRole('button', { name: 'Decidir depois' }).click();
     await expect(embed).not.toBeChecked();
     await page.reload();

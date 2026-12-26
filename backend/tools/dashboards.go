@@ -52,6 +52,18 @@ var dashboardTools = []Tool{{
 		return c.saved(request{handler: dashboards.Store, body: c.only("name", "description")}, "dashboard")
 	},
 }, {
+	Name: "duplicate_dashboard",
+	Description: "Make a draft like a dashboard, which nobody else sees until publish_dashboard. Its links, subscriptions and versions are not copied. " +
+		"With copyCards each card is a new one, that changes by itself. Without it both dashboards show the same cards.",
+	Minimum: models.Editor,
+	Writes:  true,
+	Arguments: []Argument{
+		board, {Name: "name", Type: text, Description: "Of the new one.", Required: true}, {Name: "copyCards", Type: boolean},
+	},
+	run: func(c *call) (any, error) {
+		return c.saved(request{handler: dashboards.Duplicate, path: at(c.text("dashboardUlid")), body: c.only("name", "copyCards")}, "dashboard")
+	},
+}, {
 	Name: "update_dashboard",
 	Description: "Update the draft of a dashboard. `layout` and `filters` REPLACE the whole document: read it with get_dashboard first. " +
 		"To only place one widget, pass addWidgetUlid instead: it goes under everything in the first tab, two in each row. " +

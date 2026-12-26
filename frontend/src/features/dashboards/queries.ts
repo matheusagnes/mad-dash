@@ -6,7 +6,7 @@ import { type Reading, readingKey } from '@/shared/table/reading';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { isWidgetItem, normalizeDoc } from './lib/layout';
-import { dashboardsApi, type DashboardUpdatePayload } from './api';
+import { type CopyPayload, dashboardsApi, type DashboardUpdatePayload } from './api';
 import type {
   Dashboard,
   DashboardShare,
@@ -39,6 +39,7 @@ export const dashboardKeys = {
 
 export const widgetKeys = {
   library: (search: string) => ['widgets', 'library', search] as const,
+  named: (ulids: string) => ['widgets', 'named', ulids] as const,
   own: (dashboard: string, search: string) => ['widgets', 'library', search, dashboard] as const,
   /**
    * `mode` is part of the key: the draft and the published render of the same
@@ -280,6 +281,36 @@ export function useDeleteDashboard() {
       queryClient.removeQueries({ queryKey: dashboardKeys.one(ulid) });
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
+  });
+}
+
+export function useDuplicateDashboard(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (how: CopyPayload) => dashboardsApi.duplicate(ulid, how),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: dashboardKeys.lists() });
+      void queryClient.invalidateQueries({ queryKey: ['collections'] });
+    },
+  });
+}
+
+/** How many cards come at once. */
+const PAGE = 100;
+
+/** The cards of a dashboard, which may be far from the first page of the library. */
+export function useWidgetsOf(widgets: string[], enabled: boolean) {
+  const ulids = [...new Set(widgets)].sort();
+  return useQuery({
+    queryKey: widgetKeys.named(ulids.join()),
+    queryFn: async () => {
+      const pages = [];
+      for (let at = 0; at < ulids.length; at += PAGE)
+        pages.push(dashboardsApi.widgets({ ulids: ulids.slice(at, at + PAGE).join() }));
+      return (await Promise.all(pages)).flat();
+    },
+    placeholderData: keepPreviousData,
+    enabled: enabled && ulids.length > 0,
   });
 }
 

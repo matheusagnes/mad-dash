@@ -25,7 +25,7 @@
 </table>
 {{end}}
 
-{{range .Tables}}{{template "table" .}}{{else}}{{template "small" (__ "This dashboard has no widgets.")}}{{end}}
+{{range .Tables}}{{template "table" .}}{{else}}{{template "small" (__ "This dashboard has no analyses.")}}{{end}}
 
 {{with .Files}}
 <p style="margin:16px 0 0;">{{__ "Attached:"}} {{range $i, $file := .}}{{if $i}}, {{end}}<strong>{{$file.Name}}</strong>{{end}}</p>

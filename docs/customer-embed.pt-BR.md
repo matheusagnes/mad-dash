@@ -31,7 +31,7 @@ A resposta correta para `customer-a` é **200**; para `customer-b`, **100**. O p
 
 ## 2. Compare duas sessões reais
 
-Abra **Configurações → Integrações → Integre ao seu produto**. Escolha o dashboard publicado e o parâmetro `customer`.
+Abra **Configurações → Incorporar no seu produto**. Escolha o dashboard publicado e o parâmetro `customer`.
 
 Preencha Cliente A com `customer-a` e Cliente B com `customer-b`. Inicie a comparação. Confirme os totais e que nenhum cliente aparece no painel do outro. A comparação cria dois tokens independentes com valores travados. Um filtro visual aberto ao usuário não fornece essa garantia.
 
@@ -43,7 +43,7 @@ Abra a opção de exemplo completo de backend e React e baixe o starter. Extraia
 
 Autorize o site local `http://127.0.0.1:4000` em **Compartilhar → Incorporar** do dashboard, ou em `MD_EMBED_ALLOWED_ORIGINS` para todos. As prévias do Studio não precisam de nada. Veja [como autorizar o seu site](embedding.md#3-allow-your-site).
 
-No diretório extraído, copie `.env.example` para `.env`. No Studio, abra **Configurações → Integrações → Chaves de API** e crie uma chave com o papel **Edição**: ela aparece uma vez só. Coloque-a em `MAD_DASH_API_KEY`. Essa é uma configuração de servidor: não a coloque em `config.json`, no navegador ou em variável com prefixo `VITE_`.
+No diretório extraído, copie `.env.example` para `.env`. No Studio, abra **Configurações → Chaves de API** e crie uma chave com o papel **Edição**: ela aparece uma vez só. Coloque-a em `MAD_DASH_API_KEY`. Essa é uma configuração de servidor: não a coloque em `config.json`, no navegador ou em variável com prefixo `VITE_`.
 
 Se a API tiver endereço diferente do `baseUrl` do Studio, configure também `MAD_DASH_API_URL` no backend. Se o dashboard usa conteúdo restrito, ponha a chave em um [grupo](access-groups.md) com acesso a ele. Só administradores criam chaves, e uma chave revogada para na hora. Veja [chaves de API](api-keys.md).
 

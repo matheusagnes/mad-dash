@@ -56,8 +56,10 @@ type WidgetAlert struct {
 	Enabled         bool              `json:"-"`
 	RunAsUserID     *int64            `json:"-"`
 	ExecutionBound  bool              `json:"-"`
-	LastTriggeredAt *time.Time        `json:"-"`
-	LastValue       *float64          `json:"-"`
+	// Customers are the ones that it had something of when somebody last saved it.
+	Customers       db.JSON[[]int64] `json:"-" db:"customers_json"`
+	LastTriggeredAt *time.Time       `json:"-"`
+	LastValue       *float64         `json:"-"`
 	// LastValueScopeHash is the access LastValue was read with.
 	LastValueScopeHash *string `json:"-"`
 	// LastState is the insight.Standing.Key of a goal when somebody last heard of it.
@@ -105,6 +107,7 @@ type DashboardSubscription struct {
 	Enabled        bool                        `json:"-"`
 	RunAsUserID    *int64                      `json:"-"`
 	ExecutionBound bool                        `json:"-"`
+	Customers      db.JSON[[]int64]            `json:"-" db:"customers_json"` // as in WidgetAlert
 	LastSentAt     *time.Time                  `json:"-"`
 	LastDelivery   *db.JSON[DeliveryState]     `json:"-"`
 	CreatedBy      *int64                      `json:"-"`

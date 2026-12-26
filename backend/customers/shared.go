@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"slices"
 
-	"go.laravel.com/db"
-
 	"app/api"
 	"app/models"
 	"app/rowaccess"
@@ -63,6 +61,9 @@ func (now Rows) Opened(before *Rows, groups []Reading) []Whole {
 // whole are the tables that everybody of the group, or somebody, reads every row of. Nil is
 // all of them.
 func (now Rows) whole(group *Reading) []string {
+	if now.Source.Engine == models.LakeEngine {
+		return []string{} // a table of it opens with the connection that it was copied from
+	}
 	if !now.ByRules {
 		return nil
 	}
@@ -133,25 +134,11 @@ func Given(ctx context.Context, kind models.Subject, id int64, of *int64, groups
 	if of != nil && slices.ContainsFunc(readings, func(r Reading) bool { return r.Customer.ID != *of }) {
 		return nil, refuse("groupIds", "other_customer", "This is of another customer.")
 	}
-	query := tenant.Query[models.DataSource](ctx).WhereEq("id", id)
 	if kind == models.CollectionSubject {
-		query = tenant.Query[models.DataSource](ctx).WhereIn("id", db.Table("widgets").
-			WhereEq("organization_id", tenant.Organization(ctx).ID).WhereEq("collection_id", id).WhereNull("deleted_at").Select("data_source_id"))
-	}
-	sources, err := query.WhereNull("customer_id").OrderBy("name").Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var opened []Whole
-	for i := range sources {
-		now, err := RowsOf(ctx, &sources[i])
-		if err != nil {
-			return nil, err
-		}
-		opened = append(opened, now.Opened(nil, readings)...)
+		return Shown(ctx, models.CollectionKind, id, groups)
 	}
 
-	return opened, nil
+	return opened(ctx, tenant.Query[models.DataSource](ctx).WhereEq("id", id), readings)
 }
 
 // ConfirmField is how a request says that it knows what it opens.

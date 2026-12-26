@@ -33,6 +33,8 @@ export interface Service {
   /** The person says what its tables are. */
   explores: boolean;
   samples: Sample[];
+  /** Its only permission also lets somebody change things there. */
+  writesToo: boolean;
   rhythms: number[];
 }
 

@@ -1,5 +1,5 @@
 /**
- * /convite/:token — the page an invitation email links to.
+ * /invitations/:token — the page an invitation email links to.
  *
  * PUBLIC: it renders outside RequireAuth because the whole point is that the
  * invitee may not have an account yet. Which of the three states it shows is

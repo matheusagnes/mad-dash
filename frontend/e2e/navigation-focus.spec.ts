@@ -81,7 +81,7 @@ for (const width of [1440, 390, 320]) {
       await page.keyboard.press('Enter');
       await page.getByRole('menuitem', { name: 'Getting started', exact: true }).focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/\/primeiros-passos$/);
+      await expect(page).toHaveURL(/\/getting-started$/);
       await expect(page.getByRole('menu')).toHaveCount(0);
       await expect(main).toBeFocused();
     } finally {

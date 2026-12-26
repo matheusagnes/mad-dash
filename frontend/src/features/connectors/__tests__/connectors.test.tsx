@@ -46,6 +46,7 @@ const services: Service[] = [
     options: [],
     explores: true,
     samples: [],
+    writesToo: false,
     rhythms: [1, 24],
   },
   {
@@ -60,6 +61,7 @@ const services: Service[] = [
     options: [],
     explores: true,
     samples: [],
+    writesToo: false,
     rhythms: [1, 24],
   },
 ];
@@ -432,4 +434,33 @@ it('names a table as the server takes it', () => {
   expect(tableName('Últimos pedidos (2026)')).toBe('ultimos_pedidos_2026');
   expect(tableName('123 ação')).toBe('acao');
   expect(tableName('!!!')).toBe('');
+});
+
+it('says that a permission also writes, and waits for a yes before the login', async () => {
+  let asked = 0;
+  const ads: Service = {
+    ...services[1]!,
+    name: 'google_ads',
+    title: 'Google Ads',
+    category: 'ads',
+    ready: true,
+    explores: false,
+    writesToo: true,
+  };
+  given('editor', []);
+  server.use(
+    http.get(base, () => HttpResponse.json({ data: [ads] })),
+    http.post(`${base}/logins`, () => {
+      asked += 1;
+      return HttpResponse.json({ data: { url: '#' } });
+    }),
+  );
+  renderWithProviders(<NewAccountPage />, { route: '/connectors/new?service=google_ads' });
+  expect(await screen.findByText(/permissão que também altera campanhas/)).toBeInTheDocument();
+  expect(screen.queryByText(/Pedimos só leitura/)).not.toBeInTheDocument();
+  const enter = screen.getByRole('button', { name: 'Entrar em Google Ads' });
+  expect(enter).toBeDisabled();
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Entendi' }));
+  await userEvent.click(enter);
+  await waitFor(() => expect(asked).toBe(1));
 });

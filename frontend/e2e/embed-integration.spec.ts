@@ -47,7 +47,7 @@ test('a software house compares real customer sessions and downloads a configure
     expect(
       (await request.post(`/api/v1/dashboards/${dashboard.ulid}/publish`, { headers })).ok(),
     ).toBe(true);
-    await page.goto('/settings/integrations');
+    await page.goto('/settings/embed');
     await page.getByLabel('Find dashboard').fill(dashboard.name);
     await page.getByLabel('Published dashboard').selectOption(dashboard.ulid);
     await page.getByLabel('Customer parameter').selectOption('customer');

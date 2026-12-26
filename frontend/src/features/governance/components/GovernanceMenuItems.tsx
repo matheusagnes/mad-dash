@@ -42,8 +42,7 @@ export function GovernanceMenuItems({
   const canVerify = isAdmin && VERIFIABLE_SUBJECTS.includes(type);
   const verified = verification?.state === 'verified';
 
-  const report = (error: unknown) =>
-    toast.error(errorText(error));
+  const report = (error: unknown) => toast.error(errorText(error));
 
   if (!canPin && !canVerify) return null;
 

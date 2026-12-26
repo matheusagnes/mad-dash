@@ -55,11 +55,31 @@ func Home(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	first, err := first(r, may)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return api.OK(struct {
 		Pinned    []content.Card `json:"pinned"`
 		Favorites []content.Card `json:"favorites"`
 		Recents   []content.Card `json:"recents"`
-	}{pinned, favorites, recents})
+		// Dashboard is the one that an administrator chose to begin with, for who may open it.
+		Dashboard *string `json:"dashboard,omitzero"`
+	}{pinned, favorites, recents, first})
+}
+
+func first(ctx context.Context, may *permissions.Permissions) (*string, error) {
+	ulid := tenant.Organization(ctx).HomePage()
+	if ulid == "" {
+		return nil, nil
+	}
+	board, err := content.Find[models.Dashboard](ctx, may, ulid)
+	if db.IsNotFound(err) || err == nil && board.PublishedVersionID == nil && !tenant.Role(ctx).Includes(models.Editor) {
+		return nil, nil
+	}
+
+	return &ulid, err
 }
 
 func IndexFavorites(r *web.Request) *web.Response {

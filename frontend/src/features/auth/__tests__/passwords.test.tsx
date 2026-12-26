@@ -74,7 +74,7 @@ describe('a lost password', () => {
     expect(await screen.findByText('Este link não vale mais')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pedir outro link' })).toHaveAttribute(
       'href',
-      '/esqueci-senha',
+      '/forgot-password',
     );
     expect(sent).toEqual([{ token: 'secret', password: 'another horse' }]);
   });

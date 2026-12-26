@@ -71,13 +71,16 @@ func Of(name string) (connector.Connector, error) {
 }
 
 // session is a way into a service with what somebody typed.
-func session(ctx context.Context, fields map[string]string) *connector.Session {
+func session(ctx context.Context, spec *connector.Spec, fields map[string]string) *connector.Session {
 	in := services.From(ctx)
 
-	return &connector.Session{
+	s := &connector.Session{
 		HTTP: in.Accounts.HTTP, Secrets: in.Accounts.Secrets, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep, Site: in.Settings.StudioURL,
 		FileBytes: int64(in.Settings.UploadKB) << 10, Limits: in.Settings.Upload,
 	}
+	s.Lock(spec)
+
+	return s
 }
 
 // open gives the way into the service of a connection. The account is who the limits of the
@@ -98,7 +101,8 @@ func open(ctx context.Context, connection *models.ConnectorConnection, account s
 	for name, value := range kept.Fields {
 		fields[name] = value
 	}
-	s, spec := session(ctx, fields), service.Spec()
+	spec := service.Spec()
+	s := session(ctx, spec, fields)
 	who := connection.ULID
 	if login := spec.Auth.OAuth; login != nil {
 		app, _, err := AppOf(ctx, login.App)
@@ -211,9 +215,9 @@ func renewNow(ctx context.Context, connection *models.ConnectorConnection, kept 
 		for name, value := range kept.Fields {
 			fields[name] = value
 		}
-		tokens, err = auth.Enter(ctx, session(ctx, fields), date.Now(ctx))
+		tokens, err = auth.Enter(ctx, session(ctx, service.Spec(), fields), date.Now(ctx))
 	} else {
-		tokens, err = again(ctx, auth.OAuth, connection, kept, fields)
+		tokens, err = again(ctx, service.Spec(), connection, kept, fields)
 	}
 	if err != nil {
 		return err
@@ -234,7 +238,8 @@ func renewNow(ctx context.Context, connection *models.ConnectorConnection, kept 
 }
 
 // again renews a permission that a person gave by signing in.
-func again(ctx context.Context, login *connector.OAuth, connection *models.ConnectorConnection, kept *secret, fields map[string]string) (*connector.Tokens, error) {
+func again(ctx context.Context, spec *connector.Spec, connection *models.ConnectorConnection, kept *secret, fields map[string]string) (*connector.Tokens, error) {
+	login := spec.Auth.OAuth
 	app, _, err := AppOf(ctx, login.App)
 	if err != nil {
 		return nil, err
@@ -248,12 +253,12 @@ func again(ctx context.Context, login *connector.OAuth, connection *models.Conne
 		had.RefreshUntil = *connection.RenewUntil
 	}
 
-	return login.Renew(ctx, session(ctx, fields), app, had, date.Now(ctx))
+	return login.Renew(ctx, session(ctx, spec, fields), app, had, date.Now(ctx))
 }
 
 // enters checks what somebody typed, and gives the token that it was traded for, if there is one.
 func enters(ctx context.Context, service connector.Connector, fields map[string]string) (*connector.Identity, *connector.Tokens, error) {
-	s, tokens := session(ctx, fields), &connector.Tokens{}
+	s, tokens := session(ctx, service.Spec(), fields), &connector.Tokens{}
 	if enter := service.Spec().Auth.Enter; enter != nil {
 		var err error
 		if tokens, err = enter(ctx, s, date.Now(ctx)); err != nil {

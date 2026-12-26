@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
 import { useCurrentOrganization, useUpdateOrganization } from '../queries';
+import { HomePageSelect } from './HomePageSelect';
 import { PaletteEditor } from './PaletteEditor';
 import { TimezoneSelect } from './TimezoneSelect';
 
@@ -199,6 +200,8 @@ export function OrganizationPanel() {
           <li>{t('organization.locale.override')}</li>
         </ul>
       </div>
+
+      {isAdmin && <HomePageSelect />}
 
       <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
         <div>

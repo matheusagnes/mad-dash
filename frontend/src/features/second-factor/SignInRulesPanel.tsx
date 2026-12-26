@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { LoadFailed } from '@/features/account/LoadFailed';
 import { authProblem, brokenRule } from '@/features/auth/password';
 import {
@@ -56,7 +57,16 @@ export function SignInRulesPanel() {
           />
           <Rule
             name={t('rules.passwords')}
-            hint={`${t('rules.passwordsHint')}${rules.data.signOn ? '' : ` ${t('rules.noSignOn')}`}`}
+            hint={
+              <>
+                {t('rules.passwordsHint')}{' '}
+                {!rules.data.signOn && (
+                  <Link to="/settings/sso" className="text-primary underline underline-offset-2">
+                    {t('rules.noSignOn')}
+                  </Link>
+                )}
+              </>
+            }
             on={rules.data.refusePasswords}
             disabled={update.isPending || (!rules.data.signOn && !rules.data.refusePasswords)}
             onChange={(on) => save({ refusePasswords: on })}
@@ -93,7 +103,7 @@ function Rule({
   onChange,
 }: {
   name: string;
-  hint: string;
+  hint: ReactNode;
   on: boolean;
   disabled: boolean;
   onChange: (on: boolean) => void;
