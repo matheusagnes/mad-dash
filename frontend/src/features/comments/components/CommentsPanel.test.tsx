@@ -4,8 +4,10 @@ import { HttpResponse, http } from 'msw';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import i18n from '@/app/i18n';
 import { renderWithProviders } from '@/features/dashboards/__tests__/test-utils';
+import { toast } from '@/shared/ui/sonner';
 import { setupTestServer } from '@/test/msw';
 import type { Conversation } from '../api';
+import { useComments } from '../useComments';
 import { CommentsPanel, type Place } from './CommentsPanel';
 
 const server = setupTestServer();
@@ -29,6 +31,7 @@ const one = (over: Partial<Conversation> = {}): Conversation => ({
   resolvedAt: null,
   resolvedBy: null,
   resolvable: true,
+  following: true,
   replies: [],
   ...over,
 });
@@ -124,10 +127,12 @@ it('mentions a person that was chosen with the keyboard', async () => {
 it('says who will read it before a conversation is shared', async () => {
   const user = userEvent.setup();
   customer = { ulid: 'k', name: 'Kilo' };
+  threads = [one({ replies: [one({ ulid: 'c2' }), one({ ulid: 'c3' })] })];
   open();
   await user.click(await screen.findByRole('button', { name: 'Compartilhar com Kilo' }));
   const dialog = await screen.findByRole('alertdialog');
   expect(dialog).toHaveTextContent('vão ler a conversa inteira');
+  expect(dialog).toHaveTextContent('Ela tem 2 respostas que eles também vão ler.');
   expect(sent).toEqual([]);
   await user.click(within(dialog).getByRole('button', { name: 'Compartilhar' }));
   await waitFor(() =>
@@ -167,4 +172,32 @@ it('shows one conversation, and the way to the others', async () => {
   expect(asked).toBe('?comment=c1');
   await user.click(screen.getByRole('button', { name: 'Ver todos' }));
   expect(onPlace).toHaveBeenCalledWith({});
+});
+
+it('stops following a conversation, and follows it again', async () => {
+  const user = userEvent.setup();
+  open();
+  const leave = await screen.findByRole('button', { name: 'Deixar de seguir' });
+  threads = [one({ following: false })];
+  await user.click(leave);
+  await user.click(await screen.findByRole('button', { name: 'Seguir' }));
+  await waitFor(() =>
+    expect(sent.map(({ body }) => body)).toEqual([
+      { following: false, draft: false },
+      { following: true, draft: false },
+    ]),
+  );
+});
+
+it('stops following from the link of an email, once', async () => {
+  const success = vi.spyOn(toast, 'success');
+  function Page() {
+    return useComments({ dashboard: 'd1', items: [] }).panel;
+  }
+  renderWithProviders(<Page />, { route: '/dashboards/d1?comment=c2&follow=off' });
+  await waitFor(() =>
+    expect(success).toHaveBeenCalledWith('Você não recebe mais emails desta conversa.'),
+  );
+  expect(await screen.findByRole('article', { name: 'Comentário de Leo' })).toBeVisible();
+  expect(sent).toEqual([{ method: 'PATCH', path: 'c2', body: { following: false, draft: false } }]);
 });

@@ -1,17 +1,21 @@
 import { MessageSquare } from 'lucide-react';
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import type { AnyLayoutItem, WidgetRenderResult } from '@/features/dashboards/types';
+import { errorText } from '@/lib/error-text';
 import { Button } from '@/shared/ui/button';
+import { toast } from '@/shared/ui/sonner';
 import { CommentsPanel, type Place } from './components/CommentsPanel';
-import { useOpenConversations } from './queries';
+import { useChangeComment, useOpenConversations } from './queries';
 
 /** Of the address: the comment that an email tells of, and what the panel is open on. */
 const COMMENT = 'comment';
 const ABOUT = 'comments';
+/** `off` in the link of an email that asks for no more of them. */
+const FOLLOW = 'follow';
 
 interface Options {
   dashboard: string;
@@ -46,6 +50,7 @@ export function useComments({ dashboard, draft = false, items, onGo }: Options):
           const params = new URLSearchParams(before);
           params.delete(COMMENT);
           params.delete(ABOUT);
+          params.delete(FOLLOW);
           if (next) params.set(ABOUT, next.about ?? '');
           return params;
         },
@@ -54,6 +59,29 @@ export function useComments({ dashboard, draft = false, items, onGo }: Options):
     [setSearch],
   );
   const show = useCallback((one: string) => place({ about: one }), [place]);
+
+  const { mutate: change } = useChangeComment(dashboard, draft);
+  const isLeaving = comment !== undefined && search.get(FOLLOW) === 'off';
+  const left = useRef('');
+  useEffect(() => {
+    if (!isLeaving || left.current === comment) return;
+    left.current = comment;
+    change(
+      { ulid: comment, following: false },
+      {
+        onSuccess: () => toast.success(t('unfollowed')),
+        onError: (error) => toast.error(errorText(error, t('failed'))),
+      },
+    );
+    setSearch(
+      (before) => {
+        const params = new URLSearchParams(before);
+        params.delete(FOLLOW);
+        return params;
+      },
+      { replace: true },
+    );
+  }, [change, comment, isLeaving, setSearch, t]);
 
   const nameOf = (of: string) => {
     for (const item of items) {

@@ -43,3 +43,28 @@ func (c *Comment) Creating(ctx context.Context) error {
 
 	return nil
 }
+
+// CommentFollow is what one person hears of a conversation, by its first comment.
+type CommentFollow struct {
+	model.Model
+
+	ID             int64 `json:"-"`
+	OrganizationID int64 `json:"-"`
+	CommentID      int64 `json:"-"`
+	UserID         int64 `json:"-"`
+	// Following is nil for who did not choose: they hear of it once they write in it.
+	Following *bool      `json:"-"`
+	ToldAt    *time.Time `json:"-"` // the last email
+
+	Comment *Comment `json:"-" model:"belongs_to"`
+}
+
+// CommentNotice is a comment that somebody was not told of yet.
+type CommentNotice struct {
+	model.Model
+
+	ID             int64 `json:"-"`
+	OrganizationID int64 `json:"-"`
+	FollowID       int64 `json:"-"`
+	CommentID      int64 `json:"-"`
+}

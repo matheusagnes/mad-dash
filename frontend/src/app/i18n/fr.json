@@ -7252,6 +7252,12 @@
       "removed": "Clé d’accès retirée.",
       "already": "Cet appareil a déjà une clé d’accès pour votre compte.",
       "stopped": "Rien n’a été confirmé sur l’appareil. Réessayez, ou connectez-vous autrement s’il n’a pas de clé d’accès pour ce site."
+    },
+    "emails": {
+      "title": "E-mails",
+      "comments": "Commentaires des tableaux de bord",
+      "hint": "Quand quelqu’un vous mentionne ou écrit dans une conversation que vous suivez. Au plus un e-mail toutes les 10 minutes par conversation.",
+      "saved": "Enregistré."
     }
   },
   "apiKeys": {
@@ -9690,7 +9696,14 @@
     "countHere_other": "{{count}} conversations ici",
     "button": "Commentaires",
     "buttonCount_one": "Commentaires : {{count}} conversation ouverte",
-    "buttonCount_other": "Commentaires : {{count}} conversations ouvertes"
+    "buttonCount_other": "Commentaires : {{count}} conversations ouvertes",
+    "follow": "Suivre",
+    "unfollow": "Ne plus suivre",
+    "followHint": "Recevoir un e-mail quand quelqu’un écrit ici",
+    "unfollowHint": "Ne plus recevoir d’e-mails de cette conversation, sauf si quelqu’un vous mentionne",
+    "unfollowed": "Vous ne recevez plus d’e-mails de cette conversation.",
+    "shareReplies_one": "Elle a {{count}} réponse qu’ils liront aussi.",
+    "shareReplies_other": "Elle a {{count}} réponses qu’ils liront aussi."
   },
   "documents": {
     "subtitle": "Modification — écrivez, et mettez des graphiques, des tableaux et des nombres au milieu du texte",

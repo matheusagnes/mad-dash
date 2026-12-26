@@ -7252,6 +7252,12 @@
       "removed": "Llave de acceso quitada.",
       "already": "Este dispositivo ya tiene una llave de acceso de tu cuenta.",
       "stopped": "No se confirmó nada en el dispositivo. Inténtalo de nuevo, o usa otra forma si no tiene una llave de aquí."
+    },
+    "emails": {
+      "title": "Correos",
+      "comments": "Comentarios de los paneles",
+      "hint": "Cuando alguien te menciona o escribe en una conversación que sigues. Como máximo un correo cada 10 minutos por conversación.",
+      "saved": "Guardado."
     }
   },
   "apiKeys": {
@@ -9690,7 +9696,14 @@
     "countHere_other": "{{count}} conversaciones aquí",
     "button": "Comentarios",
     "buttonCount_one": "Comentarios: {{count}} conversación abierta",
-    "buttonCount_other": "Comentarios: {{count}} conversaciones abiertas"
+    "buttonCount_other": "Comentarios: {{count}} conversaciones abiertas",
+    "follow": "Seguir",
+    "unfollow": "Dejar de seguir",
+    "followHint": "Recibir un correo cuando alguien escriba aquí",
+    "unfollowHint": "No recibir más correos de esta conversación, salvo que alguien te mencione",
+    "unfollowed": "Ya no recibes correos de esta conversación.",
+    "shareReplies_one": "Tiene {{count}} respuesta que también van a leer.",
+    "shareReplies_other": "Tiene {{count}} respuestas que también van a leer."
   },
   "documents": {
     "subtitle": "Modo de edición: escriba y ponga gráficos, tablas y números en medio del texto",

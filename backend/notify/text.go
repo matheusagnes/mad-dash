@@ -46,7 +46,13 @@ func (w writer) subject(m Message) string {
 	case LinkClosed:
 		return w.text("Closed to visitors: :name", "name", title)
 	case Mentioned:
-		return w.text(":author mentioned you in :name", "author", w.author(m), "name", title)
+		return w.text(":author mentioned you in :name", "author", w.author(m.Said[m.Call]), "name", title)
+	case Commented:
+		if len(m.Said) > 1 {
+			return w.text("New comments in :name", "name", title)
+		}
+
+		return w.text(":author commented on :name", "author", w.author(m.Said[0]), "name", title)
 	case Stopped:
 		return w.text("Not sent any more: :name", "name", title)
 	}
@@ -54,13 +60,15 @@ func (w writer) subject(m Message) string {
 	return w.text(":name test notification", "name", m.Brand.Title())
 }
 
-// author is who wrote a comment, who may have left since.
-func (w writer) author(m Message) string {
-	if m.By == "" {
+func (w writer) author(one Said) string {
+	switch {
+	case one.ByTeam:
+		return w.text("The team")
+	case one.By == "":
 		return w.text("Somebody")
 	}
 
-	return line(m.By)
+	return line(one.By)
 }
 
 var symbols = map[insight.Operator]string{

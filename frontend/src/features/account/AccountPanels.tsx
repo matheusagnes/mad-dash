@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { MyProgramsPanel } from '@/features/mcp/components/MyProgramsPanel';
 import { SecondFactorPanel } from '@/features/second-factor/SecondFactorPanel';
+import { EmailsPanel } from './EmailsPanel';
 import { PasskeysPanel } from './PasskeysPanel';
 import { PasswordPanel } from './PasswordPanel';
 import { SessionList } from './SessionList';
@@ -12,6 +13,7 @@ export function AccountPanels() {
   return (
     <>
       <PasswordPanel />
+      <EmailsPanel />
       <SecondFactorPanel />
       <PasskeysPanel />
       <MyProgramsPanel />

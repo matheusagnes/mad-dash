@@ -41,6 +41,8 @@ const (
 	LinkClosed Kind = "link_closed"
 	// Mentioned tells a person that somebody called them in a comment.
 	Mentioned Kind = "mentioned"
+	// Commented tells of what is new in a conversation that a person follows.
+	Commented Kind = "commented"
 )
 
 // Message is what there is to tell, before it is written for a language and a channel.
@@ -68,9 +70,18 @@ type Message struct {
 	Cut       []string
 	PDFFailed bool
 	About     About
-	By, Quote string      // of a comment: who wrote it, and what
+	Said      []Said      // the comments of a conversation
+	Call      int         // which one of Said mentions the reader
+	StopURL   string      // to hear no more of the conversation
 	Brand     mails.Brand // of the emails
 	Envelope  Envelope
+}
+
+// Said is one comment. By is empty when who wrote it left, or is of a team that the reader is not
+// told the names of.
+type Said struct {
+	By, Text string
+	ByTeam   bool
 }
 
 // Envelope is how the organization sends its emails. The empty one is of the installation.

@@ -60,6 +60,8 @@ export interface Account {
     /** False when it is up to the provider that the person signed in at. */
     mine: boolean;
   };
+  /** Emails about the comments of the dashboards. */
+  commentEmails: boolean;
 }
 
 export interface SignInPage {
@@ -91,6 +93,14 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (payload: { currentPassword: string; password: string }) =>
       api.put<null>('/api/v1/me/password', payload),
+    onSuccess: () => client.invalidateQueries({ queryKey: accountKeys.account }),
+  });
+}
+
+export function useChangeEmails() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (comments: boolean) => api.put<null>('/api/v1/me/emails', { comments }),
     onSuccess: () => client.invalidateQueries({ queryKey: accountKeys.account }),
   });
 }

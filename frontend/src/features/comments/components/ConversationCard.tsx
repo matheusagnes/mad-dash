@@ -1,4 +1,4 @@
-import { Check, LocateFixed, RotateCcw, Users } from 'lucide-react';
+import { Bell, BellOff, Check, LocateFixed, RotateCcw, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '@/lib/error-text';
@@ -48,7 +48,7 @@ export function ConversationCard({
   const remove = useRemoveComment(dashboard, draft);
   const [asking, setAsking] = useState<Asking | null>(null);
   const failed = (error: unknown) => toast.error(errorText(error, t('failed')));
-  const set = (sent: { resolved?: boolean; shared?: boolean }) =>
+  const set = (sent: { resolved?: boolean; shared?: boolean; following?: boolean }) =>
     change.mutate({ ulid: thread.ulid, ...sent }, { onError: failed });
   const text = (comment: Conversation | Conversation['replies'][number]) => (
     <CommentText
@@ -129,6 +129,20 @@ export function ConversationCard({
             {t(thread.resolvedAt ? 'reopen' : 'resolve')}
           </Button>
         )}
+        <Button
+          variant="ghost"
+          size="sm"
+          title={t(thread.following ? 'unfollowHint' : 'followHint')}
+          disabled={change.isPending}
+          onClick={() => set({ following: !thread.following })}
+        >
+          {thread.following ? (
+            <BellOff aria-hidden className="h-4 w-4" />
+          ) : (
+            <Bell aria-hidden className="h-4 w-4" />
+          )}
+          {t(thread.following ? 'unfollow' : 'follow')}
+        </Button>
         {customer && (
           <Button
             variant="ghost"
@@ -154,6 +168,11 @@ export function ConversationCard({
                 {asking.kind === 'share'
                   ? t('shareHint', { name: customer?.name })
                   : t(asking.ulid === thread.ulid ? 'removeAllHint' : 'removeOneHint')}
+                {asking.kind === 'share' && thread.replies.length > 0 && (
+                  <strong className="mt-2 block font-medium text-foreground">
+                    {t('shareReplies', { count: thread.replies.length })}
+                  </strong>
+                )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

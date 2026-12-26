@@ -30,6 +30,8 @@ export interface Conversation extends Comment {
   resolvedAt: string | null;
   resolvedBy: Person | null;
   resolvable: boolean;
+  /** Who asks is told by email of what is written. */
+  following: boolean;
   replies: Comment[];
 }
 
@@ -62,6 +64,7 @@ export interface Written {
 
 export type Changed = Partial<Pick<Written, 'text' | 'mentions' | 'shared'>> & {
   resolved?: boolean;
+  following?: boolean;
 };
 
 const base = (dashboard: string) => `/api/v1/dashboards/${dashboard}/comments`;

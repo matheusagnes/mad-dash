@@ -7252,6 +7252,12 @@
       "removed": "Chave de acesso removida.",
       "already": "Este aparelho já tem uma chave de acesso da sua conta.",
       "stopped": "Nada foi confirmado no aparelho. Tente de novo, ou entre de outro jeito se ele não tem uma chave daqui."
+    },
+    "emails": {
+      "title": "Emails",
+      "comments": "Comentários dos painéis",
+      "hint": "Quando alguém menciona você ou escreve em uma conversa que você segue. No máximo um email a cada 10 minutos por conversa.",
+      "saved": "Salvo."
     }
   },
   "apiKeys": {
@@ -9690,7 +9696,14 @@
     "countHere_other": "{{count}} conversas aqui",
     "button": "Comentários",
     "buttonCount_one": "Comentários: {{count}} conversa aberta",
-    "buttonCount_other": "Comentários: {{count}} conversas abertas"
+    "buttonCount_other": "Comentários: {{count}} conversas abertas",
+    "follow": "Seguir",
+    "unfollow": "Deixar de seguir",
+    "followHint": "Receber um email quando alguém escrever aqui",
+    "unfollowHint": "Não receber mais emails desta conversa, a não ser que alguém mencione você",
+    "unfollowed": "Você não recebe mais emails desta conversa.",
+    "shareReplies_one": "Ela tem {{count}} resposta que eles também vão ler.",
+    "shareReplies_other": "Ela tem {{count}} respostas que eles também vão ler."
   },
   "documents": {
     "subtitle": "Modo de edição — escreva e ponha gráficos, tabelas e números no meio do texto",

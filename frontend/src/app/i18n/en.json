@@ -7252,6 +7252,12 @@
       "removed": "Passkey removed.",
       "already": "This device already has a passkey of your account.",
       "stopped": "Nothing was confirmed on the device. Try again, or use another way if it has no passkey of this site."
+    },
+    "emails": {
+      "title": "Emails",
+      "comments": "Comments of the dashboards",
+      "hint": "When somebody mentions you or writes in a conversation that you follow. At most one email every 10 minutes for each conversation.",
+      "saved": "Saved."
     }
   },
   "apiKeys": {
@@ -9690,7 +9696,14 @@
     "countHere_other": "{{count}} conversations here",
     "button": "Comments",
     "buttonCount_one": "Comments: {{count}} open conversation",
-    "buttonCount_other": "Comments: {{count}} open conversations"
+    "buttonCount_other": "Comments: {{count}} open conversations",
+    "follow": "Follow",
+    "unfollow": "Stop following",
+    "followHint": "Get an email when somebody writes here",
+    "unfollowHint": "Get no more emails about this conversation, unless somebody mentions you",
+    "unfollowed": "You get no more emails about this conversation.",
+    "shareReplies_one": "It has {{count}} reply that they will read too.",
+    "shareReplies_other": "It has {{count}} replies that they will read too."
   },
   "documents": {
     "subtitle": "Editing — write, and put charts, tables and numbers in the middle of the text",

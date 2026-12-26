@@ -679,6 +679,7 @@ func public(route *routing.Router) {
 func own(route *routing.Router) {
 	route.Get("/account", accounts.ShowAccount).Name("account")
 	route.Put("/password", accounts.UpdatePassword).Name("password")
+	route.Put("/emails", accounts.UpdateEmails).Name("emails")
 	route.Post("/second-factor", accounts.BeginFactor).Name("second-factor.begin")
 	route.Post("/second-factor/confirm", accounts.ConfirmFactor).Name("second-factor.confirm")
 	route.Post("/second-factor/recovery-codes", accounts.RenewRecoveryCodes).Name("second-factor.recovery-codes")

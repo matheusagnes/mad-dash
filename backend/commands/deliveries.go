@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/console"
 
+	"app/comments"
 	"app/deliveries"
 	"app/webhooks"
 )
@@ -80,6 +81,19 @@ func (*SendWebhooks) Description() string { return "Try again the events that we
 func (*SendWebhooks) Run(ctx context.Context, c *console.Console) error {
 	count, err := webhooks.Again(ctx)
 	c.Successf("Queued %d event(s).", count)
+
+	return err
+}
+
+// TellComments sends the comments that waited for the pause between two emails.
+type TellComments struct{}
+
+func (*TellComments) Name() string        { return "mad-dash:tell-comments" }
+func (*TellComments) Description() string { return "Tell people of the comments that waited" }
+
+func (*TellComments) Run(ctx context.Context, c *console.Console) error {
+	count, err := comments.Again(ctx)
+	c.Successf("Queued %d email(s).", count)
 
 	return err
 }

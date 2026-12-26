@@ -311,6 +311,7 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:tidy-lakes` | daily, 04:00, with `MD_LAKE_SOCKET` | joins the small files of the lakes, and deletes old versions and what no copy needs |
 | `mad-dash:prune-pictures` | daily, 03:40 | deletes the pictures that no version of a [dashboard](brand-and-themes.md#pictures-in-a-dashboard) has, a day after they were sent |
 | `mad-dash:send-webhooks` | every minute | sends again the messages of [webhooks](webhooks.md) that did not arrive |
+| `mad-dash:tell-comments` | every minute | sends the emails about [comments](comments.md) that waited for the pause between two of them |
 | `mad-dash:prune-webhooks` | daily, 03:15 | deletes the messages of webhooks older than `MD_WEBHOOK_RETENTION_DAYS` |
 | `mad-dash:prune-trash` | daily, 03:20 | permanently deletes objects trashed longer ago than `MD_TRASH_RETENTION_DAYS` |
 

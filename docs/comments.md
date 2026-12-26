@@ -32,9 +32,23 @@ shares a conversation, or takes it back, and the [audit trail](audit.md) has a l
 ## Mentions
 
 Type `@` to call somebody. The list has only people who can open the conversation, and a comment that
-mentions somebody else is refused. Each one gets an email with the comment and its address. The server
-looks again at what they may open right before it sends it. Editing a comment only tells who was not
-in it before.
+mentions somebody else is refused. Editing a comment only tells who was not in it before.
+
+## Emails
+
+- Who is mentioned gets an email.
+- An answer is told to everybody who wrote in the conversation or chose to **follow** it.
+- What the people of a customer write is also told to whoever published the dashboard last, until
+  somebody of the team answers. When that person does not edit the dashboard any more, the
+  administrators are told.
+
+Nobody is told of what they wrote themselves. The server looks again at who may read the conversation
+right before it sends, and a customer reads "The team" in place of a name.
+
+For each conversation a person gets one email every 10 minutes at most, with everything that was
+written meanwhile. **Stop following**, in the conversation and in the email, ends them, but for a
+mention. **Settings › Account and sign-in › Emails** turns off all the emails about comments, the ones
+of a mention too.
 
 ## API
 
@@ -44,7 +58,8 @@ in it before.
 - `POST /api/v1/dashboards/{ulid}/comments`: `text`, and maybe `about`, `replyTo`, `mentions` and
   `shared`.
 - `PATCH` and `DELETE /api/v1/dashboards/{ulid}/comments/{comment}`: `text`, `mentions`, `resolved`,
-  `shared`.
+  `shared`, and `following`, which is about whoever asks.
+- `PUT /api/v1/me/emails`: `{"comments": false}` for no emails about comments.
 - `GET /api/v1/dashboards/{ulid}/comments/people`: who can be mentioned.
 
 A text has up to 4,000 characters, a conversation up to 200 answers, and a comment up to 20 mentions.

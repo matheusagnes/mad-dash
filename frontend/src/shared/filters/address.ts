@@ -17,6 +17,7 @@ const TAKEN = new Set([
   'refresh',
   'comment',
   'comments',
+  'follow',
 ]);
 
 export interface Asked {

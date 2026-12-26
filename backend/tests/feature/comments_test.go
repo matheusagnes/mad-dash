@@ -4,17 +4,18 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/mail"
 	"go.laravel.com/mailtest"
-	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
 	"app/comments"
 	"app/models"
-	"app/tenant"
 	"app/tests"
 )
 
@@ -24,6 +25,7 @@ type conversation struct {
 	Gone, Shared, Team bool
 	Mine, Deletable    bool
 	Resolvable         bool
+	Following          bool
 	ResolvedAt         *string
 	Author             *struct{ ULID, Name string }
 	Mentions           []struct{ ULID, Name string }
@@ -240,26 +242,159 @@ func TestWhoIsMentionedIsTold(t *testing.T) {
 	contains(t, sent[0].HTML, "https://bi.example.com"+strings.TrimPrefix(board, "/api/v1")+"?comment="+made.ULID)
 
 	// It waits in the queue, and looks again.
-	allow()
-	row, err := tenant.Unscoped[models.Comment]("a test").WhereEq("ulid", made.ULID).First(client.Context())
-	if err != nil {
-		t.Fatal(err)
+	client.Travel(time.Hour)
+	allow(leo.User.ULID, mia.User.ULID)
+	both := map[string]any{"text": "Both of you", "mentions": []string{leo.User.ULID, mia.User.ULID}}
+	said(t, owner, board, both)
+	if sent := emails.Emails()[1:]; len(sent) != 2 {
+		t.Fatalf("%d emails to two people", len(sent))
 	}
-	for _, job := range []comments.Tell{{CommentID: row.ID, Person: leo.User.ULID}, {CommentID: row.ID, Person: mia.User.ULID}, {CommentID: row.ID + 1, Person: leo.User.ULID}} {
-		if err := job.Handle(client.Context()); err != nil {
-			t.Fatal(err)
-		}
-	}
+	again := said(t, owner, board, both)
+	said(t, owner, board, map[string]any{"text": "Now", "replyTo": again.ULID, "mentions": []string{leo.User.ULID, mia.User.ULID}})
+	before := len(emails.Emails())
 	allow(leo.User.ULID)
-	if err := model.Delete(client.Context(), &row); err != nil {
-		t.Fatal(err)
-	}
-	if err := (comments.Tell{CommentID: row.ID, Person: leo.User.ULID}).Handle(client.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if sent := emails.Emails(); len(sent) != 1 {
+	tellAgain(t, client, 11*time.Minute)
+	if sent := emails.Emails()[before:]; len(sent) != 1 || !sent[0].HasTo(leo.User.Email) {
 		t.Errorf("%d emails, one of them to somebody who may not read it", len(sent))
 	}
+	left(t, client, "comment_notices", 0)
+}
+
+// tellAgain lets the time pass, and does what the server does every minute.
+func tellAgain(t *testing.T, client *laraveltest.Client, passed time.Duration) {
+	t.Helper()
+	client.Travel(passed)
+	if _, err := comments.Again(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestAConversationIsFollowed looks at who hears of an answer, how often, and how to hear no more.
+func TestAConversationIsFollowed(t *testing.T) {
+	client := tests.New(t, withEmail)
+	emails := mailtest.New(client)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	mia := tests.Join(t, client, "mia@example.com", models.Viewer, &ana.Organization)
+	owner, reader, other := client.WithToken(ana.Token), client.WithToken(leo.Token), client.WithToken(mia.Token)
+	board := arranged(t, client, ana, "Sales")
+	owner.PostJSON(board+"/publish", nil).AssertOK()
+	seen := 0
+	told := func(what string, people ...tests.Person) []*mail.Email {
+		t.Helper()
+		sent := emails.Emails()[seen:]
+		seen += len(sent)
+		for _, person := range people {
+			if !slices.ContainsFunc(sent, func(one *mail.Email) bool { return one.HasTo(person.User.Email) }) {
+				t.Errorf("%s: %s was not told", what, person.User.Email)
+			}
+		}
+		if len(sent) != len(people) {
+			t.Fatalf("%s: %d emails, and not %d", what, len(sent), len(people))
+		}
+
+		return sent
+	}
+
+	first := said(t, reader, board, map[string]any{"text": "Is it right?"})
+	told("nobody follows a new one")
+	if !first.Following || data[[]conversation](t, other.Get(board+"/comments").AssertOK())[0].Following {
+		t.Error("whoever wrote in it follows it, and nobody else")
+	}
+	answer := func(by *laraveltest.Client, text string, called ...tests.Person) {
+		t.Helper()
+		sent := map[string]any{"text": text, "replyTo": first.ULID}
+		mentions := []string{}
+		for _, person := range called {
+			mentions = append(mentions, person.User.ULID)
+		}
+		sent["mentions"] = mentions
+		said(t, by, board, sent)
+	}
+	answer(owner, "It is")
+	contains(t, told("an answer", leo)[0].HTML, "&amp;follow=off")
+	// A quick exchange is one email.
+	answer(owner, "I looked at it")
+	answer(owner, "Twice")
+	told("while they rest")
+	tellAgain(t, client, 5*time.Minute)
+	told("they rest for longer")
+	tellAgain(t, client, 6*time.Minute)
+	together := told("after a while", leo)[0].HTML
+	contains(t, together, "I looked at it")
+	contains(t, together, "Twice")
+	tellAgain(t, client, 11*time.Minute)
+	told("nothing is told twice")
+
+	// Who is mentioned gets only the email of the mention.
+	answer(other, "Look, both", leo)
+	for _, one := range told("a mention", leo, ana) {
+		if one.HasTo(leo.User.Email) != strings.Contains(one.Subject, "mentioned you") {
+			t.Errorf("%v got %q", one.To, one.Subject)
+		}
+	}
+
+	// To stop is of the person, and a mention still arrives.
+	client.Travel(11 * time.Minute)
+	one := board + "/comments/" + first.ULID
+	contains(t, reader.PatchJSON(one, map[string]any{"following": false}).AssertOK().Body, `"following":false`)
+	contains(t, owner.Get(board+"/comments").AssertOK().Body, `"following":true`)
+	answer(owner, "One more")
+	told("who stopped is not told", mia)
+	answer(owner, "And you?", leo)
+	told("who stopped is still called", leo)
+	client.Travel(11 * time.Minute)
+	reader.PatchJSON(one, map[string]any{"following": true}).AssertOK()
+	answer(owner, "Welcome back")
+	told("who follows again", leo, mia)
+
+	// Nor is anybody who wants none of these emails.
+	client.Travel(11 * time.Minute)
+	refused(t, reader.PutJSON("/api/v1/me/emails", map[string]any{}), http.StatusUnprocessableEntity, "validation.failed")
+	reader.PutJSON("/api/v1/me/emails", map[string]any{"comments": false}).AssertNoContent()
+	contains(t, reader.Get("/api/v1/me/account").AssertOK().Body, `"commentEmails":false`)
+	contains(t, other.Get("/api/v1/me/account").AssertOK().Body, `"commentEmails":true`)
+	answer(owner, "Leo?", leo)
+	told("who wants no emails", mia)
+	left(t, client, "comment_notices", 0)
+}
+
+// TestWhatACustomerAsksIsHeard: somebody of the team is told, and the customer of the answer.
+func TestWhatACustomerAsksIsHeard(t *testing.T) {
+	a := openClientele(t, nil)
+	pia, eva, board := a.as(a.pia), a.as(a.eva), a.kilo.board
+	eva.PostJSON(board+"/publish", nil).AssertOK()
+	seen := len(a.mails.Emails())
+	told := func(what string, email string) *mail.Email {
+		t.Helper()
+		sent := a.mails.Emails()[seen:]
+		seen += len(sent)
+		if len(sent) != 1 || !sent[0].HasTo(email) {
+			t.Fatalf("%s: the emails are %+v", what, sent)
+		}
+
+		return sent[0]
+	}
+	asked := said(t, pia, board, map[string]any{"text": "Can we have it by day?"})
+	told("who published it", a.eva.User.Email)
+	said(t, eva, board, map[string]any{"text": "Of course", "replyTo": asked.ULID})
+	answer := told("who asked", a.pia.User.Email)
+	contains(t, answer.HTML, "Of course")
+	contains(t, answer.HTML, "The team")
+	a.silentAbout("the email", answer.Subject+answer.HTML+answer.Text, append(a.ofTheHouse(), a.eva.User.ULID)...)
+
+	// What is not shared any more is not told, though it was written while it was.
+	said(t, eva, board, map[string]any{"text": "They always ask", "replyTo": asked.ULID})
+	eva.PatchJSON(board+"/comments/"+asked.ULID, map[string]any{"shared": false}).AssertOK()
+	tellAgain(t, a.client, 11*time.Minute)
+	if sent := a.mails.Emails()[seen:]; len(sent) != 0 {
+		t.Errorf("%d emails about what is not shared", len(sent))
+	}
+
+	// Without who published it, the administrators hear.
+	a.owner.PatchJSON("/api/v1/organizations/members/"+a.eva.User.ULID, map[string]any{"role": "viewer"}).AssertOK()
+	said(t, pia, board, map[string]any{"text": "Is anybody there?"})
+	told("the administrators", a.ana.User.Email)
 }
 
 // TestACustomerReadsOnlyWhatIsSharedWithThem: the rest of what the team says of their dashboard

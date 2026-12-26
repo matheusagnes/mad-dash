@@ -44,6 +44,7 @@ type thread struct {
 	ResolvedAt *string         `json:"resolvedAt"`
 	ResolvedBy *content.Person `json:"resolvedBy"`
 	Resolvable bool            `json:"resolvable"` // by who asks
+	Following  bool            `json:"following"`  // who asks is told by email of what is written
 	Replies    []comment       `json:"replies"`
 }
 
@@ -152,7 +153,7 @@ func Store(r *web.Request) *web.Response {
 			return err
 		}
 
-		return comments.Call(ctx, &c, c.Mentions.V)
+		return view.Announce(ctx, &c, first, c.Mentions.V)
 	}
 	if share {
 		err = audit.Change(r, models.CommentShared, audit.OfDashboard(view.Board), audit.Details{"shared": true}, write)
@@ -173,6 +174,7 @@ func Update(r *web.Request) *web.Response {
 		input.F("mentions.*", "string|size:26"),
 		input.F("resolved", "sometimes|boolean"),
 		input.F("shared", "sometimes|boolean"),
+		input.F("following", "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -221,12 +223,17 @@ func Update(r *web.Request) *web.Response {
 			changes["customer_id"] = view.Customer.ID
 		}
 	}
+	if data.Has("following") {
+		if err := comments.Follow(r, first, data.Bool("following")); err != nil {
+			return web.Fail(err)
+		}
+	}
 	write := func(ctx context.Context) error {
 		if err := model.Update(ctx, c, changes); err != nil {
 			return err
 		}
 
-		return comments.Call(ctx, c, called)
+		return view.Call(ctx, c, first, called)
 	}
 	switch {
 	case len(changes) == 0:
@@ -402,7 +409,13 @@ func present(ctx context.Context, view *comments.View, threads ...models.Comment
 	if err != nil {
 		return nil, err
 	}
-	ofCustomer, err := outsiders(ctx, view)
+	var ofCustomer []int64
+	if view.Customer != nil {
+		if ofCustomer, err = comments.Outside(ctx); err != nil {
+			return nil, err
+		}
+	}
+	chosen, err := comments.Following(ctx, ids...)
 	if err != nil {
 		return nil, err
 	}
@@ -443,18 +456,13 @@ func present(ctx context.Context, view *comments.View, threads ...models.Comment
 		if shown[i].Replies == nil {
 			shown[i].Replies = []comment{}
 		}
+		isChosen := false
+		if shown[i].Following, isChosen = chosen[c.ID]; !isChosen {
+			shown[i].Following = shown[i].Mine || slices.ContainsFunc(shown[i].Replies, func(reply comment) bool { return reply.Mine })
+		}
 	}
 
 	return shown, nil
-}
-
-// outsiders are the people of the customers.
-func outsiders(ctx context.Context, view *comments.View) ([]int64, error) {
-	if view.Customer == nil {
-		return nil, nil
-	}
-
-	return tenant.Query[models.Membership](ctx).WhereEq("external", true).Pluck[int64](ctx, "user_id")
 }
 
 // namesIn are the names of who was mentioned. A customer is not told them.
