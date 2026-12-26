@@ -12,7 +12,9 @@ import (
 
 const byStateSQL = "SELECT state, count(*) AS n FROM visits WHERE :day [[AND state IN (:states)]] [[AND spent >= :least]] GROUP BY state ORDER BY state"
 
-func byDay() map[string]any { return map[string]any{"name": "day", "type": "date_range", "column": "at"} }
+func byDay() map[string]any {
+	return map[string]any{"name": "day", "type": "date_range", "column": "at"}
+}
 
 func states(more map[string]any) map[string]any {
 	param := map[string]any{"name": "states", "type": "string", "multiple": true}

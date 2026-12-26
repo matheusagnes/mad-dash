@@ -49,6 +49,8 @@ connection hosts, database paths, passwords, warehouse credentials or SSH keys.
 URL drill templates and free text remain literal; they are not rewritten by guessing
 which text looks like a reference. Review those when adapting a solution.
 
+A card that opens another dashboard brings that dashboard, with its analyses, in the file.
+
 Export, inspect and plan require **editor or above**. Apply requires **admin or
 owner**. Tenant scopes and the existing collection/data-source access policy apply
 to every exported dependency and mapped connection. If an editor cannot access a
