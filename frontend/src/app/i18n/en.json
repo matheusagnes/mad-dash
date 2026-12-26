@@ -2801,6 +2801,27 @@
         "customer": "This connection is of a single customer.",
         "uploads": "The spreadsheets of everybody are in one file, and cannot be separated by customer here."
       }
+    },
+    "sent": {
+      "title": "Uploaded spreadsheets",
+      "subtitle": "The tables that came from spreadsheets, and what uses each one.",
+      "empty": "No spreadsheets yet",
+      "emptyHint": "Upload a spreadsheet and it becomes a table that you can query.",
+      "rows_one": "{{rows}} row",
+      "rows_other": "{{rows}} rows",
+      "last": "{{file}}, on {{date}}",
+      "usedBy": "Used by:",
+      "unused": "Nothing uses this table.",
+      "copy": "Copy in the lake",
+      "more_one": "and {{count}} more",
+      "more_other": "and {{count}} more",
+      "hidden_one": "{{count}} that you may not see",
+      "hidden_other": "{{count}} that you may not see",
+      "remove": "Delete",
+      "ask": "Delete the table {{table}}?",
+      "askHint": "Its data and the history of its uploads are erased for good. This cannot be undone.",
+      "stops": "These will stop working:",
+      "removed": "Table {{table}} deleted."
     }
   },
   "settings": {
@@ -5741,7 +5762,8 @@
     "uploads": {
       "disabled": "CSV upload is disabled on this server.",
       "too_large": "The file exceeds the row or column limit.",
-      "table_exists": "A table with that name already exists. Pick another name or replace the table."
+      "table_exists": "A table with that name already exists. Pick another name or replace the table.",
+      "table_in_use": "Something uses this table and would stop working. See what it is before you delete it."
     },
     "plan": {
       "upgrade_required": "This feature requires a higher plan."
@@ -8863,6 +8885,7 @@
       "lake_plan_proposed": "Proposed a plan to copy to the lake",
       "lake_plan_approved": "Approved a plan to copy to the lake",
       "lake_plan_refused": "Refused a plan to copy to the lake",
+      "uploaded_table_deleted": "Deleted a table that came from a spreadsheet",
       "post_confirmed": "Confirmed a post",
       "post_cancelled": "Cancelled a post",
       "post_published": "Post went out",

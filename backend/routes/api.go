@@ -318,6 +318,8 @@ func connections(route *routing.Router) {
 	route.Prefix("/uploads").Name("uploads.").Group(func(route *routing.Router) {
 		sending := route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}, access.Uploads{})
 		route.Middleware(access.Role{Minimum: models.Editor}).Get("/history", uploads.History).Name("history")
+		route.Middleware(access.Role{Minimum: models.Editor}).Get("/tables", uploads.IndexTables).Name("tables")
+		route.Middleware(access.Role{Minimum: models.Editor}).Delete("/tables/{table}", uploads.DestroyTable).Name("tables.destroy")
 		sending.Post("/preview", uploads.Preview).Name("preview")
 		sending.Post("/spreadsheet", uploads.Store).Name("spreadsheet")
 		sending.Post("/csv", uploads.StoreCSV).Name("csv")

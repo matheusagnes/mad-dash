@@ -489,3 +489,75 @@ func TestRowsAreAddedOnlyWhereTheyFit(t *testing.T) {
 	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
 	refused(t, again.to(t, client, bia, "csv"), http.StatusUnprocessableEntity, "validation.failed")
 }
+
+func TestDeletingATableThatSomebodySent(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	contains(t, owner.Get(sending+"tables").AssertOK().Body, `"data":[]`)
+	csv("orders", "create", "region,total\nsouth,1\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	csv("orders", "append", "region,total\nnorth,2\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	csv("unused", "create", "a\nsecret value\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+	csv("unused", "create", "a\n1\n").to(t, client, bia, "csv").AssertStatus(http.StatusCreated)
+	inFile(t, root, ana, "create table mat_copy (a)", "select 1")
+
+	source, err := model.Query[models.DataSource]().WhereEq("ulid", uploadedSource(t, client, ana)).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	url, _ := modeled(t, client, ana, source, sales())
+	folder := ulidOf(t, owner.PostJSON("/api/v1/collections", map[string]any{"name": "Closed"}).AssertStatus(http.StatusCreated).Body)
+	owner.PatchJSON(url, map[string]any{"collectionUlid": folder}).AssertOK()
+	owner.PutJSON("/api/v1/collections/"+folder+"/access", map[string]any{"restricted": true}).AssertOK()
+
+	list := client.WithToken(eva.Token).Get(sending + "tables").AssertOK().Body
+	contains(t, list, `"name":"orders","rowCount":2,`)
+	contains(t, list, `"usedBy":{"items":[],"hidden":1}`) // there is a model that she does not know of
+	contains(t, list, `"name":"unused","rowCount":1,`)
+	lacks(t, list, "mat_copy")
+	contains(t, owner.Get(sending+"tables").AssertOK().Body, `"name":"Sales"`)
+
+	remove := func(as tests.Person, table string) *webtest.Response {
+		return client.WithToken(as.Token).Delete(sending + "tables/" + table)
+	}
+	refused(t, client.WithToken(leo.Token).Get(sending+"tables"), http.StatusForbidden, "auth.forbidden")
+	refused(t, remove(leo, "unused"), http.StatusForbidden, "auth.forbidden")
+	refused(t, remove(bia, "orders"), http.StatusNotFound, "resource.not_found")
+	refused(t, remove(ana, "mat_copy"), http.StatusNotFound, "resource.not_found")
+	refused(t, remove(eva, "orders"), http.StatusConflict, "uploads.table_in_use")
+	owner.PutJSON("/api/v1/datasources/"+source.ULID+"/access", map[string]any{
+		"restricted": true, "userIds": []string{eva.User.ULID}, "userPermissions": map[string]string{eva.User.ULID: "view"},
+	}).AssertOK()
+	refused(t, remove(eva, "unused"), http.StatusForbidden, "auth.forbidden")
+	if got := inFile(t, root, ana, "select count(*) from orders, unused"); got != "2" {
+		t.Errorf("something was deleted: %s", got)
+	}
+
+	remove(ana, "unused").AssertNoContent()
+	remove(bia, "unused").AssertNoContent()
+	refused(t, remove(ana, "unused"), http.StatusNotFound, "resource.not_found")
+	path := filepath.Join(root, "uploads", "org_"+strings.ToLower(ana.Organization.ULID)+".sqlite")
+	for _, file := range []string{path, path + "-wal"} {
+		if left, err := os.ReadFile(file); err == nil && strings.Contains(string(left), "secret value") {
+			t.Errorf("%s still has the rows", filepath.Base(file))
+		}
+	}
+	lacks(t, owner.Get(sending+"history").AssertOK().Body, "unused")
+	lacks(t, owner.Get("/api/v1/datasources/"+source.ULID+"/schema").AssertOK().Body, "unused")
+
+	ask := map[string]any{"sql": "SELECT region FROM orders"}
+	owner.PostJSON("/api/v1/datasources/"+source.ULID+"/query", ask).AssertOK()
+	remove(ana, "orders?anyway=1").AssertNoContent()
+	if status := owner.PostJSON("/api/v1/datasources/"+source.ULID+"/query", ask).Status; status == http.StatusOK {
+		t.Error("the answer of a table that is gone was kept")
+	}
+	deleted := lines(t, client, ana, "action=uploaded_table_deleted")
+	if len(deleted) != 2 || deleted[0].Details["table"] != "orders" || deleted[0].Details["rows"] != float64(2) {
+		t.Errorf("%+v", deleted)
+	}
+	csv("orders", "create", "region,total\nwest,1\n").to(t, client, ana, "csv").AssertStatus(http.StatusCreated)
+}

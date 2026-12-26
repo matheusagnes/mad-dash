@@ -49,6 +49,20 @@ The review also says when the same file went to the table before, because its ro
 there twice. It is a warning: rows are never compared with the ones that are there, and this is
 not a merge by key.
 
+## See and delete the tables
+
+**Connections → Uploaded spreadsheets** lists the tables that came from files: how many rows each one
+has now, the last file that went to it, and the models, widgets and copies in the [lake](lake.md) that
+read it. What you may not see is only counted. For SQL, the tables are found in its text.
+
+Deleting a table says first what would stop working. It erases the rows, over the disk as well, and
+the history of its imports, and it cannot be undone. A copy that is already in the lake stays, with its
+schedule, and its next run fails: delete it there too. The name is free after that, and the table that
+somebody sends with it later is another one.
+
+Who may import may delete. The [audit trail](audit.md) keeps who deleted a table, its name and
+its number of rows.
+
 ## What keeps a table whole
 
 The file, worksheet, target, mode, column types, current table schema/count and
@@ -90,6 +104,9 @@ connection with the spreadsheets cannot be opened whole.
   with other columns is refused with `details.reason` `columns_differ`.
 - `GET /api/v1/uploads/history?page=1`: paginated successful imports, optionally
   filtered by `table`.
+- `GET /api/v1/uploads/tables`: the tables, with `rowCount`, `lastImport` and `usedBy`.
+- `DELETE /api/v1/uploads/tables/{table}`: deletes one. With something that reads it the answer is
+  `uploads.table_in_use`, unless the request has `anyway=1`.
 - `POST /api/v1/uploads/csv`: one step, without a review, for programs. It reads the
   file by the same rules and refuses it with the same reasons.
 
