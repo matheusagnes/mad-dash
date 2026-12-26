@@ -9,12 +9,15 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"app/engine/lake"
 	"app/lakes"
 	"app/models"
 	"app/services"
+	"app/tests"
 )
 
 const erasures = "/api/v1/lake/erasures"
@@ -239,6 +242,46 @@ func TestWhoMayEraseAPerson(t *testing.T) {
 		s.as(s.ana).PostJSON(erasures, order).AssertStatus(http.StatusUnprocessableEntity)
 	}
 	s.has("customer", "<nil> Ana Bia")
+}
+
+// Rules for the rows and hidden columns are for who is under an administrator: only an administrator
+// asks where somebody is, and they read all of it anyway. Whoever has rules is refused before
+// anything is looked for, so the answer does not say whether the person is there, nor in which column.
+func TestAskingWhereSomebodyIsTellsNothingToWhoHasRules(t *testing.T) {
+	s := open(t, nil)
+	gil := tests.Join(t, s.client, "gil@example.com", models.Admin, &s.ana.Organization)
+	s.make(nil)
+	if err := model.Update(s.client.Context(), &s.source, db.Values{"row_security_enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	rule := models.DataSourceRowRule{OrganizationID: s.ana.Organization.ID, DataSourceID: s.source.ID, Table: "orders", Mode: "filter", ColumnName: new("customer"), ColumnType: new("TEXT")}
+	if err := model.Create(s.client.Context(), &rule); err != nil {
+		t.Fatal(err)
+	}
+	hidden := models.DataSourceHiddenColumn{OrganizationID: s.ana.Organization.ID, RowRuleID: rule.ID, ColumnName: "customer", Everyone: true}
+	if err := model.Create(s.client.Context(), &hidden); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(as tests.Person, value string) *webtest.Response {
+		return s.as(as).PostJSON("/api/v1/lake/people/search", map[string]any{"values": []string{value}})
+	}
+	if found := data[lakes.Trace](t, ask(gil, "ana").AssertOK()); len(found.Places) != 1 || found.Places[0].Column != "customer" {
+		t.Errorf("an administrator finds %+v", found)
+	}
+
+	// Gil is not an administrator any more, and has the rules that Eva has.
+	s.as(s.ana).PatchJSON("/api/v1/organizations/members/"+gil.User.ULID, map[string]any{"role": "editor"}).AssertOK()
+	s.engine.signs = nil
+	for _, person := range []tests.Person{gil, s.eva} {
+		there, nowhere := ask(person, "ana").AssertForbidden(), ask(person, "nobody at all").AssertForbidden()
+		if there.Body != nowhere.Body || strings.Contains(there.Body, "customer") || strings.Contains(there.Body, "Orders") {
+			t.Errorf("%s is told %s and %s", person.User.Email, there.Body, nowhere.Body)
+		}
+		s.as(person).Get(erasures).AssertForbidden()
+	}
+	if len(s.engine.signs) > 0 {
+		t.Errorf("the lake was asked for %v", s.engine.signs)
+	}
 }
 
 // A backup from before has her, and does not know that she was erased.
