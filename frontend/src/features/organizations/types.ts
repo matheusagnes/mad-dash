@@ -31,8 +31,8 @@ export interface OrganizationMember {
   external?: boolean;
 }
 
-/** Of a session in the page of another system, which only reads whatever it was given. */
-export const INSIDE_ABILITIES = ['browse', 'downloads', 'notices'] as const;
+/** What a session in the page of another system may be given, besides opening a dashboard. */
+export const INSIDE_ABILITIES = ['browse', 'downloads', 'notices', 'ask', 'edit'] as const;
 export type InsideAbility = (typeof INSIDE_ABILITIES)[number];
 
 /** One of the customers of the person, with the brand that they see. */

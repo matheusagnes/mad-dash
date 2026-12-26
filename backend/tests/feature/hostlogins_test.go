@@ -15,7 +15,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
-	"go.laravel.com/web/webtest"
+	"go.laravel.com/webtest"
 
 	"app/access"
 	"app/models"

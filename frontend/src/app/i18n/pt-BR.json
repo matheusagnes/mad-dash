@@ -1991,7 +1991,12 @@
       "folders": "Pastas",
       "notFound": "Nenhum painel com este nome.",
       "empty": "Ainda não há painéis aqui.",
-      "more": "Mostrando {{shown}} de {{total}}. Busque pelo nome para achar os outros."
+      "more": "Mostrando {{shown}} de {{total}}. Busque pelo nome para achar os outros.",
+      "ask": "Nova pergunta",
+      "new": "Novo painel",
+      "newName": "Nome do painel",
+      "create": "Criar",
+      "backToDashboard": "Voltar ao painel"
     }
   },
   "auth": {
@@ -9742,6 +9747,14 @@
       "notices": {
         "title": "Receber avisos",
         "hint": "A pessoa pede o painel por e-mail e avisos de um número, só para o endereço dela."
+      },
+      "ask": {
+        "title": "Fazer as próprias perguntas",
+        "hint": "A pessoa escolhe um modelo e monta uma tabela ou um gráfico, sem SQL. Só para quem é da organização, nunca para as pessoas de um cliente."
+      },
+      "edit": {
+        "title": "Mudar painéis",
+        "hint": "Quem já é editor aqui também muda, publica e cria painéis lá. Compartilhar, mover e apagar continuam no estúdio."
       }
     },
     "used": "Usado por último em {{date}}",
