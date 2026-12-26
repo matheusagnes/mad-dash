@@ -496,6 +496,30 @@ Per engine:
 Changing the timezone re-keys the query cache (the effective zone is part of every
 render's cache key), so buckets never come back from the previous zone.
 
+
+### What comes around, and ranges of numbers
+
+Other buckets group by something that is not a period of the calendar. Their values are
+numbers, so they sort as people expect in every language, and the format of the column
+says how to write them:
+
+| `bucket` | Of | Value |
+|---|---|---|
+| `hour` | a `datetime` | the hour of each day, a moment |
+| `hour-of-day` | a `datetime` | 0 to 23 |
+| `day-of-week` | a date | 1 for Monday to 7 for Sunday |
+| `month-of-year` | a date | 1 to 12 |
+| `range` | a number | where the range begins: with `step: 10`, 20 is from 20 until before 30 |
+
+Without a `step`, the server reads the lowest and the highest number of the card, with its
+filters and the rules for rows, and chooses a round one for about ten ranges: 1, 2, 2.5 or 5
+times a power of ten. A **histogram** is a chart of one number in ranges and one metric, and
+follows the same rule. It draws the ranges without rows as empty.
+
+A calculation that goes along time needs a period of the calendar. Grouped by the day of the
+week, or by the month of the year, a comparison is about the filter on the date, as in a
+question without dates.
+
 ## Semantic types
 
 A field's `type` says how the value is **stored**; `semanticType` says what it

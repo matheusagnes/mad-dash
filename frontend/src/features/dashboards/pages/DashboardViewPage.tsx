@@ -18,8 +18,8 @@ import { useCurrentOrganization } from '@/features/settings/queries';
 import { toast } from '@/shared/ui/sonner';
 import { blockToRows } from '@/shared/blocks/blockToRows';
 import { downloadXlsx, type XlsxSheet } from '@/shared/export/xlsx';
-import { sayingIn, sayWithDates } from '@/shared/period/describe';
-import { todayIn } from '@/shared/period/period';
+import { hasNoRows } from '@/shared/blocks/card-style';
+import { sayFilter } from '@/shared/filters/filters';
 import { isPart, wholeOf } from '@/shared/table/reading';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
@@ -33,11 +33,14 @@ import { ShareModal } from '../components/ShareModal';
 import { FavoriteStar } from '@/features/governance/components/FavoriteStar';
 import { VerifiedBadge } from '@/features/governance/components/VerifiedBadge';
 import { DashboardTimelinesButton } from '@/features/timelines/components/DashboardTimelinesButton';
+import { PresentingBar } from '../components/PresentingBar';
 import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
+import { useKeptFilters } from '../hooks/useKeptFilters';
+import { usePresenting } from '../hooks/usePresenting';
 import { dashboardsApi } from '../api';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
@@ -109,12 +112,29 @@ export function DashboardViewPage() {
 
   // Auto-refresh: re-run every render query of THIS dashboard. Paused while
   // the tab is hidden (see useAutoRefresh).
-  useAutoRefresh(dashboard?.refreshIntervalS, () => void refresh());
+  const { presenting, start, stop } = usePresenting();
+  /** Of the whole screen, for this visit. Undefined is what the author chose. */
+  const [ownRefreshS, setOwnRefreshS] = useState<number | null>();
+  const [turnS, setTurnS] = useState<number | null>(null);
+  const authorS = dashboard?.refreshIntervalS ?? null;
+  const refreshS = presenting && ownRefreshS !== undefined ? ownRefreshS : authorS;
+  useAutoRefresh(refreshS, () => void refresh());
+
+  const tabs = doc.tabs;
+  useEffect(() => {
+    if (!presenting || turnS === null || tabs.length < 2) return;
+    const timer = setTimeout(() => {
+      const at = tabs.findIndex((tab) => tab.id === tabId);
+      setActiveTabId(tabs[(at + 1) % tabs.length].id);
+    }, turnS * 1000);
+    return () => clearTimeout(timer);
+  }, [presenting, turnS, tabs, tabId]);
 
   // Cross-dashboard drill landing: `?filters={"key":"value"}` (built by
   // resolveDrill on the SOURCE dashboard) seeds the filter values — only for
   // keys this dashboard actually declares — then leaves the URL clean.
   const landing = searchParams.get('filters');
+  useKeptFilters(dashboard, landing !== null, t('view.filtersNotKept'));
   useEffect(() => {
     if (landing === null || defs.length === 0) return;
     const values = parseDrillLanding(landing);
@@ -186,8 +206,10 @@ export function DashboardViewPage() {
     const sheets: XlsxSheet[] = [];
     // Every tab's cells, not only the visible one — an export of "the
     // dashboard" that silently omitted the other tabs would be a lie.
-    for (const data of await Promise.all(allWidgetItems.map(loaded))) {
-      if (!data) continue;
+    const answers = await Promise.all(allWidgetItems.map(loaded));
+    for (const [i, item] of allWidgetItems.entries()) {
+      const data = answers[i];
+      if (!data || (item.style?.hideEmpty && hasNoRows(data.meta))) continue;
       const rows = blockToRows(data.block);
       if (!rows) continue;
       sheets.push({
@@ -222,7 +244,7 @@ export function DashboardViewPage() {
         return {
           title,
           widgets: found.flatMap((data, i) =>
-            data
+            data && !(items[i].style?.hideEmpty && hasNoRows(data.meta))
               ? [
                   {
                     name: data.widget.name,
@@ -270,15 +292,7 @@ export function DashboardViewPage() {
           .filter(({ value }) => value !== '' && value !== '..')
           .map(({ def, value }) => ({
             label: def.label,
-            value:
-              def.type === 'date' || def.type === 'date_range'
-                ? sayWithDates(
-                    value,
-                    todayIn(organization.data?.timezone),
-                    i18n.language,
-                    sayingIn(i18n),
-                  )
-                : value,
+            value: sayFilter(def, value, i18n, organization.data?.timezone, { withDates: true }),
           })),
         sections,
         signal: controller.signal,
@@ -338,8 +352,18 @@ export function DashboardViewPage() {
   const published = dashboard.publishedAt !== null;
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <header className="mb-4 space-y-2">
+    <div className={presenting ? undefined : 'mx-auto max-w-6xl'}>
+      {presenting && (
+        <PresentingBar
+          name={dashboard.name}
+          refreshS={refreshS}
+          onRefresh={setOwnRefreshS}
+          turnS={turnS}
+          onTurn={tabs.length > 1 ? setTurnS : undefined}
+          onStop={stop}
+        />
+      )}
+      <header className="mb-4 space-y-2" hidden={presenting}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-2">
             <h1
@@ -371,6 +395,7 @@ export function DashboardViewPage() {
               onEmbed={() => setEmbedOpen(true)}
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void exportPdf()}
+              onPresent={start}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
               pdfProgress={pdfProgress}
@@ -401,10 +426,11 @@ export function DashboardViewPage() {
         )}
       </header>
 
-      <FilterBar defs={defs} />
-
-      <div className="mb-2">
-        <DrillBreadcrumbs />
+      <div hidden={presenting}>
+        <FilterBar dashUlid={ulid} defs={defs} manual={doc.manualFilters} />
+        <div className="mb-2">
+          <DrillBreadcrumbs />
+        </div>
       </div>
 
       <TabBar tabs={doc.tabs} activeTabId={tabId} onSelect={setActiveTabId} />

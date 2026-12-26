@@ -286,7 +286,10 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
               ? col(own, node.label)
               : mix(parent!, t.surface, 0.9 - Math.min(0.5, (i / list.length) * 0.5));
           return {
-            name: depth === 0 ? formatLabel(node.label, block.labelFormat) : node.label,
+            name: formatLabel(
+              node.label,
+              depth === 0 ? block.labelFormat : block.levelFormats?.[depth - 1],
+            ),
             value: node.value,
             itemStyle: { color },
             label: { color: inkOn(color) },
@@ -360,7 +363,13 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
     }
 
     case 'sankey': {
-      const names = [...new Set(block.links.flatMap((l) => [l.from, l.to]))];
+      const links = block.links.map((l) => ({
+        source: formatLabel(l.from, block.labelFormat),
+        target: formatLabel(l.to, block.toFormat),
+        value: l.value,
+        k: l.k,
+      }));
+      const names = [...new Set(links.flatMap((l) => [l.source, l.target]))];
       const colors = categoryColors(names);
       const say = money(block.unit, block.format);
       return {
@@ -380,12 +389,7 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
             draggable: false,
             emphasis: { focus: 'adjacency' },
             data: names.map((name, i) => ({ name, itemStyle: { color: col(colors[i], name) } })),
-            links: block.links.map((l) => ({
-              source: l.from,
-              target: l.to,
-              value: l.value,
-              k: l.k,
-            })),
+            links,
             label: { color: t.ink, fontSize: 11, width: 110, overflow: 'truncate' },
             lineStyle: { color: 'source', opacity: 0.32, curveness: 0.5 },
             itemStyle: { borderWidth: 0 },

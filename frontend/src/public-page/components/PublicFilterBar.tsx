@@ -9,23 +9,37 @@
 // the server still prunes anything that is not one of those keys.
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApplyFilters, ChoiceSelect } from '@/shared/filters/ChoiceSelect';
+import { isSourced, namedOptions, valueIn } from '@/shared/filters/filters';
+import { useFilterForm } from '@/shared/filters/useFilterForm';
 import { PeriodPicker } from '@/shared/period/PeriodPicker';
 import { usePublicStore } from '../store';
-import { defaultValueOf } from '../lib/params';
 import type { PublicFilterDef, PublicFilterOption } from '../types';
 import { PIcon } from './icons';
 
 export function PublicFilterBar({
   defs,
   zone,
+  manual = false,
 }: {
   defs: PublicFilterDef[];
   zone: string | null | undefined;
+  /** The filters are applied with a button. */
+  manual?: boolean;
 }) {
-  const { t } = useTranslation('pub');
+  const { t, i18n } = useTranslation('pub');
   const filterValues = usePublicStore((s) => s.filterValues);
-  const applyFilter = usePublicStore((s) => s.applyFilter);
+  const applyFilters = usePublicStore((s) => s.applyFilters);
+  const choices = usePublicStore((s) => s.choices);
   const clearFilters = usePublicStore((s) => s.clearFilters);
+
+  const form = useFilterForm({
+    defs,
+    values: filterValues,
+    manual,
+    ask: choices,
+    onApply: applyFilters,
+  });
 
   // Local draft for typed inputs — only applied on Enter/button.
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -38,8 +52,8 @@ export function PublicFilterBar({
 
   if (defs.length === 0) return null;
 
-  const valueOf = (def: PublicFilterDef) => filterValues[def.key] ?? defaultValueOf(def);
-  const dirty = Object.keys(filterValues).length > 0;
+  const valueOf = (def: PublicFilterDef) => valueIn(form.values, def);
+  const dirty = Object.keys(form.values).length > 0;
 
   const apply = (key: string, value: string) => {
     setDraft((d) => {
@@ -48,7 +62,13 @@ export function PublicFilterBar({
       delete rest[key];
       return rest;
     });
-    applyFilter(key, value);
+    form.change(key, value);
+  };
+
+  const clear = () => {
+    setDraft({});
+    form.undo();
+    clearFilters();
   };
 
   const segmented = (def: PublicFilterDef, options: PublicFilterOption[]) => (
@@ -57,6 +77,7 @@ export function PublicFilterBar({
         <button
           key={o.value === '' ? '__all' : o.value}
           type="button"
+          aria-pressed={valueOf(def) === o.value}
           className={valueOf(def) === o.value ? 'efb-seg-btn on' : 'efb-seg-btn'}
           onClick={() => apply(def.key, o.value)}
         >
@@ -68,10 +89,24 @@ export function PublicFilterBar({
 
   const control = (def: PublicFilterDef) => {
     switch (def.type) {
-      case 'select': {
-        const options = def.options ?? [];
+      case 'select':
+      case 'period': {
+        if (isSourced(def)) {
+          return (
+            <ChoiceSelect
+              def={def}
+              values={form.values}
+              ask={choices}
+              onChange={(value) => apply(def.key, value)}
+              selectClass="efb-select"
+              inputClass="efb-input efb-text"
+            />
+          );
+        }
+        const options = namedOptions(def, i18n);
+        const none = t(def.type === 'period' ? 'filters:asSaved' : 'filter.all');
         if (options.length <= 3) {
-          return segmented(def, [{ value: '', label: t('filter.all') }, ...options]);
+          return segmented(def, [{ value: '', label: none }, ...options]);
         }
         return (
           <select
@@ -80,7 +115,7 @@ export function PublicFilterBar({
             value={valueOf(def)}
             onChange={(e) => apply(def.key, e.target.value)}
           >
-            <option value="">{t('filter.all')}</option>
+            <option value="">{none}</option>
             {options.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -168,8 +203,16 @@ export function PublicFilterBar({
           </Fragment>
         ))}
         <span className="efb-spring" />
+        {manual && (
+          <ApplyFilters
+            waiting={form.waiting}
+            checking={form.checking}
+            onApply={form.apply}
+            onUndo={form.undo}
+          />
+        )}
         {dirty && (
-          <button type="button" className="efb-clear" onClick={clearFilters}>
+          <button type="button" className="efb-clear" onClick={clear}>
             <PIcon name="close" size={11} />
             {t('filter.clear')}
           </button>

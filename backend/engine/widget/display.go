@@ -28,6 +28,8 @@ const (
 	Combo    Type = "combo"
 	Trend    Type = "trend"
 	Stages   Type = "stages"
+	// Histogram counts the numbers of a field by ranges.
+	Histogram Type = "histogram"
 
 	Pie       Type = "pie"
 	Waterfall Type = "waterfall"

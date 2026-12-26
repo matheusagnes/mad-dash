@@ -1,25 +1,20 @@
 /**
  * DimensionPopover — the ⚙ popover of a dimension row (popover, not modal):
- * label override, date-bucket segmented control with a LIVE sample label
- * ("mar/2026"), the sort control (this field asc/desc or by a metric) and the
- * top-N limit (writes the shared query limit + first orderBy entry).
- *
- * Buckets only render for temporal fields; clicking the active bucket clears
- * it (back to raw values).
+ * label override, how its values are grouped, the sort control (this field
+ * asc/desc or by a metric) and the top-N limit (writes the shared query limit +
+ * first orderBy entry).
  */
 import { useId } from 'react';
 import { Settings2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Dataset } from '@/features/datasets/types';
-import { cn } from '@/lib/cn';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { useBuilderStore } from '../../builder-store';
-import { bucketSampleLabel, isTemporal } from '../../lib/model-fields';
-import { DATE_BUCKETS, type DateBucket } from '../../types';
+import { GroupingField } from '../GroupingField';
 
 const SORT_NONE = '__none__';
 
@@ -32,7 +27,7 @@ export function DimensionPopover({
   dataset: Dataset | null;
   defaultOpen?: boolean;
 }) {
-  const { t, i18n } = useTranslation('builder');
+  const { t } = useTranslation('builder');
   const store = useBuilderStore();
   const model = useBuilderStore((s) => s.draft.model);
   const limit = useBuilderStore((s) => s.draft.limit);
@@ -44,7 +39,6 @@ export function DimensionPopover({
 
   const field = dataset?.definition.fields.find((f) => f.name === dimension.field) ?? null;
   const fieldLabel = dimension.label ?? field?.label ?? dimension.field;
-  const temporal = field !== null && isTemporal(field.type);
 
   // The sort control edits the FIRST orderBy entry (v1: single-key ordering).
   const current = model.orderBy[0] ?? null;
@@ -109,47 +103,17 @@ export function DimensionPopover({
           />
         </div>
 
-        {temporal && (
-          <div className="flex flex-col gap-1.5">
-            <Label>{t('dimension.bucket')}</Label>
-            <div
-              role="radiogroup"
-              aria-label={t('dimension.bucket')}
-              className="grid grid-cols-5 overflow-hidden rounded-md border border-border text-xs"
-            >
-              {DATE_BUCKETS.map((bucket: DateBucket) => {
-                const active = dimension.bucket === bucket;
-                return (
-                  <button
-                    key={bucket}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    data-bucket={bucket}
-                    onClick={() =>
-                      store.updateDimension(dimensionId, {
-                        bucket: active ? undefined : bucket,
-                      })
-                    }
-                    className={cn(
-                      'border-r border-border px-1 py-1.5 last:border-r-0',
-                      active ? 'bg-primary text-primary-foreground' : 'hover:bg-muted',
-                    )}
-                  >
-                    {t(`dimension.buckets.${bucket}`)}
-                  </button>
-                );
-              })}
-            </div>
-            {dimension.bucket !== undefined && (
-              <p data-bucket-sample className="text-xs text-muted-foreground">
-                {t('dimension.sample', {
-                  sample: bucketSampleLabel(dimension.bucket, i18n.language),
-                })}
-              </p>
-            )}
-          </div>
-        )}
+        <GroupingField
+          type={field?.type}
+          value={dimension}
+          onChange={(grouping) =>
+            store.updateDimension(dimensionId, {
+              bucket: undefined,
+              step: undefined,
+              ...grouping,
+            })
+          }
+        />
 
         <div className="flex flex-col gap-1.5">
           <Label>{t('dimension.sort')}</Label>

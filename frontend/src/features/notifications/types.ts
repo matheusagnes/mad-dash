@@ -33,6 +33,7 @@ export interface SubscriptionDelivery {
     | 'content'
     | 'unpublished'
     | 'no_destination'
+    | 'empty'
     | 'disabled_channels'
     | null;
   accepted?: number;

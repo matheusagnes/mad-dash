@@ -49,6 +49,23 @@ func isThere(value float64) bool { return !math.IsNaN(value) && !math.IsInf(valu
 
 // seriesOf are the ones somebody can name in an alert, by what the reader sees.
 func seriesOf(b block.Block) []series {
+	all := listed(b)
+	if !block.HasNames(b) {
+		return all
+	}
+	// Sunday is not the last of the days, and nobody chooses a series called "7".
+	switch b.(type) {
+	case *block.Bar, *block.Donut, *block.Funnel, *block.Stages, *block.Progress, *block.Waterfall, *block.Tree:
+		all = all[:1]
+	}
+	for i := range all {
+		all[i].labels, all[i].ordered = nil, false
+	}
+
+	return all
+}
+
+func listed(b block.Block) []series {
 	switch b := b.(type) {
 	case *block.KPIs:
 		var all []series
@@ -194,6 +211,9 @@ func table(b *block.Table) []series {
 	var labels []string
 	dated := 0
 	for i, column := range b.Columns {
+		if column.Format.IsName() {
+			continue
+		}
 		cells := cellsOf(b, i)
 		if values, ok := numbers(cells); ok {
 			all = append(all, series{name: column.Key, values: values, format: column.Format})

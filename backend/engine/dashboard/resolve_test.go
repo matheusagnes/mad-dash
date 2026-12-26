@@ -327,7 +327,7 @@ func TestShown(t *testing.T) {
 		return written(t, shown[0])
 	}
 
-	open := `{"key":"customer","label":"","type":"select","options":[{"value":"1","label":"One"},{"value":"2","label":"Two"}],"optionsSource":{"dataset":"` + first + `","field":"","limit":0},"locked":false}`
+	open := `{"key":"customer","label":"","type":"select","options":[{"value":"1","label":"One"},{"value":"2","label":"Two"}],"locked":false,"choices":{"by":[]}}`
 	if got := show(dashboard.Access{Allowed: []string{"customer"}}); got != open {
 		t.Errorf("allowed: got %s", got)
 	}

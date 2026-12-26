@@ -12,7 +12,7 @@ import (
 )
 
 // Types are all of them, in the order they are offered.
-var Types = []Type{KPIs, Bar, Bars, Line, Area, Donut, Gauge, Funnel, Table, List, Progress, Scatter, Combo, Trend, Stages,
+var Types = []Type{KPIs, Bar, Bars, Line, Area, Donut, Gauge, Funnel, Table, List, Progress, Scatter, Combo, Trend, Stages, Histogram,
 	Pie, Waterfall, Heatmap, Calendar, Brazil, Radar, Treemap, Sunburst, Sankey, BoxPlot, Gantt}
 
 var (

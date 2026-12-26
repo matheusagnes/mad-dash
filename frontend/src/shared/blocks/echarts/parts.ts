@@ -263,8 +263,11 @@ export function zoom(t: ResolvedTheme, labels: string[], raw: string[]): Option[
 }
 export const ZOOM_ROOM = 24;
 
-/** The color of a cell in a scale. The least number still has some, because none is no data. */
+/**
+ * The color of a cell in a scale. The least number comes without a look, and still has some
+ * color, because none is no data.
+ */
 export function shadeColor(t: ResolvedTheme, look: Look | null | undefined): string {
   const color = look?.tone ? t.tones[look.tone] : t.palette[0]!;
-  return mix(color, t.surface, 0.12 + 0.88 * (look?.strength ?? 1));
+  return mix(color, t.surface, 0.12 + 0.88 * (look?.strength ?? 0));
 }

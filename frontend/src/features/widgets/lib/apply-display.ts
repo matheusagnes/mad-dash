@@ -399,7 +399,11 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
     const recolor = (list: unknown, offset = 0) =>
       (list as Array<Record<string, unknown>>).map((d, i) => ({ ...d, color: at(offset + i) }));
 
-    if (type === 'bar' || type === 'donut' || type === 'pie') out.data = recolor(out.data);
+    if (type === 'bar' && out.histogram === true) {
+      out.data = (out.data as Array<Record<string, unknown>>).map((d) => ({ ...d, color: at(0) }));
+    } else if (type === 'bar' || type === 'donut' || type === 'pie') {
+      out.data = recolor(out.data);
+    }
     if (type === 'funnel' || type === 'stages') out.steps = recolor(out.steps);
     if (type === 'kpis') out.items = recolor(out.items);
     if (type === 'bars' || type === 'line' || type === 'area') out.series = recolor(out.series);

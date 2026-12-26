@@ -14,7 +14,8 @@ import {
   type FieldType,
   type NamedMetric,
 } from '@/features/datasets/types';
-import type { ColumnType, DateBucket, ModelFilterOp, ResultColumn, WellMapping } from '../types';
+import type { Bucket } from './grouping';
+import type { ColumnType, ModelFilterOp, ResultColumn, WellMapping } from '../types';
 
 /** Grouping key of expression fields in the catalog (not a table alias). */
 export const CALCULATED_ORIGIN = '__calculated__';
@@ -151,8 +152,8 @@ export const MODEL_FILTER_OP_KEYS: Record<ModelFilterOp, string> = {
  * Live sample label for a bucket (fixed sample date, viewer's locale) —
  * "05 mar 2026" / "mar/2026" / "T1/2026" / "2026".
  */
-export function bucketSampleLabel(bucket: DateBucket, locale: string): string {
-  const sample = new Date(Date.UTC(2026, 2, 5)); // Thu 2026-03-05
+export function bucketSampleLabel(bucket: Bucket, locale: string): string {
+  const sample = new Date(Date.UTC(2026, 2, 5, 14)); // Thu 2026-03-05
   const weekStart = new Date(Date.UTC(2026, 2, 2)); // Monday of that week
   const day = (date: Date) =>
     new Intl.DateTimeFormat(locale, {
@@ -175,5 +176,15 @@ export function bucketSampleLabel(bucket: DateBucket, locale: string): string {
       return locale.toLowerCase().startsWith('pt') ? 'T1/2026' : 'Q1/2026';
     case 'year':
       return '2026';
+    case 'hour':
+      return `${day(sample)} 14:00`;
+    case 'hour-of-day':
+      return '14:00';
+    case 'day-of-week':
+      return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(sample);
+    case 'month-of-year':
+      return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(sample);
+    case 'range':
+      return '';
   }
 }

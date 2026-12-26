@@ -45,7 +45,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
 
   const table = useTableReader(item.widget);
 
-  const applyFilter = useEmbedStore((s) => s.applyFilter);
+  const applyFilters = useEmbedStore((s) => s.applyFilters);
   const filterDefs = useEmbedStore((s) => s.dashboard?.filters);
   const filterKeys = (filterDefs ?? []).filter((def) => def.locked !== true).map((def) => def.key);
 
@@ -58,7 +58,7 @@ export function EmbedWidgetCell({ item }: { item: EmbedLayoutItem }) {
     if (!hit || !drill) return;
     const action = resolveDrill(drill, hit, filterKeys);
     if (action?.kind !== 'filter') return; // navigation never happens in embed scope
-    for (const [key, value] of action.entries) applyFilter(key, value);
+    applyFilters(Object.fromEntries(action.entries));
   };
   const clickHandlers =
     drill && block

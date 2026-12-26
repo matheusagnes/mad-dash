@@ -5,6 +5,7 @@ package dashboard
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,12 +26,18 @@ const (
 	maxLabel   = 120
 	maxTab     = 60
 	MaxNote    = 4000
+	maxAddress = 2000
+
+	// LinkNote is the variant of a note that takes the reader somewhere else.
+	LinkNote = "link"
 )
 
 // Layout is where the cards of a dashboard go. No tabs means a single one, without a bar.
 type Layout struct {
 	Tabs  []Tab  `json:"tabs"`
 	Items []Item `json:"items"`
+	// ManualFilters: nothing is asked again until the reader says that the filters are ready.
+	ManualFilters bool `json:"manualFilters,omitzero"`
 }
 
 type Tab struct {
@@ -62,9 +69,14 @@ type Note struct {
 	Kind    string `json:"kind"` // always text
 	ID      string `json:"id"`
 	Text    string `json:"text"`
-	Variant string `json:"variant"`        // text, heading, callout
+	Variant string `json:"variant"`        // text, heading, callout, link
 	Tone    string `json:"tone,omitzero"`  // of a callout: info, pos, warn, neg
-	Heading string `json:"title,omitzero"` // of a callout
+	Heading string `json:"title,omitzero"` // of a callout or a link
+	// A link goes to another dashboard of the organization or to an https address.
+	Dashboard string `json:"dashboard,omitzero"`
+	URL       string `json:"url,omitzero"`
+	// Closed is for a link to a dashboard that the reader cannot open. It is never stored.
+	Closed bool `json:"closed,omitzero"`
 }
 
 // Binding says what a filter does to one card. Without one, the filter gives its value to
@@ -90,6 +102,8 @@ type CardStyle struct {
 	Spark     string `json:"spark,omitzero"`   // line, area, none
 	Columns   int    `json:"columns,omitzero"` // 1 to 6
 	HideTitle bool   `json:"hideTitle,omitzero"`
+	// HideEmpty takes the card away while its answer has no rows.
+	HideEmpty bool `json:"hideEmpty,omitzero"`
 }
 
 // Icons a tab may have. The drawings are in frontend/src/shared/icons/tab-icons.ts.
@@ -158,6 +172,13 @@ func (l *Layout) Remove(ulid string) bool {
 	return len(l.Items) < before
 }
 
+// HidesEmpty tells whether the card of a widget goes away when there are no rows.
+func (l *Layout) HidesEmpty(ulid string) bool {
+	return slices.ContainsFunc(l.Items, func(item Item) bool {
+		return item.Card != nil && item.Card.Widget == ulid && item.Style != nil && item.Style.HideEmpty
+	})
+}
+
 // bindings of a widget. There is at most one card for each.
 func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool) {
 	for _, item := range l.Items {
@@ -173,8 +194,8 @@ func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool
 // numbers go to the nearest place in the grid, but nothing is thrown away for being too
 // much: whoever wrote it has to know.
 func ParseLayout(value any) (Layout, error) {
-	layout := Layout{Tabs: []Tab{}, Items: []Item{}}
 	object, ok := asObject(value)
+	layout := Layout{Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters")}
 	if !ok {
 		return layout, failure.New(failure.Invalid, "The layout must be an object ({tabs, items}).", failure.Details("field", "layout"))
 	}
@@ -253,7 +274,10 @@ func parseItem(value any) (item Item, name string, err error) {
 		return item, "widget " + card.Widget, err
 
 	case "text":
-		note := parseNote(object)
+		note, err := parseNote(object)
+		if err != nil {
+			return item, "", err
+		}
 		text, _ := object.Get("text")
 		if _, ok := text.(string); text != nil && !ok || !clientID.MatchString(note.ID) {
 			return item, "", nil
@@ -266,12 +290,12 @@ func parseItem(value any) (item Item, name string, err error) {
 	return item, "", nil
 }
 
-func parseNote(object *ordered.Map) *Note {
+func parseNote(object *ordered.Map) (*Note, error) {
 	note := &Note{
 		Kind:    "text",
 		ID:      get[string](object, "id"),
 		Text:    cut(get[string](object, "text"), MaxNote),
-		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout"),
+		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote),
 	}
 	switch note.Variant {
 	case "":
@@ -282,9 +306,48 @@ func parseNote(object *ordered.Map) *Note {
 			note.Tone = "info"
 		}
 		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+	case LinkNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		note.Dashboard, note.URL = strings.ToLower(get[string](object, "dashboard")), strings.TrimSpace(get[string](object, "url"))
+		if note.Heading == "" || (note.Dashboard == "") == (note.URL == "") ||
+			note.Dashboard != "" && !ulid.MatchString(note.Dashboard) || note.URL != "" && !isSecure(note.URL) {
+			return nil, failure.New(failure.Invalid,
+				"A link needs a title, and either a dashboard or an address that begins with https://.", failure.Details("field", "layout.items.url"))
+		}
 	}
 
-	return note
+	return note, nil
+}
+
+// isSecure tells whether an address may be a link. One with a name and a password would send
+// them to whoever clicks.
+func isSecure(address string) bool {
+	at, err := url.Parse(address)
+
+	return err == nil && len(address) <= maxAddress && strings.EqualFold(at.Scheme, "https") && at.Host != "" && at.User == nil
+}
+
+// Links are the dashboards that its notes lead to.
+func (l *Layout) Links() []string {
+	var ulids []string
+	for _, item := range l.Items {
+		if item.Note != nil && item.Dashboard != "" && !slices.Contains(ulids, item.Dashboard) {
+			ulids = append(ulids, item.Dashboard)
+		}
+	}
+
+	return ulids
+}
+
+// CloseLinks leaves nothing about the dashboards that somebody cannot open, not even what
+// the author calls them.
+func (l *Layout) CloseLinks(open func(ulid string) bool) {
+	l.Items = slices.Clone(l.Items)
+	for i := range l.Items {
+		if note := l.Items[i].Note; note != nil && note.Dashboard != "" && !open(note.Dashboard) {
+			l.Items[i].Note = &Note{Kind: note.Kind, ID: note.ID, Variant: note.Variant, Closed: true}
+		}
+	}
 }
 
 func parseStyle(item *ordered.Map) *CardStyle {
@@ -297,6 +360,7 @@ func parseStyle(item *ordered.Map) *CardStyle {
 		Variant:   oneOf(get[string](object, "variant"), "kpi", "boxed"),
 		Spark:     oneOf(get[string](object, "spark"), "line", "area", "none"),
 		HideTitle: get[bool](object, "hideTitle"),
+		HideEmpty: get[bool](object, "hideEmpty"),
 	}
 	if columns, _ := object.Get("columns"); columns != nil {
 		style.Columns = between(object, "columns", 0, 1, 6)

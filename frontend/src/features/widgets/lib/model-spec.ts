@@ -11,9 +11,9 @@
  */
 import type { FieldType } from '@/features/datasets/types';
 import type { Calculation } from './calculations';
+import { groupingOf, type Grouping } from './grouping';
 import type {
   BlockType,
-  DateBucket,
   DisplayStyle,
   DrillConfig,
   FieldFilterSpec,
@@ -27,11 +27,10 @@ import type {
 
 // ---- draft shapes ----
 
-export interface ModelDimensionDraft {
+export interface ModelDimensionDraft extends Grouping {
   /** Stable row id (drag/sort/popover identity — never on the wire). */
   id: string;
   field: string;
-  bucket?: DateBucket;
   /** Label override — emitted as display.style.labels[field], never in query. */
   label?: string;
 }
@@ -174,7 +173,7 @@ export function modelDraftSpec(
     query: {
       dimensions: model.dimensions.map((d) => ({
         field: d.field,
-        ...(d.bucket !== undefined ? { bucket: d.bucket } : {}),
+        ...groupingOf(d),
       })),
       metrics: model.metrics.map((m) => m.ref),
       filters: compileFilterDrafts(model.filters),
@@ -265,7 +264,7 @@ export function hydrateModelDraft(
       dimensions: (query.dimensions ?? []).map((d) => ({
         id: nextId('dim'),
         field: d.field,
-        ...(d.bucket !== undefined ? { bucket: d.bucket } : {}),
+        ...groupingOf(d),
         ...(typeof labels[d.field] === 'string' ? { label: labels[d.field] } : {}),
       })),
       metrics: (query.metrics ?? []).map((ref) => ({ id: nextId('met'), ref })),

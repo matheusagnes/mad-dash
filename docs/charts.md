@@ -60,6 +60,12 @@ goal each row reached**.
 A trend line is the straight line closest to the points, by least squares. Over a stack it is the
 one of the sum.
 
+A fixed goal, the color of a fixed limit and a fixed end of an axis are for the period that the
+author grouped by. When a [filter of a dashboard](dashboard-filters.md) changes it, the ones of a
+sum, a count, a minimum or a maximum are left out, and a notice says it: what is good for a month
+is too much for a week. The ones of an average or of a percentage stay, and so does zero. A goal
+that is a metric is asked again for the new period, which fits every one of them.
+
 ## One series per year
 
 In a line or in grouped bars over time, **One series per year** puts January next to January. It

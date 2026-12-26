@@ -6,7 +6,7 @@ import { validateBlock } from './contract/validate';
 import { chartHit } from './drill';
 import { contrast, inkOn, mix } from './color';
 import { echarts } from './echarts/core';
-import { blockToOption, isEChartable } from './echarts/options';
+import { blockToOption, isEChartable, type EChartableBlock } from './echarts/options';
 import { setBlockLocale } from './format';
 import { MOST_COLOR } from './look-props';
 import type { Block } from './types';
@@ -129,6 +129,79 @@ describe('the shapes of the charts', () => {
   it.each(Object.entries(shapes))('draws a %s', (_, [raw, texts]) => {
     const svg = drawn(raw);
     for (const text of texts) expect(svg).toContain(text);
+  });
+
+  it('draws the names that the numbers stand for, and clicks with the numbers', () => {
+    const labelFormat = { kind: 'weekday' };
+    setBlockLocale('en');
+    const heatmap = {
+      type: 'heatmap',
+      labelFormat: { kind: 'hour' },
+      yFormat: labelFormat,
+      xLabels: ['9'],
+      yLabels: ['1'],
+      yKey: 'day',
+      values: [[5]],
+      shades: [[shade]],
+    };
+    const series = [{ name: 'n', values: [1, 2, 3], points: [1, 2, 3] }];
+    const days = ['1', '2', '3'];
+    const numbers = days.map((label) => ({ label, value: 5 }));
+    const nodes = [{ label: 'x', value: 5, children: [{ label: '1', value: 5 }] }];
+    const drawings = [
+      heatmap,
+      { type: 'line', labelFormat, xLabels: days, series },
+      { type: 'bars', labelFormat, categories: days, series },
+      { type: 'combo', labelFormat, categories: days, bars: series, lines: series },
+      { type: 'bar', labelFormat, data: numbers },
+      { type: 'pie', labelFormat, showValues: true, data: numbers },
+      { type: 'donut', labelFormat, data: numbers },
+      { type: 'funnel', labelFormat, steps: numbers },
+      { type: 'waterfall', labelFormat, total: 5, steps: [{ ...numbers[0], from: 0, to: 5 }] },
+      { type: 'radar', labelFormat, max: 9, categories: days, series },
+      { type: 'treemap', levelFormats: [labelFormat], nodes },
+      { type: 'sankey', toFormat: labelFormat, links: [{ from: 'x', to: '1', value: 5 }] },
+      {
+        type: 'boxplot',
+        labelFormat,
+        boxes: [{ label: '1', count: 3, low: 1, q1: 2, median: 3, q3: 4, high: 5 }],
+      },
+    ];
+    for (const raw of drawings) expect(drawn(raw), raw.type).toContain('Monday');
+    expect(drawn(heatmap)).toContain('09:00');
+
+    const option = blockToOption(valid(heatmap) as EChartableBlock);
+    expect(JSON.stringify(option.series)).toContain('"k":{"day":"1"}');
+  });
+
+  it('gives the least number the least color', () => {
+    const colorsOf = (raw: unknown) => {
+      const { series } = blockToOption(valid(raw) as EChartableBlock) as {
+        series: Array<{ data: Array<{ itemStyle: { color: string } }> }>;
+      };
+      return series[0]!.data.map((cell) => cell.itemStyle.color);
+    };
+    const [least, half, most] = colorsOf({
+      type: 'heatmap',
+      xLabels: ['a', 'b', 'c'],
+      yLabels: ['y'],
+      values: [[1, 2, 3]],
+      shades: [[null, { strength: 0.5 }, shade]],
+    });
+    expect(new Set([least, half, most]).size).toBe(3);
+    const days = colorsOf({
+      type: 'calendar',
+      days: [
+        { date: '2026-01-01', value: 1 },
+        { date: '2026-01-02', value: 3, shade },
+      ],
+    });
+    expect(days).toEqual([least, most]);
+
+    const { container } = render(
+      <BlockRenderer block={valid({ type: 'map_br', data: [{ uf: 'SP', value: 1 }] })} />,
+    );
+    expect(container.querySelector('.brazil-state[style]')?.getAttribute('style')).toContain('12%');
   });
 
   it('draws a goal, a trend line and the titles of the axes', () => {

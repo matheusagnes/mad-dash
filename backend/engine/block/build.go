@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,6 +57,8 @@ type Spec struct {
 	Emit  []widget.Emit // the columns a click sends to the filters
 	// Totals are the ones of a table, or nil when its rows are enough or cannot give them.
 	Totals *Totals
+	// Notices are the ones of who asks, before the ones of the chart.
+	Notices []Notice
 }
 
 // Totals are the metrics of an answer again, for all of its rows and for the ones with each
@@ -76,7 +79,7 @@ func Build(data Data, spec Spec) (Block, error) {
 	if spec.Map == nil {
 		spec.Map = AutoMap(spec.Type, drawn(data.Columns, spec.Style.Goals))
 	}
-	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type}, totals: spec.Totals}
+	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type, Notices: spec.Notices}, totals: spec.Totals}
 	for _, emit := range spec.Emit {
 		if column := b.find(emit.From); column >= 0 {
 			b.emit = append(b.emit, emitted{column, emit.As})
@@ -88,6 +91,8 @@ func Build(data Data, spec Spec) (Block, error) {
 		return b.kpis(spec.Map)
 	case widget.Bar, widget.Donut, widget.Pie, widget.Funnel, widget.Stages, widget.Waterfall:
 		return b.items(spec.Map)
+	case widget.Histogram:
+		return b.histogram(spec.Map)
 	case widget.Bars:
 		return b.bars(spec.Map)
 	case widget.Line, widget.Area:
@@ -221,17 +226,25 @@ func dated(columns []Column) []Column {
 
 // name says that the labels of the chart are the ones of a column, and gives them.
 func (b *builder) name(column int) []string {
-	if isDate(b.Columns[column]) {
-		b.header.LabelFormat = b.format(column)
-	}
+	b.header.LabelFormat = b.labelFormat(column)
 
 	return b.texts(column)
+}
+
+// labelFormat is how to write the labels of a column: only dates, and the numbers that stand
+// for a name, are not written as they are.
+func (b *builder) labelFormat(column int) *model.Format {
+	if column < 0 || !isDate(b.Columns[column]) && !b.Columns[column].Format.IsName() {
+		return nil
+	}
+
+	return b.format(column)
 }
 
 // chosen is the format that somebody chose for a column, or else its own. Whether the
 // numbers can be added up is not a choice.
 func chosen(format, own *model.Format) *model.Format {
-	if format == nil {
+	if format == nil || own.IsName() {
 		return own
 	}
 	if own != nil && own.NoSum {
@@ -547,6 +560,52 @@ func (b *builder) positive(items []Item) {
 	}
 }
 
+// maxRanges is how many bars a histogram has at most. One number far from the others can
+// leave thousands of empty ranges between them.
+const maxRanges = 500
+
+// histogram draws every range from the first to the last, also the ones with nothing: a gap
+// in the numbers is what somebody looks for in it.
+func (b *builder) histogram(m *widget.Map) (Block, error) {
+	label, value, err := b.pair(m.LabelCol, m.ValueCol, "map.labelCol and map.valueCol are required for %s.")
+	if err != nil {
+		return nil, err
+	}
+	ranges := b.Columns[label].Format
+	if ranges == nil || ranges.Kind != model.Range || ranges.Step <= 0 {
+		return nil, refuse("A histogram needs a number grouped by ranges.")
+	}
+	counted := map[int]float64{}
+	first, last := math.MaxInt, math.MinInt
+	for _, row := range b.Rows {
+		start, isRange := number(row[label])
+		n, ok := number(row[value])
+		if !isRange || !ok {
+			b.header.Partial = true
+
+			continue
+		}
+		at := int(math.Round(start / ranges.Step))
+		counted[at] = n
+		first, last = min(first, at), max(last, at)
+	}
+	if len(counted) == 0 {
+		return nil, nothing()
+	}
+	if last-first >= maxRanges {
+		return nil, refuse("The histogram has too many ranges (max %d). Choose wider ones or filter the numbers far from the others.", maxRanges)
+	}
+
+	b.header.Type = widget.Bar
+	b.header.LabelFormat = b.labelFormat(label)
+	block := &Bar{Header: b.header, Histogram: true, Title: b.style.Title, Unit: b.style.Unit, Format: b.format(value)}
+	for at := first; at <= last; at++ {
+		block.Data = append(block.Data, Item{Label: text(round(float64(at)*ranges.Step, 12)), Value: counted[at], Color: b.color(0)})
+	}
+
+	return block, nil
+}
+
 // gaps measures each step against the one before, here and not in the browser, so that
 // an alert and an exported file have the same numbers.
 func (b *builder) gaps(steps []Item, format *model.Format) []Gap {
@@ -805,7 +864,7 @@ func (b *builder) table(m *widget.Map) (Block, error) {
 			}
 			used[key] = true
 			chosen := widget.Column{Key: key, Label: cmp.Or(column.Label, column.Name)}
-			if column.Type == result.Number {
+			if column.Type == result.Number && !column.Format.IsName() {
 				chosen.Align = widget.Right
 			}
 			columns, from = append(columns, chosen), append(from, i)
@@ -921,6 +980,7 @@ func (b *builder) list(m *widget.Map) (Block, error) {
 	if title < 0 {
 		return nil, nothing()
 	}
+	b.header.LabelFormat = b.labelFormat(title)
 	block := &List{Header: b.header, Title: b.style.Title}
 	for _, row := range b.Rows {
 		block.Items = append(block.Items, ListItem{text(row[title]), text(at(row, sub)), text(at(row, right))})
@@ -934,6 +994,7 @@ func (b *builder) progress(m *widget.Map) (Block, error) {
 	if err != nil {
 		return nil, err
 	}
+	b.header.LabelFormat = b.labelFormat(label)
 	most, sub := b.find(cmp.Or(m.MaxCol, m.TargetCol)), b.find(m.SubCol)
 	block := &Progress{Header: b.header, Title: b.style.Title, Format: b.format(value)}
 	for _, row := range b.Rows {
@@ -969,6 +1030,7 @@ func (b *builder) scatter(m *widget.Map) (Block, error) {
 		return nil, err
 	}
 	size, label, category := b.find(m.SizeCol), b.find(m.LabelCol), b.find(m.ColorCol)
+	b.header.LabelFormat = b.labelFormat(label)
 	block := &Scatter{
 		Header: b.header, Title: b.style.Title, PointSize: b.style.PointSize,
 		XLabel: cmp.Or(b.style.XLabel, m.XCol), YLabel: cmp.Or(b.style.YLabel, m.YCol),

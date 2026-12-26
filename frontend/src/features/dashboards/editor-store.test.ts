@@ -149,10 +149,10 @@ describe('save bookkeeping', () => {
 });
 
 describe('filters + fullscreen session state', () => {
-  it('setFilter/clearFilters and fullscreen toggling', () => {
+  it('setFilters/clearFilters and fullscreen toggling', () => {
     const s = useEditorStore.getState();
-    s.setFilter('country', 'BR');
-    s.setFilter('q', 'acme');
+    s.setFilters({ country: 'BR' });
+    s.setFilters({ q: 'acme' });
     expect(useEditorStore.getState().filterValues).toEqual({ country: 'BR', q: 'acme' });
     useEditorStore.getState().clearFilters();
     expect(useEditorStore.getState().filterValues).toEqual({});
@@ -166,7 +166,7 @@ describe('filters + fullscreen session state', () => {
   it('bindDashboard clears per-dashboard state only when the ulid changes', () => {
     const s = useEditorStore.getState();
     s.bindDashboard('d1');
-    s.setFilter('country', 'BR');
+    s.setFilters({ country: 'BR' });
     s.bindDashboard('d1'); // same dashboard — state survives
     expect(useEditorStore.getState().filterValues).toEqual({ country: 'BR' });
     s.bindDashboard('d2');
@@ -201,7 +201,7 @@ describe('drill stack', () => {
   });
 
   it('clearDrill clears every drill filter; clearFilters resets the stack too', () => {
-    useEditorStore.getState().setFilter('manual', 'x');
+    useEditorStore.getState().setFilters({ manual: 'x' });
     useEditorStore.getState().pushDrill([{ key: 'country', value: 'BR' }]);
     useEditorStore.getState().clearDrill();
     expect(useEditorStore.getState().filterValues).toEqual({ manual: 'x', country: '' });

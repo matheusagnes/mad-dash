@@ -510,6 +510,19 @@ func TestATotalOfNothingInClickHouse(t *testing.T) {
 	}
 }
 
+// The tables know only of filters that all apply: one more list would be lost without a word.
+func TestOneListOfFiltersOrAnotherGoesToTheSource(t *testing.T) {
+	source := shop(t)
+	question := ask(t, `{"dimensions": ["country"], "metrics": ["revenue"]}`)
+	question.Any = [][]model.Filter{{{Segment: "brazil"}}}
+	for _, table := range []asker{newCopy(t, source), newRollup(t, source, stored)} {
+		_, reason, err := table.Ask(rollup.Stored{Table: "mat_1", Fingerprint: table.Fingerprint()}, question, over(source))
+		if err != nil || reason != rollup.FilterNotCovered {
+			t.Errorf("%T: got %q %v", table, reason, err)
+		}
+	}
+}
+
 func TestAWrongQuestionHasTheErrorOfTheSource(t *testing.T) {
 	source := shop(t)
 	question := ask(t, `{"dimensions": ["countri"]}`)

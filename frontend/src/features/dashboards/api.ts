@@ -4,6 +4,13 @@
 // builder feature lands and takes authoring over.
 import type { ColumnSummary, Reading } from '@/shared/table/reading';
 import { api, http, ApiError } from '@/lib/http';
+import {
+  type Asked,
+  askedParams,
+  type Choices,
+  choicesFrom,
+  type FilterValues,
+} from '@/shared/filters/filters';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type {
   Dashboard,
@@ -110,6 +117,21 @@ export const dashboardsApi = {
 
   create: (payload: { name: string; description?: string }) =>
     api.post<Dashboard>('/api/v1/dashboards', payload),
+
+  /** The options of a filter that are read from the data, for the values of the others. */
+  choices: async (ulid: string, key: string, asked: Asked): Promise<Choices> =>
+    choicesFrom(
+      await http<{ values: unknown[] }>(
+        `/api/v1/dashboards/${ulid}/filters/${encodeURIComponent(key)}/options${query(askedParams(asked))}`,
+        { method: 'GET' },
+      ),
+    ),
+
+  /** Remembers the filters for the person, or forgets them when there are none. */
+  keepFilters: (ulid: string, filters: FilterValues) =>
+    Object.keys(filters).length > 0
+      ? api.put<null>(`/api/v1/dashboards/${ulid}/chosen-filters`, { filters })
+      : api.delete<null>(`/api/v1/dashboards/${ulid}/chosen-filters`),
 
   update: (ulid: string, payload: DashboardUpdatePayload) =>
     api.patch<Dashboard>(`/api/v1/dashboards/${ulid}`, payload),

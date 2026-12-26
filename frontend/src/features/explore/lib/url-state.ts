@@ -8,7 +8,7 @@
  *
  *   step := ['f', field, fieldType, op, value, value2]   filter
  *         | ['w', segment]                                conditions of the model
- *         | ['g', field, bucket]                          group by
+ *         | ['g', field, bucket, step?]                   group by
  *         | ['a', metric]                                 aggregate
  *         | ['c', calculation]                            calculate
  *         | ['s', ref, dir]                               sort
@@ -25,8 +25,9 @@
  * customer named "田中" — survive the round trip.
  */
 import { calculationSchema } from '@/features/widgets/lib/calculations';
-import { DATE_BUCKETS, MODEL_FILTER_OPS } from '@/features/widgets/types';
-import type { DateBucket, ModelFilterOp } from '@/features/widgets/types';
+import { BUCKETS, groupingOf, type Bucket } from '@/features/widgets/lib/grouping';
+import { MODEL_FILTER_OPS } from '@/features/widgets/types';
+import type { ModelFilterOp } from '@/features/widgets/types';
 import { FIELD_TYPES, type FieldType } from '@/features/datasets/types';
 import {
   emptyQuestion,
@@ -78,7 +79,7 @@ function encodeStep(step: ExploreStep): unknown[] {
     case 'segment':
       return ['w', step.segment];
     case 'group':
-      return ['g', step.field, step.bucket ?? ''];
+      return ['g', step.field, step.bucket ?? '', ...(step.step !== undefined ? [step.step] : [])];
     case 'aggregate':
       return ['a', step.metric];
     case 'calculate':
@@ -140,8 +141,9 @@ function decodeStep(raw: unknown, index: number): ExploreStep | null {
     case 'g': {
       const field = asString(raw[1]);
       if (field === '') return null;
-      const bucket = oneOf<DateBucket>(raw[2], DATE_BUCKETS);
-      return { id, kind: 'group', field, ...(bucket !== null ? { bucket } : {}) };
+      const step = typeof raw[3] === 'number' ? raw[3] : undefined;
+      const bucket = oneOf<Bucket>(raw[2], BUCKETS);
+      return { id, kind: 'group', field, ...groupingOf({ bucket: bucket ?? undefined, step }) };
     }
     case 'a': {
       const metric = asString(raw[1]);

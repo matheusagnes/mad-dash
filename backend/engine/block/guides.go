@@ -55,6 +55,7 @@ const (
 	NoDates       = "no_dates"
 	Loop          = "loop"
 	LogScale      = "log_scale"
+	OtherPeriod   = "other_period"
 )
 
 const maxExamples = 5

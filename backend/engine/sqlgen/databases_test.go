@@ -571,11 +571,13 @@ func filterQuestions(t *testing.T, prefix string) []question {
 func calendarQuestions(t *testing.T, prefix string) []question {
 	m := shop(t, prefix)
 	var questions []question
-	for _, bucket := range []string{"day", "week", "month", "quarter", "year"} {
+	for _, bucket := range []string{"hour", "day", "week", "month", "quarter", "year", sqlgen.HourOfDay, sqlgen.DayOfWeek, sqlgen.MonthOfYear} {
 		text := fmt.Sprintf(`{"dimensions":[{"field":"%%s","bucket":"%s"}],"metrics":["orders"]}`, bucket)
-		// A date has no clock to change.
-		plain := fmt.Sprintf(text, "day")
-		questions = append(questions, question{name: plain, build: asked(t, m, plain, sqlgen.Options{Timezone: "Asia/Tokyo"})})
+		if !strings.HasPrefix(bucket, "hour") {
+			// A date has no clock to change.
+			plain := fmt.Sprintf(text, "day")
+			questions = append(questions, question{name: plain, build: asked(t, m, plain, sqlgen.Options{Timezone: "Asia/Tokyo"})})
+		}
 
 		for _, zone := range []string{"UTC", "America/Sao_Paulo", "America/New_York", "Europe/Lisbon", "Asia/Kolkata", "Pacific/Auckland"} {
 			for _, field := range []string{"sold_at", "moment"} {
@@ -587,6 +589,16 @@ func calendarQuestions(t *testing.T, prefix string) []question {
 				questions = append(questions, q)
 			}
 		}
+	}
+	for text, want := range map[string]string{
+		`{"field":"total","bucket":"range","step":10}`:   "\nnull | 1\n-10 | 1\n0 | 2\n20 | 1\n50 | 1\n100 | 1",
+		`{"field":"total","bucket":"range","step":2.5}`:  "\nnull | 1\n-7.5 | 1\n0 | 1\n7.5 | 1\n20 | 1\n50 | 1\n100 | 1",
+		`{"field":"total","bucket":"range","step":0.05}`: "\nnull | 1\n-7.25 | 1\n1 | 1\n7.5 | 1\n20 | 1\n50 | 1\n100 | 1",
+		// Integers, which some databases divide without decimals.
+		`{"field":"rate","bucket":"range","step":3}`: "\nnull | 1\n0 | 3\n3 | 2\n9 | 1",
+	} {
+		text = `{"dimensions":[` + text + `],"metrics":["orders"]}`
+		questions = append(questions, question{name: text, want: want, build: asked(t, m, text, sqlgen.Options{}), ordered: true})
 	}
 
 	return questions
@@ -665,6 +677,14 @@ func filteredDays(t *testing.T, prefix string) []question {
 func period(moment time.Time, bucket string) string {
 	year, month, day := moment.Date()
 	switch bucket {
+	case "hour":
+		return moment.Format("2006-01-02 15") + ":00:00"
+	case sqlgen.HourOfDay:
+		return strconv.Itoa(moment.Hour())
+	case sqlgen.DayOfWeek:
+		return strconv.Itoa((int(moment.Weekday())+6)%7 + 1)
+	case sqlgen.MonthOfYear:
+		return strconv.Itoa(int(month))
 	case "week":
 		day -= (int(moment.Weekday()) + 6) % 7
 	case "month":

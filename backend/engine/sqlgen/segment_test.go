@@ -35,6 +35,20 @@ func TestASegmentIsItsConditions(t *testing.T) {
 			t.Errorf("%s: got %s %v, want %s %v", with, a.SQL, a.Args, b.SQL, b.Args)
 		}
 	}
+	// One list of conditions or the other, as the options of a filter ask.
+	either := func(filters ...model.Filter) *Query {
+		question := ParseText(t, `{"dimensions":["status"]}`)
+		question.Any = [][]model.Filter{filters, {{Field: "paid", Op: "=", Value: true}}}
+		query, err := Build(m, question, PostgreSQL, Options{MaxRows: 10, Rows: EveryRow})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return query
+	}
+	if a, b := either(model.Filter{Segment: "good"}), either(conditions...); a.SQL != b.SQL || !reflect.DeepEqual(a.Args, b.Args) {
+		t.Errorf("got %s %v, want %s %v", a.SQL, a.Args, b.SQL, b.Args)
+	}
 	if stored := m.Definition().Metrics; len(stored[len(stored)-2].Filter) != 2 {
 		t.Errorf("the metric is stored with %v", stored[len(stored)-2].Filter)
 	}

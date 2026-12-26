@@ -17,16 +17,38 @@
 // dialog edits source coordinates on any device. Authored gaps are preserved;
 // dragging/resizing into occupied space cannot displace other cards.
 import { LayoutDashboard, Plus, Type } from 'lucide-react';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { GridLayout, noCompactor, useContainerWidth, type Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
-import { resolveLayoutDoc, resolvedTabItems } from '@/shared/layout/responsive';
+import { useCurrentOrganization } from '@/features/settings/queries';
+import { fillWith } from '@/shared/filters/filters';
+import {
+  resolveLayoutDoc,
+  resolvedTabItems,
+  selectTabItems,
+  withoutCards,
+} from '@/shared/layout/responsive';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
-import { fromGridLayout, GRID_MARGIN, GRID_ROW_HEIGHT, isTextItem, itemKey } from '../lib/layout';
-import type { AnyLayoutItem, DashboardFilterDef, LayoutDoc, TextItem } from '../types';
+import { useEditorStore } from '../editor-store';
+import {
+  fromGridLayout,
+  GRID_MARGIN,
+  GRID_ROW_HEIGHT,
+  isTextItem,
+  isWidgetItem,
+  itemKey,
+} from '../lib/layout';
+import type {
+  AnyLayoutItem,
+  DashboardFilterDef,
+  DashboardTab,
+  LayoutDoc,
+  TextItem,
+} from '../types';
+import { EmptyWatch } from './EmptyWatch';
 import { TextCell } from './TextCell';
 import { WidgetCell } from './WidgetCell';
 
@@ -53,6 +75,8 @@ interface Props {
   onRemove?: (widgetUlid: string) => void;
   onTextChange?: (id: string, patch: Partial<Pick<TextItem, 'text' | 'variant'>>) => void;
   onTextRemove?: (id: string) => void;
+  /** Opens the dialog of a card that is a link. */
+  onLinkEdit?: (item: TextItem) => void;
   onArrange?: (item: AnyLayoutItem) => void;
 }
 
@@ -70,15 +94,42 @@ export function Canvas({
   onRemove,
   onTextChange,
   onTextRemove,
+  onLinkEdit,
   onArrange,
 }: Props) {
-  const { t } = useTranslation('dash');
+  const { t, i18n } = useTranslation('dash');
+  const zone = useCurrentOrganization().data?.timezone;
+  const filterValues = useEditorStore((s) => s.filterValues);
+  const fill = fillWith(filterDefs, filterValues, i18n, zone);
   const { t: tHelp } = useTranslation('help');
 
   // measureBeforeMount: no first frame at initialWidth (1280) before measuring
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
 
-  const resolved = useMemo(() => resolveLayoutDoc(doc, width), [doc, width]);
+  // The author sees every card. The reader does not see the ones that are empty.
+  const watched = editMode
+    ? []
+    : selectTabItems(doc.tabs, doc.items, tabId)
+        .filter(isWidgetItem)
+        .filter((item) => item.style?.hideEmpty);
+  const [empty, setEmpty] = useState<ReadonlySet<string>>(new Set());
+  const onEmpty = useCallback(
+    (widget: string, isEmpty: boolean) =>
+      setEmpty((before) => {
+        if (before.has(widget) === isEmpty) return before;
+        const next = new Set(before);
+        if (isEmpty) next.add(widget);
+        else next.delete(widget);
+        return next;
+      }),
+    [],
+  );
+  const shown = useMemo(
+    () => (editMode ? doc : withoutCards<AnyLayoutItem, DashboardTab>(doc, itemKey, empty)),
+    [doc, editMode, empty],
+  );
+
+  const resolved = useMemo(() => resolveLayoutDoc(shown, width), [shown, width]);
   const cells = useMemo(() => resolvedTabItems(resolved, tabId), [resolved, tabId]);
   const reflowed = resolved.breakpoint !== 'lg';
   const interactive = editMode && !reflowed;
@@ -136,12 +187,21 @@ export function Canvas({
           'bg-[radial-gradient(hsl(var(--border))_1px,transparent_1px)] [background-size:20px_20px]',
       )}
     >
+      {watched.map((item) => (
+        <EmptyWatch
+          key={item.widget}
+          item={item}
+          dashUlid={dashUlid}
+          filterDefs={filterDefs}
+          onEmpty={onEmpty}
+        />
+      ))}
       {cells.length === 0 ? (
         <>
           <EmptyState
             icon={LayoutDashboard}
-            title={t('canvas.emptyTitle')}
-            description={t('canvas.emptyDescription')}
+            title={t(watched.length > 0 ? 'filters:nothingLeft' : 'canvas.emptyTitle')}
+            description={watched.length > 0 ? undefined : t('canvas.emptyDescription')}
             hint={editMode ? tHelp('empty.canvas.hint') : undefined}
             action={
               editMode && onAddWidget ? (
@@ -194,6 +254,9 @@ export function Canvas({
                       editMode={interactive}
                       onChange={onTextChange}
                       onRemove={onTextRemove}
+                      onLinkEdit={onLinkEdit}
+                      fill={fill}
+                      filterDefs={filterDefs}
                       onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
                     />
                   ) : (

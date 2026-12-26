@@ -144,6 +144,9 @@ func resolve(m *sqlgen.Model, question sqlgen.Question) (sqlgen.Question, error)
 			continue
 		}
 
+		if slices.ContainsFunc(question.Dimensions, func(d sqlgen.Dimension) bool { return d.Bucket == "hour" }) {
+			return refuse("unit", "groups of one hour cannot be compared with another period. Group by the hour of the day.")
+		}
 		if at >= 0 {
 			if c.Date = question.Dimensions[at].Field; c.Unit == "" {
 				c.Back, c.Unit = 1, bucket
@@ -183,7 +186,7 @@ func dates(m *sqlgen.Model, dimensions []sqlgen.Dimension) (at int, bucket strin
 	at = slices.IndexFunc(dimensions, func(d sqlgen.Dimension) bool {
 		field := m.Field(d.Field)
 
-		return d.Bucket != "" || field != nil && field.Type == model.Date
+		return field != nil && d.Type(field.Type) == model.Date
 	})
 	if at < 0 {
 		return at, ""
@@ -225,9 +228,9 @@ func plan(m *sqlgen.Model, question sqlgen.Question, options sqlgen.Options) (*P
 	p := &Plan{question: question}
 	p.time, p.bucket = dates(m, question.Dimensions)
 	for i, dimension := range question.Dimensions {
-		kind := model.Date
-		if field := m.Field(dimension.Field); dimension.Bucket == "" && field != nil {
-			kind = field.Type
+		kind := model.String
+		if field := m.Field(dimension.Field); field != nil {
+			kind = dimension.Type(field.Type)
 		}
 		p.kinds, p.every = append(p.kinds, kind), append(p.every, i)
 	}

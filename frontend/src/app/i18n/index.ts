@@ -10,6 +10,7 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
+import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addTableTexts } from '@/shared/table/texts';
 import en from './en.json';
@@ -130,6 +131,7 @@ void i18n
   });
 addPeriodTexts(i18n);
 addTableTexts(i18n);
+addFilterTexts(i18n);
 
 /*
  * Block renderers format numbers through their own module-level locale:

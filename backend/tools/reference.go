@@ -33,7 +33,7 @@ func (r Reference) Text() string {
 		"Kinds": joined([]widget.Kind{widget.SQL, widget.Model, widget.Pivot}), "Types": joined(widget.Types),
 		"Ops": joined(model.FilterOps), "MetricOps": joined(model.MetricOps), "Icons": joined(dashboard.Icons),
 		"FilterTypes": joined([]dashboard.FilterType{
-			dashboard.Text, dashboard.Number, dashboard.Date, dashboard.DateRange, dashboard.Select, dashboard.Boolean,
+			dashboard.Text, dashboard.Number, dashboard.Date, dashboard.DateRange, dashboard.Select, dashboard.Boolean, dashboard.Period,
 		}),
 		"MaxItems": dashboard.MaxItems, "MaxTabs": dashboard.MaxTabs, "MaxFilters": dashboard.MaxFilters, "MaxNote": dashboard.MaxNote,
 	})

@@ -19,8 +19,8 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
-import { DATE_BUCKETS, type DateBucket } from '@/features/widgets/types';
-import { labelOf, segmentLabel } from '../lib/catalog';
+import { GroupingField } from '@/features/widgets/components/GroupingField';
+import { fieldTypeOf, labelOf, segmentLabel } from '../lib/catalog';
 import { useExploreStore } from '../store';
 import { questionContext } from '../lib/question-spec';
 import { isCalculateStep, type ExploreQuestion, type ExploreStep } from '../types';
@@ -161,29 +161,13 @@ function StepEditor({
       )}
 
       {step.kind === 'group' && (
-        <div className="flex flex-col gap-1.5">
-          <Label>{tb('dimension.bucket')}</Label>
-          <Select
-            value={step.bucket ?? '__raw__'}
-            onValueChange={(next) =>
-              store.updateStep(step.id, {
-                bucket: next === '__raw__' ? undefined : (next as DateBucket),
-              })
-            }
-          >
-            <SelectTrigger aria-label={tb('dimension.bucket')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__raw__">{t('steps.rawValues')}</SelectItem>
-              {DATE_BUCKETS.map((bucket: DateBucket) => (
-                <SelectItem key={bucket} value={bucket}>
-                  {tb(`dimension.buckets.${bucket}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <GroupingField
+          type={fieldTypeOf(catalog, step.field)}
+          value={step}
+          onChange={(grouping) =>
+            store.updateStep(step.id, { bucket: undefined, step: undefined, ...grouping })
+          }
+        />
       )}
 
       {step.kind === 'sort' && (

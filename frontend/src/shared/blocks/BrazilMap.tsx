@@ -29,7 +29,7 @@ export function BrazilMap({
           const state = byState.get(uf);
           const text = `${uf}: ${state ? formatNumber(state.value, block.format) + unit : blockTexts().noData}`;
           const click = state?.k && onStateClick ? () => onStateClick(state.index) : undefined;
-          const strength = state ? 12 + 88 * (state.shade?.strength ?? 1) : 0;
+          const strength = state ? 12 + 88 * (state.shade?.strength ?? 0) : 0;
           return (
             <path
               key={uf}

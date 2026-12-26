@@ -22,7 +22,20 @@ export type Tone = 'pos' | 'warn' | 'neg' | 'neutral';
  * per COLUMN on tables, per ITEM on kpis, per MEASURE on pivots.
  */
 export interface BlockFormat {
-  kind: 'number' | 'currency' | 'percent' | 'duration' | 'date' | 'url' | 'email';
+  kind:
+    | 'number'
+    | 'currency'
+    | 'percent'
+    | 'duration'
+    | 'date'
+    | 'url'
+    | 'email'
+    // Numbers that stand for a name: 1 is Monday or January, 9 is 09:00, and 20 is
+    // the range from there until the next one, `step` further.
+    | 'weekday'
+    | 'month'
+    | 'hour'
+    | 'range';
   /** ISO 4217 code; only meaningful with kind 'currency'. */
   currency?: string;
   /** Fixed fraction digits (0–6). Absent → the locale/kind default. */
@@ -31,6 +44,8 @@ export interface BlockFormat {
   compact?: boolean;
   /** The numbers do not add up (averages, ratios): a total comes from the server or is blank. */
   noSum?: boolean;
+  /** How wide the ranges are; only with kind 'range'. */
+  step?: number;
   /** A difference: its sign is always written. */
   signed?: boolean;
   prefix?: string;
@@ -181,7 +196,10 @@ export interface BlockMeta {
   events?: BlockEvent[];
   /** Events inside the range the server did NOT send (payload cap). */
   eventsDropped?: number;
-  /** How the labels are written: the dates of a series by month arrive as YYYY-MM-DD. */
+  /**
+   * How the labels are written: the dates of a series by month arrive as YYYY-MM-DD, and
+   * the days of the week as numbers.
+   */
   labelFormat?: BlockFormat;
   notices?: Notice[];
 }
@@ -243,6 +261,8 @@ export interface BarBlock extends BlockMeta, ChartGuides {
   unit?: string;
   format?: BlockFormat;
   horizontal?: boolean;
+  /** The bars are ranges that follow one another: no space between them, one color. */
+  histogram?: boolean;
   data: BarDatum[];
 }
 
@@ -557,6 +577,8 @@ export interface TreeBlock extends BlockMeta, Shown {
   title?: string;
   unit?: string;
   format?: BlockFormat;
+  /** As labelFormat, for each level under the first one. */
+  levelFormats?: Array<BlockFormat | null>;
   nodes: TreeNode[];
 }
 
@@ -567,6 +589,8 @@ export interface SankeyBlock extends BlockMeta {
   title?: string;
   unit?: string;
   format?: BlockFormat;
+  /** How to write where the flows go to; labelFormat is for where they come from. */
+  toFormat?: BlockFormat;
   links: SankeyLink[];
 }
 

@@ -29,6 +29,8 @@ interface UiState {
    * greet the user with a menu they never asked for.
    */
   mobileNavOpen: boolean;
+  /** A dashboard has the whole screen, without menus. Not persisted either. */
+  presenting: boolean;
   /** AI assistant dock (right rail of the StudioLayout) — persisted. */
   assistantOpen: boolean;
   /** Dock width in px — persisted, clamped to [MIN, MAX]. */
@@ -37,6 +39,7 @@ interface UiState {
   toggleSidebar: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setMobileNavOpen: (open: boolean) => void;
+  setPresenting: (presenting: boolean) => void;
   setLocale: (locale: Locale) => void;
   toggleAssistant: () => void;
   setAssistantOpen: (open: boolean) => void;
@@ -66,6 +69,7 @@ export const useUiStore = create<UiState>()(
       theme: 'system',
       sidebarCollapsed: false,
       mobileNavOpen: false,
+      presenting: false,
       locale: 'pt-BR',
       assistantOpen: false,
       assistantWidth: ASSISTANT_WIDTH_DEFAULT,
@@ -77,6 +81,7 @@ export const useUiStore = create<UiState>()(
       toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
       setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
       setMobileNavOpen: (mobileNavOpen) => set({ mobileNavOpen }),
+      setPresenting: (presenting) => set({ presenting }),
       setLocale: (locale) => {
         set({ locale });
         void i18n.changeLanguage(locale);
