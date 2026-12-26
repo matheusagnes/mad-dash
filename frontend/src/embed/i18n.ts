@@ -7,6 +7,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -14,8 +15,6 @@ import { addTableTexts } from '@/shared/table/texts';
 const resources = {
   'pt-BR': {
     embed: {
-      goalPeriod: 'Período da meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} da meta',
       connecting: 'Conectando…',
       loading: 'Carregando dashboard…',
       error: 'Não foi possível carregar o dashboard.',
@@ -93,8 +92,6 @@ const resources = {
   },
   en: {
     embed: {
-      goalPeriod: 'Goal period: {{from}} to {{to}}',
-      goalProgress: '{{value}} of {{target}} · {{percent}} of goal',
       connecting: 'Connecting…',
       loading: 'Loading dashboard…',
       error: 'Could not load the dashboard.',
@@ -171,8 +168,6 @@ const resources = {
   },
   es: {
     embed: {
-      goalPeriod: 'Período de la meta: {{from}} a {{to}}',
-      goalProgress: '{{value}} de {{target}} · {{percent}} de la meta',
       connecting: 'Conectando…',
       loading: 'Cargando dashboard…',
       error: 'No se pudo cargar el dashboard.',
@@ -277,3 +272,4 @@ void embedI18n.use(initReactI18next).init({
 addPeriodTexts(embedI18n);
 addTableTexts(embedI18n);
 addFilterTexts(embedI18n);
+addPdfTexts(embedI18n);

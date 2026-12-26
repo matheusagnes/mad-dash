@@ -74,5 +74,18 @@
     "maximum": "máximo",
     "minimum": "mínimo",
     "sum": "suma",
-    "time since the latest date": "tiempo desde la fecha más reciente"
+    "time since the latest date": "tiempo desde la fecha más reciente",
+    "Not sent any more: :name": "Ya no se envía: :name",
+    "Nothing more is sent for :name: whoever saved it does not have the access that it needs any more, or the dashboard lost a filter that it uses.": "No se envía nada más de :name: quien lo guardó ya no tiene el acceso necesario, o el panel perdió un filtro que el envío usa.",
+    "It goes on by itself when that is solved. Somebody with access can also open it and save it again.": "El envío vuelve solo cuando eso se resuelva. Quien tenga acceso también puede abrirlo y guardarlo de nuevo.",
+    "You receive this because you saved it, or because you own the organization. It is sent once.": "Recibe este aviso porque guardó el envío o porque es propietario de la organización. Se manda una sola vez.",
+    "Filters: :filters": "Filtros: :filters",
+    "Chart of :name. It is in the dashboard too.": "Gráfico de :name. También está en el panel.",
+    "count": "recuento",
+    "rows": "filas",
+    "The PDF could not be made this time. The dashboard is here: :url": "El PDF no se pudo hacer esta vez. El panel está aquí: :url",
+    ":count rows": {
+        "one": ":count fila",
+        "other": ":count filas"
+    }
 }

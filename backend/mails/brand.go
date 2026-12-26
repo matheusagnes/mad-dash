@@ -30,7 +30,10 @@ func (b Brand) ButtonText() string { return cmp.Or(b.OnAccent, "#ffffff") }
 func (b Brand) on(message mail.Message) mail.Message {
 	message.Subject = strings.Join(strings.Fields(message.Subject), " ")
 	if b.Logo != nil {
-		message.Inline = map[string]mail.Attachment{"logo": mail.AttachData(b.Logo, "logo").WithMime(b.LogoType)}
+		if message.Inline == nil {
+			message.Inline = map[string]mail.Attachment{}
+		}
+		message.Inline["logo"] = mail.AttachData(b.Logo, "logo").WithMime(b.LogoType)
 	}
 
 	return message

@@ -303,7 +303,7 @@ function Chips({ question, catalog }: { question: ExploreQuestion; catalog: Cata
             <Pencil aria-hidden className="h-3 w-3" />
           </button>
         </PopoverTrigger>
-        <PopoverContent className="w-64" align="start">
+        <PopoverContent aria-label={t('trail.edit')} className="w-64" align="start">
           <StepEditor step={step} question={question} catalog={catalog} />
         </PopoverContent>
       </Popover>

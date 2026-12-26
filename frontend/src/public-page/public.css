@@ -41,24 +41,6 @@
   gap: 2px;
 }
 
-/* Export affordance: quiet next to the title, never competing with it. */
-.pub-pdf {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-}
-
-.pub-pdf-progress {
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.pub-pdf-error {
-  color: var(--neg, #b91c1c);
-  font-size: 11.5px;
-}
-
 .pub-title {
   margin: 0;
   font-size: 19px;

@@ -91,7 +91,7 @@ function AdderPopover({
           {label}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="flex w-72 flex-col gap-3" align="start">
+      <PopoverContent aria-label={label} className="flex w-72 flex-col gap-3" align="start">
         {children}
       </PopoverContent>
     </Popover>

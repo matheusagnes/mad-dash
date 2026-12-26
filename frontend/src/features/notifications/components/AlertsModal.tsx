@@ -102,6 +102,7 @@ export function AlertsModal({
   const metricsQuery = useAlertMetrics(widgetUlid, open && editing !== null);
   const previewMutation = usePreviewAlert(widgetUlid);
   const isDataAge = form.aggregation === 'age_hours';
+  const isRows = form.aggregation === 'rows';
   const metrics = metricsQuery.isError
     ? []
     : ((isDataAge ? metricsQuery.data?.dateMetrics : metricsQuery.data?.metrics) ?? []);
@@ -109,7 +110,7 @@ export function AlertsModal({
     aggregation === 'percent_change' ? '%' : aggregation === 'age_hours' ? ' h' : '';
   // A saved metric that was renamed stays visible until the user chooses its
   // replacement; never silently retarget an existing rule.
-  const metricPath = form.metricPath || metrics[0] || '';
+  const metricPath = isRows ? 'rows' : form.metricPath || metrics[0] || '';
   const condition: AlertCondition = {
     metricPath: metricPath.trim(),
     aggregation: form.aggregation,
@@ -120,7 +121,7 @@ export function AlertsModal({
     condition.metricPath !== '' &&
     form.threshold.trim() !== '' &&
     Number.isFinite(condition.threshold) &&
-    (!isDataAge || condition.threshold >= 0);
+    (!(isDataAge || isRows) || condition.threshold >= 0);
   const previewMatches =
     conditionValid && JSON.stringify(previewMutation.variables) === JSON.stringify(condition);
   const preview = previewMatches ? previewMutation.data : undefined;
@@ -142,7 +143,13 @@ export function AlertsModal({
       : '—';
 
   const conditionLabel = (alert: WidgetAlert) =>
-    `${alert.metricPath} (${t(`aggregation.${alert.aggregation}`)}) ${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}${unit(alert.aggregation)}`;
+    alert.aggregation === 'rows'
+      ? alert.operator === 'gt' && alert.threshold === 0
+        ? t('alerts.anyRow')
+        : t('alerts.rowsAre', {
+            condition: `${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}`,
+          })
+      : `${alert.metricPath} (${t(`aggregation.${alert.aggregation}`)}) ${OPERATOR_SYMBOLS[alert.operator]} ${alert.threshold}${unit(alert.aggregation)}`;
 
   const submit = () => {
     if (metricPath.trim() === '') {
@@ -159,7 +166,7 @@ export function AlertsModal({
     if (
       form.threshold.trim() === '' ||
       !Number.isFinite(threshold) ||
-      (isDataAge && threshold < 0)
+      ((isDataAge || isRows) && threshold < 0)
     ) {
       toast.error(t('errors.badThreshold'));
       return;
@@ -312,59 +319,61 @@ export function AlertsModal({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="alert-metric" className="text-xs">
-                    {t(isDataAge ? 'alerts.dateMetricLabel' : 'alerts.metricLabel')}
-                  </Label>
-                  {metrics.length > 0 ? (
-                    <select
-                      id="alert-metric"
-                      className={`${inputCls} w-full`}
-                      value={metricPath}
-                      onChange={(e) => setForm((f) => ({ ...f, metricPath: e.target.value }))}
-                    >
-                      {!metrics.includes(metricPath) && (
-                        <option value={metricPath}>{metricPath}</option>
-                      )}
-                      {metrics.map((column) => (
-                        <option key={column} value={column}>
-                          {column}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <Input
-                      id="alert-metric"
-                      className="h-8 font-mono text-xs"
-                      placeholder={t('alerts.metricPlaceholder')}
-                      value={metricPath}
-                      onChange={(e) => setForm((f) => ({ ...f, metricPath: e.target.value }))}
-                    />
-                  )}
-                  <p className="text-[10px] text-muted-foreground">
-                    {t(isDataAge ? 'alerts.ageHint' : 'alerts.metricHint')}
-                  </p>
-                  {metricsQuery.isFetching && (
-                    <p role="status" className="text-xs text-muted-foreground">
-                      {t('alerts.loadingMetrics')}
+                {!isRows && (
+                  <div className="space-y-1">
+                    <Label htmlFor="alert-metric" className="text-xs">
+                      {t(isDataAge ? 'alerts.dateMetricLabel' : 'alerts.metricLabel')}
+                    </Label>
+                    {metrics.length > 0 ? (
+                      <select
+                        id="alert-metric"
+                        className={`${inputCls} w-full`}
+                        value={metricPath}
+                        onChange={(e) => setForm((f) => ({ ...f, metricPath: e.target.value }))}
+                      >
+                        {!metrics.includes(metricPath) && (
+                          <option value={metricPath}>{metricPath}</option>
+                        )}
+                        {metrics.map((column) => (
+                          <option key={column} value={column}>
+                            {column}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <Input
+                        id="alert-metric"
+                        className="h-8 font-mono text-xs"
+                        placeholder={t('alerts.metricPlaceholder')}
+                        value={metricPath}
+                        onChange={(e) => setForm((f) => ({ ...f, metricPath: e.target.value }))}
+                      />
+                    )}
+                    <p className="text-[10px] text-muted-foreground">
+                      {t(isDataAge ? 'alerts.ageHint' : 'alerts.metricHint')}
                     </p>
-                  )}
-                  {metricsQuery.isError && (
-                    <p role="alert" className="text-xs text-destructive">
-                      {t('alerts.metricsFailed')}
-                    </p>
-                  )}
-                  {metricsQuery.isSuccess && metrics.length === 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      {t(isDataAge ? 'alerts.noDateMetrics' : 'alerts.noMetrics')}
-                    </p>
-                  )}
-                  {metrics.length > 0 && !metrics.includes(metricPath) && (
-                    <p className="text-xs text-amber-700 dark:text-amber-400">
-                      {t(isDataAge ? 'alerts.noDateMetrics' : 'alerts.missingMetric')}
-                    </p>
-                  )}
-                </div>
+                    {metricsQuery.isFetching && (
+                      <p role="status" className="text-xs text-muted-foreground">
+                        {t('alerts.loadingMetrics')}
+                      </p>
+                    )}
+                    {metricsQuery.isError && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {t('alerts.metricsFailed')}
+                      </p>
+                    )}
+                    {metricsQuery.isSuccess && metrics.length === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {t(isDataAge ? 'alerts.noDateMetrics' : 'alerts.noMetrics')}
+                      </p>
+                    )}
+                    {metrics.length > 0 && !metrics.includes(metricPath) && (
+                      <p className="text-xs text-amber-700 dark:text-amber-400">
+                        {t(isDataAge ? 'alerts.noDateMetrics' : 'alerts.missingMetric')}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <Label htmlFor="alert-aggregation" className="text-xs">
@@ -377,15 +386,17 @@ export function AlertsModal({
                     onChange={(e) =>
                       setForm((f) => {
                         const aggregation = e.target.value as AlertAggregation;
+                        const usual = { age_hours: '24', rows: '0' } as Record<string, string>;
                         const changesKind =
-                          (f.aggregation === 'age_hours') !== (aggregation === 'age_hours');
+                          f.aggregation !== aggregation &&
+                          (f.aggregation in usual || aggregation in usual);
                         return {
                           ...f,
                           aggregation,
                           ...(changesKind
                             ? {
                                 metricPath: '',
-                                threshold: aggregation === 'age_hours' ? '24' : '',
+                                threshold: usual[aggregation] ?? '',
                                 operator: 'gt' as const,
                               }
                             : {}),
@@ -422,6 +433,11 @@ export function AlertsModal({
                       ))}
                     </div>
                   </div>
+                )}
+                {isRows && (
+                  <p role="note" className="col-span-full text-xs text-muted-foreground">
+                    {t('alerts.rowsHint')}
+                  </p>
                 )}
                 {form.aggregation === 'percent_change' && (
                   <div className="col-span-full space-y-2 rounded-md border bg-muted/40 p-3">
@@ -487,7 +503,7 @@ export function AlertsModal({
                   <Input
                     id="alert-threshold"
                     type="number"
-                    min={isDataAge ? 0 : undefined}
+                    min={isDataAge || isRows ? 0 : undefined}
                     step="any"
                     className="h-8 text-xs"
                     value={form.threshold}

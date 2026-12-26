@@ -200,7 +200,7 @@ func Withdraw(ctx context.Context, board *models.Dashboard, card string) error {
 // EnterWithLink returns the context of the visit that a link allows. Whatever is wrong with
 // it, it does not exist. The key is what Unlock gave for the password, when it has one.
 func EnterWithLink(ctx context.Context, token, key string) (context.Context, error) {
-	ctx, link, err := follow(ctx, token)
+	ctx, link, err := byToken(ctx, token)
 	if err != nil {
 		return nil, err
 	}
@@ -211,12 +211,25 @@ func EnterWithLink(ctx context.Context, token, key string) (context.Context, err
 	return ctx, nil
 }
 
-func follow(ctx context.Context, token string) (context.Context, *models.PublicLink, error) {
+// AgainWithLink enters with a link that somebody used before, and whose password they had, if it
+// still works.
+func AgainWithLink(ctx context.Context, id int64) (context.Context, error) {
+	ctx, _, err := follow(ctx, "id", id)
+
+	return ctx, err
+}
+
+func byToken(ctx context.Context, token string) (context.Context, *models.PublicLink, error) {
 	token = strings.ToLower(token)
 	if !linkToken.MatchString(token) {
 		return nil, nil, api.NotFound()
 	}
-	link, err := standing(tenant.Unscoped[models.PublicLink]("the token says which organization it is of")).WhereEq("token", token).First(ctx)
+
+	return follow(ctx, "token", token)
+}
+
+func follow(ctx context.Context, column string, value any) (context.Context, *models.PublicLink, error) {
+	link, err := standing(tenant.Unscoped[models.PublicLink]("the link says which organization it is of")).WhereEq(column, value).First(ctx)
 	if err != nil {
 		return nil, nil, err
 	}

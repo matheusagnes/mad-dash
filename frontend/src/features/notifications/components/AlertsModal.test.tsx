@@ -493,3 +493,33 @@ it('discards a late outcome after editing and lets a failed test be retried', as
   expect(screen.getByText(/atingiu o limite de linhas/)).toBeInTheDocument();
   expect(screen.getByText(/Cópia dos dados atualizada/)).toBeInTheDocument();
 });
+
+it('tells when there are results, without choosing a metric', async () => {
+  let saved: AlertPayload | null = null;
+  server.use(
+    http.get('*/api/v1/widgets/:ulid/alerts', () =>
+      HttpResponse.json({ data: saved ? [makeAlert(saved)] : [] }),
+    ),
+    http.post('*/api/v1/widgets/:ulid/alerts', async ({ request }) => {
+      saved = (await request.json()) as AlertPayload;
+      return HttpResponse.json({ data: makeAlert(saved) }, { status: 201 });
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<AlertsModal open onOpenChange={vi.fn()} widgetUlid={WIDGET_ULID} />);
+  await user.click(await screen.findByRole('button', { name: 'Novo alerta' }));
+  await user.type(screen.getByLabelText('Destinatários'), 'ops@example.com{Enter}');
+  await user.selectOptions(screen.getByLabelText('Agregação'), 'rows');
+  expect(screen.queryByLabelText('Métrica')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+  await waitFor(() =>
+    expect(saved).toMatchObject({
+      metricPath: 'rows',
+      aggregation: 'rows',
+      operator: 'gt',
+      threshold: 0,
+    }),
+  );
+  expect(await screen.findByText('Quando houver resultado')).toBeInTheDocument();
+});

@@ -101,11 +101,21 @@ func closed() *web.Response {
 type ThrottleVisitors struct{}
 
 func (ThrottleVisitors) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(240).WithBucket("md-outside").WithKey(visitor(r)).Handle(r, next)
+}
+
+// ThrottleFiles is for the files that visitors ask for, each of them a lot of work.
+type ThrottleFiles struct{}
+
+func (ThrottleFiles) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(6).WithBucket("md-outside-files").WithKey(visitor(r)).Handle(r, next)
+}
+
+func visitor(r *web.Request) string {
 	visit := outside.Of(r)
-	who := visit.Credential()
 	if visit.Channel == models.PublicChannel {
-		who += " " + r.IPNetwork()
+		return visit.Credential() + " " + r.IPNetwork()
 	}
 
-	return middleware.ThrottlePerMinute(240).WithBucket("md-outside").WithKey(who).Handle(r, next)
+	return visit.Credential()
 }

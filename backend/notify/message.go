@@ -32,6 +32,8 @@ const (
 	Insights Kind = "insight"
 	Alert    Kind = "alert"
 	Check    Kind = "test"
+	// Stopped tells whoever saved a delivery that it cannot be sent any more.
+	Stopped Kind = "stopped"
 )
 
 // Message is what there is to tell, before it is written for a language and a channel.
@@ -42,6 +44,13 @@ type Message struct {
 	// At is in the time zone of the organization.
 	At time.Time
 
+	// Subject and ReplyTo are of an email, when somebody chose them.
+	Subject, ReplyTo string
+	// Filters are the ones in effect, as a person reads them, and Values the ones that the
+	// message was asked with, by their keys.
+	Filters []string
+	Values  map[string]string
+
 	Headlines []insight.Headline
 	Condition *Condition // of an alert
 	Report    *Report    // of insights
@@ -50,6 +59,7 @@ type Message struct {
 	TooLarge  []sheet.Skipped
 	Limit     int // that they went over
 	Cut       []string
+	PDFFailed bool
 	About     About
 	Brand     mails.Brand // of the emails
 }
@@ -74,6 +84,14 @@ type Table struct {
 	Total   int
 	Partial bool // the total is not known either
 	Failed  bool
+	Chart   *Picture // to show in the place of the rows
+}
+
+// Picture is a chart in PNG.
+type Picture struct {
+	PNG []byte
+	// URL is where Slack can read it from.
+	URL string
 }
 
 // About names the things a message is about, for a webhook.
@@ -94,6 +112,7 @@ type Thing struct {
 type Rendered struct {
 	insight.Widget
 	Failed bool
+	Chart  *Picture // nil for what is not a chart
 }
 
 // NewAlert has the number that somebody waited for, and the rest of what the widget shows.
@@ -124,7 +143,9 @@ func NewDigest(title string, widgets []Rendered, report *Report, formats []sheet
 		}
 		shown = append(shown, widget.Widget)
 		table, _ := sheet.Tabulate(widget.Block, reader)
-		message.Tables = append(message.Tables, short(table, widget.Widget, settings))
+		one := short(table, widget.Widget, settings)
+		one.Chart = widget.Chart
+		message.Tables = append(message.Tables, one)
 		table.Name = widget.Name
 		if len(table.Rows) > settings.FileRows || widget.Truncated {
 			table.Rows = table.Rows[:min(len(table.Rows), settings.FileRows)]
@@ -138,6 +159,20 @@ func NewDigest(title string, widgets []Rendered, report *Report, formats []sheet
 	message.Files, message.TooLarge = sheet.Files(title, files, formats, at, settings.FileBytes)
 
 	return message
+}
+
+// Attach adds the dashboard in PDF, if it fits in what the other files left.
+func (m *Message) Attach(pdf sheet.File) {
+	left := m.Limit
+	for _, file := range m.Files {
+		left -= len(file.Content)
+	}
+	if len(pdf.Content) > left {
+		m.TooLarge = append(m.TooLarge, sheet.Skipped{Name: pdf.Name, Size: len(pdf.Content)})
+
+		return
+	}
+	m.Files = append(m.Files, pdf)
 }
 
 func short(table sheet.Table, widget insight.Widget, settings Settings) Table {
