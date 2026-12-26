@@ -705,10 +705,12 @@ func TestAPersonDecidesAboutWhatACheckHeld(t *testing.T) {
 // Whose numbers everybody reads, and what of people is in them, is a choice that has a name.
 func TestTheTrailTellsWhoChoseWhatIsCopied(t *testing.T) {
 	s := open(t, nil)
-	table := s.make(map[string]any{"mode": "whole", "changedColumn": nil, "checks": []any{map[string]any{"kind": "rows", "limit": 3, "holds": true}}})
+	table := s.make(map[string]any{"mode": "whole", "changedColumn": nil, "checks": []any{map[string]any{"kind": "drop", "limit": 10, "holds": true}}})
+	s.copy(table, nil)
 	s.exec(s.source, "DELETE FROM orders WHERE id = 1")
 	for _, decision := range []string{"discard", "publish"} {
 		held := s.show(s.copy(table, nil))
+		s.is(held, "held")
 		s.as(s.ana).PostJSON(tables+"/"+table.ULID+"/runs/"+held.LastRun.ULID+"/"+decision, nil).AssertOK()
 	}
 	at := tables + "/" + table.ULID
@@ -731,12 +733,13 @@ func TestTheTrailTellsWhoChoseWhatIsCopied(t *testing.T) {
 		if event.Details != nil {
 			details = " " + *event.Details
 		}
-		got = append(got, fmt.Sprint(*event.UserName, " ", event.Action, " ", *event.SubjectName, details))
+		who, _, _ := strings.Cut(*event.UserName, "@")
+		got = append(got, fmt.Sprint(who, " ", event.Action, " ", *event.SubjectName, details))
 	}
 	want := []string{
-		`Ana lake_table_added Orders {"columns":4,"personal":0}`, "Ana lake_copy_discarded Orders", "Ana lake_copy_published Orders",
-		`Eva lake_table_changed What was sold {"columns":2,"personal":0}`, `Ana lake_table_changed Orders {"columns":3,"personal":1}`,
-		"Ana lake_table_removed Orders",
+		`ana lake_table_added Orders {"columns":6,"personal":0}`, "ana lake_copy_discarded Orders", "ana lake_copy_published Orders",
+		`eva lake_table_changed What was sold {"columns":2,"personal":0}`, `ana lake_table_changed Orders {"columns":3,"personal":1}`,
+		"ana lake_table_removed Orders",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nand not\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
