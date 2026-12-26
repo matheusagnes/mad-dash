@@ -58,7 +58,7 @@
     },
     "cli": {
       "title": "Desde la línea de comandos",
-      "help": "El flujo completo — incluida la comprobación de pull request — se ejecuta con artisan. mad-dash:validate lee solo los archivos, sin base de datos ni conexión, así que funciona en un runner de CI.",
+      "help": "El flujo completo — incluida la comprobación de pull request — se ejecuta con comandos del servidor. mad-dash:validate lee solo los archivos, sin base de datos ni conexión, así que funciona en un runner de CI.",
       "noGit": "mad-dash no habla con git: no hay remoto que configurar, ni credencial que guardar, ni webhook que recibir. Tu repositorio se encarga del versionado, la revisión y el merge; mad-dash lee y escribe los archivos."
     }
   },
@@ -890,7 +890,7 @@
       },
       "monthday": "Día del mes",
       "timezone": "Zona horaria",
-      "help": "La hora se lee en la zona elegida, así que se mantiene en el mismo reloj al cambiar el horario de verano. Requiere el planificador en ejecución (php artisan schedule:work)."
+      "help": "La hora se lee en la zona elegida, así que se mantiene en el mismo reloj al cambiar el horario de verano. Requiere el planificador del servidor en ejecución."
     },
     "effective": {
       "label": "En vigor:",
@@ -1410,6 +1410,7 @@
     }
   },
   "common": {
+    "unreadable": "No se puede leer. Un administrador encuentra el motivo en el registro.",
     "appName": "mad-dash",
     "loading": "Cargando…",
     "save": "Guardar",
@@ -1973,7 +1974,7 @@
       "disabled": "Inicio de sesión SAML desactivado.",
       "enableLabel": "Activar el inicio de sesión SAML",
       "enableHelp": "Actívalo solo cuando la prueba de abajo pase. A partir de ahí, cualquier persona de tu directorio podrá entrar.",
-      "escapeHatch": "El inicio de sesión con contraseña sigue funcionando siempre — no hay forma de desactivarlo, así que un certificado equivocado nunca te deja fuera. Desde una terminal también puedes ejecutar: php artisan mad-dash:sso-disable",
+      "escapeHatch": "El inicio de sesión con contraseña sigue funcionando siempre — no hay forma de desactivarlo, así que un certificado equivocado nunca te deja fuera. Desde una terminal en el servidor también puedes ejecutar: mad-dash mad-dash:sso-disable",
       "generateKeypair": "Generar par de claves del proveedor de servicio",
       "rotateKeypair": "Rotar el par de claves del proveedor de servicio",
       "keypairGenerated": "Par de claves generado. Vuelve a subir el metadata en tu proveedor de identidad.",
@@ -2252,7 +2253,8 @@
       "issue": {
         "missing_publication": "Hay destinos activos, pero no hay contenido publicado.",
         "missing_version": "Una integración apunta a una versión no disponible.",
-        "missing_dependency": "Falta una conexión, análisis o definición en la publicación."
+        "missing_dependency": "Falta una conexión, análisis o definición en la publicación.",
+        "unreadable": "No se puede leer su contenido. El motivo está en el registro."
       },
       "unavailable": "{{count}} destinos activos apuntan a dashboards no disponibles. Revise la papelera y las integraciones existentes.",
       "empty": "No hay conexiones. Añada una conexión para comenzar la revisión.",
@@ -3701,7 +3703,8 @@
     "approval": {
       "title": "Confirmación necesaria",
       "approve": "Aprobar",
-      "reject": "Rechazar"
+      "reject": "Rechazar",
+      "unavailable": "Esto ya no existe o ya no puedes hacerlo."
     },
     "editor": {
       "staleTitle": "El asistente modificó este dashboard",

@@ -1,7 +1,11 @@
 package bootstrap
 
 import (
+	"errors"
+	"fmt"
 	"net/url"
+	"os"
+	"slices"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -28,7 +32,14 @@ import (
 	"app/smtp"
 )
 
-func Options() laravel.Options { return OptionsFrom(config.ReadEnv(config.Root())) }
+func Options() laravel.Options {
+	options := OptionsFrom(config.ReadEnv(config.Root()))
+	if slices.Contains(os.Args, "key:generate") {
+		options.Register = nil // there is no key yet
+	}
+
+	return options
+}
 
 // OptionsFrom takes the variables of an installation of the PHP backend.
 func OptionsFrom(installation *config.Env) laravel.Options {
@@ -37,6 +48,7 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 	return laravel.Options{
 		Env:       env,
 		Configure: configure,
+		Register:  mayRun,
 		Routes: laravel.Routes{
 			API:  routes.API,
 			Bare: routes.Bare(legacyURL(env)),
@@ -45,7 +57,7 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 			// Requests on their way to PHP must arrive exactly as they were sent, so
 			// nothing runs for every request. TrustHosts is left out of the API too:
 			// probes and reverse proxies call it by addresses APP_URL does not name.
-			m.API = web.Stack{access.Counted{}, access.Private{}, middleware.SecurityHeaders{}, middleware.HandleCORS{}}
+			m.API = web.Stack{access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, middleware.HandleCORS{}}
 			m.Global = web.Stack{}
 			m.Web = web.Stack{}
 			m.Proxies = proxies(env)
@@ -66,6 +78,22 @@ func OptionsFrom(installation *config.Env) laravel.Options {
 		Services:  laravel.BuildServices(services.New),
 		Errors:    web.Errors{Render: render},
 	}
+}
+
+// mayRun stops an installation that would only fail later, and harder to understand.
+func mayRun(app *laravel.Registrar) error {
+	// It would sign its links and embed tokens with nothing, so anybody could make them.
+	if app.Config().App.Key == "" {
+		return errors.New("APP_KEY is not set. Make one with `key:generate --show`, and keep it with the backups of the database")
+	}
+	// SQLite and long uploads need it, in the middle of something.
+	file, err := os.CreateTemp("", "mad-dash-*")
+	if err != nil {
+		return fmt.Errorf("there is nowhere for temporary files. In a read-only container, add a tmpfs at %s: %w", os.TempDir(), err)
+	}
+	file.Close()
+
+	return os.Remove(file.Name())
 }
 
 // render lets each channel write its errors.

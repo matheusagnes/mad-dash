@@ -26,8 +26,8 @@ For a checkable first dashboard, use the [sales example](examples/sales-dashboar
   security, and an anonymous public link draw the same blocks through the same
   responsive layout resolver. A dashboard authored on a desktop grid reflows to a phone
   by itself, identically in all three.
-- **Boring to run.** PHP and a database is the whole dependency list. One container
-  image serves the built SPA, the API, the worker and the scheduler.
+- **Boring to run.** One program is the whole dependency list: it serves the studio and
+  the API, works on the queue and runs the schedule.
 
 ## Features
 
@@ -288,7 +288,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   table and route every query there while it is fresh, with the freshness stated out loud
   ("Dados de 08:00") on the model and on every widget built from it, and an automatic
   fallback to the source when a refresh fails or the copy ages out.
-  [Reference →](docs/self-hosting.md#caching-and-materialization)
+  [Reference →](docs/caching.md)
 - **Pre-aggregations (aggregate-aware routing)** — a model can store one *aggregate* of
   itself ("receita e pedidos, por país e por mês") and the router answers a chart from
   those few thousand rows instead of the fact table. A query is routed that way only when
@@ -299,10 +299,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   silently and correctly. The render says which pre-aggregation answered and when it was
   built, and the model screen **suggests** the ones worth creating from real usage ("3
   widgets consultam receita por mês e país"), one click to accept, never created
-  automatically. A bundled 1.2M-row benchmark you can run yourself
-  (`MD_BENCH=1 php artisan test --filter=RollupBenchmarkTest`) measured 977 ms → 11 ms;
-  CI asserts the *shape* — the rollup is under 1% of the fact rows and the query is
-  answered from it — rather than a ratio that would only measure the runner.
+  automatically.
   [Reference →](docs/semantic-layer.md#pre-aggregations)
 
 ### Run it
@@ -328,23 +325,19 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   queries, failure rate over time and per-connection averages. The executed statement is
   served by one endpoint only, to the person who ran it and to org admins — the render,
   embed and public channels stay SQL-free.
-- **Runs in production, not just on a laptop** — one multi-stage image (~320 MB,
-  non-root, FrankenPHP) serves the built SPA **and** the API from a single origin, and
-  the same image runs the queue worker, the scheduler and the migration job, so an
-  upgrade is one tag to bump. Ship it three ways: `docker/compose.prod.yml` (app +
-  Postgres + worker + scheduler, one-command bootstrap), `deploy/install.sh` (one VM,
-  automatic Let's Encrypt TLS, systemd), or the Helm chart in `deploy/helm/mad-dash`
-  (separate web/worker/scheduler deployments, migrations as a pre-upgrade Job, HPA,
-  ingress + TLS, PDB). [Reference →](docs/self-hosting.md#production-deployment)
+- **Runs in production, not just on a laptop** — one image of 67 MB with one program in it
+  (no shell, no root, a read-only filesystem) serves the studio **and** the API, works on the
+  queue and runs the schedule. It answers 0.2 s after it starts and rests in under 20 MB.
+  Ship it three ways: `docker compose` (one container with SQLite, or one for each role with
+  PostgreSQL), `deploy/install.sh` (one server, with HTTPS and systemd), or the Helm chart in
+  `deploy/helm/mad-dash`. [Reference →](docs/self-hosting.md)
 - **Observable** — `/health` for liveness and `/ready` for readiness (app database,
   cache store and queue, each with its own status; detail behind a token so nothing leaks
   to the internet), a **Prometheus** endpoint that is off by default and token-gated when
   on — HTTP latency by route family, widget renders with the cache hit ratio,
   client-database executions by engine, queue depth, scheduler ticks and worker activity — plus
-  **OpenTelemetry** traces over OTLP and structured JSON logs correlated by request /
-  organization / user. Recording adds **zero queries** to a render (there is a test that
-  proves it), and every log line is scrubbed of SQL, bindings, tokens and e-mail
-  addresses on the way out. [Reference →](docs/self-hosting.md#observability)
+  **OpenTelemetry** traces over OTLP and structured JSON logs with the id of each
+  request. [Reference →](docs/self-hosting.md#watching-an-installation)
 
 ### Start well
 
@@ -395,74 +388,54 @@ To offer a signup-free trial of the real Studio, use the separate
 [temporary demo stack](docs/public-demo.md). Each visitor gets a private, editable
 small-business example with expiration and restart.
 
-Requirements: PHP 8.4+, Composer, Node 22+. No Redis, no queues to configure — the
-default stack is a single SQLite file.
+To try it you need Docker, `git` and `openssl`:
 
 ```bash
-git clone https://github.com/your-org/mad-dash.git && cd mad-dash
-
-# backend — http://localhost:8000
-cd backend
-composer install
-cp .env.example .env && php artisan key:generate
-php -r 'echo "MD_EMBED_SECRET=".bin2hex(random_bytes(32)).PHP_EOL;' >> .env
-php artisan migrate
-php artisan db:seed --class=DemoSeeder     # demo org + seeded sales dashboard
-php artisan serve
-
-# frontend — http://localhost:7410 (proxies /api to :8000)
-cd ../frontend
-npm install
-npm run dev
+git clone https://github.com/mad-solutions/mad-dash && cd mad-dash
+./docker/bootstrap.sh      # makes docker/.env.prod, with the secrets
+sed -i.bak 's|^APP_URL=.*|APP_URL=http://localhost:8080|' docker/.env.prod
+docker compose --env-file docker/.env.prod -f docker/compose.small.yml up -d --build
 ```
 
-Log in at http://localhost:7410 with **`demo@mad-dash.dev` / `mad-dash-demo`** and open
+Open http://localhost:8080 and create the first account. That is a whole installation, in one
+container. What to set before other people use it, HTTPS, PostgreSQL, Kubernetes, backups and
+updates are in [docs/self-hosting.md](docs/self-hosting.md).
+
+To run it from the source with the demo content, you need Go 1.27 and Node.js 22:
+
+```bash
+./dev.sh                   # http://localhost:8300
+```
+
+Log in with **`demo@mad-dash.dev` / `mad-dash-demo`** and open
 the published **Sales Demo** dashboard — a real SQLite sales database, SQL and model
 widgets, a pivot, and a bound country filter.
 
-Optional: `docker compose -f docker/compose.yml up -d` starts a PostgreSQL app database
-plus throwaway MySQL/PostgreSQL/ClickHouse fixture databases to try the connectors
-against.
-
-### Running it for real
-
-```bash
-cp docker/.env.prod.example docker/.env.prod
-./docker/bootstrap.sh          # generates APP_KEY + MD_EMBED_SECRET + DB password
-docker compose --env-file docker/.env.prod -f docker/compose.prod.yml up -d --build
-curl -fsS localhost:8080/api/v1/health && curl -fsS localhost:8080/api/v1/ready
-```
-
-That is the app, PostgreSQL, a queue worker and the scheduler, with migrations run once
-by a one-shot service everything else waits on. For a single VM with TLS use
-`sudo ./deploy/install.sh --domain bi.example.com`; for Kubernetes,
-`helm install mad-dash deploy/helm/mad-dash`. Sizing, backup/restore, upgrade/rollback
-and what to alert on:
-[docs/self-hosting.md § Production deployment](docs/self-hosting.md#production-deployment).
-
 ## How it works
 
-Two apps in one repo: a Laravel API (`backend/`) and a React SPA (`frontend/`, with
+Two apps in one repo: an API in Go (`backend-go/`) and a React SPA (`frontend/`, with
 separate lightweight entries for embeds and public links). The core principle: **the
 client never sees SQL**. Widgets are saved specs; the server compiles them per engine
-(on headless query-builder connections that physically cannot execute), runs them
-through a guarded read-only transport, and returns declarative blocks the frontend just
+and runs them through a guarded read-only transport, and returns declarative blocks the frontend just
 draws.
 
 ```
 mad-dash/
-├── backend/    Laravel 13 API — semantic compiler, transports, publish/versions, embed JWTs
+├── backend-go/ the server in Go — semantic compiler, transports, publish/versions, embed JWTs
+├── backend/    the first server, in PHP. Nothing runs it any more, and it will be deleted
 ├── frontend/   React 19 + Vite — studio SPA + isolated embed and public-link entries
 ├── packages/   mad-dash-react — the embed SDK published to hosts
-├── docker/     dev/CI containers and the production compose stack
-├── deploy/     one-VM installer and the Helm chart
+├── docker/     the compose files to install with, and databases to develop with
+├── deploy/     installer for one server, Helm chart, backup and restoration
 └── docs/       see below
 ```
 
 | Doc | What is in it |
 |---|---|
 | [architecture](docs/architecture.md) | how the two apps fit together, and why the client never sees SQL |
-| [self-hosting](docs/self-hosting.md) | install, the full env reference, caching & materialization, production deployment, observability |
+| [self-hosting](docs/self-hosting.md) | install, Kubernetes, sizing, backup, updates, scheduled tasks and monitoring |
+| [configuration](docs/configuration.md) | every setting |
+| [caching](docs/caching.md) | cache policies, copies of models and pre-aggregations |
 | [guided recovery](docs/recovery.md) | consistent Compose backups, isolated restore and migration rehearsals, recovery checklist |
 | [connectors](docs/connectors.md) | per-engine setup, the read-only guarantee, BigQuery & Snowflake in depth |
 | [semantic-layer](docs/semantic-layer.md) | models, joins & fan-out, expressions, metrics, materialization, pre-aggregations |
@@ -505,8 +478,7 @@ mad-dash/
 
 Honest gaps, not a wish list.
 
-- **Billing & plans.** `plan_code` and `MD_ENTITLEMENTS_MODE` are declared but read by
-  nothing: no entitlement resolver, no gate that can issue `plan.upgrade_required`, no
+- **Billing & plans.** `plan_code` is stored but read by nothing: no entitlement resolver, no gate that can issue `plan.upgrade_required`, no
   seat or resource quotas, no payment integration. Paid hosted plans will fund the
   project — none of the machinery is written yet.
 - **Finer-grained permissions.** Restricted connections and restricted collections with

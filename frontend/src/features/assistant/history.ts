@@ -12,7 +12,7 @@
  * storage side effects live in `conversation-storage.ts`.
  */
 import type { ConversationDetail, ConversationMessage } from './api';
-import type { ChatMessage, MessagePart, ToolPart } from './chat-store';
+import type { ChatMessage, MessagePart, PendingApproval, ToolPart } from './chat-store';
 
 /** Roles the transcript can draw. `system`/`tool` rows are bookkeeping. */
 const RENDERABLE = ['user', 'assistant'] as const;
@@ -22,18 +22,18 @@ function isRenderable(role: string): role is (typeof RENDERABLE)[number] {
 }
 
 /**
- * How a call of the past ended. Nothing is running any more, so one without a
- * result never ran: it was waiting for an approval that did not come.
+ * How a call of the past ended. One without a result never ran: it still waits
+ * for an approval, which looks as it did live, or the approval did not come.
  */
-function statusOf(output: unknown): ToolPart['status'] {
-  if (output === undefined) return 'denied';
+function statusOf(output: unknown, waits: boolean): ToolPart['status'] {
+  if (output === undefined) return waits ? 'running' : 'denied';
   if (output === null || typeof output !== 'object') return 'done';
   if ('denied' in output) return 'denied';
   return 'error' in output ? 'error' : 'done';
 }
 
 /** Tool parts for one stored message. Results are matched to calls by id. */
-function toolPartsOf(message: ConversationMessage): ToolPart[] {
+function toolPartsOf(message: ConversationMessage, waiting: Set<string>): ToolPart[] {
   const outputs = new Map<string, unknown>();
   for (const result of message.toolResults ?? []) {
     if (typeof result?.id === 'string' && result.id !== '') outputs.set(result.id, result.output);
@@ -46,7 +46,7 @@ function toolPartsOf(message: ConversationMessage): ToolPart[] {
       kind: 'tool',
       id: call.id,
       toolName: typeof call.name === 'string' && call.name !== '' ? call.name : 'unknown',
-      status: statusOf(outputs.get(call.id)),
+      status: statusOf(outputs.get(call.id), waiting.has(call.id)),
       input: call.arguments,
       output: outputs.get(call.id),
     });
@@ -61,12 +61,13 @@ function toolPartsOf(message: ConversationMessage): ToolPart[] {
  */
 export function messagesFromConversation(detail: ConversationDetail): ChatMessage[] {
   const messages: ChatMessage[] = [];
+  const waiting = new Set((detail.pendingApprovals ?? []).map((call) => call.id));
 
   (detail.messages ?? []).forEach((message, index) => {
     if (!isRenderable(message.role)) return;
 
     const text = typeof message.content === 'string' ? message.content.trim() : '';
-    const tools = message.role === 'assistant' ? toolPartsOf(message) : [];
+    const tools = message.role === 'assistant' ? toolPartsOf(message, waiting) : [];
     if (text === '' && tools.length === 0) return;
 
     // Local ids must not collide with the live stream's `a-1`/`u-1` counter.
@@ -78,6 +79,17 @@ export function messagesFromConversation(detail: ConversationDetail): ChatMessag
   });
 
   return messages;
+}
+
+/** The cards of what still waits, as the stream of the turn would have made them. */
+export function approvalsFromConversation(detail: ConversationDetail): PendingApproval[] {
+  return (detail.pendingApprovals ?? []).map((call) => ({
+    id: call.id,
+    toolName: call.name,
+    args: call.arguments,
+    subject: call.subject,
+    unavailable: call.unavailable,
+  }));
 }
 
 /** Last thing the user typed in a replayed thread — seeds the retry action. */

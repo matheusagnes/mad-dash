@@ -288,17 +288,18 @@ func rows[T, M any](b *builder, query *db.Query, column string, of map[int64]M) 
 
 func (b *builder) addSubscriptions() error {
 	found, err := rows[struct {
+		ID           int64
 		ULID         string `db:"ulid"`
 		DashboardID  int64
 		ScheduleKind string
 		Enabled      bool
 		Recipients   string
 	}](b, db.Table("dashboard_subscriptions").WhereEq("organization_id", tenant.Organization(b.ctx).ID).WhereNull("deleted_at").
-		Select("ulid", "dashboard_id", "schedule_kind", "enabled", "recipients"), "dashboard_id", b.dashboards)
+		Select("id", "ulid", "dashboard_id", "schedule_kind", "enabled", "recipients"), "dashboard_id", b.dashboards)
 	for _, one := range found {
 		var recipients []jsontext.Value
 		if err := json.Unmarshal([]byte(one.Recipients), &recipients); err != nil {
-			return fmt.Errorf("the recipients of the subscription %s: %w", one.ULID, err)
+			b.unreadable("subscription", one.ID, err)
 		}
 		b.reaches(b.dashboards[one.DashboardID], lineage.Subscription, one.ULID, &one.ULID, one.ScheduleKind,
 			map[string]any{"scheduleKind": one.ScheduleKind, "enabled": one.Enabled, "recipients": len(recipients)})

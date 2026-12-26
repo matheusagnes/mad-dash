@@ -50,12 +50,10 @@ dashboard turns on and off is a timeline:
 | `description` | Optional. The context that explains the number. |
 | `icon` / `color` | Per-event overrides; absent means "inherit the timeline". |
 
-Events are stored in **UTC** like every other timestamp in the schema, with an `all_day`
-flag recording whether the author gave a time of day at all. An all-day event is anchored
-at 00:00 of its **local** date, which is what makes "14 de agosto" land on the 14 August
-bucket of a chart bucketed in São Paulo instead of on the 13th. An organization that has
-not chosen a timezone keeps the product-wide "no conversion anywhere" behaviour — the
-same rule date bucketing follows.
+An event with a time is a moment, stored in **UTC** and shown on the clock of the
+organization. One without a time is a **date**: "14 de agosto" is on the 14 August bucket
+in every timezone, and stays there when the organization changes its own. The API gives its
+`at` as `YYYY-MM-DD`, and `atUtc` is null, because a date is not a moment.
 
 ---
 
@@ -235,7 +233,7 @@ its index — on a category axis a number would be read as a category named "3".
 | --- | --- |
 | Organization has never created a timeline | **0 queries.** `organizations.timelines_epoch` is `null` and the row is already in the request's `TenantContext`, so the resolver answers without touching the database. |
 | Timelines exist, cache warm | 0 queries — the organization's event index is cached under `(organization, epoch)`. |
-| Timelines exist, cache cold | 1 batched query (a single join, ordered by date, capped by `MD_TIMELINES_MAX_EVENTS`) + 1 for the dashboard's timeline selection. |
+| Timelines exist, cache cold | 1 batched query (a single join, ordered by date) + 1 for the dashboard's timeline selection. |
 | Per widget, per series | **0.** The index is memoized per request and sliced in PHP. |
 
 The **epoch** is the whole trick: every timeline/event write bumps
@@ -291,10 +289,7 @@ administration.
 
 | Env | Default | What it bounds |
 | --- | --- | --- |
-| `MD_TIMELINES_CACHE_TTL` | `300` | How long the per-organization event index is served from cache. Writes bump the epoch, so this only caps staleness from a change made *outside* the app. `0` disables the cache. |
-| `MD_TIMELINES_MAX_EVENTS` | `5000` | Events one organization's index may hold (oldest first). |
 | `MD_TIMELINES_MAX_EVENTS_PER_BLOCK` | `60` | Events one block's payload may carry; the surplus is reported as `eventsDropped`. |
-| `MD_TIMELINES_MAX_MARKERS` | `12` | Ceiling on markers actually drawn on one chart. The client lowers it further on a narrow card. |
 | `MD_TIMELINES_IMPORT_MAX_ROWS` | `500` | Rows one CSV import may carry. |
 
 There is no feature switch, because there is nothing to switch off: an organization with

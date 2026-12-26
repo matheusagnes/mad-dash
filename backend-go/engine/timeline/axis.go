@@ -98,18 +98,28 @@ func (a *Axis) Between() (from, to time.Time) {
 	return a.starts[0].AddDate(0, 0, -1), a.end.AddDate(0, 0, 1)
 }
 
-// Event is one that may be drawn. X and Date are filled here.
+// Event is one that may be drawn. X and Date are filled here. At is the midnight in UTC of
+// one that takes a whole day.
 type Event struct {
 	block.Event
 	At time.Time
+}
+
+// on is when the event is, on the clock of the zone.
+func (e *Event) on(zone *time.Location) time.Time {
+	if e.AllDay {
+		return e.At
+	}
+
+	return wall(e.At, zone)
 }
 
 // Mark returns the block with the events that fall in its axis, as many as most. The
 // block it gets stays as it was, because it may be kept to answer others.
 func (a *Axis) Mark(b block.Block, events []Event, zone *time.Location, most int) block.Block {
 	var marks block.Marks
-	for _, event := range slices.SortedStableFunc(slices.Values(events), func(a, b Event) int { return a.At.Compare(b.At) }) {
-		at := wall(event.At, zone)
+	for _, event := range slices.SortedStableFunc(slices.Values(events), func(a, b Event) int { return a.on(zone).Compare(b.on(zone)) }) {
+		at := event.on(zone)
 		if at.Before(a.starts[0]) || !at.Before(a.end) {
 			continue
 		}

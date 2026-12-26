@@ -1,16 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { demoToken, injectDemoSession, useEnglishLocale } from './helpers';
-
-// The same isolated backend configuration as the HTTP server. CI uses its .env;
-// custom local installations may pass an explicit environment JSON file.
-const workerEnv = process.env.PLAYWRIGHT_WORKER_ENV
-  ? (JSON.parse(readFileSync(process.env.PLAYWRIGHT_WORKER_ENV, 'utf8')) as Record<string, string>)
-  : {};
-const backend = fileURLToPath(new URL('../../backend/', import.meta.url));
+import { demoToken, injectDemoSession, runNow, useEnglishLocale } from './helpers';
 
 test('real scheduled outcomes are visible and a corrected rule clears an old failure', async ({
   page,
@@ -26,19 +16,12 @@ test('real scheduled outcomes are visible and a corrected rule clears an old fai
   let widgetId: string | undefined;
   let dashboardId: string | undefined;
   let alertId: string | undefined;
-  const runRule = () =>
-    JSON.parse(
-      execFileSync(
-        process.env.PLAYWRIGHT_PHP || 'php',
-        ['tests/Browser/check-alert.php', alertId!],
-        {
-          cwd: backend,
-          env: { ...process.env, ...workerEnv },
-          encoding: 'utf8',
-          timeout: 15_000,
-        },
-      ),
-    ).evaluation;
+  const runRule = async () => {
+    runNow('alert', alertId!);
+    const alerts = await request.get(`/api/v1/widgets/${widgetId}/alerts`, { headers });
+    return (await alerts.json()).data.find((item: { ulid: string }) => item.ulid === alertId)
+      .evaluation;
+  };
   const open = async () => {
     await page.goto(`/dashboards/${dashboardId}`);
     await page
@@ -103,7 +86,7 @@ test('real scheduled outcomes are visible and a corrected rule clears an old fai
     });
     expect(created.status()).toBe(201);
     alertId = (await created.json()).data.ulid;
-    expect(runRule().status).toBe('quiet');
+    expect((await runRule()).status).toBe('quiet');
     let modal = await open();
     await expect(modal.getByText('Condition not met', { exact: true })).toBeVisible();
     await expect(modal.getByText(/Last attempt:/)).toBeVisible();
@@ -115,7 +98,7 @@ test('real scheduled outcomes are visible and a corrected rule clears an old fai
         })
       ).ok(),
     ).toBe(true);
-    expect(runRule()).toMatchObject({ status: 'unavailable', reason: 'metric_unavailable' });
+    expect(await runRule()).toMatchObject({ status: 'unavailable', reason: 'metric_unavailable' });
     modal = await open();
     await expect(
       modal.getByText('Condition could not be evaluated', { exact: true }),
@@ -143,7 +126,12 @@ test('real scheduled outcomes are visible and a corrected rule clears an old fai
     await modal.getByLabel('Threshold', { exact: true }).fill('10');
     await modal.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(modal.getByText('No evaluation available.', { exact: true })).toBeVisible();
-    expect(runRule()).toMatchObject({ status: 'accepted', accepted: 1, failed: 0, skipped: 0 });
+    expect(await runRule()).toMatchObject({
+      status: 'accepted',
+      accepted: 1,
+      failed: 0,
+      skipped: 0,
+    });
     modal = await open();
     await expect(modal.getByText('Sending accepted', { exact: true })).toBeVisible();
     await modal.getByText('View details', { exact: true }).click();

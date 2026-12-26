@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Runs a command of the Go application with the settings and the database of
-# backend/.env; variables already exported win.
+# Builds the application and runs one of its commands, with the settings of .env, which is
+# made the first time. Variables that are already exported win.
 #
 #   backend-go/app.sh db:seed demo
 set -euo pipefail
 
 cd "$(dirname "$0")"
-go build -o app .
-ln -sfn ../backend/.env .env
-if [ -z "${DB_DATABASE:-}" ] && ! grep -q '^DB_DATABASE=.' .env; then
-  export DB_DATABASE="$PWD/../backend/database/database.sqlite"
+if [ ! -e .env ]; then
+  sed -e "s|^APP_KEY=$|APP_KEY=base64:$(openssl rand -base64 32)|" \
+    -e "s|^MD_EMBED_SECRET=$|MD_EMBED_SECRET=$(openssl rand -hex 32)|" .env.example > .env
 fi
+go build -o app .
 exec ./app "$@"

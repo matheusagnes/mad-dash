@@ -57,7 +57,7 @@ func IndexTools(*web.Request) *web.Response {
 }
 
 func IndexTokens(r *web.Request) *web.Response {
-	found, err := tenant.Query[models.AgentToken](r).WhereNull("revoked_at").With("creator").OrderByDesc("id").Get(r)
+	found, err := tenant.Readable(r, tenant.Query[models.AgentToken](r).WhereNull("revoked_at").With("creator").OrderByDesc("id"))
 	if err != nil {
 		return web.Fail(err)
 	}

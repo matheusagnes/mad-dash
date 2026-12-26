@@ -30,6 +30,7 @@ var All = []laravel.Seeder{
 	{Name: "demo", Run: demo},
 	{Name: "showcase", Run: showcase},
 	{Name: "enterprise", Run: enterprise},
+	{Name: "monitoring", Run: monitoring},
 }
 
 const (

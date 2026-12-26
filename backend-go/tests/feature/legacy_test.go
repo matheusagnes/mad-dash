@@ -23,6 +23,7 @@ func front(t *testing.T, php http.HandlerFunc) *httptest.Server {
 	t.Setenv("LEGACY_URL", legacy.URL)
 	t.Setenv("APP_ENV", "production")
 	t.Setenv("APP_URL", "https://analytics.example.com")
+	t.Setenv("APP_KEY", "base64:MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")
 
 	app, err := laravel.New(bootstrap.Options())
 	if err != nil {

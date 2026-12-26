@@ -146,6 +146,40 @@ func find(role models.Role, name string) *tools.Tool {
 	return nil
 }
 
+// Waiting is a call that waits for a person, for the one who opens the conversation again.
+type Waiting struct {
+	llm.Call
+	// Subject is the name of what the call is about, as it is stored now.
+	Subject string `json:"subject,omitzero"`
+	// Unavailable is for what is gone, or what the person may not do any more. It can
+	// only be refused.
+	Unavailable bool `json:"unavailable,omitzero"`
+}
+
+// Waits are the calls of these messages that Decide would take.
+func Waits(r *web.Request, messages []models.ConversationMessage) ([]Waiting, error) {
+	var all []Waiting
+	for i := range messages {
+		if messages[i].ApprovalState == nil {
+			continue
+		}
+		calls, err := pending(&messages[i])
+		if err != nil {
+			return nil, err
+		}
+		for _, call := range calls {
+			one := Waiting{Call: call, Unavailable: true}
+			if tool := find(tenant.Role(r), call.Name); tool != nil {
+				name, wrong := tool.Subject(r, call.Arguments)
+				one.Subject, one.Unavailable = name, wrong != nil
+			}
+			all = append(all, one)
+		}
+	}
+
+	return all, nil
+}
+
 // holds asks the person about the calls that could work.
 func (t *Turn) holds(_ context.Context, call llm.Call) bool {
 	tool := t.usable[call.Name]

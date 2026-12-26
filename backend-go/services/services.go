@@ -6,6 +6,7 @@ import (
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/console"
 
 	"app/engine/llm"
 	"app/engine/network"
@@ -19,6 +20,8 @@ type Services struct {
 	Settings Settings
 	// CacheStore is the name PHP gives to the cache in use.
 	CacheStore string
+	// Run runs a command in this process.
+	Run func(ctx context.Context, c *console.Console, args ...string) error
 	// Databases are the ones of the customers.
 	Databases *sources.Databases
 	// OIDC is the identity provider of the installation.
@@ -51,6 +54,7 @@ func New(env *config.Env, app *laravel.App) Services {
 	return Services{
 		Settings:   read,
 		CacheStore: store,
+		Run:        app.Call,
 		Databases:  sources.New(ofSources),
 		OIDC:       oidc.New(oidcSettings(env, read.URL)),
 		Guard:      guard,

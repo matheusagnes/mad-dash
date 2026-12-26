@@ -29,6 +29,10 @@ func Archive(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	// The import ignores these, and whoever keeps the files sees that a model is missing.
+	for _, slug := range code.Unreadable {
+		files["models/"+slug+".unreadable.txt"] = "What is stored of this model cannot be read, so it is not in this archive.\n"
+	}
 	packed, err := files.Pack()
 	if err != nil {
 		return web.Fail(err)

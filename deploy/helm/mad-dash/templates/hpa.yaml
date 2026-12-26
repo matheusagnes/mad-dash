@@ -64,14 +64,10 @@ spec:
           averageUtilization: {{ .Values.worker.autoscaling.targetCPUUtilizationPercentage }}
   behavior:
     scaleDown:
-      # Longer than worker.timeout, so a scale-down never interrupts a job
-      # that is mid-delivery.
       stabilizationWindowSeconds: 600
 {{- end }}
 {{- /*
-  NOTE: CPU is a poor proxy for queue pressure — a worker waiting on SMTP is
-  idle. The right signal is `mad_dash_queue_pending_jobs`, exported by
-  /api/v1/metrics; with prometheus-adapter or KEDA installed, scale on that
-  instead. It is not templated here because it needs an adapter this chart
-  cannot assume.
+  A worker that waits for a database uses no CPU, so the better signal is
+  mad_dash_queue_pending_jobs of /api/v1/metrics. It needs prometheus-adapter or KEDA, which
+  this chart cannot count on.
 */}}

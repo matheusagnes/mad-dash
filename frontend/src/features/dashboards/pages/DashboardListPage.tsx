@@ -70,6 +70,7 @@ export function DashboardListPage() {
   const { role, isAdmin } = useCurrentRole();
   const canEdit = role !== null && role !== 'viewer';
   const { t, i18n } = useTranslation('dash');
+  const { t: tCommon } = useTranslation('common');
   const { t: tAssistant } = useTranslation('assistant');
   const { t: tBrowse } = useTranslation('browse');
   const { t: tHelp } = useTranslation('help');
@@ -320,7 +321,9 @@ export function DashboardListPage() {
               <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <ChartColumn className="h-3 w-3" />
-                  {t('list.widgets', { count: d.widgetsCount })}
+                  {d.unreadable
+                    ? tCommon('unreadable')
+                    : t('list.widgets', { count: d.widgetsCount })}
                 </span>
                 {d.updatedAt && (
                   <span className="inline-flex items-center gap-1">

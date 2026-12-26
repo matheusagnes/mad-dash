@@ -595,5 +595,5 @@ use [solution packages](solution-packages.md).
 
 - [semantic-layer.md](semantic-layer.md) — the definition format, the expression
   grammar, fan-out, semantic types, materialization
-- [self-hosting.md](self-hosting.md) — running the commands from cron, environment knobs
+- [self-hosting.md](self-hosting.md) — running the commands in a container
 - [api-errors.md](api-errors.md) — the error codes an import reports

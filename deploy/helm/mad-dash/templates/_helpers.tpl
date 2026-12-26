@@ -1,12 +1,6 @@
 {{/*
-Shared naming, labels and — most importantly — the ONE environment block that
-every role uses.
-
-Why one block: web, worker and scheduler are the same image doing different
-things, and the single worst failure mode in a split deployment is a worker
-that reads different configuration than the web tier (a different cache store,
-a different queue connection, a different APP_KEY). Templating it once makes
-that impossible by construction.
+The names, the labels and the environment. All the roles are one image with one environment:
+a worker with another APP_KEY or another database than the server would be the worst failure.
 */}}
 
 {{- define "mad-dash.name" -}}
@@ -64,36 +58,20 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
 {{/*
-Environment shared by every role. Secrets come from the Secret by REFERENCE,
-never templated into a Deployment: a `kubectl get deploy -o yaml` is readable
-by far more people than a Secret is.
+Secrets come from the Secret by reference: more people can read a Deployment than a Secret.
 */}}
 {{- define "mad-dash.env" -}}
-- name: APP_ENV
-  value: production
-- name: APP_DEBUG
-  value: "false"
 - name: APP_URL
   value: {{ .Values.app.url | quote }}
-- name: LOG_CHANNEL
-  value: {{ .Values.app.logChannel | quote }}
+- name: LOG_FORMAT
+  value: {{ .Values.app.logFormat | quote }}
 - name: LOG_LEVEL
   value: {{ .Values.app.logLevel | quote }}
-- name: CACHE_STORE
-  value: {{ .Values.app.cacheStore | quote }}
-- name: SESSION_DRIVER
-  value: {{ .Values.app.sessionDriver | quote }}
-- name: QUEUE_CONNECTION
-  value: {{ .Values.app.queueConnection | quote }}
-{{- /*
-  DB_URL over DB_HOST/DB_PORT/…: one secret value instead of five, so there is
-  exactly one thing to rotate and nothing to get half-right.
-*/}}
-- name: DB_URL
+- name: DATABASE_URL
   valueFrom:
     secretKeyRef:
       name: {{ include "mad-dash.secretName" . }}
-      key: DB_URL
+      key: DATABASE_URL
 - name: APP_KEY
   valueFrom:
     secretKeyRef:
@@ -127,71 +105,32 @@ by far more people than a Secret is.
   value: {{ .Values.app.blockPrivateNetworks | quote }}
 - name: MD_EXPOSE_DRIVER_ERRORS
   value: {{ .Values.app.exposeDriverErrors | quote }}
-- name: MD_SQLITE_ROOT
-  value: /data/sqlite
+- name: MD_TRUSTED_PROXIES
+  value: {{ .Values.app.trustedProxies | quote }}
 - name: MD_METRICS_ENABLED
   value: {{ .Values.observability.metrics.enabled | quote }}
-{{- if .Values.observability.metrics.store }}
-- name: MD_METRICS_STORE
-  value: {{ .Values.observability.metrics.store | quote }}
-{{- end }}
 - name: MD_OBSERVABILITY_TRUSTED_IPS
   value: {{ .Values.observability.trustedIps | quote }}
-- name: MD_TRACING_ENABLED
-  value: {{ .Values.observability.tracing.enabled | quote }}
-{{- if .Values.observability.tracing.endpoint }}
-- name: MD_OTLP_ENDPOINT
-  value: {{ .Values.observability.tracing.endpoint | quote }}
-- name: MD_TRACE_SAMPLE_RATIO
-  value: {{ .Values.observability.tracing.sampleRatio | quote }}
+{{- with .Values.observability.tracing.endpoint }}
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: {{ . | quote }}
+- name: OTEL_TRACES_SAMPLER
+  value: parentbased_traceidratio
+- name: OTEL_TRACES_SAMPLER_ARG
+  value: {{ $.Values.observability.tracing.sampleRatio | quote }}
 {{- end }}
-{{- /*
-  Never true in the chart: migrations are a pre-upgrade Job, so N replicas
-  cannot race the same migration on rollout.
-*/}}
-- name: MD_AUTO_MIGRATE
-  value: "false"
-- name: MD_FRANKENPHP_WORKERS
-  value: {{ .Values.app.frankenphpWorkers | quote }}
 {{- with .Values.app.extraEnv }}
 {{ toYaml . }}
 {{- end }}
 {{- end }}
 
 {{/*
-Writable paths. The image runs with a read-only root filesystem, so every
-directory the app writes to has to be mounted explicitly — and the split
-between PERSISTENT and EPHEMERAL is the part worth getting right:
-
- PERSISTENT (one PVC, two subPaths — never one mount over /app/storage, which
- would shadow the framework directories the image ships):
-  - /data            CSV uploads and materialized datasets, as per-organization
-                     SQLite files. This is DATA: without the volume every
-                     upload disappears on the next rollout.
-  - /app/storage/app anything else the application writes to disk.
-
- EPHEMERAL (emptyDir — recreated by the entrypoint on every boot):
-  - /app/storage/framework  compiled views and the file cache/session drivers,
-                            neither of which is the configured default.
-  - /app/storage/logs       nothing lands here: LOG_CHANNEL=json writes stderr.
-  - /app/bootstrap/cache    config/route/event caches, rebuilt at boot.
-  - /config, /tmp           Caddy's config dir and PHP temp files.
+The only paths that are written: /data has the spreadsheets that people sent and the copies of
+the models, and SQLite needs a temporary directory.
 */}}
 {{- define "mad-dash.volumeMounts" -}}
 - name: data
   mountPath: /data
-  subPath: data
-- name: data
-  mountPath: /app/storage/app
-  subPath: storage-app
-- name: storage-framework
-  mountPath: /app/storage/framework
-- name: storage-logs
-  mountPath: /app/storage/logs
-- name: bootstrap-cache
-  mountPath: /app/bootstrap/cache
-- name: caddy-config
-  mountPath: /config
 - name: tmp
   mountPath: /tmp
 {{- end }}
@@ -202,18 +141,34 @@ between PERSISTENT and EPHEMERAL is the part worth getting right:
   persistentVolumeClaim:
     claimName: {{ include "mad-dash.pvcName" . }}
   {{- else }}
-  {{- /* Uploads and materialization are lost on every restart in this mode.
-         Fine for an evaluation, never for an install people rely on. */}}
   emptyDir: {}
   {{- end }}
-- name: storage-framework
-  emptyDir: {}
-- name: storage-logs
-  emptyDir: {}
-- name: bootstrap-cache
-  emptyDir: {}
-- name: caddy-config
-  emptyDir: {}
 - name: tmp
   emptyDir: {}
+{{- end }}
+
+{{/*
+Every pod migrates before it starts, so none runs over an older schema. The command holds a
+lock in the database: pods that start together do not migrate twice.
+*/}}
+{{- define "mad-dash.migrate" -}}
+{{- if .Values.migrations.enabled -}}
+initContainers:
+  - name: migrate
+    image: {{ include "mad-dash.image" . }}
+    imagePullPolicy: {{ .Values.image.pullPolicy }}
+    args: ["migrate", "--force"]
+    securityContext:
+      {{- toYaml .Values.securityContext | nindent 6 }}
+    env:
+      {{- include "mad-dash.env" . | nindent 6 }}
+    {{- with .Values.app.extraEnvFrom }}
+    envFrom:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    resources:
+      {{- toYaml .Values.migrations.resources | nindent 6 }}
+    volumeMounts:
+      {{- include "mad-dash.volumeMounts" . | nindent 6 }}
+{{- end }}
 {{- end }}

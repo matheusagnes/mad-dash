@@ -1,22 +1,20 @@
 # Backend benchmark
 
-Measures a production image from the outside, through the public API only, so the
-PHP backend and its [Go rewrite](../docs/plans/2026-12-25-laravel-go.md) are measured
-by the same script.
+Measures a production image from the outside, through the public API only.
 
 ```sh
-docker build -t mad-dash-bench:php .
-bench/run.sh mad-dash-bench:php result.json     # one to two minutes
+docker build -t mad-dash-bench .
+bench/run.sh mad-dash-bench result.json     # one to two minutes
 ```
 
-It needs Docker and Node 22, and removes the containers it creates. The web role gets
+It needs Docker and Node 22, and removes the containers it creates. The server gets
 four CPUs. The customer database is PostgreSQL with one table of a million rows and
 one of a thousand.
 
 | Key | Meaning |
 |---|---|
 | `startupMs` | from starting the container to a healthy answer |
-| `memory` | web, worker and scheduler, idle and after the load |
+| `memory` | server, worker and scheduler, idle and after the load |
 | `requestMs` | two small endpoints, one request at a time |
 | `openMs` | opening a dashboard with 12 widgets, six requests at a time like a browser. `smallTable` and `largeTable` skip the result cache |
 | `customerConnectionsPerOpen` | sessions opened on the customer's database by one dashboard |

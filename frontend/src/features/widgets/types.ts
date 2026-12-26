@@ -368,6 +368,8 @@ export interface WidgetDatasetRef {
 }
 
 export interface WidgetSummary {
+  /** The widget, or its model, cannot be read. Only the lists show it. */
+  unreadable?: boolean;
   permissions?: ResourcePermissions;
   /** Safe parameter metadata exposed to readers, without query definitions. */
   params?: Array<{ name: string; label?: string; kind?: string; type?: string }>;

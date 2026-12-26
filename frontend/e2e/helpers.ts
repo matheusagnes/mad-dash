@@ -5,6 +5,8 @@
 // global-setup.ts mints the demo token ONCE per run (cached in e2e/.auth/,
 // gitignored); only auth.spec.ts drives the real login/register UI — every
 // other test injects the cached session token instead.
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { DEMO_EMAIL, DEMO_PASSWORD, readCachedToken, writeCachedToken } from './auth-cache';
 
@@ -21,7 +23,10 @@ export async function useEnglishLocale(page: Page): Promise<void> {
     window.localStorage.setItem('md.locale', 'en');
     window.localStorage.setItem(
       'md.ui',
-      JSON.stringify({ state: { theme: 'light', sidebarCollapsed: false, locale: 'en' }, version: 0 }),
+      JSON.stringify({
+        state: { theme: 'light', sidebarCollapsed: false, locale: 'en' },
+        version: 0,
+      }),
     );
   });
 }
@@ -46,7 +51,9 @@ export async function demoToken(request: APIRequestContext): Promise<string> {
   const response = await request.post('/api/v1/auth/login', {
     data: { email: DEMO_EMAIL, password: DEMO_PASSWORD },
   });
-  expect(response.ok(), 'demo login failed — did you run backend-go/app.sh db:seed demo?').toBe(true);
+  expect(response.ok(), 'demo login failed — did you run backend-go/app.sh db:seed demo?').toBe(
+    true,
+  );
   const { token } = ((await response.json()) as { data: { token: string } }).data;
   writeCachedToken(token);
 
@@ -63,4 +70,15 @@ export async function injectDemoSession(page: Page, request: APIRequestContext):
   await page.addInitScript((value: string) => {
     window.sessionStorage.setItem('md.session.token', value);
   }, token);
+}
+
+/**
+ * Runs an alert or a subscription at once: the suite cannot wait for its hour. The helper reads
+ * backend-go/.env, as the server does when it is started with backend-go/app.sh.
+ */
+export function runNow(kind: 'alert' | 'subscription', ulid: string): void {
+  execFileSync('go', ['run', './tests/browser', kind, ulid], {
+    cwd: fileURLToPath(new URL('../../backend-go/', import.meta.url)),
+    timeout: 60_000,
+  });
 }

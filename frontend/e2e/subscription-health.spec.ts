@@ -1,14 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { demoToken, injectDemoSession, useEnglishLocale } from './helpers';
-
-const workerEnv = process.env.PLAYWRIGHT_WORKER_ENV
-  ? JSON.parse(readFileSync(process.env.PLAYWRIGHT_WORKER_ENV, 'utf8'))
-  : {};
-const backend = fileURLToPath(new URL('../../backend/', import.meta.url));
+import { demoToken, injectDemoSession, runNow, useEnglishLocale } from './helpers';
 
 test('failed and paused scheduled destinations can be diagnosed and corrected from the subscription dialog', async ({
   page,
@@ -27,14 +19,12 @@ test('failed and paused scheduled destinations can be diagnosed and corrected fr
   let dashboard: string | undefined;
   let channel: string | undefined;
   let subscription: string | undefined;
-  const runReport = () =>
-    JSON.parse(
-      execFileSync(
-        process.env.PLAYWRIGHT_PHP || 'php',
-        ['tests/Browser/send-subscription.php', subscription!],
-        { cwd: backend, env: { ...process.env, ...workerEnv }, encoding: 'utf8', timeout: 15_000 },
-      ),
-    ).delivery;
+  const runReport = async () => {
+    runNow('subscription', subscription!);
+    const all = await request.get(`/api/v1/dashboards/${dashboard}/subscriptions`, { headers });
+    return (await all.json()).data.find((item: { ulid: string }) => item.ulid === subscription)
+      .delivery;
+  };
   const open = async () => {
     await page.goto(`/dashboards/${dashboard}`);
     await page.getByRole('button', { name: 'More actions', exact: true }).first().click();
@@ -96,7 +86,7 @@ test('failed and paused scheduled destinations can be diagnosed and corrected fr
     });
     expect(schedule.status()).toBe(201);
     subscription = (await schedule.json()).data.ulid;
-    expect(runReport()).toMatchObject({
+    expect(await runReport()).toMatchObject({
       status: 'failed',
       accepted: 0,
       failed: 1,
@@ -122,7 +112,7 @@ test('failed and paused scheduled destinations can be diagnosed and corrected fr
         })
       ).ok(),
     ).toBe(true);
-    expect(runReport()).toMatchObject({
+    expect(await runReport()).toMatchObject({
       status: 'skipped',
       reason: 'disabled_channels',
       accepted: 0,
@@ -141,7 +131,7 @@ test('failed and paused scheduled destinations can be diagnosed and corrected fr
     await expect(
       modal.getByText('No delivery attempt is available for this configuration.'),
     ).toBeVisible();
-    expect(runReport()).toMatchObject({
+    expect(await runReport()).toMatchObject({
       status: 'accepted',
       accepted: 1,
       failed: 0,

@@ -29,8 +29,8 @@ type event struct {
 	Icon        *string `json:"icon"`
 	Color       *string `json:"color"`
 	AllDay      bool    `json:"allDay"`
-	At          string  `json:"at"` // on the clock of the organization
-	AtUTC       *string `json:"atUtc"`
+	At          string  `json:"at"`    // on the clock of the organization
+	AtUTC       *string `json:"atUtc"` // null for a whole day, which is not a moment
 	CreatedAt   *string `json:"createdAt"`
 	UpdatedAt   *string `json:"updatedAt"`
 }
@@ -215,14 +215,14 @@ func write(r *web.Request, data input.Data, e *models.TimelineEvent, answer func
 }
 
 func describe(e *models.TimelineEvent, zone *time.Location) event {
-	layout := "2006-01-02T15:04"
+	at, moment := e.OccurredAt.In(zone).Format("2006-01-02T15:04"), api.Time(&e.OccurredAt)
 	if e.AllDay {
-		layout = time.DateOnly
+		at, moment = e.OccurredAt.UTC().Format(time.DateOnly), nil
 	}
 
 	return event{
 		ULID: e.ULID, Timeline: named{e.Timeline.ULID, e.Timeline.Name}, Title: e.Title, Description: e.Description,
-		Icon: e.Icon, Color: e.Color, AllDay: e.AllDay, At: e.OccurredAt.In(zone).Format(layout), AtUTC: api.Time(&e.OccurredAt),
+		Icon: e.Icon, Color: e.Color, AllDay: e.AllDay, At: at, AtUTC: moment,
 		CreatedAt: api.Time(&e.CreatedAt), UpdatedAt: api.Time(&e.UpdatedAt),
 	}
 }

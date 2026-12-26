@@ -28,14 +28,3 @@ spec:
           key: MD_METRICS_TOKEN
       {{- end }}
 {{- end }}
-{{- /*
-  Counters aggregate in the CACHE STORE, so with more than one replica that
-  store has to be shared. `database` and `redis` are; `file` and `array` are
-  per-pod, and would make each replica report only the traffic it happened to
-  serve — numbers that look plausible and are wrong, which is worse than none.
-  A hard stop, not a warning: this is not something to discover from a graph.
-*/}}
-{{- $store := default .Values.app.cacheStore .Values.observability.metrics.store }}
-{{- if and .Values.observability.metrics.enabled (gt (int .Values.web.replicaCount) 1) (has $store (list "file" "array" "octane")) }}
-{{- fail (printf "observability.metrics.enabled with web.replicaCount > 1 needs a SHARED cache store, but metrics would aggregate in %q, which is per-pod. Set observability.metrics.store to redis (or use a shared app.cacheStore)." $store) }}
-{{- end }}

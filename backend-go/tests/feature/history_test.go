@@ -145,6 +145,11 @@ func TestOldRecordsAreForgotten(t *testing.T) {
 	client := tests.New(t, nil)
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	now := date.Now(client.Context())
+	client.WithToken(ana.Token).PostJSON(agentTokens, map[string]any{"name": "Agent"}).AssertStatus(http.StatusCreated)
+	token, err := db.Table("mcp_access_tokens").Pluck[int64](client.Context(), "id")
+	if err != nil || len(token) != 1 {
+		t.Fatal(token, err)
+	}
 	for _, age := range []int{1, 89, 91, 400} {
 		at := now.AddDate(0, 0, -age)
 		ran(t, client, ana, models.QueryRun{SQL: "SELECT 1", CreatedAt: at})
@@ -154,10 +159,17 @@ func TestOldRecordsAreForgotten(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+		insert(t, client, "mcp_access_logs", db.Values{
+			"organization_id": ana.Organization.ID, "token_id": token[0], "tool": "list_dashboards", "created_at": at,
+		})
 		insert(t, client, "dashboard_cache_stats", db.Values{
 			"organization_id": ana.Organization.ID, "dashboard_id": 1, "day": at.Format(time.DateOnly), "hits": 1, "misses": 0, "render_ms": 0,
 		})
 	}
+	client.Command("mad-dash:prune-agent-calls --dry-run").AssertSuccessful()
+	left(t, client, "mcp_access_logs", 4)
+	client.Command("mad-dash:prune-agent-calls").AssertSuccessful()
+	left(t, client, "mcp_access_logs", 2)
 	client.Command("mad-dash:prune-usage --dry-run").AssertSuccessful()
 	left(t, client, "usage_events", 4)
 	client.Command("mad-dash:prune-usage").AssertSuccessful()

@@ -166,7 +166,7 @@ describe('TimelinesPage', () => {
               color: null,
               allDay: true,
               at: '2026-08-14',
-              atUtc: '2026-08-14T03:00:00+00:00',
+              atUtc: null,
               createdAt: null,
               updatedAt: null,
             },

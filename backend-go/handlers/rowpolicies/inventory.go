@@ -2,7 +2,6 @@ package rowpolicies
 
 import (
 	"context"
-	"fmt"
 	"maps"
 	"slices"
 
@@ -47,6 +46,8 @@ type reader struct {
 	Name     string   `json:"name"`
 	SQLBased bool     `json:"sqlBased"`
 	Tables   []string `json:"tables"`
+	// Unreadable is for a model whose tables nobody can tell.
+	Unreadable bool `json:"unreadable,omitzero"`
 }
 
 type analysis struct {
@@ -158,9 +159,9 @@ func (i *inspection) readContent(ctx context.Context) error {
 		}
 		definition, err := parse([]byte(dataset.Definition))
 		if err != nil {
-			return fmt.Errorf("the model %d: %w", dataset.ID, err)
+			tenant.Unreadable(ctx, "model", dataset.ID, err)
 		}
-		c.Models = append(c.Models, reader{dataset.ULID, dataset.Name, definition.IsSQL(), tables(definition)})
+		c.Models = append(c.Models, reader{dataset.ULID, dataset.Name, definition.IsSQL(), tables(definition), err != nil})
 	}
 
 	widgets, err := tenant.Query[models.Widget](ctx).OrderBy("name").OrderBy("id").Get(ctx)
@@ -282,15 +283,13 @@ func (i *inspection) readPublished(ctx context.Context) error {
 		}
 	}
 	for n := range dashboards {
-		if err := i.follow(&dashboards[n], versions[dashboards[n].ID], *current[dashboards[n].ID], pinned[dashboards[n].ID]); err != nil {
-			return err
-		}
+		i.follow(ctx, &dashboards[n], versions[dashboards[n].ID], *current[dashboards[n].ID], pinned[dashboards[n].ID])
 	}
 
 	return nil
 }
 
-func (i *inspection) follow(board *models.Dashboard, versions []models.DashboardVersion, current destinations, pinned map[int64]int) error {
+func (i *inspection) follow(ctx context.Context, board *models.Dashboard, versions []models.DashboardVersion, current destinations, pinned map[int64]int) {
 	report := func(version *int64, reason string, to destinations) {
 		i.Issues = append(i.Issues, issue{board.ULID, board.Name, version, reason, to})
 	}
@@ -320,12 +319,12 @@ func (i *inspection) follow(board *models.Dashboard, versions []models.Dashboard
 		to.EmbedTokens += pinned[version.ID]
 		document, err := boards.At(board, version)
 		if err != nil {
-			return err
+			tenant.Unreadable(ctx, "version of a dashboard", version.ID, err)
+			report(&version.Version, "unreadable", to)
+
+			continue
 		}
-		used, complete, err := i.reads(document)
-		if err != nil {
-			return fmt.Errorf("the version %d of a dashboard: %w", version.ID, err)
-		}
+		used, complete := i.reads(ctx, document)
 		if !complete {
 			report(&version.Version, "missing_dependency", to)
 		}
@@ -336,13 +335,11 @@ func (i *inspection) follow(board *models.Dashboard, versions []models.Dashboard
 			})
 		}
 	}
-
-	return nil
 }
 
 // reads tells what a version reads of each connection, and whether all that it needs is
 // still there.
-func (i *inspection) reads(document *boards.Document) (used map[string]*usage, complete bool, err error) {
+func (i *inspection) reads(ctx context.Context, document *boards.Document) (used map[string]*usage, complete bool) {
 	used, complete = map[string]*usage{}, true
 	kept := map[string]bool{}
 	for _, frozen := range document.Frozen() {
@@ -354,8 +351,10 @@ func (i *inspection) reads(document *boards.Document) (used map[string]*usage, c
 		}
 		var definition enginemodel.Definition
 		if frozen.Definition != nil {
+			var err error
 			if definition, err = parse(frozen.Definition); err != nil {
-				return nil, false, err
+				tenant.Unreadable(ctx, "published model in dashboard", document.Dashboard.ID, err)
+				complete = false
 			}
 		}
 		if ofModel(frozen.Kind) && (frozen.Definition == nil || !i.live[*frozen.Dataset]) {
@@ -380,5 +379,5 @@ func (i *inspection) reads(document *boards.Document) (used map[string]*usage, c
 		of.Tables = append([]string{}, slices.Compact(of.Tables)...)
 	}
 
-	return used, complete, nil
+	return used, complete
 }

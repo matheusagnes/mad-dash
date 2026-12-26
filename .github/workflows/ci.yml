@@ -142,39 +142,22 @@ jobs:
         working-directory: backend
       - run: backend-go/database/record-migrations.sh --check
 
-  # Playwright against a real stack: seeded backend (sqlite) on :8000 +
-  # the Vite dev server on :7410 (booted by playwright.config webServer,
-  # which also provides the /api proxy — `vite preview` has none).
-  # Go answers, and PHP what is not ported yet.
+  # Playwright against a real stack: the backend with the demo content on :8000 and the Vite
+  # dev server on :7410 (booted by the webServer of playwright.config, which also gives the
+  # /api proxy — `vite preview` has none).
   e2e:
     runs-on: ubuntu-latest
-    env:
-      MD_GO_FRONT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with: { go-version-file: backend-go/go.mod, cache-dependency-path: backend-go/go.sum }
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-          extensions: pdo_sqlite, zip, xmlreader, dom
-          coverage: none
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
-      - name: Boot backend (sqlite, migrated + demo-seeded)
-        working-directory: backend
+      - name: Boot the backend
         run: |
-          composer install --no-interaction --prefer-dist
-          cp .env.example .env
-          php artisan key:generate
-          echo "MD_EMBED_SECRET=$(php -r 'echo bin2hex(random_bytes(32));')" >> .env
-          touch database/database.sqlite
-          php artisan migrate --force
-          ../backend-go/app.sh migrate --force
-          ../backend-go/app.sh db:seed demo --force
-          export MD_AUTH_PER_MINUTE=60
-          php artisan serve --port=8001 &
-          ../backend-go/front.sh 8000 http://127.0.0.1:8001 &
+          backend-go/app.sh migrate --force
+          backend-go/app.sh db:seed demo --force
+          SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend-go/app.sh serve &
       - name: Install frontend deps + Playwright chromium
         working-directory: frontend
         run: |
@@ -189,12 +172,42 @@ jobs:
       - name: Run Playwright suite (isolated fixture)
         working-directory: frontend
         run: npm run test:e2e:isolated
+      # The chat, with a language model that is a script.
+      - name: Run Playwright suite (assistant)
+        working-directory: frontend
+        run: npm run test:e2e:assistant
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
           path: frontend/playwright-report
           retention-days: 7
+
+  # The image that people install, with the files that they install it with.
+  image:
+    runs-on: ubuntu-latest
+    env:
+      MD_IMAGE: mad-dash:ci
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg VERSION=ci -t "$MD_IMAGE" .
+      - name: One container
+        run: |
+          ./docker/bootstrap.sh
+          docker compose --env-file docker/.env.prod -f docker/compose.small.yml up -d --wait
+          curl -sf http://localhost:8080/api/v1/health | grep '"version":"ci"'
+          curl -sf http://localhost:8080/api/v1/ready
+          curl -sf http://localhost:8080/p/a-link | grep '<div id="public-root">'
+          docker compose --env-file docker/.env.prod -f docker/compose.small.yml down -v
+      - name: Backup, restoration and update of the installation with PostgreSQL
+        run: |
+          docker pull -q postgres:17-alpine
+          python3 -m unittest discover -s deploy/tests -p 'test_*.py'
+          python3 deploy/tests/recovery-integration.py --image "$MD_IMAGE" --report recovery.json
+      - name: Helm chart
+        run: |
+          helm lint deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x
+          helm template mad-dash deploy/helm/mad-dash --set secrets.appKey=base64:x --set secrets.databaseUrl=postgres://db/x > /dev/null
 
   integration-sdk:
     runs-on: ubuntu-latest

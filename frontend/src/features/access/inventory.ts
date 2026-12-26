@@ -15,7 +15,7 @@ export interface DataAccessInventory {
     dashboardUlid: string;
     name: string;
     version: number | null;
-    reason: 'missing_publication' | 'missing_version' | 'missing_dependency';
+    reason: 'missing_publication' | 'missing_version' | 'missing_dependency' | 'unreadable';
   })[];
   connections: {
     ulid: string;
@@ -24,7 +24,13 @@ export interface DataAccessInventory {
     resourceRestricted: boolean;
     review: 'unreviewed' | 'stale' | 'restricted' | 'unrestricted';
     managedStorage: boolean;
-    models: { ulid: string; name: string; sqlBased: boolean; tables: string[] }[];
+    models: {
+      ulid: string;
+      name: string;
+      sqlBased: boolean;
+      tables: string[];
+      unreadable?: boolean;
+    }[];
     analyses: { ulid: string; name: string; kind: string }[];
     publications: (Destinations & {
       dashboardUlid: string;

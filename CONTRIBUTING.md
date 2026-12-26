@@ -1,49 +1,31 @@
 # Contributing to mad-dash
 
-Thanks for helping! This is a monorepo: `backend/` (Laravel 13, **PHP 8.4+**) and
-`frontend/` (React 19 + Vite + TypeScript strict). Code, comments and docs are in
-**English**; UI strings go through i18n (pt-BR, en, es).
+Thanks for helping! This is a monorepo: `backend-go/` (Go 1.27) and `frontend/` (React 19 +
+Vite + TypeScript strict). Code, comments and docs are in **English**; UI strings go through
+i18n (pt-BR, en, es).
 
-The PHP floor is real, not aspirational: the committed `composer.lock` resolves
-Symfony 8, which requires `>= 8.4.1`, so `composer install` refuses to run on 8.3.
+`backend/` is the first server, in PHP. Nothing runs it any more: it is only there until its
+recorded answers and its tests are no longer needed. Do not change it.
 
 ## Dev setup
 
 ```bash
-# backend — http://localhost:8000
-cd backend
-composer install
-cp .env.example .env && php artisan key:generate
-php -r 'echo "MD_EMBED_SECRET=".bin2hex(random_bytes(32)).PHP_EOL;' >> .env
-php artisan migrate
-../backend-go/app.sh migrate --force
-../backend-go/app.sh db:seed demo          # demo login: demo@mad-dash.dev / mad-dash-demo (needs Go 1.27)
-php artisan serve
-
-# frontend — http://localhost:7410 (dev server proxies /api to :8000)
-cd ../frontend
-npm install
-npm run dev
+./dev.sh
 ```
 
-`./dev.sh` from the repo root starts both at once instead (studio on `:8300`, API on
-`:8301`, and it sets `MD_STUDIO_URL` so *copiar link* hands you a URL that works). The
-e2e suite expects the `:8000` / `:7410` pair above.
+It installs what is missing, makes `backend-go/.env` and a SQLite database the first time,
+puts the demo content there, and starts the server, the worker, the scheduler and Vite. Open
+http://localhost:8300 and sign in with `demo@mad-dash.dev` / `mad-dash-demo`. The API is at
+`:8301`. For other ports: `APP_PORT=9000 API_PORT=9001 ./dev.sh`.
 
-**One origin, in dev as in production.** The Vite dev server proxies `/api` to
-`MD_API_PROXY_TARGET` (default `http://localhost:8000`, which is what a bare `php
-artisan serve` gives you). Do **not** set `VITE_API_URL` to point the SPA at another
-origin: the public-link router deliberately has no CORS layer, so `/p/{token}` stops
-working immediately, and embeds break unless `MD_EMBED_ALLOWED_ORIGINS` is configured.
-This has bitten twice — if the studio works but a public link does not, check this
-first.
+`backend-go/app.sh <command>` runs any command of the server with the same settings, such as
+`backend-go/app.sh migrate`. To start again, delete `backend-go/database/development.sqlite`.
+The rules and the layout of the backend are in [`backend-go/AGENTS.md`](backend-go/AGENTS.md).
 
-**The Go rewrite.** `backend-go/` is replacing `backend/` route by route
-([plan](docs/plans/2026-12-25-laravel-go.md)); PHP is still what ships. `MD_GO_FRONT=1 ./dev.sh` puts it in front of PHP, which keeps answering
-everything that is not ported. New features go there; `backend/` only takes fixes. Its
-rules are in [`backend-go/AGENTS.md`](backend-go/AGENTS.md). After adding a PHP migration,
-run `backend-go/database/record-migrations.sh`: it hands the change to Go and checks that
-both create the same database.
+**One origin, in dev as in production.** Vite sends `/api` to `MD_API_PROXY_TARGET`
+(`http://localhost:8000` when it is not set). Do **not** set `VITE_API_URL` to another origin:
+public links have no CORS on purpose, so `/p/{token}` stops working, and embeds need
+`MD_EMBED_ALLOWED_ORIGINS`. If the studio works and a public link does not, look at this first.
 
 For the fuller demo surface (three tabs, a semantic model, a timeline, a verified badge, a
 live public link), add `backend-go/app.sh db:seed showcase`.
@@ -58,8 +40,8 @@ switches the demo account and its organization to English too.
 Run them as often as you like: what is already there stays as it is, and so does a dashboard
 of yours with the same name.
 
-Optional: `docker compose -f docker/compose.yml up -d` provides a PostgreSQL app DB
-plus MySQL/PostgreSQL/ClickHouse **fixture** databases used by the connector tests.
+`docker compose -f docker/compose.yml up -d` starts MySQL, PostgreSQL and ClickHouse databases
+to try the connectors with, and a PostgreSQL for mad-dash itself.
 
 ## Tests
 
@@ -67,11 +49,6 @@ Run both suites before opening a PR:
 
 ```bash
 # backend
-cd backend
-php artisan test               # PHPUnit (app DB = sqlite :memory:)
-./vendor/bin/pint --test       # code style (CI fails on drift; `pint` fixes)
-
-# backend in Go
 cd backend-go
 gofmt -l . && go vet ./...
 go test ./...            # CI adds -race to all but tests/contract
@@ -84,22 +61,25 @@ npm test                       # vitest
 npm run build                  # tsc -b + vite build (three entries)
 npm run test:e2e               # Playwright — needs the backend running & seeded (see below)
 npm run test:e2e:isolated      # Playwright — starts its own disposable backend (see below)
+npm run test:e2e:assistant     # Playwright — the chat, with the Go server alone and a scripted model
 ```
 
-End-to-end tests (`frontend/e2e/`) run against a live stack: backend on `:8000`,
-migrated and seeded (in `backend/`: `php artisan migrate:fresh --force &&
-../backend-go/app.sh migrate --force && ../backend-go/app.sh db:seed demo`). Playwright starts the Vite dev server itself.
+End-to-end tests (`frontend/e2e/`) run against a backend with the demo content on `:8000`.
+Playwright starts Vite by itself:
 
-Start the isolated E2E backend with `MD_AUTH_PER_MINUTE=60 php artisan serve`:
-the suite now includes a real CSV-first registration journey in addition to the
-auth tests. Keep the default lower limit on reachable installations. To test on
-other local ports, set `PLAYWRIGHT_BASE_URL`, `PLAYWRIGHT_API_URL`, and
-`MD_API_PROXY_TARGET` (the latter must point to that same test API). Demo-token
-caches are scoped to the API endpoint so separate test stacks cannot share a token.
+```bash
+backend-go/app.sh migrate && backend-go/app.sh db:seed demo
+SERVER_PORT=8000 MD_AUTH_PER_MINUTE=60 backend-go/app.sh serve
+```
+
+The tests sign in more often than the usual limit allows, hence `MD_AUTH_PER_MINUTE`: keep the
+default on reachable installations. For other ports, set `PLAYWRIGHT_BASE_URL`,
+`PLAYWRIGHT_API_URL` and `MD_API_PROXY_TARGET`, the last one to that same API. The session of
+the demo is kept for each address of the API, so two stacks do not share it.
 
 Ten specs need fictional organizations and restricted users instead of the demo
 seed. `npm run test:e2e:isolated` runs them against a backend and Vite server it
-starts itself (ports 18773 and 18774), with a SQLite database and storage recreated
+starts itself (ports 18773 and 18774), with a SQLite database that is made again
 on every run; nothing has to be running and your local data is not touched. A spec
 of that kind goes in the `isolatedSpecs` list of `frontend/playwright.config.ts`.
 CI runs both suites. The three specs that drive a named Docker container
@@ -119,33 +99,24 @@ deliberate — they are the only ones that need a resource CI does not have:
 
 | Skipped unless | Covers |
 |---|---|
-| `MD_TEST_MYSQL_DSN` / `MD_TEST_PGSQL_DSN` / `MD_TEST_SQLSRV_DSN` (+ `_USER` / `_PASSWORD`) | date bucketing against a real engine (`Semantic/DateBucketTest`) — CI sets the first two |
-| `MD_TEST_CLICKHOUSE_URL` | live ClickHouse transport |
-| `MD_TEST_BIGQUERY_CREDENTIALS` | live BigQuery transport |
-| `MD_TEST_SNOWFLAKE_ACCOUNT` + `MD_TEST_SNOWFLAKE_KEY` | live Snowflake transport |
-| `MD_BENCH=1` | `RollupBenchmarkTest` — a 1.2M-row pre-aggregation benchmark. It asserts shape, never a ratio, so it is opt-in rather than a flaky CI gate |
-| `ext-zip` | one XLSX attachment assertion that reads the archive back |
+| `MD_TEST_POSTGRES` | the application on PostgreSQL, and the connector |
+| `MD_TEST_MYSQL`, `MD_TEST_MARIADB`, `MD_TEST_CLICKHOUSE` | the connectors and the SQL that is made for them. CI has them all |
+| `MD_TEST_SQLSERVER` | the same for SQL Server, which CI does not have |
+
+Each one is `scheme://user:password@host:port/database`. BigQuery and Snowflake are servers
+inside the tests.
 
 Everything else must run everywhere. **Do not add a new skip** to get a suite green;
 if a test needs a resource, gate it on an env var and add the row above.
 
-### Memory
-
-`phpunit.xml` sets `memory_limit=1G`. The suite boots the framework per test class and
-the render pipeline buffers result sets in memory, so the common 128M `php.ini` default
-is not enough — and `php artisan test`'s parallel workers do not inherit a `-d` flag,
-which is why it lives in the config file rather than in a command line.
-
 ## Code style
 
-- **PHP** — Laravel Pint, default preset. Controller → Service → Model; no Actions/DTO
-  layers. Services own behavior; controllers stay thin and speak the
-  `{data, meta?}` / `{error: {code, message, details}}` envelope.
+- **Go** — `gofmt` and `go vet`. Direct, idiomatic code; `engine/` is plain Go and imports
+  neither the framework nor the application.
 - **TypeScript** — ESLint + Prettier (`npm run format`). Feature-folder structure under
   `src/features/`; zustand stores stay small and focused.
-- New API error codes go in `App\Support\ErrorCodes`, get a description in the
-  `mad-dash:error-codes` command, and regenerate the doc:
-  `php artisan mad-dash:error-codes` (a test fails if `docs/api-errors.md` is stale).
+- New API error codes go in `backend-go/api/codes.go`, in [docs/api-errors.md](docs/api-errors.md)
+  and in the three translations of the frontend.
 
 ## Hard rules (CI-enforced)
 
@@ -162,20 +133,20 @@ which is why it lives in the config file rather than in a command line.
 - **The API never returns SQL** to any client — a recursive response assertion enforces
   it. The one exception is `GET /api/v1/query-runs/{id}`, served only to the author of
   the run and to org admins. Keep it that way in new endpoints.
-- **Read paths stay read-only** — anything touching external data sources goes through
-  the transports and `QueryRunner`, never a raw PDO of your own.
-- **Tenancy** — the `BelongsToOrganization` global scope; public ids are ULIDs; a job
-  derives its `TenantContext` from its own row, never from the request.
-- **Documented knobs stay documented** — `tests/Feature/DocumentationTest.php` checks
-  both directions: every `MD_*` variable and `mad-dash:*` command named in the README or
-  in `docs/` must exist, and every `MD_*` variable `config/` reads must be documented
-  somewhere. Adding a knob means adding a row to
-  [docs/self-hosting.md](docs/self-hosting.md).
+- **Read paths stay read-only** — anything that touches the databases of the customers goes
+  through the package `sources`, never through a connection of your own.
+- **Tenancy** — rows that belong to an organization are read with `tenant.Query` and stored
+  with `tenant.Create`; public ids are ULIDs; a job takes its organization from its own row,
+  never from the request.
+- **Documented knobs stay documented** — `backend-go/tests/docs` checks both directions: every
+  `MD_*` variable and `mad-dash:*` command named in the README, in `docs/` or in the files to
+  install with must exist, and every one that the server has must be documented. A new setting
+  is a new row in [docs/configuration.md](docs/configuration.md).
 
 ## Pull requests
 
 - Small and focused beats big and mixed. One logical change per PR.
-- Behavior changes come with tests (PHPUnit and/or Vitest — e2e for user flows).
+- Behavior changes come with tests (Go and/or Vitest — e2e for user flows).
 - User-facing features extend the relevant file in `docs/` and the README feature list.
   The README says "everything below is implemented and covered by tests" — that sentence
   is a promise, so do not add a bullet a test does not back.

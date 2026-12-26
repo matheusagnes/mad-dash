@@ -44,7 +44,7 @@ type DataSource struct {
 	CachePolicy               *string    `json:"-"` // JSON
 	LastCheckedAt             *time.Time `json:"-"`
 	Restricted                bool       `json:"-"`
-	RowSecurityEnabled        bool       `json:"-"`
+	RowSecurityEnabled        bool       `json:"-"` // whoever turns it on calls semantic.ForgetCopies
 	RowSecurityConnectionHash *string    `json:"-"`
 	CreatedBy                 *int64     `json:"-"`
 	CreatedAt                 time.Time  `json:"-"`

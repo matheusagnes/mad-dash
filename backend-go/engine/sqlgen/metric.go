@@ -16,7 +16,8 @@ var aggregates = map[model.Aggregation]string{
 
 // measure is a metric of the query, selected or only filtered on.
 type measure struct {
-	metric *model.Metric
+	metric   *model.Metric
+	function string // that puts the rows together
 	// value is what each row adds, and the tables it is read from. A count of all rows has
 	// no value and, like a constant, belongs to the rows of the primary table.
 	value operand
@@ -27,7 +28,10 @@ type measure struct {
 }
 
 func (w *writer) measure(metric *model.Metric) (*measure, error) {
-	m := &measure{metric: metric}
+	m := &measure{metric: metric, function: aggregates[metric.Agg]}
+	if metric.Agg == model.Avg && w.average != "" {
+		m.function = w.average
+	}
 	var conditions []fragment
 	for _, filter := range metric.Filter {
 		condition, err := w.where(filter)
@@ -66,7 +70,7 @@ func (m *measure) row() fragment {
 }
 
 func (m *measure) aggregate(argument fragment) fragment {
-	return format(aggregates[m.metric.Agg], argument)
+	return format(m.function, argument)
 }
 
 // direct is the metric over the joined rows as they are.

@@ -407,4 +407,4 @@ exact check that refused it.
 | "this address already has an account here" | The person uses mad-dash in another organization, or signed up alone. Invite them once; after they accept, SAML works. |
 | The account is deactivated | They were deprovisioned. Reactivate in the directory. |
 
-Configuration reference: [self-hosting.md → Single sign-on](self-hosting.md).
+Configuration reference: [configuration.md](configuration.md#single-sign-on-oidc-saml-scim).

@@ -1,7 +1,5 @@
 # API error codes
 
-<!-- GENERATED FILE — do not edit. Regenerate: cd backend && php artisan mad-dash:error-codes -->
-
 Every mad-dash API error uses one envelope:
 
 ```json
@@ -74,6 +72,4 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `service.not_ready` | 503 | Returned by `GET /api/v1/ready` when a required dependency (the app database, the cache store or the queue connection) is unavailable. Load balancers and Kubernetes readiness probes should take the instance out of rotation; `/api/v1/health` stays 200 because the process itself is alive. The per-check breakdown appears in `details.checks` only for loopback callers or a request carrying `MD_PROBE_TOKEN`. |
 | `query.timeout` | 504 | The query exceeded the configured statement timeout (`MD_STATEMENT_TIMEOUT_MS`). |
 
-Source of truth: `backend/app/Support/ErrorCodes.php` — statuses and descriptions
-live in `backend/app/Console/Commands/GenerateErrorCodesDoc.php`, and
-`tests/Feature/ErrorCodesDocTest.php` fails the build when this file is stale.
+The codes are in `backend-go/api/codes.go`, and a test fails when one of them is not here.

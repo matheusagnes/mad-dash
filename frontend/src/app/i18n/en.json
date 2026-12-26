@@ -58,7 +58,7 @@
     },
     "cli": {
       "title": "From the command line",
-      "help": "The full workflow — including the pull-request check — runs through artisan. mad-dash:validate reads the files only, with no database and no connection, so it works on a bare CI runner.",
+      "help": "The full workflow — including the pull-request check — runs with commands of the server. mad-dash:validate reads the files only, with no database and no connection, so it works on a bare CI runner.",
       "noGit": "mad-dash does not talk to git: there is no remote to configure, no credential to store and no webhook to receive. Your repository does the versioning, review and merging; mad-dash reads and writes the files."
     }
   },
@@ -890,7 +890,7 @@
       },
       "monthday": "Day of month",
       "timezone": "Time zone",
-      "help": "The hour is read in the chosen zone, so it stays on the same wall clock across daylight saving changes. Requires the scheduler to be running (php artisan schedule:work)."
+      "help": "The hour is read in the chosen zone, so it stays on the same wall clock across daylight saving changes. Requires the scheduler of the server to be running."
     },
     "effective": {
       "label": "In effect:",
@@ -1410,6 +1410,7 @@
     }
   },
   "common": {
+    "unreadable": "Cannot be read. An administrator can find the reason in the log.",
     "appName": "mad-dash",
     "loading": "Loading…",
     "save": "Save",
@@ -1973,7 +1974,7 @@
       "disabled": "SAML sign-on turned off.",
       "enableLabel": "Enable SAML sign-on",
       "enableHelp": "Turn this on only after the test below passes. Anyone in your directory can then sign in.",
-      "escapeHatch": "Password sign-in always keeps working — there is no way to turn it off, so a wrong certificate can never lock you out. From a shell you can also run: php artisan mad-dash:sso-disable",
+      "escapeHatch": "Password sign-in always keeps working — there is no way to turn it off, so a wrong certificate can never lock you out. From a shell in the server you can also run: mad-dash mad-dash:sso-disable",
       "generateKeypair": "Generate service-provider keypair",
       "rotateKeypair": "Rotate service-provider keypair",
       "keypairGenerated": "Keypair generated. Re-upload the metadata at your identity provider.",
@@ -2252,7 +2253,8 @@
       "issue": {
         "missing_publication": "There are active destinations but no published content.",
         "missing_version": "An embed points to an unavailable version.",
-        "missing_dependency": "A connection, analysis or definition is missing from the publication."
+        "missing_dependency": "A connection, analysis or definition is missing from the publication.",
+        "unreadable": "Its content cannot be read. The reason is in the log."
       },
       "unavailable": "{{count}} active destinations point to unavailable dashboards. Review the trash and existing embeds.",
       "empty": "No connections yet. Add a connection to begin the review.",
@@ -3701,7 +3703,8 @@
     "approval": {
       "title": "Confirmation required",
       "approve": "Approve",
-      "reject": "Reject"
+      "reject": "Reject",
+      "unavailable": "This is not there any more, or you can no longer do it."
     },
     "editor": {
       "staleTitle": "The assistant changed this dashboard",

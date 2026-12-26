@@ -38,11 +38,14 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      # More than SERVER_SHUTDOWN_TIMEOUT, in which the requests that are running end.
+      terminationGracePeriodSeconds: {{ .Values.web.terminationGracePeriodSeconds }}
+      {{- include "mad-dash.migrate" . | nindent 6 }}
       containers:
         - name: web
           image: {{ include "mad-dash.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["web"]
+          args: ["serve"]
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           ports:
@@ -54,16 +57,8 @@ spec:
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-
-          # THE TWO PROBES POINT AT DIFFERENT ENDPOINTS ON PURPOSE.
-          #
-          # liveness → /health. It never touches a dependency, so a database
-          # failover cannot turn into a cluster-wide restart loop — the single
-          # most common self-inflicted outage in a Kubernetes deployment.
-          #
-          # readiness → /ready. It checks the app database, the cache store and
-          # the queue broker, so a pod that cannot actually serve is pulled out
-          # of the Service while staying alive to recover.
+          # /health asks nothing to the database, so its failure does not restart every pod.
+          # /ready does, and takes the pod out of the Service until it can answer.
           startupProbe:
             httpGet: { path: /api/v1/health, port: http }
             periodSeconds: {{ .Values.web.startupProbe.periodSeconds }}

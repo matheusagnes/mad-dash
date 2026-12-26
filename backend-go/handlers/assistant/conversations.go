@@ -70,8 +70,14 @@ func ShowConversation(r *web.Request) *web.Response {
 		}
 	}
 
+	waiting, err := conversations.Waits(r, rows)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return api.OK(struct {
 		summary
-		Messages []message `json:"messages"`
-	}{summaryOf(conversation), messages})
+		Messages []message               `json:"messages"`
+		Waiting  []conversations.Waiting `json:"pendingApprovals,omitzero"`
+	}{summaryOf(conversation), messages, waiting})
 }

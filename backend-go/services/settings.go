@@ -75,6 +75,7 @@ type Settings struct {
 	Probe           catalog.Limits
 	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
 	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
+	CallsAge        time.Duration // MD_MCP_LOG_RETENTION_DAYS, until a call of an agent is forgotten
 	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
 	Lineage         lineage.Limits
@@ -245,6 +246,7 @@ func settings(env *config.Env) Settings {
 		},
 		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
 		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
+		CallsAge:    days(env, "MD_MCP_LOG_RETENTION_DAYS", 90),
 		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
 			Cards:         env.Int("MD_XRAY_MAX_WIDGETS", 8),

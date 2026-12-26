@@ -191,7 +191,7 @@ The whole feature is built on one bounded load per request.
 * The badge counts for a whole list page arrive in **one** request; a
   per-card endpoint would be exactly the N+1 this design exists to avoid.
 
-### Configuration (`config/mad-dash.php` → `lineage`)
+### Configuration
 
 | Key | Env | Default | Meaning |
 |---|---|---|---|

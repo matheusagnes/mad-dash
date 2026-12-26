@@ -103,7 +103,7 @@ func Save(ctx context.Context, dataset, edited *models.Dataset) error {
 	return db.Transaction(ctx, func(ctx context.Context) error {
 		values := db.Values{
 			"name": edited.Name, "description": edited.Description, "collection_id": edited.CollectionID,
-			"status": edited.Status, "materialization": edited.Materialization,
+			"status": edited.Status, "materialization": edited.Materialization, "definition": edited.Definition,
 		}
 		unused := false // a table of the model
 		if edited.DefinitionHash != dataset.DefinitionHash {
@@ -114,7 +114,7 @@ func Save(ctx context.Context, dataset, edited *models.Dataset) error {
 			if unused, err = forgetRollups(ctx, dataset); err != nil {
 				return err
 			}
-			values["definition"], values["definition_hash"] = edited.Definition, edited.DefinitionHash
+			values["definition_hash"] = edited.DefinitionHash
 			values["version"] = db.Raw("version + 1")
 
 			badge, err := content.Revoke(ctx, models.DatasetKind, dataset.ID, dataset.Verification, "model_changed")
@@ -138,7 +138,7 @@ func Save(ctx context.Context, dataset, edited *models.Dataset) error {
 func Delete(ctx context.Context, dataset *models.Dataset) error {
 	forgotten, err := withoutCopy(dataset)
 	if err != nil {
-		return err
+		tenant.Unreadable(ctx, "materialization", dataset.ID, err)
 	}
 
 	return db.Transaction(ctx, func(ctx context.Context) error {

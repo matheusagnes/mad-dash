@@ -21,7 +21,7 @@ import { useQueries } from '@tanstack/react-query';
 import { z } from 'zod';
 import { cn } from '@/lib/cn';
 import { datasetsApi } from '@/features/datasets/api';
-import { datasetKeys, useDataset, useDatasets } from '@/features/datasets/queries';
+import { datasetKeys, useDataset, useReadableDatasets } from '@/features/datasets/queries';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -201,7 +201,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   }, [datasetUlids, ...datasetQueries.map((q) => q.data)]);
 
   // Options-source form support data.
-  const datasetsListQuery = useDatasets();
+  const datasetsListQuery = useReadableDatasets();
 
   const schema = useMemo(
     () =>

@@ -32,42 +32,24 @@ spec:
       {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      # Above `worker.timeout`, so a delivery in flight (SMTP, a Slack
-      # webhook, a slow client-database render) finishes instead of being cut
-      # off mid-send during a rollout.
+      # The longest job takes ten minutes, and a worker finishes it before stopping.
       terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      {{- include "mad-dash.migrate" . | nindent 6 }}
       containers:
         - name: worker
           image: {{ include "mad-dash.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["worker"]
+          args: ["queue:work", "--concurrency={{ .Values.worker.concurrency }}"]
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           env:
             {{- include "mad-dash.env" . | nindent 12 }}
-            - name: MD_QUEUE
-              value: {{ .Values.worker.queue | quote }}
-            - name: MD_QUEUE_TIMEOUT
-              value: {{ .Values.worker.timeout | quote }}
-            - name: MD_QUEUE_TRIES
-              value: {{ .Values.worker.tries | quote }}
-            - name: MD_QUEUE_MAX_TIME
-              value: {{ .Values.worker.maxTime | quote }}
           {{- with .Values.app.extraEnvFrom }}
           envFrom:
             {{- toYaml . | nindent 12 }}
           {{- end }}
-          # A worker serves no port, so an HTTP probe would be meaningless.
-          # A live `queue:work` process is the only honest liveness signal —
-          # and `queue:work` exits on an unrecoverable connection failure, so
-          # the process really does disappear when the broker is gone.
-          livenessProbe:
-            exec:
-              command: ["sh", "-c", "pgrep -f 'artisan queue:work' >/dev/null"]
-            initialDelaySeconds: 20
-            periodSeconds: 30
-            timeoutSeconds: 5
-            failureThreshold: 3
+          # Without a port there is nothing to ask: when it fails, the process ends, and
+          # Kubernetes starts it again.
           resources:
             {{- toYaml .Values.worker.resources | nindent 12 }}
           volumeMounts:

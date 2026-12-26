@@ -15,6 +15,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/common/expfmt"
+
+	"app/release"
 )
 
 // ContentType is the one of what Write gives.
@@ -48,13 +50,13 @@ func New() *Metrics {
 		queries:     counter("mad_dash_query_executions_total", "Queries in the databases of the customers, by engine and result.", "engine", "status"),
 		queryTook:   histogram("mad_dash_query_duration_seconds", "How long the databases of the customers took, by engine.", "engine"),
 	}
-	build := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "mad_dash_build_info", Help: "Always 1. The labels say what is running."}, []string{"version", "go"})
-	version, golang := "dev", ""
+	running := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "mad_dash_build_info", Help: "Always 1. The labels say what is running."}, []string{"version", "go"})
+	golang := ""
 	if info, ok := debug.ReadBuildInfo(); ok {
 		golang = info.GoVersion
 	}
-	build.WithLabelValues(version, golang).Set(1)
-	m.registry.MustRegister(m.requests, m.requestTook, m.renders, m.renderTook, m.queries, m.queryTook, build,
+	running.WithLabelValues(release.Version(), golang).Set(1)
+	m.registry.MustRegister(m.requests, m.requestTook, m.renders, m.renderTook, m.queries, m.queryTook, running,
 		collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
 	return m

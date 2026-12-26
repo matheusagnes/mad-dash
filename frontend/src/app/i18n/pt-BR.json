@@ -58,7 +58,7 @@
     },
     "cli": {
       "title": "Na linha de comando",
-      "help": "O fluxo completo — inclusive a checagem de pull request — roda pelo artisan. O mad-dash:validate lê só os arquivos, sem banco nem conexão, então funciona num runner de CI.",
+      "help": "O fluxo completo — inclusive a checagem de pull request — roda com comandos do servidor. O mad-dash:validate lê só os arquivos, sem banco nem conexão, então funciona num runner de CI.",
       "noGit": "O mad-dash não fala com o git: não há remoto para configurar, credencial para guardar nem webhook para receber. Quem versiona, revisa e faz merge é o seu repositório; o mad-dash lê e escreve os arquivos."
     }
   },
@@ -890,7 +890,7 @@
       },
       "monthday": "Dia do mês",
       "timezone": "Fuso horário",
-      "help": "O horário é lido no fuso escolhido, então continua no mesmo relógio quando o horário de verão muda. Precisa do agendador rodando (php artisan schedule:work)."
+      "help": "O horário é lido no fuso escolhido, então continua no mesmo relógio quando o horário de verão muda. Precisa do agendador do servidor rodando."
     },
     "effective": {
       "label": "Em vigor:",
@@ -1410,6 +1410,7 @@
     }
   },
   "common": {
+    "unreadable": "Não dá para ler. Um administrador encontra o motivo no log.",
     "appName": "mad-dash",
     "loading": "Carregando…",
     "save": "Salvar",
@@ -1973,7 +1974,7 @@
       "disabled": "Login SAML desligado.",
       "enableLabel": "Ligar o login SAML",
       "enableHelp": "Ligue só depois que o teste abaixo passar. A partir daí, qualquer pessoa do seu diretório consegue entrar.",
-      "escapeHatch": "O login por senha continua funcionando sempre — não existe como desligá-lo, então um certificado errado nunca tranca você do lado de fora. Pelo terminal também dá para rodar: php artisan mad-dash:sso-disable",
+      "escapeHatch": "O login por senha continua funcionando sempre — não existe como desligá-lo, então um certificado errado nunca tranca você do lado de fora. Pelo terminal do servidor também dá para rodar: mad-dash mad-dash:sso-disable",
       "generateKeypair": "Gerar par de chaves do provedor de serviço",
       "rotateKeypair": "Trocar par de chaves do provedor de serviço",
       "keypairGenerated": "Par de chaves gerado. Envie o metadata de novo no seu provedor de identidade.",
@@ -2252,7 +2253,8 @@
       "issue": {
         "missing_publication": "Há destinos ativos, mas nenhum conteúdo publicado.",
         "missing_version": "Uma incorporação aponta para uma versão indisponível.",
-        "missing_dependency": "Falta uma conexão, análise ou definição na publicação."
+        "missing_dependency": "Falta uma conexão, análise ou definição na publicação.",
+        "unreadable": "O conteúdo não pode ser lido. O motivo está no log."
       },
       "unavailable": "{{count}} destinos ativos apontam para dashboards indisponíveis. Revise a lixeira e as incorporações existentes.",
       "empty": "Nenhuma conexão cadastrada. Adicione uma conexão para começar a revisão.",
@@ -3701,7 +3703,8 @@
     "approval": {
       "title": "Confirmação necessária",
       "approve": "Aprovar",
-      "reject": "Rejeitar"
+      "reject": "Rejeitar",
+      "unavailable": "Isto não existe mais ou você não pode mais fazer."
     },
     "editor": {
       "staleTitle": "O assistente alterou este dashboard",

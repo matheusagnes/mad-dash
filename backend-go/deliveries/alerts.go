@@ -23,11 +23,11 @@ import (
 
 // DueAlerts are the ones to look at now, of every organization.
 func DueAlerts(ctx context.Context) ([]models.WidgetAlert, error) {
-	alerts, err := tenant.Unscoped[models.WidgetAlert]("the schedule works for every organization").
+	alerts, err := tenant.Readable(ctx, tenant.Unscoped[models.WidgetAlert]("the schedule works for every organization").
 		WhereEq("enabled", true).
 		WhereExists(db.Table("widgets").WhereColumn("widgets.id", "=", "widget_alerts.widget_id").
 			WhereColumn("widgets.organization_id", "=", "widget_alerts.organization_id").WhereNull("widgets.deleted_at")).
-		OrderBy("id").Get(ctx)
+		OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}

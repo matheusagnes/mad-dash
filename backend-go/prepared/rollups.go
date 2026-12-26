@@ -23,7 +23,7 @@ const mostRollups = 10 // of a model
 
 // Rollups are the ones of a model, by name.
 func Rollups(ctx context.Context, dataset *models.Dataset) ([]models.DatasetRollup, error) {
-	return tenant.Query[models.DatasetRollup](ctx).WhereEq("dataset_id", dataset.ID).OrderBy("name").Get(ctx)
+	return tenant.Readable(ctx, tenant.Query[models.DatasetRollup](ctx).WhereEq("dataset_id", dataset.ID).OrderBy("name"))
 }
 
 // AddRollup stores a new rollup. Its table is made when its hour comes, or somebody asks.

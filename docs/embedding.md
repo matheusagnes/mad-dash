@@ -17,8 +17,8 @@ schemas or credentials — authenticated by a short-lived, dashboard-scoped JWT.
 > the dashboard's share modal) is for handing someone a URL: no host page, no
 > handshake, no per-viewer scoping — anyone with the address sees the published
 > snapshot until the link is revoked. Same guarantees about what leaves the server,
-> opposite answers about who is asking. Public links need
-> [one rewrite rule](self-hosting.md#install) on the static host.
+> opposite answers about who is asking. The server
+> answers both.
 
 ## How it works
 

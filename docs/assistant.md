@@ -27,7 +27,7 @@ because some repeat the key.
 
 There are two providers: `openrouter` and `minimax`. The list of models comes from the
 server (`GET /me/llm-keys/{provider}/models`). Whoever installs mad-dash chooses the
-defaults and the limits of a turn: [self-hosting.md § AI assistants](self-hosting.md#ai-assistants).
+defaults and the limits of a turn: [configuration.md § AI assistants](configuration.md#ai-assistants).
 
 Without a key the composer is disabled, and the dock links to the settings.
 
@@ -60,6 +60,8 @@ link, issuing an embed token, and creating or renaming a connection.
 
 - The card shows the name of what will be affected, read from the database by the server.
   The words of the model are not part of it.
+- The card is still there after the page is loaded again, with the name of now. When what
+  it is about is gone, it can only be refused.
 - The server stores the call when the model makes it. An approval is for that call, with
   those arguments, once. Neither the model nor the request can change them.
 - A call that could not work, because the thing does not exist or the role does not allow
@@ -144,4 +146,4 @@ told the rule behaves better than one that only hits the wall:
 [Embedding & the embedded assistant](embedding.md) ·
 [Insight digests](notifications.md#insight-digests-mode-insight) ·
 [MCP Gateway](mcp.md) · [Semantic layer](semantic-layer.md) ·
-[Configuration](self-hosting.md#ai-assistants)
+[Configuration](configuration.md#ai-assistants)

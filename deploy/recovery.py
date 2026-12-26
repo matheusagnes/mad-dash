@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline-consistent backup and isolated restore rehearsal for compose.prod.yml.
+"""Offline-consistent backup and isolated restore rehearsal for docker/compose.prod.yml.
 
 Python 3.10+, Docker CLI; no Python packages. Never prints Docker environments.
 See docs/recovery.md for scope, downtime, custody and disaster recovery.
@@ -21,9 +21,11 @@ import time
 import uuid
 
 
-FILES = ("runtime.json", "database.dump", "data.tar.gz", "storage.tar.gz")
+FILES = ("runtime.json", "database.dump", "data.tar.gz")
 ROLES = {"app", "worker", "scheduler"}
-PROBE = Path(__file__).with_name("recovery-probe.php")
+DATA = "/data"
+# The longest job takes ten minutes, and a worker finishes it before stopping.
+GRACE = 660
 
 
 class RecoveryError(Exception):
@@ -93,8 +95,7 @@ def verify(bundle):
         path = bundle / name
         if path.is_symlink() or not path.is_file() or digest(path) != manifest["sha256"][name]:
             raise RecoveryError(f"Backup integrity failed: {name}.")
-    for name in ("data.tar.gz", "storage.tar.gz"):
-        validate_archive(bundle / name)
+    validate_archive(bundle / "data.tar.gz")
     runtime = json.loads((bundle / "runtime.json").read_text())
     for key in ("image", "database_image"):
         if not re.fullmatch(r"sha256:[0-9a-f]{64}", runtime[key]):
@@ -116,40 +117,37 @@ def backup(project, output):
     volume(db, "/var/lib/postgresql/data")
     if db_env.get("PG_MAJOR") != "17" or db_env.get("POSTGRES_INITDB_WALDIR"):
         raise RecoveryError("This procedure supports the bundled PostgreSQL 17 layout without external WAL storage.")
-    if (app_env.get("DB_CONNECTION") != "pgsql" or app_env.get("DB_HOST") != "db"
-            or app_env.get("DB_URL") or not app_env.get("APP_KEY")
-            or app_env.get("MD_DEMO_MODE", "false").lower() == "true"):
+    if not app_env.get("APP_KEY") or app_env.get("MD_DEMO_MODE", "false").lower() == "true":
         raise RecoveryError("Only the normal bundled PostgreSQL production stack is supported.")
-    for a, b in (("DB_DATABASE", "POSTGRES_DB"), ("DB_USERNAME", "POSTGRES_USER"), ("DB_PASSWORD", "POSTGRES_PASSWORD")):
-        if not app_env.get(a) or app_env[a] != db_env.get(b):
-            raise RecoveryError("Application and bundled PostgreSQL configuration disagree.")
-    volumes = {"data": volume(app, "/data"), "storage": volume(app, "/app/storage")}
-    root = PurePosixPath(app_env.get("MD_SQLITE_ROOT", "/data/sqlite"))
-    if not any(root.is_relative_to(PurePosixPath(p)) for p in ("/data", "/app/storage")) or ".." in root.parts:
-        raise RecoveryError("The SQLite root must be inside one of the two backed-up volumes.")
+    if app_env.get("DATABASE_URL", "").split("?")[0] != "postgres://{POSTGRES_USER}:{POSTGRES_PASSWORD}@db:5432/{POSTGRES_DB}".format(**db_env):
+        raise RecoveryError("The application does not use the bundled PostgreSQL service.")
+    data = volume(app, DATA)
+    root = PurePosixPath(app_env.get("MD_SQLITE_ROOT", DATA))
+    if not root.is_relative_to(PurePosixPath(DATA)) or ".." in root.parts:
+        raise RecoveryError("The SQLite root must be inside the backed-up volume.")
     running = []
-    grace = 330
     for container in containers:
         service = container["Config"]["Labels"].get("com.docker.compose.service")
         if container["State"]["Running"] and service not in ROLES | {"db"}:
             raise RecoveryError("Stop migration/one-off/custom project containers before taking a backup.")
         if service in ROLES:
             env = environment(container)
-            grace = max(grace, int(env.get("MD_QUEUE_TIMEOUT", "300")) + 30)
-            if (container["Image"] != app["Image"] or any(env.get(k) != app_env.get(k) for k in
-                    ("APP_KEY", "DB_HOST", "DB_PORT", "DB_DATABASE", "DB_USERNAME", "DB_PASSWORD", "DB_URL", "MD_SQLITE_ROOT"))
-                    or any(volume(container, dest) != volumes[key] for key, dest in (("data", "/data"), ("storage", "/app/storage")))):
-                raise RecoveryError("Application roles must share the same image, key and volumes.")
+            if (container["Image"] != app["Image"] or volume(container, DATA) != data
+                    or any(env.get(k) != app_env.get(k) for k in ("APP_KEY", "DATABASE_URL", "MD_SQLITE_ROOT"))):
+                raise RecoveryError("Application roles must share the same image, key and volume.")
             if container["State"]["Running"]:
                 running.append(container["Id"])
     # Reject additional Docker writers, including containers outside the project.
     for container in inspect(docker("ps", "-q").decode().split()):
         if container["Id"] not in running and container["Id"] != db["Id"] and any(
-            m.get("Name") in volumes.values() and m.get("RW") for m in container["Mounts"]
+            m.get("Name") == data and m.get("RW") for m in container["Mounts"]
         ):
-            raise RecoveryError("Another running container can write to the application volumes.")
+            raise RecoveryError("Another running container can write to the application volume.")
     output.mkdir(mode=0o700, parents=False, exist_ok=False)
-    runtime = {"image": app["Image"], "database_image": db["Image"], "environment": app_env,
+    # What the image sets by itself stays out: another image has its own.
+    defaults = environment(inspect([app["Image"]])[0])
+    runtime = {"image": app["Image"], "database_image": db["Image"],
+               "environment": {key: value for key, value in app_env.items() if defaults.get(key) != value},
                "database_environment": db_env, "source_project": project}
     with tempfile.TemporaryDirectory(prefix="mad-dash-backup-preflight-") as temporary:
         env_file(Path(temporary) / "environment", app_env)
@@ -157,18 +155,18 @@ def backup(project, output):
     print("Pausing application, workers and scheduler; PostgreSQL stays available.", flush=True)
     try:
         if running:
-            docker("stop", "--time", str(grace), *running, timeout=grace + 60)
+            docker("stop", "--time", str(GRACE), *running, timeout=GRACE + 60)
         if any(c["State"]["Running"] for c in inspect(running)):
             raise RecoveryError("A writer is still running; backup aborted.")
         with (output / "database.dump").open("xb") as handle:
             docker("exec", db["Id"], "pg_dump", "--format=custom", "--no-owner", "--no-acl",
                    "-U", db_env["POSTGRES_USER"], "-d", db_env["POSTGRES_DB"], stdout=handle)
-        for key, source in volumes.items():
-            with (output / f"{key}.tar.gz").open("xb") as handle:
-                docker("run", "--rm", "--network", "none", "--read-only", "--user", "10001:10001",
-                       "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--entrypoint", "tar",
-                       "-v", f"{source}:/snapshot:ro", app["Image"], "czf", "-", "-C", "/snapshot", ".", stdout=handle)
-            validate_archive(output / f"{key}.tar.gz")
+        # The application image has no other program; the one of the database has tar.
+        with (output / "data.tar.gz").open("xb") as handle:
+            docker("run", "--rm", "--network", "none", "--read-only", "--user", "10001:10001",
+                   "--security-opt", "no-new-privileges", "--cap-drop", "ALL", "--entrypoint", "tar",
+                   "-v", f"{data}:/snapshot:ro", db["Image"], "czf", "-", "-C", "/snapshot", ".", stdout=handle)
+        validate_archive(output / "data.tar.gz")
         save_json(output / "manifest.json", {"format": 1, "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                   "sha256": {name: digest(output / name) for name in FILES}})
     finally:
@@ -227,21 +225,18 @@ def drill(bundle, candidate, report):
                 db_env["POSTGRES_INITDB_ARGS"] = runtime["database_environment"]["POSTGRES_INITDB_ARGS"]
             env_file(temp / "db.env", db_env)
             app_env = dict(runtime["environment"])
-            app_env.update({"DB_HOST": "db", "DB_URL": "", "DB_PORT": "5432", "DB_SSLMODE": "disable",
-                            "APP_DEBUG": "false", "LOG_CHANNEL": "stderr", "MAIL_MAILER": "log",
-                            "MD_TRACING_ENABLED": "false", "MD_AUTO_MIGRATE": "false"})
+            app_env.update({"APP_DEBUG": "false", "MAIL_MAILER": "log", "OTEL_SDK_DISABLED": "true"})
             env_file(temp / "app.env", app_env)
             docker("network", "create", "--internal", network)
             network_created = True
-            for suffix in ("data", "storage", "postgres"):
+            for suffix in ("data", "postgres"):
                 target = name + "-" + suffix
                 docker("volume", "create", target)
                 created_volumes.append(target)
-            for suffix in ("data", "storage"):
-                with (bundle / f"{suffix}.tar.gz").open("rb") as handle:
-                    docker("run", "--rm", "-i", "--network", "none", "--read-only", "--user", "0",
-                           "--security-opt", "no-new-privileges", "--entrypoint", "tar",
-                           "-v", f"{name}-{suffix}:/restore", runtime["image"], "xzf", "-", "-C", "/restore", stdin=handle)
+            with (bundle / "data.tar.gz").open("rb") as handle:
+                docker("run", "--rm", "-i", "--network", "none", "--read-only", "--user", "0",
+                       "--security-opt", "no-new-privileges", "--entrypoint", "tar",
+                       "-v", f"{name}-data:/restore", runtime["database_image"], "xzf", "-", "-C", "/restore", stdin=handle)
             docker("create", "--name", database, "--network", network, "--network-alias", "db",
                    "--env-file", temp / "db.env", "-v", f"{name}-postgres:/var/lib/postgresql/data", runtime["database_image"])
             created_containers.append(database)
@@ -261,25 +256,22 @@ def drill(bundle, candidate, report):
                        "-U", db_env["POSTGRES_USER"], "-d", db_env["POSTGRES_DB"], stdin=handle)
             result["checks"]["postgres_restore"] = True
             for phase, image in [("restored", runtime["image"])] + ([("candidate", candidate)] if candidate else []):
-                container = name + "-" + phase
-                docker("create", "--name", container, "--network", network, "--read-only", "--cap-drop", "ALL",
-                       "--security-opt", "no-new-privileges", "--env-file", temp / "app.env", "--no-healthcheck",
-                       "--tmpfs", "/tmp", "--tmpfs", "/app/bootstrap/cache:uid=10001,gid=10001",
-                       "-v", f"{name}-data:/data", "-v", f"{name}-storage:/app/storage",
-                       "--entrypoint", "sleep", image, "infinity")
-                created_containers.append(container)
-                docker("start", container)
+                def command(step, *line):
+                    container = f"{name}-{phase}-{step}"
+                    created_containers.append(container)
+                    return docker("run", "--name", container, "--network", network, "--read-only", "--tmpfs", "/tmp",
+                                  "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--no-healthcheck",
+                                  "--env-file", temp / "app.env", "-v", f"{name}-data:{DATA}", image, *line)
+
                 if phase == "candidate":
                     result["stage"] = "candidate_migrations"
                     print("Applying candidate migrations to the disposable restored database.", flush=True)
-                    docker("exec", container, "php", "artisan", "migrate", "--force", "--no-interaction")
+                    command("migrate", "migrate", "--force")
                 result["stage"] = phase + "_application_checks"
                 print(f"Checking {phase} schema, encrypted values and saved SQLite files.", flush=True)
-                with PROBE.open("rb") as handle:
-                    result["checks"][phase] = json.loads(docker("exec", "-i", container, "php", stdin=handle))
+                result["checks"][phase] = json.loads(command("check", "mad-dash:check-recovery", DATA))
                 if phase == "candidate":
                     compare_candidate(result["checks"]["restored"], result["checks"]["candidate"])
-                docker("stop", container)
             result["passed"] = True
             result["stage"] = "complete"
     finally:

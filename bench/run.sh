@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Measures one backend image: startup, memory, dashboard opens, customer
+# Measures one image: startup, memory, dashboard opens, customer
 # connections and behavior under 20 simultaneous viewers.
 #
 #   bench/run.sh <image> [result.json]
 #
-# The image must accept the roles of docker/compose.prod.yml: migrate, web,
-# worker and scheduler. Everything runs in throwaway containers.
+# Each role of docker/compose.prod.yml runs in a throwaway container.
 set -euo pipefail
 
 image="${1:?usage: bench/run.sh <image> [result.json]}"
@@ -45,23 +44,24 @@ SQL
 
 environment=(
   -e APP_KEY="base64:$(openssl rand -base64 32)" -e MD_EMBED_SECRET="$(openssl rand -hex 32)"
-  -e APP_ENV=production -e APP_DEBUG=false -e APP_URL="http://127.0.0.1:$port"
-  -e DB_CONNECTION=pgsql -e DB_HOST=$prefix-db -e DB_PORT=5432 -e DB_DATABASE=mad_dash -e DB_USERNAME=postgres -e DB_PASSWORD=bench
-  -e CACHE_STORE=database -e SESSION_DRIVER=database -e QUEUE_CONNECTION=database -e MD_AUTH_PER_MINUTE=1000
+  -e APP_URL="http://127.0.0.1:$port" -e DATABASE_URL="postgres://postgres:bench@$prefix-db:5432/mad_dash?sslmode=disable"
+  -e MD_AUTH_PER_MINUTE=1000
 )
-# Four cores for the web role: a common small server, and it leaves the databases
-# and the client their own on the machine that measures.
-role() { docker run -d --name "$prefix-$1" --network $prefix "${environment[@]}" "${@:3}" "$image" "$2" >/dev/null; }
+role() { docker run -d --name "$prefix-$1" --network $prefix --read-only --tmpfs /tmp "${environment[@]}" "${options[@]}" "$image" "${@:2}" >/dev/null; }
 
-docker run --rm --network $prefix "${environment[@]}" "$image" migrate >/dev/null 2>&1
+docker run --rm --network $prefix --read-only --tmpfs /tmp "${environment[@]}" "$image" migrate --force >/dev/null 2>&1
 
 now() { node -e 'process.stdout.write(String(Date.now()))'; }
 started="$(now)"
-role app web --cpus 4 --memory 2g -p "127.0.0.1:$port:8080"
+# Four cores: a common small server, and it leaves the databases and the client their own on
+# the machine that measures.
+options=(--cpus 4 --memory 2g -p "127.0.0.1:$port:8080")
+role app serve
 until curl -sf -o /dev/null "http://127.0.0.1:$port/api/v1/health"; do sleep 0.05; done
 startup=$(($(now) - started))
-role worker worker
-role scheduler scheduler
+options=(--no-healthcheck)
+role worker queue:work --concurrency=4
+role scheduler schedule:work
 sleep 5
 
 memory() { docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $prefix-app $prefix-worker $prefix-scheduler | awk '{sub("mad-dash-bench-","",$1); printf "%s\"%s\":\"%s\"", (NR>1?",":""), $1, $2}'; }

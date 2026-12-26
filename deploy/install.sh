@@ -1,43 +1,23 @@
 #!/usr/bin/env bash
 #
-# mad-dash — one-VM installer for a fresh Linux host.
+# Installs mad-dash in one Linux server, from a checkout. Running it again updates it.
 #
-# WHY THIS AND NOT A TERRAFORM MODULE
-# -----------------------------------
-# The people who self-host an open-source BI tool land in two groups. The ones
-# with a Kubernetes cluster already have their own IaC and want a chart — that
-# is deploy/helm/mad-dash. Everyone else has ONE virtual machine from a
-# provider they picked for unrelated reasons, and what they need is "ssh in,
-# run one thing, get a working install with TLS".
+#   sudo ./deploy/install.sh --domain bi.example.com   # https, with Caddy in front
+#   sudo ./deploy/install.sh                           # http on port 8080
+#   sudo ./deploy/install.sh --small                   # one container, without PostgreSQL
 #
-# A Terraform module cannot serve that second group without choosing a cloud:
-# an AWS module is useless on Hetzner, a GCP module is useless on a bare VPS,
-# and maintaining three of them means three ways to be subtly out of date.
-# Worse, the part Terraform would automate (create a VM, open two ports) is
-# the part every provider already makes trivial, while the part that actually
-# goes wrong — key generation, TLS, migrations, backups, upgrades — is the
-# part this script owns. Anyone who does want Terraform can wrap this file in
-# a `remote-exec`, or wrap the Helm chart; the reverse is not true.
+# Options: --domain NAME, --email ADDRESS (for Let's Encrypt), --dir PATH, --small.
 #
-# WHAT IT DOES (idempotent — safe to re-run for an upgrade):
-#   1. installs Docker if it is missing (official convenience script, prompted)
-#   2. creates /opt/mad-dash with the compose stack and a generated .env
-#   3. generates APP_KEY, MD_EMBED_SECRET and the database password ONCE
-#   4. optionally puts Caddy in front for automatic Let's Encrypt TLS
-#   5. installs a systemd unit so the stack survives a reboot
-#   6. runs migrations and waits for /ready to answer 200
-#
-#   sudo ./deploy/install.sh                          # http on :8080
-#   sudo ./deploy/install.sh --domain bi.example.com  # https via Caddy
-#   sudo ./deploy/install.sh --upgrade                # rebuild + migrate
+# It installs Docker when it is missing (it asks first), writes the settings and the secrets
+# to /opt/mad-dash once, starts the containers, and a systemd unit brings them back after a
+# restart of the server.
 
 set -euo pipefail
 
 INSTALL_DIR="${MD_INSTALL_DIR:-/opt/mad-dash}"
 DOMAIN=""
 EMAIL=""
-UPGRADE=false
-IMAGE="${MD_IMAGE:-mad-dash:latest}"
+SMALL=""
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -52,9 +32,9 @@ while [ $# -gt 0 ]; do
     --domain) DOMAIN="${2:-}"; shift 2 ;;
     --email)  EMAIL="${2:-}";  shift 2 ;;
     --dir)    INSTALL_DIR="${2:-}"; shift 2 ;;
-    --upgrade) UPGRADE=true; shift ;;
+    --small)  SMALL=true; shift ;;
     -h|--help)
-      sed -n '2,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0 ;;
     *) die "unknown option: $1 (try --help)" ;;
   esac
@@ -81,16 +61,23 @@ ok "docker $(docker --version | awk '{print $3}' | tr -d ,)"
 
 # ------------------------------------------------------------------- layout
 mkdir -p "$INSTALL_DIR"
-cp "$REPO_ROOT/docker/compose.prod.yml" "$INSTALL_DIR/compose.yml"
-mkdir -p "$INSTALL_DIR/build"
-# The stack builds from the checkout, so `--upgrade` after a `git pull` is a
-# real upgrade rather than a pull of a tag someone else moved.
-sed -i "s|context: \.\.|context: $REPO_ROOT|" "$INSTALL_DIR/compose.yml"
-ok "stack written to $INSTALL_DIR/compose.yml"
+# An update keeps the kind of installation, or it would start with another, empty database.
+STACK=prod
+if [ -f "$INSTALL_DIR/compose.yml" ]; then
+  grep -q 'image: postgres' "$INSTALL_DIR/compose.yml" || STACK=small
+  [ -z "$SMALL" ] || [ "$STACK" = small ] || die "this installation has PostgreSQL; --small is only for a new one"
+elif [ -n "$SMALL" ]; then
+  STACK=small
+fi
+# The image is built from the checkout, so the update is the one of `git pull`.
+sed "s|context: \.\.|context: $REPO_ROOT|" "$REPO_ROOT/docker/compose.$STACK.yml" > "$INSTALL_DIR/compose.yml"
+ok "stack written to $INSTALL_DIR/compose.yml ($STACK)"
 
-ENV_FILE="$INSTALL_DIR/.env"
+ENV_FILE="$INSTALL_DIR/.env.prod"
 
+NEW=false
 if [ ! -f "$ENV_FILE" ]; then
+  NEW=true
   cp "$REPO_ROOT/docker/.env.prod.example" "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   ok "created $ENV_FILE"
@@ -99,38 +86,29 @@ fi
 # Never overwrites a value that is already set: on an upgrade this must be a
 # no-op, because regenerating APP_KEY orphans every stored credential.
 fill() {
-  local key="$1" value="$2"
-  if grep -qE "^${key}=.+" "$ENV_FILE"; then
-    return
-  fi
-  local tmp; tmp="$(mktemp)"
-  awk -v k="$key" -v v="$value" \
-    '{ if ($0 ~ "^"k"=") { print k"="v } else { print } }' "$ENV_FILE" > "$tmp"
-  mv "$tmp" "$ENV_FILE"
-  chmod 600 "$ENV_FILE"
-  ok "generated $key"
+  grep -q "^$1=." "$ENV_FILE" || { set_value "$1" "$2"; ok "generated $1"; }
+}
+
+set_value() {
+  value="$2" awk -v name="$1" '
+    index($0, name "=") == 1 { print name "=" ENVIRON["value"]; done = 1; next }
+    { print }
+    END { if (!done) print name "=" ENVIRON["value"] }' "$ENV_FILE" > "$ENV_FILE.new"
+  chmod 600 "$ENV_FILE.new"
+  mv "$ENV_FILE.new" "$ENV_FILE"
 }
 
 fill APP_KEY "base64:$(openssl rand -base64 32)"
 fill MD_EMBED_SECRET "$(openssl rand -hex 32)"
-fill POSTGRES_PASSWORD "$(openssl rand -base64 24 | tr -d '\n/+=' | cut -c1-24)"
-
-set_value() {
-  local key="$1" value="$2"
-  local tmp; tmp="$(mktemp)"
-  awk -v k="$key" -v v="$value" \
-    'BEGIN{done=0} { if ($0 ~ "^"k"=") { print k"="v; done=1 } else { print } } END{ if(!done) print k"="v }' \
-    "$ENV_FILE" > "$tmp"
-  mv "$tmp" "$ENV_FILE"
-  chmod 600 "$ENV_FILE"
-}
+fill POSTGRES_PASSWORD "$(openssl rand -hex 24)"
 
 # --------------------------------------------------------------------- TLS
 if [ -n "$DOMAIN" ]; then
   set_value APP_URL "https://$DOMAIN"
   # Caddy owns 80/443 and proxies to the app on loopback; the app container
-  # is no longer published to the world.
+  # is no longer published to the world, so whoever calls it may say who the visitor is.
   set_value MD_HTTP_PORT "127.0.0.1:8080"
+  set_value MD_TRUSTED_PROXIES "*"
 
   cat > "$INSTALL_DIR/Caddyfile" <<CADDY
 # Automatic Let's Encrypt certificates. mad-dash serves the studio, the embed
@@ -139,7 +117,7 @@ if [ -n "$DOMAIN" ]; then
 $DOMAIN {
 ${EMAIL:+	tls $EMAIL
 }	encode zstd gzip
-	# CSV uploads default to a 10 MB cap (MD_UPLOAD_MAX_KB); leave room.
+	# A spreadsheet has up to 10 MB (MD_UPLOAD_MAX_KB).
 	request_body {
 		max_size 64MB
 	}
@@ -168,8 +146,12 @@ CADDYCOMPOSE
   COMPOSE_FILES="-f $INSTALL_DIR/compose.yml -f $INSTALL_DIR/compose.tls.yml"
   ok "TLS front door configured for $DOMAIN"
   warn "point an A/AAAA record at this host before the first request, or the certificate order fails"
+elif [ -f "$INSTALL_DIR/compose.tls.yml" ]; then
+  COMPOSE_FILES="-f $INSTALL_DIR/compose.yml -f $INSTALL_DIR/compose.tls.yml"
+  ok "keeping the domain of this installation"
 else
-  set_value APP_URL "http://$(hostname -I 2>/dev/null | awk '{print $1}' || echo localhost):8080"
+  address="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+  [ "$NEW" = false ] || set_value APP_URL "http://${address:-localhost}:8080"
   COMPOSE_FILES="-f $INSTALL_DIR/compose.yml"
   warn "no --domain given: serving plain HTTP on :8080."
   warn "studio tokens and embed JWTs ride in headers — put TLS in front before real use."
@@ -192,6 +174,8 @@ WorkingDirectory=$INSTALL_DIR
 ExecStart=/usr/bin/docker compose --env-file $ENV_FILE $COMPOSE_FILES up -d --remove-orphans
 ExecStop=/usr/bin/docker compose --env-file $ENV_FILE $COMPOSE_FILES down
 TimeoutStartSec=0
+# The jobs that are running end before the containers stop.
+TimeoutStopSec=infinity
 
 [Install]
 WantedBy=multi-user.target
@@ -207,39 +191,40 @@ fi
 # --------------------------------------------------------------------- boot
 bold ""
 info "building the image (first run takes a few minutes)…"
+MD_VERSION="$(git -c safe.directory="$REPO_ROOT" -C "$REPO_ROOT" describe --tags --always 2>/dev/null || true)"
+export MD_VERSION
 docker compose --env-file "$ENV_FILE" $COMPOSE_FILES build
 
 info "starting the stack…"
-# The compose stack runs migrations as a one-shot `migrate` service that every
-# other service waits on, so there is nothing to sequence here.
 docker compose --env-file "$ENV_FILE" $COMPOSE_FILES up -d --remove-orphans
 
 info "waiting for readiness…"
+READY="http://127.0.0.1:$(sed -n 's/^MD_HTTP_PORT=//p' "$ENV_FILE" | sed 's/.*://')/api/v1/ready"
 for _ in $(seq 1 60); do
-  if curl -fsS "http://127.0.0.1:8080/api/v1/ready" >/dev/null 2>&1; then
+  if curl -fsS "$READY" >/dev/null 2>&1; then
     ok "mad-dash is ready"
     break
   fi
   sleep 2
 done
 
-curl -fsS "http://127.0.0.1:8080/api/v1/ready" >/dev/null 2>&1 || {
+curl -fsS "$READY" >/dev/null 2>&1 || {
   err_logs=$(docker compose --env-file "$ENV_FILE" $COMPOSE_FILES logs --tail=40 app 2>&1 || true)
   printf '%s\n' "$err_logs" >&2
   die "the app did not become ready — see the logs above"
 }
 
 bold ""
-if [ "$UPGRADE" = true ]; then
-  bold "  mad-dash upgraded"
-else
+if [ "$NEW" = true ]; then
   bold "  mad-dash installed"
+else
+  bold "  mad-dash updated"
 fi
 printf '   url        %s\n' "$(grep '^APP_URL=' "$ENV_FILE" | cut -d= -f2-)"
 printf '   config     %s   (mode 600 — it holds APP_KEY)\n' "$ENV_FILE"
 printf '   control    systemctl {start,stop,restart} mad-dash\n'
 printf '   logs       docker compose --env-file %s %s logs -f\n' "$ENV_FILE" "$COMPOSE_FILES"
-printf '   upgrade    git pull && sudo %s --upgrade\n' "$0"
+printf '   upgrade    git pull && sudo %s\n' "$0"
 printf '\n'
 printf '   BACK UP %s AND THE DATABASE TOGETHER.\n' "$ENV_FILE"
 printf '   APP_KEY decrypts every stored data source credential; a database\n'

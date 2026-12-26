@@ -3,8 +3,8 @@ mad-dash {{ .Chart.AppVersion }} is installing as {{ include "mad-dash.fullname"
 Roles deployed from one image ({{ include "mad-dash.image" . }}):
   web        {{ if .Values.web.autoscaling.enabled }}{{ .Values.web.autoscaling.minReplicas }}–{{ .Values.web.autoscaling.maxReplicas }} replicas (HPA){{ else }}{{ .Values.web.replicaCount }} replica(s){{ end }}
   worker     {{ if .Values.worker.enabled }}{{ .Values.worker.replicaCount }} replica(s){{ else }}DISABLED — digests, alerts, schema sync and cache warm-up will not run{{ end }}
-  scheduler  {{ if .Values.scheduler.enabled }}1 replica (never more){{ else }}DISABLED — nothing is ever due{{ end }}
-  migrate    {{ if .Values.migrations.enabled }}pre-upgrade Job{{ else }}DISABLED — run `artisan migrate --force` yourself before traffic{{ end }}
+  scheduler  {{ if .Values.scheduler.enabled }}1 replica{{ else }}DISABLED — nothing is ever due{{ end }}
+  migrate    {{ if .Values.migrations.enabled }}before each pod starts{{ else }}DISABLED — run `migrate --force` yourself before each update{{ end }}
 
 Watch it come up:
 
@@ -39,24 +39,14 @@ No ingress. Expose the Service yourself, or set ingress.enabled=true.
 ⚠ persistence.accessMode=ReadWriteOnce with web.replicaCount={{ .Values.web.replicaCount }}.
   The volume is shared by web, worker and scheduler; RWO binds it to a single
   node, so pods scheduled elsewhere will hang on mount. Use a ReadWriteMany
-  class, pin the pods to one node, or set MD_ALLOW_SQLITE=false to turn off
-  uploads and materialization entirely.
-{{- end }}
-
-{{- if not .Values.secrets.embedSecret }}
-{{- if not .Values.secrets.existingSecret }}
-
-ℹ secrets.embedSecret is empty — the embed channel is disabled and will fail
-  loudly the first time someone embeds a dashboard. Generate one with
-  `openssl rand -hex 32`.
-{{- end }}
+  class, or pin the pods to one node.
 {{- end }}
 
 {{- if .Values.observability.metrics.enabled }}
 
 Metrics: /api/v1/metrics on the web Service
   {{- if .Values.secrets.metricsToken }} (Bearer token required){{ else }} (no token set — only the trusted ranges {{ .Values.observability.trustedIps }} may scrape){{ end }}
-What to alert on is listed in docs/self-hosting.md § What to monitor.
+What to alert on is listed in docs/self-hosting.md § What to watch.
 {{- else }}
 
 ℹ Metrics are off; /api/v1/metrics answers 404. Turn on with
