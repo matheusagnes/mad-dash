@@ -29,6 +29,7 @@ func (m Account) queue(ctx context.Context, user *models.User) error {
 	return mail.To(mail.Address{Name: user.Name, Email: user.Email}).Queue(ctx, m)
 }
 
+// Speaking gives the context where messages are in the language of the person.
 func Speaking(ctx context.Context, user *models.User) context.Context {
 	return lang.WithLocale(ctx, strings.ReplaceAll(user.Locale, "-", "_"))
 }
