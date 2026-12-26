@@ -89,6 +89,31 @@ func ofLake(table *models.LakeTable, last *models.LakeRun, now time.Time) Signal
 	return signal
 }
 
+// ofTransform tells how a table that is made of a query is.
+func ofTransform(made *models.Transform, last *models.TransformRun) Signal {
+	at := api.Time(made.PublishedAt)
+	switch {
+	case last != nil && last.Status == models.TransformFailed:
+		return Signal{Attention, "transform_failed", at}
+	case last != nil && last.OpenTransformID != nil:
+		return Signal{Running, "transform_running", at}
+	case made.PublishedAt == nil:
+		return Signal{Unverified, "transform_empty", at}
+	}
+
+	return Signal{Fine, "transform_ok", at}
+}
+
+func lastOf(made *models.Transform, runs []models.TransformRun) *models.TransformRun {
+	for i := range runs {
+		if made.LastRunID != nil && runs[i].ID == *made.LastRunID {
+			return &runs[i]
+		}
+	}
+
+	return nil
+}
+
 func ofDelivery(outcome *models.DeliveryOutcome, now time.Time) Signal {
 	if outcome == nil {
 		return Signal{Unverified, "delivery_unverified", nil}
