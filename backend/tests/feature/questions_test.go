@@ -248,7 +248,7 @@ func TestAQuestionSaysNothingOfTheOneThatItReads(t *testing.T) {
 	ask := func(widget string) map[string]any {
 		return map[string]any{"kind": "model", "dataSourceUlid": r.source.ULID, "spec": about(widget)}
 	}
-	contains(t, reader.PostJSON(widgets+"/preview", ask(secret)).Body, "Quiet layoffs")
+	contains(t, reader.PostJSON(widgets+"/preview", ask(secret)).Body, `"reason":"source_kind"`)
 	r.restrict()
 	answer := reader.PostJSON(widgets+"/preview", ask(secret))
 	refused(t, answer, http.StatusForbidden, "auth.forbidden")

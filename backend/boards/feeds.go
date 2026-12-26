@@ -264,7 +264,7 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 			return nil, missing(err)
 		}
 		if w.DashboardID != nil {
-			return nil, failure.New(failure.InvalidWidget, "'"+w.Name+"' is only for one dashboard. Put it in the library to read it in another question.",
+			return nil, failure.New(failure.InvalidWidget, "That question is only for one dashboard. Put it in the library to read it in another one.",
 				failure.Details("reason", "source_private"))
 		}
 		var dataset *models.Dataset
@@ -310,7 +310,7 @@ func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed,
 	if spec.Query == nil || spec.Goal != nil || slices.ContainsFunc(spec.Questions(), func(q sqlgen.Question) bool {
 		return len(q.Calculations) > 0 || slices.ContainsFunc(q.Dimensions, sqlgen.Dimension.NeedsStep)
 	}) {
-		return nil, notASource(name)
+		return nil, errNotASource()
 	}
 	if dataset == nil {
 		if !spec.AsksQuestion() {
@@ -328,8 +328,9 @@ func answerOf(name string, dataset *models.Dataset, kind, stored string) (*Feed,
 	return feed, nil
 }
 
-func notASource(name string) error {
-	return failure.New(failure.InvalidWidget, "The answer to '"+name+"' cannot be read by another question: it is a SELECT, a pivot table, or has calculations.",
+// errNotASource has no name, as who opens a card that was published may not see what it reads.
+func errNotASource() error {
+	return failure.New(failure.InvalidWidget, "The answer to that question cannot be read by another one: it is a SELECT, a pivot table, or has calculations.",
 		failure.Details("reason", "source_kind"))
 }
 
@@ -339,7 +340,7 @@ func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
 	find := kept(ctx, c.Source)
 	reads := func(named sqlgen.Source) (*Feed, error) {
 		if named.Widget != "" {
-			// Some of the refusals say what the question is called.
+			// What would go around in a circle is told by its names.
 			w, err := tenant.Query[models.Widget](ctx).WhereEq("ulid", named.Widget).WhereEq("data_source_id", c.Source.ID).First(ctx)
 			if err != nil {
 				return nil, missing(err)
