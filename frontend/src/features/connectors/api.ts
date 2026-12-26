@@ -280,6 +280,7 @@ export interface Adding {
   dataSourceUlid?: string;
   dataSourceName?: string;
   restricted?: boolean;
+  customerUlid?: string;
   hours: number;
   accounts: { reference?: string; name?: string; options?: Record<string, unknown> }[];
 }

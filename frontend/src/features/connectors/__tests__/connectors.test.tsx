@@ -338,6 +338,11 @@ it('connects an API, from its address to the first reading', async () => {
       return HttpResponse.json({ data: [account()] }, { status: 201 });
     }),
   );
+  server.use(
+    http.get('*/api/v1/customers', () =>
+      HttpResponse.json({ data: [{ ulid: 'CU1', name: 'Padaria', archivedAt: null }] }),
+    ),
+  );
   const user = userEvent.setup();
   renderWithProviders(<NewAccountPage />);
   await user.click(await screen.findByRole('button', { name: /API \(JSON\)/ }));
@@ -356,6 +361,7 @@ it('connects an API, from its address to the first reading', async () => {
   await user.click(screen.getByRole('button', { name: 'Continuar' }));
 
   expect(await screen.findByLabelText('Nome da conexão de dados')).toHaveValue('Últimos pedidos');
+  await user.selectOptions(await screen.findByLabelText('Cliente'), 'Padaria');
   await user.click(screen.getByRole('button', { name: 'Começar a ler' }));
   await waitFor(() => expect(sent).toHaveLength(3));
   expect(sent[0]).toEqual({
@@ -365,6 +371,7 @@ it('connects an API, from its address to the first reading', async () => {
   expect(sent[2]).toMatchObject({
     connection: 'C1',
     dataSourceName: 'Últimos pedidos',
+    customerUlid: 'CU1',
     restricted: false,
     hours: 24,
     accounts: [
