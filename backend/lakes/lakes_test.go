@@ -33,6 +33,7 @@ import (
 	"app/engine/lake"
 	"app/lakes"
 	"app/models"
+	"app/tenant"
 	"app/tests"
 )
 
