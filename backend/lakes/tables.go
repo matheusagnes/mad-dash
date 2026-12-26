@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/audit"
 	"app/engine/lake"
 	"app/engine/schedule"
 	"app/engine/transport"
@@ -225,6 +226,9 @@ func Create(ctx context.Context, source *models.DataSource, name string, wish *W
 		if err := tenant.Create(ctx, table); err != nil {
 			return err
 		}
+		if err := audit.Record(ctx, models.LakeAdded, audit.OfLakeTable(table), chosen(table)); err != nil {
+			return err
+		}
 
 		return add(ctx, table, table.CreatedBy, models.LakeWhole)
 	})
@@ -267,7 +271,10 @@ func Edit(ctx context.Context, source *models.DataSource, table *models.LakeTabl
 				return api.Fail(http.StatusConflict, api.LakeRunning, "This table is being copied. Wait for it to end, or cancel it.")
 			}
 		}
-		if err := model.Update(ctx, table, values); err != nil || same {
+		if err := model.Update(ctx, table, values); err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, models.LakeEdited, audit.OfLakeTable(table), chosen(table)); err != nil || same {
 			return err
 		}
 
@@ -278,6 +285,22 @@ func Edit(ctx context.Context, source *models.DataSource, table *models.LakeTabl
 	}
 
 	return StartWaiting(ctx)
+}
+
+// chosen is what the trail says of a table: how many columns are copied, and how many of them
+// say something about a person and go as they are.
+func chosen(table *models.LakeTable) audit.Details {
+	columns, personal := 0, 0
+	for _, column := range table.Columns.V {
+		if column.Treatment != lake.LeaveOut {
+			columns++
+		}
+		if column.Treatment == lake.Keep && column.Personal != "" {
+			personal++
+		}
+	}
+
+	return audit.Details{"columns": columns, "personal": personal}
 }
 
 func copied(table *models.LakeTable) []lake.Column {
@@ -311,7 +334,12 @@ func Delete(ctx context.Context, table *models.LakeTable) error {
 	}
 	// The row first: without it nothing asks for the table again, and the next tidying would
 	// delete what this does not.
-	if _, err := tenant.Query[models.LakeTable](ctx).WhereEq("id", table.ID).Delete(ctx); err != nil {
+	err = audit.Change(ctx, models.LakeRemoved, audit.OfLakeTable(table), nil, func(ctx context.Context) error {
+		_, err := tenant.Query[models.LakeTable](ctx).WhereEq("id", table.ID).Delete(ctx)
+
+		return err
+	})
+	if err != nil {
 		return err
 	}
 	for _, run := range runs {

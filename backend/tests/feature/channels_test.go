@@ -20,8 +20,10 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/mailtest"
+	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/engine/lake"
 	"app/exports"
 	"app/models"
 	"app/tests"
@@ -237,12 +239,36 @@ func openMarket(t *testing.T, more map[string]string) *market {
 	}
 	owner.PutJSON(rules.url+"/protection", map[string]any{"mode": "rules", "baseline": rules.baseline(), "open": []any{}}).AssertOK()
 
-	m.places = map[string]string{"dashboard": board, "token": shared.Data.Token, "embed": token, "channel": channel}
+	m.places = map[string]string{"dashboard": board, "token": shared.Data.Token, "embed": token, "channel": channel, "copy": m.copied()}
 	if t.Failed() {
 		t.FailNow() // nothing below would mean anything
 	}
 
 	return m
+}
+
+// copied is a table that was in the lake before it had rules. The number of its rows is one of
+// the secrets too.
+func (m *market) copied() string {
+	m.t.Helper()
+	ctx, run := m.client.Context(), &models.LakeRun{
+		OrganizationID: m.ana.Organization.ID, DataSourceID: m.source.ID, Kind: models.LakeWhole, Status: models.LakePublished, RowsRead: 880088,
+		ReadyAt: date.Now(m.client.Context()),
+	}
+	table := &models.LakeTable{
+		OrganizationID: m.ana.Organization.ID, DataSourceID: m.source.ID, SourceTable: "customers", Name: "customers", Label: "Customers",
+		Mode: models.LakeWhole, Rows: new(int64(880088)), Columns: db.JSON[[]lake.Column]{V: []lake.Column{{Name: "qxpay", Type: lake.Integer}}},
+		Key: db.JSON[[]string]{V: []string{}}, Checks: db.JSON[[]lake.Check]{V: []lake.Check{}},
+	}
+	if err := model.Create(ctx, table); err != nil {
+		m.t.Fatal(err)
+	}
+	run.LakeTableID = table.ID
+	if err := model.Create(ctx, run); err != nil {
+		m.t.Fatal(err)
+	}
+
+	return table.ULID
 }
 
 // check fails when a person gets what they may not. It tells whether what they got has
@@ -283,7 +309,8 @@ var loud = strings.Fields(`
 	/api/v1/widgets/{ulid}/versions/{version} /api/v1/datasets/{ulid}/field-values /api/v1/datasets/{ulid}/rollups /api/v1/datasources/{ulid}/schema
 	/api/v1/lineage/graph /api/v1/metadata/datasources/{ulid}/tables /api/v1/metadata/datasources/{ulid}/columns
 	/api/v1/query-runs/{queryRun} /api/v1/semantic-code/archive /api/v1/solution-packages/export /api/v1/widgets/{ulid}
-	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/datasources/{ulid}/row-policy`)
+	/api/v1/widgets/{ulid}/render /api/v1/widgets/{ulid}/summary /api/v1/datasources/{ulid}/row-policy
+	/api/v1/lake/tables /api/v1/lake/tables/{ulid} /api/v1/lake/tables/{ulid}/runs`)
 
 // quiet are the routes with a part to fill in that have nothing of the customers, or that
 // another part of the test looks at. A new route is tried by itself when it is about a
@@ -301,10 +328,11 @@ var quiet = strings.Fields(`
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
-// to read what has rules, and the rest is not turned on.
+// to read what has rules, nor copy it, and the rest is not turned on.
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes
-	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics`)
+	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics
+	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace`)
 
 // queries are what some routes need to be asked for.
 func (m *market) queries() map[string][]string {
@@ -318,6 +346,7 @@ func (m *market) queries() map[string][]string {
 		"/api/v1/browse/tables/profile":               {table + "customers", table + "qxvault"},
 		"/api/v1/dashboards/{ulid}":                   {"", "mode=draft"},
 		"/api/v1/datasets/{ulid}/field-values":        {"field=place", "field=person", "field=place&search=side"},
+		"/api/v1/lake/datasources/{ulid}/table":       {"table=customers", "table=qxvault"},
 		"/api/v1/lineage/counts":                      {"type=dataset", "type=widget"},
 		"/api/v1/lineage/graph":                       {"node=dataset:" + m.dataset, "node=widget:" + m.cards["closed"], "node=widget:" + m.cards["boxes"], "node=datasource:" + m.source.ULID},
 		"/api/v1/lineage/impact":                      {"node=dataset:" + m.dataset},
@@ -368,7 +397,7 @@ var toFill = regexp.MustCompile(`\{[^}]+\}`)
 func (m *market) fill(uri string) []string {
 	about := map[string][]string{
 		"/dashboards/{": {m.places["dashboard"]}, "/datasets/{": {m.dataset, m.boxes, m.raw}, "/datasources/{": {m.source.ULID},
-		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(),
+		"/widgets/{": slices.Sorted(stdmaps.Values(m.cards)), "/query-runs/{": m.runs(), "/lake/tables/{": {m.places["copy"]},
 	}
 	if !strings.Contains(uri, "{") {
 		return []string{uri}
@@ -522,6 +551,9 @@ var writes = strings.Fields(`
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/uploads/csv POST /api/v1/uploads/preview POST /api/v1/uploads/spreadsheet
 
+	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
+	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
+	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
 	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes

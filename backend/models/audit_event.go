@@ -50,6 +50,12 @@ const (
 	ThemeChanged AuditAction = "theme_changed"
 	ThemeDeleted AuditAction = "theme_deleted"
 
+	LakeAdded      AuditAction = "lake_table_added"
+	LakeEdited     AuditAction = "lake_table_changed"
+	LakeRemoved    AuditAction = "lake_table_removed"
+	LakeLetIn      AuditAction = "lake_copy_published" // although a check held it
+	LakeTurnedAway AuditAction = "lake_copy_discarded"
+
 	KeyCreated AuditAction = "key_created"
 	KeyChanged AuditAction = "key_changed"
 	KeyRevoked AuditAction = "key_revoked"
@@ -62,6 +68,7 @@ var AuditActions = []AuditAction{
 	MemberInvited, InviteCancelled, MemberAdded, MemberRole, MemberRemoved, MemberAttributed, MemberMonitoring, SessionsEnded, FactorWasReset,
 	GroupCreated, GroupChanged, GroupDeleted, AccessChanged, DataRulesChanged, ProtectionChanged, SignInRulesChanged, SignOnChanged,
 	BrandChanged, ThemeCreated, ThemeChanged, ThemeDeleted,
+	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway,
 	KeyCreated, KeyChanged, KeyRevoked,
 }
 

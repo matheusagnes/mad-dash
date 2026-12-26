@@ -5957,7 +5957,12 @@
       "brand_changed": "Changed the brand",
       "theme_created": "Created a theme",
       "theme_changed": "Changed a theme",
-      "theme_deleted": "Deleted a theme"
+      "theme_deleted": "Deleted a theme",
+      "lake_table_added": "Began to copy a table to the lake",
+      "lake_table_changed": "Changed what is copied to the lake",
+      "lake_table_removed": "Stopped copying a table to the lake",
+      "lake_copy_published": "Showed a copy that did not pass its checks",
+      "lake_copy_discarded": "Discarded a copy that did not pass its checks"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -5966,7 +5971,8 @@
       "data_source": "connection",
       "collection": "collection",
       "audit": "audit trail",
-      "theme": "theme"
+      "theme": "theme",
+      "lake_table": "table of the lake"
     },
     "details": {
       "role": "role",
@@ -5993,7 +5999,9 @@
       "card": "card",
       "password": "password",
       "until": "until",
-      "changed": "changed"
+      "changed": "changed",
+      "columns": "columns copied",
+      "personal": "personal data as it is"
     },
     "values": {
       "viewer": "viewer",
