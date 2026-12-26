@@ -12,7 +12,7 @@ import (
 // them once. The steps after the first one only read what the one before answers.
 func (s *Spec) Refs() []string {
 	var refs []string
-	questions := s.questions()
+	questions := s.Questions()
 	if len(questions) > 0 {
 		refs = refsOf(questions[0])
 	}
@@ -77,7 +77,7 @@ func refsOf(question sqlgen.Question) []string {
 
 // Segments are the names of the ones of the model that the spec filters by.
 func (s *Spec) Segments() []string {
-	questions := s.questions()
+	questions := s.Questions()
 	if len(questions) == 0 {
 		return nil
 	}

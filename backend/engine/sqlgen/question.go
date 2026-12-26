@@ -89,6 +89,9 @@ func ParseQuestion(value any) (Question, error) {
 	}
 	for i, item := range steps {
 		written, _ := item.(*ordered.Map)
+		if none, isList := item.([]any); isList && len(none) == 0 {
+			written = &ordered.Map{} // what ordered.Decode makes of {}, which keeps every column
+		}
 		if written == nil {
 			return Question{}, failure.New(failure.Invalid, fmt.Sprintf("steps[%d] must be an object.", i), nil)
 		}

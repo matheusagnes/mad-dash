@@ -2,8 +2,10 @@ package boards
 
 import (
 	"context"
+	"maps"
 	"slices"
 
+	"app/engine/block"
 	"app/engine/model"
 	"app/engine/sqlgen"
 	"app/engine/widget"
@@ -46,6 +48,20 @@ func (d *drawer) advance(ctx context.Context) error {
 		return d.regroup(ctx)
 	}
 
+	written := map[string]bool{} // it may be made of a date, whatever its type
+	for _, step := range d.Spec.Questions() {
+		for _, column := range step.Columns {
+			written[column.Name] = true
+		}
+	}
+	source := m
+	// A condition on a number of the groups leaves periods out too.
+	takesPeriods := func(filter model.Filter) bool {
+		field := source.Field(filter.Field)
+
+		return field == nil || written[filter.Field] || field.Type == model.Date || field.Type == model.Datetime
+	}
+
 	first := *d.Card
 	first.Model, first.Spec = m, &widget.Spec{Kind: widget.Model, Query: &question, Params: spec.Params, Display: spec.Display}
 	d.Card = &first
@@ -54,6 +70,8 @@ func (d *drawer) advance(ctx context.Context) error {
 	}
 	question, spec.Display = *d.Spec.Query, d.Spec.Display
 	question.Steps = steps
+	before := append([]sqlgen.Question{question}, steps[:len(steps)-1]...)
+	before[0].Filters = d.filters(question.Filters)
 	m, question, err = sqlgen.Last(m, question, d.Source.Engine, func(_ *sqlgen.Model, filters []model.Filter) []model.Filter {
 		filters = d.filters(filters)
 		reached := *d.applied
@@ -65,6 +83,13 @@ func (d *drawer) advance(ctx context.Context) error {
 		return err
 	}
 	use(question)
+	calculations := question.Calculations
+	if spec.Pivot != nil {
+		calculations = spec.Pivot.Calculations
+	}
+	if cutBefore(calculations, before, takesPeriods) {
+		d.notices = append(d.notices, block.Notice{Reason: block.CutBefore})
+	}
 
 	return d.regroup(ctx)
 }
@@ -73,15 +98,6 @@ func (d *drawer) advance(ctx context.Context) error {
 // in all of its steps. It is not ok when one of them is about something that the model does
 // not have, and so cannot be told of its rows.
 func (c *Card) readBy() (filters []model.Filter, ok bool) {
-	var question sqlgen.Question
-	if c.Spec.Query != nil {
-		question = *c.Spec.Query
-	} else {
-		question = c.Spec.Pivot.Before()
-		question.Steps = append(slices.Clone(question.Steps), sqlgen.Question{
-			Dimensions: c.Spec.Pivot.Dimensions(), Filters: c.Spec.Pivot.Filters,
-		})
-	}
 	same := map[string]bool{} // the fields of the model that a step reads as they are
 	for _, field := range c.Model.Definition().Fields {
 		same[field.Name] = true
@@ -90,8 +106,15 @@ func (c *Card) readBy() (filters []model.Filter, ok bool) {
 	for _, metric := range c.Model.Definition().Metrics {
 		numbers[metric.Name] = true
 	}
-	for _, step := range append([]sqlgen.Question{question}, question.Steps...) {
+	for _, step := range c.Spec.Questions() {
+		// A name that the step before did not answer with is free, and may be of something else.
+		for _, column := range step.Columns {
+			delete(same, column.Name)
+			delete(numbers, column.Name)
+		}
+		given := maps.Clone(numbers)
 		for _, measure := range step.Measures {
+			delete(same, measure.Name)
 			numbers[measure.Name] = true
 		}
 		for _, filter := range step.Filters {
@@ -103,14 +126,33 @@ func (c *Card) readBy() (filters []model.Filter, ok bool) {
 			}
 		}
 		if len(step.Dimensions)+len(step.Metrics) == 0 {
+			numbers = given
+
 			continue
 		}
-		next := map[string]bool{}
+		fields, metrics := map[string]bool{}, map[string]bool{}
 		for _, dimension := range step.Dimensions {
-			next[dimension.Field] = same[dimension.Field] && dimension.Bucket == ""
+			if _, twice := fields[dimension.Field]; !twice { // the second one has another name
+				fields[dimension.Field] = same[dimension.Field] && dimension.Bucket == ""
+			}
 		}
-		same = next
+		for _, metric := range step.Metrics {
+			metrics[metric] = numbers[metric]
+		}
+		same, numbers = fields, metrics
 	}
 
 	return filters, true
+}
+
+// cutBefore tells whether a calculation of the last step goes back in time further than the
+// steps before it do. Only the filters of its own question can be moved to an earlier period.
+func cutBefore(calculations []sqlgen.Calculation, steps []sqlgen.Question, takesPeriods func(model.Filter) bool) bool {
+	goesBack := slices.ContainsFunc(calculations, func(c sqlgen.Calculation) bool {
+		return c.Kind.Compares() || c.Kind == sqlgen.MovingAverage || c.Kind == sqlgen.RunningTotal && c.Restart != ""
+	})
+
+	return goesBack && slices.ContainsFunc(steps, func(step sqlgen.Question) bool {
+		return step.Limit > 0 || slices.ContainsFunc(step.Filters, takesPeriods)
+	})
 }

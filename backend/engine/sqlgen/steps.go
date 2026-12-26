@@ -190,7 +190,7 @@ func (m *Model) adding(columns []model.Field, measures []model.Metric) (*Model, 
 			return nil, failure.New(failure.Calculation, fmt.Sprintf(
 				"Metric '%s': '%s' of several groups does not add up to the one of all, so its sum and its average would be wrong. "+
 					"Take it from the first step with larger groups, or use the smallest, the largest or the median.", measure.Name, measure.Field),
-				failure.Details("reason", "not_additive", "calculation", measure.Name, "field", measure.Field))
+				failure.Details("reason", "summarized_twice", "calculation", measure.Name, "field", measure.Field))
 		}
 	}
 

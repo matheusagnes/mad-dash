@@ -300,6 +300,17 @@ func TestAVisitorSeesNoOptionOfRowsThatNoCardReads(t *testing.T) {
 			"columns": []any{map[string]any{"name": "double", "type": "number", "expression": "visits * 2"}},
 			"filters": []any{map[string]any{"field": "double", "op": ">", "value": 1}},
 		}}}}, want: `[]`},
+		// The first step does not answer with the metric, so its name is free for a text.
+		{name: "a text with the name of a metric", cards: []map[string]any{{"steps": []any{
+			map[string]any{"dimensions": []string{"city"}},
+			map[string]any{
+				"columns": []any{map[string]any{"name": "visits", "type": "string", "expression": "upper(city)"}},
+				"filters": []any{map[string]any{"field": "visits", "op": "=", "value": "RIO"}},
+			},
+		}}}, want: `[]`},
+		{name: "a number that the step before answers with", cards: []map[string]any{{"filters": of("state", "SP")["filters"], "steps": []any{
+			map[string]any{"filters": []any{map[string]any{"field": "visits", "op": ">", "value": 0}}},
+		}}}, want: `["Campinas","Santos"]`},
 		{name: "a parameter that nobody may change", cards: []map[string]any{waits("SP")}, want: `["Campinas","Santos"]`},
 		{name: "one that a filter changes", bound: "where", cards: []map[string]any{waits("SP")}, sent: []string{"filters", `{"uf":"RJ"}`}, want: `["Niterói","Rio"]`},
 	} {

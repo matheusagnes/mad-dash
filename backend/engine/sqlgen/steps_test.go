@@ -68,7 +68,7 @@ func TestWhatDoesNotAddUpIsNotAdded(t *testing.T) {
 					if wanted := adds || agg == "max" || agg == "median"; wanted != (err == nil) {
 						t.Errorf("%s: %v", text, err)
 					} else if err != nil {
-						if reason, _ := refusal(t, err).Details.Get("reason"); reason != "not_additive" {
+						if reason, _ := refusal(t, err).Details.Get("reason"); reason != "summarized_twice" {
 							t.Errorf("%s: %v", text, err)
 						}
 					}

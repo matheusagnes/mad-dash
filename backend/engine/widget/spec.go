@@ -575,15 +575,15 @@ func wide(dimension sqlgen.Dimension) sqlgen.Dimension {
 // filters are the ones of every step.
 func (s *Spec) filters() []model.Filter {
 	var filters []model.Filter
-	for _, question := range s.questions() {
+	for _, question := range s.Questions() {
 		filters = append(filters, question.Filters...)
 	}
 
 	return filters
 }
 
-// questions are the steps of the widget, from the one that asks the model.
-func (s *Spec) questions() []sqlgen.Question {
+// Questions are the steps of the widget, from the one that asks the model.
+func (s *Spec) Questions() []sqlgen.Question {
 	var first sqlgen.Question
 	switch {
 	case s.Query != nil:
