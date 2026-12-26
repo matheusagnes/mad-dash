@@ -113,6 +113,10 @@ DuckDB is C++. With it in another module, the server is still one static binary 
 and a test of `backend/engine` fails if it ever requires DuckDB. In another process, a failure
 or a lack of memory ends the engine of one organization, and the next question starts it again.
 
+DuckDB does not always stop a query that was cancelled: a `WITH RECURSIVE` without an end can go on
+for ever. When one goes on for three seconds after its time, the process answers `timeout` and
+ends.
+
 ## What is between a query and the rest of the disk
 
 No layer is enough alone. The tests try each one without the others.

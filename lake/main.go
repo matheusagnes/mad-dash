@@ -89,7 +89,9 @@ func read(ctx context.Context, flags *flag.FlagSet, args []string) error {
 	}
 	defer reader.Close()
 
-	return answer(ctx, *socket, engine.Handler(reader, *timeout), *timeout)
+	return answer(ctx, *socket, engine.Handler(reader, *timeout, func() {
+		log.Fatal("a query did not stop, and the engine ends with it")
+	}), *timeout)
 }
 
 func write(ctx context.Context, flags *flag.FlagSet, args []string) error {

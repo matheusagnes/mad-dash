@@ -167,6 +167,26 @@ func TestAnEngineThatDiedIsStartedAgain(t *testing.T) {
 	i.asks(t, one, words, 200, "first")
 }
 
+// DuckDB may not stop this one, and then the engine ends with it.
+func TestAQueryWithoutAnEndDoesNotKeepTheEngine(t *testing.T) {
+	i := install(t, func(s *Settings) { s.Timeout = time.Second })
+	i.publish(t, one, "x")
+	for _, what := range []string{"*", "count(*)"} {
+		for range 3 {
+			started := time.Now()
+			status, body, err := i.post(t.Context(), one, "query", map[string]any{
+				"sql": "WITH RECURSIVE x AS (SELECT 1 AS a UNION ALL SELECT a + 1 FROM x, range(3)) SELECT " + what + " FROM x", "limit": 20,
+			})
+			took := time.Since(started).Round(time.Millisecond)
+			t.Logf("%s gave %d %.80q in %v", what, status, body, took)
+			if err != nil || took > 8*time.Second {
+				t.Errorf("it took %v (%v)", took, err)
+			}
+			i.asks(t, one, words, 200, "x")
+		}
+	}
+}
+
 func TestOnlySomeEnginesRunAtTheSameTime(t *testing.T) {
 	i := install(t, func(s *Settings) { s.Readers = 2 })
 	for _, lake := range []string{one, two, three} {

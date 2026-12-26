@@ -28,8 +28,13 @@ type Failure struct {
 	Message string `json:"message"`
 }
 
-// Handler answers POST /query. Whoever closes the request stops its query.
-func Handler(reader *Reader, timeout time.Duration) http.Handler {
+// patience is how long DuckDB may take to stop a query.
+const patience = 3 * time.Second
+
+// Handler answers POST /query. Whoever closes the request stops its query. DuckDB does not always
+// obey: a WITH RECURSIVE without an end can go on for as long as the process does. Then stuck is
+// called, which has to end the process.
+func Handler(reader *Reader, timeout time.Duration, stuck func()) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthy", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -45,7 +50,22 @@ func Handler(reader *Reader, timeout time.Duration) http.Handler {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
-		answer, err := reader.Query(ctx, asked.SQL, bound(asked.Params), min(max(asked.Limit, 1), maxRows))
+		var answer *Answer
+		var err error
+		done := make(chan struct{})
+		go func() {
+			answer, err = reader.Query(ctx, asked.SQL, bound(asked.Params), min(max(asked.Limit, 1), maxRows))
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(timeout + patience):
+			reply(w, http.StatusGatewayTimeout, Failure{"timeout", "The query did not stop."})
+			http.NewResponseController(w).Flush()
+			stuck()
+
+			return
+		}
 		if err != nil {
 			status, code := kindOf(ctx, err)
 			reply(w, status, Failure{code, reader.hidden(err.Error())})
