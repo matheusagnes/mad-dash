@@ -203,7 +203,7 @@ function LinkPanel({ dashboardUlid, card, link, published }: PanelProps) {
         <Input
           type="date"
           aria-label={t('publicLink.lastDay')}
-          className="h-8 w-40 text-xs"
+          className="h-8 w-40 text-xs dark:[color-scheme:dark]"
           value={lastDay}
           onChange={(event) => setLastDay(event.target.value)}
         />
