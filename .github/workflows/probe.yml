@@ -1,101 +1,23 @@
 name: Probe
 on:
   push:
-    branches: [probe/old-databases]
+    branches: [probe/druid]
 jobs:
-  vertica:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          docker run -d --name vertica --user root -p 5433:5433 --entrypoint sleep opentext/vertica-k8s:26.2.0-5 infinity
-          docker exec vertica bash -c 'ls -R /opt/vertica/config/licensing /opt/vertica/LICENSES | head -40; cat /etc/passwd | grep -i dbadmin; ls -la /home/dbadmin; /opt/vertica/bin/vcluster create_db --help 2>&1 | head -120; cat /opt/vertica/bin/manage_node_agent.sh | head -60'
-      - run: |
-          docker exec vertica bash -c 'groupadd -g 995 verticadba; useradd -u 997 -g 995 -d /home/dbadmin dbadmin; mkdir -p /data; chown -R dbadmin:verticadba /data /opt/vertica/config /opt/vertica/log /home/dbadmin; cat > /tmp/up.sh <<"SH"
-          export PATH=$PATH:/opt/vertica/bin HOME=/home/dbadmin USER=dbadmin
-          cd /tmp; (nohup /opt/vertica/bin/node_management_agent > /tmp/nma.log 2>&1 &); sleep 5; tail -5 /tmp/nma.log
-          vcluster create_db --db-name test --hosts 127.0.0.1 --catalog-path /data --data-path /data --password secret --license /opt/vertica/config/licensing/vertica_community_edition.license.key --skip-package-install --config /tmp/v.yaml --verbose 2>&1 | tail -60
-          tail -20 /tmp/nma.log
-          SH
-          setpriv --reuid=997 --regid=995 --clear-groups bash /tmp/up.sh'
-          docker exec vertica bash -c '/opt/vertica/bin/vsql -h 127.0.0.1 -U dbadmin -w secret -c "select version()" -c "select * from license_status"'
-  sybase:
-    runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { tag: ['16.0', '15.7'] } }
-    steps:
-      - run: docker pull -q datagrip/sybase:${{ matrix.tag }} && docker image inspect datagrip/sybase:${{ matrix.tag }} --format '{{json .Config}}'
-      - run: |
-          docker run -d --name sybase -p 5000:5000 datagrip/sybase:${{ matrix.tag }}
-          cat > /tmp/up.sql <<'SQL'
-          select 1
-          go
-          SQL
-          docker cp /tmp/up.sql sybase:/tmp/up.sql
-          for i in $(seq 1 60); do docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -i /tmp/up.sql' > /tmp/up 2>&1 || true; grep -q affected /tmp/up && break; sleep 5; done; echo "up after $i"; cat /tmp/up; docker logs sybase 2>&1 | tail -15
-      - run: |
-          cat > /tmp/a.sql <<'SQL'
-          select @@version
-          go
-          select user_name(), db_name(), @@charset, @@maxpagesize
-          go
-          create table t (id int null, a varchar(20) null, d date null, dt datetime null, bt bigdatetime null, n numeric(10,2) null, b bit)
-          go
-          insert into t values (1, 'x', '2026-01-05', '2026-01-05 10:20:30', '2026-01-05 10:20:30.123456', 1.25, 1)
-          insert into t values (2, null, null, null, null, null, 0)
-          go
-          select top 1 * from t order by id
-          go
-          select id, row_number() over (order by id) from t
-          go
-          select id from t order by id offset 1 rows fetch next 1 rows only
-          go
-          select id from t order by id rows limit 1 offset 1
-          go
-          with a as (select id from t) select * from a
-          go
-          select * from (select id, a from t) as z order by "id"
-          go
-          set quoted_identifier on
-          go
-          select "id" as "Two Words" from "t"
-          go
-          select datepart(cdw, d), datepart(calweekofyear, d), datepart(cwk, d), dateadd(mm, datediff(mm, '19000101', dt), '19000101') from t
-          go
-          select stddev(id), stddev_samp(id), variance(id), avg(n), percentile_cont(0.5) within group (order by id) from t
-          go
-          select str_replace('abc', 'b', null), charindex('b', 'abc'), convert(varchar(30), dt, 140), convert(varchar(10), d, 23), left('abc', 2), right('abc', 2) from t
-          go
-          select sum(id) over () from t
-          go
-          select count(distinct id), power(2.0, 3), floor(1.5), ceiling(1.5), 7 % 3, round(1.255, 2) from t
-          go
-          select id from t where a like 'X%' escape '\'
-          go
-          select name, type, crdate from sysobjects where type in ('U', 'V')
-          go
-          select c.name, t.name, c.length, c.prec, c.scale, c.status from syscolumns c join systypes t on c.usertype = t.usertype where c.id = object_id('t')
-          go
-          set chained off
-          go
-          select getdate(), getutcdate(), current_bigdatetime()
-          go
-          select id from t union all select id from t order by 1
-          go
-          select case when a is null then 0 else 1 end x, count(*) c from t group by case when a is null then 0 else 1 end
-          go
-          select 'a' || 'b', 'a' + null, nullif(1, 1), coalesce(null, 2)
-          go
-          SQL
-          docker cp /tmp/a.sql sybase:/tmp/a.sql
-          docker exec sybase bash -c '. /opt/sybase/SYBASE.sh; $SYBASE/$SYBASE_OCS/bin/isql -Utester -Pguest1234 -Dtestdb -S127.0.0.1:5000 -w 400 -i /tmp/a.sql'
   druid:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - run: |
           docker create --name druid apache/druid:39.0.0 > /dev/null 2>&1; docker cp druid:/opt/druid /tmp/druid; cd /tmp/druid; ls -la var conf/druid conf/druid/auto; env | grep JAVA
-          export JAVA_HOME=$JAVA_HOME_17_X64 DRUID_SKIP_JAVA_CHECK=1
-          sudo rm -rf var; (nohup python3 bin/start-druid-main.py -m 6g > /tmp/start.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf localhost:8888/status/health && break; sleep 2; done; echo "up $i"; tail -30 /tmp/start.log
+          cat bin/run-druid bin/run-java
+          for v in $JAVA_HOME_17_X64 $JAVA_HOME_21_X64; do
+            export JAVA_HOME=$v DRUID_SKIP_JAVA_CHECK=1 DRUID_SKIP_PORT_CHECK=1
+            sudo rm -rf var log; mkdir -p log var/tmp
+            nohup python3 bin/start-druid-main.py -m 6g > /tmp/start.log 2>&1 & P=$!
+            for i in $(seq 1 45); do curl -sf localhost:8888/status/health && break 2; sleep 2; done
+            echo "=== $v did not start"; tail -5 /tmp/start.log; find . -name '*.log' -newer /tmp/start.log -o -path './log/*' -name '*.log' | while read f; do echo "== $f"; tail -25 "$f"; done
+            kill $P; sleep 5
+          done
       - run: |
           q() { echo "--- $1"; curl -s -m 20 -H 'Content-Type: application/json' localhost:8888/druid/v2/sql -d "$(jq -n --arg q "$1" '{query:$q,resultFormat:"arrayLines",header:true,typesHeader:true,sqlTypesHeader:true}')"; echo; }
           for i in $(seq 1 30); do q 'SELECT 1' | grep -q INTEGER && break; sleep 3; done
