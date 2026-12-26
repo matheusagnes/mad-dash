@@ -13,12 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	laravel "go.laravel.com"
-	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 
-	"app/bootstrap"
 	"app/engine/phpjson"
 	"app/engine/reference"
 	"app/models"
@@ -289,17 +286,9 @@ func TestPortedRoutesAnswerAsPHPDid(t *testing.T) {
 
 func ported(t *testing.T) map[string]bool {
 	t.Helper()
-	app, err := laravel.New(bootstrap.OptionsFrom(config.NewEnv(map[string]string{
-		"APP_ENV": "testing", "DATABASE_URL": "sqlite::memory:", "CACHE_STORE": "array",
-	})))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer app.Close()
-
 	shapes := map[string]bool{}
 	shapes[shape(http.MethodPost, "/mcp/v1")] = true // it answers every method
-	for _, route := range app.Routes() {
+	for _, route := range tests.Routes(t) {
 		for _, method := range route.Methods {
 			channel, _, _ := strings.Cut(strings.TrimPrefix(route.URI, "/"), "/v1/")
 			ours := slices.Contains([]string{"api", "api/embed", "api/public"}, channel) || strings.HasPrefix(route.URI, "/scim/v2/")
