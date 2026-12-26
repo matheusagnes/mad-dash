@@ -909,7 +909,8 @@ func (m *market) files(t *testing.T) {
 				answer := m.send(person, http.MethodPost, "/api/v1/widgets/"+m.cards[name]+"/exports", map[string]any{"format": format, "raw": true})
 				m.check(t, "asking for a file", person, answer.Body)
 				if answer.Status != http.StatusAccepted {
-					if person == &m.ana || name == "open" {
+					// The ones that are split are charts, which have no table to put in a file.
+					if (person == &m.ana || name == "open") && !strings.HasPrefix(name, "split") {
 						t.Errorf("%s has no file of %s: %s", person.User.Name, name, answer.Body)
 					}
 
