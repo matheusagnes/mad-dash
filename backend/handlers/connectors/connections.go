@@ -29,7 +29,9 @@ type offered struct {
 	// Explores is whether the person says what the tables are.
 	Explores bool     `json:"explores"`
 	Samples  []sample `json:"samples"`
-	Rhythms  []int    `json:"rhythms"`
+	// WritesToo is whether its permission also lets somebody change things there.
+	WritesToo bool  `json:"writesToo"`
+	Rhythms   []int `json:"rhythms"`
 }
 
 // sample is where one of the lists of a service is, to begin from.
@@ -65,7 +67,7 @@ func Index(r *web.Request) *web.Response {
 			if err != nil {
 				return web.Fail(err)
 			}
-			one.App, one.Ready = &login.App, state.From != ""
+			one.App, one.Ready, one.WritesToo = &login.App, state.From != "", login.WritesToo
 		}
 		shown[i] = one
 	}

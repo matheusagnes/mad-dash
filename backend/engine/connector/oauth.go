@@ -52,6 +52,10 @@ type OAuth struct {
 	Trade func(ctx context.Context, s *Session, app *App, code string, now time.Time) (*Tokens, error)
 	// ClientName is what the service calls the client in a request, when it is not client_id.
 	ClientName string
+	// WritesToo is for a service that has no permission only to read. The person is told so before
+	// the login, and nothing leaves but what is in Asks.
+	WritesToo bool
+	Asks      []Ask
 }
 
 func (o *OAuth) clientName() string { return cmp.Or(o.ClientName, "client_id") }

@@ -217,7 +217,7 @@ func withdraw(ctx context.Context, connection *models.ConnectorConnection) {
 	}
 	kept, err := unseal(ctx, connection.Secret)
 	if err == nil {
-		err = service.Spec().Auth.OAuth.Withdraw(ctx, session(ctx, connection.Fields.V), &connector.Tokens{Access: kept.Access, Refresh: kept.Refresh})
+		err = service.Spec().Auth.OAuth.Withdraw(ctx, session(ctx, service.Spec(), connection.Fields.V), &connector.Tokens{Access: kept.Access, Refresh: kept.Refresh})
 	}
 	if err != nil {
 		slog.InfoContext(ctx, "A service was not told that a connection is over.", "connection", connection.ULID, "reason", err.Error())
@@ -266,7 +266,7 @@ func Begin(ctx context.Context, service connector.Connector, connection *models.
 		return "", err
 	}
 
-	return login.Start(session(ctx, shown), app, Callback(ctx), state, verifier), nil
+	return login.Start(session(ctx, service.Spec(), shown), app, Callback(ctx), state, verifier), nil
 }
 
 func hashed(text string) string {
@@ -319,7 +319,7 @@ func Finish(ctx context.Context, state, code string) (*models.ConnectorConnectio
 	if begun.Fields == nil {
 		begun.Fields = map[string]string{}
 	}
-	s := session(ctx, begun.Fields)
+	s := session(ctx, service.Spec(), begun.Fields)
 	s.App, s.Prove = app.Fields, app.Prove
 	now := date.Now(ctx)
 	tokens, err := login.Finish(ctx, s, app, Callback(ctx), code, begun.Access, now)
