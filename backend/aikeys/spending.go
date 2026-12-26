@@ -3,13 +3,17 @@ package aikeys
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"slices"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"app/api"
+	"app/engine/failure"
 	"app/engine/llm"
 	"app/models"
 	"app/services"
@@ -170,6 +174,17 @@ func Reserve(ctx context.Context, surface Surface) (*Reservation, error) {
 	}
 
 	return reserved, nil
+}
+
+// Refused tells a member which of the limits ended, and is any other error as it was.
+func Refused(err error) error {
+	over, ok := errors.AsType[*Exhausted](err)
+	if !ok {
+		return err
+	}
+
+	return api.Fail(http.StatusTooManyRequests, api.AILimitReached, "The questions of this month are used up.",
+		failure.Details("limit", over.Quota.Limit, "period", over.Period, "whose", over.Whose))
 }
 
 // Continue is for what goes on with a question that was already counted.

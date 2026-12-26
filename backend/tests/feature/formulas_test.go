@@ -82,3 +82,21 @@ func TestTheAssistantWritesAFormulaThatTheParserTakes(t *testing.T) {
 	model.will(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
 	refused(t, owner.PostJSON(formulas+"/draft", ask), http.StatusBadGateway, "ai.unavailable")
 }
+
+// A draft is a question to the assistant like any other: of the account that the organization
+// shares, and of the month.
+func TestADraftCountsAsAQuestion(t *testing.T) {
+	model := speaks(t)
+	client := assisted(t, model, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	bia := tests.Join(t, client, "bia@example.com", models.Editor, &ana.Organization)
+	financed(t, client, ana, map[string]any{"limits": map[string]any{"person": 1}})
+	editor, ask := client.WithToken(bia.Token), onScreen("summary", map[string]any{"ask": "all of it"})
+
+	model.will(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
+	refused(t, editor.PostJSON(formulas+"/draft", ask), http.StatusBadGateway, "ai.unavailable") // not counted
+	model.will(saying("sum(total)"))
+	editor.PostJSON(formulas+"/draft", ask).AssertOK()
+	refused(t, editor.PostJSON(formulas+"/draft", ask), http.StatusTooManyRequests, "ai.limit_reached")
+	refused(t, says(client, bia, "hi"), http.StatusTooManyRequests, "ai.limit_reached")
+}
