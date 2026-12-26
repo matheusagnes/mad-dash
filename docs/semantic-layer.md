@@ -425,7 +425,7 @@ name `<number>: <comparison>`.
 
 ### Questions in steps
 
-`query.steps` is a list of up to five more questions, each about the answer to the one before
+`steps` of the `query` is a list of up to five more questions, each about the answer to the one before
 it: filter the summary, summarize it again, or keep only the ten largest and add those up.
 
 ```jsonc
@@ -461,8 +461,8 @@ it: filter the summary, summarize it again, or keep only the ten largest and add
 - The filters and the period of a dashboard are for the first step, which is where the rows are.
 - An error has `details.step`, from 1 for the first one in `steps`.
 
-A pivot has the same: `pivot.from` is the question whose answer the table is made from, and
-`pivot.columns` and `pivot.measures` are its own. A copy of the model and its
+A pivot has the same: `from` in the `pivot` is the question whose answer the table is made from, and
+`columns` and `measures` there are its own. A copy of the model and its
 [pre-aggregations](caching.md#pre-aggregations) do not answer these questions: they go to the
 source.
 
