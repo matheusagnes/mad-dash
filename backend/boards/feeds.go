@@ -228,7 +228,7 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 			if err != nil {
 				return nil, err
 			}
-			dataset, _, err := tableIn(schema.Schema, source, named.Table)
+			dataset, _, err := TableIn(schema.Schema, source, named.Table)
 			if err != nil || dataset == nil {
 				return nil, err
 			}

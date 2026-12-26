@@ -26,7 +26,7 @@ func OfTable(ctx context.Context, source *models.DataSource, name string) (*mode
 			Table  string `json:"table"`
 		}{"table", reason, name})
 	}
-	dataset, found, err := tableIn(schema.Schema, source, name)
+	dataset, found, err := TableIn(schema.Schema, source, name)
 	switch {
 	case err != nil:
 		return nil, err
@@ -39,8 +39,9 @@ func OfTable(ctx context.Context, source *models.DataSource, name string) (*mode
 	return dataset, nil
 }
 
-// tableIn gives nil for a table without a column that can be a field.
-func tableIn(schema *transport.Schema, source *models.DataSource, name string) (dataset *models.Dataset, found bool, err error) {
+// TableIn is a model of one table of a schema, which is not stored. It is nil for a table without
+// a column that can be a field.
+func TableIn(schema *transport.Schema, source *models.DataSource, name string) (dataset *models.Dataset, found bool, err error) {
 	at := slices.IndexFunc(schema.Tables, func(table transport.Table) bool { return table.Name == name })
 	if at < 0 {
 		return nil, false, nil

@@ -23,6 +23,7 @@ import (
 	enginemodel "app/engine/model"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
+	"app/engine/transport"
 	"app/engine/widget"
 	"app/models"
 	"app/rowaccess"
@@ -80,17 +81,18 @@ type work struct {
 	datasets []models.Dataset
 	widgets  []models.Widget
 	boards   []models.Dashboard
-	tables   map[string]map[string]bool // columns, in lower case
+	schema   *transport.Schema          // of to
+	tables   map[string]map[string]bool // the columns of it, in lower case
 	read     []tableName                // besides the ones of the models
 }
 
 // NewPlan reads the tables of the other connection, and changes nothing.
 func NewPlan(ctx context.Context, from, to *models.DataSource) (*Plan, error) {
-	tables, err := tablesOf(ctx, to)
+	schema, err := schemaOf(ctx, to)
 	if err != nil {
 		return nil, err
 	}
-	w, err := prepare(ctx, from, to, tables)
+	w, err := prepare(ctx, from, to, schema)
 	if err != nil {
 		return nil, err
 	}
@@ -98,14 +100,20 @@ func NewPlan(ctx context.Context, from, to *models.DataSource) (*Plan, error) {
 	return w.plan, nil
 }
 
-// tablesOf asks the database for its tables, with their columns in lower case.
-func tablesOf(ctx context.Context, source *models.DataSource) (map[string]map[string]bool, error) {
+// schemaOf asks the database for its tables.
+func schemaOf(ctx context.Context, source *models.DataSource) (*transport.Schema, error) {
 	described, err := services.From(ctx).Databases.Schema(ctx, source, true)
 	if err != nil {
 		return nil, err
 	}
+
+	return described.Schema, nil
+}
+
+// columnsOf has the columns of each table, in lower case.
+func columnsOf(schema *transport.Schema) map[string]map[string]bool {
 	tables := map[string]map[string]bool{}
-	for _, table := range described.Tables {
+	for _, table := range schema.Tables {
 		columns := map[string]bool{}
 		for _, column := range table.Columns {
 			columns[strings.ToLower(column.Name)] = true
@@ -113,14 +121,14 @@ func tablesOf(ctx context.Context, source *models.DataSource) (map[string]map[st
 		tables[strings.ToLower(table.Name)] = columns
 	}
 
-	return tables, nil
+	return tables
 }
 
 func refuse(reason, message string) error {
 	return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, message, map[string]any{"reason": reason})
 }
 
-func prepare(ctx context.Context, from, to *models.DataSource, tables map[string]map[string]bool) (*work, error) {
+func prepare(ctx context.Context, from, to *models.DataSource, schema *transport.Schema) (*work, error) {
 	if from.ID == to.ID {
 		return nil, refuse("same_source", "It already reads from this connection.")
 	}
@@ -128,7 +136,7 @@ func prepare(ctx context.Context, from, to *models.DataSource, tables map[string
 		// Whoever only reads some rows of one would read every row of the other.
 		return nil, refuse("unprotected", "The other connection has no rules about rows, and this one has. Protect it first.")
 	}
-	w := &work{from: from, to: to, plan: &Plan{Problems: []Problem{}, Warnings: []string{}, Access: []Access{}}, tables: tables}
+	w := &work{from: from, to: to, plan: &Plan{Problems: []Problem{}, Warnings: []string{}, Access: []Access{}}, schema: schema, tables: columnsOf(schema)}
 	var err error
 	// What is in the trash moves too: it may come back.
 	if w.datasets, err = tenant.WithTrash[models.Dataset](ctx).WhereEq("data_source_id", from.ID).OrderBy("id").LockForUpdate().Get(ctx); err != nil {
@@ -149,7 +157,7 @@ func prepare(ctx context.Context, from, to *models.DataSource, tables map[string
 			w.plan.Dashboards++
 		}
 	}
-	if err := errors.Join(w.look(ctx), w.compareCatalog(ctx), w.compareRules(ctx)); err != nil {
+	if err := errors.Join(w.look(), w.compareCatalog(ctx), w.compareRules(ctx)); err != nil {
 		return nil, err
 	}
 
@@ -183,7 +191,7 @@ func ids[M any](rows []M, id func(*M) int64) []int64 {
 }
 
 // look finds what the other database cannot answer. What is in the trash does not count.
-func (w *work) look(ctx context.Context) error {
+func (w *work) look() error {
 	definitions := map[int64]*models.Dataset{}
 	for i := range w.datasets {
 		dataset := &w.datasets[i]
@@ -210,7 +218,7 @@ func (w *work) look(ctx context.Context) error {
 	}
 	for i := range w.widgets {
 		card := &w.widgets[i]
-		if err := w.lookAtTables(ctx, card); err != nil {
+		if err := w.lookAtTables(card); err != nil {
 			return err
 		}
 		if card.DeletedAt != nil {
@@ -241,7 +249,7 @@ func (w *work) look(ctx context.Context) error {
 }
 
 // lookAtTables finds the tables that the question of a card reads by itself, without a model.
-func (w *work) lookAtTables(ctx context.Context, card *models.Widget) error {
+func (w *work) lookAtTables(card *models.Widget) error {
 	spec, err := boards.Asked(card)
 	if err != nil {
 		if card.DeletedAt == nil && widget.Kind(card.Kind) != widget.SQL {
@@ -265,14 +273,14 @@ func (w *work) lookAtTables(ctx context.Context, card *models.Widget) error {
 		if card.DeletedAt != nil {
 			continue
 		}
-		dataset, err := boards.OfTable(ctx, w.to, source.Table)
-		if refused, ok := errors.AsType[*api.Error](err); ok && refused.Status == http.StatusUnprocessableEntity {
+		dataset, _, err := boards.TableIn(w.schema, w.to, source.Table)
+		if err != nil {
+			return err
+		}
+		if dataset == nil {
 			noTables = append(noTables, source.Table)
 
 			continue
-		}
-		if err != nil {
-			return err
 		}
 		m, err := semantic.Open(dataset)
 		if err != nil {
@@ -381,7 +389,7 @@ func (w *work) columns(schema, name string) map[string]bool {
 // Apply moves everything, or nothing. With problems, somebody has to say that they are known.
 func Apply(ctx context.Context, from, to *models.DataSource, review string, broken bool) (*Plan, error) {
 	// A slow database must not keep everybody else waiting for the lock.
-	tables, err := tablesOf(ctx, to)
+	schema, err := schemaOf(ctx, to)
 	if err != nil {
 		return nil, err
 	}
@@ -416,7 +424,7 @@ func Apply(ctx context.Context, from, to *models.DataSource, review string, brok
 			}
 			to = &now[i]
 		}
-		w, err := prepare(ctx, from, to, tables)
+		w, err := prepare(ctx, from, to, schema)
 		if err != nil {
 			return err
 		}
