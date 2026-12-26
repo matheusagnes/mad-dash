@@ -24,6 +24,7 @@ export function EngineFields({ form, engine }: Props) {
 
   const text = (name: 'schema' | 'role', label: string, hint: string) => (
     <FormField
+      key={name} // the one of another engine would keep its choices
       control={form.control}
       name={name}
       render={({ field }) => (
@@ -46,6 +47,7 @@ export function EngineFields({ form, engine }: Props) {
     options: Record<string, string>,
   ) => (
     <FormField
+      key={name} // the one of another engine would keep its choices
       control={form.control}
       name={name}
       render={({ field }) => (

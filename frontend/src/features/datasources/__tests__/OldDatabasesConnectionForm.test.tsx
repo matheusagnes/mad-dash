@@ -54,7 +54,9 @@ describe('ConnectionForm — Oracle and Firebird', () => {
     const sent = takesTheConnection();
     renderWithProviders(<ConnectionForm />);
 
+    await user.click(screen.getByRole('radio', { name: 'Oracle' }));
     await user.click(screen.getByRole('radio', { name: 'Firebird' }));
+    expect(screen.getByLabelText('Caracteres')).toHaveTextContent('Automático');
     expect(screen.getByLabelText('Porta')).toHaveValue('3050');
     await user.type(screen.getByLabelText('Nome'), 'ERP');
     await user.type(screen.getByLabelText('Host'), 'erp.acme.com');
