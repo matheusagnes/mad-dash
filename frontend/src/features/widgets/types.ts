@@ -211,6 +211,12 @@ export interface DisplayStyle {
   percent?: boolean;
   /** Labels in the order of the author; the others go after them. */
   order?: string[];
+  /** Columns that are only in the tooltip of a chart. */
+  tooltip?: string[];
+  /** bars/line/area/combo: each series in its own chart. */
+  panels?: boolean;
+  /** list: how each item is written, in Markdown with {{column}}, and {{#}} for its place. */
+  template?: string;
   /** waterfall: the name of the last bar. */
   totalLabel?: string;
   /** map_br/map_points: which map, or the ULID of one of the organization. The states without it. */

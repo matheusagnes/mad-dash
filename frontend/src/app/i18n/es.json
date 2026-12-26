@@ -4857,6 +4857,15 @@
       "unused": "Use {{name}} en la cuenta, o quite la tarjeta.",
       "most": "Como máximo 10 tarjetas.",
       "unknown": "Una tarjeta que usted no ve"
+    },
+    "extras": {
+      "panels": "Un gráfico por serie",
+      "panelsHint": "Cada serie tiene su gráfico y su escala, con las mismas fechas o categorías. No aparecen metas ni líneas de tendencia.",
+      "tooltip": "Columnas solo en la ayuda emergente",
+      "tooltipHint": "Aparecen cuando alguien señala el gráfico, y no se dibujan.",
+      "template": "Plantilla de cada elemento",
+      "templateHint": "Escriba en Markdown. Las marcas se vuelven los valores de la fila. Vacía, la lista queda como siempre.",
+      "place": "Posición"
     }
   },
   "dash": {
@@ -4959,6 +4968,7 @@
       "insertFilter": "Insertar filtro",
       "insertFilterHint": "Muestra en el texto el valor actual del filtro",
       "image": "Imagen",
+      "page": "Página de otro sitio",
       "sheet": "Hoja de cálculo",
       "live": "Cotizaciones y clima",
       "action": "Botón que escribe",
@@ -5095,7 +5105,9 @@
       "filter_removed": "Filtro eliminado: {{key}}",
       "filter_changed": "Filtro modificado: {{key}}",
       "filter_changed_widget": "Se modificó el binding del filtro {{key}} en {{name}}",
-      "none": "Sin cambios desde la última versión."
+      "none": "Sin cambios desde la última versión.",
+      "widget_changed": "Aspecto modificado: {{name}}",
+      "scenarios_changed": "Escenarios modificados"
     },
     "publishModal": {
       "title": "Publicar dashboard",
@@ -5353,7 +5365,32 @@
       "columns": "Columnas",
       "hint": "Solo para esta posición — el análisis en sí no cambia.",
       "hideEmpty": "Ocultar sin resultados",
-      "hideEmptyHint": "Quien lee no lo ve mientras la consulta no trae filas, y vuelve solo. Un error siempre aparece."
+      "hideEmptyHint": "Quien lee no lo ve mientras la consulta no trae filas, y vuelve solo. Un error siempre aparece.",
+      "name": "Título en este panel",
+      "type": "Gráfico",
+      "asIs": "Como en el análisis",
+      "legend": "Leyenda",
+      "legends": {
+        "auto": "Arriba",
+        "bottom": "Abajo",
+        "right": "A la derecha",
+        "off": "Sin leyenda"
+      },
+      "showValues": "Valores escritos",
+      "stacked": "Apilado",
+      "horizontal": "Barras horizontales",
+      "panels": "Un gráfico por serie",
+      "yes": "Sí",
+      "no": "No",
+      "types": {
+        "bar": "Barras",
+        "donut": "Anillo",
+        "pie": "Torta",
+        "funnel": "Embudo",
+        "bars": "Barras por serie",
+        "line": "Líneas",
+        "area": "Áreas"
+      }
     },
     "geometry": {
       "title": "Posición y tamaño",
@@ -5467,6 +5504,50 @@
     "width": {
       "full": "Ancho completo",
       "hint": "Activado, el dashboard ocupa toda la pantalla. Desactivado, queda del ancho de una página."
+    },
+    "together": {
+      "title": "Juntar análisis",
+      "description": "Dibuja otros análisis en el mismo gráfico. Cada uno conserva su permiso y sus filtros.",
+      "add": "Agregar al gráfico",
+      "hint": "Los números van con números, y los gráficos por categoría o por fecha van entre sí.",
+      "full": "Una tarjeta tiene como máximo {{count}} análisis además del primero.",
+      "remove": "Quitar {{name}}"
+    },
+    "picker": {
+      "loading": "Cargando los análisis…",
+      "failed": "Los análisis no se cargaron. Cierre y abra de nuevo."
+    },
+    "page": {
+      "new": "Página de otro sitio",
+      "edit": "Editar la página",
+      "description": "Muestra una página dentro del panel.",
+      "hint": "Solo aparecen los sitios que la instalación permite."
+    },
+    "spots": {
+      "add": "Agregar un número sobre la imagen",
+      "hint": "Elija un análisis que muestre un número. Haga clic en la imagen para cambiar su lugar.",
+      "remove": "Quitar {{name}}",
+      "label": "Texto sobre el número",
+      "x": "Desde la izquierda (%)",
+      "y": "Desde arriba (%)",
+      "size": "Tamaño",
+      "small": "Pequeño",
+      "medium": "Mediano",
+      "large": "Grande",
+      "tone": "Fondo",
+      "light": "Claro",
+      "dark": "Oscuro",
+      "accent": "Color principal"
+    },
+    "scenarios": {
+      "title": "Escenarios",
+      "hint": "Un nombre para valores de los filtros que van juntos. Quien lee elige el escenario en la barra de filtros.",
+      "name": "Nombre del escenario",
+      "unnamed": "Escenario {{at}}",
+      "remove": "Quitar el escenario {{name}}",
+      "add": "Agregar escenario",
+      "asIs": "No cambia",
+      "range": "2026-01-01..2026-01-31"
     },
     "sheet": {
       "new": "Nueva hoja de cálculo",

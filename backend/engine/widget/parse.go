@@ -32,6 +32,8 @@ const (
 	maxGaps      = 20
 	maxStageNote = 80
 	maxGroups    = 20
+	maxTooltip   = 8
+	maxTemplate  = 2000
 	minCells     = 10 // of a map of points
 	maxCells     = 100
 )
@@ -118,6 +120,17 @@ func (n node) style() Style {
 		TotalLabel: n.at("totalLabel").words(),
 		Scale:      choice(n.at("scale"), "", Intensity, GoodBad),
 		Middle:     n.at("middle").number(),
+		Panels:     n.at("panels").flag(),
+		Template:   n.at("template").words(),
+	}
+	if len(style.Template) > maxTemplate {
+		n.at("template").refuse("is too long.")
+	}
+	for _, column := range n.at("tooltip").items("must be a list of columns.") {
+		style.Tooltip = append(style.Tooltip, column.column())
+	}
+	if len(style.Tooltip) > maxTooltip {
+		n.at("tooltip").refuse("may have at most 8 columns.")
 	}
 	for _, label := range n.at("order").items("must be a list of labels.") {
 		style.Order = append(style.Order, label.words())

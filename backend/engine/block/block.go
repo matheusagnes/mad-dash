@@ -29,6 +29,7 @@ type Header struct {
 	// SeriesFormat is the same for the names of the series, up to their " · ".
 	SeriesFormat *model.Format `json:"seriesFormat,omitzero"`
 	Notices      []Notice      `json:"notices,omitzero"`
+	Extras       []Extra       `json:"extras,omitzero"`
 	// Partial says that rows without a number were left out. The studio does not draw
 	// that, but nobody may take the first or the last item for the first or last row.
 	Partial bool `json:"-"`
@@ -358,12 +359,22 @@ type List struct {
 	Items  []ListItem    `json:"items"`
 	Title  string        `json:"title,omitzero"`
 	Format *model.Format `json:"format,omitzero"` // of the numbers on the right
+	// Template is as in widget.Style, and Fields are the columns that it has.
+	Template string      `json:"template,omitzero"`
+	Fields   []ListField `json:"fields,omitzero"`
+}
+
+type ListField struct {
+	Key    string        `json:"key"`
+	Format *model.Format `json:"format,omitzero"`
 }
 
 type ListItem struct {
 	Title string `json:"title"`
 	Sub   string `json:"sub,omitzero"`
 	Right string `json:"right,omitzero"`
+	// Values are the ones of the fields of a template, in their order.
+	Values []any `json:"values,omitzero"`
 }
 
 type Progress struct {

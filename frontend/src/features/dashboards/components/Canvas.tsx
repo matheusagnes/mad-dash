@@ -53,6 +53,7 @@ import type {
   DashboardFilterDef,
   DashboardTab,
   LayoutDoc,
+  LayoutItem,
   LayoutSource,
   TextItem,
 } from '../types';
@@ -62,6 +63,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { studioWriter } from '@/features/writes/api';
 import { NumberDialog } from './NumberDialog';
 import { TextCell } from './TextCell';
+import { LiveSpots } from './LiveSpots';
 import { WidgetCell } from './WidgetCell';
 
 const authoredCompactor = { ...noCompactor, preventCollision: true };
@@ -97,6 +99,7 @@ interface Props {
   onLinkEdit?: (item: TextItem) => void;
   isInside?: boolean;
   onArrange?: (item: AnyLayoutItem) => void;
+  onCombine?: (item: LayoutItem) => void;
   /** How many conversations go on about each card and text, for who may open them. */
   comments?: Record<string, number>;
   onComment?: (about: string) => void;
@@ -124,6 +127,7 @@ export function Canvas({
   isInside,
   gap = GRID_GAP,
   onArrange,
+  onCombine,
   savedLayout,
   comments,
   onComment,
@@ -200,7 +204,8 @@ export function Canvas({
       <TextCell
         // The page of another system does not write.
         item={inside !== null && item.write ? { ...item, closed: true } : item}
-        editMode={interactive}
+        editMode={editMode}
+        canDrag={interactive}
         onChange={onTextChange}
         onRemove={onTextRemove}
         onLinkEdit={onLinkEdit}
@@ -210,6 +215,16 @@ export function Canvas({
         fill={fill}
         url={item.url && fillAddress(item.url, filterDefs, filterValues)}
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
+        over={
+          item.spots?.length ? (
+            <LiveSpots
+              spots={item.spots}
+              dashUlid={dashUlid}
+              defs={filterDefs}
+              mode={editMode ? 'draft' : undefined}
+            />
+          ) : undefined
+        }
         filterDefs={filterDefs}
         filterValues={filterValues}
         writer={writer}
@@ -228,6 +243,7 @@ export function Canvas({
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
         comments={comments?.[item.widget]}
         onComment={onComment && (() => onComment(item.widget))}
+        onCombine={onCombine}
       />
     );
 

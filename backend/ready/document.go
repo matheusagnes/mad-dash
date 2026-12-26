@@ -76,9 +76,9 @@ func Document(service string, tables map[string]string, language, currency strin
 			Key: id, Name: name, Source: source, Model: new(keyOf(one.table)), Kind: string(widget.Model), Spec: written,
 		})
 		cards = append(cards, kit.Card{Name: name, Width: one.width, Height: one.height})
-		layout.Items = append(layout.Items, dashboard.Item{Card: &dashboard.Card{Widget: id, Bindings: map[string]dashboard.Binding{
+		layout.Items = append(layout.Items, dashboard.Item{Card: &dashboard.Card{Source: dashboard.Source{Widget: id, Bindings: map[string]dashboard.Binding{
 			accountFilter: {Target: dashboard.ToField, Field: account},
-		}}})
+		}}}})
 	}
 	if len(cards) == 0 {
 		return nil, nil

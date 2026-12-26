@@ -4857,6 +4857,15 @@
       "unused": "Utilisez {{name}} dans le calcul, ou retirez la carte.",
       "most": "10 cartes au maximum.",
       "unknown": "Une carte que vous ne voyez pas"
+    },
+    "extras": {
+      "panels": "Un graphique par série",
+      "panelsHint": "Chaque série a son graphique et son échelle, avec les mêmes dates ou catégories. Les objectifs et les courbes de tendance n’apparaissent pas.",
+      "tooltip": "Colonnes visibles seulement au survol",
+      "tooltipHint": "Elles apparaissent quand quelqu’un pointe le graphique, et ne sont pas dessinées.",
+      "template": "Modèle de chaque élément",
+      "templateHint": "Écrivez en Markdown. Les repères deviennent les valeurs de la ligne. Vide, la liste garde son aspect habituel.",
+      "place": "Position"
     }
   },
   "dash": {
@@ -4959,6 +4968,7 @@
       "insertFilter": "Insérer un filtre",
       "insertFilterHint": "Affiche la valeur actuelle du filtre dans le texte",
       "image": "Image",
+      "page": "Page d’un autre site",
       "sheet": "Feuille de calcul",
       "live": "Cours et météo",
       "action": "Bouton qui écrit",
@@ -5095,7 +5105,9 @@
       "filter_removed": "Filtre retiré : {{key}}",
       "filter_changed": "Filtre modifié : {{key}}",
       "filter_changed_widget": "Liaison du filtre {{key}} modifiée sur {{name}}",
-      "none": "Aucune modification depuis la dernière version."
+      "none": "Aucune modification depuis la dernière version.",
+      "widget_changed": "Aspect modifié : {{name}}",
+      "scenarios_changed": "Scénarios modifiés"
     },
     "publishModal": {
       "title": "Publier le tableau de bord",
@@ -5353,7 +5365,32 @@
       "columns": "Colonnes",
       "hint": "S’applique seulement à cet emplacement — l’analyse ne change pas.",
       "hideEmpty": "Masquer sans résultats",
-      "hideEmptyHint": "Les lecteurs ne la voient pas tant que la requête n’a aucune ligne, et elle revient d’elle-même. Une erreur s’affiche toujours."
+      "hideEmptyHint": "Les lecteurs ne la voient pas tant que la requête n’a aucune ligne, et elle revient d’elle-même. Une erreur s’affiche toujours.",
+      "name": "Titre dans ce tableau de bord",
+      "type": "Graphique",
+      "asIs": "Comme dans l’analyse",
+      "legend": "Légende",
+      "legends": {
+        "auto": "En haut",
+        "bottom": "En bas",
+        "right": "À droite",
+        "off": "Sans légende"
+      },
+      "showValues": "Valeurs écrites",
+      "stacked": "Empilé",
+      "horizontal": "Barres horizontales",
+      "panels": "Un graphique par série",
+      "yes": "Oui",
+      "no": "Non",
+      "types": {
+        "bar": "Barres",
+        "donut": "Anneau",
+        "pie": "Camembert",
+        "funnel": "Entonnoir",
+        "bars": "Barres par série",
+        "line": "Lignes",
+        "area": "Aires"
+      }
     },
     "geometry": {
       "title": "Position et taille",
@@ -5467,6 +5504,50 @@
     "width": {
       "full": "Pleine largeur",
       "hint": "Activé, le tableau de bord occupe tout l’écran. Désactivé, il a la largeur d’une page."
+    },
+    "together": {
+      "title": "Réunir des analyses",
+      "description": "Dessine d’autres analyses dans le même graphique. Chacune garde son autorisation et ses filtres.",
+      "add": "Ajouter au graphique",
+      "hint": "Les nombres vont avec les nombres, et les graphiques par catégorie ou par date vont ensemble.",
+      "full": "Une carte a au plus {{count}} analyses en plus de la première.",
+      "remove": "Retirer {{name}}"
+    },
+    "picker": {
+      "loading": "Chargement des analyses…",
+      "failed": "Impossible de charger les analyses. Fermez et ouvrez de nouveau."
+    },
+    "page": {
+      "new": "Page d’un autre site",
+      "edit": "Modifier la page",
+      "description": "Montre une page dans le tableau de bord.",
+      "hint": "Seuls les sites autorisés par l’installation apparaissent."
+    },
+    "spots": {
+      "add": "Ajouter un nombre sur l’image",
+      "hint": "Choisissez une analyse qui montre un nombre. Cliquez sur l’image pour changer sa place.",
+      "remove": "Retirer {{name}}",
+      "label": "Texte au-dessus du nombre",
+      "x": "Depuis la gauche (%)",
+      "y": "Depuis le haut (%)",
+      "size": "Taille",
+      "small": "Petite",
+      "medium": "Moyenne",
+      "large": "Grande",
+      "tone": "Fond",
+      "light": "Clair",
+      "dark": "Sombre",
+      "accent": "Couleur principale"
+    },
+    "scenarios": {
+      "title": "Scénarios",
+      "hint": "Un nom pour des valeurs de filtres qui vont ensemble. Le lecteur choisit le scénario dans la barre de filtres.",
+      "name": "Nom du scénario",
+      "unnamed": "Scénario {{at}}",
+      "remove": "Retirer le scénario {{name}}",
+      "add": "Ajouter un scénario",
+      "asIs": "Ne change pas",
+      "range": "2026-01-01..2026-01-31"
     },
     "sheet": {
       "new": "Nouvelle feuille de calcul",

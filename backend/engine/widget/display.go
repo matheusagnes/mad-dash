@@ -119,6 +119,13 @@ type Style struct {
 	Region string `json:"region,omitzero"`
 	// Cells is how many squares go across a map of points, instead of a pin for each one.
 	Cells int `json:"cells,omitzero"`
+	// Panels draws each series in its own chart, one next to the other.
+	Panels bool `json:"panels,omitzero"`
+	// Tooltip has columns that are only written when somebody points at the chart.
+	Tooltip []string `json:"tooltip,omitzero"`
+	// Template is how each row of a list is written, in Markdown, with {{column}} for its values
+	// and {{#}} for its place.
+	Template string `json:"template,omitzero"`
 
 	Horizontal  bool            `json:"horizontal,omitzero"`
 	Stacked     bool            `json:"stacked,omitzero"`

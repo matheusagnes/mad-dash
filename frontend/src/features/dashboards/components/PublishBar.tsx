@@ -20,7 +20,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { diffDashboard, EMPTY_DOC, type ChangesState, type DashboardChange } from '../lib/diff';
 import { useEditorStore } from '../editor-store';
 import { useDashboardVersion, useWidgetsOf } from '../queries';
-import { isWidgetItem, widgetItems } from '../lib/layout';
+import { sourcesOf } from '../lib/layout';
 import type { Dashboard, DashboardVersionSnapshot } from '../types';
 import { ChangeList } from './ChangeList';
 import { PublishModal } from './PublishModal';
@@ -49,6 +49,7 @@ export function PublishBar({ dashboard, beforePublish }: Props) {
 
   const draftLayout = useEditorStore((s) => s.draftLayout);
   const draftTabs = useEditorStore((s) => s.draftTabs);
+  const draftScenarios = useEditorStore((s) => s.draftScenarios);
 
   // The publish modal lives here, so the shortcut is claimed here too.
   useShortcutAction('publish', () => setModalOpen(true));
@@ -60,7 +61,10 @@ export function PublishBar({ dashboard, beforePublish }: Props) {
     const draftDoc = {
       // Tabs come from the store too, or an in-editor draft would look like
       // it had deleted every tab it actually still has.
-      layout: draftLayout === null ? dashboard.layout : { tabs: draftTabs, items: draftLayout },
+      layout:
+        draftLayout === null
+          ? dashboard.layout
+          : { tabs: draftTabs, items: draftLayout, scenarios: draftScenarios },
       filters: dashboard.filters,
     };
     if (publishedVersion === null) return diffDashboard(EMPTY_DOC, draftDoc);
@@ -74,6 +78,7 @@ export function PublishBar({ dashboard, beforePublish }: Props) {
   }, [
     draftLayout,
     draftTabs,
+    draftScenarios,
     dashboard.layout,
     dashboard.filters,
     publishedVersion,
@@ -90,9 +95,9 @@ export function PublishBar({ dashboard, beforePublish }: Props) {
 
   const libraryQuery = useWidgetsOf(
     [
-      ...widgetItems(dashboard.layout),
-      ...widgetItems(snapshotQuery.data?.layout),
-      ...(draftLayout ?? []).filter(isWidgetItem),
+      ...sourcesOf(dashboard.layout),
+      ...sourcesOf(snapshotQuery.data?.layout),
+      ...sourcesOf(draftLayout),
     ].map((item) => item.widget),
     expanded || modalOpen,
   );

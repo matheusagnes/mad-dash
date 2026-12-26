@@ -25,6 +25,7 @@ import type {
   ConfirmBlock,
   DetailItem,
   DonutDatum,
+  Extra,
   DrillKeyRecord,
   FunnelStep,
   GanttTask,
@@ -173,6 +174,7 @@ function shown(raw: Record<string, unknown>): Shown {
   return {
     legend: oneOf(raw.legend, LEGENDS),
     showValues: raw.showValues === true ? true : undefined,
+    panels: raw.panels === true ? true : undefined,
   };
 }
 function axes(x: unknown): Axes | undefined {
@@ -427,6 +429,18 @@ function withMeta(raw: Record<string, unknown>, block: Block): Block {
     block.labelFormat = blockFormat(raw.labelFormat);
     block.seriesFormat = blockFormat(raw.seriesFormat);
     block.notices = notices(raw.notices);
+    const extras = arr(raw.extras).flatMap((x): Extra[] =>
+      isObj(x) && typeof x.name === 'string'
+        ? [
+            {
+              name: x.name,
+              values: arr(x.values).map((v) => num(v) ?? null),
+              format: blockFormat(x.format),
+            },
+          ]
+        : [],
+    );
+    if (extras.length > 0) block.extras = extras;
   }
   const events = blockEvents(raw.events);
   if (events !== undefined) {
@@ -821,11 +835,32 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           if (!isObj(it)) return null;
           const title = str(it.title);
           if (title === undefined) return null;
-          return { title, sub: str(it.sub), right: str(it.right), badge: badge(it.badge) };
+          return {
+            title,
+            sub: str(it.sub),
+            right: str(it.right),
+            badge: badge(it.badge),
+            values: Array.isArray(it.values)
+              ? it.values.map((v) =>
+                  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : null,
+                )
+              : undefined,
+          };
         })
         .filter((x): x is ListItem => x !== null);
       return items.length
-        ? { type: 'list', title: str(raw.title), items, format: blockFormat(raw.format) }
+        ? {
+            type: 'list',
+            title: str(raw.title),
+            items,
+            format: blockFormat(raw.format),
+            template: str(raw.template),
+            fields: arr(raw.fields).flatMap((f) =>
+              isObj(f) && typeof f.key === 'string'
+                ? [{ key: f.key, format: blockFormat(f.format) }]
+                : [],
+            ),
+          }
         : null;
     }
 

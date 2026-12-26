@@ -183,6 +183,24 @@ several metrics there is one series for each value and metric. The chart shows a
 the largest, and says how many were left out. A click filters by the label, which every series
 has.
 
+## One chart for each series
+
+With **One chart for each series** (`display.style.panels`), bars by series, lines, areas and combined
+charts become one small chart for each series, each with its own scale and the same labels or dates, so a small
+series is not flat beside a large one. There are at most 12. Goals, trend lines and stacks are not drawn there.
+
+## Columns only in the tooltip
+
+`display.style.tooltip` lists up to 8 numbers of the answer that appear only when somebody points at the
+chart, such as the margin beside the revenue. They have no bar, no legend and no place in the PDF. The
+[column rules](studio-row-security.md) hold for them as for any other.
+
+## A list by a template
+
+`display.style.template` writes each item of a list in Markdown, with the columns of the answer between
+`{{` and `}}`, and `{{#}}` for its place: `**{{#}}.** {{customer}} sold {{revenue}}`. A value is always
+plain text, also when it has marks of Markdown or HTML in it.
+
 ## One series per year
 
 In a line or in grouped bars over time, **One series per year** puts January next to January. It

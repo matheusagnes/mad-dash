@@ -15,7 +15,9 @@ import { cn } from '@/lib/cn';
 import { ApplyFilters } from '@/shared/filters/ChoiceSelect';
 import { FilterFrame } from '@/shared/filters/FilterFrame';
 import { type AskChoices, groupsOf, isActive } from '@/shared/filters/filters';
+import { ScenarioSelect } from '@/shared/filters/ScenarioSelect';
 import { useFilterForm } from '@/shared/filters/useFilterForm';
+import type { Scenario } from '@/shared/layout/sources';
 import { Button } from '@/shared/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/shared/ui/sheet';
 import { dashboardsApi } from '../api';
@@ -42,9 +44,17 @@ interface Props {
   manual?: boolean;
   /** Behind a button instead of over the cards. */
   place?: 'side' | 'floating';
+  scenarios?: Scenario[];
 }
 
-export function FilterBar({ dashUlid, defs, shown = defs, manual = false, place }: Props) {
+export function FilterBar({
+  dashUlid,
+  defs,
+  shown = defs,
+  manual = false,
+  place,
+  scenarios,
+}: Props) {
   const { t } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
   const setFilters = useEditorStore((s) => s.setFilters);
@@ -60,7 +70,7 @@ export function FilterBar({ dashUlid, defs, shown = defs, manual = false, place 
   const [round, setRound] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  if (shown.length === 0) return null;
+  if (shown.length === 0 && !scenarios?.length) return null;
 
   const dirty = Object.keys(form.values).length > 0;
   const renderDef = (def: DashboardFilterDef) => (
@@ -94,8 +104,19 @@ export function FilterBar({ dashUlid, defs, shown = defs, manual = false, place 
     />
   );
 
+  const scenario = (
+    <ScenarioSelect
+      scenarios={scenarios}
+      defs={defs}
+      values={filterValues}
+      onApply={setFilters}
+      className="h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    />
+  );
+
   const stack = (
     <>
+      {scenario}
       {groups.map((group) => (
         <div
           key={group.name}
@@ -172,6 +193,7 @@ export function FilterBar({ dashUlid, defs, shown = defs, manual = false, place 
 
       {/* Tablet and up: the controls inline, as authored. */}
       <div className="mb-3 hidden flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-card px-3 py-2 shadow-sm sm:flex">
+        {scenario}
         {groups.map((group, i) => (
           <Fragment key={group.name}>
             {i > 0 && <span className="h-5 w-px bg-border" aria-hidden="true" />}

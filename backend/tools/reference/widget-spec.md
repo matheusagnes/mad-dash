@@ -245,6 +245,11 @@ is for one column each.
   dates. It says how much was expected by now, and where the pace leads.
 - **line, bars**: `byYear: true` draws each year as a series, with the same months together. The
   query needs a date by day, week, month or quarter, and rows of more than one year.
+- **bar, bars, line, area, combo, donut, pie, funnel**: `tooltip: [col, …]`, at most 8, are numbers
+  that appear only when somebody points at the chart.
+- **bars, line, area, combo**: `panels: true` draws each series in its own chart, on its own scale.
+- **list**: `template`, at most 2,000 characters of Markdown, writes each item with the columns of the
+  result, as in `**{{"{{"}}#{{"}}"}}.** {{"{{"}}customer{{"}}"}}: {{"{{"}}revenue{{"}}"}}`. `#` is the place in the list.
 - **bars, area**: `percent: true` makes 100% of each category.
 - **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
   chart with labels.

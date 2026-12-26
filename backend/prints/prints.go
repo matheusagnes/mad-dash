@@ -3,7 +3,9 @@
 package prints
 
 import (
+	"cmp"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"log/slog"
@@ -22,6 +24,7 @@ import (
 	"app/engine/locale"
 	"app/engine/paper"
 	"app/live"
+	"app/models"
 	"app/services"
 	"app/tenant"
 )
@@ -136,7 +139,8 @@ type drawer struct {
 	reader   locale.Locale
 	dress    *dress
 	texts    *chart.Words
-	files    map[string][]byte // the pictures
+	files    map[string][]byte  // the pictures
+	widths   map[string]float64 // of the ones in texts, as a part of the text
 	zone     *time.Location
 	tabs     map[string][]placed
 	oldest   time.Time
@@ -147,7 +151,7 @@ type drawer struct {
 }
 
 func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*drawer, error) {
-	d := &drawer{Board: b, reader: tenant.Reader(ctx, b.Locale), words: said[b.Locale], tabs: map[string][]placed{}, files: map[string][]byte{}, left: boardCells}
+	d := &drawer{Board: b, reader: tenant.Reader(ctx, b.Locale), words: said[b.Locale], tabs: map[string][]placed{}, files: map[string][]byte{}, widths: map[string]float64{}, left: boardCells}
 	var err error
 	if d.zone, err = tenant.Organization(ctx).Clock(); err != nil {
 		return nil, err
@@ -187,7 +191,7 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 	if d.texts, err = say(ctx, chart.Asking{Locale: b.Locale, Filters: b.Filters, Values: b.Values, Texts: texts, Figures: told.Figures, Dress: d.dress.charts}); err != nil {
 		return nil, err
 	}
-	total, done, text := len(b.Document.Layout.Cards()), 0, 0
+	total, done, cards, text := len(b.Document.Layout.Cards()), 0, 0, 0
 	if err := tell(0, total); err != nil {
 		return nil, err
 	}
@@ -198,21 +202,23 @@ func (b *Board) draw(ctx context.Context, tell func(done, total int) error) (*dr
 				return nil, err
 			}
 			text++
+			done += len(item.Spots)
 		} else {
 			if place, err = d.card(ctx, item); err != nil {
 				return nil, err
 			}
-			done++
-			if err := tell(done, total); err != nil {
-				return nil, err
-			}
+			cards++
+			done += 1 + len(item.With)
+		}
+		if err := tell(done, total); err != nil {
+			return nil, err
 		}
 		if place != nil {
 			d.tabs[item.TabID] = append(d.tabs[item.TabID], placed{item.X, item.Y, item.W, item.H, *place})
 		}
 	}
-	d.result.Cards = done
-	if done > 0 && d.result.Failed == done {
+	d.result.Cards = cards
+	if cards > 0 && d.result.Failed == cards {
 		return nil, d.firstErr
 	}
 
@@ -249,26 +255,107 @@ func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Parag
 
 		return place, d.pieces(ctx, place, item, shown.Block, 0)
 	}
+	for _, ulid := range note.TextPictures() {
+		file, err := d.attached(ctx, ulid)
+		if err != nil {
+			return nil, err
+		}
+		if file != nil {
+			d.widths["picture-"+ulid] = float64(file.Width) / float64(item.W*d.wide()/columns-gap)
+		}
+	}
 
 	return place, nil
 }
 
-// picture leaves the text in the place of one that is not there any more.
-func (d *drawer) picture(ctx context.Context, place *paper.Place, item dashboard.Item) error {
-	file, err := appearance.Picture(ctx, &d.Document.Layout, item.Picture)
+// attached reads a picture into the files. It is nil when it is not there any more.
+func (d *drawer) attached(ctx context.Context, ulid string) (*models.Attachment, error) {
+	file, err := appearance.Picture(ctx, &d.Document.Layout, ulid)
 	if refused, ok := errors.AsType[*api.Error](err); ok && refused.Status == http.StatusNotFound {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
+		return nil, err
+	}
+	d.files["picture-"+file.ULID] = file.Content
+
+	return file, nil
+}
+
+// picture leaves the text in the place of one that is not there any more.
+func (d *drawer) picture(ctx context.Context, place *paper.Place, item dashboard.Item) error {
+	file, err := d.attached(ctx, item.Picture)
+	if file == nil || err != nil {
 		return err
 	}
 	place.Kind, place.File = paper.Image, "picture-"+file.ULID
-	d.files[place.File] = file.Content
 	// It is never larger than itself, nor than its place.
 	wide, high := float64(item.W*d.wide()/columns-gap), float64(item.H*(rowHeight+gap)-gap)
 	place.Width = min(float64(file.Width), wide, high*float64(file.Width)/float64(max(file.Height, 1)))
+	for _, spot := range item.Spots {
+		if err := d.spot(ctx, place, spot); err != nil {
+			return err
+		}
+	}
 
 	return nil
+}
+
+// spot puts the number of a widget over a picture. One that cannot be read is a dash.
+func (d *drawer) spot(ctx context.Context, place *paper.Place, spot dashboard.Spot) error {
+	put := paper.Spot{X: spot.X / 100, Y: spot.Y / 100, Label: spot.Label, Text: "–", Size: 15, Ink: "#1b1f2a", Fill: "#ffffff"}
+	switch spot.Size {
+	case "small":
+		put.Size = 11
+	case "large":
+		put.Size = 22
+	}
+	switch spot.Tone {
+	case "dark":
+		put.Ink, put.Fill = "#ffffff", "#1b1f2a"
+	case "accent":
+		put.Ink, put.Fill = "#ffffff", cmp.Or(d.dress.Brand.Accent, "#3565e8")
+	}
+	_, drawing, err := d.Card(ctx, spot.Widget)
+	if err == nil {
+		var drawn *chart.Drawn
+		drawn, err = services.From(ctx).Charts.Card(ctx, drawing.Block, chart.Look{Width: 200, Height: 100, Locale: d.Locale, Dress: d.dress.charts, Cells: 1})
+		var pieces []struct {
+			Items []struct {
+				Value string `json:"value"`
+			} `json:"items"`
+		}
+		if err == nil && json.Unmarshal(drawn.Pieces, &pieces) == nil && len(pieces) > 0 && len(pieces[0].Items) > 0 {
+			put.Text = pieces[0].Items[0].Value
+		}
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "a number was not written over a picture", "dashboard", d.Document.Dashboard.ULID, "widget", spot.Widget, "error", err)
+	}
+	place.Spots = append(place.Spots, put)
+
+	return nil
+}
+
+// others are the widgets of the same card that the reader may see.
+func (d *drawer) others(ctx context.Context, with []dashboard.Source) []chart.Other {
+	var others []chart.Other
+	for _, source := range with {
+		name, drawing, err := d.Card(ctx, source.Widget)
+		if err != nil {
+			slog.WarnContext(ctx, "a card was drawn without one of its widgets", "dashboard", d.Document.Dashboard.ULID, "widget", source.Widget, "error", err)
+			others = append(others, chart.Other{Name: name})
+
+			continue
+		}
+		d.aged(drawing.Meta)
+		others = append(others, chart.Other{Name: name, Block: drawing.Block})
+	}
+
+	return others
 }
 
 // card is nil for one that goes away without rows. A failure of the card is written on it,
@@ -280,7 +367,9 @@ func (d *drawer) card(ctx context.Context, item dashboard.Item) (*paper.Place, e
 		if drawing.Meta.RowCount == 0 && item.Style != nil && item.Style.HideEmpty {
 			return nil, nil
 		}
-		err = d.pieces(ctx, place, item, drawing.Block, rest(drawing))
+		if err = d.pieces(ctx, place, item, drawing.Block, rest(drawing)); err == nil && item.Style != nil && item.Style.Title != "" {
+			place.Title = item.Style.Title
+		}
 	}
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -311,14 +400,16 @@ func (d *drawer) card(ctx context.Context, item dashboard.Item) (*paper.Place, e
 }
 
 func (d *drawer) pieces(ctx context.Context, place *paper.Place, item dashboard.Item, card block.Block, rest int) error {
-	style := (*dashboard.CardStyle)(nil)
+	var style *dashboard.CardStyle
+	var others []chart.Other
 	if item.Card != nil {
-		style = item.Style
+		style, others = item.Style, d.others(ctx, item.With)
 	}
 	drawn, err := services.From(ctx).Charts.Card(ctx, card, chart.Look{
 		Width:  item.W*d.wide()/columns - around,
 		Height: max(item.H*(rowHeight+gap)-gap-around-head, 140),
 		Locale: d.Locale, Dress: d.dress.charts, Style: style, Cells: min(d.left, cardCells), Rest: rest,
+		Name: place.Title, With: others,
 	})
 	if err != nil {
 		return err
@@ -374,7 +465,7 @@ func (d *drawer) aged(meta boards.Meta) {
 func (d *drawer) document() paper.Board {
 	board := paper.Board{
 		Title: d.Name, Lang: d.Locale[:2], Page: d.words.page, Scale: pageWide / boardWide,
-		About: d.about(), Sections: []paper.Section{}, Brand: d.dress.Brand, Files: d.files,
+		About: d.about(), Sections: []paper.Section{}, Brand: d.dress.Brand, Files: d.files, Pictures: d.widths,
 	}
 	if d.isText() {
 		board.Upright, board.Scale = true, textWide/columnWide

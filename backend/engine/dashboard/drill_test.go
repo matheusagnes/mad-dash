@@ -86,9 +86,9 @@ func TestEachColumnHasItsClick(t *testing.T) {
 func TestTheFilterOfAGroup(t *testing.T) {
 	board := dashboard.Board{
 		Filters: []dashboard.Filter{{Key: "country", Type: dashboard.Select}, {Key: "days", Type: dashboard.DateRange}},
-		Layout: dashboard.Layout{Items: []dashboard.Item{{Card: &dashboard.Card{Widget: first, Bindings: map[string]dashboard.Binding{
+		Layout: dashboard.Layout{Items: []dashboard.Item{{Card: &dashboard.Card{Source: dashboard.Source{Widget: first, Bindings: map[string]dashboard.Binding{
 			"country": {Target: dashboard.ToField, Field: "country"}, "days": {Target: dashboard.ToField, Field: "day"},
-		}}}}},
+		}}}}}},
 	}
 	for _, test := range []struct {
 		access        dashboard.Access

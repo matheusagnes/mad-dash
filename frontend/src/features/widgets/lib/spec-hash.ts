@@ -123,6 +123,8 @@ const SERVER_STYLE = [
   'axes',
   'percent',
   'order',
+  'tooltip',
+  'template',
 ] as const;
 
 /**

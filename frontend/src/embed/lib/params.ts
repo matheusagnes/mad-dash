@@ -7,7 +7,8 @@
 // copied here against the embed's own types and covered by its own tests
 // (lib/params.test.ts). Keep the semantics in sync with the studio copy.
 import { defaultValueOf, type FilterValues } from '@/shared/filters/filters';
-import type { EmbedFilterDef, EmbedLayoutItem } from '../types';
+import type { Source } from '@/shared/layout/sources';
+import type { EmbedFilterDef, EmbedLayoutBinding } from '../types';
 
 export { defaultValueOf };
 export type { FilterValues };
@@ -25,7 +26,7 @@ export type { FilterValues };
 export function paramsForWidget(
   defs: EmbedFilterDef[],
   filterValues: FilterValues,
-  item: EmbedLayoutItem,
+  item: Source<EmbedLayoutBinding>,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const def of defs) {
@@ -54,7 +55,7 @@ export function stableParamsKey(params: Record<string, string>): string {
 export function dashboardFiltersForWidget(
   defs: EmbedFilterDef[],
   filterValues: FilterValues,
-  item: EmbedLayoutItem,
+  item: Source<EmbedLayoutBinding>,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const def of defs) {

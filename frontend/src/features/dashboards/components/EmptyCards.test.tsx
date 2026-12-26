@@ -76,6 +76,17 @@ it('shows the author every card', async () => {
   expect(card()).not.toBeNull();
 });
 
+it('lets the author change a text on a narrow screen, where nothing is dragged', async () => {
+  const width = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(390);
+  try {
+    draw(true);
+    expect(await screen.findByRole('button', { name: 'Editar texto' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remover texto' })).toBeInTheDocument();
+  } finally {
+    width.mockRestore();
+  }
+});
+
 it('keeps the card that has the filter, or nobody could undo it', async () => {
   const user = userEvent.setup();
   renderWithProviders(
