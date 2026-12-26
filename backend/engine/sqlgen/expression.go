@@ -17,6 +17,8 @@ type writer struct {
 	*dialect
 	model    *Model
 	resolved map[string]operand
+	// all is where the metrics inside a total(...) are put together.
+	all *level
 }
 
 // operand is a value and the tables it is read from.
@@ -53,12 +55,12 @@ func (w *writer) field(name string) (operand, error) {
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {
 		var err error
-		out.fragment, err = w.expression(node, func(reference string) (fragment, error) {
+		out.fragment, err = w.expression(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
 			inner, err := w.field(reference)
 			out.reads(inner.tables...)
 
 			return inner.fragment, err
-		})
+		}})
 		if errors.Is(err, errTooLarge) {
 			err = failure.New(failure.InvalidExpression,
 				fmt.Sprintf("Field '%s' is too large once the fields it refers to are written out.", name),
@@ -78,7 +80,15 @@ func (w *writer) unknownField(message, name string, candidates []string) error {
 		failure.Details("field", name, "suggestion", model.Suggest(name, candidates)))
 }
 
-func (w *writer) expression(node expr.Node, field func(string) (fragment, error)) (fragment, error) {
+// names is what the names in an expression stand for, how two of them are divided, and the
+// type that the results of a case share where they have to.
+type names struct {
+	divide string
+	branch string
+	value  func(string) (fragment, error)
+}
+
+func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	// The first error is kept, so that the cases below can write their operands in place.
 	var failed error
 	write := func(node expr.Node) fragment {
@@ -86,7 +96,7 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 			return fragment{}
 		}
 		var out fragment
-		out, failed = w.expression(node, field)
+		out, failed = w.expression(node, names)
 
 		return out
 	}
@@ -97,6 +107,15 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 		}
 
 		return parts
+	}
+
+	// branch is one of the results a case or a coalesce chooses from.
+	branch := func(result fragment, number bool) fragment {
+		if number {
+			return format(names.branch, result)
+		}
+
+		return result
 	}
 
 	var out fragment
@@ -110,7 +129,7 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 	case *expr.Null:
 		out = raw("null")
 	case *expr.Field:
-		out, failed = field(node.Name)
+		out, failed = names.value(node.Name)
 	case *expr.Unary:
 		if node.Op == "not" {
 			out = format("(not {0})", write(node.Operand))
@@ -121,7 +140,7 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 		left, right := write(node.Left), write(node.Right)
 		switch {
 		case node.Op == "/":
-			out = format(w.divide, left, right)
+			out = format(names.divide, left, right)
 		case node.Op == "%":
 			out = format(w.modulo, left, right)
 		default:
@@ -138,14 +157,16 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 		number := w.strictBranches && w.model.isNumber(node)
 		out = raw("(case")
 		for _, when := range node.Whens {
-			out = format("{0} when {1} then {2}", out, write(when.Condition), w.branch(write(when.Result), number))
+			out = format("{0} when {1} then {2}", out, write(when.Condition), branch(write(when.Result), number))
 		}
 		if node.Else != nil {
-			out = format("{0} else {1}", out, w.branch(write(node.Else), number))
+			out = format("{0} else {1}", out, branch(write(node.Else), number))
 		}
 		out = format("{0} end)", out)
 	case *expr.Cast:
 		out = format(w.casts[node.Type], write(node.Operand))
+	case *expr.Total:
+		out, failed = w.expression(node.Operand, w.figures(w.all))
 	case *expr.Extract:
 		out = w.extractUnit(node.Unit, write(node.Operand))
 	case *expr.DateDiff:
@@ -157,7 +178,7 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 			out = w.concatenate(args)
 		case node.Name == "coalesce" && w.strictBranches && w.model.isNumber(node):
 			for i := range args {
-				args[i] = w.branch(args[i], true)
+				args[i] = branch(args[i], true)
 			}
 			out = w.call(node.Name, args)
 		case node.Name == "round" && len(args) == 2:
@@ -181,24 +202,15 @@ func (w *writer) expression(node expr.Node, field func(string) (fragment, error)
 	return out, nil
 }
 
-// branch is one of the results a case or a coalesce chooses from.
-func (w *writer) branch(result fragment, number bool) fragment {
-	if number {
-		return format(w.casts["number"], result)
-	}
-
-	return result
-}
-
 // isNumber tells whether an expression gives a number, as far as its text says.
 func (m *Model) isNumber(node expr.Node) bool {
 	switch node := node.(type) {
-	case *expr.Number, *expr.Extract, *expr.DateDiff:
+	case *expr.Number, *expr.Extract, *expr.DateDiff, *expr.Total:
 		return true
 	case *expr.Field:
 		field := m.fields[node.Name]
 
-		return field != nil && field.Type == model.Number
+		return field != nil && field.Type == model.Number || m.metrics[node.Name] != nil
 	case *expr.Unary:
 		return node.Op == "-"
 	case *expr.Binary:

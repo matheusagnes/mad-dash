@@ -20,7 +20,8 @@ const (
 	maxParams     = 50
 	maxSQL        = 20000
 	maxDecimals   = 6
-	// maxReferences is how many calculated fields may refer to one another in a chain.
+	// maxReferences is how many calculated fields, or metrics, may refer to one another in a
+	// chain.
 	maxReferences = 5
 )
 
@@ -68,6 +69,8 @@ type Checked struct {
 	Fields      map[string]*Field
 	Expressions map[string]expr.Node // of the calculated fields
 	Metrics     map[string]*Metric
+	// Calculations are the expressions of the metrics that are made of others.
+	Calculations map[string]expr.Node
 }
 
 // Check applies the rules of a model. Whatever writes SQL starts here: it is what keeps
@@ -76,13 +79,13 @@ func Check(definition Definition) (*Checked, error) {
 	c := &Checked{
 		Definition: definition,
 		Tables:     map[string]*Table{}, Fields: map[string]*Field{},
-		Expressions: map[string]expr.Node{}, Metrics: map[string]*Metric{},
+		Expressions: map[string]expr.Node{}, Metrics: map[string]*Metric{}, Calculations: map[string]expr.Node{},
 	}
 	base := c.tables
 	if definition.Base != "" {
 		base = c.sql
 	}
-	for _, check := range []func() error{base, c.fields, c.metrics, c.references} {
+	for _, check := range []func() error{base, c.fields, c.metrics, c.references, c.calculations} {
 		if err := check(); err != nil {
 			return nil, err
 		}
@@ -283,7 +286,8 @@ func (c *Checked) fields() error {
 		if err := c.source(i, field, details); err != nil {
 			return err
 		}
-		if err := meaning(i, field, details); err != nil {
+		at := fmt.Sprintf("fields[%d]", i)
+		if err := meaning(at, field.Name, field.Type, field.SemanticType, field.FormatOptions, details); err != nil {
 			return err
 		}
 	}
@@ -306,13 +310,9 @@ func (c *Checked) source(i int, field *Field, details *ordered.Map) error {
 
 	if field.Expression != "" {
 		node, err := expr.Parse(field.Expression)
-		if refused, ok := err.(*failure.Error); ok {
-			refused.Message = fmt.Sprintf("Field '%s': %s", field.Name, refused.Message)
-			refused.Details.Set("field", field.Name)
-		}
 		c.Expressions[field.Name] = node
 
-		return err
+		return in(err, "Field", "field", field.Name)
 	}
 	if !c.Definition.IsSQL() && c.Tables[field.Table] == nil {
 		return invalid(failure.Details("field", field.Name, "table", field.Table),
@@ -322,13 +322,22 @@ func (c *Checked) source(i int, field *Field, details *ordered.Map) error {
 	return checkName(field.Column, "fields[%d].column", i)
 }
 
-// meaning checks how a field is presented. An amount of money in a text would be a hint
-// that nothing can follow.
-func meaning(i int, field *Field, details *ordered.Map) error {
-	options := field.FormatOptions
-	if field.SemanticType == "" {
+// in says whose expression an error is about.
+func in(err error, what, key, name string) error {
+	if refused, ok := err.(*failure.Error); ok {
+		refused.Message = fmt.Sprintf("%s '%s': %s", what, name, refused.Message)
+		refused.Details.Set(key, name)
+	}
+
+	return err
+}
+
+// meaning checks how a field or a metric is presented. An amount of money in a text would
+// be a hint that nothing can follow.
+func meaning(at, name string, kind FieldType, semanticType string, options *FormatOptions, details *ordered.Map) error {
+	if semanticType == "" {
 		if options != nil {
-			return invalid(details, "fields[%d].formatOptions requires a semanticType.", i)
+			return invalid(details, "%s.formatOptions requires a semanticType.", at)
 		}
 
 		return nil
@@ -338,23 +347,26 @@ func meaning(i int, field *Field, details *ordered.Map) error {
 	var of FieldType
 	for _, meaning := range meanings {
 		names = append(names, meaning.name)
-		if meaning.name == field.SemanticType {
+		if meaning.name == semanticType {
 			of = meaning.of
 		}
 	}
-	if err := oneOf(names, field.SemanticType, details, "fields[%d].semanticType", i); err != nil {
+	if err := oneOf(names, semanticType, details, "%s.semanticType", at); err != nil {
 		return err
 	}
-	details = failure.Details("field", field.Name, "semanticType", field.SemanticType)
-	if field.Type != of {
-		return invalid(details, `fields[%d].semanticType "%s" requires a %s field ('%s' is %s).`,
-			i, field.SemanticType, of, field.Name, field.Type)
+	mismatch := &ordered.Map{}
+	for key, value := range details.All() {
+		mismatch.Set(key, value)
+	}
+	mismatch.Set("semanticType", semanticType)
+	if kind != of {
+		return invalid(mismatch, `%s.semanticType "%s" requires a %s field ('%s' is %s).`, at, semanticType, of, name, kind)
 	}
 
 	if options == nil {
 		return nil
 	}
-	return checkOptions(options, field.SemanticType, fmt.Sprintf("fields[%d].formatOptions", i), details, failure.Details("field", field.Name))
+	return checkOptions(options, semanticType, at+".formatOptions", mismatch, details)
 }
 
 // checkOptions takes the details of an option that does not go with the type, and of one
@@ -397,7 +409,23 @@ func (c *Checked) metrics() error {
 		c.Metrics[metric.Name] = metric
 
 		details := failure.Details("metric", metric.Name)
-		if err := oneOf(aggregations, metric.Agg, details, "metrics[%d].agg", i); err != nil {
+		at := fmt.Sprintf("metrics[%d]", i)
+		if err := meaning(at, metric.Name, Number, metric.SemanticType, metric.FormatOptions, details); err != nil {
+			return err
+		}
+		if metric.Expression != "" {
+			if metric.Agg != "" || metric.Field != "" || len(metric.Filter) > 0 {
+				return invalid(details, "%s must have either agg+field or an expression, not both.", at)
+			}
+			node, err := expr.ParseMetric(metric.Expression)
+			if err != nil {
+				return in(err, "Metric", "metric", metric.Name)
+			}
+			c.Calculations[metric.Name] = node
+
+			continue
+		}
+		if err := oneOf(aggregations, metric.Agg, details, "%s.agg", at); err != nil {
 			return err
 		}
 		if metric.Field == AllRows {
@@ -428,7 +456,9 @@ func (c *Checked) metrics() error {
 // references makes sure that writing out a calculated field ends.
 func (c *Checked) references() error {
 	reads := map[string][]string{}
+	var names []string
 	for _, field := range c.Definition.Fields {
+		names = append(names, field.Name)
 		node := c.Expressions[field.Name]
 		if node == nil {
 			continue
@@ -448,18 +478,55 @@ func (c *Checked) references() error {
 		}
 	}
 
-	const visiting = -1
+	return ends(names, reads, "field")
+}
+
+// calculations does the same for the metrics that are made of others.
+func (c *Checked) calculations() error {
+	reads := map[string][]string{}
+	var names []string
+	for _, metric := range c.Definition.Metrics {
+		names = append(names, metric.Name)
+	}
+	for _, name := range names {
+		node := c.Calculations[name]
+		if node == nil {
+			continue
+		}
+		reads[name] = expr.Fields(node)
+		for _, read := range reads[name] {
+			if c.Metrics[read] != nil {
+				continue
+			}
+			hint := ""
+			if c.Fields[read] != nil {
+				hint = fmt.Sprintf(" ('%s' is a field; make a metric that adds it up or counts it, and use that one)", read)
+			}
+
+			return failure.New(failure.UnknownField, fmt.Sprintf("Metric '%s' uses unknown metric '%s'%s.", name, read, hint),
+				failure.Details("metric", name, "ref", read, "suggestion", Suggest(read, names)))
+		}
+	}
+
+	return ends(names, reads, "metric")
+}
+
+// ends refuses names that lead back to themselves, or through too many others.
+func ends(names []string, reads map[string][]string, kind string) error {
 	depths := map[string]int{}
+	var path []string // from the first name to the one being visited
 	var depth func(string) (int, error)
 	depth = func(name string) (int, error) {
-		if c.Expressions[name] == nil || depths[name] > 0 {
+		if _, calculated := reads[name]; !calculated || depths[name] > 0 {
 			return depths[name], nil
 		}
-		if depths[name] == visiting {
+		if start := slices.Index(path, name); start >= 0 {
+			around := strings.Join(append(slices.Clone(path[start:]), name), " → ")
+
 			return 0, failure.New(failure.InvalidExpression,
-				fmt.Sprintf("Circular reference detected in field '%s'.", name), failure.Details("field", name))
+				fmt.Sprintf("Circular reference detected in %s '%s': %s.", kind, name, around), failure.Details(kind, name, "path", around))
 		}
-		depths[name] = visiting
+		path = append(path, name)
 		deepest := 0
 		for _, next := range reads[name] {
 			inner, err := depth(next)
@@ -468,19 +535,20 @@ func (c *Checked) references() error {
 			}
 			deepest = max(deepest, inner)
 		}
+		path = path[:len(path)-1]
 		depths[name] = deepest + 1
 
 		return depths[name], nil
 	}
-	for _, field := range c.Definition.Fields {
-		levels, err := depth(field.Name)
+	for _, name := range names {
+		levels, err := depth(name)
 		if err != nil {
 			return err
 		}
 		if levels > maxReferences {
-			return failure.New(failure.InvalidExpression,
-				fmt.Sprintf("Field '%s': calculated-field references nest deeper than %d levels.", field.Name, maxReferences),
-				failure.Details("field", field.Name))
+			return failure.New(failure.InvalidExpression, fmt.Sprintf(
+				"%s '%s': calculated-%s references nest deeper than %d levels.", strings.ToUpper(kind[:1])+kind[1:], name, kind, maxReferences),
+				failure.Details(kind, name))
 		}
 	}
 

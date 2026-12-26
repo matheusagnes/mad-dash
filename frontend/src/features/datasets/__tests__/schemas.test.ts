@@ -25,7 +25,9 @@ function sqlMessages(definition: unknown): string[] {
 it('accepts the server-normalized absent schema and canonical metric conditions', () => {
   const definition = makeDefinition();
   definition.tables = definition.tables.map((table) => ({ ...table, schema: null }));
-  definition.metrics[0].filter = [{ field: 'country', op: 'in', value: ['BR', 'US'] }];
+  definition.metrics = [
+    { ...definition.metrics[0], filter: [{ field: 'country', op: 'in', value: ['BR', 'US'] }] },
+  ];
   expect(messages(definition)).toEqual([]);
 });
 
@@ -60,14 +62,23 @@ describe('datasetDefinitionSchema', () => {
     expect(messages(definition)).toContain('validation.identifier');
 
     const badField = makeDefinition({
-      fields: [{ name: 'order-total', label: 'Total', type: 'number', table: 'orders', column: 'total' }],
+      fields: [
+        { name: 'order-total', label: 'Total', type: 'number', table: 'orders', column: 'total' },
+      ],
     });
     expect(messages(badField)).toContain('validation.identifier');
   });
 
   it('rejects joins referencing undeclared aliases', () => {
     const definition = makeDefinition({
-      joins: [{ left: 'orders', right: 'ghost', type: 'left', on: [{ left: 'customer_id', right: 'id' }] }],
+      joins: [
+        {
+          left: 'orders',
+          right: 'ghost',
+          type: 'left',
+          on: [{ left: 'customer_id', right: 'id' }],
+        },
+      ],
     });
     expect(messages(definition)).toContain('validation.unknownAlias');
   });
@@ -206,9 +217,9 @@ describe('field display semantics (client mirror of the pairing rules)', () => {
         withSqlSemantics('total', { semanticType: 'currency', formatOptions: { currency: 'BRL' } }),
       ).success,
     ).toBe(true);
-    expect(sqlSchema.safeParse(withSqlSemantics('country', { semanticType: 'country' })).success).toBe(
-      true,
-    );
+    expect(
+      sqlSchema.safeParse(withSqlSemantics('country', { semanticType: 'country' })).success,
+    ).toBe(true);
 
     expect(sqlMessages(withSqlSemantics('total', { semanticType: 'country' }))).toContain(
       'validation.semanticTypeStringOnly',

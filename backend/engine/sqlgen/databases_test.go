@@ -81,12 +81,14 @@ type question struct {
 	// ordered: the order of the rows is part of the answer.
 	ordered bool
 	divides bool
-	skip    map[string]string // the reason, by engine
+	// exact: the decimals of a division are not the ones of the database, but all of them.
+	exact bool
+	skip  map[string]string // the reason, by engine
 }
 
 func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 	prefix := "md" + strconv.FormatInt(time.Now().UnixNano(), 36) + "_"
-	questions := slices.Concat(shopQuestions(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
+	questions := slices.Concat(shopQuestions(t, prefix), madeOfOthers(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
 		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix))
 
 	answers := ask(t, dbtest.All[0], prefix, questions)
@@ -137,6 +139,9 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 				tolerance := 0.0
 				if q.divides {
 					tolerance = d.Tolerance
+				}
+				if q.exact {
+					tolerance = 1e-9
 				}
 				answers[i] = answer(query.Columns, result.Rows, q.ordered)
 				if q.want != "" && !same(answers[i], q.want, tolerance) {
@@ -344,6 +349,71 @@ func shopQuestions(t *testing.T, prefix string) []question {
 	} {
 		questions = append(questions, question{
 			name: q.text, build: asked(t, m, q.text, sqlgen.Options{Rows: q.rows}), want: q.want, ordered: q.ordered, divides: q.divides,
+		})
+	}
+
+	return questions
+}
+
+// madeOfOthers ask for metrics that are calculated with other metrics.
+func madeOfOthers(t *testing.T, prefix string) []question {
+	onlyFirst, err := sqlgen.NewRowScope([]sqlgen.TableRows{
+		{Name: prefix + "orders", Column: "customer_id", Values: []any{int64(1)}}, {Name: prefix + "customers", All: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := shop(t, prefix, func(d *model.Definition) {
+		for name, expression := range map[string]string{
+			"ticket":       "revenue / orders",
+			"share":        "revenue / total(revenue)",
+			"margin":       "(revenue - received) / revenue",
+			"never":        "revenue / (orders - orders)",
+			"whole":        "revenue / 0",
+			"ticket_share": "ticket / total(ticket)",
+			"per_product":  "revenue / total(products)",
+			"above":        "case when ticket > total(ticket) and orders >= 2 then ticket else 0 end",
+			"written":      "round(coalesce(received, 0) * 100 / total(received), 1)",
+			"with_pens":    "orders_with_pens / orders",
+		} {
+			d.Metrics = append(d.Metrics, model.Metric{Name: name, Expression: expression})
+		}
+	})
+	var questions []question
+	for _, q := range []struct {
+		text, want string
+		rows       *sqlgen.RowScope
+		ordered    bool
+	}{
+		// The ticket of all is not the sum of the tickets, nor their average.
+		{text: `{"metrics":["ticket"]}`, want: "\n24.464285714285715"},
+		{text: `{"dimensions":["country"],"metrics":["ticket"]}`, want: "\nBR | 31.25\nPT | 13.75\nnull | 25"},
+		// An order is once in each of its products, whatever the number of items.
+		{text: `{"dimensions":["product"],"metrics":["ticket"]}`, want: "\ncap | -7.25\nink | 100\nnull | 17\npen | 53.75\npink | 20"},
+		{text: `{"dimensions":["country"],"metrics":["share"]}`, want: "\nBR | 0.5474452554744526\nPT | 0.16058394160583941\nnull | 0.291970802919708"},
+		{text: `{"dimensions":["product"],"metrics":["share","sold"]}`,
+			want: "\ncap | -0.04233576642335766 | null\nink | 0.583941605839416 | 2\nnull | 0.29781021897810217 | null\npen | 0.6277372262773723 | 9\npink | 0.11678832116788321 | 0"},
+		{text: `{"metrics":["share"]}`, want: "\n1"},
+		// The size of an order is an expression with values.
+		{text: `{"dimensions":["size"],"metrics":["share","ticket"]}`, want: "\nbig | 0.583941605839416 | 100\nsmall | 0.4160583941605839 | 11.875"},
+		{text: `{"dimensions":["country"],"metrics":["share"],"filters":[{"field":"country","op":"is_not_null"}]}`,
+			want: "\nBR | 0.7731958762886598\nPT | 0.2268041237113402"},
+		{text: `{"metrics":["margin"]}`, want: "\n0.25839416058394163"},
+		{text: `{"dimensions":["country"],"metrics":["margin"]}`, want: "\nBR | -0.06666666666666667\nPT | 0.01818181818181818\nnull | null"},
+		{text: `{"dimensions":["country"],"metrics":["never","whole"]}`, want: "\nBR | null | null\nPT | null | null\nnull | null | null"},
+		{text: `{"dimensions":["country"],"metrics":["ticket_share"]}`, want: "\nBR | 1.2773722627737227\nPT | 0.5620437956204379\nnull | 1.0218978102189782"},
+		// Four different products, not the sum of the ones of each country.
+		{text: `{"dimensions":["country"],"metrics":["per_product"]}`, want: "\nBR | 23.4375\nPT | 6.875\nnull | 12.5"},
+		{text: `{"dimensions":["country"],"metrics":["above","with_pens"]}`, want: "\nBR | 31.25 | 0.3333333333333333\nPT | 0 | 0.5\nnull | 25 | 0"},
+		{text: `{"dimensions":["country"],"metrics":["written"]}`, want: "\nBR | 78.7\nPT | 21.3\nnull | 0"},
+		{text: `{"dimensions":["country"],"metrics":["share"]}`, rows: onlyFirst, want: "\nBR | 1"},
+
+		{text: `{"dimensions":["country"],"metrics":["ticket"],"orderBy":[{"ref":"ticket","dir":"desc"}],"limit":1}`, ordered: true, want: "\nBR | 31.25\nnull | 25"},
+		{text: `{"dimensions":["country"],"filters":[{"field":"ticket","op":">=","value":25}]}`, want: "\nBR\nnull"},
+		{text: `{"dimensions":["country"],"metrics":["orders"],"filters":[{"field":"share","op":"<","value":0.2}]}`, want: "\nPT | 2"},
+	} {
+		questions = append(questions, question{
+			name: q.text, build: asked(t, m, q.text, sqlgen.Options{Rows: q.rows}), want: q.want, ordered: q.ordered, exact: true,
 		})
 	}
 

@@ -19,6 +19,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
+	"app/engine/expr"
 	"app/engine/lineage"
 	enginemodel "app/engine/model"
 	"app/engine/ordered"
@@ -172,9 +173,27 @@ func (b *builder) addDataset(dataset *models.Dataset) {
 		part := b.add(lineage.Metric, dataset.ULID+":"+metric.Name, nil, cmp.Or(metric.Label, metric.Name), href,
 			map[string]any{"ref": metric.Name, "dataset": dataset.Name, "agg": metric.Agg})
 		b.graph.Link(id, part, lineage.Defines, lineage.Certain)
-		b.graph.Link(lineage.ID(lineage.Field, dataset.ULID+":"+metric.Field), part, lineage.UsesField, lineage.Certain)
+		if metric.Expression == "" {
+			b.graph.Link(lineage.ID(lineage.Field, dataset.ULID+":"+metric.Field), part, lineage.UsesField, lineage.Certain)
+		}
 		for _, filter := range metric.Filter {
 			b.graph.Link(lineage.ID(lineage.Field, dataset.ULID+":"+filter.Field), part, lineage.UsesField, lineage.Certain)
+		}
+	}
+	for _, metric := range definition.Metrics {
+		if metric.Expression == "" {
+			continue
+		}
+		expression, err := expr.ParseMetric(metric.Expression)
+		if err != nil {
+			b.unreadable("dataset", dataset.ID, err)
+
+			continue
+		}
+		groups, totals := expr.Metrics(expression)
+		for _, name := range slices.Concat(groups, totals) {
+			b.graph.Link(lineage.ID(lineage.Metric, dataset.ULID+":"+name), lineage.ID(lineage.Metric, dataset.ULID+":"+metric.Name),
+				lineage.UsesMetric, lineage.Certain)
 		}
 	}
 }

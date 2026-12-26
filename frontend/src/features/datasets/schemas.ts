@@ -30,6 +30,7 @@ import {
   METRIC_AGGS,
   SEMANTIC_TYPES,
   isCalculatedField,
+  isCalculatedMetric,
   isNumericSemanticType,
 } from './types';
 import type { DatasetDefinition, FieldSemantics, FieldType, NamedMetric } from './types';
@@ -115,47 +116,60 @@ export function calculatedFieldSchema(t: TFunction<'models'>) {
 }
 
 export function namedMetricSchema(t: TFunction<'models'>) {
-  return z.object({
-    name: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
-    label: z.string().trim().min(1, t('validation.labelRequired')),
-    agg: z.enum(METRIC_AGGS),
-    field: z.string().min(1, t('validation.fieldRequired')),
-    filter: z
-      .array(
-        z
-          .object({
-            field: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
-            op: z.enum(FILTER_OPS),
-            value: z.unknown().optional(),
-          })
-          .superRefine((row, ctx) => {
-            if (row.op === 'is_null' || row.op === 'is_not_null') return;
-            const list = ['in', 'not_in', 'between'].includes(row.op);
-            const values = list && Array.isArray(row.value) ? row.value : [row.value];
-            if (
-              (list && !Array.isArray(row.value)) ||
-              values.length === 0 ||
-              values.length > 200 ||
-              (row.op === 'between' && values.length !== 2) ||
-              values.some(
-                (value) =>
-                  value === undefined ||
-                  value === null ||
-                  (typeof value !== 'string' &&
-                    typeof value !== 'number' &&
-                    typeof value !== 'boolean'),
-              )
-            ) {
-              ctx.addIssue({
-                code: 'custom',
-                path: ['value'],
-                message: t('metricsTab.filterInvalid'),
-              });
-            }
-          }),
-      )
-      .optional(),
-  });
+  return z
+    .object({
+      name: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+      label: z.string().trim().min(1, t('validation.labelRequired')),
+      ...semanticShape,
+      agg: z.enum(METRIC_AGGS).optional(),
+      field: z.string().optional(),
+      // The server reads it: which metrics exist, and whether it ends.
+      expression: z.string().optional(),
+      filter: z
+        .array(
+          z
+            .object({
+              field: z.string().regex(IDENTIFIER_RE, t('validation.identifier')),
+              op: z.enum(FILTER_OPS),
+              value: z.unknown().optional(),
+            })
+            .superRefine((row, ctx) => {
+              if (row.op === 'is_null' || row.op === 'is_not_null') return;
+              const list = ['in', 'not_in', 'between'].includes(row.op);
+              const values = list && Array.isArray(row.value) ? row.value : [row.value];
+              if (
+                (list && !Array.isArray(row.value)) ||
+                values.length === 0 ||
+                values.length > 200 ||
+                (row.op === 'between' && values.length !== 2) ||
+                values.some(
+                  (value) =>
+                    value === undefined ||
+                    value === null ||
+                    (typeof value !== 'string' &&
+                      typeof value !== 'number' &&
+                      typeof value !== 'boolean'),
+                )
+              ) {
+                ctx.addIssue({
+                  code: 'custom',
+                  path: ['value'],
+                  message: t('metricsTab.filterInvalid'),
+                });
+              }
+            }),
+        )
+        .optional(),
+    })
+    .superRefine((metric, ctx) => {
+      refineSemantics({ ...metric, type: 'number' }, ctx, t);
+      const calculated = metric.expression !== undefined;
+      const path = calculated ? 'expression' : metric.agg === undefined ? 'agg' : 'field';
+      if (!metric[path]?.trim()) {
+        const message = calculated ? 'validation.expressionRequired' : 'validation.fieldRequired';
+        ctx.addIssue({ code: 'custom', path: [path], message: t(message) });
+      }
+    });
 }
 
 /** Duplicate-name check over fields; returns the declared-name set. */
@@ -195,6 +209,7 @@ function refineMetrics(
       });
     }
     metricNames.add(metric.name);
+    if (isCalculatedMetric(metric)) return;
 
     if (metric.field === '*') {
       if (metric.agg !== 'count') {
@@ -326,7 +341,7 @@ export function datasetDefinitionSchema(t: TFunction<'models'>) {
         }
       });
 
-      refineMetrics(definition.metrics, fieldNames, ctx, t);
+      refineMetrics(definition.metrics as NamedMetric[], fieldNames, ctx, t);
     });
 }
 
@@ -397,6 +412,6 @@ export function sqlDatasetDefinitionSchema(t: TFunction<'models'>, engine?: stri
       }
 
       const fieldNames = refineFieldNames(definition.fields, ctx, t);
-      refineMetrics(definition.metrics, fieldNames, ctx, t);
+      refineMetrics(definition.metrics as NamedMetric[], fieldNames, ctx, t);
     });
 }

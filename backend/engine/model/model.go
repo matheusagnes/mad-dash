@@ -94,12 +94,18 @@ type Field struct {
 // AllRows is the field of a metric that counts rows.
 const AllRows = "*"
 
+// Metric puts the rows of a group together: Agg of the values of Field, in the rows that
+// meet Filter. One with an Expression is calculated with other metrics instead, once they
+// have been put together.
 type Metric struct {
-	Name   string      `json:"name"`
-	Label  string      `json:"label"`
-	Agg    Aggregation `json:"agg"`
-	Field  string      `json:"field"`
-	Filter []Filter    `json:"filter"`
+	Name          string         `json:"name"`
+	Label         string         `json:"label"`
+	Agg           Aggregation    `json:"agg,omitzero"`
+	Field         string         `json:"field,omitzero"`
+	Filter        []Filter       `json:"filter"`
+	Expression    string         `json:"expression,omitzero"`
+	SemanticType  string         `json:"semanticType,omitzero"`
+	FormatOptions *FormatOptions `json:"formatOptions,omitzero"`
 }
 
 // Param is a :name in the SQL of the model.

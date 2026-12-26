@@ -12,7 +12,6 @@ import (
 	"app/engine/guard"
 	"app/engine/params"
 	"app/engine/result"
-	"app/engine/rollup"
 	"app/engine/sqlgen"
 	"app/engine/sqltext"
 	"app/engine/transport"
@@ -103,8 +102,8 @@ type asked struct {
 	sql   string
 	args  []any
 	limit int
-	// For a question about a copy: how to give its rows the columns of the question.
-	copied *rollup.Answer
+	// copied: it reads a table made from the source, and not the source.
+	copied bool
 }
 
 func (d *Databases) give(ctx context.Context, source *models.DataSource, query asked, origin Origin, keep Keep) (*Answer, error) {
@@ -118,8 +117,8 @@ func (d *Databases) give(ctx context.Context, source *models.DataSource, query a
 
 func (d *Databases) answer(ctx context.Context, source *models.DataSource, query asked, origin Origin) (*Answer, error) {
 	engine, run := source.Engine, d.run
-	if query.copied != nil {
-		engine, run = transport.SQLite, d.runCopy(query.copied)
+	if query.copied {
+		engine, run = transport.SQLite, d.runCopy
 	}
 	found, err := run(ctx, source, query.sql, query.args, origin)
 	if err != nil {

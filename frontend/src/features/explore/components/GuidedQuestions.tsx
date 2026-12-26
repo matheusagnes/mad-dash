@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { localizedMetricLabel } from '../lib/catalog';
 import { guidedPlan, type GuidedIntent, type GuidedSelection } from '../lib/guided-question';
 import { useExploreStore } from '../store';
 import type { ExploreQuestion } from '../types';
@@ -42,15 +43,7 @@ export function GuidedQuestions({
   const availableFields =
     selection.intent === 'trend' ? fields.filter((item) => isTemporal(item.type)) : fields;
   const label = (item: CatalogItem) =>
-    question.source.kind === 'table' && item.metric
-      ? item.metric.field === '*'
-        ? t('guided.rows')
-        : t(`guided.aggregations.${item.metric.agg}`, {
-            field:
-              catalog.find((field) => field.kind === 'field' && field.name === item.metric?.field)
-                ?.label ?? item.metric.field,
-          })
-      : item.label;
+    question.source.kind === 'table' ? localizedMetricLabel(item, catalog, t) : item.label;
   const selectedMetric = metrics.find((item) => item.name === selection.metric);
   const selectedField = availableFields.find((item) => item.name === selection.field);
   const plan = guidedPlan(selection, catalog);

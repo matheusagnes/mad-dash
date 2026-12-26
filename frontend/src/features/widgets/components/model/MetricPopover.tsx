@@ -49,10 +49,12 @@ export function MetricPopover({
         {info.named ? (
           <>
             <p className="text-xs text-muted-foreground">
-              {t('metric.expression', {
-                agg: t(`metric.aggs.${info.agg}`),
-                field: info.fieldLabel,
-              })}
+              {info.agg === 'calculated'
+                ? info.fieldLabel
+                : t('metric.expression', {
+                    agg: t(`metric.aggs.${info.agg}`),
+                    field: info.fieldLabel,
+                  })}
             </p>
             {info.hasFilter && (
               <p className="text-xs text-muted-foreground">{t('metric.conditional')}</p>

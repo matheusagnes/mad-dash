@@ -48,7 +48,7 @@ import { isModelDirty, toWireDefinition, useModelStore } from '../model-store';
 import { useCreateDataset, useDataset, useModelSchema, useUpdateDataset } from '../queries';
 import { useDatasources } from '@/features/datasources/queries';
 import { datasetDefinitionSchema, sqlDatasetDefinitionSchema } from '../schemas';
-import type { DatasetMode, NamedMetric } from '../types';
+import { isCalculatedMetric, type DatasetMode, type NamedMetric } from '../types';
 
 const TABLES_TABS = ['tables', 'joins', 'fields', 'metrics', 'preview'] as const;
 const SQL_TABS = ['sql', 'fields', 'metrics', 'preview'] as const;
@@ -112,10 +112,16 @@ function MetricsSection() {
           >
             <span className="font-mono text-xs text-foreground">{metric.name}</span>
             <span className="text-sm text-muted-foreground">{metric.label}</span>
-            <Badge variant="secondary">
-              {t(`metricsTab.aggs.${metric.agg}`)} · {metric.field}
-            </Badge>
-            {(metric.filter?.length ?? 0) > 0 && (
+            {isCalculatedMetric(metric) ? (
+              <code className="min-w-0 break-words text-xs text-muted-foreground">
+                {metric.expression}
+              </code>
+            ) : (
+              <Badge variant="secondary">
+                {t(`metricsTab.aggs.${metric.agg}`)} · {metric.field}
+              </Badge>
+            )}
+            {!isCalculatedMetric(metric) && (metric.filter?.length ?? 0) > 0 && (
               <Badge variant="outline">
                 {t('metricsTab.conditions', { count: metric.filter?.length ?? 0 })}
               </Badge>

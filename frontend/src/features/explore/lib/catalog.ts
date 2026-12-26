@@ -18,7 +18,7 @@ import {
   fieldColumnType,
   type CatalogItem,
 } from '@/features/widgets/lib/model-fields';
-import type { Dataset } from '@/features/datasets/types';
+import { isCalculatedMetric, type Dataset } from '@/features/datasets/types';
 import type { ResultColumn } from '@/features/widgets/types';
 
 /** Mirror of engine/model — the ref grammar of a spec. */
@@ -111,25 +111,26 @@ export function catalogFromDataset(dataset: Dataset | null | undefined): Catalog
   return dataset ? catalogFromDefinition(dataset.definition) : [];
 }
 
-/** Localize generated labels only. Saved semantic-model names belong to their author. */
-export function localizedTableCatalog(
+type Translate = (key: string, options?: Record<string, unknown>) => string;
+
+/** What a generated metric of a table is called in the language of the reader. */
+export function localizedMetricLabel(
+  item: CatalogItem,
   items: CatalogItem[],
-  t: (key: string, options?: Record<string, unknown>) => string,
-): CatalogItem[] {
+  t: Translate,
+): string {
+  const { metric } = item;
+  if (item.kind !== 'metric' || !metric || isCalculatedMetric(metric)) return item.label;
+  if (metric.field === '*') return t('guided.rows');
+  const field = items.find((other) => other.kind === 'field' && other.name === metric.field);
+  return t(`guided.aggregations.${metric.agg}`, { field: field?.label ?? metric.field });
+}
+
+/** Localize generated labels only. Saved semantic-model names belong to their author. */
+export function localizedTableCatalog(items: CatalogItem[], t: Translate): CatalogItem[] {
   return items.map((item) =>
     item.kind === 'metric' && item.metric
-      ? {
-          ...item,
-          label:
-            item.metric.field === '*'
-              ? t('guided.rows')
-              : t(`guided.aggregations.${item.metric.agg}`, {
-                  field:
-                    items.find(
-                      (field) => field.kind === 'field' && field.name === item.metric?.field,
-                    )?.label ?? item.metric.field,
-                }),
-        }
+      ? { ...item, label: localizedMetricLabel(item, items, t) }
       : item,
   );
 }

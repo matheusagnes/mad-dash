@@ -172,6 +172,7 @@ func compareQuery(t *testing.T, engine string, c reference.Case, query *Query, e
 	if marks := strings.Count(query.SQL, "?"); marks != len(query.Args) {
 		t.Errorf("%s: %d marks for %d values", query.SQL, marks, len(query.Args))
 	}
+	summed(query.Columns, want.Columns)
 	if !reflect.DeepEqual(query.Columns, want.Columns) && len(query.Columns)+len(want.Columns) > 0 {
 		t.Errorf("%s: got columns %+v, want %+v", engine, query.Columns, want.Columns)
 	}
@@ -191,6 +192,19 @@ func withNullsPlaced(engine, sql string) string {
 	}
 
 	return sql[:at] + strings.NewReplacer(" asc", " asc nulls first", " desc", " desc nulls last").Replace(sql[at:])
+}
+
+// summed takes away what PHP did not say: which numbers cannot be added up.
+func summed(columns, recorded []Column) {
+	for i := range columns {
+		format := columns[i].Format
+		if format == nil || !format.NoSum || i >= len(recorded) {
+			continue
+		}
+		if format.NoSum = false; recorded[i].Format == nil && *format == (model.Format{Kind: "number"}) {
+			columns[i].Format = nil
+		}
+	}
 }
 
 // asRecorded takes away the other difference that is in all of them: PHP added and counted

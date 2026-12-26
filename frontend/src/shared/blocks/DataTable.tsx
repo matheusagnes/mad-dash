@@ -43,27 +43,38 @@ function cellCls(c: TableColumn): string {
   return [c.align === 'right' ? 'r' : '', c.mono ? 'mono' : '', c.strong ? 'strong' : ''].join(' ').trim();
 }
 
-/** Subtotal/total row: label in the 1st column, sums in the `totals` columns. */
+/**
+ * Subtotal/total row: label in the 1st column, sums in the `totals` columns.
+ * An average or a ratio has no sum: its total is the one `known` by the server.
+ */
 function TotalRow({
   label,
   cols,
   totals,
   rows,
+  known,
   cls,
 }: {
   label: string;
   cols: TableColumn[];
   totals: string[];
   rows: Row[];
+  known?: Record<string, number>;
   cls: string;
 }) {
-  const sum = (key: string) =>
-    rows.reduce((acc, r) => acc + (typeof r[key] === 'number' ? (r[key] as number) : 0), 0);
+  const total = ({ key, format }: TableColumn) => {
+    if (format?.noSum) return known?.[key];
+    return rows.reduce((acc, r) => acc + (typeof r[key] === 'number' ? (r[key] as number) : 0), 0);
+  };
+  const text = (c: TableColumn) => {
+    const value = totals.includes(c.key) ? total(c) : undefined;
+    return value === undefined ? '' : formatNumber(value, c.format);
+  };
   return (
     <tr className={cls}>
       {cols.map((c, ci) => (
         <td key={ci} className={cellCls(c)}>
-          {ci === 0 ? label : totals.includes(c.key) ? formatNumber(sum(c.key), c.format) : ''}
+          {ci === 0 ? label : text(c)}
         </td>
       ))}
     </tr>
@@ -163,12 +174,12 @@ export function DataTable({
                   </tr>
                   {g.rows.map((row, ri) => bodyRow(row, `${gi}-${ri}`, g.indices[ri]))}
                   {totals.length > 0 && g.rows.length > 1 && (
-                    <TotalRow label="Subtotal" cols={cols} totals={totals} rows={g.rows} cls="tbl-subtotal" />
+                    <TotalRow label="Subtotal" cols={cols} totals={totals} rows={g.rows} known={block.subtotalRows?.find((row) => row.group === g.label)?.values} cls="tbl-subtotal" />
                   )}
                 </Fragment>
               ))}
             {showGrand && (
-              <TotalRow label="Total" cols={cols} totals={totals} rows={block.rows} cls="tbl-grand" />
+              <TotalRow label="Total" cols={cols} totals={totals} rows={block.rows} known={block.totalRow} cls="tbl-grand" />
             )}
           </tbody>
         </table>

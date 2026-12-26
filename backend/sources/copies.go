@@ -13,7 +13,6 @@ import (
 	"app/copies"
 	"app/engine/failure"
 	"app/engine/guard"
-	"app/engine/rollup"
 	"app/engine/sqlgen"
 	"app/engine/transport"
 	"app/models"
@@ -29,34 +28,31 @@ func (d *Databases) Copies(organization *models.Organization) copies.File {
 // ReadCopy answers from a table made from the source. The history says it was the source,
 // because that is where the rows came from. After any error the source has to answer: the
 // table may have been deleted since somebody chose it.
-func (d *Databases) ReadCopy(ctx context.Context, source *models.DataSource, query *rollup.Answer, origin Origin, keep Keep) (*Answer, error) {
+func (d *Databases) ReadCopy(ctx context.Context, source *models.DataSource, query *sqlgen.Query, origin Origin, keep Keep) (*Answer, error) {
 	if may, err := rowaccess.MayUseCopies(ctx); err != nil || !may || source.RowSecurityEnabled {
 		return nil, errors.Join(errors.New("sources: the copy is not for this member"), err)
 	}
-	if err := guard.Validate(query.Query.SQL, transport.SQLite); err != nil {
+	if err := guard.Validate(query.SQL, transport.SQLite); err != nil {
 		return nil, err
 	}
 
-	return d.kept(ctx, source, asked{sql: query.Query.SQL, args: query.Query.Args, limit: query.Query.Limit, copied: query}, origin, keep)
+	return d.kept(ctx, source, asked{sql: query.SQL, args: query.Args, limit: query.Limit, copied: true}, origin, keep)
 }
 
 // runCopy is run for a table made from the source. One that is not there is no news for
 // the history: the source answers then.
-func (d *Databases) runCopy(query *rollup.Answer) func(context.Context, *models.DataSource, string, []any, Origin) (*transport.Result, error) {
-	return func(ctx context.Context, source *models.DataSource, sql string, args []any, origin Origin) (*transport.Result, error) {
-		file := transport.Source{Engine: transport.SQLite, Database: d.Copies(tenant.Organization(ctx)).Path, ReadOnly: true}
-		if _, err := os.Stat(file.Database); err != nil {
-			return nil, err // a connection that is open would go on reading a deleted file
-		}
-		found, err := d.ours.Run(ctx, file, sql, args...)
-		if err != nil {
-			return nil, err
-		}
-		found.Rows, found.Columns = query.Finish(found.Rows), found.Columns[:len(query.Query.Columns)]
-		d.record(ctx, source, ran(sql, args, found), origin, nil)
-
-		return found, nil
+func (d *Databases) runCopy(ctx context.Context, source *models.DataSource, sql string, args []any, origin Origin) (*transport.Result, error) {
+	file := transport.Source{Engine: transport.SQLite, Database: d.Copies(tenant.Organization(ctx)).Path, ReadOnly: true}
+	if _, err := os.Stat(file.Database); err != nil {
+		return nil, err // a connection that is open would go on reading a deleted file
 	}
+	found, err := d.ours.Run(ctx, file, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	d.record(ctx, source, ran(sql, args, found), origin, nil)
+
+	return found, nil
 }
 
 // Everything gives all the rows of a query that the application wrote to keep them apart.

@@ -144,7 +144,7 @@ func (d *Drill) finish(all []series, finding Finding) bool {
 		return true
 	}
 	whole := *to - *from
-	if whole == 0 || d.Format != nil && d.Format.Kind == "percent" {
+	if whole == 0 || d.Format != nil && (d.Format.Kind == "percent" || d.Format.NoSum) {
 		return true
 	}
 	for i := range d.Segments {

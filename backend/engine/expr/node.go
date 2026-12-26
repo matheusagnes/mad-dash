@@ -81,6 +81,12 @@ type (
 		Unit       string // day month year
 		End, Start Node
 	}
+	// Total is a value over all the rows of the question, whatever its groups are. Only the
+	// expression of a metric may have one.
+	Total struct {
+		Pos
+		Operand Node
+	}
 	// Call is one of the functions the language allows, in lower case.
 	Call struct {
 		Pos
@@ -91,7 +97,7 @@ type (
 
 type When struct{ Condition, Result Node }
 
-// Fields lists the fields an expression reads, each once, in the order they appear.
+// Fields lists the names an expression reads, each once, in the order they appear.
 func Fields(node Node) []string {
 	var names []string
 	seen := map[string]bool{}
@@ -101,7 +107,7 @@ func Fields(node Node) []string {
 			seen[field.Name] = true
 			names = append(names, field.Name)
 		}
-		for _, child := range children(node) {
+		for _, child := range Children(node) {
 			walk(child)
 		}
 	}
@@ -110,7 +116,8 @@ func Fields(node Node) []string {
 	return names
 }
 
-func children(node Node) []Node {
+// Children are the operands of an expression, in order.
+func Children(node Node) []Node {
 	switch node := node.(type) {
 	case *Unary:
 		return []Node{node.Operand}
@@ -133,6 +140,8 @@ func children(node Node) []Node {
 
 		return nodes
 	case *Cast:
+		return []Node{node.Operand}
+	case *Total:
 		return []Node{node.Operand}
 	case *Extract:
 		return []Node{node.Operand}

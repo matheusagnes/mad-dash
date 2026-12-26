@@ -54,7 +54,10 @@ expression language.
     // accepted on the wire and normalized to the list (YAML exports use `filters`).
     { "name": "revenue_br_paid", "agg": "sum", "field": "amount_net",
       "filters": [ { "field": "country", "op": "=", "value": "BR" },
-                   { "field": "status",  "op": "=", "value": "paid" } ] }
+                   { "field": "status",  "op": "=", "value": "paid" } ] },
+    // metric made of others → calculated again in every group, subtotal and total
+    { "name": "ticket", "expression": "revenue / orders_count",
+      "semanticType": "currency", "formatOptions": { "currency": "BRL" } }
   ]
 }
 ```
@@ -262,6 +265,56 @@ aggregation `AGG(CASE WHEN cond THEN expr END)` (not `FILTER (WHERE …)`, which
 and MySQL lack) — so "revenue in Brazil" and "revenue total" can live side by side in
 one query.
 
+In the studio this is the section "Only the rows where…" of the metric editor: *sum if*
+and *count if* are a sum or a count with a condition.
+
+### Metrics made of others
+
+A metric with an `expression` instead of `agg` and `field` is calculated with other
+metrics, by name, after each of them was put together:
+
+| Metric | Expression |
+|---|---|
+| Average ticket | `revenue / orders` |
+| Margin | `(revenue - cost) / revenue` |
+| Share of the total | `revenue / total(revenue)` |
+| Only with enough data | `case when orders >= 10 then ticket end` |
+
+- It is **calculated again** for each group, subtotal and total. Nothing adds up or
+  averages its values.
+- A division by zero is empty, never an error, and a division of two counts has decimals on
+  every engine.
+- `total(x)` is what `x` is worth over all the rows of the question, with its filters and
+  its joins and without its groups. A limit and a condition on a metric do not change it.
+- The syntax is the one of [expressions](#grammar) with numbers and conditions only:
+  `+ - * / %`, comparisons, `and`, `or`, `not`, `is null`, `in`, `case`, `abs`, `ceil`,
+  `coalesce`, `floor`, `nullif` and `round`. An aggregate function is refused: make a
+  metric with it, and use that one.
+- It may read others that are made of others, up to 5 levels. One that leads back to itself
+  is refused, and the message has the whole way: `a → b → a`.
+- With a relation that repeats rows, each metric it reads counts each of its rows once (see
+  [Fan-out](#joins-and-fan-out)).
+- A condition on it goes to `HAVING`, like one on any other metric.
+
+`POST /api/v1/datasets/{ulid}/preview` takes a `definition` with the `query`, and answers as
+the model will be once it is saved. The metric editor uses it to show the value while
+somebody writes. It needs the right to edit the model.
+
+### Totals of what does not add up
+
+The sum of two averages is not an average. The format of a column has `noSum: true` when its
+numbers cannot be added up: averages, minimums, maximums, distinct counts, metrics made of
+others, and sums whose rows are in more than one group.
+
+- **Tables** (`display.style.totals`): the browser adds up the other columns, and the server
+  sends the totals of these in `totalRow` and `subtotalRows`. They are over the rows behind
+  the ones on the screen, so they are left empty when some rows are not shown, or when the
+  question has a condition on a metric.
+- **Pivots**: the server adds up what adds up. When some measure does not, it asks the
+  database for each kind of total that is shown. With a condition on a metric these totals
+  are left empty, with the warning `totals_unavailable`.
+- Reports and the assistant do not give the sum of such a column.
+
 ### Filter operators
 
 Usable in metric filters, widget query filters and dashboard filter bindings:
@@ -358,7 +411,8 @@ an explicit choice made in the preferences panel.
 
 ### Metric inheritance
 
-A metric has no semantic type of its own; it inherits from the field it aggregates:
+A metric can have a `semanticType` and `formatOptions` of its own, like a number field.
+Without them it inherits from the field it aggregates:
 
 - `sum`, `avg`, `min`, `max` keep the base field's intent — the average of a BRL column
   is still BRL.
@@ -454,7 +508,8 @@ A model may carry up to **10** rollups, each with its own schedule and run state
 the organization, which no data source may reach. One
 column per dimension (named after the field), the time dimension already truncated to
 its grain, and one column per metric. An `avg` metric stores the **sum and the count**
-it is recoverable from, never the average itself.
+it is recoverable from, never the average itself. A metric made of others stores the ones it
+is made of.
 
 **How it is built.** Through the same machinery as everything else: the model's own
 definition, compiled by the same compiler into a `GROUP BY` query, executed through the
@@ -476,7 +531,8 @@ slower query, a wrong match costs a number that is wrong but plausible.
 | **Grain** | a **coarser** bucket of the stored time dimension: `day → week, month, quarter, year`; `month → quarter, year`; `quarter → year` | anything finer, and **`week → month`** — an ISO week straddles the month boundary |
 | **Raw date** | the time dimension unbucketed, only when truncation was a no-op (a `date` column at `day` grain) | a `datetime` at `day` grain (its time-of-day is gone) |
 | **Metrics** | `sum`, `count`, `min`, `max` — re-aggregated as sum / **sum** / min / max | any metric the rollup does not store |
-| **Average** | `avg`, re-derived as `Σsum / Σcount` from the stored pair | `avg` ordered by (it is two columns until the renderer folds them) |
+| **Average** | `avg`, re-derived as `Σsum / Σcount` from the stored pair | — |
+| **Metrics made of others** | when all the ones it is made of are | when one is not, or when the metric compares, rounds or divides by an amount (`metric_rounded`): the copy keeps numbers with 15 digits, and there the last one decides |
 | **Filters** | on a stored dimension; or exactly one of the rollup's own baked-in filters (dropped from the rewritten query, since it was applied at build time) | on any other field, and any condition on a **metric** |
 | **Time filters** | `>=` / `<` on a grain boundary; `<=` / `between` on a `date` column whose upper bound is the last day of its bucket; `is_null` / `is_not_null` always | everything else — `<= 2026-03-15` on a monthly rollup would keep the whole of March |
 | **Parameters** | a model whose base parameters resolve to their defaults | any request that overrides one |
@@ -576,7 +632,8 @@ Truncated results are flagged in `meta.truncated`, never silently cut.
 
 The Models library is available to members who can read its underlying connection.
 A viewer opening `/models/{ulid}` gets a searchable dictionary of field labels,
-types and named metrics. Each metric shows its aggregation, target field and all
+types and named metrics. Each metric shows its aggregation, target field (or its
+calculation with other metrics) and all
 of its filter conditions, followed by the model's usage and dependencies. These
 are definitions, not current metric results; the page says so explicitly.
 Favorites and verification history remain available. The source connection opens

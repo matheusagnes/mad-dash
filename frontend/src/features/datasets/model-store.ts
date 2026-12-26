@@ -5,7 +5,7 @@
  * builder-store pattern): snapshot into `past` (cap 40), clear `future`,
  * optional keystroke coalescing; name/description are dirty-tracked but not
  * undo history. removeTable cascades joins + column fields + metrics that
- * reference dropped fields (calculated fields stay — server 422s dangling refs).
+ * reference dropped fields, and the metrics calculated with those (calculated fields stay — server 422s dangling refs).
  *
  * BASE MODE ('tables' | 'sql'): chosen at creation and LOCKED afterwards —
  * there is deliberately no setMode action. The two bases share nothing
@@ -29,7 +29,8 @@ import {
   mergeSqlFields,
   uniqueIdentifier,
 } from './lib/definition';
-import { definitionOf, isCalculatedField, isSqlDefinition } from './types';
+import { dropMetrics, metricUsesField, putMetric } from './lib/metrics';
+import { definitionOf, isCalculatedField, isCalculatedMetric, isSqlDefinition } from './types';
 import type {
   AnyDatasetDefinition,
   Dataset,
@@ -336,10 +337,8 @@ export const useModelStore = create<ModelState>()((set, get) => ({
         primary: def.primary === alias ? (tables[0]?.alias ?? '') : def.primary,
         joins: def.joins.filter((join) => join.left !== alias && join.right !== alias),
         fields,
-        metrics: def.metrics.filter(
-          (m) =>
-            (m.field === '*' || names.has(m.field)) &&
-            (m.filter ?? []).every((r) => names.has(r.field)),
+        metrics: dropMetrics(def.metrics, (metric) =>
+          def.fields.some((field) => !names.has(field.name) && metricUsesField(metric, field.name)),
         ),
       };
     }),
@@ -402,31 +401,35 @@ export const useModelStore = create<ModelState>()((set, get) => ({
         metrics:
           name === next.name
             ? def.metrics
-            : def.metrics.map((m) => ({
-                ...m,
-                field: remap(m.field),
-                ...(m.filter
-                  ? { filter: m.filter.map((r) => ({ ...r, field: remap(r.field) })) }
-                  : {}),
-              })),
+            : def.metrics.map((m) =>
+                isCalculatedMetric(m)
+                  ? m
+                  : {
+                      ...m,
+                      field: remap(m.field),
+                      ...(m.filter
+                        ? { filter: m.filter.map((r) => ({ ...r, field: remap(r.field) })) }
+                        : {}),
+                    },
+              ),
       };
     }, options),
 
   removeField: (name) =>
     get().commit((def) => ({
       fields: def.fields.filter((field) => field.name !== name),
-      metrics: def.metrics.filter(
-        (m) => m.field !== name && (m.filter ?? []).every((r) => r.field !== name),
-      ),
+      metrics: dropMetrics(def.metrics, (metric) => metricUsesField(metric, name)),
     })),
 
-  addMetric: (metric) => get().commit((def) => ({ metrics: [...def.metrics, metric] })),
+  addMetric: (metric) => get().commit((def) => ({ metrics: putMetric(def.metrics, null, metric) })),
 
   updateMetric: (name, next) =>
-    get().commit((def) => ({ metrics: def.metrics.map((m) => (m.name === name ? next : m)) })),
+    get().commit((def) => ({ metrics: putMetric(def.metrics, name, next) })),
 
   removeMetric: (name) =>
-    get().commit((def) => ({ metrics: def.metrics.filter((metric) => metric.name !== name) })),
+    get().commit((def) => ({
+      metrics: dropMetrics(def.metrics, (metric) => metric.name === name),
+    })),
 
   setSql: (sql) => get().commit({ sql }, { coalesce: 'sql' }),
 

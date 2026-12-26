@@ -117,7 +117,8 @@ export function querySpecProjection(spec: SqlWidgetSpec): Record<string, unknown
 /**
  * Query-affecting projection of a model-kind spec: everything the semantic
  * layer compiles (dimensions+buckets, metrics, filters, orderBy, limit,
- * param defaults) plus the build shape. display.style never enters.
+ * param defaults) plus the build shape. Of display.style, only the totals of a
+ * table enter: the server calculates the ones the rows do not add up to.
  */
 export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, unknown> {
   const { query } = spec;
@@ -136,6 +137,10 @@ export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, 
     params: paramProjection(spec.params),
     shape: blockShape(spec.display.type),
     comboRoles: comboRolesProjection(spec.display),
+    totals:
+      spec.display.type === 'table' && Array.isArray(spec.display.style?.totals)
+        ? { of: spec.display.style.totals, by: spec.display.style.groupBy ?? null }
+        : null,
   };
 }
 

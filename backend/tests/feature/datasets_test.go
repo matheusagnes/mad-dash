@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"database/sql"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -304,4 +305,117 @@ func TestRenamingAModelLeavesItsCopyAlone(t *testing.T) {
 	if after := client.Find[models.Dataset](before.ID); after.Name != "Renamed" || after.Materialization == nil || *after.Materialization != made {
 		t.Errorf("got %+v", after)
 	}
+}
+
+// A metric made of others is seen before it is saved, by whoever may save it.
+func TestAMetricIsTriedBeforeItIsSaved(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	bia := tests.Join(t, client, "bia@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	url, dataset := modeled(t, client, ana, connect(t, client, ana, nil), sales())
+	with := func(expression string) map[string]any {
+		definition := sales()
+		definition["metrics"] = append(definition["metrics"].([]any),
+			map[string]any{"name": "orders", "agg": "count", "field": "*"},
+			map[string]any{"name": "ticket", "expression": expression, "semanticType": "currency", "formatOptions": map[string]any{"currency": "EUR"}})
+
+		return map[string]any{"definition": definition, "query": map[string]any{"metrics": []string{"ticket"}}}
+	}
+	ticket := with("revenue / orders")
+
+	tried := owner.PostJSON(url+"/preview", ticket).AssertOK().Body
+	contains(t, tried, `"currency":"EUR"`)
+	contains(t, tried, `"noSum":true`)
+	refused(t, owner.PostJSON(url+"/preview", with("ticket + 1")), http.StatusUnprocessableEntity, "dataset.invalid_expression")
+	refused(t, client.WithToken(leo.Token).PostJSON(url+"/preview", ticket), http.StatusForbidden, "auth.forbidden")
+	refused(t, client.WithToken(bia.Token).PostJSON(url+"/preview", ticket), http.StatusNotFound, "resource.not_found")
+	if stored, err := model.Find[models.Dataset](client.Context(), dataset.ID); err != nil || stored.Definition != dataset.Definition {
+		t.Error("trying a metric saved it", err)
+	}
+
+	// Whoever only reads a folder may ask its models, and not with a definition of their own.
+	folder := makes(t, client, ana, "/api/v1/collections", map[string]any{"name": "Sales"}).Data.ULID
+	owner.PatchJSON(url, map[string]any{"collectionUlid": folder}).AssertOK()
+	owner.PutJSON("/api/v1/collections/"+folder+"/access", map[string]any{
+		"restricted": true, "userIds": []string{eva.User.ULID}, "userPermissions": map[string]string{eva.User.ULID: "view"},
+	}).AssertOK()
+	editor := client.WithToken(eva.Token)
+	editor.PostJSON(url+"/preview", map[string]any{"query": map[string]any{"metrics": []string{"revenue"}}}).AssertOK()
+	refused(t, editor.PostJSON(url+"/preview", ticket), http.StatusForbidden, "auth.forbidden")
+
+	owner.PatchJSON(url, map[string]any{"definition": ticket["definition"]}).AssertOK()
+	contains(t, owner.Get(maps+"graph?node=metric:"+dataset.ULID+":ticket").AssertOK().Body,
+		`"from":"metric:`+dataset.ULID+`:revenue","to":"metric:`+dataset.ULID+`:ticket","kind":"usesMetric"`)
+}
+
+// The ticket and the share of a total are not made from the ones of its parts: 35 in 3
+// orders is 11.67, and not 15 + 5.
+func TestAMetricMadeOfOthersIsRightInEveryTotal(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	owner := client.WithToken(ana.Token)
+	definition := sales()
+	definition["metrics"] = append(definition["metrics"].([]any),
+		map[string]any{"name": "orders", "agg": "count", "field": "*"},
+		map[string]any{"name": "ticket", "expression": "revenue / orders"},
+		map[string]any{"name": "share", "expression": "revenue / total(revenue)", "semanticType": "percent"})
+	_, dataset := modeled(t, client, ana, connect(t, client, ana, nil), definition)
+	metrics := []string{"revenue", "ticket", "share"}
+	ask := func(kind string, spec map[string]any) string {
+		t.Helper()
+
+		return owner.PostJSON(widgets+"/preview", map[string]any{"kind": kind, "datasetUlid": dataset.ULID, "spec": spec}).AssertOK().Body
+	}
+	table := func(change func(query, style map[string]any)) string {
+		t.Helper()
+		spec, style := bars("table"), map[string]any{"totals": metrics, "groupBy": "region"}
+		spec["query"].(map[string]any)["metrics"] = metrics
+		spec["display"].(map[string]any)["style"] = style
+		change(spec["query"].(map[string]any), style)
+
+		return ask("model", spec)
+	}
+
+	whole := table(func(_, _ map[string]any) {})
+	contains(t, whole, `"totalRow":{"ticket":11.666666666666666,"share":1}`)
+	contains(t, whole, `"subtotalRows":[{"group":"north","values":{"ticket":5,"share":0.14285714285714285}},{"group":"south","values":{"ticket":15,"share":0.8571428571428571}}]`)
+	for name, change := range map[string]func(query, style map[string]any){
+		"rows left out": func(query, _ map[string]any) { query["limit"] = 1 },
+		"a condition on a total": func(query, _ map[string]any) {
+			query["filters"] = []any{map[string]any{"field": "ticket", "op": ">", "value": 6}}
+		},
+		"no totals": func(_, style map[string]any) { delete(style, "totals") },
+	} {
+		if body := table(change); strings.Contains(body, "totalRow") {
+			t.Errorf("%s: %s", name, body)
+		}
+	}
+
+	matrix := map[string]any{"display": map[string]any{"type": "pivot"}, "pivot": map[string]any{
+		"rows": []any{map[string]any{"field": "region"}}, "cols": []any{}, "values": []any{map[string]any{"metric": "ticket"}, map[string]any{"metric": "share"}},
+	}}
+	contains(t, ask("pivot", matrix), `"grandTotal":[11.666666666666666,1]`)
+	matrix["pivot"].(map[string]any)["filters"] = []any{map[string]any{"field": "ticket", "op": ">", "value": 6}}
+	refused := ask("pivot", matrix)
+	contains(t, refused, `"grandTotal":[null,null]`)
+	contains(t, refused, `"totals_unavailable"`)
+
+	spec := bars("bar")
+	spec["query"].(map[string]any)["metrics"] = []string{"ticket"}
+	widget := ulidOf(t, owner.PostJSON(widgets, map[string]any{
+		"name": "Ticket", "kind": "model", "datasetUlid": dataset.ULID, "spec": spec,
+	}).AssertStatus(http.StatusCreated).Body)
+	alert := func(aggregation string) string {
+		return owner.PostJSON(widgets+"/"+widget+"/alerts/preview", map[string]any{
+			"metricPath": "value", "operator": "gt", "threshold": 12, "aggregation": aggregation,
+		}).AssertOK().Body
+	}
+	contains(t, alert("max"), `"value":15`)
+	contains(t, alert("sum"), `"reason":"sum_unavailable"`)
+
+	said := connected(t, client, ana).must("get_dataset", map[string]any{"datasetUlid": dataset.ULID})
+	contains(t, fmt.Sprint(said), "revenue / total(revenue)")
 }

@@ -102,9 +102,10 @@ func defaultsOf(params any, today time.Time) (map[string]any, error) {
 	return values, nil
 }
 
-// Preview answers a question about a saved model, for whoever edits it.
+// Preview answers a question about a saved model, for whoever edits it. With a definition,
+// it answers as the model will be when that is saved.
 func Preview(r *web.Request) *web.Response {
-	dataset, _, err := find(r)
+	dataset, may, err := find(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -115,9 +116,22 @@ func Preview(r *web.Request) *web.Response {
 	data, err = data.Validate(r,
 		input.F("query", "required|array"),
 		input.F("params", "sometimes|array"),
+		input.F("definition", "sometimes|array"),
 	)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if definition, ok := data.Get("definition"); ok {
+		if err := may.MustEditContent(place(dataset)); err != nil {
+			return web.Fail(err)
+		}
+		source, err := readable(r, dataset)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if err := semantic.Define(dataset, definition, source.Engine); err != nil {
+			return web.Fail(err)
+		}
 	}
 	written, _ := data.Get("query")
 	question, err := sqlgen.ParseQuestion(written)

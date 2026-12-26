@@ -54,16 +54,20 @@ type parser struct {
 	tokens []token // the last one is always the end
 	nodes  int
 	depth  int
+	// ofMetrics is for an expression whose names are metrics.
+	ofMetrics bool
 }
 
 // Parse reads an expression. Every error is a failure.Error with the place it is at.
-func Parse(source string) (Node, error) {
+func Parse(source string) (Node, error) { return parse(source, false) }
+
+func parse(source string, ofMetrics bool) (Node, error) {
 	tokens, err := tokenize(source)
 	if err != nil {
 		return nil, err
 	}
 
-	p := &parser{tokens: tokens}
+	p := &parser{tokens: tokens, ofMetrics: ofMetrics}
 	node, err := p.expression(0)
 	if err != nil {
 		return nil, err
@@ -363,6 +367,19 @@ func (p *parser) call(at token) (Node, error) {
 		}
 
 		return p.add(&DateDiff{at.Pos, unit, later, earlier})
+	case "total":
+		if !p.ofMetrics {
+			break
+		}
+		operand, err := p.expression(0)
+		if err != nil {
+			return nil, err
+		}
+		if err := p.expect(punctuation, ")"); err != nil {
+			return nil, err
+		}
+
+		return p.add(&Total{at.Pos, operand})
 	}
 
 	if slices.Contains(aggregates, function) {
