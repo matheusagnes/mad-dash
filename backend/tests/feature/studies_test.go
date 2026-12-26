@@ -309,7 +309,7 @@ func TestAPresentationHasTheNumbersOfItsDashboard(t *testing.T) {
 	ulid := a.toPrint()
 	slides := func(text string) http.HandlerFunc {
 		return calling(using{"s1", "write_slides", map[string]any{"slides": []any{
-			map[string]any{"chart": "c1", "title": "All of it <img src=x onerror=alert(1)>", "text": text},
+			map[string]any{"chart": "c1", "title": "All of it <img src=x onerror=alert()>", "text": text},
 		}}})
 	}
 	a.mind.will(slides("It was 5 in all."), slides("{{s1.value}} in all."))
@@ -319,12 +319,13 @@ func TestAPresentationHasTheNumbersOfItsDashboard(t *testing.T) {
 	}
 	lacks(t, a.mind.last(), "south") // the filter holds, and the empty card is not told
 
+	a.as.PutJSON(current+"/brand", map[string]any{"accent": "#c2410c"}).AssertOK()
 	file := a.as.Get(studied + "/" + made.ULID + "/file").AssertOK()
 	if file.Header.Get("Content-Type") != "application/pdf" || !strings.HasPrefix(file.Body, "%PDF") {
 		t.Errorf("got %s", file.Header.Get("Content-Type"))
 	}
 	page := seen()
-	for _, want := range []string{"5 in all.", "All of it", "Source: Revenue", "<img src=x onerror=alert(1)>"} {
+	for _, want := range []string{"5 in all.", "All of it", "Source: Revenue", "<img src=x onerror=alert()>", `"accent":"#c2410c"`} {
 		contains(t, page, want)
 	}
 	if got := lines(t, a.client, a.ana, "action=downloaded"); len(got) != 1 || got[0].Subject.Kind != "study" {
