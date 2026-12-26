@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useDatasources } from '@/features/datasources/queries';
 import { useCurrentRole } from '@/features/organizations/queries';
+import { WaitingTransformPlans } from '@/features/transforms/components/WaitingTransformPlans';
 import { CsvUploadDialog } from '@/features/uploads/components/CsvUploadDialog';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -64,6 +65,7 @@ export function LakePage() {
       )}
       {lake.isSuccess && <WhatIsMissing state={lake.data} isAdmin={isAdmin} />}
       {waiting.length > 0 && <Waiting plans={waiting} />}
+      <WaitingTransformPlans />
       {lake.isSuccess && has && tables.data && (
         <Tables tables={tables.data} source={lake.data.dataSourceUlid} />
       )}
