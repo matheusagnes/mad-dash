@@ -133,6 +133,7 @@ var connectedAccounts = []Tool{{
 	Name:        "sync_connected_account",
 	Description: "Read a connected account again now, instead of waiting for its time. It goes on after the answer: call list_connected_accounts to see when it ends.",
 	Minimum:     models.Editor,
+	Writes:      true,
 	Arguments:   []Argument{account},
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{handler: connectors.Sync, path: map[string]string{"account": c.text("accountUlid")}})
