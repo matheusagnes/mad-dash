@@ -573,7 +573,6 @@ func TestAConnectionThatEndsIsSaidOnce(t *testing.T) {
 		t.Error("the numbers of before are gone:", got)
 	}
 	a.finish(a.ana, a.begin(a.ana, map[string]any{"connection": connection.ULID})).AssertOK()
-	a.as(a.eva).PostJSON(accounts+"/"+account.ULID+"/sync", nil).AssertOK()
 	if got := states(a.show(account.ULID)); got != allDone {
 		t.Error(got)
 	}
@@ -859,11 +858,11 @@ func TestASpreadsheetAtAnAddress(t *testing.T) {
 	connection := data[models.ConnectorConnectionSummary](t, a.as(a.eva).PostJSON(connections, map[string]any{
 		"connector": "file", "fields": map[string]any{"url": server.URL + "/sales.csv"},
 	}).AssertStatus(http.StatusCreated))
-	column := func(name, from, is string) map[string]any {
-		return map[string]any{"name": name, "from": from, "type": is}
+	column := func(name, from, label, is string) map[string]any {
+		return map[string]any{"name": name, "from": from, "label": label, "type": is}
 	}
-	options := map[string]any{"table": "sales", "columns": []any{column("city", "Cidade", "text"), column("amount", "Valor", "integer")}}
-	account := a.add(a.eva, connection.ULID, map[string]any{"accounts": []any{map[string]any{"name": "Sales", "options": options}}})[0]
+	options := map[string]any{"table": "sales", "columns": []any{column("city", "Cidade", "Town of the shop", "text"), column("amount", "Valor", "amount", "integer")}}
+	account := a.add(a.eva, connection.ULID, map[string]any{"accounts": []any{map[string]any{"name": "Shops of the coast", "options": options}}})[0]
 	last := func() string {
 		run := a.show(account.ULID).Tables[0].LastRun
 		text := run.Status + " " + strings.Join(run.Notes, ",")
@@ -875,6 +874,15 @@ func TestASpreadsheetAtAnAddress(t *testing.T) {
 	}
 	if got := last(); got != "done : Recife/20 Natal/30" {
 		t.Fatal(got)
+	}
+	// "sales" and "amount" are also words of the services. What Eva wrote is what everybody sees.
+	if got := a.show(account.ULID).Titles["sales"]; got != "Shops of the coast" {
+		t.Errorf("the table is %q", got)
+	}
+	for column, wanted := range map[string]string{"city": "Town of the shop", "amount": "Amount"} {
+		if known, err := model.Query[models.ColumnMetadata]().WhereEq("column_name", column).First(a.client.Context()); err != nil || *known.DisplayName != wanted {
+			t.Errorf("%s is %v, %v", column, known.DisplayName, err)
+		}
 	}
 	a.tick(24 * time.Hour)
 	if got := last(); got != "done same: Recife/20 Natal/30" {
@@ -891,9 +899,9 @@ func TestASpreadsheetAtAnAddress(t *testing.T) {
 	}
 	emails.AssertQueuedTimes[mails.Account](2) // Eva, who connected it, and Ana, who is the owner
 	emails.AssertQueued(func(m mails.Account, email mail.QueuedEmail) bool {
-		return email.HasTo("eva@example.com") && m.Subject == "Not updated: Sales" && len(m.Text) == 2
+		return email.HasTo("eva@example.com") && m.Subject == "Not updated: Shops of the coast" && len(m.Text) == 2
 	})
-	options["columns"] = []any{column("city", "Cidade", "text"), column("total", "Total", "integer")}
+	options["columns"] = []any{column("city", "Cidade", "", "text"), column("total", "Total", "", "integer")}
 	a.as(a.eva).PatchJSON(accounts+"/"+account.ULID, map[string]any{"options": options}).AssertOK()
 	if got := rows(t, a.shelf(account), "SELECT * FROM sales"); got != "Recife/21" {
 		t.Error(got)
