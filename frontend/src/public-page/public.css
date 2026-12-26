@@ -17,7 +17,18 @@
  * page — it needs a title, a max width so a dashboard is not smeared across a
  * 4K monitor, and a footer that says what the viewer is looking at.
  */
+@import '@fontsource/manrope/400.css';
+@import '@fontsource/manrope/500.css';
+@import '@fontsource/manrope/600.css';
+@import '@fontsource/manrope/700.css';
+@import '@fontsource/manrope/800.css';
 @import '../embed/embed.css';
+
+/* The font of the product, as this page is all ours. The one of a brand comes over it, and an
+   embedded dashboard goes on with the font of the page around it. */
+:root {
+  --font-sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
 
 .pub-app {
   max-width: 1440px;
@@ -76,9 +87,26 @@
   font: inherit;
   font-size: 16px; /* less makes a phone zoom in */
 }
-.pub-password__input:focus-visible {
+.pub-password__open {
+  height: 38px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 14px/1 var(--font-sans);
+  cursor: pointer;
+}
+.pub-password__open:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+.pub-password__open:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.pub-password__input:focus-visible,
+.pub-password__open:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 .pub-password__problem {
   margin: 0;

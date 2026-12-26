@@ -525,7 +525,7 @@ export function WidgetCell({
               <span className="h-full w-px" />
               <span
                 title={new Date(query.data.meta.materializedAt).toLocaleString(i18n.language)}
-                className="leading-[14px] shrink-0 whitespace-nowrap rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground"
+                className="shrink-0 whitespace-nowrap rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium leading-[14px] text-muted-foreground"
               >
                 {t('widget.dataFrom', {
                   at: whenOf(query.data.meta.materializedAt, i18n.language),

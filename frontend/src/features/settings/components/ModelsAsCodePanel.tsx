@@ -84,9 +84,7 @@ export function ModelsAsCodePanel() {
   if (role === 'viewer') return null;
 
   const message = (error: unknown, fallback: string) =>
-    error instanceof ApiError
-      ? errorText(error)
-      : fallback;
+    error instanceof ApiError ? errorText(error) : fallback;
 
   const reset = () => {
     setFile(null);
@@ -356,7 +354,9 @@ function EntryDetail({
   if (entry.error) {
     return (
       <span className="text-xs text-destructive">
-        {translateError(entry.error.code, { defaultValue: entry.error.message })}
+        {translateError(entry.error.code, { defaultValue: t('import.reviewFailed') })}{' '}
+        {/* Where it is in the file, for who writes it. */}
+        <code className="font-mono">{entry.error.message}</code>
       </span>
     );
   }

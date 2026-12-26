@@ -30,6 +30,7 @@
   --line: #e2e8f0;
   --grid: #edf1f7;
   --accent: #1e55e8;
+  --on-accent: #fff;
 
   /* Accent derivations — recompute automatically when the host overrides
      --accent (inline style on <html> wins over any stylesheet value). */
@@ -71,6 +72,7 @@
     --line: #2a3448;
     --grid: #212b3f;
     --accent: #7aa2ff;
+    --on-accent: #0b1220;
 
     --c-2: #2dd4bf;
     --c-3: #fbbf24;
@@ -98,6 +100,7 @@
   --line: #2a3448;
   --grid: #212b3f;
   --accent: #7aa2ff;
+  --on-accent: #0b1220;
 
   --c-2: #2dd4bf;
   --c-3: #fbbf24;
@@ -560,7 +563,7 @@ body {
 }
 .efb-seg-btn.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .efb-select,

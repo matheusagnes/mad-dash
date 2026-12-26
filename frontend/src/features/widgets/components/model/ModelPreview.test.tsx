@@ -154,7 +154,7 @@ describe('a parameter that the analysis cannot be drawn without', () => {
           );
         }
         return HttpResponse.json({
-          data: { block: { type: 'kpis', items: [{ label: 'Assentos', value: 12 }] }, columns: [] },
+          data: { block: { type: 'kpis', items: [{ label: 'Assentos', value: '12' }] }, columns: [] },
           meta: {},
         });
       }),
