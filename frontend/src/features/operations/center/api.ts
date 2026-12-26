@@ -51,6 +51,7 @@ export const TASKS = [
   'rollups',
   'warming',
   'tables',
+  'goals',
 ] as const;
 export const RUN_STATUSES = ['done', 'quiet', 'failed'] as const;
 

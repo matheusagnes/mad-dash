@@ -539,6 +539,7 @@ var (
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads
 	POST /api/v1/dashboards/{ulid}/publish POST /api/v1/dashboards/{ulid}/versions/{version}/rollback PUT /api/v1/dashboards/{ulid}/share
 	POST /api/v1/dashboards/{ulid}/public-link DELETE /api/v1/dashboards/{ulid}/public-link
+	POST /api/v1/timelines/{ulid}/public-link DELETE /api/v1/timelines/{ulid}/public-link
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{
 		"/api/v1/auth/logout", "/api/v1/auth/saml/{connection}/logout", "/api/v1/auth/passkey/question", "/api/v1/auth/password/forgot", "/api/v1/me/", "/api/v1/demo/", "/api/v1/onboarding/",

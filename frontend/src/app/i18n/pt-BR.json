@@ -6976,7 +6976,8 @@
         "copies": "Cópia de um modelo",
         "rollups": "Resumo preparado",
         "warming": "Aquecimento",
-        "tables": "Leitura das tabelas"
+        "tables": "Leitura das tabelas",
+        "goals": "Fim de uma meta"
       },
       "statuses": {
         "done": "Feito",
@@ -7712,7 +7713,8 @@
       "lake_table": "tabela do lake",
       "webhook": "webhook",
       "customer": "cliente",
-      "study": "pesquisa"
+      "study": "pesquisa",
+      "timeline": "Linha do tempo"
     },
     "details": {
       "role": "papel",

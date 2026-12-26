@@ -6976,7 +6976,8 @@
         "copies": "Copy of a model",
         "rollups": "Prepared summary",
         "warming": "Warm-up",
-        "tables": "Reading the tables"
+        "tables": "Reading the tables",
+        "goals": "End of a goal"
       },
       "statuses": {
         "done": "Done",
@@ -7712,7 +7713,8 @@
       "lake_table": "table of the lake",
       "webhook": "webhook",
       "customer": "customer",
-      "study": "research"
+      "study": "research",
+      "timeline": "Timeline"
     },
     "details": {
       "role": "role",

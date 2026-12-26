@@ -6976,7 +6976,8 @@
         "copies": "Copie d’un modèle",
         "rollups": "Résumé préparé",
         "warming": "Préparation du cache",
-        "tables": "Lecture des tables"
+        "tables": "Lecture des tables",
+        "goals": "Fin d’un objectif"
       },
       "statuses": {
         "done": "Fait",
@@ -7712,7 +7713,8 @@
       "lake_table": "table du lake",
       "webhook": "webhook",
       "customer": "client",
-      "study": "recherche"
+      "study": "recherche",
+      "timeline": "Chronologie"
     },
     "details": {
       "role": "rôle",
