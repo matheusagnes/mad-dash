@@ -23,8 +23,8 @@ func isPicture(name string, content []byte) bool {
 }
 
 var (
-	// inside is where a drawing may point to: itself, and a photo written in it.
-	inside = regexp.MustCompile(`(?i)^\s*(#|data:image/(png|jpe?g|gif);)`)
+	// within is where a drawing may point to: itself, and a photo written in it.
+	within = regexp.MustCompile(`(?i)^\s*(#|data:image/(png|jpe?g|gif);)`)
 	// A style may write any letter as its number, after a slash.
 	loads = regexp.MustCompile(`(?i)@import|\\|url\(\s*["']?\s*([^#"'\s]|$)|image-set|image\(`)
 )
@@ -48,7 +48,7 @@ func isDrawing(content []byte) bool {
 		}
 		for _, one := range n.attributes {
 			switch name := strings.ToLower(one.Name.Local); {
-			case name == "href" && !inside.MatchString(one.Value),
+			case name == "href" && !within.MatchString(one.Value),
 				name == "src", name == "base", strings.HasPrefix(name, "on"),
 				name == "attributename" && strings.HasSuffix(strings.ToLower(strings.TrimSpace(one.Value)), "href"),
 				one.Name.Space != "xmlns" && name != "xmlns" && loads.MatchString(one.Value):
