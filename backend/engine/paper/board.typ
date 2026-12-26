@@ -171,9 +171,18 @@
   align(center, if it.url != "" { link(it.url, shown) } else { shown })
 })
 
+// A block only keeps a title with what follows it when it is not inside another one, so the row
+// that has nothing but titles has to say it.
+#let is-title(it) = {
+  if it.kind == "columns" {
+    let parts = it.parts.filter(one => one.kind != "blank")
+    parts.len() > 0 and parts.all(is-title)
+  } else { it.kind == "text" and it.variant == "heading" }
+}
+
 #let place-of(it) = {
   if it.kind == "card" { card(it) } else if it.kind == "image" { photo(it) } else if it.kind == "text" { note(it) } else if it.kind == "rows" {
-    for one in it.parts { block(width: 100%, spacing: 8pt, place-of(one)) }
+    for one in it.parts { block(width: 100%, spacing: 8pt, sticky: is-title(one), place-of(one)) }
   } else if it.kind == "columns" {
     grid(columns: it.widths.map(one => one * 1fr), gutter: 8pt, ..it.parts.map(place-of))
   }

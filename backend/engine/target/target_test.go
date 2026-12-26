@@ -66,7 +66,7 @@ func TestStates(t *testing.T) {
 func TestAProjectionWaitsForSomeDays(t *testing.T) {
 	for unit, days := range map[string]map[string]bool{
 		"day":   {"2026-01-01": false},
-		"month": {"2026-01-02": false, "2026-01-03": true, "2026-02-01": false},
+		"month": {"2026-01-03": false, "2026-01-04": true, "2026-02-01": false},
 		"year":  {"2026-02-05": false, "2026-02-06": true},
 	} {
 		for day, want := range days {

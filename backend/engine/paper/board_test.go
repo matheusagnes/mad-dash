@@ -2,6 +2,7 @@ package paper
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 	"golang.org/x/image/font/gofont/gomono"
 )
 
@@ -74,6 +76,42 @@ func TestABoard(t *testing.T) {
 	small.Bytes = 100
 	if _, err := press(t, small).Board(t.Context(), boardOf(3), &few); !errors.Is(err, ErrTooLarge) {
 		t.Errorf("too many bytes: %v", err)
+	}
+}
+
+func TestATitleStaysWithWhatFollowsIt(t *testing.T) {
+	link := func(kind string, i int) string { return fmt.Sprintf("https://example.com/%s/%d", kind, i) }
+	var parts []Place
+	const titles = 60
+	for i := range titles {
+		// The card is as tall as its words, and its link is in the first of them.
+		words := jsontext.Value(fmt.Sprintf(`[{"kind":"text","runs":[{"text":"a","href":%q}%s]}]`, link("card", i), strings.Repeat(`,{"text":" several words of a card"}`, i%9*12)))
+		title := Place{Kind: Text, Variant: "heading", Title: "Title", URL: link("title", i)}
+		card := Place{Kind: Text, Variant: "callout", Paragraphs: words, Color: "#92400e", Fill: "#ffffff"}
+		alone := func(it Place) Place {
+			return Place{Kind: Columns, Widths: []int{8, 4}, Parts: []Place{it, {Kind: Blank}}}
+		}
+		parts = append(parts, alone(title), alone(card))
+	}
+	var made bytes.Buffer
+	if _, err := press(t, usual).Board(t.Context(), Board{Title: "a", Lang: "en", Page: "{page}", Scale: 0.6, Sections: []Section{{Place: Place{Kind: Rows, Parts: parts}}}}, &made); err != nil {
+		t.Fatal(err)
+	}
+	pages, err := api.Annotations(t.Context(), bytes.NewReader(made.Bytes()), nil, nil)
+	if err != nil || len(pages) < 3 {
+		t.Fatal(len(pages), err)
+	}
+	at := map[string]int{}
+	for page, notes := range pages {
+		for _, note := range notes[model.AnnLink].Map {
+			address := note.(model.LinkAnnotation).URI
+			at[address] = min(page, cmp.Or(at[address], page))
+		}
+	}
+	for i := range titles {
+		if title, card := at[link("title", i)], at[link("card", i)]; title == 0 || title != card {
+			t.Errorf("the title %d is on the page %d and its card on the page %d", i, title, card)
+		}
 	}
 }
 
