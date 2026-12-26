@@ -106,7 +106,7 @@ export function AddWidgetModal({ open, onOpenChange, dashboard, layout, onAdd }:
                   {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {w.kind}
+                  {t(`builder:kinds.${w.kind}`)}
                   {w.own ? ` · ${t('modal.own')}` : ''}
                   {used ? ` · ${t('modal.inUse')}` : ''}
                 </span>

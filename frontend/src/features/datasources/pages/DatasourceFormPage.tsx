@@ -94,7 +94,9 @@ function DatasourceDetail({ canEdit: canAuthor, isAdmin }: { canEdit: boolean; i
             <ArrowLeft className="h-4 w-4" />
           </Link>
         </Button>
-        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground">{title}</h1>
+        <h1 title={title} className="min-w-0 flex-1 truncate text-xl font-semibold text-foreground">
+          {title}
+        </h1>
         {isAdmin && isEdit && detail.isSuccess && (
           <Button variant="outline" size="sm" onClick={() => setReplacing(true)}>
             {t('replace.open')}

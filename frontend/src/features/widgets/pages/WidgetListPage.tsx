@@ -196,6 +196,7 @@ function WidgetCard({
       : widget.dataset
         ? t('list.fromModel', { model: widget.dataset.name })
         : widget.dataSource?.name;
+  const about = [name, from].filter(Boolean).join(' · ');
   return (
     <Card className="group relative min-w-0 transition-shadow hover:shadow-md">
       <Link
@@ -209,9 +210,8 @@ function WidgetCard({
           <CardTitle as="h2" className="break-words text-base leading-snug">
             {widget.name}
           </CardTitle>
-          <p className="mt-1 truncate text-xs text-muted-foreground">
-            {name}
-            {from && ` · ${from}`}
+          <p title={about} className="mt-1 truncate text-xs text-muted-foreground">
+            {about}
           </p>
         </div>
       </CardHeader>

@@ -284,7 +284,7 @@ function DashboardEditor() {
               {isDocument ? t('documents:subtitle') : t('editor.subtitle')}
             </p>
           </div>
-          <span className="flex-1" />
+          <span className="basis-full sm:flex-1 sm:basis-0" />
           {!isDocument && (
             <>
               <Button variant="outline" onClick={() => setAddOpen(true)}>

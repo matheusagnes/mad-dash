@@ -85,8 +85,8 @@ export function TabBar({
   return (
     <div
       className="mb-3 flex flex-wrap items-center gap-1"
-      role="tablist"
-      aria-label={t('tabs.label')}
+      // Without a tab it is only the button that makes the first one.
+      {...(tabs.length > 0 && { role: 'tablist', 'aria-label': t('tabs.label') })}
     >
       {tabs.map((tab, index) => {
         const active = tab.id === activeTabId;
