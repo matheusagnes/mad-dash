@@ -2904,19 +2904,14 @@
       },
       "units": {
         "day_one": "dia",
-        "day_many": "dias",
         "day_other": "dias",
         "week_one": "semana",
-        "week_many": "semanas",
         "week_other": "semanas",
         "month_one": "mês",
-        "month_many": "meses",
         "month_other": "meses",
         "quarter_one": "trimestre",
-        "quarter_many": "trimestres",
         "quarter_other": "trimestres",
         "year_one": "ano",
-        "year_many": "anos",
         "year_other": "anos"
       },
       "names": {
