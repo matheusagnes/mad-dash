@@ -176,7 +176,7 @@ export function blockToOption(
       const colors = categoryColors(block.data.map((d) => d.label));
       const values = block.data.map((d, i) => ({
         value: d.value,
-        itemStyle: { color: col(d.color ?? colors[i], d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
+        itemStyle: { color: block.histogram ? resolveColor(d.color, t.palette[0]) : col(d.color ?? colors[i], d.label), borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0] },
       }));
       const say = money(block.unit, block.format);
       const { grid } = frame(t, { legend: 'off', axes: block.axes }, { top: 18 + headroom });
@@ -190,7 +190,7 @@ export function blockToOption(
           {
             type: 'bar',
             data: values,
-            barMaxWidth: 38,
+            ...(block.histogram ? { barCategoryGap: '4%' } : { barMaxWidth: 38 }),
             label: { show: block.showValues === true || block.data.length <= 14, position: horizontal ? 'right' : 'top', color: t.ink2, fontSize: 10.5, formatter: ({ value }: { value: number }) => fmtBR(value, block.format) },
             labelLayout: { hideOverlap: true },
           },
@@ -427,7 +427,7 @@ export function blockToOption(
         series: [{
           type: 'scatter',
           data: block.points.map((p) => ({
-            name: p.label,
+            name: formatLabel(p.label ?? '', block.labelFormat) || undefined,
             value: [p.x, p.y],
             symbolSize: sizeOf(p),
             // Per-point category color; falls back to the series color below.

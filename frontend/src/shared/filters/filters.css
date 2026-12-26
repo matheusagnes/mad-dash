@@ -1,0 +1,56 @@
+/* The filters whose options come from the data, and the button that applies them all, on
+ * the tokens that the studio, the iframe and the public page have in common. */
+.mdf-choice,
+.mdf-apply {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.mdf-choice select {
+  max-width: 220px;
+}
+.mdf-choice select[aria-busy='true'] {
+  opacity: 0.6;
+}
+.mdf-note {
+  color: var(--muted);
+  font: 11px/1.3 var(--font-sans);
+}
+.mdf-link,
+.mdf-button {
+  border: 0;
+  border-radius: var(--r-sm);
+  font: 600 12px/1.2 var(--font-sans);
+  cursor: pointer;
+}
+.mdf-link {
+  padding: 4px;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+}
+.mdf-button {
+  min-height: 32px;
+  padding: 0 12px;
+  background: var(--ink);
+  color: var(--surface);
+}
+.mdf-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@media (max-width: 640px) {
+  .mdf-choice,
+  .mdf-choice select,
+  .mdf-choice input {
+    width: 100%;
+    max-width: none;
+  }
+  .mdf-link,
+  .mdf-button {
+    min-height: 44px;
+  }
+}

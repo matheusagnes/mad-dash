@@ -726,7 +726,8 @@
       "desc": "Maior primeiro",
       "asc": "Menor primeiro",
       "limitRows": "Quantas linhas (máx. {{cap}})",
-      "addCalculation": "Calcular"
+      "addCalculation": "Calcular",
+      "filterAfter": "Depois de resumir"
     },
     "trail": {
       "label": "Passos da pergunta",
@@ -1341,7 +1342,8 @@
         "content": "O relatório contém análises indisponíveis, itens fora do limite ou avisos nos anexos. Confira as contagens abaixo.",
         "unpublished": "O dashboard não está disponível com uma versão publicada. Publique uma versão antes do próximo envio.",
         "no_destination": "O agendamento está sem destinatários ou canais. Edite e salve pelo menos um destino.",
-        "disabled_channels": "Um ou mais canais estão desativados. Ative os canais desejados ou remova-os do agendamento."
+        "disabled_channels": "Um ou mais canais estão desativados. Ative os canais desejados ou remova-os do agendamento.",
+        "empty": "Nenhum cartão tinha resultado, e todos somem quando estão vazios. Não havia o que enviar."
       }
     }
   },
@@ -2991,6 +2993,7 @@
         "singleMetric": "Aceita apenas uma métrica.",
         "needTwoMetrics": "Precisa de pelo menos duas métricas.",
         "needTemporal": "Precisa de uma dimensão de data.",
+        "needNumber": "Precisa de um campo numérico.",
         "needTwoDimensions": "Precisa de duas dimensões.",
         "needTask": "Precisa de um nome e de duas datas, a de início e a de fim."
       },
@@ -3000,6 +3003,7 @@
       "stages": "Estágios",
       "showAll": "Ver todas as visualizações",
       "showRecommended": "Mostrar sugestões",
+      "histogram": "Histograma",
       "pie": "Pizza",
       "waterfall": "Cascata",
       "heatmap": "Mapa de calor",
@@ -3205,7 +3209,12 @@
         "week": "Semana",
         "month": "Mês",
         "quarter": "Trimestre",
-        "year": "Ano"
+        "year": "Ano",
+        "hour": "Hora",
+        "hour-of-day": "Hora do dia",
+        "day-of-week": "Dia da semana",
+        "month-of-year": "Mês do ano",
+        "range": "Faixas"
       },
       "sample": "ex.: {{sample}}",
       "sort": "Ordenar",
@@ -3216,7 +3225,12 @@
       "sortMetricAsc": "{{metric}} · menor primeiro",
       "topN": "Top N",
       "topNPlaceholder": "ex.: 10",
-      "topNHint": "Mostra só as N primeiras linhas após ordenar."
+      "topNHint": "Mostra só as N primeiras linhas após ordenar.",
+      "bucketNumbers": "Agrupar números",
+      "none": "Sem agrupar",
+      "step": "Largura de cada faixa",
+      "stepAutomatic": "automática",
+      "stepHint": "Deixe em branco para escolher pela menor e pela maior quantidade."
     },
     "metric": {
       "expression": "{{agg}} de {{field}}",
@@ -3582,7 +3596,8 @@
       "exportXlsx": "Exportar Excel",
       "layoutPublished": "Layout publicado em {{date}}",
       "publicationHint": "Esta data se refere ao layout do dashboard, não à alteração dos dados na origem.",
-      "resultTimesHint": "Veja os horários dos resultados em Informações dos dados de cada análise."
+      "resultTimesHint": "Veja os horários dos resultados em Informações dos dados de cada análise.",
+      "filtersNotKept": "Não foi possível guardar os filtros para a próxima visita."
     },
     "text": {
       "text": "Texto",
@@ -3605,7 +3620,10 @@
         "pos": "Positivo",
         "warn": "Atenção",
         "neg": "Crítico"
-      }
+      },
+      "link": "Link",
+      "insertFilter": "Inserir filtro",
+      "insertFilterHint": "Mostra no texto o valor atual do filtro"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -3661,7 +3679,7 @@
       "all": "Todos",
       "apply": "Aplicar",
       "applyIn": "Aplicar {{label}}",
-      "clear": "Limpar filtros",
+      "clear": "Voltar ao padrão",
       "searchPlaceholder": "Buscar…",
       "from": "de",
       "to": "até",
@@ -3781,7 +3799,8 @@
         "date": "Data",
         "date_range": "Período",
         "select": "Seleção",
-        "boolean": "Sim/Não"
+        "boolean": "Sim/Não",
+        "period": "Agrupar datas por"
       },
       "optionsTitle": "Opções",
       "optionsStatic": "Fixas",
@@ -3809,7 +3828,15 @@
         "labelRequired": "Informe um rótulo.",
         "keyInvalid": "Use letras, números e _ (não pode começar com número).",
         "keyTaken": "Já existe um filtro com esta chave."
-      }
+      },
+      "units": "O que a pessoa pode escolher",
+      "unitsHint": "Muda como os gráficos com datas agrupam. Os que não têm data ficam como estão.",
+      "byTitle": "Mostrar menos opções de acordo com outros filtros",
+      "byHint": "Escolha o campo deste modelo que cada filtro limita. Exemplo: com UF ligada ao campo do estado, a lista só traz as cidades daquele estado.",
+      "byNone": "Não depende",
+      "manual": "Aplicar os filtros com um botão",
+      "manualHint": "Quem lê muda vários filtros e só depois atualiza os gráficos.",
+      "sourceSeen": "Quem abre por link ou site vê só valores dos cartões deste modelo. Se o filtro só alcança cartões de SQL ou de outro modelo, vê todos."
     },
     "shareModal": {
       "title": "Compartilhar dashboard",
@@ -3902,7 +3929,9 @@
       "sparkArea": "Área",
       "sparkNone": "Nenhum",
       "columns": "Colunas",
-      "hint": "Vale só nesta posição — o widget em si não muda."
+      "hint": "Vale só nesta posição — o widget em si não muda.",
+      "hideEmpty": "Esconder sem resultado",
+      "hideEmptyHint": "Some para quem lê quando a consulta não traz linhas, e volta sozinho. Um erro sempre aparece."
     },
     "geometry": {
       "title": "Posição e tamanho",
@@ -3929,6 +3958,33 @@
         "collision": "Esta posição sobrepõe outro card da mesma aba. Escolha outra posição ou coloque-o no final.",
         "changed": "Este card ou a sessão de edição mudou. Feche este painel e abra novamente para usar o layout atual."
       }
+    },
+    "link": {
+      "new": "Novo cartão de link",
+      "edit": "Editar cartão de link",
+      "description": "Leva quem lê a outro painel ou a um endereço fora daqui.",
+      "title": "Nome",
+      "text": "Descrição (opcional)",
+      "target": "Abre",
+      "toDashboard": "Outro painel",
+      "toUrl": "Endereço na internet",
+      "dashboard": "Painel",
+      "pickDashboard": "Escolha um painel",
+      "unknownDashboard": "Painel que você não pode ver",
+      "dashboardHint": "Quem não tem acesso a ele vê o cartão, mas não abre.",
+      "noOther": "Ainda não há outro painel.",
+      "listFailed": "A lista de painéis não carregou.",
+      "url": "Endereço",
+      "wrongUrl": "Use um endereço completo que comece com https://"
+    },
+    "present": {
+      "start": "Tela cheia",
+      "stop": "Sair",
+      "stopHint": "Sair da tela cheia (Esc)",
+      "turnLabel": "Trocar de aba sozinho",
+      "noTurn": "Abas: não trocar",
+      "turnSeconds": "Trocar a cada {{count}}s",
+      "turnMinutes": "Trocar a cada {{count}}min"
     }
   },
   "embed": {

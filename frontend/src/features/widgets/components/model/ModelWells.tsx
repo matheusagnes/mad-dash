@@ -30,7 +30,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover';
 import { useBuilderStore } from '../../builder-store';
 import { modelWellAccepts, type WellId } from '../../lib/field-compat';
-import { isTemporal, type CatalogItem } from '../../lib/model-fields';
+import { type CatalogItem } from '../../lib/model-fields';
 import { calculationContext } from '../../lib/calculations';
 import { CalculationsSection } from '../calculations/CalculationsSection';
 import { FieldTypeIcon } from './DataRail';
@@ -151,7 +151,7 @@ function DimensionRow({ id, dataset }: { id: string; dataset: Dataset | null }) 
       <span className="min-w-0 flex-1 truncate" title={dimension.field}>
         {label}
       </span>
-      {dimension.bucket !== undefined && field !== null && isTemporal(field.type) && (
+      {dimension.bucket !== undefined && (
         <span className="rounded bg-muted px-1 text-[10px] text-muted-foreground">
           {t(`dimension.buckets.${dimension.bucket}`)}
         </span>

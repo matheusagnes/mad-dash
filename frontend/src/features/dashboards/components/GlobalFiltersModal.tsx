@@ -22,8 +22,10 @@ import { z } from 'zod';
 import { cn } from '@/lib/cn';
 import { datasetsApi } from '@/features/datasets/api';
 import { datasetKeys, useDataset, useReadableDatasets } from '@/features/datasets/queries';
+import { CALENDAR, type CalendarUnit } from '@/features/widgets/lib/grouping';
 import { OrganizationPeriodPicker } from '@/features/settings/components/OrganizationPeriodPicker';
 import { Button } from '@/shared/ui/button';
+import { Switch } from '@/shared/ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -58,7 +60,12 @@ const FILTER_TYPES = [
   'date_range',
   'select',
   'boolean',
+  'period',
 ] as const satisfies readonly DashboardFilterType[];
+
+const FIRST_UNITS: CalendarUnit[] = ['day', 'week', 'month'];
+const unitOptions = (units: readonly CalendarUnit[]) =>
+  units.map((unit) => ({ value: unit, label: unit }));
 
 interface FormValues {
   label: string;
@@ -72,6 +79,8 @@ interface FormValues {
   sourceDataset: string;
   sourceField: string;
   sourceLimit: number;
+  /** Other filters that leave fewer options, by key, and the field that each one is about. */
+  sourceBy: Record<string, string>;
 }
 
 function formFromDef(def: DashboardFilterDef): FormValues {
@@ -83,10 +92,11 @@ function formFromDef(def: DashboardFilterDef): FormValues {
     required: def.required ?? false,
     defaultValue: defaultValueOf(def),
     optionsMode: def.optionsSource ? 'dataset' : 'static',
-    staticOptions: def.options ?? [],
+    staticOptions: def.options ?? (def.type === 'period' ? unitOptions(FIRST_UNITS) : []),
     sourceDataset: def.optionsSource?.dataset ?? '',
     sourceField: def.optionsSource?.field ?? '',
     sourceLimit: def.optionsSource?.limit ?? 100,
+    sourceBy: def.optionsSource?.by ?? {},
   };
 }
 
@@ -95,14 +105,45 @@ function defFromForm(v: FormValues): DashboardFilterDef {
   if (v.type === 'select') {
     if (v.multiple) def.multiple = true;
     if (v.optionsMode === 'dataset' && v.sourceDataset && v.sourceField) {
-      def.optionsSource = { dataset: v.sourceDataset, field: v.sourceField, limit: v.sourceLimit };
+      const by = Object.fromEntries(Object.entries(v.sourceBy).filter(([, field]) => field !== ''));
+      def.optionsSource = {
+        dataset: v.sourceDataset,
+        field: v.sourceField,
+        limit: v.sourceLimit,
+        ...(Object.keys(by).length > 0 ? { by } : {}),
+      };
     } else if (v.staticOptions.length > 0) {
       def.options = v.staticOptions;
     }
   }
+  if (v.type === 'period') def.options = v.staticOptions;
   if (v.defaultValue !== '') def.default = v.defaultValue;
   if (v.required) def.required = true;
   return def;
+}
+
+/** The other filters that may leave fewer options in one: not those that already wait for it. */
+function possibleParents(defs: DashboardFilterDef[], key: string): DashboardFilterDef[] {
+  const waits = (def: DashboardFilterDef, seen: string[]): boolean =>
+    Object.keys(def.optionsSource?.by ?? {}).some((parent) => {
+      if (parent === key) return true;
+      const next = defs.find((one) => one.key === parent);
+      return next !== undefined && !seen.includes(parent) && waits(next, [...seen, parent]);
+    });
+  return defs.filter((def) => def.key !== key && def.type !== 'period' && !waits(def, [def.key]));
+}
+
+/** The filters without the ones that depended on a key that changed its name, or that left. */
+function rekeyed(defs: DashboardFilterDef[], from: string, to: string | null) {
+  return defs.map((def) => {
+    const source = def.optionsSource;
+    const field = source?.by?.[from];
+    if (source === undefined || field === undefined) return def;
+    const by = { ...source.by };
+    delete by[from];
+    if (to !== null) by[to] = field;
+    return { ...def, optionsSource: { ...source, by } };
+  });
 }
 
 /** Filter type imported from a widget-declared param. */
@@ -156,6 +197,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const matrixItems = useMemo(() => workingLayout.filter(isWidgetItem), [workingLayout]);
   const [selectedKey, setSelectedKey] = useState<string | null>(dashboard.filters[0]?.key ?? null);
   const [optionDraft, setOptionDraft] = useState('');
+  const [isManual, setIsManual] = useState(doc.manualFilters === true);
 
   const updateMutation = useUpdateDashboard(dashboard.ulid);
   const applyAllItems = useEditorStore((s) => s.applyAllItems);
@@ -220,6 +262,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
         sourceDataset: z.string(),
         sourceField: z.string(),
         sourceLimit: z.number().int().min(1).max(500),
+        sourceBy: z.record(z.string(), z.string()),
       }),
     [defs, selectedKey, t],
   );
@@ -234,6 +277,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const watchDefault = form.watch('defaultValue');
   const watchOptionsMode = form.watch('optionsMode');
   const watchSourceDataset = form.watch('sourceDataset');
+  const watchSourceBy = form.watch('sourceBy') ?? {};
   const watchStaticOptions = form.watch('staticOptions') ?? [];
   const sourceDatasetQuery = useDataset(watchSourceDataset || undefined);
 
@@ -245,10 +289,11 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
     const idx = defs.findIndex((d) => d.key === selectedKey);
     if (idx < 0) return { defs, layout: workingLayout };
     const nextDef = defFromForm(values);
-    const nextDefs = defs.slice();
+    let nextDefs = defs.slice();
     nextDefs[idx] = nextDef;
     let nextLayout = workingLayout;
     if (nextDef.key !== selectedKey) {
+      nextDefs = rekeyed(nextDefs, selectedKey, nextDef.key);
       nextLayout = workingLayout.map((item) => {
         if (!isWidgetItem(item)) return item;
         const binding = item.bindings?.[selectedKey];
@@ -326,7 +371,18 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   };
 
   const removeFilter = (key: string) => {
-    const nextDefs = defs.filter((d) => d.key !== key);
+    const nextDefs = rekeyed(
+      defs.filter((d) => d.key !== key),
+      key,
+      null,
+    );
+    // The form has its own copy, which is what will be saved.
+    form.setValue(
+      'sourceBy',
+      Object.fromEntries(
+        Object.entries(form.getValues('sourceBy') ?? {}).filter(([k]) => k !== key),
+      ),
+    );
     setDefs(nextDefs);
     setWorkingLayout((items) =>
       items.map((item) => {
@@ -383,12 +439,19 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
       updateMutation.mutate(
         // The WHOLE document: tabs and text cards ride along untouched, so
         // saving filters can never quietly drop them.
-        { filters: nextDefs, layout: { tabs: doc.tabs, items: nextLayout } },
+        {
+          filters: nextDefs,
+          layout: {
+            tabs: doc.tabs,
+            items: nextLayout,
+            ...(isManual ? { manualFilters: true } : {}),
+          },
+        },
         {
           onSuccess: () => {
             // Re-seed the editor draft so the debounced autosave persists the
             // SAME bindings instead of overwriting them with stale ones.
-            applyAllItems(nextLayout);
+            applyAllItems(nextLayout, isManual);
             toast.success(t('gfm.saved'));
             onOpenChange(false);
           },
@@ -413,6 +476,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   };
 
   const selectedDef = defs.find((d) => d.key === selectedKey) ?? null;
+  const parents = selectedKey === null ? [] : possibleParents(defs, selectedKey);
   const inputCls =
     'h-8 w-full rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -526,7 +590,13 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                       className={inputCls}
                       {...form.register('type', {
                         // "BR" is no date, and a period is no country.
-                        onChange: () => form.setValue('defaultValue', ''),
+                        onChange: (event: { target: { value: string } }) => {
+                          form.setValue('defaultValue', '');
+                          form.setValue(
+                            'staticOptions',
+                            event.target.value === 'period' ? unitOptions(FIRST_UNITS) : [],
+                          );
+                        },
                       })}
                     >
                       {FILTER_TYPES.map((type) => (
@@ -551,6 +621,19 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                           single={watchType === 'date'}
                         />
                       </div>
+                    ) : watchType === 'period' ? (
+                      <select
+                        id="gfm-default"
+                        className={inputCls}
+                        {...form.register('defaultValue')}
+                      >
+                        <option value="">{t('filters:asSaved')}</option>
+                        {watchStaticOptions.map(({ value }) => (
+                          <option key={value} value={value}>
+                            {t(`filters:unit_${value}`)}
+                          </option>
+                        ))}
+                      </select>
                     ) : (
                       <Input
                         id="gfm-default"
@@ -571,6 +654,37 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                       </label>
                     )}
                   </div>
+
+                  {watchType === 'period' && (
+                    <fieldset className="space-y-1.5 rounded-md border bg-secondary/30 p-2 sm:col-span-2">
+                      <legend className="px-1 text-xs font-medium">{t('gfm.units')}</legend>
+                      <div className="flex flex-wrap gap-4">
+                        {CALENDAR.map((unit) => {
+                          const units = watchStaticOptions.map((option) => option.value);
+                          const isOn = units.includes(unit);
+                          return (
+                            <label key={unit} className="flex items-center gap-1.5 text-xs">
+                              <input
+                                type="checkbox"
+                                checked={isOn}
+                                // One that stands alone has nothing to change into.
+                                disabled={isOn && units.length === 1}
+                                onChange={() => {
+                                  const next = CALENDAR.filter((one) =>
+                                    one === unit ? !isOn : units.includes(one),
+                                  );
+                                  form.setValue('staticOptions', unitOptions(next));
+                                  if (watchDefault === unit) form.setValue('defaultValue', '');
+                                }}
+                              />
+                              {t(`filters:unit_${unit}`)}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground">{t('gfm.unitsHint')}</p>
+                    </fieldset>
+                  )}
 
                   {watchType === 'select' && (
                     <div className="space-y-2 rounded-md border bg-secondary/30 p-2 sm:col-span-2">
@@ -648,7 +762,12 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                             <select
                               id="gfm-source-dataset"
                               className={inputCls}
-                              {...form.register('sourceDataset')}
+                              {...form.register('sourceDataset', {
+                                onChange: () => {
+                                  form.setValue('sourceField', '');
+                                  form.setValue('sourceBy', {});
+                                },
+                              })}
                             >
                               <option value="">—</option>
                               {(datasetsListQuery.data ?? []).map((ds) => (
@@ -686,6 +805,42 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                               {...form.register('sourceLimit', { valueAsNumber: true })}
                             />
                           </div>
+                          <p className="text-[10px] text-muted-foreground sm:col-span-3">
+                            {t('gfm.sourceSeen')}
+                          </p>
+                          {watchSourceDataset !== '' && parents.length > 0 && (
+                            <fieldset className="space-y-1.5 sm:col-span-3">
+                              <legend className="text-[10px] font-medium">
+                                {t('gfm.byTitle')}
+                              </legend>
+                              <p className="text-[10px] text-muted-foreground">{t('gfm.byHint')}</p>
+                              {parents.map((parent) => (
+                                <label
+                                  key={parent.key}
+                                  className="grid grid-cols-2 items-center gap-2 text-xs"
+                                >
+                                  <span className="truncate">{parent.label}</span>
+                                  <select
+                                    className={inputCls}
+                                    value={watchSourceBy[parent.key] ?? ''}
+                                    onChange={(e) =>
+                                      form.setValue('sourceBy', {
+                                        ...watchSourceBy,
+                                        [parent.key]: e.target.value,
+                                      })
+                                    }
+                                  >
+                                    <option value="">{t('gfm.byNone')}</option>
+                                    {(sourceDatasetQuery.data?.definition.fields ?? []).map((f) => (
+                                      <option key={f.name} value={f.name}>
+                                        {f.label || f.name}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              ))}
+                            </fieldset>
+                          )}
                         </div>
                       )}
                     </div>
@@ -694,6 +849,25 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
               )}
             </div>
           </div>
+
+          {defs.length > 0 && (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div>
+                <Label htmlFor="gfm-manual" className="text-xs">
+                  {t('gfm.manual')}
+                </Label>
+                <p id="gfm-manual-hint" className="text-[10px] text-muted-foreground">
+                  {t('gfm.manualHint')}
+                </p>
+              </div>
+              <Switch
+                id="gfm-manual"
+                aria-describedby="gfm-manual-hint"
+                checked={isManual}
+                onCheckedChange={setIsManual}
+              />
+            </div>
+          )}
 
           {/* binding matrix */}
           {matrixItems.length > 0 && defs.length > 0 && (

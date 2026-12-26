@@ -119,12 +119,16 @@ func NewPivot(plan *pivot.Plan, rows [][]any, asked [][][]any, style *widget.Sty
 	return block, nil, nil
 }
 
-// headerFormats are the ones of the dimensions with dates, or nil when there is none.
+// headerFormats are the ones of the dimensions with dates, or with numbers that stand for a
+// name, or nil when there is none.
 func headerFormats(columns []sqlgen.Column, style *widget.Style) []*model.Format {
 	formats, some := make([]*model.Format, len(columns)), false
 	for i, c := range columns {
 		column := dated([]Column{{Name: c.Ref, Type: result.Type(c.Type), Bucket: c.Bucket}})[0]
 		formats[i] = cmp.Or(style.Formats[c.Ref], column.Format)
+		if c.Format.IsName() {
+			formats[i] = c.Format
+		}
 		some = some || formats[i] != nil
 	}
 	if !some {

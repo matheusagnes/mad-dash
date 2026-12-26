@@ -19,6 +19,7 @@ function renderActions(overrides: Partial<Parameters<typeof ViewActions>[0]> = {
       onEmbed={noop}
       onExportXlsx={noop}
       onExportPdf={noop}
+      onPresent={noop}
       onRefresh={noop}
       refreshing={false}
       pdfProgress={null}

@@ -135,7 +135,11 @@ export function PublicApp() {
         </div>
         <PublicPdfButton />
       </header>
-      <PublicFilterBar defs={dashboard.filters} zone={dashboard.timezone} />
+      <PublicFilterBar
+        defs={dashboard.filters}
+        zone={dashboard.timezone}
+        manual={doc.manualFilters}
+      />
       <PublicTabBar tabs={doc.tabs} activeTabId={tabId} onSelect={setActiveTabId} />
       <PublicCanvas doc={doc} tabId={tabId} />
       <footer className="pub-foot">

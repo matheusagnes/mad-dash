@@ -18,6 +18,7 @@ import { Gantt } from './Gantt';
 import { Kpis } from './Kpis';
 import { Stages } from './Stages';
 import { ListCard } from './ListCard';
+import { labeled } from './names';
 import { Notices } from './Notices';
 import { PivotTable, type PivotCellClickInfo } from './PivotTable';
 import { Progress } from './Progress';
@@ -49,8 +50,9 @@ export function BlockRenderer(props: Props) {
   );
 }
 
-function drawBlock({ block, table, onDataClick, onPivotCellClick, onTableRowClick }: Props) {
-  if (isEChartable(block)) return <ChartBlock block={block} onDataClick={onDataClick} />;
+function drawBlock({ block: sent, table, onDataClick, onPivotCellClick, onTableRowClick }: Props) {
+  if (isEChartable(sent)) return <ChartBlock block={sent} onDataClick={onDataClick} />;
+  const block = labeled(sent);
   const onItemClick = onDataClick && ((dataIndex: number) => onDataClick({ dataIndex }));
   switch (block.type) {
     case 'kpis':

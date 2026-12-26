@@ -32,19 +32,33 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
 - `variant: "text"`: a box with Markdown.
 - `variant: "heading"`: a small title with a line. Use it to separate rows of cards.
 - `variant: "callout"`: a band, with `tone` (info, pos, warn or neg) and maybe a `title`.
+- `variant: "link"`: a card to click on, with a `title`, and either `dashboard` (the ULID of
+  another one) or `url` (an address with https). The `text` is what it says below.
+
+`{{"{{"}}key{{"}}"}}` in a text, in a title too, becomes the value of the filter with that key.
 
 ## Style of one card: `items[].style`
 
-`{accent, variant, spark, columns, hideTitle}` changes how the widget looks in this place
-only. A row of five numbers gets five colors this way, without five copies of the widget.
+`{accent, variant, spark, columns, hideTitle, hideEmpty}` changes how the widget looks in this
+place only. With `hideEmpty` the card is not there while its answer has no rows. A row of five numbers gets five colors this way, without five copies of the widget.
 
 ## Filters: `filters`
 
-`[{key, label, type, multiple?, options?, default?, required?}]`, with type one of:
+`[{key, label, type, multiple?, options?, optionsSource?, default?, required?}]`, with type one of:
 {{.FilterTypes}}. The value of a date_range is a period like `last-30-days` (the others are
 in the reference `widget-spec`), or two dates as in `2026-01-01..2026-01-31`. A filter gives its value to the param with its name in each widget. To
 say something else for one card:
 `items[].bindings: {<key>: {target: "field"|"param"|"ignore", field?, param?, op?}}`.
+
+`optionsSource: {dataset, field, limit?, by?}` reads the options of a select from a field of a
+model. In `by`, `{"<key of another filter>": "<field of that model>"}` leaves only the ones that
+go with the value of the other filter, as the cities of a state.
+
+A `period` changes by what the charts group their dates: `day`, `week`, `month`, `quarter` or
+`year`, or fewer in `options`. It reaches every widget of a model that groups by one of them. A
+SELECT gets the word in a param, for example in `date_trunc(:period, sold_at)`.
+
+With `manualFilters: true` in the layout nothing changes until the reader presses a button.
 
 ## Limits
 

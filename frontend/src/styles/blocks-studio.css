@@ -944,7 +944,7 @@
   display: flex;
   flex-direction: column;
 }
-.md-blocks.cell-block > .block {
+:is(.md-blocks.cell-block, .md-blocks.cell-block > .block-noticed) > .block {
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -954,21 +954,21 @@
   display: flex;
   flex-direction: column;
 }
-.md-blocks.cell-block > .block > .tbl-scroll,
-.md-blocks.cell-block > .block > .pvt-scroll {
+:is(.md-blocks.cell-block, .md-blocks.cell-block > .block-noticed) > .block > .tbl-scroll,
+:is(.md-blocks.cell-block, .md-blocks.cell-block > .block-noticed) > .block > .pvt-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
   max-height: none;
 }
-.md-blocks.cell-block > .block.block-chart .echart {
+:is(.md-blocks.cell-block, .md-blocks.cell-block > .block-noticed) > .block.block-chart .echart {
   min-height: 0;
 }
 .md-blocks.cell-block .kpis {
   padding: 2px 2px 4px;
 }
 /* Fill the cell instead of leaving dead white space under the last box. */
-.md-blocks.cell-block > .block > .kpis {
+:is(.md-blocks.cell-block, .md-blocks.cell-block > .block-noticed) > .block > .kpis {
   flex: 1;
   min-height: 0;
   grid-auto-rows: 1fr;

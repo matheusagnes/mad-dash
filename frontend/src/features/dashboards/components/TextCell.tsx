@@ -16,13 +16,16 @@
 import { Check, GripVertical, Move, Pencil, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { cn } from '@/lib/cn';
 import { Callout } from '@/shared/blocks/Callout';
+import type { Fill } from '@/shared/filters/filters';
+import { LinkCard } from '@/shared/layout/LinkCard';
 import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
 import { renderMarkdown } from '../lib/markdown';
-import type { TextItem, TextTone } from '../types';
+import type { DashboardFilterDef, TextItem, TextTone } from '../types';
 
 interface Props {
   item: TextItem;
@@ -33,10 +36,25 @@ interface Props {
   ) => void;
   onRemove?: (id: string) => void;
   onArrange?: () => void;
+  onLinkEdit?: (item: TextItem) => void;
+  /** Writes the values of the filters in place of their {{marks}}. */
+  fill?: Fill;
+  /** The filters that a text may show. */
+  filterDefs?: DashboardFilterDef[];
 }
 
-export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Props) {
+export function TextCell({
+  item,
+  editMode,
+  onChange,
+  onRemove,
+  onArrange,
+  onLinkEdit,
+  fill = (text) => text,
+  filterDefs = [],
+}: Props) {
   const { t } = useTranslation('dash');
+  const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(item.text);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -47,6 +65,10 @@ export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Prop
   const isEditing = editing && editMode;
 
   const open = () => {
+    if (item.variant === 'link') {
+      onLinkEdit?.(item);
+      return;
+    }
     setValue(item.text);
     setEditing(true);
   };
@@ -54,6 +76,14 @@ export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Prop
   const commit = () => {
     setEditing(false);
     if (value !== item.text) onChange?.(item.id, { text: value });
+  };
+
+  const insert = (key: string) => {
+    const at = textareaRef.current?.selectionStart ?? value.length;
+    const mark = `{{${key}}}`;
+    if (value.length + mark.length > MAX_TEXT_LENGTH) return;
+    setValue(value.slice(0, at) + mark + value.slice(at));
+    textareaRef.current?.focus();
   };
 
   const cancel = () => {
@@ -77,7 +107,7 @@ export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Prop
       )}
       data-testid="text-card-body"
     >
-      {empty ? emptyHint : renderMarkdown(item.text)}
+      {empty ? emptyHint : renderMarkdown(item.text, fill)}
       {item.variant === 'heading' && (
         <span className="h-px min-w-4 flex-1 bg-border" aria-hidden="true" />
       )}
@@ -87,12 +117,27 @@ export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Prop
   const callout = (
     <div className="md-blocks h-full" data-testid="text-card-body">
       <Callout
-        block={{ type: 'callout', intent: item.tone ?? 'info', title: item.title, text: '' }}
+        block={{
+          type: 'callout',
+          intent: item.tone ?? 'info',
+          title: item.title && fill(item.title),
+          text: '',
+        }}
       >
         <div className="space-y-1.5 break-words">
-          {empty ? emptyHint : renderMarkdown(item.text)}
+          {empty ? emptyHint : renderMarkdown(item.text, fill)}
         </div>
       </Callout>
+    </div>
+  );
+
+  const href = `/dashboards/${item.dashboard}`;
+  const link = (
+    <div className="h-full" inert={editMode || onArrange !== undefined}>
+      <LinkCard
+        item={{ ...item, title: fill(item.title ?? ''), text: fill(item.text) }}
+        inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
+      />
     </div>
   );
 
@@ -116,7 +161,7 @@ export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Prop
             className="min-h-0 overflow-auto rounded-md border border-dashed border-border p-2"
             aria-label={t('text.previewLabel')}
           >
-            <div className="space-y-2 break-words text-sm">{renderMarkdown(value)}</div>
+            <div className="space-y-2 break-words text-sm">{renderMarkdown(value, fill)}</div>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -150,6 +195,23 @@ export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Prop
                 ))}
               </SelectContent>
             </Select>
+          )}
+
+          {filterDefs.length > 0 && (
+            <select
+              className="h-7 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={t('text.insertFilter')}
+              title={t('text.insertFilterHint')}
+              value=""
+              onChange={(e) => insert(e.target.value)}
+            >
+              <option value="">{t('text.insertFilter')}</option>
+              {filterDefs.map((def) => (
+                <option key={def.key} value={def.key}>
+                  {def.label}
+                </option>
+              ))}
+            </select>
           )}
 
           <span className="mr-auto text-[10px] text-muted-foreground">
@@ -235,9 +297,10 @@ export function TextCell({ item, editMode, onChange, onRemove, onArrange }: Prop
           bare ? 'px-1 pb-1' : 'px-3 pb-2',
           !editMode && !bare && 'pt-3',
           !editMode && bare && 'pt-1',
+          !editMode && item.variant === 'link' && 'p-0',
         )}
       >
-        {item.variant === 'callout' ? callout : prose}
+        {item.variant === 'callout' ? callout : item.variant === 'link' ? link : prose}
       </div>
     </div>
   );

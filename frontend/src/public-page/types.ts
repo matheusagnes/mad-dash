@@ -47,10 +47,13 @@ export interface PublicTextItem extends PublicGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout';
+  variant: 'text' | 'heading' | 'callout' | 'link';
   /** callout only. Absent in snapshots frozen before callout cards existed. */
   tone?: 'info' | 'pos' | 'warn' | 'neg';
   title?: string;
+  /** link only: an address outside. The ones of other dashboards do not come. */
+  url?: string;
+  closed?: boolean;
 }
 
 export type PublicAnyItem = PublicLayoutItem | PublicTextItem;
@@ -65,6 +68,8 @@ export interface PublicTab {
 export interface PublicLayoutDoc {
   tabs: PublicTab[];
   items: PublicAnyItem[];
+  /** The person applies the filters with a button. */
+  manualFilters?: boolean;
 }
 
 /**
@@ -74,7 +79,8 @@ export interface PublicLayoutDoc {
  */
 export type PublicLayoutSource = PublicLayoutDoc | PublicAnyItem[];
 
-export type PublicFilterType = 'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean';
+export type PublicFilterType =
+  'text' | 'number' | 'date' | 'date_range' | 'select' | 'boolean' | 'period';
 
 export interface PublicFilterOption {
   value: string;
@@ -87,6 +93,8 @@ export interface PublicFilterDef {
   type: PublicFilterType;
   multiple?: boolean;
   options?: PublicFilterOption[];
+  /** Its options are asked for, and depend on the filters with these keys. */
+  choices?: { by: string[] };
   default?: string | number | boolean | Array<string | number | boolean>;
   required?: boolean;
 }

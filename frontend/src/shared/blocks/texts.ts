@@ -50,6 +50,8 @@ const pt = {
         : `${n} ligações voltam ao começo e ficaram fora`,
     log_scale: () =>
       'A escala logarítmica não aceita zero nem negativos: o gráfico usa a escala comum',
+    other_period: () =>
+      'Metas e limites escritos para outro período não valem neste agrupamento e ficaram fora',
   } as Record<string, (n: number) => string>,
 };
 
@@ -101,6 +103,8 @@ const en: Texts = {
         : `${n} links go back to the start and were left out`,
     log_scale: () =>
       'A logarithmic scale takes no zero nor negatives: the chart uses the common scale',
+    other_period: () =>
+      'Goals and limits written for another period do not fit this one and are out',
   },
 };
 
@@ -150,6 +154,8 @@ const es: Texts = {
         : `${n} enlaces vuelven al inicio y quedaron fuera`,
     log_scale: () =>
       'La escala logarítmica no acepta cero ni negativos: el gráfico usa la escala común',
+    other_period: () =>
+      'Las metas y los límites escritos para otro período no valen en esta agrupación y quedaron fuera',
   },
 };
 

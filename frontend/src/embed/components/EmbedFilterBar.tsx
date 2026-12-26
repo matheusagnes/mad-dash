@@ -6,25 +6,37 @@
 // the embed token) render as READ-ONLY chips — no control, value fixed.
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { sayingIn, sayValue } from '@/shared/period/describe';
-import { todayIn } from '@/shared/period/period';
+import { ApplyFilters, ChoiceSelect } from '@/shared/filters/ChoiceSelect';
+import { isSourced, namedOptions, sayFilter, valueIn } from '@/shared/filters/filters';
+import { useFilterForm } from '@/shared/filters/useFilterForm';
 import { PeriodPicker } from '@/shared/period/PeriodPicker';
 import { useEmbedStore } from '../store';
-import { defaultValueOf } from '../lib/params';
 import type { EmbedFilterDef, EmbedFilterOption } from '../types';
 import { EIcon } from './icons';
 
 export function EmbedFilterBar({
   defs,
   zone,
+  manual = false,
 }: {
   defs: EmbedFilterDef[];
   zone: string | null | undefined;
+  /** The filters are applied with a button. */
+  manual?: boolean;
 }) {
   const { t, i18n } = useTranslation('embed');
   const filterValues = useEmbedStore((s) => s.filterValues);
-  const applyFilter = useEmbedStore((s) => s.applyFilter);
+  const applyFilters = useEmbedStore((s) => s.applyFilters);
+  const choices = useEmbedStore((s) => s.choices);
   const clearFilters = useEmbedStore((s) => s.clearFilters);
+
+  const form = useFilterForm({
+    defs,
+    values: filterValues,
+    manual,
+    ask: choices,
+    onApply: applyFilters,
+  });
 
   // Local draft for typed inputs — only applied on Enter/button.
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -37,8 +49,8 @@ export function EmbedFilterBar({
 
   if (defs.length === 0) return null;
 
-  const valueOf = (def: EmbedFilterDef) => filterValues[def.key] ?? defaultValueOf(def);
-  const dirty = Object.keys(filterValues).length > 0;
+  const valueOf = (def: EmbedFilterDef) => valueIn(form.values, def);
+  const dirty = Object.keys(form.values).length > 0;
 
   const apply = (key: string, value: string) => {
     setDraft((d) => {
@@ -47,7 +59,13 @@ export function EmbedFilterBar({
       delete rest[key];
       return rest;
     });
-    applyFilter(key, value);
+    form.change(key, value);
+  };
+
+  const clear = () => {
+    setDraft({});
+    form.undo();
+    clearFilters();
   };
 
   const segmented = (def: EmbedFilterDef, options: EmbedFilterOption[]) => (
@@ -56,6 +74,7 @@ export function EmbedFilterBar({
         <button
           key={o.value === '' ? '__all' : o.value}
           type="button"
+          aria-pressed={valueOf(def) === o.value}
           className={valueOf(def) === o.value ? 'efb-seg-btn on' : 'efb-seg-btn'}
           onClick={() => apply(def.key, o.value)}
         >
@@ -66,15 +85,7 @@ export function EmbedFilterBar({
   );
 
   const lockedChip = (def: EmbedFilterDef) => {
-    const value = valueOf(def);
-    const label = def.fixedPerWidget
-      ? t('filter.perWidget')
-      : (def.options?.find((o) => o.value === value)?.label ??
-        (value === ''
-          ? t('filter.all')
-          : def.type === 'date' || def.type === 'date_range'
-            ? sayValue(value, todayIn(zone), i18n.language, sayingIn(i18n))
-            : value));
+    const label = sayFilter(def, valueOf(def), i18n, zone);
     return (
       <span className="efb-chip" title={t('filter.locked')}>
         <EIcon name="lock" size={11} />
@@ -86,10 +97,24 @@ export function EmbedFilterBar({
 
   const control = (def: EmbedFilterDef) => {
     switch (def.type) {
-      case 'select': {
-        const options = def.options ?? [];
+      case 'select':
+      case 'period': {
+        if (isSourced(def)) {
+          return (
+            <ChoiceSelect
+              def={def}
+              values={form.values}
+              ask={choices}
+              onChange={(value) => apply(def.key, value)}
+              selectClass="efb-select"
+              inputClass="efb-input efb-text"
+            />
+          );
+        }
+        const options = namedOptions(def, i18n);
+        const none = t(def.type === 'period' ? 'filters:asSaved' : 'filter.all');
         if (options.length <= 3) {
-          return segmented(def, [{ value: '', label: t('filter.all') }, ...options]);
+          return segmented(def, [{ value: '', label: none }, ...options]);
         }
         return (
           <select
@@ -98,7 +123,7 @@ export function EmbedFilterBar({
             value={valueOf(def)}
             onChange={(e) => apply(def.key, e.target.value)}
           >
-            <option value="">{t('filter.all')}</option>
+            <option value="">{none}</option>
             {options.map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
@@ -190,8 +215,16 @@ export function EmbedFilterBar({
           </Fragment>
         ))}
         <span className="efb-spring" />
+        {manual && (
+          <ApplyFilters
+            waiting={form.waiting}
+            checking={form.checking}
+            onApply={form.apply}
+            onUndo={form.undo}
+          />
+        )}
         {dirty && (
-          <button type="button" className="efb-clear" onClick={clearFilters}>
+          <button type="button" className="efb-clear" onClick={clear}>
             <EIcon name="close" size={11} />
             {t('filter.clear')}
           </button>

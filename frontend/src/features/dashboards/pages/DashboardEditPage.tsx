@@ -1,5 +1,6 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
-import type { AnyLayoutItem } from '../types';
+import { LinkCardDialog } from '../components/LinkCardDialog';
+import type { AnyLayoutItem, TextItem } from '../types';
 // Dashboard editor: drag/resize canvas over the DRAFT layout with debounced
 // autosave (700ms + flush on unmount), saved/pending/error recovery, Discard
 // (awaits persistence of the entry snapshot), widget and
@@ -73,6 +74,8 @@ function DashboardEditor() {
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [cacheOpen, setCacheOpen] = useState(false);
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
+  /** The link card in the dialog. */
+  const [link, setLink] = useState<TextItem | 'new' | null>(null);
   /** Device preview — narrows the canvas so the author sees the reflow. */
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
@@ -85,6 +88,7 @@ function DashboardEditor() {
 
   const draftLayout = useEditorStore((s) => s.draftLayout);
   const draftTabs = useEditorStore((s) => s.draftTabs);
+  const draftManualFilters = useEditorStore((s) => s.draftManualFilters);
   const activeTabId = useEditorStore((s) => s.activeTabId);
   const saveError = useEditorStore((s) => s.saveError);
   const [settling, setSettling] = useState(false);
@@ -174,8 +178,12 @@ function DashboardEditor() {
     () =>
       draftLayout === null
         ? normalizeDoc(dashboard?.layout)
-        : { tabs: draftTabs, items: draftLayout },
-    [draftLayout, draftTabs, dashboard?.layout],
+        : {
+            tabs: draftTabs,
+            items: draftLayout,
+            ...(draftManualFilters ? { manualFilters: true } : {}),
+          },
+    [draftLayout, draftTabs, draftManualFilters, dashboard?.layout],
   );
 
   /** ✕ on a tab: silent when empty, confirmed when it would move items. */
@@ -241,10 +249,11 @@ function DashboardEditor() {
                 {t('text.text')}
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={() => addTextItem('callout', t('text.newCallout'), 'warn')}
+                onClick={() => addTextItem('callout', t('text.newCallout'), { tone: 'warn' })}
               >
                 {t('text.callout')}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLink('new')}>{t('text.link')}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
@@ -298,12 +307,26 @@ function DashboardEditor() {
           onRemove={removeWidget}
           onTextChange={updateTextItem}
           onTextRemove={removeTextItem}
+          onLinkEdit={setLink}
           onArrange={setArranging}
         />
 
         {/* Governance, in the place the damage would be done: who this
           dashboard feeds, and what it reads from. */}
         <LineagePanel node={`dashboard:${ulid}`} className="mt-6" />
+
+        {link && (
+          <LinkCardDialog
+            dashUlid={ulid}
+            item={link === 'new' ? undefined : link}
+            onSave={({ text, ...fields }) =>
+              link === 'new'
+                ? addTextItem('link', text, fields)
+                : updateTextItem(link.id, { text, ...fields })
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
 
         {arranging && <CardGeometryDialog item={arranging} onClose={() => setArranging(null)} />}
 

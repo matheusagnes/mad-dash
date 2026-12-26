@@ -23,6 +23,7 @@ const GUARDED_DIRS = [
   'src/shared/blocks',
   'src/shared/bridge',
   'src/shared/export',
+  'src/shared/filters',
   'src/shared/icons',
   'src/shared/layout',
   'src/shared/period',

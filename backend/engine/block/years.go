@@ -17,7 +17,8 @@ import (
 func (b *builder) years(label string, chosen []widget.Series) []widget.Series {
 	x := b.find(label)
 	// The years of an area would be stacked, and nobody reads the sum of two Januaries.
-	if x < 0 || !b.style.ByYear || b.header.Type == widget.Area || b.Columns[x].Bucket == "year" {
+	if x < 0 || !b.style.ByYear || b.header.Type == widget.Area ||
+		slices.Contains([]string{"hour", "year"}, b.Columns[x].Bucket) || b.Columns[x].Format.IsName() {
 		return chosen
 	}
 	bucket := b.Columns[x].Bucket

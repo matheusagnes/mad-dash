@@ -13,9 +13,11 @@ import (
 	"go.laravel.com/model"
 
 	"app/api"
+	"app/content"
 	"app/engine/dashboard"
 	"app/engine/widget"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 )
 
@@ -38,6 +40,8 @@ type snapshot struct {
 	Widgets     map[string]*frozenWidget  `json:"widgets"` // by ULID, as the others
 	Datasets    map[string]*frozenDataset `json:"datasets"`
 	DataSources map[string]frozenSource   `json:"dataSources"`
+	// Options are the models that filters read their options from, and the data source of each.
+	Options map[string]string `json:"options,omitzero"`
 }
 
 type frozenBoard struct {
@@ -66,7 +70,21 @@ type frozenSource struct {
 
 // Open is what a member of the organization gets of a dashboard: the draft when an editor
 // asks for it or nothing was published, and otherwise what was.
-func Open(ctx context.Context, board *models.Dashboard, draft bool) (*Document, error) {
+func Open(ctx context.Context, may *permissions.Permissions, board *models.Dashboard, draft bool) (*Document, error) {
+	document, err := opened(ctx, board, draft)
+	if err != nil {
+		return nil, err
+	}
+	// Whoever edits gets what they would save again, or saving would erase the links.
+	if document.IsDraft() && may.EditContent(permissions.Place{Collection: board.CollectionID}) {
+		return document, nil
+	}
+
+	return document, CloseLinks(ctx, may, &document.Layout)
+}
+
+// opened is Open with every link, for who does not show the layout to anybody.
+func opened(ctx context.Context, board *models.Dashboard, draft bool) (*Document, error) {
 	draft, err := dashboard.UsesDraft(tenant.Role(ctx).Includes(models.Editor), draft, board.PublishedVersionID != nil)
 	if err != nil {
 		return nil, err
@@ -81,6 +99,29 @@ func Open(ctx context.Context, board *models.Dashboard, draft bool) (*Document, 
 
 	return At(board, &version)
 }
+
+// CloseLinks takes out of a layout what is about dashboards that the reader cannot open. May is
+// nil for a visitor, who cannot open any. Every layout that somebody only reads comes through
+// here.
+func CloseLinks(ctx context.Context, may *permissions.Permissions, layout *dashboard.Layout) error {
+	links := layout.Links()
+	if links == nil {
+		return nil
+	}
+	var open []string
+	if may != nil {
+		var err error
+		if open, err = content.Query[models.Dashboard](ctx, may).WhereIn("ulid", links).Pluck[string](ctx, "ulid"); err != nil {
+			return err
+		}
+	}
+	layout.CloseLinks(func(ulid string) bool { return slices.Contains(open, ulid) })
+
+	return nil
+}
+
+// IsDraft tells whether it is what the editors work on, and not a version.
+func (d *Document) IsDraft() bool { return d.version == nil }
 
 // Draft is what the editors of a dashboard work on.
 func Draft(board *models.Dashboard) (*Document, error) {
@@ -152,7 +193,7 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 		}
 	}
 	if frozen.Dataset != nil {
-		if card.Dataset, err = d.dataset(ctx, *frozen.Dataset); err != nil {
+		if card.Dataset, err = d.Dataset(ctx, *frozen.Dataset); err != nil {
 			return nil, err
 		}
 	}
@@ -160,8 +201,13 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 	return card, card.open(string(frozen.Spec))
 }
 
-// dataset is a model with the definition it had.
-func (d *Document) dataset(ctx context.Context, ulid string) (*models.Dataset, error) {
+// Dataset is a model as the document has it. One that was erased has no ID.
+func (d *Document) Dataset(ctx context.Context, ulid string) (*models.Dataset, error) {
+	if d.version == nil {
+		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("ulid", ulid).First(ctx)
+
+		return &dataset, err
+	}
 	frozen := d.version.Datasets[ulid]
 	if frozen == nil {
 		return nil, fmt.Errorf("the model %s is not in the version", ulid)

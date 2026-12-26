@@ -23,6 +23,7 @@ import {
   type SqlWidgetSpec,
   type WidgetParam,
   type WidgetSpec,
+  type PivotAxisFieldSpec,
 } from '../types';
 
 /** JSON stringify with recursively sorted object keys; undefined pruned. */
@@ -170,7 +171,11 @@ export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, 
   const { query } = spec;
   return {
     goal: spec.goal ?? null,
-    dimensions: query.dimensions.map((d) => ({ field: d.field, bucket: d.bucket ?? null })),
+    dimensions: query.dimensions.map((d) => ({
+      field: d.field,
+      bucket: d.bucket ?? null,
+      step: d.step ?? null,
+    })),
     metrics: [...query.metrics],
     filters: query.filters.map((f) => ({
       field: f.field,
@@ -202,8 +207,8 @@ export function modelQuerySpecProjection(spec: ModelWidgetSpec): Record<string, 
  */
 export function pivotQuerySpecProjection(spec: PivotWidgetSpec): Record<string, unknown> {
   const { pivot } = spec;
-  const axis = (entries: Array<{ field: string; bucket?: string }>) =>
-    entries.map((e) => ({ field: e.field, bucket: e.bucket ?? null }));
+  const axis = (entries: PivotAxisFieldSpec[]) =>
+    entries.map((e) => ({ field: e.field, bucket: e.bucket ?? null, step: e.step ?? null }));
   return {
     rows: axis(pivot.rows),
     cols: axis(pivot.cols),

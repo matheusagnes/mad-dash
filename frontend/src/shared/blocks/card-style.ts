@@ -24,7 +24,14 @@
  */
 import type { Block } from './types';
 
-export const CARD_STYLE_KEYS = ['accent', 'variant', 'spark', 'columns', 'hideTitle'] as const;
+export const CARD_STYLE_KEYS = [
+  'accent',
+  'variant',
+  'spark',
+  'columns',
+  'hideTitle',
+  'hideEmpty',
+] as const;
 
 export interface CardStyle {
   /** Accent color: a CSS color or, preferably, `var(--c-N)`. */
@@ -38,7 +45,18 @@ export interface CardStyle {
   /** Cell chrome, not a block field: hide the cell header and let the block
    *  draw its own title instead (what the KPI-card variant wants). */
   hideTitle?: boolean;
+  /** The card is not there while its answer has no rows. An error always shows. */
+  hideEmpty?: boolean;
 }
+
+/**
+ * Whether an answer came without rows. Not when the reader left none with the conditions of
+ * the table itself, which would take away the way back.
+ */
+export const hasNoRows = (
+  meta: { rowCount?: number } | undefined,
+  reading?: { where?: unknown[] },
+): boolean => meta?.rowCount === 0 && !reading?.where?.length;
 
 /** Block types that understand each override key. */
 const APPLIES: Record<string, ReadonlyArray<Block['type']>> = {

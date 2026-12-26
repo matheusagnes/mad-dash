@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/boards"
 	"app/content"
 	"app/input"
 	"app/models"
@@ -103,7 +104,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := may.MustEditContent(place(dataset)); err != nil {
+	if err := may.MustEditContent(boards.PlaceOf(dataset)); err != nil {
 		return web.Fail(err)
 	}
 	data, err := input.Read(r)
@@ -169,10 +170,6 @@ func find(r *web.Request) (*models.Dataset, *permissions.Permissions, error) {
 	return dataset, may, err
 }
 
-func place(dataset *models.Dataset) permissions.Place {
-	return permissions.Place{Collection: dataset.CollectionID, Source: &dataset.DataSourceID}
-}
-
 func show(r *web.Request, may *permissions.Permissions, dataset *models.Dataset, answer func(any) *web.Response) *web.Response {
 	shown, err := summaries(r, may, *dataset)
 	if err != nil {
@@ -189,7 +186,7 @@ func show(r *web.Request, may *permissions.Permissions, dataset *models.Dataset,
 func summaries(ctx context.Context, may *permissions.Permissions, datasets ...models.Dataset) ([]summary, error) {
 	items := make([]content.Item, len(datasets))
 	for i := range datasets {
-		items[i] = content.Item{ID: datasets[i].ID, Place: place(&datasets[i]), Verification: datasets[i].Verification}
+		items[i] = content.Item{ID: datasets[i].ID, Place: boards.PlaceOf(&datasets[i]), Verification: datasets[i].Verification}
 	}
 	details, err := content.Describe(ctx, may, models.DatasetKind, items...)
 	if err != nil {

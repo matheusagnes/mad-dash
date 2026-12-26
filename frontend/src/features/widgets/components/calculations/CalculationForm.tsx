@@ -17,7 +17,7 @@ import {
   type CalculationContext,
   type CalculationKind,
 } from '../../lib/calculations';
-import type { DateBucket } from '../../types';
+import type { CalendarUnit } from '../../lib/grouping';
 
 const BEFORE = 'period';
 const MANY = 'many';
@@ -137,7 +137,7 @@ export function CalculationForm({
               setCustom(next === MANY);
               if (next === BEFORE) patch({ back: undefined, unit: undefined });
               else if (next === MANY) patch({ back: 2, unit: units[0] });
-              else patch({ back: 1, unit: next as DateBucket });
+              else patch({ back: 1, unit: next as CalendarUnit });
             }}
           />
           {custom && (
@@ -164,7 +164,7 @@ export function CalculationForm({
                 label={t('calculations.unit')}
                 value={draft.unit ?? ''}
                 options={unitOptions}
-                onChange={(next) => patch({ unit: next as DateBucket })}
+                onChange={(next) => patch({ unit: next as CalendarUnit })}
               />
             </div>
           )}
@@ -195,7 +195,9 @@ export function CalculationForm({
               .filter((unit) => unit !== 'day')
               .map((unit) => ({ value: unit, label: t(`calculations.restartOptions.${unit}`) })),
           ]}
-          onChange={(next) => patch({ restart: next === NEVER ? undefined : (next as DateBucket) })}
+          onChange={(next) =>
+            patch({ restart: next === NEVER ? undefined : (next as CalendarUnit) })
+          }
         />
       )}
 

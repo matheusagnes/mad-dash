@@ -71,7 +71,7 @@ describe('EmbedFilterBar', () => {
 
   it('locked defs stay inert even if forced through the store API', () => {
     renderBar();
-    useEmbedStore.getState().applyFilter('uf', 'SP');
+    useEmbedStore.getState().applyFilters({ uf: 'SP' });
     expect(useEmbedStore.getState().filterValues).toEqual({});
   });
 

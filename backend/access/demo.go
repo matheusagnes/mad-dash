@@ -37,6 +37,7 @@ var demoRoutes = []string{
 	"v1.datasets.preview", "v1.datasets.probe", "v1.datasets.field-values",
 	"v1.datasets.materialization.show", "v1.datasets.rollups.index",
 	"v1.dashboards.index", "v1.dashboards.store", "v1.dashboards.show", "v1.dashboards.update", "v1.dashboards.publish",
+	"v1.dashboards.filters.options", "v1.dashboards.chosen-filters.update", "v1.dashboards.chosen-filters.destroy",
 	"v1.dashboards.versions.index", "v1.dashboards.versions.show", "v1.dashboards.versions.rollback",
 	"v1.datasources.index", "v1.datasources.show", "v1.datasources.schema", "v1.datasources.query",
 	"v1.collections.index", "v1.collections.show", "v1.collections.store", "v1.collections.update",

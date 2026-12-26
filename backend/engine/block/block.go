@@ -22,7 +22,8 @@ type Block interface{ header() Header }
 
 type Header struct {
 	Type widget.Type `json:"type"`
-	// LabelFormat is for labels that are dates.
+	// LabelFormat is how to write the labels, when they are dates or numbers that stand for a
+	// name.
 	LabelFormat *model.Format `json:"labelFormat,omitzero"`
 	Notices     []Notice      `json:"notices,omitzero"`
 	// Partial says that rows without a number were left out. The studio does not draw
@@ -31,6 +32,28 @@ type Header struct {
 }
 
 func (h Header) header() Header { return h }
+
+// HasNames tells whether the labels of a block are numbers that stand for a name.
+func HasNames(b Block) bool { return b != nil && b.header().LabelFormat.IsName() }
+
+// LabelFormats are how to write each group of a block, from the outermost, and across is for
+// the ones on the top of a heat map. Nil is for as they are.
+func LabelFormats(b Block) (groups []*model.Format, across *model.Format) {
+	if b == nil {
+		return nil, nil
+	}
+	first := b.header().LabelFormat
+	switch b := b.(type) {
+	case *Heatmap:
+		return []*model.Format{b.YFormat}, first
+	case *Tree:
+		return append([]*model.Format{first}, b.LevelFormats...), nil
+	case *Sankey:
+		return []*model.Format{first, b.ToFormat}, nil
+	}
+
+	return []*model.Format{first}, nil
+}
 
 // Callout is a message in place of a chart.
 type Callout struct {
@@ -90,6 +113,8 @@ type Bar struct {
 	Title      string        `json:"title,omitzero"`
 	Unit       string        `json:"unit,omitzero"`
 	Format     *model.Format `json:"format,omitzero"`
+	// Histogram: the bars are ranges that follow one another, without space between them.
+	Histogram bool `json:"histogram,omitzero"`
 	Marks
 	Shown
 	Guides
@@ -386,7 +411,7 @@ type Pivot struct {
 	ColTotals    []Cell     `json:"colTotals,omitzero"`
 	GrandTotal   []Cell     `json:"grandTotal,omitzero"`
 	RowSubtotals []Subtotal `json:"rowSubtotals,omitzero"`
-	// RowFormats and ColFormats are for the headers that are dates, nil for the others.
+	// RowFormats and ColFormats are as LabelFormat, for the headers of each field.
 	RowFormats []*model.Format `json:"rowFormats,omitzero"`
 	ColFormats []*model.Format `json:"colFormats,omitzero"`
 	Looks      [][]*Look       `json:"looks,omitzero"` // in the places of Cells
