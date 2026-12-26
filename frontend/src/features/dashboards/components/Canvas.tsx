@@ -253,7 +253,11 @@ export function Canvas({
     return (
       <div className="group/comment relative h-full">
         {drawItem(item)}
-        <CommentMark count={comments?.[item.id] ?? 0} onOpen={() => onComment(item.id)} />
+        <CommentMark
+          count={comments?.[item.id] ?? 0}
+          below={isDocument}
+          onOpen={() => onComment(item.id)}
+        />
       </div>
     );
   };
