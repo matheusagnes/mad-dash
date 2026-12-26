@@ -166,7 +166,7 @@ func Test(ctx context.Context, webhook *models.Webhook) (*models.WebhookDelivery
 	if err != nil {
 		return nil, err
 	}
-	delivery, err := write(ctx, webhook, Tested, by, Subject{Kind: "webhook", ULID: webhook.ULID, Name: webhook.Name}, nil)
+	delivery, err := write(ctx, webhook, Tested, by, Subject{Kind: "webhook", ULID: webhook.ULID, Name: webhook.Name}, nil, nil)
 	if err != nil {
 		return nil, err
 	}

@@ -28,6 +28,7 @@ import (
 	"app/permissions"
 	"app/tenant"
 	"app/tests"
+	"app/webhooks"
 )
 
 const clients = "/api/v1/customers"
@@ -1068,4 +1069,45 @@ func TestAnAgentOfTheTeamHearsOnlyOfItsCustomer(t *testing.T) {
 		a.silentAbout(tool, answer, "zulu", a.zulu.ulid, "quin@")
 	}
 	contains(t, agent.ask("tools/call", map[string]any{"name": "list_customers", "arguments": map[string]any{}}), "KILO")
+}
+
+// TestAnEventSaysWhoseItIs: a system of the organization may pass messages on, so each one says
+// which customer it is about.
+func TestAnEventSaysWhoseItIs(t *testing.T) {
+	a := openClientele(t, nil)
+	system := listen(t)
+	system.tell(t, a.client, a.ana.Token, webhooks.Events...)
+	a.client.Travel(61 * time.Second)
+	a.owner.Get(a.inside).AssertOK()
+	a.owner.Get(a.kilo.board).AssertOK()
+	made := a.made(widgets+"/"+a.kilo.card+"/exports", map[string]any{"format": "csv"})
+	a.owner.Get("/api/v1/exports/" + made + "/file").AssertOK()
+	a.owner.Delete(a.zulu.board).AssertNoContent()
+	a.person("rita@one.example.com", a.kilo)
+	tests.Join(t, a.client, "gus@staff.example.com", models.Editor, &a.ana.Organization)
+
+	seen := map[string]bool{}
+	for _, one := range system.all() {
+		var want *customer
+		name, _ := one.Details["customer"].(string)
+		switch {
+		case one.Event == webhooks.MemberAdded:
+			if name != a.kilo.name {
+				t.Errorf("who joined is not told to be of the customer: %s", one.body)
+			}
+		case one.Subject.ULID == strings.TrimPrefix(a.zulu.board, dashboards+"/"):
+			want = a.zulu
+		case one.Subject.ULID != strings.TrimPrefix(a.inside, dashboards+"/"):
+			want = a.kilo
+		}
+		if want == nil && one.Customer != nil || want != nil && (one.Customer == nil || one.Customer.ULID != want.ulid || one.Customer.Name != want.name) {
+			t.Errorf("%s says that it is of %+v: %s", one.Event, one.Customer, one.body)
+		}
+		seen[one.Event] = true
+	}
+	for _, event := range []string{webhooks.DashboardViewed, webhooks.FileReady, webhooks.FileDownloaded, webhooks.DashboardDeleted, webhooks.MemberAdded} {
+		if !seen[event] {
+			t.Errorf("nothing was told of %s", event)
+		}
+	}
 }
