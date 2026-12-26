@@ -575,6 +575,7 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		Own:                own(database),
 		Copies:             kept(env, "copies"),
 		Lake:               lakeRoot(env),
+		LakeSocket:         env.String("MD_LAKE_SOCKET"),
 		CopyRows:           max(copyRows(env), rollupRows(env)),
 		Export:             min(seconds(env, "MD_EXPORT_TIMEOUT_S", 540), ExportJob-30*time.Second),
 	}
@@ -664,6 +665,7 @@ func connectorSettings(env *config.Env) ConnectorSettings {
 	return ConnectorSettings{
 		Apps: map[string]*connector.App{
 			"google": app("MD_CONNECTOR_GOOGLE_CLIENT_ID", "MD_CONNECTOR_GOOGLE_CLIENT_SECRET"),
+			"meta":   app("MD_CONNECTOR_META_CLIENT_ID", "MD_CONNECTOR_META_CLIENT_SECRET"),
 		},
 		AtOnce: max(1, env.Int("MD_CONNECTORS_AT_ONCE", 3)),
 		Space:  int64(max(1, env.Int("MD_CONNECTORS_MAX_MB", 2048))) << 20,

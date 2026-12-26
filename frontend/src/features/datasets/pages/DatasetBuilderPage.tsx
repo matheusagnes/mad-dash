@@ -267,6 +267,8 @@ export function DatasetBuilderPage() {
     ? (datasetQuery.data?.dataSource.engine ?? null)
     : ((datasourcesQuery.data ?? []).find((entry) => entry.ulid === dataSourceUlid)?.engine ??
       null);
+  // What a model of the lake reads is a copy already.
+  const isOfTheLake = engine === 'lake';
 
   const withheld = Boolean(ulid && datasetQuery.data?.withheld);
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -538,12 +540,12 @@ export function DatasetBuilderPage() {
 
       {/* Persistence sits BELOW the builder tabs rather than inside them: it
           is a property of the saved model, not another step in defining it. */}
-      <MaterializationPanel datasetUlid={ulid ?? ''} />
+      {!isOfTheLake && <MaterializationPanel datasetUlid={ulid ?? ''} />}
 
       {/* Pre-aggregations sit right below persistence: same idea (store the
           answer instead of recomputing it), one level finer — and the panel
           leads with what the dashboards actually ask for. */}
-      <RollupPanel datasetUlid={ulid ?? ''} />
+      {!isOfTheLake && <RollupPanel datasetUlid={ulid ?? ''} />}
 
       {/* Governance: who reads this model today, before you change it. */}
       {ulid && <LineagePanel node={`dataset:${ulid}`} />}

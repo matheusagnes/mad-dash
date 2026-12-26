@@ -52,6 +52,8 @@ void i18n
       'auth',
       'demo',
       'connections',
+      // Copies of whole tables: /lake and its assistant.
+      'lake',
       // The accounts of other services that are read on a schedule.
       'connectors',
       'models',

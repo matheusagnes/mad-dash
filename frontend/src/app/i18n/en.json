@@ -2062,7 +2062,8 @@
       "sqlsrv": "SQL Server",
       "clickhouse": "ClickHouse",
       "bigquery": "BigQuery",
-      "snowflake": "Snowflake"
+      "snowflake": "Snowflake",
+      "lake": "Lake"
     },
     "status": {
       "online": "Online",
@@ -2074,7 +2075,8 @@
       "neverChecked": "Never checked",
       "ssh": "SSH",
       "readOnly": "read-only",
-      "restricted": "Restricted access"
+      "restricted": "Restricted access",
+      "lake": "Copies of your tables"
     },
     "tabs": {
       "connection": "Connection",
@@ -2187,6 +2189,10 @@
       "require": "Protects against somebody who listens to the network, not against somebody who pretends to be the database.",
       "verify-ca": "The certificate of the database has to be signed by the authority below.",
       "verify-full": "The safest option: signed by the authority, and for the host above."
+    },
+    "lake": {
+      "description": "This is the connection to the copies of the lake. It has no address or password to set.",
+      "open": "Open the lake"
     }
   },
   "settings": {
@@ -4716,16 +4722,16 @@
       "conversation_not_found": "Conversation not found.",
       "stream_failed": "The assistant response was interrupted.",
       "limit_reached": "The organization has no questions left this month. They come back next month, or when an administrator raises the limit. You can also use an AI account of your own.",
+      "embed_disabled": "The assistant is off on this dashboard.",
+      "embed_limit_reached": "The questions of this period are over.",
+      "embed_unavailable": "The assistant is unavailable right now.",
       "study_too_many": "You already have two in progress. Wait for one to finish, or stop one.",
       "study_not_planned": "This plan already started, or was deleted.",
       "study_empty": "No chart answered the question. Try asking in another way.",
       "study_unplanned": "The model could not make a plan. Try asking in another way, or choose another model.",
       "not_verified": "In this organization the assistant only uses verified models and dashboards, and this is not one.",
       "unavailable": "The provider of the assistant did not answer, or refused the key. Check the key in the settings.",
-      "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself.",
-      "embed_disabled": "The assistant is off on this dashboard.",
-      "embed_limit_reached": "The questions of this period are over.",
-      "embed_unavailable": "The assistant is unavailable right now."
+      "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -4827,7 +4833,10 @@
       "insecure": "A key is only sent through https.",
       "private": "This address is of the internal network, and this installation does not allow it.",
       "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
-      "page": "The page of the service is not a file. Use the address of publication or download."
+      "page": "The page of the service is not a file. Use the address of publication or download.",
+      "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added.",
+      "dashboard_hidden": "There is a dashboard for this service already, and you have no access to it. Ask whoever takes care of the dashboards.",
+      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them."
     },
     "question": {
       "sourceMissing": "What this question reads is not there any more.",
@@ -4878,9 +4887,20 @@
       "answer_too_large": "The answer is too large. Ask for fewer columns or rows."
     },
     "lake": {
-      "off": "This installation has no lake. Whoever runs the server can turn it on.",
-      "invalid": "Check the settings of the copy of this table.",
-      "running": "This cannot be done now with the copy of this table. Reload the page to see how it is.",
+      "off": "The lake is not turned on in this server.",
+      "invalid": "Some choice is not possible. Review the columns and try again.",
+      "running": "This table is being copied. Wait for it to end, or cancel the update.",
+      "fields": {
+        "sourceTable": "This table is not at the origin any more.",
+        "columns": "Review the columns: at least one has to be copied, and some cannot be copied as you chose.",
+        "mode": "To copy only what changed, copy the columns that tell the rows apart too.",
+        "changedColumn": "Choose a date that is copied as it is.",
+        "checks": "A check uses a column that is not copied.",
+        "schedule": "Review when to update.",
+        "hours": "Review the hours.",
+        "dataSourceUlid": "This kind of database cannot be copied yet.",
+        "engine": "The lake has no connection to change. To delete it, stop copying its tables first."
+      },
       "no_source": "The connection is in the trash, or its rows may not be copied.",
       "source_changed": "The table, its key or its date of change is no longer in the database.",
       "no_key": "A table without a key can only be copied with fewer rows. Choose a key.",
@@ -7020,12 +7040,21 @@
     "searchAccount": "Search accounts",
     "noAvailable": "This connection gives access to no account.",
     "categories": {
-      "files": "Sheets and APIs"
+      "files": "Sheets and APIs",
+      "ads": "Ads",
+      "social": "Social networks",
+      "analytics": "Site and search"
     },
     "services": {
       "rest": "Any address that answers with JSON",
       "file": "A CSV or XLSX file published at an address",
-      "google_sheets": "A sheet of a Google spreadsheet"
+      "google_sheets": "A sheet of a Google spreadsheet",
+      "meta_ads": "Spend, results and campaigns of Facebook and Instagram",
+      "instagram": "Reach, followers, posts and stories of a professional profile",
+      "facebook_pages": "Reach, followers and posts of a page",
+      "google_ads": "Spend and conversions by campaign, group and keyword",
+      "google_analytics": "Visits, channels, pages and events of a site (GA4)",
+      "google_search_console": "What people searched for at Google before coming to the site"
     },
     "steps": {
       "connect": "Connection",
@@ -7063,14 +7092,16 @@
       "auth": "Access",
       "keyName": "Name of the header or parameter",
       "username": "User",
-      "key": "Key or password"
+      "key": "Key or password",
+      "attribution": "How to count purchases and leads"
     },
     "placeholders": {
       "url": "https://"
     },
     "hints": {
       "url": "To change it to another server, the key is asked again.",
-      "key": "It is encrypted and never shown again, not even to you."
+      "key": "It is encrypted and never shown again, not even to you.",
+      "attribution": "How long after the ad a result still counts. Changing it later reads everything again."
     },
     "choices": {
       "auth": {
@@ -7079,6 +7110,12 @@
         "header": "Key in a header",
         "query": "Key in the address",
         "basic": "User and password"
+      },
+      "attribution": {
+        "account": "As the ad account does",
+        "7d_click": "Up to 7 days after the click",
+        "1d_click": "Up to 1 day after the click",
+        "7d_click_1d_view": "Up to 7 days after the click, or 1 day after seeing it"
       }
     },
     "where": {
@@ -7158,6 +7195,11 @@
       "failed": "Failed",
       "cancelled": "Stopped"
     },
+    "runNotes": {
+      "grouped": "The service put the smallest groups together as “(other)”, so a detailed table may have fewer groups than it.",
+      "hidden": "The service may have left out rows with few people. Their sum can be lower than the total.",
+      "sampled": "The service estimated these numbers from a part of the events."
+    },
     "kinds": {
       "scheduled": "Automatic",
       "asked": "Asked by somebody",
@@ -7170,6 +7212,10 @@
     "goesOn": "It goes on at {{at}}.",
     "missingColumns": "The service stopped sending: {{names}}. It is without a value, and not zero.",
     "freshColumns": "The service began to send: {{names}}.",
+    "makeDashboard": "Make dashboard",
+    "makeDashboardOf": "Make the dashboard of {{name}}",
+    "openDashboard": "Open dashboard",
+    "openDashboardOf": "Open the dashboard of {{name}}",
     "readNow": "Update now",
     "readNowNamed": "Update {{name}} now",
     "stop": "Stop",
@@ -7252,10 +7298,21 @@
         "name": "Google",
         "steps": [
           "At console.cloud.google.com, create a project or choose one.",
-          "In \"APIs & Services\", enable the Google Sheets API.",
+          "In \"APIs & Services\", enable the ones that you will use: Google Sheets API, Google Ads API, Google Analytics Data API with the Google Analytics Admin API, or Google Search Console API.",
+          "For Google Ads, ask in the console for the production access of the project. Without it, Google only shows test accounts.",
           "In \"Google Auth Platform\", fill in the name of the app and the audience. With an external audience in testing, only the addresses that you list can sign in, and the access ends in 7 days.",
           "In \"Clients\", create one of the type \"Web application\" and paste the return address below in \"Authorized redirect URIs\".",
           "Copy the ID and the secret of the client to here."
+        ]
+      },
+      "meta": {
+        "name": "Meta",
+        "steps": [
+          "At developers.facebook.com, create an app of the type \"Business\".",
+          "Add \"Facebook Login\" and, for ads, the \"Marketing API\".",
+          "In the settings of the login, paste the address below into \"Valid OAuth Redirect URIs\".",
+          "While the app is in development, only the people registered in it can sign in. For others, Meta asks for the review of the app.",
+          "In \"App settings\" > \"Basic\", copy the ID and the secret here."
         ]
       }
     },
@@ -7478,6 +7535,348 @@
       "chosen": {
         "archived": "The customer is archived. Reopen it before you turn deliveries on.",
         "exists": "One of these deliveries does not exist anymore. Reload the page."
+      }
+    }
+  },
+  "lake": {
+    "nav": "Lake",
+    "title": "Lake",
+    "subtitle": "Tidy copies of your data, for fast dashboards that do not weigh on your database.",
+    "add": "Copy more tables",
+    "explore": "See the tables that are ready",
+    "use": "Use this table",
+    "useNamed": "Use the table {{table}}",
+    "ready": "This table is ready. See its rows, make a model or start a dashboard from it.",
+    "from": "from {{source}}, table {{table}}",
+    "origin": "Origin",
+    "last": "Last update",
+    "next": "Next one",
+    "rowsLabel": "Rows",
+    "space": "Space",
+    "how": "Update",
+    "rowsUnknown": "unknown number of rows",
+    "rows_one": "{{rows}} row",
+    "rows_other": "{{rows}} rows",
+    "rows_many": "{{rows}} rows",
+    "spaceOf": "Space used in the lake",
+    "spaceUsed": "{{used}} of {{all}} used",
+    "spaceNear": "The space is running out. When it does, what is in the lake stays, and nothing new is copied.",
+    "spaceFull": "There is no space left. Dashboards go on with what was copied, and nothing new is. Stop copying a table, or ask whoever runs the server for more space.",
+    "states": {
+      "ok": "up to date",
+      "empty": "no data yet",
+      "running": "updating",
+      "held": "waits for you",
+      "late": "late",
+      "failed": "did not update"
+    },
+    "empty": {
+      "title": "Make your dashboards fast without weighing on your database",
+      "description": "We copy the tables that you choose, check the data and hand it over ready to use. Your database is not changed.",
+      "create": "Create my lake",
+      "connect": "Connect a database",
+      "upload": "Send a spreadsheet",
+      "connected": "Already connected: {{names}}",
+      "nothing": "To begin, connect a MySQL, MariaDB or PostgreSQL database, or send a spreadsheet."
+    },
+    "missing": {
+      "title": "There is a little missing for the lake to work",
+      "off": "This server does not have the lake turned on yet.",
+      "stopped": "The lake is stopped right now.",
+      "ask": "Talk to an administrator.",
+      "done": "done",
+      "pending": "missing",
+      "socket": {
+        "title": "Tell mad-dash where the lake is",
+        "how": "Whoever runs the server starts the service of the lake and fills in MD_LAKE_SOCKET. The steps are in docs/lake.md."
+      },
+      "engine": {
+        "title": "The service of the lake answers",
+        "how": "The service of the lake did not answer. See whether it is on, and whether it uses the same folder as this server."
+      },
+      "folder": {
+        "title": "Both use the same folder",
+        "how": "This server cannot write in the folder of the lake (MD_LAKE_ROOT). Both services need the same folder and the same user, 10001."
+      },
+      "disk": {
+        "title": "Room for the large questions",
+        "how": "There is {{free}} free for the questions that do not fit in memory, and the lake may need {{limit}}. What works goes on working, but a large question may fail. Give the service a temporary folder on a disk."
+      },
+      "small": "The lake works, but has little temporary space"
+    },
+    "new": {
+      "title": "Copy tables to the lake",
+      "steps": "Steps",
+      "names": {
+        "origin": "Origin",
+        "tables": "Tables",
+        "rhythm": "Update",
+        "checks": "Checks",
+        "review": "Review"
+      },
+      "questions": {
+        "origin": "Where does the data come from?",
+        "tables": "Which tables do you want to copy?",
+        "rhythm": "How often should they be updated?",
+        "checks": "What should be checked before the data is shown?",
+        "review": "Is everything right?"
+      },
+      "next": "Continue",
+      "testing": "Trying the connection…",
+      "refused": "We could not connect to {{name}}.",
+      "refusedOther": "The database did not answer as expected.",
+      "fix": "Fix the connection",
+      "others": "These cannot be copied from yet: {{names}}."
+    },
+    "tables": {
+      "hint": "Select the tables. When you select one, we read a few of its rows to find personal data, which stays out until you decide.",
+      "search": "Look for a table",
+      "suggested_one": "Select the suggested one",
+      "suggested_other": "Select the {{count}} suggested ones",
+      "suggestion": "suggested",
+      "none": "This origin has no tables.",
+      "notFound": "No table with that name.",
+      "more_one": "There is {{count}} more table. Look for it by name.",
+      "more_other": "There are {{count}} more tables. Look for them by name.",
+      "chosen_zero": "No table selected",
+      "chosen_one": "{{count}} table selected",
+      "chosen_other": "{{count}} tables selected",
+      "size": "about {{size}} in the lake",
+      "reading": "Reading the columns…",
+      "already": "Already in the lake. Open",
+      "large": "This is a large table. Do you need all of it?",
+      "columns_one": "{{count}} of {{all}} columns will be copied",
+      "columns_other": "{{count}} of {{all}} columns will be copied",
+      "personal_one": "{{count}} personal",
+      "personal_other": "{{count}} personal",
+      "look_one": "{{count}} to look at",
+      "look_other": "{{count}} to look at",
+      "noColumns": "Choose at least one column, or take the table off."
+    },
+    "columns": {
+      "hint": "Finding personal data is a help, and not a promise. Look at the list before you copy.",
+      "personalBadge": "personal",
+      "key": "tells rows apart",
+      "treatment": "What to do",
+      "personal": "What it is",
+      "askAdmin": "Only an administrator can copy it as it is.",
+      "left": "Files and images cannot be copied: {{columns}}."
+    },
+    "treatments": {
+      "keep": "Copy as it is",
+      "mask": "Copy only a part",
+      "code": "Change into a code",
+      "leave_out": "Do not copy"
+    },
+    "treatmentHints": {
+      "keep": "The lake will have the whole value.",
+      "mask": "The lake will have something like j***@example.com. The whole value is never written.",
+      "code": "The same value always becomes the same code, to join one table to another. It is still personal: who has the key of the server can find out whose it is.",
+      "leave_out": "The lake will not have this column."
+    },
+    "personal": {
+      "none": "Nothing personal",
+      "document": "Document",
+      "card": "Card",
+      "email": "Email",
+      "phone": "Phone",
+      "address": "Address",
+      "birth": "Date of birth",
+      "health": "Health",
+      "secret": "Password"
+    },
+    "notes": {
+      "free_text": "People write here by hand. There may be personal data in the middle of the text, and we do not find it.",
+      "rounded": "The numbers of this column may have more digits than the lake keeps. The last ones may be lost."
+    },
+    "rhythm": {
+      "title": "When to update",
+      "kind": "Update",
+      "kinds": {
+        "daily": "Every day",
+        "weekly": "Every week",
+        "monthly": "Every month",
+        "interval": "Several times a day",
+        "manual": "Only when I ask"
+      },
+      "each": "Every",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "hour": "Time",
+      "weekday": "Day",
+      "monthday": "Day of the month",
+      "days": {
+        "0": "Sunday",
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday"
+      },
+      "zone": "In the time of {{zone}}. Early in the morning it weighs less on your database.",
+      "manual": "only when asked",
+      "manualHint": "The data stays as it is until somebody clicks “Update now”.",
+      "saysDaily": "every day at {{hour}}",
+      "saysWeekly": "every week, {{day}} at {{hour}}",
+      "saysMonthly": "every month, on day {{day}} at {{hour}}",
+      "saysMinutes_one": "every {{count}} minute",
+      "saysMinutes_other": "every {{count}} minutes",
+      "saysHours_one": "every hour",
+      "saysHours_other": "every {{count}} hours"
+    },
+    "mode": {
+      "only": "Copy only what changed",
+      "column": "The column that says when a row changed",
+      "deleted": "It is faster and weighs less. Once a week we also check what was deleted at the origin.",
+      "whole": "The whole table is copied each time.",
+      "noKey": "No copied column tells the rows apart, so the whole table is copied each time.",
+      "noDate": "We found no column that says when a row changed, so the whole table is copied each time.",
+      "created": "This column only knows of new rows. The ones that change after they are created do not come again.",
+      "noIndex": "The database has no index on “{{column}}”, so looking for what changed may weigh on it. Early in the morning is better.",
+      "short": {
+        "whole": "whole table",
+        "changed": "only what changed",
+        "keys": "check of what was deleted"
+      }
+    },
+    "pace": {
+      "title": "Care for your database",
+      "hint": "It is for all the tables of this origin. One table is read at a time, in small parts.",
+      "speed": "Speed of the reading",
+      "noLimit": "No limit",
+      "perSecond": "up to {{rows}} rows a second",
+      "only": "Read only at some hours",
+      "from": "From",
+      "to": "Until",
+      "same": "Choose two different hours."
+    },
+    "checks": {
+      "unique": "No two rows have the same value in {{columns}}",
+      "drop": "The table did not lose half of its rows at once",
+      "filled_zero": "Columns that may not be empty",
+      "filled_one": "Columns that may not be empty ({{count}})",
+      "filled_other": "Columns that may not be empty ({{count}})",
+      "fails": "If something is not right",
+      "holds": "Keep the data from before and wait for me",
+      "anyway": "Show the new data anyway"
+    },
+    "review": {
+      "copy": "What will happen",
+      "copies_one": "Copy {{count}} table of {{source}}, {{when}}",
+      "copies_other": "Copy {{count}} tables of {{source}}, {{when}}",
+      "space": "Space in the lake",
+      "size": "about {{size}}, on the disk of this server",
+      "sizeOf": "about {{size}}, on the disk of this server. There is room for {{free}}",
+      "weight": "Weight on your database",
+      "oneAtATime": "one reading at a time",
+      "hours": "only from {{from}} to {{to}}",
+      "personal": "Personal data",
+      "noPersonal": "None found in the chosen columns",
+      "treated": {
+        "leave_out_one": "{{count}} column not copied",
+        "leave_out_other": "{{count}} columns not copied",
+        "mask_one": "{{count}} column only in part",
+        "mask_other": "{{count}} columns only in part",
+        "code_one": "{{count}} column as a code",
+        "code_other": "{{count}} columns as a code",
+        "keep_one": "{{count}} column copied as it is",
+        "keep_other": "{{count}} columns copied as they are"
+      },
+      "nothingWritten": "We only read from your database. Nothing is written or changed in it.",
+      "made": "already made",
+      "begin": "Create and copy now",
+      "again": "Try the ones that are missing",
+      "seeLake": "See my lake"
+    },
+    "run": {
+      "now": "Update now",
+      "cancel": "Cancel the update",
+      "leave": "You can leave this page. The copy goes on, and dashboards only change when all of it is done.",
+      "progress": "Update of {{table}}",
+      "waiting": "Waiting for its turn. One table of each origin is read at a time.",
+      "reading": "{{rows}} rows read",
+      "readingOf": "{{rows}} of about {{total}} rows",
+      "publishing": "Checking and storing",
+      "held": "The new data arrived, but something is not right",
+      "checks": {
+        "unique": "There are rows with the same value in {{columns}}: {{found}}.",
+        "filled": "There are rows without a value in {{columns}}: {{found}}.",
+        "rows": "Few rows came: {{found}}.",
+        "drop": "The table lost {{found}}% of its rows at once.",
+        "other": "A check did not pass."
+      },
+      "publish": "Show it anyway",
+      "discard": "Keep the data from before",
+      "published": "Done. The new data will be live in a moment.",
+      "discarded": "The data from before stays.",
+      "stays": "Dashboards go on with the data of {{when}}.",
+      "nothingYet": "There is no data of this table in the lake yet.",
+      "trying": "We will try again in a few minutes.",
+      "next": "We will try again at the next scheduled time.",
+      "seeConnection": "See the connection",
+      "review": "Review the columns"
+    },
+    "runs": {
+      "title": "Updates",
+      "none": "None yet.",
+      "status": {
+        "waiting": "in the queue",
+        "reading": "copying",
+        "publishing": "storing",
+        "published": "live",
+        "held": "waits for you",
+        "discarded": "discarded",
+        "failed": "failed",
+        "cancelled": "cancelled"
+      },
+      "scheduled": "on schedule",
+      "asked": "by request",
+      "removed_one": "{{rows}} row that was deleted at the origin left the lake",
+      "removed_other": "{{rows}} rows that were deleted at the origin left the lake",
+      "removed_many": "{{rows}} rows that were deleted at the origin left the lake",
+      "newer": "Newer",
+      "older": "Older"
+    },
+    "remove": {
+      "button": "Stop copying",
+      "title": "Stop copying “{{table}}”?",
+      "description": "The copy leaves the lake, and the models and widgets that use it stop working. Your database does not change.",
+      "done": "The copy left the lake."
+    },
+    "edit": {
+      "label": "Name for people",
+      "mode": "What to copy each time",
+      "checks": "Checks",
+      "columns": "Columns",
+      "whole": "If you change the columns, the table is copied whole again. When a column stops being copied, it leaves the old versions too.",
+      "saved": "Changes saved."
+    },
+    "problems": {
+      "lake": {
+        "no_source": "The connection it comes from was deleted, or does not allow copies any more.",
+        "source_changed": "The table changed at the origin. Either it is gone, or the column that tells its rows apart or its date of change is.",
+        "no_key": "The table has nothing that tells its rows apart, and is too large to be copied like that.",
+        "too_many_rows": "The table has more rows than this server copies at once. Copy only what changed, or ask for a higher limit.",
+        "too_long": "The copy took longer than it may. Read faster, or copy only what changed.",
+        "no_space": "The lake has no space left. Stop copying a table, or ask whoever runs the server for more.",
+        "out_of_order": "The database gave the rows out of order, so we stopped not to lose any.",
+        "types_changed": "A column has another type at the origin and does not fit in the copy any more. Review the columns to copy everything again.",
+        "engine_off": "The service of the lake did not answer.",
+        "engine_memory": "The service of the lake ran out of memory.",
+        "engine_failed": "The service of the lake could not store the copy."
+      },
+      "other": "The copy did not end, and we do not know why. An administrator finds the reason in the log.",
+      "datasource": {
+        "unreachable": "We could not reach the database that it comes from.",
+        "invalid_credentials": "The database that it comes from refused the user or the password.",
+        "invalid": "We did not find the database that it comes from. See whether it was moved."
+      },
+      "query": {
+        "failed": "The database that it comes from refused the reading. Ask whoever runs it whether the user of this connection may read the table.",
+        "timeout": "The database that it comes from took too long to answer. Try at another hour, or read slower."
       }
     }
   },

@@ -202,6 +202,7 @@ func accountsOfOthers(route *routing.Router) {
 	calling.Post("/accounts", connectors.StoreAccounts).Name("accounts.store")
 	editor.Patch("/accounts/{account}", connectors.UpdateAccount).Name("accounts.update")
 	editor.Delete("/accounts/{account}", connectors.DestroyAccount).Name("accounts.destroy")
+	editor.Post("/accounts/{account}/dashboard", connectors.StoreDashboard).Name("accounts.dashboard")
 	editor.Post("/accounts/{account}/sync", connectors.Sync).Name("accounts.sync")
 	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
 	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")
@@ -242,7 +243,7 @@ func connections(route *routing.Router) {
 	accountsOfOthers(route.Prefix("/connectors").Name("connectors."))
 	route.Prefix("/lake").Name("lake.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
-		asking := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Editor})
+		asking := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Editor})
 		editor.Get("/", lakes.Show).Name("show")
 		asking.Get("/datasources/{ulid}/table", lakes.Look).Name("datasources.table")
 		editor.Get("/datasources/{ulid}/pace", lakes.ShowPace).Name("datasources.pace.show")
