@@ -100,6 +100,43 @@ describe('reviewed row rule editor', () => {
     expect(savedInput).toEqual({ ...expected, reviewToken: 'token-1' });
   });
 
+  it('opens a whole table to some, and the other tables at once', async () => {
+    let sent: { rules: unknown[] } | undefined;
+    const more = ['costs', 'people'].map((name) => ({ ...fixture.tables[0], name }));
+    server.use(
+      http.get(path, () =>
+        HttpResponse.json({ data: { ...fixture, tables: [...fixture.tables, ...more] } }),
+      ),
+      http.post(`${path}/review`, async ({ request }) => {
+        sent = (await request.json()) as typeof sent;
+        return HttpResponse.json({ data: { reviewToken: 'token-1' } });
+      }),
+    );
+    renderWithProviders(<RowPolicyEditor source="source" onClose={() => {}} />);
+    const user = userEvent.setup();
+    await screen.findByText('Sales database');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Adicionar tabela' }), 'orders');
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Linhas permitidas' }), 'chosen');
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Pessoas/ }), 'ana');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Para quem' }), 'sales');
+    await user.click(screen.getByRole('button', { name: 'Abrir' }));
+    await user.click(screen.getByRole('button', { name: 'Revisar regras' }));
+    await screen.findByRole('heading', { name: 'Revise quem poderá acessar os dados' });
+    const whole = (name: string, who: object) => ({
+      name,
+      schema: null,
+      mode: 'chosen',
+      grants: [{ ...who, values: [] }],
+    });
+    expect(sent?.rules).toMatchObject([
+      whole('orders', { user: 'ana' }),
+      whole('costs', { group: 'sales' }),
+      whole('people', { group: 'sales' }),
+    ]);
+    expect(screen.getByText('A tabela inteira, só para: Ana')).toBeInTheDocument();
+  });
+
   it('gives rows by attribute, opens every row to a group and hides a column', async () => {
     let sent: unknown;
     server.use(
@@ -341,7 +378,9 @@ describe('reviewed row rule editor', () => {
       rules: [{ name: 'orders', grants: [{ user: 'ana', values: ['9007199254740993', '2'] }] }],
     });
     expect(
-      screen.getByText('Esta pessoa vê só as linhas permitidas a ela, aos seus grupos e ao seu atributo.'),
+      screen.getByText(
+        'Esta pessoa vê só as linhas permitidas a ela, aos seus grupos e ao seu atributo.',
+      ),
     ).toBeInTheDocument();
     await user.selectOptions(select, 'bea');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

@@ -15,6 +15,8 @@ import { useCurrentRole } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { useOpenCustomer } from '@/features/customers/open-customer';
+import { ReaderChoice } from '@/features/customers/ReaderChoice';
+import { useSeenAs } from '@/features/customers/seen-as';
 import { PresentDialog } from '@/features/studies/PresentDialog';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
@@ -45,11 +47,14 @@ import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { usePictures } from '../hooks/usePictures';
+import { useHasCustomers } from '@/features/customers/queries';
+import { useChooseTemplate } from '@/features/templates/queries';
 import { useDashboardLook } from '@/features/brand/studio-look';
 import { useDashboardRefresh } from '../hooks/useDashboardRefresh';
 import { useKeptFilters } from '../hooks/useKeptFilters';
 import { usePresenting } from '../hooks/usePresenting';
 import { dashboardsApi } from '../api';
+import { ApiError } from '@/lib/http';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
 import { normalizeDoc, widgetItems } from '../lib/layout';
@@ -81,6 +86,7 @@ export function DashboardViewPage() {
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [reader, setReader] = useSeenAs();
   const pdf = useDashboardPdf(ulid);
 
   const query = useDashboard(ulid);
@@ -122,6 +128,8 @@ export function DashboardViewPage() {
   );
 
   const { refreshing, refresh } = useDashboardRefresh(ulid);
+  const hasCustomers = useHasCustomers();
+  const choose = useChooseTemplate(ulid);
   const loadPicture = usePictures(ulid);
   useDashboardLook(dashboard?.look);
 
@@ -313,6 +321,16 @@ export function DashboardViewPage() {
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {dashboard.perCustomer && (
+              <ReaderChoice
+                id="seen-as"
+                bare
+                label={t('customers:reader.seeAs')}
+                value={reader}
+                none={t('customers:reader.base')}
+                onChange={setReader}
+              />
+            )}
             {canEdit && !demo && <DashboardTimelinesButton ulid={ulid} />}
             <ViewActions
               dashboardUlid={ulid}
@@ -321,6 +339,18 @@ export function DashboardViewPage() {
               canDistribute={!demo}
               canDownload={mayDownload}
               hasVersions={!external}
+              template={hasCustomers ? (dashboard?.template ?? false) : undefined}
+              onMakeTemplate={() =>
+                choose.mutate(true, {
+                  onSuccess: () => void navigate(`/customers/templates/${ulid}`),
+                  onError: (error) =>
+                    toast.error(
+                      error instanceof ApiError && error.details?.reason === 'question_sources'
+                        ? t('templates:readsOthers')
+                        : t('templates:failedAction'),
+                    ),
+                })
+              }
               onShare={() => setShareOpen(true)}
               onSubscribe={() => setSubscriptionsOpen(true)}
               onEmbed={() => setEmbedOpen(true)}
@@ -362,7 +392,7 @@ export function DashboardViewPage() {
       </header>
 
       <div hidden={presenting}>
-        <FilterBar dashUlid={ulid} defs={defs} manual={doc.manualFilters} />
+        <FilterBar key={reader} dashUlid={ulid} defs={defs} manual={doc.manualFilters} />
         <div className="mb-2">
           <DrillBreadcrumbs />
         </div>
@@ -404,6 +434,7 @@ export function DashboardViewPage() {
           onOpenChange={setShareOpen}
           dashboardUlid={ulid}
           version={dashboard.publishedVersion ?? null}
+          perCustomer={dashboard.perCustomer}
         />
       )}
       {canEdit && embedOpen && (

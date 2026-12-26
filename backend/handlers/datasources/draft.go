@@ -29,8 +29,11 @@ const maxDraftTables, maxDraftColumns = 80, 80
 // person. It comes out only when it does nothing but read, and nobody runs it here: the
 // person sees what changes and accepts it first. The model gets names and types, and no data.
 func Draft(r *web.Request) *web.Response {
-	source, _, err := find(r)
+	source, may, err := find(r)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := may.MustAsk(source.ID, true); err != nil {
 		return web.Fail(err)
 	}
 	data, err := input.Read(r)

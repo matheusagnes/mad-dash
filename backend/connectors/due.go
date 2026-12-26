@@ -143,6 +143,7 @@ func keepOneAlive(ctx context.Context, connection *models.ConnectorConnection, n
 	if left <= 0 {
 		return needsPerson(ctx, connection, models.ConnectionReconnect, "ended")
 	}
+	ends := *connection.RenewUntil
 	kept, err := unseal(ctx, connection.Secret)
 	if err != nil {
 		return problem(ctx, connection, err)
@@ -157,7 +158,7 @@ func keepOneAlive(ctx context.Context, connection *models.ConnectorConnection, n
 		}
 		_, err := renew(ctx, connection, kept.Access)
 		if err == nil {
-			if connection.RenewUntil == nil || connection.RenewUntil.Sub(now) > warning {
+			if connection.RenewUntil == nil || connection.RenewUntil.After(ends) {
 				return model.Update(ctx, connection, db.Values{"status": models.ConnectionActive})
 			}
 		} else if connector.Is(err, connector.Unauthorized) {

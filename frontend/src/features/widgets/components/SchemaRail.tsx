@@ -5,16 +5,10 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Database, KeyRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useDatasources } from '@/features/datasources/queries';
+import { askable, useDatasources } from '@/features/datasources/queries';
 import { useBuilderSchema } from '../queries';
 import { Input } from '@/shared/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/shared/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Skeleton } from '@/shared/ui/skeleton';
 
 interface Props {
@@ -51,7 +45,7 @@ export function SchemaRail({ dataSourceUlid, onSelectDataSource, onInsert }: Pro
           <SelectValue placeholder={t('rail.pickDatasource')} />
         </SelectTrigger>
         <SelectContent>
-          {(datasources.data ?? []).map((ds) => (
+          {askable(datasources.data, 'sql').map((ds) => (
             <SelectItem key={ds.ulid} value={ds.ulid}>
               {ds.name}
             </SelectItem>
@@ -75,9 +69,7 @@ export function SchemaRail({ dataSourceUlid, onSelectDataSource, onInsert }: Pro
                 <Skeleton className="h-5" />
               </div>
             )}
-            {schema.isError && (
-              <p className="text-xs text-destructive">{t('rail.schemaError')}</p>
-            )}
+            {schema.isError && <p className="text-xs text-destructive">{t('rail.schemaError')}</p>}
             {tables.map((table) => {
               const expanded = open[table.name] ?? filter.trim() !== '';
               return (

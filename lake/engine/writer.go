@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -58,7 +59,10 @@ type Delivery struct {
 	Newest string `json:"newest"`
 	// Period is for Window: the rows with From <= Column < To. All that come have to be in it.
 	Period *Period `json:"period"`
-	Checks []Check `json:"checks"`
+	// Of is whose rows these are, by column, in a table that has the ones of others too. All that
+	// come have to be theirs, and only theirs are taken away.
+	Of     map[string]string `json:"of"`
+	Checks []Check           `json:"checks"`
 	// Missing is for Keep: the run that gets the keys that the table does not have, so that
 	// whoever delivers can send their rows. They are texts, in MissingFile.
 	Missing string `json:"missing"`
@@ -88,7 +92,7 @@ type Check struct {
 	// Columns are for unique, which looks at them together, and for filled.
 	Columns []string `json:"columns"`
 	// Limit is the fewest rows that the table may have, or for drop how many percent of them it
-	// may lose.
+	// may lose. In a delivery with Of, it is about the ones of the owner.
 	Limit int64 `json:"limit"`
 	// Holds is whether a failure keeps the version from before. Otherwise it is only told.
 	Holds bool `json:"holds"`
@@ -240,6 +244,12 @@ func (d *Delivery) check() error {
 			return refuse("The delivery has no column %q.", name)
 		}
 	}
+	for name := range d.Of {
+		// The keys that still exist may come alone.
+		if !names[fold(name)] && d.Mode != Keep {
+			return refuse("The delivery has no column %q.", name)
+		}
+	}
 	if d.Missing != "" && (d.Mode != Keep || !safeRun.MatchString(d.Missing) || d.Missing == d.Run) {
 		return refuse("The missing keys cannot go to %q.", d.Missing)
 	}
@@ -347,9 +357,17 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 	}
 	var had int64
 	if len(before) > 0 {
-		if had, err = t.count(ctx, "SELECT count(*) FROM "+t.name); err != nil {
+		for name := range t.Of {
+			if _, ok := before[fold(name)]; !ok {
+				return nil, refuse("The published table has no column %q to tell the rows of others apart.", name)
+			}
+		}
+		if had, err = t.count(ctx, "SELECT count(*) FROM "+t.name+" WHERE "+t.theirs("")); err != nil {
 			return nil, err
 		}
+	}
+	if err := t.mustBeTheirs(ctx); err != nil {
+		return nil, err
 	}
 	if receipt.Arrived, err = t.count(ctx, "SELECT count(*) FROM "+t.files()); err != nil {
 		return nil, err
@@ -369,8 +387,8 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 		if receipt.Missing, err = t.missing(ctx); err != nil {
 			return nil, err
 		}
-		err = t.exec(ctx, "DELETE FROM "+t.name+" AS old WHERE NOT EXISTS (SELECT 1 FROM "+t.files()+" AS new WHERE "+t.sameKey()+")")
-	case t.Mode == Replace || len(before) == 0:
+		err = t.exec(ctx, "DELETE FROM "+t.name+" AS old WHERE "+t.theirs("old.")+" AND NOT EXISTS (SELECT 1 FROM "+t.files()+" AS new WHERE "+t.sameKey()+")")
+	case t.Mode == Replace && len(t.Of) == 0 || len(before) == 0:
 		err = t.create(ctx)
 	default:
 		err = t.widen(ctx, before)
@@ -394,12 +412,18 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 		if outside > 0 {
 			return nil, refuse("%d rows are not in the period.", outside)
 		}
-		if err := t.exec(ctx, "DELETE FROM "+t.name+" WHERE "+in); err != nil {
-			return nil, err
+		if err = t.exec(ctx, "DELETE FROM "+t.name+" WHERE "+in+" AND "+t.theirs("")); err == nil {
+			err = t.insert(ctx, rows)
 		}
-		fallthrough
-	case Replace, Append:
-		err = t.exec(ctx, "INSERT INTO "+t.name+" ("+t.list("")+") SELECT "+t.list("")+" FROM "+rows)
+	case Replace:
+		if len(t.Of) > 0 {
+			err = t.exec(ctx, "DELETE FROM "+t.name+" WHERE "+t.theirs(""))
+		}
+		if err == nil {
+			err = t.insert(ctx, rows)
+		}
+	case Append:
+		err = t.insert(ctx, rows)
 	case Update:
 		err = t.merge(ctx, rows)
 	}
@@ -410,9 +434,15 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 	if receipt.Rows, err = t.count(ctx, "SELECT count(*) FROM "+t.name); err != nil {
 		return nil, err
 	}
-	receipt.Removed = max(0, had-receipt.Rows)
+	has := receipt.Rows
+	if len(t.Of) > 0 {
+		if has, err = t.count(ctx, "SELECT count(*) FROM "+t.name+" WHERE "+t.theirs("")); err != nil {
+			return nil, err
+		}
+	}
+	receipt.Removed = max(0, had-has)
 	for _, check := range t.Checks {
-		one, err := t.verify(ctx, check, had, receipt.Rows)
+		one, err := t.verify(ctx, check, had, has)
 		if err != nil {
 			return nil, err
 		}
@@ -420,6 +450,38 @@ func (t *target) write(ctx context.Context) (*Receipt, error) {
 	}
 
 	return receipt, nil
+}
+
+func (t *target) insert(ctx context.Context, rows string) error {
+	return t.exec(ctx, "INSERT INTO "+t.name+" ("+t.list("")+") SELECT "+t.list("")+" FROM "+rows)
+}
+
+// theirs is the condition of the rows of the owner. Without one it is all of them.
+func (t *target) theirs(of string) string {
+	conditions := []string{"true"}
+	for _, name := range slices.Sorted(maps.Keys(t.Of)) {
+		conditions = append(conditions, of+identifier(name)+" = "+quoted(t.Of[name]))
+	}
+
+	return "(" + strings.Join(conditions, " AND ") + ")"
+}
+
+// mustBeTheirs refuses the rows of somebody else: the next delivery would not take them away.
+func (t *target) mustBeTheirs(ctx context.Context) error {
+	for name, value := range t.Of {
+		if !slices.ContainsFunc(t.Columns, func(c Field) bool { return fold(c.Name) == fold(name) }) {
+			continue
+		}
+		others, err := t.count(ctx, "SELECT count(*) FROM "+t.files()+" WHERE ("+identifier(name)+" = "+quoted(value)+") IS NOT TRUE")
+		if err != nil {
+			return err
+		}
+		if others > 0 {
+			return refuse("%d rows are of another %s.", others, name)
+		}
+	}
+
+	return nil
 }
 
 func (t *target) exec(ctx context.Context, statement string) error {
@@ -591,10 +653,14 @@ func (t *target) list(of string) string {
 	return strings.Join(names, ", ")
 }
 
+// sameKey is the condition of the row that another one comes for. Two owners may have the same key.
 func (t *target) sameKey() string {
-	same := make([]string, len(t.Key))
-	for i, name := range t.Key {
-		same[i] = "old." + identifier(name) + " = new." + identifier(name)
+	var same []string
+	if len(t.Of) > 0 {
+		same = append(same, t.theirs("old."))
+	}
+	for _, name := range t.Key {
+		same = append(same, "old."+identifier(name)+" = new."+identifier(name))
 	}
 
 	return strings.Join(same, " AND ")

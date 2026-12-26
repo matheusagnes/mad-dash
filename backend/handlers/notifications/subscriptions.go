@@ -15,6 +15,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
+	"app/customers"
 	"app/deliveries"
 	"app/engine/dashboard"
 	"app/engine/ordered"
@@ -45,6 +46,7 @@ type subscription struct {
 	Weekday           *int64                  `json:"weekday"`
 	Monthday          *int64                  `json:"monthday"`
 	Timezone          string                  `json:"timezone"`
+	Customer          *customers.Name         `json:"customer,omitzero"` // whose databases it reads
 	Enabled           bool                    `json:"enabled"`
 	NeedsAccessReview bool                    `json:"needsAccessReview"` // whoever saved it can no longer have it sent
 	LastSentAt        *string                 `json:"lastSentAt"`
@@ -78,6 +80,14 @@ func presentSubscriptions(ctx context.Context, board *models.Dashboard, rows ...
 	if err != nil {
 		return nil, err
 	}
+	of := make([]*int64, len(rows))
+	for i := range rows {
+		of[i] = rows[i].CustomerID
+	}
+	names, err := customers.Names(ctx, of)
+	if err != nil {
+		return nil, err
+	}
 	shown := make([]subscription, len(rows))
 	for i := range rows {
 		row := &rows[i]
@@ -94,6 +104,9 @@ func presentSubscriptions(ctx context.Context, board *models.Dashboard, rows ...
 			Enabled: row.Enabled, NeedsAccessReview: orphan(owners, row.RunAsUserID, row.ExecutionBound),
 			LastSentAt: api.Time(row.LastSentAt), Delivery: deliveries.ShowSubscription(ctx, closed, row), NextRunAt: api.Time(&next),
 			CreatedAt: api.Time(&row.CreatedAt), UpdatedAt: api.Time(&row.UpdatedAt),
+		}
+		if row.CustomerID != nil {
+			shown[i].Customer = names[*row.CustomerID]
 		}
 	}
 
@@ -129,7 +142,7 @@ func IndexSubscriptions(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := tenant.Readable(r, tenant.Query[models.DashboardSubscription](r).WhereEq("dashboard_id", board.ID).OrderByDesc("created_at").OrderByDesc("id"))
+	rows, err := tenant.Readable(r, customers.Known(r, tenant.Query[models.DashboardSubscription](r).WhereEq("dashboard_id", board.ID)).OrderByDesc("created_at").OrderByDesc("id"))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -212,6 +225,7 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 		hour = "sometimes"
 	}
 	data, err = data.Validate(r, append(destinationFields(r),
+		input.F(customers.Field, "sometimes|nullable|string|max:26"),
 		input.F("attachments", "sometimes|array|max:3"),
 		input.F("attachments.*", "required|string", oneOf(formats)),
 		input.F("mode", "sometimes|string", input.In("digest", "insight")),
@@ -258,6 +272,9 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 		if err := filter(r, board, row, data); err != nil {
 			return web.Fail(err)
 		}
+	}
+	if row.CustomerID, err = reader(r, data, row.CustomerID, board.CollectionID); err != nil {
+		return web.Fail(err)
 	}
 	if data.Has("charts") {
 		row.Charts = data.Bool("charts")
@@ -312,6 +329,19 @@ func saveSubscription(r *web.Request, board *models.Dashboard, row *models.Dashb
 	}
 
 	return answer(shown[0])
+}
+
+// reader is the customer that a delivery is for after a request that may say it.
+func reader(ctx context.Context, data input.Data, now, place *int64) (*int64, error) {
+	if !data.Has(customers.Field) {
+		return now, nil
+	}
+	chosen, err := customers.Reader(ctx, data.String(customers.Field), place)
+	if err != nil || chosen == nil {
+		return nil, err
+	}
+
+	return &chosen.ID, nil
 }
 
 // filter keeps the values of a subscription, for filters that its dashboard has.
@@ -404,7 +434,7 @@ func findSubscription(r *web.Request) (*models.Dashboard, *models.DashboardSubsc
 	if err != nil {
 		return nil, nil, err
 	}
-	found, err := tenant.Query[models.DashboardSubscription](r).WhereEq("dashboard_id", board.ID).WhereEq("ulid", r.PathValue("subscription")).First(r)
+	found, err := customers.Known(r, tenant.Query[models.DashboardSubscription](r)).WhereEq("dashboard_id", board.ID).WhereEq("ulid", r.PathValue("subscription")).First(r)
 
 	return board, &found, err
 }

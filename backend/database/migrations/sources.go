@@ -35,7 +35,9 @@ func sourceTables(ctx context.Context) error {
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Boolean("restricted").Default(false)
 			table.ForeignID("customer_id").Nullable().Index().Constrained()
+			table.Boolean("per_customer").Default(false)
 			table.JSON("cache_policy").Nullable()
+			table.Timestamp("cache_cleared_at").Nullable()
 			table.Text("credentials").Nullable()
 			table.Boolean("row_security_enabled").Default(false)
 			table.Char("row_security_connection_hash").Length(64).Nullable()
@@ -46,6 +48,19 @@ func sourceTables(ctx context.Context) error {
 			table.Index("organization_id", "name")
 			table.Index("organization_id", "deleted_at")
 			table.Unique("organization_id", "id")
+		}},
+		table{"customer_databases", func(table *schema.Blueprint) {
+			table.ID()
+			table.BigInteger("organization_id")
+			table.ForeignID("customer_id").Constrained().CascadeOnDelete()
+			// What is read for the customer, in place of the other.
+			table.BigInteger("target_id")
+			table.BigInteger("data_source_id")
+
+			table.Unique("data_source_id", "customer_id")
+			table.Index("organization_id", "target_id")
+			table.Foreign("organization_id", "data_source_id").References("data_sources", "organization_id", "id").CascadeOnDelete()
+			table.Foreign("organization_id", "target_id").References("data_sources", "organization_id", "id").CascadeOnDelete()
 		}},
 		table{"data_source_schemas", func(table *schema.Blueprint) {
 			table.ID()

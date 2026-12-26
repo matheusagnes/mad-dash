@@ -3,6 +3,7 @@ package connector
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -15,7 +16,7 @@ var onlyRead = []string{
 
 // chosenThere are the services whose permissions are not in the login, but in the app that was
 // registered. The steps on the screen say to mark only the ones to read.
-var chosenThere []string
+var chosenThere = []string{"nuvemshop"}
 
 func TestAPermissionThatWritesIsDeclared(t *testing.T) {
 	for _, service := range All {
@@ -83,5 +84,48 @@ func TestNothingIsWrittenAtGoogleAds(t *testing.T) {
 	reached, away = 0, true
 	if _, err := s.Do(t.Context(), &Call{URL: f.URL + "/ads:listAccessibleCustomers"}); !Is(err, Refused) || reached != 1 {
 		t.Error(err, reached)
+	}
+}
+
+func TestNothingIsWrittenWhereAPermissionAlsoWrites(t *testing.T) {
+	locked := 0
+	for _, service := range All {
+		spec := service.Spec()
+		if spec.Auth.OAuth == nil || !spec.Auth.OAuth.WritesToo {
+			continue
+		}
+		locked++
+		s := &Session{}
+		s.Lock(spec)
+		for _, ask := range spec.Auth.OAuth.Asks {
+			address := ask.Base + strings.ReplaceAll(ask.Path, "*", "7")
+			to := func(address string) *url.URL {
+				parsed, err := url.Parse(address)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				return parsed
+			}
+			if !s.allows(ask.Method, to(address)) {
+				t.Errorf("%s may not do %s %s", spec.Name, ask.Method, address)
+			}
+			for _, method := range []string{http.MethodPut, http.MethodPatch, http.MethodDelete} {
+				if s.allows(method, to(address)) {
+					t.Errorf("%s may do %s %s", spec.Name, method, address)
+				}
+			}
+			if ask.Method == http.MethodGet && s.allows(http.MethodPost, to(address)) {
+				t.Errorf("%s may write at %s", spec.Name, address)
+			}
+			for _, more := range []string{"/7/more", ":mutate"} {
+				if s.allows(ask.Method, to(address+more)) && !strings.HasSuffix(ask.Path, "*") {
+					t.Errorf("%s may do %s %s", spec.Name, ask.Method, address+more)
+				}
+			}
+		}
+	}
+	if locked == 0 {
+		t.Error("no service is kept to a list")
 	}
 }

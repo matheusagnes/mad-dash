@@ -19,8 +19,8 @@ import (
 	"app/webhooks"
 )
 
-// Create stores a dashboard with nothing on it. Its address comes from the name and stays
-// when the name changes.
+// Create stores a dashboard with nothing on it. Its address comes from the name, when it has
+// none, and stays when the name changes.
 func Create(ctx context.Context, board *models.Dashboard) error {
 	board.CreatedBy, board.DraftUpdatedAt = tenant.Author(ctx), new(date.Now(ctx))
 	if board.Layout == "" {
@@ -29,15 +29,24 @@ func Create(ctx context.Context, board *models.Dashboard) error {
 		}
 	}
 
+	if board.Slug != "" {
+		return insert(ctx, board)
+	}
+
 	return tenant.CreateWithSlug(ctx, "dashboards", board.Name, "dashboard", func(ctx context.Context, slug string) error {
 		board.Slug = slug
-		if err := tenant.Create(ctx, board); err != nil {
-			return err
-		}
-		tell(ctx, webhooks.DashboardCreated, board)
 
-		return nil
+		return insert(ctx, board)
 	})
+}
+
+func insert(ctx context.Context, board *models.Dashboard) error {
+	if err := tenant.Create(ctx, board); err != nil {
+		return err
+	}
+	tell(ctx, webhooks.DashboardCreated, board)
+
+	return nil
 }
 
 func tell(ctx context.Context, event string, board *models.Dashboard) {

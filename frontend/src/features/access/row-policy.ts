@@ -18,7 +18,8 @@ export interface HiddenColumn {
 export interface RowRule {
   name: string;
   schema?: string | null;
-  mode: 'all' | 'filter';
+  /** Chosen is the whole table for who is in the grants. To everybody else it is not there. */
+  mode: 'all' | 'chosen' | 'filter';
   column?: string;
   /** Each person reads the rows that have the value of this attribute of theirs. */
   attribute?: string;
@@ -53,7 +54,14 @@ export interface RowPolicyReview {
 export interface RowPolicyPreview {
   person: string;
   tableIndex: number;
-  mode: 'filtered' | 'all' | 'administrator' | 'no_assignment' | 'no_column' | 'no_resource_access';
+  mode:
+    | 'filtered'
+    | 'all'
+    | 'administrator'
+    | 'no_assignment'
+    | 'no_column'
+    | 'no_table'
+    | 'no_resource_access';
   columns: { name: string; type: string }[];
   rows: unknown[][];
   meta: { limit: number; rowCount: number; truncated: boolean; truncatedCells: boolean };
@@ -108,6 +116,16 @@ export function serializeRules(rules: DraftRule[], tables: RowPolicyDocument['ta
         : {}),
     };
     if (rule.mode === 'all') return base;
+    if (rule.mode === 'chosen') {
+      return {
+        ...base,
+        grants: rule.grants.map(({ user, group }) => ({
+          ...(user ? { user } : { group }),
+          every: true,
+          values: [],
+        })),
+      };
+    }
     const boolean =
       tables
         .find((table) => table.name === rule.name)

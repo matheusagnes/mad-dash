@@ -26,13 +26,15 @@ type Rows struct {
 	Source  *models.DataSource
 	ByRules bool
 	Rules   []rowaccess.Rule
+	// PerCustomer: nobody of a customer reads these rows, but the ones of their own database.
+	PerCustomer bool
 }
 
 // RowsOf is how a connection is read now.
 func RowsOf(ctx context.Context, source *models.DataSource) (Rows, error) {
 	rules, err := rowaccess.Rules(ctx, source, nil)
 
-	return Rows{source, source.RowSecurityEnabled, rules}, err
+	return Rows{source, source.RowSecurityEnabled, rules, source.PerCustomer}, err
 }
 
 // Opened is what these rows open to the groups of people that the others, which may be none,
@@ -61,6 +63,9 @@ func (now Rows) Opened(before *Rows, groups []Reading) []Whole {
 // whole are the tables that everybody of the group, or somebody, reads every row of. Nil is
 // all of them.
 func (now Rows) whole(group *Reading) []string {
+	if now.PerCustomer {
+		return []string{}
+	}
 	if now.Source.Engine == models.LakeEngine {
 		return []string{} // a table of it opens with the connection that it was copied from
 	}

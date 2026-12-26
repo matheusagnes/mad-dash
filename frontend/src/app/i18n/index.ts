@@ -43,6 +43,7 @@ void i18n
       'common',
       // Whose the content is: the page of each customer, its team and its people.
       'customers',
+      'templates',
       'glossary',
       'goals',
       // Each number on its own, the library, and where whoever looks after the data begins.
@@ -116,9 +117,10 @@ void i18n
       // usage-derived suggestions, and the "respondido por pré-agregação"
       // badge the builder and the dashboard cells draw.
       'rollups',
-      // Models as code: the export/import panel in Settings that turns the
-      // semantic layer into reviewable YAML.
+      // The names of the parts of a model, for lists of what changed.
       'semanticCode',
+      // The content as files, and its git repository (Settings › Integrations).
+      'contentCode',
       // Table metadata admin: display names, hidden columns, semantic types
       // and FK label remapping over a RAW connection (Settings › Metadados).
       'metadata',

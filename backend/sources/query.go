@@ -74,6 +74,11 @@ type Answer struct {
 // Keep is for how long an answer may be given again. Its zero value is never.
 type Keep struct {
 	For time.Duration
+	// Times, when it is not zero, keeps it for as many times what the question took, and at
+	// most For: what is slow is not asked again soon, and what is quick is always new.
+	Times int64
+	// After leaves aside the answers from before a moment, when somebody cleared them.
+	After *time.Time
 	// Fresh leaves aside the one that is kept, for somebody who wants the numbers of now.
 	Fresh bool
 }
@@ -147,6 +152,10 @@ type asked struct {
 }
 
 func (d *Databases) give(ctx context.Context, source *models.DataSource, query asked, origin Origin, keep Keep) (*Answer, error) {
+	source, err := Answering(ctx, source)
+	if err != nil {
+		return nil, err
+	}
 	answer, err := d.kept(ctx, source, query, origin, keep)
 	if err != nil {
 		return nil, d.explain(ctx, err)

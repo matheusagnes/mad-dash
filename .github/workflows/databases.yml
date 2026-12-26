@@ -1,0 +1,85 @@
+name: Databases
+
+# The databases of old systems, in the oldest version that has an image and in a new one. They
+# are slow to start, so they only run for what they can break, and not while a pull request is a
+# draft, unless it has the label "databases".
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    paths:
+      - backend/engine/transport/**
+      - backend/engine/sqltext/**
+      - backend/engine/sqlgen/**
+      - backend/engine/calculation/**
+      - backend/engine/params/**
+      - backend/engine/guard/**
+      - backend/engine/dbtest/**
+      - backend/copies/**
+      - backend/third_party/**
+      - backend/go.mod
+      - .github/workflows/databases.yml
+
+concurrency:
+  group: databases-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  databases:
+    if: github.event_name == 'push' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'databases')
+    runs-on: ubuntu-latest
+    services:
+      oracle:
+        image: gvenzl/oracle-xe:11-slim-faststart
+        env: { ORACLE_PASSWORD: secret, APP_USER: test, APP_USER_PASSWORD: secret }
+        ports: ['1521:1521']
+        options: --name oracle --health-cmd healthcheck.sh --health-interval 5s --health-retries 60
+      oracle23:
+        image: gvenzl/oracle-free:23-slim-faststart
+        env: { ORACLE_PASSWORD: secret, APP_USER: test, APP_USER_PASSWORD: secret }
+        ports: ['1522:1521']
+        options: --health-cmd healthcheck.sh --health-interval 5s --health-retries 60
+      firebird25:
+        image: jacobalberty/firebird:v2.5.9-ss
+        env: { ISC_PASSWORD: secret, FIREBIRD_DATABASE: test.fdb }
+        ports: ['3049:3050']
+      firebird:
+        image: firebirdsql/firebird:3
+        env: { FIREBIRD_ROOT_PASSWORD: secret, FIREBIRD_DATABASE: test.fdb, FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8 }
+        ports: ['3050:3050']
+      firebird5:
+        image: firebirdsql/firebird:5
+        env: { FIREBIRD_ROOT_PASSWORD: secret, FIREBIRD_DATABASE: test.fdb, FIREBIRD_DATABASE_DEFAULT_CHARSET: UTF8 }
+        ports: ['3051:3050']
+    defaults:
+      run: { working-directory: backend }
+    env:
+      MD_TEST_ORACLE: oracle://test:secret@127.0.0.1:1521/XE
+      MD_TEST_ORACLE23: oracle://test:secret@127.0.0.1:1522/FREEPDB1
+      MD_TEST_FIREBIRD25: firebird://SYSDBA:secret@127.0.0.1:3049//firebird/data/test.fdb
+      MD_TEST_FIREBIRD: firebird://SYSDBA:secret@127.0.0.1:3050//var/lib/firebird/data/test.fdb
+      MD_TEST_FIREBIRD5: firebird://SYSDBA:secret@127.0.0.1:3051//var/lib/firebird/data/test.fdb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      # Old systems keep their texts in the character set of Windows, and the image has no such
+      # database. This is only right for one that is still empty.
+      - name: The older Oracle in the characters of Windows
+        run: |
+          docker exec -i oracle sqlplus -s -l / as sysdba <<'SQL'
+          whenever sqlerror exit failure
+          shutdown immediate
+          startup mount
+          alter system enable restricted session;
+          alter system set job_queue_processes = 0;
+          alter database open;
+          alter database character set internal_use we8mswin1252;
+          shutdown immediate
+          startup
+          select value from nls_database_parameters where parameter = 'NLS_CHARACTERSET';
+          exit
+          SQL
+          timeout 120 sh -c 'until docker exec oracle healthcheck.sh; do sleep 2; done'
+      - run: go test ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies

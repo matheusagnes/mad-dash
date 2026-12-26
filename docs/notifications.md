@@ -49,6 +49,9 @@ include widgets from tabbed layouts. Attachments reuse those rendered results;
 insight drill queries carry the same identity, with another access check before
 narration. Permission checks cannot recall a message already handed to a destination.
 
+Where [each customer has its own database](customers.md#one-database-for-each-customer), `customerUlid` says
+whose numbers an alert or a subscription uses. Without it they are the ones of the base connection.
+
 While the [data access rules](studio-row-security.md) are on, the readings of an alert and
 when it fired are only shown to whoever it runs as, while what they may read is still what
 it was. Nobody else receives an old value.

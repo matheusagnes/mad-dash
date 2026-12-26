@@ -78,6 +78,28 @@ func Customer(ctx context.Context) int64 {
 	return customer
 }
 
+type databaseKey struct{}
+
+// WithDatabaseOf says which customer a connection is read for, where each one has its own
+// database. It comes from who reads, and never from what they send.
+func WithDatabaseOf(ctx context.Context, customer int64) context.Context {
+	return context.WithValue(ctx, databaseKey{}, customer)
+}
+
+// DatabaseOf is the one of WithDatabaseOf, or 0.
+func DatabaseOf(ctx context.Context) int64 {
+	customer, _ := ctx.Value(databaseKey{}).(int64)
+
+	return customer
+}
+
+// IsStaff tells whether a member of the organization is reading, and not a customer or a visitor.
+func IsStaff(ctx context.Context) bool {
+	m := membership(ctx)
+
+	return m.UserID != 0 && !m.External
+}
+
 // UserID is who the member is.
 func UserID(ctx context.Context) int64 { return membership(ctx).UserID }
 

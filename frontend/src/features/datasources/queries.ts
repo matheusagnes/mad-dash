@@ -11,12 +11,18 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { datasourcesApi } from './api';
-import type { DataSource, DataSourcePayload, SchemaResult } from './types';
+import type {
+  CustomerDatabasesPayload,
+  DataSource,
+  DataSourcePayload,
+  SchemaResult,
+} from './types';
 
 export const datasourceKeys = {
   all: ['datasources'] as const,
   list: () => [...datasourceKeys.all, 'list'] as const,
   detail: (ulid: string) => [...datasourceKeys.all, 'detail', ulid] as const,
+  databases: (ulid: string) => [...datasourceKeys.all, 'databases', ulid] as const,
   schema: (ulid: string) => [...datasourceKeys.all, 'schema', ulid] as const,
 };
 
@@ -26,6 +32,12 @@ export function useDatasources() {
     queryFn: () => datasourcesApi.list(),
   });
 }
+
+/** The connections that the person may write such a question for. */
+export const askable = (sources: DataSource[] | undefined, how: 'builder' | 'sql'): DataSource[] =>
+  (sources ?? []).filter(({ permissions }) =>
+    how === 'sql' ? !permissions?.queries : permissions?.queries !== 'none',
+  );
 
 export function useDatasource(ulid: string | undefined) {
   return useQuery({
@@ -81,6 +93,27 @@ export function useTestConnection(ulid: string) {
   });
 }
 
+export function useCustomerDatabases(ulid: string) {
+  return useQuery({
+    queryKey: datasourceKeys.databases(ulid),
+    queryFn: () => datasourcesApi.databases(ulid),
+  });
+}
+
+export function useSaveCustomerDatabases(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CustomerDatabasesPayload) => datasourcesApi.saveDatabases(ulid, payload),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(datasourceKeys.databases(ulid), saved);
+      // Every number that came from it may be another one.
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => queryKey !== datasourceKeys.databases(ulid),
+      });
+    },
+  });
+}
+
 export function useDatasourceSchema(ulid: string) {
   return useQuery({
     queryKey: datasourceKeys.schema(ulid),
@@ -98,5 +131,19 @@ export function useRefreshSchema(ulid: string) {
     onSuccess: (result: SchemaResult) => {
       queryClient.setQueryData(datasourceKeys.schema(ulid), result);
     },
+  });
+}
+
+export function usePlanReplacement(ulid: string) {
+  return useMutation({ mutationFn: (to: string) => datasourcesApi.planReplacement(ulid, to) });
+}
+
+export function useReplaceConnection(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { to: string; review: string; allowBroken: boolean }) =>
+      datasourcesApi.replace(ulid, payload),
+    // Models, cards and published dashboards read another database now.
+    onSuccess: () => queryClient.invalidateQueries(),
   });
 }

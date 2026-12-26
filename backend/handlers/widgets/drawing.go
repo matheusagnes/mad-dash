@@ -53,6 +53,9 @@ func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 	if err != nil {
 		return nil, nil, data, err
 	}
+	if err := may.MustAsk(source.ID, data.String("kind") == string(widget.SQL)); err != nil {
+		return nil, nil, data, err
+	}
 	if table := data.String("table"); dataset == nil && table != "" {
 		if dataset, err = boards.OfTable(r, source, table); err != nil {
 			return nil, nil, data, err
@@ -119,6 +122,9 @@ func Written(r *web.Request) *web.Response {
 	}
 	if card.Kind == widget.SQL {
 		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This is SQL already.", map[string]string{"field": "kind"}))
+	}
+	if err := permissions.MayAsk(r, card.Source.ID, true); err != nil {
+		return web.Fail(err)
 	}
 	written, err := card.Write(r)
 	if err != nil {

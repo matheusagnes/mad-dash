@@ -29,6 +29,7 @@ import {
 } from '../queries';
 import type { CachePolicyPayload } from '../types';
 import { CachePolicyForm } from './CachePolicyForm';
+import { ClearCacheButton } from './ClearCacheButton';
 
 interface Props {
   open: boolean;
@@ -82,6 +83,8 @@ export function DashboardCacheModal({ open, onOpenChange, dashboardUlid }: Props
               error={update.error}
               hint={t('dashboard.hint')}
             />
+
+            <ClearCacheButton of={`dashboards/${dashboardUlid}`} />
 
             <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
               <div>

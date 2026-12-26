@@ -32,6 +32,9 @@ func ClientFor(guard *Guard, timeout time.Duration, most int64) *http.Client {
 	}
 }
 
+// Limit ends the answers that are too long.
+func Limit(next http.RoundTripper, most int64) http.RoundTripper { return limited{next, most} }
+
 // ClientForSecrets is ClientFor for requests with a key or a password in them: without https they
 // only go to private addresses, wherever the name points to at that moment.
 func ClientForSecrets(guard *Guard, timeout time.Duration, most int64) *http.Client {

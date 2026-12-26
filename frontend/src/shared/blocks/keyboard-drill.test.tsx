@@ -117,5 +117,6 @@ it('keeps pivot cell/subtotal paths and measure values while totals remain nonin
   expect(view.container.querySelector('tfoot button')).toBeNull();
   expect(within(cell.closest('tr')!).getAllByRole('cell').length).toBeGreaterThan(0);
   view.rerender(<PivotTable block={block} />);
-  expect(screen.queryByRole('button')).toBeNull();
+  // Its groups can still be closed.
+  expect(screen.queryByRole('button', { name: /Explore data/ })).toBeNull();
 });

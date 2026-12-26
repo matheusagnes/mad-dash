@@ -20,7 +20,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
  */
 import type { CollectionRef } from '@/features/collections/types';
 import type { CalculatedField, FieldType, NamedMetric } from '@/features/datasets/types';
-import type { Axes, Block, BlockFormat, GoalKind, Tone } from '@/shared/blocks/types';
+import type { Axes, Block, BlockFormat, GoalKind, TableGrid, Tone } from '@/shared/blocks/types';
 
 export const WIDGET_KINDS = ['model', 'sql', 'pivot'] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
@@ -104,14 +104,12 @@ export interface WidgetParam {
  * Formatting descriptor carried in display.style.
  *
  * The SAME shape the blocks contract uses (BlockFormat), narrowed to the
- * kinds a user can pick in the preferences panel — `url`/`email` are link
- * intents that come from a dataset field's semantic type, never from a widget
- * style. Deriving it from BlockFormat keeps the two from drifting: what the
+ * kinds a user can pick in the preferences panel. Deriving it from BlockFormat keeps the two from drifting: what the
  * panel writes is exactly what engine/block puts on the block and the
  * renderers format with.
  */
 export type FormatDescriptor = Omit<BlockFormat, 'kind'> & {
-  kind: 'number' | 'currency' | 'percent' | 'duration' | 'date';
+  kind: 'number' | 'currency' | 'percent' | 'duration' | 'date' | 'url' | 'email' | 'image';
 };
 
 /** engine/widget: what gives a color to the numbers of a column. */
@@ -247,6 +245,8 @@ export interface DisplayStyle {
   /** table: per-column alignment override. In STYLE, not map — map is part of
    *  the query hash, and kind=model specs carry no map at all. */
   align?: Record<string, 'left' | 'right'>;
+  /** table: how its rows and columns are laid out. */
+  grid?: TableGrid;
   [key: string]: unknown;
 }
 

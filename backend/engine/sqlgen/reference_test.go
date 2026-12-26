@@ -22,8 +22,8 @@ func TestEveryRecordedQuery(t *testing.T) {
 	differences := newDifferences()
 	reference.Each(t, "SqlBuilder.engines", func(t *testing.T, c reference.Case) {
 		for _, engine := range Engines() {
-			if engine == Lake {
-				continue // it is newer than the recording
+			if _, recorded := c.Engines[engine]; !recorded {
+				continue // PHP did not have it
 			}
 			c.Out, c.Error = c.Engines[engine].Out, c.Engines[engine].Error
 			query, err := buildRecorded(t, c, engine)

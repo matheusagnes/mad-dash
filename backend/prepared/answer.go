@@ -43,7 +43,7 @@ type asker interface {
 // the source has to. The question may use the extra metrics, and the options are the ones
 // for the source.
 func (m *Model) Answer(ctx context.Context, question sqlgen.Question, extra []model.Metric, options sqlgen.Options, origin sources.Origin, keep sources.Keep) (*sources.Answer, *Used, error) {
-	if m.Dataset.ID == 0 || !m.Source.HasCopies() || !services.From(ctx).Settings.Copies.Enabled {
+	if m.Dataset.ID == 0 || !m.Source.HasCopies() || sources.ReadsOwn(ctx, m.Source) || !services.From(ctx).Settings.Copies.Enabled {
 		return nil, nil, nil
 	}
 	if may, err := rowaccess.MayUseCopies(ctx); err != nil || !may {

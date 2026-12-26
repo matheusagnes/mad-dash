@@ -270,7 +270,7 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 			if err != nil {
 				return nil, err
 			}
-			dataset, _, err := tableIn(ctx, schema.Schema, source, named.Table)
+			dataset, _, err := TableIn(ctx, schema.Schema, source, named.Table)
 			if err != nil || dataset == nil {
 				return nil, err
 			}
@@ -289,10 +289,6 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 		if err != nil {
 			return nil, missing(err)
 		}
-		if w.DashboardID != nil {
-			return nil, failure.New(failure.InvalidWidget, "That question is only for one dashboard. Put it in the library to read it in another one.",
-				failure.Details("reason", "source_private"))
-		}
 		var dataset *models.Dataset
 		if w.DatasetID != nil {
 			found, err := tenant.Query[models.Dataset](ctx).WhereEq("id", *w.DatasetID).First(ctx)
@@ -301,13 +297,47 @@ func kept(ctx context.Context, source *models.DataSource) finder {
 			}
 			dataset = &found
 		}
-		feed, err := answerOf(w.Name, dataset, w.Kind, w.Spec)
-		if feed != nil {
-			feed.Widget = &w
+
+		return answerOfWidget(&w, dataset)
+	}
+}
+
+// Unsaved gives a card or a model that is about to be saved together with the one that reads it.
+// A card comes with the model that it is about. It gives nothing for what is only stored.
+type Unsaved func(named sqlgen.Source) (*models.Widget, *models.Dataset)
+
+// or finds what is stored for whatever is not about to be saved.
+func (u Unsaved) or(source *models.DataSource, find finder) finder {
+	if u == nil {
+		return find
+	}
+
+	return func(named sqlgen.Source) (*Feed, error) {
+		w, dataset := u(named)
+		switch {
+		case w != nil && w.DataSourceID == source.ID:
+			return answerOfWidget(w, dataset)
+		case w == nil && dataset != nil && dataset.DataSourceID == source.ID:
+			return feedOf(dataset.Name, dataset)
+		case w != nil || dataset != nil:
+			return nil, nil // it is of another connection
 		}
 
-		return feed, err
+		return find(named)
 	}
+}
+
+func answerOfWidget(w *models.Widget, dataset *models.Dataset) (*Feed, error) {
+	if w.DashboardID != nil {
+		return nil, failure.New(failure.InvalidWidget, "'"+w.Name+"' is only for one dashboard. Put it in the library to read it in another question.",
+			failure.Details("reason", "source_private"))
+	}
+	feed, err := answerOf(w.Name, dataset, w.Kind, w.Spec)
+	if feed != nil {
+		feed.Widget = w
+	}
+
+	return feed, err
 }
 
 // missing makes a row that is not there no error, which is how a finder says it.
@@ -396,16 +426,17 @@ func errNotASource() error {
 
 // feed finds what somebody who writes a question names in it, and gives the model for the
 // question. Whatever they may not see is not there.
-func (c *Card) feed(ctx context.Context, may *permissions.Permissions) error {
-	find := kept(ctx, c.Source)
+func (c *Card) feed(ctx context.Context, may *permissions.Permissions, unsaved Unsaved) error {
+	find := unsaved.or(c.Source, kept(ctx, c.Source))
 	reads := func(named sqlgen.Source) (*Feed, error) {
 		if named.Widget != "" {
 			// What would go around in a circle is told by its names.
 			w, err := tenant.Query[models.Widget](ctx).WhereEq("ulid", named.Widget).WhereEq("data_source_id", c.Source.ID).First(ctx)
-			if err != nil {
-				return nil, missing(err)
-			}
-			if !may.Includes(placeOfWidget(&w)) {
+			switch {
+			case db.IsNotFound(err): // one that is about to be saved, or none
+			case err != nil:
+				return nil, err
+			case !may.Includes(placeOfWidget(&w)):
 				return nil, ErrFeed
 			}
 		}
@@ -463,7 +494,7 @@ func Cite(ctx context.Context, may *permissions.Permissions, source *models.Data
 		return values, nil
 	}
 	card := &Card{Widget: &models.Widget{}, Kind: widget.SQL, Source: source, Spec: &widget.Spec{Kind: widget.SQL, Reads: reads}}
-	if err := card.feed(ctx, may); err != nil {
+	if err := card.feed(ctx, may, nil); err != nil {
 		return nil, err
 	}
 	today, err := tenant.Today(ctx)
@@ -494,7 +525,7 @@ func Describe(ctx context.Context, may *permissions.Permissions, source *models.
 		Widget: &models.Widget{}, Kind: widget.Model, Source: source,
 		Spec: &widget.Spec{Kind: widget.Model, Query: &sqlgen.Question{Source: &named}},
 	}
-	if err := asking.feed(ctx, may); err != nil {
+	if err := asking.feed(ctx, may, nil); err != nil {
 		return "", nil, err
 	}
 
@@ -616,6 +647,9 @@ func (d *Document) placed(ctx context.Context) finder {
 		return feed, nil
 	}
 }
+
+// Asked is what is stored of a widget.
+func Asked(w *models.Widget) (*widget.Spec, error) { return specOf(w.Kind, w.Spec) }
 
 // Reads are what the question of a widget names besides its model.
 func Reads(w *models.Widget) ([]sqlgen.Source, error) {

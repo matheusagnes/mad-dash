@@ -177,6 +177,9 @@ func xrayOfModel(ctx context.Context, may *permissions.Permissions, ulid string)
 	if err != nil {
 		return nil, err
 	}
+	if err := may.MustAsk(source.ID, false); err != nil {
+		return nil, err
+	}
 	m, err := semantic.Open(dataset)
 	if err != nil {
 		return nil, err
@@ -193,6 +196,9 @@ func xrayOfModel(ctx context.Context, may *permissions.Permissions, ulid string)
 func xrayOfTable(r *web.Request, may *permissions.Permissions, data input.Data) (*xray, error) {
 	source, table, known, err := catalog.Find(r, may, data.String("datasource"), data.String("table"))
 	if err != nil {
+		return nil, err
+	}
+	if err := may.MustAsk(source.ID, false); err != nil {
 		return nil, err
 	}
 	seen, ranges, err := sampled(r, source, table, known)
@@ -214,7 +220,7 @@ func xrayOfTable(r *web.Request, may *permissions.Permissions, data input.Data) 
 	}
 	// SQL has no rules for rows, so nobody restricted could read it, and it would show the
 	// columns that somebody hid.
-	if !source.RowSecurityEnabled && known.HiddenColumns(table.TableTitle) == 0 {
+	if !source.RowSecurityEnabled && known.HiddenColumns(table.TableTitle) == 0 && may.MustAsk(source.ID, true) == nil {
 		if x.subject.SampleSQL, err = sqlgen.AllOf(table.TableTitle, source.Engine); err != nil {
 			return nil, err
 		}

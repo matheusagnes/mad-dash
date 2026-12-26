@@ -365,6 +365,9 @@ func prober(r *web.Request) (*catalog.Prober, input.Data, error) {
 	if err != nil {
 		return nil, data, err
 	}
+	if err := may.MustAsk(s.ID, false); err != nil {
+		return nil, data, err
+	}
 	own := services.From(r)
 
 	return &catalog.Prober{Databases: own.Databases, Source: s, Table: t, Metadata: known, Limits: own.Settings.Probe}, data, nil

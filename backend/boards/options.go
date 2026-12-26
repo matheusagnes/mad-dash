@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/db"
 
 	"app/api"
+	"app/customers"
 	"app/engine/dashboard"
 	"app/engine/model"
 	"app/engine/sqlgen"
@@ -95,6 +96,9 @@ func (d *Document) Options(ctx context.Context, may *permissions.Permissions, as
 	}
 	source, err := d.sourceOf(ctx, dataset)
 	if err != nil {
+		return nil, err
+	}
+	if ctx, err = customers.ReadAs(ctx, source, d.Dashboard.CollectionID, dataset.CollectionID); err != nil {
 		return nil, err
 	}
 	m, err := semantic.Open(dataset)

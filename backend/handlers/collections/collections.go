@@ -104,7 +104,7 @@ func Store(r *web.Request) *web.Response {
 	if collection.CustomerID, err = customers.ChosenIn(r, data, around, nil, true); err != nil {
 		return web.Fail(err)
 	}
-	if err := create(r, &collection); err != nil {
+	if err := customers.CreateFolder(r, &collection); err != nil {
 		return web.Fail(err)
 	}
 	// What the member may do in it depends on the folder that it is in.
@@ -115,37 +115,13 @@ func Store(r *web.Request) *web.Response {
 	return show(r, may, &collection, api.Created)
 }
 
-func create(ctx context.Context, collection *models.Collection) error {
-	return db.Transaction(ctx, func(ctx context.Context) error {
-		if err := tenant.Lock(ctx); err != nil {
-			return err
-		}
-		if collection.ParentID != nil {
-			if err := permissions.MustFit(ctx, 0, *collection.ParentID); err != nil {
-				return err
-			}
-		}
-		customer := collection.CustomerID
-		collection.Restricted = collection.Restricted || customer != nil
-
-		return tenant.CreateWithSlug(ctx, "collections", collection.Name, "collection", func(ctx context.Context, slug string) error {
-			collection.Slug, collection.ID = slug, 0
-			if err := tenant.Create(ctx, collection); err != nil {
-				return err
-			}
-
-			return customers.Moved(ctx, models.CollectionSubject, collection.ID, audit.OfCollection(collection), nil, customer, db.Values{})
-		})
-	})
-}
-
 // StoreMine gives the folder of who asks, and makes it the first time.
 func StoreMine(r *web.Request) *web.Response {
 	user := r.User[models.User]()
 	collection, err := tenant.WithTrash[models.Collection](r).WhereEq("person_id", user.ID).First(r)
 	if db.IsNotFound(err) {
 		collection = models.Collection{Name: user.Name, PersonID: &user.ID, Restricted: true, CreatedBy: tenant.Author(r)}
-		err = create(r, &collection)
+		err = customers.CreateFolder(r, &collection)
 	}
 	if err != nil {
 		return web.Fail(err)

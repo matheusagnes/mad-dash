@@ -325,6 +325,7 @@ function patchStyle(block: Block, style: DisplayStyle): Block {
       : [];
     setOrDelete(out, 'totals', totals.length ? totals : undefined);
     setOrDelete(out, 'grandTotal', style.grandTotal === false ? false : undefined);
+    setOrDelete(out, 'grid', style.grid);
 
     const align = isAlignMap(style.align) ? style.align : undefined;
     if (align) {

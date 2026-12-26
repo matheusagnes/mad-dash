@@ -68,6 +68,9 @@ func Write(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := may.MustAsk(source.ID, true); err != nil {
+		return web.Fail(err)
+	}
 	var params []param
 	if err := json.Unmarshal([]byte(snippet.Params), &params); err != nil {
 		return web.Fail(err)

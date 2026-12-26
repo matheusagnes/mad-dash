@@ -26,6 +26,7 @@ type AccessGrant struct {
 	SubjectID      int64     `json:"-"`
 	UserID         int64     `json:"-"`
 	Permission     string    `json:"-"`
+	Queries        string    `json:"-"` // of a connection: what they may ask it by themselves
 	CreatedBy      *int64    `json:"-"`
 	CreatedAt      time.Time `json:"-"`
 	UpdatedAt      time.Time `json:"-"`
@@ -45,6 +46,7 @@ type GroupAccessGrant struct {
 	SubjectType    Subject   `json:"-"`
 	SubjectID      int64     `json:"-"`
 	Permission     string    `json:"-"`
+	Queries        string    `json:"-"` // of a connection: what they may ask it by themselves
 	CreatedBy      *int64    `json:"-"`
 	CreatedAt      time.Time `json:"-"`
 	UpdatedAt      time.Time `json:"-"`

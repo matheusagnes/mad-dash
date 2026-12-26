@@ -30,26 +30,31 @@ import (
 // goal is one of the organization, with its numbers.
 type goal struct {
 	models.Goal
-	values target.Values
+	values map[string]target.Values // by the part, and the ones of the whole in ""
 	adds   bool
+	theirs parts        // the ones that the reader reads all of
+	field  *model.Field // the one of By
 }
 
-// GoalValues are the numbers of some goals, by the id of each one.
-func GoalValues(ctx context.Context, ids ...int64) (map[int64]target.Values, error) {
+// GoalValues are the numbers of some goals, by the id of each one and by the part.
+func GoalValues(ctx context.Context, ids ...int64) (map[int64]map[string]target.Values, error) {
 	rows, err := tenant.Query[models.GoalTarget](ctx).WhereIn("goal_id", ids).Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	values := map[int64]target.Values{}
+	values := map[int64]map[string]target.Values{}
 	for _, id := range ids {
-		values[id] = target.Values{}
+		values[id] = map[string]target.Values{}
 	}
 	for _, row := range rows {
 		day, err := time.Parse(time.DateOnly, row.StartsOn)
 		if err != nil {
 			return nil, err
 		}
-		values[row.GoalID].Set(row.Unit, day, row.Value)
+		if values[row.GoalID][row.Part] == nil {
+			values[row.GoalID][row.Part] = target.Values{}
+		}
+		values[row.GoalID][row.Part].Set(row.Unit, day, row.Value)
 	}
 
 	return values, nil
@@ -89,9 +94,9 @@ func (d *drawer) period(ctx context.Context) error {
 	}
 	span := target.Of(gauge.Unit, d.today)
 	goal := &widget.Goal{Field: set.Field, From: span.From.Format(time.DateOnly), To: span.To.Format(time.DateOnly), Kind: target.Kind(set.Kind)}
-	size, isThere := set.values.For(gauge.Unit, span.From, set.adds)
 	question := d.Spec.Query
-	if isThere && size > 0 && d.showsGoal(set, question.Metrics) {
+	size, isThere := set.size(set.asked(d.filters(question.Filters)), gauge.Unit, span.From)
+	if isThere && size > 0 && d.showsGoal(ctx, set, question.Metrics) {
 		goal.Target = size
 		same.Spec.Goal = goal
 
@@ -274,8 +279,10 @@ func (c *Card) Lenders(ctx context.Context, request *Request) ([]*Card, error) {
 
 // GoalNow is how a goal is doing in the period that today is in.
 type GoalNow struct {
-	Unit  string      `json:"unit"`
+	Unit string `json:"unit"`
+	// Block is nil when only the parts have a goal.
 	Block block.Block `json:"block"`
+	Parts []PartNow   `json:"parts,omitzero"`
 }
 
 // Now draws a gauge of a goal, of the month if it has one for this month, or of the year or the
@@ -299,19 +306,27 @@ func Now(ctx context.Context, goal *models.Goal, source *models.DataSource) (*Go
 		return nil, err
 	}
 	for _, unit := range []string{"month", "year", "day"} {
-		if size, ok := values[goal.ID].For(unit, target.Of(unit, today).From, metric.Adds()); !ok || size <= 0 {
-			continue
-		}
+		size, ok := values[goal.ID][""].For(unit, target.Of(unit, today).From, metric.Adds())
+		now := &GoalNow{Unit: unit}
 		card := &Card{Widget: &models.Widget{}, Kind: widget.Model, Dataset: goal.Dataset, Model: m, Source: source, Spec: &widget.Spec{
 			Kind: widget.Model, Query: &sqlgen.Question{Metrics: []string{goal.Metric}},
 			Goal: &widget.Goal{Set: goal.ULID, Unit: unit}, Display: widget.Display{Type: widget.Gauge},
 		}}
-		drawing, err := card.Draw(ctx, &Request{Origin: "render", Access: dashboard.Access{Studio: true}})
-		if err != nil {
-			return nil, err
+		if goal.By != nil && *goal.By != EachCustomer && m.Field(*goal.By) != nil {
+			if now.Parts, err = card.partsNow(ctx, goal, values[goal.ID], unit, today); err != nil {
+				return nil, err
+			}
 		}
-
-		return &GoalNow{unit, drawing.Block}, nil
+		if ok && size > 0 {
+			drawing, err := card.Draw(ctx, &Request{Origin: "render", Access: dashboard.Access{Studio: true}})
+			if err != nil {
+				return nil, err
+			}
+			now.Block = drawing.Block
+		}
+		if now.Block != nil || len(now.Parts) > 0 {
+			return now, nil
+		}
 	}
 
 	return nil, nil
@@ -337,7 +352,15 @@ func (d *drawer) readGoals(ctx context.Context, ulids []string) error {
 	for _, one := range found {
 		// The metric may be hidden from the reader, or not be in the model any more.
 		if metric := d.Model.Metric(one.Metric); metric != nil {
-			d.goals[one.ULID] = &goal{one, values[one.ID], metric.Adds()}
+			var field *model.Field
+			if one.By != nil {
+				field = d.unveiled.Field(*one.By)
+			}
+			theirs, err := d.theirs(ctx, one.By)
+			if err != nil {
+				return err
+			}
+			d.goals[one.ULID] = &goal{one, values[one.ID], metric.Adds(), theirs, field}
 		}
 	}
 
@@ -345,14 +368,21 @@ func (d *drawer) readGoals(ctx context.Context, ulids []string) error {
 }
 
 // showsGoal tells whether a goal is about the numbers of the card, as this reader sees them.
-// It is for all the rows: next to a part of them it would say something false.
-func (d *drawer) showsGoal(set *goal, metrics []string) bool {
+// Next to a part of the rows that has no goal of its own, it would say something false.
+func (d *drawer) showsGoal(ctx context.Context, set *goal, metrics []string) bool {
+	if set == nil || set.theirs.none() || !slices.Contains(metrics, set.Metric) {
+		return false
+	}
 	access := d.request.Access
+	// The people of a customer have the goal that is only of them.
+	if !access.Studio && !access.Goals && (set.theirs.every || !tenant.External(ctx)) {
+		return false
+	}
+	isOther := func(field string) bool { return field != set.Field && (set.By == nil || field != *set.By) }
 
-	return set != nil && d.everyRow && (access.Studio || access.Goals) && slices.Contains(metrics, set.Metric) &&
-		!slices.ContainsFunc(d.applied.Conditions, func(f model.Filter) bool { return f.Field != set.Field }) &&
+	return !slices.ContainsFunc(d.applied.Conditions, func(f model.Filter) bool { return isOther(f.Field) }) &&
 		// A click left only the rows of one point.
-		!slices.ContainsFunc(d.pinned, func(field string) bool { return field != set.Field })
+		!slices.ContainsFunc(d.pinned, isOther)
 }
 
 func (d *drawer) withoutGoal(count int) {
@@ -364,7 +394,7 @@ func (d *drawer) withoutGoal(count int) {
 
 // lines gives each goal of the organization a column with its number in the period of every
 // row, and from there on it is like any other goal of a column.
-func (d *drawer) lines(question sqlgen.Question, data *block.Data) error {
+func (d *drawer) lines(ctx context.Context, question sqlgen.Question, data *block.Data) error {
 	if d.goals == nil {
 		return nil
 	}
@@ -378,7 +408,7 @@ func (d *drawer) lines(question sqlgen.Question, data *block.Data) error {
 		}
 		set := d.goals[line.Set]
 		var numbers []any
-		if d.showsGoal(set, question.Metrics) && (line.Of == "" || line.Of == set.Metric) {
+		if d.showsGoal(ctx, set, question.Metrics) && (line.Of == "" || line.Of == set.Metric) {
 			var err error
 			if numbers, err = d.numbers(set, question, rows); err != nil {
 				return err
@@ -415,29 +445,42 @@ func (d *drawer) numbers(set *goal, question sqlgen.Question, rows [][]any) ([]a
 	if at >= 0 {
 		others--
 	}
+	of := set.asked(question.Filters)
+	// Rows that are each of one part have the goal of that part. A line has room for one goal.
+	part := slices.IndexFunc(question.Dimensions, func(by sqlgen.Dimension) bool { return set.By != nil && by.Field == *set.By })
+	if part >= 0 && others == 1 && (at < 0 || d.isTable()) {
+		others = 0
+	} else {
+		part = -1
+	}
 	// Each part of a stack is not the goal, and its height is.
 	if others > 0 && (at < 0 || !d.Spec.Display.Style.Stacked) {
 		return nil, nil
 	}
+	var unit string
+	var day time.Time
 	if at < 0 {
-		number, ok, err := d.single(set, question)
-		if err != nil || !ok {
+		var ok bool
+		var err error
+		if unit, day, ok, err = d.single(set, question); err != nil || !ok {
 			return nil, err
 		}
-		for i := range numbers {
-			numbers[i] = number
-		}
-
-		return numbers, nil
+	} else {
+		unit = question.Dimensions[at].Bucket
 	}
-	unit := question.Dimensions[at].Bucket
 	for i, row := range rows {
-		text, _ := row[at].(string)
-		day, err := time.Parse(time.DateOnly, text[:min(len(text), len(time.DateOnly))])
-		if err != nil {
-			continue // the rows without a date
+		if at >= 0 {
+			text, _ := row[at].(string)
+			var err error
+			if day, err = time.Parse(time.DateOnly, text[:min(len(text), len(time.DateOnly))]); err != nil {
+				continue // the rows without a date
+			}
 		}
-		if number, ok := set.values.For(unit, day, set.adds); ok {
+		these := of
+		if part >= 0 {
+			these = of.only([]string{PartOf(row[part], set.field)})
+		}
+		if number, ok := set.size(these, unit, day); ok {
 			numbers[i], isAny = number, true
 		}
 	}
@@ -448,19 +491,17 @@ func (d *drawer) numbers(set *goal, question sqlgen.Question, rows [][]any) ([]a
 	return numbers, nil
 }
 
-// single is the number for a card without periods, when its filters leave exactly one.
-func (d *drawer) single(set *goal, question sqlgen.Question) (float64, bool, error) {
+// single is the period of a card without them, when its filters leave exactly one.
+func (d *drawer) single(set *goal, question sqlgen.Question) (unit string, start time.Time, isOne bool, err error) {
 	from, to, err := calculation.Ends(question.Filters, set.Field, d.options)
 	if err != nil || from.IsZero() || to.IsZero() {
-		return 0, false, err
+		return "", from, false, err
 	}
 	for _, unit := range []string{"day", "week", "month", "quarter", "year"} {
 		if span := target.Of(unit, from); span.From.Equal(from) && span.To.Equal(to) {
-			number, ok := set.values.For(unit, from, set.adds)
-
-			return number, ok, nil
+			return unit, from, true, nil
 		}
 	}
 
-	return 0, false, nil
+	return "", from, false, nil
 }
