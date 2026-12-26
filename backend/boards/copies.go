@@ -176,7 +176,7 @@ func readNew(w *models.Widget, made map[string]string) error {
 	}
 	display := at(tree, "display")
 	cards := at(at(at(display, "style"), "mix"), "cards")
-	for _, name := range ordered.Entries(cards) {
+	for name := range ordered.Entries(cards) {
 		change(cards, name)
 	}
 	if lines, ok := at(at(display, "style"), "goals").([]any); ok {
