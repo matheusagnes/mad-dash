@@ -1,0 +1,221 @@
+package lake
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// Client asks the engine, which is another program because DuckDB is not written in Go. The
+// shapes of what it takes and gives are in ../../lake/engine.
+type Client struct {
+	// Root is the folder that both of them have, with one for each organization.
+	Root string
+	http *http.Client
+}
+
+// Dial does not connect: the engine may start after this.
+func Dial(root, socket string) *Client {
+	return &Client{Root: root, http: &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return new(net.Dialer).DialContext(ctx, "unix", socket)
+		},
+		MaxIdleConns: 16, IdleConnTimeout: time.Minute,
+	}}}
+}
+
+// Arrivals is the folder for the files of a delivery.
+func (c *Client) Arrivals(lake, run string) string {
+	return filepath.Join(c.Root, lake, "arrivals", run)
+}
+
+// What a delivery does with the rows that are already there.
+const (
+	ModeReplace = "replace"
+	ModeUpdate  = "update"
+	ModeKeep    = "keep" // the rows are the keys that still exist
+)
+
+type Delivery struct {
+	Run     string   `json:"run"`
+	Table   string   `json:"table"`
+	Mode    string   `json:"mode"`
+	Columns []Field  `json:"columns"`
+	Files   []string `json:"files"`
+	Key     []string `json:"key"`
+	Newest  string   `json:"newest,omitzero"`
+	Checks  []Check  `json:"checks"`
+	Anyway  bool     `json:"anyway"`
+}
+
+type Field struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+// Check is something that has to be true after a delivery.
+type Check struct {
+	ID      string   `json:"id"`
+	Kind    string   `json:"kind"` // unique, filled, rows or drop
+	Columns []string `json:"columns"`
+	Limit   int64    `json:"limit"`
+	Holds   bool     `json:"holds"`
+}
+
+type Checked struct {
+	ID    string `json:"id"`
+	OK    bool   `json:"ok"`
+	Found int64  `json:"found"`
+}
+
+type Receipt struct {
+	Published bool      `json:"published"`
+	Repeated  bool      `json:"repeated"`
+	Rows      int64     `json:"rows"`
+	Arrived   int64     `json:"arrived"`
+	Older     int64     `json:"older"`
+	Removed   int64     `json:"removed"`
+	Bytes     int64     `json:"bytes"`
+	Checks    []Checked `json:"checks"`
+}
+
+// Tidying is how many nanoseconds things are kept.
+type Tidying struct {
+	Versions int64 `json:"versions"`
+	Grace    int64 `json:"grace"`
+}
+
+type order struct {
+	Deliver *Delivery `json:"deliver,omitzero"`
+	Tidy    *Tidying  `json:"tidy,omitzero"`
+	Drop    string    `json:"drop,omitzero"`
+}
+
+// Failure is what the engine did not do, and why.
+type Failure struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+func (f *Failure) Error() string { return "lake: " + f.Code + ": " + f.Message }
+
+// The codes of a Failure that say something to a person.
+const (
+	Off     = "off"     // the engine did not answer
+	Changed = "changed" // the columns do not fit in the published table
+	Refused = "refused"
+	Memory  = "memory"
+	Stopped = "stopped"
+	Busy    = "busy"
+	Empty   = "empty"
+)
+
+// Passing tells whether trying later may work.
+func (f *Failure) Passing() bool { return f.Code == Off || f.Code == Stopped || f.Code == Busy }
+
+func (c *Client) Deliver(ctx context.Context, lake string, delivery *Delivery) (*Receipt, error) {
+	receipt := new(Receipt)
+
+	return receipt, c.ask(ctx, lake, order{Deliver: delivery}, receipt)
+}
+
+func (c *Client) Tidy(ctx context.Context, lake string, versions, grace time.Duration) error {
+	return c.ask(ctx, lake, order{Tidy: &Tidying{int64(versions), int64(grace)}}, nil)
+}
+
+func (c *Client) Drop(ctx context.Context, lake, table string) error {
+	return c.ask(ctx, lake, order{Drop: table}, nil)
+}
+
+// Healthy tells whether the engine answers.
+func (c *Client) Healthy(ctx context.Context) error {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://lake/healthy", nil)
+	if err != nil {
+		return err
+	}
+	response, err := c.http.Do(request)
+	if err != nil {
+		return &Failure{Off, err.Error()}
+	}
+
+	return response.Body.Close()
+}
+
+const maxAnswer = 1 << 20
+
+func (c *Client) ask(ctx context.Context, lake string, what order, into any) error {
+	body, err := json.Marshal(what)
+	if err != nil {
+		return err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://lake/lakes/"+lake+"/order", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	response, err := c.http.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+
+		return &Failure{Off, err.Error()}
+	}
+	defer response.Body.Close()
+	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
+	if err != nil {
+		return &Failure{Stopped, err.Error()}
+	}
+	if response.StatusCode != http.StatusOK {
+		failure := new(Failure)
+		if json.Unmarshal(answer, failure) != nil || failure.Code == "" {
+			return fmt.Errorf("lake: the engine answered %d", response.StatusCode)
+		}
+
+		return failure
+	}
+	if into == nil || jsontext.Value(answer).Kind() == 'n' {
+		return nil
+	}
+
+	return json.Unmarshal(answer, into)
+}
+
+// Size is how many bytes an organization has in the lake, with what is on the way.
+func (c *Client) Size(lake string) (int64, error) {
+	var total int64
+	err := filepath.WalkDir(filepath.Join(c.Root, lake), func(_ string, entry os.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return ignoreMissing(err)
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return ignoreMissing(err)
+		}
+		total += info.Size()
+
+		return nil
+	})
+
+	return total, err
+}
+
+// ignoreMissing is for files that went away while they were being counted.
+func ignoreMissing(err error) error {
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+
+	return err
+}
+
+// Delete takes away everything of an organization.
+func (c *Client) Delete(lake string) error { return os.RemoveAll(filepath.Join(c.Root, lake)) }
