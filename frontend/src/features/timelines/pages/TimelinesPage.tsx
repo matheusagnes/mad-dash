@@ -464,7 +464,9 @@ function TimelineRow({
                     new Date(event.at.length === 10 ? `${event.at}T00:00:00` : event.at),
                   )}
                 </span>
-                <span className="min-w-0 flex-1 text-sm wrap-anywhere sm:truncate">{event.title}</span>
+                <span className="wrap-anywhere min-w-0 flex-1 text-sm sm:truncate">
+                  {event.title}
+                </span>
                 {event.number && (
                   <span
                     className="pl-31 order-last w-full truncate text-xs text-muted-foreground sm:order-none sm:w-auto sm:max-w-64"
