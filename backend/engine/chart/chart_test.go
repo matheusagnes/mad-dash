@@ -122,7 +122,7 @@ func TestEveryChart(t *testing.T) {
 			if kind == "line" && !strings.Contains(image.SVG, "#123456") {
 				t.Error("the colors are not the ones of the organization")
 			}
-			if !strings.Contains(image.SVG, "Inter") && strings.Contains(image.SVG, "<text") {
+			if !strings.Contains(image.SVG, font.Family) && strings.Contains(image.SVG, "<text") {
 				t.Error("the letters are of another font")
 			}
 		})
