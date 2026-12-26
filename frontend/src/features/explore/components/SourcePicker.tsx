@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { isExplorableTable } from '../lib/catalog';
 import type { ExploreSource } from '../types';
 
-function ModelList({ onPick }: { onPick: (source: ExploreSource) => void }) {
+function ModelList({ onPick, hint }: { onPick: (source: ExploreSource) => void; hint?: string }) {
   const { t } = useTranslation('explore');
   const query = useReadableDatasets();
 
@@ -28,7 +28,7 @@ function ModelList({ onPick }: { onPick: (source: ExploreSource) => void }) {
       <EmptyState
         icon={Boxes}
         title={t('source.noModels')}
-        description={t('source.noModelsHint')}
+        description={hint ?? t('source.noModelsHint')}
       />
     );
   }
@@ -133,12 +133,30 @@ function TableList({ onPick }: { onPick: (source: ExploreSource) => void }) {
   );
 }
 
-export function SourcePicker({ onPick }: { onPick: (source: ExploreSource) => void }) {
+export function SourcePicker({
+  tables,
+  onPick,
+}: {
+  /** Whether the person may also ask a table of a connection, without a model. */
+  tables: boolean;
+  onPick: (source: ExploreSource) => void;
+}) {
   const { t } = useTranslation('explore');
   const models = useReadableDatasets();
   const [chosenTab, setChosenTab] = useState<string | null>(null);
   const activeTab =
     chosenTab ?? (models.isSuccess && models.data.length === 0 ? 'tables' : 'models');
+
+  if (!tables)
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h1 className="text-lg font-semibold">{t('source.title')}</h1>
+          <p className="text-sm text-muted-foreground">{t('source.readerSubtitle')}</p>
+        </div>
+        <ModelList onPick={onPick} hint={t('source.readerNoModels')} />
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-4">

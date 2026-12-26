@@ -212,6 +212,14 @@ export const router = createBrowserRouter([
           },
 
           {
+            // Ad-hoc exploration, for readers too: the whole question rides in ?q=, so the
+            // route itself carries no params.
+            path: '/explore',
+            lazy: async () => ({
+              Component: (await import('@/features/explore/pages/ExplorePage')).ExplorePage,
+            }),
+          },
+          {
             path: '/settings/*',
             lazy: async () => ({ Component: (await import('@/app/pages/settings')).SettingsPage }),
           },
@@ -229,14 +237,6 @@ export const router = createBrowserRouter([
                 path: '/widgets/new',
                 lazy: async () => ({
                   Component: (await import('@/app/pages/widgets')).WidgetNewPage,
-                }),
-              },
-              {
-                // Ad-hoc exploration: the whole question rides in ?q=, so the
-                // route itself carries no params.
-                path: '/explore',
-                lazy: async () => ({
-                  Component: (await import('@/features/explore/pages/ExplorePage')).ExplorePage,
                 }),
               },
               {

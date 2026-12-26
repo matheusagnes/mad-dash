@@ -110,15 +110,15 @@ describe('sequence shortcuts', () => {
     renderLayer(undefined, '/widgets');
     press('g');
     press('e');
-    expect(path()).toBe('/widgets');
+    expect(path()).toBe('/explore');
     press('g');
     press('p');
-    expect(path()).toBe('/widgets');
+    expect(path()).toBe('/explore');
     press('g');
     press('m');
     expect(path()).toBe('/models');
     press('?');
-    expect(screen.queryByText(i18n.t('shortcuts:items.goExplore'))).not.toBeInTheDocument();
+    expect(screen.getByText(i18n.t('shortcuts:items.goExplore'))).toBeInTheDocument();
     expect(screen.queryByText(i18n.t('shortcuts:items.goSetup'))).not.toBeInTheDocument();
   });
   it('navigates on g then d', () => {

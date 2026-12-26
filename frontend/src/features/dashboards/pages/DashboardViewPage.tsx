@@ -73,7 +73,11 @@ export function DashboardViewPage() {
 
   const query = useDashboard(ulid);
   const dashboard = query.data;
-  const canEdit = role !== null && role !== 'viewer' && dashboard?.permissions?.canEdit !== false;
+  const canEdit =
+    role !== null &&
+    role !== 'viewer' &&
+    !dashboard?.withheld &&
+    dashboard?.permissions?.canEdit !== false;
 
   // Either stored shape: the published snapshot of an older dashboard is
   // still a bare item list (never migrated).
@@ -340,6 +344,11 @@ export function DashboardViewPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <header className="mb-4 space-y-2">
+        {dashboard.withheld && role !== 'viewer' && (
+          <p role="status" className="rounded-lg border p-3 text-sm">
+            {t('common:withheld')}
+          </p>
+        )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 flex-1 items-start gap-2">
             <h1

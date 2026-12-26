@@ -32,6 +32,25 @@ export class ApiError extends Error {
   }
 }
 
+const REFUSALS: Record<string, string> = {
+  column_hidden: 'refused.permission',
+  row_scope_table_missing: 'refused.closed',
+  row_scope_connection_review: 'refused.closed',
+  row_scope_invalid_policy: 'refused.closed',
+  row_scope_not_copied: 'refused.closed',
+  row_scope_sql_base: 'refused.sql',
+  row_scope_prepared_query_required: 'refused.sql',
+  row_scope_hidden_parts: 'refused.hiddenParts',
+  row_scope_connection_administration: 'refused.administrators',
+  row_scope_acceleration_admin: 'refused.administrators',
+};
+
+/** The text of an error in the `errors` namespace. The rules of data access have their own. */
+export function errorKey(error: ApiError): string {
+  const reason = error.details?.reason;
+  return (typeof reason === 'string' && REFUSALS[reason]) || error.code;
+}
+
 export interface Envelope<T> {
   data: T;
   meta?: Record<string, unknown>;

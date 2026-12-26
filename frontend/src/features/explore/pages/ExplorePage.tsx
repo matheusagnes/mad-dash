@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { DrillHit } from '@/shared/blocks/drill';
+import { useCurrentRole } from '@/features/organizations/queries';
 import { useWidget } from '@/features/widgets/queries';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -57,6 +58,9 @@ export function ExplorePage() {
   const canRedo = useExploreStore((s) => s.future.length > 0);
 
   const [saveOpen, setSaveOpen] = useState(false);
+  // Readers ask what they want of the models, and keep nothing but the link.
+  const { role } = useCurrentRole();
+  const canSave = role !== null && role !== 'viewer';
 
   // ---- restore: link → session → seeded source ----
   const widgetUlid = searchParams.get('widget');
@@ -100,8 +104,19 @@ export function ExplorePage() {
       // Waits for the widget; the spec is what seeds the question.
       if (widgetQuery.data === undefined) return;
       restored.current = true;
-      const seeded = questionFromWidget(widgetQuery.data, nextStepId);
-      if (seeded === null) {
+      const widget = widgetQuery.data;
+      const seeded = questionFromWidget(widget, nextStepId);
+      if (seeded === null && !widget.spec && widget.dataset) {
+        // Who only reads it is not told the question, and starts from its model.
+        const fresh = emptyQuestion();
+        fresh.source = {
+          kind: 'dataset',
+          datasetUlid: widget.dataset.ulid,
+          dataSourceUlid: null,
+          table: null,
+        };
+        hydrate(fresh);
+      } else if (seeded === null) {
         toast.error(t('fromWidget.unsupported'));
         hydrate(emptyQuestion());
       } else {
@@ -212,7 +227,7 @@ export function ExplorePage() {
   }
 
   if (!isSourceReady(question.source)) {
-    return <SourcePicker onPick={(source) => store.setSource(source)} />;
+    return <SourcePicker tables={canSave} onPick={(source) => store.setSource(source)} />;
   }
 
   return (
@@ -256,14 +271,18 @@ export function ExplorePage() {
           >
             <RotateCcw aria-hidden className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={openInBuilder}>
-            <SquarePen aria-hidden className="h-4 w-4" />
-            {t('actions.openInBuilder')}
-          </Button>
-          <Button size="sm" onClick={() => setSaveOpen(true)} disabled={!runnable}>
-            <Save aria-hidden className="h-4 w-4" />
-            {t('actions.save')}
-          </Button>
+          {canSave && (
+            <>
+              <Button variant="outline" size="sm" onClick={openInBuilder}>
+                <SquarePen aria-hidden className="h-4 w-4" />
+                {t('actions.openInBuilder')}
+              </Button>
+              <Button size="sm" onClick={() => setSaveOpen(true)} disabled={!runnable}>
+                <Save aria-hidden className="h-4 w-4" />
+                {t('actions.save')}
+              </Button>
+            </>
+          )}
         </div>
       </header>
 

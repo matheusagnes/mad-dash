@@ -63,6 +63,16 @@ func (ThrottleSchemas) Handle(r *web.Request, next web.Next) *web.Response {
 		Handle(r, next)
 }
 
+// ThrottlePolicies also reads the schema, and has room for an administrator who tries the
+// rules as one person after another.
+type ThrottlePolicies struct{}
+
+func (ThrottlePolicies) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(60).WithBucket("md-policies").
+		WithKey(tenant.Organization(r).ULID+"/"+r.PathValue("ulid")).
+		Handle(r, next)
+}
+
 // ThrottleSearches has room for somebody typing.
 type ThrottleSearches struct{}
 

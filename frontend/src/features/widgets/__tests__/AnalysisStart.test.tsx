@@ -8,12 +8,15 @@ import { renderWithProviders } from '@/features/dashboards/__tests__/test-utils'
 import { ExplorePage } from '@/features/explore/pages/ExplorePage';
 import { saveSession, loadSession } from '@/features/explore/lib/url-state';
 import { useExploreStore } from '@/features/explore/store';
+import { makeMembership } from '@/features/settings/__tests__/test-utils';
 import { emptyQuestion } from '@/features/explore/types';
 import { setupTestServer } from '@/test/msw';
+import { TooltipProvider } from '@/shared/ui/tooltip';
 import { KindChooserDialog } from '../pages/WidgetListPage';
 import { WidgetNewPage } from '../pages/WidgetBuilderPage';
 
-setupTestServer(
+const server = setupTestServer(
+  http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
   http.get('*/api/v1/datasets', () => HttpResponse.json({ data: [] })),
   http.get('*/api/v1/datasources', () => HttpResponse.json({ data: [] })),
 );
@@ -83,5 +86,37 @@ describe('visual-first analysis creation', () => {
     );
     expect(useExploreStore.getState().question.source.datasetUlid).toBeNull();
     expect(loadSession()?.source.datasetUlid).toBeNull();
+  });
+
+  it('lets a reader ask the models, without tables or anything to save', async () => {
+    server.use(
+      http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('viewer') })),
+      http.get('*/api/v1/datasets', () =>
+        HttpResponse.json({
+          data: [{ ulid: 'orders', name: 'Orders', dataSource: { name: 'Shop' } }],
+        }),
+      ),
+      http.get('*/api/v1/datasets/orders', () =>
+        HttpResponse.json({
+          data: {
+            ulid: 'orders',
+            name: 'Orders',
+            dataSource: { name: 'Shop' },
+            definition: { version: 1, tables: [], joins: [], fields: [], metrics: [] },
+          },
+        }),
+      ),
+    );
+    renderWithProviders(
+      <TooltipProvider>
+        <ExplorePage />
+      </TooltipProvider>,
+      { route: '/explore?new=1' },
+    );
+    const model = await screen.findByRole('button', { name: /Orders/ });
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    await userEvent.setup().click(model);
+    expect(await screen.findByRole('button', { name: 'Copiar link da pergunta' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Salvar|editor completo/ })).toBeNull();
   });
 });

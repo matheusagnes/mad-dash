@@ -59,7 +59,7 @@ export function DashboardEditPage() {
   if (isPending) return <Skeleton className="h-64 w-full" />;
   if (role === null || role === 'viewer') return <Navigate to={`/dashboards/${ulid}`} replace />;
   if (detail.isPending) return <Skeleton className="h-64 w-full" />;
-  if (detail.data?.permissions?.canEdit === false || detail.isError)
+  if (detail.data?.permissions?.canEdit === false || detail.data?.withheld || detail.isError)
     return <Navigate to={`/dashboards/${ulid}`} replace />;
   return <DashboardEditor />;
 }

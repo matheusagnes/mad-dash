@@ -132,7 +132,7 @@ func connections(route *routing.Router) {
 		route.Middleware(access.ThrottleSchemas{}).Get("/{ulid}/schema", datasources.Schema).Name("schema")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/query", datasources.Query).Name("query")
 
-		rows := route.Middleware(access.ThrottleSchemas{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
+		rows := route.Middleware(access.ThrottlePolicies{}, access.Role{Minimum: models.Admin}).Prefix("/{ulid}/row-policy").Name("row-policy.")
 		rows.Get("/", rowpolicies.Show).Name("show")
 		rows.Post("/review", rowpolicies.Review).Name("review")
 		rows.Post("/preview", rowpolicies.Preview).Name("preview")

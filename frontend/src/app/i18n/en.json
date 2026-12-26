@@ -707,7 +707,9 @@
       "noConnections": "No connections yet",
       "noConnectionsHint": "Connect a database under Connections to start exploring.",
       "pickConnection": "Pick a connection to see its tables.",
-      "noTables": "No explorable table in this connection."
+      "noTables": "No explorable table in this connection.",
+      "readerSubtitle": "Pick a model and ask your question. Nothing is saved or changed for anyone else.",
+      "readerNoModels": "When your team creates a model and lets you read it, it shows up here."
     },
     "steps": {
       "addFilter": "Filter",
@@ -1558,7 +1560,8 @@
         "saveFailed": "Could not save this change. Try again.",
         "validationFailed": "Check that the name is unique and all participants still belong to the organization.",
         "manage": "Manage groups",
-        "resourceHint": "Access applies to selected people or members of selected groups. Each person’s role still limits what they can do."
+        "resourceHint": "Access applies to selected people or members of selected groups. Each person’s role still limits what they can do.",
+        "hidesColumns": "This group hides columns from whoever is in it. Change the data access rules before you delete it."
       },
       "levels": {
         "view": "View",
@@ -1643,6 +1646,10 @@
       "kits": {
         "title": "Business kits",
         "description": "Start with sales, receivables or operations indicators."
+      },
+      "explore": {
+        "title": "Ask a question",
+        "description": "Ask your team's data a question, without SQL and without changing anything."
       }
     },
     "readerEmpty": {
@@ -1651,7 +1658,8 @@
     },
     "skipToContent": "Skip to content",
     "goalPeriod": "Goal period: {{from}} to {{to}}",
-    "goalProgress": "{{value}} of {{target}} · {{percent}} of goal"
+    "goalProgress": "{{value}} of {{target}} · {{percent}} of goal",
+    "withheld": "The data access rules hide part of this from you, so you cannot edit it. Talk to an administrator of the organization."
   },
   "auth": {
     "login": {
@@ -2080,7 +2088,15 @@
         "saving": "Saving…",
         "saved": "Connection saved.",
         "trusted": "{{count}} certificate trusted",
-        "trusted_other": "{{count}} certificates trusted"
+        "trusted_other": "{{count}} certificates trusted",
+        "others": {
+          "title": "Attributes for the data access rules",
+          "hint": "Say which attributes of the provider the rules may use, and what each one is called here. They arrive when the person signs in.",
+          "ours": "Name here",
+          "theirs": "Name at the provider",
+          "add": "Add attribute",
+          "remove": "Remove {{name}}"
+        }
       },
       "test": {
         "open": "Test connection",
@@ -2280,14 +2296,11 @@
       "security": "Security"
     },
     "dataAccess": {
-      "description": "Review the models, analyses and publications that depend on each connection before planning restrictions for people or groups.",
-      "planning": "Planning inventory",
-      "planningHint": "Prepare rules for people or groups and review dependency impact. Saving rules does not enable row protection; activation is still in development. Resource access remains available in each connection’s settings.",
+      "description": "Decide which rows and columns each person sees, and check what depends on each connection before you change it.",
       "search": "Search connection, table, model or dashboard",
       "refresh": "Refresh inventory",
       "error": "The inventory could not be refreshed. Please try again.",
       "updated": "Connections: {{count}} · Updated {{date}}",
-      "enforced": "This organization already has internal restrictions. Connections without a valid review may be unavailable to readers and editors.",
       "issues": "Publications needing attention",
       "issue": {
         "missing_publication": "There are active destinations but no published content.",
@@ -2301,12 +2314,12 @@
       "resourceRestricted": "Restricted resource access",
       "resourceOpen": "Organization resource access",
       "review": {
-        "unreviewed": "Row rules: not reviewed",
-        "stale": "Row rules: connection changed",
-        "restricted": "Row rules: restricted",
-        "unrestricted": "Row rules: full access approved"
+        "unreviewed": "No decision",
+        "stale": "Connection changed: confirm again",
+        "restricted": "Protected by rules",
+        "unrestricted": "Fully open"
       },
-      "managed": "Spreadsheet storage: future restrictions require valid import history. Acceleration copies cannot be approved as ordinary tables.",
+      "managed": "Holds the spreadsheets that people sent. It can only be opened by rules, table by table.",
       "summary": "{{models}} models · {{analyses}} current analyses · {{publications}} published versions in use",
       "dependencies": "View dependencies and impact",
       "models": "Models and tables",
@@ -2315,12 +2328,12 @@
       "none": "No items.",
       "sqlBlocked": "SQL: unavailable to people subject to row restrictions.",
       "noTables": "No tables identified in the definition.",
-      "publicationHint": "Public links and embeds do not inherit row restrictions. Subscriptions use the access of the person who saved them. The same destinations appear under every connection used by the publication; do not add counts across connections.",
+      "publicationHint": "Public links and embeds have no person, so they stop showing the data of a connection protected by rules. Subscriptions use the access of whoever saved them. The same destination shows up on every connection that the publication uses: do not add the counts.",
       "version": "Version {{version}}",
       "current": "Current publication",
       "pinned": "Version pinned by an embed",
       "destinations": "{{links}} public links · {{embeds}} embeds · {{subscriptions}} active subscriptions",
-      "publishedSql": "{{count}} SQL analyses in this version will be incompatible with row restrictions.",
+      "publishedSql": "{{count}} SQL analyses in this version stop opening for people who have rules.",
       "tables": "Tables in this version: {{tables}}"
     },
     "rowPolicy": {
@@ -2329,11 +2342,11 @@
       "loading": "Loading tables and rules…",
       "loadError": "Could not load the rules.",
       "retry": "Try again",
-      "draft": "Prepared rules · protection disabled",
-      "draftHint": "Saving prepares the rules. Enabling protection is not yet available in this release.",
-      "live": "Row protection enabled",
-      "liveHint": "Saving replaces the current rules. Subsequent queries use the new permissions when the connection is approved.",
-      "adminHint": "Owners and administrators access every row. Resource permissions are still required for other members.",
+      "draft": "Prepared rules · not in use yet",
+      "draftHint": "Saving only prepares the rules. To put them in use, choose Protection in the list of connections.",
+      "live": "Rules in use",
+      "liveHint": "Saving replaces the current rules right away, for everybody.",
+      "adminHint": "Owners and administrators see every row and column. Everybody else still needs access to the connection and the content.",
       "offline": "Could not read the connection structure. You can remove every rule, but saving a configuration with tables requires an available connection.",
       "invalidStored": "Some stored rules cannot be represented in this editor. To prevent silent loss, only removing every rule is available.",
       "stale": "The connection, rules or participants changed since loading or review. Load the current version before saving.",
@@ -2343,8 +2356,8 @@
       "reviewTitle": "Review who can access the data",
       "reviewHint": "The configuration below replaces every saved rule for this connection ({{count}} tables). Check people, groups and values before saving.",
       "tables": "Tables and permissions",
-      "denialHint": "With protection enabled, tables without a rule are blocked. A person receives the union of their direct values and group values. Names with and without a schema are separate rules.",
-      "empty": "No rules. With protection enabled, regular members cannot query tables in this connection.",
+      "denialHint": "A table without a rule is closed while protection is on. Each person sees everything that they, their groups and their attribute allow, together.",
+      "empty": "No rules. While protection is on, only administrators can query this connection.",
       "removeTable": "Remove table",
       "schema": "Table schema",
       "defaultSchema": "No schema in the model",
@@ -2390,11 +2403,15 @@
         "row_policy_effective_values_exceeded": "Combined direct and group permissions exceed 1,000 values for a person in this table. Reduce the values.",
         "row_policy_column_type_unsupported": "This column type does not yet support access rules. Select another supported column.",
         "row_policy_value_type_mismatch": "A value does not match the column type or limits. Check integers, YYYY-MM-DD dates and true/false booleans; do not use thousands separators.",
-        "row_policy_too_many_values": "The configuration exceeds 50,000 values. Reduce the values before reviewing."
+        "row_policy_too_many_values": "The configuration exceeds 50,000 values. Reduce the values before reviewing.",
+        "row_policy_every_has_values": "Whoever sees every row cannot have a list of values.",
+        "row_policy_hidden_column_missing": "Choose a column of the table to hide.",
+        "row_policy_hidden_column_twice": "The same column is hidden twice. Put it in one place.",
+        "row_policy_hidden_from_nobody": "Choose at least one group that does not see the column."
       },
       "preview": {
-        "title": "Test a person’s access",
-        "hint": "Check up to 20 rows using these proposed rules and current groups. This test does not save or activate protection and does not simulate model or dashboard permissions.",
+        "title": "See it as a person",
+        "hint": "Check up to 20 rows of what the person would see with these rules, with their groups and attributes as they are now. Nothing is saved, and permissions of models and dashboards are not looked at.",
         "person": "Person to test",
         "choosePerson": "Select a person",
         "table": "Table to test",
@@ -2407,13 +2424,108 @@
         "truncated": "More rows are allowed. This is only a sample, with no guaranteed ordering.",
         "truncatedCells": "Some long values were shortened.",
         "modes": {
-          "filtered": "Applied this person’s direct and group permissions.",
-          "all": "The rule allows every row in this table.",
-          "administrator": "This person is an owner or administrator and can access every row.",
-          "no_assignment": "This person has no allowed values for this table.",
-          "no_resource_access": "This person cannot access the connection. Row rules do not grant that access."
+          "filtered": "This person sees only the rows allowed to them, their groups and their attribute.",
+          "all": "This person sees every row of this table.",
+          "administrator": "This person is an administrator and sees every row and column.",
+          "no_assignment": "This person sees no rows: nothing was allowed to them, or they do not have the attribute of the rule.",
+          "no_resource_access": "This person cannot access the connection. Row rules do not grant that access.",
+          "no_column": "Every column of this table is hidden from this person."
         }
+      },
+      "attribute": "Attribute of the person (optional)",
+      "attributePlaceholder": "E.g. seller_code",
+      "attributeHint": "Each person sees the rows where the column has the value of their attribute. Whoever does not have the attribute sees none. Attributes are in Team and access, next to each person.",
+      "attributeSummary": "The value of each person's {{name}} attribute. Whoever does not have it sees no rows.",
+      "every": "Sees every row",
+      "hidden": {
+        "title": "Hidden columns",
+        "hint": "A hidden column does not show up in lists, answers, files or the assistant. Whatever uses it, such as a metric, goes away too.",
+        "column": "Column to hide",
+        "from": "Hide from",
+        "everyone": "Everybody but some groups",
+        "groups": "Some groups",
+        "whoStillReads": "Groups that still see it",
+        "whoDoesNot": "Groups that do not see it",
+        "noGroups": "There are no groups yet. Create them in Groups.",
+        "add": "Hide a column",
+        "remove": "Stop hiding",
+        "fromEveryone": "Column {{column}}: hidden from everybody.",
+        "exceptGroups": "Column {{column}}: hidden from everybody but {{groups}}.",
+        "fromGroups": "Column {{column}}: hidden from {{groups}}."
       }
+    },
+    "protection": {
+      "action": "Protection",
+      "title": "Protection of {{name}}",
+      "subtitle": "It applies to every member but the administrators of the organization.",
+      "question": "What do members see of this connection?",
+      "rules": {
+        "label": "Only what the rules allow",
+        "hint": "Each person sees the rows and columns in the rules of this connection.",
+        "confirm": "Protect with the rules"
+      },
+      "open": {
+        "label": "Everything",
+        "hint": "Whoever has access to the connection sees every row and column. The rules are kept, but not used.",
+        "confirm": "Open all of it"
+      },
+      "uploads": "This connection holds everybody's spreadsheets, so it can only be opened by rules.",
+      "tables": "Tables with a rule",
+      "noRules": "No table has a rule. If you protect it now, only administrators keep seeing this connection.",
+      "effects": "The other tables are closed. SQL analyses stop opening for people who are not administrators, and public links and embeds stop showing this data.",
+      "others": "What about the other connections?",
+      "othersHint": "They may hold the same data. While protection is on, each one stays closed until you decide. Check the ones that may be fully open.",
+      "openOther": "Open all of {{name}}",
+      "saved": "Protection updated.",
+      "stale": "The rules, the people or a connection changed while this window was open. Refresh and check again.",
+      "reload": "Refresh",
+      "failed": "The protection could not be changed. Try again.",
+      "waiting": "Closed to members until you decide in Protection.",
+      "changed": "The connection changed after the last decision, so it is closed to members. Confirm it in Protection.",
+      "status": {
+        "off": "Protection is off",
+        "offHint": "Whoever has access to a connection sees all of its data. Prepare the rules of a connection, check what each person would see, and turn them on in Protection.",
+        "on": "Protection is on",
+        "onHint": "Each connection is protected by rules, fully open, or closed and waiting for your decision."
+      },
+      "off": {
+        "first": "To turn it off, first fully open every connection protected by rules.",
+        "action": "Turn protection off",
+        "title": "Turn protection off?",
+        "hint": "Whoever has access to a connection sees all of its data again, even of the ones that are closed now.",
+        "done": "Protection turned off.",
+        "blocked": "There is still a connection with rules, maybe in the trash. Fully open it or erase it before turning protection off."
+      }
+    },
+    "attributes": {
+      "action": "Attributes",
+      "title": "Attributes of {{name}}",
+      "hint": "An attribute, such as a seller code, tells the access rules which rows this person sees.",
+      "loadError": "The attributes could not be loaded.",
+      "written": "Written here",
+      "none": "No attribute written here.",
+      "name": "Name",
+      "values": "Values, one per line",
+      "covers": "This value replaces the one from {{origin}}: {{values}}. Remove it to use the one from {{origin}} again.",
+      "empty": "Without a value, this person sees no rows in the rules that use this attribute.",
+      "remove": "Remove attribute",
+      "add": "Add attribute",
+      "given": "From the company directory",
+      "order": "When the same attribute comes from more than one place, the first in this order is used: written here, SCIM, SAML, LDAP, OIDC.",
+      "used": "in use",
+      "notUsed": "replaced by: {{origin}}",
+      "origin": {
+        "local": "written here",
+        "scim": "SCIM",
+        "saml": "SAML",
+        "ldap": "LDAP",
+        "oidc": "OIDC"
+      },
+      "nameHint": "A name starts with a letter and has only small letters, numbers and _.",
+      "twice": "The same attribute is written twice. Put the values in one.",
+      "failed": "It could not be saved. Check the names and values.",
+      "save": "Save attributes",
+      "saved": "Attributes saved."
     }
   },
   "models": {
@@ -3899,7 +4011,15 @@
       "exceeded": "Too many requests. Wait a moment."
     },
     "export": {
-      "too_many": "You already have three files being made. Wait for one to finish, or cancel one."
+      "too_many": "You already have three files being made. Wait for one to finish, or cancel one.",
+      "outdated": "What you can see changed after this file was made. Export it again."
+    },
+    "refused": {
+      "permission": "This needs a permission that you do not have. Talk to an administrator of the organization.",
+      "closed": "This data has not been opened to you yet. Talk to an administrator of the organization.",
+      "sql": "Queries written in SQL do not work with the data access rules. Use a model, or talk to an administrator.",
+      "hiddenParts": "Part of this is hidden from you. Only someone who sees all of it can save or export it.",
+      "administrators": "While the data access rules are on, only an administrator can change this."
     }
   },
   "assistant": {

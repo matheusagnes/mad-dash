@@ -126,7 +126,12 @@ export function GroupsPanel() {
           <DialogDescription>{t('access.groups.deleteHint')}</DialogDescription>
           {remove.isError && (
             <p role="alert" className="text-sm text-destructive">
-              {t('access.groups.saveFailed')}
+              {t(
+                remove.error instanceof ApiError &&
+                  remove.error.details?.reason === 'group_hides_columns'
+                  ? 'access.groups.hidesColumns'
+                  : 'access.groups.saveFailed',
+              )}
             </p>
           )}
           <div className="flex justify-end gap-2">

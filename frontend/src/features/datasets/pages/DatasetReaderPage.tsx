@@ -1,11 +1,11 @@
-import { ArrowLeft, Search } from 'lucide-react';
+import { ArrowLeft, Compass, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { FavoriteStar } from '@/features/governance/components/FavoriteStar';
 import { VerifiedBadge } from '@/features/governance/components/VerifiedBadge';
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -17,6 +17,7 @@ import { definitionOf, FILTER_OP_LABELS, isCalculatedMetric } from '../types';
 export function DatasetReaderPage({ ulid }: { ulid: string }) {
   const { t } = useTranslation('models');
   const { t: tCommon } = useTranslation('common');
+  const { t: tExplore } = useTranslation('explore');
   const { t: tErrors } = useTranslation('errors');
   const query = useDataset(ulid);
   const [search, setSearch] = useState('');
@@ -46,9 +47,12 @@ export function DatasetReaderPage({ ulid }: { ulid: string }) {
           <p role="alert" className="text-sm text-destructive">
             {query.error instanceof ApiError && query.error.status === 404
               ? t('builder.notFound')
-              : tErrors(query.error instanceof ApiError ? query.error.code : 'http.unexpected', {
-                  defaultValue: tErrors('http.unexpected'),
-                })}
+              : tErrors(
+                  query.error instanceof ApiError ? errorKey(query.error) : 'http.unexpected',
+                  {
+                    defaultValue: tErrors('http.unexpected'),
+                  },
+                )}
           </p>
           <Button variant="outline" onClick={() => void query.refetch()}>
             {tCommon('retry')}
@@ -79,6 +83,12 @@ export function DatasetReaderPage({ ulid }: { ulid: string }) {
               {dataset.dataSource.name}
             </Link>
             <p className="text-sm text-muted-foreground">{t('reader.description')}</p>
+            <Button variant="outline" size="sm" asChild className="self-start">
+              <Link to={`/explore?model=${ulid}`}>
+                <Compass aria-hidden className="h-4 w-4" />
+                {tExplore('fromModel.action')}
+              </Link>
+            </Button>
           </header>
           <label className="flex items-center gap-2">
             <Search aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />

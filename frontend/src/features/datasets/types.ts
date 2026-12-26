@@ -290,6 +290,8 @@ export interface DatasetDataSourceRef {
 export interface Dataset {
   /** What is stored cannot be read. Only the lists show it, and `definition` is null there. */
   unreadable?: boolean;
+  /** Part of it is hidden from this person, who cannot save over it. */
+  withheld?: boolean;
   permissions?: ResourcePermissions;
   ulid: string;
   name: string;

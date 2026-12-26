@@ -71,7 +71,6 @@ export const SHORTCUTS: ShortcutDef[] = [
     kind: 'sequence',
     keys: ['g', 'e'],
     href: '/explore',
-    requiresEditor: true,
   },
   { id: 'goBrowse', group: 'navigate', kind: 'sequence', keys: ['g', 'b'], href: '/browse' },
   { id: 'goLineage', group: 'navigate', kind: 'sequence', keys: ['g', 'l'], href: '/linhagem' },
