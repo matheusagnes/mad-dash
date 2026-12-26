@@ -4,6 +4,7 @@
 package input
 
 import (
+	"bytes"
 	"io"
 	"maps"
 	"mime"
@@ -37,7 +38,7 @@ func ReadExact(r *web.Request) (Data, error) {
 	contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	switch {
 	case strings.HasSuffix(contentType, "/json"), strings.HasSuffix(contentType, "+json"):
-		body, err := io.ReadAll(r.Body)
+		body, err := bodyOf(r)
 		if err != nil {
 			return Data{}, err
 		}
@@ -46,7 +47,7 @@ func ReadExact(r *web.Request) (Data, error) {
 			merge(merged, decoded)
 		}
 	case contentType == "application/x-www-form-urlencoded":
-		body, err := io.ReadAll(r.Body)
+		body, err := bodyOf(r)
 		if err != nil {
 			return Data{}, err
 		}
@@ -60,6 +61,14 @@ func ReadExact(r *web.Request) (Data, error) {
 	}
 
 	return Data{merged}, nil
+}
+
+// bodyOf reads the body and leaves it there, for whoever reads the request after this one.
+func bodyOf(r *web.Request) ([]byte, error) {
+	body, err := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewReader(body))
+
+	return body, err
 }
 
 // tree gives the fields of a form the types of ordered. A file stays a *web.Upload.
