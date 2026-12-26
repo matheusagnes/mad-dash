@@ -191,7 +191,9 @@ func TestGoogleSearchConsole(t *testing.T) {
 		t.Errorf("%q %v %+v", rows, err, last)
 	}
 	// A site without any search has no list at all.
-	f.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{"responseAggregationType": "byProperty"}`) })
+	f.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"responseAggregationType": "byProperty"}`)
+	})
 	if rows, _, err := readTable(t, searchConsole{}, s, &accounts[0], "totals", "date", "clicks"); err != nil || len(rows) != 0 {
 		t.Errorf("%q %v", rows, err)
 	}
