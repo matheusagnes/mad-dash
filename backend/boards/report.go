@@ -279,8 +279,8 @@ func said(cell sheet.Cell, reader *locale.Locale) sheet.Cell {
 	case format.IsName():
 		return sheet.Cell{Value: reader.Name(cell.String(), format)}
 	case format.Kind == "date":
-		if text, isText := cell.Value.(string); isText {
-			return sheet.Cell{Value: reader.Styled(text, format.Date)}
+		if _, isText := cell.Value.(string); isText {
+			return sheet.Cell{Value: cell.Read(reader)}
 		}
 	}
 

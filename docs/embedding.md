@@ -216,7 +216,8 @@ Precedence, deliberately different per channel:
 The host wins in an embed because whoever embedded the dashboard already made a
 deliberate choice about the page it lives in; on a public link there is no host, so the
 explicit `?lang=` takes that slot. Both entries boot on the fallback and adopt the
-workspace's choice as soon as the snapshot arrives — the same late binding `host:init`
+workspace's choice as soon as the snapshot arrives (a link with a password says it before, in
+`error.details.locale` of the answer that asks for it) — the same late binding `host:init`
 already uses — and both push the tag to the block renderers too, so numbers and the
 "+N eventos" marker follow the words.
 

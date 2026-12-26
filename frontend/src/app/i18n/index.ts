@@ -9,6 +9,7 @@ import i18n from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 import { setBlockLocale } from '@/shared/blocks/format';
+import { interpolation, textNumbers } from '@/shared/text-numbers';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
@@ -29,7 +30,7 @@ export const resources = {
 
 void i18n
   .use(LanguageDetector)
-  .use(initReactI18next)
+  .use(textNumbers).use(initReactI18next)
   .init({
     resources,
     fallbackLng: 'pt-BR',
@@ -126,10 +127,7 @@ void i18n
       // mode selector and its insight options.
       'digest',
     ],
-    interpolation: {
-      // React already escapes rendered strings.
-      escapeValue: false,
-    },
+    interpolation,
     detection: {
       order: ['localStorage', 'navigator'],
       lookupLocalStorage: 'md.locale',

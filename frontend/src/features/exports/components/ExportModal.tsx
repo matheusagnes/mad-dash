@@ -196,7 +196,6 @@ function File({ file, mayClose }: { file: ExportedFile; mayClose: boolean }) {
   const message = useMessage();
   const unfinished = isUnfinished(file);
   const canBeClosed = file.status === 'ready' && mayClose;
-  const number = (value: number) => value.toLocaleString(i18n.language);
   const name = `${file.name} (${file.format.toUpperCase()})`;
 
   const save = async () => {
@@ -219,12 +218,12 @@ function File({ file, mayClose }: { file: ExportedFile; mayClose: boolean }) {
     }
     if (file.status === 'running') {
       return file.total === null
-        ? t(said('running'), { rows: number(file.rows) })
-        : t(said('runningOf'), { rows: number(file.rows), total: number(file.total) });
+        ? t(said('running'), { count: file.rows })
+        : t(said('runningOf'), { rows: file.rows, total: file.total });
     }
     return t(said('ready'), {
       count: file.rows,
-      rows: number(file.rows),
+      rows: file.rows,
       until: new Date(file.expiresAt).toLocaleString(i18n.language, {
         dateStyle: 'short',
         timeStyle: 'short',

@@ -7,6 +7,7 @@
  */
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { interpolation, textNumbers } from '@/shared/text-numbers';
 import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
@@ -263,12 +264,12 @@ function detectLocale(): string {
 
 export const embedI18n = createInstance();
 
-void embedI18n.use(initReactI18next).init({
+void embedI18n.use(textNumbers).use(initReactI18next).init({
   resources,
   lng: detectLocale(),
   fallbackLng: 'pt-BR',
   defaultNS: 'embed',
-  interpolation: { escapeValue: false },
+  interpolation,
 });
 addPeriodTexts(embedI18n);
 addTableTexts(embedI18n);

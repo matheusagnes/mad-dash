@@ -25,7 +25,7 @@ describe('AlertEvaluationStatus', () => {
     );
     expect(screen.getByText('Envio parcial')).toBeInTheDocument();
     await userEvent.click(screen.getByText('Ver detalhes'));
-    expect(screen.getByText('Destinos: 1 aceitos, 1 com falha, 1 ignorados.')).toBeVisible();
+    expect(screen.getByText('Destinos. Aceitos: 1. Com falha: 1. Ignorados: 1.')).toBeVisible();
     expect(screen.getByText(/Não confirma leitura ou chegada/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'Revisar canais de envio' })).toHaveAttribute(
       'href',

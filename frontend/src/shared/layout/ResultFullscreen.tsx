@@ -7,13 +7,16 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { blockToRows } from '../blocks/blockToRows';
+import { columnFormats, readRows } from '../blocks/read-rows';
 import type { Block } from '../blocks/types';
 import type { FilterLike } from '../filters/filters';
 import { PointedBlock } from '../points/PointedBlock';
 import { PointPath } from '../points/PointPath';
 import { isPart, type TableMeta, type TableReader } from '../table/reading';
 
-type Rows = NonNullable<ReturnType<typeof blockToRows>>;
+type Rows = NonNullable<ReturnType<typeof blockToRows>> & {
+  formats: ReturnType<typeof columnFormats>;
+};
 interface DownloadAction {
   label: string;
   icon: ReactNode;
@@ -62,6 +65,7 @@ export function ResultFullscreen({
   const closeRef = useRef<HTMLButtonElement>(null);
   const block = result?.block;
   const data = useMemo(() => (block ? blockToRows(block) : null), [block]);
+  const read = useMemo(() => (tab === 'data' && block ? readRows(block) : null), [tab, block]);
   const title = result?.name || t('widget.expand');
   const loading = !result || result.status === 'loading';
   const failed = result?.status === 'error';
@@ -73,7 +77,7 @@ export function ResultFullscreen({
     try {
       const all = isPart(result?.meta?.table) ? await whole?.() : block;
       const rows = all && blockToRows(all);
-      if (rows) await action.run(rows, title);
+      if (rows) await action.run({ ...rows, formats: columnFormats(all, rows.rows) }, title);
     } catch {
       setUndone(true);
     }
@@ -218,10 +222,12 @@ export function ResultFullscreen({
                       </tr>
                     </thead>
                     <tbody>
-                      {data.rows.map((row, i) => (
+                      {read?.rows.map((row, i) => (
                         <tr key={i}>
-                          {row.map((value, j) => (
-                            <td key={j}>{value}</td>
+                          {row.map((cell, j) => (
+                            <td key={j} className={cell.isNumber ? 'r' : undefined}>
+                              {cell.text}
+                            </td>
                           ))}
                         </tr>
                       ))}

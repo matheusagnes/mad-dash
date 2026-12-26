@@ -21,7 +21,7 @@
       "apply": "Apply",
       "reviewFailed": "The bundle could not be read.",
       "applyFailed": "The import was not applied.",
-      "applied": "Imported: {{created}} created, {{updated}} updated, {{removed}} trashed."
+      "applied": "Imported. Created: {{created}}. Updated: {{updated}}. Trashed: {{removed}}."
     },
     "status": {
       "created": "new",
@@ -518,8 +518,8 @@
       "view": "View",
       "columns_one": "{{count}} column",
       "columns_other": "{{count}} columns",
-      "rowEstimate_one": "~{{formatted}} row",
-      "rowEstimate_other": "~{{formatted}} rows"
+      "rowEstimate_one": "~{{count}} row",
+      "rowEstimate_other": "~{{count}} rows"
     },
     "preview": {
       "title_one": "First row",
@@ -749,7 +749,8 @@
       "emptyTitle": "Ask the first question",
       "emptyDescription": "Group by a field or summarize a metric to see the result here.",
       "loading": "Computing…",
-      "meta": "{{rows}} rows · {{ms}} ms",
+      "meta_one": "{{count}} row · {{ms}} ms",
+      "meta_other": "{{count}} rows · {{ms}} ms",
       "truncated": "result cut at the row cap"
     },
     "drill": {
@@ -814,7 +815,8 @@
       "noDates": "This source has no date field. Review its types or choose another question.",
       "noFields": "No fields are available for grouping.",
       "rows": "Record count",
-      "keepFilters": "Your {{count}} existing filters will be kept. You can edit them in the question steps.",
+      "keepFilters_one": "Your existing filter will be kept. You can edit it in the question steps.",
+      "keepFilters_other": "Your {{count}} existing filters will be kept. You can edit them in the question steps.",
       "allRows": "This question adds no status or period filters. Source rules, metric rules and your permissions still apply.",
       "replace": "The question replaces current measures, grouping, ordering, limit and visualization. Undo restores the previous version.",
       "cancel": "Cancel",
@@ -984,7 +986,8 @@
       "help": "Renders every cell of the published version right now, so the next person to open the dashboard finds it ready.",
       "button": "Warm up now",
       "running": "Warming up…",
-      "done": "{{count}} cell(s) warmed.",
+      "done_one": "{{count}} cell warmed.",
+      "done_other": "{{count}} cells warmed.",
       "partial": "{{warmed}} of {{total}} cells warmed — the rest failed.",
       "never": "Never warmed up.",
       "lastAt": "Last warm-up: {{at}}.",
@@ -995,7 +998,7 @@
       "subtitle": "Hit rate and average time per cell, per dashboard.",
       "empty": "No renders recorded in this period.",
       "unknown": "Deleted dashboard",
-      "renders": "{{hits}} from cache · {{misses}} executed",
+      "renders": "From cache: {{hits}} · executed: {{misses}}",
       "hitRate": "{{percent}}% cached",
       "avgRender": "{{ms}} ms/cell"
     }
@@ -1009,9 +1012,11 @@
       "saved": "Materialization saved.",
       "refreshNow": "Refresh now",
       "refreshing": "Refreshing…",
-      "refreshed": "Refreshed: {{rows}} row(s).",
+      "refreshed_one": "Refreshed: {{count}} row.",
+      "refreshed_other": "Refreshed: {{count}} rows.",
       "failed": "The last refresh failed:",
-      "rows": "{{rows}} row(s) on the last run.",
+      "rows_one": "{{count}} row on the last run.",
+      "rows_other": "{{count}} rows on the last run.",
       "mode": {
         "label": "Mode",
         "off": "Query the source",
@@ -1062,14 +1067,16 @@
     "loadFailed": "The pre-aggregations could not be loaded.",
     "summary": "{{metrics}} by {{dimensions}}",
     "refreshNow": "Refresh now",
-    "refreshed": "Rebuilt: {{rows}} row(s).",
+    "refreshed_one": "Rebuilt: {{count}} row.",
+    "refreshed_other": "Rebuilt: {{count}} rows.",
     "edit": "Edit",
     "delete": "Delete",
     "deleteConfirm": "Delete the pre-aggregation \"{{name}}\"? Queries go back to reading the full model.",
     "deleted": "Pre-aggregation deleted.",
     "failed": "The last refresh failed:",
     "neverRun": "Not built yet — no query is answered from it.",
-    "lastRun": "{{rows}} row(s) · refreshed at {{at}}",
+    "lastRun_one": "{{count}} row · refreshed at {{at}}",
+    "lastRun_other": "{{count}} rows · refreshed at {{at}}",
     "saved": "Pre-aggregation saved.",
     "saving": "Saving…",
     "save": "Save",
@@ -1349,7 +1356,7 @@
       "empty": "No evaluation available.",
       "at": "Last attempt: {{date}}",
       "details": "View details",
-      "counts": "Targets: {{accepted}} accepted, {{failed}} failed, {{skipped}} skipped.",
+      "counts": "Targets. Accepted: {{accepted}}. Failed: {{failed}}. Skipped: {{skipped}}.",
       "receipt": "Accepted means the sending service received the message. It does not confirm inbox delivery or that someone read it.",
       "channels": "Review delivery channels",
       "status": {
@@ -1388,7 +1395,7 @@
     "deliveryHealth": {
       "empty": "No delivery attempt is available for this configuration.",
       "version": "Dashboard version: {{version}}.",
-      "reportCounts": "Analyses: {{rendered}} generated, {{unavailable}} unavailable, {{omitted}} beyond the report limit.",
+      "reportCounts": "Analyses. Generated: {{rendered}}. Unavailable: {{unavailable}}. Beyond the report limit: {{omitted}}.",
       "attachments": "Attachment generation warnings: {{count}}. Check the notes in the received report.",
       "uncertain": "The email attempt was interrupted. Some recipients may already have received the report; acceptance counts are unavailable.",
       "dashboard": "Review dashboard",
@@ -1617,7 +1624,8 @@
         "search": "Search groups",
         "empty": "Create a group, such as Finance or Sales, then select it in a connection or collection’s access settings.",
         "noResults": "No results for this search.",
-        "memberCount": "{{count}} participant(s)",
+        "memberCount_one": "{{count}} participant",
+        "memberCount_other": "{{count}} participants",
         "edit": "Edit group",
         "editNamed": "Edit group {{name}}",
         "delete": "Delete group",
@@ -1875,10 +1883,13 @@
       "modeCreateHint": "Creates a new table without changing previous ones.",
       "modeReplace": "Replace",
       "modeReplaceHint": "Replaces this table’s data after review.",
-      "previewTitle": "Preview ({{count}} rows)",
-      "previewHint": "Entire file validated: {{rows}} rows. The types below will be used for import.",
+      "previewTitle_one": "Preview ({{count}} row)",
+      "previewTitle_other": "Preview ({{count}} rows)",
+      "previewHint_one": "Entire file validated: {{count}} row. The types below will be used for import.",
+      "previewHint_other": "Entire file validated: {{count}} rows. The types below will be used for import.",
       "submit": "Upload",
-      "success": "Table {{table}} imported with {{rows}} rows.",
+      "success_one": "Table {{table}} imported with {{count}} row.",
+      "success_other": "Table {{table}} imported with {{count}} rows.",
       "openSource": "Open connection",
       "error": "Could not upload the file.",
       "readyTitle": "Your data is ready",
@@ -1889,7 +1900,8 @@
       "later": "Do this later",
       "history": "Import history",
       "noHistory": "No imports recorded yet.",
-      "historyEntry": "{{rows}} rows · {{date}}",
+      "historyEntry_one": "{{count}} row · {{date}}",
+      "historyEntry_other": "{{count}} rows · {{date}}",
       "updateTable": "Update this table",
       "previous": "Previous",
       "next": "Next",
@@ -1902,7 +1914,8 @@
       "replaceImpact": "Check names and types: removing or changing columns may affect analyses using this table.",
       "columnType": "Type of {{column}}",
       "detectTypes": "Use detected types",
-      "formulas": "{{count}} formulas: the results saved in Excel will be imported. Formulas are not recalculated.",
+      "formulas_one": "{{count}} formula: the result saved in Excel will be imported. The formula is not recalculated.",
+      "formulas_other": "{{count}} formulas: the results saved in Excel will be imported. Formulas are not recalculated.",
       "reasons": {
         "invalid_file": "The file could not be read. Use a valid UTF-8 CSV or XLSX file.",
         "empty": "The spreadsheet is empty.",
@@ -2094,8 +2107,10 @@
       "refreshing": "Refreshing…",
       "cachedSynced": "Cached schema · synced {{ago}}",
       "synced": "Schema synced {{ago}}",
-      "tables": "{{n}} tables",
-      "rows": "{{n}} rows",
+      "tables_one": "{{count}} table",
+      "tables_other": "{{count}} tables",
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
       "nullable": "null"
     },
     "sslModes": {
@@ -2281,7 +2296,8 @@
           "saml": "SAML",
           "scim": "SCIM"
         },
-        "page": "Page {{page}} of {{pages}} — {{total}} people",
+        "page_one": "Page {{page}} of {{pages}} — {{count}} person",
+        "page_other": "Page {{page}} of {{pages}} — {{count}} people",
         "previous": "Previous",
         "next": "Next"
       }
@@ -2355,14 +2371,15 @@
         "label": "Views and renders per day",
         "views": "Views",
         "renders": "Renders",
-        "day": "{{date}}: {{views}} views, {{renders}} renders"
+        "day": "{{date}}. Views: {{views}}. Renders: {{renders}}"
       },
       "channels": {
         "studio": "Studio",
         "embed": "Embedded",
         "public": "Public link"
       },
-      "viewCount": "{{views}} views",
+      "viewCount_one": "{{count}} view",
+      "viewCount_other": "{{count}} views",
       "dashboards": {
         "title": "Most viewed dashboards",
         "empty": "No views recorded in this period.",
@@ -2499,7 +2516,8 @@
         "missing_dependency": "A connection, analysis or definition is missing from the publication.",
         "unreadable": "Its content cannot be read. The reason is in the log."
       },
-      "unavailable": "{{count}} active destinations point to unavailable dashboards. Review the trash and existing embeds.",
+      "unavailable_one": "{{count}} active destination points to an unavailable dashboard. Review the trash and existing embeds.",
+      "unavailable_other": "{{count}} active destinations point to unavailable dashboards. Review the trash and existing embeds.",
       "empty": "No connections yet. Add a connection to begin the review.",
       "noMatches": "No connections match your search.",
       "resourceRestricted": "Restricted resource access",
@@ -2511,7 +2529,14 @@
         "unrestricted": "Fully open"
       },
       "managed": "Holds the spreadsheets that people sent. It can only be opened by rules, table by table.",
-      "summary": "{{models}} models · {{analyses}} current analyses · {{publications}} published versions in use",
+      "summary": {
+        "models_one": "{{count}} model",
+        "models_other": "{{count}} models",
+        "analyses_one": "{{count}} current analysis",
+        "analyses_other": "{{count}} current analyses",
+        "publications_one": "{{count}} published version in use",
+        "publications_other": "{{count}} published versions in use"
+      },
       "dependencies": "View dependencies and impact",
       "models": "Models and tables",
       "analyses": "Current analyses",
@@ -2523,8 +2548,16 @@
       "version": "Version {{version}}",
       "current": "Current publication",
       "pinned": "Version pinned by an embed",
-      "destinations": "{{links}} public links · {{embeds}} embeds · {{subscriptions}} active subscriptions",
-      "publishedSql": "{{count}} SQL analyses in this version stop opening for people who have rules.",
+      "destinations": {
+        "links_one": "{{count}} public link",
+        "links_other": "{{count}} public links",
+        "embeds_one": "{{count}} embed",
+        "embeds_other": "{{count}} embeds",
+        "subscriptions_one": "{{count}} active subscription",
+        "subscriptions_other": "{{count}} active subscriptions"
+      },
+      "publishedSql_one": "{{count}} SQL analysis in this version stops opening for person who have rules.",
+      "publishedSql_other": "{{count}} SQL analyses in this version stop opening for people who have rules.",
       "tables": "Tables in this version: {{tables}}"
     },
     "rowPolicy": {
@@ -2545,7 +2578,8 @@
       "reload": "Load current version and discard edits",
       "saved": "Rules saved.",
       "reviewTitle": "Review who can access the data",
-      "reviewHint": "The configuration below replaces every saved rule for this connection ({{count}} tables). Check people, groups and values before saving.",
+      "reviewHint_one": "The configuration below replaces every saved rule for this connection ({{count}} table). Check people, groups and values before saving.",
+      "reviewHint_other": "The configuration below replaces every saved rule for this connection ({{count}} tables). Check people, groups and values before saving.",
       "tables": "Tables and permissions",
       "denialHint": "A table without a rule is closed while protection is on. Each person sees everything that they, their groups and their attribute allow, together.",
       "empty": "No rules. While protection is on, only administrators can query this connection.",
@@ -5426,7 +5460,7 @@
         "label": "Executions per day, with the failed share",
         "runs": "Executions",
         "failed": "Failures",
-        "day": "{{date}}: {{runs}} executions, {{failed}} failures"
+        "day": "{{date}}. Executions: {{runs}}. Failures: {{failed}}"
       },
       "footnote": "Only admins see this panel. History is deleted according to the server's retention setting."
     },
@@ -5811,7 +5845,8 @@
     "needReview": "to review",
     "coverage": "{{count}} configured · {{unknown}} unverified",
     "openSignal": "Open {{signal}}",
-    "running": "{{count}} evaluations or deliveries in progress",
+    "running_one": "{{count}} evaluation or delivery in progress",
+    "running_other": "{{count}} evaluations or deliveries in progress",
     "interpret": "How to interpret and resolve",
     "connectionHelp": "Connections: the last test failed or there is no verification within 24 hours. Open the connection and run a new test. This summary does not test databases in real time.",
     "localHelp": "Local updates: review models with failed refreshes or snapshots older than the configured maximum age. Queries may fall back to the source; this does not measure the age of source data.",
@@ -6236,7 +6271,8 @@
     "files": "Your files",
     "empty": "No files yet. Only you can see the ones you ask for.",
     "waiting": "Waiting",
-    "running": "{{rows}} rows so far",
+    "running_one": "{{count}} row so far",
+    "running_other": "{{count}} rows so far",
     "runningOf": "{{rows}} of {{total}} rows",
     "progress": "Progress of {{name}}",
     "ready_one": "{{rows}} row · available until {{until}}",
@@ -6248,7 +6284,8 @@
     "deleteNamed": "Delete {{name}}",
     "failed": "The file could not be made. Try again.",
     "cards": {
-      "running": "{{rows}} cards so far",
+      "running_one": "{{count}} card so far",
+      "running_other": "{{count}} cards so far",
       "runningOf": "{{rows}} of {{total}} cards",
       "ready_one": "Dashboard with {{rows}} card · available until {{until}}",
       "ready_other": "Dashboard with {{rows}} cards · available until {{until}}"
@@ -6260,8 +6297,10 @@
       "hint": "The file is kept as it is, for as long as you want, and does not change when the data does. Whoever sees this widget and may read the same rows finds it here too.",
       "keep": "Keep",
       "title": "Closed reports",
-      "by": "{{rows}} rows · closed by {{who}} on {{when}}",
-      "byNobody": "{{rows}} rows · closed on {{when}}",
+      "by_one": "{{count}} row · closed by {{who}} on {{when}}",
+      "by_other": "{{count}} rows · closed by {{who}} on {{when}}",
+      "byNobody_one": "{{count}} row · closed on {{when}}",
+      "byNobody_other": "{{count}} rows · closed on {{when}}",
       "failed": "The closed reports could not be loaded.",
       "deleteTitle": "Delete “{{name}}”?",
       "deleteText": "Nobody will be able to download this report any more, and it does not go to the trash. A report made today may have other numbers.",

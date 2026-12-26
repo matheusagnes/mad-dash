@@ -21,7 +21,7 @@
       "apply": "Aplicar",
       "reviewFailed": "Não foi possível ler o pacote.",
       "applyFailed": "A importação não foi aplicada.",
-      "applied": "Importado: {{created}} criados, {{updated}} atualizados, {{removed}} na lixeira."
+      "applied": "Importado. Criados: {{created}}. Atualizados: {{updated}}. Na lixeira: {{removed}}."
     },
     "status": {
       "created": "novos",
@@ -518,8 +518,8 @@
       "view": "Visão",
       "columns_one": "{{count}} coluna",
       "columns_other": "{{count}} colunas",
-      "rowEstimate_one": "~{{formatted}} linha",
-      "rowEstimate_other": "~{{formatted}} linhas"
+      "rowEstimate_one": "~{{count}} linha",
+      "rowEstimate_other": "~{{count}} linhas"
     },
     "preview": {
       "title_one": "Primeira linha",
@@ -749,7 +749,8 @@
       "emptyTitle": "Faça a primeira pergunta",
       "emptyDescription": "Agrupe por um campo ou resuma uma métrica para ver o resultado aqui.",
       "loading": "Calculando…",
-      "meta": "{{rows}} linhas · {{ms}} ms",
+      "meta_one": "{{count}} linha · {{ms}} ms",
+      "meta_other": "{{count}} linhas · {{ms}} ms",
       "truncated": "resultado cortado no limite de linhas"
     },
     "drill": {
@@ -814,7 +815,8 @@
       "noDates": "Não há campo do tipo data nesta fonte. Revise os tipos ou escolha outra pergunta.",
       "noFields": "Não há campos disponíveis para agrupar.",
       "rows": "Quantidade de registros",
-      "keepFilters": "Os {{count}} filtros atuais serão mantidos. Você pode editá-los nos passos da pergunta.",
+      "keepFilters_one": "O filtro atual será mantido. Você pode editá-lo nos passos da pergunta.",
+      "keepFilters_other": "Os {{count}} filtros atuais serão mantidos. Você pode editá-los nos passos da pergunta.",
       "allRows": "Esta pergunta não adiciona filtros de status ou período. As regras da fonte, do indicador e suas permissões continuam valendo.",
       "replace": "A pergunta substitui medidas, agrupamentos, ordenação, limite e visualização atuais. Desfazer recupera a versão anterior.",
       "cancel": "Cancelar",
@@ -984,7 +986,8 @@
       "help": "Renderiza agora todas as células da versão publicada, para que a próxima pessoa a abrir o painel já encontre tudo pronto.",
       "button": "Aquecer agora",
       "running": "Aquecendo…",
-      "done": "{{count}} célula(s) aquecida(s).",
+      "done_one": "{{count}} célula aquecida.",
+      "done_other": "{{count}} células aquecidas.",
       "partial": "{{warmed}} de {{total}} células aquecidas — as demais falharam.",
       "never": "Ainda não foi aquecido.",
       "lastAt": "Último aquecimento: {{at}}.",
@@ -995,7 +998,7 @@
       "subtitle": "Proporção de acertos e tempo médio por célula, por painel.",
       "empty": "Nenhuma renderização registrada no período.",
       "unknown": "Painel removido",
-      "renders": "{{hits}} do cache · {{misses}} executadas",
+      "renders": "Do cache: {{hits}} · executadas: {{misses}}",
       "hitRate": "{{percent}}% do cache",
       "avgRender": "{{ms}} ms/célula"
     }
@@ -1009,9 +1012,11 @@
       "saved": "Materialização salva.",
       "refreshNow": "Atualizar agora",
       "refreshing": "Atualizando…",
-      "refreshed": "Atualizado: {{rows}} linha(s).",
+      "refreshed_one": "Atualizado: {{count}} linha.",
+      "refreshed_other": "Atualizado: {{count}} linhas.",
       "failed": "A última atualização falhou:",
-      "rows": "{{rows}} linha(s) na última execução.",
+      "rows_one": "{{count}} linha na última execução.",
+      "rows_other": "{{count}} linhas na última execução.",
       "mode": {
         "label": "Modo",
         "off": "Consultar a fonte",
@@ -1062,14 +1067,16 @@
     "loadFailed": "Não foi possível carregar as pré-agregações.",
     "summary": "{{metrics}} por {{dimensions}}",
     "refreshNow": "Atualizar agora",
-    "refreshed": "Atualizada: {{rows}} linha(s).",
+    "refreshed_one": "Atualizada: {{count}} linha.",
+    "refreshed_other": "Atualizada: {{count}} linhas.",
     "edit": "Editar",
     "delete": "Excluir",
     "deleteConfirm": "Excluir a pré-agregação \"{{name}}\"? As consultas voltam a ler o modelo completo.",
     "deleted": "Pré-agregação excluída.",
     "failed": "A última atualização falhou:",
     "neverRun": "Ainda não foi construída — nenhuma consulta é respondida por ela.",
-    "lastRun": "{{rows}} linha(s) · atualizada em {{at}}",
+    "lastRun_one": "{{count}} linha · atualizada em {{at}}",
+    "lastRun_other": "{{count}} linhas · atualizada em {{at}}",
     "saved": "Pré-agregação salva.",
     "saving": "Salvando…",
     "save": "Salvar",
@@ -1349,7 +1356,7 @@
       "empty": "Nenhuma avaliação disponível.",
       "at": "Última tentativa: {{date}}",
       "details": "Ver detalhes",
-      "counts": "Destinos: {{accepted}} aceitos, {{failed}} com falha, {{skipped}} ignorados.",
+      "counts": "Destinos. Aceitos: {{accepted}}. Com falha: {{failed}}. Ignorados: {{skipped}}.",
       "receipt": "Aceito significa que o serviço de envio recebeu a mensagem. Não confirma leitura ou chegada à caixa de entrada.",
       "channels": "Revisar canais de envio",
       "status": {
@@ -1388,7 +1395,7 @@
     "deliveryHealth": {
       "empty": "Nenhuma tentativa de envio disponível para esta configuração.",
       "version": "Versão do dashboard: {{version}}.",
-      "reportCounts": "Análises: {{rendered}} geradas, {{unavailable}} indisponíveis, {{omitted}} fora do limite do relatório.",
+      "reportCounts": "Análises. Geradas: {{rendered}}. Indisponíveis: {{unavailable}}. Fora do limite do relatório: {{omitted}}.",
       "attachments": "Avisos na geração de anexos: {{count}}. Confira os avisos no relatório recebido.",
       "uncertain": "A tentativa de e-mail foi interrompida. Parte dos destinatários pode já ter recebido o relatório; a contagem de aceitação não está disponível.",
       "dashboard": "Revisar dashboard",
@@ -1617,7 +1624,8 @@
         "search": "Buscar grupos",
         "empty": "Crie um grupo, como Financeiro ou Comercial, e selecione-o no acesso de uma conexão ou coleção.",
         "noResults": "Nenhum resultado para esta busca.",
-        "memberCount": "{{count}} participante(s)",
+        "memberCount_one": "{{count}} participante",
+        "memberCount_other": "{{count}} participantes",
         "edit": "Editar grupo",
         "editNamed": "Editar grupo {{name}}",
         "delete": "Excluir grupo",
@@ -1875,10 +1883,13 @@
       "modeCreateHint": "Cria uma tabela nova sem alterar as anteriores.",
       "modeReplace": "Substituir",
       "modeReplaceHint": "Substitui os dados desta tabela após a revisão.",
-      "previewTitle": "Prévia ({{count}} linhas)",
-      "previewHint": "Arquivo inteiro validado: {{rows}} linhas. Os tipos abaixo serão usados na importação.",
+      "previewTitle_one": "Prévia ({{count}} linha)",
+      "previewTitle_other": "Prévia ({{count}} linhas)",
+      "previewHint_one": "Arquivo inteiro validado: {{count}} linha. Os tipos abaixo serão usados na importação.",
+      "previewHint_other": "Arquivo inteiro validado: {{count}} linhas. Os tipos abaixo serão usados na importação.",
       "submit": "Enviar",
-      "success": "Tabela {{table}} importada com {{rows}} linhas.",
+      "success_one": "Tabela {{table}} importada com {{count}} linha.",
+      "success_other": "Tabela {{table}} importada com {{count}} linhas.",
       "openSource": "Abrir conexão",
       "error": "Não foi possível enviar o arquivo.",
       "readyTitle": "Seus dados estão prontos",
@@ -1889,7 +1900,8 @@
       "later": "Fazer isso depois",
       "history": "Histórico de importações",
       "noHistory": "Nenhuma importação registrada ainda.",
-      "historyEntry": "{{rows}} linhas · {{date}}",
+      "historyEntry_one": "{{count}} linha · {{date}}",
+      "historyEntry_other": "{{count}} linhas · {{date}}",
       "updateTable": "Atualizar esta tabela",
       "previous": "Anterior",
       "next": "Próxima",
@@ -1902,7 +1914,8 @@
       "replaceImpact": "Confira os nomes e tipos: remover ou alterar colunas pode afetar análises que usam esta tabela.",
       "columnType": "Tipo de {{column}}",
       "detectTypes": "Usar tipos detectados",
-      "formulas": "{{count}} fórmulas: serão importados os resultados salvos no Excel. As fórmulas não são recalculadas.",
+      "formulas_one": "{{count}} fórmula: será importado o resultado salvo no Excel. A fórmula não é recalculada.",
+      "formulas_other": "{{count}} fórmulas: serão importados os resultados salvos no Excel. As fórmulas não são recalculadas.",
       "reasons": {
         "invalid_file": "O arquivo não pôde ser lido. Use CSV em UTF-8 ou XLSX válido.",
         "empty": "A planilha está vazia.",
@@ -2094,8 +2107,10 @@
       "refreshing": "Atualizando…",
       "cachedSynced": "Esquema em cache · sincronizado {{ago}}",
       "synced": "Esquema sincronizado {{ago}}",
-      "tables": "{{n}} tabelas",
-      "rows": "{{n}} linhas",
+      "tables_one": "{{count}} tabela",
+      "tables_other": "{{count}} tabelas",
+      "rows_one": "{{count}} linha",
+      "rows_other": "{{count}} linhas",
       "nullable": "null"
     },
     "sslModes": {
@@ -2281,7 +2296,8 @@
           "saml": "SAML",
           "scim": "SCIM"
         },
-        "page": "Página {{page}} de {{pages}} — {{total}} pessoas",
+        "page_one": "Página {{page}} de {{pages}} — {{count}} pessoa",
+        "page_other": "Página {{page}} de {{pages}} — {{count}} pessoas",
         "previous": "Anterior",
         "next": "Próxima"
       }
@@ -2355,14 +2371,15 @@
         "label": "Visualizações e renderizações por dia",
         "views": "Visualizações",
         "renders": "Renderizações",
-        "day": "{{date}}: {{views}} visualizações, {{renders}} renderizações"
+        "day": "{{date}}. Visualizações: {{views}}. Renderizações: {{renders}}"
       },
       "channels": {
         "studio": "Studio",
         "embed": "Incorporado",
         "public": "Link público"
       },
-      "viewCount": "{{views}} visualizações",
+      "viewCount_one": "{{count}} visualização",
+      "viewCount_other": "{{count}} visualizações",
       "dashboards": {
         "title": "Painéis mais vistos",
         "empty": "Nenhuma visualização registrada neste período.",
@@ -2499,7 +2516,8 @@
         "missing_dependency": "Falta uma conexão, análise ou definição na publicação.",
         "unreadable": "O conteúdo não pode ser lido. O motivo está no log."
       },
-      "unavailable": "{{count}} destinos ativos apontam para dashboards indisponíveis. Revise a lixeira e as incorporações existentes.",
+      "unavailable_one": "{{count}} destino ativo aponta para um dashboard indisponível. Revise a lixeira e as incorporações existentes.",
+      "unavailable_other": "{{count}} destinos ativos apontam para dashboards indisponíveis. Revise a lixeira e as incorporações existentes.",
       "empty": "Nenhuma conexão cadastrada. Adicione uma conexão para começar a revisão.",
       "noMatches": "Nenhuma conexão corresponde à busca.",
       "resourceRestricted": "Acesso por recurso restrito",
@@ -2511,7 +2529,14 @@
         "unrestricted": "Aberta por inteiro"
       },
       "managed": "Guarda as planilhas enviadas. Só pode ser aberta por regras, tabela por tabela.",
-      "summary": "{{models}} modelos · {{analyses}} análises atuais · {{publications}} versões publicadas em uso",
+      "summary": {
+        "models_one": "{{count}} modelo",
+        "models_other": "{{count}} modelos",
+        "analyses_one": "{{count}} análise atual",
+        "analyses_other": "{{count}} análises atuais",
+        "publications_one": "{{count}} versão publicada em uso",
+        "publications_other": "{{count}} versões publicadas em uso"
+      },
       "dependencies": "Ver dependências e impacto",
       "models": "Modelos e tabelas",
       "analyses": "Análises atuais",
@@ -2523,8 +2548,16 @@
       "version": "Versão {{version}}",
       "current": "Publicação atual",
       "pinned": "Versão fixada em incorporação",
-      "destinations": "{{links}} links públicos · {{embeds}} incorporações · {{subscriptions}} assinaturas ativas",
-      "publishedSql": "{{count}} análises em SQL nesta versão deixam de abrir para quem tem regras.",
+      "destinations": {
+        "links_one": "{{count}} link público",
+        "links_other": "{{count}} links públicos",
+        "embeds_one": "{{count}} incorporação",
+        "embeds_other": "{{count}} incorporações",
+        "subscriptions_one": "{{count}} assinatura ativa",
+        "subscriptions_other": "{{count}} assinaturas ativas"
+      },
+      "publishedSql_one": "{{count}} análise em SQL nesta versão deixa de abrir para quem tem regras.",
+      "publishedSql_other": "{{count}} análises em SQL nesta versão deixam de abrir para quem tem regras.",
       "tables": "Tabelas nesta versão: {{tables}}"
     },
     "rowPolicy": {
@@ -2545,7 +2578,8 @@
       "reload": "Carregar versão atual e descartar edição",
       "saved": "Regras salvas.",
       "reviewTitle": "Revise quem poderá acessar os dados",
-      "reviewHint": "A configuração abaixo substituirá todas as regras salvas desta conexão ({{count}} tabelas). Confira pessoas, grupos e valores antes de salvar.",
+      "reviewHint_one": "A configuração abaixo substituirá todas as regras salvas desta conexão ({{count}} tabela). Confira pessoas, grupos e valores antes de salvar.",
+      "reviewHint_other": "A configuração abaixo substituirá todas as regras salvas desta conexão ({{count}} tabelas). Confira pessoas, grupos e valores antes de salvar.",
       "tables": "Tabelas e permissões",
       "denialHint": "Tabela sem regra fica fechada quando a proteção está ligada. Cada pessoa vê a soma do que ela, os seus grupos e o seu atributo permitem.",
       "empty": "Nenhuma regra. Com a proteção ligada, só quem administra consulta esta conexão.",
@@ -5426,7 +5460,7 @@
         "label": "Execuções por dia, com a parcela que falhou",
         "runs": "Execuções",
         "failed": "Falhas",
-        "day": "{{date}}: {{runs}} execuções, {{failed}} falhas"
+        "day": "{{date}}. Execuções: {{runs}}. Falhas: {{failed}}"
       },
       "footnote": "Só administradores veem este painel. O histórico é apagado conforme a retenção configurada no servidor."
     },
@@ -5811,7 +5845,8 @@
     "needReview": "para revisar",
     "coverage": "{{count}} configurados · {{unknown}} sem verificação",
     "openSignal": "Abrir {{signal}}",
-    "running": "{{count}} avaliações ou entregas em andamento",
+    "running_one": "{{count}} avaliação ou entrega em andamento",
+    "running_other": "{{count}} avaliações ou entregas em andamento",
     "interpret": "Como interpretar e resolver",
     "connectionHelp": "Conexões: o último teste registrou falha ou falta uma verificação nas últimas 24 horas. Abra a conexão e execute um novo teste. Este resumo não testa bancos em tempo real.",
     "localHelp": "Atualizações locais: revise modelos com falha ou cuja cópia ultrapassou a idade máxima configurada. O sistema pode consultar a fonte como alternativa; isto não mede a idade dos dados dessa fonte.",
@@ -6236,7 +6271,8 @@
     "files": "Seus arquivos",
     "empty": "Nenhum arquivo ainda. Só você vê os que pedir.",
     "waiting": "Na fila",
-    "running": "{{rows}} linhas até agora",
+    "running_one": "{{count}} linha até agora",
+    "running_other": "{{count}} linhas até agora",
     "runningOf": "{{rows}} de {{total}} linhas",
     "progress": "Andamento de {{name}}",
     "ready_one": "{{rows}} linha · disponível até {{until}}",
@@ -6248,7 +6284,8 @@
     "deleteNamed": "Excluir {{name}}",
     "failed": "O arquivo não pôde ser feito. Tente de novo.",
     "cards": {
-      "running": "{{rows}} cartões até agora",
+      "running_one": "{{count}} cartão até agora",
+      "running_other": "{{count}} cartões até agora",
       "runningOf": "{{rows}} de {{total}} cartões",
       "ready_one": "Dashboard com {{rows}} cartão · disponível até {{until}}",
       "ready_other": "Dashboard com {{rows}} cartões · disponível até {{until}}"
@@ -6260,8 +6297,10 @@
       "hint": "O arquivo fica guardado como está, sem prazo, e não muda quando os dados mudam. Quem vê este widget e pode ler as mesmas linhas também o encontra aqui.",
       "keep": "Guardar",
       "title": "Relatórios fechados",
-      "by": "{{rows}} linhas · fechado por {{who}} em {{when}}",
-      "byNobody": "{{rows}} linhas · fechado em {{when}}",
+      "by_one": "{{count}} linha · fechado por {{who}} em {{when}}",
+      "by_other": "{{count}} linhas · fechado por {{who}} em {{when}}",
+      "byNobody_one": "{{count}} linha · fechado em {{when}}",
+      "byNobody_other": "{{count}} linhas · fechado em {{when}}",
       "failed": "Não foi possível carregar os relatórios fechados.",
       "deleteTitle": "Excluir “{{name}}”?",
       "deleteText": "Ninguém mais poderá baixar este relatório, e ele não vai para a lixeira. Um relatório feito hoje pode trazer outros números.",

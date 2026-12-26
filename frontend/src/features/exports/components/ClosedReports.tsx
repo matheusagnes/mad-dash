@@ -83,7 +83,7 @@ function Report({
         <p className="truncate text-sm">{name}</p>
         <p className="text-xs text-muted-foreground">
           {t(report.closedBy ? 'closed.by' : 'closed.byNobody', {
-            rows: report.rows.toLocaleString(i18n.language),
+            count: report.rows,
             who: report.closedBy?.name,
             when: new Date(report.closedAt).toLocaleDateString(i18n.language),
           })}

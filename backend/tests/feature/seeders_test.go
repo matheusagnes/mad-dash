@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
@@ -134,6 +135,30 @@ func TestSeedingAgainLeavesWhatPeopleDid(t *testing.T) {
 		left(t, client, table, count)
 	}
 	contains(t, member.Get(dashboards+"/"+board.ULID).AssertOK().Body, `"name":"Mine"`)
+}
+
+func TestTheExamplesEndToday(t *testing.T) {
+	root := t.TempDir()
+	client := tests.New(t, map[string]string{"MD_SQLITE_ROOT": root})
+	client.TravelTo(time.Date(2027, 3, 9, 15, 0, 0, 0, time.UTC))
+	seed(client, "demo")
+	found, err := filepath.Glob(filepath.Join(root, "demo", "*.sqlite"))
+	if err != nil || len(found) != 1 {
+		t.Fatal(found, err)
+	}
+	file, err := sql.Open("sqlite", found[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	var last, first string
+	var count int
+	if err := file.QueryRow("SELECT max(created_at), min(created_at), count(*) FROM orders").Scan(&last, &first, &count); err != nil {
+		t.Fatal(err)
+	}
+	if last > "2027-03-09" || last < "2027-03-01" || first > "2026-04-05" || count < 800 {
+		t.Errorf("%d orders from %s to %s", count, first, last)
+	}
 }
 
 func TestTheBooksOfTheEnterprise(t *testing.T) {

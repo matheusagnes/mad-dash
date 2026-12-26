@@ -21,7 +21,7 @@
       "apply": "Aplicar",
       "reviewFailed": "No se pudo leer el paquete.",
       "applyFailed": "La importación no se aplicó.",
-      "applied": "Importado: {{created}} creados, {{updated}} actualizados, {{removed}} en la papelera."
+      "applied": "Importado. Creados: {{created}}. Actualizados: {{updated}}. En la papelera: {{removed}}."
     },
     "status": {
       "created": "nuevos",
@@ -518,8 +518,8 @@
       "view": "Vista",
       "columns_one": "{{count}} columna",
       "columns_other": "{{count}} columnas",
-      "rowEstimate_one": "~{{formatted}} fila",
-      "rowEstimate_other": "~{{formatted}} filas"
+      "rowEstimate_one": "~{{count}} fila",
+      "rowEstimate_other": "~{{count}} filas"
     },
     "preview": {
       "title_one": "Primera fila",
@@ -749,7 +749,8 @@
       "emptyTitle": "Haz la primera pregunta",
       "emptyDescription": "Agrupa por un campo o resume una métrica para ver el resultado aquí.",
       "loading": "Calculando…",
-      "meta": "{{rows}} filas · {{ms}} ms",
+      "meta_one": "{{count}} fila · {{ms}} ms",
+      "meta_other": "{{count}} filas · {{ms}} ms",
       "truncated": "resultado recortado en el límite de filas"
     },
     "drill": {
@@ -814,7 +815,8 @@
       "noDates": "Esta fuente no tiene un campo de fecha. Revisa sus tipos o elige otra pregunta.",
       "noFields": "No hay campos disponibles para agrupar.",
       "rows": "Cantidad de registros",
-      "keepFilters": "Se conservarán los {{count}} filtros actuales. Puedes editarlos en los pasos de la pregunta.",
+      "keepFilters_one": "Se conservará el filtro actual. Puedes editarlo en los pasos de la pregunta.",
+      "keepFilters_other": "Se conservarán los {{count}} filtros actuales. Puedes editarlos en los pasos de la pregunta.",
       "allRows": "Esta pregunta no añade filtros de estado ni de período. Se mantienen las reglas de la fuente, del indicador y tus permisos.",
       "replace": "La pregunta sustituye medidas, agrupaciones, orden, límite y visualización actuales. Deshacer recupera la versión anterior.",
       "cancel": "Cancelar",
@@ -984,7 +986,8 @@
       "help": "Renderiza ahora todas las celdas de la versión publicada, para que la próxima persona que abra el panel lo encuentre listo.",
       "button": "Calentar ahora",
       "running": "Calentando…",
-      "done": "{{count}} celda(s) calentada(s).",
+      "done_one": "{{count}} celda calentada.",
+      "done_other": "{{count}} celdas calentadas.",
       "partial": "{{warmed}} de {{total}} celdas calentadas — las demás fallaron.",
       "never": "Todavía no se ha calentado.",
       "lastAt": "Último calentamiento: {{at}}.",
@@ -995,7 +998,7 @@
       "subtitle": "Tasa de aciertos y tiempo medio por celda, por panel.",
       "empty": "No hay renderizados registrados en el período.",
       "unknown": "Panel eliminado",
-      "renders": "{{hits}} desde caché · {{misses}} ejecutadas",
+      "renders": "Desde caché: {{hits}} · ejecutadas: {{misses}}",
       "hitRate": "{{percent}}% desde caché",
       "avgRender": "{{ms}} ms/celda"
     }
@@ -1009,9 +1012,11 @@
       "saved": "Materialización guardada.",
       "refreshNow": "Actualizar ahora",
       "refreshing": "Actualizando…",
-      "refreshed": "Actualizado: {{rows}} fila(s).",
+      "refreshed_one": "Actualizado: {{count}} fila.",
+      "refreshed_other": "Actualizado: {{count}} filas.",
       "failed": "La última actualización falló:",
-      "rows": "{{rows}} fila(s) en la última ejecución.",
+      "rows_one": "{{count}} fila en la última ejecución.",
+      "rows_other": "{{count}} filas en la última ejecución.",
       "mode": {
         "label": "Modo",
         "off": "Consultar la fuente",
@@ -1062,14 +1067,16 @@
     "loadFailed": "No se pudieron cargar las preagregaciones.",
     "summary": "{{metrics}} por {{dimensions}}",
     "refreshNow": "Actualizar ahora",
-    "refreshed": "Actualizada: {{rows}} fila(s).",
+    "refreshed_one": "Actualizada: {{count}} fila.",
+    "refreshed_other": "Actualizada: {{count}} filas.",
     "edit": "Editar",
     "delete": "Eliminar",
     "deleteConfirm": "¿Eliminar la preagregación \"{{name}}\"? Las consultas vuelven a leer el modelo completo.",
     "deleted": "Preagregación eliminada.",
     "failed": "La última actualización falló:",
     "neverRun": "Todavía no se construyó: ninguna consulta se responde desde ella.",
-    "lastRun": "{{rows}} fila(s) · actualizada el {{at}}",
+    "lastRun_one": "{{count}} fila · actualizada el {{at}}",
+    "lastRun_other": "{{count}} filas · actualizada el {{at}}",
     "saved": "Preagregación guardada.",
     "saving": "Guardando…",
     "save": "Guardar",
@@ -1349,7 +1356,7 @@
       "empty": "No hay una evaluación disponible.",
       "at": "Último intento: {{date}}",
       "details": "Ver detalles",
-      "counts": "Destinos: {{accepted}} aceptados, {{failed}} fallidos, {{skipped}} omitidos.",
+      "counts": "Destinos. Aceptados: {{accepted}}. Fallidos: {{failed}}. Omitidos: {{skipped}}.",
       "receipt": "Aceptado significa que el servicio de envío recibió el mensaje. No confirma su llegada a la bandeja de entrada ni su lectura.",
       "channels": "Revisar canales de envío",
       "status": {
@@ -1388,7 +1395,7 @@
     "deliveryHealth": {
       "empty": "No hay intentos de envío disponibles para esta configuración.",
       "version": "Versión del dashboard: {{version}}.",
-      "reportCounts": "Análisis: {{rendered}} generados, {{unavailable}} no disponibles, {{omitted}} fuera del límite del informe.",
+      "reportCounts": "Análisis. Generados: {{rendered}}. No disponibles: {{unavailable}}. Fuera del límite del informe: {{omitted}}.",
       "attachments": "Avisos al generar adjuntos: {{count}}. Revisa las notas del informe recibido.",
       "uncertain": "El intento de correo fue interrumpido. Algunos destinatarios pueden haber recibido el informe; el recuento de aceptación no está disponible.",
       "dashboard": "Revisar dashboard",
@@ -1617,7 +1624,8 @@
         "search": "Buscar grupos",
         "empty": "Crea un grupo, como Finanzas o Ventas, y selecciónalo en el acceso de una conexión o colección.",
         "noResults": "No hay resultados para esta búsqueda.",
-        "memberCount": "{{count}} participante(s)",
+        "memberCount_one": "{{count}} participante",
+        "memberCount_other": "{{count}} participantes",
         "edit": "Editar grupo",
         "editNamed": "Editar grupo {{name}}",
         "delete": "Eliminar grupo",
@@ -1875,10 +1883,13 @@
       "modeCreateHint": "Crea una tabla nueva sin cambiar las anteriores.",
       "modeReplace": "Reemplazar",
       "modeReplaceHint": "Reemplaza los datos de esta tabla después de la revisión.",
-      "previewTitle": "Vista previa ({{count}} filas)",
-      "previewHint": "Archivo completo validado: {{rows}} filas. Se importarán con los tipos indicados.",
+      "previewTitle_one": "Vista previa ({{count}} fila)",
+      "previewTitle_other": "Vista previa ({{count}} filas)",
+      "previewHint_one": "Archivo completo validado: {{count}} fila. Se importarán con los tipos indicados.",
+      "previewHint_other": "Archivo completo validado: {{count}} filas. Se importarán con los tipos indicados.",
       "submit": "Subir",
-      "success": "Tabla {{table}} importada con {{rows}} filas.",
+      "success_one": "Tabla {{table}} importada con {{count}} fila.",
+      "success_other": "Tabla {{table}} importada con {{count}} filas.",
       "openSource": "Abrir conexión",
       "error": "No se pudo subir el archivo.",
       "readyTitle": "Tus datos están listos",
@@ -1889,7 +1900,8 @@
       "later": "Hacerlo después",
       "history": "Historial de importaciones",
       "noHistory": "Todavía no hay importaciones registradas.",
-      "historyEntry": "{{rows}} filas · {{date}}",
+      "historyEntry_one": "{{count}} fila · {{date}}",
+      "historyEntry_other": "{{count}} filas · {{date}}",
       "updateTable": "Actualizar esta tabla",
       "previous": "Anterior",
       "next": "Siguiente",
@@ -1902,7 +1914,8 @@
       "replaceImpact": "Revisa nombres y tipos: eliminar o cambiar columnas puede afectar los análisis que usan esta tabla.",
       "columnType": "Tipo de {{column}}",
       "detectTypes": "Usar tipos detectados",
-      "formulas": "{{count}} fórmulas: se importarán los resultados guardados en Excel. No se recalculan las fórmulas.",
+      "formulas_one": "{{count}} fórmula: se importará el resultado guardado en Excel. No se recalcula la fórmula.",
+      "formulas_other": "{{count}} fórmulas: se importarán los resultados guardados en Excel. No se recalculan las fórmulas.",
       "reasons": {
         "invalid_file": "No se pudo leer el archivo. Usa un CSV UTF-8 o un XLSX válido.",
         "empty": "La hoja está vacía.",
@@ -2094,8 +2107,10 @@
       "refreshing": "Actualizando…",
       "cachedSynced": "Esquema en caché · sincronizado {{ago}}",
       "synced": "Esquema sincronizado {{ago}}",
-      "tables": "{{n}} tablas",
-      "rows": "{{n}} filas",
+      "tables_one": "{{count}} tabla",
+      "tables_other": "{{count}} tablas",
+      "rows_one": "{{count}} fila",
+      "rows_other": "{{count}} filas",
       "nullable": "null"
     },
     "sslModes": {
@@ -2281,7 +2296,8 @@
           "saml": "SAML",
           "scim": "SCIM"
         },
-        "page": "Página {{page}} de {{pages}} — {{total}} personas",
+        "page_one": "Página {{page}} de {{pages}} — {{count}} persona",
+        "page_other": "Página {{page}} de {{pages}} — {{count}} personas",
         "previous": "Anterior",
         "next": "Siguiente"
       }
@@ -2355,14 +2371,15 @@
         "label": "Visualizaciones y renderizaciones por día",
         "views": "Visualizaciones",
         "renders": "Renderizaciones",
-        "day": "{{date}}: {{views}} visualizaciones, {{renders}} renderizaciones"
+        "day": "{{date}}. Visualizaciones: {{views}}. Renderizaciones: {{renders}}"
       },
       "channels": {
         "studio": "Studio",
         "embed": "Incrustado",
         "public": "Enlace público"
       },
-      "viewCount": "{{views}} visualizaciones",
+      "viewCount_one": "{{count}} visualización",
+      "viewCount_other": "{{count}} visualizaciones",
       "dashboards": {
         "title": "Dashboards más vistos",
         "empty": "No se registraron visualizaciones en este período.",
@@ -2499,7 +2516,8 @@
         "missing_dependency": "Falta una conexión, análisis o definición en la publicación.",
         "unreadable": "No se puede leer su contenido. El motivo está en el registro."
       },
-      "unavailable": "{{count}} destinos activos apuntan a dashboards no disponibles. Revise la papelera y las integraciones existentes.",
+      "unavailable_one": "{{count}} destino activo apunta a un dashboard no disponible. Revise la papelera y las integraciones existentes.",
+      "unavailable_other": "{{count}} destinos activos apuntan a dashboards no disponibles. Revise la papelera y las integraciones existentes.",
       "empty": "No hay conexiones. Añada una conexión para comenzar la revisión.",
       "noMatches": "Ninguna conexión coincide con la búsqueda.",
       "resourceRestricted": "Acceso por recurso restringido",
@@ -2511,7 +2529,14 @@
         "unrestricted": "Abierta por completo"
       },
       "managed": "Guarda las hojas de cálculo enviadas. Solo se puede abrir con reglas, tabla por tabla.",
-      "summary": "{{models}} modelos · {{analyses}} análisis actuales · {{publications}} versiones publicadas en uso",
+      "summary": {
+        "models_one": "{{count}} modelo",
+        "models_other": "{{count}} modelos",
+        "analyses_one": "{{count}} análisis actual",
+        "analyses_other": "{{count}} análisis actuales",
+        "publications_one": "{{count}} versión publicada en uso",
+        "publications_other": "{{count}} versiones publicadas en uso"
+      },
       "dependencies": "Ver dependencias e impacto",
       "models": "Modelos y tablas",
       "analyses": "Análisis actuales",
@@ -2523,8 +2548,16 @@
       "version": "Versión {{version}}",
       "current": "Publicación actual",
       "pinned": "Versión fijada en una integración",
-      "destinations": "{{links}} enlaces públicos · {{embeds}} integraciones · {{subscriptions}} suscripciones activas",
-      "publishedSql": "{{count}} análisis en SQL de esta versión dejan de abrirse para quien tiene reglas.",
+      "destinations": {
+        "links_one": "{{count}} enlace público",
+        "links_other": "{{count}} enlaces públicos",
+        "embeds_one": "{{count}} integración",
+        "embeds_other": "{{count}} integraciones",
+        "subscriptions_one": "{{count}} suscripción activa",
+        "subscriptions_other": "{{count}} suscripciones activas"
+      },
+      "publishedSql_one": "{{count}} análisis en SQL de esta versión deja de abrirse para quien tiene reglas.",
+      "publishedSql_other": "{{count}} análisis en SQL de esta versión dejan de abrirse para quien tiene reglas.",
       "tables": "Tablas de esta versión: {{tables}}"
     },
     "rowPolicy": {
@@ -2545,7 +2578,8 @@
       "reload": "Cargar versión actual y descartar cambios",
       "saved": "Reglas guardadas.",
       "reviewTitle": "Revisa quién podrá acceder a los datos",
-      "reviewHint": "La configuración siguiente sustituirá todas las reglas guardadas de esta conexión ({{count}} tablas). Revisa personas, grupos y valores antes de guardar.",
+      "reviewHint_one": "La configuración siguiente sustituirá todas las reglas guardadas de esta conexión ({{count}} tabla). Revisa personas, grupos y valores antes de guardar.",
+      "reviewHint_other": "La configuración siguiente sustituirá todas las reglas guardadas de esta conexión ({{count}} tablas). Revisa personas, grupos y valores antes de guardar.",
       "tables": "Tablas y permisos",
       "denialHint": "Una tabla sin regla queda cerrada con la protección activada. Cada persona ve la suma de lo que permiten ella, sus grupos y su atributo.",
       "empty": "Ninguna regla. Con la protección activada, solo quien administra consulta esta conexión.",
@@ -5426,7 +5460,7 @@
         "label": "Ejecuciones por día, con la parte que falló",
         "runs": "Ejecuciones",
         "failed": "Fallos",
-        "day": "{{date}}: {{runs}} ejecuciones, {{failed}} fallos"
+        "day": "{{date}}. Ejecuciones: {{runs}}. Fallos: {{failed}}"
       },
       "footnote": "Solo los administradores ven este panel. El historial se borra según la retención configurada en el servidor."
     },
@@ -5811,7 +5845,8 @@
     "needReview": "por revisar",
     "coverage": "{{count}} configurados · {{unknown}} sin verificar",
     "openSignal": "Abrir {{signal}}",
-    "running": "{{count}} evaluaciones o entregas en curso",
+    "running_one": "{{count}} evaluación o entrega en curso",
+    "running_other": "{{count}} evaluaciones o entregas en curso",
     "interpret": "Cómo interpretar y resolver",
     "connectionHelp": "Conexiones: la última prueba falló o falta una verificación en las últimas 24 horas. Abre la conexión y ejecuta otra prueba. Este resumen no prueba bases de datos en tiempo real.",
     "localHelp": "Actualizaciones locales: revisa modelos con fallos o copias que superaron la antigüedad máxima configurada. Las consultas pueden recurrir a la fuente; esto no mide la antigüedad de sus datos.",
@@ -6236,7 +6271,8 @@
     "files": "Tus archivos",
     "empty": "Todavía no hay archivos. Solo tú ves los que pides.",
     "waiting": "En espera",
-    "running": "{{rows}} filas hasta ahora",
+    "running_one": "{{count}} fila hasta ahora",
+    "running_other": "{{count}} filas hasta ahora",
     "runningOf": "{{rows}} de {{total}} filas",
     "progress": "Avance de {{name}}",
     "ready_one": "{{rows}} fila · disponible hasta {{until}}",
@@ -6248,7 +6284,8 @@
     "deleteNamed": "Eliminar {{name}}",
     "failed": "No se pudo hacer el archivo. Inténtalo de nuevo.",
     "cards": {
-      "running": "{{rows}} tarjetas hasta ahora",
+      "running_one": "{{count}} tarjeta hasta ahora",
+      "running_other": "{{count}} tarjetas hasta ahora",
       "runningOf": "{{rows}} de {{total}} tarjetas",
       "ready_one": "Dashboard con {{rows}} tarjeta · disponible hasta {{until}}",
       "ready_other": "Dashboard con {{rows}} tarjetas · disponible hasta {{until}}"
@@ -6260,8 +6297,10 @@
       "hint": "El archivo queda guardado como está, sin plazo, y no cambia cuando cambian los datos. Quien ve este widget y puede leer las mismas filas también lo encuentra aquí.",
       "keep": "Conservar",
       "title": "Informes cerrados",
-      "by": "{{rows}} filas · cerrado por {{who}} el {{when}}",
-      "byNobody": "{{rows}} filas · cerrado el {{when}}",
+      "by_one": "{{count}} fila · cerrado por {{who}} el {{when}}",
+      "by_other": "{{count}} filas · cerrado por {{who}} el {{when}}",
+      "byNobody_one": "{{count}} fila · cerrado el {{when}}",
+      "byNobody_other": "{{count}} filas · cerrado el {{when}}",
       "failed": "No se pudieron cargar los informes cerrados.",
       "deleteTitle": "¿Eliminar “{{name}}”?",
       "deleteText": "Nadie más podrá descargar este informe, y no va a la papelera. Un informe hecho hoy puede traer otros números.",
