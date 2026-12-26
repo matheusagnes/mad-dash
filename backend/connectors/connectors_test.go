@@ -389,7 +389,7 @@ func TestOnlyWhoConnectedPointsAnAccountSomewhereElse(t *testing.T) {
 			t.Errorf("%s changed it: %s %v", who, stored(), asked)
 		}
 		shown := data[models.ConnectorAccountSummary](t, a.client.WithToken(token).Get(accounts+"/"+account.ULID).AssertOK())
-		if !shown.CanEdit || shown.CanChange || shown.Options != nil {
+		if !shown.CanEdit || shown.CanChange || len(shown.Options) != 0 {
 			t.Errorf("%s: %+v", who, shown)
 		}
 		a.client.WithToken(token).PatchJSON(accounts+"/"+account.ULID, map[string]any{"name": "Requests", "hours": 6}).AssertOK()
@@ -675,7 +675,7 @@ func TestTheOneThatIsKilled(t *testing.T) {
 		t.Skip("it runs by the other test")
 	}
 	client := tests.New(t, map[string]string{"DATABASE_URL": "sqlite:" + path, "MD_SQLITE_ROOT": filepath.Dir(path), "MD_CONNECTORS_PRIVATE_NETWORKS": "true"})
-	client.TravelTo(noon.Add(24 * time.Hour))
+	client.TravelTo(noon.Add(25 * time.Hour))
 	in := services.From(client.Context()).Accounts
 	in.Bases = (&service{Server: at(os.Getenv("MD_TEST_SERVICE"))}).bases()
 	step, last := 0, 0
@@ -716,7 +716,10 @@ func TestAServerThatStopsNeitherLosesNorRepeatsARow(t *testing.T) {
 	}
 	want := "2026-01-05/one/5 2026-01-06/one/6 2026-01-07/one/7 2026-01-08/one/8 2026-01-09/one/9 2026-01-10/one/99 2026-01-11/one/11 2026-01-11/two/12|" +
 		"1/10 2/22 3/33 4/44|2/two 5/five|2026-01-10/100 2026-01-11/101"
+	renewal := maps.Clone(a.service.renewal)
 	for step, stages := 1, map[string]bool{}; ; step++ {
+		// Each time begins from the same copy of the database, with a way to renew that is good once.
+		a.service.set(func() { a.service.renewal = maps.Clone(renewal) })
 		where := a.killedAt(t, first, account, step, want)
 		if where == "" {
 			for _, stage := range []string{"planned", "read", "writing", "delivered", "kept", "finished"} {
@@ -777,7 +780,7 @@ func (a *agency) killedAt(t *testing.T, first string, account models.ConnectorAc
 	}
 
 	client := tests.New(t, map[string]string{"DATABASE_URL": "sqlite:" + path, "MD_SQLITE_ROOT": root, "MD_CONNECTORS_PRIVATE_NETWORKS": "true"})
-	client.TravelTo(noon.Add(24 * time.Hour))
+	client.TravelTo(noon.Add(25 * time.Hour))
 	services.From(client.Context()).Accounts.Bases = a.service.bases()
 	for range 4 {
 		client.Travel(time.Hour)

@@ -216,6 +216,9 @@ func (d *Delivery) put(ctx context.Context, connection *sql.Conn) (*Receipt, err
 	// Whoever reads then goes on with the table of before. It works the same without it.
 	_, _ = connection.ExecContext(ctx, "pragma journal_mode = wal")
 	_, _ = connection.ExecContext(ctx, "pragma journal_size_limit = 4194304")
+	if err := leaveNothing(ctx, connection); err != nil {
+		return nil, err
+	}
 	if err := run(ctx, connection, "begin immediate"); err != nil {
 		return nil, err
 	}
@@ -395,6 +398,12 @@ func fieldsOf(ctx context.Context, connection *sql.Conn, table string) ([]Field,
 	return fields, rows.Err()
 }
 
+// leaveNothing writes over what leaves a page. It is for every write, and not only for the
+// ones that delete: rows also move from a page to another, and a copy would stay in the first.
+func leaveNothing(ctx context.Context, connection *sql.Conn) error {
+	return run(ctx, connection, "pragma secure_delete = on")
+}
+
 // Forgotten is what to take away from a table: the rows of an owner, or a column. Without an
 // owner it is for everybody.
 type Forgotten struct {
@@ -427,6 +436,9 @@ func (f file) forget(ctx context.Context, what Forgotten) error {
 	if what.Column != "" && !slices.ContainsFunc(fields, func(c Field) bool { return c.Name == what.Column }) {
 		return nil
 	}
+	if err := leaveNothing(ctx, connection); err != nil {
+		return err
+	}
 	statement := "delete from " + main + " where " + where
 	switch {
 	case what.Column != "" && len(what.Of) == 0:
@@ -435,9 +447,6 @@ func (f file) forget(ctx context.Context, what Forgotten) error {
 		statement = "update " + main + " set " + quoted(what.Column) + " = null where " + where
 	case len(what.Of) == 0:
 		statement = "drop table " + main
-	}
-	if err := run(ctx, connection, "pragma secure_delete = on"); err != nil {
-		return err
 	}
 	if _, err := connection.ExecContext(ctx, statement, values...); err != nil {
 		return err

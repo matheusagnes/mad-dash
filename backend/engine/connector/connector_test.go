@@ -156,7 +156,7 @@ func TestAnAddressInsideIsRefused(t *testing.T) {
 	hops := 0
 	s.HTTP.Transport = through(func(r *http.Request) (*http.Response, error) {
 		if hops++; hops == 1 {
-			return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {inside.URL}}, Body: http.NoBody}, nil
+			return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {strings.Replace(inside.URL, "http:", "https:", 1)}}, Body: http.NoBody}, nil
 		}
 
 		return network.ClientFor(&network.Guard{BlockPrivate: true}, time.Second, 1<<20).Transport.RoundTrip(r)
@@ -214,7 +214,7 @@ func read(t *testing.T, c Connector, s *Session, options map[string]any, change 
 	}
 	var rows []string
 	next, err := c.Read(t.Context(), s, request, func(row []any) error {
-		rows = append(rows, fmt.Sprint(row...))
+		rows = append(rows, strings.TrimSuffix(fmt.Sprintln(row...), "\n"))
 
 		return nil
 	})
