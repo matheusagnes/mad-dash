@@ -171,6 +171,7 @@ type Collection struct {
 	Permissions models.Abilities `json:"permissions"`
 	Name        string           `json:"name"`
 	Color       *string          `json:"color"`
+	Official    bool             `json:"official,omitzero"`
 }
 
 type Badge struct {
@@ -236,6 +237,7 @@ func Describe(ctx context.Context, may *permissions.Permissions, kind models.Kin
 		if collection := find(collections, item.Collection); collection != nil {
 			described[i].Collection = &Collection{
 				collection.ULID, may.Abilities(models.CollectionSubject, collection.ID), collection.Name, collection.Color,
+				collection.Official,
 			}
 		}
 		if owner := find(owners, item.Owner); owner != nil {
@@ -328,24 +330,6 @@ func Revoke(ctx context.Context, kind models.Kind, id int64, badge models.Verifi
 	})
 
 	return db.Values{"verification_revoked_at": now, "verification_revoked_reason": reason}, err
-}
-
-// Moved is the collection to file something in: the one sent, or none for null, or the one
-// it is in when nothing was sent.
-func Moved(ctx context.Context, may *permissions.Permissions, data input.Data, from *int64) (*int64, error) {
-	if !data.Has("collectionUlid") {
-		return from, nil
-	}
-	ulid := data.String("collectionUlid")
-	if ulid == "" {
-		return nil, nil
-	}
-	collection, err := may.Collection(ctx, ulid)
-	if err != nil {
-		return nil, err
-	}
-
-	return &collection.ID, nil
 }
 
 // Owned is who answers for something: the member who was sent, or nobody for null, or the one

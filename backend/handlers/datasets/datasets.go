@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/content"
 	"app/handlers/lineage"
@@ -118,14 +119,13 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, err = data.Validate(r,
+	data, err = data.Validate(r, append(content.MoveFields,
 		input.F("name", "sometimes|string|max:255"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
 		input.F("definition", "sometimes|array"),
-		input.F("collectionUlid", "sometimes|nullable|string|max:26"),
 		input.F("ownerUlid", "sometimes|nullable|string|max:26"),
 		input.F("anyway", "sometimes|boolean"),
-	)
+	)...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -137,9 +137,11 @@ func Update(r *web.Request) *web.Response {
 	if data.Has("description") {
 		edited.Description = data.StringOrNil("description")
 	}
-	if edited.CollectionID, err = content.Moved(r, may, data, dataset.CollectionID); err != nil {
+	move, err := content.Moved(r, may, data, models.DatasetKind, dataset.ID, dataset.CollectionID)
+	if err != nil {
 		return web.Fail(err)
 	}
+	edited.CollectionID = move.To
 	if edited.OwnerID, err = content.Owned(r, data, dataset.OwnerID); err != nil {
 		return web.Fail(err)
 	}
@@ -165,7 +167,8 @@ func Update(r *web.Request) *web.Response {
 			}
 		}
 	}
-	if err := semantic.Save(r, dataset, &edited); err != nil {
+	err = move.Write(r, audit.OfDataset(dataset), func(ctx context.Context) error { return semantic.Save(ctx, dataset, &edited) })
+	if err != nil {
 		return web.Fail(err)
 	}
 

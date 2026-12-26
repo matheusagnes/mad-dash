@@ -1627,9 +1627,7 @@
       "all": "All",
       "none": "Uncollected",
       "new": "New collection",
-      "move": "Move to collection…",
-      "moved": "Moved to “{{name}}”",
-      "removed": "Removed from the collection",
+      "move": "Move…",
       "empty": "No collections yet",
       "create": {
         "title": "New collection",
@@ -1637,7 +1635,8 @@
         "name": "Name",
         "namePlaceholder": "e.g. Finance",
         "color": "Color",
-        "submit": "Create collection"
+        "submit": "Create collection",
+        "inside": "Inside {{name}}. Who cannot open the collection around it cannot open this one either."
       },
       "edit": {
         "title": "Edit collection",
@@ -1645,7 +1644,7 @@
       },
       "delete": {
         "title": "Delete this collection?",
-        "description": "The collection is removed. Its dashboards, widgets and models are kept and become uncollected.",
+        "description": "The collection goes to the trash. What is in it goes to the collection around it. If its access was restricted, only administrators see its content.",
         "action": "Delete collection {{name}}"
       },
       "colors": {
@@ -1657,6 +1656,62 @@
         "green": "Green",
         "red": "Red",
         "slate": "Slate"
+      },
+      "mine": "My collection",
+      "of": "{{name}}'s collection",
+      "search": "Search collections",
+      "nothingFound": "No collection has this name.",
+      "moveOne": "Move “{{name}}”",
+      "moveMany_one": "Move {{count}} item",
+      "moveMany_other": "Move {{count}} items",
+      "moveHint": "Whoever can open the collection sees what is in it.",
+      "moveHere": "Move",
+      "moveAnyway": "Move anyway",
+      "movedMany_one": "Item moved.",
+      "movedMany_other": "{{count}} items moved.",
+      "opens": {
+        "everybody": "There, everybody in the organization will be able to see this. Today the access is restricted.",
+        "people_one": "There, {{count}} more person will be able to see this.",
+        "people_other": "There, {{count}} more people will be able to see this."
+      },
+      "path": "Path of the collection",
+      "seeAll": "See in Collections",
+      "notFound": "This collection does not exist, or you have no access to it.",
+      "emptyFolder": "This collection is empty",
+      "emptyHint": "Create a collection, or move dashboards, analyses and models here.",
+      "personalHint": "Only you and the administrators see what is here. To show something to other people, move it to another collection.",
+      "official": "Official",
+      "officialHint": "Tells everybody that the numbers of this collection are the ones the organization uses.",
+      "cut": "The list has at most {{count}} items of each kind. Search to find the others.",
+      "chooseAll": "Choose all",
+      "chosen_one": "{{count}} chosen",
+      "chosen_other": "{{count}} chosen",
+      "choose": "Choose {{name}}",
+      "clear": "Clear",
+      "deleteOne": "Delete “{{name}}”?",
+      "deleteMany_one": "Delete {{count}} item?",
+      "deleteMany_other": "Delete {{count}} items?",
+      "deleteHint": "They go to the trash. What uses them stops working until somebody restores them.",
+      "deleted_one": "Item deleted.",
+      "deleted_other": "{{count}} items deleted.",
+      "types": {
+        "dashboard": "Dashboard",
+        "widget": "Analysis",
+        "dataset": "Model",
+        "collection": "Collection"
+      },
+      "unused": {
+        "title": "What nobody uses",
+        "action": "What nobody uses",
+        "period": "Not used for",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days",
+        "hint": "Dashboards that nobody opened, analyses that are on no dashboard and models without analyses. What changed in this time is not here.",
+        "kept_one": "The history of use goes back only {{count}} day.",
+        "kept_other": "The history of use goes back only {{count}} days.",
+        "empty": "Everything here is in use",
+        "notCounting": "This installation does not write down what people open, so nobody can tell what is not used.",
+        "more": "There are more items. Sort these out to see the others."
       }
     },
     "access": {
@@ -1934,9 +1989,7 @@
       "tableInvalid": "Use lowercase letters, digits and _ (up to 40 characters), without starting with sqlite_, mat_ or rollup_.",
       "modeLabel": "Import behavior",
       "modeCreate": "Create new",
-      "modeCreateHint": "Creates a new table without changing previous ones.",
       "modeReplace": "Replace",
-      "modeReplaceHint": "Replaces this table’s data after review.",
       "previewTitle_one": "Preview ({{count}} row)",
       "previewTitle_other": "Preview ({{count}} rows)",
       "previewHint_one": "Entire file validated: {{count}} row. The types below will be used for import.",
@@ -1994,7 +2047,19 @@
         "real": "Decimal",
         "date": "Date"
       },
-      "updateSelected": "Updating {{table}}: choose the new file."
+      "updateSelected": "Updating {{table}}: choose the new file.",
+      "modeAppend": "Add rows",
+      "appendSelected": "Adding rows to {{table}}: choose the file.",
+      "hints": {
+        "create": "Creates a new table and changes none of the others.",
+        "replace": "Replaces the data of this table after the review.",
+        "append": "Puts the rows of the file after the ones of the table. The columns have to be the same."
+      },
+      "columnsDiffer": "The columns of the file are not the ones of the table, so no row will be written.",
+      "missingColumns": "Not in the file",
+      "extraColumns": "Not in the table",
+      "repeated": "This same file went to this table before. If you send it again, its rows will be there twice.",
+      "appendReview": "The table has {{before}} rows. With {{more}} more, it will have {{after}}."
     },
     "empty": {
       "title": "No connections",
@@ -2413,6 +2478,13 @@
           "dark": "Hard to see in the dark mode.",
           "both": "Hard to see in the light and in the dark mode."
         }
+      },
+      "home": {
+        "label": "Home page",
+        "help": "The dashboard that opens when somebody signs in. Who has no access to it sees the usual home page.",
+        "none": "The usual home page",
+        "saved": "Home page saved.",
+        "failed": "The dashboards could not be loaded."
       }
     },
     "usage": {
@@ -4197,7 +4269,13 @@
       "deleteDescription_other": "{{count}} items will move to the first tab ({{tab}}).",
       "deleteConfirm": "Delete tab",
       "icon": "Tab icon",
-      "iconNone": "No icon"
+      "iconNone": "No icon",
+      "duplicate": "Duplicate tab",
+      "duplicateTitle": "Duplicate the tab “{{tab}}”",
+      "duplicateHint_one": "The new tab gets a copy of {{count}} card. The copies change by themselves.",
+      "duplicateHint_other": "The new tab gets a copy of {{count}} cards. The copies change by themselves.",
+      "duplicateLeft_one": "{{count}} card was not copied: you have no access to it.",
+      "duplicateLeft_other": "{{count}} cards were not copied: you have no access to them."
     },
     "refresh": {
       "label": "Auto-refresh",
@@ -4538,7 +4616,9 @@
         "bounds": "Use whole numbers: columns 1–12, a positive starting row, and height 1–40. The card must fit within 12 columns.",
         "collision": "This position overlaps another card on the same tab. Choose another position or place it at the bottom.",
         "changed": "This card or editing session changed. Close this panel and reopen it to use the current layout."
-      }
+      },
+      "tab": "Tab",
+      "tabHint": "The card goes to the end of that tab, with its filters and its looks."
     },
     "link": {
       "new": "New link card",
@@ -4589,6 +4669,41 @@
       "hint": "{{name}}: what is in this point, and how it differs from everything else.",
       "inside": "What is in this point",
       "compared": "This point and the rest"
+    },
+    "duplicate": {
+      "action": "Duplicate…",
+      "title": "Duplicate dashboard",
+      "description": "The copy starts as a draft. Links, subscriptions, alerts, tokens and versions stay with the first one.",
+      "name": "{{name}} (copy)",
+      "cards": "What to do with the cards",
+      "same": "Use the same cards",
+      "sameHint": "A change to a card shows on both dashboards.",
+      "own": "Copy the cards too",
+      "ownHint": "Each card becomes a new one, that changes by itself.",
+      "where": "Collection",
+      "submit": "Duplicate",
+      "anyway": "Duplicate anyway"
+    },
+    "sections": {
+      "title": "Ready section",
+      "description": "Choose a shape and the card of each place. The section goes at the end of the tab.",
+      "names": {
+        "numbers": "Main numbers",
+        "summary": "Summary and chart",
+        "detail": "Chart and details",
+        "compare": "Side by side",
+        "grid": "Grid"
+      },
+      "heading": "Title of the section (optional)",
+      "place": "Place {{place}}",
+      "empty": "Nothing",
+      "search": "Search cards by name",
+      "noCards": "Every analysis is on this dashboard already. Create another one to use a section.",
+      "submit": "Add section"
+    },
+    "width": {
+      "full": "Full width",
+      "hint": "When on, the dashboard takes the whole screen. When off, it is as wide as a page."
     }
   },
   "embed": {
@@ -4759,7 +4874,10 @@
       "administrators": "While the data access rules are on, only an administrator can change this.",
       "connectedAccounts": "While the data access rules are on, only an administrator sees the connected accounts.",
       "summarizedTwice": "This number cannot be added up or averaged again: it is already an average or a distinct count of each group. Calculate it in the first step, with larger groups, or use the lowest, the highest or the median.",
-      "customers": "This dashboard is of an archived customer, or has something of another customer, so it cannot be shown outside."
+      "customers": "This dashboard is of an archived customer, or has something of another customer, so it cannot be shown outside.",
+      "circle": "A collection cannot be inside itself.",
+      "depth": "There are too many collections, one inside the other. The limit is 8.",
+      "personalFolder": "A personal collection cannot be moved, shared or deleted."
     },
     "download": {
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
@@ -4825,6 +4943,9 @@
     },
     "customer": {
       "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too."
+    },
+    "access": {
+      "opens": "More people would have access to this there. Confirm to go on."
     },
     "alert": {
       "metric_unavailable": "The metric of this alert is no longer in the analysis. Choose another one."
@@ -5172,6 +5293,10 @@
         "list_customers": {
           "running": "Listing customers…",
           "done": "Customers listed"
+        },
+        "duplicate_dashboard": {
+          "running": "Duplicating dashboard…",
+          "done": "Dashboard duplicated"
         }
       }
     },
@@ -5523,7 +5648,7 @@
         "returns_one": "{{count}} item came back with it.",
         "returns_other": "{{count}} items came back with it.",
         "grantsLost": "The collection was restricted: its access grants were lost on delete and have to be given again.",
-        "uncollected": "The collection comes back empty — the items it held were left uncollected."
+        "uncollected": "The collection comes back empty: what was in it went to the collection around it, or is in none."
       },
       "dashboard": {
         "trashedWidgets_one": "{{count}} widget of this dashboard is still in the trash.",
@@ -6861,7 +6986,9 @@
       "customer": "customer",
       "count": "how many",
       "shared": "opened to customers without a rule",
-      "groups": "groups"
+      "groups": "groups",
+      "moved": "moved",
+      "everybody": "open to everybody"
     },
     "values": {
       "viewer": "viewer",
