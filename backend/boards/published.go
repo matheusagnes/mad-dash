@@ -154,6 +154,31 @@ func (d *Document) ReadsOthers() ([]string, error) {
 	return names, err
 }
 
+// Unmatched are the cards with rows of a joined source that match none of the question, when
+// some lock does not choose the rows of the card: those would be there for everybody.
+func (d *Document) Unmatched(locks map[string]any) ([]string, error) {
+	var names []string
+	err := d.eachCard(func(ulid string, card *Card) {
+		keeps := slices.ContainsFunc(card.Spec.Questions(), func(question sqlgen.Question) bool {
+			return slices.ContainsFunc(question.Joins, func(join sqlgen.Join) bool { return join.Type == model.RightJoin || join.Type == model.FullJoin })
+		})
+		if !keeps {
+			return
+		}
+		reached := card.reach()
+		for name := range locks {
+			if !d.Chooses(name, ulid, reached) {
+				names = append(names, card.Name)
+
+				return
+			}
+		}
+	})
+	slices.Sort(names)
+
+	return names, err
+}
+
 func (d *Document) eachCard(see func(ulid string, card *Card)) error {
 	for _, frozen := range d.Frozen() {
 		card := Card{Kind: frozen.Kind}

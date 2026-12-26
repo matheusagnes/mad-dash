@@ -2,13 +2,14 @@
  * What the browser knows about writing numbers and dates, as data. It is read from the `Intl`
  * of Node when the bundle is built, so that nobody copies a table by hand.
  */
-import { DATE_OPTIONS } from '../shared/blocks/format';
+import { DATE_OPTIONS, NAME_OPTIONS } from '../shared/blocks/format';
 
 export const LOCALES = ['pt-BR', 'en', 'es'] as const;
 
 /** Every way in which a chart writes a date. */
 const DATE_WAYS: Intl.DateTimeFormatOptions[] = [
   ...Object.values(DATE_OPTIONS),
+  ...Object.values(NAME_OPTIONS),
   { month: 'short' },
   { weekday: 'narrow' },
   { dateStyle: 'medium' },

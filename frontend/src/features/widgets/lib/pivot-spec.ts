@@ -16,8 +16,7 @@
 import { groupingOf, type Grouping } from './grouping';
 import {
   PIVOT_OPTION_DEFAULTS,
-  type DisplayStyle,
-  type DrillConfig,
+  type WidgetDisplay,
   type PivotOptions,
   type PivotWidgetSpec,
   type PivotAxisFieldSpec,
@@ -25,6 +24,7 @@ import {
 import type { Calculation } from './calculations';
 import { writtenInPivot, type WrittenPivot } from './steps';
 import {
+  clicksOf,
   compileFilterDrafts,
   hydrateFilterDraft,
   nextId,
@@ -90,8 +90,10 @@ export function isPivotRunnable(pivot: PivotDraft): boolean {
  *  The style and the drill are the ones of the shared draft.display. */
 export function pivotDraftSpec(
   pivot: PivotDraft,
-  { style = {}, drill }: { style?: DisplayStyle; drill?: DrillConfig } = {},
+  display: Partial<WidgetDisplay> = {},
 ): PivotWidgetSpec {
+  const { style = {} } = display;
+  const clicks = clicksOf(display, pivot.written !== undefined);
   const hasStyle = Object.values(style).some((choice) => choice !== undefined);
   const params = paramsFromFilterDrafts(pivot.filters);
   return {
@@ -111,8 +113,8 @@ export function pivotDraftSpec(
       ...pivot.written,
     },
     ...(params.length > 0 ? { params } : {}),
-    ...(hasStyle || drill !== undefined
-      ? { display: { ...(hasStyle ? { style } : {}), ...(drill !== undefined ? { drill } : {}) } }
+    ...(hasStyle || Object.keys(clicks).length > 0
+      ? { display: { ...(hasStyle ? { style } : {}), ...clicks } }
       : {}),
   };
 }

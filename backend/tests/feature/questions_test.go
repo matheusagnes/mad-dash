@@ -2,6 +2,7 @@ package feature_test
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -336,4 +337,55 @@ func TestAnEmbedTellsWhatItsLocksDoNotReach(t *testing.T) {
 	r.owner.PostJSON(board+"/publish", nil).AssertOK()
 	contains(t, r.owner.PostJSON(board+"/embed-token", map[string]any{"params": map[string]string{"place": "north"}}).AssertStatus(http.StatusCreated).Body, `"readsOthers":["Bosses"]`)
 	lacks(t, r.owner.PostJSON(board+"/embed-token", nil).AssertStatus(http.StatusCreated).Body, "readsOthers")
+
+	// Wanda is of a region that sold nothing: only the lock keeps her out of a full join.
+	(&told{t: t, source: r.source}).exec(`INSERT INTO regions VALUES ('west', 'Wanda')`)
+	whole := joinedTo(map[string]any{"model": r.regions.ULID}, "called", "boss")
+	whole["query"].(map[string]any)["joins"].([]any)[0].(map[string]any)["type"] = "full"
+	r.owner.PatchJSON(widgets+"/"+joined, map[string]any{"spec": whole}).AssertOK()
+	r.owner.PostJSON(board+"/publish", nil).AssertOK()
+	contains(t, r.owner.Get(rendered(joined, board)).AssertOK().Body, "Wanda")
+	ulid := strings.TrimPrefix(board, dashboards+"/")
+	locked := map[string]any{"params": map[string]string{"place": "north"}, "latest": true}
+	token, _ := issued(t, r.client, r.ana, ulid, locked)
+	body := r.client.WithToken(token).Get(embed + "/widgets/" + joined + "/render").AssertOK().Body
+	contains(t, body, "Nina")
+	lacks(t, body, "Wanda")
+
+	layout["items"].([]any)[1].(map[string]any)["bindings"] = map[string]any{"place": map[string]string{"target": "ignore"}}
+	r.owner.PatchJSON(board, map[string]any{"layout": layout}).AssertOK()
+	r.owner.PostJSON(board+"/publish", nil).AssertOK()
+	refusal := r.owner.PostJSON(board+"/embed-token", locked)
+	refused(t, refusal, http.StatusUnprocessableEntity, "validation.failed")
+	contains(t, refusal.Body, `"cards":["Bosses"]`)
+	refused(t, r.client.WithToken(token).Get(embed+"/dashboards/"+ulid), http.StatusUnauthorized, "embed.invalid_token")
+}
+
+// A model is used by what reads it, and not by whatever has its ULID written somewhere.
+func TestOnlyWhatReadsAModelUsesIt(t *testing.T) {
+	r := reused(t, nil)
+	r.make(t, "Reads it", joinedTo(map[string]any{"model": r.regions.ULID}, "called", "boss"), map[string]any{"datasetUlid": r.sales.ULID})
+	named := bars("bar")
+	named["display"].(map[string]any)["style"] = map[string]any{"title": r.regions.ULID}
+	r.make(t, "Only names it", named, map[string]any{"datasetUlid": r.sales.ULID})
+	smaller := regionModel()
+	smaller["fields"] = smaller["fields"].([]any)[:1]
+	body := r.owner.PatchJSON("/api/v1/datasets/"+r.regions.ULID, map[string]any{"definition": smaller, "anyway": false}).Body
+	contains(t, body, `"name":"boss","change":"removed"`)
+	contains(t, body, "Reads it")
+	lacks(t, body, "Only names it")
+}
+
+// The names of a joined question are not the ones of the model, so a click on its numbers opens
+// nothing, however it is asked.
+func TestAJoinedQuestionOpensNoPoints(t *testing.T) {
+	r := reused(t, nil)
+	plain := r.make(t, "Plain", bars("bar"), map[string]any{"datasetUlid": r.sales.ULID})
+	contains(t, r.owner.Get(widgets+"/"+plain+"/render?points=1").AssertOK().Body, `"points":{`)
+	card := r.make(t, "Joined", joinedTo(map[string]any{"model": r.regions.ULID}, "called", "boss"), map[string]any{"datasetUlid": r.sales.ULID})
+	lacks(t, r.owner.Get(widgets+"/"+card+"/render?points=1").AssertOK().Body, `"points":{`)
+	for _, step := range []string{`"records":"revenue"`, `"by":{"field":"r__boss"}`, `"by":{"field":"region"}`} {
+		reading := url.QueryEscape(`{"path":[{"at":{"@0":"Sofia"},` + step + `}]}`)
+		refused(t, r.owner.Get(widgets+"/"+card+"/render?points=1&reading="+reading), http.StatusUnprocessableEntity, "params.invalid")
+	}
 }

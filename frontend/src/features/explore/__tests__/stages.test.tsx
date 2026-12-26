@@ -186,6 +186,26 @@ describe('saved over the widget it is from', () => {
   });
 });
 
+it('saves no way into the points over a question that has steps now', () => {
+  const original: ModelWidgetSpec = {
+    query: { dimensions: [{ field: 'seller' }], metrics: ['revenue'], filters: [], orderBy: [] },
+    display: {
+      type: 'table',
+      style: { title: 'Vendas' },
+      drill: { enabled: true, mode: 'levels', levels: [{ field: 'day' }] },
+      points: { by: [{ field: 'day' }] },
+    },
+  };
+  const saved = JSON.parse(
+    JSON.stringify(replacingSpec(question(chain, { viz: 'table' }), original)),
+  );
+  expect(saved.display).toEqual({
+    type: 'table',
+    style: { title: 'Vendas' },
+    drill: { enabled: true, mode: 'none' },
+  });
+});
+
 describe('the widget editor', () => {
   it('gives the steps back as they came', () => {
     const spec = saveSpec(question(chain)) as ModelWidgetSpec;

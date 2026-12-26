@@ -11,6 +11,8 @@ export function PublicFullscreen({ widgetUlid }: { widgetUlid: string }) {
   const renderCell = usePublicStore((s) => s.renderCell);
   const close = usePublicStore((s) => s.closeFullscreen);
   const table = useTableReader(widgetUlid);
+  const applyFilters = usePublicStore((s) => s.applyFilters);
+  const filterDefs = usePublicStore((s) => s.dashboard?.filters);
   return (
     <ResultFullscreen
       key={widgetUlid}
@@ -20,6 +22,8 @@ export function PublicFullscreen({ widgetUlid }: { widgetUlid: string }) {
       refresh={() => void renderCell(widgetUlid)}
       close={close}
       table={table}
+      onFilter={applyFilters}
+      filters={filterDefs ?? []}
       icons={{ refresh: <PIcon name="refresh" />, close: <PIcon name="close" /> }}
     />
   );

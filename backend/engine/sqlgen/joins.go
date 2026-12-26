@@ -225,7 +225,7 @@ func (m *Model) joined(join Join, from *Model) (*Model, error) {
 		}
 		equal = equal || pair.Op == "="
 		read.on = append(read.on, match{left, right, pair.Op})
-		for _, table := range m.tablesOf(left) {
+		for _, table := range m.tablesIn(left) {
 			if !slices.Contains(tables, table) {
 				tables = append(tables, table)
 			}
@@ -293,13 +293,13 @@ func (m *Model) kindOf(node expr.Node) model.FieldType {
 	return ""
 }
 
-// tablesOf are the ones that an expression reads.
-func (m *Model) tablesOf(node expr.Node) []string {
+// tablesIn are the ones that an expression reads.
+func (m *Model) tablesIn(node expr.Node) []string {
 	var tables []string
 	for _, name := range expr.Fields(node) {
 		read := []string{cmp.Or(m.fields[name].Table, m.primary)}
 		if inner := m.nodes[name]; inner != nil {
-			read = m.tablesOf(inner)
+			read = m.tablesIn(inner)
 		}
 		for _, table := range read {
 			if !slices.Contains(tables, table) {
@@ -317,7 +317,7 @@ func (m *Model) repeats(name string) bool {
 	if m.traits.repeated[name] {
 		return true
 	}
-	read := m.tablesOf(&expr.Field{Name: name})
+	read := m.tablesIn(&expr.Field{Name: name})
 
 	return slices.ContainsFunc(m.order, func(table string) bool {
 		return m.parents[table].many && !slices.ContainsFunc(read, func(other string) bool { return m.leadsTo(table, other) })

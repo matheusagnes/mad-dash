@@ -98,7 +98,10 @@ function stepsOfPivot({ pivot, params }: PivotWidgetSpec, id: () => string): Exp
 }
 
 /** The answer to a saved question, or the model, that a saved widget is about. */
-function sourceOf(widget: Widget, spec: ModelWidgetSpec | PivotWidgetSpec): ExploreSource | null {
+function sourceOf(
+  widget: Parameters<typeof questionFromWidget>[0],
+  spec: ModelWidgetSpec | PivotWidgetSpec,
+): ExploreSource | null {
   const first = isPivotSpec(spec) ? (spec.pivot.from ?? spec.pivot) : spec.query;
   const source = { ...emptySource(), dataSourceUlid: widget.dataSource?.ulid ?? null };
   if (first?.source?.widget)
@@ -108,7 +111,13 @@ function sourceOf(widget: Widget, spec: ModelWidgetSpec | PivotWidgetSpec): Expl
 }
 
 /** The question behind a saved widget, or null when it has no semantic query. */
-export function questionFromWidget(widget: Widget, makeId: () => string): ExploreQuestion | null {
+export function questionFromWidget(
+  widget: Partial<Pick<Widget, 'ulid' | 'spec' | 'permissions'>> & {
+    dataset?: { ulid: string } | null;
+    dataSource?: { ulid: string } | null;
+  },
+  makeId: () => string,
+): ExploreQuestion | null {
   // GET /widgets/{ulid} only carries the spec for an editor (it IS the SQL),
   // so a viewer who lands here has nothing to rebuild the question from.
   if (!widget.spec) return null;
@@ -121,6 +130,6 @@ export function questionFromWidget(widget: Widget, makeId: () => string): Explor
     source,
     steps: isPivotSpec(spec) ? stepsOfPivot(spec, makeId) : stepsOfModel(spec, makeId),
     viz: isPivotSpec(spec) ? 'pivot' : vizFromBlockType(spec.display?.type),
-    ...(canEdit ? { widget: widget.ulid } : {}),
+    ...(canEdit && widget.ulid ? { widget: widget.ulid } : {}),
   };
 }

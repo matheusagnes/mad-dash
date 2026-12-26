@@ -39,7 +39,9 @@ interface Props {
   /** Pivot cell click (drill-down); forwarded to PivotTable. */
   onPivotCellClick?: (info: PivotCellClickInfo) => void;
   /** Table row click (drill-down); forwarded to DataTable with the original row index. */
-  onTableRowClick?: (rowIndex: number) => void;
+  onTableRowClick?: (rowIndex: number, column: string) => void;
+  /** Columns of a table whose click does something else. */
+  tableActions?: string[];
 }
 
 export function BlockRenderer(props: Props) {
@@ -60,13 +62,14 @@ function drawBlock({
   onDataClick,
   onPivotCellClick,
   onTableRowClick,
+  tableActions,
 }: Props) {
   if (isEChartable(sent)) return <ChartBlock block={sent} onDataClick={onDataClick} />;
   const block = labeled(sent);
   const onItemClick = onDataClick && ((dataIndex: number) => onDataClick({ dataIndex }));
   switch (block.type) {
     case 'kpis':
-      return <Kpis block={block} />;
+      return <Kpis block={block} onItemClick={onItemClick} />;
     case 'map_br':
       return <BrazilMap block={block} onStateClick={onItemClick} />;
     case 'gantt':
@@ -76,6 +79,7 @@ function drawBlock({
         <DataTable
           block={block}
           onRowClick={onTableRowClick}
+          actions={tableActions}
           reader={table}
           headerOf={tableHeader}
         />

@@ -1,6 +1,7 @@
 package paper
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -17,15 +18,48 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+
+	"app/engine/font"
+	colors "app/engine/look"
 )
 
 // Table is a document with one table, of any length.
 type Table struct {
 	Title   string
 	Note    string // beside the title, as the date of the data
+	About   string // over the table, as the filters in effect
 	Lang    string
 	Page    string // "Page {page} of {pages}"
 	Columns []Column
+	Look    Look
+}
+
+// Look is how the author wants the pages. Without anything it is A4 as it fits.
+type Look struct {
+	Paper     string // a4, a3, us-letter or us-legal
+	Landscape *bool  // nil to lie when there are many columns
+	Size      int    // of the letters, in points; 0 for one that fits
+	Accent    string // as #1d4ed8, or nothing
+	Stripes   bool   // one row yes, one row no
+	Font      *font.Font
+	Logo      []byte // a PNG, a JPEG or an SVG for the top of each page and of the cover
+	// Header and Footer are in place of the title and of the number of the page.
+	Header, Footer *Band
+	Cover          *Cover // the first page, which does not have them
+}
+
+// Band has the texts at the top or at the bottom of each page. {page} and {pages} are their
+// numbers.
+type Band struct {
+	Left   string `json:"left"`
+	Center string `json:"center"`
+	Right  string `json:"right"`
+}
+
+type Cover struct {
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle"`
+	Text     string `json:"text"`
 }
 
 type Column struct {
@@ -47,6 +81,8 @@ type Line struct {
 	Kind  Kind     `json:"kind"`
 	Level int      `json:"level"`
 	Cells []string `json:"cells"`
+	// Break is for a group that begins a page.
+	Break bool `json:"break,omitzero"`
 }
 
 // longest is how much of a text goes in a cell. A line has to fit in a page.
@@ -62,6 +98,7 @@ type column struct {
 type part struct {
 	Title     string   `json:"title"`
 	Note      string   `json:"note"`
+	About     string   `json:"about"`
 	Lang      string   `json:"lang"`
 	Page      string   `json:"page"`
 	Size      float64  `json:"size"`
@@ -69,9 +106,24 @@ type part struct {
 	Columns   []column `json:"columns"`
 	Indent    int      `json:"indent"` // of the rows, inside of the last level
 	Rows      []Line   `json:"rows"`
-	Offset    int      `json:"offset"` // pages before this part
-	Total     int      `json:"total"`
+	First     int      `json:"first"`  // lines before this part, but for the open groups
+	Offset    int      `json:"offset"` // pages before it
+	Total     int      `json:"total"`  // 0 when nobody counted them
+	Look      sheet    `json:"look"`
+	Cover     *Cover   `json:"cover"`
 	Measuring bool     `json:"measuring,omitzero"`
+}
+
+// sheet is the Look in the names of Typst.
+type sheet struct {
+	Paper   string   `json:"paper"`
+	Font    []string `json:"font"`
+	Accent  string   `json:"accent"`
+	Ink     string   `json:"ink"` // that is read over the accent
+	Stripes bool     `json:"stripes"`
+	HasLogo bool     `json:"logo"`
+	Header  *Band    `json:"header"`
+	Footer  *Band    `json:"footer"`
 }
 
 type mark struct {
@@ -87,6 +139,12 @@ type mark struct {
 // parts are drawn and joined. No page shows where a part ends.
 func (p *Press) Table(ctx context.Context, table Table, lines iter.Seq2[Line, error], to io.Writer) (pages int, err error) {
 	err = p.at(ctx, func(ctx context.Context, d *desk) error {
+		if err := d.logo(table.Look.Logo); err != nil {
+			return err
+		}
+		if err := d.letters(table.Look.Font); err != nil {
+			return err
+		}
 		parts, marks, total, err := d.measure(ctx, table, lines)
 		if err != nil {
 			return err
@@ -99,6 +157,54 @@ func (p *Press) Table(ctx context.Context, table Table, lines iter.Seq2[Line, er
 	return pages, err
 }
 
+// First draws the first page as a PNG, of the lines that there are, and before it the cover
+// when there is one. It does not say how many pages the document would have.
+func (p *Press) First(ctx context.Context, table Table, lines []Line) (pages [][]byte, err error) {
+	err = p.at(ctx, func(ctx context.Context, d *desk) error {
+		count := 1
+		if table.Look.Cover != nil {
+			count = 2
+		}
+		lines = slices.Clone(lines)
+		for i := range lines {
+			lines[i] = short(lines[i], len(table.Columns))
+		}
+		if err := d.logo(table.Look.Logo); err != nil {
+			return err
+		}
+		if err := d.letters(table.Look.Font); err != nil {
+			return err
+		}
+		one := shape(table, lines)
+		one.Rows = lines
+		if err := d.write("part.json", one); err != nil {
+			return err
+		}
+		if _, err := d.run(ctx, "compile", "--format", "png", "--ppi", "110", "--pages", fmt.Sprintf("1-%d", count), "table.typ", d.file("first-{p}.png")); err != nil {
+			return err
+		}
+		for i := range count {
+			page, err := os.ReadFile(d.file(fmt.Sprintf("first-%d.png", i+1)))
+			if err != nil {
+				return fmt.Errorf("paper: %w", err)
+			}
+			pages = append(pages, page)
+		}
+
+		return nil
+	})
+
+	return pages, err
+}
+
+func (d *desk) logo(picture []byte) error {
+	if len(picture) == 0 {
+		return nil
+	}
+
+	return d.keep("logo", picture)
+}
+
 func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, error]) (parts int, marks []mark, pages int, err error) {
 	next, stop := iter.Pull2(lines)
 	defer stop()
@@ -106,6 +212,7 @@ func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, e
 		now    []Line // of this part
 		open   []Line // the groups that began in the parts before and did not end
 		read   int
+		before int // lines in the parts before
 		isLast bool
 		first  *part
 	)
@@ -130,7 +237,13 @@ func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, e
 		}
 
 		one := *first
-		one.Rows, one.Offset, one.Measuring = slices.Concat(open, now), pages, true
+		one.Rows, one.First, one.Offset, one.Measuring = slices.Concat(open, now), before-len(open), pages, true
+		covers := 0
+		if parts > 0 {
+			one.Cover, one.About = nil, ""
+		} else if one.Cover != nil {
+			covers = 1
+		}
 		if err := d.write("part.json", one); err != nil {
 			return 0, nil, 0, err
 		}
@@ -144,7 +257,7 @@ func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, e
 		}
 		count, drawn := len(now), max(len(starts), 1)
 		if !isLast {
-			if len(starts) < 2 {
+			if len(starts) < 2+covers {
 				return 0, nil, 0, errors.New("paper: a part of a table is less than two pages")
 			}
 			// The names of the groups are never alone at the end of a page, so the ones before
@@ -176,11 +289,13 @@ func (d *desk) measure(ctx context.Context, table Table, lines iter.Seq2[Line, e
 		for _, line := range now[:count] {
 			switch line.Kind {
 			case Group:
+				line.Break = false // it began in its part
 				open = append(upTo(open, line.Level), line)
 			case Total:
 				open = upTo(open, line.Level)
 			}
 		}
+		before += count
 		now = slices.Clone(now[count:])
 	}
 
@@ -270,16 +385,25 @@ func (d *desk) finish(ctx context.Context, path, title string, marks []mark) err
 // shape decides the paper and the widths from the first lines. They are the same in all the
 // parts, or a column would jump.
 func shape(table Table, lines []Line) *part {
-	size, count := 8.0, len(table.Columns)
+	size, count, look := 8.0, len(table.Columns), table.Look
 	switch {
+	case look.Size > 0:
+		size = float64(look.Size)
 	case count > 16:
 		size = 5.5
 	case count > 9:
 		size = 6.5
 	}
 	one := &part{
-		Title: written(table.Title, 200), Note: written(table.Note, 200), Lang: table.Lang, Page: table.Page,
-		Size: size, Landscape: count > 6, Columns: make([]column, count),
+		Title: written(table.Title, 200), Note: written(table.Note, 200), About: written(table.About, 1000), Lang: table.Lang, Page: table.Page,
+		Size: size, Landscape: count > 6, Columns: make([]column, count), Rows: []Line{},
+		Look: sheet{cmp.Or(look.Paper, "a4"), names(look.Font), look.Accent, colors.InkOver(look.Accent), look.Stripes, len(look.Logo) > 0, look.Header.written(), look.Footer.written()},
+	}
+	if look.Landscape != nil {
+		one.Landscape = *look.Landscape
+	}
+	if look.Cover != nil {
+		one.Cover = &Cover{written(look.Cover.Title, 200), written(look.Cover.Subtitle, 200), written(look.Cover.Text, 2000)}
 	}
 	lengths := make([][]int, count)
 	for _, line := range lines {
@@ -305,6 +429,14 @@ func shape(table Table, lines []Line) *part {
 	}
 
 	return one
+}
+
+func (b *Band) written() *Band {
+	if b == nil {
+		return nil
+	}
+
+	return &Band{written(b.Left, 200), written(b.Center, 200), written(b.Right, 200)}
 }
 
 // written is a text that fits, without the broken letters that a database may keep.

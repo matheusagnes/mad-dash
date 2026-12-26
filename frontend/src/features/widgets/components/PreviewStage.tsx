@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { debounce } from '@/lib/debounce';
 import { ApiError, errorKey } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
-import { blockToRows } from '@/shared/blocks/blockToRows';
+import { readRows } from '@/shared/blocks/read-rows';
 import type { Block } from '@/shared/blocks/types';
 import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
@@ -169,7 +169,7 @@ export function PreviewStage({
 /** "Dados" tab — tabular view of the RENDERED block (no extra request). */
 export function PreviewDataTab({ preview }: { preview: TierAPreview }) {
   const { t } = useTranslation('builder');
-  const rows = preview.block !== null ? blockToRows(preview.block) : null;
+  const rows = preview.block !== null ? readRows(preview.block) : null;
 
   if (rows === null) {
     return <p className="p-6 text-sm text-muted-foreground">{t('preview.noData')}</p>;
@@ -197,9 +197,9 @@ export function PreviewDataTab({ preview }: { preview: TierAPreview }) {
               {row.map((cell, j) => (
                 <td
                   key={j}
-                  className={`px-3 py-1.5 ${typeof cell === 'number' ? 'text-right font-mono tabular-nums' : ''}`}
+                  className={`px-3 py-1.5 ${cell.isNumber ? 'text-right font-mono tabular-nums' : ''}`}
                 >
-                  {String(cell)}
+                  {cell.text}
                 </td>
               ))}
             </tr>

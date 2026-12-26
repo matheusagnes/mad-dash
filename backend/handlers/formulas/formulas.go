@@ -4,28 +4,21 @@
 package formulas
 
 import (
-	"context"
 	_ "embed"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
-	"time"
 
 	"go.laravel.com/web"
 
-	"app/aikeys"
 	"app/api"
+	"app/drafts"
 	"app/engine/expr"
 	"app/engine/failure"
-	"app/engine/llm"
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/input"
-	"app/models"
-	"app/services"
 )
 
 // Index lists the functions that an expression of each kind may use.
@@ -201,13 +194,6 @@ func (a *asked) known(node expr.Node, metrics bool) error {
 //go:embed instructions.md
 var instructions string
 
-// What a formula may cost.
-const (
-	maxTokens = 2000
-	tries     = 2
-	patience  = 45 * time.Second
-)
-
 // Draft writes a formula from words, with the key of the person. Only one that the parser
 // takes comes out, and it goes nowhere until the person accepts it.
 func Draft(r *web.Request) *web.Response {
@@ -218,47 +204,27 @@ func Draft(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	chosen, err := aikeys.Personal(r, r.User[models.User]().ID, "", "")
+	text, err := drafts.Write(r, drafts.Draft{
+		Instructions: instructions + a.language(),
+		Request:      map[string]any{"kind": a.kind, "names": a.names, "ask": data.String("ask"), "current": data.String("text")},
+		MaxTokens:    2000,
+		Check: func(text string) (string, error) {
+			_, err := a.parse(text)
+
+			return expr.Format(text, a.kind), err
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	request, err := json.Marshal(map[string]any{
-		"kind": a.kind, "names": a.names, "ask": data.String("ask"), "current": data.String("text"),
-	}, json.Deterministic(true))
-	if err != nil {
-		return web.Fail(err)
-	}
-	question := chosen.Question()
-	question.Instructions = instructions + a.language()
-	question.MaxTokens = maxTokens
-	question.Messages = []llm.Message{{Role: llm.User, Text: string(request)}}
-
-	ctx, cancel := context.WithTimeout(r, patience)
-	defer cancel()
-	for range tries {
-		answer, err := services.From(r).Models.Ask(ctx, question, nil)
-		if refused, ok := errors.AsType[*llm.Error](err); ok {
-			return web.Fail(api.Fail(http.StatusBadGateway, api.AIUnavailable, refused.Error(), map[string]string{"provider": refused.Provider}))
-		}
-		if err != nil {
-			return web.Fail(err)
-		}
-		text := bare(answer.Text)
-		if text == "" {
-			break
-		}
-		_, wrong := a.parse(text)
-		if wrong == nil {
-			return api.OK(struct {
-				Text string `json:"text"`
-			}{expr.Format(text, a.kind)})
-		}
-		question.Messages = append(question.Messages, llm.Message{Role: llm.Assistant, Text: answer.Text},
-			llm.Message{Role: llm.User, Text: "That was refused: " + wrong.Error() + ". Send the corrected formula, and nothing else."})
+	if text == "" {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.AINoFormula,
+			"No formula came out of that. Say it with the names of the fields, or write it yourself."))
 	}
 
-	return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.AINoFormula,
-		"No formula came out of that. Say it with the names of the fields, or write it yourself."))
+	return api.OK(struct {
+		Text string `json:"text"`
+	}{text})
 }
 
 // language lists what the parser takes, so that the instructions never say something else.
@@ -277,18 +243,4 @@ func (a *asked) language() string {
 	}
 
 	return out.String()
-}
-
-// bare takes a formula out of the marks that models like to put around code.
-func bare(text string) string {
-	text = strings.TrimSpace(text)
-	if fenced, ok := strings.CutPrefix(text, "```"); ok {
-		lines := strings.Split(strings.TrimSuffix(strings.TrimSpace(fenced), "```"), "\n")
-		if len(lines) > 1 && !slices.ContainsFunc([]rune(strings.TrimSpace(lines[0])), func(r rune) bool { return r < 'a' || r > 'z' }) {
-			lines = lines[1:] // the name of a language
-		}
-		text = strings.Join(lines, "\n")
-	}
-
-	return strings.TrimSpace(strings.Trim(strings.TrimSpace(text), "`"))
 }

@@ -28,9 +28,11 @@ import { initReactI18next } from 'react-i18next';
 import { addPdfTexts } from '@/shared/export/pdf-texts';
 import { addFilterTexts } from '@/shared/filters/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
+import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
+import { interpolation, textNumbers } from '@/shared/text-numbers';
 
 const resources = {
   'pt-BR': {
@@ -342,7 +344,7 @@ export function formattingLocale(
 
 export const publicI18n = createInstance();
 
-void publicI18n.use(initReactI18next).init({
+void publicI18n.use(textNumbers).use(initReactI18next).init({
   resources,
   lng:
     typeof window === 'undefined'
@@ -350,15 +352,17 @@ void publicI18n.use(initReactI18next).init({
       : detectLocale(window.location.search, navigator.language ?? ''),
   fallbackLng: 'pt-BR',
   defaultNS: 'pub',
-  interpolation: { escapeValue: false },
+  interpolation,
 });
 addPeriodTexts(publicI18n);
 addTableTexts(publicI18n);
+addPointTexts(publicI18n);
 addFilterTexts(publicI18n);
 addPdfTexts(publicI18n);
 
 /**
- * Adopt the workspace's publishing language once the snapshot names one.
+ * Adopt the workspace's publishing language once the snapshot names one, or the
+ * answer that asks for the password: both pages speak the same.
  *
  * A no-op when the URL carried `?lang=` (an explicit override outranks
  * everything) or when the workspace never chose a language. Moves the copy

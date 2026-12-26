@@ -68,6 +68,8 @@ export interface ConversationEvent {
 
 export interface FinishEvent {
   type: 'finish';
+  /** The last answer of the turn, as the history knows it. */
+  messageId?: string;
 }
 
 export interface StreamErrorEvent {
@@ -216,7 +218,7 @@ export function createProtocolParser(): ProtocolParser {
       // ── lifecycle ───────────────────────────────────────────────────────
       case 'finish':
       case 'finish-message':
-        return [{ type: 'finish' }];
+        return [{ type: 'finish', messageId: str(frame.messageId) ?? undefined }];
       case 'error': {
         const message = str(frame.errorText) ?? str(frame.error) ?? str(frame.message);
         return [{ type: 'error', message: message ?? 'stream error' }];

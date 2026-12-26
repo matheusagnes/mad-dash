@@ -1,8 +1,4 @@
-/**
- * `enabled` carries the admin gate throughout: a non-admin must never fire a
- * request that is guaranteed to 403, so the panel stays silent for them rather
- * than filling the server log with refusals.
- */
+/** `enabled` keeps whoever may not ask from asking. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { mcpApi } from './api';
 import type { McpTokenPayload } from './types';
@@ -24,6 +20,15 @@ export function useMcpConfig(enabled = true) {
     queryFn: () => mcpApi.config(),
     staleTime: STATIC_MS,
     enabled,
+  });
+}
+
+export function useSaveMcpConfig() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: { everyone: boolean }) => mcpApi.saveConfig(payload),
+    onSuccess: (config) => client.setQueryData(mcpKeys.config(), config),
   });
 }
 
