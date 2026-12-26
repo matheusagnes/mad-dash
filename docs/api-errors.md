@@ -205,7 +205,7 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `lake.key_unknown` | 409 | In a copy, or when looking for a person: the codes were made with an `APP_KEY` that the server does not have. Put it in `APP_PREVIOUS_KEYS`. When only the codes of a table are of that key, copying the table again is enough. |
 | `lake.key_changed` | — | In a copy: `APP_KEY` changed in the middle of it. Another run, of the whole table, began by itself. |
 | `lake.engine_failed` | — | In a copy: the program could not publish it. Its log says why. |
-| `transform.invalid` | 422 | A [generated table](lake.md#tables-made-of-others) cannot be made as it was asked. `details.reason` says why: `name`, `taken`, `room`, `params`, `columns`, `missing`, `mark`, `cycle`, `checks`, `dataset`, `calculated`, `engine` or `per_customer`. Of the blocks of a drawing, `details.block` says which one, and the reason can also be `shape`, `from`, `repeated`, `result`, `many`, `long`, `condition`, `calculation`, `on`, `by`, `summary`, `sql` or `kind`. It is a 409 when somebody opens a table that has no rows yet (`empty`), or that changed since they looked (`changed`). |
+| `transform.invalid` | 422 | A [generated table](lake.md#tables-made-of-others) cannot be made as it was asked. `details.reason` says why: `name`, `taken`, `room`, `params`, `columns`, `missing`, `mark`, `cycle`, `checks`, `dataset`, `calculated`, `engine` or `per_customer`; and by [Python](python.md) `python_missing`, `python_off`, `python_whole`, `reads`, `table` or `nothing`. Of the blocks of a drawing, `details.block` says which one, and the reason can also be `shape`, `from`, `repeated`, `result`, `many`, `long`, `condition`, `calculation`, `on`, `by`, `summary`, `sql` or `kind`. It is a 409 when somebody opens a table that has no rows yet (`empty`), or that changed since they looked (`changed`). |
 | `transform.running` | 409 | The table is being made. |
 | `transform.in_use` | 409 | Another generated table is made of it: `details.label`. |
 | `transform.origin_failed` | — | When making a table: one that it is made of was not made in the same round, so it stayed as it was. |
@@ -216,6 +216,13 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `transform.column_type` | — | When making a table: a column has a type that is not kept. Turn it into text. |
 | `transform.check_failed` | — | When making a table: a check that keeps the rows from before was not true. `lastRun.checks` says what was found. |
 | `transform.no_space` | — | When making a table: the organization has `MD_LAKE_MAX_GB` in the lake. |
+| `transform.code_failed` | — | When making a table by [Python](python.md): the code has an error. The run has its text and its line in `output`. |
+| `transform.code_shape` | — | What the code gave back is not a table, or a column has values of more than one kind. |
+| `transform.code_memory` | — | The code needed more memory than it may use. |
+| `transform.code_timeout` | — | The code took too long. |
+| `transform.code_large` | — | The code made more rows than it may. |
+| `transform.code_off` | — | An administrator turned Python off after the table was made. |
+| `transform.runner_off` | — | What runs the code did not answer, after trying again. |
 | `data_test.invalid` | 422 | A [test of a model](semantic-layer.md#tests-of-a-model) cannot be as it was asked. `details.field` says what of it, and `details.reason` why: `metric`, `segment`, `limits`, `params`, `schedule`, `room`, `no_source` or `per_customer`. |
 | `data_test.no_source` | — | In the `error` of a test: the connection is in the trash, or its rows have rules now. |
 | `data_test.no_number` | — | In the `error` of a test: the answer is not a number. |

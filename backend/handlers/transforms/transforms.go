@@ -2,12 +2,16 @@
 package transforms
 
 import (
+	"context"
 	"fmt"
 	"slices"
 
+	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/content"
 	"app/engine/lake"
 	"app/input"
@@ -199,10 +203,17 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 	if err != nil {
 		return data, nil, err
 	}
+	sql := "required_without:datasetUlid|"
+	if data.StringOrNil("code") != nil {
+		sql = "sometimes|"
+	}
 	data, err = data.Validate(r, slices.Concat(more, []input.Field{
 		input.F("label", "required|string|max:120"),
 		input.F("description", "sometimes|nullable|string|max:2000"),
-		input.F("sql", "required_without:datasetUlid|nullable|string|max:65535"),
+		input.F("sql", sql+"nullable|string|max:65535"),
+		input.F("code", "sometimes|nullable|string|max:100000"),
+		input.F("reads", "sometimes|list|max:20"),
+		input.F("reads.*", "required|string|max:63"),
 		input.F("datasetUlid", "sometimes|nullable|string|max:26"),
 		input.F("question", "required_with:datasetUlid|nullable|array"),
 		input.F("mode", "required|string", input.In(models.TransformWhole, models.TransformChanged)),
@@ -235,6 +246,11 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 			check.Limit = *limit
 		}
 		wish.Checks = append(wish.Checks, check)
+	}
+	if code := data.StringOrNil("code"); code != nil {
+		wish.Code, wish.Reads, wish.ByService = code, data.Strings("reads"), r.User[models.User]().Service
+
+		return data, wish, nil
 	}
 	ulid := data.String("datasetUlid")
 	if ulid == "" {
@@ -298,6 +314,9 @@ func Start(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := transforms.MayStart(r, made, r.User[models.User]().Service); err != nil {
+		return web.Fail(err)
+	}
 	if err := transforms.Ask(r, made, tenant.Author(r), data.Bool("whole"), data.Bool("anyway")); err != nil {
 		return web.Fail(err)
 	}
@@ -322,13 +341,79 @@ func Cancel(r *web.Request) *web.Response {
 }
 
 type limits struct {
-	Rows    int64 `json:"rows"`    // of one time
-	Seconds int   `json:"seconds"` // that the query may take
+	Rows    int64  `json:"rows"`    // of one time
+	Seconds int    `json:"seconds"` // that the query may take
+	Python  python `json:"python"`
 }
 
 // Limits tells how much one time may bring.
 func Limits(r *web.Request) *web.Response {
 	from := services.From(r)
 
-	return api.OK(limits{from.Settings.Lake.Rows, int(from.Databases.Longest().Seconds())})
+	return api.OK(limits{from.Settings.Lake.Rows, int(from.Databases.Longest().Seconds()), pythonOf(r)})
+}
+
+// python is whether code may make tables here.
+type python struct {
+	Installed bool `json:"installed"`
+	Enabled   bool `json:"enabled"`
+}
+
+func pythonOf(ctx context.Context) python {
+	installed, on := transforms.MayRunPython(ctx)
+
+	return python{installed, on}
+}
+
+func ShowPython(r *web.Request) *web.Response { return api.OK(pythonOf(r)) }
+
+// UpdatePython turns it on or off for the whole organization. Turned off, no code runs again.
+func UpdatePython(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if data, err = data.Validate(r, input.F("enabled", "required|boolean")); err != nil {
+		return web.Fail(err)
+	}
+	enabled := data.Bool("enabled")
+	err = audit.Change(r, models.PythonChanged, audit.OfOrganization(r), audit.Details{"on": enabled}, func(ctx context.Context) error {
+		return model.Update(ctx, tenant.Organization(r), db.Values{"python": enabled})
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(pythonOf(r))
+}
+
+// Try runs a code over the first rows of its tables, and keeps nothing.
+func Try(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r,
+		input.F("dataSourceUlid", "required|string|max:26"),
+		input.F("code", "required|string|max:100000"),
+		input.F("reads", "required|list|max:20"),
+		input.F("reads.*", "required|string|max:63"),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	may, err := permissions.Of(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	source, err := transforms.Source(r, may, data.String("dataSourceUlid"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	trial, err := transforms.Try(r, source, data.String("code"), data.Strings("reads"), r.User[models.User]().Service)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(trial)
 }

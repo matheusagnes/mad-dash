@@ -248,6 +248,8 @@ Delete takes one away.
 - A table that is made of a question over a model shows the question as blocks. **Change in the explorer** opens it
   there, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model.
 
+Where SQL is not enough, a table can be made by [Python](python.md), if an administrator allows it.
+
 **When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
 with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every
 15 minutes. A table that others need is made before them, even without the label. When it fails, the

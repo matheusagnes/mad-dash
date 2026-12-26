@@ -88,7 +88,7 @@ func Restore(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	if err := transforms.Restore(r, source, made, &found, dataset); err != nil {
+	if err := transforms.Restore(r, source, made, &found, dataset, r.User[models.User]().Service); err != nil {
 		return web.Fail(err)
 	}
 

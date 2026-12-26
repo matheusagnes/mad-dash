@@ -120,6 +120,9 @@ const (
 	TransformAdded   AuditAction = "transform_added"
 	TransformEdited  AuditAction = "transform_changed"
 	TransformRemoved AuditAction = "transform_removed"
+	// PythonChanged is whether code of the people may make tables.
+	PythonChanged AuditAction = "python_changed"
+
 	// To more people than the ones who see what the table is made of.
 	TransformOpened AuditAction = "transform_opened"
 	TransformClosed AuditAction = "transform_closed"
@@ -170,7 +173,7 @@ var AuditActions = []AuditAction{
 	OutletCreated, OutletChanged, OutletDeleted,
 	LakeAdded, LakeEdited, LakeRemoved, LakeLetIn, LakeTurnedAway, LakeWentBack, LakePersonGone,
 	LakePlanned, LakePlanLetIn, LakePlanDropped, UploadDeleted,
-	TransformAdded, TransformEdited, TransformRemoved,
+	TransformAdded, TransformEdited, TransformRemoved, PythonChanged,
 	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange, PostLinkOpened, PostLinkChanged, PostLinkClosed,
 	TransformOpened, TransformClosed, TimesChanged,
 	AdProposed, AdConfirmed, AdDiscarded, AdChanged, AdNotChanged, AdInDoubt, AdResolved, AdAccountChanged,

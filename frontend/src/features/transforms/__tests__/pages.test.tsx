@@ -48,6 +48,7 @@ const run = (edited: Partial<TransformRun> = {}): TransformRun => ({
   checks: [],
   error: null,
   driverMessage: null,
+  output: null,
   startedAt: null,
   finishedAt: null,
   createdAt: '2026-12-26T09:00:00Z',
@@ -60,6 +61,7 @@ const transform = (edited: Partial<Transform> = {}): Transform => ({
   label: 'Vendas por mês',
   description: null,
   sql: 'SELECT id, day FROM orders',
+  code: null,
   datasetUlid: null,
   question: null,
   mode: 'whole',
@@ -88,11 +90,12 @@ const version = (number: number): Version => ({
   restoredFrom: null,
   createdBy: { ulid: 'U', name: 'Ana' },
   createdAt: '2026-12-26T09:00:00Z',
-  content: { sql: `SELECT ${number}`, mode: 'whole', tags: [] },
+  content: { sql: `SELECT ${number}`, code: null, mode: 'whole', tags: [] },
 });
 
 const server = setupTestServer();
 let sent: Record<string, unknown>[];
+let python = { installed: false, enabled: false };
 let role: string;
 function serve(all: Transform[], home: string | null = HOME) {
   const base = '*/api/v1/transforms';
@@ -115,7 +118,9 @@ function serve(all: Transform[], home: string | null = HOME) {
     }),
     http.put(`${base}/:ulid/opening`, take),
     http.get('*/api/v1/lake', () => HttpResponse.json({ data: { dataSourceUlid: home } })),
-    http.get(`${base}/limits`, () => HttpResponse.json({ data: { rows: 50_000, seconds: 540 } })),
+    http.get(`${base}/limits`, () =>
+      HttpResponse.json({ data: { rows: 50_000, seconds: 540, python } }),
+    ),
     http.get(base, () => HttpResponse.json({ data: all })),
     http.get(`${base}/:ulid`, () => HttpResponse.json({ data: all[0] })),
     http.get(`${base}/:ulid/runs`, () =>
@@ -166,6 +171,7 @@ function open(route: string, state?: AskedQuestion) {
 beforeAll(async () => void (await i18n.changeLanguage('pt-BR')));
 beforeEach(() => {
   sent = [];
+  python = { installed: false, enabled: false };
   role = 'editor';
 });
 
@@ -271,6 +277,83 @@ describe('making one', () => {
     open('/transforms/one/edit');
     await userEvent.click(await screen.findByRole('button', { name: 'Salvar' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('seria feita dela mesma');
+  });
+});
+
+describe('Python', () => {
+  const tables = () =>
+    server.use(
+      http.get(`*/api/v1/datasources/${HOME}/schema`, () =>
+        HttpResponse.json({ data: { tables: [{ name: 'orders', columns: [] }] } }),
+      ),
+    );
+
+  it('is not offered where nobody turned it on', async () => {
+    python = { installed: true, enabled: false };
+    serve([]);
+    open('/transforms/new');
+    await screen.findByLabelText('sql-editor');
+    expect(screen.queryByRole('radio', { name: 'Python' })).toBeNull();
+  });
+
+  it('is tried, and made whole of the tables that were chosen', async () => {
+    python = { installed: true, enabled: true };
+    serve([]);
+    tables();
+    let tried: unknown;
+    server.use(
+      http.post('*/api/v1/transforms/try', async ({ request }) => {
+        tried = await request.json();
+        return HttpResponse.json({
+          data: {
+            columns: [{ name: 'city', type: 'VARCHAR' }],
+            rows: [['<img src=x onerror=alert(1)>']],
+            count: 1,
+            ms: 4,
+            said: '<b>done</b>',
+            failure: null,
+          },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    const { container } = open('/transforms/new');
+    await user.type(await screen.findByLabelText('Como as pessoas vão chamar'), 'Cidades');
+    await user.click(await screen.findByRole('radio', { name: 'Python' }));
+    expect(screen.queryByRole('radio', { name: /Só o que mudou/ })).toBeNull();
+    const save = screen.getByRole('button', { name: 'Criar e gerar agora' });
+    expect(save).toBeDisabled();
+    await user.click(await screen.findByRole('checkbox', { name: 'orders' }));
+    const code = screen.getByLabelText<HTMLTextAreaElement>('Código').value;
+    expect(code).toContain('def transform(orders):');
+    await user.click(screen.getByRole('button', { name: 'Testar' }));
+    expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+    expect(screen.getByText('<b>done</b>')).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+    expect(tried).toEqual({ dataSourceUlid: HOME, code, reads: ['orders'] });
+    await user.click(save);
+    await waitFor(() =>
+      expect(sent[0]).toMatchObject({ code, reads: ['orders'], mode: 'whole', name: 'cidades' }),
+    );
+    expect(sent[0]).not.toHaveProperty('sql');
+  });
+
+  it('shows what the code printed when it failed', async () => {
+    serve([
+      transform({
+        sql: null,
+        code: 'def transform(orders): boom',
+        lastRun: run({
+          status: 'failed',
+          error: 'transform.code_failed',
+          output: "3: KeyError: 'x'",
+        }),
+      }),
+    ]);
+    open('/transforms/one');
+    expect(await screen.findByText("3: KeyError: 'x'")).toBeInTheDocument();
+    expect(screen.getByText('def transform(orders): boom')).toBeInTheDocument();
+    expect(screen.getByText('O código deu erro.')).toBeInTheDocument();
   });
 });
 

@@ -19,7 +19,7 @@ const (
 	TransformChanged = "changed" // only the rows that changed since the last time
 )
 
-// Transform is a table that is made of a query over the same data source that it goes to.
+// Transform is a table that is made of a query, or by code, over the same data source that it goes to.
 type Transform struct {
 	model.Model
 
@@ -31,7 +31,9 @@ type Transform struct {
 	Label          string  `json:"-"`
 	Description    *string `json:"-"`
 	// SQL is what somebody wrote, or nil for a question over a model.
-	SQL       *string `json:"-" db:"sql"`
+	SQL *string `json:"-" db:"sql"`
+	// Code is the Python that makes the table of the ones in Reads, or nil. A person wrote it.
+	Code      *string `json:"-"`
 	DatasetID *int64  `json:"-"`
 	Question  *string `json:"-"` // the spec of a table of the studio
 	Mode      string  `json:"-"`
@@ -116,6 +118,7 @@ type TransformRun struct {
 	Checked    *db.JSON[[]TransformCheck] `json:"-"`
 	Error      *string                    `json:"-"`
 	Said       *string                    `json:"-"` // by the database, for who may read it
+	Output     *string                    `json:"-"` // of the code, that may have rows: for who sees the transform, and no log
 	StartedAt  *time.Time                 `json:"-"`
 	FinishedAt *time.Time                 `json:"-"`
 	// The database does not let two rows have the same value in these: there is one run of a
@@ -211,6 +214,7 @@ type TransformSummary struct {
 	Label         string   `json:"label"`
 	Description   *string  `json:"description"`
 	SQL           *string  `json:"sql"`
+	Code          *string  `json:"code"`
 	DatasetULID   *string  `json:"datasetUlid"`
 	Question      any      `json:"question"`
 	Mode          string   `json:"mode"`
@@ -235,7 +239,7 @@ type TransformSummary struct {
 
 func (t *Transform) Summary(source string, dataset *string, last *TransformRunSummary) (TransformSummary, error) {
 	made := TransformSummary{
-		ULID: t.ULID, SourceULID: source, Name: t.Name, Label: t.Label, Description: t.Description, SQL: t.SQL, DatasetULID: dataset,
+		ULID: t.ULID, SourceULID: source, Name: t.Name, Label: t.Label, Description: t.Description, SQL: t.SQL, Code: t.Code, DatasetULID: dataset,
 		Mode: t.Mode, ChangedColumn: t.ChangedColumn, Overlap: t.Overlap, Key: t.Key.V, Reads: t.Reads.V, Tags: t.Tags.V, Checks: t.Checks.V, Rows: t.Rows,
 		PublishedAt: api.Time(t.PublishedAt), LastRun: last, CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
 	}
@@ -258,6 +262,7 @@ type TransformRunSummary struct {
 	Checks     []TransformCheck `json:"checks"`
 	Error      *string          `json:"error"`
 	Said       *string          `json:"driverMessage"`
+	Output     *string          `json:"output"`
 	StartedAt  *string          `json:"startedAt"`
 	FinishedAt *string          `json:"finishedAt"`
 	CreatedAt  *string          `json:"createdAt"`
@@ -266,7 +271,7 @@ type TransformRunSummary struct {
 // Summary has the words of the database only for who may read them.
 func (r *TransformRun) Summary(all bool) TransformRunSummary {
 	made := TransformRunSummary{
-		ULID: r.ULID, Kind: r.Kind, Status: r.Status, Scheduled: r.RequestedBy == nil, RowsRead: r.RowsRead, Rows: r.Rows, Error: r.Error,
+		ULID: r.ULID, Kind: r.Kind, Status: r.Status, Scheduled: r.RequestedBy == nil, RowsRead: r.RowsRead, Rows: r.Rows, Error: r.Error, Output: r.Output,
 		StartedAt: api.Time(r.StartedAt), FinishedAt: api.Time(r.FinishedAt), CreatedAt: api.Time(&r.CreatedAt), Checks: []TransformCheck{},
 	}
 	if r.Checked != nil {

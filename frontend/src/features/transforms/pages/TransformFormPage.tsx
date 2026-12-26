@@ -20,6 +20,7 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { toast } from '@/shared/ui/sonner';
+import { CodeFields, FIRST_CODE } from '../components/CodeFields';
 import { ChecksFields, isWhole } from '../components/ChecksFields';
 import { ErrorBox, useProblem } from '../components/ErrorBox';
 import { HowFields, type How, type Known } from '../components/HowFields';
@@ -142,6 +143,15 @@ function Views({
   );
 }
 
+/** What a code may take, in backend/transforms/python.go. */
+const CODE_MINUTES = 5;
+
+const exampleOf = (reads: string[]) =>
+  FIRST_CODE.replace('(TABLE)', `(${reads.join(', ') || 'TABLE'})`).replaceAll(
+    'TABLE',
+    reads[0] ?? 'TABLE',
+  );
+
 function Form({
   source,
   made,
@@ -166,6 +176,10 @@ function Form({
   const [name, setName] = useState<string | null>(null);
   const [description, setDescription] = useState(made?.description ?? '');
   const [sql, setSql] = useState(made?.sql ?? '');
+  const [language, setLanguage] = useState<'sql' | 'python'>(made?.code ? 'python' : 'sql');
+  const [code, setCode] = useState(made?.code ?? FIRST_CODE);
+  const [reads, setReads] = useState<string[]>(made?.code ? made.reads : []);
+  const [tried, setTried] = useState<Known[]>([]);
   const [tags, setTags] = useState(made?.tags ?? []);
   const [checks, setChecks] = useState(made?.checks ?? []);
   const others = useTransforms();
@@ -183,25 +197,35 @@ function Form({
   const drawing = useDrawing(sql, setSql, ofModel === null && view === 'drawing');
   const columns: Known[] = run.data?.columns ?? chosenIn(made);
   const table = made?.name ?? name ?? tableNameOf(label);
+  const python = ofModel === null && language === 'python';
+  const mayPython = limits.data?.python.installed === true && limits.data.python.enabled;
+  const known = (schema.data?.schema?.tables ?? []).map((one) => one.name);
   const ready =
     label.trim() !== '' &&
     table !== '' &&
-    (ofModel !== null || (sql.trim() !== '' && !drawing.isBehind)) &&
+    (ofModel !== null ||
+      (python
+        ? code.trim() !== '' && reads.length > 0
+        : sql.trim() !== '' && !drawing.isBehind)) &&
     checks.every(isWhole) &&
-    (how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
+    (python || how.mode === 'whole' || (how.changedColumn !== '' && how.key.length > 0));
 
   const save = () => {
-    const changed = how.mode === 'changed';
+    const changed = how.mode === 'changed' && !python;
     const wish: Wish = {
       label: label.trim(),
       description: description.trim() || null,
-      mode: how.mode,
+      mode: changed ? 'changed' : 'whole',
       changedColumn: changed ? how.changedColumn : null,
       overlap: changed ? how.overlap : 0,
       key: changed ? how.key : [],
       tags,
       checks,
-      ...(ofModel !== null ? { datasetUlid: ofModel, question: asked?.spec } : { sql }),
+      ...(ofModel !== null
+        ? { datasetUlid: ofModel, question: asked?.spec }
+        : python
+          ? { code, reads }
+          : { sql }),
     };
     const onSuccess = (saved: Transform | null) => {
       toast.success(t('saved'));
@@ -255,7 +279,37 @@ function Form({
 
       <section className="flex min-w-0 flex-col gap-3">
         <h2 className="text-sm font-semibold">{t('query')}</h2>
-        {asked !== null ? (
+        {ofModel === null && (mayPython || python) && (
+          <div role="radiogroup" aria-label={t('python.with')} className="flex flex-wrap gap-4">
+            {(['sql', 'python'] as const).map((one) => (
+              <label key={one} className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="transform-language"
+                  className="accent-primary"
+                  checked={language === one}
+                  onChange={() => setLanguage(one)}
+                />
+                {one === 'sql' ? 'SQL' : 'Python'}
+              </label>
+            ))}
+          </div>
+        )}
+        {python ? (
+          <CodeFields
+            source={source}
+            tables={known.filter((one) => one !== made?.name)}
+            reads={reads}
+            code={code}
+            onReads={(next) => {
+              setReads(next);
+              // Until somebody writes something else, the example has the names of the tables.
+              if (code === exampleOf(reads)) setCode(exampleOf(next));
+            }}
+            onCode={setCode}
+            onColumns={setTried}
+          />
+        ) : asked !== null ? (
           <QuestionFlow asked={asked} made={made?.ulid ?? null} />
         ) : (
           <>
@@ -320,10 +374,10 @@ function Form({
         known={(others.data ?? []).flatMap((one) => one.tags)}
         onChange={setTags}
       />
-      {ofModel === null && <HowFields how={how} columns={columns} onChange={setHow} />}
+      {ofModel === null && !python && <HowFields how={how} columns={columns} onChange={setHow} />}
       <ChecksFields
         checks={checks}
-        columns={columns.map((column) => column.name)}
+        columns={(python ? tried : columns).map((column) => column.name)}
         onChange={setChecks}
       />
       <p className="text-sm text-muted-foreground">
@@ -331,7 +385,7 @@ function Form({
         {limits.data &&
           t('limits', {
             rows: say.count(limits.data.rows),
-            minutes: Math.max(1, Math.round(limits.data.seconds / 60)),
+            minutes: python ? CODE_MINUTES : Math.max(1, Math.round(limits.data.seconds / 60)),
           })}
       </p>
       {saving.isError && (

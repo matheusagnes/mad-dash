@@ -189,6 +189,13 @@ const (
 	TransformColumnType    = "transform.column_type"    // of a kind that is not kept
 	TransformOriginFailed  = "transform.origin_failed"  // a table that it reads was not made in this round
 	TransformNoSpace       = "transform.no_space"
+	TransformCodeFailed    = "transform.code_failed" // the Python has an error
+	TransformCodeShape     = "transform.code_shape"  // what it gave is not a table
+	TransformCodeMemory    = "transform.code_memory" // it needed more than it may use
+	TransformCodeTimeout   = "transform.code_timeout"
+	TransformCodeLarge     = "transform.code_large"   // it made more than it may
+	TransformCodeOff       = "transform.code_off"     // an administrator turned Python off
+	TransformRunnerOff     = "transform.runner_off"   // what runs it did not answer
 	TransformCheckFailed   = "transform.check_failed" // the new rows are not what somebody expects
 
 	DataTestInvalid = "data_test.invalid"

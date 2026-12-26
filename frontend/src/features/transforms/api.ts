@@ -3,10 +3,12 @@ import type { Flow } from './flow/flow';
 import type {
   Inspection,
   Limits,
+  Python,
   Schedule,
   ScheduleWish,
   Transform,
   TransformRun,
+  Trial,
   Version,
   Wish,
 } from './types';
@@ -14,7 +16,13 @@ import type {
 const BASE = '/api/v1/transforms';
 const TIMES = '/api/v1/transform-schedules';
 
+const PYTHON = '/api/v1/organizations/current/python';
+
 export const transformsApi = {
+  python: () => api.get<Python>(PYTHON),
+  turnPython: (enabled: boolean) => api.put<Python>(PYTHON, { enabled }),
+  try: (body: { dataSourceUlid: string; code: string; reads: string[] }) =>
+    api.post<Trial>(`${BASE}/try`, body),
   limits: () => api.get<Limits>(`${BASE}/limits`),
   list: () => api.get<Transform[]>(BASE),
   get: (ulid: string) => api.get<Transform>(`${BASE}/${ulid}`),

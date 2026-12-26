@@ -231,6 +231,9 @@ func (i *inspector) table(of *models.LakeTable) InspectedTable {
 // query reads what the transform asks, when the rows that people see came from it.
 func (i *inspector) query(ctx context.Context, made *models.Transform, seen *Inspection) (*transform.Reading, error) {
 	none := &transform.Reading{}
+	if made.Code != nil {
+		return none, i.same(ctx, made, made.Reads.V, seen)
+	}
 	question, err := compile(ctx, i.source, made)
 	if _, refused := errors.AsType[*api.Error](err); refused {
 		seen.Query = QueryUnread
@@ -254,17 +257,22 @@ func (i *inspector) query(ctx context.Context, made *models.Transform, seen *Ins
 	if err != nil {
 		return nil, err
 	}
-	now, err := madeOf(ctx, made, codesOf(i.tables, mentioned))
-	if err != nil {
-		return nil, err
-	}
-	if now != made.MadeOf {
-		seen.Query = QueryChanged
-
-		return none, nil
+	if err := i.same(ctx, made, mentioned, seen); err != nil || seen.Query == QueryChanged {
+		return none, err
 	}
 
 	return transform.Read(question.SQL, i.source.Engine, known)
+}
+
+// same tells whether the rows are of what makes the table now.
+func (i *inspector) same(ctx context.Context, made *models.Transform, tables []string, seen *Inspection) error {
+	there := slices.DeleteFunc(slices.Clone(tables), func(name string) bool { return i.find(name) == nil })
+	now, err := madeOf(ctx, made, codesOf(i.tables, there))
+	if now != made.MadeOf {
+		seen.Query = QueryChanged
+	}
+
+	return err
 }
 
 // sample is how many rows to read of a table, or zero for all of them.
