@@ -247,6 +247,18 @@ func TestPicturesOfCodes(t *testing.T) {
 	}
 }
 
+func TestADocumentThatWasFilledMayBeATemplate(t *testing.T) {
+	const old = "\x89PNG\r\n\x1a\n"
+	parts := fill(t, template(t, p("{{cada}}{{qr: Pedido}}{{fim}}"), "word/media/made1.png", old,
+		"word/_rels/document.xml.rels", links+`<Relationship Id="made1" Type="`+relation+`image" Target="media/made1.png"/></Relationships>`), orders())
+	if parts["word/media/made1.png"] != old || len(parts["word/media/made2.png"]) <= len(old) {
+		t.Errorf("the picture of before is not there, or the new one: %d and %d", len(parts["word/media/made1.png"]), len(parts["word/media/made2.png"]))
+	}
+	if relations := parts["word/_rels/document.xml.rels"]; strings.Count(relations, `"media/made1.png"`) != 1 || strings.Count(relations, `"media/made2.png"`) != 1 {
+		t.Error(relations)
+	}
+}
+
 func TestWhatATemplateIsRefusedFor(t *testing.T) {
 	field := func(code string) string {
 		return `<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>` + code[:3] + `</w:instrText></w:r><w:r><w:instrText>` + code[3:] + `</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>`

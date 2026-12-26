@@ -5631,7 +5631,8 @@
     "not_found": "Ressource introuvable.",
     "notification": {
       "channel_invalid": "Cette configuration de canal ne peut pas fonctionner. Vérifiez le champ indiqué ci-dessous.",
-      "no_destination": "Choisissez au moins un destinataire ou un canal."
+      "no_destination": "Choisissez au moins un destinataire ou un canal.",
+      "service_failed": "Le service n’a pas répondu comme prévu. Réessayez, et vérifiez le jeton et le compte du canal."
     },
     "invitation": {
       "invalid": "Ce lien d’invitation n’est plus valide.",

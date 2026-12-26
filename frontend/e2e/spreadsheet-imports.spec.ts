@@ -26,8 +26,8 @@ test('a small business selects an Excel sheet and updates the same table through
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/getting-started');
-  await page.getByRole('button', { name: 'Upload a CSV or XLSX spreadsheet' }).click();
-  await page.getByLabel('CSV or XLSX file').setInputFiles(fixture('sales.xlsx'));
+  await page.getByRole('button', { name: 'Upload a spreadsheet: Excel, ODS or CSV' }).click();
+  await page.getByLabel('Spreadsheet file').setInputFiles(fixture('sales.xlsx'));
   await page.getByLabel('Worksheet', { exact: true }).selectOption('Sales');
   await expect(page.getByText('001', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Type of customer')).toHaveValue('text');
@@ -66,7 +66,7 @@ test('a small business selects an Excel sheet and updates the same table through
   await page.getByText('Import history', { exact: true }).click();
   await expect(page.getByText('sales.xlsx · Sales')).toBeVisible();
   await page.getByRole('button', { name: 'Update this table' }).click();
-  await page.getByLabel('CSV or XLSX file').setInputFiles(fixture('sales-updated.xlsx'));
+  await page.getByLabel('Spreadsheet file').setInputFiles(fixture('sales-updated.xlsx'));
   await page.getByLabel('Worksheet', { exact: true }).selectOption('Sales');
   await expect(page.getByLabel('Table name')).toHaveValue('sales');
   await expect(
