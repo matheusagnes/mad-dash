@@ -143,7 +143,9 @@
       "fkLabel": "Displayed column",
       "fkLabelPlaceholder": "name",
       "fkLabelFor": "Displayed column for {{column}}",
-      "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown."
+      "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown.",
+      "readAs": "Read as",
+      "readAsFor": "Read {{column}} as"
     },
     "preview": {
       "title": "Live preview",
@@ -2057,6 +2059,23 @@
     }
   },
   "connections": {
+    "tables": {
+      "section": "Tables: which to show and when to update the list",
+      "tablesOnly": "Show only these",
+      "tablesOnlyExample": "sales_*\ncustomers",
+      "tablesExcept": "Hide these",
+      "tablesExceptExample": "*_tmp\nlog_*",
+      "hint": "One name in each line. The * stands for any text. Empty shows all of them. This is for order, not for protection: whoever writes SQL still reads the hidden ones.",
+      "when": "When to read the list of tables again",
+      "manualHint": "No set time: the list is read when somebody opens the connection, at most once a day, or when they ask to update it."
+    },
+    "connectionString": {
+      "label": "Paste the connection string",
+      "hint": "Optional. It fills in the fields below and goes away: the string is neither kept nor sent.",
+      "fill": "Fill in",
+      "filled": "The fields are filled in. Check them before you save.",
+      "unknown": "This string could not be understood. Fill in the fields below."
+    },
     "title": "Connections",
     "subtitle": "Databases connected to your organization",
     "new": "New connection",
@@ -2299,6 +2318,7 @@
       "oracleService": "Service name",
       "oracleSid": "SID",
       "nameTypeHint": "Old databases usually have a SID.",
+      "postgresSchemaHint": "Optional. Empty uses the default schema of the user, which is often public.",
       "oracleSchemaHint": "Who owns the tables. When blank, the schema of the user itself.",
       "firebirdPathHint": "As the Firebird server sees the file, or its alias in databases.conf (aliases.conf in 2.5).",
       "firebirdRoleHint": "Only if the right to read comes from a role. When blank, none.",
@@ -3559,6 +3579,32 @@
       "conditionsHint": "All the conditions have to be true.",
       "submitCreate": "Create segment",
       "submitSave": "Save segment"
+    },
+    "readings": {
+      "title": "How to read the values of this column",
+      "for": "How to read {{name}}",
+      "open": "JSON: open into fields…",
+      "epoch": "seconds since 1970",
+      "epoch_ms": "milliseconds since 1970",
+      "iso": "2026-12-31",
+      "dmy": "31/12/2026",
+      "mdy": "12/31/2026",
+      "ymd": "20261231",
+      "decimal_point": "1234.56",
+      "decimal_comma": "1.234,56"
+    },
+    "documents": {
+      "title": "Fields inside {{name}}",
+      "description": "Choose what is inside the JSON of this column. Each choice becomes a field of the model.",
+      "reading": "Reading some values of the column…",
+      "saveFirst": "Save the model to see which fields there are, or write the path of one.",
+      "empty": "No field was found in the values that were read. Write the path of one, if you know it.",
+      "path": "Path of the field",
+      "type": "Type of the field",
+      "pathHint": "For a field that is not in the list. A dot separates the levels.",
+      "pathWrong": "Write the names with a dot between them, like address.city. Up to 6 levels.",
+      "add": "Add fields",
+      "fields": "Fields inside the JSON"
     }
   },
   "builder": {

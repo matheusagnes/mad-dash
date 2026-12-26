@@ -91,7 +91,7 @@ func New(table *model.Definition, choices Choices) (*Plan, error) {
 			return nil, refuse("Choose a compatible column for each required field.", "mapping."+slot.name)
 		}
 		chosen := table.Fields[at]
-		field := model.Field{Name: slot.called, Label: chosen.Label, Type: chosen.Type, Table: chosen.Table, Column: chosen.Column}
+		field := model.Field{Name: slot.called, Label: chosen.Label, Type: chosen.Type, Table: chosen.Table, Column: chosen.Column, Read: chosen.Read, Path: chosen.Path}
 		if slot.called == value && !operations && choices.Currency != "" {
 			field.SemanticType, field.FormatOptions = "currency", &model.FormatOptions{Currency: choices.Currency, Decimals: new(2)}
 		}

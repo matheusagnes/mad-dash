@@ -1,3 +1,4 @@
+import type { Rhythm } from '@/features/lake/types';
 import type { ResourcePermissions } from '@/features/access/permissions';
 /**
  * Frontend mirror of the backend datasources contract:
@@ -152,6 +153,15 @@ export interface CustomerDatabasesPayload {
   confirmShared?: boolean;
 }
 
+export interface TableFilter {
+  only: string[];
+  except: string[];
+}
+
+export interface ManualRhythm {
+  kind: 'manual';
+}
+
 export interface DataSource {
   permissions?: ResourcePermissions;
   ulid: string;
@@ -182,6 +192,11 @@ export interface DataSource {
   status: DataSourceStatus;
   serverVersion: string | null;
   lastCheckedAt: string | null;
+  /** When the list of its tables is read again. */
+  sync: Rhythm | ManualRhythm;
+  syncAt: string | null;
+  /** The names of the tables that people see, where * is any text. */
+  tables: TableFilter;
   hasPassword: boolean;
   hasSshKey: boolean;
   /**
@@ -218,6 +233,8 @@ export interface DataSourcePayload {
   /** BigQuery service-account JSON / Snowflake RSA private key. */
   credentials?: string | null;
   options?: DataSourceOptions | null;
+  sync?: Rhythm | ManualRhythm;
+  tables?: TableFilter;
   /** Null is of no customer. */
   customerUlid?: string | null;
 }

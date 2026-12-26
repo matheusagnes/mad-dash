@@ -41,6 +41,9 @@ expression language.
       "description": "Where the order was delivered" },         // for people and the assistant
     { "name": "amount", "type": "number", "table": "o", "column": "amount",
       "semanticType": "currency", "formatOptions": { "currency": "BRL" } },
+    // a day in a text as 31/12/2026, and a value inside of a JSON column
+    { "name": "due_day", "type": "date", "table": "o", "column": "due", "read": "dmy" },
+    { "name": "city", "type": "string", "table": "o", "column": "address", "path": "delivery.city" },
     // calculated field (expression references other FIELDS, never raw columns)
     { "name": "amount_net", "type": "number",
       "expression": "amount - coalesce(discount, 0)" }
@@ -85,6 +88,7 @@ expression language.
 - **Field types**: `string`, `number`, `date`, `datetime`, `boolean`.
 - A field is either column-backed (`table` + `column`) or calculated (`expression`) —
   never both.
+- A column may hold something else than its type says: see [Reading a column](#reading-a-column).
 - **Semantic types** (optional, presentation only — they never change the SQL):
   `currency`, `percent`, `quantity`, `duration` over a `number` field; `country`, `url`, `email`,
   `identifier` over a `string` field. The pairing is enforced: `currency` on a string
@@ -96,6 +100,34 @@ expression language.
   aggregate function inside a field expression is rejected with a pointer to metrics.
 - Unknown references fail with `dataset.unknown_field` and a "did you mean" suggestion
   (Levenshtein distance ≤ 3).
+
+### Reading a column
+
+`read` is how the values of the column are written, for a field of another type than the column:
+
+| `read` | For | Written as |
+|---|---|---|
+| `epoch`, `epoch_ms` | `date`, `datetime` | seconds or milliseconds since 1970, in UTC |
+| `iso` | `date`, `datetime` | `2026-12-31`, or `2026-12-31 23:59:59`, with a `T` or a `Z` too |
+| `dmy` | `date`, `datetime` | `31/12/2026`, with any separator, and `31/12/2026 23:59:59` |
+| `mdy` | `date`, `datetime` | `12/31/2026` |
+| `ymd` | `date`, `datetime` | `20261231` |
+| `decimal_point` | `number` | `1234.56` |
+| `decimal_comma` | `number` | `1.234,56` |
+
+- What is clearly not a date, as `00/00/0000` or an empty text, is null. A day that does not exist, as
+  `31/02/2026`, and a text that is not a number are up to the database: some give null and others
+  refuse the question.
+- An `iso` moment with the difference of another zone (`+03:00`) is null, and not another moment.
+- A filter on such a field reads every row, because the indexes of the database are on the text.
+
+`path` leads to a value inside of a JSON document, with a dot between the keys and at most 6 of them.
+The type of the field says what is there: a text, a number, a boolean, or a date as `iso` unless `read`
+says another. The column may be of a JSON type or a text. A list has no path inside of it. Firebird
+has no functions for JSON, and says so.
+
+In the studio both are in the list of fields of a model: the type of a column of text or numbers is a
+menu, and its last choice opens the document and shows what is inside of the first values.
 
 ### Query-time behavior
 

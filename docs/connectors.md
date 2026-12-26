@@ -638,6 +638,39 @@ The connection is always encrypted, and the certificate is always checked.
 
 ---
 
+## Pasting a connection string
+
+The form has a field for the address that a database or a hosting service shows, as
+`postgres://ana:secret@db.example.com:5432/shop?sslmode=require`. It fills the other fields and
+empties itself. The text is read in the browser: it is not sent to mad-dash, and the password only
+goes where a typed one would, to the field of the password.
+
+It knows the addresses of PostgreSQL, Redshift, MySQL, MariaDB, SQL Server, Oracle, ClickHouse, Trino,
+MongoDB (`mongodb://` and `mongodb+srv://`) and MotherDuck, the ones that begin with `jdbc:`, and the
+`Server=…;Database=…` of SQL Server. What an address asks that mad-dash does not have is left out.
+
+---
+
+## Which tables are shown, and when the list is read
+
+Each connection may say, in *Tables* on its form:
+
+| Setting | In the API | What it does |
+|---|---|---|
+| Schema | `options.schema` | PostgreSQL and Redshift: the schema that names without one are looked for in. Blank is the default of the user |
+| Show only these | `tables.only` | names, one in each line, where `*` is any text, as `sales_*`. In a database with schemas, `finance.*` is all of one |
+| Hide these | `tables.except` | the same, for what is left out |
+| When to read the list again | `sync` | every so many hours, once a day, once a week, or only when somebody asks. Blank is every 6 hours |
+
+- The filter organizes and does not protect: whoever writes SQL still reads a table that is left out.
+  To close one, use the rights of the user in the database, or the
+  [rules about rows and columns](access-groups.md).
+- A table that is left out does not stop a model that was made with it.
+- When only a person asks, nothing reads the tables again by itself: not the scheduler, nor the age
+  of the list (`MD_SCHEMA_TTL_HOURS`).
+
+---
+
 ## PostgreSQL, MySQL, Oracle and MongoDB: SSL
 
 The **SSL** field of the connection says how much the network between mad-dash and the

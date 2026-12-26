@@ -143,7 +143,9 @@
       "fkLabel": "Colonne affichée",
       "fkLabelPlaceholder": "nom",
       "fkLabelFor": "Colonne affichée pour {{column}}",
-      "fkHint": "Si vide, la colonne de libellé de la table cible est utilisée. Sans aucun libellé, l’identifiant est affiché."
+      "fkHint": "Si vide, la colonne de libellé de la table cible est utilisée. Sans aucun libellé, l’identifiant est affiché.",
+      "readAs": "Lire comme",
+      "readAsFor": "Lire {{column}} comme"
     },
     "preview": {
       "title": "Aperçu en direct",
@@ -2057,6 +2059,23 @@
     }
   },
   "connections": {
+    "tables": {
+      "section": "Tables : lesquelles afficher et quand mettre la liste à jour",
+      "tablesOnly": "Afficher seulement celles-ci",
+      "tablesOnlyExample": "ventes_*\nclients",
+      "tablesExcept": "Masquer celles-ci",
+      "tablesExceptExample": "*_tmp\nlog_*",
+      "hint": "Un nom par ligne. L’astérisque (*) remplace n’importe quel texte. Vide, toutes sont affichées. C’est pour l’ordre, pas pour la protection : qui écrit du SQL lit encore les tables masquées.",
+      "when": "Quand relire la liste des tables",
+      "manualHint": "Sans heure fixe : la liste est lue quand quelqu’un ouvre la connexion, une fois par jour au plus, ou quand on demande de la mettre à jour."
+    },
+    "connectionString": {
+      "label": "Coller la chaîne de connexion",
+      "hint": "Facultatif. Elle remplit les champs ci-dessous puis disparaît : la chaîne n’est ni conservée ni envoyée.",
+      "fill": "Remplir",
+      "filled": "Les champs sont remplis. Vérifiez-les avant d’enregistrer.",
+      "unknown": "Cette chaîne n’a pas pu être comprise. Remplissez les champs ci-dessous."
+    },
     "title": "Connexions",
     "subtitle": "Bases de données connectées à votre organisation",
     "new": "Nouvelle connexion",
@@ -2299,6 +2318,7 @@
       "oracleService": "Service (service name)",
       "oracleSid": "SID",
       "nameTypeHint": "Les bases anciennes utilisent souvent un SID.",
+      "postgresSchemaHint": "Facultatif. Vide, c’est le schéma par défaut de l’utilisateur, souvent public.",
       "oracleSchemaHint": "À qui appartiennent les tables. Vide, c’est le schéma de l’utilisateur lui-même.",
       "firebirdPathHint": "Le fichier tel que le serveur Firebird le voit, ou son alias dans databases.conf (aliases.conf en 2.5).",
       "firebirdRoleHint": "Seulement si les droits de lecture viennent d’un rôle (ROLE). Vide, aucun.",
@@ -3559,6 +3579,32 @@
       "conditionsHint": "Toutes les conditions doivent être vraies.",
       "submitCreate": "Créer le segment",
       "submitSave": "Enregistrer le segment"
+    },
+    "readings": {
+      "title": "Comment lire les valeurs de cette colonne",
+      "for": "Comment lire {{name}}",
+      "open": "JSON : ouvrir en champs…",
+      "epoch": "secondes depuis 1970",
+      "epoch_ms": "millisecondes depuis 1970",
+      "iso": "2026-12-31",
+      "dmy": "31/12/2026",
+      "mdy": "12/31/2026",
+      "ymd": "20261231",
+      "decimal_point": "1234.56",
+      "decimal_comma": "1.234,56"
+    },
+    "documents": {
+      "title": "Champs dans {{name}}",
+      "description": "Choisissez ce qui se trouve dans le JSON de cette colonne. Chaque choix devient un champ du modèle.",
+      "reading": "Lecture de quelques valeurs de la colonne…",
+      "saveFirst": "Enregistrez le modèle pour voir les champs disponibles, ou écrivez le chemin de l’un d’eux.",
+      "empty": "Aucun champ trouvé dans les valeurs lues. Écrivez le chemin de l’un d’eux, si vous le connaissez.",
+      "path": "Chemin du champ",
+      "type": "Type du champ",
+      "pathHint": "Pour un champ qui n’est pas dans la liste. Un point sépare les niveaux.",
+      "pathWrong": "Écrivez les noms séparés par un point, comme adresse.ville. 6 niveaux au plus.",
+      "add": "Ajouter les champs",
+      "fields": "Champs dans le JSON"
     }
   },
   "builder": {

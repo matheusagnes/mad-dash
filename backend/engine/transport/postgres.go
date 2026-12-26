@@ -82,6 +82,9 @@ func openPostgres(source Source, settings Settings) (engine, error) {
 	if source.ReadOnly {
 		opened.before[0], opened.end = "BEGIN READ ONLY", "ROLLBACK"
 	}
+	if source.Schema != "" && source.Engine != MotherDuck {
+		opened.before = append(opened.before, `SET LOCAL search_path = "`+strings.ReplaceAll(source.Schema, `"`, `""`)+`"`)
+	}
 	switch source.Engine {
 	case Redshift: // it has no such setting, and the guard has dialects for both ways to read them
 		opened.before[2] = "SET LOCAL timezone = 'UTC'"
