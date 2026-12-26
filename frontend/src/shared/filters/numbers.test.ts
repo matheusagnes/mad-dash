@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import i18n from '@/app/i18n';
+import i18n from 'i18next';
 import { readMarkdown } from '../notes/read';
 import { fillAddress, fillWith } from './filters';
 
