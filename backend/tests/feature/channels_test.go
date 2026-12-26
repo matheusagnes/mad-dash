@@ -460,8 +460,9 @@ var quiet = strings.Fields(`
 	/api/v1/dashboards/{ulid}/pictures/{picture} /api/v1/dashboards/{ulid}/live/{item}
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}
 	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs
-	/api/v1/timelines/{ulid}/public-links /api/v1/timelines/{ulid}/share
+	/api/v1/timelines/{ulid}/links /api/v1/timelines/{ulid}/embed/sites
 	/api/v1/writes/{ulid} /api/v1/writes/{ulid}/records /api/v1/writes/{ulid}/changes
+	/api/v1/connectors/accounts/{account}/health /api/v1/campaigns/changes/{change} /api/v1/campaigns/accounts/{account}/campaigns /api/v1/campaigns/accounts/{account}/creatives /api/v1/campaigns/logins/{login}/accounts
 	/api/v1/posts/{post} /api/v1/posts/files/{file}/content /api/v1/posts/logins/{login}/profiles /api/v1/posts/logins/{login}/files /api/v1/posts/profiles/{profile}/choices
 	/api/v1/transforms/{ulid}/versions`)
 
@@ -788,7 +789,7 @@ var writes = strings.Fields(`
 	POST /api/v1/glossary PATCH /api/v1/glossary/{ulid} POST /api/v1/goals POST /api/v1/goals/spreadsheet PATCH /api/v1/goals/{goal} PUT /api/v1/goals/{goal}/values
 	POST /api/v1/regions PATCH /api/v1/regions/{ulid} POST /api/v1/letterheads PATCH /api/v1/letterheads/{ulid} POST /api/v1/snippets PATCH /api/v1/snippets/{ulid} POST /api/v1/snippets/{ulid}/write POST /api/v1/timelines PATCH /api/v1/timelines/{ulid}
 	POST /api/v1/timelines/{ulid}/events POST /api/v1/timelines/{ulid}/import PATCH /api/v1/timelines/events/{ulid}
-	POST /api/v1/timelines/{ulid}/public-link PUT /api/v1/timelines/{ulid}/share POST /api/v1/timelines/{ulid}/embed-token
+	POST /api/v1/timelines/{ulid}/links/public PUT /api/v1/timelines/{ulid}/embed/sites POST /api/v1/timelines/{ulid}/embed/token
 	POST /api/v1/notification-channels/whatsapp/templates
 	POST /api/v1/notification-channels PATCH /api/v1/notification-channels/{channel} POST /api/v1/notification-channels/{channel}/test
 	POST /api/v1/me/devices PUT /api/v1/me/devices/{id} POST /api/v1/me/devices/{id}/test POST /api/v1/sheets/calculate
@@ -797,6 +798,10 @@ var writes = strings.Fields(`
 	POST /api/v1/posts PATCH /api/v1/posts/{post} POST /api/v1/posts/caption POST /api/v1/posts/snippets PATCH /api/v1/posts/snippets/{snippet}
 	POST /api/v1/posts/files POST /api/v1/posts/logins POST /api/v1/posts/logins/finish POST /api/v1/posts/logins/{login}/files PUT /api/v1/posts/apps/{app}
 	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/confirm
+	POST /api/v1/campaigns/changes POST /api/v1/campaigns/changes/{change}/refresh POST /api/v1/campaigns/changes/{change}/confirm
+	POST /api/v1/campaigns/changes/{change}/look POST /api/v1/campaigns/changes/{change}/resolve
+	POST /api/v1/campaigns/boosts POST /api/v1/campaigns/accounts PATCH /api/v1/campaigns/accounts/{account}
+	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link}
 	POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/look POST /api/v1/posts/{post}/places/{place}/resolve
 	PUT /api/v1/connectors/apps/{app} POST /api/v1/connectors/links POST /api/v1/connectors/connections POST /api/v1/connectors/logins POST /api/v1/connectors/logins/finish
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/runs
@@ -1198,6 +1203,7 @@ func (m *market) agents(t *testing.T) {
 		"run_sql":                     {{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
 		"test_data_source":            {{"dataSourceUlid": source}},
 		"list_connected_accounts":     {{}},
+		"check_ad_account":            {{"accountUlid": m.account}},
 		"sync_connected_account":      {{"accountUlid": m.account}},
 		"list_dashboards":             {{}},
 		"get_dashboard":               {{"dashboardUlid": board}},
@@ -1252,8 +1258,8 @@ func (m *market) agents(t *testing.T) {
 		"create_timeline":             {{"name": "By an agent", "datasetUlid": m.dataset}},
 		"create_event":                {{"timelineUlid": timeline, "title": "Another", "at": "2026-01-04"}, {"timelineUlid": timeline, "title": "Sold", "at": "2026-01-05", "widgetUlid": m.cards["rich"]}},
 		"share_timeline":              {{"timelineUlid": timeline, "numbers": true}},
-		"create_timeline_embed_token": {{"timelineUlid": timeline, "numbers": true}},
 		"update_event":                {{"eventUlid": event, "title": "The store"}},
+		"create_timeline_embed_token": {{"timelineUlid": timeline, "numbers": true}},
 
 		"list_notification_channels":   {{}},
 		"list_recipient_groups":        {{}},
@@ -1262,6 +1268,10 @@ func (m *market) agents(t *testing.T) {
 		"preview_subscription_summary": {{"dashboardUlid": board}, {"dashboardUlid": board, "summary": "{{revenue}}"}},
 		"create_subscription":          {{"dashboardUlid": board, "scheduleKind": "daily", "hour": 11, "recipients": []string{"ops@example.com"}}},
 		"update_subscription":          {{"dashboardUlid": board, "subscriptionUlid": subscription, "hour": 12}},
+
+		"list_ads": {{}, {"accountUlid": board}}, "list_ad_creatives": {{"accountUlid": board}}, "list_ad_changes": {{}},
+		"propose_ad_boost":  {{"accountUlid": board, "place": board, "amount": 1, "days": 1, "countries": []string{"BR"}}},
+		"propose_ad_change": {{"accountUlid": board, "kind": "pause", "level": "campaign", "id": "1"}},
 
 		"list_post_profiles": {{}}, "list_posts": {{}}, "list_post_snippets": {{}}, "create_post": {{"text": "By an agent"}}, "list_post_choices": {{"profileUlid": board}},
 		"get_post": {{"postUlid": board}}, "update_post": {{"postUlid": board, "text": "By an agent"}}, "comment_on_post": {{"postUlid": board, "kind": "comment", "text": "Hi"}},

@@ -54,10 +54,11 @@ var elsewhere = append([]models.AuditAction{
 	models.LakePlanned, models.LakePlanLetIn, models.LakePlanDropped,
 	models.TransformAdded, models.TransformEdited, models.TransformRemoved,
 	models.PostConfirmed, models.PostCancelled, models.PostWentOut, models.PostDidNot, models.PostInDoubt, models.PostResolved, models.PostReviewed,
-	models.PostLoginChanged, models.PostProfileChange,
+	models.PostLoginChanged, models.PostProfileChange, models.PostLinkOpened, models.PostLinkChanged, models.PostLinkClosed,
 	models.TransformOpened, models.TransformClosed, models.TimesChanged,
 	models.TemplateChosen, models.TemplateApplied, models.TranslationsChanged, models.CommentShared,
 	models.ContentApplied, models.ContentProposed, models.RepositoryChanged, models.SourceReplaced, models.MailChanged,
+	models.AdProposed, models.AdConfirmed, models.AdDiscarded, models.AdChanged, models.AdNotChanged, models.AdInDoubt, models.AdResolved, models.AdAccountChanged,
 }, aboutCustomers...)
 
 var aboutCustomers = []models.AuditAction{
@@ -555,10 +556,11 @@ var (
 	POST /api/v1/datasources/{ulid}/query POST /api/v1/datasets/{ulid}/preview POST /api/v1/downloads
 	POST /api/v1/dashboards/{ulid}/publish POST /api/v1/dashboards/{ulid}/versions/{version}/rollback PUT /api/v1/dashboards/{ulid}/share
 	POST /api/v1/dashboards/{ulid}/public-link DELETE /api/v1/dashboards/{ulid}/public-link
-	POST /api/v1/timelines/{ulid}/public-link DELETE /api/v1/timelines/{ulid}/public-link
-	PUT /api/v1/timelines/{ulid}/share POST /api/v1/timelines/{ulid}/embed-token
+	POST /api/v1/timelines/{ulid}/links/public DELETE /api/v1/timelines/{ulid}/links/public
+	PUT /api/v1/timelines/{ulid}/embed/sites POST /api/v1/timelines/{ulid}/embed/token
 	POST /api/v1/posts/logins/finish DELETE /api/v1/posts/logins/{login} PUT /api/v1/posts/apps/{app} DELETE /api/v1/posts/apps/{app}
 	POST /api/v1/posts/profiles PATCH /api/v1/posts/profiles/{profile} DELETE /api/v1/posts/profiles/{profile}
+	POST /api/v1/posts/links PATCH /api/v1/posts/links/{link} DELETE /api/v1/posts/links/{link}
 	POST /api/v1/posts/{post}/confirm POST /api/v1/posts/{post}/cancel POST /api/v1/posts/{post}/notes POST /api/v1/posts/{post}/places/{place}/resolve
 	POST /api/v1/dashboards/{ulid}/embed-token DELETE /api/v1/embed-tokens/{jti} POST /api/v1/dashboards/{ulid}/integration-preview`)
 	unrecorded = []string{

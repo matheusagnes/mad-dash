@@ -479,6 +479,42 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/posts/:ulid/boost/:place',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/BoostPage')).BoostPage,
+                }),
+              },
+              {
+                path: '/campaigns',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/AdsPage')).AdsPage,
+                }),
+              },
+              {
+                path: '/campaigns/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/NewAdChangePage')).NewAdChangePage,
+                }),
+              },
+              {
+                path: '/campaigns/accounts',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/AdAccountsPage')).AdAccountsPage,
+                }),
+              },
+              {
+                path: '/campaigns/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/ads/AdChangePage')).AdChangePage,
+                }),
+              },
+              {
+                path: '/connectors/:ulid/health',
+                lazy: async () => ({
+                  Component: (await import('@/features/connectors/HealthPage')).HealthPage,
+                }),
+              },
+              {
                 path: '/connectors/new',
                 lazy: async () => ({
                   Component: (await import('@/features/connectors/NewAccountPage')).NewAccountPage,

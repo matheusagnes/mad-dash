@@ -22,7 +22,7 @@ export interface MadDashTimelineProps extends Pick<
   /** ULID of the timeline to show. */
   timeline: string;
   /**
-   * What your server got from `POST /api/v1/timelines/{ulid}/embed-token`, or a function that asks
+   * What your server got from `POST /api/v1/timelines/{ulid}/embed/token`, or a function that asks
    * it for one, called again before each one ends.
    */
   token: string | MadDashTimelineTokenProvider;

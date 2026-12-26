@@ -28,8 +28,9 @@ import (
 
 // Why a post did not go out, besides what the networks say.
 const (
-	Late          = "late"      // this server was not there at its time
-	Changed       = "changed"   // it is not what was confirmed
+	Late          = "late"    // this server was not there at its time
+	Changed       = "changed" // it is not what was confirmed
+	AskedToChange = "asked_to_change"
 	Archived      = "archived"  // the customer
 	ProfileOff    = "off"       // or gone
 	Reconnect     = "reconnect" // the account
@@ -84,7 +85,7 @@ func Tick(ctx context.Context) error {
 		failed = append(failed, err)
 	}
 
-	return errors.Join(append(failed, keepAlive(ctx, now))...)
+	return errors.Join(append(failed, keepAlive(ctx, now), tellAnswers(ctx, now))...)
 }
 
 // work is a target that this server has for a while.
@@ -251,6 +252,8 @@ func (w *work) stops(ctx context.Context, now time.Time, slack time.Duration) (s
 		return Reconnect, nil
 	case t.PostTarget.Digest == nil || *t.PostTarget.Digest != t.Digest || len(t.Problems) > 0:
 		return Changed, nil
+	case t.Held:
+		return AskedToChange, nil
 	}
 	if w.whole.CustomerID != nil {
 		customer, err := tenant.Query[models.Customer](ctx).WhereEq("id", *w.whole.CustomerID).First(ctx)
@@ -437,6 +440,12 @@ func (w *work) look(ctx context.Context) error {
 
 // ask stops here: only a person can say it.
 func (w *work) ask(ctx context.Context) error {
+	if w.target.Looks == len(looks) { // LookAgain, and it is as it was: everybody was told before
+		_, err := w.mine(ctx).Update(ctx, db.Values{"stage": "", "next_at": nil})
+
+		return err
+	}
+
 	return w.settle(ctx, models.PostUnknown, db.Values{"error": NoAnswer, "error_reason": nil})
 }
 
@@ -500,20 +509,7 @@ func (w *work) settle(ctx context.Context, status models.PostStatus, values db.V
 
 // warn writes to who confirmed a post, who made it, and nobody else: it is not for the whole house.
 func (w *work) warn(ctx context.Context, inDoubt bool) error {
-	var ids []int64
-	for _, id := range []*int64{w.target.ConfirmedBy, w.whole.CreatedBy} {
-		allowed, err := stillMay(ctx, id, w.whole.CustomerID)
-		if err != nil {
-			return err
-		}
-		if allowed {
-			ids = append(ids, *id)
-		}
-	}
-	people, err := model.Query[models.User]().WhereIn("id", ids).Get(ctx)
-	if len(ids) == 0 {
-		people, err = admins(ctx)
-	}
+	people, err := whoDecides(ctx, w.whole, w.target.ConfirmedBy, w.whole.CreatedBy)
 	if err != nil {
 		return err
 	}
@@ -529,10 +525,29 @@ func (w *work) warn(ctx context.Context, inDoubt bool) error {
 	return errors.Join(failed...)
 }
 
+// whoDecides are the ones of these people who may still publish the post, or the administrators.
+func whoDecides(ctx context.Context, whole *Whole, users ...*int64) ([]models.User, error) {
+	var ids []int64
+	for _, id := range users {
+		allowed, err := stillMay(ctx, id, whole.CustomerID)
+		if err != nil {
+			return nil, err
+		}
+		if allowed {
+			ids = append(ids, *id)
+		}
+	}
+	if len(ids) == 0 {
+		return admins(ctx)
+	}
+
+	return model.Query[models.User]().WhereIn("id", ids).Get(ctx)
+}
+
 // LookAgain asks the network once more, because a person wants to know.
 func LookAgain(ctx context.Context, post *models.Post, ulid string) error {
 	count, err := tenant.Query[models.PostTarget](ctx).WhereEq("post_id", post.ID).WhereEq("ulid", ulid).WhereEq("status", models.PostUnknown).WhereNull("next_at").
-		Update(ctx, db.Values{"stage": models.StageLooking, "looks": len(looks) - 1, "next_at": date.Now(ctx)})
+		Update(ctx, db.Values{"stage": models.StageLooking, "looks": len(looks), "next_at": date.Now(ctx)})
 	if err != nil {
 		return err
 	}

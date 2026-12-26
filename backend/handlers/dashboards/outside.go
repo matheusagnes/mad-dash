@@ -21,6 +21,7 @@ import (
 	"app/boards"
 	"app/content"
 	"app/customers"
+	"app/doors"
 	"app/input"
 	"app/models"
 	"app/outside"
@@ -56,7 +57,7 @@ type PublicLink struct {
 
 // ShownLink describes a link.
 func ShownLink(ctx context.Context, link *models.PublicLink) (*PublicLink, error) {
-	today, err := outside.Day(ctx)
+	today, err := doors.Day(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +207,7 @@ func TermsOf(ctx context.Context, data input.Data, collection *int64) (terms out
 		terms.Password = new(data.String("password"))
 	}
 	if data.Has("lastDay") {
-		today, err := outside.Day(ctx)
+		today, err := doors.Day(ctx)
 		if err != nil {
 			return terms, err
 		}

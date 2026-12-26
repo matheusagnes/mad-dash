@@ -19,6 +19,7 @@ import (
 	"app/appearance"
 	"app/audit"
 	"app/connectors"
+	"app/engine/advertising"
 	"app/engine/connector"
 	"app/engine/social"
 	"app/mails"
@@ -27,7 +28,7 @@ import (
 	"app/tenant"
 )
 
-// Service is what somebody signs in to: a network, or a library of files.
+// Service is what somebody signs in to: a network, its ads, or a library of files.
 type Service struct {
 	Name, Title string
 	Login       *connector.OAuth
@@ -43,6 +44,9 @@ func ServiceOf(name string) (*Service, error) {
 	}
 	if found := social.FindLibrary(name); found != nil {
 		return &Service{found.Name, found.Title, found.Login, found.Limit, found.Who, true}, nil
+	}
+	if found := advertising.Find(name); found != nil {
+		return &Service{found.Name, found.Title, found.Login, found.Limit, found.Who, false}, nil
 	}
 
 	return nil, api.Fail(http.StatusUnprocessableEntity, api.ConnectorUnknown, "There is no service with this name.")
@@ -62,6 +66,9 @@ func Apps() []*connector.OAuth {
 		add(one.Login)
 	}
 	for _, one := range social.Libraries {
+		add(one.Login)
+	}
+	for _, one := range advertising.All {
 		add(one.Login)
 	}
 
@@ -436,6 +443,13 @@ func Disconnect(ctx context.Context, login *models.PostLogin) error {
 	if err := notInUse(ctx, profiles); err != nil {
 		return err
 	}
+	accounts, err := tenant.Query[models.AdAccount](ctx).WhereEq("post_login_id", login.ID).Pluck[int64](ctx, "id")
+	if err != nil {
+		return err
+	}
+	if err := AdsNotInUse(ctx, accounts); err != nil {
+		return err
+	}
 	service, err := ServiceOf(login.Service)
 	if err != nil {
 		return err
@@ -470,6 +484,21 @@ func notInUse(ctx context.Context, profiles []int64) error {
 	}
 
 	return api.Fail(http.StatusConflict, api.PostProfileInUse, "Posts wait to be published there, or somebody has to say what became of them.", map[string]int{"posts": count})
+}
+
+// AdsNotInUse refuses to take away ad accounts while a change is on its way, or nobody knows what became
+// of it.
+func AdsNotInUse(ctx context.Context, accounts []int64) error {
+	if len(accounts) == 0 {
+		return nil
+	}
+	count, err := tenant.Query[models.AdChange](ctx).WhereIn("ad_account_id", accounts).
+		WhereIn("status", []models.AdStatus{models.AdWaiting, models.AdSending, models.AdIsUnknown}).Count(ctx)
+	if err != nil || count == 0 {
+		return err
+	}
+
+	return api.Fail(http.StatusConflict, api.AdAccountInUse, "Changes of the ads are on their way there, or somebody has to say what became of them.", map[string]int{"changes": count})
 }
 
 // keepAlive renews the logins that end if nobody uses them, and warns of the ones that only a person
@@ -559,6 +588,11 @@ func StateOf(ctx context.Context, login *connector.OAuth) (*connectors.AppState,
 		}
 	}
 	for _, one := range social.Libraries {
+		if one.Login.App == login.App {
+			through = append(through, one.Name)
+		}
+	}
+	for _, one := range advertising.All {
 		if one.Login.App == login.App {
 			through = append(through, one.Name)
 		}

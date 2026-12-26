@@ -155,6 +155,11 @@ raw driver errors appear only for owner/admin users in `details.driverMessage`.
 | `post.is_out` | 409 | What was asked cannot be done with a post that is out, is going out, or may be out. |
 | `post.not_ready` | 422 | The network would not take the post. `details.problems` has what is wrong, by field. |
 | `post.profile_in_use` | 409 | Posts still wait to go out through the profile or its account. Cancel them first. |
+| `ad.needs_person` | 403 | Only a person who signed in to the studio [changes the ads](ad-changes.md#who-changes-them): not a key, a program, or the assistant. |
+| `ad.changed` | 409 | The network, or the account here, is not as it was on the screen of who confirms. Read the change again. |
+| `ad.is_out` | 409 | The change was confirmed before, or another one of the same campaign or ad is on its way. |
+| `ad.not_ready` | 422 | The change cannot be made now. `details.problems` says why: `off`, `already`, `no_cap`, `over_cap` or `no_budget`. |
+| `ad.account_in_use` | 409 | Changes are on their way in the ad account, or somebody has to say what became of them. |
 | `post.no_space` | 422 | There is no space left for the files of the posts. `details.bytes` is the limit. |
 | `connector.needs_login` | 422 | The service is connected through its own page, and not with a key. |
 | `connector.needs_key` | 422 | The service is connected with a key, and not through a page. |

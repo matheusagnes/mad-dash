@@ -26,6 +26,37 @@ with another app and another permission. A page that was added begins **off**, a
 posts in a day until an administrator chooses another number. The network may have a smaller limit of
 its own.
 
+## Ask a customer to approve
+
+**Posts → Approval links** makes an address for some posts of one customer, or some of the organization.
+Whoever has it opens `/p/posts/…` without an account, sees each post with its pictures, words, pages and
+time, and approves it, asks for a change or comments. It works on a phone, in the language of the
+organization and with its brand or the one of the customer.
+
+- **An answer never publishes, schedules or cancels.** It is a note in the post, with the name that the
+  person typed and the mark *through the link*. Who made the link is told by email, with the answers of a
+  few minutes together.
+- **A change that is asked for keeps the post in.** When it comes after a person confirmed the post, the
+  post does not go out at its time, and who confirmed it is told at once. They change the post, or confirm
+  it again as it is. If nobody does, it fails with *asked to change*. The same happens when somebody of
+  the team asks, and an approval that comes later does not let the post go: only a person who confirms it
+  does. What the network already has cannot be kept in.
+- An approval is of the content that was on the screen. If it changed meanwhile the page shows it again,
+  and a change after the approval ends it.
+- The page does not have the title of the post, what the team says to each other, who confirmed it, nor
+  what is wrong with it. A comment has a box to show it to who has the link. The answers of one link are
+  not in another.
+- A link has a last day, which begins as thirty days from now, and may have a password. Ending it is at
+  once and for good. Pictures and videos open with signed addresses that last one hour, also after that.
+- A link has posts of one customer only. When one of them becomes of another customer, or the customer is
+  archived, it opens nothing, whoever made it is told once, and it stays closed until a person chooses
+  its posts again.
+- Search engines are told not to keep the page, and requests are limited for each network: 60 readings
+  and 30 answers in a minute, and the same limits of passwords as a [public link](public-links.md).
+
+Editors and administrators who work for the customer make links, signed in to the studio. API keys, MCP
+and the assistant do not. The demonstration opens none.
+
 ## What became of a post
 
 Each page of a post has its own state, so one that failed does not touch the others.
@@ -34,6 +65,7 @@ Each page of a post has its own state, so one that failed does not touch the oth
 |---|---|
 | draft, in review, approved | nobody confirmed it. It does not go out |
 | scheduled | a person confirmed it, and it goes out at its time |
+| on hold | it is scheduled, and somebody asked for a change after that. It waits for a person to confirm it again |
 | publishing | the network is taking it |
 | published | it is out, with its address |
 | failed | it is not out, and the studio says why. A person may confirm it again |
@@ -112,6 +144,8 @@ changes it, or leaves it.
 | `POST /api/v1/posts/{post}/notes` | comments, asks for a review, approves or asks for a change |
 | `POST /api/v1/posts/{post}/cancel` | takes the confirmation back |
 | `POST /api/v1/posts/{post}/confirm` | only for a person |
+| `GET`, `POST /api/v1/posts/links` | the approval links, only for a person: `name`, `posts`, `lastDay`, `password` |
+| `PATCH`, `DELETE /api/v1/posts/links/{link}` | changes or ends one |
 | `GET /api/v1/posts/networks` | what each network takes |
 | `GET /api/v1/posts/profiles` | the pages |
 | `GET`, `POST /api/v1/posts/files` | the pictures and videos |

@@ -156,6 +156,8 @@ type Table struct {
 	Settles int
 	// Keeps is for a table of changes whose rows leave the service, and stay here.
 	Keeps bool
+	// Here is for a table that is made of the others of the account, and never read from the service.
+	Here bool
 }
 
 func (t *Table) Column(name string) *Column {

@@ -22,7 +22,7 @@ func tokenOf(t *testing.T, by *laraveltest.Client, timeline string, terms map[st
 	var answer struct {
 		Data struct{ Token, JTI string } `json:"data"`
 	}
-	body := by.PostJSON(timeline+"/embed-token", terms).AssertStatus(http.StatusCreated).Body
+	body := by.PostJSON(timeline+"/embed/token", terms).AssertStatus(http.StatusCreated).Body
 	if err := json.Unmarshal([]byte(body), &answer, json.MatchCaseInsensitiveNames(true)); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestATokenOpensOneTimeline(t *testing.T) {
 	// What is archived or in the trash opens nothing, and a token that is taken back never does.
 	owner.PatchJSON(timeline, map[string]any{"archived": true}).AssertOK()
 	invalid("an archived one", visitor.Get(page))
-	refused(t, owner.PostJSON(timeline+"/embed-token", nil), http.StatusUnprocessableEntity, "validation.failed")
+	refused(t, owner.PostJSON(timeline+"/embed/token", nil), http.StatusUnprocessableEntity, "validation.failed")
 	owner.PatchJSON(timeline, map[string]any{"archived": false}).AssertOK()
 	visitor.Get(page).AssertOK()
 	owner.Delete(tokens + "/" + jti).AssertNoContent()
@@ -110,7 +110,7 @@ func TestATokenOfATimelineLocksNothing(t *testing.T) {
 	timeline, _ := w.marked(w.ana)
 	owner := w.client.WithToken(w.ana.Token)
 	for _, terms := range []map[string]any{{"params": map[string]any{"customer_id": 42}}, {"allow": []string{"customer_id"}}} {
-		answer := owner.PostJSON(timeline+"/embed-token", terms)
+		answer := owner.PostJSON(timeline+"/embed/token", terms)
 		refused(t, answer, http.StatusUnprocessableEntity, "validation.failed")
 		contains(t, answer.Body, "customer_id")
 	}
@@ -152,16 +152,16 @@ func TestOnlyTheSitesOfATimelineShowIt(t *testing.T) {
 	shows(site, false)
 	asks(site, false)
 
-	refused(t, owner.PutJSON(timeline+"/share", map[string]any{"embedOrigins": []string{"portal.example.com/path"}}), http.StatusUnprocessableEntity, "validation.failed")
-	contains(t, owner.PutJSON(timeline+"/share", map[string]any{"embedOrigins": []string{"https://Portal.example.com", site}}).AssertOK().Body, `"embedOrigins":["`+site+`"]`)
-	contains(t, owner.Get(timeline+"/share").AssertOK().Body, site)
+	refused(t, owner.PutJSON(timeline+"/embed/sites", map[string]any{"embedOrigins": []string{"portal.example.com/path"}}), http.StatusUnprocessableEntity, "validation.failed")
+	contains(t, owner.PutJSON(timeline+"/embed/sites", map[string]any{"embedOrigins": []string{"https://Portal.example.com", site}}).AssertOK().Body, `"embedOrigins":["`+site+`"]`)
+	contains(t, owner.Get(timeline+"/embed/sites").AssertOK().Body, site)
 	shows(site, true)
 	asks(site, true)
 	shows(listed, false) // the list of the timeline is instead of the other
 	shows(evil, false)
 	asks(evil, false)
 
-	contains(t, owner.PutJSON(timeline+"/share", map[string]any{"embedOrigins": []string{}}).AssertOK().Body, `"embedOrigins":[]`)
+	contains(t, owner.PutJSON(timeline+"/embed/sites", map[string]any{"embedOrigins": []string{}}).AssertOK().Body, `"embedOrigins":[]`)
 	shows(listed, true)
 	shows(site, false)
 }
@@ -176,8 +176,8 @@ func TestWhoMayEmbedATimeline(t *testing.T) {
 	for person, want := range map[*tests.Person]int{&leo: http.StatusForbidden, &bia: http.StatusNotFound} {
 		by := w.client.WithToken(person.Token)
 		for name, answer := range map[string]*webtest.Response{
-			"making a token": by.PostJSON(timeline+"/embed-token", nil), "the sites": by.Get(timeline + "/share"),
-			"changing the sites": by.PutJSON(timeline+"/share", map[string]any{"embedOrigins": []string{}}), "taking one back": by.Delete("/api/v1/embed-tokens/" + jti),
+			"making a token": by.PostJSON(timeline+"/embed/token", nil), "the sites": by.Get(timeline + "/embed/sites"),
+			"changing the sites": by.PutJSON(timeline+"/embed/sites", map[string]any{"embedOrigins": []string{}}), "taking one back": by.Delete("/api/v1/embed-tokens/" + jti),
 		} {
 			if answer.Status != want || strings.Contains(answer.Body, "Shop") {
 				t.Errorf("%s: %s answers %d %s, want %d", person.User.Email, name, answer.Status, answer.Body, want)
@@ -195,8 +195,8 @@ func TestWhoMayEmbedATimeline(t *testing.T) {
 	}).AssertStatus(http.StatusCreated).Body)
 	_, secret := tokenOf(t, owner, about, nil)
 	restrict(t, w.client, w.ana, folder, "view", w.eva)
-	refused(t, eva.PostJSON(about+"/embed-token", nil), http.StatusForbidden, "auth.forbidden")
-	refused(t, eva.PutJSON(about+"/share", map[string]any{"embedOrigins": []string{}}), http.StatusForbidden, "auth.forbidden")
+	refused(t, eva.PostJSON(about+"/embed/token", nil), http.StatusForbidden, "auth.forbidden")
+	refused(t, eva.PutJSON(about+"/embed/sites", map[string]any{"embedOrigins": []string{}}), http.StatusForbidden, "auth.forbidden")
 	refused(t, eva.Delete("/api/v1/embed-tokens/"+secret), http.StatusForbidden, "auth.forbidden")
 	restrict(t, w.client, w.ana, folder, "view")
 	refused(t, eva.Delete("/api/v1/embed-tokens/"+secret), http.StatusNotFound, "resource.not_found")
@@ -204,7 +204,7 @@ func TestWhoMayEmbedATimeline(t *testing.T) {
 
 	// Nor does anybody give away a number that they do not see.
 	owner.PutJSON("/api/v1/datasources/"+w.source.ULID+"/access", map[string]any{"restricted": true}).AssertOK()
-	refused(t, eva.PostJSON(timeline+"/embed-token", map[string]any{"numbers": true}), http.StatusForbidden, "auth.forbidden")
+	refused(t, eva.PostJSON(timeline+"/embed/token", map[string]any{"numbers": true}), http.StatusForbidden, "auth.forbidden")
 	tokenOf(t, eva, timeline, nil)
 }
 
@@ -228,7 +228,7 @@ func TestATokenOfATimelineIsOfOneCustomer(t *testing.T) {
 	anybody, _ := tokenOf(t, a.owner, timeline, map[string]any{"numbers": true})
 	contains(t, body(anybody), "A holiday")
 	a.silentAbout("the token for anybody", body(anybody), "kilo", "zulu", a.ana.Organization.Name)
-	refused(t, a.as(a.eva).PostJSON(timeline+"/embed-token", map[string]any{"customerUlid": a.zulu.ulid}), http.StatusUnprocessableEntity, "validation.failed")
+	refused(t, a.as(a.eva).PostJSON(timeline+"/embed/token", map[string]any{"customerUlid": a.zulu.ulid}), http.StatusUnprocessableEntity, "validation.failed")
 
 	// A key of the API makes one for each customer, whatever the last one was for.
 	bot := tests.Join(t, a.client, "key@keys.example.com", models.Admin, &a.ana.Organization)

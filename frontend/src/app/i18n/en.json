@@ -6017,6 +6017,13 @@
       "needs_person": "Only a person, here in the studio, publishes.",
       "no_space": "There is no space left for pictures and videos. Delete the ones that nobody uses."
     },
+    "ad": {
+      "needs_person": "Only a person, here in the studio, changes ads.",
+      "changed": "The network or the account is not as it was on the screen. Nothing was done. See what changed and confirm again.",
+      "is_out": "This change was already confirmed, or another one of the same campaign is on its way.",
+      "not_ready": "This change cannot be made now. See why on the screen.",
+      "account_in_use": "Changes are on their way in this account, or somebody has to look at one."
+    },
     "write": {
       "unavailable": "This connection cannot be written.",
       "refused": "The database did not accept the change, and nothing was saved.",
@@ -6505,6 +6512,30 @@
         "search_records": {
           "running": "Looking for records…",
           "done": "Looked for records"
+        },
+        "check_ad_account": {
+          "running": "Checking the ad account…",
+          "done": "Ad account checked"
+        },
+        "list_ads": {
+          "running": "Reading the ads…",
+          "done": "Ads read"
+        },
+        "list_ad_creatives": {
+          "running": "Reading the creatives…",
+          "done": "Creatives read"
+        },
+        "propose_ad_change": {
+          "running": "Writing the proposal…",
+          "done": "Proposal ready for a person to confirm"
+        },
+        "propose_ad_boost": {
+          "running": "Writing the boost proposal…",
+          "done": "Boost proposal ready for a person to confirm"
+        },
+        "list_ad_changes": {
+          "running": "Reading the changes of the ads…",
+          "done": "Changes of the ads read"
         },
         "list_post_profiles": {
           "running": "Looking at where to publish…",
@@ -8357,7 +8388,8 @@
       "assistant": "Assistant",
       "operation": "Usage, history and cache",
       "code": "Content as files",
-      "posts": "Drafts of posts"
+      "posts": "Drafts of posts",
+      "campaigns": "Proposals to change ads"
     },
     "requests_one": "{{count}} request in 30 days",
     "requests_other": "{{count}} requests in 30 days",
@@ -8847,6 +8879,17 @@
       "post_reviewed": "Reviewed a post",
       "post_account_changed": "Changed a publishing account",
       "post_profile_changed": "Changed a publishing page",
+      "post_link_opened": "Opened an approval link",
+      "post_link_changed": "Changed an approval link",
+      "post_link_closed": "Ended an approval link",
+      "ad_change_proposed": "Proposed a change of ads",
+      "ad_change_confirmed": "Confirmed a change of ads",
+      "ad_changed": "Ads changed",
+      "ad_change_failed": "Change of ads was not made",
+      "ad_change_unknown": "Change of ads without an answer from the network",
+      "ad_change_resolved": "Said whether a change of ads was made",
+      "ad_change_discarded": "Discarded a change of ads",
+      "ad_account_changed": "Changed an ad account",
       "writing_changed": "Changed the login that writes",
       "write_target_changed": "Changed what can be written",
       "rows_written": "Wrote rows in the database",
@@ -8875,6 +8918,9 @@
       "lake_plan": "copy plan",
       "post": "post",
       "post_profile": "publishing page",
+      "post_link": "approval link",
+      "ad_account": "ad account",
+      "ad_change": "change of ads",
       "timeline": "Timeline",
       "transform": "generated table"
     },
@@ -9746,6 +9792,40 @@
       "overHint": "It expired or was closed. Ask whoever sent it for another one.",
       "failed": "The page did not load",
       "failedHint": "Check your connection and open the link again."
+    },
+    "health": {
+      "open": "Health",
+      "title": "Account health",
+      "of": "Health of {{name}}",
+      "hint": "Fixed rules look at the last 28 days of the account, and show the numbers behind each thing that they find.",
+      "score": "Score",
+      "none": "No score yet",
+      "noneHint": "It takes at least 14 days read, with ads in the last 28.",
+      "period": "{{from}} to {{to}}",
+      "grades": {
+        "good": "Good",
+        "fair": "Needs attention",
+        "poor": "Poor"
+      },
+      "findings": "What to look at",
+      "allWell": "Nothing to look at",
+      "allWellHint": "No rule found anything wrong.",
+      "campaign": "Campaign: {{name}}",
+      "severities": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "points_one": "−{{count}} point",
+      "points_other": "−{{count}} points",
+      "rules": "How the score is made",
+      "rulesHint": "It begins at 100. High takes 25 points away, medium 12 and low 5, up to 30 for each rule. A result is a conversion, or a lead or purchase when the network counts no conversions.",
+      "results": {
+        "found": "Found",
+        "passed": "All well",
+        "not_given": "The network does not say, or it is not read",
+        "few_data": "Too little to compare"
+      }
     },
     "loginHintTakes": "You go to the page of {{service}} and come back here. We only ask for the files that mad-dash makes, and your password never goes through here.",
     "reviewColumns": "Check the columns"
@@ -11473,6 +11553,7 @@
       "in_review": "In review",
       "approved": "Approved",
       "scheduled": "Scheduled",
+      "held": "On hold",
       "publishing": "Publishing",
       "published": "Published",
       "failed": "Not out",
@@ -11495,6 +11576,7 @@
     "cancel": "Cancel publishing",
     "cancelled": "Cancelled. The post is a draft again.",
     "confirmedFor": "Confirmed for {{at}}. If you change the content or the time, somebody has to confirm it again.",
+    "held": "Somebody asked for a change after this was confirmed, so it does not go out at {{at}}. Read what was asked. Then change the post, or confirm it again as it is.",
     "confirmedAndChanging": "Confirmed for {{at}}. Saving these changes ends the confirmation.",
     "inEach": "In each network",
     "chooseFirst": "Choose where to publish to see how it looks.",
@@ -11603,6 +11685,7 @@
     "reasons": {
       "late": "The server was out at its time, and a late post does not go out by itself. Choose another date and confirm it.",
       "changed": "The content changed after it was confirmed. Look at it and confirm it again.",
+      "asked_to_change": "Somebody asked for a change after it was confirmed. Read what was asked, and confirm it again if you still want it as it is.",
       "archived": "The customer was archived.",
       "off": "The page was turned off or removed.",
       "reconnect": "The account has to be connected again.",
@@ -11661,7 +11744,10 @@
       "comment": "Comment",
       "ask": "Ask for a review",
       "approve": "Approve the content",
-      "change": "Ask for a change"
+      "change": "Ask for a change",
+      "viaLink": "through the link",
+      "wasShared": "the customer reads it too",
+      "share": "Show this message to who has the link too"
     },
     "caption": {
       "open": "Suggest a caption",
@@ -11861,7 +11947,225 @@
           "Paste the return address below in the redirect addresses of the app.",
           "Copy the client ID and the secret here."
         ]
+      },
+      "meta_ads_changes": {
+        "name": "Meta Ads (changing ads)",
+        "steps": [
+          "At developers.facebook.com, create an app of the kind \"Business\", only for changing ads, and add the Marketing API.",
+          "Ask for the permissions ads_management, pages_show_list, pages_read_engagement and instagram_basic. The last three only read.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
       }
+    },
+    "links": {
+      "nav": "Approval links",
+      "title": "Approval links",
+      "hint": "Whoever has the link sees the chosen posts, and approves, asks for a change or comments, without an account. Approving does not publish: the team confirms.",
+      "empty": "No links yet.",
+      "new": "New link",
+      "editing": "Change {{name}}",
+      "name": "Name",
+      "nameHint": "The customer reads this name at the top of the page.",
+      "usualName": "Posts to approve",
+      "customer": "Customer",
+      "house": "Of the organization",
+      "posts": "Posts",
+      "postsHint": "The ones in the calendar now that are not out yet. Change the period to choose others.",
+      "noPosts": "There is no post in this period that is not out yet.",
+      "others_one": "{{count}} more, outside of this period, stays in the link.",
+      "others_other": "{{count}} more, outside of this period, stay in the link.",
+      "lastDay": "Works until",
+      "lastDayHint": "Empty: until somebody ends it.",
+      "password": "Password (optional)",
+      "passwordHint": "At least 6 letters. Send it in another way.",
+      "passwordKept": "This link has a password. Type another one to change it.",
+      "dropPassword": "Take the password away",
+      "create": "Create link",
+      "save": "Save",
+      "back": "Back",
+      "failed": "Could not save the link.",
+      "copy": "Copy the address of {{name}}",
+      "copied": "Address copied.",
+      "copyFailed": "Could not copy. Select the address and copy it.",
+      "edit": "Change {{name}}",
+      "end": "End {{name}}",
+      "endTitle": "End this link?",
+      "endHint": "Whoever has the address opens nothing any more. The answers that came stay in the conversation.",
+      "endYes": "End it",
+      "cancel": "Cancel",
+      "count_one": "{{count}} post",
+      "count_other": "{{count}} posts",
+      "until": "until {{day}}",
+      "locked": "with a password",
+      "ended": "is over",
+      "closed": "closed: it has something of another customer. Choose its posts again.",
+      "send": "Send to the customer"
+    }
+  },
+  "ads": {
+    "nav": "Ads",
+    "subtitle": "Pause, turn on and change the creative. Nothing changes until a person confirms it here.",
+    "new": "New change",
+    "newHint": "Choose what to change. Before it changes, you see the effect and the cost, and confirm.",
+    "closed": "No ad account can be changed from here. An administrator turns one on in Ad accounts.",
+    "closedAdmin": "No ad account can be changed from here. Connect one and turn it on in Ad accounts.",
+    "status": "Status",
+    "all": "All",
+    "empty": "No changes",
+    "emptyHint": "What is proposed and confirmed is listed here.",
+    "more": "Show more",
+    "proposedBy": "proposed by {{name}}",
+    "confirmedBy": "confirmed by {{name}}",
+    "gone": "This change is not here any more.",
+    "kinds": {
+      "boost": "Boost the post",
+      "pause": "Pause",
+      "resume": "Turn on",
+      "creative": "Change the creative"
+    },
+    "does": {
+      "boost": "Boost a post of {{name}}",
+      "pause": "Pause {{name}}",
+      "resume": "Turn on {{name}}",
+      "creative": "Change the creative of {{name}}"
+    },
+    "statuses": {
+      "draft": "Proposed",
+      "confirmed": "Confirmed",
+      "sending": "Sending",
+      "done": "Done",
+      "failed": "Not made",
+      "unknown": "Needs a look"
+    },
+    "account": "Ad account",
+    "customer": "Customer",
+    "what": "What to do",
+    "campaign": "Campaign",
+    "ad": "Ad",
+    "creative": "Creative",
+    "wholeCampaign": "The whole campaign",
+    "choose": "Choose…",
+    "asking": "Asking the network…",
+    "nothingThere": "The network has nothing here.",
+    "review": "See the effect",
+    "currency": "Currency",
+    "proposed": "Proposed by",
+    "confirmed": "Confirmed by",
+    "why": "Reason",
+    "on": "on",
+    "off": "paused",
+    "state": "State",
+    "costs": "May spend",
+    "effect": "Before and after",
+    "before": "Before",
+    "after": "After",
+    "budgetDaily": "{{daily}} a day",
+    "budgetLeft": "{{left}} until the budget ends",
+    "budgetBoth": "{{daily}} a day, and {{left}} more until the budget ends",
+    "noBudget": "the network does not say",
+    "budgetBoost_one": "up to {{amount}}, in {{count}} day",
+    "budgetBoost_other": "up to {{amount}}, in {{count}} days",
+    "page": "Page",
+    "post": "Post",
+    "period": "Period",
+    "days_one": "{{count}} day, from the confirmation",
+    "days_other": "{{count}} days, from the confirmation",
+    "who": "Who sees it",
+    "ages": "{{from}} to {{to}} years old",
+    "boost": {
+      "back": "Back to the post",
+      "hint": "Choose the amount and who sees it. Nothing is spent until somebody sees the effect and confirms.",
+      "notOut": "Only a post that is out on Facebook or Instagram can be boosted.",
+      "noAccount": "No ad account of this customer is on. An administrator turns one on in Ads > Ad accounts.",
+      "amount": "Total amount",
+      "amountIn": "Total amount ({{currency}})",
+      "days": "Days (up to {{most}})",
+      "countries": "Countries",
+      "addCountry": "Add a country…",
+      "removeCountry": "Remove {{name}}",
+      "ages": "Age",
+      "from": "From",
+      "to": "To (65 includes older people)",
+      "notFor": "Posts about credit, jobs, housing, elections or politics have rules of their own. Boost those at the network."
+    },
+    "spendsNothing": "nothing",
+    "notes": {
+      "boost": "The amount is for all of the days together, and each day may spend a different part. The network reviews the ad before it runs.",
+      "pause": "The network may still charge for what was already shown.",
+      "creative": "The budget does not change. The network reviews the ad again, and it may stop meanwhile."
+    },
+    "month": {
+      "title": "This month, from today to its last day",
+      "spent": "The account already spent",
+      "counted": "Others turned on from here may still spend",
+      "maySpend": "This one may spend",
+      "sum": "Possible total",
+      "cap": "Limit of the month",
+      "noCap": "not set",
+      "hint": "The limit only decides what can be turned on from here. It does not stop campaigns that are running, and on a day the network may spend a little over the budget."
+    },
+    "confirm": "Confirm the change",
+    "sure": {
+      "boost": "I checked the account, the amount, the days and who sees it. It may spend. The post is not about credit, jobs, housing, elections or politics.",
+      "pause": "I checked the account and the campaign. Pause it.",
+      "resume": "I checked the account, the campaign and the amount. It may spend again.",
+      "creative": "I checked the account, the ad and the new creative. Change it."
+    },
+    "refresh": "Read the network again",
+    "discard": "Discard",
+    "readAt": "Read from the network at {{at}}. It is read again when you confirm: if something changed, nothing is done.",
+    "notYours": "Only a person in the studio confirms this change.",
+    "onItsWay": "Confirmed. We are sending it to the network, only once.",
+    "unknown": {
+      "title": "We do not know if the change was made",
+      "asking": "We sent it, and the answer was lost. We are asking the network. Nothing is sent again.",
+      "hint": "The network did not say. Open {{name}} in the ads manager, see how it is, and answer here.",
+      "isDone": "It was made",
+      "notDone": "It was not made",
+      "ask": "Ask the network again"
+    },
+    "problems": {
+      "off": "The ad account was turned off or taken away from here.",
+      "already": "It is already like this at the network.",
+      "no_cap": "The account has no limit of the month. An administrator sets it in Ad accounts.",
+      "over_cap": "It would go over the limit of the month.",
+      "no_budget": "The network does not say the budget, so the limit cannot be checked. Turn it on there."
+    },
+    "reasons": {
+      "not_prepared": "The network did not take the campaign. Nothing was spent. A paused campaign with the name \"mad-dash\" may be left there.",
+      "late": "The server was out, and the change was not made late. Confirm it again.",
+      "changed": "Something changed at the network after the confirmation. Look at it and confirm again.",
+      "archived": "The customer was archived.",
+      "off": "The ad account was turned off or taken away.",
+      "reconnect": "The account has to be connected again.",
+      "person": "Who confirmed may not change ads here any more. Somebody else has to confirm.",
+      "not_done": "The network shows it as it was. You can confirm it again.",
+      "no_answer": "The network did not answer.",
+      "network_unauthorized": "The network does not take the login any more. An administrator has to connect the account again.",
+      "network_forbidden": "The network says that this account may not change this.",
+      "network_limited": "The network takes no more requests for now. Try later.",
+      "network_unavailable": "The network was out. Nothing was sent.",
+      "network_rejected": "The network refused the change.",
+      "network_missing": "The campaign, the ad or the creative is not at the network any more.",
+      "other": "The change was not made."
+    },
+    "accounts": {
+      "title": "Ad accounts",
+      "hint": "Where people may change ads, and how much. The login is another one, not the one that only reads data, and each account begins off. Without a limit of the month, nothing can be turned on in it.",
+      "onlyAdmin": "Only administrators connect and turn on accounts, and set the limit.",
+      "list": "Accounts",
+      "none": "No accounts yet. Connect a login below and add its accounts.",
+      "cap": "Limit of a month ({{currency}})",
+      "capSaved": "The limit was saved.",
+      "turnNamed": "Let people change ads in {{name}}",
+      "removeHint": "Nobody changes its ads from here any more. What is on at the network stays on.",
+      "loginsHint": "Sign in as somebody who manages the ads at the network.",
+      "add": "Add accounts",
+      "disconnectHint": "The ad accounts of this login leave. What is on at the network stays on.",
+      "approval": "Until Meta approves the app, only the people registered in it can connect.",
+      "nothingThere": "This login manages no ad account.",
+      "notAdded": "The account could not be added."
     }
   },
   "writing": {

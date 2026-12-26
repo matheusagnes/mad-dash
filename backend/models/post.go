@@ -238,6 +238,7 @@ type PostTarget struct {
 	Digest         *string                    `json:"-"`
 	ConfirmedBy    *int64                     `json:"-"`
 	ConfirmedAt    *time.Time                 `json:"-"`
+	Held           bool                       `json:"-"` // somebody asked for a change after it was confirmed
 	Stage          string                     `json:"-"`
 	NextAt         *time.Time                 `json:"-"` // when a server may take it
 	DueAt          *time.Time                 `json:"-"` // when it has to go out
@@ -281,6 +282,8 @@ type PostNote struct {
 	Kind           string    `json:"-"`
 	Text           string    `json:"-"`
 	Digest         string    `json:"-"`
+	PostLinkID     *int64    `json:"-"` // that somebody without an account wrote it through
+	Shared         bool      `json:"-"` // who has a link to the post reads it too
 	CreatedAt      time.Time `json:"-"`
 	UpdatedAt      time.Time `json:"-"`
 }
@@ -289,6 +292,36 @@ func (n *PostNote) SetOrganization(id int64) { n.OrganizationID = id }
 
 func (n *PostNote) Creating(ctx context.Context) error {
 	n.ULID = newULID(ctx)
+
+	return nil
+}
+
+// PostLink lets people without an account look at some posts of one customer, or of the organization,
+// and say what they think of them. It publishes nothing.
+type PostLink struct {
+	model.Model
+
+	ID             int64            `json:"-"`
+	ULID           string           `json:"-" db:"ulid"`
+	OrganizationID int64            `json:"-"`
+	CustomerID     *int64           `json:"-"`
+	Name           string           `json:"-"`
+	Token          string           `json:"-"` // stored as it is, because the studio shows it again
+	Password       *string          `json:"-"` // hashed
+	LastDay        *string          `json:"-"` // in the time zone of the organization
+	Posts          db.JSON[[]int64] `json:"-"`
+	CreatedBy      *int64           `json:"-"`
+	AnsweredAt     *time.Time       `json:"-"` // the first answer that nobody was told of
+	StoppedAt      *time.Time       `json:"-"` // when whoever made it was told that it is closed
+	RevokedAt      *time.Time       `json:"-"`
+	CreatedAt      time.Time        `json:"-"`
+	UpdatedAt      time.Time        `json:"-"`
+}
+
+func (l *PostLink) SetOrganization(id int64) { l.OrganizationID = id }
+
+func (l *PostLink) Creating(ctx context.Context) error {
+	l.ULID = newULID(ctx)
 
 	return nil
 }

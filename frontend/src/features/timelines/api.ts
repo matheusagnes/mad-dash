@@ -67,25 +67,25 @@ export const timelinesApi = {
   /** Soft delete — the timeline and its events land in the trash together. */
   remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
 
-  links: (ulid: string) => api.get<PublicLink[]>(`${BASE}/${ulid}/public-links`),
+  links: (ulid: string) => api.get<PublicLink[]>(`${BASE}/${ulid}/links`),
 
   /** Makes the public link, or changes the one there is without another address. */
   saveLink: (ulid: string, payload: PublicLinkPayload) =>
-    api.post<PublicLink>(`${BASE}/${ulid}/public-link`, payload),
+    api.post<PublicLink>(`${BASE}/${ulid}/links/public`, payload),
 
   revokeLink: (ulid: string, customerUlid: string) =>
     api.delete<null>(
-      `${BASE}/${ulid}/public-link${customerUlid === '' ? '' : `?customerUlid=${customerUlid}`}`,
+      `${BASE}/${ulid}/links/public${customerUlid === '' ? '' : `?customerUlid=${customerUlid}`}`,
     ),
 
   /** The sites that may show it inside of them. Without any, the ones of the installation. */
-  sites: (ulid: string) => api.get<{ embedOrigins: string[] }>(`${BASE}/${ulid}/share`),
+  sites: (ulid: string) => api.get<{ embedOrigins: string[] }>(`${BASE}/${ulid}/embed/sites`),
 
   saveSites: (ulid: string, embedOrigins: string[]) =>
-    api.put<{ embedOrigins: string[] }>(`${BASE}/${ulid}/share`, { embedOrigins }),
+    api.put<{ embedOrigins: string[] }>(`${BASE}/${ulid}/embed/sites`, { embedOrigins }),
 
   createToken: (ulid: string, payload: TimelineTokenPayload) =>
-    api.post<EmbedTokenCreated>(`${BASE}/${ulid}/embed-token`, payload),
+    api.post<EmbedTokenCreated>(`${BASE}/${ulid}/embed/token`, payload),
 
   tokens: (ulid: string) => api.get<EmbedTokenSummary[]>(`/api/v1/embed-tokens?timeline=${ulid}`),
 };

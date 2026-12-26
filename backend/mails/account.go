@@ -2,6 +2,7 @@ package mails
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -263,6 +264,77 @@ func TestsFailed(ctx context.Context, from Brand, user *models.User, dataset str
 		},
 		Action: lang.Get(ctx, "See what happened"), URL: page,
 		Ending: lang.Get(ctx, "You receive this because you made one of these tests, or because you are an administrator."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// AdsNeedYou tells that a change of the ads was not made, or that nobody knows whether it was.
+func AdsNeedYou(ctx context.Context, from Brand, user *models.User, name, account string, inDoubt bool, address string) error {
+	ctx = Speaking(ctx, user)
+	subject := lang.Get(ctx, "The ads were not changed: :name", "name", name)
+	text := lang.Get(ctx, "What you confirmed in :account was not done. Open it to see why, and confirm it again if you still want it.", "account", account)
+	if inDoubt {
+		subject = lang.Get(ctx, "Check these ads: :name", "name", name)
+		text = lang.Get(ctx, "The network did not answer when the change was sent to :account, so it may be done or not. Nothing was sent again. Look at the account and say in the studio how it is.", "account", account)
+	}
+
+	return Account{
+		Subject: subject, Text: []string{text},
+		Action: lang.Get(ctx, "Open the change"), URL: address,
+		Ending: lang.Get(ctx, "You receive this because you confirmed this change, or administer the account."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// PostHeld tells who confirmed a post that it waits for them again.
+func PostHeld(ctx context.Context, from Brand, user *models.User, post, address string) error {
+	ctx = Speaking(ctx, user)
+
+	return Account{
+		Subject: lang.Get(ctx, "A change was asked for in this post: :name", "name", post),
+		Text:    []string{lang.Get(ctx, "Somebody asked for a change after the post was confirmed, so it does not go out at its time. Read what was asked. Then change the post, or confirm it again as it is.")},
+		Action:  lang.Get(ctx, "Open the post"), URL: address,
+		Ending: lang.Get(ctx, "You receive this because you wrote or confirmed this post."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// PostAnswers is what customers said of posts through a link, in one email.
+type PostAnswers struct {
+	Link                        string
+	URL                         string
+	Approved, Changes, Comments int
+}
+
+func (a PostAnswers) Send(ctx context.Context, from Brand, user *models.User) error {
+	ctx = Speaking(ctx, user)
+	var text []string
+	for _, one := range []struct {
+		count int
+		says  string
+	}{{a.Approved, "Approved: :count"}, {a.Changes, "Asked for a change: :count"}, {a.Comments, "Commented: :count"}} {
+		if one.count > 0 {
+			text = append(text, lang.Get(ctx, one.says, "count", strconv.Itoa(one.count)))
+		}
+	}
+
+	return Account{
+		Subject: lang.Get(ctx, "Answers about your posts: :name", "name", a.Link), Text: text,
+		Action: lang.Get(ctx, "Open the posts"), URL: a.URL,
+		Ending: lang.Get(ctx, "You receive this because you made this link. An approval does not publish anything."),
+		Brand:  from,
+	}.queue(ctx, user)
+}
+
+// PostLinkStopped tells once that a link to posts opens nothing now.
+func PostLinkStopped(ctx context.Context, from Brand, user *models.User, name, address string) error {
+	ctx = Speaking(ctx, user)
+
+	return Account{
+		Subject: lang.Get(ctx, "This link to posts is closed: :name", "name", name),
+		Text:    []string{lang.Get(ctx, "One of its posts is of another customer now, or its customer was archived, so nobody outside sees it. Choose its posts again to open it.")},
+		Action:  lang.Get(ctx, "Open the posts"), URL: address,
+		Ending: lang.Get(ctx, "You receive this because you made this link. It is sent once."),
 		Brand:  from,
 	}.queue(ctx, user)
 }

@@ -19,6 +19,7 @@ import (
 	"app/api"
 	"app/boards"
 	"app/content"
+	"app/doors"
 	"app/engine/expr"
 	"app/engine/lineage"
 	enginemodel "app/engine/model"
@@ -517,7 +518,7 @@ func (b *builder) addOutlets() error {
 // addPublicLinks leaves out the ones that open nothing any more. A link is named by its
 // dashboard: its token lets anybody in.
 func (b *builder) addPublicLinks() error {
-	today, err := outside.Day(b.ctx)
+	today, err := doors.Day(b.ctx)
 	if err != nil {
 		return err
 	}

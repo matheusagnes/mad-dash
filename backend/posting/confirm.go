@@ -18,23 +18,25 @@ import (
 	"app/webhooks"
 )
 
-// mustBePerson keeps out of what publishes everybody but a person who is in the studio: a key, a
+// IsPerson keeps out of what publishes or spends everybody but a person who is in the studio: a key, a
 // program that came through MCP, the assistant and whoever has a link. The routes and the tools say no
 // before this, and this says no whatever they say.
-func mustBePerson(ctx context.Context) error {
-	refused := api.Fail(http.StatusForbidden, api.PostNeedsPerson, "Only a person who signed in to the studio publishes.")
+func IsPerson(ctx context.Context) (bool, error) {
 	if !audit.ByPersonInStudio(ctx) || !tenant.IsStaff(ctx) || !tenant.Role(ctx).Includes(models.Editor) {
-		return refused
+		return false, nil
 	}
 	user, err := model.Query[models.User]().WhereEq("id", tenant.UserID(ctx)).First(ctx)
-	if err != nil {
+
+	return err == nil && !user.Service, err
+}
+
+func mustBePerson(ctx context.Context) error {
+	is, err := IsPerson(ctx)
+	if err != nil || is {
 		return err
 	}
-	if user.Service {
-		return refused
-	}
 
-	return nil
+	return api.Fail(http.StatusForbidden, api.PostNeedsPerson, "Only a person who signed in to the studio publishes.")
 }
 
 // Confirm is the word of a person that a post goes out. They send the digest of what was on their
@@ -76,7 +78,7 @@ func Confirm(ctx context.Context, post *models.Post, seen map[string]string) (*W
 				at = *post.PublishAt
 			}
 			err := model.Update(ctx, target.PostTarget, db.Values{
-				"status": models.PostScheduled, "digest": target.Digest, "confirmed_by": tenant.UserID(ctx), "confirmed_at": now, "due_at": at, "next_at": at,
+				"status": models.PostScheduled, "digest": target.Digest, "confirmed_by": tenant.UserID(ctx), "confirmed_at": now, "held": false, "due_at": at, "next_at": at,
 				"stage": "", "attempts": 0, "looks": 0, "reference": nil, "sent_at": nil, "error": nil, "error_reason": nil,
 			})
 			if err != nil {
@@ -117,7 +119,8 @@ func Confirm(ctx context.Context, post *models.Post, seen map[string]string) (*W
 // mayGo refuses what is not what the person saw, or cannot be published.
 func (t *Target) mayGo(ctx context.Context, seen string) error {
 	where := map[string]any{"target": t.ULID, "profile": t.ProfileName}
-	if t.Status != models.PostDraft && t.Status != models.PostFailed {
+	isHeld := t.Status == models.PostScheduled && t.Held
+	if t.Status != models.PostDraft && t.Status != models.PostFailed && !isHeld {
 		return api.Fail(http.StatusConflict, api.PostIsOut, "This place was confirmed before.", where)
 	}
 	if seen != t.Digest {

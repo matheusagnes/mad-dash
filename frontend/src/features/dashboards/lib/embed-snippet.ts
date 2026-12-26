@@ -21,12 +21,14 @@ export function embedSnippet(about: EmbedSnippetInput): string {
     ...(isTimeline || about.widget === null ? [] : [`widget="${about.widget}"`]),
     `token="${token}"`,
   ];
-  const minted = isTimeline ? `timelines/${about.timeline}` : `dashboards/${about.dashboard}`;
+  const minted = isTimeline
+    ? `timelines/${about.timeline}/embed/token`
+    : `dashboards/${about.dashboard}/embed-token`;
   return `<script src="${embedOrigin}/embed.js" async></script>
 <!--
   This token ends. In production, take token="..." away and write
   token-url="/an/address/of/yours": your server asks
-  POST ${apiOrigin}/api/v1/${minted}/embed-token
+  POST ${apiOrigin}/api/v1/${minted}
   with its API key, which never goes to the browser, and answers what it got.
 -->
 <mad-dash

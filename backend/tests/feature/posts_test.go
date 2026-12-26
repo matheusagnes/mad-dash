@@ -209,6 +209,7 @@ type article struct {
 		URL         *string `json:"url"`
 		ConfirmedBy *string `json:"confirmedBy"`
 		Asking      bool    `json:"asking"`
+		Held        bool    `json:"held"`
 		Problems    []struct {
 			Field string `json:"field"`
 			Code  string `json:"code"`
@@ -294,6 +295,28 @@ func (n *newsroom) audited(action models.AuditAction) int {
 	}
 
 	return int(count)
+}
+
+// trail looks for the lines of an action, and for what none of them may say.
+func (n *newsroom) trail(action models.AuditAction, wanted int) {
+	n.t.Helper()
+	events, err := model.Query[models.AuditEvent]().WhereEq("action", action).Get(n.client.Context())
+	if err != nil {
+		n.t.Fatal(err)
+	}
+	if len(events) != wanted {
+		n.t.Errorf("the trail says %q %d times, and not %d", action, len(events), wanted)
+	}
+	for _, event := range events {
+		if event.Details == nil {
+			continue
+		}
+		for _, secret := range []string{postSecret, "l0gin", "p4ge", "onerror"} {
+			if strings.Contains(*event.Details, secret) {
+				n.t.Errorf("the trail tells a secret: %s", *event.Details)
+			}
+		}
+	}
 }
 
 func TestAPostGoesOutWhenAPersonSaysSo(t *testing.T) {
@@ -432,9 +455,14 @@ func TestALostAnswerIsNeverSentAgain(t *testing.T) {
 
 		place := posts + "/" + made.ULID + "/places/" + shown.Places[0].ULID
 		n.as(n.eva).PostJSON(place+"/look", nil).AssertOK()
-		n.is(made.ULID, "unknown unknown:no_answer")
+		if n.is(made.ULID, "unknown unknown:no_answer").Places[0].Asking {
+			t.Error("it asks for ever")
+		}
+		n.mails.AssertQueuedTimes[mails.Account](1)
 		n.as(n.eva).PostJSON(place+"/resolve", map[string]any{"isOut": false}).AssertOK()
 		shown = n.is(made.ULID, "failed failed:not_sent")
+		n.trail(models.PostInDoubt, 1)
+		n.trail(models.PostResolved, 1)
 		n.out("77: Fresh bread at seven")
 		// Now a person knows that it is not there, and may confirm it again.
 		n.page.set(func() { n.page.status = http.StatusOK })
@@ -508,6 +536,7 @@ func TestARefusalAndABusyNetwork(t *testing.T) {
 	n.confirm(n.eva, shown).AssertOK()
 	n.is(made.ULID, "failed failed:network_rejected")
 	n.out()
+	n.trail(models.PostDidNot, 2)
 }
 
 func TestAnAccountThatHasToSignInAgain(t *testing.T) {
@@ -529,6 +558,7 @@ func TestAnAccountThatHasToSignInAgain(t *testing.T) {
 	if n.signIn(n.ana) != n.login {
 		t.Error("the same person has two logins")
 	}
+	n.trail(models.PostLoginChanged, 2)
 	n.confirm(n.eva, again).AssertOK()
 	n.out("77: Fresh bread at seven")
 }
@@ -573,6 +603,7 @@ func TestWhatStopsAConfirmedPost(t *testing.T) {
 func TestAPageBeginsTurnedOff(t *testing.T) {
 	n := openNewsroom(t, nil)
 	other := n.add("78", nil)
+	n.trail(models.PostProfileChange, 3)
 	made := n.write(map[string]any{"places": []any{map[string]any{"profileUlid": other, "kind": "feed"}}})
 	if len(made.Places[0].Problems) != 1 || made.Places[0].Problems[0].Code != "off" {
 		t.Error(made.Places[0].Problems)
@@ -586,6 +617,7 @@ func TestCancelling(t *testing.T) {
 	made := n.write(map[string]any{"publishAt": postMorning})
 	n.confirm(n.ana, made).AssertOK()
 	n.as(n.eva).PostJSON(posts+"/"+made.ULID+"/cancel", nil).AssertOK()
+	n.trail(models.PostCancelled, 1)
 	n.tick(2 * time.Hour)
 	n.out()
 	n.is(made.ULID, "draft draft")
@@ -601,6 +633,7 @@ func TestAnApprovalIsOfWhatWasSeen(t *testing.T) {
 	n.is(made.ULID, "in_review draft")
 	n.as(n.ana).PostJSON(notes, map[string]any{"kind": "approved", "digest": made.Digest}).AssertOK()
 	n.is(made.ULID, "approved draft")
+	n.trail(models.PostReviewed, 2)
 	n.tick(2 * time.Hour)
 	n.out()
 	n.as(n.eva).PatchJSON(posts+"/"+made.ULID, map[string]any{"text": "Other words"}).AssertOK()
@@ -615,7 +648,7 @@ func TestAnApprovalIsOfWhatWasSeen(t *testing.T) {
 func (n *newsroom) everythingOf(a article) map[string]any {
 	return map[string]any{
 		"places": []any{map[string]any{"ulid": a.Places[0].ULID, "digest": a.Places[0].Digest}}, "isOut": true, "status": "scheduled", "confirmed": true, "digest": a.Digest, "kind": "approved",
-		"publishAt": postMorning, "customerUlid": nil,
+		"publishAt": postMorning, "customerUlid": nil, "name": "Zoe",
 	}
 }
 
@@ -629,6 +662,7 @@ func TestOnlyAPersonPublishes(t *testing.T) {
 	if _, err := model.Query[models.PostTarget]().WhereEq("ulid", doubt.Places[0].ULID).Update(n.client.Context(), map[string]any{"status": models.PostUnknown}); err != nil {
 		t.Fatal(err)
 	}
+	link := n.link(nil, waiting, doubt)
 	check := func(what string) {
 		t.Helper()
 		if out := n.page.published(); len(out) > 0 {
@@ -671,6 +705,10 @@ func TestOnlyAPersonPublishes(t *testing.T) {
 							return n.profile
 						case "login":
 							return n.login
+						case "link":
+							return link.ULID
+						case "token":
+							return link.token()
 						}
 
 						return "01hzzzzzzzzzzzzzzzzzzzzzzz"
@@ -694,6 +732,9 @@ func TestOnlyAPersonPublishes(t *testing.T) {
 	}
 	if tried < 1000 {
 		t.Errorf("only %d requests were tried", tried)
+	}
+	if approved := n.show(waiting.ULID); approved.Review != "approved" {
+		t.Errorf("the test proves nothing: nobody could answer through the link: %q", approved.Review)
 	}
 	refused(t, n.client.WithToken(key).PostJSON(posts+"/"+waiting.ULID+"/confirm", n.everythingOf(waiting)), http.StatusForbidden, "auth.forbidden")
 	refused(t, n.as(n.leo).PostJSON(posts+"/"+waiting.ULID+"/confirm", n.everythingOf(waiting)), http.StatusForbidden, "auth.forbidden")

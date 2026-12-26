@@ -51,6 +51,8 @@ type place struct {
 	ErrorReason *string           `json:"errorReason"`
 	URL         *string           `json:"url"`
 	PublishedAt *string           `json:"publishedAt"`
+	// Held is whether it was confirmed and waits for a person again, because somebody asked for a change.
+	Held bool `json:"held"`
 }
 
 type whole struct {
@@ -79,18 +81,22 @@ type wholePlace struct {
 }
 
 type note struct {
-	ULID      string  `json:"ulid"`
-	Author    string  `json:"author"`
-	Kind      string  `json:"kind"`
-	Text      string  `json:"text"`
-	Current   bool    `json:"current"` // about the post as it is now
+	ULID    string `json:"ulid"`
+	Author  string `json:"author"`
+	Kind    string `json:"kind"`
+	Text    string `json:"text"`
+	Current bool   `json:"current"` // about the post as it is now
+	// ViaLink is of somebody without an account, who typed the name themselves.
+	ViaLink bool `json:"viaLink"`
+	// Shared is what who has a link reads too.
+	Shared    bool    `json:"shared"`
 	CreatedAt *string `json:"createdAt"`
 }
 
 func placeOf(t *models.PostTarget, profile *models.PostProfile) place {
 	shown := place{
 		ULID: t.ULID, Network: t.Network, ProfileName: t.ProfileName, Kind: t.Kind, Status: t.Status, Error: t.Error, ErrorReason: t.ErrorReason,
-		URL: t.URL, PublishedAt: api.Time(t.PublishedAt),
+		URL: t.URL, PublishedAt: api.Time(t.PublishedAt), Held: t.Held && t.Status == models.PostScheduled,
 	}
 	if profile != nil {
 		shown.Profile = &profile.ULID
@@ -263,7 +269,10 @@ func show(r *web.Request, w *posting.Whole, answer func(any) *web.Response) *web
 		return web.Fail(err)
 	}
 	for _, one := range notes {
-		shown.Notes = append(shown.Notes, note{one.ULID, one.Author, one.Kind, one.Text, one.Digest == w.Digest, api.Time(&one.CreatedAt)})
+		shown.Notes = append(shown.Notes, note{
+			ULID: one.ULID, Author: one.Author, Kind: one.Kind, Text: one.Text, Current: one.Digest == w.Digest, ViaLink: one.PostLinkID != nil, Shared: one.Shared,
+			CreatedAt: api.Time(&one.CreatedAt),
+		})
 	}
 
 	return answer(shown)
@@ -493,11 +502,13 @@ func StoreNote(r *web.Request) *web.Response {
 		input.F("kind", "required|string", input.In(models.ReviewAsked, models.ReviewApproved, models.ReviewChanges, models.ReviewComment)),
 		input.F("text", "sometimes|nullable|string|max:5000"),
 		input.F("digest", "sometimes|nullable|string|max:64"),
+		input.F("shared", "sometimes|boolean"),
 	)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := posting.Say(r, post, data.String("kind"), data.String("text"), r.User[models.User]().Name, data.String("digest")); err != nil {
+	said := posting.Said{Kind: data.String("kind"), Text: data.String("text"), Author: r.User[models.User]().Name, Seen: data.String("digest"), Shared: data.Bool("shared")}
+	if _, err := posting.Say(r, post, said); err != nil {
 		return web.Fail(err)
 	}
 

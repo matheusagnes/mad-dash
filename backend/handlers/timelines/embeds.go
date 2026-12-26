@@ -61,30 +61,30 @@ func StoreToken(r *web.Request) *web.Response {
 	return api.Created(token)
 }
 
-type sharing struct {
+type sites struct {
 	// EmbedOrigins are the sites that may embed it. Without any, they are the ones of the installation.
 	EmbedOrigins []string `json:"embedOrigins"`
 }
 
-func ShowShare(r *web.Request) *web.Response {
+func ShowSites(r *web.Request) *web.Response {
 	_, _, t, err := shared(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return api.OK(sharingOf(t))
+	return api.OK(sitesOf(t))
 }
 
-func UpdateShare(r *web.Request) *web.Response {
+func UpdateSites(r *web.Request) *web.Response {
 	data, _, t, err := shared(r, dashboards.SiteFields("present")...)
 	if err != nil {
 		return web.Fail(err)
 	}
 	t.EmbedOrigins = nil
-	if sites := dashboards.SitesOf(data); len(sites) > 0 {
-		t.EmbedOrigins = &db.JSON[[]string]{V: sites}
+	if chosen := dashboards.SitesOf(data); len(chosen) > 0 {
+		t.EmbedOrigins = &db.JSON[[]string]{V: chosen}
 	}
-	shown := sharingOf(t)
+	shown := sitesOf(t)
 	err = audit.Change(r, models.ShareChanged, audit.OfTimeline(t), audit.Details{"origins": shown.EmbedOrigins}, func(ctx context.Context) error {
 		return model.Save(ctx, t)
 	})
@@ -95,10 +95,10 @@ func UpdateShare(r *web.Request) *web.Response {
 	return api.OK(shown)
 }
 
-func sharingOf(t *models.Timeline) sharing {
+func sitesOf(t *models.Timeline) sites {
 	if t.EmbedOrigins == nil {
-		return sharing{EmbedOrigins: []string{}}
+		return sites{EmbedOrigins: []string{}}
 	}
 
-	return sharing{EmbedOrigins: t.EmbedOrigins.V}
+	return sites{EmbedOrigins: t.EmbedOrigins.V}
 }

@@ -19,14 +19,14 @@ import '@fontsource/manrope/600.css';
 import '@fontsource/manrope/700.css';
 import '@fontsource/manrope/800.css';
 import './public.css';
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { setBlockLocale } from '@/shared/blocks/format';
 import { rememberViews } from '@/shared/table/view';
 import { PublicApp } from './PublicApp';
-import { isTimeline, tokenFromLocation } from './api';
+import { isTimeline, reviewFromLocation, tokenFromLocation } from './api';
 import { formattingLocale, publicI18n } from './i18n';
 import { usePublicStore } from './store';
 
@@ -45,19 +45,30 @@ const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/ap
 
 rememberViews(window.localStorage);
 
-const store = usePublicStore.getState();
+// The posts to review are another page, so who opens a dashboard does not bring them.
+const ReviewPage = lazy(() => import('./review/ReviewPage'));
 const { pathname } = window.location;
-store.start(
-  API_BASE,
-  tokenFromLocation(pathname),
-  isTimeline(pathname) ? 'timelines' : 'dashboards',
-);
-void store.load();
+const review = reviewFromLocation(pathname);
+if (review === null) {
+  const store = usePublicStore.getState();
+  store.start(
+    API_BASE,
+    tokenFromLocation(pathname),
+    isTimeline(pathname) ? 'timelines' : 'dashboards',
+  );
+  void store.load();
+}
 
 createRoot(document.getElementById('public-root')!).render(
   <StrictMode>
     <I18nextProvider i18n={publicI18n}>
-      <PublicApp />
+      {review === null ? (
+        <PublicApp />
+      ) : (
+        <Suspense fallback={null}>
+          <ReviewPage apiBase={API_BASE} token={review} />
+        </Suspense>
+      )}
     </I18nextProvider>
   </StrictMode>,
 );

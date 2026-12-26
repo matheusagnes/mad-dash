@@ -20,7 +20,7 @@ func TestALinkToATimelineShowsItsEvents(t *testing.T) {
 	timeline, _ := w.marked(w.ana)
 	owner := w.client.WithToken(w.ana.Token)
 	owner.PostJSON(timeline+"/events", map[string]any{"title": "Later", "at": "2027-01-13T09:00", "description": "<img src=x onerror=alert(1)>"}).AssertStatus(http.StatusCreated)
-	made := linked(t, owner.PostJSON(timeline+"/public-link", nil))
+	made := linked(t, owner.PostJSON(timeline+"/links/public", nil))
 	if made.URL != "https://bi.example.com/p/timeline/"+made.Token {
 		t.Errorf("the address is %s", made.URL)
 	}
@@ -34,7 +34,7 @@ func TestALinkToATimelineShowsItsEvents(t *testing.T) {
 	for _, hidden := range []string{`"number"`, "Revenue", `"ulid"`, "createdBy", w.widget} {
 		lacks(t, body, hidden)
 	}
-	contains(t, owner.PostJSON(timeline+"/public-link", map[string]any{"numbers": true}).AssertOK().Body, `"numbers":true`)
+	contains(t, owner.PostJSON(timeline+"/links/public", map[string]any{"numbers": true}).AssertOK().Body, `"numbers":true`)
 	contains(t, w.client.Get(publicTimelines+made.Token).AssertOK().Body, `"number":{"label":"Revenue","value":5,`)
 
 	// The address of one thing does not open the other.
@@ -56,7 +56,7 @@ func TestALinkToATimelineShowsItsEvents(t *testing.T) {
 func TestTheTermsOfALinkToATimeline(t *testing.T) {
 	w := tell(t, nil)
 	timeline, _ := w.marked(w.ana)
-	owner, address := w.client.WithToken(w.ana.Token), timeline+"/public-link"
+	owner, address := w.client.WithToken(w.ana.Token), timeline+"/links/public"
 	refused(t, owner.PostJSON(address, map[string]any{"lastDay": "2027-01-12"}), http.StatusUnprocessableEntity, "validation.failed")
 	refused(t, owner.PostJSON(address, map[string]any{"password": "short"}), http.StatusUnprocessableEntity, "validation.failed")
 	token := linked(t, owner.PostJSON(address, map[string]any{"lastDay": "2027-01-13", "password": "a long password"})).Token
@@ -99,10 +99,10 @@ func TestWhoMayShareATimeline(t *testing.T) {
 	timeline, _ := w.marked(w.ana)
 	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
 	bia := tests.Join(t, w.client, "bia@example.com", models.Owner, nil)
-	token := linked(t, w.client.WithToken(w.ana.Token).PostJSON(timeline+"/public-link", nil)).Token
+	token := linked(t, w.client.WithToken(w.ana.Token).PostJSON(timeline+"/links/public", nil)).Token
 	for person, want := range map[*tests.Person]int{&leo: http.StatusForbidden, &bia: http.StatusNotFound} {
 		by := w.client.WithToken(person.Token)
-		for _, answer := range []*webtest.Response{by.Get(timeline + "/public-links"), by.PostJSON(timeline+"/public-link", nil), by.Delete(timeline + "/public-link")} {
+		for _, answer := range []*webtest.Response{by.Get(timeline + "/links"), by.PostJSON(timeline+"/links/public", nil), by.Delete(timeline + "/links/public")} {
 			if answer.Status != want || strings.Contains(answer.Body, token) {
 				t.Errorf("%s: got %d %s, want %d", person.User.Email, answer.Status, answer.Body, want)
 			}
@@ -118,7 +118,7 @@ func TestWhoMayShareATimeline(t *testing.T) {
 		"name": "Sales", "dashboard": strings.TrimPrefix(w.board, dashboards+"/"),
 	}).AssertStatus(http.StatusCreated).Body)
 	restrict(t, w.client, w.ana, folder, "view", w.eva)
-	refused(t, w.client.WithToken(w.eva.Token).PostJSON(about+"/public-link", nil), http.StatusForbidden, "auth.forbidden")
+	refused(t, w.client.WithToken(w.eva.Token).PostJSON(about+"/links/public", nil), http.StatusForbidden, "auth.forbidden")
 }
 
 func TestALinkToATimelineIsOfOneCustomer(t *testing.T) {
@@ -130,8 +130,8 @@ func TestALinkToATimelineIsOfOneCustomer(t *testing.T) {
 	a.made(timeline+"/events", map[string]any{"title": "A holiday", "at": "2027-01-11"})
 
 	// Each one is told only of its own, by its people and by its link.
-	kilo := linked(t, a.owner.PostJSON(timeline+"/public-link", map[string]any{"customerUlid": a.kilo.ulid, "numbers": true})).Token
-	anybody := linked(t, a.owner.PostJSON(timeline+"/public-link", map[string]any{"numbers": true})).Token
+	kilo := linked(t, a.owner.PostJSON(timeline+"/links/public", map[string]any{"customerUlid": a.kilo.ulid, "numbers": true})).Token
+	anybody := linked(t, a.owner.PostJSON(timeline+"/links/public", map[string]any{"numbers": true})).Token
 	body := a.client.Get(publicTimelines + kilo).AssertOK().Body
 	contains(t, body, "kilo record")
 	contains(t, body, `"value":5,`)
@@ -141,21 +141,21 @@ func TestALinkToATimelineIsOfOneCustomer(t *testing.T) {
 	contains(t, body, "A holiday")
 	a.silentAbout("the link for anybody", body, "kilo", "zulu", a.ana.Organization.Name)
 	lacks(t, a.as(a.eva).Get(timelinesURL+"/events").AssertOK().Body, "zulu record")
-	a.silentAbout("the links that Eva sees", a.as(a.eva).Get(timeline+"/public-links").AssertOK().Body, "zulu")
+	a.silentAbout("the links that Eva sees", a.as(a.eva).Get(timeline+"/links").AssertOK().Body, "zulu")
 
 	// A timeline of one customer never has a number of another.
 	board := strings.TrimPrefix(a.kilo.board, dashboards+"/")
 	theirs := timelinesURL + "/" + a.made(timelinesURL, map[string]any{"name": "Kilo", "dashboard": board})
 	refused(t, a.owner.PostJSON(theirs+"/events", map[string]any{"title": "x", "at": "2027-01-12", "widget": a.zulu.card, "metric": "revenue"}),
 		http.StatusUnprocessableEntity, "validation.failed")
-	token := linked(t, a.owner.PostJSON(theirs+"/public-link", nil)).Token
+	token := linked(t, a.owner.PostJSON(theirs+"/links/public", nil)).Token
 	a.client.Get(publicTimelines + token).AssertOK()
 
 	// The dashboard goes to the other customer, and the address that the first one has closes.
 	a.owner.PatchJSON(dashboards+"/"+board, map[string]any{"layout": showing()}).AssertOK()
 	a.owner.PatchJSON(dashboards+"/"+board, map[string]any{"collectionUlid": a.zulu.collection, "confirmAccess": true}).AssertOK()
 	refused(t, a.client.Get(publicTimelines+token), http.StatusNotFound, "resource.not_found")
-	contains(t, a.owner.Get(theirs+"/public-links").AssertOK().Body, `"waits":true`)
+	contains(t, a.owner.Get(theirs+"/links").AssertOK().Body, `"waits":true`)
 
 	// Nobody outside sees anything of who is no longer a customer.
 	a.owner.PostJSON(clients+"/"+a.kilo.ulid+"/archive", nil)

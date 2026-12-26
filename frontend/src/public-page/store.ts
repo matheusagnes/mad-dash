@@ -21,7 +21,7 @@ import type { Block } from '@/shared/blocks/types';
 import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
 import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
-import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
+import { wear } from './lib/wear';
 import { PublicApi, PublicApiError } from './api';
 import { normalizeDoc, sourcesOf } from './lib/layout';
 import {
@@ -140,15 +140,8 @@ export const usePublicStore = create<PublicState>((set, get) => {
     });
   }
 
-  /** Puts on the page the colors, the letters and the icon of the organization. */
   function dress({ look, brand }: Pick<PublicDashboard, 'look' | 'brand'>): void {
-    const base = get().apiBase.replace(/\/api\/public\/v1\/?$/, '');
-    writeStyle('look', look ? lookCss(look) : '');
-    writeStyle('font', fontCss(brand, base));
-    showIcon(brand, base);
-    if (look && look.mode !== 'auto') {
-      document.documentElement.setAttribute('data-theme', look.mode);
-    }
+    wear(look, brand, get().apiBase.replace(/\/api\/public\/v1\/?$/, ''));
   }
 
   /** A visit that is not counted is no reason to tell the visitor anything. */
