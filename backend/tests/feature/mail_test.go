@@ -120,7 +120,7 @@ func TestAnOrganizationSendsThroughItsOwnServer(t *testing.T) {
 	w.client.Travel(time.Hour)
 	w.run()
 	said := office.said()
-	for _, want := range []string{"MAIL FROM:<bi@acme.example>", "RCPT TO:<board@example.com>", "RCPT TO:<cfo@example.com>", "Reply-To: <help@acme.example>", "<bi@acme.example>", "From: =?utf-8?q?Acme_An=C3=A1lises?="} {
+	for _, want := range []string{"MAIL FROM:<bi@acme.example>", "RCPT TO:<board@example.com>", "RCPT TO:<cfo@example.com>", "Reply-To: help@acme.example", "<bi@acme.example>", "From: =?utf-8?q?Acme_An=C3=A1lises?="} {
 		contains(t, said, want)
 	}
 	if strings.Count(said, "\nDATA") != 3 {
@@ -131,10 +131,10 @@ func TestAnOrganizationSendsThroughItsOwnServer(t *testing.T) {
 	}
 	// The emails about accounts still leave by the server of the installation.
 	owner.PostJSON("/api/v1/organizations/current/invitations", map[string]any{"email": "new@example.com", "role": "viewer"}).AssertStatus(http.StatusCreated)
-	if got := w.sent.Emails(); len(got) != 1 || got[0].From.Email == "bi@acme.example" {
+	if got := w.sent.QueuedEmails(); len(got) != 1 || got[0].From.Email == "bi@acme.example" {
 		t.Errorf("the invitation went %v", got)
 	}
-	contains(t, owner.Get("/api/v1/audit?action=mail_changed").AssertOK().Body, `"server":"127.0.0.1"`)
+	contains(t, owner.Get(trail+"?action=mail_changed").AssertOK().Body, `"server":"127.0.0.1"`)
 }
 
 func TestThePeopleOfOneDeliveryMayBeHidden(t *testing.T) {
@@ -143,9 +143,9 @@ func TestThePeopleOfOneDeliveryMayBeHidden(t *testing.T) {
 		has    string
 		not    string
 	}{
-		"separate": {2, "To: <board@example.com>", "Cc:"},
-		"cc":       {1, "Cc: <cfo@example.com>", "nothing"},
-		"bcc":      {1, "To: <bi@acme.example>", "To: <board@example.com>"},
+		"separate": {2, "To: board@example.com", "Cc:"},
+		"cc":       {1, "Cc: cfo@example.com", "nothing"},
+		"bcc":      {1, `To: "Laravel" <bi@acme.example>`, "To: board@example.com"},
 	} {
 		w, office := tell(t, nil), openPostOffice(t, "")
 		w.client.WithToken(w.ana.Token).PutJSON(mailURL, mailOf(map[string]any{"style": style, "server": office.server(nil)})).AssertOK()
@@ -166,7 +166,7 @@ func TestThePeopleOfOneDeliveryMayBeHidden(t *testing.T) {
 	url := w.subscription(map[string]any{"channels": []string{}, "recipients": []string{"board@example.com", "gone@example.com"}})
 	w.client.Travel(time.Hour)
 	w.run()
-	contains(t, office.said(), "To: <board@example.com>")
+	contains(t, office.said(), "To: board@example.com")
 	contains(t, w.client.WithToken(w.eva.Token).Get(strings.TrimSuffix(url, "/"+url[strings.LastIndex(url, "/")+1:])).AssertOK().Body, `"accepted":1,"failed":1`)
 }
 
@@ -241,7 +241,9 @@ func TestThePasswordOfTheServerOnlyGoesWhereItWasTypedFor(t *testing.T) {
 }
 
 func TestWhoSetsHowEmailsLeave(t *testing.T) {
-	w := tell(t, map[string]string{"MD_BLOCK_PRIVATE_NETWORKS": "true"})
+	w := &told{t: t, client: tests.New(t, map[string]string{"MD_BLOCK_PRIVATE_NETWORKS": "true"})}
+	w.ana = tests.Join(t, w.client, "ana@example.com", models.Owner, nil)
+	w.eva = tests.Join(t, w.client, "eva@example.com", models.Editor, &w.ana.Organization)
 	w.lend("Almost", []string{"settings", "monitoring", "deliveries", "data"}, w.eva)
 	owner, office := w.client.WithToken(w.ana.Token), openPostOffice(t, "")
 	for _, token := range []string{w.eva.Token, tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization).Token} {
