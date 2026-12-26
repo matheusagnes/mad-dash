@@ -16,6 +16,7 @@ type WidgetAlert struct {
 	Aggregation string
 	Value       string
 	Condition   string
+	Ads         string // where the ads that it is about can be changed, or empty
 	Table       *Table // nil when the widget has no rows to show
 	Brand       Brand
 }

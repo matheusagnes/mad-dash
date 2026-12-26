@@ -71,6 +71,7 @@ var resources = map[string]string{
 	"operations":                            models.OperationResource,
 	"organizations.audit":                   models.OperationResource,
 	"posts":                                 models.PostsResource,
+	"ads":                                   models.AdsResource,
 	"organizations.operational-diagnostics": models.OperationResource,
 }
 
@@ -79,7 +80,7 @@ var resources = map[string]string{
 var asks = []string{
 	"widgets.preview", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
 	"downloads.store", "widgets.exports.store", "dashboards.exports.store",
-	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan", "posts.caption",
+	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan", "posts.caption", "ads.refresh",
 }
 
 // ScopeOf is what a key needs to have for a route, by the name and the method of it, or "" when

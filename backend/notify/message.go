@@ -46,6 +46,9 @@ type Message struct {
 	Kind  Kind
 	Title string // of the dashboard or the widget, or of the organization in a check
 	URL   string // of the studio
+	// Ads is where a person may propose a change of the ads that an alert is about, or empty. It opens a
+	// page of the studio, and nothing is changed by opening it.
+	Ads string
 	// At is in the time zone of the organization.
 	At time.Time
 

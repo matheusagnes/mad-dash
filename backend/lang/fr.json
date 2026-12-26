@@ -119,5 +119,12 @@
     "Check this post: :name": "Vérifiez cette publication : :name",
     "The network did not answer when the post was sent to :profile, so it may be there or not. Nothing was sent again. Look at the profile and say in the post whether it is there.": "Le réseau n’a pas répondu quand la publication a été envoyée à :profile : elle est peut-être en ligne, ou non. Rien n’a été renvoyé. Regardez le profil et dites dans la publication si elle y est.",
     "Open the post": "Ouvrir la publication",
-    "You receive this because you wrote or confirmed this post.": "Vous recevez cet avis parce que vous avez écrit ou confirmé cette publication."
+    "You receive this because you wrote or confirmed this post.": "Vous recevez cet avis parce que vous avez écrit ou confirmé cette publication.",
+    "The ads were not changed: :name": "Les publicités n’ont pas été modifiées : :name",
+    "What you confirmed in :account was not done. Open it to see why, and confirm it again if you still want it.": "Ce que vous avez confirmé dans :account n’a pas été fait. Ouvrez-le pour voir pourquoi, et confirmez-le de nouveau si vous le voulez toujours.",
+    "Check these ads: :name": "Vérifiez ces publicités : :name",
+    "The network did not answer when the change was sent to :account, so it may be done or not. Nothing was sent again. Look at the account and say in the studio how it is.": "Le réseau n’a pas répondu quand la modification a été envoyée à :account : elle est peut-être faite, ou non. Rien n’a été renvoyé. Regardez le compte et dites dans le studio ce qu’il en est.",
+    "Open the change": "Ouvrir la modification",
+    "You receive this because you confirmed this change, or administer the account.": "Vous recevez cet avis parce que vous avez confirmé cette modification ou administrez le compte.",
+    "Change the ads": "Modifier les publicités"
 }

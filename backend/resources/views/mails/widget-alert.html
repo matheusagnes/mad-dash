@@ -10,5 +10,6 @@
 </p>
 {{with .Table}}{{template "table" .}}{{end}}
 {{template "button" (list .URL (__ "Open the analysis") .Brand)}}
+{{with .Ads}}{{template "button" (list . (__ "Change the ads") $.Brand)}}{{end}}
 {{template "footer" (__ "You will not be told again until the pause of this alert is over.")}}
 {{end}}

@@ -5731,6 +5731,22 @@
           "running": "Conferindo a saúde da conta de anúncio…",
           "done": "Conta de anúncio conferida"
         },
+        "list_ads": {
+          "running": "Lendo os anúncios…",
+          "done": "Anúncios lidos"
+        },
+        "list_ad_creatives": {
+          "running": "Lendo os criativos…",
+          "done": "Criativos lidos"
+        },
+        "propose_ad_change": {
+          "running": "Escrevendo a proposta…",
+          "done": "Proposta pronta para uma pessoa confirmar"
+        },
+        "list_ad_changes": {
+          "running": "Lendo as mudanças dos anúncios…",
+          "done": "Mudanças dos anúncios lidas"
+        },
         "list_post_profiles": {
           "running": "Vendo onde publicar…",
           "done": "Páginas lidas"

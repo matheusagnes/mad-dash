@@ -5731,6 +5731,22 @@
           "running": "Vérification du compte publicitaire…",
           "done": "Compte publicitaire vérifié"
         },
+        "list_ads": {
+          "running": "Lecture des publicités…",
+          "done": "Publicités lues"
+        },
+        "list_ad_creatives": {
+          "running": "Lecture des créations…",
+          "done": "Créations lues"
+        },
+        "propose_ad_change": {
+          "running": "Rédaction de la proposition…",
+          "done": "Proposition prête à être confirmée par une personne"
+        },
+        "list_ad_changes": {
+          "running": "Lecture des modifications des publicités…",
+          "done": "Modifications des publicités lues"
+        },
         "list_post_profiles": {
           "running": "Recherche des pages où publier…",
           "done": "Pages lues"

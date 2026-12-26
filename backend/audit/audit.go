@@ -158,6 +158,8 @@ const (
 	LakeTable  = "lake_table"
 	Post       = "post"
 	Profile    = "post_profile"
+	AdAccount  = "ad_account"
+	AdChange   = "ad_change"
 	Home       = "organization"
 	Study      = "study"
 	Snippet    = "snippet"

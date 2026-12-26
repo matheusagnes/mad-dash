@@ -18,23 +18,25 @@ import (
 	"app/webhooks"
 )
 
-// mustBePerson keeps out of what publishes everybody but a person who is in the studio: a key, a
+// IsPerson keeps out of what publishes or spends everybody but a person who is in the studio: a key, a
 // program that came through MCP, the assistant and whoever has a link. The routes and the tools say no
 // before this, and this says no whatever they say.
-func mustBePerson(ctx context.Context) error {
-	refused := api.Fail(http.StatusForbidden, api.PostNeedsPerson, "Only a person who signed in to the studio publishes.")
+func IsPerson(ctx context.Context) (bool, error) {
 	if !audit.ByPersonInStudio(ctx) || !tenant.IsStaff(ctx) || !tenant.Role(ctx).Includes(models.Editor) {
-		return refused
+		return false, nil
 	}
 	user, err := model.Query[models.User]().WhereEq("id", tenant.UserID(ctx)).First(ctx)
-	if err != nil {
+
+	return err == nil && !user.Service, err
+}
+
+func mustBePerson(ctx context.Context) error {
+	is, err := IsPerson(ctx)
+	if err != nil || is {
 		return err
 	}
-	if user.Service {
-		return refused
-	}
 
-	return nil
+	return api.Fail(http.StatusForbidden, api.PostNeedsPerson, "Only a person who signed in to the studio publishes.")
 }
 
 // Confirm is the word of a person that a post goes out. They send the digest of what was on their

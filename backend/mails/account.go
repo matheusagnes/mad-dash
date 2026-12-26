@@ -171,3 +171,21 @@ func PostNeedsYou(ctx context.Context, from Brand, user *models.User, post, prof
 		Brand:  from,
 	}.queue(ctx, user)
 }
+
+// AdsNeedYou tells that a change of the ads was not made, or that nobody knows whether it was.
+func AdsNeedYou(ctx context.Context, from Brand, user *models.User, name, account string, inDoubt bool, address string) error {
+	ctx = speaking(ctx, user)
+	subject := lang.Get(ctx, "The ads were not changed: :name", "name", name)
+	text := lang.Get(ctx, "What you confirmed in :account was not done. Open it to see why, and confirm it again if you still want it.", "account", account)
+	if inDoubt {
+		subject = lang.Get(ctx, "Check these ads: :name", "name", name)
+		text = lang.Get(ctx, "The network did not answer when the change was sent to :account, so it may be done or not. Nothing was sent again. Look at the account and say in the studio how it is.", "account", account)
+	}
+
+	return Account{
+		Subject: subject, Text: []string{text},
+		Action: lang.Get(ctx, "Open the change"), URL: address,
+		Ending: lang.Get(ctx, "You receive this because you confirmed this change, or administer the account."),
+		Brand:  from,
+	}.queue(ctx, user)
+}

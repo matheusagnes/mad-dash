@@ -62,6 +62,13 @@ func (ThrottleConnectionTests) Handle(r *web.Request, next web.Next) *web.Respon
 	return middleware.ThrottlePerMinute(10).WithBucket("md-connection-test").Handle(r, next)
 }
 
+// ThrottleAds is for what asks a network of ads while somebody chooses and confirms a change.
+type ThrottleAds struct{}
+
+func (ThrottleAds) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(30).WithBucket("md-ads").Handle(r, next)
+}
+
 // ThrottleSchemas counts by data source, whoever asks: reading a schema weighs on it.
 type ThrottleSchemas struct{}
 

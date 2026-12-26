@@ -119,7 +119,11 @@ func (w writer) slack(m Message) slackMessage {
 	}
 	blocks = append(blocks, small(about))
 	if m.URL != "" {
-		blocks = append(blocks, slackBlock{Type: "actions", Elements: []any{slackButton{"button", slackText{"plain_text", button, true}, m.URL}}})
+		buttons := []any{slackButton{"button", slackText{"plain_text", button, true}, m.URL}}
+		if m.Ads != "" {
+			buttons = append(buttons, slackButton{"button", slackText{"plain_text", w.text("Change the ads"), true}, m.Ads})
+		}
+		blocks = append(blocks, slackBlock{Type: "actions", Elements: buttons})
 	}
 
 	return slackMessage{escape(w.subject(m), 150), blocks}

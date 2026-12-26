@@ -6,11 +6,14 @@ import (
 
 	"go.laravel.com/web"
 
+	"app/adchanges"
 	"app/api"
 	"app/connectors"
 	"app/engine/adhealth"
+	"app/engine/advertising"
 	"app/models"
 	"app/permissions"
+	"app/tenant"
 )
 
 // health is the check of an ad account, with the numbers behind each thing that it found.
@@ -23,6 +26,8 @@ type health struct {
 	Currency *string   `json:"currency"`
 	Findings []finding `json:"findings"`
 	Checks   []check   `json:"checks"`
+	// Changes is the account where the ads can be changed, when an administrator let that be done from here.
+	Changes *string `json:"adAccountUlid"`
 }
 
 type finding struct {
@@ -35,6 +40,8 @@ type finding struct {
 	Evidence []figure          `json:"evidence"`
 	Since    string            `json:"since"`
 	Until    string            `json:"until"`
+	// Fix is the change of the ads that may mend it, or empty. A person looks at it and confirms it.
+	Fix advertising.Kind `json:"fix"`
 }
 
 type campaign struct {
@@ -73,7 +80,20 @@ func ShowHealth(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return api.OK(healthOf(report, account, r.User[models.User]().Locale))
+	shown := healthOf(report, account, r.User[models.User]().Locale)
+	source, err := tenant.Query[models.DataSource](r).WhereEq("id", account.DataSourceID).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	changes, err := adchanges.Same(r, account, source.CustomerID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if changes != nil {
+		shown.Changes = &changes.ULID
+	}
+
+	return api.OK(shown)
 }
 
 func healthOf(report *adhealth.Report, account *models.ConnectorAccount, language string) *health {
@@ -97,7 +117,7 @@ func healthOf(report *adhealth.Report, account *models.ConnectorAccount, languag
 		results[one.Code] = "found"
 		found := finding{
 			Code: one.Code, Severity: one.Severity, Points: one.Points, Title: adhealth.Title(one.Code, language), Advice: adhealth.Advice(one.Code, language),
-			Evidence: make([]figure, len(one.Evidence)), Since: day(one.Since), Until: day(one.Until),
+			Evidence: make([]figure, len(one.Evidence)), Since: day(one.Since), Until: day(one.Until), Fix: adhealth.Fix(one.Code),
 		}
 		if one.Campaign != nil {
 			found.Campaign = &campaign{one.Campaign.ID, one.Campaign.Name}

@@ -5731,6 +5731,22 @@
           "running": "Checking the ad account…",
           "done": "Ad account checked"
         },
+        "list_ads": {
+          "running": "Reading the ads…",
+          "done": "Ads read"
+        },
+        "list_ad_creatives": {
+          "running": "Reading the creatives…",
+          "done": "Creatives read"
+        },
+        "propose_ad_change": {
+          "running": "Writing the proposal…",
+          "done": "Proposal ready for a person to confirm"
+        },
+        "list_ad_changes": {
+          "running": "Reading the changes of the ads…",
+          "done": "Changes of the ads read"
+        },
         "list_post_profiles": {
           "running": "Looking at where to publish…",
           "done": "Pages read"

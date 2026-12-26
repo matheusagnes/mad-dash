@@ -302,6 +302,7 @@ the customers only put jobs in the queue, for the workers.
 | `mad-dash:refresh-rollups` | hourly | rebuilds every pre-aggregation whose schedule is due, and erases the stored tables that no pre-aggregation has |
 | `mad-dash:prune-usage` | daily | deletes `usage_events` and `dashboard_cache_stats` older than `MD_USAGE_RETENTION_DAYS` |
 | `mad-dash:prune-query-runs` | daily | deletes `query_runs` older than `MD_QUERY_RUN_RETENTION_DAYS` |
+| `mad-dash:apply-ad-changes` | every minute | goes on with the [changes of ads](ad-changes.md) that a server left in the middle, and asks the network about the ones whose answer was lost. It never begins one |
 | `mad-dash:publish-posts` | every minute | publishes the [posts](social-posts.md) that a person confirmed and whose time came, and asks the networks about the ones that nobody knows whether are out |
 | `mad-dash:prune-post-files` | daily, 03:55 | deletes the files that have been in no post for sixty days |
 | `mad-dash:prune-readings` | daily, 03:50 | deletes the history of the readings of the connected accounts, after as long as `query_runs` |

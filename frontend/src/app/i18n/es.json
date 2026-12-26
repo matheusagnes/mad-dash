@@ -5731,6 +5731,22 @@
           "running": "Revisando la salud de la cuenta publicitaria…",
           "done": "Cuenta publicitaria revisada"
         },
+        "list_ads": {
+          "running": "Leyendo los anuncios…",
+          "done": "Anuncios leídos"
+        },
+        "list_ad_creatives": {
+          "running": "Leyendo los creativos…",
+          "done": "Creativos leídos"
+        },
+        "propose_ad_change": {
+          "running": "Escribiendo la propuesta…",
+          "done": "Propuesta lista para que una persona la confirme"
+        },
+        "list_ad_changes": {
+          "running": "Leyendo los cambios de los anuncios…",
+          "done": "Cambios de los anuncios leídos"
+        },
         "list_post_profiles": {
           "running": "Mirando dónde publicar…",
           "done": "Páginas leídas"
