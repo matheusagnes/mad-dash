@@ -15,6 +15,7 @@ import {
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSessionStore } from '@/features/auth/session-store';
+import { download, useMayDownload } from '@/features/downloads/api';
 import { ExportModal } from '@/features/exports/components/ExportModal';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
 import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
@@ -85,30 +86,37 @@ export function FullscreenWidget({
   const block = query.data?.block ?? null;
   const data = block ? blockToRows(block) : null;
   const canRead = query.data !== undefined && !query.isError;
+  const mayDownload = useMayDownload();
   const canDownload = canRead && !query.isFetching;
   const canEdit = canAuthor && canRead && query.data?.widget.permissions?.canEdit !== false;
   // The rows of the other pages are on the server, which makes the file of all of them.
-  const canExportAll = !!query.data?.meta.table && !demo;
-  const canExportShown = !!data && !(canExportAll && isPart(query.data?.meta.table));
-  const canExportPng = block !== null && isEChartable(block);
+  const canExportAll = mayDownload && !!query.data?.meta.table && !demo;
+  const canExportShown = mayDownload && !!data && !(canExportAll && isPart(query.data?.meta.table));
+  const canExportPng = mayDownload && block !== null && isEChartable(block);
 
+  const save = (format: 'csv' | 'xlsx' | 'png', make: () => void | Promise<unknown>) =>
+    void download({ format, widget: item.widget, dashboard: dashUlid }, make, t('exportFailed'));
   const exportXlsx = () => {
     if (!data || !canDownload) return;
-    downloadXlsx(`${xlsxSheetName(title)}.xlsx`, [
-      { name: xlsxSheetName(title), headers: data.headers, rows: data.rows },
-    ]);
+    save('xlsx', () =>
+      downloadXlsx(`${xlsxSheetName(title)}.xlsx`, [
+        { name: xlsxSheetName(title), headers: data.headers, rows: data.rows },
+      ]),
+    );
   };
   const exportCsv = () => {
     if (!data || !canDownload) return;
-    downloadCsv(`${exportFileName(title)}.csv`, data.headers, data.rows);
+    save('csv', () => downloadCsv(`${exportFileName(title)}.csv`, data.headers, data.rows));
   };
   const exportPng = () => {
     if (!canDownload) return;
-    void downloadChartPng(vizRef.current, `${exportFileName(title)}.png`, {
-      backgroundColor:
-        getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() ||
-        '#ffffff',
-    });
+    save('png', () =>
+      downloadChartPng(vizRef.current, `${exportFileName(title)}.png`, {
+        backgroundColor:
+          getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() ||
+          '#ffffff',
+      }),
+    );
   };
 
   return (
@@ -218,7 +226,7 @@ export function FullscreenWidget({
                     {t('notifications:alerts.button')}
                   </DropdownMenuItem>
                 )}
-                {!data && !canExportPng && !canEdit && (
+                {!canExportShown && !canExportAll && !canExportPng && !canEdit && (
                   <DropdownMenuItem disabled>{t('fs.noActions')}</DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -270,7 +278,9 @@ export function FullscreenWidget({
             {canRead && (
               <div className="px-4 pt-3">
                 <ResultFreshness meta={query.data?.meta} />
-                {query.data && <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} />}
+                {query.data && (
+                  <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} />
+                )}
               </div>
             )}
             <TabsContent

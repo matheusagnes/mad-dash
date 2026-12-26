@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/factors"
 	"app/mails"
 	"app/models"
@@ -67,9 +68,14 @@ func ResetFactor(r *web.Request) *web.Response {
 			return false, err
 		}
 
-		return true, model.Create(ctx, &models.SignIn{
+		err = model.Create(ctx, &models.SignIn{
 			UserID: &member.UserID, ByID: &by.ID, OnlyIn: &here, Method: models.ByAdministrator, Outcome: models.FactorReset,
 		})
+		if err != nil {
+			return false, err
+		}
+
+		return true, audit.Record(ctx, models.FactorWasReset, audit.OfUser(member.User), nil)
 	})
 	if err != nil {
 		return web.Fail(err)

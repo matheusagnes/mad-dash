@@ -11,6 +11,7 @@ import (
 	"app/engine/lineage"
 	enginemodel "app/engine/model"
 	"app/engine/modelcode"
+	"app/engine/sqlgen"
 	"app/models"
 	"app/permissions"
 	"app/semantic"
@@ -145,6 +146,8 @@ func usersOf(ctx context.Context, may *permissions.Permissions, dataset *models.
 		return nil, nil, err
 	}
 	b := newBuilder(ctx)
+	// Only who knows the whole model gets here.
+	b.scopes = map[int64]*sqlgen.RowScope{dataset.DataSourceID: sqlgen.EveryRow}
 	b.addDataset(dataset)
 	for i := range all {
 		b.addWidget(&all[i])

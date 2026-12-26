@@ -83,12 +83,29 @@ func Uncounted(ctx context.Context, sources ...models.DataSource) (map[int64]boo
 // the product keeps. They have every row, and in an organization that protects a source any
 // of the others may reach the same ones.
 func MayUseCopies(ctx context.Context) (bool, error) {
-	if tenant.Role(ctx).Includes(models.Admin) {
-		return true, nil
-	}
-	enforced, err := Enforced(ctx)
+	limited, err := Limited(ctx)
 
-	return err == nil && !enforced, err
+	return err == nil && !limited, err
+}
+
+// Limited tells whether the member is somebody that rules could be about, in an
+// organization that has them.
+func Limited(ctx context.Context) (bool, error) {
+	if tenant.Role(ctx).Includes(models.Admin) {
+		return false, nil
+	}
+
+	return Enforced(ctx)
+}
+
+// MustNotBeLimited refuses to whoever is, for what shows the models as they are written.
+func MustNotBeLimited(ctx context.Context) error {
+	limited, err := Limited(ctx)
+	if err == nil && limited {
+		err = Refused("row_scope_hidden_parts")
+	}
+
+	return err
 }
 
 // MustReadAll refuses whoever is restricted. It is for queries that the rules cannot be

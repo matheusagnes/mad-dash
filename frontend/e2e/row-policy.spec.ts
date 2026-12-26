@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { demoToken, useEnglishLocale } from './helpers';
 
-test('admin prepares and reviews a real row policy on mobile without activating it', async ({
+test('admin prepares, reviews and turns on a real row policy on mobile', async ({
   page,
   request,
 }, testInfo) => {
@@ -80,7 +80,7 @@ test('admin prepares and reviews a real row policy on mobile without activating 
       .fill(source.name);
     await page.getByRole('button', { name: 'Configure rules', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Data access rules', exact: true });
-    await expect(dialog.getByText('Prepared rules · protection disabled')).toBeVisible();
+    await expect(dialog.getByText('Prepared rules · not in use yet')).toBeVisible();
     await dialog.getByRole('combobox', { name: 'Add table', exact: true }).selectOption(table.name);
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await dialog.getByRole('combobox', { name: 'Access column', exact: true }).selectOption('id');
@@ -116,7 +116,9 @@ test('admin prepares and reviews a real row policy on mobile without activating 
       .selectOption(member.ulid);
     await dialog.getByRole('button', { name: 'Test access', exact: true }).click();
     await expect(
-      dialog.getByText('Applied this person’s direct and group permissions.'),
+      dialog.getByText(
+        'This person sees only the rows allowed to them, their groups and their attribute.',
+      ),
     ).toBeVisible();
     const sample = dialog.getByRole('table', { name: 'Sample of allowed data' });
     await expect(sample.locator('tbody tr')).toHaveCount(1);
@@ -141,6 +143,63 @@ test('admin prepares and reviews a real row policy on mobile without activating 
       saved.rules[0].grants[0].values.join('\n'),
     );
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    // Turned on, the reader gets their row, and nothing of the tables without a rule.
+    const model = async (name: string) => {
+      const created = await request.post('/api/v1/datasets', {
+        headers,
+        data: {
+          name,
+          dataSourceUlid: source.ulid,
+          definition: {
+            primary: 't',
+            tables: [{ alias: 't', name }],
+            fields: [{ name: 'id', table: 't', column: 'id', type: 'number' }],
+            metrics: [{ name: 'rows', agg: 'count', field: '*' }],
+          },
+        },
+      });
+      expect(created.status()).toBe(201);
+      return (await created.json()).data.ulid;
+    };
+    const other = document.tables.find(
+      (entry: { name: string; type: string; columns: { name: string }[] }) =>
+        entry.type === 'table' &&
+        entry.name !== table.name &&
+        entry.columns.some((column) => column.name === 'id'),
+    );
+    const [ruled, closed] = [await model(table.name), await model(other.name)];
+    const organization = (
+      await (await request.get('/api/v1/auth/me', { headers })).json()
+    ).data.organizations.find((entry: { current: boolean }) => entry.current).ulid;
+    const ask = (ulid: string) =>
+      request.post(`/api/v1/datasets/${ulid}/preview`, {
+        headers: { ...demoHeaders, 'X-Organization': organization },
+        data: { query: { dimensions: ['id'] } },
+      });
+    expect((await (await ask(ruled)).json()).data.rows.length).toBeGreaterThan(1);
+    await page.getByRole('button', { name: 'Protection', exact: true }).click();
+    const protection = page.getByRole('dialog', { name: `Protection of ${source.name}` });
+    await expect(protection.getByText(table.name, { exact: true })).toBeVisible();
+    expect(await protection.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+      true,
+    );
+    await protection.getByRole('button', { name: 'Protect with the rules', exact: true }).click();
+    await expect(page.getByText('Protection is on', { exact: true })).toBeVisible();
+    expect((await (await ask(ruled)).json()).data.rows).toEqual([[1]]);
+    expect((await ask(closed)).status()).toBe(403);
+
+    // And back: the connection opens, and then the organization turns it off.
+    await page.getByRole('button', { name: 'Protection', exact: true }).click();
+    await protection.getByRole('radio', { name: /^Everything/ }).check();
+    await protection.getByRole('button', { name: 'Open all of it', exact: true }).click();
+    await page.getByRole('button', { name: 'Turn protection off', exact: true }).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Turn protection off', exact: true })
+      .click();
+    await expect(page.getByText('Protection is off', { exact: true })).toBeVisible();
+    expect((await ask(closed)).status()).toBe(200);
   } finally {
     await request.delete(`/api/v1/datasources/${source.ulid}`, { headers });
     await request.delete(`/api/v1/organizations/members/${demo.ulid}`, { headers });

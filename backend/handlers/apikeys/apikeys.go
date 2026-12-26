@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/models"
 	"app/outside"
@@ -60,7 +61,14 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	role := models.Role(data.String("role"))
-	key, secret, err := tokens.IssueKey(r, data.String("name"), role, data.IntOrNil("ttlDays"))
+	var key *models.APIKey
+	var secret string
+	details := audit.Details{"type": "api", "role": role}
+	err = audit.Change(r, models.KeyCreated, audit.Subject{Kind: audit.Key, Name: data.String("name")}, details, func(ctx context.Context) error {
+		key, secret, err = tokens.IssueKey(ctx, data.String("name"), role, data.IntOrNil("ttlDays"))
+
+		return err
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -78,7 +86,7 @@ func byRoute(r *web.Request) (models.APIKey, error) {
 	if err != nil {
 		return models.APIKey{}, api.NotFound()
 	}
-	key, err := working(r).WhereEq("id", id).First(r)
+	key, err := working(r).WhereEq("id", id).With("user").First(r)
 	if db.IsNotFound(err) {
 		err = api.NotFound()
 	}
@@ -106,8 +114,10 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	err = db.Transaction(r, func(ctx context.Context) error {
-		if err := tokens.RevokeKey(ctx, &key); err != nil || r.URL.Query().Get("withdraw") != "1" {
+	withdraw := r.URL.Query().Get("withdraw") == "1"
+	details := audit.Details{"type": "api", "withdraw": withdraw}
+	err = audit.Change(r, models.KeyRevoked, audit.Subject{Kind: audit.Key, Name: key.User.Name}, details, func(ctx context.Context) error {
+		if err := tokens.RevokeKey(ctx, &key); err != nil || !withdraw {
 			return err
 		}
 

@@ -3,6 +3,7 @@ package feature_test
 import (
 	"cmp"
 	"encoding/json/v2"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
@@ -253,6 +254,26 @@ func typst(t *testing.T) string {
 	return path
 }
 
+// watched is Typst, and what it was given to draw the last time.
+func watched(t *testing.T) (program string, seen func() string) {
+	t.Helper()
+	directory := t.TempDir()
+	program, kept := filepath.Join(directory, "typst"), filepath.Join(directory, "seen.json")
+	if err := os.WriteFile(program, fmt.Appendf(nil, "#!/bin/sh\n/bin/cat ./*.json > '%s'\nexec '%s' \"$@\"\n", kept, typst(t)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	return program, func() string {
+		t.Helper()
+		text, err := os.ReadFile(kept)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return string(text)
+	}
+}
+
 func TestATableInPages(t *testing.T) {
 	for name, c := range map[string]struct {
 		variables map[string]string
@@ -292,6 +313,9 @@ func TestATableInPages(t *testing.T) {
 			pages, err := api.PageCount(t.Context(), strings.NewReader(file.Body), nil)
 			if err != nil || pages < c.rows/70 || pages > c.rows/40+1 {
 				t.Errorf("%d pages: %v", pages, err)
+			}
+			if got := lines(t, clerk.client, clerk.ana, "action=downloaded"); len(got) != 1 || got[0].Details["format"] != "pdf" {
+				t.Errorf("the trail has %+v", got)
 			}
 			bia := tests.Join(t, clerk.client, "bia@example.com", models.Owner, nil)
 			clerk.client.WithToken(bia.Token).Get(files + "/" + made.ULID + "/file").AssertStatus(http.StatusNotFound)

@@ -89,6 +89,7 @@ type Settings struct {
 	Probe           catalog.Limits
 	TrashAge        time.Duration // MD_TRASH_RETENTION_DAYS, until what was deleted is erased
 	HistoryAge      time.Duration // MD_QUERY_RUN_RETENTION_DAYS, until a query is forgotten
+	AuditAge        time.Duration // MD_AUDIT_RETENTION_DAYS, until a line of the audit trail is forgotten
 	CallsAge        time.Duration // MD_MCP_LOG_RETENTION_DAYS, until a call of an agent is forgotten
 	HistoryDays     int           // MD_QUERY_RUN_MAX_STATS_DAYS, at most in one summary
 	Xray            kit.XrayLimits
@@ -290,6 +291,7 @@ func settings(env *config.Env) Settings {
 		},
 		TrashAge:    days(env, "MD_TRASH_RETENTION_DAYS", 30),
 		HistoryAge:  days(env, "MD_QUERY_RUN_RETENTION_DAYS", 90),
+		AuditAge:    days(env, "MD_AUDIT_RETENTION_DAYS", 365),
 		CallsAge:    days(env, "MD_MCP_LOG_RETENTION_DAYS", 90),
 		HistoryDays: max(1, env.Int("MD_QUERY_RUN_MAX_STATS_DAYS", 90)),
 		Xray: kit.XrayLimits{
@@ -434,6 +436,7 @@ func oidcSettings(env *config.Env, address string) oidc.Settings {
 		ClientID:     strings.TrimSpace(env.String("MD_OIDC_CLIENT_ID")),
 		ClientSecret: strings.TrimSpace(env.String("MD_OIDC_CLIENT_SECRET")),
 		Scopes:       strings.Fields(env.String("MD_OIDC_SCOPES", "openid email profile")),
+		Attributes:   env.String("MD_OIDC_ATTRIBUTES"),
 		Callback:     address + "/api/v1/auth/oidc/callback",
 		DiscoveryAge: time.Duration(env.Int("MD_OIDC_DISCOVERY_TTL", 3600)) * time.Second,
 		Timeout:      time.Duration(env.Int("MD_OIDC_HTTP_TIMEOUT", 10)) * time.Second,
@@ -462,6 +465,7 @@ func ldapSettings(env *config.Env) ldap.Settings {
 		Email:          env.String("MD_LDAP_EMAIL_ATTRIBUTE", "mail"),
 		Name:           env.String("MD_LDAP_NAME_ATTRIBUTE", "displayName"),
 		Groups:         env.String("MD_LDAP_GROUP_ATTRIBUTE", "memberOf"),
+		Attributes:     env.String("MD_LDAP_ATTRIBUTES"),
 		GroupBaseDN:    env.String("MD_LDAP_GROUP_BASE_DN"),
 		GroupFilter:    env.String("MD_LDAP_GROUP_FILTER", "(|(member={dn})(uniqueMember={dn}))"),
 		Organization:   strings.TrimSpace(env.String("MD_LDAP_ORGANIZATION")),
@@ -473,7 +477,7 @@ func ldapSettings(env *config.Env) ldap.Settings {
 // Problem is what is wrong in the settings about who signs in, which should not wait for
 // somebody to try.
 func Problem(env *config.Env) error {
-	return errors.Join(captchaSettings(env).Problem(), ldapSettings(env).Problem())
+	return errors.Join(captchaSettings(env).Problem(), ldapSettings(env).Problem(), oidcSettings(env, "").Problem())
 }
 
 func sourceSettings(env *config.Env, database config.Database) sources.Settings {

@@ -5,6 +5,7 @@ import { Settings } from 'lucide-react';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { AccountPanels } from '@/features/account/AccountPanels';
 import { ApiKeysPanel } from '@/features/api-keys/ApiKeysPanel';
+import { AuditPanel } from '@/features/audit/AuditPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
 import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
@@ -39,6 +40,7 @@ const SECTIONS = [
   { id: 'account', admin: false },
   { id: 'team', admin: true },
   { id: 'security', admin: true },
+  { id: 'audit', admin: true },
   { id: 'data-access', admin: true },
   { id: 'workspace', admin: false },
   { id: 'delivery', admin: false },
@@ -106,6 +108,7 @@ export function SettingsPage() {
                 <SignInsPanel team />
               </>
             )}
+            {current.id === 'audit' && <AuditPanel />}
             {current.id === 'team' && (
               <>
                 <MembersPanel />

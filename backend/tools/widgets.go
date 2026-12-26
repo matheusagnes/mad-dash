@@ -50,8 +50,9 @@ var drawings = []Tool{{
 }, {
 	Name: "preview_widget",
 	Description: "Check and draw a widget that is NOT saved. ALWAYS call this before create_widget or update_widget: " +
-		"a refusal says which field is wrong, so you can fix the spec and try again.",
-	Minimum:   models.Editor,
+		"a refusal says which field is wrong, so you can fix the spec and try again. " +
+		"Whoever only reads asks a model with it, and cannot use kind=sql.",
+	Minimum:   models.Viewer,
 	Arguments: append([]Argument{kind, spec, values}, about...),
 	run: func(c *call) (any, error) {
 		return c.drawn(request{

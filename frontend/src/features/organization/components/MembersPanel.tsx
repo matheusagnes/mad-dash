@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { MemberAttributesDialog } from '@/features/access/components/MemberAttributesDialog';
 import { MemberSessionsDialog } from '@/features/account/MemberSessionsDialog';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useCurrentRole } from '@/features/organizations/queries';
@@ -29,6 +30,7 @@ export function MembersPanel() {
   const monitoring = useUpdateMonitoring();
   const { role } = useCurrentRole();
   const me = useSessionStore((state) => state.user?.ulid);
+  const [attributesOf, setAttributesOf] = useState<OrganizationMember | null>(null);
   const [sessionsOf, setSessionsOf] = useState<OrganizationMember | null>(null);
 
   const onError = (failure: unknown) =>
@@ -86,6 +88,15 @@ export function MembersPanel() {
                 {t('operations:grantLabel')}
               </label>
 
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t('settings:attributes.title', { name: member.name })}
+                onClick={() => setAttributesOf(member)}
+              >
+                {t('settings:attributes.action')}
+              </Button>
+
               {member.ulid !== me && (member.role !== 'owner' || role === 'owner') && (
                 <Button
                   size="sm"
@@ -136,6 +147,7 @@ export function MembersPanel() {
           ))}
         </ul>
       )}
+      <MemberAttributesDialog member={attributesOf} onClose={() => setAttributesOf(null)} />
       <MemberSessionsDialog member={sessionsOf} onClose={() => setSessionsOf(null)} />
     </section>
   );

@@ -4,7 +4,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AskedWidget } from '@/features/dashboards/api';
 import { downloadBlob } from '@/lib/download';
-import { ApiError } from '@/lib/http';
+import { ApiError, errorKey } from '@/lib/http';
 import { exportFileName } from '@/shared/export/filename';
 import { Button } from '@/shared/ui/button';
 import {
@@ -129,7 +129,7 @@ function useMessage() {
   const { t } = useTranslation('exports');
   return (error: unknown) =>
     error instanceof ApiError
-      ? t(`errors:${error.code}`, { defaultValue: t('failed') })
+      ? t(`errors:${errorKey(error)}`, { defaultValue: t('failed') })
       : t('failed');
 }
 

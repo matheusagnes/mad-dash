@@ -143,11 +143,12 @@ export function RowPolicyPreview({
                 limit: result.meta.limit,
               })}
             </p>
-            {result.rows.length === 0 && result.mode !== 'no_resource_access' && (
-              <p>{t('rowPolicy.preview.empty')}</p>
-            )}
+            {result.rows.length === 0 &&
+              !['no_resource_access', 'no_column'].includes(result.mode) && (
+                <p>{t('rowPolicy.preview.empty')}</p>
+              )}
             {result.meta.truncated && <p>{t('rowPolicy.preview.truncated')}</p>}
-            {result.meta.truncatedCells > 0 && <p>{t('rowPolicy.preview.truncatedCells')}</p>}
+            {result.meta.truncatedCells && <p>{t('rowPolicy.preview.truncatedCells')}</p>}
           </div>
           {result.rows.length > 0 && (
             <div

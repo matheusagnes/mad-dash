@@ -60,4 +60,4 @@ list response and verifies that the first person's dashboard cards never appear.
 
 These checks support this browser-session boundary. They do not activate Studio
 row restrictions or replace the separate server enforcement/release audit in
-[Studio row security](studio-row-security.md).
+[data access rules](studio-row-security.md).

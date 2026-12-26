@@ -59,6 +59,8 @@ type AttributeMap struct {
 	Email  string `json:"email,omitzero"`
 	Name   string `json:"name,omitzero"`
 	Groups string `json:"groups,omitzero"`
+	// Others are the ones that the rules about rows use, by the name that they have here.
+	Others map[string]string `json:"others,omitzero"`
 }
 
 // Assignable are the roles a provider can give.
@@ -138,6 +140,7 @@ func (c *SsoConnection) Attributes() AttributeMap {
 		Email:  cmp.Or(strings.TrimSpace(stored.Email), "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"),
 		Name:   cmp.Or(strings.TrimSpace(stored.Name), "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"),
 		Groups: cmp.Or(strings.TrimSpace(stored.Groups), "http://schemas.microsoft.com/ws/2008/06/identity/claims/groups"),
+		Others: stored.Others,
 	}
 }
 

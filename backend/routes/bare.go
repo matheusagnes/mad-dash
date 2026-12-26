@@ -12,6 +12,7 @@ import (
 	"app/handlers/agents"
 	"app/handlers/outside"
 	"app/handlers/provisioning"
+	"app/models"
 	"app/studio"
 )
 
@@ -33,26 +34,28 @@ func visitors(route *routing.Router) {
 	channel := route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{})
 	channel.Prefix("/api/embed/v1").Name("embed.").Group(func(route *routing.Router) {
 		route.Options("/{path...}", outside.Preflight).Name("preflight")
-		visitor := route.Middleware(access.Embed{}, access.ThrottleVisitors{})
+		visitor := route.Middleware(access.Channel{Name: models.EmbedChannel}, access.Embed{}, access.ThrottleVisitors{})
 		visitor.Get("/dashboards/{dashboard}", outside.Dashboard).Name("dashboards.show")
 		visitor.Get("/dashboards/{dashboard}/assistant", outside.Ask).Name("assistant.ask")
 		visitor.Get("/dashboards/{dashboard}/filters/{key}/options", outside.Options).Name("filters.options")
 		visitor.Get("/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 		visitor.Get("/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
+		visitor.Post("/downloads", outside.Download).Name("downloads.store")
 	})
-	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.PublicLink{}, access.ThrottleVisitors{}).
+	channel.Prefix("/api/public/v1").Name("public.").Middleware(access.Channel{Name: models.PublicChannel}, access.PublicLink{}, access.ThrottleVisitors{}).
 		Group(func(route *routing.Router) {
 			route.Get("/dashboards/{token}", outside.Dashboard).Name("dashboards.show")
 			route.Get("/dashboards/{token}/assistant", outside.Ask).Name("assistant.ask")
 			route.Get("/dashboards/{token}/filters/{key}/options", outside.Options).Name("filters.options")
 			route.Get("/dashboards/{token}/widgets/{ulid}/render", outside.Render).Name("widgets.render")
 			route.Get("/dashboards/{token}/widgets/{ulid}/summary", outside.Summary).Name("widgets.summary")
+			route.Post("/dashboards/{token}/downloads", outside.Download).Name("downloads.store")
 		})
 }
 
 // programs come in through MCP.
 func programs(route *routing.Router) {
-	route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.Agent{}, access.ThrottleAgents{}).
+	route.Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.Channel{Name: models.AgentChannel}, access.Agent{}, access.ThrottleAgents{}).
 		Match(nil, agents.Path, agents.Serve).Name("mcp")
 }
 
@@ -61,7 +64,7 @@ func programs(route *routing.Router) {
 func directories(route *routing.Router) {
 	// A group comes with all its members, which are far more fields than a form has.
 	route.Prefix("/scim/v2").Name("scim.").Limits(web.Limits{Fields: web.NoLimit}).
-		Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.ThrottleDirectories{}, access.Directory{}).
+		Middleware(access.Counted{}, access.Compressed{}, access.Private{}, middleware.SecurityHeaders{}, access.ThrottleDirectories{}, access.Channel{Name: models.DirectoryChannel}, access.Directory{}).
 		Group(func(route *routing.Router) {
 			route.Get("/Users", provisioning.IndexUsers).Name("users.index")
 			route.Post("/Users", provisioning.StoreUser).Name("users.store")

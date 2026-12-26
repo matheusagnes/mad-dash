@@ -163,13 +163,24 @@ func Tables(r *web.Request) *web.Response {
 	if n := data.IntOrNil("perPage"); n != nil {
 		size = int(min(*n, longestPage))
 	}
-	page, err := catalog.Search(r, ids, data.String("q")).Paginate(r, r.Page(size))
+	scopes, err := rowaccess.Known(r, found...)
+	if err != nil {
+		return web.Fail(err)
+	}
+	search, err := catalog.Search(r, scopes, data.String("q"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	page, err := search.Paginate(r, r.Page(size))
 	if err != nil {
 		return web.Fail(err)
 	}
 	known, err := catalog.Of(r, ids...)
 	if err != nil {
 		return web.Fail(err)
+	}
+	for id, scope := range scopes {
+		known[id].Narrow(scope)
 	}
 	uncounted, err := rowaccess.Uncounted(r, found...)
 	if err != nil {
@@ -184,6 +195,9 @@ func Tables(r *web.Request) *web.Response {
 		t := &page.Items()[i]
 		if uncounted[t.DataSourceID] {
 			t.RowEstimate = nil
+		}
+		if err := catalog.Narrow(t, scopes[t.DataSourceID]); err != nil {
+			return web.Fail(err)
 		}
 		columns, err := known[t.DataSourceID].Matching(t, data.String("q"))
 		if err != nil {

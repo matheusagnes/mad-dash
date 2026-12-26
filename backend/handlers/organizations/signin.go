@@ -3,6 +3,7 @@ package organizations
 import (
 	"context"
 	"encoding/json/v2"
+	"maps"
 	"net/netip"
 	"slices"
 
@@ -12,6 +13,7 @@ import (
 
 	"app/access"
 	"app/api"
+	"app/audit"
 	"app/engine/ordered"
 	"app/input"
 	"app/models"
@@ -125,7 +127,11 @@ func UpdateSignInRules(r *web.Request) *web.Response {
 		}
 	}
 	if len(changes) > 0 {
-		if err := model.Update(r, tenant.Organization(r), changes); err != nil {
+		details := audit.Details{"rules": slices.Sorted(maps.Keys(changes))}
+		err := audit.Change(r, models.SignInRulesChanged, audit.OfOrganization(r), details, func(ctx context.Context) error {
+			return model.Update(ctx, tenant.Organization(r), changes)
+		})
+		if err != nil {
 			return web.Fail(err)
 		}
 	}

@@ -51,6 +51,18 @@ func (p *PruneAgentCalls) Run(ctx context.Context, c *console.Console) error {
 	return p.run(ctx, c, services.From(ctx).Settings.CallsAge, history.Calls)
 }
 
+// PruneAudit forgets the oldest lines of the audit trail. Nothing else takes one away.
+type PruneAudit struct{ prune }
+
+func (*PruneAudit) Name() string        { return "mad-dash:prune-audit" }
+func (*PruneAudit) Description() string { return "Forget the oldest lines of the audit trail" }
+
+func (p *PruneAudit) Flags(flags *flag.FlagSet) { p.flags(flags, "MD_AUDIT_RETENTION_DAYS") }
+
+func (p *PruneAudit) Run(ctx context.Context, c *console.Console) error {
+	return p.run(ctx, c, services.From(ctx).Settings.AuditAge, history.Audit)
+}
+
 // PruneSignIns forgets who signed in long ago, and the sessions and links that are over.
 type PruneSignIns struct{ prune }
 

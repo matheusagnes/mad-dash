@@ -253,7 +253,7 @@ func build(ctx context.Context, databases *sources.Databases, source *models.Dat
 		if card.Spec.Display.Style.ReaderNotes, err = kit.Explain(card.Spec, &plan.Definition, locale, text.source); err != nil {
 			return nil, err
 		}
-		w, err := boards.FromCard(card, dataset, source)
+		w, err := boards.FromCard(ctx, card, dataset, source)
 		if err != nil {
 			return nil, err
 		}

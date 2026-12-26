@@ -8,6 +8,7 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
+import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { useAccessGroups, useDeleteGroup, useSaveGroup } from '../groups';
 import type { AccessGroup } from '../types';
@@ -80,6 +81,7 @@ export function GroupsPanel() {
                   )}
                   <p className="text-sm text-muted-foreground">
                     {t('access.groups.memberCount', { count: group.members.length })}
+                    {group.downloads === false && ` · ${t('access.groups.noDownloads')}`}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -126,7 +128,12 @@ export function GroupsPanel() {
           <DialogDescription>{t('access.groups.deleteHint')}</DialogDescription>
           {remove.isError && (
             <p role="alert" className="text-sm text-destructive">
-              {t('access.groups.saveFailed')}
+              {t(
+                remove.error instanceof ApiError &&
+                  remove.error.details?.reason === 'group_hides_columns'
+                  ? 'access.groups.hidesColumns'
+                  : 'access.groups.saveFailed',
+              )}
             </p>
           )}
           <div className="flex justify-end gap-2">
@@ -163,6 +170,7 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
   const save = useSaveGroup();
   const [name, setName] = useState(group?.name ?? '');
   const [description, setDescription] = useState(group?.description ?? '');
+  const [downloads, setDownloads] = useState(group?.downloads !== false);
   const [selected, setSelected] = useState(group?.members.map((member) => member.ulid) ?? []);
   const [search, setSearch] = useState('');
   const candidates = [
@@ -197,6 +205,7 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
                 payload: {
                   name: name.trim(),
                   description: description.trim() || null,
+                  downloads,
                   userIds: selected,
                 },
               },
@@ -226,6 +235,22 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
+          <div className="flex items-start gap-3 rounded-md border p-3">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="group-downloads" className="text-sm font-medium">
+                {t('access.groups.downloads')}
+              </label>
+              <p id="group-downloads-hint" className="text-sm text-muted-foreground">
+                {t('access.groups.downloadsHint')}
+              </p>
+            </div>
+            <Switch
+              id="group-downloads"
+              aria-describedby="group-downloads-hint"
+              checked={downloads}
+              onCheckedChange={setDownloads}
+            />
+          </div>
           <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">
               {t('access.groups.selected', { count: selected.length })}

@@ -2,6 +2,7 @@
 package invitations
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/input"
 	"app/mails"
 	"app/models"
@@ -87,7 +89,10 @@ func Store(r *web.Request) *web.Response {
 	created := models.OrganizationInvitation{
 		Email: email, Role: models.Role(data.String("role")), InvitedBy: &inviter.ID, ExpiresAt: deadline(r), Inviter: inviter,
 	}
-	if err := tenant.Create(r, &created); err != nil {
+	err = audit.Change(r, models.MemberInvited, audit.Subject{Kind: audit.Member, Name: email}, audit.Details{"role": created.Role}, func(ctx context.Context) error {
+		return tenant.Create(ctx, &created)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 	if err := send(r, &created); err != nil {
@@ -102,7 +107,10 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Delete(r, &found); err != nil {
+	err = audit.Change(r, models.InviteCancelled, audit.Subject{Kind: audit.Member, Name: found.Email}, nil, func(ctx context.Context) error {
+		return model.Delete(ctx, &found)
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

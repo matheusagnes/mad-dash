@@ -376,6 +376,13 @@ var plainNumber = regexp.MustCompile(`"format":\{"kind":"number"\},|,"format":\{
 // tell them from the ones that are zero.
 var missing = regexp.MustCompile(`,"missing":\[[0-9,]+\]`)
 
+// seal is of the settings of a connection, for whoever decides who reads it. PHP could not
+// turn the rules on, and said so.
+var seal = regexp.MustCompile(`,"seal":"[^"]*"`)
+
+// downloads tells whether results may leave in a file, which PHP let everybody do.
+var downloads = regexp.MustCompile(`,"downloads":(true|false)`)
+
 // dates are how the labels, the headers and the columns with dates are written, which PHP
 // left as the database gave them.
 var dates = regexp.MustCompile(`"(labelFormat|format)":\{("date":"\w+",)?"kind":"date"(,"date":"\w+")?\},?|"(row|col)Formats":\[[^\]]*\],?`)
@@ -395,7 +402,11 @@ var more = strings.NewReplacer(
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	got = owned.ReplaceAllString(more.Replace(missing.ReplaceAllString(got, "")), "")
+	for _, added := range []*regexp.Regexp{downloads, missing, seal} {
+		got = added.ReplaceAllString(got, "")
+	}
+	got = owned.ReplaceAllString(more.Replace(got), "")
+	want = strings.ReplaceAll(want, `"activationAvailable":false,`, "")
 	if dates.MatchString(got) {
 		got = strings.ReplaceAll(dates.ReplaceAllString(got, ""), ",}", "}")
 	}

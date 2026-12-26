@@ -256,7 +256,9 @@ func TestReadersDoNotLearnTheSQL(t *testing.T) {
 			t.Errorf("%s shows it: %s", path, body)
 		}
 	}
-	refused(t, reader.PostJSON(widgets+"/preview", nil), http.StatusForbidden, "auth.forbidden")
+	refused(t, reader.PostJSON(widgets+"/preview", map[string]any{
+		"kind": "sql", "dataSourceUlid": source.ULID, "spec": map[string]any{"sql": "SELECT 1 AS n", "display": map[string]any{"type": "table"}},
+	}), http.StatusForbidden, "auth.forbidden")
 }
 
 // The studio sends the values as JSON in one parameter, and people write addresses by hand.

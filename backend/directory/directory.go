@@ -17,6 +17,8 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/attributes"
+	"app/audit"
 	"app/models"
 	"app/passkeys"
 	"app/tenant"
@@ -69,7 +71,11 @@ func Add(ctx context.Context, person Person, role models.Role, source models.Sou
 		UserID: user.ID, Role: role, JoinedAt: &now, ProvisionSource: source, ExternalID: person.ExternalID, User: user,
 	}
 
-	return membership, tenant.Create(ctx, membership)
+	if err := tenant.Create(ctx, membership); err != nil {
+		return nil, err
+	}
+
+	return membership, audit.Record(ctx, models.MemberAdded, audit.OfUser(user), audit.Details{"role": role, "by": source})
 }
 
 // adopt creates an account, or takes the one that is in no organization. Nobody can sign
@@ -182,6 +188,9 @@ func Deactivate(ctx context.Context, m *models.Membership) error {
 	}
 
 	now := date.Now(ctx)
+	if err := audit.Record(ctx, models.MemberRemoved, audit.OfUser(m.User), audit.Details{"by": m.ProvisionSource}); err != nil {
+		return err
+	}
 	err := model.Update(ctx, m, db.Values{
 		"deactivated_at": now, "operational_monitoring": false, "monitoring_granted_at": nil, "monitoring_granted_by": nil,
 	})
@@ -193,6 +202,10 @@ func Deactivate(ctx context.Context, m *models.Membership) error {
 		if _, err := db.Table(table).WhereEq("organization_id", m.OrganizationID).WhereEq("user_id", m.UserID).Delete(ctx); err != nil {
 			return err
 		}
+	}
+
+	if err := attributes.Set(ctx, m.UserID, models.Local, nil); err != nil {
+		return err
 	}
 
 	// Their sessions stop working in this organization on the next request. The ones they
@@ -224,8 +237,20 @@ func Reactivate(ctx context.Context, m *models.Membership) error {
 	if err := model.Update(ctx, m, db.Values{"deactivated_at": nil}); err != nil {
 		return err
 	}
+	if err := audit.Record(ctx, models.MemberAdded, audit.OfUser(m.User), audit.Details{"role": m.Role, "by": m.ProvisionSource}); err != nil {
+		return err
+	}
 
 	return model.Update(ctx, m.User, db.Values{"deactivated_at": nil})
+}
+
+// ranked gives a member another role.
+func ranked(ctx context.Context, m *models.Membership, role models.Role) error {
+	details := audit.Details{"from": m.Role, "role": role, "by": m.ProvisionSource}
+
+	return audit.Change(ctx, models.MemberRole, audit.OfUser(m.User), details, func(ctx context.Context) error {
+		return model.Update(ctx, m, db.Values{"role": role})
+	})
 }
 
 func same(a, b *string) bool { return a == b || a != nil && b != nil && *a == *b }
@@ -287,7 +312,7 @@ func ApplyRoles(ctx context.Context, users []int64) error {
 		return err
 	}
 	members, err := tenant.Query[models.Membership](ctx).WhereIn("user_id", users).
-		WhereNe("provision_source", models.Local).WhereNe("role", models.Owner).Get(ctx)
+		WhereNe("provision_source", models.Local).WhereNe("role", models.Owner).With("user").Get(ctx)
 	if err != nil {
 		return err
 	}
@@ -297,7 +322,7 @@ func ApplyRoles(ctx context.Context, users []int64) error {
 			names = append(names, group.DisplayName)
 		}
 		if role := connection.Role(names); role != members[i].Role {
-			if err := model.Update(ctx, &members[i], db.Values{"role": role}); err != nil {
+			if err := ranked(ctx, &members[i], role); err != nil {
 				return err
 			}
 		}

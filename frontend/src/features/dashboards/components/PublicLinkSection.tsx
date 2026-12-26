@@ -11,10 +11,11 @@
 // server answer 409 after the click. Revoking is destructive and terminal —
 // the old URL dies and a new link would carry a different token — so it goes
 // through a confirm.
-import { Check, Copy, Globe2, Loader2, Sparkles, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, Globe2, Loader2, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '@/lib/http';
+import { useMayDownload } from '@/features/downloads/api';
+import { ApiError, errorKey } from '@/lib/http';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,14 +53,18 @@ export function PublicLinkSection({ dashboardUlid, published }: Props) {
   // Chosen BEFORE the link exists; once it does, the server value is the truth.
   const [aiDraft, setAiDraft] = useState(false);
 
+  const mayDownload = useMayDownload();
+  const [downloadsDraft, setDownloadsDraft] = useState(true);
+
   const link = linkQuery.data ?? null;
   const busy = createMutation.isPending || revokeMutation.isPending;
   const ai = link !== null ? link.ai === true : aiDraft;
+  const downloads = link !== null ? link.downloads !== false : downloadsDraft && mayDownload;
 
   const fail = (error: unknown) =>
     toast.error(
       error instanceof ApiError
-        ? tErrors(error.code, { defaultValue: t('publicLink.error') })
+        ? tErrors(errorKey(error), { defaultValue: t('publicLink.error') })
         : t('publicLink.error'),
     );
 
@@ -82,6 +87,30 @@ export function PublicLinkSection({ dashboardUlid, published }: Props) {
     setAiDraft(next);
     if (link !== null) createMutation.mutate({ ai: next }, { onError: fail });
   };
+
+  const toggleDownloads = (next: boolean) => {
+    setDownloadsDraft(next);
+    if (link !== null) createMutation.mutate({ downloads: next }, { onError: fail });
+  };
+
+  const downloadsToggle = (
+    <div className="space-y-1 rounded-md border p-2">
+      <div className="flex items-center gap-2">
+        <Download aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <p className="flex-1 text-xs font-medium">{t('publicLink.downloads')}</p>
+        <Switch
+          aria-label={t('publicLink.downloads')}
+          checked={downloads}
+          // Who may not download cannot let others, but may turn it off.
+          disabled={busy || (!mayDownload && !downloads)}
+          onCheckedChange={toggleDownloads}
+        />
+      </div>
+      <p className="text-[10px] text-muted-foreground">
+        {t(mayDownload ? 'publicLink.downloadsHint' : 'publicLink.downloadsDenied')}
+      </p>
+    </div>
+  );
 
   const assistantToggle = (
     <div className="space-y-1 rounded-md border p-2">
@@ -116,6 +145,7 @@ export function PublicLinkSection({ dashboardUlid, published }: Props) {
 
       {!linkQuery.isPending && link === null && (
         <div className="space-y-2 pt-1">
+          {downloadsToggle}
           {assistantToggle}
           <div className="flex items-center gap-2">
             <Button
@@ -123,7 +153,7 @@ export function PublicLinkSection({ dashboardUlid, published }: Props) {
               variant="outline"
               className="h-8"
               disabled={!published || busy}
-              onClick={() => createMutation.mutate({ ai: aiDraft }, { onError: fail })}
+              onClick={() => createMutation.mutate({ ai: aiDraft, downloads }, { onError: fail })}
             >
               {createMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {t('publicLink.create')}
@@ -160,6 +190,7 @@ export function PublicLinkSection({ dashboardUlid, published }: Props) {
           <p className="text-[10px] font-medium text-amber-600 dark:text-amber-500">
             {t('publicLink.warning')}
           </p>
+          {downloadsToggle}
           {assistantToggle}
           <Button
             variant="ghost"

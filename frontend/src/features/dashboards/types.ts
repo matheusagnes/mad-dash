@@ -154,6 +154,8 @@ export interface DashboardSummary {
 }
 
 export interface Dashboard {
+  /** Some filter reads something hidden from this person, who cannot rearrange it. */
+  withheld?: boolean;
   permissions?: ResourcePermissions;
   ulid: string;
   name: string;
@@ -269,6 +271,8 @@ export interface PublicLink {
   enabled: boolean;
   /** Embedded read-only assistant on this link — spends the ORG's AI key. */
   ai: boolean;
+  /** Whether visitors may take the results out in a file. */
+  downloads?: boolean;
   createdAt: string | null;
   revokedAt: string | null;
 }
@@ -276,6 +280,7 @@ export interface PublicLink {
 /** POST /dashboards/{ulid}/public-link body. Also updates `ai` in place. */
 export interface PublicLinkPayload {
   ai?: boolean;
+  downloads?: boolean;
 }
 
 export interface EmbedTokenSummary {
@@ -286,6 +291,7 @@ export interface EmbedTokenSummary {
   lastUsedAt: string | null;
   /** Whether this token may use the embedded assistant. */
   ai?: boolean;
+  downloads?: boolean;
 }
 
 /** POST /dashboards/{ulid}/embed-token body. */
@@ -303,6 +309,8 @@ export interface EmbedTokenPayload {
    * Off unless asked for: every answer spends the ORGANIZATION's AI key.
    */
   ai?: boolean;
+  /** Whether the viewer may make files of what they see. On unless this person may not. */
+  downloads?: boolean;
 }
 
 export interface EmbedTokenCreated {

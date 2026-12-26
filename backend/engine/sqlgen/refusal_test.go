@@ -110,7 +110,7 @@ func TestNumbersThatPostgresWouldNotCompare(t *testing.T) {
 		int64(9999999999): `("o"."total" = cast(? as bigint))`,
 		10.5:              `("o"."total" = cast(? as numeric))`,
 	} {
-		w := &writer{dialect: dialects[PostgreSQL], model: Shop(t), resolved: map[string]operand{}}
+		w := &writer{options: Options{Rows: EveryRow}, dialect: dialects[PostgreSQL], model: Shop(t), resolved: map[string]operand{}}
 		got, err := w.where(model.Filter{Field: "total", Op: "=", Value: value})
 		if err != nil || got.sql != want {
 			t.Errorf("%v: got %s, %v", value, got.sql, err)

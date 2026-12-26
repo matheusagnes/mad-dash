@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/audit"
 	"app/engine/ordered"
 	"app/engine/sqlgen"
 	"app/input"
@@ -91,6 +92,8 @@ func Query(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+
+	audit.Viewed(r, audit.OfDataSource(source), "")
 
 	return api.OK(struct {
 		Columns   []sources.Column `json:"columns"`

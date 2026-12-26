@@ -5,6 +5,7 @@ package exports
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"go.laravel.com/queue"
 
 	"app/api"
+	"app/audit"
 	"app/boards"
 	"app/engine/dashboard"
 	"app/engine/ordered"
@@ -26,6 +28,7 @@ import (
 	"app/input"
 	"app/models"
 	"app/permissions"
+	"app/rowaccess"
 	"app/services"
 	"app/tenant"
 )
@@ -43,12 +46,15 @@ var fields = []string{"dash", "mode", "params", "filters", "reading"}
 // nil for numbers written for a machine. Asking again for one that is not ready yet gives the
 // same one.
 func Ask(ctx context.Context, may *permissions.Permissions, widget string, data input.Data, format string, locale *string) (*models.Export, error) {
-	if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
-		return nil, noPDF()
-	}
 	card, _, err := find(ctx, may, widget, data)
 	if err != nil {
 		return nil, err
+	}
+	if err := permissions.MustDownload(ctx); err != nil {
+		return nil, err
+	}
+	if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
+		return nil, noPDF()
 	}
 	asked := &ordered.Map{}
 	for _, field := range fields {
@@ -151,11 +157,39 @@ func File(ctx context.Context, may *permissions.Permissions, ulid string) (path,
 	if err != nil {
 		return "", "", err
 	}
-	if _, _, err := find(ctx, may, export.WidgetULID, data); err != nil {
+	card, _, err := find(ctx, may, export.WidgetULID, data)
+	if err != nil {
+		return "", "", err
+	}
+	if err := permissions.MustDownload(ctx); err != nil {
+		return "", "", err
+	}
+	scope, err := scopeOf(ctx, card)
+	if err != nil {
+		return "", "", err
+	}
+	if export.Scope == nil || *export.Scope != scope {
+		return "", "", api.Fail(http.StatusForbidden, api.ExportOutdated, "What you may read changed after the file was made. Export the table again.")
+	}
+
+	details := audit.Details{"format": export.Format, "rows": export.RowCount}
+	if err := audit.Record(ctx, models.DownloadedAction, audit.Subject{Kind: audit.Widget, Ref: export.WidgetULID, Name: export.Title}, details); err != nil {
 		return "", "", err
 	}
 
 	return path, sheet.FileName(export.Title, sheet.Format(export.Format)), nil
+}
+
+// scopeOf tells apart what a person may read at one time and at another.
+func scopeOf(ctx context.Context, card *boards.Card) (string, error) {
+	rows, err := rowaccess.Scope(ctx, card.Source)
+	if err != nil {
+		return "", err
+	}
+	key, err := rows.Key()
+	sum := sha256.Sum256([]byte(key))
+
+	return hex.EncodeToString(sum[:]), err
 }
 
 func asked(export *models.Export) (input.Data, error) {

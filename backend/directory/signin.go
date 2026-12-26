@@ -120,7 +120,7 @@ func SignIn(ctx context.Context, provider Provider, person Person, groups []stri
 		return nil, errNoRole
 	}
 	if role != m.Role {
-		return m.User, model.Update(ctx, m, db.Values{"role": role})
+		return m.User, ranked(ctx, m, role)
 	}
 
 	return m.User, nil
