@@ -72,6 +72,8 @@ lake.main.orders
 lake.orders
 main.orders
 temp.orders
+temp.main.orders
+information_schema.columns
 memory.main.orders
 system.main.duckdb_settings
 sqlite_master

@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -76,14 +74,8 @@ func TestAttacksAreRefused(t *testing.T) {
 
 // The guard does not look at the names of columns: the view of a table is what has no others.
 func TestOnlyPublishedColumnsExist(t *testing.T) {
-	folder := filepath.Join(t.TempDir(), "published")
-	if err := os.MkdirAll(filepath.Join(folder, "files"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeTo(folder, "CREATE TABLE orders AS SELECT range AS id, 'SP' AS state, 1.5 AS total FROM range(5)",
-		`CREATE TABLE uploads AS SELECT 1 AS id, 'mine.csv' AS "FileName"`); err != nil {
-		t.Fatal(err)
-	}
+	folder := folderWith(t, "CREATE TABLE orders AS SELECT range AS id, 'SP' AS state, 1.5 AS total FROM range(5)",
+		`CREATE TABLE uploads AS SELECT 1 AS id, 'mine.csv' AS "FileName"`)
 	reader := open(t, func(o *Options) { o.Folder = folder })
 	conn := reader.raw(t)
 	leaks := 0

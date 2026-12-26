@@ -46,6 +46,12 @@ rows that were deleted since. The views are needed because a list of forbidden n
 enough: `USING`, `NATURAL JOIN` and the `GROUP BY` of a `PIVOT` reach a column without
 mentioning it as one, and a `NATURAL JOIN` can even compute its name.
 
+## Reading while somebody writes
+
+A query reads one version from beginning to end: the transaction of its views is also the one of
+the catalog. Whoever makes the catalog has to turn on the write-ahead log of SQLite. Without it
+a query that is running makes the next publication fail with `database is locked`.
+
 ## Another version of DuckDB
 
 Change it in `go.mod`, and `go run ./extensions <folder>` downloads its extensions. Then run the

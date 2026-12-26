@@ -95,6 +95,9 @@ func writeAll(folder string, statements []string) error {
 		"SET extension_directory = " + quoted(os.Getenv("MD_LAKE_EXTENSIONS")),
 		"SET memory_limit = '512MB'",
 		"LOAD sqlite", "LOAD ducklake",
+		// Without its log, SQLite does not let anybody write while a query reads.
+		"ATTACH " + quoted(folder+"/catalog.sqlite") + " AS catalog (TYPE sqlite, JOURNAL_MODE 'WAL')",
+		"CREATE TABLE IF NOT EXISTS catalog.log (n INTEGER)", "DETACH catalog",
 		"ATTACH " + quoted("ducklake:sqlite:"+folder+"/catalog.sqlite") + " AS lake (DATA_PATH " + quoted(folder+"/files/") + ", OVERRIDE_DATA_PATH true, DATA_INLINING_ROW_LIMIT 0)",
 		"USE lake",
 	}, statements...) {
