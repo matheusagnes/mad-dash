@@ -491,6 +491,12 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/models/:ulid/tests',
+                lazy: async () => ({
+                  Component: (await import('@/features/data-tests/ModelTestsPage')).ModelTestsPage,
+                }),
+              },
+              {
                 path: '/widgets/:ulid/versions',
                 lazy: async () => ({
                   Component: (await import('@/features/history/HistoryPage')).WidgetHistoryPage,

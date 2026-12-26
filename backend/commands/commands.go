@@ -21,6 +21,7 @@ var All = []laravel.Command{
 	&SyncAccounts{}, &PruneReadings{}, &ListReferrals{},
 	&CopyTables{}, &TidyLakes{}, &MakeTables{}, &PruneTables{}, &ListErasures{}, &RepeatErasures{},
 	&PublishPosts{}, &PrunePosts{},
+	&CheckModels{},
 }
 
 // misused is the status of a command that was not told right what to do.

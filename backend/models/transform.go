@@ -51,6 +51,8 @@ type Transform struct {
 	// Within is MadeOf with the columns, and with the Within of every generated table that was read.
 	Within string            `json:"-"`
 	Tags   db.JSON[[]string] `json:"-"`
+	// Checks have to be true of the table with the new rows, or people go on reading the ones from before.
+	Checks db.JSON[[]lake.Check] `json:"-"`
 	// ConvertsID is the model that this table was written from, until it reads the table, and
 	// ConvertsHash its definition then.
 	ConvertsID   *int64     `json:"-"`
@@ -104,15 +106,18 @@ type TransformRun struct {
 	Kind           string `json:"-"`
 	RequestedBy    *int64 `json:"-"` // nil when nobody did
 	// Round is shared by the runs that were asked for together, by a schedule.
-	Round      *string                  `json:"-"`
-	Status     string                   `json:"-"`
-	Found      *db.JSON[TransformFound] `json:"-"`
-	RowsRead   int64                    `json:"-"`
-	Rows       *int64                   `json:"-"` // that the table had after
-	Error      *string                  `json:"-"`
-	Said       *string                  `json:"-"` // by the database, for who may read it
-	StartedAt  *time.Time               `json:"-"`
-	FinishedAt *time.Time               `json:"-"`
+	Round    *string                  `json:"-"`
+	Status   string                   `json:"-"`
+	Found    *db.JSON[TransformFound] `json:"-"`
+	RowsRead int64                    `json:"-"`
+	Rows     *int64                   `json:"-"` // that the table had after
+	// Anyway publishes the rows whatever the checks find: somebody saw it.
+	Anyway     bool                       `json:"-"`
+	Checked    *db.JSON[[]TransformCheck] `json:"-"`
+	Error      *string                    `json:"-"`
+	Said       *string                    `json:"-"` // by the database, for who may read it
+	StartedAt  *time.Time                 `json:"-"`
+	FinishedAt *time.Time                 `json:"-"`
 	// The database does not let two rows have the same value in these: there is one run of a
 	// transform that is not over, and one of an organization that is being done.
 	OpenTransformID     *int64    `json:"-"`
@@ -179,6 +184,14 @@ type TransformScheduleSummary struct {
 	Last   *TransformRound `json:"last"`
 }
 
+// TransformCheck is a check, and what it found that time.
+type TransformCheck struct {
+	lake.Check
+
+	OK    bool  `json:"ok"`
+	Found int64 `json:"found"`
+}
+
 type TransformFrom struct {
 	ULID  string `json:"ulid"`
 	Label string `json:"label"`
@@ -205,9 +218,10 @@ type TransformSummary struct {
 	Overlap       int64    `json:"overlap"`
 	Key           []string `json:"key"`
 	// Reads are the tables that the query reads, and From the transforms that make some of them.
-	Reads []string        `json:"reads"`
-	From  []TransformFrom `json:"from"`
-	Tags  []string        `json:"tags"`
+	Reads  []string        `json:"reads"`
+	From   []TransformFrom `json:"from"`
+	Tags   []string        `json:"tags"`
+	Checks []lake.Check    `json:"checks"`
 	// Opening is the decision to show the table to more people than the ones who see its origins.
 	Opening *TransformOpening `json:"opening"`
 	// Converts is the model that can read this table in place of what it reads now.
@@ -222,7 +236,7 @@ type TransformSummary struct {
 func (t *Transform) Summary(source string, dataset *string, last *TransformRunSummary) (TransformSummary, error) {
 	made := TransformSummary{
 		ULID: t.ULID, SourceULID: source, Name: t.Name, Label: t.Label, Description: t.Description, SQL: t.SQL, DatasetULID: dataset,
-		Mode: t.Mode, ChangedColumn: t.ChangedColumn, Overlap: t.Overlap, Key: t.Key.V, Reads: t.Reads.V, Tags: t.Tags.V, Rows: t.Rows,
+		Mode: t.Mode, ChangedColumn: t.ChangedColumn, Overlap: t.Overlap, Key: t.Key.V, Reads: t.Reads.V, Tags: t.Tags.V, Checks: t.Checks.V, Rows: t.Rows,
 		PublishedAt: api.Time(t.PublishedAt), LastRun: last, CreatedAt: api.Time(&t.CreatedAt), UpdatedAt: api.Time(&t.UpdatedAt),
 	}
 	if t.Question == nil {
@@ -235,24 +249,28 @@ func (t *Transform) Summary(source string, dataset *string, last *TransformRunSu
 }
 
 type TransformRunSummary struct {
-	ULID       string  `json:"ulid"`
-	Kind       string  `json:"kind"`
-	Status     string  `json:"status"`
-	Scheduled  bool    `json:"scheduled"`
-	RowsRead   int64   `json:"rowsRead"`
-	Rows       *int64  `json:"rows"`
-	Error      *string `json:"error"`
-	Said       *string `json:"driverMessage"`
-	StartedAt  *string `json:"startedAt"`
-	FinishedAt *string `json:"finishedAt"`
-	CreatedAt  *string `json:"createdAt"`
+	ULID       string           `json:"ulid"`
+	Kind       string           `json:"kind"`
+	Status     string           `json:"status"`
+	Scheduled  bool             `json:"scheduled"`
+	RowsRead   int64            `json:"rowsRead"`
+	Rows       *int64           `json:"rows"`
+	Checks     []TransformCheck `json:"checks"`
+	Error      *string          `json:"error"`
+	Said       *string          `json:"driverMessage"`
+	StartedAt  *string          `json:"startedAt"`
+	FinishedAt *string          `json:"finishedAt"`
+	CreatedAt  *string          `json:"createdAt"`
 }
 
 // Summary has the words of the database only for who may read them.
 func (r *TransformRun) Summary(all bool) TransformRunSummary {
 	made := TransformRunSummary{
 		ULID: r.ULID, Kind: r.Kind, Status: r.Status, Scheduled: r.RequestedBy == nil, RowsRead: r.RowsRead, Rows: r.Rows, Error: r.Error,
-		StartedAt: api.Time(r.StartedAt), FinishedAt: api.Time(r.FinishedAt), CreatedAt: api.Time(&r.CreatedAt),
+		StartedAt: api.Time(r.StartedAt), FinishedAt: api.Time(r.FinishedAt), CreatedAt: api.Time(&r.CreatedAt), Checks: []TransformCheck{},
+	}
+	if r.Checked != nil {
+		made.Checks = r.Checked.V
 	}
 	if all {
 		made.Said = r.Said

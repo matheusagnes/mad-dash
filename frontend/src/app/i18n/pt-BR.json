@@ -3526,7 +3526,8 @@
       "redo": "Refazer",
       "issuesTitle": "Corrija antes de salvar",
       "serverErrorTitle": "O servidor rejeitou o modelo",
-      "expressionAt": "linha {{line}}, coluna {{col}}"
+      "expressionAt": "linha {{line}}, coluna {{col}}",
+      "tests": "Testes"
     },
     "tables": {
       "available": "Tabelas do schema",
@@ -5996,6 +5997,7 @@
         "model_params": "O modelo tem parâmetros para preencher, e uma tabela não tem quem preencha.",
         "model_joins": "Uma junção do modelo repete ou tira linhas, e os números mudariam em uma tabela só. Diga no modelo que cada linha encontra no máximo uma, ou escreva a consulta à mão.",
         "model_empty": "O modelo não lê nenhuma coluna.",
+        "checks": "Uma conferência fala de uma coluna que o resultado não tem, ou está incompleta.",
         "changed": "A tabela mudou agora há pouco. Veja o que ela tem antes de abrir."
       },
       "no_source": "A conexão está na lixeira, ou as linhas dela ganharam regras de acesso.",
@@ -6004,7 +6006,24 @@
       "column_type": "Uma coluna do resultado é de um tipo que não dá para guardar. Converta-a em texto na consulta.",
       "no_space": "O lake da organização está cheio. Um administrador pode remover o que ninguém usa.",
       "column_mark": "A coluna que mostra o que mudou precisa ser uma data ou um número inteiro. Escolha outra.",
-      "origin_failed": "Uma tabela de que esta é feita não foi gerada nesta rodada."
+      "origin_failed": "Uma tabela de que esta é feita não foi gerada nesta rodada.",
+      "check_failed": "As linhas novas não passaram na conferência."
+    },
+    "data_test": {
+      "invalid": "Este teste não é possível. Reveja os campos.",
+      "no_source": "A conexão está na lixeira, ou as linhas dela ganharam regras de acesso.",
+      "no_number": "A resposta não é um número que dê para comparar.",
+      "rules": "As linhas desta conexão têm regras de acesso, então o número muda conforme a pessoa e não dá para testar.",
+      "reasons": {
+        "metric": "O modelo não tem mais esta métrica.",
+        "segment": "O modelo não tem mais este segmento.",
+        "limits": "Diga o mínimo ou o máximo, com o mínimo menor que o máximo.",
+        "params": "O modelo pede um valor para ser lido, e um teste não tem quem preencha.",
+        "schedule": "Este horário não é possível. Reveja os campos.",
+        "room": "O modelo chegou ao máximo de testes.",
+        "no_source": "A conexão deste modelo não existe mais.",
+        "per_customer": "Nesta conexão cada cliente tem o próprio banco, então não há um número de todos."
+      }
     }
   },
   "assistant": {
@@ -7587,7 +7606,8 @@
       "alerts": "Alertas",
       "reports": "Relatórios",
       "lake": "Cópias do lake",
-      "transforms": "Tabelas geradas"
+      "transforms": "Tabelas geradas",
+      "tests": "Testes dos modelos"
     },
     "coverage_other": "{{count}} configurados · {{unknown}} sem verificação",
     "coverage_zero": "{{count}} configurados · {{unknown}} sem verificação",
@@ -7655,7 +7675,11 @@
         "transform_ok": "A última vez deu certo.",
         "transform_failed": "A tabela não foi gerada na última vez. Os dashboards continuam com os dados anteriores. Abra a tabela para ver o motivo.",
         "transform_running": "A tabela está sendo gerada.",
-        "transform_empty": "A tabela ainda não tem dados."
+        "transform_empty": "A tabela ainda não tem dados.",
+        "test_ok": "O número está como esperado.",
+        "test_broken": "O número não está como esperado. Confira antes de confiar nos painéis que usam o modelo.",
+        "test_failed": "Não deu para ler o número. Abra o teste para ver o motivo.",
+        "test_unverified": "Ainda não foi testado."
       }
     },
     "runtime": {
@@ -11970,7 +11994,8 @@
         "column_mark": "A coluna que mostra o que mudou precisa ser uma data ou um número inteiro. Escolha outra.",
         "column_type": "Uma coluna do resultado é de um tipo que não dá para guardar. Converta-a em texto na consulta.",
         "no_space": "O lake da organização está cheio. Um administrador pode remover o que ninguém usa.",
-        "origin_failed": "Uma tabela de que esta é feita não foi gerada nesta rodada, então ela ficou como estava. Veja a outra primeiro."
+        "origin_failed": "Uma tabela de que esta é feita não foi gerada nesta rodada, então ela ficou como estava. Veja a outra primeiro.",
+        "check_failed": "As linhas novas não passaram na conferência, então não foram publicadas."
       },
       "short": {
         "transform": {
@@ -11980,7 +12005,8 @@
           "column_mark": "A coluna que mostra o que mudou não serve",
           "column_type": "Uma coluna não pode ser guardada",
           "no_space": "O lake está cheio",
-          "origin_failed": "Esperava uma tabela que falhou"
+          "origin_failed": "Esperava uma tabela que falhou",
+          "check_failed": "Não passou na conferência"
         },
         "query": {
           "timeout": "Demorou demais"
@@ -12061,8 +12087,68 @@
         "description": "descrição",
         "query": "consulta",
         "mode": "como é refeita",
-        "tags": "etiquetas"
+        "tags": "etiquetas",
+        "checks": "conferências"
+      }
+    },
+    "checks": {
+      "title": "Conferir antes de publicar (opcional)",
+      "hint": "O que precisa ser verdade nas linhas novas.",
+      "rows": "A tabela tem um mínimo de linhas",
+      "rowsLimit": "Mínimo",
+      "drop": "A tabela não perde muitas linhas de uma vez",
+      "dropLimit": "Máximo (%)",
+      "unique": "Não há duas linhas com os mesmos valores em:",
+      "filled": "Estas colunas nunca vêm vazias:",
+      "fails": "Se algo não estiver certo",
+      "holds": "Manter os dados de antes e esperar minha decisão",
+      "anyway": "Publicar mesmo assim, e avisar aqui",
+      "letIn": "Gerar de novo e publicar mesmo assim",
+      "warns": "Publicada, mas algo não está como você esperava",
+      "found": {
+        "rows": "Poucas linhas: {{found}}, e o mínimo é {{limit}}.",
+        "drop": "A tabela perderia {{found}} linhas de uma vez, mais de {{limit}}%.",
+        "unique": "Linhas repetidas em {{columns}}: {{found}}.",
+        "filled": "Linhas sem valor em {{columns}}: {{found}}."
       }
     }
+  },
+  "dataTests": {
+    "title": "Testes de {{model}}",
+    "subtitle": "O que se espera dos números deste modelo. Quando um deles muda sem motivo, você fica sabendo antes de quem abre o painel.",
+    "add": "Novo teste",
+    "edit": "Editar teste",
+    "empty": "Nenhum teste ainda",
+    "emptyHint": "Por exemplo: o faturamento nunca é menor que zero, ou nenhum pedido fica sem cliente.",
+    "dialogHint": "Quando ele começa a falhar, os administradores e quem o criou recebem um email.",
+    "name": "Nome",
+    "namePlaceholder": "Ex.: nenhum pedido sem cliente",
+    "number": "Número",
+    "rows": "Quantidade de linhas",
+    "segment": "Só no segmento",
+    "everything": "Tudo",
+    "least": "No mínimo",
+    "most": "No máximo",
+    "limitsHint": "Preencha um ou os dois. Para “nenhuma linha”, use o máximo 0.",
+    "between": "entre {{least}} e {{most}}",
+    "atLeast": "no mínimo {{least}}",
+    "atMost": "no máximo {{most}}",
+    "inSegment": "{{number}} em {{segment}}",
+    "found": "Encontrado: {{value}}",
+    "noAnswer": "Não deu para ler o número.",
+    "next": "próxima vez {{at}}",
+    "run": "Testar agora",
+    "running": "Testando…",
+    "editOne": "Editar o teste {{name}}",
+    "removeOne": "Excluir o teste {{name}}",
+    "removeTitle": "Excluir o teste “{{name}}”?",
+    "removeHint": "Ninguém mais será avisado sobre este número. O modelo e os dados não mudam.",
+    "states": {
+      "passed": "Como esperado",
+      "broken": "Fora do esperado",
+      "failed": "Sem resposta",
+      "none": "Ainda não testado"
+    },
+    "when": "Quando testar"
   }
 }

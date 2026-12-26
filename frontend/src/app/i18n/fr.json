@@ -3526,7 +3526,8 @@
       "redo": "Rétablir",
       "issuesTitle": "À corriger avant d’enregistrer",
       "serverErrorTitle": "Le serveur a refusé le modèle",
-      "expressionAt": "ligne {{line}}, colonne {{col}}"
+      "expressionAt": "ligne {{line}}, colonne {{col}}",
+      "tests": "Tests"
     },
     "tables": {
       "available": "Tables du schéma",
@@ -5996,6 +5997,7 @@
         "model_params": "Le modèle a des paramètres à remplir, et une table n’a personne pour le faire.",
         "model_joins": "Une jointure du modèle répète ou retire des lignes, et les nombres changeraient dans une seule table. Indiquez dans le modèle que chaque ligne en trouve une au plus, ou écrivez la requête vous-même.",
         "model_empty": "Le modèle ne lit aucune colonne.",
+        "checks": "Une vérification porte sur une colonne que le résultat n’a pas, ou est incomplète.",
         "changed": "La table vient de changer. Regardez ce qu’elle contient avant de l’ouvrir."
       },
       "no_source": "La connexion est dans la corbeille, ou ses lignes ont maintenant des règles d’accès.",
@@ -6004,7 +6006,24 @@
       "column_type": "Une colonne du résultat a un type qui ne peut pas être gardé. Convertissez-la en texte dans la requête.",
       "no_space": "Le lake de l’organisation est plein. Un administrateur peut enlever ce que personne n’utilise.",
       "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre.",
-      "origin_failed": "Une table dont celle-ci est faite n’a pas été générée cette fois."
+      "origin_failed": "Une table dont celle-ci est faite n’a pas été générée cette fois.",
+      "check_failed": "Les nouvelles lignes n’ont pas passé la vérification."
+    },
+    "data_test": {
+      "invalid": "Ce test n’est pas possible. Vérifiez les champs.",
+      "no_source": "La connexion est dans la corbeille, ou ses lignes ont maintenant des règles d’accès.",
+      "no_number": "La réponse n’est pas un nombre comparable.",
+      "rules": "Les lignes de cette connexion ont des règles d’accès : le nombre change selon la personne et ne peut pas être testé.",
+      "reasons": {
+        "metric": "Le modèle n’a plus cette métrique.",
+        "segment": "Le modèle n’a plus ce segment.",
+        "limits": "Indiquez le minimum ou le maximum, avec le minimum inférieur au maximum.",
+        "params": "Le modèle demande une valeur pour être lu, et un test n’a personne pour la remplir.",
+        "schedule": "Cet horaire n’est pas possible. Vérifiez les champs.",
+        "room": "Le modèle a atteint le maximum de tests.",
+        "no_source": "La connexion de ce modèle n’existe plus.",
+        "per_customer": "Dans cette connexion chaque client a sa propre base, il n’y a donc pas de nombre pour tous."
+      }
     }
   },
   "assistant": {
@@ -7587,7 +7606,8 @@
       "alerts": "Alertes",
       "reports": "Rapports",
       "lake": "Copies du lake",
-      "transforms": "Tables générées"
+      "transforms": "Tables générées",
+      "tests": "Tests des modèles"
     },
     "coverage_other": "{{count}} configurés · {{unknown}} non vérifiés",
     "coverage_zero": "{{count}} configuré · {{unknown}} non vérifié",
@@ -7655,7 +7675,11 @@
         "transform_ok": "La dernière fois a marché.",
         "transform_failed": "La table n’a pas été générée la dernière fois. Les tableaux de bord gardent les données d’avant. Ouvrez la table pour voir pourquoi.",
         "transform_running": "La table est en cours de génération.",
-        "transform_empty": "La table n’a pas encore de données."
+        "transform_empty": "La table n’a pas encore de données.",
+        "test_ok": "Le nombre est comme prévu.",
+        "test_broken": "Le nombre n’est pas comme prévu. Vérifiez avant de vous fier aux tableaux de bord qui utilisent le modèle.",
+        "test_failed": "Le nombre n’a pas pu être lu. Ouvrez le test pour voir pourquoi.",
+        "test_unverified": "Pas encore testé."
       }
     },
     "runtime": {
@@ -11970,7 +11994,8 @@
         "column_mark": "La colonne qui montre ce qui a changé doit être une date ou un nombre entier. Choisissez-en une autre.",
         "column_type": "Une colonne du résultat a un type qui ne peut pas être gardé. Convertissez-la en texte dans la requête.",
         "no_space": "Le lake de l’organisation est plein. Un administrateur peut enlever ce que personne n’utilise.",
-        "origin_failed": "Une table dont celle-ci est faite n’a pas été générée cette fois, elle est donc restée telle quelle. Regardez d’abord l’autre."
+        "origin_failed": "Une table dont celle-ci est faite n’a pas été générée cette fois, elle est donc restée telle quelle. Regardez d’abord l’autre.",
+        "check_failed": "Les nouvelles lignes n’ont pas passé la vérification, elles n’ont donc pas été publiées."
       },
       "short": {
         "transform": {
@@ -11980,7 +12005,8 @@
           "column_mark": "La colonne qui montre ce qui a changé ne convient pas",
           "column_type": "Une colonne ne peut pas être gardée",
           "no_space": "Le lake est plein",
-          "origin_failed": "Elle attendait une table qui a échoué"
+          "origin_failed": "Elle attendait une table qui a échoué",
+          "check_failed": "Vérification non réussie"
         },
         "query": {
           "timeout": "Trop long"
@@ -12061,8 +12087,68 @@
         "description": "description",
         "query": "requête",
         "mode": "comment elle est refaite",
-        "tags": "étiquettes"
+        "tags": "étiquettes",
+        "checks": "vérifications"
+      }
+    },
+    "checks": {
+      "title": "Vérifier avant de publier (facultatif)",
+      "hint": "Ce qui doit être vrai des nouvelles lignes.",
+      "rows": "La table a un minimum de lignes",
+      "rowsLimit": "Minimum",
+      "drop": "La table ne perd pas beaucoup de lignes d’un coup",
+      "dropLimit": "Maximum (%)",
+      "unique": "Il n’y a pas deux lignes avec les mêmes valeurs dans :",
+      "filled": "Ces colonnes ne sont jamais vides :",
+      "fails": "Si quelque chose ne va pas",
+      "holds": "Garder les données d’avant et attendre ma décision",
+      "anyway": "Publier quand même, et le signaler ici",
+      "letIn": "Regénérer et publier quand même",
+      "warns": "Publiée, mais quelque chose n’est pas comme prévu",
+      "found": {
+        "rows": "Peu de lignes : {{found}}, et le minimum est {{limit}}.",
+        "drop": "La table perdrait {{found}} lignes d’un coup, plus de {{limit}} %.",
+        "unique": "Lignes répétées dans {{columns}} : {{found}}.",
+        "filled": "Lignes sans valeur dans {{columns}} : {{found}}."
       }
     }
+  },
+  "dataTests": {
+    "title": "Tests de {{model}}",
+    "subtitle": "Ce qu’on attend des nombres de ce modèle. Quand l’un d’eux change sans raison, vous le savez avant ceux qui ouvrent le tableau de bord.",
+    "add": "Nouveau test",
+    "edit": "Modifier le test",
+    "empty": "Aucun test pour l’instant",
+    "emptyHint": "Par exemple : le chiffre d’affaires n’est jamais inférieur à zéro, ou aucune commande n’est sans client.",
+    "dialogHint": "Quand il commence à échouer, les administrateurs et la personne qui l’a créé reçoivent un e-mail.",
+    "name": "Nom",
+    "namePlaceholder": "Ex. : aucune commande sans client",
+    "number": "Nombre à vérifier",
+    "rows": "Nombre de lignes",
+    "segment": "Seulement dans le segment",
+    "everything": "Tout",
+    "least": "Au moins",
+    "most": "Au plus",
+    "limitsHint": "Remplissez l’un ou les deux. Pour « aucune ligne », mettez 0 au maximum.",
+    "between": "entre {{least}} et {{most}}",
+    "atLeast": "au moins {{least}}",
+    "atMost": "au plus {{most}}",
+    "inSegment": "{{number}} dans {{segment}}",
+    "found": "Trouvé : {{value}}",
+    "noAnswer": "Le nombre n’a pas pu être lu.",
+    "next": "prochaine fois {{at}}",
+    "run": "Tester maintenant",
+    "running": "Test en cours…",
+    "editOne": "Modifier le test {{name}}",
+    "removeOne": "Supprimer le test {{name}}",
+    "removeTitle": "Supprimer le test « {{name}} » ?",
+    "removeHint": "Plus personne ne sera averti à propos de ce nombre. Le modèle et les données ne changent pas.",
+    "states": {
+      "passed": "Comme prévu",
+      "broken": "Inattendu",
+      "failed": "Sans réponse",
+      "none": "Pas encore testé"
+    },
+    "when": "Quand tester"
   }
 }

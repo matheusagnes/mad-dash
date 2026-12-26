@@ -19,6 +19,7 @@ const health = (name: string, issues: number): OperationalHealth => ({
   localUpdates: { total: 0, failed: 0, stale: 0, unverified: 0 },
   lake: { total: 0, needsReview: 0, running: 0, unverified: 0 },
   transforms: { total: 0, needsReview: 0, running: 0, unverified: 0 },
+  tests: { total: 0, needsReview: 0, running: 0, unverified: 0 },
   alerts: { total: 0, needsReview: 0, running: 0, unverified: 0 },
   reports: { total: 0, needsReview: 0, running: 0, unverified: 0 },
 });
