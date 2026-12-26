@@ -113,9 +113,10 @@ DuckDB is C++. With it in another module, the server is still one static binary 
 and a test of `backend/engine` fails if it ever requires DuckDB. In another process, a failure
 or a lack of memory ends the engine of one organization, and the next question starts it again.
 
-DuckDB does not always stop a query that was cancelled: a `WITH RECURSIVE` without an end can go on
-for ever. When one goes on for three seconds after its time, the process answers `timeout` and
-ends.
+DuckDB does not always stop a query that was cancelled: of some hundred `WITH RECURSIVE` without an
+end, one never comes back. When a query goes on for three seconds after its time, the process answers
+`timeout` and ends. The other queries that it had only read, so they are asked again, once, in a
+new one. The one that got stuck is not.
 
 ## What is between a query and the rest of the disk
 

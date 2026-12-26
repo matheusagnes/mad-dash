@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/duckdb/duckdb-go/v2"
@@ -31,10 +32,25 @@ type Failure struct {
 // patience is how long DuckDB may take to stop a query.
 const patience = 3 * time.Second
 
+// asker is a Reader.
+type asker interface {
+	Query(ctx context.Context, statement string, params []any, limit int) (*Answer, error)
+	hidden(message string) string
+}
+
 // Handler answers POST /query. Whoever closes the request stops its query. DuckDB does not always
-// obey: a WITH RECURSIVE without an end can go on for as long as the process does. Then stuck is
-// called, which has to end the process.
-func Handler(reader *Reader, timeout time.Duration, stuck func()) http.Handler {
+// obey: one of some hundred times that a WITH RECURSIVE without an end is cancelled, it never
+// comes back. Then stuck is called, which has to end the process. The other queries that it had
+// give no answer at all, and whoever asked them can ask again.
+func Handler(reader asker, timeout time.Duration, stuck func()) http.Handler {
+	// Held to answer, so that the process does not end in the middle of the answer of another.
+	var answering sync.RWMutex
+	reply := func(w http.ResponseWriter, status int, value any) {
+		answering.RLock()
+		defer answering.RUnlock()
+		reply(w, status, value)
+		http.NewResponseController(w).Flush()
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthy", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -61,7 +77,7 @@ func Handler(reader *Reader, timeout time.Duration, stuck func()) http.Handler {
 		case <-done:
 		case <-time.After(timeout + patience):
 			reply(w, http.StatusGatewayTimeout, Failure{"timeout", "The query did not stop."})
-			http.NewResponseController(w).Flush()
+			answering.Lock()
 			stuck()
 
 			return
