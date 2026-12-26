@@ -278,19 +278,22 @@ func (n node) goalLine() GoalLine {
 	}
 	goal := GoalLine{
 		Value: n.at("value").number(), Col: n.at("col").column(), Label: n.at("label").words(), Of: n.at("of").column(),
-		Set: n.at("set").text("must be a goal."),
+		Set: n.at("set").text("must be a goal."), Card: n.at("card").text("must be a widget."),
 	}
 	ways := 0
-	for _, isThere := range []bool{goal.Value != nil, goal.Col != "", goal.Set != ""} {
+	for _, isThere := range []bool{goal.Value != nil, goal.Col != "", goal.Set != "", goal.Card != ""} {
 		if isThere {
 			ways++
 		}
 	}
 	if ways != 1 {
-		n.refuse("must have one of value, col and set.")
+		n.refuse("must have one of value, col, set and card.")
 	}
 	if goal.Set != "" && !ulid.MatchString(goal.Set) {
 		n.at("set").refuse("must be a goal.")
+	}
+	if goal.Card != "" && !ulid.MatchString(goal.Card) {
+		n.at("card").refuse("must be a widget.")
 	}
 
 	return goal

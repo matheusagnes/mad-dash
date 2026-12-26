@@ -172,7 +172,12 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 			return nil, err
 		}
 
-		return Live(ctx, &w)
+		card, err := Live(ctx, &w)
+		if card != nil {
+			card.document = d
+		}
+
+		return card, err
 	}
 
 	frozen := d.version.Widgets[ulid]
@@ -183,7 +188,7 @@ func (d *Document) Card(ctx context.Context, ulid string) (*Card, error) {
 	if err != nil {
 		return nil, err
 	}
-	card := &Card{Widget: &w, Kind: widget.Kind(frozen.Kind), Name: frozen.Name}
+	card := &Card{Widget: &w, Kind: widget.Kind(frozen.Kind), Name: frozen.Name, document: d}
 	if frozen.DataSource != nil {
 		source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", *frozen.DataSource).First(ctx)
 		if err != nil && !db.IsNotFound(err) {

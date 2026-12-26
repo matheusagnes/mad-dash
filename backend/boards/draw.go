@@ -46,6 +46,8 @@ type Card struct {
 	Dataset *models.Dataset // nil when a SELECT does not read a model
 	Model   *sqlgen.Model   // of the dataset
 	Source  *models.DataSource
+
+	document *Document // nil for a widget by itself
 }
 
 // Live is a widget as it is now.
@@ -137,6 +139,9 @@ type Request struct {
 	// Table is how somebody reads a table, or nil for as many rows as there may be. The
 	// other cards ignore it.
 	Table *Reading
+
+	// borrowed is for a card whose number another one shows as its goal.
+	borrowed bool
 }
 
 // Read takes what somebody sent: the values of the parameters and of the filters, and how

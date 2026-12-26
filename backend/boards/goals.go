@@ -2,12 +2,14 @@ package boards
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
 	"time"
 
 	"app/api"
+	"app/content"
 	"app/engine/block"
 	"app/engine/calculation"
 	"app/engine/dashboard"
@@ -17,6 +19,7 @@ import (
 	"app/engine/target"
 	"app/engine/widget"
 	"app/models"
+	"app/permissions"
 	"app/tenant"
 )
 
@@ -51,6 +54,9 @@ func GoalValues(ctx context.Context, ids ...int64) (map[int64]target.Values, err
 // period reads the goals that the card shows. A gauge asks for the period of its goal, so it
 // has to be known before the question.
 func (d *drawer) period(ctx context.Context) error {
+	if err := d.borrow(ctx); err != nil {
+		return err
+	}
 	var asked []string
 	for _, line := range d.Spec.Display.Style.Goals {
 		if line.Set != "" {
@@ -98,6 +104,98 @@ func (d *drawer) period(ctx context.Context) error {
 	same.Spec.Query, same.Spec.Goal, same.Spec.Map, same.Spec.Display.Type = &asks, nil, nil, widget.KPIs
 
 	return nil
+}
+
+// borrow puts the number of another card in the place of its name. It is the number that this
+// reader sees there, so a card that they do not see gives none.
+func (d *drawer) borrow(ctx context.Context) error {
+	style := d.Spec.Display.Style
+	if !slices.ContainsFunc(style.Goals, func(line widget.GoalLine) bool { return line.Card != "" }) {
+		return nil
+	}
+	kept, left := []widget.GoalLine{}, 0
+	for _, line := range style.Goals {
+		if line.Card != "" {
+			number, isThere, err := d.numberOf(ctx, line.Card)
+			if err != nil {
+				return err
+			}
+			if !isThere {
+				left++
+				continue
+			}
+			line.Card, line.Value = "", &number
+		}
+		kept = append(kept, line)
+	}
+	same := *d.Card
+	same.Spec = new(*d.Spec)
+	same.Spec.Display.Style.Goals = kept
+	d.Card = &same
+	d.withoutGoal(left)
+
+	return nil
+}
+
+func (d *drawer) numberOf(ctx context.Context, ulid string) (number float64, isThere bool, err error) {
+	if d.request.borrowed {
+		return 0, false, nil // two cards may name each other
+	}
+	other, err := d.beside(ctx, ulid)
+	if err == nil && other != nil {
+		request := *d.request
+		request.Table, request.borrowed = nil, true
+		var drawing *Drawing
+		if drawing, err = other.Draw(ctx, &request); err == nil {
+			switch b := drawing.Block.(type) {
+			case *block.Gauge:
+				return b.Value, true, nil
+			case *block.KPIs:
+				if len(b.Items) > 0 {
+					number, isThere = block.Number(b.Items[0].Value)
+				}
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return 0, false, ctx.Err()
+	}
+	if err != nil {
+		slog.InfoContext(ctx, "a goal was left out, because the card it comes from was not drawn", "widget", ulid, "error", err)
+	}
+
+	return number, isThere, nil
+}
+
+// beside finds another card as the reader sees it: on the same dashboard or, for a member, by
+// itself. Visitors have only what was published.
+func (d *drawer) beside(ctx context.Context, ulid string) (*Card, error) {
+	isStudio := d.request.Access.Studio
+	if d.document != nil && slices.Contains(d.document.Layout.Widgets(), ulid) {
+		card, err := d.document.Card(ctx, ulid)
+		if err != nil || !isStudio {
+			return card, err
+		}
+		may, err := permissions.Of(ctx)
+		if err != nil || !card.Seen(may) {
+			return nil, err
+		}
+
+		return card, nil
+	}
+	if !isStudio {
+		return nil, nil
+	}
+	may, err := permissions.Of(ctx)
+	if err != nil {
+		return nil, err
+	}
+	w, err := content.Find[models.Widget](ctx, may, ulid)
+	if err != nil {
+		return nil, err
+	}
+
+	return Live(ctx, w)
 }
 
 // GoalNow is how a goal is doing in the period that today is in.

@@ -146,6 +146,8 @@ export interface GoalLine {
   col?: string;
   /** A goal of the organization, with the value of each period. */
   set?: string;
+  /** Another widget, whose number is the goal. */
+  card?: string;
   label?: string;
   of?: string;
 }
