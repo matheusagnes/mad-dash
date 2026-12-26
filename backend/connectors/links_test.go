@@ -297,10 +297,9 @@ func TestTheRowsOfAnAccountAreGivenInParts(t *testing.T) {
 
 		return whole[page](t, a.as(a.ana).Get(rows+query).AssertOK())
 	}
-	if before := read(""); len(before.Data.Rows) != 0 || before.Meta.SyncedAt != nil {
-		t.Errorf("%+v", before)
+	if whole := read(""); len(whole.Data.Rows) != 6 || whole.Meta.SyncedAt == nil || whole.Meta.Next != nil {
+		t.Errorf("%+v", whole)
 	}
-	a.tick(0)
 
 	seen, after, parts := map[string]bool{}, "", 0
 	for {
@@ -323,7 +322,7 @@ func TestTheRowsOfAnAccountAreGivenInParts(t *testing.T) {
 		}
 		after = *part.Meta.Next
 	}
-	if len(seen) != 5 || parts != 3 {
+	if len(seen) != 6 || parts != 3 {
 		t.Errorf("%v in %d parts", seen, parts)
 	}
 	if some := read("?from=2026-01-07&to=2026-01-08"); len(some.Data.Rows) != 2 {
