@@ -57,6 +57,9 @@ series. The axis always has room for it. In a scorecard and in a trend it shows 
 in a gauge and in a progress bar it is the end; and **a table gets a column with how much of the
 goal each row reached**.
 
+A goal may also be one [of the organization](goals.md), which has a value for each month, year or
+day.
+
 A trend line is the straight line closest to the points, by least squares. Over a stack it is the
 one of the sum.
 

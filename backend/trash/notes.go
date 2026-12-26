@@ -83,6 +83,10 @@ func describe(ctx context.Context, name string, items []Item, back bool) (map[in
 		for _, id := range d.ids {
 			d.add(id, Note{Key: "channel.detached"})
 		}
+	case "goal":
+		for _, id := range d.ids {
+			d.add(id, Note{Key: d.tell("goal.cards", "goal.back")})
+		}
 	case "letterhead":
 		for _, id := range d.ids {
 			d.add(id, Note{Key: "letterhead.reports"})

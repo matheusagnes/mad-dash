@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"app/engine/model"
+	"app/engine/target"
 	"app/engine/widget"
 )
 
@@ -260,6 +261,8 @@ type Gauge struct {
 	Format *model.Format `json:"format,omitzero"`
 	Zones  []widget.Zone `json:"zones,omitzero"`
 	Goal   *widget.Goal  `json:"goal,omitzero"`
+	// Pace is how far along the goal is today.
+	Pace *target.Progress `json:"pace,omitzero"`
 }
 
 type Table struct {

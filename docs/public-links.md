@@ -44,6 +44,9 @@ They change filters, sort and read. **Visitors may download** and the **assistan
 switches of the link: the second one spends the AI key of the organization. Nobody lets others
 download what they may not download themselves.
 
+**Goals of the organization** is another switch, off in a new link. While it is off, a chart that
+[uses a goal](goals.md) comes without it, and nothing says that there is one.
+
 No answer has SQL, columns that the dashboard does not show, or the names of connections. While
 the [data access rules](studio-row-security.md) are on, a link to data with rules opens nothing.
 
@@ -54,7 +57,7 @@ Making, changing and ending a link goes to the [audit trail](audit.md), without 
 | Request | |
 |---|---|
 | `GET /api/v1/dashboards/{ulid}/public-links` | The link of the dashboard and the ones of its cards. `closed` is one that opens nothing now, and comes without its address |
-| `POST /api/v1/dashboards/{ulid}/public-link` | Makes one or changes it. `widget`, `password`, `lastDay` (`YYYY-MM-DD`), `downloads`, `ai`. What is left out stays as it is, and `null` takes the password or the day away |
+| `POST /api/v1/dashboards/{ulid}/public-link` | Makes one or changes it. `widget`, `password`, `lastDay` (`YYYY-MM-DD`), `downloads`, `goals`, `ai`. What is left out stays as it is, and `null` takes the password or the day away |
 | `DELETE /api/v1/dashboards/{ulid}/public-link?widget=` | Ends it for good |
 
 The page of the visitors uses these, without an account:

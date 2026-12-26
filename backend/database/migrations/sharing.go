@@ -39,6 +39,7 @@ func sharingTables(ctx context.Context) error {
 			table.Timestamp("created_at").Nullable()
 			table.Boolean("ai_enabled").Default(false)
 			table.Boolean("downloads_enabled").Default(false)
+			table.Boolean("goals_shown").Default(false)
 			table.ULID("widget_ulid").Nullable()
 		}},
 		table{"public_links", func(table *schema.Blueprint) {
@@ -51,6 +52,7 @@ func sharingTables(ctx context.Context) error {
 			table.Timestamp("revoked_at").Nullable()
 			table.Boolean("ai_enabled").Default(false)
 			table.Boolean("downloads_enabled").Default(false)
+			table.Boolean("goals_shown").Default(false)
 			table.ULID("widget_ulid").Nullable()
 			table.String("password").Nullable()
 			table.String("last_day").Length(10).Nullable()

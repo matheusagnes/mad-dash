@@ -84,6 +84,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `database/seeders/`: the content to develop and test with, as solution packages.
 - `demos/`: the organizations of the public demonstration, one for each visitor.
 - `onboarding/`: the first steps of a member. `samples/`: the example of a small business.
+- `handlers/goals/`: the goals of the organization. `boards/goals.go` puts them in the cards, and
+  only for who may read all the rows.
 - `uploads/`: tables made of the spreadsheets that people send, which `engine/intake` reads.
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
@@ -93,6 +95,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
   - `outline/`: the rows of a table in groups, with the total of each one.
   - `chart/`: the charts of the studio as SVG, from the code of the frontend itself
     (`frontend/src/server`). `paper/`: PDF files, with Typst. `font/`: the letters of both.
+  - `target/`: how a number is doing against what is wanted of it in a period.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
   `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser

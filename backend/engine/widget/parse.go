@@ -119,7 +119,7 @@ func (n node) style() Style {
 	for _, condition := range n.at("conditions").items("must be a list of conditions.") {
 		style.Conditions = append(style.Conditions, condition.condition())
 	}
-	for _, goal := range n.at("goals").items("must be a list of {value, label} or {col, label}.") {
+	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label} or {set, label}.") {
 		style.Goals = append(style.Goals, goal.goalLine())
 	}
 	if style.Axes != nil && style.Axes.Log && (style.Stacked || style.Percent) {
@@ -276,9 +276,19 @@ func (n node) goalLine() GoalLine {
 	}
 	goal := GoalLine{
 		Value: n.at("value").number(), Col: n.at("col").column(), Label: n.at("label").words(), Of: n.at("of").column(),
+		Set: n.at("set").text("must be a goal."),
 	}
-	if (goal.Value == nil) == (goal.Col == "") {
-		n.refuse("must have either a value or a col.")
+	ways := 0
+	for _, isThere := range []bool{goal.Value != nil, goal.Col != "", goal.Set != ""} {
+		if isThere {
+			ways++
+		}
+	}
+	if ways != 1 {
+		n.refuse("must have one of value, col and set.")
+	}
+	if goal.Set != "" && !ulid.MatchString(goal.Set) {
+		n.at("set").refuse("must be a goal.")
 	}
 
 	return goal

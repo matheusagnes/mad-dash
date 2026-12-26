@@ -1,0 +1,52 @@
+package models
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/model"
+)
+
+// Goal is what an organization wants of a metric. Its numbers, one for each year, month or day,
+// are in GoalTarget.
+type Goal struct {
+	model.Model
+
+	ID             int64      `json:"-"`
+	ULID           string     `json:"-" db:"ulid"`
+	OrganizationID int64      `json:"-"`
+	DatasetID      int64      `json:"-"`
+	Name           string     `json:"-"`
+	Metric         string     `json:"-"` // of the dataset
+	Field          string     `json:"-"` // the date that says which period a row is in
+	Kind           string     `json:"-"` // of target.Kinds
+	CreatedBy      *int64     `json:"-"`
+	CreatedAt      time.Time  `json:"-"`
+	UpdatedAt      time.Time  `json:"-"`
+	DeletedAt      *time.Time `json:"-"`
+	DeletedBy      *int64     `json:"-"`
+
+	Dataset *Dataset `json:"-" model:"belongs_to"`
+}
+
+func (g *Goal) SetOrganization(id int64) { g.OrganizationID = id }
+
+func (g *Goal) Creating(ctx context.Context) error {
+	g.ULID = newULID(ctx)
+
+	return nil
+}
+
+// GoalTarget is the number of a goal for one period.
+type GoalTarget struct {
+	model.Model
+
+	ID             int64   `json:"-"`
+	OrganizationID int64   `json:"-"`
+	GoalID         int64   `json:"-"`
+	Unit           string  `json:"-"` // of target.Units
+	StartsOn       string  `json:"-"` // the first day of the period, as 2026-12-01
+	Value          float64 `json:"-"`
+}
+
+func (t *GoalTarget) SetOrganization(id int64) { t.OrganizationID = id }

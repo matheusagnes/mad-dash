@@ -39,7 +39,7 @@ func (s *Spec) Refs() []string {
 			}
 		}
 	}
-	if s.Goal != nil {
+	if s.Goal != nil && s.Goal.Field != "" {
 		add(s.Goal.Field)
 	}
 	if s.Pivot != nil {

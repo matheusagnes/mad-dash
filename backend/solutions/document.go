@@ -256,7 +256,36 @@ func (r references) spec(written jsontext.Value) (any, error) {
 		at = inside(at, name)
 	}
 
-	return tree, change(at, "dashboard", r.boards, "drill")
+	return withoutGoals(tree), change(at, "dashboard", r.boards, "drill")
+}
+
+// withoutGoals takes out the goals of the organization, whose numbers are its own business. A
+// gauge that had only one of them to end at shows its number.
+func withoutGoals(tree any) any {
+	if inside(inside(tree, "goal"), "set") != nil {
+		tree = without(tree, "goal")
+		if display, ok := inside(tree, "display").(*ordered.Map); ok {
+			display.Set("type", string(widget.KPIs))
+		}
+	}
+	style, _ := inside(inside(tree, "display"), "style").(*ordered.Map)
+	if lines, ok := inside(style, "goals").([]any); ok {
+		style.Set("goals", slices.DeleteFunc(lines, func(line any) bool { return inside(line, "set") != nil }))
+	}
+
+	return tree
+}
+
+func without(tree any, name string) any {
+	object, _ := tree.(*ordered.Map)
+	rest := &ordered.Map{}
+	for key, value := range object.All() {
+		if key != name {
+			rest.Set(key, value)
+		}
+	}
+
+	return rest
 }
 
 func (r references) layout(written jsontext.Value) (any, error) {

@@ -259,6 +259,8 @@ type drawer struct {
 	emit     []widget.Emit
 	table    *table // when it is read as one
 	notices  []block.Notice
+	everyRow bool // whether the reader may see all the rows
+	goals    map[string]*goal
 }
 
 // Draw asks the data source and draws the answer. A preview shows few rows and is never
@@ -327,7 +329,7 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		d.options.Timezone = *chosen
 	}
 	if c.Kind == widget.SQL {
-		return d, nil
+		return d, d.period(ctx)
 	}
 	if err = d.veil(ctx); err != nil {
 		return nil, err
@@ -337,8 +339,11 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	}
 	d.values = maps.Clone(d.values)
 	maps.Copy(d.values, d.options.Params)
+	if err := d.regroup(ctx); err != nil {
+		return nil, err
+	}
 
-	return d, d.regroup(ctx)
+	return d, d.period(ctx)
 }
 
 // veil leaves in the model of the card what the person may know of. Whoever is still writing
@@ -348,6 +353,7 @@ func (d *drawer) veil(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	d.everyRow = rows == sqlgen.EveryRow
 	card := *d.Card
 	if d.Widget.ID == 0 {
 		card.Model = d.Model.For(rows)
@@ -553,6 +559,10 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 	data := modeled(answer.query, answer.Rows, question)
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := d.lines(question, &data); err != nil {
 		return nil, err
 	}
 
@@ -863,7 +873,7 @@ func (d *drawer) build(data block.Data, totals *block.Totals) (block.Block, erro
 	display := &d.Spec.Display
 
 	return block.Build(data, block.Spec{
-		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Emit: d.emit, Totals: totals, Notices: d.notices,
+		Type: display.Type, Style: display.Style, Map: d.Spec.Map, Goal: d.Spec.Goal, Today: d.today, Emit: d.emit, Totals: totals, Notices: d.notices,
 	})
 }
 
