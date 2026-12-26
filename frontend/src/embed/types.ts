@@ -10,6 +10,7 @@
 // shows them read-only.
 import type { Formats } from '@/shared/formats';
 import type { TableMeta } from '@/shared/table/reading';
+import type { Scenario, Source, Spot } from '@/shared/layout/sources';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { Askable } from '@/shared/points/AskPanel';
 import type { Block, TableBlock } from '@/shared/blocks/types';
@@ -42,6 +43,8 @@ export interface EmbedLayoutItem extends EmbedGeometry {
   bindings?: Record<string, EmbedLayoutBinding>;
   /** Per-placement presentation override (shared/blocks/card-style). */
   style?: CardStyle;
+  /** Other widgets in the same chart. */
+  with?: Array<Source<EmbedLayoutBinding>>;
 }
 
 /** A markdown note / heading / callout card. Carries no widget, renders locally. */
@@ -49,11 +52,13 @@ export interface EmbedTextItem extends EmbedGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet' | 'live';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'page' | 'sheet' | 'live';
   /** sheet only: the results, without the formulas. */
   block?: TableBlock;
   /** image only: the file, asked for with the dashboard. */
   picture?: string;
+  /** Numbers over the picture. */
+  spots?: Array<Spot<EmbedLayoutBinding>>;
   /** callout only. Absent in snapshots frozen before callout cards existed. */
   tone?: 'info' | 'pos' | 'warn' | 'neg';
   title?: string;
@@ -80,6 +85,7 @@ export interface EmbedLayoutDoc {
   width?: 'fixed';
   /** Where the filters are, when not in a bar over the cards. */
   filterBar?: 'side' | 'floating';
+  scenarios?: Scenario[];
   /** A text with cards in it, in one column. */
   form?: 'document';
   /** The questions that the texts have numbers of. */

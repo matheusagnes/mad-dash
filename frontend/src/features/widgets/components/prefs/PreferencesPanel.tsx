@@ -20,6 +20,7 @@ import { ColorField } from './ColorField';
 import { ConditionsEditor, ScaleRange } from './ConditionsEditor';
 import { NumberField } from './fields';
 import { GridFields } from './GridFields';
+import { ExtraFields } from './ExtraFields';
 import { RegionField } from './RegionField';
 import { ColumnFormats, FormatFields } from './FormatFields';
 import { GoalsEditor, GuideFields } from './GuideFields';
@@ -582,6 +583,7 @@ export function PreferencesPanel({
       )}
       {type === 'kpis' && <MixEditor columns={shown} />}
       <GoalsEditor columns={shown} />
+      <ExtraFields columns={shown} />
       {(type === 'map_br' || type === 'map_points') && (
         <RegionField
           isPoints={type === 'map_points'}

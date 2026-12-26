@@ -22,7 +22,8 @@
  * Lives in shared/ because all three entries need it and neither `src/embed`
  * nor `src/public-page` may import `@/features` (check-shared-css.mjs).
  */
-import type { Block } from './types';
+import { type Recast, recast, recastsOf } from './recast';
+import type { Block, LegendPlace } from './types';
 
 export const CARD_STYLE_KEYS = [
   'accent',
@@ -31,6 +32,13 @@ export const CARD_STYLE_KEYS = [
   'columns',
   'hideTitle',
   'hideEmpty',
+  'title',
+  'type',
+  'legend',
+  'showValues',
+  'stacked',
+  'horizontal',
+  'panels',
 ] as const;
 
 export interface CardStyle {
@@ -47,6 +55,16 @@ export interface CardStyle {
   hideTitle?: boolean;
   /** The card is not there while its answer has no rows. An error always shows. */
   hideEmpty?: boolean;
+  /** In place of the name of the widget. */
+  title?: string;
+  /** Another chart for the same numbers. */
+  type?: Recast;
+  legend?: LegendPlace;
+  showValues?: boolean;
+  stacked?: boolean;
+  horizontal?: boolean;
+  /** Each series in its own chart. */
+  panels?: boolean;
 }
 
 /**
@@ -64,7 +82,16 @@ const APPLIES: Record<string, ReadonlyArray<Block['type']>> = {
   variant: ['trend', 'kpis'],
   spark: ['trend'],
   columns: ['kpis'],
+  legend: ['bars', 'line', 'area', 'combo', 'donut', 'pie', 'radar'],
+  showValues: ['bar', 'bars', 'line', 'area', 'combo', 'donut', 'pie', 'waterfall'],
+  stacked: ['bars'],
+  horizontal: ['bar', 'bars'],
+  panels: ['bars', 'line', 'area', 'combo'],
 };
+
+/** The keys that a type understands, for the panel that offers them. */
+export const appliesTo = (key: string, type: Block['type'] | undefined): boolean =>
+  type !== undefined && (APPLIES[key]?.includes(type) ?? false);
 
 /**
  * Overlay a placement override onto an ALREADY-VALIDATED block.
@@ -73,12 +100,14 @@ const APPLIES: Record<string, ReadonlyArray<Block['type']>> = {
  * the type does not understand all return the input untouched. It never
  * mutates its argument.
  */
-export function applyCardStyle(block: Block, style?: CardStyle): Block {
-  if (!style) return block;
+export function applyCardStyle(given: Block, style?: CardStyle): Block {
+  if (!style) return given;
+  const block =
+    style.type && recastsOf(given.type).includes(style.type) ? recast(given, style.type) : given;
 
   const patch: Record<string, unknown> = {};
   for (const key of CARD_STYLE_KEYS) {
-    if (key === 'hideTitle') continue; // cell chrome — not a block field
+    if (key === 'hideTitle' || key === 'title') continue; // cell chrome — not a block field
     const value = style[key];
     if (value === undefined) continue;
     if (!APPLIES[key]?.includes(block.type)) continue;

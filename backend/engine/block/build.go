@@ -128,7 +128,7 @@ func Build(data Data, spec Spec) (Block, error) {
 	}
 	data.Columns = dated(data.Columns)
 	if spec.Map == nil {
-		spec.Map = AutoMap(spec.Type, drawn(data.Columns, spec.Style.Goals))
+		spec.Map = AutoMap(spec.Type, drawn(data.Columns, &spec.Style))
 	}
 	b := &builder{Data: data, style: &spec.Style, header: Header{Type: spec.Type, Notices: spec.Notices}, totals: spec.Totals, own: spec.Region, postal: spec.Postal}
 	for _, emit := range spec.Emit {
@@ -595,6 +595,7 @@ func (b *builder) items(m *widget.Map) (Block, error) {
 	}
 
 	style, format := b.style, b.format(value)
+	b.header.Extras = b.extras(len(items))
 	switch b.header.Type {
 	case widget.Donut, widget.Pie:
 		b.positive(items)
@@ -839,6 +840,7 @@ func (b *builder) bars(m *widget.Map) (Block, error) {
 		share(all)
 	}
 	guides, labels := b.guides(all, stacked), b.name(label)
+	b.header.Extras = b.extras(len(labels))
 	block := &Bars{
 		Header: b.header, Categories: labels, Stacked: stacked, Percent: percent, Horizontal: b.style.Horizontal,
 		Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys(), Shown: b.shown(), Guides: guides,
@@ -869,6 +871,7 @@ func (b *builder) line(m *widget.Map) (Block, error) {
 		share(all)
 	}
 	guides, labels := b.guides(all, isArea), b.name(x)
+	b.header.Extras = b.extras(len(labels))
 	block := &Line{
 		Header: b.header, XLabels: labels, Title: b.style.Title, Unit: b.style.Unit, Percent: percent, K: b.everyKeys(),
 		Shown: b.shown(), Guides: guides,
@@ -913,6 +916,7 @@ func (b *builder) combo(m *widget.Map) (Block, error) {
 	}
 
 	guides, labels := b.guides(all, false), b.name(label)
+	b.header.Extras = b.extras(len(labels))
 	block := &Combo{
 		Shown: b.shown(), Guides: guides,
 		Header: b.header, Categories: labels, DualAxis: b.style.DualAxis, Title: b.style.Title, Unit: b.style.Unit, K: b.everyKeys(),
@@ -1120,8 +1124,20 @@ func (b *builder) list(m *widget.Map) (Block, error) {
 	}
 	b.header.LabelFormat = b.labelFormat(title)
 	block := &List{Header: b.header, Title: b.style.Title, Format: b.amount(right)}
+	block.Template = b.style.Template
+	var fields []int
+	for _, name := range widget.TemplateColumns(block.Template) {
+		if column := b.find(name); column >= 0 {
+			fields = append(fields, column)
+			block.Fields = append(block.Fields, ListField{name, b.amount(column)})
+		}
+	}
 	for _, row := range b.Rows {
-		block.Items = append(block.Items, ListItem{text(row[title]), text(at(row, sub)), text(at(row, right))})
+		item := ListItem{Title: text(row[title]), Sub: text(at(row, sub)), Right: text(at(row, right))}
+		for _, column := range fields {
+			item.Values = append(item.Values, row[column])
+		}
+		block.Items = append(block.Items, item)
 	}
 
 	return block, nil

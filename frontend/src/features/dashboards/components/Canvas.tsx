@@ -51,6 +51,7 @@ import type {
   DashboardFilterDef,
   DashboardTab,
   LayoutDoc,
+  LayoutItem,
   LayoutSource,
   TextItem,
 } from '../types';
@@ -58,6 +59,7 @@ import { CardFilterControls } from './CardFilterControls';
 import { EmptyWatch } from './EmptyWatch';
 import { NumberDialog } from './NumberDialog';
 import { TextCell } from './TextCell';
+import { LiveSpots } from './LiveSpots';
 import { WidgetCell } from './WidgetCell';
 
 const authoredCompactor = { ...noCompactor, preventCollision: true };
@@ -90,6 +92,7 @@ interface Props {
   /** Opens the dialog of a card that is a link or a picture. */
   onLinkEdit?: (item: TextItem) => void;
   onArrange?: (item: AnyLayoutItem) => void;
+  onCombine?: (item: LayoutItem) => void;
   /** How many conversations go on about each card and text, for who may open them. */
   comments?: Record<string, number>;
   onComment?: (about: string) => void;
@@ -115,6 +118,7 @@ export function Canvas({
   loadPicture,
   gap = GRID_GAP,
   onArrange,
+  onCombine,
   savedLayout,
   comments,
   onComment,
@@ -187,7 +191,8 @@ export function Canvas({
     isTextItem(item) ? (
       <TextCell
         item={item}
-        editMode={interactive}
+        editMode={editMode}
+        canDrag={interactive}
         onChange={onTextChange}
         onRemove={onTextRemove}
         onLinkEdit={onLinkEdit}
@@ -195,6 +200,16 @@ export function Canvas({
         fill={fill}
         url={item.url && fillAddress(item.url, filterDefs, filterValues)}
         filters={<CardFilterControls dashUlid={dashUlid} defs={filterDefs} at={item.id} />}
+        over={
+          item.spots?.length ? (
+            <LiveSpots
+              spots={item.spots}
+              dashUlid={dashUlid}
+              defs={filterDefs}
+              mode={editMode ? 'draft' : undefined}
+            />
+          ) : undefined
+        }
         filterDefs={filterDefs}
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
         isPassage={isDocument}
@@ -209,6 +224,7 @@ export function Canvas({
         onExpand={onExpand}
         onRemove={onRemove}
         onArrange={editMode && onArrange ? () => onArrange(item) : undefined}
+        onCombine={onCombine}
       />
     );
 

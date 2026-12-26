@@ -17,6 +17,7 @@ import { PointedBlock } from '@/shared/points/PointedBlock';
 import { PointPath } from '@/shared/points/PointPath';
 import { hasMenu } from '@/shared/points/points';
 import { cardFailure } from '@/shared/filters/texts';
+import { useCard } from '../lib/card';
 import { useTableReader } from '../lib/reader';
 import { usePublicStore } from '../store';
 import type { PublicLayoutItem } from '../types';
@@ -34,7 +35,7 @@ function withoutTitle(block: Block): Block {
 
 export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
   const { t } = useTranslation('pub');
-  const cell = usePublicStore((s) => s.cells[item.widget]);
+  const cell = useCard(item.widget, item.with);
   const renderCell = usePublicStore((s) => s.renderCell);
   const openFullscreen = usePublicStore((s) => s.openFullscreen);
   const fallbackName = usePublicStore(
@@ -47,7 +48,10 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
   const filterDefs = usePublicStore((s) => s.dashboard?.filters);
   const filters = filterDefs ?? [];
 
-  const name = cell?.name ?? fallbackName;
+  const name = item.style?.title ?? cell?.name ?? fallbackName;
+  const refresh = () => {
+    for (const { widget } of [item, ...(item.with ?? [])]) void renderCell(widget);
+  };
   const loading = cell?.status === 'loading';
 
   const drill = filterDrillForKeys(
@@ -87,7 +91,7 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
               className="ecell-btn"
               title={t('widget.refresh')}
               aria-label={t('widget.refresh')}
-              onClick={() => void renderCell(item.widget)}
+              onClick={refresh}
             >
               <span className={loading ? 'ecell-spin' : undefined}>
                 <PIcon name="refresh" size={12} />
@@ -122,7 +126,7 @@ export function PublicWidgetCell({ item }: { item: PublicLayoutItem }) {
             <button
               type="button"
               className="embed-btn"
-              onClick={() => void renderCell(item.widget)}
+              onClick={refresh}
             >
               {t('retry')}
             </button>

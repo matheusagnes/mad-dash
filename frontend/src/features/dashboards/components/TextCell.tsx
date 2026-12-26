@@ -22,6 +22,7 @@ import { Callout } from '@/shared/blocks/Callout';
 import type { Fill } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
 import { LiveCard } from '@/shared/layout/LiveCard';
+import { PageCard } from '@/shared/layout/PageCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
@@ -42,6 +43,8 @@ interface Props {
   ) => void;
   onRemove?: (id: string) => void;
   onArrange?: () => void;
+  /** Whether the card can be dragged, which a narrow screen does not let. */
+  canDrag?: boolean;
   onLinkEdit?: (item: TextItem) => void;
   /** Brings the picture of a card. It has to stay the same function. */
   loadPicture?: (picture: string) => Promise<Blob>;
@@ -49,6 +52,8 @@ interface Props {
   fill?: Fill;
   /** The address of a link or a picture, with the values of the filters. */
   url?: string;
+  /** The numbers over a picture. */
+  over?: ReactNode;
   /** The filters that the author put in this card. */
   filters?: ReactNode;
   /** The filters that a text may show. */
@@ -65,10 +70,12 @@ export function TextCell({
   onChange,
   onRemove,
   onArrange,
+  canDrag = editMode,
   onLinkEdit,
   loadPicture,
   fill = (text) => text,
   url = item.url,
+  over,
   filters,
   filterDefs = [],
   isPassage = false,
@@ -86,7 +93,7 @@ export function TextCell({
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (['link', 'image', 'sheet', 'live'].includes(item.variant)) {
+    if (['link', 'image', 'page', 'sheet', 'live'].includes(item.variant)) {
       onLinkEdit?.(item);
       return;
     }
@@ -119,7 +126,12 @@ export function TextCell({
   const body = empty ? (
     <p className="text-sm italic text-muted-foreground">{t('text.emptyHint')}</p>
   ) : (
-    <Markdown text={item.text} fill={fill} classes={isPassage ? passageClasses : markdownClasses} />
+    <Markdown
+      text={item.text}
+      fill={fill}
+      classes={isPassage ? passageClasses : markdownClasses}
+      load={loadPicture}
+    />
   );
 
   const prose = (
@@ -174,7 +186,15 @@ export function TextCell({
         load={loadPicture}
         url={url}
         inside={item.dashboard ? { href, open: () => void navigate(href) } : undefined}
-      />
+      >
+        {over}
+      </PictureCard>
+    </div>
+  );
+
+  const page = (
+    <div className="h-full" inert={editMode || onArrange !== undefined}>
+      <PageCard title={fill(item.title ?? '')} url={url} closed={item.closed} />
     </div>
   );
 
@@ -211,7 +231,12 @@ export function TextCell({
             aria-label={t('text.previewLabel')}
           >
             <div className="space-y-2 break-words text-sm">
-              <Markdown text={value} fill={fill} classes={markdownClasses} />
+              <Markdown
+                text={value}
+                fill={fill}
+                classes={markdownClasses}
+                load={loadPicture}
+              />
             </div>
           </div>
         </div>
@@ -341,7 +366,7 @@ export function TextCell({
 
       {(editMode || onArrange) && (
         <div className="flex min-h-9 items-center gap-2 px-3 pe-12 pt-2">
-          {editMode && (
+          {canDrag && (
             <GripVertical
               className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground"
               aria-hidden="true"
@@ -362,7 +387,7 @@ export function TextCell({
           !editMode && bare && 'pt-1',
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
-          !editMode && ['link', 'image', 'sheet', 'live'].includes(item.variant) && 'p-0',
+          !editMode && ['link', 'image', 'page', 'sheet', 'live'].includes(item.variant) && 'p-0',
         )}
       >
         {item.variant === 'callout'
@@ -371,13 +396,15 @@ export function TextCell({
             ? link
             : item.variant === 'image'
               ? picture
-              : item.variant === 'sheet'
-                ? sheet
-                : item.variant === 'live'
-                  ? live
-                  : prose}
+              : item.variant === 'page'
+                ? page
+                : item.variant === 'sheet'
+                  ? sheet
+                  : item.variant === 'live'
+                    ? live
+                    : prose}
       </div>
-      {item.variant !== 'link' && item.variant !== 'image' && filters}
+      {!['link', 'image', 'page'].includes(item.variant) && filters}
     </div>
   );
 }

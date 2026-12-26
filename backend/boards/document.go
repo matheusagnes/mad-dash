@@ -19,6 +19,7 @@ import (
 	"app/engine/widget"
 	"app/models"
 	"app/permissions"
+	"app/services"
 	"app/tenant"
 )
 
@@ -104,10 +105,11 @@ func opened(ctx context.Context, board *models.Dashboard, draft bool) (*Document
 	return At(board, &version)
 }
 
-// CloseLinks takes out of a layout what is about dashboards that the reader cannot open. May is
-// nil for a visitor, who cannot open any. Every layout that somebody only reads comes through
-// here.
+// CloseLinks takes out of a layout what is about dashboards that the reader cannot open, and the
+// pages of sites that are not allowed. May is nil for a visitor, who cannot open any. Every
+// layout that somebody only reads comes through here.
 func CloseLinks(ctx context.Context, may *permissions.Permissions, layout *dashboard.Layout) error {
+	layout.ClosePages(services.From(ctx).Settings.MayShow)
 	links := layout.Links()
 	if links == nil {
 		return nil

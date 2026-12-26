@@ -29,6 +29,7 @@ import (
 	"app/models"
 	"app/permissions"
 	"app/rowaccess"
+	"app/services"
 	"app/tenant"
 	"app/usage"
 )
@@ -290,6 +291,12 @@ func Update(r *web.Request) *web.Response {
 		}
 		if err := boards.CheckWidgets(r, board, &layout); err != nil {
 			return web.Fail(err)
+		}
+		for _, address := range layout.Pages() {
+			if !services.From(r).Settings.MayShow(address) {
+				return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This installation does not show pages of this site.",
+					map[string]string{"field": "layout.items.url", "reason": "site"}))
+			}
 		}
 		if layout.Pictures() != nil {
 			written, err := boards.Draft(board)

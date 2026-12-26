@@ -4843,6 +4843,15 @@
       "unused": "Use {{name}} in the calculation, or take the card out.",
       "most": "At most 10 cards.",
       "unknown": "A card that you do not see"
+    },
+    "extras": {
+      "panels": "One chart for each series",
+      "panelsHint": "Each series gets its own chart and its own scale, with the same dates or categories. Goals and trend lines are not shown.",
+      "tooltip": "Columns only in the tooltip",
+      "tooltipHint": "They appear when somebody points at the chart, and are not drawn.",
+      "template": "Template of each item",
+      "templateHint": "Write in Markdown. The marks become the values of the row. When it is empty, the list looks as usual.",
+      "place": "Place"
     }
   },
   "dash": {
@@ -4945,6 +4954,7 @@
       "insertFilter": "Insert filter",
       "insertFilterHint": "Shows the current value of the filter in the text",
       "image": "Picture",
+      "page": "Page of another site",
       "sheet": "Spreadsheet",
       "live": "Quotes and weather"
     },
@@ -5079,7 +5089,9 @@
       "filter_removed": "Filter removed: {{key}}",
       "filter_changed": "Filter changed: {{key}}",
       "filter_changed_widget": "Filter {{key}} binding changed on {{name}}",
-      "none": "No changes since the last version."
+      "none": "No changes since the last version.",
+      "widget_changed": "Look changed: {{name}}",
+      "scenarios_changed": "Scenarios changed"
     },
     "publishModal": {
       "title": "Publish dashboard",
@@ -5322,7 +5334,32 @@
       "columns": "Columns",
       "hint": "Applies to this placement only — the analysis itself is unchanged.",
       "hideEmpty": "Hide without results",
-      "hideEmptyHint": "Readers do not see it while the query has no rows, and it comes back by itself. An error always shows."
+      "hideEmptyHint": "Readers do not see it while the query has no rows, and it comes back by itself. An error always shows.",
+      "name": "Title in this dashboard",
+      "type": "Chart",
+      "asIs": "As in the analysis",
+      "legend": "Legend",
+      "legends": {
+        "auto": "On top",
+        "bottom": "At the bottom",
+        "right": "On the right",
+        "off": "No legend"
+      },
+      "showValues": "Written values",
+      "stacked": "Stacked",
+      "horizontal": "Horizontal bars",
+      "panels": "One chart for each series",
+      "yes": "Yes",
+      "no": "No",
+      "types": {
+        "bar": "Bars",
+        "donut": "Donut",
+        "pie": "Pie",
+        "funnel": "Funnel",
+        "bars": "Bars by series",
+        "line": "Lines",
+        "area": "Areas"
+      }
     },
     "geometry": {
       "title": "Position and size",
@@ -5436,6 +5473,50 @@
     "width": {
       "full": "Full width",
       "hint": "When on, the dashboard takes the whole screen. When off, it is as wide as a page."
+    },
+    "together": {
+      "title": "Combine analyses",
+      "description": "Draws other analyses in the same chart. Each one keeps its own permission and its own filters.",
+      "add": "Add to the chart",
+      "hint": "Numbers go with numbers, and charts by category or by date go with one another.",
+      "full": "A card has at most {{count}} analyses besides the first one.",
+      "remove": "Remove {{name}}"
+    },
+    "picker": {
+      "loading": "Loading the analyses…",
+      "failed": "The analyses did not load. Close this and open it again."
+    },
+    "page": {
+      "new": "Page of another site",
+      "edit": "Edit the page",
+      "description": "Shows a page inside the dashboard.",
+      "hint": "Only the sites that this installation allows are shown."
+    },
+    "spots": {
+      "add": "Add a number over the picture",
+      "hint": "Choose an analysis that shows a number. Click on the picture to change its place.",
+      "remove": "Remove {{name}}",
+      "label": "Text over the number",
+      "x": "From the left (%)",
+      "y": "From the top (%)",
+      "size": "Size",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "tone": "Background",
+      "light": "Light",
+      "dark": "Dark",
+      "accent": "Main color"
+    },
+    "scenarios": {
+      "title": "Scenarios",
+      "hint": "A name for values of the filters that go together. The reader chooses the scenario in the filter bar.",
+      "name": "Name of the scenario",
+      "unnamed": "Scenario {{at}}",
+      "remove": "Remove the scenario {{name}}",
+      "add": "Add scenario",
+      "asIs": "Does not change",
+      "range": "2026-01-01..2026-01-31"
     },
     "sheet": {
       "new": "New spreadsheet",

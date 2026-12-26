@@ -1,4 +1,6 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
+import { CardWidgetsDialog } from '../components/CardWidgetsDialog';
+import { PageCardDialog } from '../components/PageCardDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
 import { LiveCardDialog } from '../components/LiveCardDialog';
 import { PictureCardDialog } from '../components/PictureCardDialog';
@@ -7,7 +9,7 @@ import { errorText } from '@/lib/error-text';
 import { useDashboardLook } from '@/features/brand/studio-look';
 import { ThemeSelect } from '@/features/brand/ThemeSelect';
 import { usePictures } from '../hooks/usePictures';
-import type { AnyLayoutItem, DashboardTab, TextItem } from '../types';
+import type { AnyLayoutItem, DashboardTab, TextItem, LayoutItem } from '../types';
 import { DuplicateTabDialog } from '../components/DuplicateTabDialog';
 import { SectionDialog } from '../components/SectionDialog';
 // Dashboard editor: drag/resize canvas over the DRAFT layout with debounced
@@ -72,8 +74,13 @@ import { useEditorStore } from '../editor-store';
 import { useAutosave } from '../hooks/useAutosave';
 import { DocumentEditor } from '../components/DocumentEditor';
 import { DraftSaveStatus } from '../components/DraftSaveStatus';
-import { itemsForTab, normalizeDoc, widgetItems } from '../lib/layout';
+import { itemsForTab, normalizeDoc, sourcesOf } from '../lib/layout';
 import { useDashboard, useUpdateDashboard } from '../queries';
+
+const isNote = (
+  link: TextItem | string | null,
+  variant: TextItem['variant'],
+): link is TextItem => typeof link === 'object' && link?.variant === variant;
 
 export function DashboardEditPage() {
   const { ulid = '' } = useParams();
@@ -98,8 +105,10 @@ function DashboardEditor() {
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [cacheOpen, setCacheOpen] = useState(false);
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
-  /** The link, the picture, the sheet or the live card in the dialog. */
-  const [link, setLink] = useState<TextItem | 'new' | 'picture' | 'sheet' | 'live' | null>(null);
+  /** What is in the dialog, or the kind of a new one. */
+  const [link, setLink] = useState<TextItem | 'new' | 'picture' | 'page' | 'sheet' | 'live' | null>(null);
+  const [combining, setCombining] = useState<LayoutItem | null>(null);
+  const setCardWidgets = useEditorStore((s) => s.setCardWidgets);
   /** Device preview — narrows the canvas so the author sees the reflow. */
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
@@ -117,6 +126,7 @@ function DashboardEditor() {
   const draftManualFilters = useEditorStore((s) => s.draftManualFilters);
   const draftWidth = useEditorStore((s) => s.draftWidth);
   const draftFilterBar = useEditorStore((s) => s.draftFilterBar);
+  const draftScenarios = useEditorStore((s) => s.draftScenarios);
   const draftWords = useEditorStore((s) => s.draftWords);
   const setWidth = useEditorStore((s) => s.setWidth);
   const [copyingTab, setCopyingTab] = useState<DashboardTab | null>(null);
@@ -216,6 +226,7 @@ function DashboardEditor() {
             ...(draftManualFilters ? { manualFilters: true } : {}),
             ...(draftWidth ? { width: draftWidth } : {}),
             ...(draftFilterBar ? { filterBar: draftFilterBar } : {}),
+            ...(draftScenarios ? { scenarios: draftScenarios } : {}),
             ...draftWords,
           },
     [
@@ -224,6 +235,7 @@ function DashboardEditor() {
       draftManualFilters,
       draftWidth,
       draftFilterBar,
+      draftScenarios,
       draftWords,
       dashboard?.layout,
     ],
@@ -326,6 +338,9 @@ function DashboardEditor() {
                     <>
                       <DropdownMenuItem onClick={() => setLink('picture')}>
                         {t('text.image')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setLink('page')}>
+                        {t('text.page')}
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setLink('sheet')}>
                         {t('text.sheet')}
@@ -435,6 +450,7 @@ function DashboardEditor() {
               onTextRemove={removeTextItem}
               onLinkEdit={setLink}
               onArrange={setArranging}
+              onCombine={setCombining}
               savedLayout={dashboard.layout}
             />
           </>
@@ -446,7 +462,7 @@ function DashboardEditor() {
           dashboard feeds, and what it reads from. */}
         {inside === null && <LineagePanel node={`dashboard:${ulid}`} className="mt-6" />}
 
-        {(link === 'sheet' || (typeof link === 'object' && link?.variant === 'sheet')) && (
+        {(link === 'sheet' || isNote(link, 'sheet')) && (
           <SheetCardDialog
             item={link === 'sheet' ? undefined : link}
             onSave={(fields) =>
@@ -455,7 +471,7 @@ function DashboardEditor() {
             onClose={() => setLink(null)}
           />
         )}
-        {(link === 'live' || (typeof link === 'object' && link?.variant === 'live')) && (
+        {(link === 'live' || isNote(link, 'live')) && (
           <LiveCardDialog
             item={link === 'live' ? undefined : link}
             onSave={(fields) =>
@@ -464,10 +480,11 @@ function DashboardEditor() {
             onClose={() => setLink(null)}
           />
         )}
-        {(link === 'picture' || (typeof link === 'object' && link?.variant === 'image')) && (
+        {(link === 'picture' || isNote(link, 'image')) && (
           <PictureCardDialog
             dashUlid={ulid}
             item={link === 'picture' ? undefined : link}
+            used={sourcesOf(doc).map(({ widget }) => widget)}
             load={loadPicture}
             onSave={({ text, ...fields }) =>
               link === 'picture'
@@ -477,7 +494,25 @@ function DashboardEditor() {
             onClose={() => setLink(null)}
           />
         )}
-        {(link === 'new' || (typeof link === 'object' && link?.variant === 'link')) && (
+        {(link === 'page' || isNote(link, 'page')) && (
+          <PageCardDialog
+            item={link === 'page' ? undefined : link}
+            onSave={(fields) =>
+              link === 'page' ? addTextItem('page', '', fields) : updateTextItem(link.id, fields)
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
+        {combining && (
+          <CardWidgetsDialog
+            dashUlid={ulid}
+            item={combining}
+            used={sourcesOf(doc).map(({ widget }) => widget)}
+            onSave={(others) => setCardWidgets(combining.widget, others)}
+            onClose={() => setCombining(null)}
+          />
+        )}
+        {(link === 'new' || isNote(link, 'link')) && (
           <LinkCardDialog
             dashUlid={ulid}
             item={link === 'new' ? undefined : link}
@@ -499,7 +534,7 @@ function DashboardEditor() {
         )}
         {sectionOpen && (
           <SectionDialog
-            used={widgetItems(doc).map(({ widget }) => widget)}
+            used={sourcesOf(doc).map(({ widget }) => widget)}
             onClose={() => setSectionOpen(false)}
           />
         )}
@@ -511,7 +546,7 @@ function DashboardEditor() {
           onOpenChange={setAddOpen}
           dashboard={ulid}
           // Dedup is document-wide: a widget lives on ONE tab, not per tab.
-          layout={widgetItems(doc)}
+          layout={sourcesOf(doc)}
           onAdd={(ulids) => ulids.forEach(addWidget)}
         />
 

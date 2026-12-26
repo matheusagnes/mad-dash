@@ -1,12 +1,20 @@
 // Public reading uses the existing returned block. It supplies no download
 // action and imports no spreadsheet writer into the anonymous entry.
+import { useMemo } from 'react';
 import { ResultFullscreen } from '@/shared/layout/ResultFullscreen';
+import { useCard } from '../lib/card';
+import { widgetItems } from '../lib/layout';
 import { useTableReader } from '../lib/reader';
 import { usePublicStore } from '../store';
 import { PIcon } from './icons';
 
 export function PublicFullscreen({ widgetUlid }: { widgetUlid: string }) {
-  const cell = usePublicStore((s) => s.cells[widgetUlid]);
+  const layout = usePublicStore((s) => s.dashboard?.layout);
+  const item = useMemo(
+    () => widgetItems(layout).find(({ widget }) => widget === widgetUlid),
+    [layout, widgetUlid],
+  );
+  const cell = useCard(widgetUlid, item?.with);
   const dashboardName = usePublicStore((s) => s.dashboard?.name ?? '');
   const renderCell = usePublicStore((s) => s.renderCell);
   const close = usePublicStore((s) => s.closeFullscreen);
@@ -18,8 +26,12 @@ export function PublicFullscreen({ widgetUlid }: { widgetUlid: string }) {
       key={widgetUlid}
       namespace="pub"
       result={cell}
+      style={item?.style}
       dashboardName={dashboardName}
-      refresh={() => void renderCell(widgetUlid)}
+      refresh={() => {
+        void renderCell(widgetUlid);
+        for (const { widget } of item?.with ?? []) void renderCell(widget);
+      }}
       close={close}
       table={table}
       onFilter={applyFilters}

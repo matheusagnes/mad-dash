@@ -483,6 +483,7 @@ mad-dash/
 | [goals](docs/goals.md) | what is wanted of each number by year, month or day, the pace, spreadsheets, alerts |
 | [analysis-editor](docs/analysis-editor.md) | focused editors, saved-analysis reading, data freshness and role-aware actions |
 | [dashboard-filters](docs/dashboard-filters.md) | field/SQL parameter bindings, defaults, published versions and external filter scope |
+| [dashboard cards](docs/dashboard-cards.md) | another look in one dashboard, several analyses in one card, numbers over a picture, pages of other sites, scenarios |
 | [documents](docs/documents.md) | long texts with live charts, and numbers inside of a sentence |
 | [comments](docs/comments.md) | conversations about a dashboard, its cards and its texts, and who is told of them |
 | [tv-mode](docs/tv-mode.md) | dashboards on a screen that nobody touches: rotation, refresh and what happens without a network |

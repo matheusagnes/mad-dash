@@ -5,6 +5,7 @@ import type { ResourcePermissions } from '@/features/access/permissions';
 //   Dashboard model  → backend/handlers/dashboards
 //   layout/filters   → backend/engine/dashboard
 //   widget endpoints → GET /api/v1/widgets, GET /api/v1/widgets/{ulid}/render
+import type { Scenario, Source, Spot } from '@/shared/layout/sources';
 import type { CardStyle } from '@/shared/blocks/card-style';
 import type { TabIcon } from '@/shared/icons/tab-icons';
 import type { CollectionRef } from '@/features/collections/types';
@@ -43,6 +44,8 @@ export interface LayoutItem extends LayoutGeometry {
    *  the server built (see shared/blocks/card-style). Absent on every document
    *  written before it existed. */
   style?: CardStyle;
+  /** Other widgets in the same chart. */
+  with?: Array<Source<LayoutBinding>>;
 }
 
 /** Tone of a `callout` text card — the block contract's CalloutIntent. */
@@ -55,7 +58,7 @@ export interface TextItem extends LayoutGeometry {
   id: string;
   /** Markdown source, capped at 4000 chars by the server. */
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet' | 'live';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'page' | 'sheet' | 'live';
   /** live only: some quotes, or the number of a municipality for its weather. */
   live?: LiveChoice;
   /** sheet only: what somebody wrote. Whoever may not change the dashboard does not receive it. */
@@ -64,14 +67,16 @@ export interface TextItem extends LayoutGeometry {
   block?: TableBlock;
   /** image only: the file, which who sees the dashboard may ask for. */
   picture?: string;
+  /** Numbers over the picture. */
+  spots?: Array<Spot<LayoutBinding>>;
   /** callout only — defaulted to 'info' server-side, absent on other variants. */
   tone?: TextTone;
   /** callout: an optional bold lead line. link, sheet and live: its name. Capped at 120 chars. */
   title?: string;
-  /** link only: the dashboard that it opens, or an https address. */
+  /** link: the dashboard that it opens, or an https address. page: the address of the page. */
   dashboard?: string;
   url?: string;
-  /** link only: the reader may not see where it goes. Never in the draft. */
+  /** The reader may not see where it goes, or the site is not allowed. Never in the draft. */
   closed?: boolean;
 }
 
@@ -116,6 +121,7 @@ export interface LayoutDoc {
   width?: 'fixed';
   /** Where the filters are, when not in a bar over the cards. */
   filterBar?: 'side' | 'floating';
+  scenarios?: Scenario[];
   /** A text with cards in it, in one column. It never changes for a dashboard. */
   form?: 'document';
   /** The questions that the texts have numbers of. */

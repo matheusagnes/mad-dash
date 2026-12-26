@@ -111,6 +111,7 @@ func Dashboard(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	answer.Layout.Tell(func(key string) bool { return document.MayChange(key, access) })
 	if meta.AI {
 		of := tenant.Organization(r).Assistant()
 		answer.Assistant = of.Face()

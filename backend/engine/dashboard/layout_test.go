@@ -271,7 +271,7 @@ func TestAppendFillsTheRowBeforeItMakesAnother(t *testing.T) {
 	if want := "a0 0 b6 0 c0 4 d0 9 "; places != want {
 		t.Errorf("got %q, want %q", places, want)
 	}
-	tabs := dashboard.Layout{Tabs: []dashboard.Tab{{ID: "one"}, {ID: "two"}}, Items: []dashboard.Item{{Card: &dashboard.Card{Widget: "a"}, W: 12, H: 9, TabID: "two"}}}
+	tabs := dashboard.Layout{Tabs: []dashboard.Tab{{ID: "one"}, {ID: "two"}}, Items: []dashboard.Item{{Card: &dashboard.Card{Source: dashboard.Source{Widget: "a"}}, W: 12, H: 9, TabID: "two"}}}
 	if tabs.Append("b"); tabs.Items[1].TabID != "one" || tabs.Items[1].Y != 0 {
 		t.Errorf("in a layout with tabs it went to %+v", tabs.Items[1])
 	}

@@ -17,13 +17,12 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useOwnWidgets, useWidgetLibrary } from '../queries';
-import type { LayoutItem } from '../types';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   dashboard: string;
-  layout: LayoutItem[];
+  layout: Array<{ widget: string }>;
   onAdd: (widgetUlids: string[]) => void;
 }
 

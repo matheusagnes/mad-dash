@@ -174,7 +174,7 @@ func fields() []input.Field {
 		input.F("widgets.*.spec", "required|array"),
 		input.F("widgets.*.model", "nullable", isKey),
 		input.F("dashboards.*", "array:key,name,description,layout,filters,refreshIntervalS"),
-		input.F("dashboards.*.layout", "present|array:tabs,items,manualFilters,width,filterBar,form,figures"),
+		input.F("dashboards.*.layout", "present|array:tabs,items,manualFilters,width,filterBar,scenarios,form,figures"),
 		input.F("dashboards.*.layout.tabs", fmt.Sprintf("present|array|max:%d", maxTabs)),
 		input.F("dashboards.*.layout.tabs.*", "array"),
 		input.F("dashboards.*.layout.items", fmt.Sprintf("present|array|max:%d", maxItems)),
@@ -452,21 +452,32 @@ func (r References) Layout(written jsontext.Value) (any, error) {
 	}
 	for _, item := range items {
 		if inside(item, "kind") == "text" {
-			if err := change(item, "dashboard", r.Boards, "layout"); err != nil {
+			if err := errors.Join(change(item, "dashboard", r.Boards, "layout"), r.widgets(inside(item, "spots"))); err != nil {
 				return nil, err
 			}
 
 			continue
 		}
-		if inside(item, "widget") == nil {
-			return nil, refuse("unknown_reference", "layout")
-		}
-		if err := change(item, "widget", r.Widgets, "layout"); err != nil {
+		if err := errors.Join(r.widgets([]any{item}), r.widgets(inside(item, "with"))); err != nil {
 			return nil, err
 		}
 	}
 
 	return tree, nil
+}
+
+// widgets are the ones of a list of cards, or of numbers over a picture.
+func (r References) widgets(list any) error {
+	for _, one := range ordered.Entries(list) {
+		if inside(one, "widget") == nil {
+			return refuse("unknown_reference", "layout")
+		}
+		if err := change(one, "widget", r.Widgets, "layout"); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (r References) Filters(written jsontext.Value) (any, error) {
