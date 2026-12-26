@@ -415,6 +415,14 @@ func connections(route *routing.Router) {
 		route.Delete("/{ulid}", transforms.DestroySchedule).Name("destroy")
 		route.Post("/{ulid}/runs", transforms.StartSchedule).Name("runs.store")
 	})
+	route.Middleware(access.Ability{Of: models.TransformsAbility}).Prefix("/transform-plans").Name("transform-plans.").Group(func(route *routing.Router) {
+		asking := route.Middleware(access.ThrottleQueries{})
+		route.Get("/", transforms.Plans).Name("index")
+		asking.Post("/", transforms.Propose).Name("store")
+		route.Get("/{ulid}", transforms.ShowPlan).Name("show")
+		route.Post("/{ulid}/refuse", transforms.Refuse).Name("refuse")
+		asking.Middleware(access.Person{}).Post("/{ulid}/approve", transforms.Approve).Name("approve")
+	})
 	route.Middleware(access.Ability{Of: models.TransformsAbility}).Prefix("/transforms").Name("transforms.").Group(func(route *routing.Router) {
 		asking := route.Middleware(access.ThrottleQueries{})
 		route.Get("/", transforms.Index).Name("index")
@@ -424,6 +432,8 @@ func connections(route *routing.Router) {
 		asking.Post("/from-model", transforms.Convert).Name("convert")
 		route.Post("/flow", transforms.Flow).Name("flow")
 		route.Post("/flow/sql", transforms.Written).Name("flow.sql")
+		asking.Post("/flow/preview", transforms.Preview).Name("flow.preview")
+		asking.Post("/flow/counts", transforms.Counts).Name("flow.counts")
 		route.Get("/{ulid}", transforms.Show).Name("show")
 		asking.Put("/{ulid}", transforms.Update).Name("update")
 		route.Delete("/{ulid}", transforms.Destroy).Name("destroy")

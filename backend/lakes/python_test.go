@@ -168,6 +168,7 @@ func TestOnlyAPersonWritesPython(t *testing.T) {
 		"restores":  server.PostJSON(made+"/"+cities.ULID+"/versions/1/restore", map[string]any{}).Status,
 		"schedules": server.PostJSON(times+"/"+schedule+"/runs", map[string]any{}).Status,
 		"tries":     server.PostJSON(made+"/try", trial).Status,
+		"proposes":  server.PostJSON(intentions, map[string]any{"transformUlid": cities.ULID, "sql": "SELECT id FROM orders"}).Status,
 		"turns":     server.PutJSON(switched, map[string]any{"enabled": true}).Status,
 	} {
 		if response != http.StatusForbidden {

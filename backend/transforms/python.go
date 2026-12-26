@@ -46,10 +46,14 @@ func MayRunPython(ctx context.Context) (installed, on bool) {
 // it nor makes it run.
 func mustBePerson(ctx context.Context, byService bool) error {
 	if byService || audit.Channel(ctx) != models.StudioChannel {
-		return api.Fail(http.StatusForbidden, api.AuthForbidden, "Only a person, in the studio, may write or run Python.", map[string]string{"reason": "person_only"})
+		return personOnly()
 	}
 
 	return nil
+}
+
+func personOnly() error {
+	return api.Fail(http.StatusForbidden, api.AuthForbidden, "Only a person, in the studio, may write or run Python.", map[string]string{"reason": "person_only"})
 }
 
 // mustRunPython refuses the code where it may not run, and to whoever may not bring it.

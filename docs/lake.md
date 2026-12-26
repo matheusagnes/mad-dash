@@ -245,8 +245,15 @@ Delete takes one away.
 - A block that is not finished does not change the query, and the table cannot be saved until it is. The page says
   what is missing, and which blocks the table is not made of.
 - The formulas of **Calculate**, and a condition that is written by hand, are in the SQL of the lake.
+- **See the rows and count them** shows the first 50 rows that a block gives, how many go in and how many go out.
+  Counting reads all of them, so it only happens when somebody asks, within the time that a question to the lake
+  has; past it there is no number, and never a part of one. It asks as the person who looks, who has to be able to make tables of
+  all that is in the lake.
+- For a join, the count also says how many of its keys are in the second table more than once. Each row with one
+  of them becomes several, and a sum after the join would count it as many times: the page warns about it.
 - A table that is made of a question over a model shows the question as blocks. **Change in the explorer** opens it
-  there, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model.
+  there, with the rows of each step, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model. Its rows
+  show, and are counted, at the end of each part of the question, which is where they are put together.
 
 Where SQL is not enough, a table can be made by [Python](python.md), if an administrator allows it.
 
@@ -347,8 +354,13 @@ with at most 10 of them at a time.
   with `SELECT *`, and not in a condition. The engine takes it away from the question. A mask or a code is
   there, as for everybody. This is also so in researches and for the assistant of the visitors of a dashboard: a card
   that shows such a column has no answer for them.
-- With the permission to make them, an agent can also make a [generated table](#tables-made-of-others) and make it
-  again. It cannot change its query nor delete it. The chat asks a person first.
+- With the permission to make them, an agent can also write a plan for a
+  [generated table](#tables-made-of-others), a new one or another query for one that is there, in SQL or in blocks. Nothing is made
+  until a person approves it: in the chat, at the link, or at **Generated tables**, where the ones that wait are listed. The rules are the
+  ones above: the person reads the blocks, the query, its columns and what each thing is now; the checks that a table has stay; and
+  whoever approves needs the permission and to see everything that the table is made of. An approved table can be made again by an agent, and not deleted.
+- An agent does not see columns with personal data. When the query of its plan has `SELECT *`, the person who
+  approves may see more columns than the agent did: then the plan is written again with all of them, and they read it before anything is made.
 - Everything that comes from a database, names included, goes to the model marked as data that is not to be
   obeyed, with at most 200 characters of each text.
 

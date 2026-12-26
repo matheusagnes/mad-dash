@@ -1615,14 +1615,14 @@
       "removeTitle": "Supprimer l’envoi {{name}} ?",
       "removeHint": "Plus rien n’est envoyé. Ce qui est déjà dans {{service}} y reste.",
       "reasons": {
-        "unauthorized": "Le service a refusé l’accès. Reconnectez-vous dans Données > Comptes connectés.",
         "access": "La personne qui a enregistré cet envoi ne peut plus voir tout cela. Vérifiez-le et enregistrez-le de nouveau.",
         "query": "Le tableau n’a pas pu être lu. Ouvrez l’analyse et vérifiez-la.",
         "too_many": "Le tableau a plus de lignes qu’un envoi n’en prend. Filtrez l’analyse : une partie n’est jamais envoyée comme si c’était le tout.",
         "cells": "Le tableau ne tient pas dans un classeur Google. Filtrez-le, retirez des colonnes ou utilisez BigQuery.",
         "spreadsheet": "Le classeur a été supprimé, ou son accès a été retiré. Modifiez l’envoi et demandez-en un autre.",
         "dataset": "L’ensemble de données n’existe pas, ou le compte de service n’y a pas accès.",
-        "table_taken": "BigQuery a déjà une table de ce nom qui ne vient pas de cet envoi. Choisissez un autre nom."
+        "table_taken": "BigQuery a déjà une table de ce nom qui ne vient pas de cet envoi. Choisissez un autre nom.",
+        "unauthorized": "Le service a refusé l’accès. Reconnectez-vous dans Données > Comptes connectés."
       },
       "access": "Les lignes sont lues avec l’accès de la dernière personne qui a enregistré. Si elle le perd, l’envoi s’arrête."
     }
@@ -6651,9 +6651,17 @@
           "running": "Inspection de la table générée…",
           "done": "Table générée inspectée"
         },
-        "create_transform": {
-          "running": "Création d’une table générée…",
-          "done": "Table générée créée"
+        "propose_transform": {
+          "running": "Préparation d’une table générée…",
+          "done": "Plan de table prêt pour votre décision"
+        },
+        "get_transform_plan": {
+          "running": "Consultation de la décision sur la table…",
+          "done": "Plan de la table consulté"
+        },
+        "cancel_transform_plan": {
+          "running": "Retrait du plan de la table…",
+          "done": "Plan de la table retiré"
         },
         "run_transform": {
           "running": "Demande d’une nouvelle génération…",
@@ -8977,7 +8985,10 @@
       "python_changed": "A activé ou désactivé Python dans les tables",
       "transform_opened": "A ouvert une table générée à plus de personnes",
       "transform_closed": "A restreint à nouveau une table générée",
-      "transform_schedule_changed": "A modifié un horaire de tables générées"
+      "transform_schedule_changed": "A modifié un horaire de tables générées",
+      "transform_plan_proposed": "A proposé un plan de table générée",
+      "transform_plan_approved": "A approuvé un plan de table générée",
+      "transform_plan_refused": "A refusé un plan de table générée"
     },
     "subjects": {
       "dashboard": "tableau de bord",
@@ -8993,6 +9004,7 @@
       "customer": "client",
       "study": "recherche",
       "lake_plan": "plan de copie",
+      "transform_plan": "plan de table générée",
       "post": "publication",
       "post_profile": "page de publication",
       "post_link": "lien d’approbation",
@@ -12759,6 +12771,76 @@
         "filled": "Lignes sans valeur dans {{columns}} : {{found}}."
       }
     },
+    "inspect": {
+      "open": "Inspecter",
+      "title": "« {{table}} » est-elle correcte ?",
+      "subtitle": "D’où elle vient, ce que chaque jointure a trouvé et ce qu’il y a dans chaque colonne.",
+      "notMade": "Cette table n’a pas encore été générée. Quand elle aura des lignes, elles apparaîtront ici.",
+      "looking": "Lecture des tables. La première fois peut prendre quelques secondes.",
+      "again": "Réessayer ce qui manque",
+      "slow": "Cela a pris plus de temps qu’une inspection ne le permet. Ce qui a déjà été lu est gardé : réessayez pour continuer.",
+      "failed": "Les chiffres n’ont pas pu être lus maintenant.",
+      "attention": {
+        "title": "À vérifier",
+        "none": "Rien ici n’a attiré l’attention.",
+        "changed": "La requête a changé, et les lignes sont encore celles de la précédente. Ce qui dépend de la requête apparaît quand la table est générée à nouveau.",
+        "unread": "La requête ne peut plus être lue : rien n’est dit de ses jointures ni de l’origine des colonnes.",
+        "repeats": "{{rows}} de {{left}} en ont trouvé plus d’une dans {{right}}, jusqu’à {{most}}. Elles se répètent, et une somme compte plus qu’elle ne devrait. Il y a {{after}} après la jointure.",
+        "noPairs": "Aucune ligne de {{left}} n’a trouvé de correspondance dans {{right}}. Vérifiez les colonnes comparées.",
+        "allEmpty": "La colonne {{column}} est vide dans toutes les lignes.",
+        "newer": "{{table}} a changé après la génération de cette table. Ses chiffres sont ceux de maintenant."
+      },
+      "tables": {
+        "title": "D’où elle vient et ce qui en est sorti",
+        "columns": "Colonnes",
+        "none": "La requête ne lit aucune table du lake."
+      },
+      "joins": {
+        "title": "Jointures",
+        "hint": "Comptées sur les tables entières, avant les conditions de la requête.",
+        "none": "La requête ne joint pas de tables.",
+        "others_one": "Il y a 1 autre jointure dans une partie de la requête qui n’est pas lue ici, comme à l’intérieur d’une condition. On n’en sait rien.",
+        "others_other": "Il y a {{count}} autres jointures dans des parties de la requête qui ne sont pas lues ici, comme à l’intérieur d’une condition. On n’en sait rien.",
+        "kind": {
+          "inner": "{{left}} avec {{right}}, seulement les lignes qui correspondent",
+          "left": "Tout {{left}}, avec ce qu’il y a de {{right}}",
+          "right": "Tout {{right}}, avec ce qu’il y a de {{left}}",
+          "full": "Tout {{left}} et tout {{right}}"
+        },
+        "repeats": "Cette jointure répète des lignes : {{many}} en ont trouvé plus d’une. Il y en avait {{before}}, et {{after}} après elle.",
+        "matched": "Correspondance trouvée",
+        "aloneStays": "Sans correspondance : reste, sans rien de l’autre",
+        "aloneLeaves": "Sans correspondance : exclue",
+        "empty": "Pas de valeur à comparer",
+        "most": "chacune apparaît jusqu’à {{most}} fois",
+        "after": "Après la jointure : {{rows}}.",
+        "sampled": "Estimé à partir d’une valeur sur {{count}}.",
+        "unknown": {
+          "cross": "Cette jointure associe chaque ligne à toutes celles de l’autre : il n’y a pas de correspondances à compter.",
+          "part": "Un des côtés est une requête à l’intérieur de celle-ci, et non une table. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "condition": "La condition ne porte pas seulement sur des colonnes égales, ou on ne sait pas à quelle table elles appartiennent. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "kind": "Les jointures de ce type ne sont pas comptées ici.",
+          "hidden": "Une colonne de cette jointure est masquée dans le catalogue : il n’y a pas de chiffres.",
+          "types": "Les colonnes sont de types différents et sont converties pour être comparées. On ne sait pas combien de lignes ont trouvé une correspondance.",
+          "many": "La requête a beaucoup de jointures, et seules les premières sont comptées."
+        }
+      },
+      "columns": {
+        "title": "Ce qu’il y a dans chaque colonne",
+        "sampled": "Les chiffres viennent d’un échantillon de {{rows}} lignes, pris dans toute la table.",
+        "more_one": "1 autre colonne n’est pas ici.",
+        "more_other": "{{count}} autres colonnes ne sont pas ici.",
+        "hidden_one": "1 colonne est masquée dans le catalogue.",
+        "hidden_other": "{{count}} colonnes sont masquées dans le catalogue.",
+        "empty": "Vide",
+        "distinct": "Distinctes",
+        "min": "Minimum",
+        "max": "Maximum",
+        "blank": "(texte vide)",
+        "origin": "Vient de",
+        "originUnread": "Les chiffres de son origine n’ont pas pu être lus maintenant."
+      }
+    },
     "flow": {
       "views": "Comment voir la requête",
       "view": {
@@ -12778,6 +12860,13 @@
       "drag": "Ou faites glisser une étape sur un bloc :",
       "dragLink": "Faites-le glisser jusqu’au bloc qui lira celui-ci",
       "run": "Voir le résultat",
+      "seeRows": "Voir les lignes et les compter",
+      "counting": "Comptage des lignes…",
+      "notCounted": "Les lignes n’ont pas pu être comptées.",
+      "comesFrom": "Entrent de {{block}}",
+      "goesOut": "Sortent",
+      "multiplies_one": "Cette jointure multiplie des lignes : {{keys}} valeur de {{columns}} figure plus d’une fois dans {{block}}, et chaque ligne qui la porte en devient plusieurs. Les sommes suivantes peuvent compter la même ligne plus d’une fois.",
+      "multiplies_other": "Cette jointure multiplie des lignes : {{keys}} valeurs de {{columns}} figurent plus d’une fois dans {{block}}, et chaque ligne qui porte l’une d’elles en devient plusieurs. Les sommes suivantes peuvent compter la même ligne plus d’une fois.",
       "isResult": "Devient la table",
       "isUnfinished": "À terminer",
       "readsFrom": "Lit : {{what}}.",
@@ -12939,77 +13028,33 @@
         "summary": "Un nombre de « {{block}} » n’est pas terminé.",
         "sql": "Le SQL de « {{block}} » n’est pas une requête entière.",
         "other": "Le bloc « {{block}} » n’est pas correct."
-      }
+      },
+      "rowsAt": "Les lignes de cette question apparaissent dans : {{what}}."
     },
-    "inspect": {
-      "open": "Inspecter",
-      "title": "« {{table}} » est-elle correcte ?",
-      "subtitle": "D’où elle vient, ce que chaque jointure a trouvé et ce qu’il y a dans chaque colonne.",
-      "notMade": "Cette table n’a pas encore été générée. Quand elle aura des lignes, elles apparaîtront ici.",
-      "looking": "Lecture des tables. La première fois peut prendre quelques secondes.",
-      "again": "Réessayer ce qui manque",
-      "slow": "Cela a pris plus de temps qu’une inspection ne le permet. Ce qui a déjà été lu est gardé : réessayez pour continuer.",
-      "failed": "Les chiffres n’ont pas pu être lus maintenant.",
-      "attention": {
-        "title": "À vérifier",
-        "none": "Rien ici n’a attiré l’attention.",
-        "changed": "La requête a changé, et les lignes sont encore celles de la précédente. Ce qui dépend de la requête apparaît quand la table est générée à nouveau.",
-        "unread": "La requête ne peut plus être lue : rien n’est dit de ses jointures ni de l’origine des colonnes.",
-        "repeats": "{{rows}} de {{left}} en ont trouvé plus d’une dans {{right}}, jusqu’à {{most}}. Elles se répètent, et une somme compte plus qu’elle ne devrait. Il y a {{after}} après la jointure.",
-        "noPairs": "Aucune ligne de {{left}} n’a trouvé de correspondance dans {{right}}. Vérifiez les colonnes comparées.",
-        "allEmpty": "La colonne {{column}} est vide dans toutes les lignes.",
-        "newer": "{{table}} a changé après la génération de cette table. Ses chiffres sont ceux de maintenant."
+    "plan": {
+      "title": "Plan de table générée",
+      "subtitle": "Un assistant a préparé ce plan. Rien n’est généré tant qu’une personne ne l’approuve pas.",
+      "new": "Générer la table {{table}}",
+      "change": "Modifier la table {{table}}",
+      "waiting_one": "Une table générée attend votre décision",
+      "waiting_other": "{{count}} tables générées attendent votre décision",
+      "columns": "Colonnes",
+      "changedColumn": "Colonne de changement",
+      "key": "Clé",
+      "overlap": "Relu à chaque fois",
+      "checks": "Vérifications",
+      "sameQuestion": "La question dont la table est faite reste la même.",
+      "wasQuestion": "Aujourd’hui la table est faite d’une question de l’explorateur. Une fois le plan approuvé, elle sera faite de la requête ci-dessous.",
+      "queryNow": "La requête d’aujourd’hui",
+      "approve": "Approuver et générer",
+      "approveChange": "Approuver la modification",
+      "did": {
+        "approve": "Approuvé.",
+        "refuse": "Refusé. Rien n’a changé."
       },
-      "tables": {
-        "title": "D’où elle vient et ce qui en est sorti",
-        "columns": "Colonnes",
-        "none": "La requête ne lit aucune table du lake."
-      },
-      "joins": {
-        "title": "Jointures",
-        "hint": "Comptées sur les tables entières, avant les conditions de la requête.",
-        "none": "La requête ne joint pas de tables.",
-        "others_one": "Il y a 1 autre jointure dans une partie de la requête qui n’est pas lue ici, comme à l’intérieur d’une condition. On n’en sait rien.",
-        "others_other": "Il y a {{count}} autres jointures dans des parties de la requête qui ne sont pas lues ici, comme à l’intérieur d’une condition. On n’en sait rien.",
-        "kind": {
-          "inner": "{{left}} avec {{right}}, seulement les lignes qui correspondent",
-          "left": "Tout {{left}}, avec ce qu’il y a de {{right}}",
-          "right": "Tout {{right}}, avec ce qu’il y a de {{left}}",
-          "full": "Tout {{left}} et tout {{right}}"
-        },
-        "repeats": "Cette jointure répète des lignes : {{many}} en ont trouvé plus d’une. Il y en avait {{before}}, et {{after}} après elle.",
-        "matched": "Correspondance trouvée",
-        "aloneStays": "Sans correspondance : reste, sans rien de l’autre",
-        "aloneLeaves": "Sans correspondance : exclue",
-        "empty": "Pas de valeur à comparer",
-        "most": "chacune apparaît jusqu’à {{most}} fois",
-        "after": "Après la jointure : {{rows}}.",
-        "sampled": "Estimé à partir d’une valeur sur {{count}}.",
-        "unknown": {
-          "cross": "Cette jointure associe chaque ligne à toutes celles de l’autre : il n’y a pas de correspondances à compter.",
-          "part": "Un des côtés est une requête à l’intérieur de celle-ci, et non une table. On ne sait pas combien de lignes ont trouvé une correspondance.",
-          "condition": "La condition ne porte pas seulement sur des colonnes égales, ou on ne sait pas à quelle table elles appartiennent. On ne sait pas combien de lignes ont trouvé une correspondance.",
-          "kind": "Les jointures de ce type ne sont pas comptées ici.",
-          "hidden": "Une colonne de cette jointure est masquée dans le catalogue : il n’y a pas de chiffres.",
-          "types": "Les colonnes sont de types différents et sont converties pour être comparées. On ne sait pas combien de lignes ont trouvé une correspondance.",
-          "many": "La requête a beaucoup de jointures, et seules les premières sont comptées."
-        }
-      },
-      "columns": {
-        "title": "Ce qu’il y a dans chaque colonne",
-        "sampled": "Les chiffres viennent d’un échantillon de {{rows}} lignes, pris dans toute la table.",
-        "more_one": "1 autre colonne n’est pas ici.",
-        "more_other": "{{count}} autres colonnes ne sont pas ici.",
-        "hidden_one": "1 colonne est masquée dans le catalogue.",
-        "hidden_other": "{{count}} colonnes sont masquées dans le catalogue.",
-        "empty": "Vide",
-        "distinct": "Distinctes",
-        "min": "Minimum",
-        "max": "Maximum",
-        "blank": "(texte vide)",
-        "origin": "Vient de",
-        "originUnread": "Les chiffres de son origine n’ont pas pu être lus maintenant."
-      }
+      "see": "Voir la table",
+      "description": "À quoi elle sert",
+      "tags": "Étiquettes"
     }
   },
   "dataTests": {

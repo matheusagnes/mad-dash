@@ -1615,14 +1615,14 @@
       "removeTitle": "¿Eliminar el envío {{name}}?",
       "removeHint": "No se envía nada más. Lo que ya está en {{service}} sigue allí.",
       "reasons": {
-        "unauthorized": "El servicio rechazó el acceso. Reconecte en Datos > Cuentas conectadas.",
         "access": "Quien guardó el envío ya no puede ver todo esto. Revíselo y guárdelo de nuevo.",
         "query": "No se pudo leer la tabla. Abra el análisis y revíselo.",
         "too_many": "La tabla tiene más filas de las que lleva un envío. Filtre el análisis: una parte nunca se envía como si fuera todo.",
         "cells": "La tabla no cabe en una planilla de Google. Fíltrela, quite columnas o use BigQuery.",
         "spreadsheet": "La planilla fue borrada o se quitó el acceso a ella. Edite el envío y pida crear otra.",
         "dataset": "El conjunto de datos no existe, o la cuenta de servicio no llega a él.",
-        "table_taken": "BigQuery ya tiene una tabla con este nombre que no es de este envío. Elija otro nombre."
+        "table_taken": "BigQuery ya tiene una tabla con este nombre que no es de este envío. Elija otro nombre.",
+        "unauthorized": "El servicio rechazó el acceso. Reconecte en Datos > Cuentas conectadas."
       },
       "access": "Las filas se leen con el acceso de quien guardó por última vez. Si esa persona lo pierde, el envío se detiene."
     }
@@ -6651,9 +6651,17 @@
           "running": "Inspeccionando la tabla generada…",
           "done": "Tabla generada inspeccionada"
         },
-        "create_transform": {
-          "running": "Creando una tabla generada…",
-          "done": "Tabla generada creada"
+        "propose_transform": {
+          "running": "Preparando una tabla generada…",
+          "done": "Plan de tabla listo para su decisión"
+        },
+        "get_transform_plan": {
+          "running": "Viendo lo que se decidió sobre la tabla…",
+          "done": "Plan de la tabla consultado"
+        },
+        "cancel_transform_plan": {
+          "running": "Retirando el plan de la tabla…",
+          "done": "Plan de la tabla retirado"
         },
         "run_transform": {
           "running": "Pidiendo generarla de nuevo…",
@@ -8977,7 +8985,10 @@
       "python_changed": "Encendió o apagó Python en las tablas",
       "transform_opened": "Abrió una tabla generada a más personas",
       "transform_closed": "Volvió a restringir una tabla generada",
-      "transform_schedule_changed": "Cambió un horario de tablas generadas"
+      "transform_schedule_changed": "Cambió un horario de tablas generadas",
+      "transform_plan_proposed": "Propuso un plan de tabla generada",
+      "transform_plan_approved": "Aprobó un plan de tabla generada",
+      "transform_plan_refused": "Rechazó un plan de tabla generada"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -8993,6 +9004,7 @@
       "customer": "cliente",
       "study": "investigación",
       "lake_plan": "plan de copia",
+      "transform_plan": "plan de tabla generada",
       "post": "publicación",
       "post_profile": "página de publicación",
       "post_link": "enlace de aprobación",
@@ -12759,6 +12771,76 @@
         "filled": "Filas sin valor en {{columns}}: {{found}}."
       }
     },
+    "inspect": {
+      "open": "Inspeccionar",
+      "title": "¿“{{table}}” salió bien?",
+      "subtitle": "De dónde vino, qué encontró cada unión y qué hay en cada columna.",
+      "notMade": "Esta tabla todavía no se generó. Cuando tenga filas, aparecerán aquí.",
+      "looking": "Mirando las tablas. La primera vez puede tardar unos segundos.",
+      "again": "Intentar de nuevo lo que faltó",
+      "slow": "Tardó más de lo que puede una inspección. Lo que ya se leyó queda guardado: inténtalo de nuevo para seguir desde ahí.",
+      "failed": "No se pudieron leer los números ahora.",
+      "attention": {
+        "title": "Vale la pena revisar",
+        "none": "Nada aquí llamó la atención.",
+        "changed": "La consulta cambió, y las filas todavía son de la anterior. Lo que depende de la consulta aparece después de generar la tabla de nuevo.",
+        "unread": "La consulta ya no se puede leer, así que no se dice nada de sus uniones ni de dónde vinieron las columnas.",
+        "repeats": "{{rows}} de {{left}} encontraron más de una en {{right}}, hasta {{most}}. Se repiten, y una suma sobre ellas cuenta más de lo debido. Son {{after}} después de la unión.",
+        "noPairs": "Ninguna fila de {{left}} encontró par en {{right}}. Revisa las columnas comparadas.",
+        "allEmpty": "La columna {{column}} está vacía en todas las filas.",
+        "newer": "{{table}} cambió después de generar esta tabla. Sus números son los de ahora."
+      },
+      "tables": {
+        "title": "De dónde vino y qué salió",
+        "columns": "Columnas",
+        "none": "La consulta no lee ninguna tabla del lake."
+      },
+      "joins": {
+        "title": "Uniones",
+        "hint": "Contadas en las tablas enteras, antes de las condiciones de la consulta.",
+        "none": "La consulta no une tablas.",
+        "others_one": "Hay 1 unión más en una parte de la consulta que no se lee aquí, como dentro de una condición. No se sabe nada de ella.",
+        "others_other": "Hay {{count}} uniones más en partes de la consulta que no se leen aquí, como dentro de una condición. No se sabe nada de ellas.",
+        "kind": {
+          "inner": "{{left}} con {{right}}, solo las filas con par",
+          "left": "Todo de {{left}}, con lo que haya de {{right}}",
+          "right": "Todo de {{right}}, con lo que haya de {{left}}",
+          "full": "Todo de {{left}} y todo de {{right}}"
+        },
+        "repeats": "Esta unión repite filas: {{many}} encontraron más de una. Eran {{before}}, y son {{after}} después de ella.",
+        "matched": "Encontró par",
+        "aloneStays": "Sin par: queda, sin nada de la otra",
+        "aloneLeaves": "Sin par: queda fuera",
+        "empty": "Sin valor para comparar",
+        "most": "cada una aparece hasta {{most}} veces",
+        "after": "Después de la unión: {{rows}}.",
+        "sampled": "Estimado con 1 de cada {{count}} valores.",
+        "unknown": {
+          "cross": "Esta une cada fila con todas las de la otra, así que no hay pares que contar.",
+          "part": "Uno de los lados es una consulta dentro de esta, y no una tabla. No se sabe cuántas filas encontraron par.",
+          "condition": "La condición no es solo de columnas iguales, o no está claro de qué tabla son. No se sabe cuántas filas encontraron par.",
+          "kind": "Las uniones de este tipo no se cuentan aquí.",
+          "hidden": "Una columna de esta unión está oculta en el catálogo, así que no hay números.",
+          "types": "Las columnas son de tipos distintos y se convierten para comparar. No se sabe cuántas filas encontraron par.",
+          "many": "La consulta tiene muchas uniones, y solo se cuentan las primeras."
+        }
+      },
+      "columns": {
+        "title": "Qué hay en cada columna",
+        "sampled": "Los números son de una muestra de {{rows}} filas, tomada de toda la tabla.",
+        "more_one": "1 columna más no está aquí.",
+        "more_other": "{{count}} columnas más no están aquí.",
+        "hidden_one": "1 columna está oculta en el catálogo.",
+        "hidden_other": "{{count}} columnas están ocultas en el catálogo.",
+        "empty": "Vacío",
+        "distinct": "Distintos",
+        "min": "Menor",
+        "max": "Mayor",
+        "blank": "(texto en blanco)",
+        "origin": "Vino de",
+        "originUnread": "No se pudieron leer ahora los números de donde vino."
+      }
+    },
     "flow": {
       "views": "Cómo ver la consulta",
       "view": {
@@ -12778,6 +12860,13 @@
       "drag": "O arrastra un paso sobre un bloque:",
       "dragLink": "Arrástralo al bloque que va a leer este",
       "run": "Ver el resultado",
+      "seeRows": "Ver las filas y contarlas",
+      "counting": "Contando las filas…",
+      "notCounted": "No se pudieron contar las filas.",
+      "comesFrom": "Entran de {{block}}",
+      "goesOut": "Salen",
+      "multiplies_one": "Esta unión multiplica filas: {{keys}} valor de {{columns}} aparece más de una vez en {{block}}, y cada fila con él se convierte en varias. Las sumas posteriores pueden contar la misma fila más de una vez.",
+      "multiplies_other": "Esta unión multiplica filas: {{keys}} valores de {{columns}} aparecen más de una vez en {{block}}, y cada fila con uno de ellos se convierte en varias. Las sumas posteriores pueden contar la misma fila más de una vez.",
       "isResult": "Será la tabla",
       "isUnfinished": "Falta terminar",
       "readsFrom": "Lee de: {{what}}.",
@@ -12939,77 +13028,33 @@
         "summary": "Falta terminar un número de “{{block}}”.",
         "sql": "El SQL de “{{block}}” no es una consulta entera.",
         "other": "El bloque “{{block}}” no está bien."
-      }
+      },
+      "rowsAt": "Las filas de esta pregunta aparecen en: {{what}}."
     },
-    "inspect": {
-      "open": "Inspeccionar",
-      "title": "¿“{{table}}” salió bien?",
-      "subtitle": "De dónde vino, qué encontró cada unión y qué hay en cada columna.",
-      "notMade": "Esta tabla todavía no se generó. Cuando tenga filas, aparecerán aquí.",
-      "looking": "Mirando las tablas. La primera vez puede tardar unos segundos.",
-      "again": "Intentar de nuevo lo que faltó",
-      "slow": "Tardó más de lo que puede una inspección. Lo que ya se leyó queda guardado: inténtalo de nuevo para seguir desde ahí.",
-      "failed": "No se pudieron leer los números ahora.",
-      "attention": {
-        "title": "Vale la pena revisar",
-        "none": "Nada aquí llamó la atención.",
-        "changed": "La consulta cambió, y las filas todavía son de la anterior. Lo que depende de la consulta aparece después de generar la tabla de nuevo.",
-        "unread": "La consulta ya no se puede leer, así que no se dice nada de sus uniones ni de dónde vinieron las columnas.",
-        "repeats": "{{rows}} de {{left}} encontraron más de una en {{right}}, hasta {{most}}. Se repiten, y una suma sobre ellas cuenta más de lo debido. Son {{after}} después de la unión.",
-        "noPairs": "Ninguna fila de {{left}} encontró par en {{right}}. Revisa las columnas comparadas.",
-        "allEmpty": "La columna {{column}} está vacía en todas las filas.",
-        "newer": "{{table}} cambió después de generar esta tabla. Sus números son los de ahora."
+    "plan": {
+      "title": "Plan de tabla generada",
+      "subtitle": "Un asistente preparó este plan. No se genera nada hasta que una persona lo apruebe.",
+      "new": "Generar la tabla {{table}}",
+      "change": "Cambiar la tabla {{table}}",
+      "waiting_one": "Una tabla generada espera su decisión",
+      "waiting_other": "{{count}} tablas generadas esperan su decisión",
+      "columns": "Columnas",
+      "changedColumn": "Columna de cambio",
+      "key": "Clave",
+      "overlap": "Se relee cada vez",
+      "checks": "Comprobaciones",
+      "sameQuestion": "La pregunta de la que está hecha la tabla sigue siendo la misma.",
+      "wasQuestion": "Hoy la tabla está hecha de una pregunta del explorador. Una vez aprobado, estará hecha de la consulta de abajo.",
+      "queryNow": "La consulta de hoy",
+      "approve": "Aprobar y generar",
+      "approveChange": "Aprobar el cambio",
+      "did": {
+        "approve": "Aprobado.",
+        "refuse": "Rechazado. Nada cambió."
       },
-      "tables": {
-        "title": "De dónde vino y qué salió",
-        "columns": "Columnas",
-        "none": "La consulta no lee ninguna tabla del lake."
-      },
-      "joins": {
-        "title": "Uniones",
-        "hint": "Contadas en las tablas enteras, antes de las condiciones de la consulta.",
-        "none": "La consulta no une tablas.",
-        "others_one": "Hay 1 unión más en una parte de la consulta que no se lee aquí, como dentro de una condición. No se sabe nada de ella.",
-        "others_other": "Hay {{count}} uniones más en partes de la consulta que no se leen aquí, como dentro de una condición. No se sabe nada de ellas.",
-        "kind": {
-          "inner": "{{left}} con {{right}}, solo las filas con par",
-          "left": "Todo de {{left}}, con lo que haya de {{right}}",
-          "right": "Todo de {{right}}, con lo que haya de {{left}}",
-          "full": "Todo de {{left}} y todo de {{right}}"
-        },
-        "repeats": "Esta unión repite filas: {{many}} encontraron más de una. Eran {{before}}, y son {{after}} después de ella.",
-        "matched": "Encontró par",
-        "aloneStays": "Sin par: queda, sin nada de la otra",
-        "aloneLeaves": "Sin par: queda fuera",
-        "empty": "Sin valor para comparar",
-        "most": "cada una aparece hasta {{most}} veces",
-        "after": "Después de la unión: {{rows}}.",
-        "sampled": "Estimado con 1 de cada {{count}} valores.",
-        "unknown": {
-          "cross": "Esta une cada fila con todas las de la otra, así que no hay pares que contar.",
-          "part": "Uno de los lados es una consulta dentro de esta, y no una tabla. No se sabe cuántas filas encontraron par.",
-          "condition": "La condición no es solo de columnas iguales, o no está claro de qué tabla son. No se sabe cuántas filas encontraron par.",
-          "kind": "Las uniones de este tipo no se cuentan aquí.",
-          "hidden": "Una columna de esta unión está oculta en el catálogo, así que no hay números.",
-          "types": "Las columnas son de tipos distintos y se convierten para comparar. No se sabe cuántas filas encontraron par.",
-          "many": "La consulta tiene muchas uniones, y solo se cuentan las primeras."
-        }
-      },
-      "columns": {
-        "title": "Qué hay en cada columna",
-        "sampled": "Los números son de una muestra de {{rows}} filas, tomada de toda la tabla.",
-        "more_one": "1 columna más no está aquí.",
-        "more_other": "{{count}} columnas más no están aquí.",
-        "hidden_one": "1 columna está oculta en el catálogo.",
-        "hidden_other": "{{count}} columnas están ocultas en el catálogo.",
-        "empty": "Vacío",
-        "distinct": "Distintos",
-        "min": "Menor",
-        "max": "Mayor",
-        "blank": "(texto en blanco)",
-        "origin": "Vino de",
-        "originUnread": "No se pudieron leer ahora los números de donde vino."
-      }
+      "see": "Ver la tabla",
+      "description": "Para qué sirve",
+      "tags": "Etiquetas"
     }
   },
   "dataTests": {

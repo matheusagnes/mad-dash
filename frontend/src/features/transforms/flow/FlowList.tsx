@@ -42,10 +42,10 @@ export function FlowList({
           </p>
           <p className="break-words text-xs text-muted-foreground">
             {sentence(block, t)}
-            {block.from.length > 0 && ` ${t('flow.readsFrom', { what: block.from.join(', ') })}`}
+            {block.from.length > 0 && `. ${t('flow.readsFrom', { what: block.from.join(', ') })}`}
           </p>
           {onAdd && onRemove && (
-            <div className="flex flex-wrap gap-1">
+            <div className="-mx-2 flex flex-wrap">
               <Button
                 size="sm"
                 variant="ghost"

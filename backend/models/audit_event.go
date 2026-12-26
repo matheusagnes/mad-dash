@@ -128,6 +128,10 @@ const (
 	TransformClosed AuditAction = "transform_closed"
 	TimesChanged    AuditAction = "transform_schedule_changed"
 
+	TransformPlanned     AuditAction = "transform_plan_proposed"
+	TransformPlanLetIn   AuditAction = "transform_plan_approved"
+	TransformPlanDropped AuditAction = "transform_plan_refused"
+
 	// A post goes from PostConfirmed, by a person, to one of the other three.
 	PostConfirmed     AuditAction = "post_confirmed"
 	PostCancelled     AuditAction = "post_cancelled"
@@ -175,7 +179,7 @@ var AuditActions = []AuditAction{
 	LakePlanned, LakePlanLetIn, LakePlanDropped, UploadDeleted,
 	TransformAdded, TransformEdited, TransformRemoved, PythonChanged,
 	PostConfirmed, PostCancelled, PostWentOut, PostDidNot, PostInDoubt, PostResolved, PostReviewed, PostLoginChanged, PostProfileChange, PostLinkOpened, PostLinkChanged, PostLinkClosed,
-	TransformOpened, TransformClosed, TimesChanged,
+	TransformOpened, TransformClosed, TimesChanged, TransformPlanned, TransformPlanLetIn, TransformPlanDropped,
 	AdProposed, AdConfirmed, AdDiscarded, AdChanged, AdNotChanged, AdInDoubt, AdResolved, AdAccountChanged,
 	KeyCreated, KeyChanged, KeyRevoked, AgentActed,
 	ContentApplied, ContentProposed, RepositoryChanged, SourceReplaced,
