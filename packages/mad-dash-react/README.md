@@ -179,6 +179,34 @@ Wraps your minting call into a stable, caching provider. It keeps a token until
 80% of its lifetime has elapsed, re-mints when the dashboard or params change,
 and coalesces concurrent calls into a single request. Failures are never cached.
 
+## The pages of a person
+
+`<MadDashPages>` shows what one person of yours sees: their dashboards and, when your system may give
+them, folders, files and notices. Your server [signs who they are](../../docs/host-login.md):
+
+```tsx
+import { MadDashPages } from '@mad-dash/react';
+
+<MadDashPages
+  baseUrl="https://dash.example.com"
+  signIn={async () => (await fetch('/analytics/sign-in', { method: 'POST' })).json()}
+/>;
+```
+
+| Prop | |
+|---|---|
+| `baseUrl` | the same as above |
+| `signIn` | answers with the JWT, or `{ jwt }`. It is called again before each session ends, and each JWT works once |
+| `dashboard` | what opens first, and again when it changes. Without it, the list |
+| `theme` | only `mode`. The colors are the ones of the brand |
+| `locale` | without it, the language that the person chose |
+| `height` | in pixels, 720 without it. What does not fit scrolls inside |
+| `onLoad`, `onError` | the person is in, or what failed: `sdk.sign_in_failed`, `embed.invalid_token` |
+| `className`, `style`, `iframeTitle` | of the iframe |
+
+The secret that signs is of your server. It never goes to the browser, nor in a variable that the
+bundle has.
+
 ## Testing your page
 
 jsdom does not load the iframe. `@mad-dash/react/testing` puts an element in its place, asks your

@@ -20,6 +20,10 @@ schemas or credentials — authenticated by a short-lived, dashboard-scoped JWT.
 > opposite answers about who is asking. The server
 > answers both.
 
+> **A visitor, or a person?** A token shows one dashboard to somebody who is nobody here. When
+> your people have an account here, or may get one, your system can [sign who they are](host-login.md),
+> and the iframe has all their dashboards, folders, files and notices.
+
 Working with a coding agent? The skill in [`skills/embed-mad-dash`](../skills/embed-mad-dash/SKILL.md)
 teaches it these steps, and what to check at the end.
 
