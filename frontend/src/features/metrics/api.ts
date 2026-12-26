@@ -23,7 +23,7 @@ export interface Metric {
   owner: { ulid: string; name: string } | null;
   verification: Verification | null;
   dataSource: { ulid: string; name: string } | null;
-  permissions: { edit: boolean };
+  permissions: { canEdit: boolean };
   /** The date to see it along. Null for a model without one. */
   dateField: string | null;
   dimensions: MetricField[];

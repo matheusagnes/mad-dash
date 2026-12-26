@@ -538,6 +538,9 @@ func (m *market) fill(uri string) []string {
 	if !strings.Contains(uri, "{") {
 		return []string{uri}
 	}
+	if strings.Contains(uri, "{metric}") {
+		return m.metrics(uri)
+	}
 	for before, values := range about {
 		at := strings.Index(uri, before)
 		if at < 0 {
@@ -549,7 +552,7 @@ func (m *market) fill(uri string) []string {
 				continue
 			}
 			address := uri[:at] + toFill.ReplaceAllString(uri[at:at+strings.Index(uri[at:], "}")+1], value) + uri[at+strings.Index(uri[at:], "}")+1:]
-			address = strings.ReplaceAll(strings.ReplaceAll(address, "{version}", "1"), "{metric}", "revenue")
+			address = strings.ReplaceAll(address, "{version}", "1")
 			for _, filter := range []string{"where", "paper", "spots"} {
 				if one := strings.ReplaceAll(address, "{key}", filter); !slices.Contains(filled, one) {
 					filled = append(filled, one)
@@ -561,6 +564,30 @@ func (m *market) fill(uri string) []string {
 	}
 
 	return nil
+}
+
+// metrics gives the address of each metric of each model.
+func (m *market) metrics(uri string) []string {
+	datasets, err := model.Query[models.Dataset]().WhereIn("ulid", []string{m.dataset, m.boxes, m.raw}).Get(m.client.Context())
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	addresses := []string{}
+	for i := range datasets {
+		var definition struct {
+			Metrics []struct {
+				Name string `json:"name"`
+			} `json:"metrics"`
+		}
+		if err := json.Unmarshal([]byte(datasets[i].Definition), &definition); err != nil {
+			m.t.Fatal(err)
+		}
+		for _, metric := range definition.Metrics {
+			addresses = append(addresses, strings.NewReplacer("{ulid}", datasets[i].ULID, "{metric}", metric.Name).Replace(uri))
+		}
+	}
+
+	return addresses
 }
 
 func (m *market) runs() []string {

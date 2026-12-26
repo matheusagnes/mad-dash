@@ -60,10 +60,16 @@ test('a metric has a page, a place in the library, and its table is explained', 
       });
     const theme = (value: string) =>
       page.evaluate((to) => document.documentElement.setAttribute('data-theme', to), value);
+    // What is behind a dialog is not there to be read.
+    const read = (await page.getByRole('dialog').count()) > 0 ? '[role="dialog"]' : 'body';
     const clean = async () =>
       expect(
-        (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze())
-          .violations,
+        (
+          await new AxeBuilder({ page })
+            .include(read)
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+            .analyze()
+        ).violations,
       ).toEqual([]);
     await clean();
     await shot('');
@@ -79,6 +85,8 @@ test('a metric has a page, a place in the library, and its table is explained', 
     await wide();
   };
   await page.addInitScript((value) => sessionStorage.setItem('md.session.token', value), token);
+  // Colors in the middle of a change of theme are not the ones that people read.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await wide();
 
   try {
@@ -121,7 +129,7 @@ test('a metric has a page, a place in the library, and its table is explained', 
 
     await page.goto('/metrics');
     await page.getByRole('checkbox', { name: /Receita/ }).click();
-    await page.getByRole('checkbox', { name: /Escolher Pedidos/ }).click();
+    await page.getByRole('checkbox', { name: 'Escolher Pedidos para comparar' }).click();
     await page.getByRole('link', { name: 'Comparar 2 métricas' }).click();
     await expect(page.getByRole('heading', { name: 'Comparar métricas' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Comparar métricas' })).toBeVisible();

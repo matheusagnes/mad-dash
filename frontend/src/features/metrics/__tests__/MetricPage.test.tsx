@@ -31,7 +31,7 @@ const metric = {
   owner: { ulid: '01P', name: 'Ana' },
   verification: null,
   dataSource: null,
-  permissions: { edit: true },
+  permissions: { canEdit: true },
   dateField: 'sold_at',
   dimensions: [{ name: 'country', label: 'País', type: 'string' }],
   metric: {
@@ -121,7 +121,7 @@ it('has nothing to change for a reader', async () => {
     can: () => false,
     isPending: false,
   });
-  open({ permissions: { edit: false } });
+  open({ permissions: { canEdit: false } });
   expect(await screen.findByText(/Responsável: Ana/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Configurar' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /verificad/i })).not.toBeInTheDocument();

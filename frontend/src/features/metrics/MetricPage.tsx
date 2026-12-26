@@ -75,11 +75,14 @@ function Opened({ metric }: { metric: OpenMetric }) {
           <p className="whitespace-pre-line break-words text-sm">{metric.description}</p>
         )}
         <p className="break-words text-sm text-muted-foreground">
-          <Link to={`/models/${metric.dataset.ulid}`} className="text-primary hover:underline">
+          <Link
+            to={`/models/${metric.dataset.ulid}`}
+            className="text-primary underline underline-offset-2"
+          >
             {metric.dataset.name}
           </Link>
           {metric.dataSource && ` · ${metric.dataSource.name}`}
-          {!metric.permissions.edit &&
+          {!metric.permissions.canEdit &&
             metric.owner &&
             ` · ${t('owner', { name: metric.owner.name })}`}
         </p>
@@ -108,7 +111,7 @@ function Opened({ metric }: { metric: OpenMetric }) {
               {t('compare.nav')}
             </Link>
           </Button>
-          {metric.permissions.edit && (
+          {metric.permissions.canEdit && (
             <>
               <Button variant="outline" size="sm" onClick={() => setIsSetting(true)}>
                 <Settings2 aria-hidden className="h-4 w-4" />

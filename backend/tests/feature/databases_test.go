@@ -610,7 +610,8 @@ func TestTheSearchReadsTheDatabaseOfTheCustomer(t *testing.T) {
 		c.sees("Ana as Kilo", kilo.Get(records), "kilo")
 		c.sees("Ana as Zulu", c.owner.WithHeader("X-Customer", c.zulu.ulid).Get(records), "zulu")
 	}
-	contains(t, c.as(c.pia).Get(records).AssertOK().Body, `"data":[]`)
+	// Models do not exist for the people of a customer, and neither does this search.
+	refused(t, c.as(c.pia).Get(records), http.StatusNotFound, "resource.not_found")
 
 	c.assign(map[*customer]*customer{c.zulu: c.zulu}).AssertOK()
 	none := kilo.Get(records).AssertOK().Body

@@ -13,7 +13,7 @@ const metric = (over: Partial<Metric> = {}): Metric => ({
   owner: null,
   verification: null,
   dataSource: null,
-  permissions: { edit: false },
+  permissions: { canEdit: false },
   dateField: 'sold_at',
   dimensions: [
     { name: 'country', label: 'Country', type: 'string' },

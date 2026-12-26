@@ -27,6 +27,8 @@ func TestAMetricHasAPage(t *testing.T) {
 	contains(t, body, `"dimensions":[{"name":"place","label":"place","type":"string"},{"name":"person"`)
 	contains(t, body, `"chosen":{"owner":false,"dateField":false,"dimensions":false}`)
 	contains(t, body, `"verification":null`)
+	contains(t, body, `"canEdit":false`)
+	contains(t, editor.Get(page).AssertOK().Body, `"canEdit":true`)
 	contains(t, reader.Get(allMetrics).AssertOK().Body, `"name":"revenue"`)
 	contains(t, reader.Get(allMetrics+"?library=1").AssertOK().Body, `"total":0`)
 
