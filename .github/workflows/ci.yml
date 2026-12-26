@@ -164,3 +164,20 @@ jobs:
       - name: Verify customer portal example
         working-directory: examples/customer-portal
         run: npm ci && npm test && npm run build
+
+  # The example for who has a system in Laravel, copied into a new application as its guide says.
+  example-laravel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_sqlite, dom
+          coverage: none
+      - run: composer create-project --no-interaction --prefer-dist laravel/laravel host "^13.0"
+      - run: cp -R examples/laravel-embed/{app,config,routes,tests} host/
+      - working-directory: host
+        run: |
+          php artisan route:list --name=analytics.session
+          php artisan test --filter=MadDashEmbedTest
