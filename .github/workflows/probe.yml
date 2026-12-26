@@ -10,12 +10,13 @@ jobs:
       - run: |
           docker create --name druid apache/druid:39.0.0 > /dev/null 2>&1; docker cp druid:/opt/druid /tmp/druid; cd /tmp/druid; ls -la var conf/druid conf/druid/auto; env | grep JAVA
           cat bin/run-druid bin/run-java
+          grep -rn loadList conf/druid/auto; sed -i 's/^druid.extensions.loadList=.*/druid.extensions.loadList=["druid-datasketches", "druid-multi-stage-query"]/' conf/druid/auto/_common/common.runtime.properties
           for v in $JAVA_HOME_25_X64; do
             export JAVA_HOME=$v DRUID_SKIP_JAVA_CHECK=1 DRUID_SKIP_PORT_CHECK=1
             sudo rm -rf var log; mkdir -p log var/tmp
             nohup python3 bin/start-druid-main.py -m 6g > /tmp/start.log 2>&1 & P=$!
             for i in $(seq 1 45); do curl -sf localhost:8888/status/health && break 2; sleep 2; done
-            echo "=== $v did not start"; tail -5 /tmp/start.log; find . -name '*.log' -newer /tmp/start.log -o -path './log/*' -name '*.log' | while read f; do echo "== $f"; tail -25 "$f"; done
+            echo "=== $v did not start"; tail -5 /tmp/start.log; find . -name '*.log' -newer /tmp/start.log -o -path './log/*' -name '*.log' | while read f; do echo "== $f"; grep -m5 -A3 "Exception\|rror" "$f"; done
             kill $P; sleep 5
           done
       - run: |
