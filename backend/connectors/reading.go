@@ -178,11 +178,11 @@ func (j *job) part() (more bool, err error) {
 	if j.connection.Status == models.ConnectionReconnect {
 		return false, &connector.Failure{Code: connector.Unauthorized}
 	}
-	service, session, err := open(j.ctx, j.connection, j.account.Reference)
+	service, err := Of(j.connection.Connector)
 	if err != nil {
 		return false, err
 	}
-	tables, err := service.Tables(engineOf(j.account))
+	tables, err := connector.Tables(service, engineOf(j.account))
 	if err != nil {
 		return false, err
 	}
@@ -191,6 +191,13 @@ func (j *job) part() (more bool, err error) {
 		return false, &connector.Failure{Code: connector.Missing, Reason: "table"}
 	}
 	table := &tables[at]
+	if table.Here {
+		return false, j.here(service, table)
+	}
+	_, session, err := open(j.ctx, j.connection, j.account.Reference)
+	if err != nil {
+		return false, err
+	}
 	progress := &j.run.Progress.V
 	if !progress.Planned {
 		j.plan(table, progress)
@@ -449,8 +456,10 @@ func (j *job) finish(service connector.Connector, table *connector.Table, rows i
 	if err := model.Update(j.ctx, j.table, values); err != nil {
 		return err
 	}
-	if err := works(j.ctx, j.connection); err != nil {
-		return err
+	if !table.Here { // it says nothing of the service
+		if err := works(j.ctx, j.connection); err != nil {
+			return err
+		}
 	}
 	if err := j.describe(service, table); err != nil {
 		return err

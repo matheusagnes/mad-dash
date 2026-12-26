@@ -457,6 +457,7 @@ var quiet = strings.Fields(`
 	/api/v1/organizations/current/translations/{locale}
 	/api/v1/collections/{ulid} /api/v1/collections/{ulid}/access /api/v1/customers/{ulid} /api/v1/templates/{ulid} /api/v1/governance/verifications/{type}/{ulid}
 	/api/v1/dashboards/{ulid}/pictures/{picture}
+	/api/v1/connectors/accounts/{account}/health
 	/api/v1/posts/{post} /api/v1/posts/files/{file}/content /api/v1/posts/logins/{login}/profiles /api/v1/posts/logins/{login}/files /api/v1/posts/profiles/{profile}/choices
 	/api/v1/browse/xray/{ulid} /api/v1/timelines/{ulid} /api/v1/snippets/{ulid}`)
 
@@ -1169,6 +1170,7 @@ func (m *market) agents(t *testing.T) {
 		"run_sql":                 {{"dataSourceUlid": source, "sql": "SELECT * FROM customers"}},
 		"test_data_source":        {{"dataSourceUlid": source}},
 		"list_connected_accounts": {{}},
+		"check_ad_account":        {{"accountUlid": m.account}},
 		"sync_connected_account":  {{"accountUlid": m.account}},
 		"list_dashboards":         {{}},
 		"get_dashboard":           {{"dashboardUlid": board}},

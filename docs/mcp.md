@@ -115,7 +115,7 @@ person can bring it back.
 | Group | Tools |
 |---|---|
 | Orientation | `whoami`, `search`, `search_records`, `list_customers`, `compare_customers`, `get_glossary` |
-| Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `sync_connected_account` |
+| Connections | `list_data_sources`, `get_data_source_schema`, `run_sql`, `test_data_source`, `list_connected_accounts`, `check_ad_account`, `sync_connected_account` |
 | [The lake](lake.md#assistants-and-agents) | `list_lake_tables`, `get_lake_table`, `inspect_lake_source`, `query_lake`, `propose_lake_plan`, `get_lake_plan`, `cancel_lake_plan`, `run_lake_table`, `cancel_lake_run` |
 | Semantic models | `list_metrics`, `list_datasets`, `get_dataset`, `create_dataset`, `update_dataset`, `delete_dataset`, `get_dataset_usage`. The segments of a model are in its definition |
 | Posts of the social networks. They end in a draft: a person [confirms it](social-posts.md#who-publishes) in the studio | `list_post_profiles`, `list_post_choices`, `list_post_snippets`, `list_posts`, `get_post`, `create_post`, `update_post`, `comment_on_post`, `delete_post` |

@@ -6263,6 +6263,10 @@
           "running": "Procurando registros…",
           "done": "Registros procurados"
         },
+        "check_ad_account": {
+          "running": "Conferindo a saúde da conta de anúncio…",
+          "done": "Conta de anúncio conferida"
+        },
         "list_post_profiles": {
           "running": "Vendo onde publicar…",
           "done": "Páginas lidas"
@@ -9368,6 +9372,40 @@
       "overHint": "Ele venceu ou foi encerrado. Peça outro a quem mandou este.",
       "failed": "A página não carregou",
       "failedHint": "Confira a sua conexão e abra o link de novo."
+    },
+    "health": {
+      "open": "Saúde",
+      "title": "Saúde da conta",
+      "of": "Saúde de {{name}}",
+      "hint": "Regras fixas olham os últimos 28 dias da conta e mostram os números por trás de cada achado.",
+      "score": "Nota",
+      "none": "Ainda sem nota",
+      "noneHint": "São necessários pelo menos 14 dias lidos, com anúncios nos últimos 28.",
+      "period": "{{from}} a {{to}}",
+      "grades": {
+        "good": "Boa",
+        "fair": "Pede atenção",
+        "poor": "Ruim"
+      },
+      "findings": "O que olhar",
+      "allWell": "Nada para olhar",
+      "allWellHint": "Nenhuma regra encontrou problema.",
+      "campaign": "Campanha: {{name}}",
+      "severities": {
+        "high": "Alta",
+        "medium": "Média",
+        "low": "Baixa"
+      },
+      "points_one": "−{{count}} ponto",
+      "points_other": "−{{count}} pontos",
+      "rules": "Como a nota é feita",
+      "rulesHint": "Ela começa em 100. Alta tira 25 pontos, média 12 e baixa 5, até 30 por regra. Um resultado é uma conversão, ou um lead ou compra quando a rede não conta conversões.",
+      "results": {
+        "found": "Encontrado",
+        "passed": "Tudo certo",
+        "not_given": "A rede não informa, ou não é lido",
+        "few_data": "Pouco para comparar"
+      }
     }
   },
   "webhooks": {

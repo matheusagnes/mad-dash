@@ -251,6 +251,7 @@ func accountsOfOthers(route *routing.Router) {
 	editor.Post("/accounts/{account}/redo", connectors.Redo).Name("accounts.redo")
 	editor.Post("/accounts/{account}/cancel", connectors.Cancel).Name("accounts.cancel")
 	editor.Get("/accounts/{account}/runs", connectors.IndexRuns).Name("accounts.runs")
+	editor.Get("/accounts/{account}/health", connectors.ShowHealth).Name("accounts.health")
 }
 
 // networks holds the routes about the posts of the social networks. What publishes is only for a person,
