@@ -31,15 +31,6 @@ The original creator remains attribution only. The API does not accept a client-
 selected execution identity. Each run requires that person to remain an active
 owner, administrator or editor with current access to the relevant resources.
 
-After applying migration `2026_09_09_090000_bind_notification_execution_principals`,
-existing alerts and subscriptions require a new save before they can execute.
-This applies to every installation, including those without row security. The
-migration preserves configurations and schedules but deliberately does not infer
-authorization from the original creator. Open **Alertas** or **Assinaturas**, edit
-each configuration, check recipients and channels, and save as the person whose
-data access should govern subsequent runs. Saving a disabled configuration leaves
-it disabled. The list's access-review notice clears after the new binding is saved.
-
 The notice also appears when the bound person is deleted, deactivated, removed
 from the organization or loses their editor role. A missing notice is not a
 delivery-health guarantee: unavailable sources, resource permissions and other
@@ -165,10 +156,6 @@ the record. Internal hashes, query text, addresses, secrets and transport respon
 never enter the public status. A status-storage failure is logged without exception
 text and does not itself interrupt or retry a delivery.
 
-Apply migration `2026_09_09_130000_add_subscription_delivery_status` before running
-the updated application and workers. It adds nullable JSON `last_delivery`; old
-subscriptions start without a status. Rollback removes that status column while
-preserving schedules, destinations, execution binding and the watermark.
 The optional `delivery` API field is null or a record such as:
 
 ```json
@@ -391,9 +378,6 @@ unavailable scheduled checks fail without sending or replacing the previous
 reading/trigger timestamp; their errors are recorded by the existing job failure
 path. The alert list shows the latest evaluation status and an actionable reason.
 
-This uses the existing widened aggregation column from migration
-`2026_09_09_110000_expand_alert_aggregation`; no additional migration is required.
-
 ### Understand the latest alert attempt
 
 The alert list now displays the time and outcome of the latest scheduled attempt.
@@ -458,17 +442,9 @@ only expose it to the bound execution person when its current scope still matche
 otherwise it is null, as with protected stored readings. Clients cannot submit or
 replace this status through the alert CRUD API.
 
-Apply migration `2026_09_09_120000_add_alert_evaluation_status` before running the
-updated application and queue workers. Existing rules start with no evaluation;
-rollback removes this operational record and preserves alert configuration.
-
-The browser regression uses `tests/Browser/check-alert.php`, a CLI-only helper
-restricted to its exact demo widget fixture, with mail and HTTP faked. It executes
-the real queued job and reads status through the normal HTTP API. Run the browser
-suite against an isolated test installation. For a custom local backend, set
-`PLAYWRIGHT_WORKER_ENV` to a JSON object of environment overrides matching that
-server; `PLAYWRIGHT_PHP` may specify the PHP binary. CI uses its disposable
-checkout's backend `.env`. The helper is not a production endpoint or run-now API.
+The browser tests run the real job of one alert at once with `backend-go/tests/browser`,
+which writes the emails in the log, and read its status through the API. It is not a
+command of the installation.
 
 ### Percentage-change alerts
 

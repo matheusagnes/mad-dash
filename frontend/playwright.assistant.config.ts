@@ -29,7 +29,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `bash e2e/assistant-backend.sh ${new URL(apiUrl).port} ${modelUrl}`,
+      command: `bash e2e/backend.sh ${new URL(apiUrl).port} demo OPENROUTER_URL=${modelUrl}`,
       url: `${apiUrl}/api/v1/health`,
       reuseExistingServer: false,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },

@@ -1,25 +1,15 @@
-import { execFileSync } from 'node:child_process';
+import { rmSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { directory, metricsToken } from './instance';
 
 test('operator distinguishes copy age, rehearsal outcome and invalid evidence using the real API', async ({
   page,
 }, testInfo) => {
-  expect(process.env.PLAYWRIGHT_PROCESS_ACTIVITY_REVIEW).toBe('1');
-  const stamp = (raw: string) =>
-    execFileSync(
-      'docker',
-      [
-        'exec',
-        '-i',
-        'mad-dash-process-ui-review',
-        'php',
-        '-r',
-        "if (getenv('APP_ENV') !== 'testing' || getenv('MD_PROCESS_ACTIVITY_REVIEW') !== '1' || getenv('MD_RECOVERY_STATUS_FILE') !== '/tmp/recovery-review.json') exit(1); file_put_contents('/tmp/recovery-review.json', stream_get_contents(STDIN));",
-      ],
-      { input: raw },
-    );
+  const file = join(directory, 'recovery.json');
+  const stamp = (raw: string) => writeFileSync(file, raw);
   const now = Math.floor(Date.now() / 1000) * 1000;
   const date = (age: number) => new Date(now - age * 3600000).toISOString().replace('.000Z', 'Z');
   const record = {
@@ -33,7 +23,7 @@ test('operator distinguishes copy age, rehearsal outcome and invalid evidence us
     stamp(JSON.stringify(record));
     await page.addInitScript(() => localStorage.setItem('i18nextLng', 'pt-BR'));
     await page.goto('/operations/runtime');
-    await page.getByLabel('Chave de métricas').fill('process-ui-isolated-test-key');
+    await page.getByLabel('Chave de métricas').fill(metricsToken);
     await page.getByRole('button', { name: 'Consultar processos' }).click();
     await expect(page.getByText('Cópia registrada recente', { exact: true })).toBeVisible();
     await expect(page.getByText('Sem ensaio associado', { exact: true })).toBeVisible();
@@ -74,12 +64,6 @@ test('operator distinguishes copy age, rehearsal outcome and invalid evidence us
     await page.getByRole('button', { name: 'Limpar acesso e resultados' }).click();
     await expect(page.getByRole('region', { name: 'Backup e restauração' })).toHaveCount(0);
   } finally {
-    execFileSync('docker', [
-      'exec',
-      'mad-dash-process-ui-review',
-      'rm',
-      '-f',
-      '/tmp/recovery-review.json',
-    ]);
+    rmSync(file, { force: true });
   }
 });

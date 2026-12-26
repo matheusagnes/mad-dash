@@ -118,12 +118,13 @@ routes that are closed and the limits of the queries.
 
 The dedicated browser journey uses two visitors, including a 390-pixel touch viewport,
 edits a goal, cancels and confirms reset, checks revoked tokens, and scans accessibility.
-Against the already running compose app:
+`npm run test:e2e:demo` starts a server and a Studio for it. Against the already running
+compose app:
 
 ```sh
 cd frontend
 PLAYWRIGHT_BASE_URL=http://127.0.0.1:8088 PLAYWRIGHT_DEMO_EXTERNAL_SERVER=1 npx playwright test --config playwright.demo.config.ts
 ```
 
-Run this against a disposable local demo. The test creates temporary sessions; the
+Run the second one against a disposable local demo. The test creates temporary sessions; the
 normal seeded-login browser suite uses a separate, non-demo application instance.

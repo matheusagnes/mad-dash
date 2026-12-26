@@ -1,23 +1,48 @@
 #!/usr/bin/env bash
-# The backend behind playwright.isolated.config.ts: an empty database with the fictional
-# organizations of the seeder `monitoring`, in a directory that is made again every time.
-# It runs from there, so the settings of whoever develops are never read.
+# A server for one suite: a database of its own, with what a seeder makes, in a directory that
+# is made again every time and deleted at the end. No setting of the machine reaches it.
+#
+#   e2e/backend.sh <port> <seeder, or - for an empty one> [NAME=value …]
 set -euo pipefail
 
-port="${1:-18773}"
-source="$(cd "$(dirname "$0")/../../backend-go" && pwd)"
-state="${TMPDIR:-/tmp}/mad-dash-monitoring-$port"
+port="${1:?usage: backend.sh <port> <seeder> [NAME=value …]}"
+seeder="${2:?usage: backend.sh <port> <seeder> [NAME=value …]}"
+shift 2
+state="${TMPDIR:-/tmp}"
+state="${state%/}/mad-dash-e2e-$port"
+server=
+stop() {
+  [ -z "$server" ] || kill "$server" 2>/dev/null || true
+  wait || true
+  rm -rf "$state"
+}
+trap stop EXIT
+trap 'exit 0' INT TERM
+
 rm -rf "$state"
 mkdir -p "$state/files"
-(cd "$source" && go build -o "$state/app" .)
-
+# The second program is what e2e/instance.ts runs.
+(cd "$(dirname "$0")/../../backend-go" && go build -o "$state/app" . && go build -o "$state/browser" ./tests/browser)
 cd "$state"
-export APP_BASE_PATH="$state" APP_ENV=testing SERVER_HOST=127.0.0.1 SERVER_PORT="$port"
-export APP_KEY="base64:$(openssl rand -base64 32)" MD_EMBED_SECRET="$(openssl rand -hex 32)"
-export DATABASE_URL="sqlite:$state/app.sqlite" MD_SQLITE_ROOT="$state/files"
-export CACHE_STORE=database QUEUE_CONNECTION=database MAIL_MAILER=log
-export MD_AUTH_PER_MINUTE=60 MD_BLOCK_PRIVATE_NETWORKS=false
+cat > .env <<EOF
+APP_ENV=testing
+APP_KEY=base64:$(openssl rand -base64 32)
+APP_URL=http://127.0.0.1:$port
+MD_EMBED_SECRET=$(openssl rand -hex 32)
+DATABASE_URL=sqlite:$state/app.sqlite
+MD_SQLITE_ROOT=$state/files
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+MAIL_MAILER=log
+MD_AUTH_PER_MINUTE=60
+MD_BLOCK_PRIVATE_NETWORKS=false
+EOF
+[ $# -eq 0 ] || printf '%s\n' "$@" >> .env
 
-./app migrate --force
-./app db:seed monitoring --force
-exec ./app serve
+app=(env -i PATH="$PATH" HOME="$state" TMPDIR="$state" APP_BASE_PATH="$state" "$state/app")
+
+"${app[@]}" migrate --force
+[ "$seeder" = - ] || "${app[@]}" db:seed "$seeder" --force
+"${app[@]}" serve --host 127.0.0.1 --port "$port" &
+server=$!
+wait "$server"

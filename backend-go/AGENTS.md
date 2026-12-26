@@ -80,8 +80,8 @@ The rewrite of `../backend` (PHP), in progress. Plan and reasons:
     repeat the key.
   - `dbtest/`: the real databases of the tests that compare answers.
 - `tests/contract/`: the cases recorded from PHP. `tests/feature/`: tests through HTTP.
-  `tests/docs/`: what the documents promise. `tests/browser/`: runs one alert or one
-  subscription at once, for the browser tests.
+  `tests/docs/`: what the documents promise. `tests/browser/`: does what the browser
+  tests cannot wait for, like the hour of an alert.
 
 ## Commands
 
