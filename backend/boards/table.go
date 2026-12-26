@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"app/api"
+	"app/catalog"
 	"app/engine/meaning"
 	"app/models"
 	"app/semantic"
@@ -24,13 +25,19 @@ func OfTable(ctx context.Context, source *models.DataSource, name string) (*mode
 			Table  string `json:"table"`
 		}{"table", reason, name})
 	}
+	metadata, err := catalog.Of(ctx, source.ID)
+	if err != nil {
+		return nil, err
+	}
 	for _, table := range schema.Tables {
 		if table.Name != name {
 			continue
 		}
 		var columns []meaning.Column
 		for _, column := range table.Columns {
-			columns = append(columns, meaning.Column{Name: column.Name, Native: column.Type})
+			columns = append(columns, meaning.Column{
+				Name: column.Name, Native: column.Type, NotAdditive: metadata[source.ID].Column(name, column.Name).NotAdditive,
+			})
 		}
 		definition := meaning.Explore(name, columns)
 		if len(definition.Fields) == 0 {
