@@ -80,7 +80,10 @@ func TestCodeOnlyRunsAfterAPersonLetsIt(t *testing.T) {
 				}
 			}
 			contains(t, body, `"type":"table"`)
-			contains(t, body, `"closed":true`)
+			// The team reads that the card waits for somebody. A visitor does not get the card.
+			if strings.Contains(body, `"closed":true`) != (name == "studio") {
+				t.Errorf("%s, %s: a closed card is there: %v", when, name, name != "studio")
+			}
 		}
 	}
 	allow := map[string]any{"html": cardCode}

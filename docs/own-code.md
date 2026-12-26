@@ -19,8 +19,9 @@ Turned off again, no page gets any code, at once.
 Each text only runs after **a person lets it run**, with **Allow and use** in the studio, and their name and the
 date are shown to who edits the card. One letter changed is another text. So what comes from an API key, an
 assistant, a [file](content-as-code.md) or a [package](solution-packages.md) stays in the card, and waits
-for somebody to open it, try it and allow it. Who only reads the dashboard sees *This card is not available
-yet*, or the table. The [audit trail](audit.md) has each time, without the code.
+for somebody to open it, try it and allow it. Until then, a chart is drawn as a table. In place of a card of
+text, who reads the dashboard in the studio sees *This card is not available yet*, and a public link or an embed
+does not have the card. The [audit trail](audit.md) has each time, without the code.
 
 ## Write it
 
