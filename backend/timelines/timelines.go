@@ -57,19 +57,35 @@ func Events(ctx context.Context, may *permissions.Permissions) (*model.Builder[m
 	}, Member(may))
 }
 
+// placesOf are the places of what the timeline is about, which needs the dashboard and the model
+// loaded.
+func placesOf(t *models.Timeline) (places []permissions.Place) {
+	if t.Dashboard != nil {
+		places = append(places, permissions.Place{Collection: t.Dashboard.CollectionID})
+	}
+	if t.Dataset != nil {
+		places = append(places, permissions.Place{Collection: t.Dataset.CollectionID, Source: &t.Dataset.DataSourceID})
+	}
+
+	return places
+}
+
 // MustEdit refuses whoever may not change what the timeline is about. It needs the
 // dashboard and the model loaded.
 func MustEdit(may *permissions.Permissions, t *models.Timeline) error {
-	if t.Dashboard != nil {
-		if err := may.MustEditContent(permissions.Place{Collection: t.Dashboard.CollectionID}); err != nil {
+	for _, place := range placesOf(t) {
+		if err := may.MustEditContent(place); err != nil {
 			return err
 		}
 	}
-	if t.Dataset != nil {
-		return may.MustEditContent(permissions.Place{Collection: t.Dataset.CollectionID, Source: &t.Dataset.DataSourceID})
-	}
 
 	return nil
+}
+
+// Sees tells whether the member may know of a timeline, also when it is in the trash. It needs
+// the same.
+func Sees(may *permissions.Permissions, t *models.Timeline) bool {
+	return !slices.ContainsFunc(placesOf(t), func(place permissions.Place) bool { return !may.SeeContent(place) })
 }
 
 // Changed marks that there is something new to draw. It goes in the same transaction.

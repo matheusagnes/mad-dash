@@ -220,7 +220,7 @@ func tables(definition enginemodel.Definition) []string {
 // ones that a token still opens. The draft reaches nobody.
 func (i *inspection) readPublished(ctx context.Context) error {
 	organization := tenant.Organization(ctx).ID
-	tokens, err := db.Table("embed_tokens").WhereEq("organization_id", organization).WhereNull("revoked_at").
+	tokens, err := db.Table("embed_tokens").WhereEq("organization_id", organization).WhereNotNull("dashboard_id").WhereNull("revoked_at").
 		WhereGt("expires_at", date.Now(ctx)).Select("dashboard_id", "dashboard_version_id").
 		Get[struct {
 		DashboardID        int64

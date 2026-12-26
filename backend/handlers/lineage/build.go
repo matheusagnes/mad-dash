@@ -545,7 +545,7 @@ func (b *builder) addEmbedTokens() error {
 		Subject     *string
 		ExpiresAt   time.Time
 	}](b, db.Table("embed_tokens").WhereEq("organization_id", tenant.Organization(b.ctx).ID).
-		WhereNull("revoked_at").WhereGt("expires_at", date.Now(b.ctx)).
+		WhereNotNull("dashboard_id").WhereNull("revoked_at").WhereGt("expires_at", date.Now(b.ctx)).
 		Select("jti", "dashboard_id", "subject", "expires_at"), "dashboard_id", b.dashboards)
 	for _, one := range found {
 		name := one.JTI

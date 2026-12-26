@@ -708,6 +708,9 @@ func boards(route *routing.Router) {
 		editor.Get("/{ulid}/public-links", timelines.IndexLinks).Name("public-link.index")
 		editor.Post("/{ulid}/public-link", timelines.StoreLink).Name("public-link.store")
 		editor.Delete("/{ulid}/public-link", timelines.DestroyLink).Name("public-link.destroy")
+		editor.Get("/{ulid}/share", timelines.ShowShare).Name("share.show")
+		editor.Put("/{ulid}/share", timelines.UpdateShare).Name("share.update")
+		route.Middleware(access.ThrottleEmbeds{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/embed-token", timelines.StoreToken).Name("embed-token")
 		route.Middleware(access.ThrottleQueries{}, access.Role{Minimum: models.Editor}).Post("/{ulid}/import", timelines.Import).Name("events.import")
 	})
 	route.Prefix("/trash").Name("trash.").Group(func(route *routing.Router) {
