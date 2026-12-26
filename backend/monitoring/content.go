@@ -150,7 +150,7 @@ func ReadContent(ctx context.Context) (*Content, error) {
 }
 
 // alone are the queries that the server makes by itself: nobody looks at them.
-var alone = []string{"materialize", "rollup", "warm"}
+var alone = []string{"materialize", "rollup", "warm", "data_test"}
 
 // Unused is what nobody has looked at since a moment, and that nothing else needs. What was
 // changed after it is not old enough to tell.

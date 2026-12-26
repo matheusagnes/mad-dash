@@ -45,6 +45,7 @@ const run = (edited: Partial<TransformRun> = {}): TransformRun => ({
   scheduled: false,
   rowsRead: 12,
   rows: 12,
+  checks: [],
   error: null,
   driverMessage: null,
   startedAt: null,
@@ -68,6 +69,7 @@ const transform = (edited: Partial<Transform> = {}): Transform => ({
   reads: ['orders'],
   from: [],
   tags: [],
+  checks: [],
   opening: null,
   converts: null,
   rows: 12,
@@ -218,6 +220,7 @@ describe('making one', () => {
     await user.click(only);
     await user.type(screen.getByLabelText('Etiquetas (opcional)'), 'Toda  Noite{Enter}');
     expect(screen.getByRole('button', { name: 'Tirar a etiqueta toda noite' })).toBeVisible();
+    await user.click(screen.getByRole('checkbox', { name: 'A tabela tem um mínimo de linhas' }));
     const save = screen.getByRole('button', { name: 'Criar e gerar agora' });
     expect(save).toBeDisabled();
     await user.selectOptions(screen.getByLabelText('Coluna que mostra o que mudou'), 'day');
@@ -236,6 +239,7 @@ describe('making one', () => {
           overlap: 24,
           key: ['id'],
           tags: ['toda noite'],
+          checks: [{ kind: 'rows', columns: [], limit: 1, holds: true }],
         },
       ]),
     );
@@ -281,6 +285,24 @@ describe('one of them', () => {
     await waitFor(() => expect(alert).toHaveTextContent('mais de 50.000 linhas'));
     expect(alert).toHaveTextContent('Só o que mudou');
     expect(alert).toHaveTextContent('continua com os dados de antes');
+  });
+
+  it('says what a check found, and lets the rows in when somebody decides it', async () => {
+    const check = { id: '1', kind: 'filled' as const, columns: ['city'], limit: 0, holds: true };
+    serve([
+      transform({
+        checks: [check],
+        lastRun: run({
+          status: 'failed',
+          error: 'transform.check_failed',
+          checks: [{ ...check, ok: false, found: 3 }],
+        }),
+      }),
+    ]);
+    open('/transforms/one');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Linhas sem valor em city: 3.');
+    await userEvent.click(screen.getByRole('button', { name: /publicar mesmo assim/ }));
+    await waitFor(() => expect(sent).toEqual([{ anyway: true }]));
   });
 
   it('makes all of it again when only what changed is read', async () => {

@@ -24,7 +24,8 @@ export const transformsApi = {
     const answer = await http<TransformRun[]>(`${BASE}/${ulid}/runs?page=${page}`);
     return { runs: answer.data, total: Number(answer.meta?.total ?? answer.data.length) };
   },
-  start: (ulid: string, whole: boolean) => api.post<Transform>(`${BASE}/${ulid}/runs`, { whole }),
+  start: (ulid: string, how: { whole?: boolean; anyway?: boolean }) =>
+    api.post<Transform>(`${BASE}/${ulid}/runs`, how),
   cancel: (ulid: string, run: string) => api.post<Transform>(`${BASE}/${ulid}/runs/${run}/cancel`),
   versions: async (ulid: string, page: number) => {
     const answer = await http<Version[]>(`${BASE}/${ulid}/versions?page=${page}`);

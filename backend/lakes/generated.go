@@ -184,7 +184,7 @@ func Put(ctx context.Context, table *models.LakeTable, delivery *lake.Delivery, 
 	if err != nil {
 		return nil, err
 	}
-	all := slices.Clone(origins)
+	all, before := slices.Clone(origins), table.Origins
 	if table.Origins != nil {
 		all = append(all, table.Origins.V...)
 		slices.Sort(all)
@@ -198,6 +198,9 @@ func Put(ctx context.Context, table *models.LakeTable, delivery *lake.Delivery, 
 	receipt, err := engine.Deliver(ctx, home, delivery)
 	if err != nil {
 		return nil, err
+	}
+	if !receipt.Published { // a check holds it, and the table has the rows from before
+		return receipt, model.Update(ctx, table, db.Values{"origins": before})
 	}
 	j := &job{ctx: ctx, table: table}
 	values := db.Values{

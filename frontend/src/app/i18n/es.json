@@ -3520,7 +3520,8 @@
       "redo": "Rehacer",
       "issuesTitle": "Corrige esto antes de guardar",
       "serverErrorTitle": "El servidor rechazó el modelo",
-      "expressionAt": "línea {{line}}, columna {{col}}"
+      "expressionAt": "línea {{line}}, columna {{col}}",
+      "tests": "Pruebas"
     },
     "tables": {
       "available": "Tablas del esquema",
@@ -5866,7 +5867,8 @@
         "model_changed": "El modelo cambió después de crear la tabla a partir de él. Conviértelo de nuevo.",
         "model_params": "El modelo tiene parámetros que llenar, y una tabla no tiene quien los llene.",
         "model_joins": "Una unión del modelo repite o quita filas, y los números cambiarían en una sola tabla. Indica en el modelo que cada fila encuentra como máximo una, o escribe la consulta a mano.",
-        "model_empty": "El modelo no lee ninguna columna."
+        "model_empty": "El modelo no lee ninguna columna.",
+        "checks": "Una comprobación habla de una columna que el resultado no tiene, o está incompleta."
       },
       "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
       "too_many_rows": "Más filas de las que caben en una vez",
@@ -5874,7 +5876,24 @@
       "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
       "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
       "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
-      "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez."
+      "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez.",
+      "check_failed": "Las filas nuevas no pasaron la comprobación."
+    },
+    "data_test": {
+      "invalid": "Esta prueba no es posible. Revisa los campos.",
+      "no_source": "La conexión está en la papelera, o sus filas ahora tienen reglas de acceso.",
+      "no_number": "La respuesta no es un número que se pueda comparar.",
+      "rules": "Las filas de esta conexión tienen reglas de acceso, así que el número cambia según la persona y no se puede probar.",
+      "reasons": {
+        "metric": "El modelo ya no tiene esta métrica.",
+        "segment": "El modelo ya no tiene este segmento.",
+        "limits": "Indica el mínimo o el máximo, con el mínimo menor que el máximo.",
+        "params": "El modelo pide un valor para leerse, y una prueba no tiene quien lo llene.",
+        "schedule": "Este horario no es posible. Revisa los campos.",
+        "room": "El modelo llegó al máximo de pruebas.",
+        "no_source": "La conexión de este modelo ya no existe.",
+        "per_customer": "En esta conexión cada cliente tiene su propia base, así que no hay un número de todos."
+      }
     }
   },
   "assistant": {
@@ -7401,7 +7420,8 @@
       "alerts": "Alertas",
       "reports": "Informes",
       "lake": "Copias del lake",
-      "transforms": "Tablas generadas"
+      "transforms": "Tablas generadas",
+      "tests": "Pruebas de los modelos"
     },
     "coverage_other": "{{count}} configurados · {{unknown}} sin verificar",
     "coverage_zero": "{{count}} configurados · {{unknown}} sin verificar",
@@ -7469,7 +7489,11 @@
         "transform_ok": "La última vez funcionó.",
         "transform_failed": "La tabla no se generó la última vez. Los paneles siguen con los datos anteriores. Abre la tabla para ver el motivo.",
         "transform_running": "La tabla se está generando.",
-        "transform_empty": "La tabla aún no tiene datos."
+        "transform_empty": "La tabla aún no tiene datos.",
+        "test_ok": "El número está como se esperaba.",
+        "test_broken": "El número no está como se esperaba. Revísalo antes de confiar en los paneles que usan el modelo.",
+        "test_failed": "No se pudo leer el número. Abre la prueba para ver el motivo.",
+        "test_unverified": "Aún no se ha probado."
       }
     },
     "runtime": {
@@ -11160,7 +11184,8 @@
         "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
         "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
         "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
-        "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez, así que quedó como estaba. Mira la otra primero."
+        "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez, así que quedó como estaba. Mira la otra primero.",
+        "check_failed": "Las filas nuevas no pasaron la comprobación, así que no se publicaron."
       },
       "short": {
         "transform": {
@@ -11170,7 +11195,8 @@
           "column_mark": "La columna que muestra lo que cambió no sirve",
           "column_type": "Una columna no se puede guardar",
           "no_space": "El lake está lleno",
-          "origin_failed": "Esperaba una tabla que falló"
+          "origin_failed": "Esperaba una tabla que falló",
+          "check_failed": "No pasó la comprobación"
         },
         "query": {
           "timeout": "Tardó demasiado"
@@ -11251,8 +11277,68 @@
         "description": "descripción",
         "query": "consulta",
         "mode": "cómo se rehace",
-        "tags": "etiquetas"
+        "tags": "etiquetas",
+        "checks": "comprobaciones"
+      }
+    },
+    "checks": {
+      "title": "Comprobar antes de publicar (opcional)",
+      "hint": "Lo que debe ser cierto en las filas nuevas.",
+      "rows": "La tabla tiene un mínimo de filas",
+      "rowsLimit": "Mínimo",
+      "drop": "La tabla no pierde muchas filas de una vez",
+      "dropLimit": "Máximo (%)",
+      "unique": "No hay dos filas con los mismos valores en:",
+      "filled": "Estas columnas nunca vienen vacías:",
+      "fails": "Si algo no está bien",
+      "holds": "Mantener los datos de antes y esperar mi decisión",
+      "anyway": "Publicar de todos modos y avisar aquí",
+      "letIn": "Generar de nuevo y publicar de todos modos",
+      "warns": "Publicada, pero algo no está como esperabas",
+      "found": {
+        "rows": "Pocas filas: {{found}}, y el mínimo es {{limit}}.",
+        "drop": "La tabla perdería {{found}} filas de una vez, más del {{limit}}%.",
+        "unique": "Filas repetidas en {{columns}}: {{found}}.",
+        "filled": "Filas sin valor en {{columns}}: {{found}}."
       }
     }
+  },
+  "dataTests": {
+    "title": "Pruebas de {{model}}",
+    "subtitle": "Lo que se espera de los números de este modelo. Cuando uno cambia sin motivo, te enteras antes que quien abre el panel.",
+    "add": "Nueva prueba",
+    "edit": "Editar prueba",
+    "empty": "Aún no hay pruebas",
+    "emptyHint": "Por ejemplo: la facturación nunca es menor que cero, o ningún pedido queda sin cliente.",
+    "dialogHint": "Cuando empieza a fallar, los administradores y quien la creó reciben un correo.",
+    "name": "Nombre",
+    "namePlaceholder": "Ej.: ningún pedido sin cliente",
+    "number": "Número",
+    "rows": "Cantidad de filas",
+    "segment": "Solo en el segmento",
+    "everything": "Todo",
+    "least": "Como mínimo",
+    "most": "Como máximo",
+    "limitsHint": "Rellena uno o ambos. Para “ninguna fila”, usa 0 como máximo.",
+    "between": "entre {{least}} y {{most}}",
+    "atLeast": "como mínimo {{least}}",
+    "atMost": "como máximo {{most}}",
+    "inSegment": "{{number}} en {{segment}}",
+    "found": "Encontrado: {{value}}",
+    "noAnswer": "No se pudo leer el número.",
+    "next": "próxima vez {{at}}",
+    "run": "Probar ahora",
+    "running": "Probando…",
+    "editOne": "Editar la prueba {{name}}",
+    "removeOne": "Eliminar la prueba {{name}}",
+    "removeTitle": "¿Eliminar la prueba “{{name}}”?",
+    "removeHint": "Nadie más recibirá avisos sobre este número. El modelo y los datos no cambian.",
+    "states": {
+      "passed": "Como se esperaba",
+      "broken": "Fuera de lo esperado",
+      "failed": "Sin respuesta",
+      "none": "Aún sin probar"
+    },
+    "when": "Cuándo probar"
   }
 }

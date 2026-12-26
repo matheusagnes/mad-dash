@@ -461,12 +461,13 @@ var quiet = strings.Fields(`
 	/api/v1/transforms/{ulid} /api/v1/transforms/{ulid}/runs /api/v1/transforms/{ulid}/versions`)
 
 // refusing are the ones that have no answer here: nobody can be let out of the organization
-// to read what has rules, nor copy it, a card in SQL asks nothing that the explorer knows, and
+// to read what has rules, nor copy it or expect one number of it, a card in SQL asks nothing that the explorer knows, and
 // the rest is not turned on.
 var refusing = strings.Fields(`
 	/api/v1/dashboards/{ulid}/public-link /api/v1/dashboards/{ulid}/integration /api/v1/metrics /api/v1/metrics/processes /api/v1/mcp/authorization
 	/api/v1/auth/oidc/redirect /api/v1/organizations/current/operational-diagnostics /api/v1/widgets/{ulid}/question
-	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews /api/v1/referrals`)
+	/api/v1/lake/datasources/{ulid}/table /api/v1/lake/datasources/{ulid}/pace /api/v1/ai/reviews /api/v1/referrals
+	/api/v1/datasets/{ulid}/tests`)
 
 // queries are what some routes need to be asked for.
 func (m *market) queries() map[string][]string {
@@ -794,6 +795,7 @@ var writes = strings.Fields(`
 	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening
 	POST /api/v1/transform-schedules PUT /api/v1/transform-schedules/{ulid} POST /api/v1/transform-schedules/{ulid}/runs
+	POST /api/v1/datasets/{ulid}/tests PUT /api/v1/datasets/{ulid}/tests/{test} POST /api/v1/datasets/{ulid}/tests/{test}/runs
 	POST /api/v1/datasources PATCH /api/v1/datasources/{ulid} PUT /api/v1/datasources/{ulid}/access
 	POST /api/v1/organizations/current/pictures PUT /api/v1/organizations/current/brand PUT /api/v1/organizations/current/translations/{locale}
 	POST /api/v1/organizations/current/brand/files POST /api/v1/organizations/current/themes

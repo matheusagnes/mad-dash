@@ -157,3 +157,24 @@ func TablesNotMade(ctx context.Context, from Brand, user *models.User, organizat
 		Brand:  from,
 	}.queue(ctx, user)
 }
+
+// TestsFailed tells which tests of a model began to fail.
+func TestsFailed(ctx context.Context, from Brand, user *models.User, dataset string, tests []string, page string) error {
+	ctx = Speaking(ctx, user)
+	subject := lang.Get(ctx, "A test of :model failed: :name", "model", dataset, "name", tests[0])
+	if len(tests) > 1 {
+		subject = lang.Get(ctx, ":count tests of :model failed", "count", len(tests), "model", dataset)
+	}
+
+	return Account{
+		Subject: subject,
+		Text: []string{
+			lang.Get(ctx, "A number of the model :model is not the one that was expected, or could not be read. Look before you trust the dashboards that use it.", "model", dataset),
+			strings.Join(tests, ", "),
+			lang.Get(ctx, "You will only get another email about them if they pass again and then fail."),
+		},
+		Action: lang.Get(ctx, "See what happened"), URL: page,
+		Ending: lang.Get(ctx, "You receive this because you made one of these tests, or because you are an administrator."),
+		Brand:  from,
+	}.queue(ctx, user)
+}

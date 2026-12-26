@@ -10,6 +10,7 @@ export interface OperationalHealth {
   localUpdates: { total: number; failed: number; stale: number; unverified: number };
   lake: { total: number; needsReview: number; running: number; unverified: number };
   transforms: { total: number; needsReview: number; running: number; unverified: number };
+  tests: { total: number; needsReview: number; running: number; unverified: number };
   alerts: { total: number; needsReview: number; running: number; unverified: number };
   reports: { total: number; needsReview: number; running: number; unverified: number };
 }
@@ -21,6 +22,7 @@ export const operationCategories = [
   'localUpdates',
   'lake',
   'transforms',
+  'tests',
   'alerts',
   'reports',
 ] as const;

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/db"
@@ -20,6 +21,7 @@ import (
 	"app/api"
 	"app/audit"
 	"app/boards"
+	"app/engine/lake"
 	"app/engine/params"
 	"app/engine/result"
 	"app/engine/sqlgen"
@@ -137,6 +139,7 @@ type Wish struct {
 	Overlap       int64
 	Key           []string
 	Tags          []string
+	Checks        []lake.Check
 	// Converts is the model that the SQL was written from.
 	Converts *models.Dataset
 }
@@ -217,7 +220,7 @@ func edit(ctx context.Context, source *models.DataSource, made *models.Transform
 		}
 		values := db.Values{
 			"label": edited.Label, "description": edited.Description, "sql": edited.SQL, "dataset_id": edited.DatasetID, "question": edited.Question,
-			"mode": edited.Mode, "changed_column": edited.ChangedColumn, "overlap": edited.Overlap, "key": edited.Key, "reads": edited.Reads, "tags": edited.Tags,
+			"mode": edited.Mode, "changed_column": edited.ChangedColumn, "overlap": edited.Overlap, "key": edited.Key, "reads": edited.Reads, "tags": edited.Tags, "checks": edited.Checks,
 		}
 		if err := model.Update(ctx, made, values); err != nil {
 			return err
@@ -363,10 +366,33 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, made *models.T
 			return refused("key", "missing", fmt.Sprintf("The answer has no column %q.", name))
 		}
 	}
+	if made.Checks, err = checksOf(w.Checks, columns); err != nil {
+		return err
+	}
 	known, err := tenant.Query[models.LakeTable](ctx).Pluck[string](ctx, "name")
 	made.Reads = db.NewJSON(append([]string{}, transform.Reads(question.SQL, source.Engine, append(known, made.Name))...))
 
 	return err
+}
+
+// checksOf refuses a check that could never tell anything.
+func checksOf(wished []lake.Check, columns []string) (db.JSON[[]lake.Check], error) {
+	checks := make([]lake.Check, len(wished))
+	for i, check := range wished {
+		check.ID, check.Columns = strconv.Itoa(i+1), append([]string{}, check.Columns...)
+		for _, name := range check.Columns {
+			if !slices.Contains(columns, name) {
+				return db.JSON[[]lake.Check]{}, refused("checks", "checks", fmt.Sprintf("The answer has no column %q, which a check is about.", name))
+			}
+		}
+		about := check.Kind == "unique" || check.Kind == "filled"
+		if about == (len(check.Columns) == 0) || check.Limit < 0 || check.Kind == "drop" && check.Limit > 100 {
+			return db.JSON[[]lake.Check]{}, refused("checks", "checks", "A check of unique or filled values is about some columns, and the others are about how many rows there are.")
+		}
+		checks[i] = check
+	}
+
+	return db.NewJSON(checks), nil
 }
 
 func repeated(columns []string) string {

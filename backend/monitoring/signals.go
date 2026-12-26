@@ -104,6 +104,20 @@ func ofTransform(made *models.Transform, last *models.TransformRun) Signal {
 	return Signal{Fine, "transform_ok", at}
 }
 
+func ofTest(test *models.DataTest) Signal {
+	at := api.Time(test.CheckedAt)
+	switch {
+	case test.Status == nil:
+		return Signal{Unverified, "test_unverified", at}
+	case *test.Status == models.TestPassed:
+		return Signal{Fine, "test_ok", at}
+	case *test.Status == models.TestBroken:
+		return Signal{Attention, "test_broken", at}
+	}
+
+	return Signal{Attention, "test_failed", at}
+}
+
 func lastOf(made *models.Transform, runs []models.TransformRun) *models.TransformRun {
 	for i := range runs {
 		if made.LastRunID != nil && runs[i].ID == *made.LastRunID {
