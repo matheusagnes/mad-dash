@@ -135,8 +135,8 @@ func keyed(t *testing.T, client *laraveltest.Client, as tests.Person) {
 }
 
 type frame struct {
-	Type, Delta, ToolCallID, ToolName, Subject, ErrorText string
-	Input, Output                                         jsontext.Value
+	Type, MessageID, Delta, ToolCallID, ToolName, Subject, ErrorText string
+	Input, Output                                                    jsontext.Value
 }
 
 // heard are the frames of an answer, and the conversation they are of.

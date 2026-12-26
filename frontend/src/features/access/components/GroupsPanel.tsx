@@ -82,6 +82,8 @@ export function GroupsPanel() {
                   <p className="text-sm text-muted-foreground">
                     {t('access.groups.memberCount', { count: group.members.length })}
                     {group.downloads === false && ` · ${t('access.groups.noDownloads')}`}
+                    {typeof group.assistantMonthly === 'number' &&
+                      ` · ${t('access.groups.questionsEach', { count: group.assistantMonthly })}`}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -171,6 +173,7 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
   const [name, setName] = useState(group?.name ?? '');
   const [description, setDescription] = useState(group?.description ?? '');
   const [downloads, setDownloads] = useState(group?.downloads !== false);
+  const [questions, setQuestions] = useState(String(group?.assistantMonthly ?? ''));
   const [selected, setSelected] = useState(group?.members.map((member) => member.ulid) ?? []);
   const [search, setSearch] = useState('');
   const candidates = [
@@ -206,6 +209,7 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
                   name: name.trim(),
                   description: description.trim() || null,
                   downloads,
+                  assistantMonthly: questions === '' ? null : Number(questions),
                   userIds: selected,
                 },
               },
@@ -250,6 +254,23 @@ function GroupEditor({ group, onClose }: { group?: AccessGroup; onClose: () => v
               checked={downloads}
               onCheckedChange={setDownloads}
             />
+          </div>
+          <div className="flex flex-col gap-1 text-sm">
+            <label htmlFor="group-questions">{t('access.groups.questions')}</label>
+            <Input
+              id="group-questions"
+              type="number"
+              min={0}
+              max={1_000_000}
+              step={1}
+              inputMode="numeric"
+              aria-describedby="group-questions-hint"
+              value={questions}
+              onChange={(e) => setQuestions(e.target.value)}
+            />
+            <p id="group-questions-hint" className="text-muted-foreground">
+              {t('access.groups.questionsHint')}
+            </p>
           </div>
           <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="mb-2 text-sm font-medium">

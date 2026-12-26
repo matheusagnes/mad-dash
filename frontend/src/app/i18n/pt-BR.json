@@ -74,26 +74,6 @@
       "toggle": "Assistente de IA no link público",
       "hint": "Somente leitura e limitado aos dados da versão publicada.",
       "warning": "Qualquer pessoa com o link pode perguntar — e cada pergunta é paga com a chave de IA da organização."
-    },
-    "orgKey": {
-      "title": "Chave da organização",
-      "description": "Esta chave paga o assistente embutido (embeds e links públicos) e os resumos com IA agendados. A chave pessoal acima é usada só no chat do estúdio.",
-      "disabled": "O assistente embutido está desligado nesta instalação.",
-      "loading": "Carregando a chave da organização…",
-      "loadFailed": "Não foi possível carregar a chave da organização.",
-      "empty": "Nenhuma chave da organização configurada — o assistente embutido e os resumos com IA ficam indisponíveis.",
-      "keyLabel": "Chave de API da organização",
-      "keyPlaceholder": "cole a chave (ela não aparece de novo)",
-      "keySet": "Chave configurada (…{{suffix}})",
-      "keyMissing": "Sem chave",
-      "modelLabel": "Modelo padrão",
-      "modelPlaceholder": "ex.: minimax/minimax-m2",
-      "remove": "Remover a chave {{provider}} da organização",
-      "saveFailed": "Não foi possível salvar a chave da organização.",
-      "usagePeriod": "Uso em {{period}}",
-      "usage": "{{used}} de {{limit}} perguntas usadas neste mês",
-      "usageUncapped": "{{used}} perguntas usadas neste mês · sem limite",
-      "usageDigest": "{{used}} resumos com IA enviados neste mês"
     }
   },
   "digest": {
@@ -1660,7 +1640,11 @@
         "hidesColumns": "Este grupo esconde colunas de quem está nele. Mude as regras de acesso aos dados antes de excluir.",
         "downloads": "Pode baixar resultados",
         "downloadsHint": "Desligado, ninguém deste grupo baixa planilha, CSV, imagem ou PDF, mesmo que outro grupo deixe. Os números continuam na tela. Não vale para administradores.",
-        "noDownloads": "não baixa resultados"
+        "noDownloads": "não baixa resultados",
+        "questions": "Perguntas pagas pela organização por mês",
+        "questionsHint": "Quantas o assistente responde para cada pessoa do grupo com a conta da organização. Vazio segue o limite de todos.",
+        "questionsEach_one": "{{count}} pergunta por mês para cada pessoa",
+        "questionsEach_other": "{{count}} perguntas por mês para cada pessoa"
       },
       "levels": {
         "view": "Visualizar",
@@ -2439,7 +2423,8 @@
       "account": "Minha conta",
       "security": "Segurança",
       "audit": "Auditoria",
-      "appearance": "Aparência"
+      "appearance": "Aparência",
+      "assistant": "Assistente"
     },
     "dataAccess": {
       "description": "Decida quais linhas e colunas cada pessoa vê, e confira o que depende de cada conexão antes de mudar.",
@@ -4533,7 +4518,8 @@
       "provider_invalid": "Provedor de IA desconhecido.",
       "catalog_unavailable": "Não foi possível carregar o catálogo de modelos.",
       "conversation_not_found": "Conversa não encontrada.",
-      "stream_failed": "A resposta do assistente foi interrompida."
+      "stream_failed": "A resposta do assistente foi interrompida.",
+      "limit_reached": "As perguntas da organização acabaram neste mês. Elas voltam no mês que vem, ou quando um administrador aumentar o limite. Você também pode usar uma conta de IA sua."
     },
     "rate": {
       "limited": "Muitas requisições. Aguarde um instante."
@@ -4644,7 +4630,7 @@
       "description": "Peça para criar conectores, modelos, widgets e dashboards — ou para explicar os dados que você já tem."
     },
     "noKey": {
-      "description": "Informe sua própria chave de IA (OpenRouter ou MiniMax) para conversar com o assistente.",
+      "description": "Cadastre uma conta de IA para conversar com o assistente.",
       "action": "Configurar chave"
     },
     "composer": {
@@ -4668,21 +4654,10 @@
     },
     "settings": {
       "open": "Configurações de IA",
-      "title": "Configurações de IA",
-      "description": "Sua chave fica criptografada no servidor e nunca volta para o navegador.",
-      "keyLabel": "Chave de API",
-      "keyPlaceholder": "Cole sua chave",
-      "keySet": "Chave configurada (…{{suffix}})",
-      "keyMissing": "Sem chave",
-      "keySaveFailed": "Não foi possível salvar a chave.",
-      "removeKey": "Remover chave",
-      "modelLabel": "Modelo padrão",
-      "modelPlaceholder": "Selecione um modelo",
-      "modelSearch": "Buscar modelo…",
-      "modelsEmpty": "Nenhum modelo encontrado.",
-      "modelsLoading": "Carregando modelos…",
-      "modelNeedsKey": "Salve uma chave para escolher o modelo.",
-      "currentModel": "Atual: {{model}}"
+      "title": "Sua conta de IA",
+      "description": "Suas perguntas usam esta conta, e o provedor cobra nela. A chave fica guardada com criptografia e não aparece de novo.",
+      "organization": "A conta, os limites e o nome para toda a organização ficam em",
+      "organizationLink": "Configurações, Assistente"
     },
     "tools": {
       "status": {
@@ -4984,6 +4959,147 @@
         "table": "Analise a tabela {{table}} da conexão {{datasource}} ({{ulid}}): inspecione o schema dessa tabela e, se ainda não existir um modelo semântico sobre ela, crie um primeiro. Depois execute previews para entender a distribuição dos dados e crie um dashboard chamado 'Insights: {{table}}' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights.",
         "firstDashboard": "Ainda não tenho nenhum dashboard. Liste os modelos e as conexões disponíveis, escolha o conjunto de dados mais relevante e crie meu primeiro dashboard chamado 'Insights: <nome do modelo>' com 4 a 6 widgets cobrindo os principais recortes (tendência temporal se houver campo de data, top categorias, KPIs de totais). Ao final me dê um resumo dos insights."
       }
+    },
+    "account": {
+      "provider": "Provedor",
+      "compatible": "Outro servidor (formato da OpenAI)",
+      "inUse": "em uso",
+      "saved": "salva",
+      "loadFailed": "Não foi possível carregar as contas.",
+      "key": "Chave de API",
+      "optionalKey": "Chave de API (se o servidor pedir)",
+      "keyPlaceholder": "Cole a chave",
+      "keySet": "Salva (…{{suffix}}). Cole outra para trocar",
+      "keyWrong": "A chave tem entre 8 e 400 caracteres.",
+      "model": "Modelo",
+      "modelHint": "O que responde. Vazio usa o padrão desta instalação, quando existe.",
+      "deploymentHint": "O nome da implantação que você criou lá.",
+      "smallModel": "Modelo menor (opcional)",
+      "smallModelHint": "Mais barato, para tarefas simples: dar nome às conversas e escrever o texto dos resumos.",
+      "modelsFailed": "O provedor não enviou a lista de modelos. Você pode digitar o nome.",
+      "test": "Testar",
+      "testing": "Testando…",
+      "use": "Usar esta",
+      "remove": "Remover a conta {{provider}}",
+      "saveFailed": "Não deu certo. Tente de novo.",
+      "place": {
+        "address": {
+          "label": "Endereço do servidor",
+          "hint": "Começa com https:// e vai até a versão, como o provedor mostra.",
+          "wrong": "Isto não é o endereço de um servidor. Ele começa com https:// e não tem usuário, senha nem interrogação."
+        },
+        "region": {
+          "label": "Região",
+          "hint": "Onde os modelos estão, como us-east-1.",
+          "wrong": "Isto não é o nome de uma região."
+        },
+        "losesKey": "A chave salva não vai para outro endereço: cole de novo.",
+        "private": "Esta instalação não acessa endereços privados.",
+        "forbidden": "Só editores e administradores podem informar o endereço de um servidor.",
+        "insecure": "Sem https, a chave passaria pela internet à vista de qualquer um. Use um endereço com https."
+      },
+      "trial": {
+        "good": "Responde e consegue usar ferramentas.",
+        "noTools": "Responde, mas não consegue usar ferramentas. Serve para escrever resumos, e não para a conversa."
+      },
+      "problems": {
+        "key_refused": "O provedor recusou a chave.",
+        "no_credit": "A conta está sem crédito.",
+        "model_unavailable": "O provedor não tem este modelo.",
+        "too_many_requests": "Muitos pedidos em pouco tempo. Tente de novo daqui a pouco.",
+        "refused": "O provedor não aceitou o pedido. Tente outro modelo.",
+        "timeout": "O provedor demorou demais para responder.",
+        "no_answer": "O modelo não escreveu nada.",
+        "no_model_chosen": "Digite o nome de um modelo e salve.",
+        "unavailable": "Não foi possível falar com o provedor."
+      }
+    },
+    "organization": {
+      "saved": "Salvo.",
+      "account": {
+        "title": "Conta de IA da organização",
+        "hint": "Ela paga as perguntas em painéis incorporados e links públicos, e o texto dos resumos."
+      },
+      "face": {
+        "title": "Nome e ícone",
+        "hint": "Como o assistente se apresenta no estúdio, em painéis incorporados e em links públicos.",
+        "name": "Nome do assistente",
+        "icon": "Ícone do assistente",
+        "choose": "Escolher imagem",
+        "removeIcon": "Remover o ícone"
+      },
+      "instructions": {
+        "title": "Instruções",
+        "hint": "O que o assistente deve sempre levar em conta: termos da empresa, tom, o que olhar primeiro. Elas não deixam ninguém ver nem fazer mais do que já pode.",
+        "team": "Para a sua equipe",
+        "teamHint": "Usadas no estúdio e pelos programas conectados por MCP.",
+        "visitors": "Para visitantes",
+        "visitorsHint": "Usadas em painéis incorporados e links públicos. Um visitante pode descobrir o que está escrito aqui."
+      },
+      "limits": {
+        "title": "Limites da conta da organização",
+        "hint": "Quantas perguntas a conta da organização paga por mês. Quando um limite acaba, o assistente avisa e para até o mês seguinte. Vazio é sem limite, e 0 é nenhuma. Perguntas com a conta da própria pessoa são contadas e não têm limite.",
+        "none": "Sem limite",
+        "person": "Cada pessoa, no estúdio",
+        "studio": "Estúdio, todos juntos",
+        "embed": "Painéis incorporados",
+        "link": "Links públicos",
+        "digest": "Texto dos resumos",
+        "groupsHint": "Um grupo pode ter o próprio limite por pessoa, em Equipe e acesso. Quem está em vários fica com o maior.",
+        "installation": "Esta instalação permite {{limit}} perguntas por mês em painéis incorporados e links públicos, somados.",
+        "visitorsOff": "Esta instalação não oferece o assistente a visitantes."
+      },
+      "sharesKey": "Deixar quem não tem conta usar a da organização",
+      "sharesKeyHint": "Editores e administradores perguntam no estúdio sem chave própria, e a organização paga."
+    },
+    "usage": {
+      "title": "Uso",
+      "hint": "Perguntas e tokens de cada mês. Um token é um pedaço de palavra, e é o que os provedores cobram.",
+      "month": "Mês",
+      "origin": "De onde",
+      "person": "Pessoa",
+      "questions": "Perguntas",
+      "tokens": "Tokens",
+      "good": "Respostas boas",
+      "bad": "Respostas ruins",
+      "ofLimit": "{{used}} de {{limit}}",
+      "empty": "Ninguém perguntou no estúdio neste mês.",
+      "origins": {
+        "studio_assistant": "Estúdio, conta da organização",
+        "embed_assistant": "Painéis incorporados",
+        "link_assistant": "Links públicos",
+        "digest": "Texto dos resumos",
+        "studio_own_account": "Estúdio, contas das pessoas"
+      }
+    },
+    "reviews": {
+      "title": "Conversas da equipe",
+      "hint": "Para ver do que as pessoas precisam e onde o assistente falha.",
+      "readable": "Administradores podem ler as conversas",
+      "readableHint": "Todos veem um aviso no assistente. Só dá para ler o que for escrito a partir de agora, e cada leitura fica na trilha de auditoria.",
+      "since": "Desde {{when}}.",
+      "anyone": "Qualquer pessoa",
+      "rating": "Avaliação",
+      "anyRating": "Qualquer uma",
+      "empty": "Ainda não há conversas aqui.",
+      "of": "Conversa de {{name}}. O que as ferramentas mostraram não aparece aqui.",
+      "asked": "Perguntou",
+      "answered": "Assistente",
+      "tools": "Ferramentas usadas: {{names}}"
+    },
+    "notice": {
+      "counted": "Administradores veem quantas perguntas você faz, e não o que você escreve.",
+      "readable": "Administradores da organização podem ler esta conversa.",
+      "quota_one": "Resta {{left}} de {{limit}} perguntas neste mês.",
+      "quota_other": "Restam {{left}} de {{limit}} perguntas neste mês.",
+      "unknown": "Não foi possível conferir quem pode ler esta conversa. Administradores talvez possam."
+    },
+    "rating": {
+      "up": "Resposta boa",
+      "down": "Resposta ruim",
+      "why": "O que estava errado? (opcional)",
+      "send": "Enviar",
+      "failed": "Sua avaliação não foi salva."
     }
   },
   "sql": {
@@ -6308,7 +6424,9 @@
       "brand_changed": "Mudou a marca",
       "theme_created": "Criou um tema",
       "theme_changed": "Mudou um tema",
-      "theme_deleted": "Excluiu um tema"
+      "theme_deleted": "Excluiu um tema",
+      "assistant_changed": "Mudou o assistente",
+      "conversation_read": "Leu uma conversa com o assistente"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -6346,7 +6464,9 @@
       "password": "senha",
       "until": "até",
       "changed": "mudou",
-      "records": "registros abertos"
+      "records": "registros abertos",
+      "readable": "Conversas podem ser lidas",
+      "questions": "Perguntas por mês"
     },
     "values": {
       "viewer": "leitor",
@@ -6368,7 +6488,12 @@
       "logoDark": "logo para fundo escuro",
       "icon": "ícone",
       "font": "fonte",
-      "theme": "tema padrão"
+      "theme": "tema padrão",
+      "instructions": "instruções",
+      "visitorInstructions": "instruções para visitantes",
+      "sharesKey": "uso da chave da organização",
+      "readable": "leitura das conversas",
+      "limits": "limites"
     }
   },
   "brand": {

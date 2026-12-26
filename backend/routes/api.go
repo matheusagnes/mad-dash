@@ -106,16 +106,27 @@ func talks(signedIn, member *routing.Router) {
 	own.Put("/{provider}", assistant.UpdatePersonalKey).Name("update")
 	own.Delete("/{provider}", assistant.DestroyPersonalKey).Name("destroy")
 	own.Get("/{provider}/models", assistant.IndexModels).Name("models")
+	own.Middleware(access.ThrottleConnectionTests{}).Post("/{provider}/test", assistant.TestPersonalKey).Name("test")
 
 	member.Middleware(access.ThrottleAssistant{}, access.Role{Minimum: models.Editor}).Post("/ai/chat", assistant.Chat).Name("ai.chat")
 	member.Prefix("/ai/conversations").Name("ai.conversations.").Middleware(access.Role{Minimum: models.Editor}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexConversations).Name("index")
 		route.Get("/{conversation}", assistant.ShowConversation).Name("show")
+		route.Put("/{conversation}/messages/{message}/rating", assistant.Rate).Name("rate")
+	})
+	member.Middleware(access.Role{Minimum: models.Editor}).Get("/ai/assistant", assistant.Show).Name("ai.assistant")
+	member.Prefix("/ai").Name("ai.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
+		route.Get("/settings", assistant.ShowSettings).Name("settings.show")
+		route.Put("/settings", assistant.UpdateSettings).Name("settings.update")
+		route.Get("/usage", assistant.Usage).Name("usage")
+		route.Get("/reviews", assistant.IndexReviews).Name("reviews.index")
+		route.Get("/reviews/{conversation}", assistant.ShowReview).Name("reviews.show")
 	})
 	member.Prefix("/ai/org-keys").Name("ai.org-keys.").Middleware(access.Person{}, access.Role{Minimum: models.Admin}).Group(func(route *routing.Router) {
 		route.Get("/", assistant.IndexKeys).Name("index")
 		route.Put("/{provider}", assistant.UpdateKey).Name("update")
 		route.Delete("/{provider}", assistant.DestroyKey).Name("destroy")
+		route.Middleware(access.ThrottleConnectionTests{}).Post("/{provider}/test", assistant.TestKey).Name("test")
 	})
 }
 

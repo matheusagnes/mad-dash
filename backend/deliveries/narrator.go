@@ -62,11 +62,11 @@ func narrative(ctx context.Context, report *notify.Report, settings *services.AI
 	if err != nil {
 		return "", err
 	}
-	reserved, _, err := aikeys.Reserve(ctx, aikeys.Digests, 0)
+	reserved, err := aikeys.Reserve(ctx, aikeys.Digests)
 	if err != nil {
 		return "", err
 	}
-	question := chosen.Question()
+	question := chosen.Simple()
 	question.Instructions, question.MaxTokens = narrator, min(settings.Answer, narratorTokens)
 	question.Messages = []llm.Message{{Role: llm.User, Text: string(document)}}
 	call, cancel := context.WithTimeout(ctx, settings.DigestTimeout)

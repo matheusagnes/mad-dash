@@ -120,7 +120,7 @@ var theirs = []string{
 	"POST /api/v1/me/second-factor/recovery-codes", "POST /api/v1/me/second-factor/remove",
 	"POST /api/v1/me/passkeys/question", "POST /api/v1/me/passkeys", "DELETE /api/v1/me/passkeys/{id}",
 	"PUT /api/v1/me/password", "DELETE /api/v1/me/sessions", "DELETE /api/v1/me/sessions/{id}",
-	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}",
+	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}", "POST /api/v1/me/llm-keys/{provider}/test",
 	"POST /api/v1/onboarding/start", "POST /api/v1/onboarding/intent", "POST /api/v1/onboarding/steps/{step}",
 	"POST /api/v1/onboarding/skip", "POST /api/v1/onboarding/reset",
 	"PUT /api/v1/governance/favorites/{type}/{ulid}", "DELETE /api/v1/governance/favorites/{type}/{ulid}",
@@ -143,6 +143,7 @@ func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {
 			t.Errorf("%s answers %d to a reader: %.200s", name, answer.Status, answer.Body)
 		}
 	})
+	refused(t, leo.PostJSON("/api/v1/me/llm-keys/openrouter/test", nil), http.StatusUnprocessableEntity, "ai.key_required") // of nobody else
 }
 
 // A dashboard asks for all of its cards again every minute. That is not somebody who tries

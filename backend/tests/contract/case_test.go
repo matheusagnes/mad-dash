@@ -316,6 +316,8 @@ var newFields = map[string][]string{
 	"GET /api/v1/dashboards/{}/public-link":  linkFields,
 	"POST /api/v1/dashboards/{}/public-link": linkFields,
 	"GET /api/v1/embed-tokens":               {"goals", "widget"},
+	// An account of a language model may have an address and a smaller model.
+	"PUT /api/v1/me/llm-keys/{}": {"asks", "inUse", "keyless", "listsModels", "place", "ready", "smallModel"},
 
 	"GET /api/v1/dashboards/{}/subscriptions":      ofSubscriptions,
 	"POST /api/v1/dashboards/{}/subscriptions":     ofSubscriptions,
@@ -411,6 +413,12 @@ var seal = regexp.MustCompile(`,"seal":"[^"]*"`)
 // downloads tells whether results may leave in a file, which PHP let everybody do.
 var downloads = regexp.MustCompile(`,"downloads":(true|false)`)
 
+// asked is what the assistant has now: the limit of a group, and an answer that has an id,
+// for the person to say what they thought of it.
+var asked = regexp.MustCompile(`"rating":null,|"assistantMonthly":null,`)
+
+var finished = regexp.MustCompile(`("type":"finish"),"messageId":"[^"]+"`)
+
 // dates are how the labels, the headers and the columns with dates are written, which PHP
 // left as the database gave them.
 var dates = regexp.MustCompile(`"(labelFormat|format)":\{("date":"\w+",)?"kind":"date"(,"date":"\w+")?\},?|"(row|col)Formats":\[[^\]]*\],?`)
@@ -430,10 +438,10 @@ var more = strings.NewReplacer(
 // added averages up in the total of a table.
 func alike(want, got string) (string, string) {
 	const said = `,"noSum":true`
-	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal} {
+	for _, added := range []*regexp.Regexp{downloads, missing, pace, seal, asked} {
 		got = added.ReplaceAllString(got, "")
 	}
-	got = owned.ReplaceAllString(more.Replace(got), "")
+	got = finished.ReplaceAllString(owned.ReplaceAllString(more.Replace(got), ""), "$1")
 	want = strings.ReplaceAll(want, `"activationAvailable":false,`, "")
 	if dates.MatchString(got) {
 		got = strings.ReplaceAll(dates.ReplaceAllString(got, ""), ",}", "}")

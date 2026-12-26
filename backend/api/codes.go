@@ -107,6 +107,7 @@ const (
 	ExportOutdated                = "export.outdated"
 	ReportsFull                   = "report.closed_full"
 	DownloadForbidden             = "download.forbidden"
+	AILimitReached                = "ai.limit_reached"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"
 	InternalError                 = "internal.error"
 	InternalUnexpected            = "internal.unexpected"

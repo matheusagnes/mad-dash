@@ -59,6 +59,10 @@ it('creates a group with selections preserved while searching and clears the dia
   await user.type(within(dialog).getByRole('textbox', { name: /Buscar participantes/ }), 'Bruno');
   await user.click(within(dialog).getByRole('checkbox', { name: /Bruno/ }));
   expect(within(dialog).getByText('Participantes selecionados: 2')).toBeInTheDocument();
+  await user.type(
+    within(dialog).getByLabelText('Perguntas pagas pela organização por mês'),
+    '40',
+  );
   await user.click(within(dialog).getByRole('button', { name: 'Salvar grupo' }));
   await waitFor(() =>
     expect(sent).toEqual({
@@ -66,6 +70,7 @@ it('creates a group with selections preserved while searching and clears the dia
       description: null,
       downloads: true,
       userIds: ['ana', 'bruno'],
+      assistantMonthly: 40,
     }),
   );
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -95,6 +100,7 @@ it('preserves edits after a rejected save and supports removing all participants
     description: null,
     downloads: false,
     userIds: [],
+    assistantMonthly: null,
   });
   expect(dialog.getByLabelText('Nome do grupo')).toHaveValue('Financeiro');
   expect(dialog.getByRole('checkbox', { name: /Ana/ })).not.toBeChecked();

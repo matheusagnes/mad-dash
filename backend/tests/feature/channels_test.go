@@ -341,7 +341,7 @@ var loud = strings.Fields(`
 // another part of the test looks at. A new route is tried by itself when it is about a
 // connection, a model, a card or a dashboard. Any other fails the test until it is here.
 var quiet = strings.Fields(`
-	/api/v1/ai/conversations/{conversation} /api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
+	/api/v1/ai/conversations/{conversation} /api/v1/ai/reviews/{conversation} /api/v1/exports/{ulid} /api/v1/exports/{ulid}/file
 	/api/v1/widgets/{widget}/closed-reports /api/v1/widgets/{widget}/closed-reports/{report}/file
 
 	/api/v1/auth/saml/{connection}/login /api/v1/auth/saml/{connection}/metadata
@@ -464,6 +464,7 @@ func (m *market) runs() []string {
 }
 
 func (m *market) reads(t *testing.T) {
+	m.client.WithToken(m.ana.Token).PutJSON(assistantSettings, map[string]any{"readable": true}).AssertOK()
 	// What each one ran is in the history, and only there for them.
 	for _, person := range m.people() {
 		m.client.WithToken(person.Token).Get(widgets + "/" + m.cards["open"] + "/render")
@@ -573,6 +574,8 @@ var writes = strings.Fields(`
 	POST /api/v1/auth/passkey/question POST /api/v1/auth/password/forgot POST /api/v1/auth/password/reset
 	POST /api/v1/auth/register POST /api/v1/auth/saml/{connection}/acs POST /api/v1/invitations/{token}/accept
 	POST /api/v1/demo/reset POST /api/v1/demo/sessions
+	PUT /api/v1/ai/settings PUT /api/v1/ai/conversations/{conversation}/messages/{message}/rating
+	POST /api/v1/ai/org-keys/{provider}/test POST /api/v1/me/llm-keys/{provider}/test
 	PUT /api/v1/ai/org-keys/{provider} PUT /api/v1/me/llm-keys/{provider} POST /api/v1/mcp/tokens PATCH /api/v1/mcp/tokens/{id}
 	POST /api/v1/me/passkeys POST /api/v1/me/passkeys/question PUT /api/v1/me/password POST /api/v1/me/second-factor
 	POST /api/v1/me/second-factor/confirm POST /api/v1/me/second-factor/recovery-codes POST /api/v1/me/second-factor/remove
@@ -981,13 +984,18 @@ func (m *market) assistant(t *testing.T) {
 			using{"c5", "run_sql", map[string]any{"dataSourceUlid": m.source.ULID, "sql": "SELECT * FROM customers"}},
 			using{"c6", "probe_dataset_sql", map[string]any{"dataSourceUlid": m.source.ULID, "sql": "SELECT * FROM customers"}},
 		), saying("There."))
-		answer := m.client.WithToken(person.Token).PostJSON(chat, map[string]any{"message": "What do we have?"})
+		answer := m.client.WithToken(person.Token).PostJSON(chat, map[string]any{"message": "What do we have?", "told": true})
 		_, conversation := heard(t, answer)
 		m.check(t, "the stream of the chat", person, answer.Body)
 		m.check(t, "the chat again", person, m.client.WithToken(person.Token).Get("/api/v1/ai/conversations/"+conversation).AssertOK().Body)
 		if tells := m.check(t, "the prompt", person, m.model.last()); person == &m.ana && !tells {
 			t.Error("the model heard nothing of the customers from Ana")
 		}
+		// An administrator may have rules too. Of what Ana was given, nobody reads anything there.
+		review := m.client.WithToken(m.ana.Token).Get("/api/v1/ai/reviews/" + conversation).AssertOK().Body
+		contains(t, review, `"render_widget"`)
+		m.check(t, "a conversation that an administrator reads", &m.eva, review)
+		m.check(t, "a conversation that an administrator reads", &m.leo, review)
 	}
 }
 
