@@ -197,7 +197,11 @@ func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource
 		return strings.ToLower(cmp.Or(text(source.Database), "default")), nil
 	case transport.Trino, transport.Databricks:
 		return strings.ToLower(cmp.Or(option(source, "schema"), "default")), nil
-	case transport.Postgres, transport.Redshift, transport.MotherDuck:
+	case transport.Druid:
+		return "druid", nil
+	case transport.Sybase: // whose tables a name without an owner finds
+		return "dbo", nil
+	case transport.Postgres, transport.Redshift, transport.MotherDuck, transport.Vertica:
 		question = "SELECT current_schema()"
 	case transport.MySQL:
 		question = "SELECT DATABASE()"

@@ -49,6 +49,7 @@ func accountTables(ctx context.Context) error {
 			table.Boolean("service").Default(false)
 			table.Timestamp("deactivated_at").Nullable().Index()
 			table.Timestamp("demo_expires_at").Nullable()
+			table.JSON("refused_providers").Nullable()
 			table.Boolean("quiet_comments").Default(false)
 			table.Timestamps()
 		}},
@@ -65,6 +66,7 @@ func accountTables(ctx context.Context) error {
 			table.ForeignID("user_id").Index().Constrained().CascadeOnDelete()
 			table.String("provider").Length(16)
 			table.String("provider_id")
+			table.String("email").Nullable()
 			table.Timestamp("created_at")
 
 			table.Unique("provider", "provider_id")
@@ -183,6 +185,7 @@ func accountTables(ctx context.Context) error {
 			table.String("provision_source").Length(16).Default("local")
 			table.String("external_id").Nullable()
 			table.Timestamp("deactivated_at").Nullable()
+			table.Boolean("awaits_directory").Default(false)
 			table.Boolean("operational_monitoring").Default(false)
 			table.Timestamp("monitoring_granted_at").Nullable()
 			table.ForeignID("monitoring_granted_by").Nullable().References("users").NullOnDelete()
@@ -199,6 +202,8 @@ func accountTables(ctx context.Context) error {
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.String("prefix").Length(16)
 			table.Char("hash").Length(64).Unique()
+			table.Char("previous_hash").Length(64).Nullable().Unique()
+			table.Timestamp("previous_until").Nullable()
 			table.JSON("scopes").Nullable()
 			table.Timestamp("last_used_at").Nullable()
 			table.Timestamp("expires_at").Nullable()

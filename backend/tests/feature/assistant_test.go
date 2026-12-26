@@ -405,10 +405,10 @@ func TestTheChatAsksBeforeItShowsDataToOthers(t *testing.T) {
 	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
 	_ = ana
 	want := []string{
-		"add_comment", "apply_content_files", "apply_template", "create_alert", "create_data_source", "create_embed_token", "create_subscription", "create_webhook",
-		"delete_alert", "delete_collection", "delete_dashboard", "delete_dataset", "delete_event", "delete_goal", "delete_subscription", "delete_term",
+		"add_comment", "apply_content_files", "apply_template", "create_alert", "create_data_source", "create_embed_token", "create_subscription", "create_timeline_embed_token", "create_webhook",
+		"delete_alert", "delete_collection", "delete_dashboard", "delete_dataset", "delete_event", "delete_goal", "delete_post", "delete_subscription", "delete_term",
 		"delete_webhook", "delete_widget", "move_to_collection", "propose_content_changes", "publish_dashboard", "rename_data_source",
-		"revoke_public_link", "rollback_dashboard", "share_dashboard", "update_alert", "update_subscription", "update_webhook",
+		"revoke_public_link", "revoke_timeline_link", "rollback_dashboard", "share_dashboard", "share_timeline", "update_alert", "update_subscription", "update_webhook",
 	}
 	var got []string
 	for _, tool := range tools.Chat(models.Owner) {

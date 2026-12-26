@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemaTable } from '@/features/datasources/types';
 import { adhocFieldType, catalogFromTable, humanize, isExplorableTable } from '../lib/catalog';
+import i18n from '@/app/i18n';
 import { adhocDefinition } from '../lib/save';
 
 const column = (name: string, type: string) => ({
@@ -92,7 +93,7 @@ describe('ad-hoc table catalog', () => {
 
 describe('promoting an ad-hoc table into a real model', () => {
   it('writes the same definition the preview ran against', () => {
-    const definition = adhocDefinition(ORDERS);
+    const definition = adhocDefinition(ORDERS, i18n.getFixedT('pt-BR', 'explore'));
     const catalog = catalogFromTable(ORDERS);
 
     expect(definition.primary).toBe('t');
@@ -104,9 +105,11 @@ describe('promoting an ad-hoc table into a real model', () => {
     expect(definition.metrics.map((metric) => metric.name)).toEqual(
       catalog.filter((item) => item.kind === 'metric').map((item) => item.name),
     );
+    // They have the names that the person saw while asking.
+    expect(definition.metrics[1].label).toMatch(/^Soma de /);
     expect(definition.metrics[0]).toEqual({
       name: 'rows',
-      label: 'Rows',
+      label: 'Quantidade de registros',
       agg: 'count',
       field: '*',
     });

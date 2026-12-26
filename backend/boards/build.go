@@ -54,7 +54,7 @@ func Build(ctx context.Context, board *models.Dashboard, cards []kit.Card, datas
 func CreateWith(ctx context.Context, board *models.Dashboard, cards []kit.Card, ulids []string) error {
 	layout := &dashboard.Layout{Tabs: []dashboard.Tab{}, Items: make([]dashboard.Item, len(cards))}
 	for i, at := range kit.Layout(cards) {
-		layout.Items[i] = dashboard.Item{Card: &dashboard.Card{Widget: ulids[i]}, X: at.X, Y: at.Y, W: at.W, H: at.H}
+		layout.Items[i] = dashboard.Item{Card: &dashboard.Card{Source: dashboard.Source{Widget: ulids[i]}}, X: at.X, Y: at.Y, W: at.W, H: at.H}
 	}
 	if err := Arrange(board, layout, []dashboard.Filter{}); err != nil {
 		return err

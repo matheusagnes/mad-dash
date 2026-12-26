@@ -8,7 +8,11 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { useApiKeys, type ApiKey } from './api';
 import { CreateKeyDialog } from './CreateKeyDialog';
 import { KeyUsageDialog } from './KeyUsageDialog';
+import { RenewKeyDialog } from './RenewKeyDialog';
 import { RevokeKeyDialog } from './RevokeKeyDialog';
+
+const isExpired = (key: ApiKey, now: number) =>
+  key.expiresAt !== null && Date.parse(key.expiresAt) <= now;
 
 /** Settings › API keys, for administrators: the keys of the servers of the customer. */
 export function ApiKeysPanel() {
@@ -16,6 +20,7 @@ export function ApiKeysPanel() {
   const keys = useApiKeys();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
+  const [renewing, setRenewing] = useState<ApiKey | null>(null);
   const [reading, setReading] = useState<ApiKey | null>(null);
   const [opened] = useState(() => Date.now());
 
@@ -55,7 +60,7 @@ export function ApiKeysPanel() {
       {keys.data !== undefined && keys.data.length > 0 && (
         <ul className="flex flex-col divide-y divide-border rounded-lg border border-border">
           {keys.data.map((key) => {
-            const expired = key.expiresAt !== null && Date.parse(key.expiresAt) <= opened;
+            const expired = isExpired(key, opened);
             return (
               <li key={key.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -80,6 +85,8 @@ export function ApiKeysPanel() {
                       key.expiresAt !== null &&
                         !expired &&
                         t('expires', { at: when(key.expiresAt, i18n.language) }),
+                      key.previousUntil !== null &&
+                        t('previousUntil', { at: when(key.previousUntil, i18n.language) }),
                       key.createdBy !== null && t('by', { name: key.createdBy }),
                     ]
                       .filter(Boolean)
@@ -87,7 +94,7 @@ export function ApiKeysPanel() {
                       .join('')}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     variant="outline"
@@ -95,6 +102,14 @@ export function ApiKeysPanel() {
                     onClick={() => setReading(key)}
                   >
                     {t('usage')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={t('renewNamed', { name: key.name })}
+                    onClick={() => setRenewing(key)}
+                  >
+                    {t('renew')}
                   </Button>
                   <Button
                     size="sm"
@@ -113,6 +128,13 @@ export function ApiKeysPanel() {
 
       {creating && <CreateKeyDialog onClose={() => setCreating(false)} />}
       {reading !== null && <KeyUsageDialog apiKey={reading} onClose={() => setReading(null)} />}
+      {renewing !== null && (
+        <RenewKeyDialog
+          apiKey={renewing}
+          expired={isExpired(renewing, opened)}
+          onClose={() => setRenewing(null)}
+        />
+      )}
       {revoking !== null && <RevokeKeyDialog apiKey={revoking} onClose={() => setRevoking(null)} />}
     </section>
   );

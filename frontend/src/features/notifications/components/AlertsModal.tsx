@@ -151,7 +151,11 @@ export function AlertsModal({
     ? []
     : ((isDataAge ? metricsQuery.data?.dateMetrics : metricsQuery.data?.metrics) ?? []);
   const unit = (aggregation: AlertAggregation) =>
-    aggregation === 'percent_change' ? '%' : aggregation === 'age_hours' ? ' h' : '';
+    aggregation === 'percent_change' || aggregation === 'of_goal'
+      ? '%'
+      : aggregation === 'age_hours'
+        ? ' h'
+        : '';
   // A saved metric that was renamed stays visible until the user chooses its
   // replacement; never silently retarget an existing rule.
   const metricPath = isRows || isGoal ? form.aggregation : form.metricPath || metrics[0] || '';
@@ -462,10 +466,12 @@ export function AlertsModal({
                     onChange={(e) =>
                       setForm((f) => {
                         const aggregation = e.target.value as AlertAggregation;
-                        const usual = { age_hours: '24', rows: '0', goal: '0' } as Record<
-                          string,
-                          string
-                        >;
+                        const usual = {
+                          age_hours: '24',
+                          rows: '0',
+                          goal: '0',
+                          of_goal: '100',
+                        } as Record<string, string>;
                         const changesKind =
                           f.aggregation !== aggregation &&
                           (f.aggregation in usual || aggregation in usual);
@@ -477,7 +483,11 @@ export function AlertsModal({
                                 metricPath: '',
                                 threshold: usual[aggregation] ?? '',
                                 operator:
-                                  aggregation === 'goal' ? ('eq' as const) : ('gt' as const),
+                                  aggregation === 'goal'
+                                    ? ('eq' as const)
+                                    : aggregation === 'of_goal'
+                                      ? ('lt' as const)
+                                      : ('gt' as const),
                               }
                             : {}),
                         };
@@ -522,6 +532,11 @@ export function AlertsModal({
                 {isGoal && (
                   <p role="note" className="col-span-full text-xs text-muted-foreground">
                     {t('alerts.goalHint')}
+                  </p>
+                )}
+                {form.aggregation === 'of_goal' && (
+                  <p role="note" className="col-span-full text-xs text-muted-foreground">
+                    {t('alerts.ofGoalHint')}
                   </p>
                 )}
                 {form.aggregation === 'percent_change' && (
@@ -584,7 +599,9 @@ export function AlertsModal({
                             ? 'alerts.ageThreshold'
                             : form.aggregation === 'percent_change'
                               ? 'alerts.percentThreshold'
-                              : 'alerts.thresholdLabel',
+                              : form.aggregation === 'of_goal'
+                                ? 'alerts.ofGoalThreshold'
+                                : 'alerts.thresholdLabel',
                         )}
                       </Label>
                       <Input

@@ -116,12 +116,15 @@ const SERVER_STYLE = [
   'formats',
   'conditions',
   'goals',
+  'zones',
   'mix',
   'trendLine',
   'byYear',
   'axes',
   'percent',
   'order',
+  'tooltip',
+  'template',
 ] as const;
 
 /**

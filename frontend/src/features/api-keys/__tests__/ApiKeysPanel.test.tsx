@@ -24,6 +24,7 @@ const key = (id: number, change: Partial<ApiKey> = {}): ApiKey => ({
   lastUsedAt: null,
   requests: 0,
   expiresAt: null,
+  previousUntil: null,
   createdAt: '2026-12-01T10:00:00+00:00',
   createdBy: 'Ana',
   ...change,
@@ -176,4 +177,53 @@ it('shows what a key asked for', async () => {
       .map((cell) => cell.textContent),
   ).toEqual(['7', '1', '0']);
   expect(screen.getByRole('row', { name: 'mad-dash export 3 0 0' })).toBeInTheDocument();
+});
+
+it('gives a key another secret, and says until when the one before works', async () => {
+  const sent: unknown[] = [];
+  let keys = [key(1, { expiresAt: '2099-01-01T10:00:00+00:00' })];
+  server.use(
+    http.get(path, () => HttpResponse.json({ data: keys })),
+    http.post(`${path}/1/secret`, async ({ request }) => {
+      sent.push(await request.json());
+      keys = [{ ...keys[0]!, previousUntil: '2098-12-27T10:00:00+00:00' }];
+      return HttpResponse.json({ data: { ...keys[0], key: 'mdkey_second' } });
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ApiKeysPanel />);
+  await user.click(await screen.findByRole('button', { name: 'Trocar o segredo da chave Portal' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getByRole('radio', { name: 'Vale por mais 24 horas' })).toBeChecked();
+  await user.click(dialog.getByRole('button', { name: 'Trocar' }));
+  expect(await screen.findByLabelText('Chave')).toHaveValue('mdkey_second');
+  expect(dialog.getByText(/O segredo anterior também funciona até/)).toBeInTheDocument();
+  // The end of the key stays unless somebody chooses another.
+  expect(sent).toEqual([{ keepHours: 24 }]);
+
+  await user.click(screen.getByRole('button', { name: 'Já copiei' }));
+  expect(await screen.findByText(/Segredo anterior vale até/)).toBeInTheDocument();
+  expect(document.body.innerHTML).not.toContain('mdkey_second');
+});
+
+it('asks for another end when the key expired, and keeps nothing of it', async () => {
+  const sent: unknown[] = [];
+  server.use(
+    http.get(path, () =>
+      HttpResponse.json({ data: [key(1, { expiresAt: '2020-01-01T10:00:00+00:00' })] }),
+    ),
+    http.post(`${path}/1/secret`, async ({ request }) => {
+      sent.push(await request.json());
+      return HttpResponse.json({ data: { ...key(1), key: 'mdkey_second' } });
+    }),
+  );
+  const user = userEvent.setup();
+  renderWithProviders(<ApiKeysPanel />);
+  await user.click(await screen.findByRole('button', { name: 'Trocar o segredo da chave Portal' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
+  expect(dialog.queryByRole('option', { name: /A mesma/ })).not.toBeInTheDocument();
+  await user.click(dialog.getByRole('button', { name: 'Trocar' }));
+  await waitFor(() => expect(sent).toEqual([{ keepHours: 0, ttlDays: 365 }]));
+  expect(await screen.findByText('O segredo anterior não funciona mais.')).toBeInTheDocument();
 });

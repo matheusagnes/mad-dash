@@ -13,6 +13,7 @@ import (
 
 	"app/engine/block"
 	"app/engine/failure"
+	"app/engine/result"
 	"app/engine/target"
 )
 
@@ -41,6 +42,9 @@ const (
 	// Goal is how the number of a gauge is doing against its goal. It has no threshold: who
 	// waits for it is told when that changes.
 	Goal Aggregation = "goal"
+	// OfGoal is how much of its goal a number is, where 100 is all of it. Less than 100 is below
+	// the goal, wherever the goal comes from.
+	OfGoal Aggregation = "of_goal"
 )
 
 type Operator string
@@ -54,7 +58,7 @@ const (
 )
 
 var (
-	Aggregations = []Aggregation{First, Max, Min, Sum, PercentChange, AgeHours, Rows, Goal}
+	Aggregations = []Aggregation{First, Max, Min, Sum, PercentChange, AgeHours, Rows, Goal, OfGoal}
 	Operators    = []Operator{Above, AtLeast, Below, AtMost, Equal}
 )
 
@@ -120,6 +124,7 @@ const (
 	DateInTheFuture    = "data_age_future"
 	DateMaybeTruncated = "data_age_truncated"
 	GoalUnavailable    = "goal_unavailable"
+	PointUnavailable   = "point_unavailable"
 )
 
 func unavailable(reason, message string, details ...any) error {
@@ -198,6 +203,60 @@ func standing(a Answer) (Reading, bool, error) {
 	return reading, gauge.Pace.State.IsBad(), nil
 }
 
+// ofGoal is about the first goal of a number. The end of a gauge and of a bar of progress is its
+// goal, and of many bars together it is the one that is the farthest from its own.
+func ofGoal(a Answer, s *series) (Reading, error) {
+	reached := math.Inf(1)
+	look := func(comparisons []block.Comparison) {
+		for _, c := range comparisons {
+			if c.Goal && c.Reached != nil {
+				reached = *c.Reached
+
+				return
+			}
+		}
+	}
+	switch b := a.Block.(type) {
+	case *block.KPIs:
+		for _, item := range b.Items {
+			if item.Label == s.name && item.Col == s.col {
+				look(item.Comparisons)
+
+				break
+			}
+		}
+	case *block.Trend:
+		look(b.Comparisons)
+	case *block.Gauge:
+		if b.Max != 0 {
+			reached = b.Value / b.Max
+		}
+	case *block.Progress:
+		isAll := s.name == "value"
+		if isAll && (a.Truncated || b.Partial) {
+			return Reading{}, unavailable(ResultTruncated, "Rows were left out of the result, so the number would not be of all of them.")
+		}
+		for _, item := range b.Items {
+			if !isAll && item.Label != s.name {
+				continue
+			}
+			if item.Max == nil || *item.Max == 0 {
+				return Reading{}, noGoal()
+			}
+			reached = min(reached, item.Value / *item.Max)
+		}
+	}
+	if math.IsInf(reached, 1) {
+		return Reading{}, noGoal()
+	}
+
+	return Reading{Value: result.Tidy(reached * 100)}, nil
+}
+
+func noGoal() error {
+	return unavailable(GoalUnavailable, "This number has no goal now. The goal may be of a widget that who made the alert does not see any more.")
+}
+
 func (r Rule) count(a Answer) (Reading, bool, error) {
 	met, err := r.isMet(float64(a.Rows))
 	// Rows that were left out only change the answer to whether there are enough.
@@ -235,6 +294,9 @@ func (r Rule) read(a Answer, now time.Time) (Reading, error) {
 	s, err := find(a.Block, r.Metric)
 	if err != nil {
 		return Reading{}, err
+	}
+	if r.Aggregation == OfGoal {
+		return ofGoal(a, s)
 	}
 	if cards, ok := a.Block.(*block.KPIs); ok && slices.ContainsFunc(cards.Notices, func(n block.Notice) bool { return n.Reason == block.MissingCards }) {
 		return Reading{}, unavailable(ResultTruncated, "Numbers of other widgets could not be read, so this one is not of all of them.")

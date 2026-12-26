@@ -119,6 +119,13 @@ type Style struct {
 	Region string `json:"region,omitzero"`
 	// Cells is how many squares go across a map of points, instead of a pin for each one.
 	Cells int `json:"cells,omitzero"`
+	// Panels draws each series in its own chart, one next to the other.
+	Panels bool `json:"panels,omitzero"`
+	// Tooltip has columns that are only written when somebody points at the chart.
+	Tooltip []string `json:"tooltip,omitzero"`
+	// Template is how each row of a list is written, in Markdown, with {{column}} for its values
+	// and {{#}} for its place.
+	Template string `json:"template,omitzero"`
 
 	Horizontal  bool            `json:"horizontal,omitzero"`
 	Stacked     bool            `json:"stacked,omitzero"`
@@ -193,14 +200,74 @@ type Mix struct {
 	Format *model.Format     `json:"format,omitzero"`
 }
 
-// Borrowed are the ULIDs of the other widgets whose numbers the card shows, or makes one with.
-func (s *Style) Borrowed() []string {
+// Limits are the ULIDs of the other widgets whose numbers the card is read against: as a goal, as
+// the end of a band or in a rule of color.
+func (s *Style) Limits() []string {
 	var cards []string
-	for _, line := range s.Goals {
-		if line.Card != "" {
-			cards = append(cards, line.Card)
+	add := func(card string) {
+		if card != "" && !slices.Contains(cards, card) {
+			cards = append(cards, card)
 		}
 	}
+	for _, line := range s.Goals {
+		add(line.Card)
+	}
+	for _, zone := range s.Zones {
+		add(zone.Card)
+	}
+	for _, condition := range s.Conditions {
+		add(condition.Card)
+	}
+
+	return cards
+}
+
+// Settle puts the numbers of other widgets in the places of their names, and tells how many places
+// had none. A band without its number takes the others with it, and so does a rule with the ones of
+// its column: the next one would take its place, and say something else.
+func (s *Style) Settle(numbers map[string]float64) (left int) {
+	var goals []GoalLine
+	for _, line := range s.Goals {
+		if line.Card != "" {
+			number, ok := numbers[line.Card]
+			if !ok {
+				left++
+				continue
+			}
+			line.Card, line.Value = "", &number
+		}
+		goals = append(goals, line)
+	}
+	zones, hasZones := slices.Clone(s.Zones), true
+	for i := range zones {
+		if card := zones[i].Card; card != "" {
+			number, ok := numbers[card]
+			hasZones = hasZones && ok
+			zones[i].Card, zones[i].UpTo = "", &number
+		}
+	}
+	if !hasZones {
+		zones, left = nil, left+1
+	}
+	conditions, unknown := slices.Clone(s.Conditions), map[string]bool{}
+	for i := range conditions {
+		if c := &conditions[i]; c.Card != "" {
+			number, ok := numbers[c.Card]
+			if !ok {
+				unknown[c.Col] = true
+			}
+			c.Card, c.Value = "", number
+		}
+	}
+	conditions = slices.DeleteFunc(conditions, func(c Condition) bool { return c.Kind == RuleCondition && unknown[c.Col] })
+	s.Goals, s.Zones, s.Conditions = goals, zones, conditions
+
+	return left + len(unknown)
+}
+
+// Borrowed are the ones of Limits, and the ones that the card makes a number with.
+func (s *Style) Borrowed() []string {
+	cards := s.Limits()
 	if s.Mix != nil {
 		for _, name := range slices.Sorted(maps.Keys(s.Mix.Cards)) {
 			cards = append(cards, s.Mix.Cards[name])
@@ -215,11 +282,13 @@ type Condition struct {
 	Col  string        `json:"col"`
 	Kind ConditionKind `json:"kind"`
 
-	// A rule compares the number with Value, a number or a text, or with another column.
+	// A rule compares the number with Value, a number or a text, with another column, or with the
+	// number that another widget shows.
 	Op       string   `json:"op,omitzero"`
 	Value    any      `json:"value,omitzero"`
 	To       *float64 `json:"to,omitzero"` // the end of between
 	ValueCol string   `json:"valueCol,omitzero"`
+	Card     string   `json:"card,omitzero"` // the ULID of the other widget
 	Tone     Tone     `json:"tone,omitzero"`
 	Label    string   `json:"label,omitzero"` // what the color means
 
@@ -249,6 +318,9 @@ const (
 
 // RuleOps are how a rule may compare.
 var RuleOps = []string{"=", "!=", ">", ">=", "<", "<=", "between", "contains", "is_null", "is_not_null"}
+
+// numberOps are the ones that compare with one number.
+var numberOps = []string{"=", "!=", ">", ">=", "<", "<="}
 
 // GoalLine is a number to reach: a fixed one, the one of a column, which is then not drawn as
 // one more series, the one that a goal of the organization has for each period, or the one that
@@ -287,10 +359,14 @@ type ReaderNotes struct {
 	Source     string `json:"source,omitzero"`
 }
 
-// Zone colors a gauge up to a value.
+// Zone colors a gauge up to a number: a fixed one, a part of the end of the gauge, from 0 to 1,
+// the one of a column, or the one that another widget shows.
 type Zone struct {
-	UpTo float64 `json:"upTo"`
-	Tone Tone    `json:"tone"`
+	UpTo  *float64 `json:"upTo,omitzero"`
+	Share *float64 `json:"share,omitzero"`
+	Col   string   `json:"col,omitzero"`
+	Card  string   `json:"card,omitzero"` // the ULID of the other widget
+	Tone  Tone     `json:"tone"`
 }
 
 // Annotation is how the gap between two stages is measured.

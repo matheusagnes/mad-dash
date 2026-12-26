@@ -30,6 +30,18 @@ describe('readConnectionString', () => {
       },
     ],
     [
+      'jdbc:vertica://dw.acme.com:5433/vendas?user=ana&password=s3nha',
+      { engine: 'vertica', host: 'dw.acme.com', port: '5433', database: 'vendas' },
+    ],
+    [
+      'jdbc:sybase:Tds:erp.acme.com:5000/vendas?user=ana&password=s3nha',
+      { engine: 'sybase', host: 'erp.acme.com', port: '5000', database: 'vendas', encrypt: false },
+    ],
+    [
+      'jdbc:jtds:sybase://ana:s3nha@erp:5000/vendas',
+      { engine: 'sybase', host: 'erp', port: '5000', database: 'vendas', encrypt: false },
+    ],
+    [
       'mysql://ana:s3nha@[2001:db8::1]:3306/loja',
       { engine: 'mysql', host: '2001:db8::1', port: '3306', database: 'loja' },
     ],
@@ -129,4 +141,18 @@ describe('readConnectionString', () => {
       expect(readConnectionString(text)).toBeNull();
     },
   );
+
+  it('reads the address of the router of Druid', () => {
+    expect(
+      readConnectionString(
+        'jdbc:avatica:remote:url=https://druid.acme.com:9088/druid/v2/sql/avatica/;transparent_reconnection=true',
+      ),
+    ).toMatchObject({
+      engine: 'druid',
+      host: 'druid.acme.com',
+      port: '9088',
+      database: 'druid',
+      secure: true,
+    });
+  });
 });

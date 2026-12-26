@@ -3,7 +3,10 @@ package apikeys
 
 import (
 	"context"
+	"net/http"
+	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -45,7 +48,7 @@ func Index(r *web.Request) *web.Response {
 	}
 	shown := make([]models.APIKeySummary, len(keys))
 	for i := range keys {
-		shown[i] = keys[i].Summary(roles[keys[i].UserID])
+		shown[i] = keys[i].Summary(roles[keys[i].UserID], date.Now(r))
 		shown[i].Requests = requests[keys[i].ID]
 	}
 
@@ -93,7 +96,7 @@ func Store(r *web.Request) *web.Response {
 	return api.Created(struct {
 		models.APIKeySummary
 		Key string `json:"key"`
-	}{key.Summary(role), secret})
+	}{key.Summary(role, date.Now(r)), secret})
 }
 
 // byRoute is the working key in the route.
@@ -108,6 +111,61 @@ func byRoute(r *web.Request) (models.APIKey, error) {
 	}
 
 	return key, err
+}
+
+// Renew gives a key another secret, for a server that has to change it without stopping. What the
+// key may do, its groups and what it made stay. ttlDays is from now, and without it the end stays.
+func Renew(r *web.Request) *web.Response {
+	data, err := input.Read(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	data, err = data.Validate(r,
+		input.F("keepHours", "sometimes|integer|min:0|max:24"),
+		input.F("ttlDays", "sometimes|nullable|integer|min:1|max:3650"),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	key, err := byRoute(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	now, expires := date.Now(r), key.ExpiresAt
+	if data.Has("ttlDays") {
+		expires = nil
+		if days := data.IntOrNil("ttlDays"); days != nil {
+			expires = new(now.AddDate(0, 0, int(*days)))
+		}
+	}
+	if expires != nil && !expires.After(now) {
+		return web.Fail(api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "This key expired: say how long the new secret lasts.",
+			map[string][]string{"ttlDays": {"expired"}}))
+	}
+	membership, err := tenant.Query[models.Membership](r).WhereEq("user_id", key.UserID).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var keep int64
+	if hours := data.IntOrNil("keepHours"); hours != nil {
+		keep = *hours
+	}
+	var secret string
+	details := audit.Details{"type": "api", "renewed": true, "keepHours": keep}
+	err = audit.Change(r, models.KeyChanged, audit.Subject{Kind: audit.Key, Name: key.User.Name}, details, func(ctx context.Context) error {
+		secret, err = tokens.RenewKey(ctx, &key, time.Duration(keep)*time.Hour, expires)
+
+		return err
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return api.OK(struct {
+		models.APIKeySummary
+		Key string `json:"key"`
+	}{key.Summary(membership.Role, now), secret})
 }
 
 // Opened is what a key opened to people outside, which goes on without it.

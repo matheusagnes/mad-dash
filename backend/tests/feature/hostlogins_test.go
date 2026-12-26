@@ -533,3 +533,67 @@ func TestWhatASystemSaysOfSomebodyChoosesTheirRows(t *testing.T) {
 	h.opens(a.eva.User.Email, nil)
 	lacks(t, a.owner.Get(address).AssertOK().Body, "south")
 }
+
+// TestAPageShowsEveryCardOfADashboard has one card of each kind that reads something of its own.
+func TestAPageShowsEveryCardOfADashboard(t *testing.T) {
+	a := openClientele(t, map[string]string{"MD_AUTH_PER_MINUTE": "1000"})
+	openWorld(a.client)
+	h := a.host(t, nil)
+	areas := a.made(regions, map[string]any{
+		"name": "Areas of kilo", "property": "area", "file": strings.ReplaceAll(strings.ReplaceAll(areas, "North", "kilonorth"), `,"owner":"someone"`, ""),
+	})
+	mapped := tableOf("region", "revenue")
+	mapped["display"] = map[string]any{"type": "map_br", "style": map[string]any{"region": areas}}
+	atlas := a.made(widgets, map[string]any{"name": "Atlas", "kind": "model", "datasetUlid": a.kilo.dataset, "collectionUlid": a.kilo.collection, "spec": mapped})
+	number := tableOf("region", "revenue")
+	number["query"].(map[string]any)["dimensions"] = []any{}
+	number["display"] = map[string]any{"type": "kpis"}
+	metric := a.made(widgets, map[string]any{"name": "Revenue", "kind": "model", "datasetUlid": a.kilo.dataset, "collectionUlid": a.kilo.collection, "spec": number})
+	money := func(id, quote string) map[string]any {
+		return map[string]any{"kind": "text", "id": id, "variant": "live", "live": map[string]any{"quotes": []string{quote}}, "x": 0, "y": 40, "w": 4, "h": 3}
+	}
+	layout := showing(atlas, metric)
+	layout["items"] = append(layout["items"].([]any), sheetOf("goals"), money("money", "usd"), passage("said", "We sold {{sales.s1.total}}."))
+	layout["figures"] = []any{map[string]any{"key": "sales", "widget": a.kilo.card}}
+	board := a.kilo.board
+	a.owner.PatchJSON(board, map[string]any{"layout": layout}).AssertOK()
+	a.owner.PostJSON(board+"/publish", nil).AssertOK()
+	layout["items"] = append(layout["items"].([]any), money("later", "eur"))
+	a.owner.PatchJSON(board, map[string]any{"layout": layout}).AssertOK()
+
+	pia := h.opens(a.pia.User.Email, map[string]any{"customer": a.kilo.ulid, "can": []string{}})
+	eva := h.opens(a.eva.User.Email, map[string]any{"can": []string{"edit"}})
+	for who, client := range map[string]*laraveltest.Client{
+		"a page of the customer": pia, "a page of the team": eva, "the customer in the studio": a.as(a.pia), "a reader without anything given": h.opens(a.eva.User.Email, map[string]any{"can": []string{}}),
+	} {
+		t.Run(who, func(t *testing.T) {
+			shown := client.Get(board).AssertOK().Body
+			contains(t, shown, `{"A":"Total","B":30}`)
+			lacks(t, shown, "SUM(")
+			contains(t, client.Get(rendered(atlas, board)).AssertOK().Body, `"name":"kilonorth"`)
+			contains(t, client.Get(rendered(metric, board)).AssertOK().Body, "35")
+			numbersOf(t, client.Get(board+"/figures"+inEnglish)).expect(t, who, map[string]string{"sales.s1.total": "35"})
+			contains(t, client.Get(board+"/live/money?locale=pt-BR").AssertOK().Body, `"value":"5.2"`)
+			for _, other := range []string{"/live/later", "/live/goals", "/live/none"} { // of the draft, of another kind, of nobody
+				refused(t, client.Get(board+other), http.StatusNotFound, "resource.not_found")
+			}
+			refused(t, client.Get(a.zulu.board+"/live/money"), http.StatusNotFound, "resource.not_found")
+			refused(t, client.Get(a.zulu.board+"/figures"), http.StatusNotFound, "resource.not_found")
+		})
+	}
+	// Who edits there sees what is being written, and the numbers that a text may tell.
+	eva.Get(board + "/live/later?mode=draft").AssertOK()
+	if status := pia.Get(board + "/live/later?mode=draft").Status; status != http.StatusNotFound {
+		t.Errorf("a card that is not published answers %d to the customer", status)
+	}
+	numbers := widgets + "/" + a.kilo.card + "/figures" + inEnglish
+	contains(t, eva.Get(numbers).AssertOK().Body, "35")
+	refused(t, pia.Get(numbers), http.StatusNotFound, "resource.not_found")
+	refused(t, eva.Get(widgets+"/"+a.zulu.card+"/figures"+inEnglish), http.StatusNotFound, "resource.not_found")
+	// Any other quote, the maps by themselves and the calculator are of the studio.
+	for _, client := range []*laraveltest.Client{pia, eva} {
+		refused(t, client.Get("/api/v1/live?quotes=eur"), http.StatusNotFound, "resource.not_found")
+		refused(t, client.Get(regions), http.StatusNotFound, "resource.not_found")
+		refused(t, client.PostJSON("/api/v1/sheets/calculate", sheetOf("x")), http.StatusNotFound, "resource.not_found")
+	}
+}

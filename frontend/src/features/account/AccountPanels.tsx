@@ -6,6 +6,7 @@ import { SecondFactorPanel } from '@/features/second-factor/SecondFactorPanel';
 import { EmailsPanel } from './EmailsPanel';
 import { PasskeysPanel } from './PasskeysPanel';
 import { PasswordPanel } from './PasswordPanel';
+import { ProvidersPanel } from './ProvidersPanel';
 import { SessionList } from './SessionList';
 import { SignInsPanel } from './SignInsPanel';
 
@@ -18,6 +19,7 @@ export function AccountPanels() {
       <EmailsPanel />
       <SecondFactorPanel />
       <PasskeysPanel />
+      <ProvidersPanel />
       <DevicesPanel />
       <MyProgramsPanel />
       <MySlackPanel />

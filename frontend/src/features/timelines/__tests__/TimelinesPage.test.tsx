@@ -187,4 +187,118 @@ describe('TimelinesPage', () => {
     expect(await screen.findByText('v4.2 no ar')).toBeInTheDocument();
     expect(eventCalls).toBe(1);
   });
+
+  it('shares a timeline with everybody, and tells its numbers only when somebody asks', async () => {
+    const user = userEvent.setup();
+    const sent: Record<string, unknown>[] = [];
+    let link: Record<string, unknown> | null = null;
+    server.use(
+      http.get('*/api/v1/timelines', () => HttpResponse.json({ data: [TIMELINE] })),
+      http.get('*/api/v1/customers', () => HttpResponse.json({ data: [] })),
+      http.get('*/api/v1/timelines/:ulid/links', () =>
+        HttpResponse.json({ data: link ? [link] : [] }),
+      ),
+      http.post('*/api/v1/timelines/:ulid/links/public', async ({ request }) => {
+        const terms = (await request.json()) as Record<string, unknown>;
+        sent.push(terms);
+        link = {
+          widget: null,
+          customer: null,
+          token: 'x',
+          url: 'https://bi.example.com/p/timeline/x',
+          hasPassword: false,
+          lastDay: null,
+          over: false,
+          visits: 0,
+          lastVisitedAt: null,
+          enabled: true,
+          ...link,
+          ...terms,
+        };
+        return HttpResponse.json({ data: link }, { status: 201 });
+      }),
+    );
+
+    renderPage(<TimelinesPage />);
+    await user.click(await screen.findByRole('button', { name: 'Compartilhar' }));
+    await user.click(await screen.findByRole('button', { name: 'Criar link público' }));
+
+    expect(await screen.findByLabelText('URL pública')).toHaveValue(
+      'https://bi.example.com/p/timeline/x',
+    );
+    expect(sent).toEqual([{ numbers: false }]);
+    expect(screen.queryByText('Visitantes podem baixar')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Mostrar os números' }));
+    await waitFor(() => expect(sent[1]).toEqual({ numbers: true }));
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Mostrar os números' })).toBeChecked(),
+    );
+  });
+
+  it('gives what a site needs to show a timeline, for one customer at a time', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    let sites = ['https://one.example.com'];
+    let tokens = [
+      {
+        jti: '01JTOKEN000000000000000001',
+        subject: 'cliente-42',
+        customer: null,
+        numbers: true,
+        expiresAt: '2027-01-31T10:00:00Z',
+      },
+    ];
+    server.use(
+      http.get('*/api/v1/timelines', () => HttpResponse.json({ data: [TIMELINE] })),
+      http.get('*/api/v1/customers', () =>
+        HttpResponse.json({ data: [{ ulid: 'C1', name: 'Kilo', archivedAt: null }] }),
+      ),
+      http.get('*/api/v1/timelines/:ulid/links', () => HttpResponse.json({ data: [] })),
+      http.get('*/api/v1/timelines/:ulid/embed/sites', () =>
+        HttpResponse.json({ data: { embedOrigins: sites } }),
+      ),
+      http.put('*/api/v1/timelines/:ulid/embed/sites', async ({ request }) => {
+        sites = ((await request.json()) as { embedOrigins: string[] }).embedOrigins;
+        return HttpResponse.json({ data: { embedOrigins: sites } });
+      }),
+      http.get('*/api/v1/embed-tokens', ({ request }) =>
+        HttpResponse.json({
+          data: new URL(request.url).searchParams.get('timeline') === TIMELINE.ulid ? tokens : [],
+        }),
+      ),
+      http.post('*/api/v1/timelines/:ulid/embed/token', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ data: { token: 'tok-1', expiresIn: 3600 } }, { status: 201 });
+      }),
+      http.delete('*/api/v1/embed-tokens/:jti', () => {
+        tokens = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    renderPage(<TimelinesPage />);
+    await user.click(await screen.findByRole('button', { name: 'Compartilhar' }));
+    await user.click(await screen.findByRole('tab', { name: 'Incorporar' }));
+    await user.click(await screen.findByRole('switch', { name: 'Mostrar os números' }));
+    await user.click(screen.getByRole('button', { name: 'Gerar token' }));
+    const snippet = await screen.findByLabelText('Snippet para o site hospedeiro');
+    expect((snippet as HTMLTextAreaElement).value).toContain(`timeline="${TIMELINE.ulid}"`);
+    expect((snippet as HTMLTextAreaElement).value).toContain(
+      `/api/v1/timelines/${TIMELINE.ulid}/embed/token`,
+    );
+    expect(sent).toEqual([{ ttl: 3600, numbers: true }]);
+
+    await user.type(screen.getByLabelText('Nova origem'), 'https://two.example.com/{Enter}');
+    await screen.findByRole('button', { name: 'Remover origem https://two.example.com' });
+    expect(sites).toEqual(['https://one.example.com', 'https://two.example.com']);
+
+    expect(await screen.findByText('cliente-42')).toBeInTheDocument();
+    expect(screen.getByText('com números')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Revogar token/ }));
+    expect(await screen.findByText('Nenhum token ativo.')).toBeInTheDocument();
+
+    // What was made for anybody is not there to be copied for a customer.
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Para qual cliente' }), 'Kilo');
+    expect(screen.queryByLabelText('Snippet para o site hospedeiro')).not.toBeInTheDocument();
+  });
 });

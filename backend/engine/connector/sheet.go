@@ -5,9 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 
 	"app/engine/failure"
@@ -19,9 +17,24 @@ type file struct{}
 
 func (file) Spec() *Spec {
 	return &Spec{
-		Name: "file", Title: "CSV, XLSX", Category: Files, Docs: "https://www.rfc-editor.org/rfc/rfc4180",
-		Auth: Auth{Fields: keyed()}, Hours: 1,
+		Name: "file", Title: "CSV, XLSX, ODS, XLS", Category: Files, Docs: "https://www.rfc-editor.org/rfc/rfc4180",
+		Auth: Auth{Fields: atAnAddress()}, Hours: 1,
 	}
+}
+
+// atAnAddress are the fields of an API with a key, and the ones of a server of files.
+func atAnAddress() []Field {
+	fields := keyed()
+	for i := range fields {
+		switch fields[i].Name {
+		case "url":
+			fields[i].Schemes = fileAddresses
+		case "auth":
+			fields[i].Choices = append(fields[i].Choices, SSHKey)
+		}
+	}
+
+	return append(fields, Field{Name: "privateKey", Secret: true, Long: true}, Field{Name: HostKey})
 }
 
 func (file) Check(ctx context.Context, s *Session) (*Identity, error) {
@@ -29,11 +42,14 @@ func (file) Check(ctx context.Context, s *Session) (*Identity, error) {
 	if err != nil {
 		return nil, fail(Refused, "address")
 	}
-	_, done, err := s.book(ctx)
+	file, err := s.fetch(ctx, mark{})
 	if err != nil {
 		return nil, err
 	}
-	done()
+	defer file.done()
+	if _, err := s.book(ctx, file); err != nil {
+		return nil, err
+	}
 
 	return &Identity{Name: address.Hostname()}, nil
 }
@@ -49,58 +65,32 @@ func (file) Tables(account *Account) ([]Table, error) {
 	return []Table{{Name: account.Option("table"), Mode: Whole, Columns: columns}}, nil
 }
 
-// book brings the file to the disk. Whoever gets it calls done.
-func (s *Session) book(ctx context.Context) (book *intake.Book, done func(), err error) {
-	response, err := s.open(ctx, &Call{URL: s.Fields["url"], Sign: signed(s), Header: http.Header{"Accept": {"*/*"}}})
+// book reads what came to the disk.
+func (s *Session) book(ctx context.Context, file *fetched) (*intake.Book, error) {
+	about, err := file.Stat()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	defer response.Body.Close()
-	if err := judge(&Answer{Status: response.StatusCode, Header: response.Header}); err != nil {
-		return nil, nil, err
-	}
-	temporary, err := os.CreateTemp("", "sheet-*")
-	if err != nil {
-		return nil, nil, err
-	}
-	done = func() {
-		temporary.Close()
-		os.Remove(temporary.Name())
-	}
-	size, err := io.Copy(temporary, io.LimitReader(response.Body, s.FileBytes+1))
-	switch {
-	case err != nil:
-		done()
-
-		return nil, nil, unreachable(ctx, err)
-	case size > s.FileBytes:
-		done()
-
-		return nil, nil, fail(TooLarge, "")
-	}
-	start := make([]byte, min(size, 512))
-	if _, err := temporary.ReadAt(start, 0); err != nil && !errors.Is(err, io.EOF) {
-		done()
-
-		return nil, nil, err
+	start := make([]byte, min(about.Size(), 512))
+	if _, err := file.ReadAt(start, 0); err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
 	}
 	format := intake.CSV
 	switch {
 	case bytes.HasPrefix(start, []byte("PK\x03\x04")):
 		format = intake.XLSX
+		// The first thing inside of an ODS is its type, and it is not compressed.
+		if bytes.Contains(start, []byte("application/vnd.oasis.opendocument.spreadsheet")) {
+			format = intake.ODS
+		}
+	case bytes.HasPrefix(start, []byte("\xd0\xcf\x11\xe0")):
+		format = intake.XLS
 	case isPage(start):
-		done()
-
-		return nil, nil, fail(Unexpected, "page") // most likely the one that asks for a password
+		return nil, fail(Unexpected, "page") // most likely the one that asks for a password
 	}
-	book, err = intake.Open(ctx, temporary, size, format, s.Limits)
-	if err != nil {
-		done()
+	book, err := intake.Open(ctx, file, about.Size(), format, s.Limits)
 
-		return nil, nil, sheetFailure(err)
-	}
-
-	return book, done, nil
+	return book, sheetFailure(err)
 }
 
 func isPage(start []byte) bool {
@@ -113,7 +103,7 @@ func isPage(start []byte) bool {
 func sheetFailure(err error) error {
 	refused, ok := errors.AsType[*failure.Error](err)
 	if !ok {
-		return err
+		return err // or none
 	}
 	why, _ := refused.Details.Get("reason")
 	code := Unexpected
@@ -124,13 +114,13 @@ func sheetFailure(err error) error {
 	return fail(code, plain(why))
 }
 
-// lines gives the rows of a sheet as they are written, after the titles.
-func lines(ctx context.Context, book *intake.Book, sheet string, titles func([]string) error, row func([]any) error) error {
+// lines gives the rows of a sheet as they are written, after what is known of all of them.
+func lines(ctx context.Context, book *intake.Book, sheet string, begin func(*intake.Review) error, row func([]any) error) error {
 	review, err := book.Review(ctx, sheet, nil)
 	if err != nil {
 		return sheetFailure(err)
 	}
-	if err := titles(review.Headers); err != nil {
+	if err := begin(review); err != nil {
 		return err
 	}
 	for i := range review.Types {
@@ -149,13 +139,17 @@ func lines(ctx context.Context, book *intake.Book, sheet string, titles func([]s
 }
 
 func (file) Explore(ctx context.Context, s *Session, options map[string]any) (*Preview, error) {
-	book, done, err := s.book(ctx)
+	file, err := s.fetch(ctx, mark{})
 	if err != nil {
 		return nil, err
 	}
-	defer done()
+	defer file.done()
+	book, err := s.book(ctx, file)
+	if err != nil {
+		return nil, err
+	}
 	grid := &grid{}
-	if err := lines(ctx, book, plain(options["sheet"]), grid.title, grid.see); err != nil {
+	if err := lines(ctx, book, plain(options["sheet"]), func(r *intake.Review) error { return grid.title(r.Headers) }, grid.see); err != nil {
 		return nil, err
 	}
 	preview := grid.preview()
@@ -164,18 +158,45 @@ func (file) Explore(ctx context.Context, s *Session, options map[string]any) (*P
 	return preview, nil
 }
 
+// Read gives nothing when the file is the one of the last time. It fails when it lost a column or
+// all of its rows, for somebody to look before what there is goes away.
 func (file) Read(ctx context.Context, s *Session, r *Request, row func([]any) error) (*Next, error) {
-	book, done, err := s.book(ctx)
+	last := markOf(r.Version)
+	file, err := s.fetch(ctx, last)
 	if err != nil {
 		return nil, err
 	}
-	defer done()
-	placed := &placed{mapper: Mapper{Columns: r.Columns, Zone: r.Account.Zone()}, row: row}
-	if err := lines(ctx, book, r.Account.Option("sheet"), placed.title, placed.put); err != nil {
+	if file.File != nil {
+		defer file.done()
+	}
+	if file.same {
+		return &Next{Same: true, Version: file.String()}, nil
+	}
+	book, err := s.book(ctx, file)
+	if err != nil {
 		return nil, err
 	}
+	placed := &placed{mapper: Mapper{Columns: r.Columns, Zone: r.Account.Zone()}, row: row}
+	begin := func(review *intake.Review) error {
+		if err := placed.title(review.Headers); err != nil {
+			return err
+		}
+		if gone := placed.gone(); len(gone) > 0 {
+			return fail(Columns, gone[0])
+		}
+		if review.Rows == 0 && last.Sum != "" {
+			return fail(Unexpected, "empty")
+		}
 
-	return placed.next(r.Account), nil
+		return nil
+	}
+	if err := lines(ctx, book, r.Account.Option("sheet"), begin, placed.put); err != nil {
+		return nil, err
+	}
+	next := placed.next(r.Account)
+	next.Version = file.String()
+
+	return next, nil
 }
 
 // titled gives each column of a sheet a title of its own, for the ones that repeat or have none.
@@ -273,13 +294,20 @@ func (p *placed) put(cells []any) error {
 	return p.row(row)
 }
 
-func (p *placed) next(account *Account) *Next {
-	next := &Next{}
+// gone are the columns that were chosen, and that the sheet does not have.
+func (p *placed) gone() []string {
+	var names []string
 	for _, column := range p.mapper.Columns {
 		if _, ok := p.at[column.From]; !ok {
-			next.Missing = append(next.Missing, column.Name)
+			names = append(names, column.Name)
 		}
 	}
+
+	return names
+}
+
+func (p *placed) next(account *Account) *Next {
+	next := &Next{Missing: p.gone()}
 	mapper := Mapper{seen: map[string]bool{}}
 	for _, title := range p.titles {
 		mapper.seen[title] = true

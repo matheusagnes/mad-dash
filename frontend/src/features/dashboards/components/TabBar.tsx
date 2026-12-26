@@ -82,10 +82,14 @@ export function TabBar({
   const titleOf = (tab: DashboardTab, index: number) =>
     tab.title.trim() === '' ? t('tabs.fallback', { index: index + 1 }) : tab.title;
 
+  // A list of tabs may hold nothing but tabs, and while it is edited each one
+  // has its own buttons beside it.
+  const isEdited = onRename !== undefined || onAdd !== undefined;
+
   return (
     <div
       className="mb-3 flex flex-wrap items-center gap-1"
-      role="tablist"
+      role={isEdited ? 'group' : 'tablist'}
       aria-label={t('tabs.label')}
     >
       {tabs.map((tab, index) => {
@@ -109,8 +113,9 @@ export function TabBar({
             ) : (
               <button
                 type="button"
-                role="tab"
-                aria-selected={active}
+                {...(isEdited
+                  ? { 'aria-pressed': active }
+                  : { role: 'tab', 'aria-selected': active })}
                 className={cn(
                   'flex max-w-48 items-center gap-1.5 truncate rounded-full px-3 py-1.5 text-sm',
                   active

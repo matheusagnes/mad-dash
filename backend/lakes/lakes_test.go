@@ -43,6 +43,7 @@ type engine struct {
 
 	mu       sync.Mutex
 	tables   map[string][]map[string]any // by organization/table
+	columns  map[string][]lake.Field     // of the last delivery of each one
 	receipts map[string]*lake.Receipt
 	got      []lake.Delivery
 	tidied   []lake.Tidying
@@ -51,6 +52,11 @@ type engine struct {
 	signs    []string // that were looked for
 	// refuse is answered to the next deliveries, one each.
 	refuse []lake.Failure
+	// during is what happens while the next delivery is on its way.
+	during func()
+
+	questions int
+	broken    string // what a question that fails has in its text
 }
 
 func start(t *testing.T) (*engine, map[string]string) {
@@ -61,7 +67,7 @@ func start(t *testing.T) (*engine, map[string]string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(folder) })
-	e := &engine{root: filepath.Join(folder, "root"), tables: map[string][]map[string]any{}, receipts: map[string]*lake.Receipt{}}
+	e := &engine{root: filepath.Join(folder, "root"), tables: map[string][]map[string]any{}, columns: map[string][]lake.Field{}, receipts: map[string]*lake.Receipt{}}
 	listener, err := net.Listen("unix", filepath.Join(folder, "s"))
 	if err != nil {
 		t.Fatal(err)
@@ -71,6 +77,7 @@ func start(t *testing.T) (*engine, map[string]string) {
 		fmt.Fprint(w, `{"temporary":{"limit":2048,"free":4096,"enough":true}}`)
 	})
 	mux.HandleFunc("POST /lakes/{lake}/order", e.order)
+	mux.HandleFunc("POST /lakes/{lake}/query", e.query)
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: mux}}
 	server.Start()
 	t.Cleanup(server.Close)
@@ -95,6 +102,10 @@ func (e *engine) order(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	home := r.PathValue("lake")
+	if during := e.during; during != nil && order.Deliver != nil {
+		e.during = nil
+		during()
+	}
 	var answer any
 	switch {
 	case order.Tidy != nil:
@@ -180,6 +191,17 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 	}
 	at := home + "/" + d.Table
 	had, now := e.tables[at], arrived
+	if d.Mode == lake.ModeReplace && len(d.Of) > 0 {
+		now = append(slices.DeleteFunc(slices.Clone(had), func(row map[string]any) bool {
+			for name, value := range d.Of {
+				if row[name] != value {
+					return false
+				}
+			}
+
+			return true
+		}), arrived...)
+	}
 	if d.Mode == lake.ModeUpdate || d.Mode == lake.ModeKeep {
 		come := map[string]map[string]any{}
 		for _, row := range arrived {
@@ -204,12 +226,26 @@ func (e *engine) deliver(home string, d *lake.Delivery) *lake.Receipt {
 	}
 	receipt := &lake.Receipt{Published: true, Missing: missing, Rows: int64(len(now)), Arrived: int64(len(arrived)), Bytes: 10}
 	for _, check := range d.Checks {
-		ok := check.Kind != "drop" || int64(len(had)-len(now))*100 <= int64(len(had))*check.Limit
-		receipt.Checks = append(receipt.Checks, lake.Checked{ID: check.ID, OK: ok})
+		ok, found := true, int64(0)
+		switch check.Kind {
+		case "drop":
+			ok = int64(len(had)-len(now))*100 <= int64(len(had))*check.Limit
+		case "rows":
+			found = int64(len(now))
+			ok = found >= check.Limit
+		case "filled":
+			for _, row := range now {
+				if slices.ContainsFunc(check.Columns, func(name string) bool { return row[name] == nil }) {
+					found++
+				}
+			}
+			ok = found == 0
+		}
+		receipt.Checks = append(receipt.Checks, lake.Checked{ID: check.ID, OK: ok, Found: found})
 		receipt.Published = receipt.Published && (ok || !check.Holds || d.Anyway)
 	}
 	if receipt.Published {
-		e.tables[at], e.receipts[d.Run] = now, receipt
+		e.tables[at], e.columns[at], e.receipts[d.Run] = now, d.Columns, receipt
 		os.RemoveAll(folder)
 	}
 

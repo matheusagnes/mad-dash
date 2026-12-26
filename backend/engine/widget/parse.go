@@ -35,6 +35,8 @@ const (
 	maxGaps      = 20
 	maxStageNote = 80
 	maxGroups    = 20
+	maxTooltip   = 8
+	maxTemplate  = 2000
 	minCells     = 10 // of a map of points
 	maxCells     = 100
 )
@@ -129,6 +131,17 @@ func (n node) style() Style {
 		TotalLabel: n.at("totalLabel").words(),
 		Scale:      choice(n.at("scale"), "", Intensity, GoodBad),
 		Middle:     n.at("middle").number(),
+		Panels:     n.at("panels").flag(),
+		Template:   n.at("template").words(),
+	}
+	if len(style.Template) > maxTemplate {
+		n.at("template").refuse("is too long.")
+	}
+	for _, column := range n.at("tooltip").items("must be a list of columns.") {
+		style.Tooltip = append(style.Tooltip, column.column())
+	}
+	if len(style.Tooltip) > maxTooltip {
+		n.at("tooltip").refuse("may have at most 8 columns.")
 	}
 	for _, label := range n.at("order").items("must be a list of labels.") {
 		style.Order = append(style.Order, label.words())
@@ -136,16 +149,9 @@ func (n node) style() Style {
 	for _, condition := range n.at("conditions").items("must be a list of conditions.") {
 		style.Conditions = append(style.Conditions, condition.condition())
 	}
-	borrowed := 0
 	style.Mix = n.at("mix").mix()
 	for _, goal := range n.at("goals").items("must be a list of {value, label}, {col, label}, {set, label} or {card, label}.") {
 		style.Goals = append(style.Goals, goal.goalLine())
-		if style.Goals[len(style.Goals)-1].Card != "" {
-			borrowed++
-		}
-	}
-	if borrowed > maxBorrowed {
-		n.at("goals").refuse(fmt.Sprintf("may take the numbers of at most %d other cards.", maxBorrowed))
 	}
 	if style.Axes != nil && style.Axes.Scale != "" && (style.Stacked || style.Percent) {
 		n.at("axes").at("scale").refuse("does not go with a stack: its heights would not add up.")
@@ -177,13 +183,10 @@ func (n node) style() Style {
 		style.ComboRoles = nil
 	}
 	for _, zone := range n.at("zones").items("must be a list of {upTo, tone}.") {
-		upTo, tone := zone.at("upTo").number(), choice(zone.at("tone"), "", tones...)
-		if upTo == nil || tone == "" {
-			zone.refuse("must be {upTo, tone}.")
-
-			continue
-		}
-		style.Zones = append(style.Zones, Zone{*upTo, tone})
+		style.Zones = append(style.Zones, zone.zone())
+	}
+	if len(style.Limits()) > maxBorrowed {
+		n.refuse(fmt.Sprintf("may take the numbers of at most %d other cards.", maxBorrowed))
 	}
 	if indent := n.at("indentPct"); indent.given() {
 		percent, _ := indent.numberIn(0, maxIndent)
@@ -265,6 +268,7 @@ func (n node) condition() Condition {
 		Op:       choice(n.at("op"), "", RuleOps...),
 		To:       n.at("to").number(),
 		ValueCol: n.at("valueCol").column(),
+		Card:     n.at("card").widget(),
 		Tone:     choice(n.at("tone"), "", tones...),
 		Label:    n.at("label").words(),
 		Scale:    choice(n.at("scale"), "", Intensity, GoodBad),
@@ -289,6 +293,9 @@ func (n node) condition() Condition {
 		}
 	}
 	n.ascend(c.Min, c.Max)
+	if c.Card != "" && (c.Kind != RuleCondition || c.ValueCol != "" || c.Value != nil || !slices.Contains(numberOps, c.Op)) {
+		n.at("card").refuse("goes with =, !=, >, >=, < or <=, and with no value and no valueCol.")
+	}
 	if c.Kind != RuleCondition {
 		return c
 	}
@@ -299,7 +306,7 @@ func (n node) condition() Condition {
 		n.at("op").refuse("must be one of: " + join(RuleOps) + ".")
 	case c.Tone == "":
 		n.at("tone").refuse("must be one of: " + join(tones) + ".")
-	case c.Op == "is_null" || c.Op == "is_not_null" || c.ValueCol != "" && c.Op != "between":
+	case c.Card != "" || c.Op == "is_null" || c.Op == "is_not_null" || c.ValueCol != "" && c.Op != "between":
 	case c.Op == "between":
 		if !isNumber || c.To == nil || number > *c.To {
 			n.at("value").refuse("must be the first of two numbers, and to the last.")
@@ -326,7 +333,7 @@ func (n node) goalLine() GoalLine {
 	}
 	goal := GoalLine{
 		Value: n.at("value").number(), Col: n.at("col").column(), Label: n.at("label").words(), Of: n.at("of").column(),
-		Set: n.at("set").text("must be a goal."), Card: n.at("card").text("must be a widget."),
+		Set: n.at("set").text("must be a goal."), Card: n.at("card").widget(),
 	}
 	ways := 0
 	for _, isThere := range []bool{goal.Value != nil, goal.Col != "", goal.Set != "", goal.Card != ""} {
@@ -340,11 +347,42 @@ func (n node) goalLine() GoalLine {
 	if goal.Set != "" && !ulid.MatchString(goal.Set) {
 		n.at("set").refuse("must be a goal.")
 	}
-	if goal.Card != "" && !ulid.MatchString(goal.Card) {
-		n.at("card").refuse("must be a widget.")
-	}
 
 	return goal
+}
+
+// widget is the ULID of one.
+func (n node) widget() string {
+	card := n.text("must be a widget.")
+	if card != "" && !ulid.MatchString(card) {
+		n.refuse("must be a widget.")
+	}
+
+	return card
+}
+
+func (n node) zone() Zone {
+	if !n.isObject() {
+		n.refuse("must be an object.")
+	}
+	zone := Zone{
+		UpTo: n.at("upTo").number(), Share: n.at("share").number(), Col: n.at("col").column(), Card: n.at("card").widget(),
+		Tone: choice(n.at("tone"), "", tones...),
+	}
+	ways := 0
+	for _, isThere := range []bool{zone.UpTo != nil, zone.Share != nil, zone.Col != "", zone.Card != ""} {
+		if isThere {
+			ways++
+		}
+	}
+	if ways != 1 || zone.Tone == "" {
+		n.refuse("must have a tone and one of upTo, share, col and card.")
+	}
+	if zone.Share != nil && !(*zone.Share > 0 && *zone.Share <= 1) {
+		n.at("share").refuse("must be more than 0 and at most 1.")
+	}
+
+	return zone
 }
 
 func (n node) axes() *Axes {

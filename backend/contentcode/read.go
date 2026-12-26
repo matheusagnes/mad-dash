@@ -452,7 +452,19 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	list, _ := items.([]any)
 	written, _ := input.NewData(whole).Get("figures")
 	figures, _ := written.([]any)
-	for _, one := range slices.Concat(list, figures) {
+	shows := slices.Concat(list, figures)
+	drawn := 0
+	for _, one := range list {
+		if input.NewData(one).String("widget") != "" {
+			drawn++
+		}
+		others, _ := input.NewData(one).Get("with") // the ones that are in its chart
+		for _, other := range ordered.Entries(others) {
+			shows = append(shows, other)
+			drawn++
+		}
+	}
+	for _, one := range shows {
 		slug := input.NewData(one).String("widget")
 		if slug != "" && w.cards.stored[slug] == nil && !w.has(Cards, slug) {
 			return nil, unknown("card", slug)
@@ -470,7 +482,7 @@ func (w *work) layout(home string, data input.Data, now *board) (*dashboard.Layo
 	if err != nil {
 		return nil, err
 	}
-	if len(layout.Items) != len(list) || len(layout.Figures) != len(figures) {
+	if len(layout.Items) != len(list) || len(layout.Figures) != len(figures) || len(layout.Cards()) < drawn {
 		return nil, lost("layout")
 	}
 	if layout.Writes() != nil {

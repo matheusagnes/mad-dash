@@ -1,6 +1,8 @@
 // Wire types for timelines & events — mirrors engine/timeline and
 // App\Models\TimelineEvent `toApiArray()`.
 
+import type { EventNumber, GoalState } from '@/shared/blocks/types';
+
 /** Marker glyphs a timeline may choose (mirror of engine/timeline). */
 export const TIMELINE_ICONS = [
   'flag',
@@ -49,6 +51,13 @@ export interface Timeline {
   updatedAt: string | null;
 }
 
+/** The number of a card, or of a goal that ended, as it was when the event was marked. */
+export interface MarkedNumber extends EventNumber {
+  /** The filters that the card had, as "Name: value". */
+  filters: string[];
+  state: GoalState | null;
+}
+
 export interface TimelineEvent {
   ulid: string;
   timeline: TimelineRef | null;
@@ -60,6 +69,8 @@ export interface TimelineEvent {
   /** 'YYYY-MM-DD' (all day) or 'YYYY-MM-DDTHH:mm', in the org timezone. */
   at: string;
   atUtc: string | null;
+  /** Left out for who does not see what it came from. */
+  number?: MarkedNumber;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -81,6 +92,14 @@ export interface EventPayload {
   description?: string | null;
   icon?: string | null;
   color?: string | null;
+  /** The card whose number goes with a new event. Null takes the number out of one. */
+  widget?: string | null;
+  dashboard?: string;
+  metric?: string;
+  point?: string;
+  params?: unknown;
+  filters?: unknown;
+  customerUlid?: string;
 }
 
 export interface TimelineListResult {

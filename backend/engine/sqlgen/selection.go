@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"app/engine/failure"
 	"app/engine/sqltext"
 )
 
@@ -23,6 +24,9 @@ type selection struct {
 }
 
 func (d *dialect) selection(s selection) fragment {
+	if d.ordersByNumber && len(s.order) > 0 && (d.name != Druid || len(s.group) == 0) {
+		return d.inOrder(s)
+	}
 	if d.name == Oracle && s.limit > 0 {
 		from, rows := s.skip, s.limit
 		s.skip, s.limit = 0, 0
@@ -41,7 +45,7 @@ func (d *dialect) selection(s selection) fragment {
 	if s.limit > 0 && d.name == Firebird {
 		parts = append(parts, format("first {0} skip {1}", limit, raw(strconv.Itoa(s.skip))))
 	}
-	if s.limit > 0 && s.skip == 0 && d.name == SQLServer {
+	if s.limit > 0 && s.skip == 0 && (d.name == SQLServer || d.name == Sybase) {
 		parts = append(parts, format("top {0}", limit))
 	}
 	if s.columns == nil {
@@ -66,7 +70,7 @@ func (d *dialect) selection(s selection) fragment {
 	}
 	skip := raw(strconv.Itoa(s.skip))
 	switch {
-	case d.name == Firebird: // at the start
+	case d.name == Firebird, d.name == Sybase: // at the start
 	case s.limit > 0 && d.name == Trino:
 		if s.skip > 0 {
 			parts = append(parts, format("offset {0}", skip))
@@ -84,7 +88,38 @@ func (d *dialect) selection(s selection) fragment {
 		parts = append(parts, format("offset {0} rows fetch next {1} rows only", skip, limit))
 	}
 
-	return joinAll(parts, " ")
+	whole := joinAll(parts, " ")
+	if s.skip > 0 && d.name == Sybase {
+		whole.sql = sqltext.AskRows(whole.sql, s.skip, s.limit)
+	}
+
+	return whole
+}
+
+// inOrder gives the rows a number, and reads them by it. The transport takes the number away.
+func (d *dialect) inOrder(s selection) fragment {
+	order, page := s.order, []fragment{raw("")}
+	if s.limit > 0 {
+		page = append(page, raw("limit "+strconv.Itoa(s.limit)))
+	}
+	if s.skip > 0 {
+		page = append(page, raw("offset "+strconv.Itoa(s.skip)))
+	}
+	s.order, s.limit, s.skip = nil, 0, 0
+	const rows = "__MD"
+
+	return format(`select "`+rows+`".*, row_number() over (order by {0}) as "`+sqltext.PageRow+`" from ({1}) as "`+rows+`" order by "`+sqltext.PageRow+`"{2}`,
+		joinAll(order, ", "), d.selection(s), joinAll(page, " "))
+}
+
+// inside refuses the first rows of a question in another one where that has no order.
+func (d *dialect) inside(rows selection) error {
+	if d.name != Sybase || rows.limit == 0 || len(rows.order) == 0 {
+		return nil
+	}
+
+	return failure.New(failure.Invalid, "This database cannot read the first rows of a question inside another one. Take its limit away.",
+		failure.Details("reason", "limit_inside"))
 }
 
 // path writes a table, with its schema when it has one.

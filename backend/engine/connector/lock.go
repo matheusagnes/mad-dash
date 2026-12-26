@@ -6,7 +6,8 @@ import (
 	"path"
 )
 
-// Ask is a request that changes nothing at the service.
+// Ask is a request that a service was declared with. It changes nothing there, except at a Destination,
+// where it only reaches what was made for the rows.
 type Ask struct {
 	Method string
 	// Base is the address of the API, and Path what goes after it. A * is one part of the path.

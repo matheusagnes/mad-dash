@@ -97,7 +97,7 @@ func Store(r *web.Request) *web.Response {
 		err = api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "Already a member.", failure)
 	default:
 		err = added(func(ctx context.Context) error {
-			if err := model.Update(ctx, &existing, db.Values{"deactivated_at": nil, "role": role, "external": false}); err != nil {
+			if err := model.Update(ctx, &existing, db.Values{"deactivated_at": nil, "awaits_directory": false, "role": role, "external": false}); err != nil {
 				return err
 			}
 			if err := customers.Leave(ctx, &user); err != nil {

@@ -1,0 +1,244 @@
+.review {
+  display: flex;
+  max-width: 880px;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 auto;
+  padding: 24px 20px 32px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+.review-head .blogo {
+  margin-bottom: 10px;
+}
+.review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.review-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.review-when {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+.review-when::first-letter {
+  text-transform: uppercase;
+}
+.review-state {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.review-state--approved,
+.review-state--published {
+  border-color: currentcolor;
+  color: var(--pos);
+}
+.review-state--changes {
+  border-color: currentcolor;
+  color: var(--warn);
+}
+.review-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.review-media {
+  display: flex;
+  flex: 1 1 260px;
+  max-width: 340px;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+}
+.review-media li {
+  position: relative;
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+.review-media img,
+.review-media video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 460px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  object-fit: contain;
+}
+.review-count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.7);
+  color: #fff;
+  font-size: 11.5px;
+}
+.review-words {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 280px;
+  flex-direction: column;
+  gap: 16px;
+}
+.review-places {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  list-style: none;
+}
+.review-places strong {
+  color: var(--ink-2);
+}
+.review-places a {
+  color: var(--accent-strong);
+}
+.review-heading {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.review-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.review-link {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.review-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.review-note__who {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.review-note__who strong {
+  color: var(--ink);
+}
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.review-field {
+  display: grid;
+  gap: 5px;
+}
+.review-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.review-hint {
+  color: var(--muted);
+  font-weight: 400;
+}
+.review-field input,
+.review-field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 16px; /* less makes a phone zoom in */
+}
+.review-field input {
+  max-width: 320px;
+}
+.review-field textarea {
+  resize: vertical;
+}
+.review-as {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.review-plain {
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.review-actions button {
+  min-height: 40px;
+}
+.review-approve {
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 13px/1 var(--font-sans);
+  cursor: pointer;
+}
+.review-approve:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+.review-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.review-sent {
+  color: var(--pos);
+  font-size: 12.5px;
+}
+.review :is(button, input, textarea, a, ul):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .review {
+    padding: 16px 12px 24px;
+  }
+  .review-media {
+    max-width: none;
+  }
+}

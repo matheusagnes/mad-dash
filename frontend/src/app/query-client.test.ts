@@ -25,6 +25,11 @@ describe('query retry policy', () => {
     expect(shouldRetry(0, apiError(403, 'auth.forbidden'))).toBe(false);
   });
 
+  it('says at once what the server refused', () => {
+    expect(shouldRetry(0, apiError(404, 'resource.not_found'))).toBe(false);
+    expect(shouldRetry(0, apiError(422, 'params.invalid'))).toBe(false);
+  });
+
   it('still retries an ordinary failure once', () => {
     expect(shouldRetry(0, apiError(500, 'server.error'))).toBe(true);
     expect(shouldRetry(1, apiError(500, 'server.error'))).toBe(false);

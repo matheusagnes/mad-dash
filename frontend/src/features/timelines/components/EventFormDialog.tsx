@@ -13,6 +13,10 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NativeSelect } from '@/features/datasets/components/NativeSelect';
+import { EventNumberText } from '@/shared/blocks/EventNumberText';
+import { formatNumber } from '@/shared/blocks/format';
+import type { EventNumber } from '@/shared/blocks/types';
 import { Button } from '@/shared/ui/button';
 import {
   Dialog,
@@ -26,14 +30,8 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 import { Switch } from '@/shared/ui/switch';
+import { today } from '../lib/mark-event';
 import type { EventPayload, Timeline, TimelineEvent } from '../types';
-
-/** 'YYYY-MM-DD' for today, in the browser's clock. */
-function today(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 interface Props {
   open: boolean;
@@ -45,6 +43,10 @@ interface Props {
   initialAt?: string;
   pending: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The numbers of the card that it is opened from, which one may go with the event. */
+  numbers?: EventNumber[];
+  /** What the server says about the last try. */
+  error?: string;
   onSubmit: (timeline: string, payload: EventPayload) => void;
   /** Offered when the organization has no timeline yet — the empty case. */
   onCreateTimeline?: () => void;
@@ -72,6 +74,8 @@ function Form({
   timelineUlid,
   initialAt,
   pending,
+  numbers = [],
+  error,
   onSubmit,
   onCancel,
   onCreateTimeline,
@@ -86,6 +90,10 @@ function Form({
   const [timeline, setTimeline] = useState(
     event?.timeline?.ulid ?? timelineUlid ?? timelines[0]?.ulid ?? '',
   );
+
+  /** Its place in the list, or empty for none. */
+  const [number, setNumber] = useState(numbers.length > 0 ? '0' : '');
+  const [keeps, setKeeps] = useState(true);
 
   /** Switching the time toggle keeps the DAY and only changes the precision. */
   const toggleTime = (next: boolean) => {
@@ -102,6 +110,8 @@ function Form({
       title: title.trim(),
       at,
       description: description.trim() === '' ? null : description.trim(),
+      ...(number === '' ? {} : { metric: numbers[Number(number)].label }),
+      ...(event?.number && !keeps ? { widget: null } : {}),
     });
   };
 
@@ -116,7 +126,7 @@ function Form({
 
   return (
     <>
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ev-title">{t('event.title')}</Label>
           <Input
@@ -155,6 +165,41 @@ function Form({
           />
         </div>
 
+        {numbers.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="ev-number">{t('event.number')}</Label>
+            <NativeSelect
+              id="ev-number"
+              aria-describedby="ev-number-hint"
+              value={number}
+              onChange={(e) => setNumber(e.target.value)}
+            >
+              {numbers.map((one, i) => (
+                <option key={i} value={i}>
+                  {one.label === '' ? '' : `${one.label}: `}
+                  {formatNumber(one.value, one.format ?? undefined)}
+                </option>
+              ))}
+              <option value="">{t('event.noNumber')}</option>
+            </NativeSelect>
+            <p id="ev-number-hint" className="text-xs text-muted-foreground">
+              {t('event.numberHint')}
+            </p>
+          </div>
+        )}
+
+        {event?.number && (
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span className="min-w-0 truncate">
+              <EventNumberText number={event.number} />
+            </span>
+            <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+              {t('event.keepNumber')}
+              <Switch checked={keeps} onCheckedChange={setKeeps} />
+            </span>
+          </label>
+        )}
+
         {timelines.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="ev-timeline">{t('event.timeline')}</Label>
@@ -171,6 +216,11 @@ function Form({
               </SelectContent>
             </Select>
           </div>
+        )}
+        {error !== undefined && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
         )}
       </div>
 

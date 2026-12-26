@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/webtest"
 
+	"app/engine/writing"
 	"app/models"
 	"app/tests"
 )
@@ -123,6 +124,40 @@ func TestEachCustomerReadsItsOwnDatabase(t *testing.T) {
 			t.Errorf("no query of connection %d is in the history: %v", source, runs)
 		}
 	}
+}
+
+// The dashboard that a form is on chooses the database, so it is one that the person sees.
+func TestAFormReadsNoDatabaseOfAnotherCustomer(t *testing.T) {
+	c := openTemplate(t, nil)
+	ctx := c.client.Context()
+	source, err := model.Query[models.DataSource]().WhereEq("ulid", c.source).First(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := &models.WriteTarget{
+		OrganizationID: source.OrganizationID, DataSourceID: source.ID, Kind: models.WriteTable, Name: "Orders", Subject: "orders", CanUpdate: true, MostRows: 1,
+		Fields: db.NewJSON([]writing.Field{{Name: "id", Label: "Id", Kind: writing.Integer, Key: true, Change: writing.Never}, {Name: "region", Label: "Region", Kind: writing.Text, Change: writing.Always}}),
+	}
+	if err := model.Create(ctx, target); err != nil {
+		t.Fatal(err)
+	}
+	for _, person := range []tests.Person{c.pia, c.eva} {
+		if err := model.Create(ctx, &models.AccessGrant{
+			OrganizationID: source.OrganizationID, SubjectType: models.WritingSubject, SubjectID: target.ID, UserID: person.User.ID, Permission: "edit", Queries: "none",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in := func(board string) string {
+		return writesURL + "/" + target.ULID + "/records?dashboard=" + strings.TrimPrefix(board, dashboards+"/")
+	}
+	for who, person := range map[string]tests.Person{"Pia": c.pia, "Eva": c.eva} {
+		c.sees(who, c.as(person).Get(in(c.kilo.board)), "kilo")
+		answer := c.as(person).Get(in(c.zulu.board))
+		refused(t, answer, http.StatusNotFound, "resource.not_found")
+		c.silentAbout(who, answer.Body, "zulu")
+	}
+	c.sees("Ana", c.owner.Get(in(c.zulu.board)), "zulu")
 }
 
 func TestWithoutADatabaseACustomerGetsAnError(t *testing.T) {
@@ -257,6 +292,15 @@ func TestWhatLeavesByItselfReadsTheDatabaseOfItsCustomer(t *testing.T) {
 	summary := map[string]any{"summary": "{{dashboard}}", "customerUlid": c.zulu.ulid}
 	refused(t, c.as(c.eva).PostJSON(c.board+"/subscriptions/summary", summary), http.StatusUnprocessableEntity, "validation.failed")
 	contains(t, c.owner.PostJSON(c.board+"/subscriptions/summary", summary).AssertOK().Body, `"text":"Everybody's board"`)
+	// An agent chooses among the customers of its person too.
+	asked := map[string]any{"widgetUlid": c.card, "metricPath": "revenue", "operator": "gt", "threshold": 1, "recipients": []string{"ops@one.example.com"}, "customerUlid": c.zulu.ulid}
+	connected(t, c.client, c.eva, everything()...).fails("validation.failed", "create_alert", asked)
+	asked["recipients"] = []string{"ops@two.example.com"}
+	made := connected(t, c.client, c.ana, everything()...).must("create_alert", asked)["alert"].(map[string]any)
+	if of, _ := made["customer"].(map[string]any); of["ulid"] != c.zulu.ulid {
+		t.Errorf("the alert is of %v", made["customer"])
+	}
+	c.owner.Delete(widgets + "/" + c.card + "/alerts/" + made["ulid"].(string)).AssertNoContent()
 	// Who works for one customer does not hear of what goes to another.
 	c.owner.PutJSON("/api/v1/collections/"+c.shelf+"/access", map[string]any{"restricted": true, "groupIds": []string{c.group(c.kilo, "team").ULID}, "groupPermissions": map[string]string{c.group(c.kilo, "team").ULID: "edit"}}).AssertOK()
 	c.owner.PostJSON(c.board+"/public-link", map[string]any{"customerUlid": c.zulu.ulid}).AssertStatus(http.StatusCreated)

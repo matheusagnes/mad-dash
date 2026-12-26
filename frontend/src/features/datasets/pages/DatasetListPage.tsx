@@ -74,7 +74,7 @@ function DatasetCard({ dataset }: { dataset: Dataset }) {
           <div className="flex shrink-0 items-center gap-1">
             {/* The badge that says which of the four "Vendas" models is real. */}
             <VerifiedBadge type="dataset" ulid={dataset.ulid} verification={dataset.verification} />
-            <Badge variant="outline">{dataset.dataSource.engine}</Badge>
+            <Badge variant="outline">{t(`connections:engines.${dataset.dataSource.engine}`)}</Badge>
           </div>
         </div>
       </CardHeader>

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ApiError } from '@/lib/http';
 import { useGenerateXray } from '@/features/browse/queries';
 import { xrayLabels } from '@/features/browse/lib/labels';
@@ -38,9 +38,11 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUploaded?: (result: CsvUploadResult) => void;
+  /** The table that the file is for, when it was chosen before. */
+  target?: { table: string; mode: 'replace' | 'append' };
 }
 
-export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
+export function CsvUploadDialog({ open, onOpenChange, onUploaded, target }: Props) {
   const { t } = useTranslation('connections');
   const { t: tCommon } = useTranslation('common');
   const { t: tErrors } = useTranslation('errors');
@@ -52,8 +54,8 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [table, setTable] = useState('');
-  const [mode, setMode] = useState<UploadMode>('create');
+  const [table, setTable] = useState(target?.table ?? '');
+  const [mode, setMode] = useState<UploadMode>(target?.mode ?? 'create');
   const [reviewState, setReviewState] = useState<{
     key: string;
     file: File;
@@ -319,6 +321,14 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
             </Button>
             <p className="text-[10px] text-muted-foreground">{t('upload.limits')}</p>
           </div>
+          {mode === 'create' && file === null && (
+            <p className="text-xs text-muted-foreground">
+              {t('upload.atAddress')}{' '}
+              <Link className="underline" to="/connectors/new?service=file">
+                {t('upload.readAddress')}
+              </Link>
+            </p>
+          )}
 
           {mode !== 'create' && table && !file && (
             <p className="text-sm" role="status">

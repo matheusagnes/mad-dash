@@ -44,6 +44,10 @@ test('a new small business opens real sample results in one click and reopens it
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByTestId('dashboard-canvas')).toHaveAttribute('data-breakpoint', 'sm');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // The note goes to the top of a phone, and has no contrast until it has appeared.
+  await page.waitForFunction(() =>
+    document.getAnimations().every(({ playState }) => playState !== 'running'),
+  );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({
     path: testInfo.outputPath('business-sample-mobile.png'),

@@ -209,7 +209,7 @@ export function SqlEditorPane({
       <div className="min-h-[200px] flex-1 overflow-hidden rounded-md border border-border">
         <SqlEditor
           height="100%"
-          theme={dark ? 'vs-dark' : 'light'}
+          theme={dark ? 'md-dark' : 'md-light'}
           value={value}
           onChange={(v) => onChange(v ?? '')}
           onMount={handleMount}

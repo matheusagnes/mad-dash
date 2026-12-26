@@ -18,6 +18,8 @@ const paths: Record<OperationCategory, string> = {
   connections: '/connections',
   localUpdates: '/models',
   lake: '/lake',
+  transforms: '/transforms',
+  tests: '/models',
   alerts: '/widgets',
   reports: '/dashboards',
 };
@@ -168,7 +170,9 @@ export function OperationalDiagnosticsPage() {
                 </p>
                 <div className="mt-3 flex flex-wrap gap-3">
                   <Button variant="outline" asChild>
-                    <Link to={`${paths[category]}/${item.resourceUlid}`}>
+                    <Link
+                      to={`${paths[category]}/${item.resourceUlid}${category === 'tests' ? '/tests' : ''}`}
+                    >
                       {t('diagnostics.open')}
                     </Link>
                   </Button>

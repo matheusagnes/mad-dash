@@ -65,7 +65,7 @@ it('goes back to the dashboard that the question was for, and lists no others, i
   await waitFor(() =>
     expect(screen.getByRole('combobox', { name: /dashboard/i })).toHaveTextContent('Sales'),
   );
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), '{Enter}');
   expect(await screen.findByText('The editor')).toBeInTheDocument();
   expect(asked).toContain('PATCH /api/v1/dashboards/D1');
   expect(asked).not.toContain('GET /api/v1/dashboards');

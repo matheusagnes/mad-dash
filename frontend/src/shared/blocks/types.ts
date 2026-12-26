@@ -182,6 +182,17 @@ export interface BlockEvent {
   icon?: string;
   /** Name of the timeline the event belongs to (the card's caption). */
   timeline?: string;
+  /** Left out for who does not see the card or the goal that it came from. */
+  number?: EventNumber;
+}
+
+/** The number that something had when an event was marked. */
+export interface EventNumber {
+  label: string;
+  value: number;
+  format?: BlockFormat | null;
+  /** What was wanted of it, when it is of a goal that ended. */
+  target?: number | null;
 }
 
 /** Optional metadata present on any data-bearing block. */
@@ -209,12 +220,22 @@ export interface BlockMeta {
   /** The same for the names of the series, up to their " · ". */
   seriesFormat?: BlockFormat;
   notices?: Notice[];
+  /** Columns that are only in the tooltip, with a number for each label. */
+  extras?: Extra[];
+}
+
+export interface Extra {
+  name: string;
+  values: Array<number | null>;
+  format?: BlockFormat;
 }
 
 /** How a chart is written. */
 export interface Shown {
   legend?: LegendPlace;
   showValues?: boolean;
+  /** Each series in its own chart. */
+  panels?: boolean;
 }
 
 /** And what it is read against. */
@@ -385,6 +406,8 @@ export interface ListItem {
   sub?: string;
   right?: string;
   badge?: BadgeItem;
+  /** Of the fields of the template, in their order. */
+  values?: Array<string | number | boolean | null>;
 }
 export interface ListBlock extends BlockMeta {
   type: 'list';
@@ -392,6 +415,9 @@ export interface ListBlock extends BlockMeta {
   items: ListItem[];
   /** Of the numbers on the right. */
   format?: BlockFormat;
+  /** How each item is written, in Markdown, with {{column}} for a field and {{#}} for its place. */
+  template?: string;
+  fields?: Array<{ key: string; format?: BlockFormat }>;
 }
 
 export interface BadgesBlock {

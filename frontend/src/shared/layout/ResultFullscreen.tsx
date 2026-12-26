@@ -7,6 +7,7 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { blockToRows } from '../blocks/blockToRows';
+import { applyCardStyle, type CardStyle } from '../blocks/card-style';
 import { columnFormats, readRows } from '../blocks/read-rows';
 import type { Block } from '../blocks/types';
 import type { FilterLike } from '../filters/filters';
@@ -34,6 +35,8 @@ interface Props {
     /** The code of the failure, for the text of it. */
     error?: string;
   };
+  /** Of its place in the dashboard. */
+  style?: CardStyle;
   refresh: () => void;
   close: () => void;
   icons: { refresh: ReactNode; close: ReactNode; download?: ReactNode };
@@ -50,6 +53,7 @@ export function ResultFullscreen({
   namespace,
   dashboardName,
   result,
+  style,
   refresh,
   close,
   icons,
@@ -68,7 +72,7 @@ export function ResultFullscreen({
   const block = result?.block;
   const data = useMemo(() => (block ? blockToRows(block) : null), [block]);
   const read = useMemo(() => (tab === 'data' && block ? readRows(block) : null), [tab, block]);
-  const title = result?.name || t('widget.expand');
+  const title = style?.title || result?.name || t('widget.expand');
   const loading = !result || result.status === 'loading';
   const failed = result?.status === 'error';
   const readable = block !== undefined && !failed;
@@ -195,6 +199,7 @@ export function ResultFullscreen({
                 {readable && block && (
                   <PointedBlock
                     block={block}
+                    shown={applyCardStyle(block, style)}
                     meta={result?.meta}
                     table={table}
                     drill={null}

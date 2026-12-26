@@ -21,6 +21,7 @@ import { PublicFilterBar } from './components/PublicFilterBar';
 import { PublicFullscreen } from './components/PublicFullscreen';
 import { PublicPassword } from './components/PublicPassword';
 import { PublicTabBar } from './components/PublicTabBar';
+import { PublicTimeline } from './components/PublicTimeline';
 import { PIcon } from './components/icons';
 
 // The assistant is an OPT-IN capability of the link (meta.ai), so its whole
@@ -47,6 +48,7 @@ export function PublicApp() {
   const dashboard = usePublicStore((s) => s.dashboard);
   const fullscreenId = usePublicStore((s) => s.fullscreenId);
   const pdf = usePublicStore((s) => s.pdf);
+  const isTimeline = usePublicStore((s) => s.kind === 'timelines');
 
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
@@ -74,7 +76,8 @@ export function PublicApp() {
   // happens to be set to. `?lang=` still wins — see i18n.ts. The page that asks
   // for the password does the same.
   const lockedLocale = usePublicStore((s) => s.lockedLocale);
-  const publishedLocale = dashboard?.locale ?? lockedLocale;
+  const timeline = usePublicStore((s) => s.timeline);
+  const publishedLocale = dashboard?.locale ?? timeline?.locale ?? lockedLocale;
   useEffect(() => {
     applyPublishedLocale(publishedLocale);
   }, [publishedLocale]);
@@ -117,7 +120,14 @@ export function PublicApp() {
     return <BootScreen label={t('loading')} />;
   }
 
-  if (status === 'locked') return <PublicPassword />;
+  if (status === 'locked') {
+    return (
+      <PublicPassword
+        unlock={usePublicStore.getState().unlock}
+        onGone={() => usePublicStore.setState({ status: 'gone' })}
+      />
+    );
+  }
 
   // Terminal: revoked, disabled, unknown or unpublished — all one 404 by
   // design, so there is deliberately nothing to retry and nothing to infer.
@@ -130,15 +140,17 @@ export function PublicApp() {
     );
   }
 
+  if (timeline) return <PublicTimeline timeline={timeline} base={API} />;
+
   if (status === 'error' || !dashboard) {
     return (
       <div className="embed-state" role="alert">
         <h2 className="embed-state__title">{t('error')}</h2>
-        <p className="embed-state__desc">{t('filters:boardFailed')}</p>
+        {!isTimeline && <p className="embed-state__desc">{t('filters:boardFailed')}</p>}
         <button
           type="button"
           className="embed-btn"
-          onClick={() => void usePublicStore.getState().loadDashboard()}
+          onClick={() => void usePublicStore.getState().load()}
         >
           {t('retry')}
         </button>

@@ -19,6 +19,8 @@ export const KEY_RESOURCES = [
   'organization',
   'assistant',
   'operation',
+  'posts',
+  'campaigns',
 ] as const;
 export type KeyResource = (typeof KEY_RESOURCES)[number];
 
@@ -35,6 +37,8 @@ export interface ApiKey {
   /** Of the last 30 days. */
   requests: number;
   expiresAt: string | null;
+  /** Until when the secret before this one also works. */
+  previousUntil: string | null;
   createdAt: string;
   createdBy: string | null;
 }
@@ -61,8 +65,19 @@ export function useCreateApiKey() {
   });
 }
 
+/** Without ttlDays the key ends when it already did. */
+export function useRenewApiKey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...payload }: { id: number; keepHours: number; ttlDays?: number | null }) =>
+      api.post<ApiKey & { key: string }>(`${path}/${id}/secret`, payload),
+    gcTime: 0,
+    onSuccess: () => client.invalidateQueries({ queryKey: apiKeysKey }),
+  });
+}
+
 export interface OpenedByKey {
-  publicLinks: { dashboard: string; name: string; createdAt: string }[];
+  publicLinks: { dashboard: string; timeline?: string; name: string; createdAt: string }[];
   embedTokens: number;
   embedTokensUntil: string | null;
 }

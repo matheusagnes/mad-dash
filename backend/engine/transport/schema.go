@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -243,7 +244,49 @@ var catalogs = map[string]catalog{
 			WHERE COALESCE(i.rdb$system_flag, 0) = 0 ORDER BY i.rdb$relation_name, i.rdb$index_name, s.rdb$field_position`,
 		quote: [2]string{`"`, `"`},
 	},
+	// The rows of a table are in more than one projection, and the ones with all of them have the most.
+	Vertica: {
+		tables: `SELECT table_name, false, NULL FROM tables WHERE table_schema = current_schema() AND NOT is_system_table
+			UNION ALL SELECT table_name, true, NULL FROM views WHERE table_schema = current_schema() ORDER BY 1`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable, ordinal_position FROM columns WHERE table_schema = current_schema()
+			UNION ALL SELECT table_name, column_name, data_type, true, ordinal_position FROM view_columns WHERE table_schema = current_schema()
+			ORDER BY 1, 5`,
+		primary: `SELECT table_name, column_name FROM primary_keys WHERE table_schema = current_schema()`,
+		foreign: `SELECT table_name, column_name, reference_table_name, reference_column_name FROM foreign_keys
+			WHERE table_schema = current_schema() ORDER BY constraint_name, ordinal_position`,
+		quote: [2]string{`"`, `"`},
+	},
+	// Its catalog is the one that SQL Server had: a name without an owner is of the user, or else of dbo.
+	Sybase: {
+		tables: `SELECT o.name, CASE o.type WHEN 'V' THEN 1 ELSE 0 END, CASE o.type WHEN 'U' THEN row_count(db_id(), o.id) END
+			FROM sysobjects o WHERE o.type IN ('U', 'V') AND o.uid IN (1, user_id()) AND o.name NOT IN ('sysquerymetrics', 'sysquerymetrics_sync')
+			ORDER BY o.name`,
+		columns: `SELECT o.name, c.name, t.name, CASE WHEN c.status & 8 = 8 THEN 1 ELSE 0 END
+			FROM sysobjects o JOIN syscolumns c ON c.id = o.id JOIN systypes t ON t.usertype = c.usertype
+			WHERE o.type IN ('U', 'V') AND o.uid IN (1, user_id()) ORDER BY o.name, c.colid`,
+		// 2048 is the index of a primary key.
+		primary: `SELECT o.name, c.name
+			FROM sysobjects o JOIN sysindexes i ON i.id = o.id JOIN syscolumns c ON c.id = o.id
+			WHERE o.type = 'U' AND o.uid IN (1, user_id()) AND i.status & 2048 = 2048 AND c.name IN (` + sybaseKeys("index_col(o.name, i.indid, {})", 16) + `)`,
+		foreign: `SELECT object_name(r.tableid), CASE n.k ` + sybaseCases("fokey", "r.tableid") + ` END, object_name(r.reftabid), CASE n.k ` + sybaseCases("refkey", "r.reftabid") + ` END
+			FROM sysreferences r JOIN (` + sybasePlaces(16) + `) n ON n.k <= r.keycnt
+			WHERE r.reftabid <> 0 AND r.pmrydbname IS NULL ORDER BY r.constrid, n.k`,
+		// The name of a table comes among the ones of its indexes, and 2 in the status says that one is unique.
+		indexes: `SELECT o.name, i.name, CASE WHEN i.status & 2 = 2 THEN 1 ELSE 0 END, index_col(o.name, i.indid, n.k)
+			FROM sysobjects o JOIN sysindexes i ON i.id = o.id JOIN (` + sybasePlaces(16) + `) n ON n.k <= i.keycnt
+			WHERE o.type = 'U' AND o.uid IN (1, user_id()) AND i.indid BETWEEN 1 AND 254 AND index_col(o.name, i.indid, n.k) IS NOT NULL
+			ORDER BY i.name, n.k`,
+		quote: [2]string{"[", "]"},
+	},
 	// These have no keys that they enforce, nor indexes.
+	Druid: {
+		tables: `SELECT TABLE_NAME, CASE WHEN TABLE_TYPE = 'VIEW' THEN 1 ELSE 0 END, NULL
+			FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'druid' ORDER BY TABLE_NAME`,
+		columns: `SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, CASE WHEN IS_NULLABLE = 'YES' THEN 1 ELSE 0 END
+			FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'druid' ORDER BY TABLE_NAME, ORDINAL_POSITION`,
+		rows:    `SELECT datasource, SUM(num_rows) FROM sys.segments WHERE is_active = 1 GROUP BY datasource`,
+		counted: true,
+	},
 	ClickHouse: {
 		tables: `SELECT name, engine LIKE '%View%', total_rows
 			FROM system.tables WHERE database = currentDatabase() ORDER BY name`,
@@ -290,6 +333,26 @@ var catalogs = map[string]catalog{
 			FROM {database}.INFORMATION_SCHEMA.COLUMNS WHERE table_schema = {name} ORDER BY table_name, ordinal_position`,
 		counted: true,
 	},
+}
+
+// The catalog of Sybase has the keys in one row, each in a column of its own.
+func sybaseKeys(template string, keys int) string {
+	places := make([]string, keys)
+	for i := range places {
+		places[i] = strings.ReplaceAll(template, "{}", strconv.Itoa(i+1))
+	}
+
+	return strings.Join(places, ", ")
+}
+
+func sybasePlaces(keys int) string {
+	return "SELECT 1 AS k" + strings.ReplaceAll(sybaseKeys(" UNION ALL SELECT {}", keys), ", ", "")[len(" UNION ALL SELECT 1"):]
+}
+
+func sybaseCases(column, table string) string {
+	cases := strings.ReplaceAll(sybaseKeys("WHEN {} THEN col_name("+table+"; "+column+"{})", 16), ", ", " ")
+
+	return strings.ReplaceAll(cases, ";", ",")
 }
 
 // catalog has the questions with the names of the source in them.

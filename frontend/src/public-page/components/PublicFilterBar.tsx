@@ -27,6 +27,7 @@ export function PublicFilterBar({ doc }: { doc: PublicLayoutDoc }) {
       onClear={clear}
       manual={doc.manualFilters}
       place={doc.filterBar}
+      scenarios={doc.scenarios}
     />
   );
 }

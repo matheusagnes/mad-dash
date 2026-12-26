@@ -126,6 +126,18 @@ const base = ({ ask, pivot }: Reading): Reading => ({
   ...(pivot ? { pivot } : {}),
 });
 
+/** The order that somebody gave to the tables of a dashboard, by their cards. */
+export type Sorts = Record<string, NonNullable<Reading['sort']>>;
+
+/** Only of the tables of the author: after a click a card shows another one, with other columns. */
+export function sortsOf(cards: Record<string, { reading?: Reading }>): Sorts {
+  const sorts: Sorts = {};
+  for (const [widget, { reading }] of Object.entries(cards)) {
+    if (reading?.sort && !reading.path && !reading.ask) sorts[widget] = reading.sort;
+  }
+  return sorts;
+}
+
 /** What the server is told of a reading. */
 export function written(reading: Reading): string {
   return JSON.stringify(reading, (key, value: unknown) => (key === 'title' ? undefined : value));

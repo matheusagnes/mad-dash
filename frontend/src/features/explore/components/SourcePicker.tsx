@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Boxes, Cable, ChartColumn, Table2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useReadableDatasets } from '@/features/datasets/queries';
 import { askable, useDatasources } from '@/features/datasources/queries';
 import { useWidgets } from '@/features/widgets/queries';
@@ -133,17 +134,23 @@ function QuestionList({ onPick }: { onPick: (source: ExploreSource) => void }) {
 function TableList({ onPick }: { onPick: (source: ExploreSource) => void }) {
   const { t } = useTranslation('explore');
   const connections = useDatasources();
-  const [dataSourceUlid, setDataSourceUlid] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const items = askable(connections.data, 'builder');
+  const dataSourceUlid = chosen ?? (items.length === 1 ? items[0].ulid : null);
   const schema = useExploreSchema(dataSourceUlid);
 
   if (connections.isPending) return <Skeleton className="h-24" />;
-  const items = askable(connections.data, 'builder');
   if (items.length === 0) {
     return (
       <EmptyState
         icon={Cable}
         title={t('source.noConnections')}
         description={t('source.noConnectionsHint')}
+        action={
+          <Button asChild>
+            <Link to="/connections/new">{t('browse:empty.action')}</Link>
+          </Button>
+        }
       />
     );
   }
@@ -159,7 +166,7 @@ function TableList({ onPick }: { onPick: (source: ExploreSource) => void }) {
             type="button"
             size="sm"
             variant={connection.ulid === dataSourceUlid ? 'default' : 'outline'}
-            onClick={() => setDataSourceUlid(connection.ulid)}
+            onClick={() => setChosen(connection.ulid)}
           >
             <Cable aria-hidden className="h-4 w-4" />
             {connection.name}
