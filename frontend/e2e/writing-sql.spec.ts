@@ -27,7 +27,14 @@ test('a question is converted to SQL, changed with help, and its result is explo
   const shot = (name: string) =>
     page.screenshot({ animations: 'disabled', path: testInfo.outputPath(`${name}.png`) });
   const clean = async () =>
-    expect((await new AxeBuilder({ page }).exclude('.monaco-editor').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .exclude('.monaco-editor')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
   const fits = async () =>
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -38,7 +45,13 @@ test('a question is converted to SQL, changed with help, and its result is explo
   try {
     page.setDefaultTimeout(10_000);
     const [source] = await get('/datasources');
-    const field = (name: string, type: string) => ({ name, label: name, type, table: 'o', column: name });
+    const field = (name: string, type: string) => ({
+      name,
+      label: name,
+      type,
+      table: 'o',
+      column: name,
+    });
     await post('/datasets', {
       name: 'Pedidos da loja',
       dataSourceUlid: source.ulid,
@@ -84,7 +97,10 @@ test('a question is converted to SQL, changed with help, and its result is explo
     await expect(page.getByRole('option', { name: 'Pedidos da loja' })).toBeVisible();
     await shot('reads-list');
     await page.getByRole('option', { name: 'Pedidos da loja' }).click();
-    await write(page, 'SELECT seller, sum(total) AS soma, count(*) FROM :pedidos_da_loja GROUP BY seller');
+    await write(
+      page,
+      'SELECT seller, sum(total) AS soma, count(*) FROM :pedidos_da_loja GROUP BY seller',
+    );
     await page.getByRole('button', { name: /^Executar/ }).click();
     await expect(page.getByText(/Para explorar count/)).toBeVisible();
     await shot('sql-reads');
@@ -93,7 +109,11 @@ test('a question is converted to SQL, changed with help, and its result is explo
     // The assistant only suggests.
     await page.route('**/datasources/*/draft', (route) =>
       route.fulfill({
-        json: { data: { sql: 'SELECT seller, sum(total) AS soma\nFROM :pedidos_da_loja\nGROUP BY seller' } },
+        json: {
+          data: {
+            sql: 'SELECT seller, sum(total) AS soma\nFROM :pedidos_da_loja\nGROUP BY seller',
+          },
+        },
       }),
     );
     await page.getByRole('button', { name: 'Escrever com o assistente' }).click();
@@ -128,7 +148,10 @@ test('a question is converted to SQL, changed with help, and its result is explo
     await page.goto(`/widgets/new?kind=sql&datasource=${source.ulid}`);
     await page.getByRole('tab', { name: 'SQL', exact: true }).click();
     await page.getByRole('button', { name: 'Snippets' }).click();
-    await page.getByRole('button', { name: /Inserir Contar linhas|Contar linhas/ }).first().click();
+    await page
+      .getByRole('button', { name: /Inserir Contar linhas|Contar linhas/ })
+      .first()
+      .click();
     const names = page.getByRole('dialog', { name: 'Usar Contar linhas' });
     await names.getByRole('combobox', { name: 'Tabela' }).click();
     await page.getByRole('option', { name: 'orders', exact: true }).click();

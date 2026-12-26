@@ -1100,7 +1100,7 @@ func TestAnAgentOfTheTeamHearsOnlyOfItsCustomer(t *testing.T) {
 	for tool, given := range map[string]map[string]any{
 		"search": {"q": "zulu"}, "list_dashboards": {}, "get_dashboard": {"dashboardUlid": board}, "list_widgets": {}, "get_widget": {"widgetUlid": a.zulu.card},
 		"render_widget": {"widgetUlid": a.zulu.card}, "list_datasets": {}, "get_dataset": {"datasetUlid": a.zulu.dataset}, "list_data_sources": {},
-		"run_sql": {"dataSourceUlid": a.zulu.source.ULID, "sql": "SELECT * FROM orders"}, "whoami": {}, "list_customers": {},
+		"run_sql": {"dataSourceUlid": a.zulu.source.ULID, "sql": "SELECT * FROM orders"}, "whoami": {}, "list_customers": {}, "compare_customers": {"totals": true},
 	} {
 		a.client.Travel(61 * time.Second)
 		answer := agent.ask("tools/call", map[string]any{"name": tool, "arguments": given})

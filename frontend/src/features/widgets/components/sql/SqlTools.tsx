@@ -48,7 +48,9 @@ export function SqlTools({
       {dataSourceUlid && (
         <SqlAssistant
           sql={value}
-          error={typeof driver === 'string' ? driver : error instanceof ApiError ? error.message : null}
+          error={
+            typeof driver === 'string' ? driver : error instanceof ApiError ? error.message : null
+          }
           dataSourceUlid={dataSourceUlid}
           onAccept={onChange}
         />

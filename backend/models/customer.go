@@ -14,12 +14,14 @@ import (
 type Customer struct {
 	model.Model
 
-	ID             int64            `json:"-"`
-	ULID           string           `json:"-" db:"ulid"`
-	OrganizationID int64            `json:"-"`
-	Name           string           `json:"-"`
-	BrandText      string           `json:"-" db:"brand_json"`
-	Paused         db.JSON[[]Pause] `json:"-" db:"paused_json"`
+	ID             int64  `json:"-"`
+	ULID           string `json:"-" db:"ulid"`
+	OrganizationID int64  `json:"-"`
+	Name           string `json:"-"`
+	// Code is how the systems of the organization know it, in the tables with rows of many.
+	Code      *string          `json:"-"`
+	BrandText string           `json:"-" db:"brand_json"`
+	Paused    db.JSON[[]Pause] `json:"-" db:"paused_json"`
 	// ArchivedAt closes everything of the customer to who is not an administrator.
 	ArchivedAt *time.Time `json:"-"`
 	CreatedBy  *int64     `json:"-"`

@@ -44,12 +44,7 @@ interface Props {
   onValues?: (params: SnippetParam[]) => void;
 }
 
-export function SnippetsMenu({
-  onInsert,
-  getSelection,
-  dataSourceUlid = null,
-  onValues,
-}: Props) {
+export function SnippetsMenu({ onInsert, getSelection, dataSourceUlid = null, onValues }: Props) {
   const { t } = useTranslation('sql');
   const { t: tCommon } = useTranslation('common');
   const { t: tHelp } = useTranslation('help');
@@ -157,7 +152,10 @@ export function SnippetsMenu({
 
               <ul>
                 {snippets.map((snippet) => (
-                  <li key={snippet.ulid} className="group flex items-center gap-1 rounded-md hover:bg-accent">
+                  <li
+                    key={snippet.ulid}
+                    className="group flex items-center gap-1 rounded-md hover:bg-accent"
+                  >
                     <button
                       type="button"
                       onClick={() => insert(snippet)}

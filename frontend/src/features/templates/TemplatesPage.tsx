@@ -5,6 +5,7 @@ import { Button } from '@/shared/ui/button';
 import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { useTemplates } from './queries';
+import { ReadyGallery } from './ReadyGallery';
 
 export function TemplatesPage() {
   const { t } = useTranslation('templates');
@@ -70,6 +71,7 @@ export function TemplatesPage() {
           </li>
         ))}
       </ul>
+      <ReadyGallery />
     </div>
   );
 }

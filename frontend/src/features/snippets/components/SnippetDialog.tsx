@@ -67,8 +67,7 @@ function SnippetForm({
     };
     // The server's own message is the useful one here (a duplicate name is
     // the common failure), so it is surfaced verbatim when present.
-    const onError = (error: unknown) =>
-      toast.error(errorText(error, t('snippets.failed')));
+    const onError = (error: unknown) => toast.error(errorText(error, t('snippets.failed')));
 
     if (snippet) {
       updateMutation.mutate(

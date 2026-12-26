@@ -15,6 +15,8 @@ export interface CustomerPerson {
 }
 
 export interface Customer extends CustomerName {
+  /** How the systems of the organization know it, in the tables with the rows of many. */
+  code: string | null;
   archivedAt: string | null;
   /** How its people see the product: the brand of the organization with this one over it. */
   brand: Brand | null;
@@ -42,6 +44,7 @@ export interface CustomerDetail extends Customer {
 
 export interface CustomerPayload {
   name?: string;
+  code?: string | null;
   accent?: string | null;
   logo?: string | null;
   logoDark?: string | null;

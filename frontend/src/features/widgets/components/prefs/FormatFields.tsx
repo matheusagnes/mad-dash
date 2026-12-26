@@ -46,7 +46,8 @@ export function FormatFields({
     if (kind === 'none') return onChange(undefined);
     // What is about another kind of value would be refused, or read as something else.
     const { decimals, compact, prefix, suffix, scale } = format ?? {};
-    const same = kind === 'date' || TEXTS.includes(kind) ? {} : { decimals, compact, prefix, suffix, scale };
+    const same =
+      kind === 'date' || TEXTS.includes(kind) ? {} : { decimals, compact, prefix, suffix, scale };
     onChange(
       JSON.parse(
         JSON.stringify({

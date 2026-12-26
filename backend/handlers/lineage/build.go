@@ -343,10 +343,8 @@ func (b *builder) addAnswers(widgets []models.Widget) {
 			continue // addWidget told it
 		}
 		id := lineage.ID(lineage.Widget, w.ULID)
-		for _, goal := range spec.Display.Style.Goals {
-			if goal.Card != "" {
-				b.graph.Link(lineage.ID(lineage.Widget, goal.Card), id, lineage.Reads, lineage.Certain)
-			}
+		for _, card := range spec.Display.Style.Borrowed() {
+			b.graph.Link(lineage.ID(lineage.Widget, card), id, lineage.Reads, lineage.Certain)
 		}
 		for _, source := range spec.Sources() {
 			switch {
