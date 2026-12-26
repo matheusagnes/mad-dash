@@ -230,7 +230,7 @@ func TestACardIsOfEverybodyWhoseThingsItReads(t *testing.T) {
 	joins := card("Joins a model", map[string]any{"datasetUlid": sold.ULID, "spec": joinedTo(map[string]any{"model": regions.ULID}, "called", "boss")})
 	place := func(kind, ulid string, collection any) {
 		t.Helper()
-		a.owner.PatchJSON("/api/v1/"+kind+"/"+ulid, map[string]any{"collectionUlid": collection}).AssertOK()
+		a.owner.PatchJSON("/api/v1/"+kind+"/"+ulid, map[string]any{"collectionUlid": collection, "confirmAccess": true}).AssertOK()
 	}
 
 	for name, one := range map[string]struct {
@@ -244,7 +244,7 @@ func TestACardIsOfEverybodyWhoseThingsItReads(t *testing.T) {
 		"the options of one of its filters": {reads, "datasets", regions.ULID, regions.ULID},
 	} {
 		board := arranged(t, a.client, a.ana, "Mixed "+name, one.card)
-		changes := map[string]any{"collectionUlid": a.kilo.collection}
+		changes := map[string]any{"collectionUlid": a.kilo.collection, "confirmAccess": true}
 		if one.filter != "" {
 			changes["filters"] = []any{map[string]any{"key": "where", "label": "Where", "type": "select", "optionsSource": map[string]any{"dataset": one.filter, "field": "called"}}}
 		}
@@ -322,7 +322,7 @@ func TestTheNumberOfAnotherCustomerIsNoGoal(t *testing.T) {
 	wanted := number("Zulu number", a.zulu, map[string]any{})
 	card := number("Kilo number", a.kilo, map[string]any{"goals": []any{map[string]any{"card": wanted, "label": "Wanted"}}})
 	board := arranged(t, a.client, a.ana, "Two numbers", card, wanted)
-	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection}).AssertOK()
+	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection, "confirmAccess": true}).AssertOK()
 	a.owner.PostJSON(board+"/publish", nil).AssertOK()
 	contains(t, a.owner.Get(rendered(card, board)).AssertOK().Body, "73519")
 	for who, person := range map[string]tests.Person{"Pia": a.pia, "Eva": a.eva} {
@@ -348,11 +348,11 @@ func TestACardOfOnlyOneDashboardGoesWithIt(t *testing.T) {
 	board := arranged(t, a.client, a.ana, "Moving")
 	ulid := strings.TrimPrefix(board, dashboards+"/")
 	card := a.made(widgets, map[string]any{"name": "Quiet revenue", "kind": "model", "datasetUlid": a.kilo.dataset, "spec": tableOf("region", "revenue"), "dashboardUlid": ulid})
-	a.owner.PatchJSON(board, map[string]any{"layout": showing(card), "collectionUlid": a.kilo.collection}).AssertOK()
+	a.owner.PatchJSON(board, map[string]any{"layout": showing(card), "collectionUlid": a.kilo.collection, "confirmAccess": true}).AssertOK()
 	a.owner.PostJSON(board+"/publish", nil).AssertOK()
 	contains(t, a.as(a.pia).Get(rendered(card, board)).AssertOK().Body, "kilosouth")
 	refused(t, a.as(a.quin).Get(rendered(card, board)), http.StatusNotFound, "resource.not_found")
-	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.zulu.collection}).AssertOK()
+	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.zulu.collection, "confirmAccess": true}).AssertOK()
 	refused(t, a.as(a.pia).Get(rendered(card, board)), http.StatusNotFound, "resource.not_found")
 	a.silentAbout("the card in the dashboard of another customer", a.as(a.quin).Get(rendered(card, board)).Body, "kilosouth")
 }
@@ -614,7 +614,7 @@ func TestWhatWasPublishedIsOfWhomItReads(t *testing.T) {
 		"spec": map[string]any{"sql": "SELECT region FROM orders", "display": map[string]any{"type": "table"}},
 	})
 	board := arranged(t, a.client, a.ana, "Typed board", card)
-	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection}).AssertOK()
+	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection, "confirmAccess": true}).AssertOK()
 	a.owner.PostJSON(board+"/publish", nil).AssertOK()
 	a.owner.PatchJSON(widgets+"/"+card, map[string]any{"dataSourceUlid": common.ULID}).AssertOK()
 	refused(t, a.owner.PostJSON(board+"/public-link", nil), http.StatusUnprocessableEntity, "validation.failed")
@@ -664,12 +664,28 @@ func TestADeliveryStopsWhenItHasSomethingOfAnotherCustomer(t *testing.T) {
 		}
 	}
 	expect("all of the house", 2, 0)
-	a.owner.PatchJSON(widgets+"/"+question, map[string]any{"collectionUlid": a.zulu.collection}).AssertOK()
+	a.owner.PatchJSON(widgets+"/"+question, map[string]any{"collectionUlid": a.zulu.collection, "confirmAccess": true}).AssertOK()
 	expect("a part is of Zulu", 0, 2)
 	expect("the next day", 0, 0)
 	a.owner.PatchJSON(subscriptions, map[string]any{}).AssertOK()
 	a.owner.PatchJSON(alerts, map[string]any{}).AssertOK()
 	expect("somebody saved them again", 2, 0)
-	a.owner.PatchJSON(widgets+"/"+question, map[string]any{"collectionUlid": nil}).AssertOK()
+	a.owner.PatchJSON(widgets+"/"+question, map[string]any{"collectionUlid": nil, "confirmAccess": true}).AssertOK()
 	expect("nothing is of a customer any more", 2, 0)
+}
+
+// TestMovingToACustomerSaysWhoStartsToSeeIt, with the people of the customer apart, and says nothing
+// of them to who does not know the customer.
+func TestMovingToACustomerSaysWhoStartsToSeeIt(t *testing.T) {
+	a := openClientele(t, nil)
+	board := arranged(t, a.client, a.ana, "Of the house", a.kilo.card)
+	answer := a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection})
+	refused(t, answer, http.StatusConflict, "access.opens")
+	contains(t, answer.Body, `"customers":[{"name":"`+a.kilo.name+`","people":2}]`) // Pia and Ruth
+	refused(t, a.as(a.pia).Get(board), http.StatusNotFound, "resource.not_found")
+	a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.kilo.collection, "confirmAccess": true}).AssertOK()
+
+	answer = a.owner.PatchJSON(board, map[string]any{"collectionUlid": a.zulu.collection})
+	refused(t, answer, http.StatusConflict, "access.opens")
+	contains(t, answer.Body, `"customers":[{"name":"`+a.zulu.name+`","people":1}]`) // Ruth already saw it
 }
