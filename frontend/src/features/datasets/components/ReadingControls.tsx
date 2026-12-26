@@ -3,7 +3,7 @@
  * the field, or the fields that are inside of a JSON document.
  */
 import { Loader2 } from 'lucide-react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '@/lib/error-text';
@@ -24,6 +24,7 @@ import {
   documentFields,
   fieldsInside,
   isPath,
+  notRead,
   readingsOf,
   type DocumentField,
   type ReadAs,
@@ -84,8 +85,54 @@ export function FieldTypeSelect({ field, native }: { field: ColumnField; native:
         <ReadingOptions native={native} />
         {native === 'string' && <option value={INSIDE}>{t('readings.open')}</option>}
       </NativeSelect>
+      {field.read && <NotRead field={field} />}
       {open && <DocumentDialog field={field} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/**
+ * How many of the first values are nothing when they are read this way. A few are the mistakes that
+ * every old system has, and many say that the days and the months were changed for each other.
+ */
+function NotRead({ field }: { field: ColumnField }) {
+  const { t } = useTranslation('models');
+  const ulid = useModelStore((state) => state.datasetUlid);
+  const mode = useModelStore((state) => state.mode);
+  const draft = useModelStore((state) => state.definition);
+  const { data } = useQuery({
+    queryKey: ['datasets', ulid, 'not-read', field.table, field.column, field.type, field.read],
+    enabled: Boolean(ulid),
+    retry: false,
+    queryFn: async () => {
+      const name = uniqueIdentifier(
+        'as_written',
+        draft.fields.map((entry) => entry.name),
+      );
+      const { table, column } = field;
+      const written = { name, label: name, type: 'string', table, column } as const;
+      const answer = await datasetsApi.preview(
+        ulid as string,
+        {
+          dimensions: [name, field.name],
+          metrics: [],
+          filters: [{ field: name, op: 'is_not_null' }],
+          limit: 100,
+        },
+        toWireDefinition({ ...draft, fields: [...draft.fields, written] }, mode),
+      );
+      return notRead(answer.data.rows);
+    },
+  });
+  if (!data?.values.length) return null;
+  return (
+    <p role="status" className="order-last basis-full text-xs text-amber-700 dark:text-amber-400">
+      {t('readings.notRead', {
+        some: data.values.length,
+        all: data.of,
+        example: data.values.slice(0, 3).join(' · '),
+      })}
+    </p>
   );
 }
 

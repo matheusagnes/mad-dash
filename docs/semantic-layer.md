@@ -115,9 +115,14 @@ expression language.
 | `decimal_point` | `number` | `1234.56` |
 | `decimal_comma` | `number` | `1.234,56` |
 
-- What is clearly not a date, as `00/00/0000` or an empty text, is null. A day that does not exist, as
-  `31/02/2026`, and a text that is not a number are up to the database: some give null and others
-  refuse the question.
+- What is not written like that is null in every database, and never the end of the question: an empty
+  text, `00/00/0000`, a day that does not exist as `31/02/2026`, an hour as `25:61:00`, `N/D` or
+  `1.2.3` in a number, and a document that is not JSON. The editor tells how many of the first
+  values it could not read, which is how to notice that days and months were changed for each other.
+- A date may have no time, or hours and minutes without the seconds. ClickHouse has no days before
+  1900 nor after 2299, and gives null for them.
+- PostgreSQL checks a document in a column of text at every reading, up to 8 levels inside of each
+  other. Keep large ones in a `jsonb`.
 - An `iso` moment with the difference of another zone (`+03:00`) is null, and not another moment.
 - A filter on such a field reads every row, because the indexes of the database are on the text.
 

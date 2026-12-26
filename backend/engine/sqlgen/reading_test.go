@@ -21,6 +21,13 @@ var oldRows = [][]any{
 	{2, 0, "0", "2026-01-05", "05/01/2026", "01-05-2026", "20260105", "-7,5", "-7.5", `{"name":"Bia","age":4.5,"vip":false,"address":{}}`},
 	{3, nil, nil, nil, nil, nil, nil, nil, nil, nil},
 	{4, -86400, "-86399500", "2026-01-05T10:00:00+03:00", "00/00/0000", "  /  /    ", "00000000", "0", "0", "{}"},
+	// What is wrong is nothing, and never the end of the question.
+	{5, nil, "N/D", "2026-01-05 25:61:00", "31/02/2026", "02/31/2026", "20260231", "1.2.3", "1.2.3", `{"name":"Ana"`},
+	{6, nil, "1e99", "N/D", "05/01/2026 09:30", "13/01/2026", "2026010", "1,234.56", "-", "N/D"},
+	{
+		7, nil, "99999999999999999", "2024-02-29 23:59", "29/02/2023", "02/29/2024", "19000229", "-1.234.567,8", ".5",
+		`{"name":"Jos\u00e9","age":12,"vip":null,"address":{"city":"x"},"tags":[1,{"a":[]},-2.5e3],"since":"2026-02-31T10:00:00Z"}`,
+	},
 }
 
 func old(t *testing.T, prefix string, fields ...model.Field) *sqlgen.Model {
@@ -50,27 +57,27 @@ func readings(t *testing.T, prefix string) []question {
 	var questions []question
 	for _, q := range []struct {
 		field model.Field
-		want  string // of the rows 1 to 4
+		want  string // of the rows 1 to 7
 	}{
-		{model.Field{Name: "seconds", Type: model.Datetime, Read: model.Seconds}, "2025-12-31 23:59:59, 1970-01-01 00:00:00, null, 1969-12-31 00:00:00"},
-		{model.Field{Name: "seconds", Type: model.Date, Read: model.Seconds}, "2025-12-31, 1970-01-01, null, 1969-12-31"},
-		{model.Field{Name: "millis", Type: model.Datetime, Read: model.Milliseconds}, "2025-12-31 23:59:59, 1970-01-01 00:00:00, null, 1969-12-31 00:00:00"},
-		{model.Field{Name: "iso", Type: model.Datetime, Read: model.ISO}, "2025-12-31 23:59:59, 2026-01-05 00:00:00, null, null"},
-		{model.Field{Name: "iso", Type: model.Date, Read: model.ISO}, "2025-12-31, 2026-01-05, null, 2026-01-05"},
-		{model.Field{Name: "dmy", Type: model.Datetime, Read: model.DayFirst}, "2025-12-31 23:59:59, 2026-01-05 00:00:00, null, null"},
-		{model.Field{Name: "dmy", Type: model.Date, Read: model.DayFirst}, "2025-12-31, 2026-01-05, null, null"},
-		{model.Field{Name: "mdy", Type: model.Date, Read: model.MonthFirst}, "2025-12-31, 2026-01-05, null, null"},
-		{model.Field{Name: "ymd", Type: model.Date, Read: model.Compact}, "2025-12-31, 2026-01-05, null, null"},
-		{model.Field{Name: "ymd", Type: model.Datetime, Read: model.Compact}, "2025-12-31 00:00:00, 2026-01-05 00:00:00, null, null"},
-		{model.Field{Name: "comma", Type: model.Number, Read: model.DecimalComma}, "1234.56, -7.5, null, 0"},
-		{model.Field{Name: "point", Type: model.Number, Read: model.DecimalPoint}, "1234.56, -7.5, null, 0"},
-		{model.Field{Name: "doc", Type: model.String, Path: "name"}, "Ana, Bia, null, null"},
-		{model.Field{Name: "doc", Type: model.Number, Path: "age"}, "30, 4.5, null, null"},
-		{model.Field{Name: "doc", Type: model.Boolean, Path: "vip"}, "true, false, null, null"},
-		{model.Field{Name: "doc", Type: model.String, Path: "address.city"}, "Porto, null, null, null"},
-		{model.Field{Name: "doc", Type: model.String, Path: "address.zip code"}, "4000, null, null, null"},
-		{model.Field{Name: "doc", Type: model.Datetime, Path: "since"}, "2025-12-31 23:59:59, null, null, null"},
-		{model.Field{Name: "doc", Type: model.String, Path: "gone"}, "null, null, null, null"},
+		{model.Field{Name: "seconds", Type: model.Datetime, Read: model.Seconds}, "2025-12-31 23:59:59, 1970-01-01 00:00:00, null, 1969-12-31 00:00:00, null, null, null"},
+		{model.Field{Name: "seconds", Type: model.Date, Read: model.Seconds}, "2025-12-31, 1970-01-01, null, 1969-12-31, null, null, null"},
+		{model.Field{Name: "millis", Type: model.Datetime, Read: model.Milliseconds}, "2025-12-31 23:59:59, 1970-01-01 00:00:00, null, 1969-12-31 00:00:00, null, null, null"},
+		{model.Field{Name: "iso", Type: model.Datetime, Read: model.ISO}, "2025-12-31 23:59:59, 2026-01-05 00:00:00, null, null, null, null, 2024-02-29 23:59:00"},
+		{model.Field{Name: "iso", Type: model.Date, Read: model.ISO}, "2025-12-31, 2026-01-05, null, 2026-01-05, 2026-01-05, null, 2024-02-29"},
+		{model.Field{Name: "dmy", Type: model.Datetime, Read: model.DayFirst}, "2025-12-31 23:59:59, 2026-01-05 00:00:00, null, null, null, 2026-01-05 09:30:00, null"},
+		{model.Field{Name: "dmy", Type: model.Date, Read: model.DayFirst}, "2025-12-31, 2026-01-05, null, null, null, 2026-01-05, null"},
+		{model.Field{Name: "mdy", Type: model.Date, Read: model.MonthFirst}, "2025-12-31, 2026-01-05, null, null, null, null, 2024-02-29"},
+		{model.Field{Name: "ymd", Type: model.Date, Read: model.Compact}, "2025-12-31, 2026-01-05, null, null, null, null, null"},
+		{model.Field{Name: "ymd", Type: model.Datetime, Read: model.Compact}, "2025-12-31 00:00:00, 2026-01-05 00:00:00, null, null, null, null, null"},
+		{model.Field{Name: "comma", Type: model.Number, Read: model.DecimalComma}, "1234.56, -7.5, null, 0, null, null, -1234567.8"},
+		{model.Field{Name: "point", Type: model.Number, Read: model.DecimalPoint}, "1234.56, -7.5, null, 0, null, null, 0.5"},
+		{model.Field{Name: "doc", Type: model.String, Path: "name"}, "Ana, Bia, null, null, null, null, José"},
+		{model.Field{Name: "doc", Type: model.Number, Path: "age"}, "30, 4.5, null, null, null, null, 12"},
+		{model.Field{Name: "doc", Type: model.Boolean, Path: "vip"}, "true, false, null, null, null, null, null"},
+		{model.Field{Name: "doc", Type: model.String, Path: "address.city"}, "Porto, null, null, null, null, null, x"},
+		{model.Field{Name: "doc", Type: model.String, Path: "address.zip code"}, "4000, null, null, null, null, null, null"},
+		{model.Field{Name: "doc", Type: model.Datetime, Path: "since"}, "2025-12-31 23:59:59, null, null, null, null, null, null"},
+		{model.Field{Name: "doc", Type: model.String, Path: "gone"}, "null, null, null, null, null, null, null"},
 	} {
 		column := q.field.Name
 		q.field.Name, q.field.Column = "value", column

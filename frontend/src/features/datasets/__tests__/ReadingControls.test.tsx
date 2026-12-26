@@ -69,6 +69,35 @@ it('reads a text as a day, and goes back', async () => {
   expect(screen.queryByLabelText('How to read paid')).toBeNull();
 });
 
+it('says how many of the first values it could not read', async () => {
+  const preview = vi.spyOn(datasetsApi, 'preview').mockResolvedValue({
+    data: {
+      columns: ['as_written', 'due'],
+      rows: [
+        ['05/01/2026', '2026-01-05'],
+        ['31/02/2026', null],
+        ['  ', null],
+        ['<img src=x onerror=alert(1)>', null],
+      ],
+    },
+    meta: {},
+  });
+  show();
+  await userEvent.selectOptions(screen.getByLabelText('How to read due'), 'date|dmy');
+  expect(await screen.findByText(/^Not read: 2 of the first 3 values/)).toHaveTextContent(
+    '31/02/2026 · <img src=x',
+  );
+  expect(document.querySelector('img')).toBeNull();
+  expect(preview.mock.calls[0]?.[1]).toMatchObject({ dimensions: ['as_written', 'due'] });
+  expect(preview.mock.calls[0]?.[2]?.fields).toContainEqual({
+    name: 'as_written',
+    label: 'as_written',
+    type: 'string',
+    table: 'o',
+    column: 'due',
+  });
+});
+
 it('opens a document into fields', async () => {
   const preview = vi.spyOn(datasetsApi, 'preview').mockResolvedValue({
     data: {

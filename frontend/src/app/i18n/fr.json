@@ -3773,6 +3773,7 @@
       "title": "Comment lire les valeurs de cette colonne",
       "for": "Comment lire {{name}}",
       "open": "JSON : ouvrir en champs…",
+      "notRead": "Non lues : {{some}} des {{all}} premières valeurs, comme {{example}}. Elles restent vides. S’il y en a beaucoup, essayez une autre lecture.",
       "epoch": "secondes depuis 1970",
       "epoch_ms": "millisecondes depuis 1970",
       "iso": "2026-12-31",

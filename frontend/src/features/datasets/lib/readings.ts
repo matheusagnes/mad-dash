@@ -101,3 +101,14 @@ export function fieldsInside(
     return { name, label, type, table: of.table, column: of.column, path };
   });
 }
+
+/** The values that gave nothing, of rows with what is written and what was read. */
+export function notRead(rows: readonly (readonly unknown[])[]): { values: string[]; of: number } {
+  const written = rows
+    .map(([value, read]) => ({ value: String(value ?? '').trim(), read }))
+    .filter(({ value }) => value !== '');
+  return {
+    values: written.filter(({ read }) => read === null).map(({ value }) => value.slice(0, 40)),
+    of: written.length,
+  };
+}

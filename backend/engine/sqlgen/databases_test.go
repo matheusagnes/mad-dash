@@ -199,6 +199,9 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 					(strings.Contains(query.SQL, "over (") || strings.Contains(query.SQL, "_samp(")) {
 					continue
 				}
+				if err != nil && d.Name == "oracle" && strings.Contains(query.SQL, "json_value(") {
+					continue // it came in version 12
+				}
 				if err != nil {
 					t.Errorf("%s: %v\n%s\n%v", q.name, err, query.SQL, query.Args)
 

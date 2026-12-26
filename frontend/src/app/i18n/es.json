@@ -3773,6 +3773,7 @@
       "title": "Cómo leer los valores de esta columna",
       "for": "Cómo leer {{name}}",
       "open": "JSON: abrir en campos…",
+      "notRead": "Sin leer: {{some}} de los primeros {{all}} valores, como {{example}}. Quedan vacíos. Si son muchos, prueba otra forma.",
       "epoch": "segundos desde 1970",
       "epoch_ms": "milisegundos desde 1970",
       "iso": "2026-12-31",

@@ -3773,6 +3773,7 @@
       "title": "How to read the values of this column",
       "for": "How to read {{name}}",
       "open": "JSON: open into fields…",
+      "notRead": "Not read: {{some}} of the first {{all}} values, such as {{example}}. They stay empty. If they are many, try another way.",
       "epoch": "seconds since 1970",
       "epoch_ms": "milliseconds since 1970",
       "iso": "2026-12-31",
