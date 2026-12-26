@@ -66,12 +66,16 @@ func (a *clientele) derive(c *customer) *derived {
 	a.owner.PostJSON(connecting+"/accounts", map[string]any{
 		"connection": d.connection, "hours": 24, "dataSourceName": c.word + " ads", "accounts": []any{map[string]any{"name": c.word + " account", "options": linkedTable}},
 	}).AssertStatus(http.StatusCreated)
-	account, err := model.Query[models.ConnectorAccount]().With("dataSource").OrderByDesc("id").First(a.client.Context())
+	account, err := model.Query[models.ConnectorAccount]().OrderByDesc("id").First(a.client.Context())
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	source, err := model.Query[models.DataSource]().WhereEq("id", account.DataSourceID).First(a.client.Context())
 	if err != nil {
 		a.t.Fatal(err)
 	}
 	d.account = account.ULID
-	a.owner.PatchJSON("/api/v1/datasources/"+account.DataSource.ULID, map[string]any{"customerUlid": c.ulid}).AssertOK()
+	a.owner.PatchJSON("/api/v1/datasources/"+source.ULID, map[string]any{"customerUlid": c.ulid}).AssertOK()
 
 	return d
 }
