@@ -1,6 +1,6 @@
 /**
  * <MadDashPages /> — the dashboards that one person of yours sees, in an iframe: their folders,
- * the files and the notices that your system lets them have.
+ * and the files, the notices, the questions and the editor that your system lets them have.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { PagesHost, pagesUrl, type PagesOptions } from './pages';

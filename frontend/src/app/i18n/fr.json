@@ -9777,7 +9777,7 @@
     "name": "Nom",
     "nameExample": "Portail client",
     "mayInside": "Dans la page de votre système",
-    "mayInsideHint": "Là-bas tout le monde ne fait que lire, même les administrateurs d’ici.",
+    "mayInsideHint": "Là-bas tout le monde ne fait que lire, même les administrateurs d’ici, sauf si vous activez « Modifier les tableaux de bord ».",
     "people": "Personnes et studio",
     "create": "Connecter",
     "secret": "Gardez le secret",

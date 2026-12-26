@@ -9777,7 +9777,7 @@
     "name": "Name",
     "nameExample": "Customer portal",
     "mayInside": "Inside the page of your system",
-    "mayInsideHint": "Everybody only reads there, also whoever is an administrator here.",
+    "mayInsideHint": "Everybody only reads there, also who is an administrator here, unless you turn on “Change dashboards”.",
     "people": "People and studio",
     "create": "Connect",
     "secret": "Keep the secret",

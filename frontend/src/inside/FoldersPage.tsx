@@ -133,7 +133,10 @@ function Folders({ inside }: { inside: InsideAbility[] }) {
         </div>
       )}
       {folders.length > 0 && (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('inside.folders')}>
+        <ul
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+          aria-label={t('inside.folders')}
+        >
           {folders.map(({ ulid, name, color }) => (
             <li key={ulid}>
               <Link to={`/?folder=${ulid}`} className={tile}>

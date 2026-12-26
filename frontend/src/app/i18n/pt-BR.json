@@ -9777,7 +9777,7 @@
     "name": "Nome",
     "nameExample": "Portal do cliente",
     "mayInside": "Dentro da página do seu sistema",
-    "mayInsideHint": "Lá todo mundo só lê, também quem é administrador aqui.",
+    "mayInsideHint": "Lá todo mundo só lê, também quem é administrador aqui, a não ser que você ligue “Mudar painéis”.",
     "people": "Pessoas e estúdio",
     "create": "Ligar",
     "secret": "Guarde o segredo",

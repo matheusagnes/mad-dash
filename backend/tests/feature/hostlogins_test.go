@@ -292,7 +292,21 @@ func TestARouteIsClosedToAPageUntilItIsGiven(t *testing.T) {
 			}
 		}
 	}
+	// What says who sees something, or reaches a database, is only of the studio.
+	closed := []string{
+		"datasources", "schema", "sso", "scim", "members", "invitations", "groups", "grants", "access", "row", "api-keys", "tokens", "share", "public-link",
+		"embed-token", "integration", "letterheads", "customers", "audit", "settings", "copies", "sql", "destroy", "rollback",
+	}
+	personal := []string{
+		"v1.dashboards.chosen-filters.destroy", "v1.governance.favorites.destroy", "v1.exports.destroy",
+		"v1.dashboards.notices.subscription.destroy", "v1.dashboards.notices.alerts.destroy",
+	}
 	for can, routes := range access.ForPages {
+		for _, name := range routes {
+			if !slices.Contains(personal, name) && slices.ContainsFunc(strings.Split(name, "."), func(part string) bool { return slices.Contains(closed, part) }) {
+				t.Errorf("%q opens %s in a page", can, name)
+			}
+		}
 		if can != "" && !slices.Contains(models.HostAbilities, can) {
 			t.Errorf("%q cannot be given", can)
 		}
