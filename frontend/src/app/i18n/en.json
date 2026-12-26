@@ -3691,7 +3691,9 @@
       "unknown_field": "Unknown field in the model."
     },
     "query": {
-      "cost_limit": "The query would scan more data than this connection allows. Narrow the query or raise the limit on the connection."
+      "cost_limit": "The query would scan more data than this connection allows. Narrow the query or raise the limit on the connection.",
+      "failed": "The database refused the query.",
+      "timeout": "The query took longer than it may. Filter the table and try again."
     },
     "sql": {
       "forbidden": "Only read queries are allowed."
@@ -3756,6 +3758,9 @@
     },
     "rate_limit": {
       "exceeded": "Too many requests. Wait a moment."
+    },
+    "export": {
+      "too_many": "You already have three files being made. Wait for one to finish, or cancel one."
     }
   },
   "assistant": {
@@ -4971,5 +4976,36 @@
     "revokeHint": "It stops working at once, and so does whatever uses it. What it created stays.",
     "revoked": "Key revoked.",
     "account": "API key"
+  },
+  "exports": {
+    "open": "Export all rows…",
+    "title": "Export all rows",
+    "description": "The file has the whole table, with the filters and the order you are seeing. It is made in the background: you can close this window and come back later.",
+    "format": "Format",
+    "formats": {
+      "xlsx": "Excel",
+      "csv": "CSV",
+      "json": "JSON"
+    },
+    "numbers": "Numbers",
+    "shown": "As on the screen",
+    "shownHint": "$1,234.50 and 42.7%. In Excel they are still numbers.",
+    "raw": "Unformatted",
+    "rawHint": "1234.5 and 0.427, for another system to read.",
+    "start": "Create file",
+    "files": "Your files",
+    "empty": "No files yet. Only you can see the ones you ask for.",
+    "waiting": "Waiting",
+    "running": "{{rows}} rows so far",
+    "runningOf": "{{rows}} of {{total}} rows",
+    "progress": "Progress of {{name}}",
+    "ready_one": "{{rows}} row · available until {{until}}",
+    "ready_other": "{{rows}} rows · available until {{until}}",
+    "truncated": "The table has more rows than fit in a file. Filter it to export the rest.",
+    "download": "Download",
+    "downloadNamed": "Download {{name}}",
+    "cancelNamed": "Cancel {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "failed": "The file could not be made. Try again."
   }
 }

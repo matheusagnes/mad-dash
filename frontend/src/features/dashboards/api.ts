@@ -49,8 +49,18 @@ function query(params: Record<string, string | number | undefined>): string {
   return `?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&')}`;
 }
 
+/** A widget where somebody sees it, with the filters and the reading of its table. */
+export interface AskedWidget {
+  widget: string;
+  params: Record<string, string>;
+  dashUlid?: string;
+  mode?: 'draft';
+  filters?: Record<string, string>;
+  reading?: Reading;
+}
+
 /** What a card asks for. An empty reading is the first page of a table. */
-function asked(
+export function asked(
   params: Record<string, string>,
   dashUlid: string | undefined,
   mode: 'draft' | undefined,

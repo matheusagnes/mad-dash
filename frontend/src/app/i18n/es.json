@@ -3691,7 +3691,9 @@
       "unknown_field": "Campo desconocido en el modelo."
     },
     "query": {
-      "cost_limit": "La consulta leería más datos de los que permite el límite de esta conexión. Filtra la consulta o aumenta el límite en la conexión."
+      "cost_limit": "La consulta leería más datos de los que permite el límite de esta conexión. Filtra la consulta o aumenta el límite en la conexión.",
+      "failed": "La base de datos rechazó la consulta.",
+      "timeout": "La consulta tardó más de lo permitido. Filtra la tabla e inténtalo de nuevo."
     },
     "sql": {
       "forbidden": "Solo se permiten consultas de lectura."
@@ -3756,6 +3758,9 @@
     },
     "rate_limit": {
       "exceeded": "Demasiadas solicitudes. Espera un momento."
+    },
+    "export": {
+      "too_many": "Ya tienes tres archivos en curso. Espera a que termine uno o cancela uno."
     }
   },
   "assistant": {
@@ -4971,5 +4976,36 @@
     "revokeHint": "Deja de funcionar al instante, y también lo que la usa. Lo que creó permanece.",
     "revoked": "Clave revocada.",
     "account": "Clave de API"
+  },
+  "exports": {
+    "open": "Exportar todas las filas…",
+    "title": "Exportar todas las filas",
+    "description": "El archivo trae la tabla entera, con los filtros y el orden que estás viendo. Se hace en segundo plano: puedes cerrar esta ventana y volver después.",
+    "format": "Formato",
+    "formats": {
+      "xlsx": "Excel",
+      "csv": "CSV",
+      "json": "JSON"
+    },
+    "numbers": "Números",
+    "shown": "Como en la pantalla",
+    "shownHint": "1234,50 € y 42,7 %. En Excel siguen siendo números.",
+    "raw": "Sin formato",
+    "rawHint": "1234.5 y 0.427, para que los lea otro sistema.",
+    "start": "Crear archivo",
+    "files": "Tus archivos",
+    "empty": "Todavía no hay archivos. Solo tú ves los que pides.",
+    "waiting": "En espera",
+    "running": "{{rows}} filas hasta ahora",
+    "runningOf": "{{rows}} de {{total}} filas",
+    "progress": "Avance de {{name}}",
+    "ready_one": "{{rows}} fila · disponible hasta {{until}}",
+    "ready_other": "{{rows}} filas · disponible hasta {{until}}",
+    "truncated": "La tabla tiene más filas de las que caben en un archivo. Fíltrala para exportar el resto.",
+    "download": "Descargar",
+    "downloadNamed": "Descargar {{name}}",
+    "cancelNamed": "Cancelar {{name}}",
+    "deleteNamed": "Eliminar {{name}}",
+    "failed": "No se pudo hacer el archivo. Inténtalo de nuevo."
   }
 }

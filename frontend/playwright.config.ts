@@ -18,6 +18,7 @@ export const isolatedSpecs = [
   '**/recovery-status.spec.ts',
   '**/reduced-motion.spec.ts',
   '**/reflow.spec.ts',
+  '**/table-export.spec.ts',
 ];
 
 /** Needs a language model: run by playwright.assistant.config.ts. */

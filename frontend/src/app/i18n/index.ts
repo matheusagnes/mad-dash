@@ -53,6 +53,8 @@ void i18n
       'solutions',
       'integration',
       'dash',
+      // Files with all the rows of a table, made in the background.
+      'exports',
       'embed',
       'errors',
       'assistant',

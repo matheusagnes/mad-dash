@@ -2,7 +2,9 @@ import { ReaderInfo } from '@/shared/layout/ReaderInfo';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { RefreshCw } from 'lucide-react';
+import { FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { useSessionStore } from '@/features/auth/session-store';
+import { ExportModal } from '@/features/exports/components/ExportModal';
 import { useCurrentRole } from '@/features/organizations/queries';
 import { useReadableWidget } from '@/features/dashboards/lib/reader';
 import { stableParamsKey } from '@/features/dashboards/lib/params';
@@ -40,6 +42,8 @@ function AnalysisReader({ widget }: { widget: Widget }) {
   const { role } = useCurrentRole();
   const [values, setValues] = useState<Record<string, string>>({});
   const [params, setParams] = useState<Record<string, string>>({});
+  const [isExporting, setExporting] = useState(false);
+  const demo = useSessionStore((s) => s.user?.demo);
   const { query, table, retry } = useReadableWidget({
     widget: widget.ulid,
     params,
@@ -60,11 +64,17 @@ function AnalysisReader({ widget }: { widget: Widget }) {
             </p>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={query.isFetching} onClick={retry}>
             <RefreshCw aria-hidden className="h-4 w-4" />
             {t('reader.refresh')}
           </Button>
+          {query.data?.meta.table && !demo && (
+            <Button variant="outline" onClick={() => setExporting(true)}>
+              <FileSpreadsheet aria-hidden className="h-4 w-4" />
+              {t('exports:open')}
+            </Button>
+          )}
           {role !== null && role !== 'viewer' && widget.permissions?.canEdit !== false && (
             <Button asChild>
               <Link to={`/widgets/${widget.ulid}/edit`}>{t('reader.edit')}</Link>
@@ -72,6 +82,12 @@ function AnalysisReader({ widget }: { widget: Widget }) {
           )}
         </div>
       </header>
+      {isExporting && (
+        <ExportModal
+          asked={{ widget: widget.ulid, params, reading: table.reading }}
+          onClose={() => setExporting(false)}
+        />
+      )}
       {!!widget.params?.length && (
         <form
           className="flex flex-wrap items-end gap-3 rounded-lg border p-4"
@@ -114,7 +130,7 @@ function AnalysisReader({ widget }: { widget: Widget }) {
           <ReaderInfo block={query.data.block} notes={query.data.meta.readerNotes} />
           <section
             aria-label={t('tabs.viz')}
-            className="min-h-80 overflow-hidden rounded-xl border bg-card p-4"
+            className="cell-block md-blocks min-h-80 overflow-hidden rounded-xl border bg-card p-4"
           >
             <BlockRenderer block={query.data.block} table={table} />
           </section>

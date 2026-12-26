@@ -2,17 +2,12 @@ import { useState } from 'react';
 import { useCurrentOrganization } from '@/features/settings/queries';
 import { ApiError } from '@/lib/http';
 import { type Reading, readingKey, type TableReader, turned } from '@/shared/table/reading';
-import { dashboardsApi } from '../api';
+import { type AskedWidget, dashboardsApi } from '../api';
 import { useEditorStore } from '../editor-store';
 import { useWidgetRender } from '../queries';
 
-export interface Asked {
-  widget: string;
-  params: Record<string, string>;
+export interface Asked extends Omit<AskedWidget, 'reading'> {
   paramsKey: string;
-  dashUlid?: string;
-  mode?: 'draft';
-  filters?: Record<string, string>;
 }
 
 /** How a table is read, with the filters that it was read with. */
