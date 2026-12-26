@@ -1,3 +1,4 @@
+import type { Ability } from '@/features/organizations/types';
 /**
  * Frontend mirror of the granular-permissions contract:
  *
@@ -59,19 +60,23 @@ export interface AccessGroup {
   name: string;
   description: string | null;
   downloads?: boolean;
+  /** What it lends to its editors of the work of an administrator. */
+  abilities?: Ability[];
   /** Questions to the assistant for each person in a month, or null when the group does not say. */
   assistantMonthly?: number | null;
   /** The tools that programs of its people may use, or null when the group does not say. */
   agentTools?: string[] | null;
   /** In the groups of a customer, which change with it. */
   part?: 'team' | 'people';
-  members: AccessMember[];
+  members: (AccessMember & { manages?: boolean })[];
 }
 
 export interface GroupPayload {
   name: string;
   description: string | null;
   downloads: boolean;
+  abilities: Ability[];
+  managerIds: string[];
   assistantMonthly: number | null;
   agentTools: string[] | null;
   userIds: string[];

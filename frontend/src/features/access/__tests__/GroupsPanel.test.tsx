@@ -76,6 +76,8 @@ it('creates a group with selections preserved while searching and clears the dia
       name: 'Operações',
       description: null,
       downloads: true,
+      abilities: [],
+      managerIds: [],
       userIds: ['ana', 'bruno'],
       assistantMonthly: 40,
       agentTools: ['whoami'],
@@ -107,6 +109,8 @@ it('preserves edits after a rejected save and supports removing all participants
     name: 'Financeiro',
     description: null,
     downloads: false,
+    abilities: [],
+    managerIds: [],
     userIds: [],
     assistantMonthly: null,
     agentTools: null,
@@ -163,4 +167,70 @@ it.each(['viewer', 'editor'] as const)('does not load or render groups for %s', 
     expect(screen.queryByRole('button', { name: 'Criar grupo' })).not.toBeInTheDocument(),
   );
   expect(loaded).toBe(false);
+});
+
+it('starts a group of analysts and says who takes care of it', async () => {
+  let sent: Record<string, unknown> = {};
+  server.use(
+    http.post('*/api/v1/organizations/current/groups', async ({ request }) => {
+      sent = (await request.json()) as typeof sent;
+      return HttpResponse.json({ data: group }, { status: 201 });
+    }),
+  );
+  mount();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Criar grupo' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.click(dialog.getByRole('button', { name: /analistas de dados/ }));
+  expect(dialog.getByRole('checkbox', { name: /Dados bem descritos/ })).toBeChecked();
+  await user.click(await dialog.findByRole('checkbox', { name: /Ana/ }));
+  await user.click(dialog.getByRole('checkbox', { name: /Bruno/ }));
+  // Ana only reads, so she takes care of nothing.
+  expect(dialog.queryByRole('checkbox', { name: 'Ana cuida do grupo' })).not.toBeInTheDocument();
+  await user.click(dialog.getByRole('checkbox', { name: 'Bruno cuida do grupo' }));
+  await user.click(dialog.getByRole('button', { name: 'Salvar grupo' }));
+  await waitFor(() =>
+    expect(sent).toMatchObject({
+      name: 'Analistas de dados',
+      abilities: ['data'],
+      managerIds: ['bruno'],
+    }),
+  );
+});
+
+it('lets whoever takes care of a group choose only its people', async () => {
+  let sent: unknown;
+  server.use(
+    http.get('*/api/v1/auth/me', () => HttpResponse.json({ data: makeMembership('editor') })),
+    http.get('*/api/v1/organizations/current/groups', () =>
+      HttpResponse.json({
+        data: [{ ...group, members: [members[0], { ...members[1], manages: true }] }],
+      }),
+    ),
+    http.put('*/api/v1/organizations/current/groups/finance/members', async ({ request }) => {
+      sent = await request.json();
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'validation.failed',
+            message: 'x',
+            details: { reason: 'group_restricts' },
+          },
+        },
+        { status: 422 },
+      );
+    }),
+  );
+  mount();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Editar grupo Financeiro' }));
+  expect(screen.queryByRole('button', { name: 'Criar grupo' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Excluir/ })).not.toBeInTheDocument();
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.queryByLabelText('Nome do grupo')).not.toBeInTheDocument();
+  expect(await dialog.findByRole('checkbox', { name: /Bruno/ })).toBeDisabled();
+  await user.click(dialog.getByRole('checkbox', { name: /Ana/ }));
+  await user.click(dialog.getByRole('button', { name: 'Salvar grupo' }));
+  await waitFor(() => expect(sent).toEqual({ userIds: ['bruno'] }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('só um administrador');
 });

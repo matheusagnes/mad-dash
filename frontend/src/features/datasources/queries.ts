@@ -26,8 +26,9 @@ export const datasourceKeys = {
   schema: (ulid: string) => [...datasourceKeys.all, 'schema', ulid] as const,
 };
 
-export function useDatasources() {
+export function useDatasources(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: datasourceKeys.list(),
     queryFn: () => datasourcesApi.list(),
   });

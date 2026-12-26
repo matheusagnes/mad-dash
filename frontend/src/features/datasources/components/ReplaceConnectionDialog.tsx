@@ -200,9 +200,7 @@ function PlanOf({
                 )}
                 <span className="block text-xs text-muted-foreground">
                   {t(`replace.problems.${one.reason}`, {
-                    context: one.kind === 'table' && one.missing.length === 0 ? 'whole' : undefined,
-                    names: one.missing.join(', '),
-                  })}
+                    context: one.kind === 'table' && one.missing.length === 0 ? 'whole' : undefined, names: one.missing.join(', ') })}
                 </span>
               </li>
             ))}

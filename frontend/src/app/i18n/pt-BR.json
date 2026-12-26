@@ -63,7 +63,8 @@
     "connection": {
       "label": "Conexão",
       "empty": "Nenhuma conexão cadastrada ainda.",
-      "emptyAction": "Conectar um banco"
+      "emptyAction": "Conectar um banco",
+      "none": "Nenhuma conexão para você descrever."
     },
     "orphans": {
       "description_one": "{{count}} metadado aponta para uma tabela ou coluna que não existe mais. Nada foi apagado — o rótulo volta sozinho se o nome voltar.",
@@ -1537,6 +1538,54 @@
       "xlsx": "XLSX — uma planilha com uma aba por análise",
       "hint": "Gerados no servidor e anexados só aos envios por e-mail. Se passarem do limite de tamanho, o e-mail chega com o link do dashboard no lugar do arquivo.",
       "denied": "Você não pode baixar resultados, então a mensagem vai sem arquivos."
+    },
+    "mail": {
+      "title": "E-mail",
+      "hint": "De quem e por onde saem os relatórios e alertas por e-mail. Os e-mails de conta, como convite e troca de senha, saem sempre pelo servidor da instalação: um erro aqui não tranca ninguém.",
+      "loadFailed": "Não foi possível carregar.",
+      "saved": "E-mail configurado",
+      "senderName": "Nome de quem envia",
+      "senderNameHint": "Em branco, vai o nome da instalação.",
+      "replyTo": "Responder para",
+      "replyToHint": "Uma assinatura com o próprio endereço de resposta usa o dela.",
+      "style": "Quando vai para várias pessoas",
+      "styles": {
+        "separate": "Um e-mail para cada uma",
+        "cc": "Um e-mail só, com cópia",
+        "bcc": "Um e-mail só, com cópia oculta"
+      },
+      "styleHints": {
+        "separate": "Ninguém sabe quem mais recebeu.",
+        "cc": "Todos veem os endereços de todos.",
+        "bcc": "Ninguém sabe quem mais recebeu, e sai um e-mail só."
+      },
+      "domains": "Domínios aprovados",
+      "domainsHint": "Separe por vírgula. Só eles e os membros da organização recebem. Em branco, qualquer endereço recebe.",
+      "own": "Usar o nosso servidor de e-mail",
+      "ownHint": "Desligado, sai pelo servidor da instalação.",
+      "host": "Servidor SMTP",
+      "port": "Porta",
+      "encryption": "Proteção",
+      "encryptions": {
+        "starttls": "STARTTLS",
+        "tls": "TLS",
+        "none": "Nenhuma"
+      },
+      "username": "Usuário",
+      "password": "Senha",
+      "passwordKept": "Já há uma senha guardada. Em branco, ela continua.",
+      "address": "Endereço de quem envia",
+      "addressHint": "O servidor precisa aceitar enviar em nome dele.",
+      "test": "Enviar teste para mim",
+      "testOk": "Teste enviado para {{to}}.",
+      "invalid": "Confira os campos: algum endereço, domínio ou porta não está certo.",
+      "reasons": {
+        "password_again": "Digite a senha outra vez: ela só vai para o servidor em que foi guardada.",
+        "open_password": "Sem proteção, a senha passaria aberta pela rede. Escolha STARTTLS ou TLS.",
+        "private": "Esta instalação não alcança endereços de rede interna.",
+        "domain": "Um domínio é como example.com, sem @ nem asterisco."
+      },
+      "refused": "Não pode receber: {{refused}}. A organização só envia para membros e para {{domains}}."
     }
   },
   "common": {
@@ -1566,7 +1615,8 @@
       "label": "Idioma",
       "ptBR": "Português (Brasil)",
       "en": "English",
-      "es": "Español"
+      "es": "Español",
+      "fr": "Français"
     },
     "nav": {
       "dashboards": "Dashboards",
@@ -1760,7 +1810,39 @@
         "tools": "Escolher o que programas de IA podem fazer",
         "toolsHint": "Para os programas que as pessoas deste grupo conectam por MCP. Desligado, valem o papel delas e o que elas permitirem. Quem está em mais de um grupo tem as ferramentas de todos. Não vale para administradores, nem para o assistente do estúdio.",
         "toolsAllowed_one": "{{count}} ferramenta para programas de IA",
-        "toolsAllowed_other": "{{count}} ferramentas para programas de IA"
+        "toolsAllowed_other": "{{count}} ferramentas para programas de IA",
+        "managerHint": "Escolha quem participa dos grupos que você cuida.",
+        "managesNamed": "{{name}} cuida do grupo",
+        "manages": "Cuida do grupo",
+        "editMembers": "Editar participantes",
+        "membersHint": "Quem entra recebe os acessos do grupo. Só um administrador tira quem cuida do grupo.",
+        "restricts": "Este grupo impede algo de quem está nele, por isso só um administrador tira pessoas daqui.",
+        "gives": "Ajuda a administrar: {{list}}",
+        "abilitiesTitle": "Ajuda a administrar",
+        "abilitiesHint": "Partes do trabalho de administrador que os editores deste grupo também fazem. Leitores continuam só lendo, e ninguém daqui muda pessoas, papéis nem regras de acesso.",
+        "abilities": {
+          "settings": {
+            "name": "Configurações da organização",
+            "hint": "Nome, fuso, marca, temas e tempo de cache."
+          },
+          "monitoring": {
+            "name": "Uso e funcionamento",
+            "hint": "Uso, desempenho, trabalho em segundo plano e conteúdo com problema. Só com o nome do que a pessoa já pode ver."
+          },
+          "deliveries": {
+            "name": "Canais de entrega",
+            "hint": "Cria, testa e apaga os canais de alertas e relatórios."
+          },
+          "data": {
+            "name": "Dados bem descritos",
+            "hint": "Dá nome a tabelas e colunas das conexões que a pessoa vê e marca o que é confiável."
+          }
+        },
+        "analysts": {
+          "start": "Começar com um grupo de analistas de dados",
+          "name": "Analistas de dados",
+          "description": "Descrevem as tabelas e marcam o que é confiável."
+        }
       },
       "levels": {
         "view": "Visualizar",
@@ -2383,6 +2465,7 @@
         "entityId": "Entity ID (Audience)",
         "acsUrl": "URL do ACS (Reply URL)",
         "loginUrl": "URL de entrada",
+        "logoutUrl": "URL de saída",
         "download": "Baixar metadata do SP",
         "downloadHint": "Todo provedor grande consegue importar este arquivo."
       },
@@ -2399,6 +2482,9 @@
         "metadataApplied_other": "Metadata lido — {{count}} certificados encontrados. Confira e salve.",
         "idpEntityId": "Entity ID do provedor de identidade",
         "idpSsoUrl": "URL de sign-on",
+        "idpSloUrl": "URL de saída (logout único)",
+        "idpSloUrlHelp": "Opcional. Com ela, quem sai daqui sai também do provedor, e quem sai do provedor sai daqui.",
+        "idpSloUrlNeedsKey": "Para sair também do provedor, gere o par de chaves abaixo: o pedido de saída vai assinado.",
         "nameIdFormat": "Formato do NameID",
         "requestBinding": "Binding da requisição",
         "bindingRedirect": "HTTP-Redirect",
@@ -2547,7 +2633,7 @@
         "adminOnly": "Apenas administradores podem alterar o idioma de publicação.",
         "notStudio": "Não muda o estúdio: cada membro continua lendo no idioma que escolheu.",
         "unsetMeaning": "Sem definição, um link público aparece no idioma do navegador de quem abre — que pode não ser o idioma do dashboard.",
-        "override": "Quem compartilha o link pode forçar outro idioma acrescentando ?lang=en (ou pt, es) no fim da URL.",
+        "override": "Quem compartilha o link pode forçar outro idioma acrescentando ?lang=en (ou pt, es, fr) no fim da URL.",
         "names": {
           "pt-BR": "Português (Brasil)",
           "en": "Inglês",
@@ -2576,6 +2662,17 @@
         "none": "A página inicial de sempre",
         "saved": "Página inicial salva.",
         "failed": "Não foi possível carregar os dashboards."
+      },
+      "formats": {
+        "label": "Datas, números e semana",
+        "help": "Valem para todos, em cartões, tabelas, arquivos, e-mails e links, seja qual for o idioma de quem lê. Datas por extenso continuam no idioma da pessoa.",
+        "firstWeekday": "A semana começa em",
+        "dates": "Datas",
+        "numbers": "Números",
+        "ofLanguage": "Como no idioma de quem lê",
+        "saved": "Formatos salvos.",
+        "weekHint": "Mudar o começo da semana muda os gráficos por semana e filtros como “esta semana”. Tabelas prontas voltam a valer depois da próxima atualização delas.",
+        "adminOnly": "Só quem administra a organização pode mudar os formatos."
       }
     },
     "usage": {
@@ -2738,6 +2835,7 @@
       "appearance": "Aparência",
       "assistant": "Assistente",
       "delivery": "Canais de entrega",
+      "email": "E-mail",
       "team": "Equipe",
       "groups": "Grupos de acesso",
       "security": "Segurança",
@@ -5750,7 +5848,7 @@
         "embed": "Painéis incorporados",
         "link": "Links públicos",
         "digest": "Texto dos resumos",
-        "groupsHint": "Um grupo pode ter o próprio limite por pessoa, em Equipe e acesso. Quem está em vários fica com o maior.",
+        "groupsHint": "Um grupo pode ter o próprio limite por pessoa, em Grupos de acesso. Quem está em vários fica com o maior.",
         "installation": "Esta instalação permite {{limit}} perguntas por mês em painéis incorporados e links públicos, somados.",
         "visitorsOff": "Esta instalação não oferece o assistente a visitantes."
       },
@@ -5854,13 +5952,15 @@
       "dialog": {
         "createTitle": "Salvar snippet",
         "editTitle": "Editar snippet",
-        "description": "Snippets ficam disponíveis para toda a organização.",
+        "description": "Reaproveite este trecho em outras consultas.",
         "name": "Nome",
         "namePlaceholder": "Ex.: Últimos 30 dias",
         "descriptionLabel": "Descrição (opcional)",
         "descriptionPlaceholder": "Para que serve este trecho?",
         "sql": "SQL",
-        "nameRequired": "Dê um nome ao snippet."
+        "nameRequired": "Dê um nome ao snippet.",
+        "folder": "Coleção",
+        "folderHint": "Quem vê a coleção vê o snippet, e quem edita a coleção pode mudá-lo. Sem coleção, a organização inteira vê."
       },
       "deleteConfirm": {
         "title": "Excluir snippet?",
@@ -7548,7 +7648,8 @@
       "customer_databases_changed": "Mudou os bancos dos clientes",
       "template_chosen": "Escolheu um dashboard como modelo, ou deixou de usar",
       "template_applied": "Aplicou um modelo a um cliente",
-      "customer_overview_changed": "Mudou os indicadores da visão geral de clientes"
+      "customer_overview_changed": "Mudou os indicadores da visão geral de clientes",
+      "mail_changed": "Mudou o e-mail da organização"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7558,6 +7659,7 @@
       "collection": "coleção",
       "audit": "trilha de auditoria",
       "theme": "tema",
+      "snippet": "snippet",
       "lake_table": "tabela do lake",
       "webhook": "webhook",
       "customer": "cliente",
@@ -7607,7 +7709,11 @@
       "shared": "abertos sem regra a clientes",
       "groups": "grupos",
       "moved": "mudou de lugar",
-      "everybody": "aberto a todos"
+      "everybody": "aberto a todos",
+      "server": "servidor",
+      "domains": "domínios",
+      "abilities": "ajuda a administrar",
+      "managers": "quem cuida"
     },
     "values": {
       "viewer": "leitor",

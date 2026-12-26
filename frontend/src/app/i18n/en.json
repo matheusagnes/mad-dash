@@ -63,7 +63,8 @@
     "connection": {
       "label": "Connection",
       "empty": "No connection registered yet.",
-      "emptyAction": "Connect a database"
+      "emptyAction": "Connect a database",
+      "none": "There is no connection for you to describe."
     },
     "orphans": {
       "description_one": "{{count}} metadata row points at a table or column that no longer exists. Nothing was deleted — the label comes back on its own if the name does.",
@@ -1537,6 +1538,54 @@
       "xlsx": "XLSX — one workbook with a sheet per analysis",
       "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so.",
       "denied": "You may not download results, so the message goes without files."
+    },
+    "mail": {
+      "title": "Email",
+      "hint": "From whom and through where reports and alerts leave by email. The emails about accounts, such as invitations and new passwords, always leave by the server of the installation: a mistake here locks nobody out.",
+      "loadFailed": "It could not be loaded.",
+      "saved": "Email is set up",
+      "senderName": "Name of the sender",
+      "senderNameHint": "Empty uses the name of the installation.",
+      "replyTo": "Reply to",
+      "replyToHint": "A subscription with its own reply address uses that one.",
+      "style": "When it goes to many people",
+      "styles": {
+        "separate": "One email for each",
+        "cc": "One email, with a copy",
+        "bcc": "One email, with a hidden copy"
+      },
+      "styleHints": {
+        "separate": "Nobody knows who else received it.",
+        "cc": "Everybody sees the addresses of everybody.",
+        "bcc": "Nobody knows who else received it, and only one email leaves."
+      },
+      "domains": "Approved domains",
+      "domainsHint": "Separate them with commas. Only they and the members of the organization receive. Empty lets any address receive.",
+      "own": "Use our own email server",
+      "ownHint": "When it is off, emails leave by the server of the installation.",
+      "host": "SMTP server",
+      "port": "Port",
+      "encryption": "Protection",
+      "encryptions": {
+        "starttls": "STARTTLS",
+        "tls": "TLS",
+        "none": "None"
+      },
+      "username": "User",
+      "password": "Password",
+      "passwordKept": "There is a password stored. Empty keeps it.",
+      "address": "Address of the sender",
+      "addressHint": "The server has to accept sending in its name.",
+      "test": "Send a test to me",
+      "testOk": "A test was sent to {{to}}.",
+      "invalid": "Check the fields: some address, domain or port is not right.",
+      "reasons": {
+        "password_again": "Type the password again: it only goes to the server that it was stored for.",
+        "open_password": "Without protection the password would cross the network in the open. Choose STARTTLS or TLS.",
+        "private": "This installation does not reach addresses of an internal network.",
+        "domain": "A domain looks like example.com, with no @ and no asterisk."
+      },
+      "refused": "May not receive: {{refused}}. The organization only sends to members and to {{domains}}."
     }
   },
   "common": {
@@ -1566,7 +1615,8 @@
       "label": "Language",
       "ptBR": "Português (Brasil)",
       "en": "English",
-      "es": "Español"
+      "es": "Español",
+      "fr": "Français"
     },
     "nav": {
       "dashboards": "Dashboards",
@@ -1760,7 +1810,39 @@
         "tools": "Choose what AI programs may do",
         "toolsHint": "For the programs that people of this group connect through MCP. When off, their role and what they allow decide. Whoever is in more than one group has the tools of all of them. It does not apply to administrators, nor to the assistant of the studio.",
         "toolsAllowed_one": "{{count}} tool for AI programs",
-        "toolsAllowed_other": "{{count}} tools for AI programs"
+        "toolsAllowed_other": "{{count}} tools for AI programs",
+        "managerHint": "Choose who is in the groups that you take care of.",
+        "managesNamed": "{{name}} takes care of the group",
+        "manages": "Takes care of the group",
+        "editMembers": "Edit members",
+        "membersHint": "Whoever joins gets the access of the group. Only an administrator takes out who takes care of it.",
+        "restricts": "This group keeps something from its members, so only an administrator takes people out of it.",
+        "gives": "Helps to administer: {{list}}",
+        "abilitiesTitle": "Helps to administer",
+        "abilitiesHint": "Parts of the work of an administrator that the editors of this group do too. Viewers still only read, and nobody here changes people, roles or access rules.",
+        "abilities": {
+          "settings": {
+            "name": "Organization settings",
+            "hint": "Name, time zone, brand, themes and cache time."
+          },
+          "monitoring": {
+            "name": "Usage and operation",
+            "hint": "Usage, performance, background work and content with problems. Names appear only for what the person can already see."
+          },
+          "deliveries": {
+            "name": "Delivery channels",
+            "hint": "Creates, tests and deletes the channels of alerts and reports."
+          },
+          "data": {
+            "name": "Well described data",
+            "hint": "Names tables and columns of the connections that the person sees, and marks what can be trusted."
+          }
+        },
+        "analysts": {
+          "start": "Start with a group of data analysts",
+          "name": "Data analysts",
+          "description": "They describe the tables and mark what can be trusted."
+        }
       },
       "levels": {
         "view": "View",
@@ -2383,6 +2465,7 @@
         "entityId": "Entity ID (Audience)",
         "acsUrl": "ACS URL (Reply URL)",
         "loginUrl": "Sign-in URL",
+        "logoutUrl": "Sign-out URL",
         "download": "Download SP metadata",
         "downloadHint": "Every major provider can import this file."
       },
@@ -2399,6 +2482,9 @@
         "metadataApplied_other": "Metadata read — {{count}} certificates found. Review and save.",
         "idpEntityId": "Identity-provider entity ID",
         "idpSsoUrl": "Sign-on URL",
+        "idpSloUrl": "Sign-out URL (single logout)",
+        "idpSloUrlHelp": "Optional. With it, leaving here also leaves the provider, and leaving the provider also leaves here.",
+        "idpSloUrlNeedsKey": "To leave the provider too, generate the keypair below: the sign-out request is signed.",
         "nameIdFormat": "NameID format",
         "requestBinding": "Request binding",
         "bindingRedirect": "HTTP-Redirect",
@@ -2547,7 +2633,7 @@
         "adminOnly": "Only admins can change the publishing language.",
         "notStudio": "It does not change the studio: every member keeps reading in the language they chose.",
         "unsetMeaning": "With none set, a public link appears in the visitor's browser language — which may not be the dashboard's.",
-        "override": "Whoever shares a link can force another language by adding ?lang=en (or pt, es) to the URL.",
+        "override": "Whoever shares a link can force another language by adding ?lang=en (or pt, es, fr) to the URL.",
         "names": {
           "pt-BR": "Portuguese (Brazil)",
           "en": "English",
@@ -2576,6 +2662,17 @@
         "none": "The usual home page",
         "saved": "Home page saved.",
         "failed": "The dashboards could not be loaded."
+      },
+      "formats": {
+        "label": "Dates, numbers and weeks",
+        "help": "They are for everybody, in cards, tables, files, emails and links, whatever the language of who reads. Dates with the name of the month stay in the language of the person.",
+        "firstWeekday": "Weeks begin on",
+        "dates": "Dates",
+        "numbers": "Numbers",
+        "ofLanguage": "As in the language of who reads",
+        "saved": "Formats saved.",
+        "weekHint": "Another first day changes the charts by week and filters such as “this week”. Prepared tables count again after their next refresh.",
+        "adminOnly": "Only who administers the organization may change the formats."
       }
     },
     "usage": {
@@ -2738,6 +2835,7 @@
       "appearance": "Appearance",
       "assistant": "Assistant",
       "delivery": "Delivery channels",
+      "email": "Email",
       "team": "Team",
       "groups": "Access groups",
       "security": "Security",
@@ -5854,13 +5952,15 @@
       "dialog": {
         "createTitle": "Save snippet",
         "editTitle": "Edit snippet",
-        "description": "Snippets are shared with the whole organization.",
+        "description": "Reuse this piece in other queries.",
         "name": "Name",
         "namePlaceholder": "E.g. Last 30 days",
         "descriptionLabel": "Description (optional)",
         "descriptionPlaceholder": "What is this fragment for?",
         "sql": "SQL",
-        "nameRequired": "Give the snippet a name."
+        "nameRequired": "Give the snippet a name.",
+        "folder": "Collection",
+        "folderHint": "Whoever sees the collection sees the snippet, and whoever edits the collection can change it. Without one, the whole organization sees it."
       },
       "deleteConfirm": {
         "title": "Delete snippet?",
@@ -7548,7 +7648,8 @@
       "customer_databases_changed": "Changed the databases of the customers",
       "template_chosen": "Chose a dashboard as a template, or stopped",
       "template_applied": "Applied a template to a customer",
-      "customer_overview_changed": "Changed the indicators of the customer overview"
+      "customer_overview_changed": "Changed the indicators of the customer overview",
+      "mail_changed": "Changed the email of the organization"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7558,6 +7659,7 @@
       "collection": "collection",
       "audit": "audit trail",
       "theme": "theme",
+      "snippet": "snippet",
       "lake_table": "table of the lake",
       "webhook": "webhook",
       "customer": "customer",
@@ -7607,7 +7709,11 @@
       "shared": "opened to customers without a rule",
       "groups": "groups",
       "moved": "moved",
-      "everybody": "open to everybody"
+      "everybody": "open to everybody",
+      "server": "server",
+      "domains": "domains",
+      "abilities": "helps to administer",
+      "managers": "who takes care"
     },
     "values": {
       "viewer": "viewer",

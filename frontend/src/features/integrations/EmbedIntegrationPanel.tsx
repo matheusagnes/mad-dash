@@ -263,6 +263,7 @@ function DashboardIntegration({ dashboard }: { dashboard: string }) {
             <option value="pt-BR">Português</option>
             <option value="en">English</option>
             <option value="es">Español</option>
+            <option value="fr">Français</option>
           </select>
         </div>
       </fieldset>

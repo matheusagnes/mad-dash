@@ -13,7 +13,7 @@ it('never says "widget" to people', () => {
     /widget/i.test(text.replace(/\{\{.*?\}\}/g, '')),
   );
   expect(said).toEqual([]);
-  for (const locale of ['pt_BR', 'es']) {
+  for (const locale of ['pt_BR', 'es', 'fr']) {
     // The key of a text is the text in English.
     const mails = readFileSync(`../backend/lang/${locale}.json`, 'utf8');
     expect(mails.replaceAll(':widget', '').match(/.*widget.*/gi), locale).toBeNull();
