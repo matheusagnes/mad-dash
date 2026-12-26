@@ -17,6 +17,7 @@ var (
 	subscriptionUlid = Argument{Name: "subscriptionUlid", Type: text, Required: true}
 	enabled          = Argument{Name: "enabled", Type: boolean, Description: "Off keeps it and sends nothing."}
 	recipients       = Argument{Name: "recipients", Type: list, Description: "Addresses of email. This list REPLACES the stored one."}
+	attached         = Argument{Name: "attachments", Type: list, Description: `Files: "csv" and "xlsx" with the tables, "pdf" with the whole dashboard.`}
 	channels         = Argument{Name: "channels", Type: list, Description: "ulids from list_notification_channels. This list REPLACES the stored one."}
 )
 
@@ -153,8 +154,7 @@ func sends(required bool) []Argument {
 		{Name: "weekday", Type: integer, Description: "0 is Sunday. For weekly."},
 		{Name: "monthday", Type: integer, Description: "1 to 31. For monthly."},
 		{Name: "timezone", Type: text, Description: "As America/Sao_Paulo. UTC when it is left out: use the one that whoami says."},
-		recipients, channels,
-		{Name: "attachments", Type: list, Description: `Files: "csv" and "xlsx" with the tables, "pdf" with the whole dashboard.`},
+		recipients, channels, attached,
 		{Name: "mode", Type: text, Description: "digest has the numbers. insight tells what changed.", Enum: []string{"digest", "insight"}},
 		{Name: "filters", Type: object, Description: "The filters of the dashboard with other values, as a map of texts."},
 		{Name: "charts", Type: boolean, Description: "Whether the email shows the charts as pictures."},

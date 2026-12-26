@@ -428,7 +428,9 @@ func TestThePagesOnlyRunWhatIsOurs(t *testing.T) {
 		}
 	}
 	for at, want := range map[[2]string]string{
-		{"/", "https://shop.example/a"}:                               "'self'",
+		{"/", "https://shop.example/a"}: "'self'",
+		// Here a click gives a program the account of the person.
+		{"/conectar?client_id=1&host=https://erp.example", "https://shop.example/a"}: "'self'",
 		{"/embed.html", ""}:                                           "'self' https://shop.example",
 		{"/embed.html", "https://erp.example/a?b"}:                    "'self' https://shop.example https://erp.example",
 		{"/embed.html?host=https://erp.example", ""}:                  "'self' https://shop.example https://erp.example",

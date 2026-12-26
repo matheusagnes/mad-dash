@@ -62,7 +62,9 @@ It is OAuth 2.1 as MCP asks for it, for programs that cannot keep a secret:
 
 A code works once, for five minutes, for the program and the address that asked for it. A token
 lasts an hour, and each renewal changes both secrets. When a code or an old secret is used
-again, two have it, and the connection ends. The server keeps only the SHA-256 of all of them.
+again, two have it, and the connection ends. An old secret that comes back within a minute is
+only refused, because a program with two windows may send it twice. The server keeps only the
+SHA-256 of all of them.
 A program that nobody connected is forgotten after a day.
 
 Set `MD_MCP_URL` when the API is served from a different origin than the studio. It defaults to

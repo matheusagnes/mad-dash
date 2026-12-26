@@ -184,10 +184,15 @@ func TestAPersonConnectsAProgram(t *testing.T) {
 		t.Errorf("the trail has %+v", acted)
 	}
 
-	// Each secret works once, and an old one ends the connection.
+	// Each secret works once. Two windows of a program may send the same one, and nobody is thrown
+	// out for that. Later on it is somebody else who has it, and the connection ends.
 	renewed := claude.renew(member(t, first, "refresh_token")).AssertOK()
 	agent.client.WithToken(agent.secret).PostJSON("/mcp/v1", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}).AssertUnauthorized()
 	claude.as(renewed).ask("ping", nil)
+	client.Travel(59 * time.Second)
+	wrong(t, claude.renew(member(t, first, "refresh_token")), "invalid_grant")
+	claude.as(renewed).ask("ping", nil)
+	client.Travel(2 * time.Second)
 	wrong(t, claude.renew(member(t, first, "refresh_token")), "invalid_grant")
 	client.WithToken(member(t, renewed, "access_token")).PostJSON("/mcp/v1", map[string]any{"jsonrpc": "2.0", "id": 1, "method": "ping"}).AssertUnauthorized()
 	wrong(t, claude.renew(member(t, renewed, "refresh_token")), "invalid_grant")

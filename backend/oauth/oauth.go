@@ -32,6 +32,7 @@ const (
 	codeLasts    = 5 * time.Minute
 	tokenLasts   = time.Hour
 	renewalLasts = 60 * 24 * time.Hour
+	againWithin  = time.Minute
 	// A program that nobody connected is forgotten.
 	unusedLasts = 24 * time.Hour
 )
@@ -249,6 +250,11 @@ func Renew(ctx context.Context, clientID, renewal string) (*Tokens, error) {
 			return nil, err
 		}
 
+		// A program with two windows, or one that lost the answer, sends it again at once.
+		if renewed := spent.RenewalExpiresAt.Add(-renewalLasts); date.Now(ctx).Sub(renewed) <= againWithin {
+			return nil, errGrant
+		}
+
 		return nil, giveUp(ctx, spent)
 	}
 	if err != nil {
@@ -353,20 +359,25 @@ func find(ctx context.Context, clientID, column, hash string) (*models.OAuthGran
 // programs that nobody connected.
 func Prune(ctx context.Context) error {
 	now := date.Now(ctx)
-	if _, err := db.Table("oauth_grants").WhereNull("token_id").Where("code_expires_at", "<", now).Delete(ctx); err != nil {
+	grants := func() *model.Builder[models.OAuthGrant] {
+		return tenant.Unscoped[models.OAuthGrant]("what is over goes away in every organization")
+	}
+	tokens := func() *model.Builder[models.AgentToken] {
+		return tenant.Unscoped[models.AgentToken]("what is over goes away in every organization")
+	}
+	if _, err := grants().WhereNull("token_id").Where("code_expires_at", "<", now).Delete(ctx); err != nil {
 		return err
 	}
-	over := db.Table("oauth_grants").Where("renewal_expires_at", "<", now)
-	if _, err := db.Table("mcp_access_tokens").WhereNull("revoked_at").WhereIn("id", over.Select("token_id")).
+	if _, err := tokens().WhereNull("revoked_at").WhereIn("id", grants().Where("renewal_expires_at", "<", now).Select("token_id")).
 		Update(ctx, db.Values{"revoked_at": now}); err != nil {
 		return err
 	}
-	if _, err := db.Table("oauth_grants").WhereIn("token_id", db.Table("mcp_access_tokens").WhereNotNull("revoked_at").Select("id")).
+	if _, err := grants().WhereIn("token_id", tokens().WhereNotNull("revoked_at").Select("id")).
 		Where("updated_at", "<", now.Add(-unusedLasts)).Delete(ctx); err != nil {
 		return err
 	}
 	_, err := db.Table("oauth_clients").Where("created_at", "<", now.Add(-unusedLasts)).
-		WhereNotIn("id", db.Table("oauth_grants").Select("client_id")).Delete(ctx)
+		WhereNotIn("id", grants().Select("client_id")).Delete(ctx)
 
 	return err
 }

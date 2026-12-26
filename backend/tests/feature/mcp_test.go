@@ -313,12 +313,13 @@ func TestClientsOfMCPConnect(t *testing.T) {
 			t.Error("a tool that does not exist answered")
 		}
 		resources, err := session.ListResources(t.Context(), nil)
-		if err != nil || len(resources.Resources) != len(tools.References) {
+		if err != nil || len(resources.Resources) != len(tools.References)+1 { // and the page that draws a card
 			t.Fatalf("%s: %v, %v", version, resources, err)
 		}
 		for _, resource := range resources.Resources {
 			read, err := session.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: resource.URI})
-			if err != nil || len(read.Contents) != 1 || !strings.HasPrefix(read.Contents[0].Text, "# ") {
+			start := map[bool]string{true: "<!doctype html>", false: "# "}[strings.HasPrefix(resource.URI, "ui://")]
+			if err != nil || len(read.Contents) != 1 || !strings.HasPrefix(read.Contents[0].Text, start) {
 				t.Errorf("%s: %v, %v", resource.URI, read, err)
 			}
 		}
