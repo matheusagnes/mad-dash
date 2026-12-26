@@ -45,6 +45,8 @@ func filled(t *testing.T, path string, tables []connector.Table) map[string]stri
 				kind, value = "INTEGER", "10 * g.id"
 			case connector.Number:
 				kind, value = "REAL", "2.5 * g.id"
+			case connector.Boolean:
+				kind, value = "BOOLEAN", "1"
 			case connector.Date, connector.Moment:
 				kind, value = "TEXT", "date('2026-01-10', '-' || d.value || ' days')"
 			}
