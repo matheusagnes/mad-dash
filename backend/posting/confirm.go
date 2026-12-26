@@ -58,9 +58,6 @@ func Confirm(ctx context.Context, post *models.Post, seen map[string]string) (*W
 			return err
 		}
 		now := date.Now(ctx)
-		if post.PublishAt != nil && post.PublishAt.Before(now) {
-			return refuse("publishAt", "past", "This time is over. Choose another one, or publish now.")
-		}
 		networks := []string{}
 		for _, target := range whole.Targets {
 			digest, isChosen := seen[target.ULID]
@@ -73,6 +70,9 @@ func Confirm(ctx context.Context, post *models.Post, seen map[string]string) (*W
 			}
 			at := now
 			if post.PublishAt != nil {
+				if post.PublishAt.Before(now) {
+					return refuse("publishAt", "past", "This time is over. Choose another one, or publish now.")
+				}
 				at = *post.PublishAt
 			}
 			err := model.Update(ctx, target.PostTarget, db.Values{
