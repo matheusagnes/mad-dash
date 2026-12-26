@@ -576,7 +576,7 @@ func TestThePagesOfACustomerHaveItsLook(t *testing.T) {
 	a.owner.PatchJSON(clients+"/"+a.kilo.ulid, map[string]any{"accent": "#b3005e"}).AssertOK()
 	accent := func() string {
 		t.Helper()
-		found := regexp.MustCompile(`"accent":"([^"]+)"`).FindStringSubmatch(seen())
+		found := regexp.MustCompile(`"accent":"([^"]*)"`).FindStringSubmatch(seen())
 		if found == nil {
 			t.Fatal("nothing was drawn")
 		}
@@ -591,12 +591,12 @@ func TestThePagesOfACustomerHaveItsLook(t *testing.T) {
 		a.owner.PostJSON(board+"/exports", nil).AssertStatus(http.StatusAccepted)
 		colors[name] = accent()
 	}
-	if colors["kilo"] == colors["house"] {
+	if colors["kilo"] == "" || colors["house"] != "" {
 		t.Fatalf("the PDF of the customer has the colors of the house: %v", colors)
 	}
 
 	before := len(a.mails.Emails())
-	a.owner.PostJSON(a.kilo.board+"/subscriptions", map[string]any{"scheduleKind": "daily", "hour": 11, "recipients": []string{"board@example.com"}}).AssertStatus(http.StatusCreated)
+	a.owner.PostJSON(a.kilo.board+"/subscriptions", map[string]any{"charts": true, "scheduleKind": "daily", "hour": 11, "recipients": []string{"board@example.com"}}).AssertStatus(http.StatusCreated)
 	a.owner.PostJSON(a.inside+"/exports", nil).AssertStatus(http.StatusAccepted) // the last thing drawn is not of the customer
 	a.client.Travel(31 * time.Minute)
 	a.client.Command("mad-dash:send-subscriptions").AssertSuccessful()
