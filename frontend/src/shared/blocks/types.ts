@@ -832,15 +832,20 @@ export interface TrendBlock extends BlockMeta {
   look?: Look;
 }
 
-// ---- map_br (the 27 states of Brazil, colored by value) ----
+// ---- map_br (the states of Brazil, or the municipalities of one, colored by value) ----
 export interface MapBrDatum {
   uf: string;
+  /** Of a municipality, at IBGE. */
+  code?: string;
+  name?: string;
   value: number;
   shade?: Look;
   k?: DrillKeyRecord;
 }
 export interface MapBrBlock extends BlockMeta {
   type: 'map_br';
+  /** The UF, for a map of its municipalities. */
+  region?: string;
   title?: string;
   unit?: string;
   format?: BlockFormat;

@@ -3918,6 +3918,13 @@
       "middleHint": "Abaixo dele é ruim; acima, bom.",
       "invert": "Quanto menor, melhor"
     },
+    "region": {
+      "title": "O que o mapa mostra",
+      "states": "Estados do Brasil",
+      "cities": "Municípios de {{uf}}",
+      "stateHint": "A sigla, o nome ou o código do IBGE de cada estado.",
+      "cityHint": "O nome de cada município, com ou sem o estado, ou o código do IBGE."
+    },
     "goals": {
       "title": "Metas",
       "hint": "A meta aparece no gráfico com o nome que você der.",
@@ -3933,7 +3940,14 @@
       "label": "Nome",
       "labelPlaceholder": "Meta",
       "sets": "Metas da organização",
-      "setHint": "Cada período usa o valor da tela Metas."
+      "setHint": "Cada período usa o valor da tela Metas.",
+      "cardSource": "O número de outro cartão",
+      "card": "Cartão",
+      "cardSearch": "Procurar cartão",
+      "cardNone": "Escolha um cartão",
+      "cardUnknown": "Um cartão que você não vê",
+      "cardFailed": "Não foi possível carregar os cartões.",
+      "cardHint": "Um cartão de número ou um velocímetro. Cada pessoa tem a meta que vê nele. Em links públicos e incorporações, ele precisa estar no mesmo painel."
     },
     "guides": {
       "percent": "Empilhado até 100%",

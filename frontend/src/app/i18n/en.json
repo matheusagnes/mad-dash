@@ -3918,6 +3918,13 @@
       "middleHint": "Below it is bad, above it is good.",
       "invert": "The lower, the better"
     },
+    "region": {
+      "title": "What the map shows",
+      "states": "States of Brazil",
+      "cities": "Municipalities of {{uf}}",
+      "stateHint": "The abbreviation, the name or the IBGE code of each state.",
+      "cityHint": "The name of each municipality, with or without the state, or its IBGE code."
+    },
     "goals": {
       "title": "Goals",
       "hint": "The goal shows in the chart with the name you give it.",
@@ -3933,7 +3940,14 @@
       "label": "Name",
       "labelPlaceholder": "Goal",
       "sets": "Goals of the organization",
-      "setHint": "Each period uses the value in the Goals page."
+      "setHint": "Each period uses the value in the Goals page.",
+      "cardSource": "The number of another card",
+      "card": "Card",
+      "cardSearch": "Find a card",
+      "cardNone": "Choose a card",
+      "cardUnknown": "A card that you do not see",
+      "cardFailed": "The cards could not be loaded.",
+      "cardHint": "A number card or a gauge. Each person gets the goal that they see in it. In public links and embeds, it has to be on the same dashboard."
     },
     "guides": {
       "percent": "Stacked to 100%",
