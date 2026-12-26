@@ -395,7 +395,7 @@ func TestEveryToolHasTheScopeOfWhatItDoes(t *testing.T) {
 	for i := range tools.All {
 		tool := &tools.All[i]
 		reads := tool.Scope() == tools.ToRead
-		if verb, _, _ := strings.Cut(tool.Name, "_"); reads && slices.Contains([]string{"create", "update", "delete", "restore", "move", "publish", "share", "revoke"}, verb) {
+		if verb, _, _ := strings.Cut(tool.Name, "_"); reads && slices.Contains([]string{"create", "duplicate", "update", "delete", "restore", "move", "publish", "share", "revoke"}, verb) {
 			t.Errorf("%s is for reading", tool.Name)
 		}
 		if reads && tool.Minimum != models.Viewer && !slices.Contains(looks, tool.Name) {
