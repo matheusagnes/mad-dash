@@ -202,6 +202,7 @@ it('says that nobody knows, closes the post and never offers to send it again', 
   );
   expect(await screen.findByText('Não sabemos se este post saiu')).toBeInTheDocument();
   expect(screen.getByLabelText('Texto')).toBeDisabled();
+  expect(screen.getByRole('group', { name: 'Só em Padaria' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Publicar…' })).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Não está lá' }));
   await waitFor(() => expect(answers).toEqual([{ isOut: false }]));
