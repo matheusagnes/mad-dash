@@ -2183,6 +2183,7 @@
       "role": "Role",
       "privateKey": "RSA private key",
       "keyPassphrase": "Private key passphrase",
+      "identity": "How it enters",
       "sslMode": "SSL",
       "sslCa": "Authority certificate (CA)",
       "sslCert": "Client certificate (optional)",
@@ -2270,6 +2271,8 @@
       "notFound": "Connection not found.",
       "viewerDescription": "Browse tables and see where this data is used. Editors and administrators manage the connection settings.",
       "sslFile": "Upload file",
+      "identityHint": "The server that mad-dash runs on enters with its own identity in the cloud. There is no password to keep, and the certificate of the database is checked.",
+      "identityHosts": "This installation enters: {{hosts}}.",
       "sslCaHint": "Leave it blank to trust the authorities known to the mad-dash server. Cloud providers usually have a file of their own to download.",
       "sslCertHint": "Only if the database asks clients to identify themselves with a certificate.",
       "sslKeyHint": "Without a password. It is stored encrypted and never shown again.",
@@ -2295,6 +2298,11 @@
       "secretAgain": "The server or the protection of the connection changed. Type it again.",
       "accountRequired": "Enter the account identifier",
       "maxBytesBilledInvalid": "Enter the limit in bytes (digits only)",
+      "projectRequired": "Say which project pays for the queries.",
+      "identity_closed": "This installation does not enter this server with its own identity. Whoever takes care of it chooses which ones.",
+      "identity_engine": "This database does not take the identity of that cloud.",
+      "identity_tunnel": "The identity of this server does not go through an SSH tunnel.",
+      "identity_tls": "The certificate of the database has to be checked: choose an SSL that checks it, or give the authority.",
       "ssl_mode": "Choose one of the options.",
       "ssl_ca": "This is not a certificate in PEM format.",
       "ssl_key_misplaced": "There is a private key in the field of a certificate. It has a field of its own, where it is never shown again.",
@@ -2332,6 +2340,13 @@
       "rows_one": "{{count}} row",
       "rows_other": "{{count}} rows",
       "nullable": "null"
+    },
+    "identities": {
+      "password": "With a password",
+      "key": "With the key of the service account",
+      "aws": "With the identity of this server in AWS",
+      "google": "With the identity of this server in Google Cloud",
+      "azure": "With the identity of this server in Azure"
     },
     "sslModes": {
       "disable": "Off",

@@ -2183,6 +2183,7 @@
       "role": "Role",
       "privateKey": "Clave privada RSA",
       "keyPassphrase": "Contraseña de la clave privada",
+      "identity": "Cómo entra",
       "sslMode": "SSL",
       "sslCa": "Certificado de la autoridad (CA)",
       "sslCert": "Certificado del cliente (opcional)",
@@ -2270,6 +2271,8 @@
       "notFound": "Conexión no encontrada.",
       "viewerDescription": "Consulta las tablas y dónde se usan estos datos. Los editores y administradores gestionan la configuración de la conexión.",
       "sslFile": "Subir archivo",
+      "identityHint": "El servidor donde corre mad-dash entra con su propia identidad en la nube. No hay contraseña que guardar, y se comprueba el certificado de la base de datos.",
+      "identityHosts": "Esta instalación entra en: {{hosts}}.",
       "sslCaHint": "En blanco, valen las autoridades que conoce el servidor de mad-dash. Los proveedores de nube suelen tener un archivo propio para descargar.",
       "sslCertHint": "Solo si la base exige que el cliente se identifique con un certificado.",
       "sslKeyHint": "Sin contraseña. Se guarda cifrada y nunca se vuelve a mostrar.",
@@ -2295,6 +2298,11 @@
       "secretAgain": "Cambió el servidor o la protección de la conexión. Escríbala de nuevo.",
       "accountRequired": "Ingresa el identificador de la cuenta",
       "maxBytesBilledInvalid": "Ingresa el límite en bytes (solo números)",
+      "projectRequired": "Indica qué proyecto paga las consultas.",
+      "identity_closed": "Esta instalación no entra en este servidor con su propia identidad. Quien la cuida elige en cuáles.",
+      "identity_engine": "Esta base de datos no acepta la identidad de esa nube.",
+      "identity_tunnel": "La identidad de este servidor no pasa por un túnel SSH.",
+      "identity_tls": "Hay que comprobar el certificado de la base de datos: elige un SSL que lo compruebe o indica la autoridad.",
       "ssl_mode": "Elija una de las opciones.",
       "ssl_ca": "Esto no es un certificado en formato PEM.",
       "ssl_key_misplaced": "Hay una clave privada en el campo de un certificado. Tiene un campo propio, donde nunca se vuelve a mostrar.",
@@ -2332,6 +2340,13 @@
       "rows_one": "{{count}} fila",
       "rows_other": "{{count}} filas",
       "nullable": "null"
+    },
+    "identities": {
+      "password": "Con contraseña",
+      "key": "Con la clave de la cuenta de servicio",
+      "aws": "Con la identidad de este servidor en AWS",
+      "google": "Con la identidad de este servidor en Google Cloud",
+      "azure": "Con la identidad de este servidor en Azure"
     },
     "sslModes": {
       "disable": "Apagado",

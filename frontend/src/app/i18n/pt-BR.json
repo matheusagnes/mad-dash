@@ -2183,6 +2183,7 @@
       "role": "Role",
       "privateKey": "Chave privada RSA",
       "keyPassphrase": "Senha da chave privada",
+      "identity": "Como entra",
       "sslMode": "SSL",
       "sslCa": "Certificado da autoridade (CA)",
       "sslCert": "Certificado do cliente (opcional)",
@@ -2270,6 +2271,8 @@
       "notFound": "Conexão não encontrada.",
       "viewerDescription": "Consulte as tabelas e veja onde estes dados são usados. A configuração da conexão é gerenciada pelos editores e administradores.",
       "sslFile": "Enviar arquivo",
+      "identityHint": "O servidor onde o mad-dash roda entra com a própria identidade na nuvem. Não há senha para guardar, e o certificado do banco é conferido.",
+      "identityHosts": "Esta instalação entra em: {{hosts}}.",
       "sslCaHint": "Em branco, vale a lista de autoridades do servidor do mad-dash. Provedores de nuvem costumam ter um arquivo próprio para baixar.",
       "sslCertHint": "Só se o banco exige que o cliente se identifique com um certificado.",
       "sslKeyHint": "Sem senha. Fica guardada com criptografia e nunca é mostrada de novo.",
@@ -2295,6 +2298,11 @@
       "secretAgain": "O servidor ou a proteção da conexão mudou. Digite de novo.",
       "accountRequired": "Informe o identificador da conta",
       "maxBytesBilledInvalid": "Informe o limite em bytes (apenas números)",
+      "projectRequired": "Diga o projeto que paga pelas consultas.",
+      "identity_closed": "Esta instalação não entra neste servidor com a própria identidade. Quem cuida dela escolhe quais.",
+      "identity_engine": "Este banco não aceita a identidade dessa nuvem.",
+      "identity_tunnel": "A identidade deste servidor não passa por um túnel SSH.",
+      "identity_tls": "O certificado do banco precisa ser conferido: escolha um SSL que confere, ou informe a autoridade.",
       "ssl_mode": "Escolha uma das opções.",
       "ssl_ca": "Isto não é um certificado em formato PEM.",
       "ssl_key_misplaced": "Há uma chave privada no campo de um certificado. Ela tem um campo próprio, onde nunca é mostrada de novo.",
@@ -2332,6 +2340,13 @@
       "rows_one": "{{count}} linha",
       "rows_other": "{{count}} linhas",
       "nullable": "null"
+    },
+    "identities": {
+      "password": "Com senha",
+      "key": "Com a chave da conta de serviço",
+      "aws": "Com a identidade deste servidor na AWS",
+      "google": "Com a identidade deste servidor no Google Cloud",
+      "azure": "Com a identidade deste servidor no Azure"
     },
     "sslModes": {
       "disable": "Desligado",

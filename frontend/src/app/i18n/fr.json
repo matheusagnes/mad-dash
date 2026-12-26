@@ -2183,6 +2183,7 @@
       "role": "Role",
       "privateKey": "Clé privée RSA",
       "keyPassphrase": "Phrase secrète de la clé privée",
+      "identity": "Mode d’authentification",
       "sslMode": "SSL",
       "sslCa": "Certificat de l’autorité (CA)",
       "sslCert": "Certificat client (facultatif)",
@@ -2270,6 +2271,8 @@
       "notFound": "Connexion introuvable.",
       "viewerDescription": "Parcourez les tables et voyez où ces données sont utilisées. Les éditeurs et les administrateurs gèrent les paramètres de la connexion.",
       "sslFile": "Importer un fichier",
+      "identityHint": "Le serveur qui exécute mad-dash se connecte avec sa propre identité dans le cloud. Il n’y a aucun mot de passe à conserver, et le certificat de la base est vérifié.",
+      "identityHosts": "Cette installation se connecte à : {{hosts}}.",
       "sslCaHint": "Laissez vide pour faire confiance aux autorités connues du serveur mad-dash. Les fournisseurs cloud proposent généralement leur propre fichier à télécharger.",
       "sslCertHint": "Uniquement si la base demande aux clients de s’identifier avec un certificat.",
       "sslKeyHint": "Sans mot de passe. Elle est conservée chiffrée et n’est plus jamais affichée.",
@@ -2295,6 +2298,11 @@
       "secretAgain": "Le serveur ou la protection de la connexion a changé. Saisissez-le à nouveau.",
       "accountRequired": "Saisissez l’identifiant du compte",
       "maxBytesBilledInvalid": "Saisissez la limite en octets (chiffres uniquement)",
+      "projectRequired": "Indiquez quel projet paie les requêtes.",
+      "identity_closed": "Cette installation ne se connecte pas à ce serveur avec sa propre identité. La personne qui la gère choisit les serveurs autorisés.",
+      "identity_engine": "Cette base n’accepte pas l’identité de ce cloud.",
+      "identity_tunnel": "L’identité de ce serveur ne passe pas par un tunnel SSH.",
+      "identity_tls": "Le certificat de la base doit être vérifié : choisissez un mode SSL qui le vérifie, ou indiquez l’autorité.",
       "ssl_mode": "Choisissez l’une des options.",
       "ssl_ca": "Ce n’est pas un certificat au format PEM.",
       "ssl_key_misplaced": "Il y a une clé privée dans le champ d’un certificat. Elle a son propre champ, où elle n’est plus jamais affichée.",
@@ -2332,6 +2340,13 @@
       "rows_one": "{{count}} ligne",
       "rows_other": "{{count}} lignes",
       "nullable": "null"
+    },
+    "identities": {
+      "password": "Avec un mot de passe",
+      "key": "Avec la clé du compte de service",
+      "aws": "Avec l’identité de ce serveur dans AWS",
+      "google": "Avec l’identité de ce serveur dans Google Cloud",
+      "azure": "Avec l’identité de ce serveur dans Azure"
     },
     "sslModes": {
       "disable": "Désactivé",

@@ -48,6 +48,16 @@ export function useDatasource(ulid: string | undefined) {
   });
 }
 
+/** For administrators, who are the ones that may choose it. */
+export function useIdentityHosts(enabled: boolean) {
+  return useQuery({
+    queryKey: [...datasourceKeys.all, 'identity'],
+    queryFn: () => datasourcesApi.identity(),
+    staleTime: Infinity,
+    enabled,
+  });
+}
+
 export function useCreateDatasource() {
   const queryClient = useQueryClient();
   return useMutation({

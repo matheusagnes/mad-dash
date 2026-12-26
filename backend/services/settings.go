@@ -581,6 +581,8 @@ func sourceSettings(env *config.Env, database config.Database) sources.Settings 
 		SQLiteRoot:         env.String("MD_SQLITE_ROOT"),
 		Uploads:            kept(env, "uploads"),
 		BlockPrivate:       env.Bool("MD_BLOCK_PRIVATE_NETWORKS", false),
+		IdentityHosts:      list(strings.ToLower(env.String("MD_CLOUD_IDENTITY_HOSTS"))),
+		Environment:        func(name string) string { return env.String(name) },
 		BigQueryMaxBytes:   int64(env.Int("MD_BIGQUERY_MAX_BYTES_BILLED", 20<<30)),
 		Own:                own(database),
 		Copies:             kept(env, "copies"),

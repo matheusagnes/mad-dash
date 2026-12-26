@@ -43,9 +43,9 @@ export interface WarehouseFieldsProps {
 export function WarehouseFields({ form, dataSource }: WarehouseFieldsProps) {
   const { t } = useTranslation('connections');
 
-  const [engine, maxBytesBilled] = useWatch({
+  const [engine, maxBytesBilled, identity] = useWatch({
     control: form.control,
-    name: ['engine', 'maxBytesBilled'],
+    name: ['engine', 'maxBytesBilled', 'identity'],
   });
 
   const isBigQuery = engine === 'bigquery';
@@ -220,16 +220,18 @@ export function WarehouseFields({ form, dataSource }: WarehouseFieldsProps) {
         </>
       )}
 
-      <CredentialField
-        form={form}
-        dataSource={dataSource}
-        label={isBigQuery ? t('fields.serviceAccount') : t('fields.privateKey')}
-        hint={isBigQuery ? t('form.serviceAccountHint') : t('form.privateKeyHint')}
-        placeholder={
-          isBigQuery ? '{ "type": "service_account", … }' : '-----BEGIN PRIVATE KEY-----'
-        }
-        accept={isBigQuery ? 'application/json,.json' : '.p8,.pem,.key,.txt'}
-      />
+      {identity === '' && (
+        <CredentialField
+          form={form}
+          dataSource={dataSource}
+          label={isBigQuery ? t('fields.serviceAccount') : t('fields.privateKey')}
+          hint={isBigQuery ? t('form.serviceAccountHint') : t('form.privateKeyHint')}
+          placeholder={
+            isBigQuery ? '{ "type": "service_account", … }' : '-----BEGIN PRIVATE KEY-----'
+          }
+          accept={isBigQuery ? 'application/json,.json' : '.p8,.pem,.key,.txt'}
+        />
+      )}
 
       {!isBigQuery && (
         <FormField

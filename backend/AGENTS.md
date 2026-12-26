@@ -121,6 +121,7 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `engine/`: SQL, semantic layer, transports, guards, charts.
   - `transport/`: queries on the databases of the customers. One pool and one SSH tunnel
     for each source, shared by every request.
+  - `cloud/`: enters a database as the machine that the product runs on, with a token of its cloud.
   - `llm/`: talks to language models. Its errors have its own words, because a provider may
     repeat the key.
   - `outline/`: the rows of a table in groups, with the total of each one.

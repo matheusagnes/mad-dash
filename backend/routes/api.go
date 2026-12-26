@@ -235,6 +235,7 @@ func connections(route *routing.Router) {
 	route.Prefix("/datasources").Name("datasources.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})
 		route.Get("/", datasources.Index).Name("index")
+		route.Middleware(access.Role{Minimum: models.Admin}).Get("/identity", datasources.ShowIdentity).Name("identity")
 		route.Get("/{ulid}", datasources.Show).Name("show")
 		editor.Post("/", datasources.Store).Name("store")
 		editor.Patch("/{ulid}", datasources.Update).Name("update")
