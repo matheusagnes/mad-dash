@@ -5391,7 +5391,10 @@
       "writes": "Quien lo abre puede escribir en",
       "writesHint": "El visitante escribe en la base real, dentro de los valores fijados arriba.",
       "writesUnavailable": "Este token no puede escribir ahí. Revisa que se pueda incrustar y que cada valor fijado tenga un campo en la tarjeta.",
-      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas."
+      "writesEverywhere": "No hay ningún valor fijado: quien lo abra puede escribir en cualquier fila de la tabla. Fija un valor arriba para limitarlo a sus filas.",
+      "tokensFailed": "No se pudieron cargar los tokens.",
+      "revokeError": "No se pudo revocar el token.",
+      "withNumbers": "con números"
     },
     "drill": {
       "trail": "Ruta de drill-down",
@@ -7232,9 +7235,14 @@
     },
     "share": {
       "title": "Compartir “{{name}}”",
-      "description": "Una dirección que muestra los eventos de esta línea de tiempo sin iniciar sesión.",
+      "description": "Muestra los eventos de esta línea de tiempo a quien no tiene acceso: con una dirección o dentro de otro sitio.",
       "nobodyHint": "Solo los eventos sin números de un cliente.",
-      "customerHint": "Los eventos generales y los que tienen números de este cliente."
+      "customerHint": "Los eventos generales y los que tienen números de este cliente.",
+      "link": "Enlace público",
+      "embed": "Incrustar",
+      "sitesHint": "Sitios que pueden mostrar esta línea de tiempo. Vale de inmediato. Sin ninguno, vale la lista de la instalación.",
+      "sitesFailed": "No se pudieron cargar los sitios permitidos.",
+      "sitesError": "No se pudieron guardar los sitios. Usa solo la dirección, sin página: https://app.ejemplo.com"
     },
     "dashboard": {
       "button": "Eventos",

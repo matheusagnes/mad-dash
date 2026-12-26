@@ -5391,7 +5391,10 @@
       "writes": "Quem abre pode gravar em",
       "writesHint": "O visitante grava com o banco de verdade, dentro dos valores travados acima.",
       "writesUnavailable": "Isto não pode ser gravado por este token. Confira a permissão para incorporar e se cada valor travado tem um campo no cartão.",
-      "writesEverywhere": "Nenhum valor está travado: quem abrir pode gravar em qualquer linha da tabela. Trave um valor acima para limitar às linhas da pessoa."
+      "writesEverywhere": "Nenhum valor está travado: quem abrir pode gravar em qualquer linha da tabela. Trave um valor acima para limitar às linhas da pessoa.",
+      "tokensFailed": "Não foi possível carregar os tokens.",
+      "revokeError": "Não foi possível revogar o token.",
+      "withNumbers": "com números"
     },
     "drill": {
       "trail": "Trilha de drill-down",
@@ -7232,9 +7235,14 @@
     },
     "share": {
       "title": "Compartilhar “{{name}}”",
-      "description": "Um endereço que mostra os eventos desta linha do tempo sem login.",
+      "description": "Mostre os eventos desta linha do tempo a quem não tem login: por um endereço ou dentro de outro site.",
       "nobodyHint": "Só os eventos que não têm números de um cliente.",
-      "customerHint": "Os eventos gerais e os que têm números deste cliente."
+      "customerHint": "Os eventos gerais e os que têm números deste cliente.",
+      "link": "Link público",
+      "embed": "Incorporar",
+      "sitesHint": "Sites que podem mostrar esta linha do tempo. Vale na hora. Sem nenhum, vale a lista da instalação.",
+      "sitesFailed": "Não foi possível carregar os sites permitidos.",
+      "sitesError": "Não foi possível salvar os sites. Use só o endereço, sem página: https://app.exemplo.com"
     },
     "dashboard": {
       "button": "Eventos",

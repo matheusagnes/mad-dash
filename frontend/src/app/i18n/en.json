@@ -5391,7 +5391,10 @@
       "writes": "Whoever opens it can write in",
       "writesHint": "The visitor writes in the real database, inside of the values locked above.",
       "writesUnavailable": "This token cannot write there. Check that it can be embedded and that each locked value has a field in the card.",
-      "writesEverywhere": "Nothing is locked: whoever opens this can write in every row of the table. Lock a value above to keep them to their own rows."
+      "writesEverywhere": "Nothing is locked: whoever opens this can write in every row of the table. Lock a value above to keep them to their own rows.",
+      "tokensFailed": "Could not load the tokens.",
+      "revokeError": "Could not revoke the token.",
+      "withNumbers": "with numbers"
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -7232,9 +7235,14 @@
     },
     "share": {
       "title": "Share “{{name}}”",
-      "description": "An address that shows the events of this timeline without signing in.",
+      "description": "Show the events of this timeline to people without a login: by an address, or inside another site.",
       "nobodyHint": "Only the events without numbers of a customer.",
-      "customerHint": "The general events and the ones with numbers of this customer."
+      "customerHint": "The general events and the ones with numbers of this customer.",
+      "link": "Public link",
+      "embed": "Embed",
+      "sitesHint": "Sites that may show this timeline. It applies at once. Without any, the list of the installation applies.",
+      "sitesFailed": "Could not load the allowed sites.",
+      "sitesError": "Could not save the sites. Use only the address, without a page: https://app.example.com"
     },
     "dashboard": {
       "button": "Events",

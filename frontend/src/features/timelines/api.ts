@@ -4,7 +4,13 @@
 // so hiding the list that explains them would only make them unexplainable);
 // every write is editor+ server-side.
 import { api, http } from '@/lib/http';
-import type { PublicLink, PublicLinkPayload } from '@/features/dashboards/types';
+import type {
+  EmbedTokenCreated,
+  EmbedTokenPayload,
+  EmbedTokenSummary,
+  PublicLink,
+  PublicLinkPayload,
+} from '@/features/dashboards/types';
 import type {
   EventListResult,
   EventPayload,
@@ -18,6 +24,11 @@ import type {
 const BASE = '/api/v1/timelines';
 
 const PAGE_META = { page: 1, perPage: 25, total: 0 };
+
+/** What a dashboard locks is not here: a timeline has no filters. */
+export type TimelineTokenPayload = Pick<EmbedTokenPayload, 'ttl' | 'subject' | 'customerUlid'> & {
+  numbers?: boolean;
+};
 
 export interface TimelineFilters {
   search?: string;
@@ -66,6 +77,17 @@ export const timelinesApi = {
     api.delete<null>(
       `${BASE}/${ulid}/public-link${customerUlid === '' ? '' : `?customerUlid=${customerUlid}`}`,
     ),
+
+  /** The sites that may show it inside of them. Without any, the ones of the installation. */
+  sites: (ulid: string) => api.get<{ embedOrigins: string[] }>(`${BASE}/${ulid}/share`),
+
+  saveSites: (ulid: string, embedOrigins: string[]) =>
+    api.put<{ embedOrigins: string[] }>(`${BASE}/${ulid}/share`, { embedOrigins }),
+
+  createToken: (ulid: string, payload: TimelineTokenPayload) =>
+    api.post<EmbedTokenCreated>(`${BASE}/${ulid}/embed-token`, payload),
+
+  tokens: (ulid: string) => api.get<EmbedTokenSummary[]>(`/api/v1/embed-tokens?timeline=${ulid}`),
 };
 
 export const timelineEventsApi = {

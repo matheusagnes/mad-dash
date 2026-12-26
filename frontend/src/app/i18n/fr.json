@@ -5391,7 +5391,10 @@
       "writes": "Qui l’ouvre peut écrire dans",
       "writesHint": "Le visiteur écrit dans la vraie base, à l’intérieur des valeurs fixées ci-dessus.",
       "writesUnavailable": "Ce jeton ne peut pas écrire là. Vérifiez que c’est utilisable dans une intégration et que chaque valeur fixée a un champ dans la carte.",
-      "writesEverywhere": "Aucune valeur n’est fixée : qui l’ouvre peut écrire dans toutes les lignes de la table. Fixez une valeur ci-dessus pour le limiter à ses lignes."
+      "writesEverywhere": "Aucune valeur n’est fixée : qui l’ouvre peut écrire dans toutes les lignes de la table. Fixez une valeur ci-dessus pour le limiter à ses lignes.",
+      "tokensFailed": "Impossible de charger les jetons.",
+      "revokeError": "Impossible de révoquer le jeton.",
+      "withNumbers": "avec les chiffres"
     },
     "drill": {
       "trail": "Fil d’exploration en détail",
@@ -7232,9 +7235,14 @@
     },
     "share": {
       "title": "Partager « {{name}} »",
-      "description": "Une adresse qui montre les événements de cette chronologie sans connexion.",
+      "description": "Montrez les événements de cette chronologie à des personnes sans compte : par une adresse ou dans un autre site.",
       "nobodyHint": "Seulement les événements sans nombres d’un client.",
-      "customerHint": "Les événements généraux et ceux qui ont des nombres de ce client."
+      "customerHint": "Les événements généraux et ceux qui ont des nombres de ce client.",
+      "link": "Lien public",
+      "embed": "Intégrer",
+      "sitesHint": "Sites qui peuvent afficher cette chronologie. Effet immédiat. Sans aucun site, la liste de l’installation s’applique.",
+      "sitesFailed": "Impossible de charger les sites autorisés.",
+      "sitesError": "Impossible d’enregistrer les sites. Indiquez seulement l’adresse, sans page : https://app.exemple.com"
     },
     "dashboard": {
       "button": "Événements",

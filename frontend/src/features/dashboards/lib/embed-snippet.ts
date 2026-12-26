@@ -1,32 +1,32 @@
 /** What EmbedModal gives to paste in a page: the script and the tag of src/element/mad-dash.ts. */
-export interface EmbedSnippetInput {
-  /** The origin that serves embed.html and embed.js. */
+export type EmbedSnippetInput = {
+  /** Where /embed.js is. */
   embedOrigin: string;
+  /** Where the server of the site asks for tokens. */
   apiOrigin: string;
-  dashboard: string;
-  /** The only card to show, or null for the whole dashboard. */
-  widget: string | null;
-  /** One that was just made, to try it with. It ends. */
   token: string;
+} & ({ dashboard: string; widget: string | null } | { timeline: string });
+
+/** The two addresses of this installation. */
+export function whereEmbedsAre(): { embedOrigin: string; apiOrigin: string } {
+  const embedOrigin = import.meta.env.VITE_EMBED_ORIGIN ?? window.location.origin;
+  return { embedOrigin, apiOrigin: import.meta.env.VITE_API_URL || embedOrigin };
 }
 
-export function embedSnippet({
-  embedOrigin,
-  apiOrigin,
-  dashboard,
-  widget,
-  token,
-}: EmbedSnippetInput): string {
+export function embedSnippet(about: EmbedSnippetInput): string {
+  const { embedOrigin, apiOrigin, token } = about;
+  const isTimeline = 'timeline' in about;
   const attributes = [
-    `dashboard="${dashboard}"`,
-    ...(widget === null ? [] : [`widget="${widget}"`]),
+    isTimeline ? `timeline="${about.timeline}"` : `dashboard="${about.dashboard}"`,
+    ...(isTimeline || about.widget === null ? [] : [`widget="${about.widget}"`]),
     `token="${token}"`,
   ];
+  const minted = isTimeline ? `timelines/${about.timeline}` : `dashboards/${about.dashboard}`;
   return `<script src="${embedOrigin}/embed.js" async></script>
 <!--
   This token ends. In production, take token="..." away and write
   token-url="/an/address/of/yours": your server asks
-  POST ${apiOrigin}/api/v1/dashboards/${dashboard}/embed-token
+  POST ${apiOrigin}/api/v1/${minted}/embed-token
   with its API key, which never goes to the browser, and answers what it got.
 -->
 <mad-dash
