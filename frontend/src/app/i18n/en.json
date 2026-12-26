@@ -4883,6 +4883,7 @@
       "forbidden": "Downloading results is turned off for you. Talk to whoever manages the organization."
     },
     "report": {
+      "borrows": "This table shows the number of another card as its goal, which not everybody may see. Take that goal out, or type its number, to keep the report.",
       "closed_full": "The closed reports already take all the room that they have ({{maxMegabytes}} MB). Delete some, or ask whoever runs the installation for more."
     },
     "link": {

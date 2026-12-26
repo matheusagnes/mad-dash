@@ -4883,6 +4883,7 @@
       "forbidden": "Descargar resultados está desactivado para ti. Habla con quien administra la organización."
     },
     "report": {
+      "borrows": "Esta tabla muestra como meta el número de otra tarjeta, que no todos pueden ver. Quita esa meta, o escribe su número, para guardar el informe.",
       "closed_full": "Los informes cerrados ya ocupan todo el espacio que tienen ({{maxMegabytes}} MB). Elimina alguno, o pide más espacio a quien cuida la instalación."
     },
     "link": {
