@@ -87,3 +87,10 @@ it('asks for the password before it says even the name', async () => {
   expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
   expect(screen.queryByText('Resultados')).not.toBeInTheDocument();
 });
+
+it('has a title when the link is gone', async () => {
+  await open(() =>
+    Response.json({ error: { code: 'resource.not_found', message: '' } }, { status: 404 }),
+  );
+  expect(screen.getByRole('alert')).toContainElement(screen.getByRole('heading', { level: 1 }));
+});
