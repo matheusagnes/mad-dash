@@ -25,8 +25,15 @@ export interface ResolvedTheme {
 const FALLBACK_PALETTE = ['#3565e8', '#12a5a0', '#e8930c', '#8b5cf6', '#db4d8e', '#5f9c14'];
 const TOKEN_PALETTE = ['--c-1', '--c-2', '--c-3', '--c-4', '--c-5', '--c-6'];
 
+let withoutPage: Record<string, string> = {};
+
+/** The variables for the server, which draws charts and has no page to read them from. */
+export function setThemeVariables(variables: Record<string, string>): void {
+  withoutPage = variables;
+}
+
 function cssVar(name: string, fallback: string): string {
-  if (typeof window === 'undefined') return fallback;
+  if (typeof window === 'undefined') return withoutPage[name] || fallback;
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return v || fallback;
 }

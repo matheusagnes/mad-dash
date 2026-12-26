@@ -338,10 +338,16 @@ parameter. Without it a render gives up to `MD_RENDER_ROWS` rows, as before.
 ### All the rows in a file
 
 **Export all rows…**, in the actions of the expanded reader and on the page of a saved
-analysis, makes a CSV, Excel or JSON file with the whole table, in the order and with the
+analysis, makes a CSV, Excel, JSON or PDF file with the whole table, in the order and with the
 conditions on the screen. The queue makes it, so the window can be closed. The numbers are
 written **as on the screen**, where Excel still has numbers with a format and the file ends
-with the total, or **unformatted**, for another system.
+with the total, or **unformatted**, for another system. Asking again for a file that is not
+ready yet gives the same one.
+
+The **PDF** is a table to print, always with the numbers as on the screen: its title and the
+moment it was made are on every page, and so are the names of the columns. With more than six
+columns the pages are wide. It has at most 50,000 rows, and says on the last page when there
+are more.
 
 A file is only of who asked for it, even among administrators. It has the rows that this
 person may read, and it is not handed over any more after they lose the access to the

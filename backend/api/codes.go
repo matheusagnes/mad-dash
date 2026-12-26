@@ -73,6 +73,8 @@ const (
 	TimelineImportInvalid         = "timeline.import_invalid"
 	RateLimitExceeded             = "rate_limit.exceeded"
 	ExportTooMany                 = "export.too_many"
+	ExportTooLarge                = "export.too_large"
+	ExportNoPDF                   = "export.no_pdf"
 	ExportOutdated                = "export.outdated"
 	DownloadForbidden             = "download.forbidden"
 	AIEmbedLimitReached           = "ai.embed_limit_reached"

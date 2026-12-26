@@ -2,7 +2,7 @@
 import { type AskedWidget, asked } from '@/features/dashboards/api';
 import { api, getBlob } from '@/lib/http';
 
-export const EXPORT_FORMATS = ['xlsx', 'csv', 'json'] as const;
+export const EXPORT_FORMATS = ['xlsx', 'csv', 'json', 'pdf'] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 export interface TableExport {
