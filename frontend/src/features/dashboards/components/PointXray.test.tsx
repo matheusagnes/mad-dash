@@ -1,8 +1,13 @@
 import { screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
+import i18n from '@/app/i18n';
 import { renderWithProviders } from '../__tests__/test-utils';
 import { dashboardsApi } from '../api';
 import { PointXray } from './PointXray';
+
+beforeAll(async () => {
+  await i18n.changeLanguage('pt-BR');
+});
 
 it('names the point and the rest in the language of the reader', async () => {
   vi.spyOn(dashboardsApi, 'render').mockResolvedValue({
