@@ -44,10 +44,12 @@ func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 	if err != nil {
 		return nil, nil, data, err
 	}
-	if !tenant.Role(r).Includes(models.Editor) && (data.String("datasetUlid") == "" || data.String("kind") == string(widget.SQL)) {
+	spec, _ := data.Get("spec")
+	reads := data.String("datasetUlid") != "" || data.String("table") == "" && widget.AsksQuestion(spec)
+	if !tenant.Role(r).Includes(models.Editor) && (!reads || data.String("kind") == string(widget.SQL)) {
 		return nil, nil, data, api.Fail(http.StatusForbidden, api.AuthForbidden, "Insufficient role.", map[string]models.Role{"requiredRole": models.Editor})
 	}
-	dataset, source, err := reads(r, may, data)
+	dataset, source, err := readBy(r, may, data)
 	if err != nil {
 		return nil, nil, data, err
 	}
@@ -56,7 +58,6 @@ func tried(r *web.Request) (*boards.Card, *boards.Request, input.Data, error) {
 			return nil, nil, data, err
 		}
 	}
-	spec, _ := data.Get("spec")
 	card, err := boards.Try(r, data.String("kind"), spec, dataset, source)
 	if err != nil {
 		return nil, nil, data, err

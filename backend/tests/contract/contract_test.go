@@ -455,6 +455,8 @@ var unrecorded = map[string]string{
 	"POST /api/v1/glossary":                        since,
 	"PATCH /api/v1/glossary/{}":                    since,
 	"DELETE /api/v1/glossary/{}":                   since,
+	"GET /api/v1/questions/source":                 since,
+	"GET /api/v1/questions/joins":                  since,
 
 	"GET /api/v1/connectors":                         since,
 	"GET /api/v1/connectors/accounts":                since,

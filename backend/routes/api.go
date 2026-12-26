@@ -42,6 +42,7 @@ import (
 	"app/handlers/oauth"
 	"app/handlers/onboarding"
 	"app/handlers/organizations"
+	"app/handlers/questions"
 	"app/handlers/rowpolicies"
 	"app/handlers/search"
 	"app/handlers/semanticcode"
@@ -390,6 +391,10 @@ func boards(route *routing.Router) {
 		route.Get("/{ulid}/file", exports.File).Name("file")
 		route.Delete("/{ulid}", exports.Destroy).Name("destroy")
 		route.Middleware(access.Role{Minimum: models.Editor}).Post("/{ulid}/close", exports.Close).Name("close")
+	})
+	route.Prefix("/questions").Name("questions.").Group(func(route *routing.Router) {
+		route.Get("/source", questions.Source).Name("source")
+		route.Get("/joins", questions.Joins).Name("joins")
 	})
 	route.Prefix("/widgets").Name("widgets.").Group(func(route *routing.Router) {
 		editor := route.Middleware(access.Role{Minimum: models.Editor})

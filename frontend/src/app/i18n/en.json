@@ -697,7 +697,11 @@
       "pickConnection": "Pick a connection to see its tables.",
       "noTables": "No explorable table in this connection.",
       "readerSubtitle": "Pick a model and ask your question. Nothing is saved or changed for anyone else.",
-      "readerNoModels": "When your team creates a model and lets you read it, it shows up here."
+      "readerNoModels": "When your team creates a model and lets you read it, it shows up here.",
+      "questions": "Saved questions",
+      "noQuestions": "No saved questions yet",
+      "noQuestionsHint": "Save an analysis about a model, and it shows up here for another question to start from its answer.",
+      "searchQuestions": "Search a saved question"
     },
     "steps": {
       "addFilter": "Filter",
@@ -719,7 +723,8 @@
       "addCalculation": "Calculate",
       "segment": "Segment",
       "filterAfter": "After summarizing",
-      "addColumn": "Column"
+      "addColumn": "Column",
+      "addJoin": "Join"
     },
     "trail": {
       "label": "Question steps",
@@ -784,9 +789,10 @@
       "failed": "Could not save.",
       "defaultName": "Question about {{source}}",
       "tableUnavailable": "That table is no longer available in this connection.",
-      "noDataset": "This question has no model to save against.",
       "over": "Update “{{name}}”",
-      "overHint": "It changes the question and keeps the look. Turn it off to save a new analysis."
+      "overHint": "It changes the question and keeps the look. Turn it off to save a new analysis.",
+      "onlyThere": "Only on this dashboard",
+      "onlyThereHint": "It is not in the list of analyses. You can put it in the library later."
     },
     "fromWidget": {
       "unsupported": "This widget is SQL-based — open it in the full editor.",
@@ -895,6 +901,37 @@
         "count": "Count of {{field}}",
         "countDistinct": "{{field}} (different values)"
       }
+    },
+    "join": {
+      "hint": "Pick what to join to the question. Only what is in the same connection is here.",
+      "search": "Search a model, a question or a table",
+      "nothing": "Nothing found in this connection.",
+      "suggested": "Goes with the question",
+      "label": "Name of this source in the question",
+      "other": "Pick another source",
+      "on": "Join when",
+      "left": "Field of the question, condition {{n}}",
+      "op": "Comparison, condition {{n}}",
+      "right": "Field of {{source}}, condition {{n}}",
+      "pickField": "Pick the field",
+      "formula": "e.g. lower(email)",
+      "writeFormula": "Write a formula…",
+      "addMatch": "Another condition",
+      "removeMatch": "Remove condition {{n}}",
+      "type": "Which rows stay",
+      "types": {
+        "left": "All of the question",
+        "inner": "Only the ones that match",
+        "right": "All of {{source}}",
+        "full": "All, of both sides"
+      },
+      "repeats": "There can be more than one row of {{source}} for each row of the question. The numbers that the question already had still count each row once.",
+      "repeatedOnce": "The join repeats rows. In the numbers, each row was counted once.",
+      "repeated": "The join repeats rows, and some number may have counted the same row more than once. Check it before you use it.",
+      "nothingSaved": "No saved question with this name."
+    },
+    "fromQuestion": {
+      "action": "Ask about this result"
     }
   },
   "cache": {
@@ -4206,7 +4243,8 @@
       "inUse": "already on the board",
       "selected_one": "{{count}} selected",
       "selected_other": "{{count}} selected",
-      "add": "Add"
+      "add": "Add",
+      "own": "only on this dashboard"
     },
     "publishBar": {
       "neverPublished": "Never published",
@@ -4415,7 +4453,8 @@
       "error": "Could not mint the token.",
       "downloads": "Viewers may download",
       "downloadsHint": "Spreadsheet and CSV of what is on the screen. When off, the buttons are gone and the API refuses.",
-      "noDownloads": "no downloads"
+      "noDownloads": "no downloads",
+      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too."
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -4715,6 +4754,18 @@
       "private": "This address is of the internal network, and this installation does not allow it.",
       "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
       "page": "The page of the service is not a file. Use the address of publication or download."
+    },
+    "question": {
+      "sourceMissing": "What this question reads is not there any more.",
+      "sourceCycle": "A question cannot read its own answer: {{path}}.",
+      "sourceKind": "The answer of that analysis cannot be read by another question: it is SQL, a pivot table, or has calculations.",
+      "sourceDepth": "This question reads too many others. Join fewer sources.",
+      "sourcePrivate": "That analysis is only for one dashboard. Put it in the library to use it in another question.",
+      "sourceHidden": "This question reads something that you do not have access to.",
+      "joinName": "The question already has a source with that name.",
+      "joinTypes": "The two sides of the condition have different types, and never match.",
+      "joinEquality": "At least one condition has to be an equality.",
+      "joinTwice": "Only one join of each step can keep every row of the other source."
     },
     "customer": {
       "not_empty": "This customer still has content. Move or delete its collections and connections, in the trash too."
@@ -5295,13 +5346,22 @@
         "returns_one": "It goes straight back to {{count}} dashboard that still references it.",
         "returns_other": "It goes straight back to {{count}} dashboards that still reference it.",
         "closedReports_one": "There is {{count}} closed report in this widget. It can only be erased for good after that one is deleted: restore it and open “Export all rows”.",
-        "closedReports_other": "There are {{count}} closed reports in this widget. It can only be erased for good after they are deleted: restore it and open “Export all rows”."
+        "closedReports_other": "There are {{count}} closed reports in this widget. It can only be erased for good after they are deleted: restore it and open “Export all rows”.",
+        "parentTrashed": "This widget is only for a dashboard that is in the trash. Restore the dashboard first.",
+        "sources_one": "{{count}} saved question reads this one and has no data.",
+        "sources_other": "{{count}} saved questions read this one and have no data.",
+        "sourcesBack_one": "{{count}} saved question that reads this one works again.",
+        "sourcesBack_other": "{{count}} saved questions that read this one work again."
       },
       "dataset": {
         "widgets_one": "{{count}} widget depends on this model and has no data.",
         "widgets_other": "{{count}} widgets depend on this model and have no data.",
         "reenabled_one": "{{count}} widget works again.",
-        "reenabled_other": "{{count}} widgets work again."
+        "reenabled_other": "{{count}} widgets work again.",
+        "sources_one": "{{count}} saved question joins this model and has no data.",
+        "sources_other": "{{count}} saved questions join this model and have no data.",
+        "sourcesBack_one": "{{count}} saved question that joins this model works again.",
+        "sourcesBack_other": "{{count}} saved questions that join this model work again."
       },
       "datasource": {
         "widgets_one": "{{count}} widget reads from this connection.",
@@ -5740,6 +5800,7 @@
       "invalid_document": "The package format is invalid.",
       "invalid_mapping": "The connection mapping is invalid.",
       "unknown_keys": "The package contains unsupported properties.",
+      "question_sources": "A question on this dashboard joins or asks other sources, and a package cannot carry that yet. Take it out of the dashboard first.",
       "too_many_dependencies": "The solution exceeds the dependency limit per package.",
       "unsupported_version": "This package version is not supported. Update mad-dash before importing."
     },
@@ -6361,6 +6422,12 @@
       "change": "Owner: {{name}}. Change",
       "saved": "Owner saved.",
       "failed": "The owner could not be saved."
+    },
+    "library": {
+      "action": "Put in the library",
+      "hint": "It is only on “{{name}}”. In the library, other dashboards and questions can use it.",
+      "done": "It is in the library now.",
+      "failed": "Could not put it in the library."
     }
   },
   "glossary": {
