@@ -41,9 +41,12 @@ func keyed() []Field {
 	}
 }
 
-// signed puts the key where the person said.
+// signed puts the key where the person said. It is nil without one.
 func signed(s *Session) func(*http.Request) {
 	key := s.Fields["key"]
+	if auth := s.Fields["auth"]; auth == "" || auth == NoKey {
+		return nil
+	}
 
 	return func(r *http.Request) {
 		switch s.Fields["auth"] {
@@ -130,7 +133,10 @@ func (rest) Tables(account *Account) ([]Table, error) {
 		if len(table.Key) == 0 {
 			return nil, fail(Rejected, "key")
 		}
-		table.Mode, table.Again = Changed, 1
+		if table.Column(ReadAt) != nil {
+			return nil, fail(Rejected, "columns."+ReadAt)
+		}
+		table.Mode = Changed
 	}
 
 	return []Table{table}, nil

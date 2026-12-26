@@ -3,6 +3,7 @@ package connectors
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"maps"
 	"net/http"
 	"slices"
@@ -350,6 +351,18 @@ func Described(account *models.ConnectorAccount) (map[string]connector.Table, er
 	return found, nil
 }
 
+// MayPoint tells whether the member may choose what is read through the connection of an
+// account: whoever made it, or an administrator, and never a key of the API. The others may
+// edit the account, and would read whatever the credential of somebody else opens.
+func MayPoint(ctx context.Context, account *models.ConnectorAccount) (bool, error) {
+	found, err := Connections(ctx).WhereEq("id", account.ConnectorConnectionID).Exists(ctx)
+	if err != nil || !found {
+		return false, err
+	}
+
+	return model.Query[models.User]().WhereEq("id", tenant.UserID(ctx)).WhereEq("service", false).Exists(ctx)
+}
+
 // Change is what somebody wants different in an account. Nil is for what stays.
 type Change struct {
 	Name     *string
@@ -360,11 +373,28 @@ type Change struct {
 	Personal map[string][]string // by table
 }
 
-// Edit changes how an account is read. What stops being read of a person is taken away from
+// readsMore tells whether a change asks the service for something that nobody chose before.
+func (c *Change) readsMore(tables []models.ConnectorTable) bool {
+	return c.Options != nil || slices.ContainsFunc(tables, func(table models.ConnectorTable) bool {
+		return slices.ContainsFunc(c.Personal[table.Stream], func(name string) bool { return !slices.Contains(table.Personal.V, name) })
+	})
+}
+
+// Apply changes how an account is read. What stops being read of a person is taken away from
 // the rows that there are.
 func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) error {
 	if err := rowaccess.MustManageSources(ctx); err != nil {
 		return err
+	}
+	tables, err := TablesOf(ctx, account.ID)
+	if err != nil {
+		return err
+	}
+	if c.readsMore(tables) {
+		if may, err := MayPoint(ctx, account); err != nil || !may {
+			return errors.Join(err, api.Fail(http.StatusForbidden, api.AuthForbidden, "Only who made the connection, or an administrator, chooses what is read through it.",
+				map[string]string{"reason": "connection"}))
+		}
 	}
 	service, err := Of(account.Connector)
 	if err != nil {
@@ -403,10 +433,6 @@ func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) er
 	if len(now) != len(before) || slices.ContainsFunc(slices.Collect(maps.Keys(before)), func(name string) bool { _, ok := now[name]; return !ok }) {
 		return api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The name of the table does not change. Add it as another one.", map[string][]string{"options.table": {"invalid"}})
 	}
-	tables, err := TablesOf(ctx, account.ID)
-	if err != nil {
-		return err
-	}
 	gone := map[int64][]string{} // the columns to forget, by table
 	var again []models.ConnectorTable
 	for i := range tables {
@@ -436,7 +462,7 @@ func (c *Change) Apply(ctx context.Context, account *models.ConnectorAccount) er
 		kept := db.Values{"personal": db.NewJSON(personal), "enabled": enabled}
 		if changed {
 			// The rows from before do not have what is new.
-			kept["mark"] = nil
+			kept["mark"], kept["whole_at"] = nil, nil
 			again = append(again, *table)
 		}
 		if err := model.Update(ctx, table, kept); err != nil {

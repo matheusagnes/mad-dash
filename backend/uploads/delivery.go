@@ -37,9 +37,14 @@ type Delivery struct {
 	Period *Period
 	// Still is asked when nobody else can write any more. An error leaves everything as it was.
 	Still func(context.Context) error
-	// Space is how large the file may be, or zero for any size.
+	// Stale takes away the rows of the owner from before a moment, after these go in.
+	Stale *Stale
+	// Space is how much the tables of the file may take, or zero for any size.
 	Space int64
 }
+
+// Stale are the rows whose column has less than a value, or nothing.
+type Stale struct{ Column, Before string }
 
 // ErrNoSpace is for a delivery that would not fit.
 var ErrNoSpace = errors.New("uploads: there is no space for the delivery")
@@ -81,7 +86,7 @@ func (f file) deliver(ctx context.Context, d *Delivery, rows iter.Seq2[[]any, er
 	for i, column := range d.Columns {
 		columns[i] = Column{Name: column.Name}
 	}
-	staged, err := f.stageAs(ctx, columns, d.define(), d.within(f, rows))
+	staged, err := f.stageAs(ctx, columns, d.define(), d.within(ctx, f, rows))
 	if err != nil {
 		return nil, err
 	}
@@ -90,9 +95,9 @@ func (f file) deliver(ctx context.Context, d *Delivery, rows iter.Seq2[[]any, er
 	if err != nil {
 		return nil, err
 	}
-	receipt.Bytes = f.size()
+	receipt.Bytes, err = used(ctx, staged.connection)
 
-	return receipt, nil
+	return receipt, err
 }
 
 func (d *Delivery) check() error {
@@ -129,15 +134,18 @@ func (d *Delivery) check() error {
 }
 
 // within stops at what does not fit, before it fills the disk.
-func (d *Delivery) within(f file, rows iter.Seq2[[]any, error]) iter.Seq2[[]any, error] {
+func (d *Delivery) within(ctx context.Context, f file, rows iter.Seq2[[]any, error]) iter.Seq2[[]any, error] {
 	if d.Space == 0 {
 		return rows
 	}
 
 	return func(yield func([]any, error) bool) {
-		used := f.size()
-		if used >= d.Space {
-			yield(nil, ErrNoSpace)
+		used, err := f.used(ctx)
+		if err == nil && used >= d.Space {
+			err = ErrNoSpace
+		}
+		if err != nil {
+			yield(nil, err)
 
 			return
 		}
@@ -160,15 +168,34 @@ func (d *Delivery) within(f file, rows iter.Seq2[[]any, error]) iter.Seq2[[]any,
 	}
 }
 
-func (f file) size() int64 {
-	total := int64(0)
-	for _, part := range []string{"", "-wal"} {
-		if info, err := os.Stat(f.path + part); err == nil {
-			total += info.Size()
+// used is what the tables take. The file itself never gets smaller: what is deleted leaves
+// pages for what comes later.
+func used(ctx context.Context, connection *sql.Conn) (int64, error) {
+	var pages, free, size int64
+	for name, value := range map[string]*int64{"page_count": &pages, "freelist_count": &free, "page_size": &size} {
+		if err := connection.QueryRowContext(ctx, "pragma main."+name).Scan(value); err != nil {
+			return 0, err
 		}
 	}
 
-	return total
+	return (pages - free) * size, nil
+}
+
+func (f file) used(ctx context.Context) (int64, error) {
+	if _, err := os.Stat(f.path); os.IsNotExist(err) {
+		return 0, nil
+	}
+	connection, done, err := f.open(ctx, "rw")
+	if err != nil {
+		return 0, err
+	}
+	defer done()
+	total, err := used(ctx, connection)
+	if info, statErr := os.Stat(f.path + "-wal"); statErr == nil {
+		total += info.Size()
+	}
+
+	return total, err
 }
 
 func (d *Delivery) define() string {
@@ -188,6 +215,7 @@ func (d *Delivery) put(ctx context.Context, connection *sql.Conn) (*Receipt, err
 	}
 	// Whoever reads then goes on with the table of before. It works the same without it.
 	_, _ = connection.ExecContext(ctx, "pragma journal_mode = wal")
+	_, _ = connection.ExecContext(ctx, "pragma journal_size_limit = 4194304")
 	if err := run(ctx, connection, "begin immediate"); err != nil {
 		return nil, err
 	}
@@ -228,6 +256,13 @@ func (d *Delivery) put(ctx context.Context, connection *sql.Conn) (*Receipt, err
 		return nil, err
 	}
 	where, values = d.theirs()
+	if d.Stale != nil {
+		column := quoted(d.Stale.Column)
+		old := "delete from " + main + " where " + where + " and (" + column + " is null or " + column + " < ?)"
+		if _, err := connection.ExecContext(ctx, old, append(slices.Clone(values), d.Stale.Before)...); err != nil {
+			return nil, err
+		}
+	}
 	if err := connection.QueryRowContext(ctx, "select count(*) from "+main+" where "+where, values...).Scan(&receipt.Rows); err != nil {
 		return nil, err
 	}

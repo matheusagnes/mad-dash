@@ -91,6 +91,8 @@ func connectorTables(ctx context.Context) error {
 			// Until when the changes were read, or the days.
 			table.Timestamp("mark").Nullable()
 			table.Timestamp("since").Nullable()
+			// When all of a table of changes was read, and not only what changed.
+			table.Timestamp("whole_at").Nullable()
 			table.JSON("missing")
 			table.JSON("fresh")
 			table.BigInteger("rows").Nullable()

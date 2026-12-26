@@ -134,7 +134,9 @@ type ConnectorTable struct {
 	Personal           db.JSON[[]string] `json:"-"` // the personal columns that somebody turned on
 	// Mark is until when it was read, and only moves after the rows are delivered.
 	Mark  *time.Time `json:"-"`
-	Since *time.Time `json:"-"` // the beginning of what there is
+	Since *time.Time `json:"-"` // the beginning of what there is, without a hole
+	// WholeAt is when a table of changes was read from the beginning the last time.
+	WholeAt *time.Time `json:"-"`
 	// Missing are the columns that the service does not give any more, and Fresh the names of
 	// what it gives and nobody chose.
 	Missing   db.JSON[[]string] `json:"-"`
@@ -191,6 +193,8 @@ type ConnectorRun struct {
 // ConnectorProgress is where a run is. A server that stops goes on from here.
 type ConnectorProgress struct {
 	Planned bool `json:"planned"`
+	// Whole reads all of a table of changes, to find what was deleted.
+	Whole bool `json:"whole"`
 	// From and Until are what the run reads, and At where the next part begins.
 	From  time.Time `json:"from"`
 	Until time.Time `json:"until"`
@@ -241,21 +245,23 @@ func (c *ConnectorConnection) Summary(accounts int) ConnectorConnectionSummary {
 
 // ConnectorAccountSummary is what the API shows of an account.
 type ConnectorAccountSummary struct {
-	ULID           string                  `json:"ulid"`
-	Connector      string                  `json:"connector"`
-	Name           string                  `json:"name"`
-	Reference      string                  `json:"reference"`
-	Currency       *string                 `json:"currency"`
-	Timezone       *string                 `json:"timezone"`
-	Options        map[string]any          `json:"options"`
-	EveryHours     int                     `json:"everyHours"`
-	Enabled        bool                    `json:"enabled"`
-	NextAt         *string                 `json:"nextAt"`
-	DataSource     ConnectorPlace          `json:"dataSource"`
-	Connection     ConnectorWay            `json:"connection"`
-	Tables         []ConnectorTableSummary `json:"tables"`
-	CanEdit        bool                    `json:"canEdit"`
-	PersonalChoice bool                    `json:"personalChoice"` // whether personal columns can be turned on
+	ULID       string                  `json:"ulid"`
+	Connector  string                  `json:"connector"`
+	Name       string                  `json:"name"`
+	Reference  string                  `json:"reference"`
+	Currency   *string                 `json:"currency"`
+	Timezone   *string                 `json:"timezone"`
+	Options    map[string]any          `json:"options"` // only for who can change them
+	EveryHours int                     `json:"everyHours"`
+	Enabled    bool                    `json:"enabled"`
+	NextAt     *string                 `json:"nextAt"`
+	DataSource ConnectorPlace          `json:"dataSource"`
+	Connection ConnectorWay            `json:"connection"`
+	Tables     []ConnectorTableSummary `json:"tables"`
+	CanEdit    bool                    `json:"canEdit"`
+	// CanChange is whether the member may choose what is read: it needs the connection too.
+	CanChange      bool `json:"canChange"`
+	PersonalChoice bool `json:"personalChoice"` // whether personal columns can be turned on
 }
 
 type ConnectorPlace struct {

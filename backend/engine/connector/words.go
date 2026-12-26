@@ -7,6 +7,7 @@ var words = map[string][3]string{
 	"account_id":   {"Account ID", "ID da conta", "ID de la cuenta"},
 	"account_name": {"Account", "Conta", "Cuenta"},
 	"date":         {"Date", "Data", "Fecha"},
+	"read_at":      {"Read at", "Lido em", "Leído el"},
 	"is_complete":  {"Complete data", "Dado completo", "Dato completo"},
 }
 

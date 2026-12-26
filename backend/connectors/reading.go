@@ -221,6 +221,7 @@ func (j *job) part() (more bool, err error) {
 	case connector.Changed:
 		request.Since, request.Until = progress.From, progress.Until
 		delivery.Mode = uploads.UpdateRows
+		delivery.Columns = append(delivery.Columns, uploads.Field{Name: connector.ReadAt, Type: stored[connector.Moment]})
 	}
 
 	next, receipt, err := j.deliver(service, session, request, delivery)
@@ -267,6 +268,10 @@ func dayOf(at time.Time) time.Time {
 // the moment that it says.
 const overlap = 10 * time.Minute
 
+// wholeEvery is how often all of a table of changes is read: a service does not say that a row
+// was deleted.
+const wholeEvery = 7 * 24 * time.Hour
+
 // plan decides what to read. The days are midnights in UTC, whatever the zone of the account.
 func (j *job) plan(table *connector.Table, progress *models.ConnectorProgress) {
 	now := date.Now(j.ctx)
@@ -282,7 +287,7 @@ func (j *job) plan(table *connector.Table, progress *models.ConnectorProgress) {
 			progress.From = today.AddDate(0, 0, -table.History)
 			if j.table.Mark != nil {
 				// What was not read while the account was off comes too.
-				progress.From = later(progress.From, j.table.Mark.UTC().AddDate(0, 0, -table.Again))
+				progress.From = j.table.Mark.UTC().AddDate(0, 0, -table.Again)
 			}
 		}
 		if !progress.From.Before(progress.Until) {
@@ -291,18 +296,16 @@ func (j *job) plan(table *connector.Table, progress *models.ConnectorProgress) {
 		progress.At = progress.From
 	case connector.Changed:
 		progress.Until = now
-		if progress.From.IsZero() && j.table.Mark != nil && j.run.Kind != models.RunAgain {
-			progress.From = j.table.Mark.Add(-overlap)
+		if j.run.Kind == models.RunAgain && !progress.From.IsZero() {
+			return
 		}
-	}
-}
+		if j.table.Mark == nil || j.table.WholeAt == nil || now.Sub(*j.table.WholeAt) >= wholeEvery || j.run.Kind == models.RunAgain {
+			progress.Whole = true
 
-func later(a, b time.Time) time.Time {
-	if a.After(b) {
-		return a
+			return
+		}
+		progress.From = j.table.Mark.Add(-overlap)
 	}
-
-	return b
 }
 
 // keep writes down where the run is, if nobody ended it.
@@ -360,6 +363,12 @@ func (j *job) deliver(service connector.Connector, session *connector.Session, r
 			keys = append(keys, i)
 		}
 	}
+	progress := &j.run.Progress.V
+	var stamp []any // of a table of changes
+	if request.Table.Mode == connector.Changed {
+		stamp = []any{progress.Until.UTC().Format(time.DateTime)}
+	}
+	arrived := j.run.RowsRead
 	var next *connector.Next
 	rows := func(yield func([]any, error) bool) {
 		found, err := service.Read(j.ctx, session, request, func(row []any) error {
@@ -368,14 +377,19 @@ func (j *job) deliver(service connector.Connector, session *connector.Session, r
 					return &connector.Failure{Code: connector.Unexpected, Reason: request.Columns[i].Name}
 				}
 			}
-			if !yield(slices.Concat(prefix, row), nil) {
+			if !yield(slices.Concat(prefix, row, stamp), nil) {
 				return errStop
 			}
+			arrived++
 
 			return nil
 		})
 		if next = found; err != nil && !errors.Is(err, errStop) {
 			yield(nil, err)
+		}
+		// An empty answer is more likely a service that is not well than one without anything.
+		if err == nil && progress.Whole && next.Page == "" && arrived > 0 {
+			delivery.Stale = &uploads.Stale{Column: connector.ReadAt, Before: stamp[0].(string)}
 		}
 		reached("read")
 	}
@@ -399,11 +413,18 @@ func (j *job) finish(service connector.Connector, table *connector.Table, rows i
 				values["mark"] = last
 			}
 		}
-		if j.table.Since == nil || progress.From.Before(*j.table.Since) {
+		// Days that somebody asks for, and that do not touch the ones that there were, would hide
+		// the hole between the two.
+		switch since := j.table.Since; {
+		case since == nil && j.run.Kind != models.RunAgain,
+			since != nil && progress.From.Before(*since) && !progress.Until.Before(*since):
 			values["since"] = progress.From
 		}
 	case table.Mode == connector.Changed && j.run.Kind != models.RunAgain:
 		values["mark"] = progress.Until
+		if progress.Whole {
+			values["whole_at"] = progress.Until
+		}
 	case table.Mode == connector.Daily && j.table.Since == nil:
 		values["since"] = dayOf(now)
 	}

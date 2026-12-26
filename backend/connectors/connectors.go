@@ -75,7 +75,7 @@ func session(ctx context.Context, fields map[string]string) *connector.Session {
 	in := services.From(ctx)
 
 	return &connector.Session{
-		HTTP: in.Accounts.HTTP, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep,
+		HTTP: in.Accounts.HTTP, Plain: in.Accounts.Plain, Fields: fields, Bases: in.Accounts.Bases, Sleep: in.Accounts.Sleep,
 		FileBytes: int64(in.Settings.UploadKB) << 10, Limits: in.Settings.Upload,
 	}
 }

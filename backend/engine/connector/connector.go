@@ -112,6 +112,10 @@ const (
 	Daily   Mode = "daily"   // how things are today, because the service does not say it later
 )
 
+// ReadAt is a column that the tables of changes have besides their own: when each row came the
+// last time. A row that a whole reading does not bring is not at the service any more.
+const ReadAt = "read_at"
+
 // Table is what can be read of an account.
 type Table struct {
 	Name    string

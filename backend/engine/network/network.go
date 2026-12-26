@@ -18,6 +18,8 @@ type Guard struct {
 	// BlockPrivate refuses the machine itself, its network and every reserved address.
 	// The addresses where clouds hand out credentials are always refused.
 	BlockPrivate bool
+	// OnlyPrivate refuses everything else, for what must not cross the internet.
+	OnlyPrivate bool
 	// Own are the databases of the product. Nobody may use one as a source.
 	Own []Source
 
@@ -61,9 +63,15 @@ func (g *Guard) check(ip netip.Addr) error {
 	if isMetadata(ip) || g.BlockPrivate && isPrivate(ip) {
 		return ErrPrivate
 	}
+	if g.OnlyPrivate && !isPrivate(ip) {
+		return ErrPublic
+	}
 
 	return nil
 }
+
+// ErrPublic is for an address outside of the network of the installation.
+var ErrPublic = errors.New("the address is public")
 
 // CheckHost tells, when somebody saves an address, what DialContext would refuse later. A
 // name that does not exist passes: it cannot be connected to either.

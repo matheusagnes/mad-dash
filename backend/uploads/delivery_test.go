@@ -204,3 +204,46 @@ func TestWhatIsForgottenIsGoneFromTheDisk(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestTheSpaceComesBack(t *testing.T) {
+	f := file{filepath.Join(t.TempDir(), "shelf.sqlite")}
+	fill := func(account string) error {
+		var rows [][]any
+		for i := range 2000 {
+			rows = append(rows, []any{account, "2026-01-01", strings.Repeat("x", 100) + fmt.Sprint(i), 1.0})
+		}
+		_, err := f.deliver(t.Context(), &Delivery{Table: "ads", Mode: ReplaceRows, Columns: sales, Of: map[string]string{"account_id": account}, Space: 700 << 10}, give(rows...))
+
+		return err
+	}
+	if err := fill("a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := fill("b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := fill("c"); !errors.Is(err, ErrNoSpace) {
+		t.Fatal(err)
+	}
+	if err := f.forget(t.Context(), Forgotten{Table: "ads", Of: map[string]string{"account_id": "a"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := fill("c"); err != nil {
+		t.Error("the space of the account that is gone did not come back:", err)
+	}
+}
+
+func TestWhatDidNotComeAgainIsTakenAway(t *testing.T) {
+	f := file{filepath.Join(t.TempDir(), "shelf.sqlite")}
+	columns := append(slices.Clone(sales), Field{"read_at", "DATETIME"})
+	update := Delivery{Table: "ads", Mode: UpdateRows, Columns: columns, Key: []string{"account_id", "id"}, Of: map[string]string{"account_id": "a"}}
+	other := update
+	other.Of = map[string]string{"account_id": "b"}
+	deliver(t, f, other, []any{"b", "2026-01-01", "1", 1.0, "2026-01-01 00:00:00"})
+	deliver(t, f, update, []any{"a", "2026-01-01", "1", 1.0, "2026-01-01 00:00:00"}, []any{"a", "2026-01-01", "2", 1.0, "2026-01-01 00:00:00"})
+	update.Stale = &Stale{"read_at", "2026-01-08 00:00:00"}
+	receipt := deliver(t, f, update, []any{"a", "2026-01-01", "2", 2.0, "2026-01-08 00:00:00"})
+	if got := f.has(t, everything); got != "a/2026-01-01/2=2.0 b/2026-01-01/1=1.0" || receipt.Rows != 1 {
+		t.Error(got, receipt.Rows)
+	}
+}

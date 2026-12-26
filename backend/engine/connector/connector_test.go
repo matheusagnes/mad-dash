@@ -41,7 +41,7 @@ func serve(t *testing.T, answer http.HandlerFunc) *fake {
 
 func (f *fake) session(fields map[string]string) *Session {
 	return &Session{
-		HTTP: network.ClientFor(&network.Guard{}, 5*time.Second, 1<<20), Fields: fields, FileBytes: 1 << 20,
+		HTTP: network.ClientFor(&network.Guard{}, 5*time.Second, 1<<20), Plain: network.ClientFor(&network.Guard{OnlyPrivate: true}, 5*time.Second, 1<<20), Fields: fields, FileBytes: 1 << 20,
 		Limits: intake.Limits{Rows: 1000, Columns: 50, Expanded: 1 << 20},
 		Sleep: func(_ context.Context, d time.Duration) error {
 			f.slept = append(f.slept, d)
@@ -163,6 +163,27 @@ func TestAnAddressInsideIsRefused(t *testing.T) {
 	})
 	if _, err := s.Do(t.Context(), &Call{URL: "https://public.example"}); !Is(err, Refused) || hops != 2 {
 		t.Error(err, hops)
+	}
+}
+
+func TestAKeyDoesNotGoInTheClear(t *testing.T) {
+	f := serve(t, func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `[]`) })
+	s := f.session(map[string]string{"url": f.URL, "auth": BearerKey, "key": secret})
+	if _, err := (rest{}).Check(t.Context(), s); err != nil {
+		t.Error("a server of this network was refused:", err)
+	}
+	// It is refused before anybody is called.
+	s.Fields["url"] = "http://8.8.8.8/"
+	if _, err := (rest{}).Check(t.Context(), s); !Is(err, Refused) || err.(*Failure).Reason != "insecure" {
+		t.Error(err)
+	}
+	s.Fields["url"], s.Plain = f.URL, nil
+	if _, err := (rest{}).Check(t.Context(), s); !Is(err, Refused) || err.(*Failure).Reason != "insecure" {
+		t.Error("the network is closed", err)
+	}
+	s.Fields = map[string]string{"url": f.URL}
+	if _, err := (rest{}).Check(t.Context(), s); err != nil {
+		t.Error("there is no key to protect:", err)
 	}
 }
 

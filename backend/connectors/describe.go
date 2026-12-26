@@ -50,6 +50,9 @@ func (j *job) describe(service connector.Connector, table *connector.Table) erro
 	if owner(service, j.account) != nil {
 		columns = append([]connector.Column{{Name: accountID}, {Name: accountName}}, columns...)
 	}
+	if table.Mode == connector.Changed {
+		columns = append(columns, connector.Column{Name: connector.ReadAt})
+	}
 	var patches []any
 	for _, column := range columns {
 		if !slices.Contains(seen, column.Name) || of.Column(j.table.Name, column.Name).ID != 0 {

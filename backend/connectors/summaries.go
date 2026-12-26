@@ -3,6 +3,8 @@ package connectors
 import (
 	"context"
 
+	"go.laravel.com/model"
+
 	"app/api"
 	"app/engine/connector"
 	"app/models"
@@ -58,11 +60,16 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 	}
 	all := tenant.Role(ctx).Includes(models.Admin)
 
+	person, err := model.Query[models.User]().WhereEq("id", tenant.UserID(ctx)).WhereEq("service", false).Exists(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	for i := range accounts {
 		account := &accounts[i]
 		one := models.ConnectorAccountSummary{
 			ULID: account.ULID, Connector: account.Connector, Name: account.Name, Reference: account.Reference, Currency: account.Currency, Timezone: account.Timezone,
-			Options: account.Options.V, EveryHours: account.EveryHours, Enabled: account.Enabled, NextAt: api.Time(account.NextAt),
+			EveryHours: account.EveryHours, Enabled: account.Enabled, NextAt: api.Time(account.NextAt),
 			Tables: []models.ConnectorTableSummary{}, CanEdit: may.Edit(models.DataSourceSubject, account.DataSourceID),
 		}
 		for n := range sources {
@@ -75,6 +82,9 @@ func Summaries(ctx context.Context, may *permissions.Permissions, accounts []mod
 				one.Connection = models.ConnectorWay{Name: way.Name, Status: way.Status}
 				if all || way.CreatedBy != nil && *way.CreatedBy == tenant.UserID(ctx) {
 					one.Connection.ULID = &way.ULID
+					if one.CanChange = one.CanEdit && person; one.CanChange {
+						one.Options = account.Options.V
+					}
 				}
 			}
 		}
