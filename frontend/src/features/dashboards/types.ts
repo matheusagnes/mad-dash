@@ -54,7 +54,9 @@ export interface TextItem extends LayoutGeometry {
   id: string;
   /** Markdown source, capped at 4000 chars by the server. */
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet' | 'live';
+  /** live only: some quotes, or the number of a municipality for its weather. */
+  live?: LiveChoice;
   /** sheet only: what somebody wrote. Whoever may not change the dashboard does not receive it. */
   sheet?: Sheet;
   /** sheet only: the results, calculated by the server. */
@@ -63,13 +65,18 @@ export interface TextItem extends LayoutGeometry {
   picture?: string;
   /** callout only — defaulted to 'info' server-side, absent on other variants. */
   tone?: TextTone;
-  /** callout: an optional bold lead line. link and sheet: its name. Capped at 120 chars. */
+  /** callout: an optional bold lead line. link, sheet and live: its name. Capped at 120 chars. */
   title?: string;
   /** link only: the dashboard that it opens, or an https address. */
   dashboard?: string;
   url?: string;
   /** link only: the reader may not see where it goes. Never in the draft. */
   closed?: boolean;
+}
+
+export interface LiveChoice {
+  quotes?: string[];
+  city?: string;
 }
 
 /** A number, a text, or a formula that starts with =. */

@@ -4435,7 +4435,8 @@
       "insertFilter": "Insert filter",
       "insertFilterHint": "Shows the current value of the filter in the text",
       "image": "Picture",
-      "sheet": "Spreadsheet"
+      "sheet": "Spreadsheet",
+      "live": "Quotes and weather"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -4920,6 +4921,34 @@
         "columns": "One more column"
       },
       "help": "A formula starts with =, such as =SUM(B1:B3) or =B1*1.1. There are also AVERAGE, MIN, MAX, COUNT, IF, ROUND and ABS. Whoever only sees the dashboard receives the results, without the formulas."
+    },
+    "live": {
+      "new": "New quotes and weather",
+      "edit": "Edit quotes and weather",
+      "description": "Public numbers, brought from who publishes them. The card shows the source and the date of each one.",
+      "title": "Title (optional)",
+      "kind": "What to show",
+      "quotes": "Quotes and rates",
+      "weather": "Weather in a city",
+      "which": "Which ones",
+      "state": "State",
+      "chooseState": "Choose the state",
+      "city": "City",
+      "cityChosen": "City: {{city}}",
+      "citySearch": "Search for a city…",
+      "cityNone": "No city with this name.",
+      "citiesLoading": "Loading the cities…",
+      "citiesFailed": "The cities did not load.",
+      "quote": {
+        "usd": "US dollar",
+        "eur": "Euro",
+        "gbp": "Pound",
+        "selic": "Selic (target)",
+        "cdi": "CDI",
+        "ipca": "IPCA in the month",
+        "ipca12": "IPCA in 12 months",
+        "igpm": "IGP-M in the month"
+      }
     }
   },
   "embed": {
@@ -5240,6 +5269,10 @@
       "device_unknown": "This browser has no way to receive notices.",
       "devices_full": "You already have 10 devices. Remove one before turning on another.",
       "device_silent": "The notice did not get to the device. See whether it is online, or turn the notices on in it again."
+    },
+    "live": {
+      "off": "This installation does not bring quotes nor the weather.",
+      "unavailable": "The source of these numbers did not answer. Try again in a few minutes."
     }
   },
   "assistant": {

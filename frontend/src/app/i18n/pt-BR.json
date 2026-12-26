@@ -4435,7 +4435,8 @@
       "insertFilter": "Inserir filtro",
       "insertFilterHint": "Mostra no texto o valor atual do filtro",
       "image": "Imagem",
-      "sheet": "Planilha"
+      "sheet": "Planilha",
+      "live": "Cotações e clima"
     },
     "tabs": {
       "label": "Abas do dashboard",
@@ -4920,6 +4921,34 @@
         "columns": "Mais uma coluna"
       },
       "help": "Uma fórmula começa com =, como =SOMA(B1:B3) ou =B1*1.1, com ponto nos decimais. Há também MÉDIA, MÍNIMO, MÁXIMO, CONTAR, SE, ARRED e ABS. Quem só vê o painel recebe os resultados, sem as fórmulas."
+    },
+    "live": {
+      "new": "Novas cotações e clima",
+      "edit": "Editar cotações e clima",
+      "description": "Números públicos, buscados de quem os publica. O cartão mostra a fonte e a data de cada um.",
+      "title": "Título (opcional)",
+      "kind": "O que mostrar",
+      "quotes": "Cotações e índices",
+      "weather": "Clima de uma cidade",
+      "which": "Quais",
+      "state": "Estado",
+      "chooseState": "Escolha o estado",
+      "city": "Cidade",
+      "cityChosen": "Cidade: {{city}}",
+      "citySearch": "Procurar cidade…",
+      "cityNone": "Nenhuma cidade com este nome.",
+      "citiesLoading": "Carregando as cidades…",
+      "citiesFailed": "As cidades não carregaram.",
+      "quote": {
+        "usd": "Dólar",
+        "eur": "Euro",
+        "gbp": "Libra",
+        "selic": "Selic (meta)",
+        "cdi": "CDI",
+        "ipca": "IPCA no mês",
+        "ipca12": "IPCA em 12 meses",
+        "igpm": "IGP-M no mês"
+      }
     }
   },
   "embed": {
@@ -5240,6 +5269,10 @@
       "device_unknown": "Este navegador não tem como receber avisos.",
       "devices_full": "Você já tem 10 aparelhos. Remova um antes de ligar outro.",
       "device_silent": "O aviso não chegou ao aparelho. Veja se ele tem internet ou ligue os avisos nele de novo."
+    },
+    "live": {
+      "off": "Esta instalação não busca cotações nem o clima.",
+      "unavailable": "A fonte destes números não respondeu. Tente de novo em alguns minutos."
     }
   },
   "assistant": {

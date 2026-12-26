@@ -48,7 +48,7 @@ export interface PublicTextItem extends PublicGeometry {
   kind: 'text';
   id: string;
   text: string;
-  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet';
+  variant: 'text' | 'heading' | 'callout' | 'link' | 'image' | 'sheet' | 'live';
   /** sheet only: the results, without the formulas. */
   block?: TableBlock;
   /** image only: the file, asked for with the dashboard. */

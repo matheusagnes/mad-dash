@@ -21,6 +21,7 @@ import (
 	"app/engine/failure"
 	"app/engine/locale"
 	"app/engine/paper"
+	"app/live"
 	"app/services"
 	"app/tenant"
 )
@@ -224,6 +225,16 @@ func (d *drawer) note(ctx context.Context, item dashboard.Item, text chart.Parag
 		place = &paper.Place{Kind: paper.Card, Title: text.Title}
 
 		return place, d.pieces(ctx, place, item, note.Sheet.Table(), 0)
+	case dashboard.LiveNote:
+		place = &paper.Place{Kind: paper.Card, Title: text.Title}
+		shown, err := live.Show(ctx, note.Live, d.Locale)
+		if err != nil {
+			place.Warning = d.words.failed
+
+			return place, ctx.Err()
+		}
+
+		return place, d.pieces(ctx, place, item, shown.Block, 0)
 	}
 
 	return place, nil

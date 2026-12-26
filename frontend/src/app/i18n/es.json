@@ -4435,7 +4435,8 @@
       "insertFilter": "Insertar filtro",
       "insertFilterHint": "Muestra en el texto el valor actual del filtro",
       "image": "Imagen",
-      "sheet": "Hoja de cálculo"
+      "sheet": "Hoja de cálculo",
+      "live": "Cotizaciones y clima"
     },
     "tabs": {
       "label": "Pestañas del dashboard",
@@ -4920,6 +4921,34 @@
         "columns": "Una columna más"
       },
       "help": "Una fórmula empieza con =, como =SUMA(B1:B3) o =B1*1.1, con punto en los decimales. También hay PROMEDIO, MIN, MAX, CONTAR, SI, REDONDEAR y ABS. Quien solo ve el panel recibe los resultados, sin las fórmulas."
+    },
+    "live": {
+      "new": "Nuevas cotizaciones y clima",
+      "edit": "Editar cotizaciones y clima",
+      "description": "Números públicos, traídos de quien los publica. La tarjeta muestra la fuente y la fecha de cada uno.",
+      "title": "Título (opcional)",
+      "kind": "Qué mostrar",
+      "quotes": "Cotizaciones e índices",
+      "weather": "Clima de una ciudad",
+      "which": "Cuáles",
+      "state": "Estado",
+      "chooseState": "Elija el estado",
+      "city": "Ciudad",
+      "cityChosen": "Ciudad: {{city}}",
+      "citySearch": "Buscar ciudad…",
+      "cityNone": "Ninguna ciudad con este nombre.",
+      "citiesLoading": "Cargando las ciudades…",
+      "citiesFailed": "Las ciudades no cargaron.",
+      "quote": {
+        "usd": "Dólar",
+        "eur": "Euro",
+        "gbp": "Libra",
+        "selic": "Selic (meta)",
+        "cdi": "CDI",
+        "ipca": "IPCA en el mes",
+        "ipca12": "IPCA en 12 meses",
+        "igpm": "IGP-M en el mes"
+      }
     }
   },
   "embed": {
@@ -5240,6 +5269,10 @@
       "device_unknown": "Este navegador no puede recibir avisos.",
       "devices_full": "Ya tienes 10 dispositivos. Quita uno antes de activar otro.",
       "device_silent": "El aviso no llegó al dispositivo. Mira si tiene internet o vuelve a activar los avisos en él."
+    },
+    "live": {
+      "off": "Esta instalación no trae cotizaciones ni el clima.",
+      "unavailable": "La fuente de estos números no respondió. Inténtelo de nuevo en unos minutos."
     }
   },
   "assistant": {

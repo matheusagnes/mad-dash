@@ -15,6 +15,7 @@ import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import type { Asked, Choices } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, type Reading } from '@/shared/table/reading';
 import { teamsHere } from '@/shared/team-browser';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block } from '@/shared/blocks/types';
 import { applyPalette } from '@/shared/blocks/palette';
 import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
@@ -77,6 +78,8 @@ interface PublicState {
   ): Promise<Blob>;
   /** One of the pictures in the dashboard. */
   picture(ulid: string): Promise<Blob>;
+  /** The numbers of a live card, by its id. */
+  live(item: string, locale: string): Promise<LiveShown>;
   /** Rejects when the server does not let a file be made. */
   askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
@@ -281,6 +284,11 @@ export const usePublicStore = create<PublicState>((set, get) => {
     async picture(ulid) {
       if (!api) throw new Error('There is no dashboard');
       return api.picture(ulid);
+    },
+
+    async live(item, locale) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.live(item, locale);
     },
 
     async askDownload(format, widgetUlid) {

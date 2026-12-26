@@ -129,6 +129,20 @@ func Picture(r *web.Request) *web.Response {
 	return pictures.Picture(r, &layout, r.PathValue("picture"))
 }
 
+// Live gives the quotes or the weather of a card of the dashboard, and of no other.
+func Live(r *web.Request) *web.Response {
+	document, err := open(r, outside.Of(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	card := dashboards.LiveIn(&document.Layout, r.PathValue("item"))
+	if card == nil {
+		return web.Fail(api.NotFound())
+	}
+
+	return dashboards.ShowLive(r, card)
+}
+
 // Render draws one card.
 func Render(r *web.Request) *web.Response {
 	card, request, err := asked(r)

@@ -13,6 +13,7 @@ import (
 	"app/engine/block"
 	"app/engine/cells"
 	"app/engine/failure"
+	"app/engine/live"
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/widget"
@@ -36,6 +37,8 @@ const (
 	PictureNote = "image"
 	// SheetNote is a small spreadsheet that somebody writes in the dashboard.
 	SheetNote = "sheet"
+	// LiveNote shows quotes or the weather, which come from who publishes them.
+	LiveNote = "live"
 )
 
 // Layout is where the cards of a dashboard go. No tabs means a single one, without a bar.
@@ -78,9 +81,9 @@ type Note struct {
 	Kind    string `json:"kind"` // always text
 	ID      string `json:"id"`
 	Text    string `json:"text"`
-	Variant string `json:"variant"`        // text, heading, callout, link, image, sheet
+	Variant string `json:"variant"`        // text, heading, callout, link, image, sheet, live
 	Tone    string `json:"tone,omitzero"`  // of a callout: info, pos, warn, neg
-	Heading string `json:"title,omitzero"` // of a callout, a link or a sheet
+	Heading string `json:"title,omitzero"` // of a callout, a link, a sheet or a live card
 	// Picture is the ULID of an attachment. The text says what is in it to who cannot see it.
 	Picture string `json:"picture,omitzero"`
 	// A link goes to another dashboard of the organization or to an https address.
@@ -91,6 +94,7 @@ type Note struct {
 	// Sheet is what somebody wrote. Whoever only looks has the Block, which is never stored.
 	Sheet *cells.Sheet `json:"sheet,omitzero"`
 	Block *block.Table `json:"block,omitzero"`
+	Live  *live.Card   `json:"live,omitzero"`
 }
 
 // Binding says what a filter does to one card. Without one, the filter gives its value to
@@ -345,7 +349,7 @@ func parseNote(object *ordered.Map) (*Note, error) {
 		Kind:    "text",
 		ID:      get[string](object, "id"),
 		Text:    cut(get[string](object, "text"), MaxNote),
-		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote, SheetNote),
+		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote, SheetNote, LiveNote),
 	}
 	switch note.Variant {
 	case "":
@@ -370,6 +374,13 @@ func parseNote(object *ordered.Map) (*Note, error) {
 		written, _ := object.Get("sheet")
 		var err error
 		if note.Sheet, err = cells.Parse(written, "layout.items.sheet"); err != nil {
+			return nil, err
+		}
+	case LiveNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		written, _ := object.Get("live")
+		var err error
+		if note.Live, err = live.Parse(written, "layout.items.live"); err != nil {
 			return nil, err
 		}
 	case LinkNote:

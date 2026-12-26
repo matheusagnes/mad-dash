@@ -21,11 +21,14 @@ import { cn } from '@/lib/cn';
 import { Callout } from '@/shared/blocks/Callout';
 import type { Fill } from '@/shared/filters/filters';
 import { LinkCard } from '@/shared/layout/LinkCard';
+import { LiveCard } from '@/shared/layout/LiveCard';
 import { PictureCard } from '@/shared/layout/PictureCard';
 import { SheetCard } from '@/shared/layout/SheetCard';
 import { Markdown } from '@/shared/notes/Markdown';
 import { Button } from '@/shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+import { dashboardsApi } from '../api';
+import { askLive } from '../lib/live';
 import { MAX_TEXT_LENGTH, TEXT_TONES } from '../lib/layout';
 import { markdownClasses } from '../lib/markdown-classes';
 import type { DashboardFilterDef, TextItem, TextTone } from '../types';
@@ -71,7 +74,7 @@ export function TextCell({
   const isEditing = editing && editMode;
 
   const open = () => {
-    if (['link', 'image', 'sheet'].includes(item.variant)) {
+    if (['link', 'image', 'sheet', 'live'].includes(item.variant)) {
       onLinkEdit?.(item);
       return;
     }
@@ -164,6 +167,12 @@ export function TextCell({
   const sheet = item.block && (
     <div className="cell-block md-blocks h-full" inert={editMode || onArrange !== undefined}>
       <SheetCard title={fill(item.title ?? '')} block={item.block} />
+    </div>
+  );
+
+  const live = item.live && (
+    <div className="cell-block md-blocks h-full" inert={editMode || onArrange !== undefined}>
+      <LiveCard title={fill(item.title ?? '')} ask={askLive(item.live)} load={dashboardsApi.live} />
     </div>
   );
 
@@ -327,7 +336,7 @@ export function TextCell({
           !editMode && bare && 'pt-1',
           // Beside the cards that it names, and not beside the ones before.
           item.variant === 'heading' && 'flex flex-col justify-end pb-0',
-          !editMode && ['link', 'image', 'sheet'].includes(item.variant) && 'p-0',
+          !editMode && ['link', 'image', 'sheet', 'live'].includes(item.variant) && 'p-0',
         )}
       >
         {item.variant === 'callout'
@@ -338,7 +347,9 @@ export function TextCell({
               ? picture
               : item.variant === 'sheet'
                 ? sheet
-                : prose}
+                : item.variant === 'live'
+                  ? live
+                  : prose}
       </div>
     </div>
   );

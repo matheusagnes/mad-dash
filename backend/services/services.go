@@ -37,8 +37,10 @@ type Services struct {
 	// LDAP is the directory whose passwords work here.
 	LDAP *ldap.Client
 	// Guard decides which addresses the server may call, and Sender delivers messages.
-	Guard  *network.Guard
-	Sender *notify.Sender
+	Guard *network.Guard
+	// LiveData asks for quotes and the weather. It is nil when the installation does not want that.
+	LiveData *http.Client
+	Sender   *notify.Sender
 	// Accounts talks to the services whose accounts are read here.
 	Accounts *Accounts
 	// Models are asked with the key of a person or of an organization.
@@ -94,7 +96,14 @@ func New(env *config.Env, app *laravel.App) Services {
 
 	address := func(name, usual string) string { return strings.TrimRight(env.String(name, usual), "/") }
 
+	// It only calls addresses that are written here, which are never of the internal network.
+	var ofLive *http.Client
+	if env.Bool("MD_LIVE_DATA", true) {
+		ofLive = network.Client(&network.Guard{BlockPrivate: true}, 10*time.Second)
+	}
+
 	return Services{
+		LiveData:   ofLive,
 		Settings:   read,
 		CacheStore: app.Config().Cache.Store,
 		Run:        app.Call,

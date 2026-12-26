@@ -1,5 +1,6 @@
 import { CardGeometryDialog } from '../components/CardGeometryDialog';
 import { LinkCardDialog } from '../components/LinkCardDialog';
+import { LiveCardDialog } from '../components/LiveCardDialog';
 import { PictureCardDialog } from '../components/PictureCardDialog';
 import { SheetCardDialog } from '../components/SheetCardDialog';
 import { errorText } from '@/lib/error-text';
@@ -92,8 +93,8 @@ function DashboardEditor() {
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
   const [cacheOpen, setCacheOpen] = useState(false);
   const [arranging, setArranging] = useState<AnyLayoutItem | null>(null);
-  /** The link, the picture or the sheet in the dialog. */
-  const [link, setLink] = useState<TextItem | 'new' | 'picture' | 'sheet' | null>(null);
+  /** The link, the picture, the sheet or the live card in the dialog. */
+  const [link, setLink] = useState<TextItem | 'new' | 'picture' | 'sheet' | 'live' | null>(null);
   /** Device preview — narrows the canvas so the author sees the reflow. */
   const [previewViewport, setPreviewViewport] = useState<PreviewViewport>('desktop');
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
@@ -288,6 +289,7 @@ function DashboardEditor() {
               <DropdownMenuItem onClick={() => setLink('sheet')}>
                 {t('text.sheet')}
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setLink('live')}>{t('text.live')}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="outline" onClick={() => setFiltersOpen(true)}>
@@ -370,6 +372,15 @@ function DashboardEditor() {
             item={link === 'sheet' ? undefined : link}
             onSave={(fields) =>
               link === 'sheet' ? addTextItem('sheet', '', fields) : updateTextItem(link.id, fields)
+            }
+            onClose={() => setLink(null)}
+          />
+        )}
+        {(link === 'live' || (typeof link === 'object' && link?.variant === 'live')) && (
+          <LiveCardDialog
+            item={link === 'live' ? undefined : link}
+            onSave={(fields) =>
+              link === 'live' ? addTextItem('live', '', fields) : updateTextItem(link.id, fields)
             }
             onClose={() => setLink(null)}
           />

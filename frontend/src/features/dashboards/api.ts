@@ -13,6 +13,7 @@ import {
 } from '@/shared/filters/filters';
 import { validateBlock } from '@/shared/blocks/contract/validate';
 import type { TableBlock } from '@/shared/blocks/types';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import type {
   Dashboard,
   DashboardFilterDef,
@@ -236,10 +237,14 @@ export const dashboardsApi = {
 
   revokeEmbedToken: (jti: string) => api.delete<null>(`/api/v1/embed-tokens/${jti}`),
 
-  /** A draft like this one, without its links, subscriptions and versions. */
   /** Of a sheet that somebody is writing. The server keeps nothing. */
   calculateSheet: (sheet: Sheet) => api.post<TableBlock>('/api/v1/sheets/calculate', { sheet }),
 
+  /** Quotes or the weather. What to ask for is a query. */
+  live: (ask: string, locale: string) =>
+    api.get<LiveShown>(`/api/v1/live?${ask}&locale=${encodeURIComponent(locale)}`),
+
+  /** A draft like this one, without its links, subscriptions and versions. */
   duplicate: (ulid: string, how: CopyPayload) =>
     api.post<Dashboard>(`/api/v1/dashboards/${ulid}/copies`, how),
 

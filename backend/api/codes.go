@@ -21,6 +21,8 @@ const (
 	AuthCaptchaRefused            = "auth.captcha_refused"
 	AuthPasskeyRefused            = "auth.passkey_refused"
 	AuthCaptchaUnavailable        = "auth.captcha_unavailable"
+	LiveOff                       = "live.off"
+	LiveUnavailable               = "live.unavailable"
 	AccountDeviceUnknown          = "account.device_unknown"
 	AccountDevicesFull            = "account.devices_full"
 	AccountDeviceSilent           = "account.device_silent"

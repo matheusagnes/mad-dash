@@ -32,6 +32,10 @@ const ptBR = {
   pictureLoading: 'Carregando a imagem…',
   pictureFailed: 'A imagem não carregou.',
   pictureLink: 'Imagem com link',
+  liveLoading: 'Buscando os números…',
+  liveFailed: 'Não foi possível buscar estes números agora.',
+  liveSource: 'Fonte:',
+  liveChecked: 'consultada em {{at}}',
 };
 
 const en: typeof ptBR = {
@@ -65,6 +69,10 @@ const en: typeof ptBR = {
   pictureLoading: 'Loading the picture…',
   pictureFailed: 'The picture did not load.',
   pictureLink: 'Picture with a link',
+  liveLoading: 'Getting the numbers…',
+  liveFailed: 'These numbers could not be brought now.',
+  liveSource: 'Source:',
+  liveChecked: 'asked at {{at}}',
 };
 
 const es: typeof ptBR = {
@@ -98,6 +106,10 @@ const es: typeof ptBR = {
   pictureLoading: 'Cargando la imagen…',
   pictureFailed: 'La imagen no cargó.',
   pictureLink: 'Imagen con enlace',
+  liveLoading: 'Buscando los números…',
+  liveFailed: 'No fue posible traer estos números ahora.',
+  liveSource: 'Fuente:',
+  liveChecked: 'consultada el {{at}}',
 };
 
 export function addFilterTexts(i18n: I18n): void {

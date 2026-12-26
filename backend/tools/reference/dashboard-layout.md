@@ -43,6 +43,9 @@ without `tabId` is in the first tab. `icon` is one of: {{.Icons}}.
   a row. A formula has + - * / ^ & %, comparisons, and {{.Formulas}}. It only reads cells of its own
   sheet: for numbers of the data make a widget. The `block` in the answers has the results, and is
   ignored when you send it.
+- `variant: "live"`: public numbers that come from who publishes them, with a `title` and
+  `live: {"quotes": [{{.Quotes}}]}`, some of these, or `live: {"city": "3550308"}` for the
+  weather in a municipality of Brazil, by its number at IBGE.
 
 `{{"{{"}}key{{"}}"}}` in a text, in a title too, becomes the value of the filter with that key.
 

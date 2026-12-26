@@ -180,6 +180,7 @@ const SIZES: Record<TextItem['variant'], { w: number; h: number }> = {
   link: { w: 4, h: 1 },
   image: { w: 4, h: 3 },
   sheet: { w: 6, h: 4 },
+  live: { w: 6, h: 3 },
 };
 
 /** Full-width text/heading/callout card appended at the bottom of the active tab. */
@@ -188,7 +189,7 @@ export function appendTextItem(
   variant: TextItem['variant'],
   text: string,
   tabId?: string | null,
-  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'picture' | 'sheet' | 'block'> = {},
+  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'picture' | 'sheet' | 'block' | 'live'> = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);
   const { tone = 'info', ...rest } = more;
