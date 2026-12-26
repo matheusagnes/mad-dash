@@ -1650,6 +1650,9 @@
           "name": {
             "type": "string"
           },
+          "official": {
+            "type": "boolean"
+          },
           "permissions": {
             "$ref": "#/components/schemas/Abilities"
           },
@@ -1681,6 +1684,36 @@
           "dashboards",
           "datasets",
           "widgets"
+        ],
+        "type": "object"
+      },
+      "CollectionsDone": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
+      "CollectionsPerson": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ulid": {
+            "type": "string"
+          },
+          "you": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "ulid",
+          "you"
         ],
         "type": "object"
       },
@@ -1723,8 +1756,27 @@
           "name": {
             "type": "string"
           },
+          "official": {
+            "type": "boolean"
+          },
+          "parentUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "permissions": {
             "$ref": "#/components/schemas/Abilities"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollectionsPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "pinned": {
             "type": "boolean"
@@ -1752,12 +1804,40 @@
           "description",
           "favorite",
           "name",
+          "official",
+          "parentUlid",
           "permissions",
           "pinned",
           "restricted",
           "slug",
           "ulid",
           "updatedAt"
+        ],
+        "type": "object"
+      },
+      "CollectionsUnused": {
+        "properties": {
+          "counting": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            },
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "counting",
+          "days",
+          "items",
+          "more"
         ],
         "type": "object"
       },
@@ -6458,6 +6538,9 @@
               "$ref": "#/components/schemas/Tab"
             },
             "type": "array"
+          },
+          "width": {
+            "type": "string"
           }
         },
         "required": [
@@ -10924,8 +11007,23 @@
               }
             ]
           },
+          "extraColumns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "formulaCount": {
             "type": "integer"
+          },
+          "missingColumns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "repeated": {
+            "type": "boolean"
           },
           "reviewToken": {
             "type": "string"
@@ -14102,6 +14200,9 @@
                       "null"
                     ]
                   },
+                  "confirmAccess": {
+                    "type": "boolean"
+                  },
                   "customerUlid": {
                     "maxLength": 26,
                     "type": [
@@ -14119,6 +14220,16 @@
                   "name": {
                     "maxLength": 120,
                     "type": "string"
+                  },
+                  "official": {
+                    "type": "boolean"
+                  },
+                  "parentUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
@@ -14168,9 +14279,271 @@
         "x-scope": "content:write"
       }
     },
+    "/api/v1/collections/mine": {
+      "post": {
+        "description": "StoreMine gives the folder of who asks, and makes it the first time.",
+        "operationId": "collectionsMine",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CollectionsSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Collections, mine",
+        "tags": [
+          "collections"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:write"
+      }
+    },
+    "/api/v1/collections/move": {
+      "post": {
+        "description": "MoveMany files several things in a folder, or in none.",
+        "operationId": "collectionsMove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "items": {
+                    "items": {
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "dashboard",
+                            "widget",
+                            "dataset",
+                            "collection"
+                          ],
+                          "type": "string"
+                        },
+                        "ulid": {
+                          "maxLength": 26,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "ulid"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CollectionsDone"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Collections, move",
+        "tags": [
+          "collections"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:write"
+      }
+    },
+    "/api/v1/collections/trash": {
+      "post": {
+        "description": "TrashMany moves several things to the trash.",
+        "operationId": "collectionsTrash",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "items": {
+                    "items": {
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "dashboard",
+                            "widget",
+                            "dataset",
+                            "collection"
+                          ],
+                          "type": "string"
+                        },
+                        "ulid": {
+                          "maxLength": 26,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "ulid"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 200,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CollectionsDone"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Collections, trash",
+        "tags": [
+          "collections"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:write"
+      }
+    },
+    "/api/v1/collections/unused": {
+      "get": {
+        "description": "Unused lists what nobody opened for a while and nothing else needs: dashboards without visits, cards that are on no dashboard and models without cards. What was changed in that time is not old enough to tell.",
+        "operationId": "collectionsUnused",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "maximum": 365,
+              "minimum": 30,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CollectionsUnused"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Collections, unused",
+        "tags": [
+          "collections"
+        ],
+        "x-role": "editor",
+        "x-scope": "content:read"
+      }
+    },
     "/api/v1/collections/{ulid}": {
       "delete": {
-        "description": "Destroy leaves what is in the folder out of any, unless it is restricted: then it would open to everybody. It stays where it is, and only administrators see it, until one of them files it somewhere else or restores the folder.",
         "operationId": "collectionsDestroy",
         "parameters": [
           {
@@ -14287,6 +14660,9 @@
                       "null"
                     ]
                   },
+                  "confirmAccess": {
+                    "type": "boolean"
+                  },
                   "customerUlid": {
                     "maxLength": 26,
                     "type": [
@@ -14304,6 +14680,16 @@
                   "name": {
                     "maxLength": 120,
                     "type": "string"
+                  },
+                  "official": {
+                    "type": "boolean"
+                  },
+                  "parentUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"
@@ -15160,7 +15546,8 @@
         "tags": [
           "customers"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "organization:read"
       }
     },
     "/api/v1/customers/{ulid}": {
@@ -15210,7 +15597,8 @@
         "tags": [
           "customers"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "organization:read"
       }
     },
     "/api/v1/dashboards": {
@@ -15558,13 +15946,6 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "collectionUlid": {
-                    "maxLength": 26,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "description": {
                     "maxLength": 2000,
                     "type": [
@@ -15750,6 +16131,80 @@
           "dashboards"
         ],
         "x-role": "viewer",
+        "x-scope": "dashboards:write"
+      }
+    },
+    "/api/v1/dashboards/{ulid}/copies": {
+      "post": {
+        "description": "Duplicate makes a draft like it, without its links, tokens, subscriptions and versions.",
+        "operationId": "dashboardsCopies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "copyCards": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "maxLength": 255,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DashboardsFull"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Dashboards, copies",
+        "tags": [
+          "dashboards"
+        ],
+        "x-role": "editor",
         "x-scope": "dashboards:write"
       }
     },
@@ -17364,13 +17819,6 @@
                 "properties": {
                   "anyway": {
                     "type": "boolean"
-                  },
-                  "collectionUlid": {
-                    "maxLength": 26,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
                   },
                   "definition": {},
                   "description": {
@@ -21657,6 +22105,12 @@
                   "properties": {
                     "data": {
                       "properties": {
+                        "dashboard": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "favorites": {
                           "items": {
                             "$ref": "#/components/schemas/Card"
@@ -25744,6 +26198,13 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "homeDashboardUlid": {
+                    "maxLength": 26,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "locale": {
                     "enum": [
                       "pt-BR",
@@ -27537,7 +27998,8 @@
         "tags": [
           "questions"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "models:read"
       }
     },
     "/api/v1/questions/source": {
@@ -27612,7 +28074,8 @@
         "tags": [
           "questions"
         ],
-        "x-role": "viewer"
+        "x-role": "viewer",
+        "x-scope": "models:read"
       }
     },
     "/api/v1/search": {
@@ -29480,7 +29943,8 @@
                   "mode": {
                     "enum": [
                       "create",
-                      "replace"
+                      "replace",
+                      "append"
                     ],
                     "type": "string"
                   },
@@ -29639,7 +30103,8 @@
                   "mode": {
                     "enum": [
                       "create",
-                      "replace"
+                      "replace",
+                      "append"
                     ],
                     "type": "string"
                   },
@@ -29723,7 +30188,8 @@
                   "mode": {
                     "enum": [
                       "create",
-                      "replace"
+                      "replace",
+                      "append"
                     ],
                     "type": "string"
                   },
@@ -30486,6 +30952,17 @@
           },
           {
             "in": "query",
+            "name": "ulids",
+            "schema": {
+              "maxLength": 2700,
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
             "name": "verified",
             "schema": {
               "type": "boolean"
@@ -30642,6 +31119,73 @@
           }
         },
         "summary": "Create: widgets",
+        "tags": [
+          "widgets"
+        ],
+        "x-role": "editor",
+        "x-scope": "widgets:write"
+      }
+    },
+    "/api/v1/widgets/copies": {
+      "post": {
+        "description": "Duplicate makes new cards like several, to put them in another tab of a dashboard that shows them already. It gives the new ones by the old.",
+        "operationId": "widgetsCopies",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "widgets": {
+                    "items": {
+                      "maxLength": 26,
+                      "type": "string"
+                    },
+                    "maxItems": 60,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "widgets"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Widgets, copies",
         "tags": [
           "widgets"
         ],
@@ -30979,13 +31523,6 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "collectionUlid": {
-                    "maxLength": 26,
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
                   "dashboardUlid": {
                     "maxLength": 0,
                     "type": [
