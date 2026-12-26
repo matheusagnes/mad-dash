@@ -37,12 +37,19 @@ expression language.
     { "name": "order_date", "label": "Order date", "type": "date",
       "table": "o", "column": "created_at" },
     { "name": "country", "type": "string", "table": "c", "column": "country",
-      "semanticType": "country" },                              // presentation intent
+      "semanticType": "country",                                // presentation intent
+      "description": "Where the order was delivered" },         // for people and the assistant
     { "name": "amount", "type": "number", "table": "o", "column": "amount",
       "semanticType": "currency", "formatOptions": { "currency": "BRL" } },
     // calculated field (expression references other FIELDS, never raw columns)
     { "name": "amount_net", "type": "number",
       "expression": "amount - coalesce(discount, 0)" }
+  ],
+  // conditions with a name, for metrics and questions to share (see Segments)
+  "segments": [
+    { "name": "active_customer", "label": "Active customer",
+      "description": "Bought something and did not cancel",
+      "filter": [ { "field": "status", "op": "=", "value": "active" } ] }
   ],
   "metrics": [
     { "name": "revenue", "label": "Revenue", "agg": "sum", "field": "amount_net" },
@@ -55,6 +62,9 @@ expression language.
     { "name": "revenue_br_paid", "agg": "sum", "field": "amount_net",
       "filters": [ { "field": "country", "op": "=", "value": "BR" },
                    { "field": "status",  "op": "=", "value": "paid" } ] },
+    // a condition may be a segment
+    { "name": "active_customers", "agg": "count", "field": "*",
+      "filters": [ { "segment": "active_customer" } ] },
     // metric made of others → calculated again in every group, subtotal and total
     { "name": "ticket", "expression": "revenue / orders_count",
       "semanticType": "currency", "formatOptions": { "currency": "BRL" } }
@@ -292,6 +302,29 @@ only an approximate one, the query puts the values in order and calculates it.
 
 In the studio this is the section "Only the rows where…" of the metric editor: *sum if*
 and *count if* are a sum or a count with a condition.
+
+### Segments
+
+A segment is a condition with a name: "active customer", "large order". It is written once,
+in the **Segments** tab of the model, and used by name:
+
+- **in a metric**, as one of its conditions;
+- **in the filter of a question or a widget**, where it is one choice, without operator or
+  value: `{ "segment": "active_customer" }` in the `filters` of the query or of the pivot;
+- **by agents and the assistant**, who receive the segments of a model with their
+  descriptions, and use them in the same way.
+
+The conditions of a segment are the ones of the [filters](#filter-operators), and all of
+them have to be true. They are about fields, not about metrics nor other segments. A model
+has up to 50.
+
+Changing the conditions of a segment changes every metric and widget that uses it. Before
+saving, the editor lists them and asks. Another label or description changes no number, so
+it does not ask. In the API, `GET /api/v1/lineage/datasets/{ulid}/usage` answers who uses
+each one. Removing a segment removes the metrics made with it too, with the same warning.
+
+A dashboard filter does not take a segment, and there is no "not in the segment": write the
+opposite condition as another one.
 
 ### Metrics made of others
 

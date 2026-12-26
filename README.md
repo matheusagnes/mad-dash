@@ -74,6 +74,10 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   has none and documents the no-op). The zone is part of the SQL fingerprint and of the
   cache key, so changing it can never serve back the old zone's buckets.
   [Reference →](docs/semantic-layer.md)
+- **Segments, owners and history** — define "active customer" once and use it in questions,
+  metrics and widgets, with a warning of what changes when it does. Every saving of a model
+  or a widget is a version with its author, and going back is one click. A glossary tells
+  the assistant what your words mean. [Reference →](docs/history-and-glossary.md)
 - **Models as code** — export the whole semantic layer as **YAML you can read and
   edit**, commit it, review the change in a pull request, apply it elsewhere.
   `mad-dash:export` is deterministic (exporting twice with nothing changed produces
@@ -259,7 +263,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   pays exactly zero: not one extra query per render, asserted by a test.
   [Reference →](docs/timelines.md)
 - **Trash & restore** — deleting anything (dashboard, widget, model, connection,
-  collection, snippet, alert, digest, notification channel, timeline, timeline event)
+  collection, snippet, alert, digest, notification channel, timeline, timeline event,
+  glossary term)
   moves it to a **Lixeira** you can browse, search and restore from. Each row shows who
   deleted it, when it expires and exactly what stays broken meanwhile — and what will
   still need doing after the restore (a widget comes back to the library, but its
