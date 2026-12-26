@@ -32,6 +32,7 @@ func servers(t *testing.T) map[string]Source {
 		"mariadb": {MySQL, "MD_TEST_MARIADB"}, "sqlserver": {SQLServer, "MD_TEST_SQLSERVER"},
 		"clickhouse": {ClickHouse, "MD_TEST_CLICKHOUSE"},
 		"oracle":     {Oracle, "MD_TEST_ORACLE"}, "oracle23": {Oracle, "MD_TEST_ORACLE23"},
+		"redshift": {Redshift, "MD_TEST_REDSHIFT"}, "trino": {Trino, "MD_TEST_TRINO"}, "spark": {Spark, "MD_TEST_SPARK"},
 		"firebird25": {Firebird, "MD_TEST_FIREBIRD25"},
 		"firebird":   {Firebird, "MD_TEST_FIREBIRD"}, "firebird5": {Firebird, "MD_TEST_FIREBIRD5"},
 	} {
@@ -100,7 +101,7 @@ func table(t *testing.T, pools *Pools, source Source, columns string) string {
 
 // numbered writes the parameters the way the engine names them.
 func numbered(engine, query string) string {
-	prefix := map[string]string{Postgres: "$", SQLServer: "@p", Oracle: ":"}[engine]
+	prefix := map[string]string{Postgres: "$", Redshift: "$", SQLServer: "@p", Oracle: ":", Spark: ":md_p"}[engine]
 	for i := 1; prefix != "" && strings.Contains(query, "?"); i++ {
 		query = strings.Replace(query, "?", prefix+strconv.Itoa(i), 1)
 	}
@@ -211,6 +212,36 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP", "2026-12-25 10:20:30.5"},
 			{"CAST(NULL AS DATE)", "DATE", nil},
 		},
+		"trino": {
+			{"9007199254740993", "BIGINT", int64(9007199254740993)},
+			{"CAST('12345678901234567890.10' AS DECIMAL(30,2))", "DECIMAL(30, 2)", "12345678901234567890.10"},
+			{"REAL '0.1'", "REAL", 0.1},
+			{"DOUBLE '2'", "DOUBLE", 2.0},
+			{"nan()", "DOUBLE", "NaN"},
+			{"true", "BOOLEAN", true},
+			{"CAST('ção' AS VARCHAR)", "VARCHAR", "ção"},
+			{"DATE '2026-12-25'", "DATE", "2026-12-25"},
+			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP(1)", "2026-12-25 10:20:30.5"},
+			{"TIMESTAMP '2026-12-25 10:20:30 America/Sao_Paulo'", "TIMESTAMP(0) WITH TIME ZONE", "2026-12-25 10:20:30 -03:00"},
+			{"X'6f69'", "VARBINARY", "oi"},
+			{"CAST(NULL AS INTEGER)", "INTEGER", nil},
+			{"ARRAY[1, 2]", "ARRAY(INTEGER)", "[1,2]"},
+		},
+		"spark": {
+			{"9007199254740993", "BIGINT", int64(9007199254740993)},
+			{"CAST('12345678901234567890.10' AS DECIMAL(30,2))", "DECIMAL(30,2)", "12345678901234567890.10"},
+			{"CAST(0.1 AS FLOAT)", "FLOAT", 0.1},
+			{"CAST(2 AS DOUBLE)", "DOUBLE", 2.0},
+			{"CAST('NaN' AS DOUBLE)", "DOUBLE", "NaN"},
+			{"true", "BOOLEAN", true},
+			{"'ção'", "STRING", "ção"},
+			{"DATE '2026-12-25'", "DATE", "2026-12-25"},
+			{"TIMESTAMP '2026-12-25 10:20:30.5'", "TIMESTAMP", "2026-12-25 10:20:30.5"},
+			{"TIMESTAMP '2026-12-25 10:20:30 America/Sao_Paulo'", "TIMESTAMP", "2026-12-25 13:20:30"},
+			{"X'6f69'", "BINARY", "oi"},
+			{"CAST(NULL AS INT)", "INT", nil},
+			{"array(1, 2)", "ARRAY", "[1,2]"},
+		},
 		"sqlite": {
 			{"9007199254740993", "", int64(9007199254740993)},
 			{"0.1", "", 0.1},
@@ -220,13 +251,17 @@ func TestCellsKeepWhatTheDatabaseWrote(t *testing.T) {
 		},
 	}
 	cells["mariadb"], cells["oracle23"], cells["firebird5"] = cells["mysql"], cells["oracle"], cells["firebird"]
+	cells["redshift"] = cells["postgres"]
 	cells["firebird25"] = slices.DeleteFunc(slices.Clone(cells["firebird"]), func(c cell) bool { return c.kind == "BOOLEAN" })
 
 	for name, source := range servers(t) {
 		t.Run(name, func(t *testing.T) {
-			pools := open(t, quick)
+			pools, as := open(t, quick), ` AS "v"`
+			if name == "spark" {
+				as = " AS v"
+			}
 			for _, c := range cells[name] {
-				result := run(t, pools, source, strings.Replace(one(source.Engine), "1", c.expression+` AS "v"`, 1))
+				result := run(t, pools, source, strings.Replace(one(source.Engine), "1", c.expression+as, 1))
 				if got := result.Rows[0][0]; !reflect.DeepEqual(got, c.want) {
 					t.Errorf("%s gave %#v, want %#v", c.expression, got, c.want)
 				}
@@ -285,6 +320,10 @@ func texts(engine string, rows int) string {
 	switch engine {
 	case Oracle:
 		return fmt.Sprintf("SELECT rpad('x', 4000, 'x'), rpad('x', 4000, 'x'), rpad('x', 2000, 'x') FROM dual CONNECT BY LEVEL <= %d", rows)
+	case Trino:
+		return fmt.Sprintf("SELECT lpad('x', 10000, 'x') FROM UNNEST(sequence(1, %d))", rows)
+	case Spark:
+		return fmt.Sprintf("SELECT %s FROM range(%d)", text, rows)
 	case Firebird:
 		return fmt.Sprintf("SELECT FIRST %d rpad('x', 8000, 'x') FROM rdb$types a, rdb$types b", rows)
 	}
@@ -349,6 +388,8 @@ func TestAnAnswerCannotTakeAllTheMemory(t *testing.T) {
 			one = "SELECT REPLICATE(CAST('x' AS VARCHAR(MAX)), 5000000)"
 		case Oracle:
 			one = "SELECT XMLSERIALIZE(CONTENT XMLAGG(XMLELEMENT(x, rpad('x', 4000, 'x'))) AS CLOB) FROM dual CONNECT BY LEVEL <= 1200"
+		case Trino:
+			one = "SELECT array_join(transform(sequence(1, 5), n -> lpad('x', 1000000, 'x')), '')"
 		case Firebird:
 			one = "SELECT LIST(rpad('x', 4000, 'x')) FROM (SELECT FIRST 1200 1 AS n FROM rdb$types a, rdb$types b) z"
 		}
@@ -424,8 +465,12 @@ func TestParametersAreValuesAndNeverSQL(t *testing.T) {
 		if source.Engine == ClickHouse {
 			t.Skip("its parameters are in the next test")
 		}
-		insert := numbered(source.Engine, " VALUES (?, ?, ?)")
-		find := numbered(source.Engine, " WHERE label = ? AND id >= ? AND born > ?")
+		day := "?"
+		if source.Engine == Trino || source.Engine == Spark {
+			day = "CAST(? AS DATE)" // a text is never read as one
+		}
+		insert := numbered(source.Engine, " VALUES (?, ?, "+day+")")
+		find := numbered(source.Engine, " WHERE label = ? AND id >= ? AND born > "+day)
 		hostile := `'; DROP TABLE x; -- \' "ção"`
 		insert = "INSERT INTO " + name + insert
 		if source.Engine == Oracle { // its driver takes the values of the bare statement for lists of them
@@ -585,8 +630,12 @@ func TestAReadOnlySourceCannotBeOpenedByAStatement(t *testing.T) {
 // slow never ends by itself in the time of a test. Alone in a query, the SLEEP of MySQL
 // answers 1 when it is interrupted, and nobody could tell.
 var slow = map[string]string{
-	Postgres:   "SELECT pg_sleep(30)",
-	MySQL:      "SELECT 1 FROM (SELECT 1 AS a) t WHERE SLEEP(30)",
+	Postgres: "SELECT pg_sleep(30)",
+	MySQL:    "SELECT 1 FROM (SELECT 1 AS a) t WHERE SLEEP(30)",
+	Redshift: "SELECT pg_sleep(30)",
+	Trino: "SELECT count(*) FROM UNNEST(sequence(1, 10000)) x (a) CROSS JOIN UNNEST(sequence(1, 10000)) y (b) CROSS JOIN UNNEST(sequence(1, 10000)) z (c)" +
+		" WHERE (a + b * c) % 7 = 3",
+	Spark:      "SELECT count(*) FROM range(100000) a, range(100000) b, range(100000) c WHERE (a.id + b.id * c.id) % 7 = 3",
 	SQLServer:  "WAITFOR DELAY '00:00:30'",
 	ClickHouse: "SELECT sum(cityHash64(number)) FROM numbers(1000000000000)",
 	SQLite:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n",
@@ -741,7 +790,7 @@ func TestVersionAndPlan(t *testing.T) {
 	each(t, func(t *testing.T, source Source) {
 		pools := open(t, quick)
 		status, err := pools.Ping(t.Context(), source)
-		if err != nil || !strings.Contains(status.Version, ".") {
+		if err != nil || status.Version == "" {
 			t.Errorf("%+v, %v", status, err)
 		}
 		plan, err := pools.Explain(t.Context(), source, one(source.Engine))

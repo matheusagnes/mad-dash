@@ -1,8 +1,8 @@
 name: Databases
 
-# The databases of old systems, in the oldest version that has an image and in a new one. They
-# are slow to start, so they only run for what they can break, and not while a pull request is a
-# draft, unless it has the label "databases".
+# The databases that are not in every test: the ones of old systems, in the oldest version that has
+# an image and in a new one, and the ones that take long to start. They only run for what they can
+# break, and not while a pull request is a draft, unless it has the label "databases".
 on:
   push:
     branches: [main]
@@ -83,3 +83,43 @@ jobs:
           SQL
           timeout 120 sh -c 'until docker exec oracle healthcheck.sh; do sleep 2; done'
       - run: go test ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
+
+  # The ones that ask many machines. Together with the others they are too many for one.
+  engines:
+    if: github.event_name == 'push' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'databases')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: secret }
+        ports: ['5432:5432']
+        options: --name postgres --health-cmd "pg_isready -U postgres" --health-interval 2s --health-retries 30
+      trino:
+        image: trinodb/trino:484
+        ports: ['8080:8080']
+        options: --health-cmd /usr/lib/trino/bin/health-check --health-interval 5s --health-retries 60
+    defaults:
+      run: { working-directory: backend }
+    env:
+      MD_TEST_REDSHIFT: postgres://postgres:secret@127.0.0.1:5432/postgres
+      MD_TEST_TRINO: http://test@127.0.0.1:8080/memory
+      MD_TEST_SPARK: http://test@127.0.0.1:10000/default
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: backend/go.mod, cache-dependency-path: backend/go.sum }
+      # A service cannot be given a command. The server goes on starting while the others are asked.
+      - name: The Thrift server of Spark
+        run: |
+          docker run -d --name spark -p 10000:10000 apache/spark:4.0.1 /opt/spark/bin/spark-submit \
+            --class org.apache.spark.sql.hive.thriftserver.HiveThriftServer2 --master 'local[4]' \
+            --conf spark.sql.shuffle.partitions=2 --conf spark.ui.enabled=false spark-internal
+          timeout 180 sh -c 'until docker logs spark 2>&1 | grep -q "HiveThriftServer2 started\|ThriftBinaryCLIService on port"; do sleep 2; done' || { docker logs spark; exit 1; }
+          # The first questions are the slow ones, and the tests count the seconds.
+          docker exec spark /opt/spark/bin/beeline -u jdbc:hive2://127.0.0.1:10000 -n test --silent=true \
+            -e "create table warm (a int, d date) using parquet; insert into warm values (1, date '2026-01-05'), (2, null); select a, count(*) from warm group by a order by a; drop table warm"
+      # Redshift has no image. This has its functions, and the rest is what the two share.
+      - run: docker exec -i postgres psql -v ON_ERROR_STOP=1 -U postgres < engine/dbtest/redshift.sql
+      - run: go test -p 1 ./engine/transport ./engine/sqltext ./engine/sqlgen ./engine/calculation ./copies
+      - if: failure()
+        run: docker logs spark 2>&1 | grep -E "ERROR|WARN|Exception" | tail -100

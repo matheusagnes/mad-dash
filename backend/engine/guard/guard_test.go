@@ -76,6 +76,11 @@ func TestAccepted(t *testing.T) {
 		{"", "SELECT a FROM t WHERE b = :b"},
 		{"oracle", "SELECT dbms_lob.substr(note, 100, 1), t.sys, v$name FROM t WHERE a = :1"},
 		{"oracle", "SELECT t.htp FROM t, u WHERE t.id = u.owa (+)"},
+		{"spark", "SELECT t.`cpf/cnpj`, transform_id, left(a, 2) FROM shop.t LATERAL VIEW explode(b) x AS c"},
+		{"spark", "SELECT a, json.b, count(text.c) FROM (SELECT 1) json JOIN u text ON json.a = text.a WHERE json.b > 1 GROUP BY json.a"},
+		{"databricks", "SELECT * FROM main.delta.orders"},
+		{"databricks", `SELECT "it's", 'a\'b' FROM main.shop.t`},
+		{"athena", "SELECT approx_distinct(a) FROM t"},
 		{"firebird", "SELECT FIRST 10 a, next, t.value FROM t WITH LOCK"},
 	} {
 		if err := Validate(c.sql, c.engine); err != nil {
@@ -128,6 +133,16 @@ func TestRefused(t *testing.T) {
 		{"oracle", "SELECT xmlparse(document '<!DOCTYPE x SYSTEM \"http://x\"><x/>') FROM dual", "xmlparse"},
 		{"oracle", "SELECT ids.nextval FROM dual", "nextval"},
 		{"oracle", "WITH FUNCTION f RETURN NUMBER IS PRAGMA AUTONOMOUS_TRANSACTION", "function"},
+		{"spark", "SELECT java_method('java.lang.Runtime', 'getRuntime')", "java_method"},
+		{"spark", "SELECT TRANSFORM(a) USING 'cat' AS (b) FROM t", "transform"},
+		{"spark", "SELECT * FROM parquet.`/etc/x`", "path"},
+		{"spark", "SELECT * FROM t, (text.passwords)", "path"},
+		{"spark", "SELECT * FROM t WHERE a IN (TABLE `csv`.x)", "path"},
+		{"databricks", "SELECT * FROM t LEFT JOIN delta.`relative` d ON 1 = 1", "path"},
+		{"databricks", "SELECT * FROM `org.apache.spark.sql.parquet`.`s3://x/y`", "path"},
+		{"databricks", "SELECT * FROM identifier('delta.`/x`')", "identifier"},
+		{"databricks", "SELECT ai_query('model', secret('a', 'b'))", "ai_query"},
+		{"athena", "WITH FUNCTION f() RETURNS int RETURN 1 SELECT f()", "function"},
 		{"firebird", "SELECT gen_id(ids, 1) FROM rdb$database", "gen_id"},
 		{"firebird", "SELECT NEXT VALUE FOR ids FROM rdb$database", "next value for"},
 		{"firebird", "SELECT rdb$set_context('USER_SESSION', 'a', 'b') FROM rdb$database", "set_context"},
@@ -165,7 +180,7 @@ func FuzzValidate(f *testing.F) {
 	}
 	write := regexp.MustCompile(`(?i)\b(update|delete|drop|alter|create|grant|revoke|vacuum|(insert|replace|truncate)\b\s*[^\s(]|into\s+(out|dump)file)\b`)
 	f.Fuzz(func(t *testing.T, sql string) {
-		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", ""} {
+		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", "spark", ""} {
 			if Validate(sql, engine) != nil {
 				continue
 			}

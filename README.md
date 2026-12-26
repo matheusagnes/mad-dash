@@ -35,15 +35,16 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 
 ### Connect
 
-- **Nine engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
-  **BigQuery**, **Snowflake**, **Oracle** and **Firebird**. All but the clouds and SQLite also
-  connect through an **SSH tunnel**; SQLite is a local file, and the two cloud
-  warehouses are reached over their own REST APIs with no host to tunnel to.
+- **Fourteen engines** — MySQL/MariaDB, PostgreSQL, SQLite, SQL Server, ClickHouse,
+  **BigQuery**, **Snowflake**, **Oracle**, **Firebird**, **Redshift**, **Trino**, **Athena**,
+  **Databricks** and **Spark**. All but the clouds and SQLite also
+  connect through an **SSH tunnel**; SQLite is a local file, and BigQuery, Snowflake, Athena and
+  Databricks are reached over their own APIs with no host to tunnel to.
 - **Read-only by design.** Every session is hardened as far as the engine allows
-  (`READ ONLY` transactions on MySQL, PostgreSQL, Oracle and Firebird, `readonly=1` plus per-request
+  (`READ ONLY` transactions on MySQL, PostgreSQL, Redshift, Oracle and Firebird, `readonly=1` plus per-request
   budgets on ClickHouse, `PRAGMA query_only` on SQLite, statement timeouts everywhere),
   every statement passes a fail-closed SQL guard, and every execution lands in an audit
-  log. The two warehouses have no server-side read-only mode, so there the guard runs on
+  log. The four clouds, Trino and Spark have no server-side read-only mode, so there the guard runs on
   *every* statement — including the ones mad-dash generates — and the setup guide walks
   through the read-only role that backs it up.
 - **BigQuery costs are capped, not monitored.** Every job carries a
@@ -531,8 +532,7 @@ Honest gaps, not a wish list.
   [rules for the rows and columns](docs/studio-row-security.md) that each member reads.
   Per-model grants and a separate curation role are not implemented. The
   `hidden` flag in table metadata is presentation, never a query-time control.
-- **More warehouses.** Redshift, Databricks, Trino/Presto, Athena, Oracle and MongoDB
-  are not started.
+- **More databases.** MongoDB, Sybase, Vertica and Druid are not started.
 - **Richer alerting and delivery.** Alerts are threshold comparisons on one series of one
   widget, including percentage change between consecutive dated periods and a
   condition preview before saving. Date-column age alerts detect when the latest

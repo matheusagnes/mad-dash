@@ -51,6 +51,61 @@ func TestTheSchemaOfClickHouse(t *testing.T) {
 	}
 }
 
+func TestTheSchemaOfWhatHasFewKeys(t *testing.T) {
+	each(t, func(t *testing.T, source Source) {
+		if source.Engine != Redshift && source.Engine != Trino && source.Engine != Spark {
+			t.Skip("the others are in the next test")
+		}
+		pools := open(t, quick)
+		suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+		parent, child, view := "a_"+suffix, "b_"+suffix, "c_"+suffix
+		statements := []string{
+			"CREATE TABLE " + parent + " (id INTEGER, label VARCHAR(20))",
+			"CREATE TABLE " + child + " (id INTEGER, parent_id INTEGER)",
+			"CREATE VIEW " + view + " AS SELECT id FROM " + child,
+			"INSERT INTO " + parent + " VALUES (1, 'one'), (2, 'two')",
+		}
+		if source.Engine == Redshift {
+			statements[0] = "CREATE TABLE " + parent + " (id INTEGER PRIMARY KEY, label VARCHAR(20))"
+			statements[1] = "CREATE TABLE " + child + " (id INTEGER, parent_id INTEGER REFERENCES " + parent + " (id))"
+		}
+		for _, statement := range statements {
+			run(t, pools, source, statement)
+		}
+		t.Cleanup(func() {
+			for _, drop := range []string{"VIEW " + view, "TABLE " + child, "TABLE " + parent} {
+				NewPools(quick).Run(context.Background(), source, "DROP "+drop)
+			}
+		})
+
+		source.ReadOnly = true
+		schema, err := pools.Schema(t.Context(), source, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, label := Field{Name: "id", Type: "INTEGER", AllowNull: true}, Field{Name: "label", Type: "VARCHAR(20)", AllowNull: true}
+		key, other := id, Field{Name: "parent_id", Type: "INTEGER", AllowNull: true}
+		var two, none *int64
+		if source.Engine == Redshift {
+			two, none = new(int64(2)), new(int64(0))
+			key.IsPrimary, key.AllowNull, label.Type = true, false, "CHARACTER VARYING"
+			other.IsForeign, other.References = true, &Reference{parent, "id"}
+		}
+		if source.Engine == Spark {
+			label.Type, id.Type, key.Type, other.Type = "VARCHAR(20)", "INT", "INT", "INT"
+		}
+		for _, want := range []Table{
+			{Name: parent, Type: "table", RowCount: two, Columns: []Field{key, label}, Indexes: []Index{}},
+			{Name: child, Type: "table", RowCount: none, Columns: []Field{id, other}, Indexes: []Index{}},
+			{Name: view, Type: "view", Columns: []Field{id}, Indexes: []Index{}},
+		} {
+			if !slices.ContainsFunc(schema.Tables, func(table Table) bool { return reflect.DeepEqual(table, want) }) {
+				t.Errorf("%+v is not in %+v", want, schema.Tables)
+			}
+		}
+	})
+}
+
 // lowerNames are the names in a table, and not the types.
 var lowerNames = regexp.MustCompile(`"(name|column|table)":"[^"]*"|"columns":\["[^]]*\]`)
 
@@ -59,6 +114,9 @@ func TestTheSchemaOfASource(t *testing.T) {
 		pools := open(t, quick)
 		if source.Engine == ClickHouse {
 			t.Skip("it has no keys, and a test of its own")
+		}
+		if source.Engine == Redshift || source.Engine == Trino || source.Engine == Spark {
+			t.Skip("they have fewer keys, and a test of their own")
 		}
 		suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
 		quote := catalogs[source.Engine].identifier
