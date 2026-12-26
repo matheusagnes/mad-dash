@@ -27,17 +27,27 @@ type Reach interface {
 // boxes that may say where and by whom a video was made: https://developer.apple.com/documentation/quicktime-file-format/user_data_atoms
 var personal = map[string]bool{"udta": true, "meta": true, "uuid": true}
 
-// Video reads the head of an MP4 or of a MOV, and takes out of it where it was recorded. The
-// pictures are not opened: the networks do that.
+// seen are the tracks that somebody watches, hears or reads. Cameras and phones write others, with
+// where they were at each second.
+var seen = map[string]bool{"vide": true, "soun": true, "text": true, "sbtl": true, "subt": true, "clcp": true, "tmcd": true}
+
+// box is one part of a video: where it starts, and where its content does and ends.
+type box struct {
+	kind            string
+	start, from, to int64
+}
+
+// Video reads the head of an MP4 or of a MOV, and takes out of it where and by whom it was
+// recorded. The pictures are not opened: the networks do that.
 func Video(file Reach, size int64) (*Clip, error) {
 	broken := refuse("broken", "The video cannot be read.")
 	clip := &Clip{}
 	hasMovie := false
-	err := each(file, 0, size, func(kind string, from, to int64) error {
-		switch kind {
+	err := each(file, 0, size, func(b box) error {
+		switch b.kind {
 		case "ftyp":
 			var brand [4]byte
-			if _, err := file.ReadAt(brand[:], from); err != nil {
+			if _, err := file.ReadAt(brand[:], b.from); err != nil {
 				return broken
 			}
 			if clip.Type = MP4; string(brand[:]) == "qt  " {
@@ -46,9 +56,9 @@ func Video(file Reach, size int64) (*Clip, error) {
 		case "moov":
 			hasMovie = true
 
-			return clip.movie(file, from, to)
+			return clip.movie(file, b)
 		case "meta", "uuid":
-			return hide(file, from)
+			return hide(file, b)
 		}
 
 		return nil
@@ -63,28 +73,50 @@ func Video(file Reach, size int64) (*Clip, error) {
 	return clip, nil
 }
 
-func (c *Clip) movie(file Reach, from, to int64) error {
-	return each(file, from, to, func(kind string, from, to int64) error {
+func (c *Clip) movie(file Reach, movie box) error {
+	return each(file, movie.from, movie.to, func(b box) error {
 		switch {
-		case personal[kind]:
-			return hide(file, from)
-		case kind == "mvhd":
-			return c.length(file, from)
-		case kind == "trak":
-			return each(file, from, to, func(kind string, from, _ int64) error {
-				switch {
-				case personal[kind]:
-					return hide(file, from)
-				case kind == "tkhd":
-					return c.size(file, from)
-				}
+		case personal[b.kind]:
+			return hide(file, b)
+		case b.kind == "mvhd":
+			return c.length(file, b.from)
+		case b.kind == "trak":
+			return c.track(file, b)
+		}
 
-				return nil
+		return nil
+	})
+}
+
+func (c *Clip) track(file Reach, track box) error {
+	handler := ""
+	err := each(file, track.from, track.to, func(b box) error {
+		switch {
+		case personal[b.kind]:
+			return hide(file, b)
+		case b.kind == "tkhd":
+			return c.size(file, b.from)
+		case b.kind == "mdia":
+			return each(file, b.from, b.to, func(b box) error {
+				if b.kind != "hdlr" {
+					return nil
+				}
+				var name [4]byte
+				_, err := file.ReadAt(name[:], b.from+8)
+				handler = string(name[:])
+
+				return err
 			})
 		}
 
 		return nil
 	})
+	if err != nil || seen[handler] {
+		return err
+	}
+
+	// Without its table, nobody knows which bytes were of this track.
+	return hide(file, track)
 }
 
 func (c *Clip) length(file io.ReaderAt, at int64) error {
@@ -129,27 +161,23 @@ func (c *Clip) size(file io.ReaderAt, at int64) error {
 	return nil
 }
 
-// hide turns a box into one that nobody reads. Its content is cleaned too.
-func hide(file Reach, content int64) error {
-	var size [8]byte
-	start := content - 8
-	if _, err := file.ReadAt(size[:], start); err != nil {
+// hide turns a box into one that nobody reads, and cleans what it had.
+func hide(file Reach, b box) error {
+	if _, err := file.WriteAt([]byte("free"), b.start+4); err != nil {
 		return err
 	}
-	length := int64(binary.BigEndian.Uint32(size[:4])) - 8
-	if length < 0 || length > 64<<20 { // one with a long size is left with its name only
-		length = 0
+	nothing := make([]byte, min(b.to-b.from, 1<<20))
+	for at := b.from; at < b.to; at += int64(len(nothing)) {
+		if _, err := file.WriteAt(nothing[:min(b.to-at, int64(len(nothing)))], at); err != nil {
+			return err
+		}
 	}
-	if _, err := file.WriteAt([]byte("free"), start+4); err != nil {
-		return err
-	}
-	_, err := file.WriteAt(make([]byte, length), content)
 
-	return err
+	return nil
 }
 
-// each gives the content of the boxes in a part of the file.
-func each(file io.ReaderAt, from, to int64, box func(kind string, from, to int64) error) error {
+// each gives the boxes in a part of the file.
+func each(file io.ReaderAt, from, to int64, found func(box) error) error {
 	for count := 0; from+8 <= to; count++ {
 		var head [16]byte
 		if _, err := file.ReadAt(head[:8], from); err != nil {
@@ -168,7 +196,7 @@ func each(file io.ReaderAt, from, to int64, box func(kind string, from, to int64
 		if size < start-from || size > to-from || count > 10_000 {
 			return io.ErrUnexpectedEOF
 		}
-		if err := box(string(head[4:8]), start, from+size); err != nil {
+		if err := found(box{string(head[4:8]), from, start, from + size}); err != nil {
 			return err
 		}
 		from += size
