@@ -76,6 +76,8 @@ func openOracle(source Source, settings Settings) (engine, error) {
 			return errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE)
 		}
 	}
+	// What rebuilds its tables every night is read by a dashboard right after.
+	opened.early = func(err error) bool { return oracleCode(err) == "1466" }
 	opened.lingers = true
 	opened.expired = func(err error) bool {
 		canceled := oracleCode(err)

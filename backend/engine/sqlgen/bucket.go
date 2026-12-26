@@ -140,11 +140,11 @@ func (w *writer) rangeOf(number fragment, step float64) fragment {
 	return format("({0} * {1})", w.call("floor", []fragment{format("({0} / {1})", number, w.divisor(step))}), w.fixed(step))
 }
 
-// divisor is fixed for what divides. Where a division has no more decimals than its numbers, it
-// is not a decimal.
+// divisor is fixed for what divides. In Firebird a division has no more decimals than its
+// numbers, so there it is not a decimal.
 func (w *writer) divisor(number float64) fragment {
 	if w.name == Firebird {
-		return format("{0}e0", w.fixed(number))
+		return format(w.casts["number"], w.fixed(number))
 	}
 
 	return w.fixed(number)

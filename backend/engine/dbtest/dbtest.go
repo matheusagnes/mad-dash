@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"app/engine/sqlgen"
 	"app/engine/sqltext"
@@ -118,6 +119,9 @@ func (d Database) Table(name string) string {
 func (d Database) Insert(table string, rows [][]any) (statements []string, args [][]any) {
 	if d.Engine == sqlgen.Oracle || d.Engine == sqlgen.Firebird {
 		for _, row := range rows {
+			if d.Datetime == "date" {
+				row = withoutFractions(row)
+			}
 			statement, values := d.Native("INSERT INTO "+d.Table(table)+" VALUES (?"+strings.Repeat(", ?", len(row)-1)+")", row)
 			if d.Engine == sqlgen.Oracle { // its driver takes the values of the bare statement for lists of them
 				statement = "BEGIN " + statement + "; END;"
@@ -133,6 +137,20 @@ func (d Database) Insert(table string, rows [][]any) (statements []string, args 
 	return []string{statement}, [][]any{values}
 }
 
+// withoutFractions is a row for the DATE of Oracle, which has whole seconds.
+func withoutFractions(row []any) []any {
+	row = slices.Clone(row)
+	for i, value := range row {
+		if text, ok := value.(string); ok {
+			if at, err := time.Parse(time.DateTime, text); err == nil {
+				row[i] = at.Format(time.DateTime)
+			}
+		}
+	}
+
+	return row
+}
+
 // Handwritten quotes the names of a statement that a person wrote, because the tables of the
 // tests have names in lower case where nobody would have them.
 func (d Database) Handwritten(query string) (string, error) {
@@ -146,7 +164,8 @@ func (d Database) Handwritten(query string) (string, error) {
 	var written strings.Builder
 	for _, piece := range pieces {
 		if piece.Kind == sqltext.Code {
-			piece.Text = names.ReplaceAllString(piece.Text, `$1"$2"`)
+			// After a parenthesis it is the unit of a function.
+			piece.Text = strings.ReplaceAll(names.ReplaceAllString(piece.Text, `$1"$2"`), `("day"`, "(day")
 		}
 		written.WriteString(piece.Text)
 	}

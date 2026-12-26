@@ -341,8 +341,9 @@ sequences.
 - Names that were created without quotes are in upper case, and are shown so. Give them labels
   in the model.
 - Strings written as `q'[…]'` are refused. Write the quote twice.
-- The clocks of a time zone come from the file of zones of the server. The one of an 11g that was
-  never updated does not know the changes made after it.
+- The zones of a server are the ones of when it was installed, and an 11g still gives Brazil a
+  summer time. So the changes of the clocks go in the query, for the last ten years and the next
+  ten. An older moment has the offset of ten years ago, which may be one hour off.
 - There is no query plan: Oracle writes it in a table.
 
 ---

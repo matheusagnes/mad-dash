@@ -491,14 +491,6 @@ func TestAReadOnlySourceRefusesToWrite(t *testing.T) {
 		}
 
 		source.ReadOnly = true
-		if source.Engine == Oracle { // it has no past to show of a table that was just made
-			for range 100 {
-				if _, err := pools.Run(t.Context(), source, "SELECT id FROM "+name); err == nil {
-					break
-				}
-				time.Sleep(100 * time.Millisecond)
-			}
-		}
 		for _, write := range writes {
 			if _, err := pools.Run(t.Context(), source, write); err == nil && write != "COMMIT" {
 				t.Errorf("%s was accepted", write)

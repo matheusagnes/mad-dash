@@ -708,9 +708,9 @@ func (d *dialect) localTime(moment fragment, zone string, now time.Time) (fragme
 		return format("convert_timezone('UTC', '{1}', to_timestamp_ntz({0}))", moment, raw(zone)), nil
 	case Oracle:
 		// The session is in UTC, so that is what a moment without a zone is in.
-		return format("cast(cast({0} as timestamp with time zone) at time zone '{1}' as date)", moment, raw(zone)), nil
+		return changesOfClocks(moment, "(cast(sys_extract_utc(cast({0} as timestamp with time zone)) as date) + ({1}) / 1440)", zone, now)
 	case Firebird:
-		return changesOfClocks(moment, zone, now)
+		return changesOfClocks(moment, "dateadd(minute, {1}, cast({0} as timestamp))", zone, now)
 	}
 
 	// SQLite has no zone database: its 'localtime' is the zone of the server.

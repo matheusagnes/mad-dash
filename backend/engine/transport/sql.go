@@ -31,6 +31,8 @@ type standard struct {
 	// lost recognizes a connection that is gone where the driver does not say so. A query of a
 	// source that only reads is then sent again.
 	lost func(error) bool
+	// early recognizes that a table was changed too recently to be read, which passes in seconds.
+	early func(error) bool
 	// lingers: what stops a query may still arrive after it, and stop the next one.
 	lingers bool
 	// expired recognizes the database's own way to say that a query took too long.
@@ -104,6 +106,13 @@ func (s *standard) run(ctx context.Context, query string, args []any, _ int, to 
 	// one of the pool may be gone too.
 	for idle := s.db.Stats().MaxOpenConnections; idle > 0 && errors.Is(err, driver.ErrBadConn) && !errors.Is(err, ErrTimeout) && ctx.Err() == nil; idle-- {
 		result, err = s.once(ctx, query, args, to)
+	}
+	for tries := 5; tries > 0 && err != nil && s.early != nil && s.early(err) && ctx.Err() == nil; tries-- {
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+			result, err = s.once(ctx, query, args, to)
+		}
 	}
 
 	return result, err
