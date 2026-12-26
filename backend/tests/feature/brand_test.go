@@ -352,6 +352,10 @@ func TestAPictureIsOfWhoSeesItsDashboard(t *testing.T) {
 	for _, ulid := range []string{secret, strings.Repeat("0", 26)} {
 		refused(t, editor.PatchJSON(mine, with(ulid, "")), http.StatusUnprocessableEntity, "validation.failed")
 	}
+	// The files of the brand are deleted with it, so they are not for cards.
+	logo := stored(t, owner.Upload(current+"/brand/files", url.Values{"kind": {"picture"}}, asFile("logo.png", photo(t, 3))))
+	refused(t, owner.PatchJSON(address, with(logo, "")), http.StatusUnprocessableEntity, "validation.failed")
+	owner.Get(at(logo)).AssertNotFound()
 	// The one that is already there may stay.
 	editor.PatchJSON(address, with(shown, "Another text")).AssertOK()
 }
