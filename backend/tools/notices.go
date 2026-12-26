@@ -97,7 +97,7 @@ var notices = []Tool{{
 	},
 }, {
 	Name: "create_subscription",
-	Description: "Send a dashboard to people every day, week or month. It is drawn with the access of this person, " +
+	Description: "Send a dashboard to people every hour, day, week or month. It is drawn with the access of this person, " +
 		"and what it sends leaves the organization: ask the person who should get it.",
 	Minimum:   models.Editor,
 	Exposes:   true,
@@ -132,8 +132,9 @@ var notices = []Tool{{
 
 var (
 	alertFields        = []string{"metricPath", "operator", "threshold", "aggregation", "recipients", "channels", "cooldownMinutes"}
-	subscriptionFields = []string{"scheduleKind", "hour", "weekday", "monthday", "timezone", "recipients", "channels", "attachments", "mode"}
-	cooldown           = Argument{Name: "cooldownMinutes", Type: integer, Description: "How long it says nothing after telling. 60 by default."}
+	subscriptionFields = []string{"scheduleKind", "hour", "weekday", "monthday", "timezone", "recipients", "channels", "attachments", "mode",
+		"filters", "charts", "onlyWithRows", "subject", "replyTo"}
+	cooldown = Argument{Name: "cooldownMinutes", Type: integer, Description: "How long it says nothing after telling. 60 by default."}
 )
 
 func waitsFor(required bool) []Argument {
@@ -147,14 +148,19 @@ func waitsFor(required bool) []Argument {
 
 func sends(required bool) []Argument {
 	return []Argument{
-		{Name: "scheduleKind", Type: text, Enum: names([]schedule.Kind{schedule.Daily, schedule.Weekly, schedule.Monthly}), Required: required},
-		{Name: "hour", Type: integer, Description: "0 to 23, in `timezone`.", Required: required},
+		{Name: "scheduleKind", Type: text, Enum: names([]schedule.Kind{schedule.Hourly, schedule.Daily, schedule.Weekly, schedule.Monthly}), Required: required},
+		{Name: "hour", Type: integer, Description: "0 to 23, in `timezone`. All but hourly need it."},
 		{Name: "weekday", Type: integer, Description: "0 is Sunday. For weekly."},
 		{Name: "monthday", Type: integer, Description: "1 to 31. For monthly."},
 		{Name: "timezone", Type: text, Description: "As America/Sao_Paulo. UTC when it is left out: use the one that whoami says."},
 		recipients, channels,
-		{Name: "attachments", Type: list, Description: `Files with the tables: "csv", "xlsx".`},
+		{Name: "attachments", Type: list, Description: `Files: "csv" and "xlsx" with the tables, "pdf" with the whole dashboard.`},
 		{Name: "mode", Type: text, Description: "digest has the numbers. insight tells what changed.", Enum: []string{"digest", "insight"}},
+		{Name: "filters", Type: object, Description: "The filters of the dashboard with other values, as a map of texts."},
+		{Name: "charts", Type: boolean, Description: "Whether the email shows the charts as pictures."},
+		{Name: "onlyWithRows", Type: boolean, Description: "Whether nothing is sent when the dashboard has no rows."},
+		{Name: "subject", Type: text, Description: "Of the email."},
+		{Name: "replyTo", Type: text, Description: "The address that gets the answers."},
 	}
 }
 

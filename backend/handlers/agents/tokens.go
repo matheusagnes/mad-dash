@@ -4,7 +4,6 @@ package agents
 
 import (
 	"context"
-	"net/http"
 	"slices"
 
 	"go.laravel.com/date"
@@ -195,13 +194,12 @@ func UpdateToken(r *web.Request) *web.Response {
 // DestroyToken is for administrators, and for who connected the program.
 func DestroyToken(r *web.Request) *web.Response {
 	token, err := find(r, true)
+	mine := err == nil && token.Scopes != nil && token.CreatedBy != nil && *token.CreatedBy == tenant.UserID(r)
+	if !mine && !tenant.Role(r).Includes(models.Admin) {
+		return access.Role{Minimum: models.Admin}.Handle(r, nil)
+	}
 	if err != nil {
 		return web.Fail(err)
-	}
-	mine := token.Scopes != nil && token.CreatedBy != nil && *token.CreatedBy == tenant.UserID(r)
-	if !mine && !tenant.Role(r).Includes(models.Admin) {
-		return web.Fail(api.Fail(http.StatusForbidden, api.AuthForbidden, "This action requires the admin role.",
-			map[string]models.Role{"requiredRole": models.Admin, "role": tenant.Role(r)}))
 	}
 	err = audit.Change(r, models.KeyRevoked, named(token.Name), audit.Details{"type": "mcp"}, func(ctx context.Context) error {
 		return model.Update(ctx, token, db.Values{"revoked_at": date.Now(ctx)})

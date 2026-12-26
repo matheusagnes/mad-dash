@@ -113,7 +113,9 @@ export function ConnectProgramPage() {
           <dt className="text-muted-foreground">{t('mcp.connect.organization')}</dt>
           <dd className="min-w-0 break-words">
             {organizations.length > 1 ? (
-              <WorkspaceSwitcher stay />
+              <div className="-mr-2">
+                <WorkspaceSwitcher stay />
+              </div>
             ) : (
               organizations.find((organization) => organization.current)?.name
             )}
