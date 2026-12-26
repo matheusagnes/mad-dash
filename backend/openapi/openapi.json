@@ -2812,6 +2812,12 @@
       "DashboardFilter": {
         "properties": {
           "default": {},
+          "group": {
+            "type": "string"
+          },
+          "in": {
+            "type": "string"
+          },
           "key": {
             "type": "string"
           },
@@ -2837,7 +2843,13 @@
               }
             ]
           },
+          "place": {
+            "type": "string"
+          },
           "required": {
+            "type": "boolean"
+          },
+          "session": {
             "type": "boolean"
           },
           "type": {
@@ -6557,6 +6569,9 @@
       },
       "Layout": {
         "properties": {
+          "filterBar": {
+            "type": "string"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Item"

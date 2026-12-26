@@ -6,9 +6,11 @@ import {
   Download,
   FileText,
   History,
+  Link2,
   Loader2,
   Mail,
   Maximize2,
+  MonitorPlay,
   MoreHorizontal,
   Pencil,
   Presentation,
@@ -42,6 +44,9 @@ interface Props {
   onExportXlsx: () => void;
   onExportPdf: () => void;
   onPresent: () => void;
+  onTv: () => void;
+  /** The address of the dashboard as it is on the screen. */
+  onCopyAddress: () => void;
   /** Asks the assistant for a presentation. Absent where there is no assistant. */
   onTell?: () => void;
   onDuplicate?: () => void;
@@ -64,6 +69,8 @@ export function ViewActions({
   onExportXlsx,
   onExportPdf,
   onPresent,
+  onTv,
+  onCopyAddress,
   onTell,
   onDuplicate,
   onRefresh,
@@ -101,12 +108,7 @@ export function ViewActions({
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t('view.moreActions')}
-            className={canDownload || hasVersions ? undefined : 'hidden'}
-          >
+          <Button variant="outline" size="icon" aria-label={t('view.moreActions')}>
             <MoreHorizontal className="h-4 w-4" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
@@ -149,9 +151,17 @@ export function ViewActions({
                 <FileText className="h-4 w-4" />
                 {t('pdf.button')}
               </DropdownMenuItem>
-              {hasVersions && <DropdownMenuSeparator />}
+              <DropdownMenuSeparator />
             </>
           )}
+          <DropdownMenuItem onSelect={onCopyAddress}>
+            <Link2 className="h-4 w-4" />
+            {t('view.copyAddress')}
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onTv}>
+            <MonitorPlay className="h-4 w-4" />
+            {t('tv:title')}
+          </DropdownMenuItem>
           {onTell && (
             <DropdownMenuItem onSelect={onTell}>
               <Presentation className="h-4 w-4" />

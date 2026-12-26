@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { type AskChoices, type FilterLike, type FilterValues, valueIn } from './filters';
 import { ManyChoice } from './ManyChoice';
+import { sayPlace } from './places';
 import { useChoices } from './useFilterForm';
 
 interface Props {
@@ -14,7 +15,8 @@ interface Props {
 }
 
 export function ChoiceSelect({ def, values, ask, onChange, selectClass, inputClass }: Props) {
-  const { t } = useTranslation('filters');
+  const { t, i18n } = useTranslation('filters');
+  const say = (value: string) => sayPlace(value, def.place, i18n.language);
   const { choices, loading, failed, search, setSearch, retry } = useChoices(def, values, ask);
   const current = valueIn(values, def);
   const options = choices?.values ?? [];
@@ -36,7 +38,7 @@ export function ChoiceSelect({ def, values, ask, onChange, selectClass, inputCla
         <ManyChoice
           def={def}
           value={current}
-          options={options.map((value) => ({ value, label: value }))}
+          options={options.map((value) => ({ value, label: say(value) }))}
           onChange={onChange}
           busy={loading}
         />
@@ -50,11 +52,11 @@ export function ChoiceSelect({ def, values, ask, onChange, selectClass, inputCla
         >
           <option value="">{t('all')}</option>
           {current !== '' && !options.includes(current) && (
-            <option value={current}>{current}</option>
+            <option value={current}>{say(current)}</option>
           )}
           {options.map((value) => (
             <option key={value} value={value}>
-              {value}
+              {say(value)}
             </option>
           ))}
           {!loading && !failed && options.length === 0 && <option disabled>{t('none')}</option>}

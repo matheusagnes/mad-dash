@@ -6,6 +6,9 @@ import { PublicApi, PublicApiError, tokenFromLocation } from './api';
 import { bindApi, usePublicStore } from './store';
 import type { PublicDashboard } from './types';
 
+// The address of the page, which a dashboard may be set up by.
+vi.stubGlobal('window', { location: { search: '' } });
+
 const TOKEN = 'a'.repeat(64);
 
 const dashboard: PublicDashboard = {

@@ -109,6 +109,20 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        // The whole screen, without the menus of the studio.
+        path: '/tv',
+        lazy: async () => {
+          const { TvPage } = await import('@/features/tv/TvPage');
+          return {
+            element: (
+              <OrganizationGate>
+                <TvPage />
+              </OrganizationGate>
+            ),
+          };
+        },
+      },
+      {
         element: (
           <OrganizationGate>
             <StudioLayout />
