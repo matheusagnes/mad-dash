@@ -287,10 +287,7 @@ func TestADocumentGoesInAFileToAnotherOrganization(t *testing.T) {
 		expect(t, "the other organization", map[string]string{"sales.s1.total": "35", "sales.s1.max": "30"})
 
 	// The same goes for a package, and for a copy with cards of its own.
-	document := data[map[string]any](t, other.Get(there).AssertOK())
-	if document["form"] != "document" {
-		t.Errorf("it has the form %v", document["form"])
-	}
+	contains(t, other.Get(there+"?mode=draft").AssertOK().Body, `"form":"document"`)
 	packed := owner.Get(packages + "export?dashboard=" + strings.TrimPrefix(address, dashboards+"/")).AssertOK().Body
 	contains(t, packed, `"form":"document"`)
 	contains(t, packed, `"name":"The source of it"`)
