@@ -297,7 +297,7 @@ export function AlertsModal({
                     <p className="truncate font-mono text-xs font-medium">
                       {conditionLabel(alert)}
                     </p>
-                    <p className="truncate text-[10px] text-muted-foreground">
+                    <p className="break-words text-[10px] text-muted-foreground">
                       {[
                         alert.customer?.name ?? '',
                         alert.recipients.join(', '),
