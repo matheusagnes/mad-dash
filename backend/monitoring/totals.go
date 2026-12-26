@@ -16,6 +16,7 @@ type Totals struct {
 	Connections  Connections `json:"connections"`
 	LocalUpdates Copies      `json:"localUpdates"`
 	Lake         Deliveries  `json:"lake"`
+	Transforms   Deliveries  `json:"transforms"`
 	Alerts       Deliveries  `json:"alerts"`
 	Reports      Deliveries  `json:"reports"`
 	Status       State       `json:"status"`
@@ -35,7 +36,7 @@ type Copies struct {
 	Unverified int `json:"unverified"`
 }
 
-// Deliveries are what is done again and again: alerts, reports and the copies of the lake.
+// Deliveries are what is done again and again: alerts, reports, the copies of the lake and the tables that are made of them.
 type Deliveries struct {
 	Total       int `json:"total"`
 	NeedsReview int `json:"needsReview"`
@@ -127,6 +128,24 @@ func Sum(ctx context.Context, organizations []int64) (map[int64]*Totals, error) 
 		all[tables[i].OrganizationID].Lake.add(ofLake(&tables[i], last[tables[i].ID], now))
 	}
 
+	made, err := tenant.Unscoped[models.Transform]("whoever monitors sees totals of every organization that let them").WhereIn("organization_id", organizations).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids = nil
+	for i := range made {
+		if made[i].LastRunID != nil {
+			ids = append(ids, *made[i].LastRunID)
+		}
+	}
+	times, err := tenant.Unscoped[models.TransformRun]("they are the last ones of those tables").WhereIn("id", ids).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range made {
+		all[made[i].OrganizationID].Transforms.add(ofTransform(&made[i], lastOf(&made[i], times)))
+	}
+
 	alerts, err := tenant.Unscoped[models.WidgetAlert]("whoever monitors sees totals of every organization that let them").WhereIn("organization_id", organizations).WhereEq("enabled", true).
 		WhereExists(db.Table("widgets").WhereColumn("widgets.id", "=", "widget_alerts.widget_id").
 			WhereColumn("widgets.organization_id", "=", "widget_alerts.organization_id").WhereNull("widgets.deleted_at")).Get(ctx)
@@ -148,13 +167,13 @@ func Sum(ctx context.Context, organizations []int64) (map[int64]*Totals, error) 
 	}
 
 	for _, t := range all {
-		t.Issues = t.Connections.Failed + t.LocalUpdates.Failed + t.LocalUpdates.Stale + t.Lake.NeedsReview + t.Alerts.NeedsReview + t.Reports.NeedsReview
-		unknown := t.Connections.Unverified + t.LocalUpdates.Unverified + t.Lake.Unverified + t.Lake.Running +
+		t.Issues = t.Connections.Failed + t.LocalUpdates.Failed + t.LocalUpdates.Stale + t.Lake.NeedsReview + t.Transforms.NeedsReview + t.Alerts.NeedsReview + t.Reports.NeedsReview
+		unknown := t.Connections.Unverified + t.LocalUpdates.Unverified + t.Lake.Unverified + t.Lake.Running + t.Transforms.Unverified + t.Transforms.Running +
 			t.Alerts.Unverified + t.Alerts.Running + t.Reports.Unverified + t.Reports.Running
 		switch {
 		case t.Issues > 0:
 			t.Status = Attention
-		case unknown > 0 || t.Connections.Total+t.LocalUpdates.Total+t.Lake.Total+t.Alerts.Total+t.Reports.Total == 0:
+		case unknown > 0 || t.Connections.Total+t.LocalUpdates.Total+t.Lake.Total+t.Transforms.Total+t.Alerts.Total+t.Reports.Total == 0:
 			t.Status = Unverified
 		default:
 			t.Status = Fine

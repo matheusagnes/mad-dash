@@ -29,9 +29,8 @@ func GoingTo(ctx context.Context, customer *models.Customer) context.Context {
 
 // others are the tables of the lake that are not for the member: the ones that came from a data
 // source that they may not know of, or whose rows have rules, which a copy does not, and the ones that
-// were made of any of those. A visitor
-// sees what somebody who may decided to show, so only the second is about them, and whose
-// customer it is.
+// were made of any of those, unless an administrator opened them. A visitor sees what somebody who may
+// decided to show, so only the second is about them, and whose customer it is.
 func others(ctx context.Context) ([]string, error) {
 	all := tenant.Role(ctx).Includes(models.Admin)
 	customer, leaves := ctx.Value(goingKey{}).(int64)
@@ -64,7 +63,7 @@ func others(ctx context.Context) ([]string, error) {
 			source := byID[origin]
 			hidden = hidden || source == nil ||
 				leaves && source.CustomerID != nil && *source.CustomerID != customer ||
-				!all && (source.RowSecurityEnabled || may != nil && !may.See(models.DataSourceSubject, origin))
+				!all && !table.OpenTo(source) && (source.RowSecurityEnabled || may != nil && !may.See(models.DataSourceSubject, origin))
 		}
 		if hidden {
 			names = append(names, table.Name)

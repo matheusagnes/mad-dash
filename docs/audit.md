@@ -38,6 +38,8 @@ line, and the application refuses to do either.
 | `lake_plan_proposed`, `lake_plan_approved`, `lake_plan_refused` | a plan that an assistant or an agent wrote, and what a person decided |
 | `lake_person_erased` | a person was erased from the lake: in how many columns, and not who |
 | `transform_added`, `transform_changed`, `transform_removed` | a [generated table](lake.md#tables-made-of-others), by its name in the lake, and not its query |
+| `transform_opened`, `transform_closed` | who may see a generated table: the connections that its rows came from, and whether it was closed because its query changed |
+| `transform_schedule_changed` | a schedule of the generated tables was made, changed or deleted |
 | `assistant_changed`, `conversation_read` | how the [assistant](assistant.md#what-an-administrator-decides) works: which parts changed, and not the text; and each conversation of somebody else that an administrator opened |
 | `key_created`, `key_changed`, `key_revoked` | keys of the API, of agents, of directories and of the language models; programs that a person [connected](mcp.md#1-connect-a-program), with what they may do; and who may connect them |
 | `agent_acted` | what a program changed, published, sent or deleted through [MCP](mcp.md): the tool and what it was about, beside the line of what happened when there is one |

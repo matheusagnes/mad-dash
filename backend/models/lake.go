@@ -70,6 +70,8 @@ type LakeTable struct {
 	// Origins are the ones that its rows came from, or nil before the first time.
 	Generated bool              `json:"-"`
 	Origins   *db.JSON[[]int64] `json:"-"`
+	// Opened is the decision to show a generated table to who does not see all of its origins.
+	Opened *db.JSON[LakeOpening] `json:"-"`
 	// CodedWith tells which key made the codes that the table has.
 	CodedWith *string   `json:"-"`
 	CreatedBy *int64    `json:"-"`
@@ -175,6 +177,27 @@ const (
 	LakePlanRefused  = "refused"
 	LakePlanExpired  = "expired"
 )
+
+// LakeOpening is for what a table had when somebody decided it: other rows, or another rule for one of
+// the origins, take another decision.
+type LakeOpening struct {
+	Within  string             `json:"within"` // of the transform
+	Origins []LakeOpenedOrigin `json:"origins"`
+	By      *int64             `json:"by"`
+	At      time.Time          `json:"at"`
+}
+
+type LakeOpenedOrigin struct {
+	ID    int64 `json:"id"`
+	Rules bool  `json:"rules"` // it already had rules for its rows
+}
+
+// OpenTo tells whether somebody decided that who does not see all of an origin sees the table.
+func (t *LakeTable) OpenTo(origin *DataSource) bool {
+	return t.Generated && t.Opened != nil && slices.ContainsFunc(t.Opened.V.Origins, func(one LakeOpenedOrigin) bool {
+		return one.ID == origin.ID && (one.Rules || !origin.RowSecurityEnabled)
+	})
+}
 
 // LakeChoice is everything that a person decides about the copy of a table.
 type LakeChoice struct {

@@ -84,6 +84,7 @@ var transformTools = []Tool{{
 		{Name: "key", Type: list, Description: "The columns of the answer that tell one row from another."},
 		{Name: "changedColumn", Type: text, Description: "The column of the answer with the date, or the number, that only grows."},
 		{Name: "overlap", Type: integer, Description: "How much is read again before the last change: hours for a date, or how many for a number."},
+		{Name: "tags", Type: list, Description: "The labels that the schedules go by: each schedule makes the tables with its labels."},
 	},
 	run: func(c *call) (any, error) {
 		found, err := c.send(c, request{handler: lakes.Show})
@@ -96,7 +97,7 @@ var transformTools = []Tool{{
 		if err := json.Unmarshal(found.Data, &home); err != nil {
 			return nil, err
 		}
-		body := c.only("name", "label", "description", "sql", "mode", "key", "changedColumn", "overlap")
+		body := c.only("name", "label", "description", "sql", "mode", "key", "changedColumn", "overlap", "tags")
 		body["dataSourceUlid"] = home.Source
 
 		return c.madeOf(c.transform(request{handler: transforms.Store, limits: []web.Middleware{access.ThrottleQueries{}}, body: body}))

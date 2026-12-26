@@ -131,5 +131,11 @@
     "I could not answer. Try again in a while.": "No pude responder. Inténtelo de nuevo en un rato.",
     "There is no AI account for you to ask with. Add one in the assistant of the studio, or talk to an administrator.": "No hay una cuenta de IA para usted. Agregue una en el asistente del estudio o hable con un administrador.",
     "The questions of this month are over.": "Las preguntas de este mes se terminaron.",
-    "Answered with what :person may see.": "Respondido con lo que :person puede ver."
+    "Answered with what :person may see.": "Respondido con lo que :person puede ver.",
+    "A generated table was not made: :name": "Una tabla generada no se hizo: :name",
+    ":count generated tables were not made": ":count tablas generadas no se hicieron",
+    "These tables of :organization were not made at their time. Their dashboards still show the rows from before.": "Estas tablas de :organization no se hicieron a su hora. Sus paneles siguen mostrando las filas de antes.",
+    "You will only get another email about them if they work again and then fail.": "Solo recibirás otro correo sobre ellas si vuelven a funcionar y fallan de nuevo.",
+    "See what happened": "Ver qué pasó",
+    "You receive this because you made one of these tables, or because you are an administrator.": "Recibes esto porque hiciste una de estas tablas o porque eres administrador."
 }

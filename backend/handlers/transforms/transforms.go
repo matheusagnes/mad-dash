@@ -46,12 +46,19 @@ func summaries(r *web.Request, all []models.Transform, places map[int64]*models.
 		if all[i].DatasetID != nil {
 			datasets = append(datasets, *all[i].DatasetID)
 		}
+		if all[i].ConvertsID != nil {
+			datasets = append(datasets, *all[i].ConvertsID)
+		}
 	}
 	runs, err := tenant.Query[models.TransformRun](r).WhereIn("id", last).Get(r)
 	if err != nil {
 		return nil, err
 	}
 	of, err := tenant.WithTrash[models.Dataset](r).WhereIn("id", datasets).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	openings, err := transforms.Openings(r, all)
 	if err != nil {
 		return nil, err
 	}
@@ -68,6 +75,12 @@ func summaries(r *web.Request, all []models.Transform, places map[int64]*models.
 		}
 		if shown[i], err = one.Summary(places[one.DataSourceID].ULID, dataset, run); err != nil {
 			return nil, err
+		}
+		shown[i].Opening = openings[one.ID]
+		if at := slices.IndexFunc(of, func(d models.Dataset) bool {
+			return one.ConvertsID != nil && d.ID == *one.ConvertsID && d.DeletedAt == nil
+		}); at >= 0 {
+			shown[i].Converts = &models.TransformFrom{ULID: of[at].ULID, Label: of[at].Name}
 		}
 		// Of the tables that it reads, only the ones that a transform makes have a page of theirs.
 		shown[i].From = []models.TransformFrom{}
@@ -180,11 +193,13 @@ func read(r *web.Request, more ...input.Field) (input.Data, *transforms.Wish, er
 		input.F("overlap", "sometimes|integer|min:0|max:1000000000"),
 		input.F("key", "sometimes|list|max:20"),
 		input.F("key.*", "required|string|max:191"),
+		input.F("tags", "sometimes|list|max:20"),
+		input.F("tags.*", "required|string|max:40"),
 	})...)
 	if err != nil {
 		return data, nil, err
 	}
-	wish := &transforms.Wish{Label: data.String("label"), Mode: data.String("mode"), Description: data.StringOrNil("description"), ChangedColumn: data.StringOrNil("changedColumn"), Key: data.Strings("key")}
+	wish := &transforms.Wish{Label: data.String("label"), Mode: data.String("mode"), Description: data.StringOrNil("description"), ChangedColumn: data.StringOrNil("changedColumn"), Key: data.Strings("key"), Tags: data.Strings("tags")}
 	if overlap := data.IntOrNil("overlap"); overlap != nil {
 		wish.Overlap = *overlap
 	}

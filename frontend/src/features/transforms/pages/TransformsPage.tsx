@@ -9,6 +9,8 @@ import { EmptyState } from '@/shared/ui/empty-state';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { ErrorBox } from '../components/ErrorBox';
 import { StateBadge } from '../components/StateBadge';
+import { SchedulesSection } from '../components/SchedulesSection';
+import { Tags } from '../components/TagsField';
 import { stateOf } from '../lib/state';
 import { useTransforms } from '../queries';
 
@@ -70,6 +72,7 @@ export function TransformsPage() {
                 <span className="min-w-0 break-all text-xs text-muted-foreground">
                   {one.reads.length > 0 ? t('madeOf', { tables: one.reads.join(', ') }) : one.name}
                 </span>
+                <Tags tags={one.tags} />
               </div>
               <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
                 <Fact name={t('last')} value={say.moment(one.publishedAt)} />
@@ -80,6 +83,7 @@ export function TransformsPage() {
           ))}
         </ul>
       )}
+      {has && <SchedulesSection tags={(all.data ?? []).flatMap((one) => one.tags)} />}
     </div>
   );
 }

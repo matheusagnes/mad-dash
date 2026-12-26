@@ -33,6 +33,7 @@ import (
 	"app/services"
 	"app/sources"
 	"app/tenant"
+	"app/versions"
 )
 
 func refused(field, reason, message string) error {
@@ -43,6 +44,16 @@ func refused(field, reason, message string) error {
 // made of, so it takes somebody who reads all of them.
 func Source(ctx context.Context, may *permissions.Permissions, ulid string) (*models.DataSource, error) {
 	source, err := tenant.Query[models.DataSource](ctx).WhereEq("ulid", ulid).First(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return &source, mayMake(ctx, may, &source)
+}
+
+// SourceOf is Source for the one that a model reads.
+func SourceOf(ctx context.Context, may *permissions.Permissions, dataset *models.Dataset) (*models.DataSource, error) {
+	source, err := tenant.Query[models.DataSource](ctx).WhereEq("id", dataset.DataSourceID).First(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -125,6 +136,9 @@ type Wish struct {
 	ChangedColumn *string
 	Overlap       int64
 	Key           []string
+	Tags          []string
+	// Converts is the model that the SQL was written from.
+	Converts *models.Dataset
 }
 
 var tableName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
@@ -137,6 +151,9 @@ func Create(ctx context.Context, source *models.DataSource, wish *Wish) (*models
 	made := &models.Transform{DataSourceID: source.ID, Name: wish.Name, CreatedBy: tenant.Author(ctx)}
 	if err := wish.on(ctx, source, made); err != nil {
 		return nil, err
+	}
+	if wish.Converts != nil {
+		made.ConvertsID, made.ConvertsHash = &wish.Converts.ID, &wish.Converts.DefinitionHash
 	}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
@@ -153,11 +170,14 @@ func Create(ctx context.Context, source *models.DataSource, wish *Wish) (*models
 		if err := tenant.Create(ctx, made); err != nil {
 			return err
 		}
+		if err := remember(ctx, made, nil, nil); err != nil {
+			return err
+		}
 		if err := audit.Record(ctx, models.TransformAdded, audit.OfTransform(made), audit.Details{"table": made.Name}); err != nil {
 			return err
 		}
 
-		return lakes.Queue(ctx, made, tenant.Author(ctx), models.TransformWhole)
+		return lakes.Queue(ctx, made, tenant.Author(ctx), models.TransformWhole, nil)
 	})
 	if err != nil {
 		return nil, err
@@ -168,7 +188,11 @@ func Create(ctx context.Context, source *models.DataSource, wish *Wish) (*models
 
 // Edit changes one. What changes the rows makes all of them again.
 func Edit(ctx context.Context, source *models.DataSource, made *models.Transform, wish *Wish) error {
-	edited := *made
+	return edit(ctx, source, made, wish, nil)
+}
+
+func edit(ctx context.Context, source *models.DataSource, made *models.Transform, wish *Wish, restored *int64) error {
+	before, edited := *made, *made
 	if err := wish.on(ctx, source, &edited); err != nil {
 		return err
 	}
@@ -193,7 +217,7 @@ func Edit(ctx context.Context, source *models.DataSource, made *models.Transform
 		}
 		values := db.Values{
 			"label": edited.Label, "description": edited.Description, "sql": edited.SQL, "dataset_id": edited.DatasetID, "question": edited.Question,
-			"mode": edited.Mode, "changed_column": edited.ChangedColumn, "overlap": edited.Overlap, "key": edited.Key, "reads": edited.Reads,
+			"mode": edited.Mode, "changed_column": edited.ChangedColumn, "overlap": edited.Overlap, "key": edited.Key, "reads": edited.Reads, "tags": edited.Tags,
 		}
 		if err := model.Update(ctx, made, values); err != nil {
 			return err
@@ -201,11 +225,14 @@ func Edit(ctx context.Context, source *models.DataSource, made *models.Transform
 		if _, err := tenant.Query[models.LakeTable](ctx).WhereEq("id", made.LakeTableID).Update(ctx, db.Values{"label": made.Label}); err != nil {
 			return err
 		}
+		if err := remember(ctx, made, &before, restored); err != nil {
+			return err
+		}
 		if err := audit.Record(ctx, models.TransformEdited, audit.OfTransform(made), audit.Details{"table": made.Name}); err != nil || same {
 			return err
 		}
 
-		return lakes.Queue(ctx, made, tenant.Author(ctx), models.TransformWhole)
+		return lakes.Queue(ctx, made, tenant.Author(ctx), models.TransformWhole, nil)
 	})
 	if err != nil || same {
 		return err
@@ -256,6 +283,9 @@ func Delete(ctx context.Context, made *models.Transform) error {
 				}
 			}
 		}
+		if _, err := versions.Of(ctx, models.TransformKind, made.ID).Delete(ctx); err != nil {
+			return err
+		}
 		if _, err := tenant.Query[models.Transform](ctx).WhereEq("id", made.ID).Delete(ctx); err != nil {
 			return err
 		}
@@ -277,6 +307,11 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, made *models.T
 	made.Label, made.Description, made.Mode, made.Overlap = strings.TrimSpace(w.Label), w.Description, w.Mode, 0
 	made.SQL, made.DatasetID, made.Question, made.ChangedColumn = nil, nil, nil, nil
 	made.Key = db.NewJSON(append([]string{}, w.Key...))
+	labels, err := tags(w.Tags)
+	if err != nil {
+		return err
+	}
+	made.Tags = db.NewJSON(labels)
 	if w.SQL != nil {
 		made.SQL = w.SQL
 		names, err := params.Placeholders(*w.SQL, source.Engine)
