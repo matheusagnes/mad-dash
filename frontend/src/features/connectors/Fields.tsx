@@ -71,7 +71,9 @@ export function Fields({
                   autoComplete="off"
                   spellCheck={false}
                   required={field.required}
-                  placeholder={kept ? t('keptSecret') : t(`placeholders.${field.name}`)}
+                  placeholder={
+                    kept ? t('keptSecret') : t(`placeholders.${field.name}`, { defaultValue: '' })
+                  }
                   onChange={(event) => change(event.target.value)}
                 />
               ) : (

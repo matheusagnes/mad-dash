@@ -1512,7 +1512,8 @@
         "spreadsheet": "The spreadsheet was deleted, or the access to it was taken away. Edit this and ask for another one.",
         "dataset": "The dataset does not exist, or the service account does not reach it.",
         "table_taken": "BigQuery already has a table with this name that does not come from here. Choose another name."
-      }
+      },
+      "access": "The rows are read with the access of whoever saved it last. If they lose it, nothing else is sent."
     }
   },
   "channels": {

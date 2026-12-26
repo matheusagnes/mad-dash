@@ -1512,7 +1512,8 @@
         "spreadsheet": "A planilha foi apagada ou o acesso a ela foi retirado. Edite o envio e peça para criar outra.",
         "dataset": "O conjunto de dados não existe, ou a conta de serviço não o alcança.",
         "table_taken": "Já existe no BigQuery uma tabela com este nome que não é deste envio. Escolha outro nome."
-      }
+      },
+      "access": "As linhas são lidas com o acesso de quem salvou por último. Se essa pessoa perder o acesso, o envio para."
     }
   },
   "channels": {

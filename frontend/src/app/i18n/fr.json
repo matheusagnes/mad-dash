@@ -1512,7 +1512,8 @@
         "spreadsheet": "Le classeur a été supprimé, ou son accès a été retiré. Modifiez l’envoi et demandez-en un autre.",
         "dataset": "L’ensemble de données n’existe pas, ou le compte de service n’y a pas accès.",
         "table_taken": "BigQuery a déjà une table de ce nom qui ne vient pas de cet envoi. Choisissez un autre nom."
-      }
+      },
+      "access": "Les lignes sont lues avec l’accès de la dernière personne qui a enregistré. Si elle le perd, l’envoi s’arrête."
     }
   },
   "channels": {

@@ -1512,7 +1512,8 @@
         "spreadsheet": "La planilla fue borrada o se quitó el acceso a ella. Edite el envío y pida crear otra.",
         "dataset": "El conjunto de datos no existe, o la cuenta de servicio no llega a él.",
         "table_taken": "BigQuery ya tiene una tabla con este nombre que no es de este envío. Elija otro nombre."
-      }
+      },
+      "access": "Las filas se leen con el acceso de quien guardó por última vez. Si esa persona lo pierde, el envío se detiene."
     }
   },
   "channels": {

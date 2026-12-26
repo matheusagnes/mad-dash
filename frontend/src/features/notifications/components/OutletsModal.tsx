@@ -100,10 +100,10 @@ export function OutletsModal({
       >
         <DialogHeader>
           <DialogTitle>{t('outlets.title')}</DialogTitle>
-          <DialogDescription>{t('outlets.description')}</DialogDescription>
+          <DialogDescription className="pr-8">{t('outlets.description')}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-          <p className="text-sm text-muted-foreground">{t('executionAccess')}</p>
+          <p className="text-sm text-muted-foreground">{t('outlets.access')}</p>
           {list.isPending && <Skeleton className="h-20" />}
           {list.isError && (
             <p role="alert" className="text-xs text-destructive">
