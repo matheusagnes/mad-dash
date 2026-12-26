@@ -80,7 +80,7 @@ func (w *writer) gather(name string, at *level, used *operand) error {
 }
 
 func (w *writer) figures(at *level) names {
-	return names{cmp.Or(w.ratio, w.divide), func(name string) (fragment, error) { return w.figure(name, at) }}
+	return names{cmp.Or(w.ratio, w.divide), w.float, func(name string) (fragment, error) { return w.figure(name, at) }}
 }
 
 // figure writes the value of a metric.

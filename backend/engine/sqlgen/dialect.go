@@ -69,6 +69,8 @@ type dialect struct {
 	windowsByAlias bool
 	// strictBranches: a decimal and a float cannot be results of the same case.
 	strictBranches bool
+	// float is the type of those results among metrics, where a decimal would cut an average.
+	float string
 }
 
 const guardedDivision = "case when {1} = 0 then null else ({0} / {1}) end"
@@ -257,6 +259,7 @@ var dialects = map[string]*dialect{
 		placeNulls:     true,
 		windowsByAlias: true,
 		strictBranches: true,
+		float:          "cast({0} as Nullable(Float64))",
 	},
 	BigQuery: {
 		name:      BigQuery,

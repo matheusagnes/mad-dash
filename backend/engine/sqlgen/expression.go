@@ -55,7 +55,7 @@ func (w *writer) field(name string) (operand, error) {
 		out = operand{raw(w.quote(table, field.Column)), []string{table}}
 	} else {
 		var err error
-		out.fragment, err = w.expression(node, names{w.divide, func(reference string) (fragment, error) {
+		out.fragment, err = w.expression(node, names{w.divide, w.casts["number"], func(reference string) (fragment, error) {
 			inner, err := w.field(reference)
 			out.reads(inner.tables...)
 
@@ -80,9 +80,11 @@ func (w *writer) unknownField(message, name string, candidates []string) error {
 		failure.Details("field", name, "suggestion", model.Suggest(name, candidates)))
 }
 
-// names is what the names in an expression stand for, and how two of them are divided.
+// names is what the names in an expression stand for, how two of them are divided, and the
+// type that the results of a case share where they have to.
 type names struct {
 	divide string
+	branch string
 	value  func(string) (fragment, error)
 }
 
@@ -105,6 +107,15 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		}
 
 		return parts
+	}
+
+	// branch is one of the results a case or a coalesce chooses from.
+	branch := func(result fragment, number bool) fragment {
+		if number {
+			return format(names.branch, result)
+		}
+
+		return result
 	}
 
 	var out fragment
@@ -146,10 +157,10 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		number := w.strictBranches && w.model.isNumber(node)
 		out = raw("(case")
 		for _, when := range node.Whens {
-			out = format("{0} when {1} then {2}", out, write(when.Condition), w.branch(write(when.Result), number))
+			out = format("{0} when {1} then {2}", out, write(when.Condition), branch(write(when.Result), number))
 		}
 		if node.Else != nil {
-			out = format("{0} else {1}", out, w.branch(write(node.Else), number))
+			out = format("{0} else {1}", out, branch(write(node.Else), number))
 		}
 		out = format("{0} end)", out)
 	case *expr.Cast:
@@ -167,7 +178,7 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 			out = w.concatenate(args)
 		case node.Name == "coalesce" && w.strictBranches && w.model.isNumber(node):
 			for i := range args {
-				args[i] = w.branch(args[i], true)
+				args[i] = branch(args[i], true)
 			}
 			out = w.call(node.Name, args)
 		case node.Name == "round" && len(args) == 2:
@@ -189,15 +200,6 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 	}
 
 	return out, nil
-}
-
-// branch is one of the results a case or a coalesce chooses from.
-func (w *writer) branch(result fragment, number bool) fragment {
-	if number {
-		return format(w.casts["number"], result)
-	}
-
-	return result
 }
 
 // isNumber tells whether an expression gives a number, as far as its text says.
