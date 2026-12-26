@@ -15,6 +15,9 @@ const (
 	ByOIDC     Method = "oidc"
 	BySAML     Method = "saml"
 	ByDemo     Method = "demo"
+	// The next ones are not of a sign-in, but of who changed an account for somebody.
+	ByAdministrator Method = "administrator"
+	ByServer        Method = "server"
 )
 
 // AccessToken is a session of the studio. Only the sha256 of its secret is stored.
@@ -48,14 +51,21 @@ func (t *AccessToken) Used() time.Time {
 	return t.CreatedAt
 }
 
-// Outcome is how an attempt to sign in ended.
+// Outcome is how an attempt to sign in ended, or what changed in how a person signs in.
 type Outcome string
 
 const (
 	SignedIn      Outcome = "ok"
 	WrongPassword Outcome = "wrong_password"
+	WrongCode     Outcome = "wrong_code"
 	TooMany       Outcome = "too_many"
+	FactorOn      Outcome = "factor_on"
+	FactorOff     Outcome = "factor_off"
+	FactorReset   Outcome = "factor_reset"
 )
+
+// Refused are the attempts that did not open anything.
+var Refused = []Outcome{WrongPassword, WrongCode, TooMany}
 
 // SignIn is an attempt to sign in. It has no user when nobody has the address: what was
 // typed there is not stored, since people type passwords in the wrong field.
@@ -65,6 +75,7 @@ type SignIn struct {
 	ID        int64
 	UserID    *int64
 	OnlyIn    *int64 // the organization that the provider answers for, if only one
+	ByID      *int64 // who did it, when it was not the person
 	Method    Method
 	Outcome   Outcome
 	IPAddress *string
@@ -72,6 +83,7 @@ type SignIn struct {
 	CreatedAt time.Time
 
 	User *User `model:"belongs_to"`
+	By   *User `model:"belongs_to"`
 }
 
 // PasswordLink lets who reads the emails of a person choose their password, once.

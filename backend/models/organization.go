@@ -24,10 +24,12 @@ type Organization struct {
 	CachePolicy *string `json:"-"` // JSON
 	Timezone    *string `json:"-"`
 	// TimelinesEpoch counts the changes to the timelines. It is nil until the first one.
-	TimelinesEpoch *int64     `json:"-"`
-	CreatedAt      time.Time  `json:"-"`
-	UpdatedAt      time.Time  `json:"-"`
-	DeletedAt      *time.Time `json:"-"`
+	TimelinesEpoch *int64 `json:"-"`
+	// RequiresSecondFactor keeps out whoever signs in with only a password.
+	RequiresSecondFactor bool       `json:"-"`
+	CreatedAt            time.Time  `json:"-"`
+	UpdatedAt            time.Time  `json:"-"`
+	DeletedAt            *time.Time `json:"-"`
 }
 
 func (o *Organization) Creating(ctx context.Context) error {

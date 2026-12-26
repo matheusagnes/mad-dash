@@ -56,6 +56,26 @@ func PasswordChanged(ctx context.Context, user *models.User, studio string) erro
 	}.queue(ctx, user)
 }
 
+// SecondFactor warns about a change in the second step of signing in.
+func SecondFactor(ctx context.Context, user *models.User, what models.Outcome, studio string) error {
+	ctx = speaking(ctx, user)
+	subject := lang.Get(ctx, "Two-step sign-in was turned off")
+	text := lang.Get(ctx, "Your account now opens with only the password.")
+	switch what {
+	case models.FactorOn:
+		subject = lang.Get(ctx, "Two-step sign-in is on")
+		text = lang.Get(ctx, "Signing in to your account now also asks for a code from your phone, and the other sessions were ended.")
+	case models.FactorReset:
+		text = lang.Get(ctx, "An administrator turned off the second step of your account, which now opens with only the password. Turn it on again in your account.")
+	}
+
+	return Account{
+		Subject: subject, Text: []string{text},
+		Action: lang.Get(ctx, "Open mad-dash"), URL: studio + "/settings/account",
+		Ending: lang.Get(ctx, "If you did not expect this, change your password and tell your administrator."),
+	}.queue(ctx, user)
+}
+
 // NewSignIn tells about a sign-in somewhere new.
 func NewSignIn(ctx context.Context, user *models.User, device, ip string, at time.Time, studio string) error {
 	ctx = speaking(ctx, user)

@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Switch } from '@/shared/ui/switch';
-import { useSignIns } from './api';
+import { useSignIns, type SignIn } from './api';
 import { LoadFailed } from './LoadFailed';
 import { when } from './when';
+
+const REFUSED: SignIn['outcome'][] = ['wrong_password', 'wrong_code', 'too_many'];
 
 /** Who signed in and who tried to: to one account, or to the whole organization. */
 export function SignInsPanel({ team = false }: { team?: boolean }) {
@@ -52,7 +54,9 @@ export function SignInsPanel({ team = false }: { team?: boolean }) {
               className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 text-sm"
             >
               <span
-                className={one.outcome === 'ok' ? 'font-medium' : 'font-medium text-destructive'}
+                className={
+                  REFUSED.includes(one.outcome) ? 'font-medium text-destructive' : 'font-medium'
+                }
               >
                 {t(`signIns.outcomes.${one.outcome}`)}
               </span>
@@ -62,7 +66,13 @@ export function SignInsPanel({ team = false }: { team?: boolean }) {
                 </span>
               )}
               <span className="text-xs text-muted-foreground">
-                {[t(`signIns.methods.${one.method}`), one.device, one.ipAddress]
+                {[
+                  one.by
+                    ? t('signIns.by', { name: one.by.name })
+                    : t(`signIns.methods.${one.method}`),
+                  one.device,
+                  one.ipAddress,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
               </span>

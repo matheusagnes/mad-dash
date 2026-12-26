@@ -34,7 +34,7 @@ func data[T any](t *testing.T, response *webtest.Response) T {
 	var body struct {
 		Data T `json:"data"`
 	}
-	if err := json.Unmarshal([]byte(response.AssertOK().Body), &body); err != nil {
+	if err := json.Unmarshal([]byte(response.AssertOK().Body), &body, json.MatchCaseInsensitiveNames(true)); err != nil {
 		t.Fatal(err)
 	}
 

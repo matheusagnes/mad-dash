@@ -9,7 +9,8 @@ import { Button } from '@/shared/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form';
 import { Input } from '@/shared/ui/input';
-import { authApi } from './api';
+import { authApi, type AuthSession } from './api';
+import { LoginCodeForm } from './LoginCodeForm';
 import { authProblem, useAuthOptions } from './password';
 import { useSessionStore } from './session-store';
 
@@ -21,6 +22,7 @@ export function LoginPage() {
   const ended = useSessionStore((state) => state.ended);
   const notice = (location.state as { notice?: string } | null)?.notice;
   const [formError, setFormError] = useState<string | null>(null);
+  const [challenge, setChallenge] = useState<string | null>(null);
 
   // Instance-level OIDC config. Unauthenticated and effectively static, so it
   // is fetched once and never refetched; a failure simply hides the button
@@ -37,18 +39,39 @@ export function LoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
+  const enter = (session: AuthSession) => {
+    setSession(session.user, session.token);
+    const from = (location.state as { from?: string } | null)?.from;
+    navigate(from ?? '/dashboards', { replace: true });
+  };
+
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
-      const session = await authApi.login(values);
-      setSession(session.user, session.token);
-      const from = (location.state as { from?: string } | null)?.from;
-      navigate(from ?? '/dashboards', { replace: true });
+      const answer = await authApi.login(values);
+      if ('challenge' in answer) {
+        form.resetField('password');
+        setChallenge(answer.challenge);
+      } else enter(answer);
     } catch (error) {
       const wrong = error instanceof ApiError && error.code === 'auth.unauthenticated';
       setFormError(wrong ? t('errors:auth.invalid_credentials') : authProblem(error, t));
     }
   });
+
+  if (challenge !== null) {
+    return (
+      <LoginCodeForm
+        challenge={challenge}
+        onSession={enter}
+        onBack={() => setChallenge(null)}
+        onExpired={() => {
+          setChallenge(null);
+          setFormError(t('account:factor.expired'));
+        }}
+      />
+    );
+  }
 
   return (
     <Card className="w-full max-w-sm">

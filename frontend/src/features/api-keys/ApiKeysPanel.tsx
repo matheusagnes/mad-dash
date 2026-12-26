@@ -2,29 +2,17 @@ import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { when } from '@/features/account/when';
-import { authProblem } from '@/features/auth/password';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/shared/ui/alert-dialog';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { toast } from '@/shared/ui/sonner';
-import { useApiKeys, useRevokeApiKey, type ApiKey } from './api';
+import { useApiKeys, type ApiKey } from './api';
 import { CreateKeyDialog } from './CreateKeyDialog';
+import { RevokeKeyDialog } from './RevokeKeyDialog';
 
 /** Settings › Integrations, for administrators: the keys of the servers of the customer. */
 export function ApiKeysPanel() {
   const { t, i18n } = useTranslation('apiKeys');
   const keys = useApiKeys();
-  const revoke = useRevokeApiKey();
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ApiKey | null>(null);
   const [opened] = useState(() => Date.now());
@@ -106,29 +94,7 @@ export function ApiKeysPanel() {
       )}
 
       {creating && <CreateKeyDialog onClose={() => setCreating(false)} />}
-      <AlertDialog open={revoking !== null} onOpenChange={(open) => !open && setRevoking(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('revokeNamed', { name: revoking?.name ?? '' })}</AlertDialogTitle>
-            <AlertDialogDescription>{t('revokeHint')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('common:cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() =>
-                revoking &&
-                revoke.mutate(revoking.id, {
-                  onSuccess: () => toast.success(t('revoked')),
-                  onError: (error) => toast.error(authProblem(error, t)),
-                })
-              }
-            >
-              {t('revoke')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {revoking !== null && <RevokeKeyDialog apiKey={revoking} onClose={() => setRevoking(null)} />}
     </section>
   );
 }

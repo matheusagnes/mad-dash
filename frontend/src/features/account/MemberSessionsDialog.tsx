@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { MemberFactor } from '@/features/second-factor/MemberFactor';
 import {
   Dialog,
   DialogContent,
@@ -23,7 +24,12 @@ export function MemberSessionsDialog({
           <DialogTitle>{t('sessions.manageNamed', { name: member?.name ?? '' })}</DialogTitle>
           <DialogDescription className="pr-8">{t('sessions.memberHint')}</DialogDescription>
         </DialogHeader>
-        {member !== null && <SessionList of={member.ulid} />}
+        {member !== null && (
+          <>
+            <SessionList of={member.ulid} />
+            <MemberFactor ulid={member.ulid} />
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

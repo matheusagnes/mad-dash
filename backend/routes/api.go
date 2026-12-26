@@ -398,6 +398,7 @@ func signOn(route *routing.Router) {
 func public(route *routing.Router) {
 	route.Post("/auth/register", accounts.Register).Name("auth.register")
 	route.Post("/auth/login", accounts.Login).Name("auth.login")
+	route.Post("/auth/login/code", accounts.LoginCode).Name("auth.login.code")
 	route.Post("/auth/password/forgot", accounts.ForgotPassword).Name("auth.password.forgot")
 	route.Post("/auth/password/reset", accounts.ResetPassword).Name("auth.password.reset")
 	route.Get("/invitations/{token}", invitations.Show).Name("invitations.show")
@@ -408,6 +409,10 @@ func public(route *routing.Router) {
 func own(route *routing.Router) {
 	route.Get("/account", accounts.ShowAccount).Name("account")
 	route.Put("/password", accounts.UpdatePassword).Name("password")
+	route.Post("/second-factor", accounts.BeginFactor).Name("second-factor.begin")
+	route.Post("/second-factor/confirm", accounts.ConfirmFactor).Name("second-factor.confirm")
+	route.Post("/second-factor/recovery-codes", accounts.RenewRecoveryCodes).Name("second-factor.recovery-codes")
+	route.Post("/second-factor/remove", accounts.RemoveFactor).Name("second-factor.remove")
 	route.Get("/sessions", accounts.IndexSessions).Name("sessions.index")
 	route.Delete("/sessions", accounts.DestroyOtherSessions).Name("sessions.others")
 	route.Delete("/sessions/{id}", accounts.DestroySession).Name("sessions.destroy")
@@ -434,6 +439,10 @@ func inside(route *routing.Router) {
 		people.Get("/members/{userUlid}/sessions", members.IndexSessions).Name("members.sessions.index")
 		people.Delete("/members/{userUlid}/sessions", members.DestroySessions).Name("members.sessions.all")
 		people.Delete("/members/{userUlid}/sessions/{id}", members.DestroySession).Name("members.sessions.destroy")
+		people.Get("/members/{userUlid}/second-factor", members.ShowFactor).Name("members.second-factor.show")
+		people.Delete("/members/{userUlid}/second-factor", members.ResetFactor).Name("members.second-factor.reset")
+		people.Get("/current/sign-in-rules", organizations.ShowSignInRules).Name("sign-in-rules.show")
+		people.Put("/current/sign-in-rules", organizations.UpdateSignInRules).Name("sign-in-rules.update")
 		people.Get("/current/sign-ins", members.IndexSignIns).Name("sign-ins")
 		people.Put("/members/{userUlid}/operational-monitoring", monitoring.Allow).Name("members.operational-monitoring")
 
@@ -442,6 +451,7 @@ func inside(route *routing.Router) {
 
 		people.Get("/current/api-keys", apikeys.Index).Name("api-keys.index")
 		people.Post("/current/api-keys", apikeys.Store).Name("api-keys.store")
+		people.Get("/current/api-keys/{id}/opened", apikeys.Opened).Name("api-keys.opened")
 		people.Delete("/current/api-keys/{id}", apikeys.Destroy).Name("api-keys.destroy")
 
 		people.Get("/current/groups", groups.Index).Name("groups.index")
