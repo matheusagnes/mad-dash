@@ -189,7 +189,7 @@ func TestChannel(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	from, err := appearance.Mail(r, organization)
+	from, err := appearance.Mail(r, organization, nil)
 	if err != nil {
 		return web.Fail(err)
 	}

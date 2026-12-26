@@ -48,6 +48,8 @@ type Card struct {
 	Source  *models.DataSource
 	stored  *sqlgen.Model // of the dataset, whatever the question reads
 	feeds   *feeds        // nil when it only reads its model
+
+	document *Document // nil for a widget by itself
 }
 
 // Live is a widget as it is now.
@@ -177,6 +179,8 @@ type Request struct {
 	Table *Reading
 	// Points asks what a click on the numbers opens.
 	Points bool
+	// borrowed is for a card whose number another one shows as its goal.
+	borrowed bool
 }
 
 // Read takes what somebody sent: the values of the parameters and of the filters, and how
@@ -260,7 +264,7 @@ type Joins struct {
 // Find finds the widget where the member sees it. On a dashboard they may see, a widget
 // they may not is refused and not missing: its place on the page is there for all to see.
 func Find(ctx context.Context, may *permissions.Permissions, request *Request, ulid, board string, draft bool) (*Card, error) {
-	if board == "" {
+	if board == "" { // nobody of a customer finds one, without the filters that a dashboard holds it to
 		w, err := content.Find[models.Widget](ctx, may, ulid)
 		if err != nil {
 			return nil, err
@@ -282,7 +286,7 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	if err != nil {
 		return nil, err
 	}
-	request.Dashboard, request.Board = shown, document.Board
+	request.Dashboard, request.Board, request.Access = shown, document.Board, AccessOf(may, document)
 	card, err := document.Card(ctx, ulid)
 	if card != nil {
 		if !card.Seen(may) {
@@ -291,6 +295,20 @@ func Find(ctx context.Context, may *permissions.Permissions, request *Request, u
 	}
 
 	return card, err
+}
+
+// AccessOf is what a member may change of a dashboard. The people of a customer have what a
+// visitor of its link has: the filters that it shows.
+func AccessOf(may *permissions.Permissions, document *Document) dashboard.Access {
+	if !may.External() {
+		return dashboard.Access{Studio: true}
+	}
+	access := dashboard.Access{}
+	for i := range document.Filters {
+		access.Allowed = append(access.Allowed, document.Filters[i].Key)
+	}
+
+	return access
 }
 
 // drawer holds what the three kinds of widget have in common.
@@ -405,8 +423,11 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		if err := c.cite(d.values, d.today); err != nil {
 			return nil, err
 		}
+		if err := d.period(ctx); err != nil {
+			return nil, err
+		}
 
-		return d, d.period(ctx)
+		return d, d.borrow(ctx)
 	}
 	if err = d.veil(ctx); err != nil {
 		return nil, err
@@ -424,7 +445,11 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 		return nil, err
 	}
 
-	return d, d.follow(ctx)
+	if err := d.follow(ctx); err != nil {
+		return nil, err
+	}
+
+	return d, d.borrow(ctx)
 }
 
 // veil leaves in the model of the card what the person may know of. Whoever is still writing
@@ -651,6 +676,9 @@ func (d *drawer) model(ctx context.Context) (*Drawing, error) {
 
 	d.fit(len(answer.Rows))
 	data := modeled(answer.query, answer.Rows, question)
+	if err := d.fromZero(ctx, question, &data); err != nil {
+		return nil, err
+	}
 	totals, err := d.totals(ctx, question, data.Columns, answer)
 	if err != nil {
 		return nil, err

@@ -31,6 +31,7 @@ const (
 	LinkPasswordRequired          = "link.password_required"
 	LinkPasswordWrong             = "link.password_wrong"
 	ThemeUnreadable               = "theme.unreadable"
+	CustomerNotEmpty              = "customer.not_empty"
 	AIEmbedDisabled               = "ai.embed_disabled"
 	ResourceNotFound              = "resource.not_found"
 	AIConversationNotFound        = "ai.conversation_not_found"

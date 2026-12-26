@@ -63,7 +63,7 @@ func (d *drawer) forgetNumbers() {
 	}
 	goals, conditions := len(style.Goals), len(style.Conditions)
 	style.Goals = slices.DeleteFunc(slices.Clone(style.Goals), func(goal widget.GoalLine) bool {
-		return isSize(goal.Value) && changes(goal.Of)
+		return (isSize(goal.Value) || goal.Card != "") && changes(goal.Of)
 	})
 	style.Conditions = slices.Clone(style.Conditions)
 	for i := range style.Conditions {

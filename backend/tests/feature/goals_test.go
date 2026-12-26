@@ -8,9 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 
 	"app/models"
+	"app/rowaccess"
 	"app/tests"
 	"app/tokens"
 )
@@ -235,6 +238,21 @@ func TestHowAGoalIsDoing(t *testing.T) {
 	contains(t, owner.Get(goals).AssertOK().Body, `"metric":"revenue","metricLabel":"Total sold"`)
 }
 
+func TestASumOfBlankNumbersIsNotZero(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	owner := w.client.WithToken(w.ana.Token)
+	card := w.followed(dataset, w.aimed(dataset), "month")
+	w.exec("DELETE FROM days WHERE day > '2026-12-31'")
+	contains(t, owner.Get(plain(card)).AssertOK().Body, `"value":0`)
+	w.exec("INSERT INTO days VALUES ('2027-01-05', NULL)")
+	w.client.Travel(2 * time.Hour)
+	owner.Get(plain(card)).AssertStatus(http.StatusUnprocessableEntity)
+	w.exec("INSERT INTO days VALUES ('2027-01-06', 4)")
+	w.client.Travel(2 * time.Hour)
+	contains(t, owner.Get(plain(card)).AssertOK().Body, `"value":4`)
+}
+
 func TestTheValuesOfAGoal(t *testing.T) {
 	w := tell(t, nil)
 	dataset := w.dated()
@@ -369,4 +387,149 @@ func TestPeopleOutsideSeeGoalsOnlyWhenTheAuthorSaysSo(t *testing.T) {
 	with, _ := issued(t, w.client, w.ana, ulid, map[string]any{"goals": true})
 	shows("token", w.client.WithToken(without), embed, false)
 	shows("token with goals", w.client.WithToken(with), embed, true)
+}
+
+func TestAGoalIsTheNumberOfAnotherCard(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	owner := w.client.WithToken(w.ana.Token)
+	w.exec("DELETE FROM days WHERE day > '2027-01-13'") // 91 in January, and 31,000 before
+	wanted := w.make(overDays(dataset, map[string]any{"field": "day", "op": ">=", "value": "2027-01-01"}))
+	line := []any{map[string]any{"card": wanted, "label": "Wanted"}}
+	aiming := func(kind string) string {
+		card := byMonth(dataset, "", kind)
+		card["spec"].(map[string]any)["display"].(map[string]any)["style"] = map[string]any{"goals": line}
+
+		return w.make(card)
+	}
+	bar, table := aiming("bar"), aiming("table")
+	const goal = `"goals":[{"label":"Wanted","value":91`
+	contains(t, owner.Get(plain(bar)).AssertOK().Body, goal)
+	contains(t, owner.Get(plain(table)).AssertOK().Body, `"label":"% Wanted"`)
+	typed := w.make(map[string]any{"name": "Typed", "kind": "sql", "dataSourceUlid": w.source.ULID, "spec": map[string]any{
+		"sql": "SELECT day, total FROM days", "display": map[string]any{"type": "bar", "style": map[string]any{"goals": line}},
+	}})
+	contains(t, owner.Get(plain(typed)).AssertOK().Body, goal)
+
+	// One point of the chart is not compared with the number of all the rows.
+	point := into(owner, bar, going(map[string]any{"at": map[string]any{"@0": "2027-01-01"}})).AssertOK().Body
+	contains(t, point, `"type":"bar"`)
+	lacks(t, point, `"goals"`)
+
+	// Two cards that name each other are drawn, each without the other.
+	first := owner.Get(widgets + "/" + wanted).AssertOK()
+	contains(t, first.Body, `"kpis"`)
+	circle := overDays(dataset)
+	circle["spec"].(map[string]any)["display"] = map[string]any{"type": "kpis", "style": map[string]any{"goals": []any{map[string]any{"card": bar}}}}
+	contains(t, owner.Get(plain(w.make(circle))).AssertOK().Body, `"reason":"no_goal"`)
+
+	// Visitors have only what was published with it.
+	visit := func(board string) string {
+		owner.PostJSON(board+"/publish", nil).AssertOK()
+		token := linked(t, owner.PostJSON(board+"/public-link", nil).AssertStatus(http.StatusCreated)).Token
+
+		return w.client.WithToken("").Get(public + token + "/widgets/" + bar + "/render").AssertOK().Body
+	}
+	lacks(t, visit(arranged(t, w.client, w.ana, "Alone", bar)), "Wanted")
+	contains(t, visit(arranged(t, w.client, w.ana, "Together", bar, wanted)), goal)
+
+	// Nor does a card of somebody else give its number.
+	other := tests.Join(t, w.client, "other@example.net", models.Owner, nil)
+	_, sold := modeled(t, w.client, other, connect(t, w.client, other, nil), sales())
+	stolen := map[string]any{"name": "Stolen", "kind": "model", "datasetUlid": sold.ULID, "spec": map[string]any{
+		"query":   map[string]any{"metrics": []string{"revenue"}, "dimensions": []any{map[string]any{"field": "region"}}},
+		"display": map[string]any{"type": "bar", "style": map[string]any{"goals": line}},
+	}}
+	theirs := w.client.WithToken(other.Token)
+	body := theirs.Get(plain(ulidOf(t, theirs.PostJSON(widgets, stolen).AssertStatus(http.StatusCreated).Body))).AssertOK().Body
+	lacks(t, body, "Wanted")
+	contains(t, body, `"reason":"no_goal"`)
+
+	owner.Delete(widgets + "/" + wanted)
+	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"reason":"no_goal"`)
+}
+
+func TestAGoalOfACardThatTheReaderDoesNotSee(t *testing.T) {
+	w := tell(t, nil)
+	dataset := w.dated()
+	owner := w.client.WithToken(w.ana.Token)
+	wanted := w.make(overDays(dataset))
+	card := byMonth(dataset, "", "bar")
+	card["spec"].(map[string]any)["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": wanted, "label": "Wanted"}}}
+	bar := w.make(card)
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
+	reader := w.client.WithToken(leo.Token)
+	contains(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+
+	private := filed(t, w.client, w.ana, "Private")
+	owner.PutJSON("/api/v1/collections/"+private+"/access", map[string]any{"restricted": true}).AssertOK()
+	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private}).AssertOK()
+	reader.Get(plain(wanted)).AssertNotFound()
+	lacks(t, reader.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"Wanted"`)
+}
+
+func TestABorrowedGoalIsOfTheRowsOfWhoeverReads(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Editor, &ana.Organization)
+	leo := tests.Join(t, client, "leo@example.com", models.Viewer, &ana.Organization)
+	source := connect(t, client, ana, func(s *models.DataSource) { s.RowSecurityEnabled = true })
+	fingerprint, err := rowaccess.Fingerprint(&source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := model.Update(client.Context(), &source, db.Values{"row_security_connection_hash": fingerprint}); err != nil {
+		t.Fatal(err)
+	}
+	owner := client.WithToken(ana.Token)
+	policy{t, owner, "/api/v1/datasources/" + source.ULID + "/row-policy"}.
+		save(only("region", to("user", eva.User.ULID, "north"), to("user", leo.User.ULID, "south")))
+	_, dataset := modeled(t, client, ana, source, sales())
+	saved := func(name string, spec map[string]any) string {
+		return ulidOf(t, owner.PostJSON(widgets, map[string]any{"name": name, "kind": "model", "datasetUlid": dataset.ULID, "spec": spec}).AssertStatus(http.StatusCreated).Body)
+	}
+	wanted := saved("Wanted", map[string]any{"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "kpis"}})
+	chart := bars("bar")
+	chart["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": wanted, "label": "Wanted"}}}
+	card := saved("Revenue", chart)
+	// Twice each, so that the second time may come from what was kept for somebody.
+	for range 2 {
+		for _, reader := range []struct {
+			token string
+			goal  string
+		}{{ana.Token, "35"}, {eva.Token, "5"}, {leo.Token, "30"}} {
+			contains(t, client.WithToken(reader.token).Get(plain(card)).AssertOK().Body, `"goals":[{"label":"Wanted","value":`+reader.goal)
+		}
+	}
+}
+
+func TestADigestHasTheGoalWhileItsOwnerSeesTheOtherCard(t *testing.T) {
+	w := tell(t, nil)
+	owner := w.client.WithToken(w.ana.Token)
+	card := func(name string, spec map[string]any) string {
+		return w.make(map[string]any{"name": name, "kind": "model", "datasetUlid": w.dataset.ULID, "spec": spec})
+	}
+	wanted := card("Team", map[string]any{"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": "kpis"}})
+	table := bars("table")
+	table["display"].(map[string]any)["style"] = map[string]any{"goals": []any{map[string]any{"card": wanted, "label": "Wanted"}}}
+	w.board = arranged(t, w.client, w.ana, "With a goal", card("Revenue", table))
+	owner.PostJSON(w.board+"/publish", nil).AssertOK()
+	url := w.subscription(map[string]any{"channels": []string{}})
+	send := func() string {
+		owner.PostJSON(url+"/send", nil).AssertStatus(http.StatusAccepted)
+		emails := w.sent.Emails()
+
+		return emails[len(emails)-1].HTML
+	}
+	contains(t, send(), "% Wanted")
+
+	// Eva, who made it, does not see the other card any more. Ana, who sends it now, still does.
+	private := filed(t, w.client, w.ana, "Private")
+	owner.PutJSON("/api/v1/collections/"+private+"/access", map[string]any{"restricted": true}).AssertOK()
+	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private}).AssertOK()
+	left := send()
+	contains(t, left, "south")
+	lacks(t, left, "Wanted")
+	w.expect(2, 0)
 }

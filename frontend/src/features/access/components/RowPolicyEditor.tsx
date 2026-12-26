@@ -11,9 +11,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/shared/ui/dialog';
+import { type SharedRows, sharedRowsOf } from '@/features/customers/api';
+import { SharedRowsDialog } from '@/features/customers/SharedRowsDialog';
 import { NativeSelect } from '@/features/datasets/components/NativeSelect';
 import { RowPolicyPreview } from './RowPolicyPreview';
 import { RowRuleFields } from './RowRuleFields';
+import { groupName } from '../group-name';
 import {
   draftRules,
   rowPolicyPath,
@@ -81,6 +84,7 @@ function PolicyForm({
     null,
   );
   const [error, setError] = useState<unknown>(null);
+  const [opens, setOpens] = useState<SharedRows[] | null>(null);
   const [reloading, setReloading] = useState(false);
   const [previewBusy, setPreviewBusy] = useState(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -100,11 +104,12 @@ function PolicyForm({
     onSettled: () => onBusy(false),
   });
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (confirmShared: boolean) =>
       api.put(path, {
         rules: reviewed!.rules,
         baseline: doc.baseline,
         reviewToken: reviewed!.review.reviewToken,
+        ...(confirmShared ? { confirmShared } : {}),
       }),
     onMutate: () => {
       onBusy(true);
@@ -119,7 +124,11 @@ function PolicyForm({
       toast.success(t('rowPolicy.saved'));
       onClose();
     },
-    onError: setError,
+    onError: (cause) => {
+      const shared = sharedRowsOf(cause);
+      if (shared) setOpens(shared);
+      else setError(cause);
+    },
     onSettled: () => onBusy(false),
   });
   const busy = review.isPending || save.isPending || reloading || previewBusy;
@@ -139,12 +148,13 @@ function PolicyForm({
     setReviewed(null);
     setError(null);
   };
+  const nameOf = (group: RowPolicyDocument['groups'][number] | undefined) =>
+    group ? groupName(group) : t('rowPolicy.unavailable');
   const subjectName = (grant: { user?: string; group?: string }) =>
     grant.user
       ? (doc.members.find((member) => member.ulid === grant.user)?.name ??
         t('rowPolicy.unavailable'))
-      : (doc.groups.find((group) => group.ulid === grant.group)?.name ??
-        t('rowPolicy.unavailable'));
+      : nameOf(doc.groups.find((group) => group.ulid === grant.group));
   const reloadCurrent = async () => {
     onBusy(true);
     setReloading(true);
@@ -162,6 +172,11 @@ function PolicyForm({
   };
   return (
     <>
+      <SharedRowsDialog
+        opens={opens}
+        onClose={() => setOpens(null)}
+        onConfirm={() => save.mutate(true)}
+      />
       <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
         <div className="space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
           <p className="font-medium">{t(doc.enabled ? 'rowPolicy.live' : 'rowPolicy.draft')}</p>
@@ -350,7 +365,7 @@ function PolicyForm({
           {t(reviewed ? 'rowPolicy.back' : 'rowPolicy.cancel')}
         </Button>
         {reviewed ? (
-          <Button disabled={busy || stale} onClick={() => save.mutate()}>
+          <Button disabled={busy || stale} onClick={() => save.mutate(false)}>
             {t(save.isPending ? 'rowPolicy.saving' : 'rowPolicy.save')}
           </Button>
         ) : (

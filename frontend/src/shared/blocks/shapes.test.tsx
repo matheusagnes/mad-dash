@@ -254,6 +254,41 @@ describe('the map of Brazil and the plan', () => {
       screen.getByText(/3 linhas não são estados do Brasil e ficaram fora: Lisboa, XX…/),
     ).toBeTruthy();
   });
+  it('draws the municipalities of a state, and offers to load them again', async () => {
+    const answer = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          view: '0 0 10 10',
+          places: [
+            ['3509502', 'Campinas', 'M0 0l1 0 0 1z'],
+            ['3548500', 'Santos', 'M2 2l1 0 0 1z'],
+            ['3500000', '<img src=x>', ''],
+          ],
+        }),
+      });
+    vi.stubGlobal('fetch', answer);
+    const city = (code: string, name: string, value: number) => ({ uf: 'SP', code, name, value });
+    const { container } = render(
+      <BlockRenderer
+        block={valid({
+          type: 'map_br',
+          region: 'SP',
+          data: [city('3509502', 'Campinas', 3), city('3500000', '<img src=x>', 7)],
+        })}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByLabelText('Campinas: 3')).toBeTruthy();
+    expect(answer.mock.calls[1]![0]).toBe('/api/public/v1/places/SP');
+    expect(container.querySelector('[aria-hidden="true"] title')?.textContent).toBe(
+      'Santos: Sem dados',
+    );
+    expect(screen.getByText('Ainda sem lugar no desenho: <img src=x> 7')).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
   it('filters by a state with the keyboard', () => {
     const block = valid(map);
     const onClick = vi.fn();

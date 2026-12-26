@@ -149,6 +149,8 @@ export interface GoalLine {
   col?: string;
   /** A goal of the organization, with the value of each period. */
   set?: string;
+  /** Another widget, whose number is the goal. */
+  card?: string;
   label?: string;
   of?: string;
 }
@@ -186,6 +188,8 @@ export interface DisplayStyle {
   order?: string[];
   /** waterfall: the name of the last bar. */
   totalLabel?: string;
+  /** map_br: the UF, for its municipalities in place of the states. */
+  region?: string;
   /** heatmap/calendar/map_br: what the colors say. */
   scale?: ScaleKind;
   middle?: number;

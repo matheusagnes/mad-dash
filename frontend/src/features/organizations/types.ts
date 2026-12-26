@@ -8,6 +8,8 @@
  * middleware; hiding a control just spares members a guaranteed 403.
  */
 
+import type { Brand } from '@/shared/look';
+
 export const ORGANIZATION_ROLES = ['viewer', 'editor', 'admin', 'owner'] as const;
 export type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
 
@@ -21,6 +23,15 @@ export interface OrganizationMember {
   locale?: string | null;
   role: OrganizationRole;
   joinedAt?: string | null;
+  /** Somebody of a customer, who is not of the organization. */
+  external?: boolean;
+}
+
+/** One of the customers of the person, with the brand that they see. */
+export interface OpenCustomer {
+  ulid: string;
+  name: string;
+  brand?: Brand;
 }
 
 export interface OrganizationSummary {
@@ -35,6 +46,9 @@ export interface OrganizationSummary {
   downloads?: boolean;
   /** Nothing in it opens until the person turns on a second factor. */
   secondFactorMissing?: boolean;
+  /** They are of the customers below, and see nothing else of the organization. */
+  external?: boolean;
+  customers?: OpenCustomer[];
   /** Another rule that keeps the person out now. */
   refusedBy?: 'auth.network_refused' | 'auth.outside_hours' | 'auth.sso_required';
 }

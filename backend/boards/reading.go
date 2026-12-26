@@ -451,6 +451,9 @@ func (d *drawer) sums(ctx context.Context, totals []sqlgen.Total) ([]any, error)
 
 // begin gets ready to read the card as a table.
 func (c *Card) begin(ctx context.Context, request *Request) (*drawer, error) {
+	if request.Table == nil {
+		request.Table = FirstPage()
+	}
 	d, err := c.drawer(ctx, request)
 	if err != nil {
 		return nil, err

@@ -183,6 +183,8 @@ export interface Dashboard {
    * (the server sends a bare integer — not an object).
    */
   publishedVersion?: number | null;
+  /** The customer that its collection is of. */
+  customer?: { ulid: string; name: string } | null;
   draftUpdatedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
