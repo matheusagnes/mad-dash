@@ -7008,6 +7008,60 @@
         ],
         "type": "object"
       },
+      "LakeChoice": {
+        "properties": {
+          "changedColumn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/LakeColumn"
+            },
+            "type": "array"
+          },
+          "key": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "label": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "schedule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rhythm"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "changedColumn",
+          "checks",
+          "columns",
+          "key",
+          "label",
+          "mode",
+          "schedule"
+        ],
+        "type": "object"
+      },
       "LakeColumn": {
         "properties": {
           "name": {
@@ -7032,6 +7086,105 @@
           "personal",
           "treatment",
           "type"
+        ],
+        "type": "object"
+      },
+      "LakePlanSummary": {
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LakeChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "type": "boolean"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/LakeChoice"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataSourceName": {
+            "type": "string"
+          },
+          "dataSourceUlid": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "proposedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "seal": {
+            "type": "string"
+          },
+          "sourceTable": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tableUlid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ulid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "before",
+          "changes",
+          "choice",
+          "createdAt",
+          "dataSourceName",
+          "dataSourceUlid",
+          "decidedAt",
+          "decidedBy",
+          "expiresAt",
+          "proposedBy",
+          "rows",
+          "seal",
+          "sourceTable",
+          "status",
+          "tableUlid",
+          "ulid"
         ],
         "type": "object"
       },
@@ -8277,6 +8430,9 @@
           },
           "issues": {
             "type": "integer"
+          },
+          "lake": {
+            "$ref": "#/components/schemas/Deliveries"
           },
           "localUpdates": {
             "$ref": "#/components/schemas/Copies"
@@ -25942,6 +26098,367 @@
         "x-scope": "organization:read"
       }
     },
+    "/api/v1/lake/plans": {
+      "get": {
+        "operationId": "lakePlansIndex",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/LakePlanSummary"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "List: lake, plans",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:read"
+      },
+      "post": {
+        "description": "Propose keeps a plan to copy a table, or to change how one is copied. Only a person approves it.",
+        "operationId": "lakePlansStore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "changedColumn": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "checks": {
+                    "items": {
+                      "properties": {
+                        "columns": {
+                          "items": {
+                            "maxLength": 191,
+                            "type": "string"
+                          },
+                          "maxItems": 20,
+                          "type": "array"
+                        },
+                        "holds": {
+                          "type": "boolean"
+                        },
+                        "kind": {
+                          "enum": [
+                            "unique",
+                            "filled",
+                            "rows",
+                            "drop"
+                          ],
+                          "type": "string"
+                        },
+                        "limit": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 20,
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "columns": {
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "maxLength": 191,
+                          "type": "string"
+                        },
+                        "personal": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "treatment": {
+                          "enum": [
+                            "keep",
+                            "leave_out",
+                            "mask",
+                            "code"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "treatment"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 500,
+                    "type": "array"
+                  },
+                  "dataSourceUlid": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "label": {
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "mode": {
+                    "enum": [
+                      "whole",
+                      "changed"
+                    ],
+                    "type": "string"
+                  },
+                  "schedule": {},
+                  "sourceTable": {
+                    "maxLength": 191,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tableUlid": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakePlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakePlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Create: lake, plans",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
+    "/api/v1/lake/plans/{ulid}": {
+      "get": {
+        "operationId": "lakePlansShow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakePlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakePlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Read: lake, plans",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:read"
+      }
+    },
+    "/api/v1/lake/plans/{ulid}/refuse": {
+      "post": {
+        "operationId": "lakePlansRefuse",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ulid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakePlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LakePlanSummary"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "What went wrong."
+          }
+        },
+        "summary": "Lake, plans, refuse",
+        "tags": [
+          "lake"
+        ],
+        "x-role": "editor",
+        "x-scope": "organization:write"
+      }
+    },
     "/api/v1/lake/tables": {
       "get": {
         "operationId": "lakeTablesIndex",
@@ -30155,6 +30672,7 @@
               "enum": [
                 "connections",
                 "localUpdates",
+                "lake",
                 "alerts",
                 "reports"
               ],
