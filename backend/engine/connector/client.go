@@ -69,6 +69,10 @@ type Call struct {
 	// File is for an address that the service made for one download. It takes no credential, so
 	// that what the permission allows does not matter there.
 	File bool
+	// Once is for a request that may not be made twice when nobody knows whether the first one arrived.
+	Once bool
+	// Body is what goes as it is, in the place of a form or of JSON.
+	Body []byte
 }
 
 type Answer struct {
@@ -99,8 +103,8 @@ func (s *Session) sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Do asks, and asks again when the service is busy or out. Every request here only reads, so
-// asking twice is fine.
+// Do asks, and asks again when the service is busy or out. A request that only reads may be made
+// twice, and one that writes says when it may not.
 func (s *Session) Do(ctx context.Context, call *Call) (*Answer, error) {
 	renewed := false
 	for try := 1; ; try++ {
@@ -137,7 +141,7 @@ func (s *Session) Do(ctx context.Context, call *Call) (*Answer, error) {
 		if wait == 0 {
 			wait = time.Duration(1<<(2*try-2)) * time.Second
 		}
-		if !failure.Passing() || try >= tries || wait > patience {
+		if !failure.Passing() || try >= tries || wait > patience || call.Once && failure.Code == Unavailable {
 			return nil, err
 		}
 		if err := s.sleep(ctx, wait); err != nil {
@@ -210,6 +214,8 @@ func (c *Call) request(ctx context.Context, address *url.URL) (*http.Request, er
 	var body io.Reader
 	method, kind := c.Method, ""
 	switch {
+	case c.Body != nil:
+		body, kind = bytes.NewReader(c.Body), "application/octet-stream"
 	case c.Form != nil:
 		body, kind = strings.NewReader(c.Form.Encode()), "application/x-www-form-urlencoded"
 	case c.JSON != nil:

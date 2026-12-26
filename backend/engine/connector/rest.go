@@ -78,7 +78,7 @@ func Valid(spec *Spec, fields map[string]string) string {
 			if err != nil || address.Host == "" || address.User != nil || address.Scheme != "https" && address.Scheme != "http" {
 				return field.Name
 			}
-		case strings.ContainsAny(value, "\r\n\x00"):
+		case strings.ContainsAny(value, "\r\n\x00") && !field.Long:
 			return field.Name
 		}
 	}
