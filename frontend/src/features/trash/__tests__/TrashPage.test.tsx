@@ -101,7 +101,7 @@ describe('TrashPage — listing', () => {
     expect(screen.getByText(/Some de vez/)).toBeInTheDocument();
     // The API sent a machine key; the page rendered it in the reader's language.
     expect(
-      screen.getByText(/precisa ser adicionado de novo ao dashboard/),
+      screen.getByText(/precisa ser adicionada de novo ao dashboard/),
     ).toBeInTheDocument();
     // The retention window comes from the server, never from a constant here
     // — it appears in the subtitle and again in the footnote.
@@ -188,7 +188,7 @@ describe('TrashPage — restore', () => {
         expect.objectContaining({
           // The note the API sent, rendered in the reader's language, plus a
           // link straight to the object that came back.
-          description: expect.stringContaining('adicionado de novo ao dashboard'),
+          description: expect.stringContaining('adicionada de novo ao dashboard'),
           action: expect.objectContaining({ label: 'Abrir' }),
         }),
       ),

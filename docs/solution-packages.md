@@ -1,7 +1,7 @@
 # Portable solution packages
 
 Software houses can configure a solution once and install it in another customer
-workspace from **Settings → Integrations → Solution packages**. The package contains
+workspace from **Settings → Solution packages**. The package contains
 model, analysis and dashboard definitions. Each destination chooses its own existing
 connections. Installation creates ordinary editable content, and later imports can
 update the same content without duplicating it.

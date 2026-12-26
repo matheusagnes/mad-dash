@@ -185,7 +185,7 @@ try {
   });
   await call('post', `/api/v1/dashboards/${dashboard.ulid}/publish`, { headers });
   page = await begin('customer-embed-center', 'en');
-  await page.goto(`${studio}/settings/integrations`);
+  await page.goto(`${studio}/settings/embed`);
   await expect(page.getByLabel('Find dashboard')).toBeVisible();
   await cue(
     'Parta de um painel publicado que filtre cada consulta pelo cliente.',

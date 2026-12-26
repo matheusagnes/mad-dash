@@ -1,6 +1,6 @@
 # Access groups
 
-Administrators and owners can manage groups under **Settings → Team and access**.
+Administrators and owners can manage groups under **Settings → Access groups**.
 Create a group such as Finance, select existing organization members, then select
 that group in the **Access** section of a connection or collection. The same group
 can be assigned to several resources; membership changes apply to all of them on

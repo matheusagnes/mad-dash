@@ -296,7 +296,7 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
   connection, a dashboard or a single widget and resolve most-specific-first, with the
   inherited level always shown on screen. Scheduled policies are refreshed by a warm-up
   sweep (plus an **Aquecer agora** button), so no human ever waits for a cold query. Hit
-  rate and average render time per dashboard land in Settings › Uso.
+  rate and average render time per dashboard land in Settings › Usage.
 - **Dataset materialization** — run a model's query once on a schedule into a managed
   table and route every query there while it is fresh, with the freshness stated out loud
   ("Dados de 08:00") on the model and on every widget built from it, and an automatic
@@ -521,7 +521,7 @@ Honest gaps, not a wish list.
 - **Saved questions are not objects.** An `/explore` question lives in its URL and the
   only way to keep it is to turn it into a widget. A versionable, alertable "answer" you
   can point another question at is open, as is a multi-step SQL notebook.
-- **Usage analytics is one fixed page.** Settings › Uso answers a single summary
+- **Usage analytics is one fixed page.** Settings › Usage answers a single summary
   endpoint; there is no way to model, dashboard, alert on or export the usage and audit
   event stream.
 

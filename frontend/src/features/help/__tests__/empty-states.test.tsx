@@ -83,7 +83,7 @@ describe('dashboards', () => {
   it('says what a dashboard is and gives the primary action', async () => {
     renderWithProviders(<DashboardListPage />, { route: '/dashboards' });
 
-    expect(await screen.findByText(/Um dashboard reúne vários widgets/)).toBeInTheDocument();
+    expect(await screen.findByText(/Um dashboard reúne várias análises/)).toBeInTheDocument();
     expect(
       screen.getAllByRole('button', { name: /Novo dashboard|Criar dashboard/ }).length,
     ).toBeGreaterThan(0);
@@ -124,13 +124,13 @@ describe('dashboards', () => {
     const user = userEvent.setup();
     renderWithProviders(<DashboardListPage />, { route: '/dashboards' });
 
-    await screen.findByText(/Um dashboard reúne vários widgets/);
+    await screen.findByText(/Um dashboard reúne várias análises/);
     await user.type(screen.getByPlaceholderText(/Buscar/i), 'zzz');
 
     expect(await screen.findByText(/Nada encontrado para "zzz"/)).toBeInTheDocument();
     const clear = screen.getByRole('button', { name: 'Limpar busca' });
     await user.click(clear);
-    expect(await screen.findByText(/Um dashboard reúne vários widgets/)).toBeInTheDocument();
+    expect(await screen.findByText(/Um dashboard reúne várias análises/)).toBeInTheDocument();
   });
 });
 
@@ -138,7 +138,7 @@ describe('widgets', () => {
   it('says what a widget is and offers both ways to make one', async () => {
     renderWithProviders(<WidgetListPage />, { route: '/widgets' });
 
-    expect(await screen.findByText(/Um widget é uma pergunta/)).toBeInTheDocument();
+    expect(await screen.findByText(/Uma análise é uma pergunta/)).toBeInTheDocument();
     // The deterministic shortcut out of an empty workspace.
     expect(screen.getByRole('link', { name: /Explorar dados/ })).toHaveAttribute('href', '/browse');
   });
@@ -147,7 +147,7 @@ describe('widgets', () => {
     const user = userEvent.setup();
     renderWithProviders(<WidgetListPage />, { route: '/widgets' });
 
-    await screen.findByText(/Um widget é uma pergunta/);
+    await screen.findByText(/Uma análise é uma pergunta/);
     await user.type(screen.getByPlaceholderText(/Buscar/i), 'zzz');
 
     expect(await screen.findByRole('button', { name: 'Limpar busca' })).toBeInTheDocument();
@@ -187,7 +187,7 @@ describe('models', () => {
     const user = userEvent.setup();
     renderWithProviders(<DatasetListPage />, { route: '/models' });
 
-    await user.click(await screen.findByRole('button', { name: /Modelo ou widget/ }));
+    await user.click(await screen.findByRole('button', { name: /Modelo ou análise/ }));
     expect(await screen.findByText(/Um modelo descreve os dados uma vez/)).toBeInTheDocument();
   });
 });

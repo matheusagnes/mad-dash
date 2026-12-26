@@ -13,11 +13,11 @@ dashboard lists retain their own governance sections.
 model or pivot. A fresh question does not restore a previous unfinished analysis.
 With no models yet, the source picker opens on tables.
 
-Settings are addressable: `/settings/team`, `/settings/workspace`,
-`/settings/delivery`, `/settings/integrations`, `/settings/operations` and
-`/settings/metadata`. Only the active section's permitted panels mount. Editors
-retain models-as-code under Integrations; SSO and MCP administration stay admin-only.
-`/settings` resolves to Team for administrators or Workspace for other members.
+Each subject of the settings is a page with its own address, such as `/settings/team`,
+`/settings/sso`, `/settings/api-keys` or `/settings/cache`. A menu beside them has the pages
+that the role may open, by group; on a narrow screen it is a list to choose from. The list of
+pages is `GROUPS` in `frontend/src/app/pages/settings.tsx`: a new panel is one more line there.
+`/settings` resolves to Team for administrators and to Preferences for other members.
 
 ## First-run principles
 
@@ -72,7 +72,7 @@ onboarding queries refresh after upload.
 The optional choice **Acompanhar meu negócio** / **Entregar no meu sistema**
 adapts the suggested next action. Business users are directed to the existing
 sales, receivables and operations kits. Product integrators are directed to the
-integration assistant in `/settings/integrations`, which supports customer-filter
+integration assistant in `/settings/embed`, which supports customer-filter
 review and a downloadable portal example. Both paths retain the CSV, database
 and fictional example options; neither creates content simply by being selected.
 

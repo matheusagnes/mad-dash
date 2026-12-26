@@ -541,7 +541,7 @@ protected branch that runs the dry run with a token-scoped `.env`:
 
 ## In the studio
 
-**Settings › Modelos como código** carries the two moments a browser beats a shell:
+**Settings › Models as code** carries the two moments a browser beats a shell:
 
 - **Download** the organization's models as a `.zip` of YAML — the identical bytes
   `mad-dash:export` writes, ready to commit;

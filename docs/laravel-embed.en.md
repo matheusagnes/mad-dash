@@ -31,7 +31,7 @@ Laravel 13 / PHP 8.4; your application's account and authorization model still n
 the explicit adaptation described in the README.
 
 - Copy the service, controller and configuration. Merge the route into `routes/web.php`.
-- Create a key with the **Editor** role in **Settings → Integrations → API keys**.
+- Create a key with the **Editor** role in **Settings → API keys**.
 - Set `MAD_DASH_API_URL`, `MAD_DASH_API_KEY`, `MAD_DASH_DASHBOARD` and
   `MAD_DASH_CUSTOMER_PARAMETER` on the server. The key never goes into a `VITE_`
   variable or browser configuration.

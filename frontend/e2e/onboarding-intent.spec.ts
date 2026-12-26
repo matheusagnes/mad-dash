@@ -68,7 +68,7 @@ test('personal onboarding intent survives reload and leads to the existing workf
     ).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath('intent-mobile.png'), fullPage: true });
     await page.getByRole('link', { name: 'Abrir assistente de integração' }).click();
-    await expect(page).toHaveURL(/\/settings\/integrations$/);
+    await expect(page).toHaveURL(/\/settings\/embed$/);
     await expect(page.locator('#integration-title')).toBeVisible();
     const saved = (await (await request.get(`${apiUrl}/api/v1/onboarding`, { headers })).json())
       .data;
