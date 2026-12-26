@@ -1,6 +1,7 @@
 package boards
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -56,8 +57,9 @@ func TableIn(ctx context.Context, schema *transport.Schema, source *models.DataS
 	}
 	var columns []meaning.Column
 	for _, column := range schema.Tables[at].Columns {
+		said := metadata[source.ID].Column(name, column.Name)
 		columns = append(columns, meaning.Column{
-			Name: column.Name, Native: column.Type, NotAdditive: metadata[source.ID].Column(name, column.Name).NotAdditive,
+			Name: column.Name, Native: column.Type, NotAdditive: said.NotAdditive, ReadAs: cmp.Or(said.ReadAs(), column.ReadAs),
 		})
 	}
 	definition := meaning.Explore(name, columns)

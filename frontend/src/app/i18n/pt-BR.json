@@ -152,7 +152,8 @@
       "fkLabelFor": "Coluna exibida de {{column}}",
       "fkHint": "Em branco, usa a coluna de rótulo da tabela de destino. Se não houver rótulo, mostramos o id.",
       "readAs": "Ler como",
-      "readAsFor": "Ler {{column}} como"
+      "readAsFor": "Ler {{column}} como",
+      "found": "{{type}} (encontrado nos valores)"
     },
     "preview": {
       "title": "Prévia do efeito",

@@ -102,6 +102,11 @@ words of [the models](semantic-layer.md#reading-a-column), and every model made 
 with it. The models that exist do not change. It takes the place of the semantic type, which was for
 the type of the column.
 
+In SQLite, and so in what people upload, a date is a text. A column that has only ISO 8601 dates in
+the first rows is already read as a date, and the answer of the columns has it in `found`. What a
+person says wins over it: `{"type": "string", "read": ""}` says that the column is a text after all,
+and `null` goes back to what was found.
+
 ---
 
 ## 4. FK display remapping

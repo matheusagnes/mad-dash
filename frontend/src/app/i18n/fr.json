@@ -152,7 +152,8 @@
       "fkLabelFor": "Colonne affichée pour {{column}}",
       "fkHint": "Si vide, la colonne de libellé de la table cible est utilisée. Sans aucun libellé, l’identifiant est affiché.",
       "readAs": "Lire comme",
-      "readAsFor": "Lire {{column}} comme"
+      "readAsFor": "Lire {{column}} comme",
+      "found": "{{type}} (trouvé dans les valeurs)"
     },
     "preview": {
       "title": "Aperçu en direct",

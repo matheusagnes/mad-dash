@@ -152,7 +152,8 @@
       "fkLabelFor": "Displayed column for {{column}}",
       "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown.",
       "readAs": "Read as",
-      "readAsFor": "Read {{column}} as"
+      "readAsFor": "Read {{column}} as",
+      "found": "{{type}} (found in the values)"
     },
     "preview": {
       "title": "Live preview",

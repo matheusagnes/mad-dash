@@ -152,7 +152,8 @@
       "fkLabelFor": "Columna mostrada de {{column}}",
       "fkHint": "Si se deja vacío, se usa la columna de etiqueta de la tabla de destino. Sin etiqueta, se muestra el id.",
       "readAs": "Leer como",
-      "readAsFor": "Leer {{column}} como"
+      "readAsFor": "Leer {{column}} como",
+      "found": "{{type}} (encontrado en los valores)"
     },
     "preview": {
       "title": "Vista previa del efecto",

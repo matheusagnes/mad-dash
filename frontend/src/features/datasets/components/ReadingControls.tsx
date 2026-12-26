@@ -26,6 +26,7 @@ import {
   isPath,
   notRead,
   readingsOf,
+  typeAndReading,
   type DocumentField,
   type ReadAs,
 } from '../lib/readings';
@@ -50,7 +51,7 @@ export function ReadingOptions({ native }: { native: FieldType }) {
 
 export function readAsOf(value: string): ReadAs | null {
   const [type, read] = value.split('|');
-  return read ? ({ type, read } as ReadAs) : null;
+  return read === undefined ? null : ({ type, read } as ReadAs);
 }
 
 /** The type of a field, and what else its column can be read as. */
@@ -69,7 +70,7 @@ export function FieldTypeSelect({ field, native }: { field: ColumnField; native:
     // What it means was chosen for the other type.
     delete next.semanticType;
     delete next.formatOptions;
-    updateField(field.name, { ...next, ...readAsOf(value) });
+    updateField(field.name, { ...next, ...typeAndReading(native, readAsOf(value)) });
   };
 
   return (
