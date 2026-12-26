@@ -8,9 +8,12 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/testing/webtest"
 
+	"app/deliveries"
 	"app/models"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -179,5 +182,39 @@ func TestOnlyAdministratorsEnterASpace(t *testing.T) {
 	refused(t, there.Get("/api/v1/datasources"), http.StatusNotFound, "resource.not_found")
 	if strings.Contains(client.WithToken(bia.Token).Get("/api/v1/auth/me").AssertOK().Body, made.Organization) {
 		t.Error("the space is still in the list of who is no administrator")
+	}
+}
+
+// Whoever tries things in a space does not send them to anybody.
+func TestNothingLeavesASpaceByItself(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	source := connect(t, client, ana, nil)
+	home := client.WithToken(ana.Token)
+	home.PostJSON(widgets, map[string]any{"name": "Watched", "kind": "sql", "dataSourceUlid": source.ULID, "spec": map[string]any{
+		"sql": "SELECT 1 AS n", "display": map[string]any{"type": "table"},
+	}}).AssertStatus(http.StatusCreated)
+	made := inData[madeSpace](t, home.PostJSON(spacesURL, map[string]any{"name": "Try"}).AssertStatus(http.StatusCreated))
+
+	all, err := tenant.Unscoped[models.Widget]("the test looks at both organizations").Get(client.Context())
+	if err != nil || len(all) != 2 {
+		t.Fatalf("got %d cards and %v", len(all), err)
+	}
+	var here string
+	for _, widget := range all {
+		alert := models.WidgetAlert{
+			OrganizationID: widget.OrganizationID, WidgetID: widget.ID, MetricPath: "n", Aggregation: "last", Operator: "gt",
+			Enabled: true, RunAsUserID: &ana.User.ID, ExecutionBound: true, CooldownMinutes: 60,
+		}
+		if err := model.Create(client.Context(), &alert); err != nil {
+			t.Fatal(err)
+		}
+		if widget.OrganizationID == ana.Organization.ID {
+			here = alert.ULID
+		}
+	}
+	due, err := deliveries.DueAlerts(client.Context())
+	if err != nil || len(due) != 1 || due[0].ULID != here {
+		t.Errorf("due are %v (%v), and not only the one that is not of %s", due, err, made.Name)
 	}
 }
