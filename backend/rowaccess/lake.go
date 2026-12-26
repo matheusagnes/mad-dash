@@ -26,7 +26,7 @@ func others(ctx context.Context) ([]string, error) {
 		Ruled        bool
 	}](ctx, `SELECT t.name, t.data_source_id, s.row_security_enabled AS ruled
 		FROM lake_tables t JOIN data_sources s ON s.id = t.data_source_id
-		WHERE t.organization_id = ? AND (s.restricted = true OR s.row_security_enabled = true)`, tenant.Organization(ctx).ID)
+		WHERE t.organization_id = ?`, tenant.Organization(ctx).ID)
 	if err != nil || len(tables) == 0 {
 		return nil, err
 	}

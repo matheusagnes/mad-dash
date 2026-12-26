@@ -22,6 +22,8 @@ import (
 
 	"app/engine/lake"
 	"app/models"
+	"app/services"
+	"app/tenant"
 	"app/tests"
 )
 
@@ -145,7 +147,10 @@ func lakeMarket(t *testing.T) *market {
 	copied := keep(payroll, "qxsalaries", lake.Field{Name: "id", Type: lake.Integer}, lake.Field{Name: "qxperson", Type: lake.Text}, lake.Field{Name: "qxwage", Type: lake.Integer})
 
 	owner := m.client.WithToken(m.ana.Token)
-	owner.Get("/api/v1/datasources/" + m.source.ULID + "/schema").AssertOK() // Explore data shows what it finds
+	home := tenant.WithOrganization(m.client.Context(), &m.ana.Organization)
+	if err := services.From(home).Databases.Remember(home, &m.source); err != nil { // as when a copy is published
+		t.Fatal(err)
+	}
 	made := func(address string, body any) string {
 		t.Helper()
 
@@ -297,7 +302,13 @@ func TestNoChannelGivesATableOfTheLakeThatIsForOthers(t *testing.T) {
 		}).AssertStatus(http.StatusCreated)
 		sent := mailtest.New(m.client)
 		m.client.Command("mad-dash:check-alerts").AssertSuccessful()
-		if len(sent.Emails()) != 0 || len(m.hook.messages) != 0 {
+		for _, email := range sent.Emails() { // she is told that it stopped
+			if len(email.To) != 1 || !email.HasTo("eva@example.com") {
+				t.Errorf("an alert about what Eva may not read went to %v", email.To)
+			}
+			m.check(t, "the alert", &m.eva, email.Subject+email.HTML+email.Text)
+		}
+		if len(m.hook.messages) != 0 {
 			t.Errorf("an alert went out about what Eva may not read: %v", m.hook.messages)
 		}
 		tomorrow := date.Now(m.client.Context()).UTC().AddDate(0, 0, 1)
