@@ -45,6 +45,7 @@ function useWidgetWith(
   const reading = readingOf(kept, paramsKey);
   const query = useWidgetRender(widget, params, paramsKey, dashUlid, mode, filters, reading);
   const table: TableReader = {
+    widget,
     reading,
     meta: query.data?.meta.table,
     busy: query.isFetching,

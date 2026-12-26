@@ -4018,7 +4018,10 @@
         "currency": "Currency",
         "percent": "Percent",
         "duration": "Duration",
-        "date": "Date"
+        "date": "Date",
+        "url": "Link",
+        "email": "Email",
+        "image": "Picture"
       },
       "byColumn": "Format of each column",
       "currency": "Currency",
@@ -4045,7 +4048,8 @@
         "month_long": "January 2026",
         "quarter": "Q1 2026",
         "year": "2026"
-      }
+      },
+      "imageHint": "The column needs the https address of the picture, on one of the sites that this installation allows. Any other shows a link."
     },
     "conditions": {
       "title": "Colors by rule",
@@ -4243,6 +4247,21 @@
       "title": "A question with steps or its own calculations",
       "description": "Here you change the look and the interactions. The steps of the question are edited in Explore.",
       "edit": "Edit in Explore"
+    },
+    "grid": {
+      "title": "Rows and columns",
+      "freeze": "Frozen columns",
+      "freezeHint": "They stay in place when the others scroll.",
+      "none": "None",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "stripes": "Striped rows",
+      "numbers": "Number the rows",
+      "wrap": "Wrap long texts",
+      "widths": "Width of the columns",
+      "widthsHint": "In pixels, from {{least}} to {{most}}. Empty fits the content.",
+      "automatic": "Automatic",
+      "list": "Show as a list"
     }
   },
   "dash": {

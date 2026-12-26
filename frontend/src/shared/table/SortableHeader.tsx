@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { type CSSProperties, type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TableColumn } from '../blocks/types';
 import { type Reading, sortedNext } from './reading';
@@ -10,12 +10,18 @@ export function SortableHeader({
   onRead,
   menuOpen,
   onMenu,
+  className,
+  style,
+  children,
 }: {
   column: TableColumn;
   reading: Reading;
   onRead: (next: Reading) => void;
   menuOpen: boolean;
   onMenu: (button: HTMLButtonElement | null) => void;
+  className: string;
+  style?: CSSProperties;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation('table');
   const menu = useRef<HTMLButtonElement>(null);
@@ -25,7 +31,8 @@ export function SortableHeader({
 
   return (
     <th
-      className={column.align === 'right' ? 'r' : ''}
+      className={className}
+      style={style}
       data-label={label}
       aria-sort={sort === null ? undefined : sort === 'asc' ? 'ascending' : 'descending'}
     >
@@ -53,6 +60,7 @@ export function SortableHeader({
           </svg>
         </button>
       </span>
+      {children}
     </th>
   );
 }

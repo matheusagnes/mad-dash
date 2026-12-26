@@ -116,6 +116,8 @@ type Settings struct {
 
 	Usage UsageSettings
 	Embed EmbedSettings
+	// Sites are the ones whose pictures may be in a table, as https://name: MD_ALLOWED_SITES.
+	Sites []string
 
 	Notify   notify.Settings
 	Channels int // MD_NOTIFY_MAX_CHANNELS, of an alert or a subscription
@@ -302,6 +304,8 @@ func settings(env *config.Env) Settings {
 		OIDCHandshake: time.Duration(env.Int("MD_OIDC_HANDSHAKE_TTL", 600)) * time.Second,
 		SAMLHandshake: time.Duration(env.Int("MD_SAML_HANDSHAKE_TTL", 600)) * time.Second,
 		SAMLOnLogin:   env.Bool("MD_SAML_SHOW_ON_LOGIN", true),
+
+		Sites: sites(env.String("MD_ALLOWED_SITES")),
 
 		TrustedIPs: strings.Split(env.String("MD_OBSERVABILITY_TRUSTED_IPS", "127.0.0.1,::1"), ","),
 		ProbeToken: env.String("MD_PROBE_TOKEN"),

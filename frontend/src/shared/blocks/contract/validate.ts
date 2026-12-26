@@ -43,6 +43,7 @@ import type {
   StageAnnotation,
   StageStep,
   TableColumn,
+  TableGrid,
   Target,
   TimelineItem,
   Tone,
@@ -96,6 +97,7 @@ const FORMAT_KINDS = [
   'date',
   'url',
   'email',
+  'image',
   'weekday',
   'month',
   'hour',
@@ -144,6 +146,19 @@ function blockFormat(x: unknown): BlockFormat | undefined {
     scale: num(x.scale),
     unit: oneOf(x.unit, TIME_UNITS),
     date: oneOf(x.date, DATE_STYLES),
+  };
+}
+function tableGrid(x: unknown, keys: Set<string>): TableGrid | undefined {
+  if (!isObj(x)) return undefined;
+  const freeze = num(x.freeze);
+  const widths = Object.entries(numbersByKey(x.widths) ?? {}).filter(([key]) => keys.has(key));
+  return {
+    freeze: freeze !== undefined && freeze >= 0 && freeze <= 5 ? freeze : undefined,
+    stripes: x.stripes === true,
+    numbers: x.numbers === true,
+    wrap: x.wrap === true,
+    list: x.list === true,
+    widths: Object.fromEntries(widths),
   };
 }
 function formats(x: unknown, length: number): Array<BlockFormat | null> | undefined {
@@ -761,6 +776,7 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         groupBy: groupBy !== undefined && keys.has(groupBy) ? groupBy : undefined,
         totals: totals.length ? totals : undefined,
         grandTotal: raw.grandTotal === false ? false : undefined,
+        grid: tableGrid(raw.grid, keys),
         totalRow: numbersByKey(raw.totalRow),
         subtotalRows: arr(raw.subtotalRows)
           .filter(isObj)

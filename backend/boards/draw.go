@@ -471,6 +471,9 @@ func (c *Card) drawer(ctx context.Context, request *Request) (*drawer, error) {
 	if err := d.period(ctx); err != nil {
 		return nil, err
 	}
+	if err := d.arrange(); err != nil {
+		return nil, err
+	}
 
 	if err := d.follow(ctx); err != nil {
 		return nil, err
