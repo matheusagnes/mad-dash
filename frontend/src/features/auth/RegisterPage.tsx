@@ -18,6 +18,7 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { authApi } from './api';
+import { useCaptcha } from './Captcha';
 import { authProblem, passwordProblem, useAuthOptions } from './password';
 import { useSessionStore } from './session-store';
 
@@ -28,6 +29,7 @@ export function RegisterPage() {
   const setSession = useSessionStore((state) => state.setSession);
   const [formError, setFormError] = useState<string | null>(null);
   const capabilities = useAuthOptions();
+  const captcha = useCaptcha();
   const min = capabilities.data?.passwordMin ?? 8;
 
   const schema = z
@@ -62,10 +64,12 @@ export function RegisterPage() {
         organizationName: values.organizationName,
         email: values.email,
         password: values.password,
+        ...captcha.answer,
       });
       setSession(session.user, session.token);
       navigate('/dashboards', { replace: true });
     } catch (error) {
+      captcha.again();
       const problem = passwordProblem(error, t);
       if (problem !== null) form.setError('password', { message: problem });
       else setFormError(authProblem(error, t));
@@ -182,13 +186,14 @@ export function RegisterPage() {
               )}
             />
 
+            {captcha.field}
             {formError && (
               <p role="alert" className="text-sm font-medium text-destructive">
                 {formError}
               </p>
             )}
 
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" disabled={form.formState.isSubmitting || captcha.waiting}>
               {form.formState.isSubmitting ? t('register.submitting') : t('register.submit')}
             </Button>
           </form>

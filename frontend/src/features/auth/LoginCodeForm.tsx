@@ -16,7 +16,7 @@ export function LoginCodeForm({
   onBack,
 }: {
   challenge: string;
-  onSession: (session: AuthSession) => void;
+  onSession: (session: AuthSession | { renewal: string }) => void;
   onExpired: () => void;
   onBack: () => void;
 }) {

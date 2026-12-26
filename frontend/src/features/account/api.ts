@@ -1,7 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, http } from '@/lib/http';
 
-export type SignInMethod = 'password' | 'oidc' | 'saml' | 'demo' | 'administrator' | 'server';
+export type SignInMethod =
+  | 'password'
+  | 'oidc'
+  | 'saml'
+  | 'ldap'
+  | 'google'
+  | 'microsoft'
+  | 'github'
+  | 'demo'
+  | 'administrator'
+  | 'server';
 
 export interface Session {
   id: number;
@@ -39,7 +49,13 @@ export interface Account {
   hasPassword: boolean;
   /** False when there is one, but not in a session that came through an organization's provider. */
   canChangePassword: boolean;
-  secondFactor: { on: boolean; since: string | null; recoveryCodesLeft: number };
+  secondFactor: {
+    on: boolean;
+    since: string | null;
+    recoveryCodesLeft: number;
+    /** False when it is up to the provider that the person signed in at. */
+    mine: boolean;
+  };
 }
 
 export interface SignInPage {

@@ -40,6 +40,7 @@ const (
 	Local Source = "local" // somebody of the organization
 	SCIM  Source = "scim"
 	SAML  Source = "saml"
+	LDAP  Source = "ldap"
 )
 
 // Role is what a member may do. Each one may do all that the ones before it may.

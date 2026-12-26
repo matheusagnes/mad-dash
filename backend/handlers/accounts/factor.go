@@ -32,9 +32,10 @@ const answerWithin = 10 * time.Minute
 // halfway says that somebody knew the password of a person. It holds the hash, so another
 // password ends it.
 type halfway struct {
-	Person   int64     `json:"halfway"`
-	Password string    `json:"password"`
-	Until    time.Time `json:"until"`
+	Person   int64         `json:"halfway"`
+	Password string        `json:"password"`
+	Method   models.Method `json:"method"`
+	Until    time.Time     `json:"until"`
 }
 
 func fingerprint(user *models.User) string {
@@ -43,18 +44,19 @@ func fingerprint(user *models.User) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// askCode answers the right password of whoever has a second factor. There is no session yet.
-func askCode(r *web.Request, user *models.User) *web.Response {
-	content, err := json.Marshal(halfway{user.ID, fingerprint(user), date.Now(r).Add(answerWithin)})
-	if err != nil {
-		return web.Fail(err)
+// Challenge is what whoever has a second factor gets in place of a session, to bring back
+// with a code. It is empty for who has none.
+func Challenge(r *web.Request, user *models.User, method models.Method) (string, error) {
+	factor, err := factors.Of(r, user.ID)
+	if factor == nil || err != nil {
+		return "", err
 	}
-	challenge, err := crypt.EncryptString(r, string(content))
+	content, err := json.Marshal(halfway{user.ID, fingerprint(user), method, date.Now(r).Add(answerWithin)})
 	if err != nil {
-		return web.Fail(err)
+		return "", err
 	}
 
-	return api.OK(map[string]string{"challenge": challenge})
+	return crypt.EncryptString(r, string(content))
 }
 
 // LoginCode is the second step of Login.
@@ -67,13 +69,13 @@ func LoginCode(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	user, factor, err := answering(r, data.String("challenge"))
+	user, factor, method, err := answering(r, data.String("challenge"))
 	if err != nil {
 		return web.Fail(err)
 	}
 	guard := signins.NewGuard(r, user.Email).Codes(*factor.ConfirmedAt)
 	if err := guard.Attempt(); err != nil {
-		if err := signins.Record(r, &user.ID, models.ByPassword, models.TooMany, nil); err != nil {
+		if err := signins.Record(r, &user.ID, method, models.TooMany, nil); err != nil {
 			return web.Fail(err)
 		}
 
@@ -84,42 +86,42 @@ func LoginCode(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !ok {
-		if err := signins.Record(r, &user.ID, models.ByPassword, models.WrongCode, nil); err != nil {
+		if err := signins.Record(r, &user.ID, method, models.WrongCode, nil); err != nil {
 			return web.Fail(err)
 		}
 
 		return web.Fail(wrongCode())
 	}
 
-	return enter(r, guard, user)
+	return enter(r, guard, user, method)
 }
 
-func answering(r *web.Request, challenge string) (*models.User, *models.SecondFactor, error) {
+func answering(r *web.Request, challenge string) (*models.User, *models.SecondFactor, models.Method, error) {
 	late := api.Fail(http.StatusUnauthorized, api.AuthUnauthenticated, "Sign in again.")
 	content, err := crypt.DecryptString(r, challenge)
 	if err != nil {
-		return nil, nil, late
+		return nil, nil, "", late
 	}
 	var half halfway
 	if json.Unmarshal([]byte(content), &half) != nil || half.Person == 0 || !date.Now(r).Before(half.Until) {
-		return nil, nil, late
+		return nil, nil, "", late
 	}
 	user, err := model.Find[models.User](r, half.Person)
 	if db.IsNotFound(err) {
-		return nil, nil, late
+		return nil, nil, "", late
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	if user.DeactivatedAt != nil || fingerprint(&user) != half.Password {
-		return nil, nil, late
+		return nil, nil, "", late
 	}
 	factor, err := factors.Of(r, user.ID)
 	if err == nil && factor == nil {
 		err = late
 	}
 
-	return &user, factor, err
+	return &user, factor, half.Method, err
 }
 
 func wrongCode() error {
@@ -131,7 +133,7 @@ func wrongCode() error {
 
 // ownFactor refuses a session where the second factor is up to somebody else.
 func ownFactor(user *models.User) error {
-	if !mayDecide(user) {
+	if !hasFactor(user) {
 		return api.Fail(http.StatusForbidden, api.AuthForbidden, "This session cannot change the second factor.")
 	}
 
@@ -141,6 +143,37 @@ func ownFactor(user *models.User) error {
 // mayDecide is about what opens the account in every organization. A provider that answers
 // for one of them does not decide who enters the others.
 func mayDecide(user *models.User) bool { return user.HasPassword() && user.OnlyIn == 0 }
+
+// hasFactor is also for who has no password here, and signs in in a way that asks nothing
+// else of them.
+func hasFactor(user *models.User) bool {
+	return mayDecide(user) || user.OnlyIn == 0 && user.Method.Checked()
+}
+
+// again asks a person who is in to prove it: with the password, or by having just signed in
+// when there is none.
+func again(r *web.Request, user *models.User, password string) error {
+	if user.HasPassword() {
+		return confirm(r, user, "currentPassword", password)
+	}
+	session, err := model.Find[models.AccessToken](r, user.SessionID)
+	if err != nil {
+		return err
+	}
+	if date.Now(r).Sub(session.CreatedAt) > answerWithin {
+		return api.Fail(http.StatusForbidden, api.AuthSignInAgain, "Sign out and in again to do this.")
+	}
+
+	return nil
+}
+
+func passwordOf(user *models.User) input.Field {
+	if user.HasPassword() {
+		return input.F("currentPassword", "required|string")
+	}
+
+	return input.F("currentPassword", "sometimes|nullable|string")
+}
 
 // BeginFactor asks for the password: whoever finds a session open could keep the person out.
 func BeginFactor(r *web.Request) *web.Response {
@@ -152,11 +185,11 @@ func BeginFactor(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	data, err = data.Validate(r, input.F("currentPassword", "required|string"))
+	data, err = data.Validate(r, passwordOf(user))
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := confirm(r, user, "currentPassword", data.String("currentPassword")); err != nil {
+	if err := again(r, user, data.String("currentPassword")); err != nil {
 		return web.Fail(err)
 	}
 	secret, uri, err := factors.Begin(r, user)
@@ -242,7 +275,7 @@ func prove(r *web.Request, user *models.User) (*models.SecondFactor, error) {
 	if err != nil {
 		return nil, err
 	}
-	data, err = data.Validate(r, input.F("currentPassword", "required|string"), input.F("code", "required|string|max:40"))
+	data, err = data.Validate(r, passwordOf(user), input.F("code", "required|string|max:40"))
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +286,7 @@ func prove(r *web.Request, user *models.User) (*models.SecondFactor, error) {
 	if factor == nil {
 		return nil, api.NotFound()
 	}
-	if err := confirm(r, user, "currentPassword", data.String("currentPassword")); err != nil {
+	if err := again(r, user, data.String("currentPassword")); err != nil {
 		return nil, err
 	}
 	guard := signins.NewGuard(r, user.Email).Codes(*factor.ConfirmedAt)

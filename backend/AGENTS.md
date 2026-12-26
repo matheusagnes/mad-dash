@@ -55,7 +55,8 @@ The first version was in PHP, and is deleted. Plan and reasons of the rewrite:
 - `signins/`: who signed in and who tried, and how many wrong passwords are too many.
 - `factors/`: the second step of signing in: codes of an app and recovery codes.
 - `passwords/`: what a password may be, and the links to choose another.
-- `oidc/`: signing in at the provider of the whole installation.
+- `oidc/`: signing in at the provider of the whole installation. `ldap/`: checking a password in
+  its directory. `captcha/`: asking whether a person filled in a form.
 - `saml/`: checking what the provider of an organization signed.
 - `scim/`: the protocol of the identity providers. `directory/`: what one of them may do to
   the people of an organization, and the only way it changes them.

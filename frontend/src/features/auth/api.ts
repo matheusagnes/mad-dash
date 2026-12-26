@@ -4,6 +4,7 @@ import type { SessionUser } from './session-store';
 export interface LoginPayload {
   email: string;
   password: string;
+  captcha?: string;
 }
 
 export interface RegisterPayload {
@@ -12,6 +13,7 @@ export interface RegisterPayload {
   password: string;
   // Registering always creates the user's first organization.
   organizationName: string;
+  captcha?: string;
 }
 
 export interface AuthSession {
@@ -24,6 +26,8 @@ export interface SamlLoginOption {
   name: string;
   loginUrl: string;
 }
+
+export type SocialProvider = 'google' | 'microsoft' | 'github';
 
 /**
  * Public SSO config. Unauthenticated by necessity — the login page has to
@@ -45,17 +49,24 @@ export interface SsoConfig {
   enabled: boolean;
   label: string;
   saml: SamlLoginOption[];
+  /** Absent when the installation offers none. */
+  social?: SocialProvider[];
+  captcha?: { provider: 'turnstile' | 'hcaptcha'; siteKey: string };
 }
 
-/** What a right password opens: a session, or the question for the code of the second factor. */
-export type LoginAnswer = AuthSession | { challenge: string };
+/**
+ * What a right password opens: a session, the question for the code of the second factor, or
+ * the secret to choose another when it is too old.
+ */
+export type LoginAnswer = AuthSession | { challenge: string } | { renewal: string };
 
 export const authApi = {
   login: (payload: LoginPayload) => api.post<LoginAnswer>('/api/v1/auth/login', payload),
   loginCode: (challenge: string, code: string) =>
-    api.post<AuthSession>('/api/v1/auth/login/code', { challenge, code }),
+    api.post<AuthSession | { renewal: string }>('/api/v1/auth/login/code', { challenge, code }),
   register: (payload: RegisterPayload) => api.post<AuthSession>('/api/v1/auth/register', payload),
-  forgotPassword: (email: string) => api.post<null>('/api/v1/auth/password/forgot', { email }),
+  forgotPassword: (payload: { email: string; captcha?: string }) =>
+    api.post<null>('/api/v1/auth/password/forgot', payload),
   resetPassword: (token: string, password: string) =>
     api.post<null>('/api/v1/auth/password/reset', { token, password }),
   logout: () => api.post<null>('/api/v1/auth/logout'),

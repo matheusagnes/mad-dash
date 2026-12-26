@@ -10,9 +10,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/shared/ui/form';
 import { Input } from '@/shared/ui/input';
 import { authApi, type AuthSession } from './api';
+import { useCaptcha } from './Captcha';
 import { LoginCodeForm } from './LoginCodeForm';
 import { authProblem, useAuthOptions } from './password';
+import { useRenewal } from './renewal';
 import { useSessionStore } from './session-store';
+
+const names = { google: 'Google', microsoft: 'Microsoft', github: 'GitHub' };
 
 export function LoginPage() {
   const { t } = useTranslation('auth');
@@ -28,6 +32,10 @@ export function LoginPage() {
   // is fetched once and never refetched; a failure simply hides the button
   // (an install without SSO is the common case, not an error worth showing).
   const { data: sso } = useAuthOptions();
+  const social = sso?.social ?? [];
+
+  const captcha = useCaptcha();
+  const renew = useRenewal();
 
   const schema = z.object({
     email: z.email(t('validation.emailInvalid')),
@@ -39,7 +47,11 @@ export function LoginPage() {
     defaultValues: { email: '', password: '' },
   });
 
-  const enter = (session: AuthSession) => {
+  const enter = (session: AuthSession | { renewal: string }) => {
+    if ('renewal' in session) {
+      renew(session.renewal);
+      return;
+    }
     setSession(session.user, session.token);
     const from = (location.state as { from?: string } | null)?.from;
     navigate(from ?? '/dashboards', { replace: true });
@@ -48,12 +60,14 @@ export function LoginPage() {
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
-      const answer = await authApi.login(values);
+      const answer = await authApi.login({ ...values, ...captcha.answer });
       if ('challenge' in answer) {
         form.resetField('password');
+        captcha.again();
         setChallenge(answer.challenge);
       } else enter(answer);
     } catch (error) {
+      captcha.again();
       const wrong = error instanceof ApiError && error.code === 'auth.unauthenticated';
       setFormError(wrong ? t('errors:auth.invalid_credentials') : authProblem(error, t));
     }
@@ -118,13 +132,14 @@ export function LoginPage() {
               )}
             />
 
+            {captcha.field}
             {formError && (
               <p role="alert" className="text-sm font-medium text-destructive">
                 {formError}
               </p>
             )}
 
-            <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Button type="submit" disabled={form.formState.isSubmitting || captcha.waiting}>
               {form.formState.isSubmitting ? t('login.submitting') : t('login.submit')}
             </Button>
             <Link
@@ -136,7 +151,7 @@ export function LoginPage() {
           </form>
         </Form>
 
-        {(sso?.enabled === true || (sso?.saml?.length ?? 0) > 0) && (
+        {(sso?.enabled === true || (sso?.saml?.length ?? 0) > 0 || social.length > 0) && (
           <>
             <div className="my-5 flex items-center gap-3">
               <span className="h-px flex-1 bg-border" />
@@ -161,6 +176,20 @@ export function LoginPage() {
                   {t('login.ssoSubmit', { label: sso.label })}
                 </Button>
               )}
+
+              {social.map((provider) => (
+                <Button
+                  key={provider}
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    window.location.href = apiUrl(`/api/v1/auth/social/${provider}/redirect`);
+                  }}
+                >
+                  {t('login.ssoSubmit', { label: names[provider] })}
+                </Button>
+              ))}
 
               {/* One button per organization with SAML: the federation is
                   per-workspace, and nothing about an anonymous visitor tells

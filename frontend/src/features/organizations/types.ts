@@ -33,6 +33,8 @@ export interface OrganizationSummary {
   current: boolean;
   /** Nothing in it opens until the person turns on a second factor. */
   secondFactorMissing?: boolean;
+  /** Another rule that keeps the person out now. */
+  refusedBy?: 'auth.network_refused' | 'auth.outside_hours' | 'auth.sso_required';
 }
 
 /** GET /auth/me — the signed-in user plus every organization they belong to. */

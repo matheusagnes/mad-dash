@@ -11,14 +11,29 @@ import (
 type Method string
 
 const (
-	ByPassword Method = "password"
-	ByOIDC     Method = "oidc"
-	BySAML     Method = "saml"
-	ByDemo     Method = "demo"
+	ByPassword  Method = "password"
+	ByOIDC      Method = "oidc"
+	BySAML      Method = "saml"
+	ByLDAP      Method = "ldap"
+	ByGoogle    Method = "google"
+	ByMicrosoft Method = "microsoft"
+	ByGitHub    Method = "github"
+	ByDemo      Method = "demo"
 	// The next ones are not of a sign-in, but of who changed an account for somebody.
 	ByAdministrator Method = "administrator"
 	ByServer        Method = "server"
 )
+
+// Checked are the ones where the only thing asked was a password, or an account that is not
+// of the company. The second step is ours to ask then.
+func (m Method) Checked() bool {
+	switch m {
+	case ByPassword, ByLDAP, ByGoogle, ByMicrosoft, ByGitHub:
+		return true
+	}
+
+	return false
+}
 
 // AccessToken is a session of the studio. Only the sha256 of its secret is stored.
 type AccessToken struct {
@@ -86,13 +101,29 @@ type SignIn struct {
 	By   *User `model:"belongs_to"`
 }
 
-// PasswordLink lets who reads the emails of a person choose their password, once.
+// SocialAccount is the one that a person has at a provider that anybody may use. It is found
+// by its id there, since the address may change hands.
+type SocialAccount struct {
+	model.Model
+
+	ID         int64
+	UserID     int64
+	Provider   Method
+	ProviderID string
+	CreatedAt  time.Time
+
+	User *User `model:"belongs_to"`
+}
+
+// PasswordLink lets somebody choose a password, once: who reads the emails of the person, or
+// who knew the one that expired.
 type PasswordLink struct {
 	model.Model
 
 	ID        int64
 	UserID    int64
 	TokenHash string `json:"-"`
+	Emailed   bool   // using it proves whose the address is
 	ExpiresAt time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time

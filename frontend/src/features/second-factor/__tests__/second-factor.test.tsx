@@ -8,7 +8,7 @@ import { useSessionStore } from '@/features/auth/session-store';
 import { renderWithProviders } from '@/features/settings/__tests__/test-utils';
 import { setupTestServer } from '@/test/msw';
 import { MemberFactor } from '../MemberFactor';
-import { RequireSecondFactor } from '../RequireSecondFactor';
+import { OrganizationGate } from '../OrganizationGate';
 import { SecondFactorPanel } from '../SecondFactorPanel';
 import { SignInRulesPanel } from '../SignInRulesPanel';
 
@@ -16,6 +16,17 @@ const server = setupTestServer();
 beforeAll(async () => {
   await i18n.changeLanguage('pt-BR');
 });
+
+const rules = {
+  requireSecondFactor: false,
+  withoutSecondFactor: 0,
+  allowedIps: [],
+  openHours: [],
+  timezone: 'America/Sao_Paulo',
+  refusePasswords: false,
+  signOn: true,
+  you: { address: '203.0.113.7', network: '203.0.113.7', proxyUnknown: false },
+};
 
 const refuse = (field: string, rule: string) =>
   HttpResponse.json(
@@ -138,6 +149,7 @@ it('keeps the recovery codes on the screen until the person has them', async () 
             on,
             since: on ? '2026-12-26T10:00:00+00:00' : null,
             recoveryCodesLeft: 10,
+            mine: true,
           },
         },
       }),
@@ -176,9 +188,9 @@ it('shows only the page to turn it on while the organization waits for it', asyn
   );
   const user = userEvent.setup();
   renderWithProviders(
-    <RequireSecondFactor>
+    <OrganizationGate>
       <p>The studio</p>
-    </RequireSecondFactor>,
+    </OrganizationGate>,
   );
   expect(await screen.findByText(/Acme exige um segundo passo/)).toBeInTheDocument();
   expect(screen.queryByText('The studio')).not.toBeInTheDocument();
@@ -193,11 +205,13 @@ describe('for administrators', () => {
     const sent: unknown[] = [];
     server.use(
       http.get('*/api/v1/organizations/current/sign-in-rules', () =>
-        HttpResponse.json({ data: { requireSecondFactor: false, withoutSecondFactor: 3 } }),
+        HttpResponse.json({ data: { ...rules, withoutSecondFactor: 3 } }),
       ),
       http.put('*/api/v1/organizations/current/sign-in-rules', async ({ request }) => {
         sent.push(await request.json());
-        return HttpResponse.json({ data: { requireSecondFactor: true, withoutSecondFactor: 3 } });
+        return HttpResponse.json({
+          data: { ...rules, requireSecondFactor: true, withoutSecondFactor: 3 },
+        });
       }),
     );
     const user = userEvent.setup();
@@ -217,7 +231,7 @@ describe('for administrators', () => {
         HttpResponse.json({
           data: {
             on: true,
-            hasPassword: true,
+            mine: true,
             since: '2026-12-26T10:00:00+00:00',
             kept: 'elsewhere',
           },

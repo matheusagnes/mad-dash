@@ -3,7 +3,7 @@ import { AuthLayout } from '@/app/layouts/AuthLayout';
 import { RouteFallback } from '@/app/layouts/RouteFallback';
 import { StudioLayout } from '@/app/layouts/StudioLayout';
 import { RequireAuth } from '@/features/auth/RequireAuth';
-import { RequireSecondFactor } from '@/features/second-factor/RequireSecondFactor';
+import { OrganizationGate } from '@/features/second-factor/OrganizationGate';
 import { RequireEditor } from '@/features/organizations/RequireEditor';
 
 /**
@@ -82,9 +82,9 @@ export const router = createBrowserRouter([
     children: [
       {
         element: (
-          <RequireSecondFactor>
+          <OrganizationGate>
             <StudioLayout />
-          </RequireSecondFactor>
+          </OrganizationGate>
         ),
         children: [
           { path: '/', element: <Navigate to="/home" replace /> },

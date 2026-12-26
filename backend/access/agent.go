@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
-	"app/factors"
 	"app/models"
 	"app/services"
 	"app/tenant"
@@ -51,12 +50,8 @@ func (Agent) Handle(r *web.Request, next web.Next) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	missing, err := factors.Missing(r, token.Creator, membership.Organization)
-	if err != nil {
+	if err := enters(r, token.Creator, &membership); err != nil {
 		return web.Fail(err)
-	}
-	if missing {
-		return needsFactor()
 	}
 	if err := model.Update(r, token, db.Values{"last_used_at": date.Now(r)}); err != nil {
 		return web.Fail(err)

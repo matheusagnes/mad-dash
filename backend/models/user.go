@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 )
@@ -19,6 +20,7 @@ type User struct {
 	Email                 string     `json:"email"`
 	EmailVerifiedAt       *time.Time `json:"-"`
 	Password              string     `json:"-"`
+	PasswordChangedAt     *time.Time `json:"-"`
 	CurrentOrganizationID *int64     `json:"-"`
 	Locale                string     `json:"locale"`
 	Service               bool       `json:"-"` // the account of a key, which nobody signs in to
@@ -44,6 +46,8 @@ func (u User) AuthRememberToken() string { return "" }
 // SetPassword stores the hash of password. Bcrypt only looks at the first 72
 // bytes, and the framework refuses more: here somebody may choose a longer one.
 func (u *User) SetPassword(ctx context.Context, password string) (err error) {
+	now := date.Now(ctx)
+	u.PasswordChangedAt = &now
 	u.Password, err = hash.Make(ctx, password[:min(len(password), hash.MaxBytes)])
 
 	return err

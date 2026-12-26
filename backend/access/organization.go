@@ -9,7 +9,6 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
-	"app/factors"
 	"app/models"
 	"app/tenant"
 )
@@ -37,12 +36,8 @@ func (Organization) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(api.Fail(http.StatusNotFound, api.ResourceNotFound, "Organization not found."))
 	}
 
-	missing, err := factors.Missing(r, user, chosen.Organization)
-	if err != nil {
+	if err := enters(r, user, chosen); err != nil {
 		return web.Fail(err)
-	}
-	if missing {
-		return needsFactor()
 	}
 
 	// A person who only reads still has stars and first steps of their own. A key has not.
@@ -62,10 +57,6 @@ func (Active) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return next(r)
-}
-
-func needsFactor() *web.Response {
-	return web.Fail(api.Fail(http.StatusForbidden, api.AuthSecondFactorRequired, "This organization asks for a second factor. Turn yours on."))
 }
 
 func deactivated() *web.Response {

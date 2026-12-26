@@ -28,6 +28,7 @@ export function brokenRule(error: unknown, field: string): string | null {
 export function passwordProblem(error: unknown, t: TFunction, field = 'password'): string | null {
   const [rule, parameter] = brokenRule(error, field)?.split(':') ?? [];
   if (rule === 'min') return t('auth:validation.passwordMin', { min: parameter });
+  if (rule === 'different') return t('auth:validation.passwordDifferent');
   if (rule === 'common') return t('auth:validation.passwordCommon');
   if (rule === 'current_password') return t('auth:validation.passwordWrong');
   return null;

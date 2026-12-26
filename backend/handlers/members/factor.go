@@ -26,12 +26,16 @@ func ShowFactor(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	mine, err := factors.Applies(r, member.User, member.OrganizationID)
+	if err != nil {
+		return web.Fail(err)
+	}
 	shown := struct {
-		On          bool    `json:"on"`
-		HasPassword bool    `json:"hasPassword"`
-		Since       *string `json:"since"`
-		Kept        *string `json:"kept"` // why it may not be reset, or nil
-	}{On: factor != nil, HasPassword: member.User.HasPassword()}
+		On    bool    `json:"on"`
+		Mine  bool    `json:"mine"` // false when who vouches for the member answers for it
+		Since *string `json:"since"`
+		Kept  *string `json:"kept"` // why it may not be reset, or nil
+	}{On: factor != nil, Mine: mine}
 	if factor != nil {
 		shown.Since = api.Time(factor.ConfirmedAt)
 		if shown.Kept, err = kept(r, member); err != nil {
