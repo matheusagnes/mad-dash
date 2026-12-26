@@ -200,7 +200,7 @@ func mustVouch(ctx context.Context, before, after *models.DataSource) error {
 		return nil
 	}
 
-	return api.Fail(http.StatusForbidden, api.Forbidden, "Only administrators choose what is entered with the identity of this server.",
+	return api.Fail(http.StatusForbidden, api.AuthForbidden, "Only administrators choose what is entered with the identity of this server.",
 		map[string]string{"requiredRole": string(models.Admin)})
 }
 

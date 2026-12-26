@@ -166,7 +166,7 @@ func TestWhatOfTheContentNeedsAHand(t *testing.T) {
 		t.Errorf("got %q, not %q", got, want)
 	}
 	// Everybody lands on it.
-	owner.PatchJSON("/api/v1/organizations/"+w.ana.Organization.ULID, map[string]any{"homeDashboardUlid": nobody}).AssertOK()
+	owner.PatchJSON(current, map[string]any{"homeDashboardUlid": nobody}).AssertOK()
 	if got, want := w.unused(), []string{"widget " + twin}; !slices.Equal(got, want) {
 		t.Errorf("got %q, not %q", got, want)
 	}
@@ -231,7 +231,7 @@ func TestWhatIsOnlyReadFromOutsideIsUsed(t *testing.T) {
 		}
 	}
 	if !found[warmed] || !found[never] {
-		t.Error("what only the server reads is said to be used")
+		t.Errorf("what only the server reads is said to be used: %v, and what nobody does: %v", !found[warmed], !found[never])
 	}
 }
 
