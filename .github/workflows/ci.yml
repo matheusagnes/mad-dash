@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# A new commit of a pull request ends the run of the one before. Each commit of main has its own.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   frontend:
     runs-on: ubuntu-latest
