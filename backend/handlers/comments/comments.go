@@ -62,7 +62,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	open, err := threads.Clone().WhereNull("resolved_at").Pluck[string](r, "about")
+	open, err := threads.WhereNull("resolved_at").Pluck[string](r, "about")
 	if err != nil {
 		return web.Fail(err)
 	}
