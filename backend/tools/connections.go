@@ -12,6 +12,7 @@ import (
 	"app/engine/connector"
 	"app/handlers/connectors"
 	"app/handlers/customers"
+	"app/handlers/datasets"
 	"app/handlers/datasources"
 	"app/handlers/search"
 	"app/models"
@@ -52,6 +53,18 @@ var orientation = []Tool{{
 		found, err := c.send(c, request{handler: search.Index, limits: []web.Middleware{access.ThrottleSearches{}}, body: c.trusted(c.only("q"))})
 
 		return found.Data, err
+	},
+}, {
+	Name: "search_records",
+	Description: "Find the rows of the business by a name or a code: the customer \"Ana\", the invoice \"2041\". It looks in the models that " +
+		"somebody opened to the search, and gives the values with the model and the field to filter by.",
+	Minimum:   models.Viewer,
+	Counts:    true,
+	Arguments: []Argument{{Name: "q", Type: text, Description: "At least 3 characters.", Required: true}},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: datasets.Records, limits: []web.Middleware{access.ThrottleQueries{}}, body: c.trusted(c.only("q"))})
+
+		return map[string]any{"records": found.Data, "meta": found.Meta}, err
 	},
 }}
 
@@ -100,6 +113,11 @@ var connections = []Tool{{
 	},
 	Counts: true,
 	run: func(c *call) (any, error) {
+		if lake, err := c.isLake(c.text("dataSourceUlid")); err != nil {
+			return nil, err
+		} else if lake {
+			return c.askLake(c.text("dataSourceUlid"))
+		}
 		found, err := c.send(c, request{
 			handler: datasources.Query, limits: []web.Middleware{access.ThrottleQueries{}},
 			path: at(c.text("dataSourceUlid")), body: c.only("sql", "params", "reads"),
@@ -148,6 +166,17 @@ var connectedAccounts = []Tool{{
 		}
 
 		return found, err
+	},
+}, {
+	Name: "check_ad_account",
+	Description: "The health of a connected ad account: a score from 0 to 100 that fixed rules give, and what they found in the last 28 days, each thing with its numbers and what to do. " +
+		"Explain it with these numbers and never give a score of your own. A score that is null means that there is too little to judge, and is not a zero. `checks` says which rules could not look, and why.",
+	Minimum:   models.Editor,
+	Arguments: []Argument{account},
+	run: func(c *call) (any, error) {
+		found, err := c.send(c, request{handler: connectors.ShowHealth, path: map[string]string{"account": c.text("accountUlid")}})
+
+		return found.Data, err
 	},
 }, {
 	Name:        "sync_connected_account",

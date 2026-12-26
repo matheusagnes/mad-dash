@@ -4,6 +4,8 @@ A public link opens what was published of a dashboard, or of one of its cards, t
 has the address. They need no account. To put a dashboard inside your own product, with what
 each customer may see, use an [embed](embedding.md).
 
+A [timeline](timelines.md#a-public-link) has one too, with its events.
+
 **Share → Public link** makes it. Editors make them of dashboards where they can open every
 card.
 

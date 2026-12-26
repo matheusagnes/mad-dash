@@ -148,7 +148,10 @@ export function markerLabel(marker: EventMarker, plusLabel: (count: number) => s
  * "14 de agosto" is what the author wrote and "14 de agosto 00:00" would be an
  * invented precision.
  */
-export function formatEventDate(event: BlockEvent, locale: string): string {
+export function formatEventDate(
+  event: Pick<BlockEvent, 'date' | 'allDay'>,
+  locale: string,
+): string {
   const parsed = new Date(event.date);
   if (Number.isNaN(parsed.getTime())) return event.date;
 

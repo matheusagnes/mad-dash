@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { dashboardsApi } from '@/features/dashboards/api';
 import { datasetsApi } from '@/features/datasets/api';
 import { alertsApi, subscriptionsApi } from '@/features/notifications/api';
+import { outletsApi } from '@/features/notifications/outlets';
 import { widgetsApi } from '@/features/widgets/api';
 import { http } from '@/lib/http';
 import { operationKeys } from '../api';
@@ -33,7 +34,7 @@ export interface FindingsMeta {
 }
 
 export interface Delivery {
-  kind: 'alert' | 'report';
+  kind: 'alert' | 'outlet' | 'report';
   ulid: string;
   resource: Subject;
   enabled: boolean;
@@ -46,11 +47,13 @@ export interface Delivery {
 export const TASKS = [
   'alerts',
   'reports',
+  'outlets',
   'files',
   'copies',
   'rollups',
   'warming',
   'tables',
+  'goals',
 ] as const;
 export const RUN_STATUSES = ['done', 'quiet', 'failed'] as const;
 
@@ -96,6 +99,8 @@ export function hrefOf(subject: Subject): string | null {
       return `/models/${subject.ulid}`;
     case 'datasource':
       return `/connections/${subject.ulid}`;
+    case 'timeline':
+      return '/timelines';
     case 'member':
       return '/settings/team';
     case 'key':
@@ -199,7 +204,7 @@ export function useChangeDelivery() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ of, change }: { of: Delivery; change: DeliveryChange }) => {
-      const calls = of.kind === 'alert' ? alertsApi : subscriptionsApi;
+      const calls = { alert: alertsApi, outlet: outletsApi, report: subscriptionsApi }[of.kind];
       if (change === 'delete') await calls.remove(of.resource.ulid, of.ulid);
       else
         await calls.update(

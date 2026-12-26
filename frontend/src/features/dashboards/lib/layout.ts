@@ -12,6 +12,7 @@
 // Pure functions; RGL only ever sees geometry — bindings and text content
 // survive round-trips by being re-attached from the previous document.
 import type { Layout } from 'react-grid-layout';
+import { type Source, sourcesIn } from '@/shared/layout/sources';
 import {
   DESKTOP_COLUMNS,
   GRID_GAP as RESPONSIVE_GAP,
@@ -20,6 +21,7 @@ import {
 import type {
   AnyLayoutItem,
   DashboardTab,
+  LayoutBinding,
   LayoutDoc,
   LayoutItem,
   LayoutSource,
@@ -36,15 +38,25 @@ export const GRID_GAP = RESPONSIVE_GAP;
 export const MAX_TABS = 10;
 export const MAX_TAB_TITLE = 60;
 export const MAX_TEXT_LENGTH = 4000;
+/** Of a text in a document. */
+export const MAX_PASSAGE_LENGTH = 20_000;
 export const MAX_TEXT_TITLE = 120;
 
 /** Mirror of the tones of the server (= the block contract's CalloutIntent). */
 export const TEXT_TONES = ['info', 'pos', 'warn', 'neg'] as const;
 
+/** The most rows that a card is tall. */
+export const MAX_ROWS = 40;
+
 export const EMPTY_LAYOUT: LayoutDoc = { tabs: [], items: [] };
 
 export function isTextItem(item: AnyLayoutItem): item is TextItem {
   return item.kind === 'text';
+}
+
+/** What is only made in the studio: the page of another system shows it, and does not change it. */
+export function isOfStudio(item: TextItem): boolean {
+  return ['image', 'page', 'sheet', 'live', 'action', 'records'].includes(item.variant);
 }
 
 export function isWidgetItem(item: AnyLayoutItem): item is LayoutItem {
@@ -66,7 +78,30 @@ export function normalizeDoc(layout: LayoutSource | null | undefined): LayoutDoc
     ...(layout.manualFilters === true ? { manualFilters: true } : {}),
     ...(layout.width === 'fixed' ? { width: 'fixed' } : {}),
     ...(layout.filterBar ? { filterBar: layout.filterBar } : {}),
+    ...(layout.scenarios?.length ? { scenarios: layout.scenarios } : {}),
+    ...(layout.form ? { form: layout.form } : {}),
+    ...(layout.figures ? { figures: layout.figures } : {}),
   };
+}
+
+/** Every widget that is drawn somewhere, each one with its own bindings. */
+export function sourcesOf(layout: LayoutSource | null | undefined): Array<Source<LayoutBinding>> {
+  return sourcesIn(normalizeDoc(layout).items);
+}
+
+/** The items with one of those widgets changed, wherever it is drawn. */
+export function changeSource(
+  items: AnyLayoutItem[],
+  widget: string,
+  change: <S extends Source<LayoutBinding>>(source: S) => S,
+): AnyLayoutItem[] {
+  const each = <S extends Source<LayoutBinding>>(source: S) =>
+    source.widget === widget ? change(source) : source;
+  return items.map((item) => {
+    if (isTextItem(item)) return item.spots ? { ...item, spots: item.spots.map(each) } : item;
+    const own = each(item);
+    return own.with ? { ...own, with: own.with.map(each) } : own;
+  });
 }
 
 /** Widget items only — text cards reference nothing renderable. */
@@ -147,7 +182,7 @@ export function appendWidget(
   widgetUlid: string,
   tabId?: string | null,
 ): AnyLayoutItem[] {
-  if (doc.items.some((c) => isWidgetItem(c) && c.widget === widgetUlid)) return doc.items;
+  if (sourcesIn(doc.items).some((one) => one.widget === widgetUlid)) return doc.items;
   const onTab = itemsForTab(doc, tabId ?? null);
   const last = [...onTab].sort((a, b) => a.y - b.y || a.x - b.x).at(-1);
   const beside = last ? { x: last.x + last.w, y: last.y, w: 6, h: 4 } : null;
@@ -174,13 +209,49 @@ export function appendWidget(
   ];
 }
 
+const SIZES: Record<TextItem['variant'], { w: number; h: number }> = {
+  text: { w: 12, h: 2 },
+  heading: { w: 12, h: 1 },
+  callout: { w: 12, h: 2 },
+  link: { w: 4, h: 1 },
+  image: { w: 4, h: 3 },
+  action: { w: 3, h: 1 },
+  records: { w: 12, h: 6 },
+  page: { w: 12, h: 6 },
+  sheet: { w: 6, h: 4 },
+  live: { w: 6, h: 3 },
+};
+
+/** The parts of a document one under the other, in the order that they have. */
+export function inColumn(items: AnyLayoutItem[]): AnyLayoutItem[] {
+  let top = 0;
+  return items.map((item) => {
+    const placed = { ...item, x: 0, y: top, w: GRID_COLS };
+    top += item.h;
+    return placed;
+  });
+}
+
 /** Full-width text/heading/callout card appended at the bottom of the active tab. */
 export function appendTextItem(
   doc: LayoutDoc,
   variant: TextItem['variant'],
   text: string,
   tabId?: string | null,
-  more: Pick<TextItem, 'tone' | 'title' | 'dashboard' | 'url' | 'picture'> = {},
+  more: Pick<
+    TextItem,
+    | 'tone'
+    | 'title'
+    | 'dashboard'
+    | 'url'
+    | 'picture'
+    | 'spots'
+    | 'write'
+    | 'limits'
+    | 'sheet'
+    | 'block'
+    | 'live'
+  > = {},
 ): AnyLayoutItem[] {
   const onTab = itemsForTab(doc, tabId ?? null);
   const { tone = 'info', ...rest } = more;
@@ -197,8 +268,7 @@ export function appendTextItem(
       ...rest,
       x: 0,
       y: nextY(onTab),
-      w: variant === 'link' || variant === 'image' ? 4 : 12,
-      h: variant === 'heading' || variant === 'link' ? 1 : variant === 'image' ? 3 : 2,
+      ...SIZES[variant],
       ...(tabId ? { tabId } : {}),
     },
   ];

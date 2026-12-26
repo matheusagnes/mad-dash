@@ -7,6 +7,7 @@ import { useSessionStore } from '@/features/auth/session-store';
 import { Sidebar, SidebarDrawer } from '@/app/layouts/Sidebar';
 import { Topbar } from '@/app/layouts/Topbar';
 import { RouteFocus } from '@/app/layouts/RouteFocus';
+import { useNotices } from '@/features/devices/useNotices';
 import { isOpenToCustomers, useOpenCustomer } from '@/features/customers/open-customer';
 import { AssistantDock } from '@/features/assistant/components/AssistantDock';
 import { MoveDialog } from '@/features/collections/components/MoveDialog';
@@ -36,6 +37,7 @@ export function StudioLayout() {
     applyPalette(palette);
     return () => applyPalette(null);
   }, [palette]);
+  useNotices();
   const canEdit = role !== null && role !== 'viewer';
   const presenting = useUiStore((state) => state.presenting);
   return (
@@ -77,7 +79,7 @@ export function StudioLayout() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 overflow-y-auto p-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:p-6"
+          className="relative flex-1 overflow-y-auto p-4 outline-none sm:p-6"
         >
           {isPending ? (
             <Skeleton className="mx-auto h-40 max-w-6xl" />

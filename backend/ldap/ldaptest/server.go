@@ -98,7 +98,7 @@ func (s *Server) serve(connection net.Conn) {
 				var found []Entry
 				found, code = s.search(request)
 				for _, entry := range found {
-					answer(written(entry))
+					answer(written(entry.only(request.Children[7])))
 				}
 			}
 			answer(result(ldap.ApplicationSearchResultDone, code))
@@ -186,6 +186,27 @@ func (e Entry) values(name string) []string {
 	}
 
 	return nil
+}
+
+// only leaves what was asked for, as a directory does.
+func (e Entry) only(asked *ber.Packet) Entry {
+	if len(asked.Children) == 0 {
+		return e
+	}
+	left := Entry{DN: e.DN, Attributes: map[string][]string{}}
+	for _, one := range asked.Children {
+		name := one.Data.String()
+		if name == "*" {
+			return e
+		}
+		for known, values := range e.Attributes {
+			if strings.EqualFold(known, name) {
+				left.Attributes[known] = values
+			}
+		}
+	}
+
+	return left
 }
 
 func written(entry Entry) *ber.Packet {

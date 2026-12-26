@@ -35,10 +35,20 @@ import {
   type AlertCondition,
   type AlertOperator,
   type AlertPayload,
+  ALERT_SCHEDULES,
+  TABLE_FORMATS,
+  type AttachmentFormat,
   type GoalStanding,
+  type Schedule,
   type WidgetAlert,
 } from '../types';
+import { alertsApi } from '../api';
+import { browserTimezone, cleanSchedule, scheduleLabel } from '../schedule';
+import { AttachmentPicker } from './AttachmentPicker';
 import { ChannelPicker } from './ChannelPicker';
+import { GroupPicker } from './GroupPicker';
+import { ScheduleFields } from './ScheduleFields';
+import { SummaryField } from './SummaryField';
 import { AlertEvaluationStatus } from './AlertEvaluationStatus';
 import { RecipientsInput } from './RecipientsInput';
 
@@ -73,6 +83,11 @@ function GoalPreview({ value, standing }: { value: number; standing: GoalStandin
 
 interface FormState {
   customer: string;
+  groups: string[];
+  schedule: Schedule;
+  once: boolean;
+  attachments: AttachmentFormat[];
+  summary: string;
   metricPath: string;
   operator: AlertOperator;
   threshold: string;
@@ -93,6 +108,18 @@ function seed(alert: WidgetAlert | null): FormState {
     aggregation: alert?.aggregation ?? 'first',
     recipients: alert?.recipients ?? [],
     channels: alert?.channels ?? [],
+    groups: alert?.groups ?? [],
+    schedule: alert?.schedule ?? {
+      kind: 'minutes',
+      every: 15,
+      hour: 8,
+      weekday: null,
+      monthday: null,
+      timezone: browserTimezone(),
+    },
+    once: alert?.once ?? false,
+    attachments: alert?.attachments ?? [],
+    summary: alert?.summary ?? '',
     cooldownMinutes: alert?.cooldownMinutes ?? 60,
     enabled: alert?.enabled ?? true,
   };
@@ -124,7 +151,11 @@ export function AlertsModal({
     ? []
     : ((isDataAge ? metricsQuery.data?.dateMetrics : metricsQuery.data?.metrics) ?? []);
   const unit = (aggregation: AlertAggregation) =>
-    aggregation === 'percent_change' ? '%' : aggregation === 'age_hours' ? ' h' : '';
+    aggregation === 'percent_change' || aggregation === 'of_goal'
+      ? '%'
+      : aggregation === 'age_hours'
+        ? ' h'
+        : '';
   // A saved metric that was renamed stays visible until the user chooses its
   // replacement; never silently retarget an existing rule.
   const metricPath = isRows || isGoal ? form.aggregation : form.metricPath || metrics[0] || '';
@@ -179,7 +210,7 @@ export function AlertsModal({
     }
     // Either destination satisfies the requirement — an alert may fire into
     // Slack only, with no mailbox involved at all.
-    if (form.recipients.length === 0 && form.channels.length === 0) {
+    if (form.recipients.length + form.channels.length + form.groups.length === 0) {
       toast.error(t('errors.noDestination'));
       return;
     }
@@ -201,6 +232,11 @@ export function AlertsModal({
       aggregation: form.aggregation,
       recipients: form.recipients,
       channels: form.channels,
+      groups: form.groups,
+      schedule: cleanSchedule(form.schedule),
+      once: form.once,
+      attachments: form.attachments,
+      summary: form.summary.trim() || null,
       cooldownMinutes: form.cooldownMinutes,
       enabled: form.enabled,
     };
@@ -265,13 +301,19 @@ export function AlertsModal({
                     <p className="truncate font-mono text-xs font-medium">
                       {conditionLabel(alert)}
                     </p>
-                    <p className="truncate text-[10px] text-muted-foreground">
+                    <p className="break-words text-[10px] text-muted-foreground">
                       {[
                         alert.customer?.name ?? '',
                         alert.recipients.join(', '),
                         alert.channels.length > 0
                           ? t('channels:picker.count', { count: alert.channels.length })
                           : '',
+                        alert.groups.length > 0
+                          ? t('groups.count', { count: alert.groups.length })
+                          : '',
+                        alert.attachments.map((format) => format.toUpperCase()).join(' + '),
+                        scheduleLabel(alert.schedule, t),
+                        alert.once ? t('alerts.once') : '',
                         t('alerts.cooldownSummary', { minutes: alert.cooldownMinutes }),
                       ]
                         .filter((part) => part !== '')
@@ -424,10 +466,12 @@ export function AlertsModal({
                     onChange={(e) =>
                       setForm((f) => {
                         const aggregation = e.target.value as AlertAggregation;
-                        const usual = { age_hours: '24', rows: '0', goal: '0' } as Record<
-                          string,
-                          string
-                        >;
+                        const usual = {
+                          age_hours: '24',
+                          rows: '0',
+                          goal: '0',
+                          of_goal: '100',
+                        } as Record<string, string>;
                         const changesKind =
                           f.aggregation !== aggregation &&
                           (f.aggregation in usual || aggregation in usual);
@@ -439,7 +483,11 @@ export function AlertsModal({
                                 metricPath: '',
                                 threshold: usual[aggregation] ?? '',
                                 operator:
-                                  aggregation === 'goal' ? ('eq' as const) : ('gt' as const),
+                                  aggregation === 'goal'
+                                    ? ('eq' as const)
+                                    : aggregation === 'of_goal'
+                                      ? ('lt' as const)
+                                      : ('gt' as const),
                               }
                             : {}),
                         };
@@ -484,6 +532,11 @@ export function AlertsModal({
                 {isGoal && (
                   <p role="note" className="col-span-full text-xs text-muted-foreground">
                     {t('alerts.goalHint')}
+                  </p>
+                )}
+                {form.aggregation === 'of_goal' && (
+                  <p role="note" className="col-span-full text-xs text-muted-foreground">
+                    {t('alerts.ofGoalHint')}
                   </p>
                 )}
                 {form.aggregation === 'percent_change' && (
@@ -546,7 +599,9 @@ export function AlertsModal({
                             ? 'alerts.ageThreshold'
                             : form.aggregation === 'percent_change'
                               ? 'alerts.percentThreshold'
-                              : 'alerts.thresholdLabel',
+                              : form.aggregation === 'of_goal'
+                                ? 'alerts.ofGoalThreshold'
+                                : 'alerts.thresholdLabel',
                         )}
                       </Label>
                       <Input
@@ -672,6 +727,15 @@ export function AlertsModal({
                 )}
               </section>
 
+              <ScheduleFields
+                idPrefix="alert"
+                kinds={ALERT_SCHEDULES}
+                value={form.schedule}
+                onChange={(change) =>
+                  setForm((f) => ({ ...f, schedule: { ...f.schedule, ...change } }))
+                }
+              />
+
               <RecipientsInput
                 idPrefix="alert"
                 max={MAX_RECIPIENTS}
@@ -679,11 +743,49 @@ export function AlertsModal({
                 onChange={(recipients) => setForm((f) => ({ ...f, recipients }))}
               />
 
+              <GroupPicker
+                idPrefix="alert"
+                value={form.groups}
+                onChange={(groups) => setForm((f) => ({ ...f, groups }))}
+              />
+
               <ChannelPicker
                 idPrefix="alert"
                 value={form.channels}
                 onChange={(channels) => setForm((f) => ({ ...f, channels }))}
               />
+
+              <AttachmentPicker
+                idPrefix="alert"
+                formats={TABLE_FORMATS}
+                value={form.attachments}
+                onChange={(attachments) => setForm((f) => ({ ...f, attachments }))}
+              />
+
+              <SummaryField
+                idPrefix="alert"
+                value={form.summary}
+                onChange={(summary) => setForm((f) => ({ ...f, summary }))}
+                blocked={conditionValid ? undefined : t('summary.needsCondition')}
+                preview={async (summary) =>
+                  (await alertsApi.preview(widgetUlid, { ...condition, summary })).summary
+                }
+              />
+
+              <label className="flex items-start gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={form.once}
+                  onChange={(e) => setForm((f) => ({ ...f, once: e.target.checked }))}
+                />
+                <span>
+                  {t('alerts.onceLabel')}
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                    {t('alerts.onceHint')}
+                  </span>
+                </span>
+              </label>
 
               <label className="flex items-center gap-2 text-xs">
                 <Switch

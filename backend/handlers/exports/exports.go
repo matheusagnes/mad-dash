@@ -2,6 +2,7 @@
 package exports
 
 import (
+	"cmp"
 	"net/http"
 
 	"go.laravel.com/web"
@@ -44,6 +45,7 @@ func Store(r *web.Request) *web.Response {
 		input.F("params", "sometimes|nullable"),
 		input.F("filters", "sometimes|nullable"),
 		input.F("reading", "sometimes|nullable"),
+		input.F("document", "sometimes|nullable|string|max:26"),
 	)
 	if err != nil {
 		return web.Fail(err)
@@ -53,9 +55,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	var locale *string
-	// Nobody reads pages but a person.
-	pages := data.String("format") == string(sheet.PDF) || data.String("format") == string(sheet.HTML)
-	if raw, _ := data.Get("raw"); raw != true || pages {
+	if raw, _ := data.Get("raw"); raw != true || exports.IsForPeople(data.String("format")) {
 		locale = Reader(r, data)
 	}
 	export, err := exports.Ask(r, may, r.PathValue("ulid"), data, data.String("format"), locale)
@@ -66,13 +66,15 @@ func Store(r *web.Request) *web.Response {
 	return api.OK(export.Summary()).WithStatus(http.StatusAccepted)
 }
 
-// StoreBoard asks for a whole dashboard in PDF, with the filters as the person has them.
+// StoreBoard asks for a whole dashboard in PDF, or as a workbook with a sheet for each card, with
+// the filters as the person has them.
 func StoreBoard(r *web.Request) *web.Response {
 	data, err := input.Read(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	data, err = data.Validate(r,
+		input.F("format", "sometimes|nullable|string", input.In(exports.BoardFormats...)), // pdf when it is left out
 		input.F("locale", "sometimes|nullable|string", input.In(Locales...)),
 		input.F("mode", "sometimes|nullable|string", input.In("draft")),
 		input.F("params", "sometimes|nullable"),
@@ -81,7 +83,7 @@ func StoreBoard(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	export, err := exports.AskBoard(r, exports.Member(r), r.PathValue("ulid"), data, *Reader(r, data))
+	export, err := exports.AskBoard(r, exports.Member(r), r.PathValue("ulid"), data, cmp.Or(data.String("format"), string(sheet.PDF)), *Reader(r, data))
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -63,13 +63,17 @@ func Members(ctx context.Context) *model.Builder[models.Membership] {
 
 // Add puts somebody new in the organization.
 func Add(ctx context.Context, person Person, role models.Role, source models.Source) (*models.Membership, error) {
+	return add(ctx, person, role, source, false)
+}
+
+func add(ctx context.Context, person Person, role models.Role, source models.Source, external bool) (*models.Membership, error) {
 	user, err := adopt(ctx, person)
 	if err != nil {
 		return nil, err
 	}
 	now := date.Now(ctx)
 	membership := &models.Membership{
-		UserID: user.ID, Role: role, JoinedAt: &now, ProvisionSource: source, ExternalID: person.ExternalID, User: user,
+		UserID: user.ID, Role: role, External: external, JoinedAt: &now, ProvisionSource: source, ExternalID: person.ExternalID, User: user,
 	}
 
 	if err := tenant.Create(ctx, membership); err != nil {
@@ -193,7 +197,7 @@ func Deactivate(ctx context.Context, m *models.Membership) error {
 		return err
 	}
 	err := model.Update(ctx, m, db.Values{
-		"deactivated_at": now, "operational_monitoring": false, "monitoring_granted_at": nil, "monitoring_granted_by": nil,
+		"deactivated_at": now, "awaits_directory": false, "operational_monitoring": false, "monitoring_granted_at": nil, "monitoring_granted_by": nil,
 	})
 	if err != nil {
 		return err
@@ -235,7 +239,7 @@ func Reactivate(ctx context.Context, m *models.Membership) error {
 	if m.DeactivatedAt == nil {
 		return nil
 	}
-	if err := model.Update(ctx, m, db.Values{"deactivated_at": nil}); err != nil {
+	if err := model.Update(ctx, m, db.Values{"deactivated_at": nil, "awaits_directory": false}); err != nil {
 		return err
 	}
 	if err := audit.Record(ctx, models.MemberAdded, audit.OfUser(m.User), audit.Details{"role": m.Role, "by": m.ProvisionSource}); err != nil {

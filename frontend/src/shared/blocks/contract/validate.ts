@@ -1,3 +1,4 @@
+import type { OutlineFile } from '../brazil-map';
 import { categoryColor } from '../category-color';
 import { parsePace, parsePeriodGoal } from '../period-goal';
 // Runtime block validation (no deps).
@@ -14,6 +15,7 @@ import type {
   BarsSeries,
   Block,
   BlockEvent,
+  EventNumber,
   Comparison,
   BlockFormat,
   BlockSource,
@@ -23,6 +25,7 @@ import type {
   ConfirmBlock,
   DetailItem,
   DonutDatum,
+  Extra,
   DrillKeyRecord,
   FunnelStep,
   GanttTask,
@@ -32,6 +35,7 @@ import type {
   ListItem,
   Look,
   MapBrDatum,
+  MapPinDatum,
   Notice,
   PivotBlock,
   PivotMeasure,
@@ -84,7 +88,7 @@ function oneOf<T extends string>(x: unknown, allowed: readonly T[]): T | undefin
  */
 const CSS_COLOR =
   /^(#[0-9a-f]{3,8}|var\(--[a-z0-9-]+\)|(rgb|rgba|hsl|hsla)\(\s*[0-9.,%/\sdegar]+\s*\)|[a-z]{3,20})$/i;
-function cssColor(x: unknown): string | undefined {
+export function cssColor(x: unknown): string | undefined {
   if (typeof x !== 'string') return undefined;
   const c = x.trim();
   return CSS_COLOR.test(c) ? c : undefined;
@@ -170,6 +174,7 @@ function shown(raw: Record<string, unknown>): Shown {
   return {
     legend: oneOf(raw.legend, LEGENDS),
     showValues: raw.showValues === true ? true : undefined,
+    panels: raw.panels === true ? true : undefined,
   };
 }
 function axes(x: unknown): Axes | undefined {
@@ -221,6 +226,16 @@ function guides(raw: Record<string, unknown>) {
     trendLines: trendLines.length > 0 ? trendLines : undefined,
   };
 }
+/** The outlines are checked by who draws them (see brazil-map). */
+function drawing(x: unknown): OutlineFile | undefined {
+  if (!isObj(x) || typeof x.view !== 'string') return undefined;
+  const places = arr(x.places).filter(
+    (place): place is string[] =>
+      Array.isArray(place) && place.length >= 3 && place.every((part) => typeof part === 'string'),
+  );
+  return places.length > 0 ? { view: x.view, places } : undefined;
+}
+
 function look(x: unknown): Look | null {
   if (!isObj(x)) return null;
   const strength = num(x.strength);
@@ -414,6 +429,18 @@ function withMeta(raw: Record<string, unknown>, block: Block): Block {
     block.labelFormat = blockFormat(raw.labelFormat);
     block.seriesFormat = blockFormat(raw.seriesFormat);
     block.notices = notices(raw.notices);
+    const extras = arr(raw.extras).flatMap((x): Extra[] =>
+      isObj(x) && typeof x.name === 'string'
+        ? [
+            {
+              name: x.name,
+              values: arr(x.values).map((v) => num(v) ?? null),
+              format: blockFormat(x.format),
+            },
+          ]
+        : [],
+    );
+    if (extras.length > 0) block.extras = extras;
   }
   const events = blockEvents(raw.events);
   if (events !== undefined) {
@@ -422,6 +449,14 @@ function withMeta(raw: Record<string, unknown>, block: Block): Block {
     if (dropped !== undefined && dropped > 0) out.eventsDropped = Math.trunc(dropped);
   }
   return out;
+}
+
+function eventNumber(x: unknown): EventNumber | undefined {
+  if (!isObj(x)) return undefined;
+  const label = str(x.label);
+  const value = num(x.value);
+  if (label === undefined || value === undefined) return undefined;
+  return { label, value, format: blockFormat(x.format), target: num(x.target) };
 }
 
 /**
@@ -457,6 +492,7 @@ function blockEvents(x: unknown): BlockEvent[] | undefined {
         color: cssColor(e.color),
         icon: str(e.icon),
         timeline: str(e.timeline),
+        number: eventNumber(e.number),
       };
     })
     .filter((e): e is BlockEvent => e !== null);
@@ -799,11 +835,34 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           if (!isObj(it)) return null;
           const title = str(it.title);
           if (title === undefined) return null;
-          return { title, sub: str(it.sub), right: str(it.right), badge: badge(it.badge) };
+          return {
+            title,
+            sub: str(it.sub),
+            right: str(it.right),
+            badge: badge(it.badge),
+            values: Array.isArray(it.values)
+              ? it.values.map((v) =>
+                  typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'
+                    ? v
+                    : null,
+                )
+              : undefined,
+          };
         })
         .filter((x): x is ListItem => x !== null);
       return items.length
-        ? { type: 'list', title: str(raw.title), items, format: blockFormat(raw.format) }
+        ? {
+            type: 'list',
+            title: str(raw.title),
+            items,
+            format: blockFormat(raw.format),
+            template: str(raw.template),
+            fields: arr(raw.fields).flatMap((f) =>
+              isObj(f) && typeof f.key === 'string'
+                ? [{ key: f.key, format: blockFormat(f.format) }]
+                : [],
+            ),
+          }
         : null;
     }
 
@@ -1364,10 +1423,11 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
           if (!isObj(d)) return null;
           const uf = str(d.uf)?.toUpperCase().trim();
           const value = num(d.value);
-          if (uf === undefined || uf.length !== 2 || value === undefined) return null;
+          const code = str(d.code);
+          if ((uf?.length !== 2 && !code) || value === undefined) return null;
           return {
             uf,
-            code: str(d.code),
+            code,
             name: str(d.name),
             value,
             shade: look(d.shade) ?? undefined,
@@ -1379,10 +1439,42 @@ function buildBlock(raw: Record<string, unknown>): Block | null {
         ? {
             type: 'map_br',
             region: str(raw.region),
+            drawing: drawing(raw.drawing),
             title: str(raw.title),
             unit: str(raw.unit),
             format: blockFormat(raw.format),
             data,
+          }
+        : null;
+    }
+
+    case 'map_points': {
+      const pins = arr(raw.pins)
+        .map((d): MapPinDatum | null => {
+          if (!isObj(d)) return null;
+          const [x, y] = [num(d.x), num(d.y)];
+          if (x === undefined || y === undefined) return null;
+          return {
+            x,
+            y,
+            label: str(d.label) ?? '',
+            value: num(d.value),
+            count: num(d.count),
+            shade: look(d.shade) ?? undefined,
+            k: key(d.k),
+          };
+        })
+        .filter((v): v is MapPinDatum => v !== null);
+      return pins.length || raw.notices
+        ? {
+            type: 'map_points',
+            region: str(raw.region),
+            drawing: drawing(raw.drawing),
+            pins,
+            side: num(raw.side),
+            title: str(raw.title),
+            unit: str(raw.unit),
+            format: blockFormat(raw.format),
           }
         : null;
     }

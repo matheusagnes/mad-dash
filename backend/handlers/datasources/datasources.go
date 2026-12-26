@@ -4,6 +4,7 @@ package datasources
 import (
 	"context"
 	"net/http"
+	"reflect"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -22,6 +23,7 @@ import (
 	"app/services"
 	"app/sources"
 	"app/tenant"
+	"app/writes"
 )
 
 func Index(r *web.Request) *web.Response {
@@ -143,8 +145,14 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
+		filtered := !reflect.DeepEqual(source.Filter(), edited.Filter())
 		if err := save(ctx, source, &edited); err != nil {
 			return err
+		}
+		if filtered {
+			if err := sources.Outdate(ctx, source); err != nil {
+				return err
+			}
 		}
 		// Other settings are another database, with other rows.
 		if now, err := rowaccess.Fingerprint(source); err != nil || now == before {
@@ -172,6 +180,10 @@ func save(ctx context.Context, source, edited *models.DataSource) error {
 		"ssh_host": edited.SSHHost, "ssh_port": edited.SSHPort, "ssh_user": edited.SSHUser,
 		"ssh_password": edited.SSHPassword, "ssh_private_key": edited.SSHPrivateKey, "ssh_use_key": edited.SSHUseKey,
 		"read_only": edited.ReadOnly, "options": edited.Options,
+		"sync_rhythm": edited.SyncRhythm, "sync_at": edited.SyncAt, "table_filter": edited.TableFilter,
+	}
+	if sources.WritesElsewhere(source, edited) {
+		values["write_username"], values["write_password"] = nil, nil
 	}
 	if err := customers.Moved(ctx, models.DataSourceSubject, source.ID, audit.OfDataSource(source), source.CustomerID, edited.CustomerID, values); err != nil {
 		return err
@@ -253,6 +265,9 @@ func Destroy(r *web.Request) *web.Response {
 	}
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := permissions.Forget(ctx, models.DataSourceSubject, source.ID); err != nil {
+			return err
+		}
+		if err := writes.Close(ctx, source); err != nil {
 			return err
 		}
 		if err := semantic.ForgetCopies(ctx, source); err != nil {

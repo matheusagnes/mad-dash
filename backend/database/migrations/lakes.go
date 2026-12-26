@@ -40,6 +40,10 @@ func lakeTables(ctx context.Context) error {
 			table.JSON("fields").Nullable()
 			table.BigInteger("last_run_id").Nullable()
 			table.Boolean("forget_past").Default(false)
+			table.Boolean("generated").Default(false)
+			table.JSON("origins").Nullable()
+			table.JSON("opened").Nullable()
+			table.String("coded_with").Length(32).Nullable()
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
 			table.Timestamps()
 
@@ -71,6 +75,40 @@ func lakeTables(ctx context.Context) error {
 			table.Index("status", "ready_at")
 			table.Index("lake_table_id", "id")
 			table.Index("organization_id", "status")
+		}},
+		table{"lake_plans", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("data_source_id").Constrained().CascadeOnDelete()
+			table.String("source_table")
+			table.Boolean("changes").Default(false)
+			table.ForeignID("lake_table_id").Nullable().Constrained().NullOnDelete()
+			table.JSON("choice")
+			table.JSON("before").Nullable()
+			table.BigInteger("rows").Nullable()
+			table.String("seal").Length(64)
+			table.String("status").Length(16)
+			table.ForeignID("proposed_by").Nullable().References("users").NullOnDelete()
+			table.ForeignID("decided_by").Nullable().References("users").NullOnDelete()
+			table.Timestamp("decided_at").Nullable()
+			table.Timestamp("expires_at")
+			table.Timestamps()
+
+			table.Index("organization_id", "status")
+		}},
+		table{"lake_erasures", func(table *schema.Blueprint) {
+			table.ID()
+			table.ULID("ulid").Unique()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.ForeignID("requested_by").Nullable().References("users").NullOnDelete()
+			table.String("status").Length(16).Index()
+			table.JSON("signs")
+			table.JSON("prints")
+			table.Text("sealed").Nullable()
+			table.String("error").Length(64).Nullable()
+			table.Timestamp("finished_at").Nullable()
+			table.Timestamps()
 		}},
 	)
 }

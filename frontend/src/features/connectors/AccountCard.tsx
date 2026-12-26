@@ -1,4 +1,4 @@
-import { LayoutDashboard, MoreHorizontal, RefreshCw } from 'lucide-react';
+import { HeartPulse, LayoutDashboard, MoreHorizontal, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -14,6 +14,7 @@ import {
 import { toast } from '@/shared/ui/sonner';
 import {
   explain,
+  hasHealth,
   isOpen,
   problem,
   useMakeDashboard,
@@ -46,7 +47,9 @@ export function AccountCard({ account, service }: { account: Account; service: s
   const navigate = useNavigate();
   const stop = useStopReading();
   const remove = useRemoveAccount();
-  const [open, setOpen] = useState<'settings' | 'period' | 'history' | 'remove' | null>(null);
+  const [open, setOpen] = useState<'settings' | 'columns' | 'period' | 'history' | 'remove' | null>(
+    null,
+  );
   const state = stateOf(account);
   const updated = updatedAt(account);
   const reading = isReading(account);
@@ -75,6 +78,17 @@ export function AccountCard({ account, service }: { account: Account; service: s
               : t('updated', { at: when(updated, i18n.language) })}
           </p>
         </div>
+        {account.canEdit && updated !== null && hasHealth(account) && (
+          <Button asChild size="sm" variant="outline">
+            <Link
+              to={`/connectors/${account.ulid}/health`}
+              aria-label={t('health.of', { name: account.name })}
+            >
+              <HeartPulse aria-hidden className="h-4 w-4" />
+              {t('health.open')}
+            </Link>
+          </Button>
+        )}
         {account.dashboard !== null && (
           <Button asChild size="sm" variant="outline">
             <Link
@@ -183,6 +197,19 @@ export function AccountCard({ account, service }: { account: Account; service: s
                       ` ${t('goesOn', { at: when(run.readyAt, i18n.language) })}`}
                   </span>
                 )}
+                {account.canChange &&
+                  run?.status === 'failed' &&
+                  ['connector.columns', 'connector.values'].includes(run.error ?? '') &&
+                  account.options?.columns !== undefined && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="self-start"
+                      onClick={() => setOpen('columns')}
+                    >
+                      {t('reviewColumns')}
+                    </Button>
+                  )}
                 {table.missing.length > 0 && (
                   <span className="text-muted-foreground">
                     {t('missingColumns', {
@@ -200,7 +227,9 @@ export function AccountCard({ account, service }: { account: Account; service: s
           })}
       </ul>
 
-      {open === 'settings' && <AccountDialog account={account} onClose={close} />}
+      {(open === 'settings' || open === 'columns') && (
+        <AccountDialog account={account} reviewing={open === 'columns'} onClose={close} />
+      )}
       {open === 'period' && <PeriodDialog account={account} onClose={close} />}
       {open === 'history' && <RunsDialog account={account} onClose={close} />}
       {open === 'remove' && (

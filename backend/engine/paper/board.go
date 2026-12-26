@@ -21,10 +21,14 @@ type Board struct {
 	Scale    float64   `json:"scale"` // points for each pixel of the screen
 	Sections []Section `json:"sections"`
 	// Picture is for one page as large as what is in it, without a title.
-	Picture bool  `json:"picture"`
+	Picture bool `json:"picture"`
+	// Upright is for what is read as a text: taller than wide, with larger letters.
+	Upright bool  `json:"upright"`
 	Brand   Brand `json:"brand"`
 	// Files are the pictures that the places name.
 	Files map[string][]byte `json:"-"`
+	// Pictures are the files in the texts, with how much of the width of the text each one takes.
+	Pictures map[string]float64 `json:"pictures"`
 }
 
 // Brand is of who the document is. Without anything it is as the product.
@@ -75,6 +79,18 @@ type Place struct {
 	// Of an image: its name in the files, and its size on the screen. The title says what is in it.
 	File  string  `json:"file"`
 	Width float64 `json:"width"`
+	Spots []Spot  `json:"spots"`
+}
+
+// Spot is a number over an image, with its middle at a part of it from 0 to 1.
+type Spot struct {
+	X     float64 `json:"x"`
+	Y     float64 `json:"y"`
+	Label string  `json:"label"`
+	Text  string  `json:"text"`
+	Size  float64 `json:"size"` // of the letters, on the screen
+	Ink   string  `json:"ink"`
+	Fill  string  `json:"fill"`
 }
 
 // Board writes the document, and says how many pages it has.

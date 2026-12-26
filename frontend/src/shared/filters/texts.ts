@@ -32,6 +32,10 @@ const ptBR = {
   pictureLoading: 'Carregando a imagem…',
   pictureFailed: 'A imagem não carregou.',
   pictureLink: 'Imagem com link',
+  liveLoading: 'Buscando os números…',
+  liveFailed: 'Não foi possível buscar estes números agora.',
+  liveSource: 'Fonte:',
+  liveChecked: 'consultada em {{at}}',
   filters: 'Filtros',
   active_one: '{{count}} filtro ativo',
   active_other: '{{count}} filtros ativos',
@@ -40,6 +44,11 @@ const ptBR = {
   locked: 'Quem compartilhou fixou este filtro',
   applyOne: 'Aplicar',
   manyIds: 'Um ou mais, separados por vírgula',
+  noNumber: 'sem número',
+  pageClosed: 'Esta página não pode aparecer aqui.',
+  pageOpen: 'Abrir a página',
+  scenario: 'Cenário',
+  noScenario: 'Nenhum',
 };
 
 const en: typeof ptBR = {
@@ -73,6 +82,10 @@ const en: typeof ptBR = {
   pictureLoading: 'Loading the picture…',
   pictureFailed: 'The picture did not load.',
   pictureLink: 'Picture with a link',
+  liveLoading: 'Getting the numbers…',
+  liveFailed: 'These numbers could not be brought now.',
+  liveSource: 'Source:',
+  liveChecked: 'asked at {{at}}',
   filters: 'Filters',
   active_one: '{{count}} active filter',
   active_other: '{{count}} active filters',
@@ -81,6 +94,11 @@ const en: typeof ptBR = {
   locked: 'Whoever shared this fixed this filter',
   applyOne: 'Apply',
   manyIds: 'One or more, separated by commas',
+  noNumber: 'no number',
+  pageClosed: 'This page cannot be shown here.',
+  pageOpen: 'Open the page',
+  scenario: 'Scenario',
+  noScenario: 'None',
 };
 
 const es: typeof ptBR = {
@@ -114,6 +132,10 @@ const es: typeof ptBR = {
   pictureLoading: 'Cargando la imagen…',
   pictureFailed: 'La imagen no cargó.',
   pictureLink: 'Imagen con enlace',
+  liveLoading: 'Buscando los números…',
+  liveFailed: 'No fue posible traer estos números ahora.',
+  liveSource: 'Fuente:',
+  liveChecked: 'consultada el {{at}}',
   filters: 'Filtros',
   active_one: '{{count}} filtro activo',
   active_other: '{{count}} filtros activos',
@@ -122,6 +144,11 @@ const es: typeof ptBR = {
   locked: 'Quien compartió fijó este filtro',
   applyOne: 'Aplicar',
   manyIds: 'Uno o más, separados por comas',
+  noNumber: 'sin número',
+  pageClosed: 'Esta página no se puede mostrar aquí.',
+  pageOpen: 'Abrir la página',
+  scenario: 'Escenario',
+  noScenario: 'Ninguno',
 };
 
 const fr: typeof ptBR = {
@@ -155,6 +182,10 @@ const fr: typeof ptBR = {
   pictureLoading: 'Chargement de l’image…',
   pictureFailed: 'L’image n’a pas pu être chargée.',
   pictureLink: 'Image avec un lien',
+  liveLoading: 'Chargement des chiffres…',
+  liveFailed: 'Ces chiffres n’ont pas pu être chargés pour le moment.',
+  liveSource: 'Source :',
+  liveChecked: 'consultée le {{at}}',
   filters: 'Filtres',
   active_one: '{{count}} filtre actif',
   active_other: '{{count}} filtres actifs',
@@ -163,6 +194,11 @@ const fr: typeof ptBR = {
   locked: 'La personne qui a partagé a fixé ce filtre',
   applyOne: 'Appliquer',
   manyIds: 'Un ou plusieurs, séparés par des virgules',
+  noNumber: 'pas de nombre',
+  pageClosed: 'Cette page ne peut pas apparaître ici.',
+  pageOpen: 'Ouvrir la page',
+  scenario: 'Scénario',
+  noScenario: 'Aucun',
 };
 
 export function addFilterTexts(i18n: I18n): void {

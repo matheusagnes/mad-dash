@@ -5,12 +5,15 @@
 // charts that now carry it. That is the whole reason the feature feels
 // instant — you mark a deploy and the line already has it.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { LinkOf } from '@/features/dashboards/queries';
+import type { PublicLinkPayload } from '@/features/dashboards/types';
 import { timelineEventsApi, timelinesApi, type TimelineFilters } from './api';
 import type { EventPayload, TimelinePayload } from './types';
 
 export const timelineKeys = {
   all: ['timelines'] as const,
   list: (filters: TimelineFilters) => ['timelines', 'list', filters] as const,
+  links: (ulid: string) => ['timeline-links', ulid] as const,
   events: (timelineUlid?: string) => ['timelines', 'events', timelineUlid ?? 'all'] as const,
 };
 
@@ -68,6 +71,27 @@ export function useDeleteTimeline() {
   return useMutation({
     mutationFn: (ulid: string) => timelinesApi.remove(ulid),
     onSuccess: invalidate,
+  });
+}
+
+/** The public links of a timeline: one for anybody, and one for each customer. */
+export function useTimelineLinks(ulid: string) {
+  return useQuery({ queryKey: timelineKeys.links(ulid), queryFn: () => timelinesApi.links(ulid) });
+}
+
+export function useSaveTimelineLink(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: PublicLinkPayload) => timelinesApi.saveLink(ulid, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: timelineKeys.links(ulid) }),
+  });
+}
+
+export function useRevokeTimelineLink(ulid: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ customer }: LinkOf) => timelinesApi.revokeLink(ulid, customer),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: timelineKeys.links(ulid) }),
   });
 }
 

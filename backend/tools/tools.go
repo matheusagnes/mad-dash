@@ -19,6 +19,7 @@ import (
 	"app/api"
 	"app/audit"
 	"app/models"
+	"app/sources"
 	"app/usage"
 )
 
@@ -31,6 +32,8 @@ type Tool struct {
 	Writes bool
 	// Destructive is for what takes something away. Nobody gets it without asking.
 	Destructive bool
+	// Asked is for what a token has only when somebody chose it, though it takes nothing away.
+	Asked bool
 	// Exposes is for what lets others see more, or changes what they see.
 	Exposes bool
 	// Counts is for the ones whose answer has numbers of the data.
@@ -104,12 +107,15 @@ func Names() []string {
 	return names
 }
 
+// MustBeChosen is for the ones that no token has by itself.
+func (t *Tool) MustBeChosen() bool { return t.Destructive || t.Asked }
+
 // Defaults are the tools that a token allows when nobody chose them.
 func Defaults() []string {
 	var names []string
-	for _, tool := range All {
-		if !tool.Destructive {
-			names = append(names, tool.Name)
+	for i := range All {
+		if !All[i].MustBeChosen() {
+			names = append(names, All[i].Name)
 		}
 	}
 
@@ -163,7 +169,7 @@ func (t *Tool) Run(r *web.Request, arguments jsontext.Value) (result Result) {
 	if err != nil {
 		return Refuse(r, err)
 	}
-	asked := &call{Request: r.WithContext(audit.ByAssistant(usage.WithoutViews(r.Context()))), sent: read}
+	asked := &call{Request: r.WithContext(sources.WithoutPersonal(audit.ByAssistant(usage.WithoutViews(r.Context())))), sent: read}
 	if t.Counts {
 		if err := asked.mustBeTrusted(); err != nil {
 			return Refuse(r, err)

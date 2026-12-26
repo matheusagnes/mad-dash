@@ -122,17 +122,20 @@ func inspect(t *testing.T, directory string, tables, models map[string]bool) []s
 				continue
 			}
 			names := false
-			// Names given to this package, which adds the organization, and fields of a request.
+			// Names given to this package, which adds the organization, fields of a request, and folders.
 			through := map[ast.Node]bool{}
 			ast.Inspect(function.Body, func(node ast.Node) bool {
 				if value, ok := text(node); ok && strings.Contains(value, "organization_id") {
 					names = true
 				}
+				if pair, ok := node.(*ast.KeyValueExpr); ok {
+					through[pair.Key] = true // never a table
+				}
 				call, ok := node.(*ast.CallExpr)
 				if !ok {
 					return true
 				}
-				if to, _, _ := strings.Cut(selector(call.Fun), "."); slices.Contains([]string{"tenant", "input", "data"}, to) {
+				if to, _, _ := strings.Cut(selector(call.Fun), "."); slices.Contains([]string{"tenant", "input", "data", "refuse", "kept"}, to) {
 					for _, argument := range call.Args {
 						through[argument] = true
 					}
@@ -178,7 +181,8 @@ func each(t *testing.T, directory string, visit func(*ast.File, *token.FileSet))
 		if err != nil {
 			return err
 		}
-		if entry.IsDir() && slices.Contains([]string{"tests", "migrations", ".agents"}, entry.Name()) {
+		// What is in engine cannot reach the database of the application.
+		if entry.IsDir() && slices.Contains([]string{"tests", "migrations", "engine", ".agents"}, entry.Name()) {
 			return filepath.SkipDir
 		}
 		if entry.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") ||
@@ -227,6 +231,9 @@ func selector(expression ast.Expr) string {
 		if x, ok := s.X.(*ast.Ident); ok {
 			return x.Name + "." + s.Sel.Name
 		}
+	}
+	if x, ok := expression.(*ast.Ident); ok {
+		return x.Name
 	}
 
 	return ""

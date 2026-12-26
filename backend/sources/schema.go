@@ -113,8 +113,7 @@ func (d *Databases) Known(ctx context.Context, source *models.DataSource) (*Desc
 
 func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (*Described, error) {
 	stored, err := model.Query[models.DataSourceSchema]().WhereEq("data_source_id", source.ID).First(ctx)
-	if db.IsNotFound(err) || err == nil && (stored.IntrospectedAt == nil ||
-		date.Now(ctx).Sub(*stored.IntrospectedAt) >= d.settings.SchemaAge) {
+	if db.IsNotFound(err) || err == nil && (stored.IntrospectedAt == nil || d.tooOld(ctx, source, *stored.IntrospectedAt)) {
 		return nil, nil
 	}
 	if err != nil {
@@ -126,6 +125,15 @@ func (d *Databases) remembered(ctx context.Context, source *models.DataSource) (
 	}
 
 	return known, nil
+}
+
+// tooOld: whoever chose when the tables are read does not want them read at another hour
+// because somebody opened a page.
+func (d *Databases) tooOld(ctx context.Context, source *models.DataSource, at time.Time) bool {
+	now := date.Now(ctx)
+	chosen := source.SyncRhythm != nil && source.SyncAt != nil && source.SyncAt.After(now)
+
+	return !(chosen && d.settings.SchemaAge > 0) && now.Sub(at) >= d.settings.SchemaAge
 }
 
 // Introspect reads the tables of a source as they are now, and remembers nothing.
@@ -148,7 +156,28 @@ func (d *Databases) Introspect(ctx context.Context, source *models.DataSource, c
 		return nil, d.explain(ctx, err)
 	}
 
-	return schema, nil
+	return kept(schema, source.Filter()), nil
+}
+
+// kept leaves out the tables that whoever connected the source did not want to see.
+func kept(schema *transport.Schema, filter models.TableFilter) *transport.Schema {
+	schema.Tables = slices.DeleteFunc(schema.Tables, func(table transport.Table) bool { return !filter.Keeps(table.Name) })
+	for _, table := range schema.Tables {
+		for i := range table.Columns {
+			if to := table.Columns[i].References; to != nil && !filter.Keeps(to.Table) {
+				table.Columns[i].References = nil
+			}
+		}
+	}
+
+	return schema
+}
+
+// Outdate makes the tables of a source be read again before anybody sees them.
+func Outdate(ctx context.Context, source *models.DataSource) error {
+	_, err := model.Query[models.DataSourceSchema]().WhereEq("data_source_id", source.ID).Update(ctx, db.Values{"introspected_at": nil})
+
+	return err
 }
 
 // DefaultSchema is the one of a table written without a schema, or empty when the
@@ -156,13 +185,23 @@ func (d *Databases) Introspect(ctx context.Context, source *models.DataSource, c
 func (d *Databases) DefaultSchema(ctx context.Context, source *models.DataSource) (string, error) {
 	question := ""
 	switch source.Engine {
-	case transport.SQLite, transport.Lake:
+	case transport.SQLite, transport.Lake, transport.MongoDB:
 		return "main", nil
 	case transport.BigQuery:
 		return text(source.Database), nil
 	case transport.Snowflake:
 		return cmp.Or(option(source, "schema"), "PUBLIC"), nil
-	case transport.Postgres:
+	case transport.Athena:
+		return strings.ToLower(text(source.Database)), nil
+	case transport.Spark:
+		return strings.ToLower(cmp.Or(text(source.Database), "default")), nil
+	case transport.Trino, transport.Databricks:
+		return strings.ToLower(cmp.Or(option(source, "schema"), "default")), nil
+	case transport.Druid:
+		return "druid", nil
+	case transport.Sybase: // whose tables a name without an owner finds
+		return "dbo", nil
+	case transport.Postgres, transport.Redshift, transport.MotherDuck, transport.Vertica:
 		question = "SELECT current_schema()"
 	case transport.MySQL:
 		question = "SELECT DATABASE()"

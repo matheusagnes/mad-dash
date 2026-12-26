@@ -20,6 +20,7 @@ limit `code`, or no limit at all.
 |---|---|
 | `collections/<slug>.yaml` | a collection |
 | `themes/<slug>.yaml` | the colors of a [theme](brand-and-themes.md#themes) |
+| `maps/<slug>.yaml` | a [map of the organization](charts.md#maps-of-the-organization): its name and its outlines |
 | `models/<slug>.yaml` | a model. Its format has [a page of its own](models-as-code.md) |
 | `snippets/<slug>.yaml` | a piece of SQL to reuse |
 | `glossary/terms.yaml` | every term of the glossary |
@@ -33,6 +34,13 @@ file. Files name each other by slug, and never by an id. The comments at the top
 The [goals](goals.md) of the organization are not in the files, because their numbers are its own
 business. A card that is drawn against one says its name, as `sales/Revenue of the year`, and is
 only accepted where that goal exists.
+
+The numbers that some [events](timelines.md#numbers) keep are not in the files either. Applying a file
+leaves them in the events that did not change. The events that goals write are not in the files, and stay
+as they are.
+
+A card over a map of the organization says `region: maps/Sales areas`, with the name of the map, so it
+is not taken for a state.
 
 A card that is only for one dashboard says it with `dashboard`, and has no `collection`: it goes
 where the dashboard goes. In the `source` of a question, `model` and `widget` are slugs too, so a
@@ -62,7 +70,7 @@ spec:
 ```
 
 **What is not in the files:** connections and their passwords, people, groups, permissions, rules
-about rows, public links, alerts, subscriptions and pictures. `source` is the name of a connection
+about rows, public links, alerts, subscriptions, pictures and the cards that [write](writing.md). `source` is the name of a connection
 that has to exist where the files are applied.
 
 ## Applying files

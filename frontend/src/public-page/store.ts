@@ -13,22 +13,24 @@
 import { create } from 'zustand';
 import { type FileInTheMaking, makePdf } from '@/shared/export/follow';
 import { readAddress } from '@/shared/filters/address';
-import type { Asked, Choices } from '@/shared/filters/filters';
+import type { Asked, Choices, Figures } from '@/shared/filters/filters';
 import { carried, type ColumnSummary, type Reading } from '@/shared/table/reading';
 import { teamsHere } from '@/shared/team-browser';
+import type { LiveShown } from '@/shared/layout/LiveCard';
 import type { Block } from '@/shared/blocks/types';
 import { setFormats } from '@/shared/formats';
 import { applyPalette } from '@/shared/blocks/palette';
-import { fontCss, lookCss, showIcon, writeStyle } from '@/shared/look';
+import { figureParams, lastOnly, type Told } from '@/shared/notes/figures';
+import { wear } from './lib/wear';
 import { PublicApi, PublicApiError } from './api';
-import { normalizeDoc, widgetItems } from './lib/layout';
+import { normalizeDoc, sourcesOf } from './lib/layout';
 import {
   paramsForWidget,
   dashboardFiltersForWidget,
   renderParamsKey,
   type FilterValues,
 } from './lib/params';
-import type { PublicDashboard, PublicRenderMeta } from './types';
+import type { PublicDashboard, PublicRenderMeta, PublicTimeline } from './types';
 
 export type PublicStatus = 'loading' | 'ready' | 'error' | 'gone' | 'locked';
 export type CellStatus = 'loading' | 'ready' | 'error';
@@ -55,19 +57,28 @@ interface PublicState {
    */
   apiBase: string;
   token: string;
+  /** What the link opens: one of the two, once it arrived. */
+  kind: 'dashboards' | 'timelines';
   dashboard: PublicDashboard | null;
+  timeline: PublicTimeline | null;
   cells: Record<string, CellState>;
   filterValues: FilterValues;
+  /** The numbers in the texts. Undefined until they come. */
+  figures?: Figures;
   fullscreenId: string | null;
   error: { code: string; message: string } | null;
   /** The language of the organization, which a link says before it asks for its password. */
   lockedLocale: string | null;
 
-  start(apiBase: string, token: string): void;
+  start(apiBase: string, token: string, kind?: 'dashboards' | 'timelines'): void;
+  load(): Promise<void>;
+  loadTimeline(): Promise<void>;
   loadDashboard(): Promise<void>;
   /** Opens a link that has a password. Rejects when it is another one. */
   unlock(password: string): Promise<void>;
   renderCell(widgetUlid: string): Promise<void>;
+  /** Brings the numbers in the texts, for the filters as they are. */
+  tellFigures(locale: string): Promise<void>;
   /** Sort, filter or turn the page of a table. */
   readTable(widgetUlid: string, reading: Reading): void;
   summarize(widgetUlid: string, column: string): Promise<ColumnSummary>;
@@ -79,6 +90,8 @@ interface PublicState {
   ): Promise<Blob>;
   /** One of the pictures in the dashboard. */
   picture(ulid: string): Promise<Blob>;
+  /** The numbers of a live card, by its id. */
+  live(item: string, locale: string): Promise<LiveShown>;
   /** Rejects when the server does not let a file be made. */
   askDownload(format: 'csv' | 'xlsx', widgetUlid?: string): Promise<void>;
   /** Changes some filters together, so each card is asked for once. */
@@ -96,6 +109,10 @@ interface PublicState {
 let api: PublicApi | null = null;
 /** Whether this page already said that somebody is here. */
 let isCounted = false;
+
+/** The language that the numbers in the texts were asked in. */
+let figuresIn = '';
+const takeFigures = lastOnly<Told>();
 
 /** Test seam: swap the API instance (store.test.ts binds a fake). */
 export function bindApi(instance: PublicApi | null): void {
@@ -122,10 +139,21 @@ export const usePublicStore = create<PublicState>((set, get) => {
     });
   }
 
+  function dress({ look, brand }: Pick<PublicDashboard, 'look' | 'brand'>): void {
+    wear(look, brand, get().apiBase.replace(/\/api\/public\/v1\/?$/, ''));
+  }
+
+  /** A visit that is not counted is no reason to tell the visitor anything. */
+  function count(client: PublicApi): void {
+    if (isCounted) return;
+    isCounted = true;
+    client.visited(teamsHere()).catch(() => undefined);
+  }
+
   /** What a cell asks for now. Other filters give another table, seen from its first page. */
   function askFor(widgetUlid: string) {
     const { dashboard, filterValues, cells } = get();
-    const item = dashboard && widgetItems(dashboard.layout).find((c) => c.widget === widgetUlid);
+    const item = dashboard && sourcesOf(dashboard.layout).find((c) => c.widget === widgetUlid);
     if (!item) return null;
     const params = paramsForWidget(dashboard.filters, filterValues, item);
     const filters = dashboardFiltersForWidget(dashboard.filters, filterValues, item);
@@ -139,7 +167,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
   function rerenderChanged(): void {
     const { dashboard, filterValues, cells, renderCell } = get();
     if (!dashboard) return;
-    for (const item of widgetItems(dashboard.layout)) {
+    for (const item of sourcesOf(dashboard.layout)) {
       const key = renderParamsKey(
         paramsForWidget(dashboard.filters, filterValues, item),
         dashboardFiltersForWidget(dashboard.filters, filterValues, item),
@@ -152,14 +180,16 @@ export const usePublicStore = create<PublicState>((set, get) => {
     status: 'loading',
     apiBase: '',
     token: '',
+    kind: 'dashboards',
     dashboard: null,
+    timeline: null,
     cells: {},
     filterValues: {},
     fullscreenId: null,
     error: null,
     lockedLocale: null,
 
-    start(apiBase, token) {
+    start(apiBase, token, kind = 'dashboards') {
       if (token === '') {
         // A malformed /p/ URL never reaches the network: the same "gone"
         // screen a revoked link gets, with no request to enumerate against.
@@ -173,8 +203,23 @@ export const usePublicStore = create<PublicState>((set, get) => {
         });
         return;
       }
-      set({ apiBase, token, status: 'loading', error: null });
-      api = new PublicApi(apiBase, token);
+      set({ apiBase, token, kind, status: 'loading', error: null });
+      api = new PublicApi(apiBase, token, kind);
+    },
+
+    load: () => (get().kind === 'timelines' ? get().loadTimeline() : get().loadDashboard()),
+
+    async loadTimeline() {
+      if (!api) return;
+      try {
+        const timeline = await api.getTimeline();
+        dress(timeline);
+        setFormats(timeline.formats);
+        set({ timeline, status: 'ready', error: null });
+        count(api);
+      } catch (e) {
+        fail(e);
+      }
     },
 
     async loadDashboard() {
@@ -190,7 +235,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
         // the renders (the key seals each response against staleness).
         const cells: Record<string, CellState> = {};
         // Text cards have no render — only widget items become cells.
-        const renderable = widgetItems(dashboard.layout);
+        const renderable = sourcesOf(dashboard.layout);
         for (const item of renderable) {
           cells[item.widget] = {
             status: 'loading',
@@ -200,24 +245,13 @@ export const usePublicStore = create<PublicState>((set, get) => {
             ),
           };
         }
-        const { look, brand } = dashboard;
-        const base = get().apiBase.replace(/\/api\/public\/v1\/?$/, '');
-        writeStyle('look', look ? lookCss(look) : '');
-        writeStyle('font', fontCss(brand, base));
-        showIcon(brand, base);
-        if (look && look.mode !== 'auto') {
-          document.documentElement.setAttribute('data-theme', look.mode);
-        }
+        dress(dashboard);
         if (asked.theme) document.documentElement.setAttribute('data-theme', asked.theme);
-        applyPalette(look?.palette ?? dashboard.palette);
+        applyPalette(dashboard.look?.palette ?? dashboard.palette);
         setFormats(dashboard.formats);
         set({ dashboard, cells, filterValues, status: 'ready', error: null });
         for (const item of renderable) void get().renderCell(item.widget);
-        if (!isCounted) {
-          isCounted = true;
-          // A visit that is not counted is no reason to tell the visitor anything.
-          api.visited(teamsHere()).catch(() => undefined);
-        }
+        count(api);
       } catch (e) {
         fail(e);
       }
@@ -226,7 +260,7 @@ export const usePublicStore = create<PublicState>((set, get) => {
     async unlock(password) {
       await api?.unlock(password);
       set({ status: 'loading', error: null });
-      await get().loadDashboard();
+      await get().load();
     },
 
     async renderCell(widgetUlid) {
@@ -267,6 +301,22 @@ export const usePublicStore = create<PublicState>((set, get) => {
       }
     },
 
+    async tellFigures(locale) {
+      const { dashboard, filterValues } = get();
+      if (!api || !dashboard) return;
+      figuresIn = locale;
+      if (!normalizeDoc(dashboard.layout).figures?.length) {
+        set({ figures: {} });
+        return;
+      }
+      const asked = figureParams(dashboard.filters, filterValues, locale);
+      await takeFigures(
+        // Without them the texts say that there is no number, and the cards are still right.
+        api.figures(asked).catch(() => ({ figures: {}, failed: {} })),
+        ({ figures }) => set({ figures }),
+      );
+    },
+
     readTable(widgetUlid, reading) {
       set((s) => ({
         cells: { ...s.cells, [widgetUlid]: { ...s.cells[widgetUlid], reading } },
@@ -289,6 +339,11 @@ export const usePublicStore = create<PublicState>((set, get) => {
     async picture(ulid) {
       if (!api) throw new Error('There is no dashboard');
       return api.picture(ulid);
+    },
+
+    async live(item, locale) {
+      if (!api) throw new Error('There is no dashboard');
+      return api.live(item, locale);
     },
 
     async askDownload(format, widgetUlid) {
@@ -330,7 +385,8 @@ export const usePublicStore = create<PublicState>((set, get) => {
       const { dashboard, status } = get();
       // Never poll a dead link: a revoked token would just re-emit 404s.
       if (!dashboard || status !== 'ready') return;
-      for (const item of widgetItems(dashboard.layout)) void get().renderCell(item.widget);
+      for (const item of sourcesOf(dashboard.layout)) void get().renderCell(item.widget);
+      void get().tellFigures(figuresIn);
     },
   };
 });

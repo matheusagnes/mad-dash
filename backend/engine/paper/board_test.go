@@ -57,6 +57,16 @@ func TestABoard(t *testing.T) {
 		t.Errorf("a long table has %d pages: %v", pages, err)
 	}
 
+	upright := boardOf(3)
+	upright.Upright = true
+	var text bytes.Buffer
+	if _, err := p.Board(t.Context(), upright, &text); err != nil {
+		t.Fatal(err)
+	}
+	if sizes, err := api.PageDims(t.Context(), bytes.NewReader(text.Bytes()), nil); err != nil || sizes[0].Width >= sizes[0].Height {
+		t.Errorf("a text is on pages of %v: %v", sizes, err)
+	}
+
 	var picture bytes.Buffer
 	one := boardOf(3)
 	one.Sections = one.Sections[:1]

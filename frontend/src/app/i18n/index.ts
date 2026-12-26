@@ -12,6 +12,7 @@ import { setBlockLocale } from '@/shared/blocks/format';
 import { interpolation, textNumbers } from '@/shared/text-numbers';
 import { setEventMarkerStrings } from '@/shared/blocks/annotations';
 import { addFilterTexts } from '@/shared/filters/texts';
+import { addWriteTexts } from '@/shared/writes/texts';
 import { addPeriodTexts } from '@/shared/period/texts';
 import { addPointTexts } from '@/shared/points/texts';
 import { addTableTexts } from '@/shared/table/texts';
@@ -48,18 +49,29 @@ void i18n
       'templates',
       'glossary',
       'goals',
+      // Each number on its own, the library, and where whoever looks after the data begins.
+      'metrics',
+      'data',
       'history',
       'operations',
       'account',
       'apiKeys',
       'webhooks',
+      'slack',
+      'referrals',
       'auth',
       'demo',
       'connections',
       // Copies of whole tables: /lake and its assistant.
       'lake',
+      // The tables of it that are made of a query.
+      'transforms',
       // The accounts of other services that are read on a schedule.
       'connectors',
+      // What is written for the social networks, and who confirms it.
+      'posts',
+      // Pausing campaigns, turning them on and changing a creative.
+      'ads',
       'models',
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.
@@ -78,6 +90,8 @@ void i18n
       'exports',
       'audit',
       'embed',
+      // The systems of the organization that say who somebody is.
+      'hostLogins',
       'errors',
       'assistant',
       // What the assistant does by itself: researches and presentations.
@@ -100,6 +114,8 @@ void i18n
       // Timelines & events: the /timelines screen, the "marcar evento
       // aqui" flow on a chart and the per-dashboard toggle.
       'timelines',
+      // Links with campaign marks and the calculators of ads, at /tools.
+      'tools',
       // Server-side query history: the editors' "Histórico" panel and the
       // admin performance panel in Settings.
       'queryHistory',
@@ -140,6 +156,8 @@ void i18n
       // Scheduled deliveries that carry an AI narrative: the subscription
       // mode selector and its insight options.
       'digest',
+      // Writing in the databases of the customers: who sets it, and the card.
+      'writing',
     ],
     interpolation,
     detection: {
@@ -152,6 +170,7 @@ addPeriodTexts(i18n);
 addTableTexts(i18n);
 addPointTexts(i18n);
 addFilterTexts(i18n);
+addWriteTexts(i18n);
 
 /*
  * Block renderers format numbers through their own module-level locale:

@@ -7,11 +7,14 @@ import (
 	"go.laravel.com/model"
 
 	"app/customers"
+	"app/datatests"
 	"app/deliveries"
+	"app/lakes"
 	"app/models"
 	"app/permissions"
 	"app/services"
 	"app/tenant"
+	"app/transforms"
 )
 
 // Detail is one thing that the member may see, and how it is.
@@ -24,7 +27,7 @@ type Detail struct {
 }
 
 // Categories are what Details can be asked for.
-var Categories = []string{"connections", "localUpdates", "alerts", "reports"}
+var Categories = []string{"connections", "localUpdates", "lake", "transforms", "tests", "alerts", "reports"}
 
 // Details lists the things of a category in the current organization.
 func Details(ctx context.Context, category string) ([]Detail, error) {
@@ -34,12 +37,12 @@ func Details(ctx context.Context, category string) ([]Detail, error) {
 	}
 
 	return map[string]func(context.Context, *permissions.Permissions) ([]Detail, error){
-		"connections": connections, "localUpdates": localUpdates, "alerts": alerts, "reports": reports,
+		"connections": connections, "localUpdates": localUpdates, "lake": lake, "transforms": generated, "tests": tests, "alerts": alerts, "reports": reports,
 	}[category](ctx, may)
 }
 
 func connections(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
-	sources, err := permissions.Except(tenant.Query[models.DataSource](ctx), may, models.DataSourceSubject, "id").
+	sources, err := permissions.Except(tenant.Query[models.DataSource](ctx).Where("engine", "!=", models.LakeEngine), may, models.DataSourceSubject, "id").
 		OrderBy("name").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
@@ -70,12 +73,71 @@ func localUpdates(ctx context.Context, may *permissions.Permissions) ([]Detail, 
 	return all, nil
 }
 
+func lake(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
+	query, err := lakes.Tables(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	tables, err := query.OrderBy("label").OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	last, _, err := lakes.Around(ctx, tables)
+	if err != nil {
+		return nil, err
+	}
+	var all []Detail
+	for i := range tables {
+		t := &tables[i]
+		all = append(all, Detail{t.ULID, t.ULID, t.Label, may.Edit(models.DataSourceSubject, t.DataSourceID), ofLake(t, last[t.ID], date.Now(ctx))})
+	}
+
+	return all, nil
+}
+
+func generated(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
+	made, _, err := transforms.All(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	var ids []int64
+	for i := range made {
+		if made[i].LastRunID != nil {
+			ids = append(ids, *made[i].LastRunID)
+		}
+	}
+	runs, err := tenant.Query[models.TransformRun](ctx).WhereIn("id", ids).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var all []Detail
+	for i := range made {
+		all = append(all, Detail{made[i].ULID, made[i].ULID, made[i].Label, true, ofTransform(&made[i], lastOf(&made[i], runs))})
+	}
+
+	return all, nil
+}
+
+func tests(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
+	found, of, err := datatests.All(ctx, may)
+	if err != nil {
+		return nil, err
+	}
+	var all []Detail
+	for i := range found {
+		dataset := of[found[i].DatasetID]
+		all = append(all, Detail{found[i].ULID, dataset.ULID, dataset.Name + ": " + found[i].Name, true, ofTest(&found[i])})
+	}
+
+	return all, nil
+}
+
 func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error) {
 	guard, err := deliveries.GuardOf(ctx)
 	if err != nil {
 		return nil, err
 	}
-	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.WidgetAlert](ctx)).WhereEq("enabled", true).OrderBy("id"))
+	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.WidgetAlert](ctx)).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +156,7 @@ func alerts(ctx context.Context, may *permissions.Permissions) ([]Detail, error)
 			continue
 		}
 		signal := ofDelivery(nil, date.Now(ctx))
-		closed := guard.Alert(w)
+		closed := guard.Card(w)
 		if shown := deliveries.ShowAlert(ctx, closed, a).State; !withheld(ctx, closed, a.RunAsUserID, a.LastEvaluation != nil, shown) {
 			signal = ofAlert(a, shown, date.Now(ctx))
 		}
@@ -109,7 +171,7 @@ func reports(ctx context.Context, may *permissions.Permissions) ([]Detail, error
 	if err != nil {
 		return nil, err
 	}
-	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.DashboardSubscription](ctx)).WhereEq("enabled", true).OrderBy("id"))
+	found, err := tenant.Readable(ctx, customers.Known(ctx, tenant.Query[models.DashboardSubscription](ctx)).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}

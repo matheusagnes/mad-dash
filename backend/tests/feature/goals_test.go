@@ -308,7 +308,7 @@ func TestAnAlertTellsWhenAGoalChanges(t *testing.T) {
 	w.run()
 	told := w.hook.count()
 	w.hook.set(http.StatusOK, nil)
-	w.client.Travel(10 * time.Minute)
+	w.client.Travel(15 * time.Minute) // what a failure waits
 	w.run()
 	w.expect(0, told+1)
 	contains(t, w.hook.messages[told], `"state":"behind"`)
@@ -448,6 +448,64 @@ func TestAGoalIsTheNumberOfAnotherCard(t *testing.T) {
 
 	owner.Delete(widgets + "/" + wanted)
 	contains(t, owner.Get(plain(bar)).AssertOK().Body, `"reason":"no_goal"`)
+}
+
+// TestALimitIsTheNumberOfAnotherCard is about the end of a gauge, its bands, a rule of color and an
+// alert, for who sees the other card and for who does not.
+func TestALimitIsTheNumberOfAnotherCard(t *testing.T) {
+	w := tell(t, nil)
+	owner := w.client.WithToken(w.ana.Token)
+	card := func(name, display string, style map[string]any) string {
+		return w.make(map[string]any{"name": name, "kind": "model", "datasetUlid": w.dataset.ULID, "spec": map[string]any{
+			"query": map[string]any{"metrics": []string{"revenue"}}, "display": map[string]any{"type": display, "style": style},
+		}})
+	}
+	wanted := card("Wanted", "kpis", nil) // 35
+	goal := map[string]any{"card": wanted, "label": "Wanted"}
+	gauge := card("Gauge", "gauge", map[string]any{"goals": []any{goal}, "zones": []any{
+		map[string]any{"share": 0.6, "tone": "neg"}, map[string]any{"card": wanted, "tone": "pos"},
+	}})
+	light := card("Light", "kpis", map[string]any{"goals": []any{goal}, "conditions": []any{
+		map[string]any{"col": "revenue", "kind": "rule", "op": ">=", "card": wanted, "tone": "pos", "label": "There"},
+		map[string]any{"col": "revenue", "kind": "rule", "op": ">", "value": 0, "tone": "warn", "label": "Not there"},
+	}})
+	leo := tests.Join(t, w.client, "leo@example.com", models.Viewer, &w.ana.Organization)
+	reader := w.client.WithToken(leo.Token)
+	drawn := func(of *laraveltest.Client, card string) string { return of.Get(plain(card)).AssertOK().Body }
+	for _, one := range []*laraveltest.Client{owner, reader} {
+		contains(t, drawn(one, gauge), `"max":35`)
+		contains(t, drawn(one, gauge), `"zones":[{"upTo":21,"tone":"neg"},{"upTo":35,"tone":"pos"}]`)
+		contains(t, drawn(one, light), `"There"`)
+	}
+
+	of := func(card string, threshold int) string {
+		return owner.PostJSON(widgets+"/"+card+"/alerts/preview", map[string]any{
+			"metricPath": map[string]string{gauge: "value", light: "Revenue"}[card], "operator": "lt", "threshold": threshold, "aggregation": "of_goal",
+		}).AssertOK().Body
+	}
+	contains(t, of(gauge, 100), `"value":100`)
+	contains(t, of(light, 101), `"value":100`)
+
+	private := filed(t, w.client, w.ana, "Private")
+	owner.PutJSON("/api/v1/collections/"+private+"/access", map[string]any{"restricted": true}).AssertOK()
+	owner.PatchJSON(widgets+"/"+wanted, map[string]any{"collectionUlid": private, "confirmAccess": true}).AssertOK()
+	for card, gone := range map[string][]string{gauge: {`"zones"`, "Wanted", `"max"`}, light: {"There", "Wanted", `"look"`}} {
+		body := drawn(reader, card)
+		contains(t, body, `"type":"kpis"`)
+		contains(t, body, `"reason":"no_goal"`)
+		for _, text := range gone {
+			lacks(t, body, text)
+		}
+		lacks(t, drawn(owner, card), `"reason":"no_goal"`)
+	}
+
+	// The copy of a dashboard reads its own cards.
+	board := arranged(t, w.client, w.ana, "Both", gauge, wanted)
+	owner.PostJSON(board+"/copies", map[string]any{"name": "Copy", "copyCards": true}).AssertStatus(http.StatusCreated)
+	found, err := model.Query[models.Widget]().WhereRaw("CAST(spec AS TEXT) LIKE ?", "%"+wanted+"%").Count(w.client.Context())
+	if err != nil || found != 2 { // the two that were made here
+		t.Error(found, "cards read the first one", err)
+	}
 }
 
 func TestAGoalOfACardThatTheReaderDoesNotSee(t *testing.T) {

@@ -34,6 +34,7 @@ import {
   zoom,
   ZOOM_ROOM,
 } from './parts';
+import { inPanels, MAX_PANELS, panelColumns, withExtras } from './extend';
 import { bent, powered } from './power';
 import { shapeToOption, type ShapeBlock } from './shapes';
 import { lines, tip, tooltipOf } from './tip';
@@ -76,6 +77,10 @@ export const ECHARTABLE: ReadonlySet<string> = new Set<EChartableBlock['type']>(
 
 /** The least height of a chart (the dashboard card stretches it). */
 export function heightFor(block: EChartableBlock): number {
+  if (hasPanels(block)) {
+    const count = Math.min(panelsOf(block), MAX_PANELS);
+    return Math.max(260, 130 * Math.ceil(count / panelColumns(count)));
+  }
   switch (block.type) {
     case 'donut':
       return 240;
@@ -193,10 +198,32 @@ export function blockToOption(
   markers: EventMarker[] = [],
 ): Record<string, unknown> {
   const block = namedByUnit(withSeriesNames(given));
-  const option = plainOption(block, markers);
+  if (hasPanels(block)) {
+    // A goal is of all the series together, and a trend line belongs to one of them.
+    const plain = { ...block, goals: undefined, trendLines: undefined };
+    return inPanels(scaled(plain, plainOption(plain, markers)), resolveTheme());
+  }
+  const option = scaled(block, plainOption(block, markers));
+  return WITH_EXTRAS.has(block.type) && block.extras ? withExtras(option, block.extras) : option;
+}
+
+/** The charts with one number, or one of each series, for each label. */
+const WITH_EXTRAS = new Set(['bar', 'bars', 'line', 'area', 'combo', 'donut', 'pie', 'funnel']);
+
+function scaled(block: EChartableBlock, option: Record<string, unknown>): Record<string, unknown> {
   if (!('axes' in block) || block.axes?.scale !== 'power') return option;
   return powered(option, 'horizontal' in block && block.horizontal ? 'xAxis' : 'yAxis');
 }
+
+function panelsOf(block: EChartableBlock): number {
+  if (!('panels' in block) || !block.panels) return 0;
+  if (block.type === 'combo') return block.bars.length + block.lines.length;
+  return 'series' in block ? block.series.length : 0;
+}
+
+const hasPanels = (
+  block: EChartableBlock,
+): block is BarsBlock | LineBlock | AreaBlock | ComboBlock => panelsOf(block) > 1;
 
 function plainOption(block: EChartableBlock, markers: EventMarker[]): Record<string, unknown> {
   const t = resolveTheme();

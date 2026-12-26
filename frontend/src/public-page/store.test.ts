@@ -2,7 +2,7 @@
 // filter → re-render pruning (only cells whose resolved params changed), and
 // the 404 → terminal "gone" funnel that a revoked link produces.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PublicApi, PublicApiError, tokenFromLocation } from './api';
+import { isTimeline, PublicApi, PublicApiError, tokenFromLocation } from './api';
 import { bindApi, usePublicStore } from './store';
 import type { PublicDashboard } from './types';
 
@@ -67,10 +67,17 @@ describe('tokenFromLocation', () => {
     expect(tokenFromLocation(`/p/${'A'.repeat(64)}`)).toBe(TOKEN);
   });
 
+  it('reads the address of a timeline too', () => {
+    expect(tokenFromLocation(`/p/timeline/${TOKEN}`)).toBe(TOKEN);
+    expect(isTimeline(`/p/timeline/${TOKEN}`)).toBe(true);
+    expect(isTimeline(`/p/${TOKEN}`)).toBe(false);
+  });
+
   it('rejects everything else instead of forwarding it to the server', () => {
     expect(tokenFromLocation('/p/short')).toBe('');
     expect(tokenFromLocation(`/p/${'z'.repeat(64)}`)).toBe(''); // not hex
     expect(tokenFromLocation(`/p/${TOKEN}/extra`)).toBe('');
+    expect(tokenFromLocation(`/p/other/${TOKEN}`)).toBe('');
     expect(tokenFromLocation('/')).toBe('');
     expect(tokenFromLocation(`/embed/${TOKEN}`)).toBe('');
   });

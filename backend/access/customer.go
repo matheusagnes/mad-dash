@@ -21,10 +21,18 @@ var ForCustomers = []string{
 	"v1.dashboards.index",
 	"v1.dashboards.show",
 	"v1.dashboards.pictures.show",
-	"v1.dashboards.filters.options",
+	"v1.dashboards.filters.options", "v1.dashboards.figures.index", "v1.dashboards.live.show",
 	"v1.dashboards.exports.store",
 	"v1.dashboards.chosen-filters.update",
 	"v1.dashboards.chosen-filters.destroy",
+	"v1.dashboards.comments.index", "v1.dashboards.comments.store", "v1.dashboards.comments.update", "v1.dashboards.comments.destroy",
+	"v1.dashboards.notices.index",
+	"v1.dashboards.notices.metrics",
+	"v1.dashboards.notices.subscription.update",
+	"v1.dashboards.notices.subscription.destroy",
+	"v1.dashboards.notices.alerts.store",
+	"v1.dashboards.notices.alerts.update",
+	"v1.dashboards.notices.alerts.destroy",
 	"v1.widgets.render",
 	"v1.widgets.summary",
 	"v1.widgets.exports.store",
@@ -42,6 +50,13 @@ var ForCustomers = []string{
 	"v1.governance.favorites.store",
 	"v1.governance.favorites.destroy",
 	"v1.governance.pins.index",
+	// Each of them takes a grant of its own.
+	"v1.writes.show",
+	"v1.writes.records",
+	"v1.writes.calls.store",
+	"v1.writes.changes.store",
+	"v1.writes.changes.index",
+	"v1.writes.changes.undo",
 }
 
 // oneCustomer are the lists that X-Customer narrows to one of the customers of the person. A

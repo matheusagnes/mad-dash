@@ -175,13 +175,20 @@ func keepOneAlive(ctx context.Context, connection *models.ConnectorConnection, n
 
 // tell writes to who made a connection and to the administrators that it needs one of them.
 func tell(ctx context.Context, connection *models.ConnectorConnection) error {
+	return toPeople(ctx, connection.CreatedBy, func(brand mails.Brand, user *models.User) error {
+		return mails.ConnectionNeedsYou(ctx, brand, user, tenant.Organization(ctx).Name, connection, services.From(ctx).Settings.StudioURL)
+	})
+}
+
+// toPeople sends a message to who made something and to the administrators.
+func toPeople(ctx context.Context, by *int64, send func(mails.Brand, *models.User) error) error {
 	members, err := tenant.People(ctx).Get(ctx)
 	if err != nil {
 		return err
 	}
 	var people []int64
 	for _, member := range members {
-		if member.Role.Includes(models.Admin) || connection.CreatedBy != nil && *connection.CreatedBy == member.UserID {
+		if member.Role.Includes(models.Admin) || by != nil && *by == member.UserID {
 			people = append(people, member.UserID)
 		}
 	}
@@ -198,13 +205,14 @@ func tell(ctx context.Context, connection *models.ConnectorConnection) error {
 	}
 	var failed []error
 	for i := range users {
-		failed = append(failed, mails.ConnectionNeedsYou(ctx, brand, &users[i], tenant.Organization(ctx).Name, connection, services.From(ctx).Settings.StudioURL))
+		failed = append(failed, send(brand, &users[i]))
 	}
 
 	return errors.Join(failed...)
 }
 
-// Prune forgets the runs that are too old to matter, and the sign-ins that nobody finished.
+// Prune forgets the runs that are too old to matter, the sign-ins that nobody finished, and the
+// credentials that came with a link and that nothing uses.
 func Prune(ctx context.Context) error {
 	now := date.Now(ctx)
 	old := now.Add(-services.From(ctx).Settings.HistoryAge)
@@ -213,6 +221,9 @@ func Prune(ctx context.Context) error {
 		return err
 	}
 	_, err = tenant.Unscoped[models.ConnectorHandshake]("only the ones that are over").Where("expires_at", "<", now).Delete(ctx)
+	if err != nil {
+		return err
+	}
 
-	return err
+	return releaseIdle(ctx, now)
 }

@@ -14,7 +14,9 @@ import {
   Compass,
   GripVertical,
   Image as ImageIcon,
+  Layers2,
   Maximize2,
+  MessageSquare,
   MoreVertical,
   Pencil,
   RefreshCw,
@@ -27,12 +29,16 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useUiStore } from '@/app/ui-store';
 import { useChatStore } from '@/features/assistant/chat-store';
+import { CommentMark } from '@/features/comments/components/CommentMark';
 import { download, useMayDownload } from '@/features/downloads/api';
+import { useReach } from '@/features/organizations/queries';
 import { cn } from '@/lib/cn';
 import { errorText } from '@/lib/error-text';
 import { ApiError, errorKey } from '@/lib/http';
 import { BlockRenderer } from '@/shared/blocks/BlockRenderer';
 import { applyCardStyle } from '@/shared/blocks/card-style';
+import { isCombinable } from '@/shared/blocks/recast';
+import { together } from '@/shared/layout/sources';
 import { isEChartable } from '@/shared/blocks/echarts/options';
 import { exportFileName } from '@/shared/export/filename';
 import { downloadChartPng } from '@/shared/export/png';
@@ -52,11 +58,16 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog';
 import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
-import { MarkEventLauncher } from '@/features/timelines/components/MarkEventLauncher';
-import { eventDateAt, temporalAxisOf } from '@/features/timelines/lib/mark-event';
+import {
+  type MarkedCard,
+  MarkEventLauncher,
+} from '@/features/timelines/components/MarkEventLauncher';
+import { cardNumbers, pointNumbers } from '@/features/timelines/lib/card-numbers';
+import { eventDateAt, temporalAxisOf, today } from '@/features/timelines/lib/mark-event';
 import { useEditorStore } from '../editor-store';
 import { CardFilterControls } from './CardFilterControls';
 import { CardStylePopover } from './CardStylePopover';
+import { answered, useAnswers } from '../lib/card';
 import { drillMetaOf, performNavigation } from '../lib/drill';
 import {
   activeFilterKeysForWidget,
@@ -239,7 +250,14 @@ interface Props {
   onExpand?: (widgetUlid: string) => void;
   onRemove?: (widgetUlid: string) => void;
   onArrange?: () => void;
+  /** How many conversations go on about it. */
+  comments?: number;
+  onComment?: () => void;
+  /** Opens what chooses the other analyses of the card. */
+  onCombine?: (item: LayoutItem) => void;
 }
+
+const NONE: NonNullable<LayoutItem['with']> = [];
 
 export function WidgetCell({
   item,
@@ -249,6 +267,9 @@ export function WidgetCell({
   onExpand,
   onRemove,
   onArrange,
+  comments = 0,
+  onComment,
+  onCombine,
 }: Props) {
   const [dataDetailsOpen, setDataDetailsOpen] = useState(false);
   const { t, i18n } = useTranslation('dash');
@@ -270,20 +291,25 @@ export function WidgetCell({
   // is drawn and then 404s ("not part of the published dashboard version").
   // View mode sends no mode: there the server resolves the document and the
   // render from the same source (published when published, draft otherwise).
+  const mode = editMode ? 'draft' : undefined;
   const { query, table, retry } = useDashboardWidget({
     widget: item.widget,
     params,
     paramsKey: renderParamsKey(params, dashboardFilters),
     dashUlid,
-    mode: editMode ? 'draft' : undefined,
+    mode,
     filters: dashboardFilters,
   });
+  const others = useAnswers(item.with ?? NONE, dashUlid, filterDefs, mode);
+  const isAlone = !item.with?.length;
+  // A point of a chart with many questions is of none of them, so nobody clicks on it.
+  const result = isAlone ? query.data : together(answered(query.data), others.answers);
 
   // Drill wiring (view mode only — edit mode clicks belong to the grid).
   // meta.drill comes from the server; a click resolves against the CURRENT
   // dashboard's filter keys (v1 security: only existing keys are applied).
-  const drill = editMode ? null : drillMetaOf(query.data?.meta);
-  const block = query.data?.block;
+  const drill = editMode ? null : drillMetaOf(result?.meta);
+  const block = result?.block;
 
   // "Sem dados" vs "os filtros excluíram tudo". `rowCount` is already in the
   // render meta — no new server signal was invented for this — and an absent
@@ -306,20 +332,32 @@ export function WidgetCell({
   // "Marcar evento aqui". Nobody has to know that a chart over time takes notes: a click on it
   // offers that too, or does only that when the numbers open nothing. The date comes from the
   // bucket LABEL the server drew — the studio never re-derives one.
-  const [markAt, setMarkAt] = useState<string | null>(null);
-  const temporalLabels = editMode || table.reading.path ? null : temporalAxisOf(block);
+  const { isClosed, inside } = useReach();
+  const mayQuestion = inside ? inside.includes('ask') : !isClosed;
+  const [mark, setMark] = useState<{ at: string | null; index?: number } | null>(null);
+  const temporalLabels =
+    editMode || isClosed || !isAlone || table.reading.path ? null : temporalAxisOf(block);
+  const markPoint = (labels: string[], index: number) =>
+    setMark({ at: eventDateAt(labels, index), index });
+  // A number is marked as it is now, today. The server draws one analysis to find it, so a card with more
+  // than one only has its dates marked.
+  const ownNumbers = editMode || isClosed || !isAlone ? [] : cardNumbers(block);
+  const markedCard = (): MarkedCard => ({
+    ...(mark?.index === undefined ? { numbers: ownNumbers } : pointNumbers(block, mark.index)),
+    asked: { widget: item.widget, dashboard: dashUlid, params, filters: dashboardFilters },
+  });
   const markEvent = (target: Target) =>
     temporalLabels && target.kind === 'item'
       ? [
           {
             label: tTimelines('actions.markHere'),
-            run: () => setMarkAt(eventDateAt(temporalLabels, target.index)),
+            run: () => markPoint(temporalLabels, target.index),
           },
         ]
       : [];
 
   const menu = useRef<(() => void) | null>(null);
-  const points = editMode ? null : pointsOf(query.data?.meta);
+  const points = editMode ? null : pointsOf(result?.meta);
   const [xray, setXray] = useState<Point | null>(null);
   const openInExplorer = useOpenInExplorer({
     widget: item.widget,
@@ -371,18 +409,31 @@ export function WidgetCell({
   const actions: CellAction[] = [
     ...(editMode
       ? [
-          {
-            key: 'ask',
-            label: t('assistant:widgetActions.ask'),
-            icon: <Sparkles aria-hidden className="h-3 w-3" />,
-            onSelect: askAssistant,
-          },
-          {
-            key: 'edit',
-            label: t('assistant:widgetActions.edit'),
-            icon: <Pencil aria-hidden className="h-3 w-3" />,
-            onSelect: () => void navigate(`/widgets/${item.widget}/edit`),
-          },
+          ...(isClosed
+            ? []
+            : [
+                {
+                  key: 'ask',
+                  label: t('assistant:widgetActions.ask'),
+                  icon: <Sparkles aria-hidden className="h-3 w-3" />,
+                  onSelect: askAssistant,
+                },
+              ]),
+          ...(mayQuestion
+            ? [
+                {
+                  key: 'edit',
+                  label: t('assistant:widgetActions.edit'),
+                  icon: <Pencil aria-hidden className="h-3 w-3" />,
+                  onSelect: () =>
+                    void navigate(
+                      inside
+                        ? `/explore?widget=${item.widget}&dashboard=${dashUlid}`
+                        : `/widgets/${item.widget}/edit`,
+                    ),
+                },
+              ]
+            : []),
           ...(onArrange
             ? [
                 {
@@ -390,6 +441,16 @@ export function WidgetCell({
                   label: t('geometry.title'),
                   icon: <Move aria-hidden className="h-3 w-3" />,
                   onSelect: onArrange,
+                },
+              ]
+            : []),
+          ...(onCombine && isCombinable(block?.type)
+            ? [
+                {
+                  key: 'together',
+                  label: t('together.title'),
+                  icon: <Layers2 aria-hidden className="h-3 w-3" />,
+                  onSelect: () => onCombine(item),
                 },
               ]
             : []),
@@ -402,12 +463,16 @@ export function WidgetCell({
           },
         ]
       : [
-          {
-            key: 'ask',
-            label: t('assistant:widgetActions.ask'),
-            icon: <Sparkles aria-hidden className="h-3 w-3" />,
-            onSelect: askAssistant,
-          },
+          ...(isClosed
+            ? []
+            : [
+                {
+                  key: 'ask',
+                  label: t('assistant:widgetActions.ask'),
+                  icon: <Sparkles aria-hidden className="h-3 w-3" />,
+                  onSelect: askAssistant,
+                },
+              ]),
           {
             key: 'refresh',
             label: t('widget.refresh'),
@@ -417,20 +482,41 @@ export function WidgetCell({
                 className={cn('h-3 w-3', query.isFetching && 'animate-spin')}
               />
             ),
-            onSelect: () => void query.refetch(),
+            onSelect: () => {
+              void query.refetch();
+              others.refetch();
+            },
           },
+          ...(onComment
+            ? [
+                {
+                  key: 'comment',
+                  label:
+                    comments > 0
+                      ? t('comments:countHere', { count: comments })
+                      : t('comments:here'),
+                  icon: <MessageSquare aria-hidden className="h-3 w-3" />,
+                  onSelect: onComment,
+                  opensHere: true,
+                },
+              ]
+            : []),
           // Ad-hoc exploration seeded with THIS widget's spec — the natural
           // next move after "why is that number like that?".
-          {
-            key: 'explore',
-            label: t('explore:fromWidget.action'),
-            icon: <Compass aria-hidden className="h-3 w-3" />,
-            onSelect: () =>
-              // With the filters and the clicks, when the server can write them in the question.
-              points?.explore
-                ? void openInExplorer(WHOLE)
-                : void navigate(`/explore?widget=${item.widget}`),
-          },
+          ...(mayQuestion
+            ? [
+                {
+                  key: 'explore',
+                  label: t('explore:fromWidget.action'),
+                  icon: <Compass aria-hidden className="h-3 w-3" />,
+                  onSelect: () =>
+                    // With the filters and the clicks, when the server can write them in the question.
+                    points?.explore
+                      ? void openInExplorer(WHOLE)
+                      : void navigate(`/explore?widget=${item.widget}`),
+                },
+              ]
+            : []),
           ...(hasMenu(block, points ? query.data?.meta : null)
             ? [
                 {
@@ -450,10 +536,19 @@ export function WidgetCell({
                   key: 'mark',
                   label: tTimelines('actions.markHere'),
                   icon: <CalendarPlus aria-hidden className="h-3 w-3" />,
-                  onSelect: () => setMarkAt(eventDateAt(temporalLabels, temporalLabels.length - 1)),
+                  onSelect: () => markPoint(temporalLabels, temporalLabels.length - 1),
                 },
               ]
-            : []),
+            : ownNumbers.length > 0
+              ? [
+                  {
+                    key: 'mark',
+                    label: tTimelines('actions.markNumber'),
+                    icon: <CalendarPlus aria-hidden className="h-3 w-3" />,
+                    onSelect: () => setMark({ at: today() }),
+                  },
+                ]
+              : []),
           ...(canExportPng
             ? [
                 {
@@ -502,6 +597,7 @@ export function WidgetCell({
             <CardStylePopover
               style={item.style}
               blockType={block?.type}
+              name={query.data?.widget?.name}
               onChange={(patch) => updateWidgetStyle(item.widget, patch)}
             />
           ) : undefined
@@ -530,7 +626,9 @@ export function WidgetCell({
               aria-hidden="true"
             />
           )}
-          <span className="truncate text-xs font-semibold">{query.data?.widget?.name ?? ''}</span>
+          <span className="truncate text-xs font-semibold">
+            {item.style?.title ?? query.data?.widget?.name ?? ''}
+          </span>
           {query.data?.meta.truncated === true && (
             <span className="shrink-0 rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground">
               {t('widget.truncated')}
@@ -552,6 +650,7 @@ export function WidgetCell({
               </span>
             </span>
           )}
+          {onComment && comments > 0 && <CommentMark inline count={comments} onOpen={onComment} />}
         </div>
       )}
 
@@ -604,19 +703,23 @@ export function WidgetCell({
             )}
           </div>
         )}
-        <MarkEventLauncher at={markAt} onClose={() => setMarkAt(null)} />
+        <MarkEventLauncher
+          at={mark?.at ?? null}
+          card={mark && isAlone ? markedCard() : undefined}
+          onClose={() => setMark(null)}
+        />
         {query.data && shown && !query.isError && emptyReason === null && !editMode && (
           <PointedBlock
-            block={query.data.block}
+            block={block ?? query.data.block}
             shown={shown}
-            meta={query.data.meta}
+            meta={result?.meta ?? query.data.meta}
             table={table}
             drill={drill}
             filters={filterDefs}
             onFilter={applyFilters}
             onNavigate={(action) => performNavigation(action, navigate)}
-            onXray={setXray}
-            onExplore={(point) => void openInExplorer(point)}
+            onXray={isClosed ? undefined : setXray}
+            onExplore={isClosed ? undefined : (point) => void openInExplorer(point)}
             extrasOf={temporalLabels ? markEvent : undefined}
             menu={menu}
           />

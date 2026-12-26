@@ -444,7 +444,8 @@ export function shapeToOption(block: ShapeBlock, t: ResolvedTheme, base: Option)
             type: 'boxplot',
             boxWidth: [8, 44],
             data: block.boxes.map((b) => ({
-              value: [b.low, b.q1, b.median, b.q3, b.high],
+              // With few numbers the last one that is not an outlier may be inside of the box.
+              value: [Math.min(b.low, b.q1), b.q1, b.median, b.q3, Math.max(b.high, b.q3)],
               k: b.k,
             })),
             itemStyle: { color: mix(color, t.surface, 0.25), borderColor: color, borderWidth: 1.6 },

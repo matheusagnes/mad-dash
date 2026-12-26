@@ -39,6 +39,34 @@ var types = map[string]map[string]Type{
 		Bytes:    "BYTEA",
 		String:   "TIME TIMETZ INTERVAL UUID TEXT VARCHAR BPCHAR NAME XML BIT VARBIT",
 	}),
+	// The names of the types in PostgreSQL, and the ones of its catalog.
+	"redshift": names(map[Type]string{
+		Number:   "INT2 INT4 INT8 FLOAT4 FLOAT8 NUMERIC OID SMALLINT INTEGER BIGINT DECIMAL REAL DOUBLE",
+		Boolean:  "BOOL BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMPTZ",
+		JSON:     "SUPER",
+		Bytes:    "VARBYTE GEOMETRY GEOGRAPHY HLLSKETCH",
+		String:   "TIME TIMETZ INTERVAL TEXT VARCHAR BPCHAR NAME CHAR CHARACTER",
+	}),
+	"trino": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INTEGER BIGINT REAL DOUBLE DECIMAL NUMBER",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP",
+		JSON:     "JSON ROW MAP",
+		Bytes:    "VARBINARY HYPERLOGLOG P4HYPERLOGLOG TDIGEST QDIGEST GEOMETRY SPHERICALGEOGRAPHY",
+		String:   "VARCHAR CHAR TIME INTERVAL UUID IPADDRESS ARRAY",
+	}),
+	"spark": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INT BIGINT FLOAT DOUBLE DECIMAL BYTE SHORT INTEGER LONG REAL",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMP_NTZ TIMESTAMP_LTZ TIMESTAMPLOCALTZ",
+		JSON:     "STRUCT MAP VARIANT USER_DEFINED",
+		Bytes:    "BINARY GEOMETRY GEOGRAPHY",
+		String:   "STRING VARCHAR CHAR INTERVAL INTERVAL_YEAR_MONTH INTERVAL_DAY_TIME ARRAY NULL VOID",
+	}),
 	"mysql": names(map[Type]string{
 		Number:   "TINYINT SMALLINT MEDIUMINT INT BIGINT YEAR FLOAT DOUBLE DECIMAL",
 		Boolean:  "BIT",
@@ -103,6 +131,31 @@ var types = map[string]map[string]Type{
 		// A text without a limit is a BLOB too. The cells that are not text are found one by one.
 		String: "CHAR VARCHAR TIME BLOB",
 	}),
+	"druid": names(map[Type]string{
+		Number:   "BIGINT INTEGER SMALLINT TINYINT DOUBLE FLOAT REAL DECIMAL",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP",
+		JSON:     "COMPLEX",
+		String:   "VARCHAR CHAR ARRAY OTHER NULL",
+	}),
+	// The answers and the catalog use different names for the same types.
+	"vertica": names(map[Type]string{
+		Number:   "INTEGER INT BIGINT SMALLINT TINYINT NUMERIC DECIMAL NUMBER MONEY FLOAT DOUBLE REAL",
+		Boolean:  "BOOLEAN",
+		Date:     "DATE",
+		Datetime: "TIMESTAMP TIMESTAMPTZ",
+		Bytes:    "VARBINARY BINARY GEOMETRY GEOGRAPHY",
+		String:   "VARCHAR CHAR LONG TIME TIMETZ INTERVAL UUID ARRAY ROW SET",
+	}),
+	"sybase": names(map[Type]string{
+		Number:   "TINYINT SMALLINT INT INTN BIGINT USMALLINT UINT UBIGINT DECIMAL DECIMALN NUMERIC NUMERICN MONEY MONEYN SMALLMONEY FLOAT FLOATN REAL",
+		Boolean:  "BIT",
+		Date:     "DATE",
+		Datetime: "DATETIME DATETIMN SMALLDATETIME BIGDATETIME",
+		Bytes:    "BINARY VARBINARY IMAGE TIMESTAMP",
+		String:   "TIME BIGTIME CHAR VARCHAR NCHAR NVARCHAR UNICHAR UNIVARCHAR TEXT UNITEXT SYSNAME LONGSYSNAME",
+	}),
 	"lake": names(map[Type]string{
 		Number:   "TINYINT SMALLINT INTEGER BIGINT HUGEINT UTINYINT USMALLINT UINTEGER UBIGINT UHUGEINT FLOAT DOUBLE DECIMAL",
 		Boolean:  "BOOLEAN",
@@ -125,9 +178,18 @@ var (
 func TypeOf(engine, name string) Type {
 	name = strings.ToUpper(strings.TrimSpace(name))
 	switch engine {
-	case "sqlite":
+	case "athena":
+		engine = "trino"
+	case "databricks":
+		engine = "spark"
+	case "motherduck": // an answer has the names of PostgreSQL, and the list of columns the ones of DuckDB
+		if t := types["lake"][headPattern.FindString(name)]; t != "" {
+			return t
+		}
+		engine = "pgsql"
+	case "sqlite", "mongodb":
 		return declared(name)
-	case "mysql":
+	case "mysql", "sybase":
 		name = strings.TrimPrefix(name, "UNSIGNED ")
 	case "clickhouse":
 		for match := []string{name, name}; match != nil; match = wrapperPattern.FindStringSubmatch(name) {

@@ -92,13 +92,72 @@ describe('MarkEventLauncher', () => {
     expect(posted).toMatchObject({ title: 'v4.2 no ar', at: '2026-08-14' });
   });
 
+  it('sends which number of the card goes with the event, and never its value', async () => {
+    const user = userEvent.setup();
+    const posted: Record<string, unknown>[] = [];
+    server.use(
+      http.get('*/api/v1/timelines', () => HttpResponse.json({ data: [TIMELINE] })),
+      http.post('*/api/v1/timelines/:ulid/events', async ({ request }) => {
+        posted.push((await request.json()) as Record<string, unknown>);
+        return posted.length === 1
+          ? HttpResponse.json(
+              { error: { code: 'auth.forbidden', message: 'No', details: null } },
+              { status: 403 },
+            )
+          : HttpResponse.json({ data: {} }, { status: 201 });
+      }),
+    );
+    const onClose = vi.fn();
+    renderLauncher(
+      <MarkEventLauncher
+        at="2026-08-14"
+        card={{
+          numbers: [
+            { label: 'Receita', value: 10 },
+            { label: 'Pedidos', value: 3 },
+          ],
+          point: '2026-08-14',
+          asked: { widget: 'w1', dashboard: 'd1', params: {}, filters: { region: 'sul' } },
+        }}
+        onClose={onClose}
+      />,
+    );
+
+    const number = await screen.findByLabelText('Número que vai junto');
+    expect(number).toHaveDisplayValue('Receita: 10');
+    await user.selectOptions(number, 'Pedidos: 3');
+    await user.type(screen.getByLabelText('O que aconteceu'), 'Queda');
+    await user.click(screen.getByRole('button', { name: 'Marcar evento' }));
+
+    // A refusal is said, and what was typed stays.
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(posted[0]).toMatchObject({
+      title: 'Queda',
+      widget: 'w1',
+      dashboard: 'd1',
+      metric: 'Pedidos',
+      point: '2026-08-14',
+      filters: { region: 'sul' },
+    });
+    expect(JSON.stringify(posted[0])).not.toContain('"value"');
+
+    await user.selectOptions(number, 'Nenhum');
+    await user.click(screen.getByRole('button', { name: 'Marcar evento' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(posted[1]).not.toHaveProperty('widget');
+    expect(posted[1]).not.toHaveProperty('metric');
+  });
+
   it('offers to create the first timeline instead of a dead form', async () => {
     server.use(http.get('*/api/v1/timelines', () => HttpResponse.json({ data: [] })));
 
     renderLauncher(<MarkEventLauncher at="2026-08-14" onClose={() => {}} />);
 
     expect(
-      await screen.findByText('Você ainda não tem nenhuma linha do tempo para guardar este evento.'),
+      await screen.findByText(
+        'Você ainda não tem nenhuma linha do tempo para guardar este evento.',
+      ),
     ).toBeInTheDocument();
   });
 });

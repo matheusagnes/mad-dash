@@ -22,6 +22,7 @@ export const LINEAGE_TYPES = [
   'dashboard',
   'subscription',
   'alert',
+  'outlet',
   'publicLink',
   'embedToken',
   'share',
@@ -48,13 +49,7 @@ export interface LineageNode {
 export type LineageRef = Omit<LineageNode, 'layer'>;
 
 export type LineageEdgeKind =
-  | 'reads'
-  | 'usesField'
-  | 'usesMetric'
-  | 'usesSegment'
-  | 'defines'
-  | 'places'
-  | 'distributes';
+  'reads' | 'usesField' | 'usesMetric' | 'usesSegment' | 'defines' | 'places' | 'distributes';
 
 /**
  * `inferred` edges come from the conservative SQL table reader, which

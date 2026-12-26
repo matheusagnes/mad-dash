@@ -11,13 +11,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DuplicateDialog } from '../components/DuplicateDialog';
 import { errorText } from '@/lib/error-text';
-import { useCurrentRole } from '@/features/organizations/queries';
+import { useCurrentRole, useReach } from '@/features/organizations/queries';
 import { useShortcutAction } from '@/features/shortcuts/useShortcuts';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useComments } from '@/features/comments/useComments';
 import { useOpenCustomer } from '@/features/customers/open-customer';
 import { ReaderChoice } from '@/features/customers/ReaderChoice';
 import { useSeenAs } from '@/features/customers/seen-as';
 import { PresentDialog } from '@/features/studies/PresentDialog';
+import { NoticesDialog } from '@/features/notifications/components/NoticesDialog';
 import { SubscriptionsModal } from '@/features/notifications/components/SubscriptionsModal';
 import { useSessionStore } from '@/features/auth/session-store';
 import { useDashboardPdf } from '@/features/exports/useDashboardPdf';
@@ -37,7 +39,7 @@ import { useAskedTheme } from '@/app/ui-store';
 import { TvDialog } from '@/features/tv/TvDialog';
 import { useCopy } from '@/lib/clipboard';
 import { readAddress, writeAddress } from '@/shared/filters/address';
-import { inBar } from '@/shared/filters/filters';
+import { defaultValueOf, inBar } from '@/shared/filters/filters';
 import { EmbedModal } from '../components/EmbedModal';
 import { FilterBar } from '../components/FilterBar';
 import { FullscreenWidget } from '../components/FullscreenWidget';
@@ -51,6 +53,7 @@ import { ViewActions } from '../components/ViewActions';
 import { TabBar } from '../components/TabBar';
 import { useEditorStore } from '../editor-store';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useLiveCards } from '../hooks/useLiveCards';
 import { usePictures } from '../hooks/usePictures';
 import { useHasCustomers } from '@/features/customers/queries';
 import { useChooseTemplate } from '@/features/templates/queries';
@@ -62,7 +65,7 @@ import { dashboardsApi } from '../api';
 import { ApiError } from '@/lib/http';
 import { parseDrillLanding } from '../lib/drill';
 import { xlsxSheetName } from '../lib/export';
-import { normalizeDoc, widgetItems } from '../lib/layout';
+import { itemKey, normalizeDoc, sourcesOf, widgetItems } from '../lib/layout';
 import {
   effectiveFilterDefs,
   paramsForWidget,
@@ -71,11 +74,13 @@ import {
 } from '../lib/params';
 import { readingOf } from '../lib/reader';
 import { useDashboard, widgetKeys } from '../queries';
-import type { LayoutItem, WidgetRenderResult } from '../types';
+import type { Source } from '@/shared/layout/sources';
+import type { LayoutBinding, WidgetRenderResult } from '../types';
 
 export function DashboardViewPage() {
   const { role } = useCurrentRole();
   const { external } = useOpenCustomer();
+  const { inside } = useReach();
   const mayDownload = useMayDownload();
   const demo = useSessionStore((state) => state.user?.demo);
   const person = useSessionStore((state) => state.user?.ulid);
@@ -92,6 +97,8 @@ export function DashboardViewPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [embedOpen, setEmbedOpen] = useState(false);
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false);
+  /** Open, and the card that it starts from. */
+  const [noticesOf, setNoticesOf] = useState<{ card?: string } | null>(null);
   /** Read-only tab selection (null = the document's first/implicit tab). */
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [reader, setReader] = useSeenAs();
@@ -144,10 +151,31 @@ export function DashboardViewPage() {
   useAskedTheme(asked.theme);
   const tabId = activeTabId ?? asked.tab ?? doc.tabs[0]?.id ?? null;
 
+  /** Brings a card or a text to the middle of the screen, from any tab. */
+  const goTo = (about: string) => {
+    const item = doc.items.find((one) => (one.kind === 'text' ? one.id : one.widget) === about);
+    if (!item) return;
+    if (doc.tabs.length > 0) setActiveTabId(item.tabId ?? doc.tabs[0].id);
+    requestAnimationFrame(() => {
+      const cell = document.querySelector<HTMLElement>(
+        `[data-layout-key="${CSS.escape(itemKey(item))}"]`,
+      );
+      cell?.scrollIntoView({ block: 'center' });
+      cell?.focus({ preventScroll: true });
+    });
+  };
+  const comments = useComments({
+    dashboard: ulid,
+    items: doc.items,
+    onGo: goTo,
+    enabled: inside === null,
+  });
+
   const { refreshing, refresh } = useDashboardRefresh(ulid);
   const hasCustomers = useHasCustomers();
   const choose = useChooseTemplate(ulid);
   const loadPicture = usePictures(ulid);
+  const loadLive = useLiveCards(ulid);
   useDashboardLook(dashboard?.look);
 
   // Auto-refresh: re-run every render query of THIS dashboard. Paused while
@@ -232,7 +260,7 @@ export function DashboardViewPage() {
    * What a cell shows, or undefined while it has not loaded. Of a table that
    * is seen by pages it gets the other rows too, in the order of the reader.
    */
-  const loaded = async (item: LayoutItem) => {
+  const loaded = async (item: Source<LayoutBinding>) => {
     const params = paramsForWidget(defs, filterValues, item);
     const filters = dashboardFiltersForWidget(defs, filterValues, item);
     const key = renderParamsKey(params, filters);
@@ -260,10 +288,14 @@ export function DashboardViewPage() {
     const sheets: XlsxSheet[] = [];
     // Every tab's cells, not only the visible one — an export of "the
     // dashboard" that silently omitted the other tabs would be a lie.
-    const answers = await Promise.all(allWidgetItems.map(loaded));
-    for (const [i, item] of allWidgetItems.entries()) {
+    const sources = sourcesOf(doc);
+    const hidden = new Set(
+      allWidgetItems.filter((item) => item.style?.hideEmpty).map(({ widget }) => widget),
+    );
+    const answers = await Promise.all(sources.map(loaded));
+    for (const [i, { widget }] of sources.entries()) {
       const data = answers[i];
-      if (!data || (item.style?.hideEmpty && hasNoRows(data.meta))) continue;
+      if (!data || (hidden.has(widget) && hasNoRows(data.meta))) continue;
       const rows = blockToRows(data.block);
       if (!rows) continue;
       sheets.push({
@@ -310,6 +342,22 @@ export function DashboardViewPage() {
   }
 
   const published = dashboard.publishedAt !== null;
+  const mayAsk = published && !demo && (inside === null || inside.includes('notices'));
+  /** The ones that have been drawn, which are the ones with a name. */
+  const drawnCards = () =>
+    allWidgetItems.flatMap(({ widget }) => {
+      const [drawn] = queryClient
+        .getQueriesData<WidgetRenderResult>({ queryKey: widgetKeys.renders(widget) })
+        .flatMap(([, data]) => data ?? []);
+      return drawn ? [{ ulid: widget, name: drawn.widget.name }] : [];
+    });
+  const chosenFilters = () =>
+    Object.fromEntries(
+      defs.flatMap((def) => {
+        const value = filterValues[def.key];
+        return value === undefined || value === defaultValueOf(def) ? [] : [[def.key, value]];
+      }),
+    );
 
   return (
     <div className={presenting || doc.width !== 'fixed' ? undefined : 'mx-auto max-w-6xl'}>
@@ -343,17 +391,19 @@ export function DashboardViewPage() {
             </h1>
             <div className="flex shrink-0 items-center gap-1">
               <VerifiedBadge type="dashboard" ulid={ulid} verification={dashboard.verification} />
-              <FavoriteStar
-                type="dashboard"
-                ulid={ulid}
-                name={dashboard.name}
-                favorite={Boolean(dashboard.favorite)}
-                always
-              />
+              {(inside === null || inside.includes('browse')) && (
+                <FavoriteStar
+                  type="dashboard"
+                  ulid={ulid}
+                  name={dashboard.name}
+                  favorite={Boolean(dashboard.favorite)}
+                  always
+                />
+              )}
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {dashboard.perCustomer && (
+            {dashboard.perCustomer && inside === null && (
               <ReaderChoice
                 id="seen-as"
                 bare
@@ -363,15 +413,18 @@ export function DashboardViewPage() {
                 onChange={setReader}
               />
             )}
-            {canEdit && !demo && <DashboardTimelinesButton ulid={ulid} />}
+            {canEdit && !demo && inside === null && <DashboardTimelinesButton ulid={ulid} />}
+            {comments.button}
             <ViewActions
               dashboardUlid={ulid}
               published={published}
               canEdit={canEdit}
-              canDistribute={!demo}
+              canDistribute={!demo && inside === null}
               canDownload={mayDownload}
-              hasVersions={!external}
-              template={hasCustomers ? (dashboard?.template ?? false) : undefined}
+              hasVersions={!external && inside === null}
+              template={
+                hasCustomers && inside === null ? (dashboard?.template ?? false) : undefined
+              }
               onMakeTemplate={() =>
                 choose.mutate(true, {
                   onSuccess: () => void navigate(`/customers/templates/${ulid}`),
@@ -388,11 +441,16 @@ export function DashboardViewPage() {
               onEmbed={() => setEmbedOpen(true)}
               onExportXlsx={() => void exportXlsx().catch(() => toast.error(t('exportFailed')))}
               onExportPdf={() => void pdf.start(filterValues)}
-              onPresent={start}
-              onTv={() => setTvOpen(true)}
-              onCopyAddress={() => void copyAddress()}
-              onTell={canEdit && published && !demo ? () => setTelling(true) : undefined}
-              onDuplicate={mayCreate ? () => setDuplicating(true) : undefined}
+              onPresent={inside === null ? start : undefined}
+              onTv={inside === null ? () => setTvOpen(true) : undefined}
+              onCopyAddress={inside === null ? () => void copyAddress() : undefined}
+              onNotices={mayAsk ? () => setNoticesOf({}) : undefined}
+              onTell={
+                canEdit && published && !demo && inside === null
+                  ? () => setTelling(true)
+                  : undefined
+              }
+              onDuplicate={mayCreate && inside === null ? () => setDuplicating(true) : undefined}
               onRefresh={() => void refresh()}
               refreshing={refreshing}
               pdfProgress={pdf.progress}
@@ -433,6 +491,7 @@ export function DashboardViewPage() {
           shown={inBar(defs, doc.items)}
           manual={doc.manualFilters}
           place={doc.filterBar}
+          scenarios={doc.scenarios}
         />
         <div className="mb-2">
           <DrillBreadcrumbs />
@@ -443,6 +502,7 @@ export function DashboardViewPage() {
 
       <Canvas
         loadPicture={loadPicture}
+        loadLive={loadLive}
         gap={gapOf(dashboard.look)}
         dashUlid={ulid}
         doc={doc}
@@ -450,7 +510,11 @@ export function DashboardViewPage() {
         filterDefs={defs}
         editMode={false}
         onExpand={expand}
+        comments={comments.open}
+        onComment={presenting || inside !== null ? undefined : comments.show}
       />
+
+      {!presenting && comments.panel}
 
       {fullscreenItem && (
         <FullscreenWidget
@@ -460,7 +524,17 @@ export function DashboardViewPage() {
           dashboardName={dashboard.name}
           item={fullscreenItem}
           filterDefs={defs}
+          onNotices={mayAsk ? () => setNoticesOf({ card: fullscreenItem.widget }) : undefined}
           onClose={closeExpand}
+        />
+      )}
+      {noticesOf && (
+        <NoticesDialog
+          dashboard={ulid}
+          cards={drawnCards()}
+          card={noticesOf.card}
+          filters={chosenFilters()}
+          onClose={() => setNoticesOf(null)}
         />
       )}
 

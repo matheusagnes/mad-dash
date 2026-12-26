@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ApiError } from '@/lib/http';
 import { useGenerateXray } from '@/features/browse/queries';
 import { xrayLabels } from '@/features/browse/lib/labels';
@@ -303,7 +303,7 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
             <input
               ref={inputRef}
               type="file"
-              accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              accept=".csv,.txt,.xlsx,.xls,.ods"
               className="sr-only"
               aria-label={t('upload.fileLabel')}
               disabled={uploadMutation.isPending}
@@ -319,6 +319,14 @@ export function CsvUploadDialog({ open, onOpenChange, onUploaded }: Props) {
             </Button>
             <p className="text-[10px] text-muted-foreground">{t('upload.limits')}</p>
           </div>
+          {mode === 'create' && file === null && (
+            <p className="text-xs text-muted-foreground">
+              {t('upload.atAddress')}{' '}
+              <Link className="underline" to="/connectors/new?service=file">
+                {t('upload.readAddress')}
+              </Link>
+            </p>
+          )}
 
           {mode !== 'create' && table && !file && (
             <p className="text-sm" role="status">

@@ -71,11 +71,19 @@ func TestAccepted(t *testing.T) {
 		{"pgsql", "SELECT (a + b) * (c) FROM (SELECT 1 AS a) x;"},
 		{"sqlsrv", "SELECT [merge], [open] FROM t"},
 		{"clickhouse", "SELECT url, file FROM t ORDER BY a"},
+		{"vertica", "SELECT add_months(a, 1), datediff('day', a, b), export FROM t"},
+		{"druid", "SELECT TIME_FLOOR(__time, 'P1D'), lookup(a, 'b') FROM t"},
+		{"sybase", "SELECT [use], str_replace(a, 'x', null) FROM t"},
 		{"clickhouse", "SELECT format, a FROM t"},
 		{"snowflake", "SELECT $1, $2 FROM t"},
 		{"", "SELECT a FROM t WHERE b = :b"},
 		{"oracle", "SELECT dbms_lob.substr(note, 100, 1), t.sys, v$name FROM t WHERE a = :1"},
 		{"oracle", "SELECT t.htp FROM t, u WHERE t.id = u.owa (+)"},
+		{"spark", "SELECT t.`cpf/cnpj`, transform_id, left(a, 2) FROM shop.t LATERAL VIEW explode(b) x AS c"},
+		{"spark", "SELECT a, json.b, count(text.c) FROM (SELECT 1) json JOIN u text ON json.a = text.a WHERE json.b > 1 GROUP BY json.a"},
+		{"databricks", "SELECT * FROM main.delta.orders"},
+		{"databricks", `SELECT "it's", 'a\'b' FROM main.shop.t`},
+		{"athena", "SELECT approx_distinct(a) FROM t"},
 		{"firebird", "SELECT FIRST 10 a, next, t.value FROM t WITH LOCK"},
 	} {
 		if err := Validate(c.sql, c.engine); err != nil {
@@ -128,6 +136,32 @@ func TestRefused(t *testing.T) {
 		{"oracle", "SELECT xmlparse(document '<!DOCTYPE x SYSTEM \"http://x\"><x/>') FROM dual", "xmlparse"},
 		{"oracle", "SELECT ids.nextval FROM dual", "nextval"},
 		{"oracle", "WITH FUNCTION f RETURN NUMBER IS PRAGMA AUTONOMOUS_TRANSACTION", "function"},
+		{"spark", "SELECT java_method('java.lang.Runtime', 'getRuntime')", "java_method"},
+		{"spark", "SELECT TRANSFORM(a) USING 'cat' AS (b) FROM t", "transform"},
+		{"spark", "SELECT * FROM parquet.`/etc/x`", "path"},
+		{"spark", "SELECT * FROM t, (text.passwords)", "path"},
+		{"spark", "SELECT * FROM t WHERE a IN (TABLE `csv`.x)", "path"},
+		{"databricks", "SELECT * FROM t LEFT JOIN delta.`relative` d ON 1 = 1", "path"},
+		{"motherduck", "SELECT * FROM 's3://a/b.parquet'", "path"},
+		{"motherduck", `SELECT * FROM "https://a/b.csv"`, "path"},
+		{"motherduck", "SELECT * FROM t, 'b.csv'", "path"},
+		{"motherduck", "SELECT * FROM (t JOIN 'b.csv' ON true)", "path"},
+		{"motherduck", "WITH a AS (SUMMARIZE 'b.csv') SELECT * FROM a", "path"},
+		{"motherduck", "SELECT * FROM read_csv('https://a')", "read_csv"},
+		{"motherduck", "SELECT getenv('HOME')", "getenv"},
+		{"motherduck", `SELECT * FROM "postgres_scan"('host=a', 'b', 'c')`, "postgres_scan"},
+		{"databricks", "SELECT * FROM `org.apache.spark.sql.parquet`.`s3://x/y`", "path"},
+		{"databricks", "SELECT * FROM identifier('delta.`/x`')", "identifier"},
+		{"databricks", "SELECT ai_query('model', secret('a', 'b'))", "ai_query"},
+		{"athena", "WITH FUNCTION f() RETURNS int RETURN 1 SELECT f()", "function"},
+		{"druid", `SELECT * FROM TABLE(EXTERN('{"type":"http"}', '{"type":"json"}')) EXTEND (a VARCHAR)`, "extern"},
+		{"druid", "SELECT * FROM TABLE(HTTP(uris => ARRAY['http://10.0.0.1/']))", "http"},
+		{"vertica", "SELECT drop_partitions('t', 1, 2)", "drop_partitions"},
+		{"vertica", "SELECT set_config_parameter('a', 1)", "set_config_parameter"},
+		{"vertica", "SELECT export_objects('/tmp/x', 'public')", "export_objects"},
+		{"sybase", "SELECT 1 exec sp_who", "exec"},
+		{"sybase", "SELECT 1 commit", "commit"},
+		{"sybase", "SELECT 1 use master", "use"},
 		{"firebird", "SELECT gen_id(ids, 1) FROM rdb$database", "gen_id"},
 		{"firebird", "SELECT NEXT VALUE FOR ids FROM rdb$database", "next value for"},
 		{"firebird", "SELECT rdb$set_context('USER_SESSION', 'a', 'b') FROM rdb$database", "set_context"},
@@ -165,7 +199,7 @@ func FuzzValidate(f *testing.F) {
 	}
 	write := regexp.MustCompile(`(?i)\b(update|delete|drop|alter|create|grant|revoke|vacuum|(insert|replace|truncate)\b\s*[^\s(]|into\s+(out|dump)file)\b`)
 	f.Fuzz(func(t *testing.T, sql string) {
-		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", ""} {
+		for _, engine := range []string{"mysql", "pgsql", "sqlite", "sqlsrv", "clickhouse", "bigquery", "snowflake", "oracle", "firebird", "redshift", "trino", "spark", "druid", "vertica", "sybase", ""} {
 			if Validate(sql, engine) != nil {
 				continue
 			}

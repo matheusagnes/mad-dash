@@ -37,6 +37,7 @@ type Settings struct {
 	CopyRows                   int           // the most of one
 	Lake                       string        // where the copies of whole tables are
 	LakeSocket                 string        // of the engine that reads them, or empty without one
+	Documents                  int           // of MongoDB that a question may read
 	Export                     time.Duration // how long the query of a file may take
 	BlockPrivate               bool
 	IdentityHosts              []string            // see mayIdentify
@@ -59,6 +60,7 @@ type Databases struct {
 	pools    *transport.Pools
 	ours     *transport.Pools // for the files of the copies, which no source may be in
 	files    *transport.Pools // for the queries of the files, which take longer
+	writers  *transport.Pools // for the login that writes, apart from everything that reads
 	rows     int              // where some databases stop
 	together flights
 }
@@ -74,22 +76,28 @@ func New(settings Settings) *Databases {
 	}
 	limits := transport.Settings{
 		Connect: settings.Connect, Tunnel: settings.Tunnel, Statement: settings.Statement,
-		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Size: settings.Size,
+		Open: connections, Idle: 5 * time.Minute, Rows: d.rows, Documents: settings.Documents, Size: settings.Size,
 	}
 	d.ours = transport.NewPools(limits)
 	limits.Dial, limits.Allow, limits.Enter = d.guard.DialContext, d.allow, enter(cloud.New(settings.Environment))
 	d.pools = transport.NewPools(limits)
-	limits.Statement, limits.Open = settings.Export, 2
+	limits.Open = 2
+	d.writers = transport.NewPools(limits)
+	limits.Statement = settings.Export
 	d.files = transport.NewPools(limits)
 
 	return d
 }
+
+// Longest is how long a query that nobody waits for may take.
+func (d *Databases) Longest() time.Duration { return d.settings.Export }
 
 // Close disconnects everything.
 func (d *Databases) Close() {
 	d.pools.Close()
 	d.ours.Close()
 	d.files.Close()
+	d.writers.Close()
 }
 
 // Check refuses a source that would not be connected to, before it is stored.
@@ -180,7 +188,9 @@ func (d *Databases) connection(ctx context.Context, source *models.DataSource) (
 			return to, invalid("This installation has no lake.")
 		}
 		// Nothing of it comes from what is stored: each organization has only its own.
-		return transport.Source{Engine: transport.Lake, Host: d.settings.LakeSocket, Database: tenant.Organization(ctx).ULID, ReadOnly: true}, nil
+		hidden, err := personalOf(ctx)
+
+		return transport.Source{Engine: transport.Lake, Host: d.settings.LakeSocket, Database: tenant.Organization(ctx).ULID, ReadOnly: true, Hidden: hidden}, err
 	}
 
 	var err error
@@ -210,6 +220,7 @@ func address(source *models.DataSource) transport.Source {
 		Username: text(source.Username), ReadOnly: source.ReadOnly,
 		Project: option(source, "project_id"), Location: option(source, "location"),
 		Identity: option(source, identityOption), Schema: option(source, "schema"), Warehouse: option(source, "warehouse"), Role: option(source, "role"),
+		Results: option(source, "results"),
 	}
 	switch source.Engine {
 	case transport.SQLite:
@@ -219,6 +230,8 @@ func address(source *models.DataSource) transport.Source {
 		}
 	case transport.Oracle:
 		to.SID = option(source, "name_type") == "sid"
+	case transport.MongoDB:
+		to.SRV, to.AuthDB = flag(source.Option("srv"), false), option(source, "auth_database")
 	case transport.Firebird:
 		to.Charset = option(source, "charset")
 	}
@@ -226,18 +239,14 @@ func address(source *models.DataSource) transport.Source {
 		to.TLS = transport.TLS{Mode: option(source, "ssl_mode"), Authority: option(source, "ssl_ca"), Certificate: option(source, "ssl_cert")}
 	}
 	switch source.Engine {
-	case transport.SQLServer:
+	case transport.SQLServer, transport.Sybase:
 		to.PlainText = !flag(source.Option("encrypt"), true)
 		to.AnyCertificate = flag(source.Option("trust_server_certificate"), false)
-	case transport.ClickHouse:
+	case transport.ClickHouse, transport.Trino, transport.Spark, transport.Druid:
 		to.PlainText = !flag(source.Option("secure"), false)
 	}
-	switch source.Engine {
-	case transport.SQLite, transport.BigQuery, transport.Snowflake: // nothing to go through
-	default:
-		if source.Mode == "ssh" {
-			to.SSH = &transport.SSH{Host: text(source.SSHHost), Port: int(number(source.SSHPort)), User: text(source.SSHUser)}
-		}
+	if source.Mode == "ssh" && transport.Tunnels(source.Engine) {
+		to.SSH = &transport.SSH{Host: text(source.SSHHost), Port: int(number(source.SSHPort)), User: text(source.SSHUser)}
 	}
 
 	return to
@@ -246,7 +255,7 @@ func address(source *models.DataSource) transport.Source {
 // HasSSLModes tells whether a source takes ssl_mode, ssl_ca and ssl_cert in its options, and
 // the private key of the last one as its credentials.
 func HasSSLModes(source *models.DataSource) bool {
-	return slices.Contains([]string{transport.Postgres, transport.MySQL, transport.Oracle}, source.Engine)
+	return slices.Contains([]string{transport.Postgres, transport.Redshift, transport.MySQL, transport.Oracle, transport.MongoDB, transport.Vertica}, source.Engine)
 }
 
 // Open reads a stored secret. Nil and empty are no secret.

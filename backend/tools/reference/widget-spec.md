@@ -197,6 +197,7 @@ country. With SQL that is `splitCol`, the column whose values are the series.
 | heatmap | `{xCol, yCol, valueCol}` |
 | calendar | `{xCol, valueCol}`, where xCol is a day |
 | map_br | `{labelCol, valueCol}`, where labelCol is a state of Brazil: SP, São Paulo or 35. With `style.region: "SP"` it is a municipality of that state: Campinas, Campinas - SP or 3509502 |
+| map_points | `{latCol, lngCol, labelCol?, valueCol?}`, in degrees, or `{postalCol, labelCol?, valueCol?}` with a CEP, when the installation has a table of them |
 | treemap, sunburst | `{levels: [col, …], valueCol}`, from the largest group to the smallest |
 | sankey | `{labelCol, toCol, valueCol}`: from, to and how much |
 | boxplot | `{labelCol, valueCol}`. Each row is one number: group by something else too, such as the order |
@@ -217,8 +218,8 @@ is for one column each.
   name of the metric.
   - `{col, kind: "rule", op, value, tone: pos|warn|neg|neutral, label?}` colors what follows
     the rule. `op` is =, !=, >, >=, <, <=, between (with `to`), contains, is_null or
-    is_not_null. `valueCol` compares with another column instead of `value`. The first rule
-    that fits wins. `label` says what the color means, such as "Below target".
+    is_not_null. `valueCol` compares with another column instead of `value`, and `card: ulid` with the
+    number of another widget (not with between nor contains). The first rule that fits wins. `label` says what the color means, such as "Below target".
   - `{col, kind: "scale", scale: intensity|good_bad, min?, max?, middle?, invert?}` (table,
     pivot) colors all of them by their size.
   - `{col, kind: "bar", min?, max?}` (table, pivot) draws a bar in the cell.
@@ -230,25 +231,38 @@ is for one column each.
 - **kpis, trend, gauge, progress, table**: `goals` too. `of` says which number of kpis or which
   column of a table it is for, and a table gets a column with how much of the goal each row is.
   A goal without a `label` is called "Goal": readers never see the name of its column.
+- **kpis**: `mix: {formula: "revenue / spend", cards: {spend: ulid}, label, format}` in `style` makes
+  one number with the ones of up to 10 other widgets, by the names given in `cards` and the metrics
+  of this one. It has no `goals`.
 - In a widget of a model without `steps`, `{set: ulid, label}` is a goal of the organization, from `list_goals`:
   each year, month or day of the query gets its own number. It is for the metric that the goal is
   of, and is left out when the query is not by one of those periods.
 - `{card: ulid, label}` is the number of another widget, a kpis or a gauge, as each reader sees it there.
-  Visitors only get it when that widget is on the same published dashboard. At most 5 for each widget.
+  Visitors only get it when that widget is on the same published dashboard. At most 5 other widgets for each
+  one, with the ones of `zones` and `conditions`.
 - A **gauge** of one metric and no dimensions takes `goal` beside `query`: `{set, unit: year|month|day}`
   for the period of today, or `{field, from, to, target, kind?: reach|limit|minimum}` for fixed
   dates. It says how much was expected by now, and where the pace leads.
 - **line, bars**: `byYear: true` draws each year as a series, with the same months together. The
   query needs a date by day, week, month or quarter, and rows of more than one year.
+- **bar, bars, line, area, combo, donut, pie, funnel**: `tooltip: [col, …]`, at most 8, are numbers
+  that appear only when somebody points at the chart.
+- **bars, line, area, combo**: `panels: true` draws each series in its own chart, on its own scale.
+- **list**: `template`, at most 2,000 characters of Markdown, writes each item with the columns of the
+  result, as in `**{{"{{"}}#{{"}}"}}.** {{"{{"}}customer{{"}}"}}: {{"{{"}}revenue{{"}}"}}`. `#` is the place in the list.
 - **bars, area**: `percent: true` makes 100% of each category.
 - **waterfall**: `order: [label, …]`, `totalLabel`, `invert` (going up is bad). `order` works in every
   chart with labels.
-- **map_br**: `region`, the abbreviation of a state, shows its municipalities in place of the states.
-- **heatmap, calendar, map_br**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
+- **map_br, map_points**: `region` is the abbreviation of a state for its municipalities, `SP-micro` for
+  its microregions, `BR-micro` for the ones of the country, `world` for the countries, or the ULID of a map of the organization. Without it the map has the states of
+  Brazil, and one of points shows the world when some point is out of Brazil.
+- **map_points**: `cells`, from 10 to 100, puts the points together in that many squares across the
+  map, with the sum of their numbers or how many they are.
+- **heatmap, calendar, map_br, map_points**: `scale: intensity|good_bad`, `middle`, `min`, `max`, `invert`.
 - `legend: auto|bottom|right|off` and `showValues`.
 
 - **trend**: `variant: "kpi"` (a card with the last value, how much it moved and a small
-  chart), `spark: line|area|none`, `accent` (a color of CSS; `var(--c-1)` to `var(--c-6)`
+  chart), `spark: line|area|none`, `accent` (the color of the small chart, of CSS; `var(--c-1)` to `var(--c-6)`
   follow the dark mode), `caption`, `info`, `invert` (going up is bad).
 - **kpis**: `variant: "boxed"`, `columns` 1 to 6, `emptyText`, `invert` (going up is bad).
 - **stages**: steps in order, with what changes between them. `annotate` is
@@ -257,7 +271,9 @@ is for one column each.
 - **table**: `groupBy`, `totals: [col]`, `grandTotal`, `align: {col: left|right}`, `grid: {freeze: 0 to 5
   columns, stripes, numbers, wrap, list (each row as a card), widths: {col: 48 to 800 pixels}}`. A column whose format has
   `kind: image` holds the https address of a picture.
-- **bars**: `stacked`, `horizontal`. **gauge**: `min`, `max`, `zones`.
+- **bars**: `stacked`, `horizontal`. **gauge**: `min`, `max`, `zones: [{upTo, tone}]` in ascending order.
+  Instead of `upTo`, `share` is a part of the end of the gauge (0.7 is 70% of the goal), `col` a column of the
+  answer and `card` another widget.
 - **combo**: `comboRoles: {col: bar|line}`, `dualAxis`.
 - Where there are several items or series: `colors: ["var(--c-1)", …]`.
 

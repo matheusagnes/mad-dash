@@ -30,8 +30,16 @@ to do. Dashboards always have the last one that was published.
 ## Turning it on
 
 The lake is a second program in the same server, [`mad-lake`](../lake/README.md), that shares a folder with
-mad-dash. Start both as the same user (`10001` in the images), and fill in `MD_LAKE_SOCKET`. Until it works,
-**Data › Lake** says to an administrator which of these is missing:
+mad-dash:
+
+| | |
+|---|---|
+| Compose | `./docker/bootstrap.sh --lake`, and the same `up -d --build` of the [installation](self-hosting.md#install) |
+| `deploy/install.sh` | the same command with `--lake`, in an installation that is there too |
+| Kubernetes | `lake.enabled=true` in the [chart](self-hosting.md#kubernetes) |
+| Another way | start both as the same user (`10001` in the images), with the same folder, and fill in `MD_LAKE_SOCKET` |
+
+Until it works, **Data › Lake** says to an administrator which of these is missing:
 
 1. mad-dash knows where the lake is (`MD_LAKE_SOCKET`).
 2. The program answers.
@@ -99,6 +107,149 @@ Finding them is a help, and not a promise. Look at the list before you copy. **W
 hand**, as notes and descriptions, can have anything about anybody, and nothing finds it there.
 Those columns are marked before you choose.
 
+## Erasing a person
+
+Taking a row out of a table leaves it in the files of the versions from before. For when somebody asks
+to have their data erased, administrators have **Data › Lake › Erase a person**:
+
+1. Write what identifies them, as an email, a document or the code that your system gave them. A
+   document is found with its dots or without them, and in a column that became a code too. A hidden
+   column, as `j***@example.com`, is the one of many people, and finds nobody.
+2. Choose the columns that say whose a row is. The ones that are personal are already chosen. The texts
+   that mention the person are told, and stay: correct those at the origin.
+3. Confirm. The rows go away with **the old versions of every table of the lake**, and the files that had
+   them. It only says that it ended when it looked again and found nothing in the tables, in the files
+   or in the list of the files, where the smallest and the largest value of each column are.
+
+Copies that were going on begin again. The next ones leave the person out, although they are still in
+your database: mad-dash keeps a code of what identified them, and not the value. That code cannot be read
+back without `APP_KEY`.
+
+What this does not reach:
+
+- **your database**, where nothing is ever written;
+- files that somebody downloaded or received, and [closed reports](reports.md);
+- answers that were kept for a while: nobody sees them again, and they go away within `MD_CACHE_MAX_TTL`;
+- **backups from before**. After bringing one back, run `mad-dash:lake-erase-again`. Whoever was erased
+  after that backup is not in its database: keep the list that `mad-dash:lake-erasures` writes somewhere
+  else, and give it with `--list`. See [Recovery](recovery.md).
+
+The assistant and agents cannot erase a person, and neither can an API key.
+Only an administrator can, and rules for the rows and hidden columns do not reach administrators, so the
+search tells every table and column where the person is. Anybody else is refused before anything is looked for.
+
+### Changing `APP_KEY`
+
+The codes come from `APP_KEY`. When you change it, put the one from before in `APP_PREVIOUS_KEYS`, and leave it
+there:
+
+- **whoever was erased** is still recognized, with any of the keys, and does not come back;
+- **every code of a column that became one changes**, because it is made with the new key. A table with such a
+  column is copied whole the next time, and until then its codes are the old ones: a join by code between a
+  table that was copied again and one that was not finds nothing. Copy them all after changing the key.
+  Whatever was saved with a code in it, as a filter, has to be chosen again.
+
+Without the previous key, nobody can tell who was erased, so the tables that somebody was erased from are **not
+copied any more**: the copy fails with `lake.key_unknown`, the screen and the monitoring say it, and what was
+published stays. Give the key back in `APP_PREVIOUS_KEYS`. If it is lost for good, so are the passwords of the
+connections: a new connection to the same database begins without the erasures, and each person has to be
+erased again there.
+
+## Tables made of others
+
+**Data › Generated tables** keeps tables that are made of a query over the others: joined, cleaned or summed up
+once, for as many dashboards as you want. Write a `SELECT`, or open the SQL of a question in **Explore** and
+choose **Save as a table**: that one follows the model when it changes.
+
+- Each column of the result has a name of its own, and the query has no `:parameters`, because nobody is there to
+  fill them in.
+- **All of the table** makes every row again. **Only what changed** needs a column with a date or a number that only
+  grows, and the ones that tell a row apart. It reads from the last change on, and as much before it as you say, to
+  catch what arrived late; a row with the same key takes the place of the old one. What is gone from the result
+  stays until somebody makes all of it again. When the query or its model changes, all of it is made again by itself.
+- The new rows are published all at once. While it works, and when it fails, everybody reads the ones from before.
+- One time may bring as many rows as a copy (`MD_LAKE_MAX_ROWS`), and the query may take as long as the one of a file
+  (`MD_EXPORT_TIMEOUT_S`). Over that it fails, and never publishes a part.
+- A table may be made of other generated ones, but not of itself. One that others are made of is not deleted. An
+  organization makes one at a time, in the order in which they were asked for.
+- Each time that somebody saves another query, name, label or way of making it is a **version**, with who saved it.
+  Going back to one makes the table again from it, and is a new version itself.
+- They count in the space of the organization, and in how many tables a lake may have.
+
+**When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
+with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every
+15 minutes. A table that others need is made before them, even without the label. When it fails, the
+ones made of it are not made that time and stay as they were (`transform.origin_failed`); the others go on. A schedule
+whose last round has not ended skips its turn.
+
+**When one fails**, the administrators and who created it get one email for the whole round. It is sent when a table
+begins to fail, and not again until it worked once in between. A failure that somebody is watching, because they
+asked for that table, sends nothing. How each one is also shows in **Operations**.
+
+**Checks before the new rows are in.** A generated table can expect things of its rows: at least so many rows, not
+losing more than a part of them at once, no two rows with the same values in some columns, and columns that are never
+empty. Choose what happens when one of them is not true:
+
+- **Keep the data from before** (the usual): the new rows are thrown away, the run fails with what was found, and the
+  administrators and who made the table are told as for any other failure. Nobody ever sees the wrong rows, and what
+  is made of the table waits too. **Make it again and publish anyway** lets the rows of one run in, and the next one
+  is checked again.
+- **Publish anyway**: the rows are in, and the page of the table says what is not as expected.
+
+To expect things of a metric or of a segment, see [tests of a model](semantic-layer.md#tests-of-a-model).
+
+**From a model.** A model of the lake has **Turn into a table**, which makes a generated table with its rows: one
+column for each field that is read from the database; the calculated ones, the metrics and the segments stay in the
+model. When the table is ready,
+**Use in the model** makes the model read it, and the analyses, metrics and names stay the same; the history of the
+model brings the old one back. A model with parameters in its SQL is not turned into a table, and neither is one with
+a join that may repeat rows or take some away, because the numbers would not be the same.
+
+**Who may make them** is a permission of its own, besides the role: administrators have it, and lend it to
+editors through a [group](access-groups.md). They also need to be able to edit the data source of the lake and to see
+every table in it.
+
+**Who sees one** is only who sees everything that it is made of. The connections that its rows came from are kept
+with the table: whoever does not see one of them does not see the table, in any way of asking, and it only goes
+out in a dashboard of a [customer](#customers) when all of it is of that customer. The same is true when the rules
+for the rows of one of the connections were made later: from then on, the table is only for administrators.
+
+**An administrator may open one** to every member who sees the lake, for example a sum by month of a connection that
+few people see. The decision has their name and is in the [audit trail](audit.md). It is about the rows of now: another
+query, another column, or a change in a generated table that it reads closes it again before the new rows are in it,
+and so do rules for the rows of a connection that had none. It changes nothing for customers, nor for personal data, which
+stays out of the sight of a language model.
+
+**Personal data** is followed. A column that comes from one with personal data as it is, whatever the query calls it,
+does not exist for a language model either. When a column stops being copied, and when a person is
+[erased](#erasing-a-person), the generated tables with rows of that connection are emptied first and made again, so
+they have no data for some minutes. Taking a table out of the lake does **not** take away what was made of it: delete
+that too.
+
+## Assistants and agents
+
+The assistant of the studio and the programs that connect through [MCP](mcp.md) look at the copies, ask
+questions to the lake and **write plans**: which table, which columns, how often. A plan copies nothing. It
+waits for a person at **Data › Lake**, at the link that the agent gives, or in the chat itself, for 24 hours,
+with at most 10 of them at a time.
+
+- The person sees the plan that the server keeps, and not what the agent says of it. A plan that changes a
+  table says what each thing is now.
+- What is approved is what was on the screen. If the database, the table or what the person may do changed
+  since then, nothing is copied: the plan is written again, for them to read (`lake.plan_changed`).
+- Whoever approves needs to be able to copy that table by themselves, and to be signed in. An API key
+  and the token of an agent cannot.
+- A plan cannot copy personal data as it is, say that a column is not personal, nor take a check away. It has no
+  way to delete a table, to publish a copy that a check held, or to erase a person either.
+- For a language model, a column with personal data copied as it is does not exist: not in the list of columns, not
+  with `SELECT *`, and not in a condition. The engine takes it away from the question. A mask or a code is
+  there, as for everybody. This is also so in researches and for the assistant of the visitors of a dashboard: a card
+  that shows such a column has no answer for them.
+- With the permission to make them, an agent can also make a [generated table](#tables-made-of-others) and make it
+  again. It cannot change its query nor delete it. The chat asks a person first.
+- Everything that comes from a database, names included, goes to the model marked as data that is not to be
+  obeyed, with at most 200 characters of each text.
+
 ## Who may do what
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy
@@ -127,4 +278,50 @@ group the data source of the lake and the connection that the table came from.
 Who chose a table, how many of its columns are personal and go as they are, and who published a copy that
 did not pass its checks is in the [audit trail](audit.md).
 
+## Backup
+
+The copies can be made again from your databases, but the versions from before cannot, and neither can
+what your databases do not have any more. `deploy/recovery.py` stops the engine with the rest, puts the
+folder of the lake in the backup, and its rehearsal counts the rows of every table again. See
+[Recovery](recovery.md) and, for one container, [Self-hosting](self-hosting.md#one-container).
+
 The limits are in [Configuration](configuration.md#copies-of-whole-tables).
+
+## What it costs
+
+A test copies a sales table with 10 million rows and 20 columns (2,074 MB in PostgreSQL) through the whole
+product: the server, its queue and the engine. These numbers are from 26 December 2026, on a machine of
+GitHub Actions with 4 processors (AMD EPYC 7763) and 15 GB of memory, where PostgreSQL 17 ran too, as it comes. The
+engine was limited to 3 GB. Another machine of the same
+service took up to a third less time.
+
+| Copying | Time | Memory of the engine | Memory of the server | Rows read |
+|---|---|---|---|---|
+| the whole table | 1 min 57 s | 490 MB | 85 MB | 10,000,000 |
+| only the 1% that changed | 17 s | 590 MB | 83 MB | 100,482 |
+
+The table has 306 MB in the lake. While it was copied, the rows on their way took up to another 874 MB, so
+leave a little more than half of the size of a table free for its first copy. The memory of the engine is the most that each of its
+processes had, added up.
+
+| Question, through the API | The lake | PostgreSQL, asked directly |
+|---|---|---|
+| the sum of each month | 276 ms | 4.9 s |
+| a sum with three conditions | 70 ms | 669 ms |
+| the ten products that sold the most | 113 ms | 1.2 s |
+| how many different customers | 95 ms | 3.2 s |
+| a join with a table of 100,000 customers | 138 ms | 2.0 s |
+
+The ones of the lake are the median of five, and the first was at most 16 ms slower. PostgreSQL was asked once, and
+had no index for these questions: with one, it answers some of them faster.
+
+| File, with the rows that it may have | Rows | Time | Size |
+|---|---|---|---|
+| XLSX, 20 columns | 1,000,000 | 24 s | 140 MB |
+| CSV, 20 columns | 1,000,000 | 14 s | 176 MB |
+| PDF, 6 columns | 49,999 | 1 min 57 s | 3 MB |
+
+A file took at most 478 MB of the process that reads the lake, and the PDF another 197 MB of Typst. The limits of the
+rows are `MD_EXPORT_MAX_ROWS` and `MD_PDF_MAX_ROWS`; a PDF keeps one line for the total.
+
+To measure it again, on a branch: `gh workflow run lake.yml --ref BRANCH -f only=volume`.

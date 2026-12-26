@@ -36,12 +36,14 @@ func sharingTables(ctx context.Context) error {
 			table.Timestamp("expires_at").Index()
 			table.Timestamp("revoked_at").Nullable()
 			table.Text("customers_json").Default("[]")
+			table.Text("writes_json").Default("[]")
 			table.Timestamp("stopped_at").Nullable()
 			table.Timestamp("last_used_at").Nullable()
 			table.Timestamp("created_at").Nullable()
 			table.Boolean("ai_enabled").Default(false)
 			table.Boolean("downloads_enabled").Default(false)
 			table.Boolean("goals_shown").Default(false)
+			table.JSON("can_json").Nullable()
 			table.ULID("widget_ulid").Nullable()
 			table.ForeignID("theme_id").Nullable().Constrained().NullOnDelete()
 			table.ForeignID("customer_id").Nullable().Index().Constrained().CascadeOnDelete()
@@ -49,7 +51,8 @@ func sharingTables(ctx context.Context) error {
 		table{"public_links", func(table *schema.Blueprint) {
 			table.ID()
 			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
-			table.ForeignID("dashboard_id").Constrained().CascadeOnDelete()
+			table.ForeignID("dashboard_id").Nullable().Constrained().CascadeOnDelete()
+			table.ForeignID("timeline_id").Nullable().Index().Constrained().CascadeOnDelete()
 			table.Char("token").Length(64).Unique()
 			table.Boolean("enabled").Default(true)
 			table.ForeignID("created_by").Nullable().References("users").NullOnDelete()
@@ -59,6 +62,7 @@ func sharingTables(ctx context.Context) error {
 			table.Boolean("ai_enabled").Default(false)
 			table.Boolean("downloads_enabled").Default(false)
 			table.Boolean("goals_shown").Default(false)
+			table.Boolean("numbers_shown").Default(false)
 			table.ULID("widget_ulid").Nullable()
 			table.String("password").Nullable()
 			table.String("last_day").Length(10).Nullable()
@@ -68,6 +72,17 @@ func sharingTables(ctx context.Context) error {
 			table.Timestamps()
 
 			table.Index("dashboard_id", "revoked_at")
+		}},
+		table{"translations", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("organization_id").Constrained().CascadeOnDelete()
+			table.String("locale").Length(20)
+			table.Char("hash").Length(64)
+			table.Text("source")
+			table.Text("text")
+			table.Timestamps()
+
+			table.Unique("organization_id", "locale", "hash")
 		}},
 	)
 }

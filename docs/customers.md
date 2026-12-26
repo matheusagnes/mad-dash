@@ -130,6 +130,9 @@ The people of a customer have no account at the company that the organization si
 [demand to use it](accounts.md) is not for them, its directory neither sees nor changes them, and its provider does not let
 them in. The second factor, the networks, the hours and how long a session lasts are for everybody.
 
+Your own system can [let them in](host-login.md), inside its pages or in the studio: it says which
+customer the person came for, and the session has that one only.
+
 ## Archive
 
 Archiving closes everything at once, for everybody but administrators, who still read it: who is only of that customer does not
@@ -195,7 +198,7 @@ to make a token of the dashboard in the studio: until then a key of the API gets
 `{"reason":"new_customer"}`.
 
 The events of [timelines](timelines.md) that are about the whole organization are not drawn on the charts
-of a customer, unless the dashboard chooses them.
+of a customer, unless the dashboard chooses them. An event with a number of a customer is only of that customer.
 
 ## API
 

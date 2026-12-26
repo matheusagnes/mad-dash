@@ -12,6 +12,7 @@ import (
 	"app/appearance"
 	"app/audit"
 	"app/boards"
+	"app/dictionary"
 	"app/engine/dashboard"
 	"app/engine/locale"
 	"app/engine/look"
@@ -73,13 +74,9 @@ func Dashboard(r *web.Request) *web.Response {
 	published := document.Published()
 	answer := shown{
 		Name: published.Name, Description: published.Description, Version: published.Number, Single: document.Single() != "",
-		Layout: document.Layout, Filters: document.Filters, Widgets: published.Widgets,
+		Layout: document.Layout.Calculated(false), Filters: document.Filters, Widgets: published.Widgets,
 		RefreshIntervalS: visit.Dashboard.RefreshIntervalS, Locale: tenant.Organization(r).Locale(),
 		Timezone: tenant.Organization(r).Timezone, Palette: tenant.Organization(r).Palette(), Formats: tenant.Organization(r).Formats(),
-	}
-	// Whoever has no account cannot open another dashboard.
-	if err := boards.CloseLinks(r, nil, &answer.Layout); err != nil {
-		return web.Fail(err)
 	}
 	answer.Layout.Items = slices.DeleteFunc(answer.Layout.Items, func(item dashboard.Item) bool { return item.Note != nil && item.Closed })
 	customer, err := visit.Customer(r)
@@ -101,7 +98,9 @@ func Dashboard(r *web.Request) *web.Response {
 		AI    bool      `json:"ai"`
 		// Downloads is false when the page may not make files.
 		Downloads bool `json:"downloads"`
-	}{AI: visit.AI && services.From(r).Settings.Embed.AI, Downloads: visit.Downloads}
+		// Can has what else the token was given.
+		Can []string `json:"can,omitzero"`
+	}{AI: visit.AI && services.From(r).Settings.Embed.AI, Downloads: visit.Downloads, Can: visit.Can}
 	if visit.Channel == models.EmbedChannel {
 		answer.ULID, meta.Allow = visit.Dashboard.ULID, &access.Allowed
 		reached, err := document.Reached()
@@ -112,6 +111,7 @@ func Dashboard(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
+	answer.Layout.Tell(func(key string) bool { return document.MayChange(key, access) })
 	if meta.AI {
 		of := tenant.Organization(r).Assistant()
 		answer.Assistant = of.Face()
@@ -119,7 +119,7 @@ func Dashboard(r *web.Request) *web.Response {
 	usage.Viewed(r, visit.Dashboard, visit.Reader)
 	audit.Viewed(r, audit.OfDashboard(visit.Dashboard), visit.Credential(), nil)
 
-	return api.WithMeta(answer, meta)
+	return said(r, api.WithMeta(answer, meta))
 }
 
 // Picture gives one of the pictures that the visitor sees.
@@ -133,6 +133,20 @@ func Picture(r *web.Request) *web.Response {
 	return pictures.Picture(r, &layout, r.PathValue("picture"))
 }
 
+// Live gives the quotes or the weather of a card of the dashboard, and of no other.
+func Live(r *web.Request) *web.Response {
+	document, err := open(r, outside.Of(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+	card := dashboards.LiveIn(&document.Layout, r.PathValue("item"))
+	if card == nil {
+		return web.Fail(api.NotFound())
+	}
+
+	return dashboards.ShowLive(r, card)
+}
+
 // Render draws one card.
 func Render(r *web.Request) *web.Response {
 	card, request, err := asked(r)
@@ -140,7 +154,7 @@ func Render(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return widgets.AnswerOutside(r, card, request, outside.Of(r).Reader)
+	return said(r, widgets.AnswerOutside(r, card, request, outside.Of(r).Reader))
 }
 
 // Summary sums up one column of a table, over all the rows that the visitor may see.
@@ -224,7 +238,36 @@ func Options(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return dashboards.AnswerOptions(r, nil, document, &boards.Asking{
+	return said(r, dashboards.AnswerOptions(r, nil, document, &boards.Asking{
+		Access: visit.Access(document), Origin: string(visit.Channel), EmbedJTI: visit.EmbedJTI,
+	}))
+}
+
+// said is an answer in the language of the page, when the token was given that and the
+// organization wrote it.
+func said(r *web.Request, answer *web.Response) *web.Response {
+	locale := r.URL.Query().Get("locale")
+	if !slices.Contains(outside.Of(r).Can, outside.Translations) || !dictionary.IsLocale(locale) || answer.Status != http.StatusOK || answer.Body == nil {
+		return answer
+	}
+	body, err := dictionary.Say(r, locale, answer.Body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	answer.Body = body
+
+	return answer
+}
+
+// Figures are the numbers in the texts.
+func Figures(r *web.Request) *web.Response {
+	visit := outside.Of(r)
+	document, err := open(r, visit)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return dashboards.AnswerFigures(r, nil, document, boards.Request{
 		Access: visit.Access(document), Origin: string(visit.Channel), EmbedJTI: visit.EmbedJTI,
 	})
 }

@@ -3,12 +3,15 @@
  * pieces, which the template of the server knows how to draw (backend/engine/paper). The
  * numbers, the names, the colors and the notices come from the same code as on the screen.
  */
+import type { Paragraph, Run } from '@/shared/notes/read';
+import { rankingLines } from '@/shared/blocks/ranking';
 import { categoryColor } from '@/shared/blocks/category-color';
 import {
   type Drawing,
   drawingOf,
   type OutlineFile,
   placeId,
+  pinRadius,
   placeName,
   SMALL_STATES,
   STATES,
@@ -43,6 +46,7 @@ import type {
   Look,
   MapBrBlock,
   MapBrDatum,
+  MapPointsBlock,
   PivotBlock,
   StagesBlock,
   TableBlock,
@@ -116,6 +120,23 @@ function chip(look: Look | undefined): Words[] {
   return [
     { text: `${SIGNS[look.tone]} ${meaning}`, color, bold: true, fill: mix(color, WHITE, 0.14) },
   ];
+}
+
+const runsText = (runs: Run[]) => runs.map(({ text }) => text).join('');
+
+/** What a text says, without its styles. */
+function plainText(paragraphs: Paragraph[]): string {
+  return paragraphs
+    .flatMap((it): string[] => {
+      if (it.kind === 'rule') return [];
+      if (it.kind === 'code' || it.kind === 'picture') return [it.text];
+      if (it.kind === 'list') return it.items.map(runsText);
+      if (it.kind === 'table') {
+        return [it.head, ...it.rows].map((row) => row.map(runsText).join(' · '));
+      }
+      return [runsText(it.runs)];
+    })
+    .join('\n');
 }
 
 const muted = (text: string): Words => ({ text, color: faded() });
@@ -214,7 +235,6 @@ function trend(block: TrendBlock): Piece[] {
         {
           label: isKpi ? (block.title ?? '') : '',
           value: block.unit ? `${value} ${block.unit}` : value,
-          color: accent,
           lines: [
             { text: delta, color: toneColor(tone), bold: true },
             ...[block.label, block.caption].flatMap((text) => (text ? [muted(text)] : [])),
@@ -495,7 +515,7 @@ function map(block: MapBrBlock, drawing: Drawing): Piece[] {
         .map(say)
         .join(' · ')}`
     : block.data
-        .filter((place) => SMALL_STATES.has(place.uf))
+        .filter((place) => SMALL_STATES.has(placeId(place)))
         .map(say)
         .join(' · ');
   return [
@@ -510,6 +530,45 @@ function map(block: MapBrBlock, drawing: Drawing): Piece[] {
       { cells: block.data, hasGaps: block.data.length < drawing.places.length },
       block.format,
     ),
+  ];
+}
+
+/** Pins, or squares with the ones that are close, with the largest ones in words. */
+function points(block: MapPointsBlock, drawing: Drawing): Piece[] {
+  const { muted: line } = resolveTheme();
+  const [, , width, height] = drawing.view.split(' ').map(Number);
+  const most = Math.max(0, ...block.pins.map((pin) => pin.value ?? 0));
+  const ground = drawing.places.map(
+    ({ path }) => path && `<path d="${path}" fill="#f4f5f8" stroke="${line}" stroke-width="0.7"/>`,
+  );
+  const drawnPins = block.pins.map(({ x, y, value, shade }) => {
+    const color = lookColor({ tone: shade?.tone });
+    if (block.side === undefined)
+      return `<circle cx="${x}" cy="${y}" r="${(width * pinRadius(value, most)).toFixed(1)}" fill="${color}" fill-opacity="0.65" stroke="${WHITE}"/>`;
+    const fill = mix(color, WHITE, (12 + 88 * (shade?.strength ?? 0)) / 100);
+    return `<rect x="${x}" y="${y}" width="${block.side}" height="${block.side}" fill="${fill}"/>`;
+  });
+  const cells = block.pins.flatMap(({ label: name, value, count, shade }) => {
+    const n = value ?? count;
+    return n === undefined ? [] : [{ name, value: n, shade }];
+  });
+  const largest = [...cells]
+    .sort((a, b) => b.value - a.value)
+    .slice(0, LARGEST)
+    .map(({ name, value }) => `${name} ${formatCompact(value, block.format)}`);
+  return [
+    {
+      kind: 'image',
+      svg: svg(width, height, ground.concat(drawnPins).join(''), drawing.view),
+      width,
+      height,
+    },
+    ...(largest.length > 0 && block.side === undefined
+      ? words(`${blockTexts().largest} ${largest.join(' · ')}`, { color: faded() })
+      : []),
+    ...(block.side !== undefined && cells.length > 0
+      ? scale({ cells, hasGaps: false }, block.format)
+      : []),
   ];
 }
 
@@ -538,6 +597,11 @@ function gantt(block: GanttBlock): Piece[] {
   );
 }
 
+function outlineOf(block: MapBrBlock | MapPointsBlock, outlines?: OutlineFile | null): Drawing {
+  const file = block.drawing ?? outlines;
+  return file ? drawingOf(file) : STATES;
+}
+
 /** What the screen does not draw with a chart. */
 function drawn(block: Block, room: Room, outlines?: OutlineFile | null): Piece[] {
   switch (block.type) {
@@ -552,7 +616,9 @@ function drawn(block: Block, room: Room, outlines?: OutlineFile | null): Piece[]
     case 'stages':
       return stages(block);
     case 'map_br':
-      return map(block, outlines ? drawingOf(outlines) : STATES);
+      return map(block, outlineOf(block, outlines));
+    case 'map_points':
+      return points(block, outlineOf(block, outlines));
     case 'gantt':
       return gantt(block);
     case 'progress':
@@ -570,6 +636,9 @@ function drawn(block: Block, room: Room, outlines?: OutlineFile | null): Piece[]
         }),
       );
     case 'list': {
+      if (block.template) {
+        return pairs(rankingLines(block).map((lines): Cell[] => [{ text: plainText(lines) }]));
+      }
       const right = rightTexts(block);
       return pairs(
         block.items.map((it, i): Cell[] => [
@@ -616,6 +685,8 @@ export function chartPieces(block: EChartableBlock, image: Piece): Piece[] {
 
 export const describe = (block: Block, room: Room, outlines?: OutlineFile | null): Piece[] =>
   drawn(labeled(block), room, outlines);
+
+export const partial = () => words(blockTexts().partial, { color: faded() });
 
 export const notices = (block: Block): Piece[] =>
   'notices' in block

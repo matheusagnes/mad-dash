@@ -42,6 +42,8 @@ type registered struct {
 	Source    int64 `json:"source"`
 	Dataset   int64 `json:"model"`
 	Dashboard int64 `json:"dashboard"`
+	// Areas are the dashboards of the kits, by their names.
+	Areas map[string]int64 `json:"areas,omitzero"`
 }
 
 const setting = "business_sample"
@@ -58,20 +60,11 @@ func Find(ctx context.Context, may *permissions.Permissions) (*Sample, error) {
 }
 
 func find(ctx context.Context, organization *models.Organization) (*Sample, error) {
-	settings, err := settingsOf(organization)
+	ids, err := registeredIn(organization)
 	if err != nil {
 		return nil, err
 	}
-	written, _ := settings.Get(setting)
-	text, err := json.Marshal(written)
-	if err != nil {
-		return nil, err
-	}
-	var ids registered
-	if json.Unmarshal(text, &ids) != nil {
-		return nil, nil
-	}
-	source, err := one(tenant.Query[models.DataSource](ctx).WhereEq("id", ids.Source).First(ctx))
+	source, err := sourceOf(ctx, ids)
 	if source == nil {
 		return nil, err
 	}
@@ -85,6 +78,28 @@ func find(ctx context.Context, organization *models.Organization) (*Sample, erro
 	}
 
 	return &Sample{Source: source, Dataset: dataset, Dashboard: board}, nil
+}
+
+func registeredIn(organization *models.Organization) (registered, error) {
+	var ids registered
+	settings, err := settingsOf(organization)
+	if err != nil {
+		return ids, err
+	}
+	written, _ := settings.Get(setting)
+	text, err := json.Marshal(written)
+	if err != nil {
+		return ids, err
+	}
+	if json.Unmarshal(text, &ids) != nil {
+		return registered{}, nil
+	}
+
+	return ids, nil
+}
+
+func sourceOf(ctx context.Context, ids registered) (*models.DataSource, error) {
+	return one(tenant.Query[models.DataSource](ctx).WhereEq("id", ids.Source).First(ctx))
 }
 
 func settingsOf(organization *models.Organization) (*ordered.Map, error) {
@@ -141,30 +156,24 @@ func Install(ctx context.Context, databases *sources.Databases, may *permissions
 
 			return databases.Check(ctx, sample.Source)
 		}
-		if err := rowaccess.MustManageSources(ctx); err != nil {
+		ids, err := registeredIn(&organization)
+		if err != nil {
 			return err
 		}
-		path := databases.SampleFile(ctx)
-		source := &models.DataSource{
-			Engine: "sqlite", Mode: "direct", Database: &path, ReadOnly: true, Status: "ok", CreatedBy: tenant.Author(ctx),
+		source, undo, err := open(ctx, databases, may, ids, locale)
+		if err != nil {
+			return err
 		}
-		if !exists(path) {
-			if err := Write(ctx, path, example); err != nil {
-				return err
+		defer func() {
+			if err != nil {
+				undo()
 			}
-			defer func() {
-				if err != nil {
-					os.Remove(path)
-				}
-			}()
-		}
-		if err := databases.Check(ctx, source); err != nil {
+		}()
+		if sample, err = build(ctx, source, locale); err != nil {
 			return err
 		}
-		if sample, err = build(ctx, databases, source, locale); err != nil {
-			return err
-		}
-		written, err = register(ctx, &organization, sample)
+		ids.Source, ids.Dataset, ids.Dashboard = sample.Source.ID, sample.Dataset.ID, sample.Dashboard.ID
+		written, err = register(ctx, &organization, ids)
 
 		return err
 	})
@@ -175,12 +184,56 @@ func Install(ctx context.Context, databases *sources.Databases, may *permissions
 	return sample, err
 }
 
-func register(ctx context.Context, organization *models.Organization, sample *Sample) (*string, error) {
+// open gives the database of the example, and makes it when there is none. If what comes next fails,
+// undo takes away the file that was made.
+func open(ctx context.Context, databases *sources.Databases, may *permissions.Permissions, ids registered, locale string) (_ *models.DataSource, undo func(), err error) {
+	undo = func() {}
+	source, err := sourceOf(ctx, ids)
+	if err != nil {
+		return nil, undo, err
+	}
+	if source != nil {
+		if !may.See(models.DataSourceSubject, source.ID) {
+			return nil, undo, api.NotFound()
+		}
+
+		return source, undo, databases.Check(ctx, source)
+	}
+	if err := rowaccess.MustManageSources(ctx); err != nil {
+		return nil, undo, err
+	}
+	path := databases.SampleFile(ctx)
+	source = &models.DataSource{
+		Name: textsOf(locale).source, Engine: "sqlite", Mode: "direct", Database: &path, ReadOnly: true, Status: "ok", CreatedBy: tenant.Author(ctx),
+	}
+	if !exists(path) {
+		if err := Write(ctx, path, example); err != nil {
+			return nil, undo, err
+		}
+		undo = func() { os.Remove(path) }
+		defer func() {
+			if err != nil {
+				undo()
+			}
+		}()
+	}
+	if err := databases.Check(ctx, source); err != nil {
+		return nil, undo, err
+	}
+	if err := tenant.Create(ctx, source); err != nil {
+		return nil, undo, err
+	}
+	_, err = databases.Schema(ctx, source, true)
+
+	return source, undo, err
+}
+
+func register(ctx context.Context, organization *models.Organization, ids registered) (*string, error) {
 	settings, err := settingsOf(organization)
 	if err != nil {
 		return nil, err
 	}
-	settings.Set(setting, registered{sample.Source.ID, sample.Dataset.ID, sample.Dashboard.ID})
+	settings.Set(setting, ids)
 	written, err := json.Marshal(settings)
 	if err != nil {
 		return nil, err
@@ -189,19 +242,16 @@ func register(ctx context.Context, organization *models.Organization, sample *Sa
 	return new(string(written)), model.Update(ctx, organization, db.Values{"settings": string(written)})
 }
 
-func build(ctx context.Context, databases *sources.Databases, source *models.DataSource, locale string) (*Sample, error) {
-	text, ok := languages[locale]
-	if !ok {
-		text = languages["en"]
-	}
-	source.Name = text.source
-	if err := tenant.Create(ctx, source); err != nil {
-		return nil, err
-	}
-	if _, err := databases.Schema(ctx, source, true); err != nil {
-		return nil, err
+func textsOf(locale string) labels {
+	if text, ok := languages[locale]; ok {
+		return text
 	}
 
+	return languages["en"]
+}
+
+func build(ctx context.Context, source *models.DataSource, locale string) (*Sample, error) {
+	text := textsOf(locale)
 	sales, salesPlan, err := kitOver(ctx, source, "orders", text.salesModel, text.salesAbout, kit.Choices{
 		Kit: kit.Sales, Date: "order_date", Value: "total", Group: "seller", Status: "status", StatusValue: "paid",
 		Currency: "BRL", Locale: locale, Labels: text.sales,

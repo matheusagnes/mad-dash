@@ -333,6 +333,9 @@ func (w *writer) before(query *Query) (fragment, error) {
 	if rows.limit = step.question.Limit; rows.limit > 0 {
 		rows.order = inner.sorted(order)
 	}
+	if err := w.inside(rows); err != nil {
+		return fragment{}, err
+	}
 	query.include(asked)
 
 	return w.numbered(format("({0})", inner.selection(rows)), baseAlias), nil

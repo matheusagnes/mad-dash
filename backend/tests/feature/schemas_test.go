@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -73,4 +74,75 @@ func TestTheTablesOfEverySourceAreReadAgain(t *testing.T) {
 	client.Travel(5 * time.Hour)
 	client.Command("mad-dash:sync-schemas").AssertSuccessful()
 	contains(t, client.WithToken(eva.Token).Get(url).AssertOK().Body, `"rowCount":null`)
+}
+
+func TestEachDataSourceIsReadWhenItsPeopleChose(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	usual, nightly, never := connect(t, client, ana, nil), connect(t, client, ana, nil), connect(t, client, ana, nil)
+	as := client.WithToken(ana.Token)
+	path := func(source models.DataSource) string { return "/api/v1/datasources/" + source.ULID }
+
+	contains(t, as.Get(path(usual)).AssertOK().Body, `"sync":{"kind":"interval","hour":0,"weekday":null,"monthday":null,"timezone":"UTC","minutes":360}`)
+	as.PatchJSON(path(nightly), map[string]any{"sync": map[string]any{"kind": "daily", "hour": 3, "timezone": "America/Sao_Paulo"}}).AssertOK()
+	as.PatchJSON(path(never), map[string]any{"sync": map[string]any{"kind": "manual"}}).AssertOK()
+	for _, wrong := range []map[string]any{{"kind": "often"}, {"kind": "interval", "minutes": 1}, {"kind": "daily", "hour": 24}, {"kind": "daily", "hour": 1, "timezone": "Mars"}, {}} {
+		as.PatchJSON(path(usual), map[string]any{"sync": wrong}).AssertUnprocessable()
+	}
+
+	due := func(want int) {
+		t.Helper()
+		client.Command("mad-dash:sync-schemas --due").AssertSuccessful().AssertErrorOutputContains(fmt.Sprintf("Queued %d schema sync(s).", want))
+	}
+	due(1) // the one that was never read
+	due(0)
+	client.Travel(6 * time.Hour)
+	due(1)
+	client.Travel(18 * time.Hour)
+	due(2)
+	due(0)
+
+	// What was read at night is not read again because somebody came, however old it is.
+	seen := client.Now()
+	client.AssertDatabaseHas("data_source_schemas", db.Values{"data_source_id": nightly.ID})
+	client.AssertDatabaseMissing("data_source_schemas", db.Values{"data_source_id": never.ID})
+	as.PatchJSON(path(nightly), map[string]any{"sync": map[string]any{"kind": "monthly", "hour": 3, "monthday": 1}}).AssertOK()
+	client.Travel(3 * 24 * time.Hour)
+	contains(t, as.Get(path(nightly)+"/schema").AssertOK().Body, `"cached":true`)
+	contains(t, as.Get(path(usual)+"/schema").AssertOK().Body, `"cached":false`)
+	if client.Now().Sub(seen) < 48*time.Hour {
+		t.Fatal("the clock did not move")
+	}
+}
+
+func TestTablesThatNobodyWantsToSeeAreLeftOut(t *testing.T) {
+	client := tests.New(t, nil)
+	ana := tests.Join(t, client, "ana@example.com", models.Owner, nil)
+	eva := tests.Join(t, client, "eva@example.com", models.Viewer, &ana.Organization)
+	source := connect(t, client, ana, nil)
+	as, url := client.WithToken(ana.Token), "/api/v1/datasources/"+source.ULID
+	fingerprint := func() string {
+		source := reload(t, client, source)
+		mark, err := rowaccess.Fingerprint(&source)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return mark
+	}
+	before := fingerprint()
+
+	contains(t, as.Get(url+"/schema").AssertOK().Body, `"name":"orders"`)
+	as.PatchJSON(url, map[string]any{"tables": map[string]any{"except": []string{"ORD*"}}}).AssertOK()
+	if body := as.Get(url + "/schema").AssertOK().Body; strings.Contains(body, `"orders"`) {
+		t.Errorf("the table is still there: %s", body)
+	}
+	client.AssertDatabaseMissing("browse_tables", db.Values{"data_source_id": source.ID, "table_name": "orders"})
+	if fingerprint() != before {
+		t.Error("it is not another database, and the rules about rows are of the same one")
+	}
+	as.PatchJSON(url, map[string]any{"tables": map[string]any{"only": []string{"orders"}}}).AssertOK()
+	contains(t, as.Get(url+"/schema").AssertOK().Body, `"name":"orders"`)
+	as.PatchJSON(url, map[string]any{"tables": map[string]any{"only": []string{""}}}).AssertUnprocessable()
+	client.WithToken(eva.Token).PatchJSON(url, map[string]any{"tables": map[string]any{"only": []string{}}}).AssertForbidden()
 }

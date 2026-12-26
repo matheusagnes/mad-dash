@@ -30,6 +30,10 @@ var All = []db.Migration{
 	{Name: "2026_12_26_000001_create_workflow_tables", Run: workflow.CreateTables},
 	{Name: "2026_12_26_000002_create_lake_tables", Run: lakeTables},
 	{Name: "2026_12_26_000003_create_connector_tables", Run: connectorTables},
+	{Name: "2026_12_26_000004_create_transform_tables", Run: transformTables},
+	{Name: "2026_12_26_000005_create_writing_tables", Run: writingTables},
+	{Name: "2026_12_26_000006_create_post_tables", Run: postTables},
+	{Name: "2026_12_26_000007_create_data_test_tables", Run: testTables},
 }
 
 type table struct {

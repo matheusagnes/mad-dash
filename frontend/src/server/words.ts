@@ -6,6 +6,7 @@ import { separated } from '@/shared/formats';
 import type { Tone } from '@/shared/blocks/types';
 import {
   defaultValueOf,
+  type Figures,
   type FilterLike,
   fillAddress,
   fillWith,
@@ -33,6 +34,7 @@ export interface AskedWords {
   values: Record<string, unknown>;
   texts: Array<{ title?: string; text: string; tone?: Tone | 'info'; url?: string }>;
   conditions?: ChosenCondition[];
+  figures?: Figures;
 }
 
 export interface BoardWords {
@@ -94,6 +96,7 @@ export function boardWords({
   values,
   texts,
   conditions = [],
+  figures = {},
 }: AskedWords): BoardWords {
   const i18n = wordsIn(locale);
   const chosen = Object.fromEntries(
@@ -103,7 +106,7 @@ export function boardWords({
         : [[def.key, defaultValueOf({ ...def, default: values[def.key] as string })]],
     ),
   );
-  const fill = fillWith(filters, chosen, i18n, today);
+  const fill = fillWith(filters, chosen, i18n, today, figures);
   const ofBoard = filters.flatMap((def) => {
     const value = chosen[def.key] ?? defaultValueOf(def);
     if (value === '' || value === '..') return [];

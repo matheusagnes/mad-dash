@@ -12,8 +12,10 @@ import (
 	"regexp"
 	"slices"
 
+	"app/engine/dashboard"
 	"app/engine/failure"
 	"app/engine/ordered"
+	"app/engine/places"
 	"app/engine/widget"
 	"app/input"
 )
@@ -33,7 +35,8 @@ const (
 	maxWidgets   = 200
 	maxBoards    = 30
 	maxTabs      = 10
-	maxItems     = 60
+	maxItems     = dashboard.MaxParts
+	maxMaps      = 50
 	longestName  = 255
 	longestAbout = 2000
 )
@@ -46,6 +49,7 @@ const (
 	modelKind  Kind = "models"
 	widgetKind Kind = "widgets"
 	boardKind  Kind = "dashboards"
+	mapKind    Kind = "maps"
 )
 
 // Document is a package. What it has inside is known by keys of its own, never by the
@@ -59,6 +63,7 @@ type Document struct {
 	Models     []Model  `json:"models"`
 	Widgets    []Widget `json:"widgets"`
 	Dashboards []Board  `json:"dashboards"`
+	Maps       []Map    `json:"maps,omitzero"`
 
 	// themes are the ones of the dashboards, by key, while the document stays in its organization.
 	themes map[string]*int64
@@ -99,6 +104,13 @@ type Board struct {
 	RefreshIntervalS *int64         `json:"refreshIntervalS"`
 }
 
+// Map is one that the organization drew. It goes along, because its cards are nothing without it.
+type Map struct {
+	Key     string         `json:"key"`
+	Name    string         `json:"name"`
+	Drawing jsontext.Value `json:"drawing"` // as places.Region has it
+}
+
 var (
 	key    = regexp.MustCompile(`\A[a-z0-9][a-z0-9-]{0,79}\z`)
 	status = regexp.MustCompile(`\A[a-z_]{1,16}\z`)
@@ -128,7 +140,7 @@ func Read(ctx context.Context, contents []byte) (*Document, error) {
 	if written, _ := object.Get("version"); written != int64(Version) {
 		return nil, refuse("unsupported_version", "")
 	}
-	parts := []string{"format", "version", "key", "name", string(sourceKind), string(modelKind), string(widgetKind), string(boardKind)}
+	parts := []string{"format", "version", "key", "name", string(sourceKind), string(modelKind), string(widgetKind), string(boardKind), string(mapKind)}
 	for name := range object.All() {
 		if !slices.Contains(parts, name) {
 			return nil, refuse("unknown_keys", "")
@@ -162,15 +174,24 @@ func fields() []input.Field {
 		input.F("widgets.*.spec", "required|array"),
 		input.F("widgets.*.model", "nullable", isKey),
 		input.F("dashboards.*", "array:key,name,description,layout,filters,refreshIntervalS"),
-		input.F("dashboards.*.layout", "present|array:tabs,items"),
+		input.F("dashboards.*.layout", "present|array:tabs,items,manualFilters,width,filterBar,scenarios,form,figures"),
 		input.F("dashboards.*.layout.tabs", fmt.Sprintf("present|array|max:%d", maxTabs)),
 		input.F("dashboards.*.layout.tabs.*", "array"),
 		input.F("dashboards.*.layout.items", fmt.Sprintf("present|array|max:%d", maxItems)),
 		input.F("dashboards.*.layout.items.*", "array"),
+		input.F("dashboards.*.layout.figures", fmt.Sprintf("sometimes|array|max:%d", dashboard.MaxFigures)),
+		input.F("dashboards.*.layout.figures.*", "array"),
 		input.F("dashboards.*.filters", "present|array"),
 		input.F("dashboards.*.filters.*", "array"),
 		input.F("dashboards.*.refreshIntervalS", "nullable|integer", input.In("30", "60", "300", "900", "1800")),
 	}
+	fields = append(fields,
+		input.F("maps", fmt.Sprintf("sometimes|array|max:%d", maxMaps)),
+		input.F("maps.*", "array:key,name,drawing"),
+		input.F("maps.*.key", "required", isKey, "distinct:strict"),
+		input.F("maps.*.name", "required|string|max:80", "distinct:strict"),
+		input.F("maps.*.drawing", "required|array"),
+	)
 	for kind, most := range map[Kind]int{sourceKind: maxSources, modelKind: maxModels, widgetKind: maxWidgets, boardKind: maxBoards} {
 		list := string(kind)
 		fields = append(fields,
@@ -205,7 +226,10 @@ func (d *Document) canonical() ([]byte, error) {
 
 // checkReferences refuses a package that would lose a card or a filter on the way.
 func (d *Document) checkReferences() error {
-	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}}
+	keys := References{Sources: map[string]string{}, Models: map[string]string{}, Widgets: map[string]string{}, Boards: map[string]string{}, Maps: map[string]string{}}
+	for _, drawn := range d.Maps {
+		keys.Maps[drawn.Key] = drawn.Key
+	}
 	for _, source := range d.Sources {
 		keys.Sources[source.Key] = source.Key
 	}
@@ -257,6 +281,8 @@ func (d *Document) checkReferences() error {
 // SQL or in a text.
 type References struct {
 	Sources, Models, Widgets, Boards map[string]string
+	// Maps are the ones that the organization drew. The others have the same name everywhere.
+	Maps map[string]string
 	// Goals are the ones of the organization. A nil one leaves them out: their numbers are its
 	// own business.
 	Goals map[string]string
@@ -284,12 +310,17 @@ func (r References) Spec(written jsontext.Value) (any, error) {
 			return nil, err
 		}
 	}
+	style := inside(inside(tree, "display"), "style")
+	if region, _ := inside(style, "region").(string); places.IsOwn(region) {
+		if err := change(style, "region", r.Maps, "region"); err != nil {
+			return nil, err
+		}
+	}
 	if r.Goals == nil {
 		return withoutGoals(tree), nil
 	}
-	lines := ordered.Entries(inside(inside(inside(tree, "display"), "style"), "goals"))
-	for _, goal := range lines {
-		if err := errors.Join(change(goal, "set", r.Goals, "goal"), change(goal, "card", r.Widgets, "goal")); err != nil {
+	for _, limit := range limits(tree) {
+		if err := errors.Join(change(limit, "set", r.Goals, "goal"), change(limit, "card", r.Widgets, "goal")); err != nil {
 			return nil, err
 		}
 	}
@@ -318,18 +349,57 @@ func mixed(written jsontext.Value) []string {
 	return all
 }
 
-// withoutGoals takes out the goals of the organization, and the ones of other cards, which may
-// not be in the file. A gauge that had only one of them to end at shows its number.
-func withoutGoals(tree any) any {
-	if inside(inside(tree, "goal"), "set") != nil {
-		tree = without(tree, "goal")
-		if display, ok := inside(tree, "display").(*ordered.Map); ok {
-			display.Set("type", string(widget.KPIs))
+// limits are what the numbers of a widget are read against: its goals, the bands of a gauge and the
+// rules of color. Each of them may name another widget.
+func limits(spec any) []any {
+	style := inside(inside(spec, "display"), "style")
+	var all []any
+	for _, name := range []string{"goals", "zones", "conditions"} {
+		for _, limit := range ordered.Entries(inside(style, name)) {
+			all = append(all, limit)
 		}
 	}
-	style, _ := inside(inside(tree, "display"), "style").(*ordered.Map)
-	if lines, ok := inside(style, "goals").([]any); ok {
-		style.Set("goals", slices.DeleteFunc(lines, func(line any) bool { return inside(line, "set") != nil || inside(line, "card") != nil }))
+
+	return all
+}
+
+// withoutGoals takes out the goals of the organization, and what comes from other cards, which may
+// not be in the file. A gauge that had only one of them to end at shows its number.
+func withoutGoals(tree any) any {
+	display, _ := inside(tree, "display").(*ordered.Map)
+	isGauge := inside(display, "type") == string(widget.Gauge)
+	isElsewhere := func(limit any) bool { return inside(limit, "set") != nil || inside(limit, "card") != nil }
+	if inside(inside(tree, "goal"), "set") != nil && display != nil {
+		tree = without(tree, "goal")
+		display.Set("type", string(widget.KPIs))
+	}
+	style, _ := inside(display, "style").(*ordered.Map)
+	if goals, ok := inside(style, "goals").([]any); ok {
+		left := slices.DeleteFunc(slices.Clone(goals), isElsewhere)
+		style.Set("goals", left)
+		hasEnd := inside(style, "max") != nil || inside(inside(tree, "map"), "maxCol") != nil || inside(tree, "goal") != nil
+		if isGauge && len(goals) > 0 && len(left) == 0 && !hasEnd {
+			display.Set("type", string(widget.KPIs))
+			if value, _ := inside(inside(tree, "map"), "valueCol").(string); value != "" {
+				item, shown := &ordered.Map{}, &ordered.Map{}
+				item.Set("col", value)
+				shown.Set("items", []any{item})
+				tree.(*ordered.Map).Set("map", shown)
+			}
+		}
+	}
+	// Without one of them, the next band and the next rule would take its place.
+	if zones, ok := inside(style, "zones").([]any); ok && slices.ContainsFunc(zones, isElsewhere) {
+		style.Set("zones", []any{})
+	}
+	if rules, ok := inside(style, "conditions").([]any); ok {
+		var gone []any
+		for _, rule := range rules {
+			if isElsewhere(rule) {
+				gone = append(gone, inside(rule, "col"))
+			}
+		}
+		style.Set("conditions", slices.DeleteFunc(slices.Clone(rules), func(rule any) bool { return slices.Contains(gone, inside(rule, "col")) }))
 	}
 
 	return tree
@@ -361,7 +431,7 @@ func sources(question any) []any {
 }
 
 // CardsRead are the ones that a spec leads to by the names of a file: Answers, which its
-// questions and its formula read, and Goals, whose numbers it draws as goals.
+// questions and its formula read, and Goals, whose numbers its own are read against.
 func CardsRead(spec any) (answers, goals []string) {
 	for _, source := range slices.Concat(sources(inside(spec, "query")), sources(inside(spec, "pivot"))) {
 		if name, _ := inside(source, "widget").(string); name != "" {
@@ -373,13 +443,22 @@ func CardsRead(spec any) (answers, goals []string) {
 			answers = append(answers, name)
 		}
 	}
-	for _, goal := range ordered.Entries(inside(inside(inside(spec, "display"), "style"), "goals")) {
-		if name, _ := inside(goal, "card").(string); name != "" {
+	for _, limit := range limits(spec) {
+		if name, _ := inside(limit, "card").(string); name != "" {
 			goals = append(goals, name)
 		}
 	}
 
 	return answers, goals
+}
+
+// ownMap is the ULID of the map of the organization that a spec draws, or empty.
+func ownMap(spec any) string {
+	if region, _ := inside(inside(inside(spec, "display"), "style"), "region").(string); places.IsOwn(region) {
+		return region
+	}
+
+	return ""
 }
 
 // targets are where the clicks on a widget go: the one of the chart, and the ones of the
@@ -403,23 +482,40 @@ func (r References) Layout(written jsontext.Value) (any, error) {
 	if _, tabs := inside(tree, "tabs").([]any); !ok || !tabs {
 		return nil, refuse("invalid_layout", "")
 	}
+	figures, _ := inside(tree, "figures").([]any)
+	for _, figure := range figures {
+		if err := change(figure, "widget", r.Widgets, "layout"); err != nil {
+			return nil, err
+		}
+	}
 	for _, item := range items {
 		if inside(item, "kind") == "text" {
-			if err := change(item, "dashboard", r.Boards, "layout"); err != nil {
+			if err := errors.Join(change(item, "dashboard", r.Boards, "layout"), r.widgets(inside(item, "spots"))); err != nil {
 				return nil, err
 			}
 
 			continue
 		}
-		if inside(item, "widget") == nil {
-			return nil, refuse("unknown_reference", "layout")
-		}
-		if err := change(item, "widget", r.Widgets, "layout"); err != nil {
+		if err := errors.Join(r.widgets([]any{item}), r.widgets(inside(item, "with"))); err != nil {
 			return nil, err
 		}
 	}
 
 	return tree, nil
+}
+
+// widgets are the ones of a list of cards, or of numbers over a picture.
+func (r References) widgets(list any) error {
+	for _, one := range ordered.Entries(list) {
+		if inside(one, "widget") == nil {
+			return refuse("unknown_reference", "layout")
+		}
+		if err := change(one, "widget", r.Widgets, "layout"); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (r References) Filters(written jsontext.Value) (any, error) {

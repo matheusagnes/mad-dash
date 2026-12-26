@@ -1,0 +1,11 @@
+{
+  "url": "/widgets/{{encodeURL(parameters.ulid)}}/exports",
+  "method": "POST",
+  "body": {
+    "locale": "{{parameters.locale}}",
+    "format": "{{parameters.format}}"
+  },
+  "response": {
+    "output": "{{body.data}}"
+  }
+}

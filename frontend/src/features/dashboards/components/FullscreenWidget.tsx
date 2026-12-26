@@ -5,6 +5,7 @@ import { ReaderInfo } from '@/shared/layout/ReaderInfo';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   BellRing,
+  TableProperties,
   Download,
   FileSpreadsheet,
   FileText,
@@ -18,7 +19,9 @@ import { useTranslation } from 'react-i18next';
 import { useSessionStore } from '@/features/auth/session-store';
 import { download, useMayDownload } from '@/features/downloads/api';
 import { ExportModal } from '@/features/exports/components/ExportModal';
+import { useReach } from '@/features/organizations/queries';
 import { AlertsModal } from '@/features/notifications/components/AlertsModal';
+import { OUTLETS_OPEN, OutletsModal } from '@/features/notifications/components/OutletsModal';
 import { ResultFreshness } from '@/features/widgets/components/ResultFreshness';
 import { cn } from '@/lib/cn';
 import { downloadCsv } from '@/shared/export/csv';
@@ -26,6 +29,8 @@ import { exportFileName } from '@/shared/export/filename';
 import { downloadChartPng } from '@/shared/export/png';
 import { downloadXlsx } from '@/shared/export/xlsx';
 import { blockToRows } from '@/shared/blocks/blockToRows';
+import { applyCardStyle } from '@/shared/blocks/card-style';
+import { together } from '@/shared/layout/sources';
 import { columnFormats, readRows } from '@/shared/blocks/read-rows';
 import { isEChartable } from '@/shared/blocks/echarts/options';
 import { PointedBlock } from '@/shared/points/PointedBlock';
@@ -42,6 +47,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 import { useEditorStore } from '../editor-store';
 import { useOpenInExplorer } from '../lib/explorer';
+import { answered, useAnswers } from '../lib/card';
 import { useDashboardWidget } from '../lib/reader';
 import { paramsForWidget, dashboardFiltersForWidget, renderParamsKey } from '../lib/params';
 import { xlsxSheetName } from '../lib/export';
@@ -51,10 +57,14 @@ interface Props {
   dashUlid: string;
   dashboardName: string;
   canEdit?: boolean;
+  /** The person asks to be told of a number of it. */
+  onNotices?: () => void;
   item: LayoutItem;
   filterDefs: DashboardFilterDef[];
   onClose: () => void;
 }
+
+const NONE: NonNullable<LayoutItem['with']> = [];
 
 export function FullscreenWidget({
   dashUlid,
@@ -63,12 +73,16 @@ export function FullscreenWidget({
   filterDefs,
   onClose,
   canEdit: canAuthor = false,
+  onNotices,
 }: Props) {
   const { t } = useTranslation('dash');
   const filterValues = useEditorStore((s) => s.filterValues);
   const setFilters = useEditorStore((s) => s.setFilters);
   const [tab, setTab] = useState('viz');
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const [outletsOpen, setOutletsOpen] = useState(() =>
+    new URLSearchParams(window.location.search).has(OUTLETS_OPEN),
+  );
   const [exportOpen, setExportOpen] = useState(false);
   const demo = useSessionStore((s) => s.user?.demo);
   // The overlay is URL-driven, so there is no DialogTrigger. Capture the
@@ -88,18 +102,22 @@ export function FullscreenWidget({
     paramsKey: renderParamsKey(params, dashboardFilters),
   });
   const openInExplorer = useOpenInExplorer({ ...asked, reading: table.reading });
-  const title = query.data?.widget.name || t('widget.expand');
-  const block = query.data?.block ?? null;
+  const others = useAnswers(item.with ?? NONE, dashUlid, filterDefs);
+  const result = item.with?.length ? together(answered(query.data), others.answers) : query.data;
+  const title = item.style?.title || query.data?.widget.name || t('widget.expand');
+  const block = result?.block ?? null;
   const data = block ? blockToRows(block) : null;
   const read = tab === 'data' && block ? readRows(block) : null;
   const canRead = query.data !== undefined && !query.isError;
   const mayDownload = useMayDownload();
+  const { isClosed } = useReach();
   const canDownload = canRead && !query.isFetching;
   const canEdit = canAuthor && canRead && query.data?.widget.permissions?.canEdit !== false;
   // The rows of the other pages are on the server, which makes the file of all of them.
   const canExportAll = mayDownload && !!query.data?.meta.table && !demo;
   const canExportShown = mayDownload && !!data && !(canExportAll && isPart(query.data?.meta.table));
-  const canExportPng = mayDownload && block !== null && isEChartable(block);
+  const shown = block && applyCardStyle(block, item.style);
+  const canExportPng = mayDownload && shown !== null && isEChartable(shown);
 
   const save = (format: 'csv' | 'xlsx' | 'png', make: () => void | Promise<unknown>) =>
     void download({ format, widget: item.widget, dashboard: dashUlid }, make, t('exportFailed'));
@@ -204,7 +222,7 @@ export function FullscreenWidget({
               <DropdownMenuContent
                 align="end"
                 onCloseAutoFocus={(event) => {
-                  if (alertsOpen || exportOpen) event.preventDefault();
+                  if (alertsOpen || outletsOpen || exportOpen) event.preventDefault();
                 }}
               >
                 {canExportAll && (
@@ -237,7 +255,19 @@ export function FullscreenWidget({
                     {t('notifications:alerts.button')}
                   </DropdownMenuItem>
                 )}
-                {!canExportShown && !canExportAll && !canExportPng && !canEdit && (
+                {canEdit && canExportAll && (
+                  <DropdownMenuItem onSelect={() => setOutletsOpen(true)}>
+                    <TableProperties aria-hidden className="h-4 w-4" />
+                    {t('notifications:outlets.button')}
+                  </DropdownMenuItem>
+                )}
+                {onNotices && canRead && (
+                  <DropdownMenuItem onSelect={onNotices}>
+                    <BellRing aria-hidden className="h-4 w-4" />
+                    {t('notifications:own.button')}
+                  </DropdownMenuItem>
+                )}
+                {!canExportShown && !canExportAll && !canExportPng && !canEdit && !onNotices && (
                   <DropdownMenuItem disabled>{t('fs.noActions')}</DropdownMenuItem>
                 )}
               </DropdownMenuContent>
@@ -310,12 +340,13 @@ export function FullscreenWidget({
                 {canRead && block && (
                   <PointedBlock
                     block={block}
-                    meta={query.data?.meta}
+                    shown={shown ?? block}
+                    meta={result?.meta}
                     table={table}
                     drill={null}
                     filters={filterDefs}
                     onFilter={setFilters}
-                    onExplore={(point) => void openInExplorer(point)}
+                    onExplore={isClosed ? undefined : (point) => void openInExplorer(point)}
                   />
                 )}
               </div>
@@ -373,6 +404,17 @@ export function FullscreenWidget({
             <ExportModal
               asked={{ ...asked, reading: table.reading }}
               onClose={() => setExportOpen(false)}
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                actionsRef.current?.focus();
+              }}
+            />
+          )}
+          {canEdit && canExportAll && outletsOpen && (
+            <OutletsModal
+              widgetUlid={item.widget}
+              widgetName={title}
+              onOpenChange={setOutletsOpen}
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
                 actionsRef.current?.focus();

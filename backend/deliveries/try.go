@@ -28,6 +28,7 @@ import (
 	"app/api"
 	"app/appearance"
 	"app/background"
+	"app/devices"
 	"app/engine/failure"
 	"app/engine/locale"
 	"app/mailroom"
@@ -47,12 +48,14 @@ const (
 func options() queue.Options { return queue.Options{Timeout: timeout, UniqueFor: time.Hour} }
 
 type delivery interface {
-	models.WidgetAlert | models.DashboardSubscription
+	models.WidgetAlert | models.DashboardSubscription | models.WidgetOutlet
 }
+
+type owned interface{ delivery | models.Goal }
 
 // inside gives the context of the organization that a delivery belongs to, in its language,
 // or nil when there is nothing left to do.
-func inside[M delivery](ctx context.Context, id int64) (context.Context, error) {
+func inside[M owned](ctx context.Context, id int64) (context.Context, error) {
 	of, err := tenant.Unscoped[M]("a job only knows the id, and works in the organization of the row").
 		WhereEq("id", id).Pluck[int64](ctx, "organization_id")
 	if err != nil || len(of) == 0 {
@@ -93,7 +96,8 @@ type try[M delivery] struct {
 	column string
 	of     func(*M) *db.JSON[models.DeliveryState]
 	state  models.DeliveryState
-	before string // the reason of the one before
+	before string        // the reason of the one before
+	lease  time.Duration // in the place of the usual one, for what takes longer
 	began  time.Time
 }
 
@@ -108,7 +112,7 @@ func (t *try[M]) begin(ctx context.Context, ready func(*M) (bool, error)) (*M, e
 		}
 		now := date.Now(ctx)
 		if last := t.of(row); last != nil && last.V.Status == "started" {
-			if since, err := time.Parse(time.RFC3339, last.V.StartedAt); err == nil && now.Sub(since) < lease {
+			if since, err := time.Parse(time.RFC3339, last.V.StartedAt); err == nil && now.Sub(since) < cmp.Or(t.lease, lease) {
 				return nil
 			}
 		}
@@ -237,28 +241,34 @@ func explain(err error) string {
 const together = 5
 
 // deliver sends a message to each address and channel, asking before each one whether it
-// still may. The customer is the one that it is about, or nil.
-func deliver(ctx context.Context, m notify.Message, customer *models.Customer, recipients []string, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, error) {
+// still may. Whoever receives the email sees it in their devices too. The customer is the one that it
+// is about, or nil. It also tells whether everything arrived where the message did.
+func deliver(ctx context.Context, m notify.Message, customer *models.Customer, to audience, channels []models.NotificationChannel, still func() error) (models.DeliveryCounts, bool, error) {
 	var err error
 	if m.Brand, err = appearance.Mail(ctx, tenant.Organization(ctx), customer); err != nil {
-		return models.DeliveryCounts{}, err
+		return models.DeliveryCounts{}, false, err
 	}
 	if m.Envelope, err = mailroom.Envelope(ctx); err != nil {
-		return models.DeliveryCounts{}, err
+		return models.DeliveryCounts{}, false, err
 	}
 	type target struct {
 		channel notify.Channel
+		message notify.Message
 		stored  *models.NotificationChannel
 		people  int
 	}
 	var targets []target
-	for group := range slices.Chunk(recipients, groupOf(m.Envelope, recipients)) {
-		targets = append(targets, target{channel: notify.Channel{
-			Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: group},
-		}, people: len(group)})
+	mail := func(m notify.Message, addresses []string) {
+		for group := range slices.Chunk(addresses, groupOf(m.Envelope, addresses)) {
+			targets = append(targets, target{channel: notify.Channel{
+				Type: notify.Email, Enabled: true, Config: notify.Config{Recipients: group},
+			}, message: m, people: len(group)})
+		}
 	}
+	mail(m, to.whole)
+	mail(m.WithoutFiles(), to.bare)
 	for i := range channels {
-		targets = append(targets, target{OpenChannel(ctx, &channels[i]), &channels[i], 1})
+		targets = append(targets, target{OpenChannel(ctx, &channels[i]), m, &channels[i], 1})
 	}
 
 	results, stopped := make([]notify.Result, len(targets)), make([]error, len(targets))
@@ -271,7 +281,7 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 			if stopped[i] = still(); stopped[i] != nil {
 				return
 			}
-			results[i] = services.From(ctx).Sender.Send(ctx, target.channel, m)
+			results[i] = services.From(ctx).Sender.Send(ctx, target.channel, target.message)
 			if target.stored == nil {
 				return
 			}
@@ -281,9 +291,20 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 		})
 	}
 	all.Wait()
+	if errors.Join(stopped...) == nil && still() == nil {
+		var mailed []string
+		for _, target := range targets {
+			if target.channel.Type == notify.Email && target.channel.Enabled {
+				mailed = append(mailed, target.channel.Config.Recipients...)
+			}
+		}
+		devices.Tell(ctx, mailed, m)
+	}
 
 	var counts models.DeliveryCounts
+	isWhole := true
 	for i, result := range results {
+		isWhole = isWhole && (!result.OK || result.Error == nil)
 		switch {
 		case stopped[i] != nil:
 			counts.Failed += targets[i].people
@@ -301,7 +322,7 @@ func deliver(ctx context.Context, m notify.Message, customer *models.Customer, r
 		}
 	}
 
-	return counts, errors.Join(stopped...)
+	return counts, isWhole, errors.Join(stopped...)
 }
 
 // groupOf is how many addresses go in one email.

@@ -21,11 +21,17 @@ const (
 	AuthCaptchaRefused            = "auth.captcha_refused"
 	AuthPasskeyRefused            = "auth.passkey_refused"
 	AuthCaptchaUnavailable        = "auth.captcha_unavailable"
+	LiveOff                       = "live.off"
+	LiveUnavailable               = "live.unavailable"
+	AccountDeviceUnknown          = "account.device_unknown"
+	AccountDevicesFull            = "account.devices_full"
+	AccountDeviceSilent           = "account.device_silent"
 	AuthDirectoryUnavailable      = "auth.directory_unavailable"
 	SSOCancelled                  = "sso.cancelled"
 	SSONoAccount                  = "sso.no_account"
 	SSOEmailUnverified            = "sso.email_unverified"
 	SSOUseOrganization            = "sso.use_organization"
+	SSOProviderRefused            = "sso.provider_refused"
 	PlanUpgradeRequired           = "plan.upgrade_required"
 	EmbedWidgetOutOfScope         = "embed.widget_out_of_scope"
 	EmbedSiteNotAllowed           = "embed.site_not_allowed"
@@ -35,6 +41,12 @@ const (
 	LakeOtherCustomer             = "lake.other_customer"
 	CustomerNotEmpty              = "customer.not_empty"
 	AIEmbedDisabled               = "ai.embed_disabled"
+	WriteUnavailable              = "write.unavailable"
+	WriteRefused                  = "write.refused"
+	WriteConflict                 = "write.conflict"
+	WriteRepeated                 = "write.repeated"
+	WriteUnknown                  = "write.unknown"
+	WriteFailed                   = "write.failed"
 	ResourceNotFound              = "resource.not_found"
 	AIConversationNotFound        = "ai.conversation_not_found"
 	InvitationInvalid             = "invitation.invalid"
@@ -71,6 +83,7 @@ const (
 	SubscriptionScheduleInvalid   = "subscription.schedule_invalid"
 	AlertMetricUnavailable        = "alert.metric_unavailable"
 	NotificationChannelInvalid    = "notification.channel_invalid"
+	NotificationServiceFailed     = "notification.service_failed"
 	NotificationNoDestination     = "notification.no_destination"
 	CachePolicyInvalid            = "cache.policy_invalid"
 	MaterializationDisabled       = "materialization.disabled"
@@ -90,6 +103,7 @@ const (
 	ConnectorUnexpected           = "connector.unexpected"
 	ConnectorTooLarge             = "connector.too_large"
 	ConnectorValues               = "connector.values"
+	ConnectorColumns              = "connector.columns"
 	ConnectorNoApp                = "connector.no_app"
 	ConnectorNeedsLogin           = "connector.needs_login"
 	ConnectorNeedsKey             = "connector.needs_key"
@@ -99,16 +113,35 @@ const (
 	ConnectorInUse                = "connector.in_use"
 	ConnectorDuplicate            = "connector.duplicate"
 	ConnectorCurrency             = "connector.currency"
+	ConnectorLinkOver             = "connector.link_over"
+	ConnectorLinkFull             = "connector.link_full"
 	ConnectorTableTaken           = "connector.table_taken"
 	ConnectorDashboardHidden      = "connector.dashboard_hidden"
+	ConnectorNotSource            = "connector.not_source"
 	ConnectorNotShelf             = "connector.not_shelf"
 	ConnectorPaused               = "connector.paused"
 	ConnectorRunning              = "connector.running"
 	ConnectorNoSource             = "connector.no_source"
 	ConnectorNoSpace              = "connector.no_space"
+	PostProfileInUse              = "post.profile_in_use"
+	PostIsOut                     = "post.is_out"
+	PostChanged                   = "post.changed"
+	PostNotReady                  = "post.not_ready"
+	PostNeedsPerson               = "post.needs_person"
+	PostNoSpace                   = "post.no_space"
+	AdAccountInUse                = "ad.account_in_use"
+	AdIsOut                       = "ad.is_out"
+	AdChanged                     = "ad.changed"
+	AdNotReady                    = "ad.not_ready"
+	AdNeedsPerson                 = "ad.needs_person"
 	RateLimitExceeded             = "rate_limit.exceeded"
 	ExportTooMany                 = "export.too_many"
 	ExportTooLarge                = "export.too_large"
+	ExportTooWide                 = "export.too_wide"
+	ExportEmpty                   = "export.empty"
+	ExportNoConverter             = "export.no_converter"
+	ExportConverterFailed         = "export.converter_failed"
+	ExportTemplate                = "export.template"
 	ExportNoPDF                   = "export.no_pdf"
 	ExportOutdated                = "export.outdated"
 	ReportsFull                   = "report.closed_full"
@@ -129,6 +162,7 @@ const (
 	DatasourceUnreachable         = "datasource.unreachable"
 	AICatalogUnavailable          = "ai.catalog_unavailable"
 	AIUnavailable                 = "ai.unavailable"
+	SlackRefused                  = "ai.slack_refused"
 	AINoFormula                   = "ai.no_formula"
 	AINoSQL                       = "ai.no_sql"
 	AIEmbedUnavailable            = "ai.embed_unavailable"
@@ -138,6 +172,28 @@ const (
 	LakeOff                       = "lake.off"
 	LakeInvalid                   = "lake.invalid"
 	LakeRunning                   = "lake.running"
+	LakeManyPlans                 = "lake.many_plans"
+	LakePlanOver                  = "lake.plan_over"
+	LakePlanChanged               = "lake.plan_changed"
+
+	TransformInvalid = "transform.invalid"
+	TransformRunning = "transform.running"
+	TransformInUse   = "transform.in_use" // another one is made of it
+
+	// Why the table of a transform was not made. The others are the ones of the query.
+	TransformNoSource      = "transform.no_source"      // it is in the trash, or its rows are not for everybody
+	TransformTooManyRows   = "transform.too_many_rows"  // for one time
+	TransformColumnMissing = "transform.column_missing" // the key or the date of change is not in the answer
+	TransformColumnMark    = "transform.column_mark"    // what tells the new rows is not a date nor a whole number
+	TransformColumnType    = "transform.column_type"    // of a kind that is not kept
+	TransformOriginFailed  = "transform.origin_failed"  // a table that it reads was not made in this round
+	TransformNoSpace       = "transform.no_space"
+	TransformCheckFailed   = "transform.check_failed" // the new rows are not what somebody expects
+
+	DataTestInvalid = "data_test.invalid"
+	// Why a test of a model has no answer. The others are the ones of the query.
+	DataTestNoSource = "data_test.no_source" // the connection is in the trash, or its rows are not for everybody
+	DataTestNoNumber = "data_test.no_number"
 
 	// Why a copy to the lake failed.
 	LakeNoSource          = "lake.no_source"      // it is in the trash, or its rows may not be copied
@@ -151,5 +207,8 @@ const (
 	LakeEngineOff         = "lake.engine_off"
 	LakeEngineMemory      = "lake.engine_memory"
 	LakeEngineFailed      = "lake.engine_failed"
+	LakeKeyUnknown        = "lake.key_unknown"    // somebody was erased with an APP_KEY that is not here any more
+	LakeKeyChanged        = "lake.key_changed"    // in the middle of a copy that makes codes
+	LakeSomethingLeft     = "lake.something_left" // of a person who was being erased
 	MaterializationFailed = "materialization.failed"
 )

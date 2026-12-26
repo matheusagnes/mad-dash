@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import type { DrillHit } from '@/shared/blocks/drill';
-import { useCurrentRole } from '@/features/organizations/queries';
+import { useCurrentRole, useReach } from '@/features/organizations/queries';
 import { useWidget } from '@/features/widgets/queries';
 import { Button } from '@/shared/ui/button';
 import { Skeleton } from '@/shared/ui/skeleton';
@@ -65,6 +65,18 @@ export function ExplorePage() {
   // Readers ask what they want of the models, and keep nothing but the link.
   const { role } = useCurrentRole();
   const canSave = role !== null && role !== 'viewer';
+  // The page of another system has no address to share, no SQL and no tables.
+  const isInside = useReach().inside !== null;
+
+  // The button that was chosen is not on the next screen, and the focus would be lost with it.
+  const isReady = isSourceReady(question.source);
+  // Who arrives by a link has chosen nothing, and starts at the top of the page.
+  const hasChosen = useRef(false);
+  useEffect(() => {
+    if (!hasChosen.current) return;
+    hasChosen.current = false;
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [isReady]);
 
   // ---- restore: link → session → seeded source ----
   const widgetUlid = searchParams.get('widget');
@@ -257,8 +269,16 @@ export function ExplorePage() {
     return <Skeleton className="h-64" />;
   }
 
-  if (!isSourceReady(question.source)) {
-    return <SourcePicker tables={canSave} onPick={(source) => store.setSource(source)} />;
+  if (!isReady) {
+    return (
+      <SourcePicker
+        tables={canSave && !isInside}
+        onPick={(source) => {
+          hasChosen.current = true;
+          store.setSource(source);
+        }}
+      />
+    );
   }
 
   return (
@@ -291,18 +311,23 @@ export function ExplorePage() {
           >
             <Redo2 aria-hidden className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={share} aria-label={t('actions.share')}>
-            <Share2 aria-hidden className="h-4 w-4" />
-          </Button>
+          {!isInside && (
+            <Button variant="ghost" size="icon" onClick={share} aria-label={t('actions.share')}>
+              <Share2 aria-hidden className="h-4 w-4" />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => store.reset()}
+            onClick={() => {
+              hasChosen.current = true;
+              store.reset();
+            }}
             aria-label={t('actions.newQuestion')}
           >
             <RotateCcw aria-hidden className="h-4 w-4" />
           </Button>
-          {canSave && (
+          {canSave && !isInside && (
             <>
               <Button variant="outline" size="sm" onClick={openInBuilder}>
                 <SquarePen aria-hidden className="h-4 w-4" />
@@ -317,11 +342,13 @@ export function ExplorePage() {
                 <CodeXml aria-hidden className="h-4 w-4" />
                 {t('sql.action')}
               </Button>
-              <Button size="sm" onClick={() => setSaveOpen(true)} disabled={!runnable}>
-                <Save aria-hidden className="h-4 w-4" />
-                {t('actions.save')}
-              </Button>
             </>
+          )}
+          {canSave && (
+            <Button size="sm" onClick={() => setSaveOpen(true)} disabled={!runnable}>
+              <Save aria-hidden className="h-4 w-4" />
+              {t('actions.save')}
+            </Button>
           )}
         </div>
       </header>
@@ -389,6 +416,7 @@ export function ExplorePage() {
           open
           onOpenChange={setSaveOpen}
           question={question}
+          dashboard={searchParams.get('dashboard')}
           defaultName={t('save.defaultName', { source: catalog.sourceName ?? '' })}
         />
       )}

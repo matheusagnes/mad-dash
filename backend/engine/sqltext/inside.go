@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"app/engine/failure"
 )
 
 // Paged is Limited for the rows after the first ones. The statement keeps its own order.
@@ -20,6 +22,32 @@ func Paged(sql, engine string, from, limit int) (string, error) {
 // rows. The transport takes it away.
 const PageRow = "__MD_ROW"
 
+// rowsNote is how a query asks for some of its rows in SAP ASE, which has no words to skip the first
+// ones, and takes no order inside another query. The transport does it.
+const rowsNote = "/*md:rows %d %d*/\n"
+
+// AskRows adds the note, which is about the rows that an earlier one left.
+func AskRows(sql string, from, rows int) string {
+	sql, skip, most := RowsAsked(sql)
+	if most >= 0 {
+		rows = max(0, min(rows, most-from))
+	}
+
+	return fmt.Sprintf(rowsNote, skip+from, rows) + sql
+}
+
+// RowsAsked takes the note away from a query: how many rows it wants after the first ones, or -1
+// for all of them. A person may write a note too, which asks for fewer rows and never for more.
+func RowsAsked(sql string) (bare string, from, rows int) {
+	const most = 1 << 30
+	if n, _ := fmt.Sscanf(sql, rowsNote, &from, &rows); n < 2 || from < 0 || rows < 0 || from > most || rows > most {
+		return sql, 0, -1
+	}
+	_, bare, _ = strings.Cut(sql, "\n")
+
+	return bare, from, rows
+}
+
 // First keeps so many rows of a statement, for another one to read.
 func First(sql, engine string, rows int) (string, error) { return part(sql, engine, 0, rows) }
 
@@ -27,6 +55,9 @@ func part(sql, engine string, from, rows int) (string, error) {
 	c, err := clausesOf(sql, engine)
 	if err != nil {
 		return "", err
+	}
+	if engine == "sybase" {
+		return AskRows(c.sql, from, rows), nil
 	}
 	if engine == "sqlsrv" {
 		page := fmt.Sprintf("OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", from, rows)
@@ -54,13 +85,21 @@ func part(sql, engine string, from, rows int) (string, error) {
 		// Around it, MySQL would refuse two columns with the same name.
 		own := c.own
 
-		return fmt.Sprintf("%sLIMIT %d OFFSET %d%s", c.sql[:own.start], min(rows, max(0, own.rows-from)), own.skip+from, c.sql[own.end:]), nil
+		return c.sql[:own.start] + page(engine, min(rows, max(0, own.rows-from)), own.skip+from) + c.sql[own.end:], nil
 	}
 	if c.limited || engine == "clickhouse" && c.joined {
-		return fmt.Sprintf("SELECT * FROM (%s\n) AS __md LIMIT %d OFFSET %d", c.sql, rows, from), nil
+		return "SELECT * FROM (" + c.sql + "\n) AS __md " + page(engine, rows, from), nil
 	}
 
-	return strings.TrimSpace(fmt.Sprintf("%s\nLIMIT %d OFFSET %d\n%s", c.sql[:c.end], rows, from, c.sql[c.end:])), nil
+	return strings.TrimSpace(c.sql[:c.end] + "\n" + page(engine, rows, from) + "\n" + c.sql[c.end:]), nil
+}
+
+func page(engine string, rows, from int) string {
+	if engine == "trino" || engine == "athena" { // which takes them in this order only
+		return fmt.Sprintf("OFFSET %d LIMIT %d", from, rows)
+	}
+
+	return fmt.Sprintf("LIMIT %d OFFSET %d", rows, from)
 }
 
 // Inside prepares a statement to be read by another one: body goes in its parentheses, and
@@ -69,6 +108,10 @@ func Inside(sql, engine string) (with, body string, err error) {
 	c, err := clausesOf(sql, engine)
 	if err != nil {
 		return "", "", err
+	}
+	if _, _, rows := RowsAsked(c.sql); rows >= 0 {
+		return "", "", failure.New(failure.Invalid, "This database cannot sort or filter the first rows of a query. Take its limit away.",
+			failure.Details("reason", "limit_inside"))
 	}
 	with, body = c.inside()
 
@@ -158,7 +201,7 @@ func clausesOf(sql, engine string) (*clauses, error) {
 
 func (c *clauses) inside() (with, body string) {
 	switch {
-	case c.engine == "sqlsrv":
+	case c.engine == "sqlsrv", c.engine == "sybase":
 		// WITH cannot go inside another statement there, nor ORDER BY when it has no limit.
 		end := c.end
 		if c.order >= 0 && !c.limited {

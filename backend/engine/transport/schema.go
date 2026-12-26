@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -96,6 +97,45 @@ var catalogs = map[string]catalog{
 			WHERE n.nspname = current_schema()
 			ORDER BY x.relname, k.position`,
 		quote: [2]string{`"`, `"`},
+	},
+	// Its catalog is the one of an old PostgreSQL, and svv_ has the views that are not bound to
+	// their tables too.
+	Redshift: {
+		tables: `SELECT t.table_name, t.table_type = 'VIEW', CASE WHEN c.reltuples >= 0 THEN c.reltuples::int8 END
+			FROM svv_tables t LEFT JOIN (
+				SELECT r.relname, r.reltuples FROM pg_class r JOIN pg_namespace n ON n.oid = r.relnamespace
+				WHERE n.nspname = current_schema() AND r.relkind = 'r'
+			) c ON c.relname = t.table_name
+			WHERE t.table_schema = current_schema() ORDER BY t.table_name`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable = 'YES'
+			FROM svv_columns WHERE table_schema = current_schema() ORDER BY table_name, ordinal_position`,
+		primary: `SELECT k.table_name, k.column_name
+			FROM information_schema.table_constraints c JOIN information_schema.key_column_usage k
+				ON k.constraint_schema = c.constraint_schema AND k.constraint_name = c.constraint_name AND k.table_name = c.table_name
+			WHERE c.table_schema = current_schema() AND c.constraint_type = 'PRIMARY KEY'`,
+		foreign: `SELECT c.relname, a.attname, o.relname, oa.attname
+			FROM pg_constraint f JOIN pg_class c ON c.oid = f.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+			JOIN pg_class o ON o.oid = f.confrelid
+			JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = f.conkey[1]
+			JOIN pg_attribute oa ON oa.attrelid = o.oid AND oa.attnum = f.confkey[1]
+			WHERE n.nspname = current_schema() AND f.contype = 'f' AND array_upper(f.conkey, 1) = 1
+			ORDER BY f.conname`,
+		quote: [2]string{`"`, `"`},
+	},
+	// The names of DuckDB, that also has the ones of the other databases of the account.
+	MotherDuck: {
+		tables: `SELECT table_name, table_type = 'VIEW', NULL FROM information_schema.tables
+			WHERE table_catalog = current_database() AND table_schema = current_schema() ORDER BY table_name`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable = 'YES' FROM information_schema.columns
+			WHERE table_catalog = current_database() AND table_schema = current_schema() ORDER BY table_name, ordinal_position`,
+		primary: `SELECT table_name, unnest(constraint_column_names) FROM duckdb_constraints()
+			WHERE database_name = current_database() AND schema_name = current_schema() AND constraint_type = 'PRIMARY KEY'`,
+		foreign: `SELECT table_name, unnest(constraint_column_names), referenced_table, unnest(referenced_column_names) FROM duckdb_constraints()
+			WHERE database_name = current_database() AND schema_name = current_schema() AND constraint_type = 'FOREIGN KEY'`,
+		rows: `SELECT table_name, estimated_size FROM duckdb_tables()
+			WHERE database_name = current_database() AND schema_name = current_schema()`,
+		quote:   [2]string{`"`, `"`},
+		counted: true,
 	},
 	MySQL: {
 		tables: `SELECT table_name, table_type LIKE '%VIEW%', table_rows
@@ -204,7 +244,50 @@ var catalogs = map[string]catalog{
 			WHERE COALESCE(i.rdb$system_flag, 0) = 0 ORDER BY i.rdb$relation_name, i.rdb$index_name, s.rdb$field_position`,
 		quote: [2]string{`"`, `"`},
 	},
-	// These three have no keys that they enforce, nor indexes.
+	// The rows of a table are in more than one projection, and the ones with all of them have the most.
+	// It only takes current_schema() where something is selected.
+	Vertica: {
+		tables: `SELECT table_name, false, NULL FROM tables WHERE table_schema = (SELECT current_schema()) AND NOT is_system_table
+			UNION ALL SELECT table_name, true, NULL FROM views WHERE table_schema = (SELECT current_schema()) ORDER BY 1`,
+		columns: `SELECT table_name, column_name, data_type, is_nullable, ordinal_position FROM columns WHERE table_schema = (SELECT current_schema())
+			UNION ALL SELECT table_name, column_name, data_type, true, ordinal_position FROM view_columns WHERE table_schema = (SELECT current_schema())
+			ORDER BY 1, 5`,
+		primary: `SELECT table_name, column_name FROM primary_keys WHERE table_schema = (SELECT current_schema())`,
+		foreign: `SELECT table_name, column_name, reference_table_name, reference_column_name FROM foreign_keys
+			WHERE table_schema = (SELECT current_schema()) ORDER BY constraint_name, ordinal_position`,
+		quote: [2]string{`"`, `"`},
+	},
+	// Its catalog is the one that SQL Server had: a name without an owner is of the user, or else of dbo.
+	Sybase: {
+		tables: `SELECT o.name, CASE o.type WHEN 'V' THEN 1 ELSE 0 END, CASE o.type WHEN 'U' THEN row_count(db_id(), o.id) END
+			FROM sysobjects o WHERE o.type IN ('U', 'V') AND o.uid IN (1, user_id()) AND o.name NOT IN ('sysquerymetrics', 'sysquerymetrics_sync')
+			ORDER BY o.name`,
+		columns: `SELECT o.name, c.name, t.name, CASE WHEN c.status & 8 = 8 THEN 1 ELSE 0 END
+			FROM sysobjects o JOIN syscolumns c ON c.id = o.id JOIN systypes t ON t.usertype = c.usertype
+			WHERE o.type IN ('U', 'V') AND o.uid IN (1, user_id()) ORDER BY o.name, c.colid`,
+		// 2048 is the index of a primary key.
+		primary: `SELECT o.name, c.name
+			FROM sysobjects o JOIN sysindexes i ON i.id = o.id JOIN syscolumns c ON c.id = o.id
+			WHERE o.type = 'U' AND o.uid IN (1, user_id()) AND i.status & 2048 = 2048 AND c.name IN (` + sybaseKeys("index_col(o.name, i.indid, {})", 16) + `)`,
+		foreign: `SELECT object_name(r.tableid), CASE n.k ` + sybaseCases("fokey", "r.tableid") + ` END, object_name(r.reftabid), CASE n.k ` + sybaseCases("refkey", "r.reftabid") + ` END
+			FROM sysreferences r JOIN (` + sybasePlaces(16) + `) n ON n.k <= r.keycnt
+			WHERE r.reftabid <> 0 AND r.pmrydbname IS NULL ORDER BY r.constrid, n.k`,
+		// The name of a table comes among the ones of its indexes, and 2 in the status says that one is unique.
+		indexes: `SELECT o.name, i.name, CASE WHEN i.status & 2 = 2 THEN 1 ELSE 0 END, index_col(o.name, i.indid, n.k)
+			FROM sysobjects o JOIN sysindexes i ON i.id = o.id JOIN (` + sybasePlaces(16) + `) n ON n.k <= i.keycnt
+			WHERE o.type = 'U' AND o.uid IN (1, user_id()) AND i.indid BETWEEN 1 AND 254 AND index_col(o.name, i.indid, n.k) IS NOT NULL
+			ORDER BY i.name, n.k`,
+		quote: [2]string{"[", "]"},
+	},
+	// These have no keys that they enforce, nor indexes.
+	Druid: {
+		tables: `SELECT TABLE_NAME, CASE WHEN TABLE_TYPE = 'VIEW' THEN 1 ELSE 0 END, NULL
+			FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'druid' ORDER BY TABLE_NAME`,
+		columns: `SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, CASE WHEN IS_NULLABLE = 'YES' THEN 1 ELSE 0 END
+			FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'druid' ORDER BY TABLE_NAME, ORDINAL_POSITION`,
+		rows:    `SELECT datasource, SUM(num_rows) FROM sys.segments WHERE is_active = 1 GROUP BY datasource`,
+		counted: true,
+	},
 	ClickHouse: {
 		tables: `SELECT name, engine LIKE '%View%', total_rows
 			FROM system.tables WHERE database = currentDatabase() ORDER BY name`,
@@ -222,6 +305,28 @@ var catalogs = map[string]catalog{
 			FROM {region}.INFORMATION_SCHEMA.TABLE_STORAGE WHERE table_schema = {name}`,
 		counted: true,
 	},
+	Trino: {
+		tables: `SELECT table_name, table_type = 'VIEW', NULL
+			FROM information_schema.tables WHERE table_schema = {name} ORDER BY table_name`,
+		columns: `SELECT table_name, column_name, upper(data_type), is_nullable = 'YES'
+			FROM information_schema.columns WHERE table_schema = {name} ORDER BY table_name, ordinal_position`,
+		counted: true,
+	},
+	Athena: {
+		tables: `SELECT table_name, table_type = 'VIEW', NULL
+			FROM information_schema.tables WHERE table_schema = {name} ORDER BY table_name`,
+		columns: `SELECT table_name, column_name, upper(data_type), is_nullable = 'YES'
+			FROM information_schema.columns WHERE table_schema = {name} ORDER BY table_name, ordinal_position`,
+		counted: true,
+	},
+	Databricks: {
+		tables: `SELECT table_name, table_type LIKE '%VIEW%', NULL
+			FROM information_schema.tables WHERE table_schema = {name} ORDER BY table_name`,
+		columns: `SELECT table_name, column_name, upper(full_data_type), is_nullable = 'YES'
+			FROM information_schema.columns WHERE table_schema = {name} ORDER BY table_name, ordinal_position`,
+		counted: true,
+	},
+	Spark: {counted: true}, // it is asked in another way
 	Snowflake: {
 		tables: `SELECT table_name, table_type LIKE '%VIEW%', row_count
 			FROM {database}.INFORMATION_SCHEMA.TABLES WHERE table_schema = {name} ORDER BY table_name`,
@@ -229,6 +334,26 @@ var catalogs = map[string]catalog{
 			FROM {database}.INFORMATION_SCHEMA.COLUMNS WHERE table_schema = {name} ORDER BY table_name, ordinal_position`,
 		counted: true,
 	},
+}
+
+// The catalog of Sybase has the keys in one row, each in a column of its own.
+func sybaseKeys(template string, keys int) string {
+	places := make([]string, keys)
+	for i := range places {
+		places[i] = strings.ReplaceAll(template, "{}", strconv.Itoa(i+1))
+	}
+
+	return strings.Join(places, ", ")
+}
+
+func sybasePlaces(keys int) string {
+	return "SELECT 1 AS k" + strings.ReplaceAll(sybaseKeys(" UNION ALL SELECT {}", keys), ", ", "")[len(" UNION ALL SELECT 1"):]
+}
+
+func sybaseCases(column, table string) string {
+	cases := strings.ReplaceAll(sybaseKeys("WHEN {} THEN col_name("+table+"; "+column+"{})", 16), ", ", " ")
+
+	return strings.ReplaceAll(cases, ";", ",")
 }
 
 // catalog has the questions with the names of the source in them.
@@ -250,6 +375,12 @@ func (p *Pools) catalog(ctx context.Context, source Source) (questions catalog, 
 			if source.Location == "" {
 				questions.rows = ""
 			}
+		case *trino:
+			names = []string{"{name}", trinoText(source.trinoSchema())}
+		case *athena:
+			names = []string{"{name}", trinoText(strings.ToLower(source.Database))}
+		case *databricks:
+			names = []string{"{name}", sparkText(source.databricksSchema())}
 		case *snowflake:
 			names = []string{
 				"{database}", `"` + strings.ReplaceAll(engine.context["database"], `"`, `""`) + `"`,
@@ -271,15 +402,21 @@ const countUpTo = 1_000_000
 // Schema describes the tables and views of the source's own schema. Rows are only counted
 // when asked.
 func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema, error) {
+	if source.Engine == MongoDB { // it has no catalog
+		var schema *Schema
+		err := p.use(ctx, source, func(open *pool) (err error) {
+			schema, err = open.engine.(*mongoDB).schema(ctx, counts)
+
+			return err
+		})
+
+		return schema, err
+	}
 	questions, err := p.catalog(ctx, source)
 	if err != nil {
 		return nil, err
 	}
-	tables, err := p.run(ctx, source, questions.tables, nil, 0)
-	if err != nil {
-		return nil, err
-	}
-	columns, err := p.run(ctx, source, questions.columns, nil, 0)
+	tables, columns, err := p.names(ctx, source, questions)
 	if err != nil {
 		return nil, err
 	}
@@ -315,6 +452,24 @@ func (p *Pools) Schema(ctx context.Context, source Source, counts bool) (*Schema
 	}
 
 	return schema, ctx.Err()
+}
+
+// names are the tables and their columns, in the order of the questions of a catalog.
+func (p *Pools) names(ctx context.Context, source Source, questions catalog) (tables, columns *Result, err error) {
+	if source.Engine == Spark {
+		err = p.use(ctx, source, func(open *pool) (err error) {
+			tables, columns, err = open.engine.(*spark).names(ctx, source)
+
+			return err
+		})
+
+		return tables, columns, err
+	}
+	if tables, err = p.run(ctx, source, questions.tables, nil, 0); err == nil {
+		columns, err = p.run(ctx, source, questions.columns, nil, 0)
+	}
+
+	return tables, columns, err
 }
 
 // describeKeys leaves out what the user of the source is not allowed to ask: the tables

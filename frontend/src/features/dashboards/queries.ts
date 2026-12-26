@@ -3,14 +3,22 @@
 // embed the RESOLVED params for that widget, so applying a dashboard filter
 // only refetches the widgets whose resolved params actually changed.
 import { type Reading, readingKey } from '@/shared/table/reading';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { citedIn } from './lib/figures';
 import { isWidgetItem, normalizeDoc } from './lib/layout';
 import { type CopyPayload, dashboardsApi, type DashboardUpdatePayload } from './api';
 import type {
   Dashboard,
   DashboardShare,
   EmbedTokenPayload,
+  LayoutSource,
   PublicLink,
   PublicLinkPayload,
 } from './types';
@@ -47,6 +55,7 @@ export const widgetKeys = {
    * It is appended LAST so `['widgets', ulid, 'render']` stays a valid prefix
    * for the assistant's invalidation (features/assistant/invalidation.ts).
    */
+  renders: (ulid: string) => ['widgets', ulid, 'render'] as const,
   render: (ulid: string, paramsKey: string, dashUlid?: string, mode?: 'draft', reading?: Reading) =>
     [
       'widgets',
@@ -63,8 +72,10 @@ export function useDashboardList(
   search: string,
   collection = '',
   governance: { favorite?: boolean; verified?: boolean } = {},
+  form?: 'dashboard' | 'document',
+  enabled = true,
 ) {
-  const key = [governance.favorite ? 'fav' : '', governance.verified ? 'ver' : '']
+  const key = [governance.favorite ? 'fav' : '', governance.verified ? 'ver' : '', form ?? '']
     .filter(Boolean)
     .join('+');
 
@@ -76,9 +87,11 @@ export function useDashboardList(
         collection: collection || undefined,
         favorite: governance.favorite ? '1' : undefined,
         verified: governance.verified ? '1' : undefined,
+        form,
         perPage: 100,
       }),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
@@ -86,13 +99,46 @@ export function useDashboard(ulid: string, mode?: 'draft') {
   return useQuery({
     queryKey: mode === 'draft' ? dashboardKeys.draft(ulid) : dashboardKeys.one(ulid),
     queryFn: () => dashboardsApi.get(ulid, mode),
+    enabled: ulid !== '',
+  });
+}
+
+/**
+ * The numbers in the texts, for the filters as they are. The key is like the one of a card, so
+ * whatever draws the cards again brings these again too.
+ */
+export function useFigures(
+  ulid: string,
+  layout: LayoutSource | undefined,
+  mode: 'draft' | undefined,
+  asked: Record<string, string>,
+) {
+  const { items, figures = [] } = normalizeDoc(layout);
+  const cited = items.map((item) => (isWidgetItem(item) ? '' : citedIn(item))).join('');
+  const query = useQuery({
+    queryKey: ['widgets', 'figures', 'render', { asked, figures, cited }, ulid, mode ?? null],
+    queryFn: () => dashboardsApi.figures(ulid, mode, asked),
+    enabled: figures.length > 0,
+    placeholderData: keepPreviousData,
+  });
+  // Without them the texts say that there is no number, and the cards are still right.
+  return figures.length === 0 || query.isError ? {} : query.data?.figures;
+}
+
+/** The numbers of a question that a text of the draft could tell. */
+export function useNumbersOf(widget: string, dash: string, asked: Record<string, string>) {
+  return useQuery({
+    queryKey: ['widgets', widget, 'numbers', asked, dash],
+    queryFn: () => dashboardsApi.numbersOf(widget, dash, asked),
+    enabled: widget !== '',
   });
 }
 
 export function useCreateDashboard() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { name: string; description?: string }) => dashboardsApi.create(payload),
+    mutationFn: (payload: Parameters<typeof dashboardsApi.create>[0]) =>
+      dashboardsApi.create(payload),
     onSuccess: (dashboard) => {
       queryClient.setQueryData<Dashboard>(dashboardKeys.one(dashboard.ulid), dashboard);
       void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
@@ -351,7 +397,7 @@ export function useOwnWidgets(dashboard: string, search: string, enabled: boolea
  * implements per-filter refetch targeting. `mode` must match the document the
  * caller is drawing ('draft' in the editor) — see dashboardsApi.render.
  */
-export function useWidgetRender(
+export const widgetRender = (
   widgetUlid: string,
   params: Record<string, string>,
   paramsKey: string,
@@ -359,10 +405,12 @@ export function useWidgetRender(
   mode?: 'draft',
   filters: Record<string, string> = {},
   reading?: Reading,
-) {
-  return useQuery({
+) =>
+  queryOptions({
     queryKey: widgetKeys.render(widgetUlid, paramsKey, dashUlid, mode, reading),
     queryFn: () => dashboardsApi.render(widgetUlid, params, dashUlid, mode, filters, reading),
     placeholderData: keepPreviousData,
   });
-}
+
+export const useWidgetRender = (...asked: Parameters<typeof widgetRender>) =>
+  useQuery(widgetRender(...asked));

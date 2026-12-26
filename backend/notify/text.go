@@ -45,11 +45,30 @@ func (w writer) subject(m Message) string {
 		return title + " — " + w.text("dashboard digest")
 	case LinkClosed:
 		return w.text("Closed to visitors: :name", "name", title)
+	case Mentioned:
+		return w.text(":author mentioned you in :name", "author", w.author(m.Said[m.Call]), "name", title)
+	case Commented:
+		if len(m.Said) > 1 {
+			return w.text("New comments in :name", "name", title)
+		}
+
+		return w.text(":author commented on :name", "author", w.author(m.Said[0]), "name", title)
 	case Stopped:
 		return w.text("Not sent any more: :name", "name", title)
 	}
 
 	return w.text(":name test notification", "name", m.Brand.Title())
+}
+
+func (w writer) author(one Said) string {
+	switch {
+	case one.ByTeam:
+		return w.text("The team")
+	case one.By == "":
+		return w.text("Somebody")
+	}
+
+	return line(one.By)
 }
 
 var symbols = map[insight.Operator]string{
@@ -59,7 +78,7 @@ var symbols = map[insight.Operator]string{
 // amount writes the number of a rule as exactly as somebody typed the threshold.
 func (w writer) amount(value float64, of insight.Aggregation) string {
 	switch of {
-	case insight.PercentChange:
+	case insight.PercentChange, insight.OfGoal:
 		return w.Percent(value)
 	case insight.AgeHours:
 		return w.Exact(value) + " h"
@@ -155,6 +174,8 @@ func (w writer) aggregation(aggregation insight.Aggregation) string {
 		return w.text("count")
 	case insight.Goal:
 		return w.text("goal")
+	case insight.OfGoal:
+		return w.text("part of the goal")
 	}
 
 	return string(aggregation)

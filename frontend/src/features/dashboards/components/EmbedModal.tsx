@@ -8,6 +8,8 @@ import { Copy, Download, Loader2, Plus, ShieldOff, Sparkles, Target, X } from 'l
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ReaderChoice } from '@/features/customers/ReaderChoice';
+import { useWriteTargets } from '@/features/writes/queries';
+import { ApiError } from '@/lib/http';
 import { errorText } from '@/lib/error-text';
 import { HelpHint } from '@/features/help/components/HelpHint';
 import { useMayDownload } from '@/features/downloads/api';
@@ -25,6 +27,7 @@ import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { Switch } from '@/shared/ui/switch';
 import { embedSnippet } from '../lib/embed-snippet';
+import { isTextItem, normalizeDoc } from '../lib/layout';
 import {
   useCreateEmbedToken,
   useEmbedTokens,
@@ -32,7 +35,12 @@ import {
   useRevokeEmbedToken,
 } from '../queries';
 import { CardChoice } from './CardChoice';
-import type { Dashboard, EmbedTokenPayload } from '../types';
+import {
+  type Dashboard,
+  EMBED_ABILITIES,
+  type EmbedAbility,
+  type EmbedTokenPayload,
+} from '../types';
 
 const TTL_OPTIONS = [900, 3600, 86400, 604800] as const;
 
@@ -63,6 +71,13 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
   const [wantsDownloads, setDownloads] = useState(true);
   const downloads = wantsDownloads && mayDownload;
   const [goals, setGoals] = useState(false);
+  const [writes, setWrites] = useState<string[]>([]);
+  const targets = useWriteTargets(dashboard.layout !== undefined);
+  // The layout is what is on the screen, and the server looks at what is published.
+  const writable = (targets.data ?? []).filter(({ ulid }) =>
+    normalizeDoc(dashboard.layout).items.some((item) => isTextItem(item) && item.write === ulid),
+  );
+  const [can, setCan] = useState<EmbedAbility[]>([]);
   const cards = usePublishedCards(dashboard.ulid, dashboard.publishedVersion ?? null);
   const [card, setCard] = useState<string | null>(null);
   const [customer, setCustomer] = useState('');
@@ -99,6 +114,8 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
       ...(ai ? { ai: true } : {}),
       downloads,
       ...(goals ? { goals: true } : {}),
+      ...(writes.length > 0 && card === null ? { writes } : {}),
+      ...(can.length > 0 ? { can } : {}),
     };
     createMutation.mutate(payload, {
       onSuccess: ({ token, readsOthers: cards }) => {
@@ -116,7 +133,10 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
         );
       },
       onError: (error) => {
-        toast.error(errorText(error, t('embedModal.error')));
+        const isWriting = error instanceof ApiError && error.details?.writes !== undefined;
+        toast.error(
+          isWriting ? t('embedModal.writesUnavailable') : errorText(error, t('embedModal.error')),
+        );
       },
     });
   };
@@ -295,6 +315,55 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
             <p className="text-[10px] text-muted-foreground">{t('publicLink.goalsHint')}</p>
           </div>
 
+          {writable.length > 0 && card === null && (
+            <fieldset className="space-y-1.5 rounded-md border p-2.5">
+              <legend className="px-1 text-xs font-medium">{t('embedModal.writes')}</legend>
+              {writable.map(({ ulid, name }) => (
+                <label key={ulid} className="flex items-center gap-1.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={writes.includes(ulid)}
+                    onChange={() =>
+                      setWrites((now) =>
+                        now.includes(ulid) ? now.filter((one) => one !== ulid) : [...now, ulid],
+                      )
+                    }
+                  />
+                  {name}
+                </label>
+              ))}
+              <p className="text-[10px] text-muted-foreground">{t('embedModal.writesHint')}</p>
+              {writes.length > 0 && paramRows.every(({ key }) => key.trim() === '') && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t('embedModal.writesEverywhere')}
+                </p>
+              )}
+            </fieldset>
+          )}
+          <fieldset className="flex flex-col gap-2 rounded-md border p-2.5">
+            <legend className="px-1 text-xs font-medium">{t('embedModal.can.title')}</legend>
+            {EMBED_ABILITIES.map((one) => (
+              <label key={one} className="flex items-start gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={can.includes(one)}
+                  onChange={() =>
+                    setCan((now) =>
+                      now.includes(one) ? now.filter((other) => other !== one) : [...now, one],
+                    )
+                  }
+                />
+                <span>
+                  {t(`embedModal.can.${one}`)}
+                  <span className="block text-[10px] text-muted-foreground">
+                    {t(`embedModal.can.${one}Hint`)}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
           {/* Embedded assistant — a SPEND decision, hence off by default and
               stated in full: read-only, locked to this token's filters, paid
               for with the organization's AI key rather than the viewer's. */}
@@ -379,6 +448,11 @@ export function EmbedModal({ open, onOpenChange, dashboard }: Props) {
                     {token.ai === true && (
                       <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground">
                         {tAi('embedToken.badge')}
+                      </span>
+                    )}
+                    {(token.can?.length ?? 0) > 0 && (
+                      <span className="max-w-48 shrink-0 truncate rounded border px-1 text-[10px] text-muted-foreground">
+                        {token.can?.map((one) => t(`embedModal.can.${one}`)).join(', ')}
                       </span>
                     )}
                     {token.downloads === false && (

@@ -3,10 +3,10 @@
 // count, the PublishModal change list and the versions compare pane.
 //
 // Change vocabulary (fixed contract, mirrored by i18n dash.changes.*):
-//   widget_added | widget_removed | widget_moved | widget_resized
+//   widget_added | widget_removed | widget_moved | widget_resized | widget_changed
 //   text_added   | text_removed   | text_changed
 //   tab_added    | tab_removed    | tab_renamed
-//   filter_added | filter_removed | filter_changed
+//   filter_added | filter_removed | filter_changed | scenarios_changed
 // A binding change on a layout item surfaces as filter_changed for that
 // filter key, carrying the widget it binds (the geometry didn't move — what
 // changed is how the filter reaches the widget). Moving a widget to another
@@ -16,7 +16,7 @@
 // Either side may still be a LEGACY (tab-less) layout — the published side
 // usually is, right after the feature ships — so both go through normalizeDoc
 // before anything is compared.
-import { isTextItem, normalizeDoc } from './layout';
+import { isTextItem, normalizeDoc, sourcesOf } from './layout';
 import type { DashboardFilterDef, LayoutBinding, LayoutSource, TextItem } from '../types';
 
 export interface DashboardDoc {
@@ -37,8 +37,19 @@ export type ChangesState = 'ready' | 'pending' | 'unavailable';
 export type DashboardChange =
   | { type: 'widget_added'; widget: string }
   | { type: 'widget_removed'; widget: string }
-  | { type: 'widget_moved'; widget: string; from: { x: number; y: number }; to: { x: number; y: number } }
-  | { type: 'widget_resized'; widget: string; from: { w: number; h: number }; to: { w: number; h: number } }
+  | {
+      type: 'widget_moved';
+      widget: string;
+      from: { x: number; y: number };
+      to: { x: number; y: number };
+    }
+  | {
+      type: 'widget_resized';
+      widget: string;
+      from: { w: number; h: number };
+      to: { w: number; h: number };
+    }
+  | { type: 'widget_changed'; widget: string }
   | { type: 'text_added'; id: string; title: string }
   | { type: 'text_removed'; id: string; title: string }
   | { type: 'text_changed'; id: string; title: string }
@@ -47,11 +58,12 @@ export type DashboardChange =
   | { type: 'tab_renamed'; id: string; title: string; from: string }
   | { type: 'filter_added'; key: string }
   | { type: 'filter_removed'; key: string }
-  | { type: 'filter_changed'; key: string; widget?: string };
+  | { type: 'filter_changed'; key: string; widget?: string }
+  | { type: 'scenarios_changed' };
 
 /** First non-empty markdown line, unmarked and shortened — the card's name. */
 export function textTitle(item: TextItem): string {
-  const line = item.text
+  const line = (['sheet', 'live'].includes(item.variant) ? (item.title ?? '') : item.text)
     .split('\n')
     .map((l) => l.replace(/^\s*(#{1,6}|[-*>]|\d+[.)])\s*/, '').trim())
     .find((l) => l !== '');
@@ -130,12 +142,14 @@ export function diffDashboard(published: DashboardDoc, draft: DashboardDoc): Das
         to: { w: item.w, h: item.h },
       });
     }
+    const names = (one: typeof item) => (one.with ?? []).map(({ widget }) => widget);
+    if (canonical([prev.style, names(prev)]) !== canonical([item.style, names(item)])) {
+      changes.push({ type: 'widget_changed', widget: item.widget });
+    }
   }
 
   // ---- text cards ----
-  const textBefore = new Map(
-    publishedDoc.items.filter(isTextItem).map((item) => [item.id, item]),
-  );
+  const textBefore = new Map(publishedDoc.items.filter(isTextItem).map((item) => [item.id, item]));
   const textAfter = new Map(draftDoc.items.filter(isTextItem).map((item) => [item.id, item]));
 
   for (const [id, item] of textAfter) {
@@ -168,9 +182,14 @@ export function diffDashboard(published: DashboardDoc, draft: DashboardDoc): Das
     if (canonical(prev) !== canonical(def)) changes.push({ type: 'filter_changed', key: def.key });
   }
 
+  if (canonical(publishedDoc.scenarios) !== canonical(draftDoc.scenarios)) {
+    changes.push({ type: 'scenarios_changed' });
+  }
+
   // Binding changes on surviving widgets → filter_changed(key, widget).
-  for (const item of draftWidgets) {
-    const prev = before.get(item.widget);
+  const boundBefore = new Map(sourcesOf(publishedDoc).map((one) => [one.widget, one]));
+  for (const item of sourcesOf(draftDoc)) {
+    const prev = boundBefore.get(item.widget);
     if (!prev) continue;
     const keys = new Set([
       ...Object.keys(prev.bindings ?? {}),

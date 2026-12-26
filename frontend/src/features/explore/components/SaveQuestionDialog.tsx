@@ -14,7 +14,8 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useCreateDataset } from '@/features/datasets/queries';
 import { dashboardsApi } from '@/features/dashboards/api';
-import { useDashboardList } from '@/features/dashboards/queries';
+import { useDashboard, useDashboardList } from '@/features/dashboards/queries';
+import { useReach } from '@/features/organizations/queries';
 import { appendWidget, normalizeDoc } from '@/features/dashboards/lib/layout';
 import { useCreateWidget, useUpdateWidget, useWidget } from '@/features/widgets/queries';
 import type { Widget, WidgetSpec } from '@/features/widgets/types';
@@ -45,20 +46,34 @@ export function SaveQuestionDialog({
   onOpenChange,
   question,
   defaultName,
+  dashboard: from = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   question: ExploreQuestion;
   defaultName: string;
+  /** The one that the question is being made for. */
+  dashboard?: string | null;
 }) {
   const { t } = useTranslation('explore');
   const navigate = useNavigate();
   const [name, setName] = useState(defaultName);
-  const [dashboard, setDashboard] = useState(NO_DASHBOARD);
+  const [dashboard, setDashboard] = useState(from ?? NO_DASHBOARD);
   const [onlyThere, setOnlyThere] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const dashboards = useDashboardList('');
+  const { inside } = useReach();
+  // A page that lists no dashboards still knows the one it came from.
+  const dashboards = useDashboardList(
+    '',
+    '',
+    {},
+    undefined,
+    inside === null || inside.includes('browse'),
+  );
+  const items = dashboards.data?.items ?? [];
+  const origin = useDashboard(from && !items.some(({ ulid }) => ulid === from) ? from : '').data;
+  const choices = origin ? [origin, ...items] : items;
   const createWidget = useCreateWidget();
   const createDataset = useCreateDataset();
   const schema = useExploreSchema(
@@ -72,6 +87,11 @@ export function SaveQuestionDialog({
   const [replacing, setReplacing] = useState(true);
   const updateWidget = useUpdateWidget(question.widget ?? '');
 
+  /** A page inside another system has no editor of cards. */
+  const leave = async (widget: string, board: string | null) => {
+    if (inside === null) await navigate(`/widgets/${widget}/edit`);
+    else if (board) await navigate(`/dashboards/${board}/edit`);
+  };
   const failed = (error: unknown) => toast.error(errorText(error, t('save.failed')));
 
   const replace = async (widget: Widget, spec: WidgetSpec) => {
@@ -80,7 +100,7 @@ export function SaveQuestionDialog({
       await updateWidget.mutateAsync({ spec: replacingSpec(question, spec) });
       toast.success(t('save.saved'));
       onOpenChange(false);
-      await navigate(`/widgets/${widget.ulid}/edit`);
+      await leave(widget.ulid, from);
     } catch (error) {
       failed(error);
     } finally {
@@ -104,7 +124,7 @@ export function SaveQuestionDialog({
         const created = await createDataset.mutateAsync({
           name: table.name,
           dataSourceUlid: question.source.dataSourceUlid,
-          definition: adhocDefinition(table),
+          definition: adhocDefinition(table, t),
         });
         datasetUlid = created.ulid;
       }
@@ -124,7 +144,7 @@ export function SaveQuestionDialog({
 
       toast.success(t('save.saved'));
       onOpenChange(false);
-      await navigate(`/widgets/${widget.ulid}/edit`);
+      await leave(widget.ulid, dashboard === NO_DASHBOARD ? null : dashboard);
     } catch (error) {
       failed(error);
     } finally {
@@ -144,74 +164,79 @@ export function SaveQuestionDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {replaceable && (
-          <div className="flex items-start gap-2">
-            <Switch id="explore-save-over" checked={replacing} onCheckedChange={setReplacing} />
-            <Label htmlFor="explore-save-over" className="leading-snug">
-              {t('save.over', { name: replaceable.name })}
-              <span className="block text-xs font-normal text-muted-foreground">
-                {t('save.overHint')}
-              </span>
-            </Label>
-          </div>
-        )}
-        <div className={cn('flex flex-col gap-4', replaceable && replacing && 'hidden')}>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="explore-save-name">{t('save.name')}</Label>
-            <Input
-              id="explore-save-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={defaultName}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>{t('save.dashboard')}</Label>
-            <Select value={dashboard} onValueChange={setDashboard}>
-              <SelectTrigger aria-label={t('save.dashboard')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NO_DASHBOARD}>{t('save.noDashboard')}</SelectItem>
-                {(dashboards.data?.items ?? []).map((item) => (
-                  <SelectItem key={item.ulid} value={item.ulid}>
-                    {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {dashboard !== NO_DASHBOARD && (
+        <form
+          className="contents"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (saving) return;
+            void (replaceable?.spec && replacing ? replace(replaceable, replaceable.spec) : save());
+          }}
+        >
+          {replaceable && (
             <div className="flex items-start gap-2">
-              <Switch id="explore-only-there" checked={onlyThere} onCheckedChange={setOnlyThere} />
-              <Label htmlFor="explore-only-there" className="leading-snug">
-                {t('save.onlyThere')}
+              <Switch id="explore-save-over" checked={replacing} onCheckedChange={setReplacing} />
+              <Label htmlFor="explore-save-over" className="leading-snug">
+                {t('save.over', { name: replaceable.name })}
                 <span className="block text-xs font-normal text-muted-foreground">
-                  {t('save.onlyThereHint')}
+                  {t('save.overHint')}
                 </span>
               </Label>
             </div>
           )}
-        </div>
+          <div className={cn('flex flex-col gap-4', replaceable && replacing && 'hidden')}>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="explore-save-name">{t('save.name')}</Label>
+              <Input
+                id="explore-save-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={defaultName}
+              />
+            </div>
 
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t('save.cancel')}
-          </Button>
-          <Button
-            type="button"
-            onClick={() =>
-              void (replaceable?.spec && replacing
-                ? replace(replaceable, replaceable.spec)
-                : save())
-            }
-            disabled={saving}
-          >
-            {saving ? t('save.saving') : t('save.action')}
-          </Button>
-        </DialogFooter>
+            <div className="flex flex-col gap-1.5">
+              <Label>{t('save.dashboard')}</Label>
+              <Select value={dashboard} onValueChange={setDashboard}>
+                <SelectTrigger aria-label={t('save.dashboard')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_DASHBOARD}>{t('save.noDashboard')}</SelectItem>
+                  {choices.map((item) => (
+                    <SelectItem key={item.ulid} value={item.ulid}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {dashboard !== NO_DASHBOARD && (
+              <div className="flex items-start gap-2">
+                <Switch
+                  id="explore-only-there"
+                  checked={onlyThere}
+                  onCheckedChange={setOnlyThere}
+                />
+                <Label htmlFor="explore-only-there" className="leading-snug">
+                  {t('save.onlyThere')}
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {t('save.onlyThereHint')}
+                  </span>
+                </Label>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t('save.cancel')}
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? t('save.saving') : t('save.action')}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

@@ -76,7 +76,7 @@ function CacheProbe() {
 
 /** Picks a file through the hidden input the dropzone button drives. */
 async function choose(user: ReturnType<typeof userEvent.setup>, file: File) {
-  await user.upload(screen.getByLabelText('Arquivo CSV ou XLSX'), file);
+  await user.upload(screen.getByLabelText('Arquivo da planilha'), file);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled());
 }
 
@@ -344,7 +344,7 @@ describe('CsvUploadDialog', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<CsvUploadDialog open onOpenChange={() => {}} />);
-    await user.upload(screen.getByLabelText('Arquivo CSV ou XLSX'), csv(BODY));
+    await user.upload(screen.getByLabelText('Arquivo da planilha'), csv(BODY));
     await user.selectOptions(await screen.findByLabelText('Como importar'), 'append');
     expect(await screen.findByText(/Faltam no arquivo: dia/)).toBeVisible();
     expect(screen.getByText(/A tabela não tem: Cidade/)).toBeVisible();
@@ -352,7 +352,7 @@ describe('CsvUploadDialog', () => {
     expect(modes.at(-1)).toBe('append');
 
     answer = { canImport: true, repeated: true };
-    await user.upload(screen.getByLabelText('Arquivo CSV ou XLSX'), csv(BODY, 'outro.csv'));
+    await user.upload(screen.getByLabelText('Arquivo da planilha'), csv(BODY, 'outro.csv'));
     expect(await screen.findByText(/já entrou nesta tabela/)).toBeVisible();
     expect(screen.getByText('A tabela tem 10 linhas. Com mais 2, ficará com 12.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();

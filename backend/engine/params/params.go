@@ -106,12 +106,14 @@ func without(names, others []string) []any {
 func Native(sql, engine string, arguments int) (string, error) {
 	marker := func(int) string { return "?" }
 	switch engine {
-	case "pgsql":
+	case "pgsql", "redshift", "motherduck":
 		marker = func(n int) string { return "$" + strconv.Itoa(n) }
 	case "sqlsrv":
 		marker = func(n int) string { return "@p" + strconv.Itoa(n) }
 	case "oracle":
 		marker = func(n int) string { return ":" + strconv.Itoa(n) }
+	case "databricks", "spark":
+		marker = func(n int) string { return ":md_p" + strconv.Itoa(n) }
 	case "clickhouse":
 		return "", errors.New("params: the markers of ClickHouse have a type")
 	}
@@ -130,6 +132,27 @@ func Native(sql, engine string, arguments int) (string, error) {
 	}
 
 	return native, nil
+}
+
+// Written puts the values, already as the database writes them, in the place of the markers of a query.
+func Written(sql, engine string, values []string) (string, error) {
+	count := 0
+	written, err := rewrite(sql, engine, nil, func() string {
+		count++
+		if count > len(values) {
+			return "?"
+		}
+
+		return values[count-1]
+	})
+	if err != nil {
+		return "", err
+	}
+	if count != len(values) {
+		return "", fmt.Errorf("params: the SQL has %d markers for %d values", count, len(values))
+	}
+
+	return written, nil
 }
 
 // firebirdText is how many letters fit in a VARCHAR, where each may take four bytes.
@@ -279,7 +302,7 @@ func rewrite(sql, engine string, name func(string) string, mark func() string) (
 							failure.Details("reason", "ambiguous_parameter"))
 					}
 				}
-			case sql[i] == '?' && mark != nil && engine == "pgsql" && strings.HasPrefix(sql[i:end], "??"):
+			case sql[i] == '?' && mark != nil && (engine == "pgsql" || engine == "redshift") && strings.HasPrefix(sql[i:end], "??"):
 				out.WriteByte('?')
 				i += 2
 				continue

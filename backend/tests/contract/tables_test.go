@@ -34,9 +34,9 @@ var gone = map[string][]string{
 
 // news is what PHP did not have. Its tests are in tests/feature.
 var news = map[string][]string{
-	"sign_ins": nil, "password_links": nil, "api_keys": nil, "second_factors": nil, "recovery_codes": nil, "social_accounts": nil, "passkeys": nil,
+	"sign_ins": nil, "password_links": nil, "api_keys": nil, "second_factors": nil, "recovery_codes": nil, "social_accounts": nil, "passkeys": nil, "push_devices": nil,
 	"member_attributes": nil, "data_source_hidden_columns": nil, "data_source_hidden_column_groups": nil, "audit_events": nil,
-	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "letterheads": nil, "closed_reports": nil, "metric_goals": nil, "goal_targets": nil, "ai_member_usage": nil, "oauth_clients": nil, "oauth_grants": nil, "studies": nil,
+	"content_versions": nil, "glossary_terms": nil, "themes": nil, "attachments": nil, "letterheads": nil, "region_maps": nil, "closed_reports": nil, "document_templates": nil, "metric_goals": nil, "goal_targets": nil, "metric_details": nil, "ai_member_usage": nil, "oauth_clients": nil, "oauth_grants": nil, "studies": nil, "comments": nil, "comment_follows": nil, "comment_notices": nil, "post_logins": nil, "post_handshakes": nil, "post_profiles": nil, "post_files": nil, "post_snippets": nil, "posts": nil, "post_targets": nil, "post_notes": nil, "ad_accounts": nil, "ad_changes": nil, "post_links": nil,
 
 	"dashboard_subscriptions":     {"filters", "charts", "only_with_rows", "subject", "reply_to"},
 	"data_source_row_rules":       {"column_type", "attribute_name", "known_columns"},
@@ -48,12 +48,13 @@ var news = map[string][]string{
 	"user_llm_keys":               {"small_model", "place", "chosen_at"},
 	"organization_llm_keys":       {"small_model", "place", "chosen_at"},
 	"embed_tokens":                {"downloads_enabled", "widget_ulid", "theme_id", "goals_shown"},
-	"dashboards":                  {"theme_id"},
+	"dashboards":                  {"theme_id", "form"},
 	"public_links":                {"downloads_enabled", "widget_ulid", "password", "last_day", "visits", "last_visited_at", "goals_shown"},
 	"widget_alerts":               {"last_state"},
 	"users":                       {"service", "password_changed_at"},
 	"organizations":               {"requires_second_factor", "allowed_ips", "open_hours", "refuses_passwords"},
-	"datasets":                    {"owner_id"},
+	"datasets":                    {"owner_id", "search_field"},
+	"table_metadata":              {"is_internal", "in_library", "kind", "owner_id"},
 	"widgets":                     {"owner_id", "dashboard_id"},
 	"sql_snippets":                {"params_json"},
 	"personal_access_tokens":      {"method", "only_in", "ended_in", "ip_address", "device"},

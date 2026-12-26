@@ -116,12 +116,15 @@ const SERVER_STYLE = [
   'formats',
   'conditions',
   'goals',
+  'zones',
   'mix',
   'trendLine',
   'byYear',
   'axes',
   'percent',
   'order',
+  'tooltip',
+  'template',
 ] as const;
 
 /**
@@ -147,6 +150,7 @@ const SERVER_TYPES = new Set<BlockType>([
   'heatmap',
   'calendar',
   'map_br',
+  'map_points',
   'radar',
   'treemap',
   'sunburst',

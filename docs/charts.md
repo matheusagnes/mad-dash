@@ -20,7 +20,7 @@ the screen, and no colors: a file is for working with the numbers.
 | Waterfall | 1 | 1 | what adds, what takes away, and the total at the end |
 | Heat map | 2 | 1 | a color for each pair |
 | Calendar | 1 date | 1 | a square for each day |
-| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE, or the [municipality](#municipalities) |
+| Map of Brazil | 1 | 1 | the state by its abbreviation, name or code of the IBGE, or the [municipality](#maps) |
 | Radar | 1 | 1 or more | |
 | Treemap, Sunburst | 1 to 4 | 1 | from the largest group to the smallest |
 | Flow | 2 | 1 | from the first group to the second |
@@ -33,18 +33,61 @@ not a state, a row without a date, a negative slice of a pie. In a heat map and 
 
 Charts with more than 45 dates get a slider to look closer at a part of them.
 
-### Municipalities
+### Maps
 
-A map of Brazil may show the municipalities of one state: choose it in **What the map shows**. A
-municipality is found by its name, with or without the state after it (`Campinas`, `Campinas - SP`,
-`campinas/sp`), or by its number of the IBGE, with seven digits or without the last one. Rows of
-another state, and names that no municipality has, are counted under the chart. A municipality
-without a row is not zero: it has a dashed line.
+A map has the states of Brazil unless **What the map shows** says something else:
 
-The outlines are the public ones of the IBGE. This installation has them (`GET
-/api/public/v1/places/{uf}`), and only who opens such a map loads the ones of its state. In a PDF, where
-nobody can point at a place, the twelve largest are written under the map. There is no map of the
-municipalities of the whole country, where most of them would be smaller than a dot.
+| Region | How a place is found |
+|---|---|
+| states of Brazil | `SP`, `São Paulo` or `35` |
+| municipalities of a state | `Campinas`, `Campinas - SP`, `campinas/sp`, or the number of the IBGE, with seven digits or without the last one |
+| microregions of a state, or of the whole country | the name, with or without the state after it, or the number of the IBGE |
+| countries of the world | the name in Portuguese, English, Spanish or French, or its ISO code of two or three letters |
+| a [map of the organization](#maps-of-the-organization) | the name that is in its file |
+
+Rows of a place that is not on the map are counted under the chart, with some of their names. A
+place without a row is not zero: it has a dashed line. The buttons on a corner come closer, and then
+the map moves by dragging, or with the arrows of the keyboard.
+
+The outlines of Brazil are the public ones of the IBGE, and the ones of the world come from Natural
+Earth, which is in the public domain. This installation has them (`GET /api/public/v1/places/{region}`),
+and only who opens such a map loads the ones of its region. In a PDF, where nobody can point at a
+place, the twelve largest are written under the map. There is no map of the municipalities of the
+whole country, where most of them would be smaller than a dot.
+
+A click that breaks a map by another field stays on a map when there is one inside of the place: the
+country goes to its states, and a state or a microregion to the municipalities of its state. When fewer
+than half of the names are there, as for a field that is not a place, the answer is a bar chart.
+
+### Points on a map
+
+**Points on a map** has a pin for each row, larger with its number. A row says where it is with:
+
+- two columns in degrees, whose names begin with `lat` and `lng` (or `lon`); or
+- one with a postal code of Brazil (`cep`, `postal` or `zip`), when the installation has a table of
+  them. Nothing is asked from a service outside.
+
+The first other text is the name of the point, and the first other number is its size. Points go on
+Brazil, or on the world when one of them is out of Brazil, or on the region that the author chose. Rows
+without a place, and points out of the region, are counted under the chart. A map has the 2,000 points
+with the largest numbers.
+
+With **squares** (`style.cells`, from 10 to 100 across) the points that are close become one, with the sum
+of their numbers, or how many they are.
+
+A table of postal codes is a CSV file with a code, a latitude and a longitude in each line, in
+[`MD_POSTAL_CODES`](configuration.md). A code that is not in the file is where the others with the same
+first five digits are.
+
+### Maps of the organization
+
+An editor may send a GeoJSON file, of up to 5 MB and 1,500 places, with sales areas or neighborhoods.
+The points must be in longitude and latitude (WGS 84). Only the outlines and one property, with the
+names, are kept, and the drawing has up to 400 KB. Two outlines with the same name are one place. Everyone
+in the organization can use the map in a card, and who opens the card, a link or a PDF receives its
+drawing. The map goes along in [packages](solution-packages.md), in [templates](templates.md) and in the
+[files of the content](content-as-code.md). A map that goes to the trash leaves its cards with a message until it comes back. The outlines
+are not drawn or changed here: that is for a program of maps.
 
 ## Colors by rule
 
@@ -77,6 +120,21 @@ no goal when they may not see it. In a public link and in an embed the other car
 published dashboard. So does one that was made only for a dashboard. A card of a
 [customer](customers.md) only takes numbers of cards of the same customer, or of its dashboard. When it is erased, or shows no number, the chart stays without that goal and
 says so. A [solution package](solution-packages.md) leaves these goals out.
+
+What a number is read against comes from the same places:
+
+| | A number | A column | Another card | A part of the goal |
+|---|---|---|---|---|
+| **Goal** of a chart, a scorecard, a gauge, a progress bar or a table | yes | yes | yes | |
+| **Bands** of a gauge | yes | yes | yes | yes: 70% of its end |
+| **Rule of color** | yes | yes | yes | |
+
+In the definition of the card, a band is `{"upTo": 20, "tone": "neg"}`, or has `share`, `col` or `card` in
+place of `upTo`, and a rule has `card` in place of `value`. A card reads at most five others for all of them.
+
+A limit that the reader may not see, or that is not there, is left out, and the card says so without naming
+it. The other bands go with it, and so do the other rules of the same column: the next one would take
+its place, with the color of something else. A gauge without its goal shows its number.
 
 A goal may also be one [of the organization](goals.md), which has a value for each month, year or
 day.
@@ -124,6 +182,24 @@ A pair with nothing in it leaves a gap, and the rows without a value are in the 
 several metrics there is one series for each value and metric. The chart shows at most 50 of them,
 the largest, and says how many were left out. A click filters by the label, which every series
 has.
+
+## One chart for each series
+
+With **One chart for each series** (`display.style.panels`), bars by series, lines, areas and combined
+charts become one small chart for each series, each with its own scale and the same labels or dates, so a small
+series is not flat beside a large one. There are at most 12. Goals, trend lines and stacks are not drawn there.
+
+## Columns only in the tooltip
+
+`display.style.tooltip` lists up to 8 numbers of the answer that appear only when somebody points at the
+chart, such as the margin beside the revenue. They have no bar, no legend and no place in the PDF. The
+[column rules](studio-row-security.md) hold for them as for any other.
+
+## A list by a template
+
+`display.style.template` writes each item of a list in Markdown, with the columns of the answer between
+`{{` and `}}`, and `{{#}}` for its place: `**{{#}}.** {{customer}} sold {{revenue}}`. A value is always
+plain text, also when it has marks of Markdown or HTML in it.
 
 ## One series per year
 

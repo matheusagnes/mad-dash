@@ -23,7 +23,8 @@ import (
 const (
 	bigQueryAddress = "https://bigquery.googleapis.com/bigquery/v2/projects/"
 	// The key file names an address too, which is not a reason to send a signed token there.
-	googleTokens = "https://oauth2.googleapis.com/token"
+	googleTokens  = "https://oauth2.googleapis.com/token"
+	bigQueryScope = "https://www.googleapis.com/auth/bigquery"
 	// bigQueryWait is how long to wait for the first answer. After it the job has a name,
 	// and can be stopped if nobody waits for it any more.
 	bigQueryWait = 2 * time.Second
@@ -53,17 +54,41 @@ type bigQuery struct {
 	answer    int
 }
 
+// GoogleAssertion signs what Google trades for a token of the service account, and gives the
+// project of the key file.
+func GoogleAssertion(keyFile, scope string, now time.Time) (assertion, project string, err error) {
+	account, key, err := readAccount(keyFile)
+	if err != nil {
+		return "", "", err
+	}
+	assertion, err = account.assert(key, scope, now)
+
+	return assertion, account.Project, err
+}
+
+func readAccount(keyFile string) (account serviceAccount, key *rsa.PrivateKey, err error) {
+	if err := json.Unmarshal([]byte(keyFile), &account); err != nil || account.Type != "service_account" {
+		return account, nil, errors.New("this is not the key file of a Google service account")
+	}
+	key, err = readKey(account.Key, "")
+
+	return account, key, err
+}
+
+func (a *serviceAccount) assert(key *rsa.PrivateKey, scope string, now time.Time) (string, error) {
+	return signToken(key, map[string]string{"kid": a.KeyID}, map[string]any{
+		"iss": a.Email, "scope": scope, "aud": googleTokens, "iat": now.Unix(), "exp": now.Unix() + 3600,
+	})
+}
+
 func openBigQuery(source Source, settings Settings) (engine, error) {
 	var account serviceAccount
 	var key *rsa.PrivateKey
 	if source.Identity != "" {
 		account.Email = "the identity of this server"
 	} else {
-		if err := json.Unmarshal([]byte(source.Credentials), &account); err != nil || account.Type != "service_account" {
-			return nil, &ConnectError{errors.New("this is not the key file of a Google service account")}
-		}
 		var err error
-		if key, err = readKey(account.Key, ""); err != nil {
+		if account, key, err = readAccount(source.Credentials); err != nil {
 			return nil, &ConnectError{err}
 		}
 	}
@@ -85,11 +110,7 @@ func openBigQuery(source Source, settings Settings) (engine, error) {
 		if source.Identity != "" {
 			return settings.Enter(ctx, source)
 		}
-		now := time.Now().Unix()
-		assertion, err := signToken(key, map[string]string{"kid": account.KeyID}, map[string]any{
-			"iss": account.Email, "scope": "https://www.googleapis.com/auth/bigquery",
-			"aud": googleTokens, "iat": now, "exp": now + 3600,
-		})
+		assertion, err := account.assert(key, bigQueryScope, time.Now())
 		if err != nil {
 			return "", 0, err
 		}

@@ -11,19 +11,31 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { browseApi, type TableAddress } from './api';
 import { BROWSE_MIN_SEARCH, type ModelLabels, type XrayLabels } from './types';
 
+interface TableFilters {
+  datasource?: string;
+  q?: string;
+  library?: boolean;
+  page?: number;
+  perPage?: number;
+}
+
 export const browseKeys = {
   all: ['browse'] as const,
   dataSources: () => [...browseKeys.all, 'datasources'] as const,
-  tables: (filters: { datasource?: string; q?: string; page?: number }) =>
+  tables: (filters: TableFilters) =>
     [
       ...browseKeys.all,
       'tables',
       filters.datasource ?? '',
       filters.q ?? '',
       filters.page ?? 1,
+      filters.library ?? false,
+      filters.perPage ?? null,
     ] as const,
   preview: (address: TableAddress) =>
     [...browseKeys.all, 'preview', address.datasource, address.table] as const,
+  dictionary: (address: TableAddress) =>
+    [...browseKeys.all, 'dictionary', address.datasource, address.table] as const,
   profile: (address: TableAddress) =>
     [...browseKeys.all, 'profile', address.datasource, address.table] as const,
   xrayRun: (dashboard: string) => [...browseKeys.all, 'xray', dashboard] as const,
@@ -37,7 +49,7 @@ export function useBrowseDataSources() {
   });
 }
 
-export function useBrowseTables(filters: { datasource?: string; q?: string; page?: number }) {
+export function useBrowseTables(filters: TableFilters) {
   const q = (filters.q ?? '').trim();
   const term = q.length >= BROWSE_MIN_SEARCH ? q : undefined;
 
@@ -49,6 +61,13 @@ export function useBrowseTables(filters: { datasource?: string; q?: string; page
     staleTime: 30_000,
   });
 }
+
+export const useTableDictionary = (address: TableAddress) =>
+  useQuery({
+    queryKey: browseKeys.dictionary(address),
+    queryFn: () => browseApi.dictionary(address),
+    enabled: address.datasource !== '' && address.table !== '',
+  });
 
 export function useTablePreview(address: TableAddress | null) {
   return useQuery({

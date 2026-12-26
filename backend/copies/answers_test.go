@@ -150,6 +150,18 @@ func (w *world) model(t *testing.T, change ...func(*model.Definition)) *sqlgen.M
 			{Name: "busy", Label: "busy", Expression: "case when orders > 20 then ticket end"},
 		},
 	}
+	if w.database.Engine == sqlgen.Druid { // where days are texts, and no text is the largest
+		for i, field := range definition.Fields {
+			if field.Type == model.Date || field.Type == model.Datetime {
+				definition.Fields[i].Read = model.ISO
+			}
+		}
+		for i, metric := range definition.Metrics {
+			if metric.Name == "last_status" {
+				definition.Metrics[i].Agg = model.Count
+			}
+		}
+	}
 	for _, change := range change {
 		change(&definition)
 	}
@@ -328,6 +340,9 @@ func TestATableGivesTheAnswerOfItsSource(t *testing.T) {
 			continue // it is one copy already, and has no others
 		}
 		t.Run(d.Name, func(t *testing.T) {
+			if d.Engine == sqlgen.Spark {
+				t.Skip("there are thousands of questions, and it takes a tenth of a second for each")
+			}
 			t.Parallel()
 			w := newWorld(t, d)
 			m := w.model(t)

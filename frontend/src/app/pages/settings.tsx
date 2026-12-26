@@ -14,6 +14,9 @@ import { AuditPanel } from '@/features/audit/AuditPanel';
 import { SignInsPanel } from '@/features/account/SignInsPanel';
 import { SignInRulesPanel } from '@/features/second-factor/SignInRulesPanel';
 import { McpPanel } from '@/features/mcp/components/McpPanel';
+import { ReferralsPanel } from '@/features/referrals/ReferralsPanel';
+import { useAuthOptions } from '@/features/auth/password';
+import { SlackPanel } from '@/features/slack/SlackPanel';
 import { WebhooksPanel } from '@/features/webhooks/WebhooksPanel';
 import { ChannelsPanel } from '@/features/notifications/components/ChannelsPanel';
 import { useAccessGroups } from '@/features/access/groups';
@@ -25,6 +28,8 @@ import { useDescribedSources } from '@/features/metadata/access';
 import { MembersPanel } from '@/features/organization/components/MembersPanel';
 import { InvitationsPanel } from '@/features/organization/components/InvitationsPanel';
 import { CachePolicyPanel } from '@/features/settings/components/CachePolicyPanel';
+import { HostLoginsPanel } from '@/features/host-logins/HostLoginsPanel';
+import { TranslationsPanel } from '@/features/translations/TranslationsPanel';
 import { EmbedIntegrationPanel } from '@/features/integrations/EmbedIntegrationPanel';
 import { SolutionPackagesPanel } from '@/features/solutions/SolutionPackagesPanel';
 import { OrganizationPanel } from '@/features/settings/components/OrganizationPanel';
@@ -72,9 +77,19 @@ const GROUPS: { id: string; pages: Page[] }[] = [
           </>
         ),
       },
-      { id: 'assistant', who: 'admin', panels: <AssistantPanel /> },
+      {
+        id: 'assistant',
+        who: 'admin',
+        panels: (
+          <>
+            <AssistantPanel />
+            <SlackPanel />
+          </>
+        ),
+      },
       { id: 'delivery', who: 'all', isTitled: true, panels: <ChannelsPanel /> },
       { id: 'email', who: 'admin', isTitled: true, panels: <MailPanel /> },
+      { id: 'referrals', who: 'admin', isTitled: true, panels: <ReferralsPanel /> },
     ],
   },
   {
@@ -119,6 +134,8 @@ const GROUPS: { id: string; pages: Page[] }[] = [
     id: 'integrations',
     pages: [
       { id: 'embed', who: 'editor', panels: <EmbedIntegrationPanel /> },
+      { id: 'own-systems', who: 'admin', isTitled: true, panels: <HostLoginsPanel /> },
+      { id: 'translations', who: 'admin', isTitled: true, panels: <TranslationsPanel /> },
       { id: 'api-keys', who: 'admin', panels: <ApiKeysPanel /> },
       { id: 'webhooks', who: 'admin', panels: <WebhooksPanel /> },
       { id: 'mcp', who: 'admin', isTitled: true, panels: <McpPanel /> },
@@ -150,6 +167,7 @@ export function SettingsPage() {
   const { external } = useOpenCustomer();
   const led = useAccessGroups(isAdmin || role === 'editor');
   const described = useDescribedSources(!external);
+  const hasReferrals = useAuthOptions().data?.referrals === true;
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
   const id = pathname.slice('/settings'.length).replace(/^\/+|\/+$/g, '');
@@ -170,10 +188,14 @@ export function SettingsPage() {
     monitoring: can('monitoring'),
     deliveries: can('deliveries'),
     data: can('data'),
+    transforms: can('transforms'),
   };
   const groups = GROUPS.map((group) => ({
     ...group,
-    pages: group.pages.filter(({ id, who }) => (external ? id === 'account' : isAdmin || has[who])),
+    pages: group.pages.filter(({ id, who }) => {
+      if (external) return id === 'account';
+      return (isAdmin || has[who]) && (id !== 'referrals' || hasReferrals);
+    }),
   })).filter((group) => group.pages.length > 0);
   const current = groups.flatMap((group) => group.pages).find((page) => page.id === id);
 

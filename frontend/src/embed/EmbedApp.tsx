@@ -13,6 +13,7 @@ import { setBlockLocale } from '@/shared/blocks/format';
 import { PdfButton } from '@/shared/export/PdfButton';
 import { readAddress } from '@/shared/filters/address';
 import { useHostBridge } from '@/shared/bridge/useHostBridge';
+import { useHostLinks } from './lib/host-links';
 import { embedI18n, resolveLocale } from './i18n';
 import { normalizeDoc } from './lib/layout';
 import { bindBridge, useEmbedStore } from './store';
@@ -56,6 +57,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
   const asked = readAddress(new URLSearchParams({ tab: firstTab }), [], doc.tabs);
   const tabId = activeTabId ?? asked.tab ?? doc.tabs[0]?.id ?? null;
 
+  useHostLinks();
   const bridge = useHostBridge({
     capabilities: ['dashboard', 'filters', 'fullscreen', 'xlsx'],
     handlers: {
@@ -69,6 +71,7 @@ export function EmbedApp({ dev = false }: { dev?: boolean }) {
       onTheme: (msg) => useEmbedStore.getState().applyTheme(msg.theme),
       onToken: (msg) => useEmbedStore.getState().applyToken(msg.token),
       onFilters: (msg) => useEmbedStore.getState().applyHostFilters(msg.filters),
+      onHooks: (msg) => useEmbedStore.getState().applyHooks(msg.hooks),
     },
   });
 

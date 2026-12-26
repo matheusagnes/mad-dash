@@ -33,7 +33,7 @@ type PublishedWidget struct {
 // Published is only for a document that is a version.
 func (d *Document) Published() Published {
 	published := Published{d.version.Dashboard.Name, d.version.Dashboard.Description, d.number, []PublishedWidget{}}
-	for _, ulid := range d.Layout.Widgets() {
+	for _, ulid := range d.Layout.Cards() {
 		if frozen := d.version.Widgets[ulid]; frozen != nil {
 			published.Widgets = append(published.Widgets, PublishedWidget{ulid, frozen.Name, frozen.Kind})
 		}
@@ -50,7 +50,9 @@ func (d *Document) Only(ulid string) (bool, error) {
 	if frozen == nil || !d.Layout.Only(ulid) {
 		return false, nil
 	}
-	d.version.Widgets = map[string]*frozenWidget{ulid: frozen}
+	shown := d.Layout.Widgets()
+	d.version.Widgets = maps.Clone(d.version.Widgets)
+	maps.DeleteFunc(d.version.Widgets, func(ulid string, _ *frozenWidget) bool { return !slices.Contains(shown, ulid) })
 	d.version.Dashboard = frozenBoard{Name: frozen.Name}
 	reached, err := d.Reached()
 	if err != nil {
@@ -65,7 +67,10 @@ func (d *Document) Only(ulid string) (bool, error) {
 			maps.DeleteFunc(from.By, func(key, _ string) bool { return gone(key) })
 		}
 	}
-	maps.DeleteFunc(d.Layout.Items[0].Bindings, func(key string, _ dashboard.Binding) bool { return gone(key) })
+	for _, source := range d.Layout.Sources() {
+		maps.DeleteFunc(source.Bindings, func(key string, _ dashboard.Binding) bool { return gone(key) })
+	}
+	d.Layout.Tell(func(key string) bool { return !gone(key) })
 	d.single = ulid
 
 	return true, nil
@@ -74,8 +79,9 @@ func (d *Document) Only(ulid string) (bool, error) {
 // Single is the ULID of the only card that Only left, and empty for a whole dashboard.
 func (d *Document) Single() string { return d.single }
 
-// Has tells whether a widget is on the dashboard.
-func (d *Document) Has(ulid string) bool { return slices.Contains(d.Layout.Widgets(), ulid) }
+// Has tells whether a widget is drawn on the dashboard. Who reads a number of one in a text does
+// not get the rest of it.
+func (d *Document) Has(ulid string) bool { return slices.Contains(d.Layout.Cards(), ulid) }
 
 // Sources are the ULIDs of every data source that a version reads. It is not complete when
 // some widget, or some filter with options, does not say which is its own.

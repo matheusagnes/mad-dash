@@ -8,8 +8,10 @@ import (
 	"go.laravel.com/web"
 
 	"app/api"
+	"app/connectors"
 	"app/models"
 	"app/outside"
+	"app/posting"
 	"app/services"
 )
 
@@ -69,10 +71,21 @@ const LinkKey = "X-Link-Key"
 type PublicLink struct{}
 
 func (PublicLink) Handle(r *web.Request, next web.Next) *web.Response {
+	return follow(r, next, outside.EnterWithLink)
+}
+
+// TimelineLink is PublicLink for the address of a timeline.
+type TimelineLink struct{}
+
+func (TimelineLink) Handle(r *web.Request, next web.Next) *web.Response {
+	return follow(r, next, outside.EnterTimeline)
+}
+
+func follow(r *web.Request, next web.Next, enter func(ctx context.Context, token, key string) (context.Context, error)) *web.Response {
 	if services.From(r).Settings.Demo {
 		return closed()
 	}
-	visit, err := outside.EnterWithLink(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
+	visit, err := enter(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -90,6 +103,35 @@ func (ThrottleUnlocks) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return middleware.ThrottlePerMinute(30).WithBucket("md-unlock").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
+// PostLink lets in who has the address of a link to posts, and its password when it has one.
+type PostLink struct{}
+
+func (PostLink) Handle(r *web.Request, next web.Next) *web.Response {
+	if services.From(r).Settings.Demo {
+		return closed()
+	}
+	visit, err := posting.EnterWithLink(r.Context(), r.PathValue("token"), r.Header.Get(LinkKey))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r.WithContext(visit))
+}
+
+// ThrottleReviews and ThrottleAnswers go before the link is looked for, so they also slow down whoever
+// guesses addresses.
+type ThrottleReviews struct{}
+
+func (ThrottleReviews) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(60).WithBucket("md-post-links").WithKey(r.IPNetwork()).Handle(r, next)
+}
+
+type ThrottleAnswers struct{}
+
+func (ThrottleAnswers) Handle(r *web.Request, next web.Next) *web.Response {
+	return middleware.ThrottlePerMinute(30).WithBucket("md-post-answers").WithKey(r.IPNetwork()).Handle(r, next)
 }
 
 func closed() *web.Response {
@@ -118,4 +160,27 @@ func visitor(r *web.Request) string {
 	}
 
 	return visit.Credential()
+}
+
+// ConnectLink lets in who has the address where somebody connects their accounts of other services.
+type ConnectLink struct{}
+
+func (ConnectLink) Handle(r *web.Request, next web.Next) *web.Response {
+	ctx, link, err := connectors.EnterLink(r.Context(), r.PathValue("token"))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return next(r.WithContext(connectors.WithLink(ctx, link)))
+}
+
+// ThrottleConnects is for who tries addresses, and for the services that are called for who has one.
+type ThrottleConnects struct{}
+
+func (ThrottleConnects) Handle(r *web.Request, next web.Next) *web.Response {
+	if services.From(r).Settings.Demo {
+		return closed()
+	}
+
+	return middleware.ThrottlePerMinute(30).WithBucket("md-connect").WithKey(r.IPNetwork()).Handle(r, next)
 }

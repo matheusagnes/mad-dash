@@ -137,6 +137,14 @@ func (c *checks) people() {
 	c.turned("second_owner", len(owners) > 1)
 }
 
+func opens(link *models.PublicLink) (models.Kind, int64) {
+	if link.TimelineID != nil {
+		return models.TimelineKind, *link.TimelineID
+	}
+
+	return models.DashboardKind, *link.DashboardID
+}
+
 func (c *checks) outside() {
 	// The last day counts in the time zone of the organization, and one day more does not matter here.
 	yesterday := date.Now(c.ctx).AddDate(0, 0, -1).UTC().Format(time.DateOnly)
@@ -148,7 +156,8 @@ func (c *checks) outside() {
 	}
 	names := Names{}
 	for i := range links {
-		names.Want(models.DashboardKind, links[i].DashboardID)
+		kind, id := opens(&links[i])
+		names.Want(kind, id)
 	}
 	if c.err = names.Find(c.ctx); c.err != nil {
 		return
@@ -156,7 +165,7 @@ func (c *checks) outside() {
 	var bare, endless, unvisited []Subject
 	for i := range links {
 		link := &links[i]
-		board := names.Of(models.DashboardKind, link.DashboardID)
+		board := names.Of(opens(link))
 		if board == nil || board.Deleted || link.LastDay != nil && *link.LastDay < yesterday {
 			continue
 		}
@@ -227,11 +236,11 @@ func (c *checks) strangers() ([]Subject, error) {
 			return !known || collection == nil || !slices.Contains(belongs, belonging{user, customerOf[*collection]})
 		})
 	}
-	alerts, err := tenant.Readable(c.ctx, tenant.Query[models.WidgetAlert](c.ctx).WhereEq("enabled", true).OrderBy("id"))
+	alerts, err := tenant.Readable(c.ctx, tenant.Query[models.WidgetAlert](c.ctx).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
-	reports, err := tenant.Readable(c.ctx, tenant.Query[models.DashboardSubscription](c.ctx).WhereEq("enabled", true).OrderBy("id"))
+	reports, err := tenant.Readable(c.ctx, tenant.Query[models.DashboardSubscription](c.ctx).WhereEq("enabled", true).WhereEq("personal", false).OrderBy("id"))
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +276,10 @@ func (c *checks) strangers() ([]Subject, error) {
 	return sent, nil
 }
 
-const keyKind models.Kind = "key"
+const (
+	keyKind  models.Kind = "key"
+	hostKind models.Kind = "host"
+)
 
 func (c *checks) programs() {
 	now := date.Now(c.ctx)
@@ -297,6 +309,19 @@ func (c *checks) programs() {
 	c.add("keys_without_limits", wide)
 	c.add("keys_without_end", endless)
 	c.add("keys_not_used", unused)
+
+	// Whoever has the secret of one of these signs in as anybody but an owner.
+	hosts, err := tenant.Query[models.HostLogin](c.ctx).WhereEq("enabled", true).WhereEq("opens_studio", true).OrderBy("name").OrderBy("id").Get(c.ctx)
+	if err != nil {
+		c.err = err
+
+		return
+	}
+	var doors []Subject
+	for i := range hosts {
+		doors = append(doors, Subject{Kind: hostKind, ULID: hosts[i].ULID, Name: hosts[i].Name})
+	}
+	c.add("systems_open_studio", doors)
 }
 
 func (c *checks) connections() {

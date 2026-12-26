@@ -24,6 +24,8 @@ var open = []string{
 	"POST /api/v1/auth/passkey/question", "POST /api/v1/auth/passkey",
 	"GET /api/v1/auth/social/{provider}/redirect", "GET /api/v1/auth/social/{provider}/callback",
 	"GET /api/v1/auth/saml/{connection}/login", "GET /api/v1/auth/saml/{connection}/metadata", "POST /api/v1/auth/saml/{connection}/acs",
+	// The own system of an organization signs who the person is.
+	"POST /api/v1/auth/host",
 	"GET /api/v1/auth/saml/{connection}/logout", "POST /api/v1/auth/saml/{connection}/logout",
 	// Whoever has the address was invited.
 	"GET /api/v1/invitations/{token}", "POST /api/v1/invitations/{token}/accept",
@@ -87,14 +89,14 @@ func TestEveryRouteAsksWhoIsCalling(t *testing.T) {
 func TestTheRoutesOfTheDemonstration(t *testing.T) {
 	client, _, _ := demonstration(t)
 	visited := strings.Fields(`
-		auth/me organizations/current organizations/current/themes organizations/timezones onboarding search
-		collections collections/{ulid} collections/unused timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary goals
+		auth/me organizations/current organizations/current/themes organizations/timezones onboarding search search/records
+		collections collections/{ulid} collections/unused timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary goals regions
 		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary widgets/{ulid}/question questions/source questions/joins formulas/functions
 		widgets/{ulid}/versions widgets/{ulid}/versions/{version} datasets/{ulid}/versions datasets/{ulid}/versions/{version}
-		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
-		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
+		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/figures widgets/{ulid}/figures dashboards/{ulid}/comments dashboards/{ulid}/comments/people dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
+		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values datasets/metrics datasets/{ulid}/metrics/{metric}
 		datasources datasources/{ulid} datasources/{ulid}/schema
-		browse/datasources browse/tables browse/tables/preview browse/tables/profile browse/business-kits/fields browse/xray/{ulid}
+		browse/datasources browse/tables browse/tables/preview browse/tables/profile browse/tables/dictionary browse/business-kits/fields browse/xray/{ulid}
 		metadata/datasources/{ulid} metadata/datasources/{ulid}/tables metadata/datasources/{ulid}/columns
 		lineage/graph lineage/impact lineage/counts lineage/overview lineage/datasets/{ulid}/usage
 		cache/organization cache/datasources/{ulid} cache/dashboards/{ulid}
@@ -123,7 +125,9 @@ var theirs = []string{
 	"POST /api/v1/me/second-factor", "POST /api/v1/me/second-factor/confirm",
 	"POST /api/v1/me/second-factor/recovery-codes", "POST /api/v1/me/second-factor/remove",
 	"POST /api/v1/me/passkeys/question", "POST /api/v1/me/passkeys", "DELETE /api/v1/me/passkeys/{id}",
-	"PUT /api/v1/me/password", "DELETE /api/v1/me/sessions", "DELETE /api/v1/me/sessions/{id}",
+	"POST /api/v1/me/providers/{provider}", "DELETE /api/v1/me/providers/{provider}",
+	"POST /api/v1/me/devices", "PUT /api/v1/me/devices/{id}", "POST /api/v1/me/devices/{id}/test", "DELETE /api/v1/me/devices/{id}",
+	"PUT /api/v1/me/password", "PUT /api/v1/me/emails", "DELETE /api/v1/me/sessions", "DELETE /api/v1/me/sessions/{id}",
 	"PUT /api/v1/me/llm-keys/{provider}", "DELETE /api/v1/me/llm-keys/{provider}", "POST /api/v1/me/llm-keys/{provider}/test",
 	"POST /api/v1/mcp/authorization", "DELETE /api/v1/mcp/tokens/{id}",
 	"POST /api/v1/onboarding/start", "POST /api/v1/onboarding/intent", "POST /api/v1/onboarding/steps/{step}",
@@ -131,7 +135,13 @@ var theirs = []string{
 	"PUT /api/v1/governance/favorites/{type}/{ulid}", "DELETE /api/v1/governance/favorites/{type}/{ulid}",
 	"POST /api/v1/trash/{type}/{ulid}/restore", "POST /api/v1/browse/datasources/{ulid}/sync",
 	"POST /api/v1/datasets/{ulid}/preview", "POST /api/v1/widgets/preview", "POST /api/v1/formulas/check",
+	"PUT /api/v1/dashboards/{dashboard}/notices/subscription", "DELETE /api/v1/dashboards/{dashboard}/notices/subscription",
+	"POST /api/v1/dashboards/{dashboard}/notices/alerts", "PATCH /api/v1/dashboards/{dashboard}/notices/alerts/{alert}",
+	"DELETE /api/v1/dashboards/{dashboard}/notices/alerts/{alert}",
 	"PUT /api/v1/dashboards/{ulid}/chosen-filters", "DELETE /api/v1/dashboards/{ulid}/chosen-filters",
+	// With a grant of their own, whatever the role.
+	"POST /api/v1/writes/{ulid}/changes", "POST /api/v1/writes/{ulid}/calls", "POST /api/v1/writes/{ulid}/changes/{change}/undo",
+	"POST /api/v1/dashboards/{ulid}/comments", "PATCH /api/v1/dashboards/{ulid}/comments/{comment}", "DELETE /api/v1/dashboards/{ulid}/comments/{comment}",
 	"POST /api/v1/downloads", "POST /api/v1/widgets/{ulid}/exports", "POST /api/v1/dashboards/{ulid}/exports", "DELETE /api/v1/exports/{ulid}",
 }
 
@@ -144,6 +154,7 @@ func TestAReaderOnlyWritesWhatIsTheirs(t *testing.T) {
 			return
 		}
 		request, _ := http.NewRequest(method, address, nil)
+		client.Travel(6 * time.Second) // some take only ten in a minute
 		if answer := leo.Do(request); answer.Status != http.StatusForbidden || !strings.Contains(answer.Body, `"auth.forbidden"`) {
 			t.Errorf("%s answers %d to a reader: %.200s", name, answer.Status, answer.Body)
 		}

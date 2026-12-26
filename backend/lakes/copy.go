@@ -212,6 +212,9 @@ func (j *job) read() (next, error) {
 			return nothing, end(j.ctx, j.run, models.LakePublished, nil)
 		}
 	}
+	if j.keyChanged() {
+		return nothing, j.beginAgain()
+	}
 	if opens, err := opens(j.ctx, j.source.ID); err != nil {
 		return nothing, err
 	} else if opens.After(date.Now(j.ctx)) {
@@ -219,6 +222,20 @@ func (j *job) read() (next, error) {
 	}
 
 	return j.part(progress)
+}
+
+// keyChanged is for a run that has codes of two keys, which are not the same for the same value.
+func (j *job) keyChanged() bool {
+	return hasCodes(j.table) && j.run.Progress.V.Print != hider(j.ctx).Prints()[0]
+}
+
+// beginAgain gives the place of the run to another one, which copies everything.
+func (j *job) beginAgain() error {
+	if err := end(j.ctx, j.run, models.LakeFailed, db.Values{"error": api.LakeKeyChanged}); err != nil {
+		return err
+	}
+
+	return j.follow(models.LakeWhole)
 }
 
 // opens is when a database may be read: now, or later.
@@ -256,7 +273,7 @@ func (j *job) plan(progress *models.LakeProgress) error {
 	if err != nil {
 		return err
 	}
-	*progress = models.LakeProgress{Planned: true, Columns: slices.Clone(j.table.Columns.V)}
+	*progress = models.LakeProgress{Planned: true, Print: hider(j.ctx).Prints()[0], Columns: slices.Clone(j.table.Columns.V)}
 	for i := range progress.Columns {
 		column := &progress.Columns[i]
 		if field := now[column.Name]; field != nil {
@@ -407,13 +424,17 @@ func (j *job) part(progress *models.LakeProgress) (next, error) {
 		return nothing, err
 	}
 
+	hide, err := hiderOf(j.ctx, j.source, j.table)
+	if err != nil {
+		return nothing, err
+	}
 	folder := j.engine.Arrivals(home, j.name())
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return nothing, err
 	}
 	// Another name each time: a server that was thought dead may still be writing the last one.
 	name := strings.ToLower(rand.Text()) + ".json.gz"
-	file, err := lake.Create(filepath.Join(folder, name), table.Copied(progress.Range), hider(j.ctx))
+	file, err := lake.Create(filepath.Join(folder, name), table.Copied(progress.Range), hide)
 	if err != nil {
 		return nothing, err
 	}
@@ -578,6 +599,9 @@ func (j *job) publish() (next, error) {
 	if j.engine == nil {
 		return nothing, problem(api.LakeEngineOff)
 	}
+	if j.keyChanged() {
+		return nothing, j.beginAgain()
+	}
 	if count, err := j.running().Update(j.ctx, db.Values{"status": models.LakePublishing}); err != nil || count == 0 {
 		return nothing, err
 	}
@@ -611,6 +635,12 @@ func (j *job) publish() (next, error) {
 
 	now := date.Now(j.ctx)
 	values := db.Values{"rows": receipt.Rows, "bytes": receipt.Bytes, "published_at": now}
+	if j.run.Kind == models.LakeWhole {
+		values["coded_with"] = nil
+		if hasCodes(j.table) {
+			values["coded_with"] = progress.Print
+		}
+	}
 	if j.run.Kind != models.LakeKeys {
 		values["fields"] = db.NewJSON(j.fields(delivery))
 		values["mark"] = nil
@@ -622,7 +652,14 @@ func (j *job) publish() (next, error) {
 		values["keys_checked_at"] = now
 	}
 	if j.table.ForgetPast {
+		made, err := retire(j.ctx, j.engine, []int64{j.table.DataSourceID}, nil)
+		if err != nil {
+			return nothing, err
+		}
 		if err := j.engine.Tidy(j.ctx, home, lake.Tidying{Grace: int64(grace)}); err != nil {
+			return nothing, err
+		}
+		if err := remake(j.ctx, made); err != nil {
 			return nothing, err
 		}
 		values["forget_past"] = false
@@ -676,10 +713,19 @@ func (j *job) coded() bool {
 // written without a date of change, or by somebody who took long to finish.
 func (j *job) fetch(missing int64) error {
 	progress := &j.run.Progress.V
-	*progress = models.LakeProgress{Planned: true, Columns: progress.Columns, Seconds: progress.Seconds, Missing: missing}
+	*progress = models.LakeProgress{Planned: true, Print: progress.Print, Columns: progress.Columns, Seconds: progress.Seconds, Missing: missing}
 	_, err := j.running().Update(j.ctx, db.Values{"status": models.LakeReading, "progress": j.run.Progress, "error": nil})
 
 	return err
+}
+
+func field(column lake.Column) lake.Field {
+	field := lake.Field{Name: column.Name, Type: column.Stored()}
+	if column.Treatment == lake.Keep {
+		field.Open = column.Personal
+	}
+
+	return field
 }
 
 func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
@@ -688,7 +734,7 @@ func (j *job) delivery(progress *models.LakeProgress) *lake.Delivery {
 		Checks: j.table.Checks.V, Anyway: j.run.Anyway,
 	}
 	for _, column := range (&lake.Table{Columns: progress.Columns, Key: j.table.Key.V}).Copied(progress.Range) {
-		delivery.Columns = append(delivery.Columns, lake.Field{Name: column.Name, Type: column.Stored()})
+		delivery.Columns = append(delivery.Columns, field(column))
 	}
 	switch j.run.Kind {
 	case models.LakeChanged:

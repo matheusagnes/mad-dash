@@ -18,11 +18,13 @@ var (
 	Queries   = Record{"query_runs", "created_at", false}
 	Usage     = Record{"usage_events", "occurred_at", false}
 	Audit     = Record{"audit_events", "created_at", false}
+	Written   = Record{"write_changes", "created_at", false}   // in the databases of the customers
 	Calls     = Record{"mcp_access_logs", "created_at", false} // of the agents
 	SignIns   = Record{"sign_ins", "created_at", false}
 	CacheDays = Record{"dashboard_cache_stats", "day", true}
 	KeyDays   = Record{"api_key_usage", "day", true}
 	Webhooks  = Record{"webhook_deliveries", "created_at", false}
+	WhatsApp  = Record{"whatsapp_messages", "created_at", false}
 	Tasks     = Record{"background_runs", "created_at", false}
 	Commands  = Record{"scheduled_runs", "created_at", false}
 )

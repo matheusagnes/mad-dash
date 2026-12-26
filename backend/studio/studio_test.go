@@ -30,7 +30,7 @@ func built(t *testing.T) (directory string, server *httptest.Server) {
 	io.WriteString(writer, script)
 	writer.Close()
 	for name, text := range map[string]string{
-		"index.html": "the studio", "embed.html": "the embed", "public.html": "the link", "favicon.svg": "<svg/>",
+		"index.html": "the studio", "embed.html": "the embed", "inside.html": "the pages", "public.html": "the link", "favicon.svg": "<svg/>",
 		"assets/app-1.js": script, "assets/app-1.js.gz": smaller.String(), "../secret.txt": "a secret",
 	} {
 		path := filepath.Join(directory, name)
@@ -87,7 +87,7 @@ func TestEachAddressGetsItsPage(t *testing.T) {
 	_, server := built(t)
 	for path, want := range map[string]string{
 		"/": "the studio", "/index.html": "the studio", "/dashboards/12/edit": "the studio", "/p": "the studio",
-		"/embed.html": "the embed", "/p/a-token": "the link", "/p/a-token/": "the link", "/public.html": "the link",
+		"/embed.html": "the embed", "/inside.html": "the pages", "/p/a-token": "the link", "/p/a-token/": "the link", "/p/posts/a-token": "the link", "/public.html": "the link",
 		"/favicon.svg": "<svg/>", "/assets/app-1.js": script,
 		"/../secret.txt": "the studio", "/%2e%2e/secret.txt": "the studio", "/assets/..%2f..%2fsecret.txt": "the studio",
 	} {
@@ -101,12 +101,15 @@ func TestEachAddressGetsItsPage(t *testing.T) {
 	}
 }
 
-func TestPicturesComeFromTheAllowedSitesOnly(t *testing.T) {
+func TestPicturesAndPagesComeFromTheAllowedSitesOnly(t *testing.T) {
 	_, server := built(t)
 	for _, path := range []string{"/", "/embed.html", "/p/a-token"} {
 		response, _ := get(t, server, path)
 		if policy := response.Header.Get("Content-Security-Policy"); !strings.Contains(policy, "; img-src 'self' data: blob: https://cdn.example.com; ") {
 			t.Errorf("%s: %s", path, policy)
+		}
+		if _, frames, _ := strings.Cut(response.Header.Get("Content-Security-Policy"), "frame-src "); !strings.HasPrefix(frames, "'self' https://cdn.example.com") {
+			t.Errorf("%s: frames of %s", path, frames)
 		}
 	}
 }
@@ -122,7 +125,7 @@ func TestWhatIsNotAPageIsNotFound(t *testing.T) {
 
 func TestOnlyTheStudioRefusesToBeInAnotherSite(t *testing.T) {
 	_, server := built(t)
-	for path, want := range map[string]string{"/": "SAMEORIGIN", "/dashboards": "SAMEORIGIN", "/embed.html": "", "/p/a-token": ""} {
+	for path, want := range map[string]string{"/": "SAMEORIGIN", "/dashboards": "SAMEORIGIN", "/embed.html": "", "/inside.html": "", "/p/a-token": ""} {
 		if response, _ := get(t, server, path); response.Header.Get("X-Frame-Options") != want {
 			t.Errorf("%s: got %q", path, response.Header.Get("X-Frame-Options"))
 		}

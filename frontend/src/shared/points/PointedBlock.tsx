@@ -49,6 +49,8 @@ interface Props {
   onExplore?: (point: Point) => void;
   /** More that a click may do, as writing down an event on its day. */
   extrasOf?: (target: Target) => Extra[];
+  /** Hears of the points that are clicked. True when nothing else has to happen. */
+  onPoint?: (point: Point) => boolean;
   /** Opens the menu of all of the card, for a button and for who has no pointer. */
   menu?: RefObject<(() => void) | null>;
 }
@@ -65,6 +67,7 @@ export function PointedBlock({
   onXray,
   onExplore,
   extrasOf,
+  onPoint,
   menu,
 }: Props) {
   const { t } = useTranslation('points');
@@ -100,6 +103,8 @@ export function PointedBlock({
     if (table.busy) return; // what is on the screen is about to be something else
     // Who drags over cells is copying them.
     if (target.kind !== 'item' && window.getSelection()?.isCollapsed === false) return;
+    const heard = onPoint && all && pointOf(block, target, all);
+    if (heard && onPoint(heard)) return;
     const chosen = target.kind === 'row' ? (drill?.columns?.[target.column] ?? drill) : drill;
     const hit = chosen && hitOf(block, target);
     const action =
@@ -127,7 +132,7 @@ export function PointedBlock({
     extras[0]?.run();
   };
 
-  const isClicked = drill !== null || points !== null;
+  const isClicked = drill !== null || points !== null || onPoint !== undefined;
   const { type } = block;
   const onItem = ({ dataIndex, seriesIndex, data }: EChartClickParams) =>
     act({ kind: 'item', index: dataIndex, series: seriesIndex, data });

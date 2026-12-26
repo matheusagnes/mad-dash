@@ -23,6 +23,12 @@ function HealthCard({
   pending: boolean;
 }) {
   const { t } = useTranslation('operations');
+  const running =
+    item.lake.running +
+    item.transforms.running +
+    item.tests.running +
+    item.alerts.running +
+    item.reports.running;
   const sections = [
     {
       key: 'connections',
@@ -38,6 +44,40 @@ function HealthCard({
       unknown: item.localUpdates.unverified,
       path: '/operations/details?category=localUpdates',
     },
+    // Few organizations have copies, and the others would not know what it is about.
+    ...(item.lake.total > 0
+      ? [
+          {
+            key: 'lake',
+            count: item.lake.total,
+            issue: item.lake.needsReview,
+            unknown: item.lake.unverified,
+            path: '/operations/details?category=lake',
+          },
+        ]
+      : []),
+    ...(item.transforms.total > 0
+      ? [
+          {
+            key: 'transforms',
+            count: item.transforms.total,
+            issue: item.transforms.needsReview,
+            unknown: item.transforms.unverified,
+            path: '/operations/details?category=transforms',
+          },
+        ]
+      : []),
+    ...(item.tests.total > 0
+      ? [
+          {
+            key: 'tests',
+            count: item.tests.total,
+            issue: item.tests.needsReview,
+            unknown: item.tests.unverified,
+            path: '/operations/details?category=tests',
+          },
+        ]
+      : []),
     {
       key: 'alerts',
       count: item.alerts.total,
@@ -93,10 +133,8 @@ function HealthCard({
           </section>
         ))}
       </div>
-      {item.alerts.running + item.reports.running > 0 && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          {t('running', { count: item.alerts.running + item.reports.running })}
-        </p>
+      {running > 0 && (
+        <p className="mt-3 text-sm text-muted-foreground">{t('running', { count: running })}</p>
       )}
     </article>
   );

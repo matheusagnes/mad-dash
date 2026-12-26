@@ -3,8 +3,9 @@ import { BlockHead } from './BlockHead';
 import { looseUnit } from './unit';
 import type { MapBrBlock } from './types';
 import { type Drawing, placeId, placeName } from './brazil-map';
-import { dataActionLabel } from './accessibility';
 import { formatCompact, formatNumber } from './format';
+import { clickable } from './accessibility';
+import { MapFrame, MapWait } from './MapFrame';
 import { ScaleLegend } from './ScaleLegend';
 import { blockTexts } from './texts';
 import { useOutlines } from './use-outlines';
@@ -16,22 +17,14 @@ export function BrazilMap({
   block: MapBrBlock;
   onStateClick?: (index: number) => void;
 }) {
-  const { drawing, hasFailed, retry } = useOutlines(block.region);
-  const texts = blockTexts();
+  const { drawing, hasFailed, retry } = useOutlines(block.region, block.drawing);
   return (
     <div className="block-chart block-brazil block">
       <BlockHead title={block.title} unit={looseUnit(block)} />
       {drawing ? (
         <Places block={block} drawing={drawing} onClick={onStateClick} />
       ) : (
-        <div className="brazil brazil-wait" role="status">
-          {hasFailed ? texts.mapFailed : texts.mapLoading}
-          {hasFailed && (
-            <button type="button" onClick={retry}>
-              {texts.retry}
-            </button>
-          )}
-        </div>
+        <MapWait hasFailed={hasFailed} retry={retry} />
       )}
       <ScaleLegend
         cells={block.data}
@@ -56,57 +49,52 @@ function Places({
   const outside = drawing.places.filter(({ id, path }) => !path && byId.has(id));
   return (
     <>
-      <svg className="brazil" viewBox={drawing.view} role="group" aria-label={block.title}>
-        {drawing.places.map(({ id, name, path }) => {
-          if (!path) return null;
-          const place = byId.get(id);
-          const text = `${name}: ${place ? formatNumber(place.value, block.format) + unit : blockTexts().noData}`;
-          const click = place?.k && onClick ? () => onClick(place.index) : undefined;
-          const strength = place ? 12 + 88 * (place.shade?.strength ?? 0) : 0;
-          return (
-            <path
-              key={id}
-              d={path}
-              className={
-                place
-                  ? `brazil-state look-${place.shade?.tone ?? 'size'}${click ? 'brazil-click' : ''}`
-                  : 'brazil-state brazil-none'
-              }
-              style={place ? ({ '--look-mix': `${strength}%` } as CSSProperties) : undefined}
-              role={click ? 'button' : 'img'}
-              tabIndex={click ? 0 : undefined}
-              // Hundreds of municipalities without data would hide the ones that have it.
-              aria-hidden={block.region && !place ? true : undefined}
-              aria-label={click ? dataActionLabel([text]) : text}
-              onClick={click}
-              onKeyDown={
-                click &&
-                ((event) => {
-                  if (event.key !== 'Enter' && event.key !== ' ') return;
-                  event.preventDefault();
-                  click();
-                })
-              }
-            >
-              <title>{text}</title>
-            </path>
-          );
-        })}
-        {drawing.places.map(({ id, name, at }) => {
-          const place = byId.get(id);
-          if (!at) return null;
-          return (
-            <text key={id} x={at[0]} y={at[1]} className="brazil-name" aria-hidden="true">
-              {name}
-              {place && (
-                <tspan x={at[0]} dy="1.15em">
-                  {formatCompact(place.value, block.format)}
-                </tspan>
-              )}
-            </text>
-          );
-        })}
-      </svg>
+      <MapFrame view={drawing.view} label={block.title} canZoom={block.region !== undefined}>
+        {() => (
+          <>
+            {drawing.places.map(({ id, name, path }) => {
+              if (!path) return null;
+              const place = byId.get(id);
+              const text = `${name}: ${place ? formatNumber(place.value, block.format) + unit : blockTexts().noData}`;
+              const click = place?.k && onClick ? () => onClick(place.index) : undefined;
+              const strength = place ? 12 + 88 * (place.shade?.strength ?? 0) : 0;
+              return (
+                <path
+                  key={id}
+                  d={path}
+                  {...clickable(text, click)}
+                  className={[
+                    'brazil-state',
+                    place ? `look-${place.shade?.tone ?? 'size'}` : 'brazil-none',
+                    click && 'brazil-click',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  style={place ? ({ '--look-mix': `${strength}%` } as CSSProperties) : undefined}
+                  // Hundreds of municipalities without data would hide the ones that have it.
+                  aria-hidden={block.region && !place ? true : undefined}
+                >
+                  <title>{text}</title>
+                </path>
+              );
+            })}
+            {drawing.places.map(({ id, name, at }) => {
+              const place = byId.get(id);
+              if (!at) return null;
+              return (
+                <text key={id} x={at[0]} y={at[1]} className="brazil-name" aria-hidden="true">
+                  {name}
+                  {place && (
+                    <tspan x={at[0]} dy="1.15em">
+                      {formatCompact(place.value, block.format)}
+                    </tspan>
+                  )}
+                </text>
+              );
+            })}
+          </>
+        )}
+      </MapFrame>
       {outside.length > 0 && (
         <p className="brazil-outside">
           {blockTexts().offMap}{' '}

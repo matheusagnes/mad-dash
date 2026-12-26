@@ -31,6 +31,16 @@ var engineVerbs = map[string]map[string]bool{
 		receive conversation`),
 	"bigquery":  set("merge export unload"),
 	"snowflake": set("merge export unload procedure"),
+	"redshift":  set("merge unload"),
+	"trino":     set("merge call execute prepare deallocate function"),
+	"druid":     set("merge extend"),
+	"vertica":   set("merge call execute lock"),
+	// It takes a second statement without a semicolon too.
+	"sybase": set(`exec execute merge kill shutdown dbcc reconfigure waitfor declare set print raiserror begin commit rollback save
+		if while goto return checkpoint open close deallocate writetext updatetext readtext trigger use dump load disk online quiesce
+		reorg mount unmount setuser lock prepare remove compute`),
+	// transform runs a program of the server.
+	"spark": set("merge execute transform"),
 	// A sequence moves on even in a transaction that only reads.
 	"oracle":   set("merge begin declare execute commit rollback lock nextval pragma"),
 	"firebird": set("merge execute"),
@@ -62,6 +72,19 @@ var (
 	clickHouseFamilies = []string{"remote", "cluster", "s3", "hdfs", "azureblobstorage", "deltalake", "iceberg"}
 )
 
+// In Trino these send a text of their own to the database behind a catalog.
+var trinoFunctions = set("query raw_query procedure")
+
+// In Spark and Databricks these run code of Java, or reach files, secrets and other servers, and
+// identifier makes a name of a text. A table such as parquet.`path` is a file too.
+var (
+	sparkFunctions = set(`java_method reflect try_reflect identifier read_files read_kafka read_kinesis read_pubsub read_pulsar
+		read_statestore read_state_metadata cloud_files cloud_files_state http_request remote_query secret try_secret list_secrets
+		vector_search`)
+	sparkFamilies = []string{"ai_"}
+	sparkFiles    = set("parquet csv json orc avro text binaryfile delta iceberg hudi xml excel deltasharing")
+)
+
 // In Oracle, packages and types reach other servers, read files, wait and run SQL that is in a
 // string.
 var (
@@ -69,6 +92,30 @@ var (
 	oraclePackageFamilies = []string{"utl_", "dbms_", "apex_", "owa", "htp", "htf"}
 	oracleReads           = set("dbms_lob")
 	firebirdFunctions     = set("gen_id set_context rdb$set_context")
+)
+
+// In MotherDuck these reach files and other servers, or run a text. A path in the place of a table
+// is a file too.
+var (
+	duckFunctions        = set("glob getenv query query_table prompt embedding which_secret duckdb_secrets sniff_csv st_read shell")
+	duckFunctionFamilies = []string{"read_", "scan_", "parquet_", "http_", "iceberg_", "load_"}
+	duckTables           = set("from join table pivot unpivot describe summarize show")
+)
+
+// In Druid these are tables made of files and addresses.
+var druidFunctions = set("extern http inline localfiles s3 gs google azurestorage azurestoragev2 hdfs iceberg delta druid")
+
+// In Vertica what administers the database, copies tables and writes files is a function.
+var (
+	verticaReads    = set("add_months set_union")
+	verticaFamilies = []string{
+		"add_", "advance_", "alter_", "analyze_", "backup", "build_", "cancel_", "change_", "clear_", "close_", "copy_", "create_", "demote_",
+		"designer_", "disable_", "disconnect", "do_tm_task", "drop_", "dump_", "enable_", "evaluate_", "export_", "finish_", "flush_", "hadoop_",
+		"import_", "infer_", "install_", "interrupt_", "invalidate_", "kerberos_", "lock_", "make_", "mark_", "materialize_", "measure_", "merge",
+		"migrate_", "move_", "notify", "partition_table", "promote_", "purge", "read_", "rebalance_", "refresh", "register_", "release_", "reload_",
+		"remove_", "rename_", "reorganize", "reset_", "restore_", "retire_", "run_", "s3export", "sandbox_", "save_", "set_", "shutdown", "start_",
+		"stop_", "swap_", "sync", "try_", "unsandbox_", "update_", "upgrade_", "verify_", "webhdfs", "kafka", "parquetexport",
+	}
 )
 
 func set(words string) map[string]bool {
@@ -131,6 +178,12 @@ func refuse(reason, keyword, message string, arguments ...any) error {
 }
 
 func inspect(sql, engine string) error {
+	switch engine {
+	case "athena":
+		engine = "trino"
+	case "databricks":
+		engine = "spark"
+	}
 	for _, dialect := range sqltext.Dialects(engine) {
 		tokens, err := dialect.Tokens(sql)
 		if err != nil {
@@ -206,6 +259,12 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 			return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
 		}
 	}
+	if engine == "spark" && at(1).Is(".") && !at(-1).Is(".") && sparkFile(t.Lower) && isTable(tokens[:i]) {
+		return refuse("forbidden_pattern", "path", "Reading a file by its path is not allowed. If %q is a schema, write its catalog before it.", t.Lower)
+	}
+	if engine == "motherduck" && t.Kind == sqltext.Quoted && !called && duckFile(tokens, i) {
+		return refuse("forbidden_pattern", "path", "Reading a file by its path is not allowed.")
+	}
 	if t.Kind != sqltext.Word {
 		if t.Kind == sqltext.Quoted && called && forbiddenFunction(t.Lower, engine) {
 			return refuse("forbidden_keyword", t.Lower, "Keyword %q is not allowed.", t.Lower)
@@ -227,7 +286,7 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 		return refuse("forbidden_pattern", "into "+at(1).Lower, "\"INTO %s\" is not allowed.", at(1).Text)
 	case t.Is("into") && !(at(-1).Is(".") && at(-2).Kind != sqltext.Number):
 		return refuse("forbidden_pattern", "into", "\"INTO\" is not allowed.")
-	case t.Is("u") && at(1).Is("&") && at(2).Kind == sqltext.Quoted && at(2).Text[0] == '"' && (engine == "pgsql" || engine == ""):
+	case t.Is("u") && at(1).Is("&") && at(2).Kind == sqltext.Quoted && at(2).Text[0] == '"' && (engine == "pgsql" || engine == "redshift" || engine == "trino" || engine == "druid" || engine == "vertica" || engine == ""):
 		return refuse("forbidden_pattern", "u&", "Names written as U&\"...\" are not allowed.")
 	case engine == "firebird" && t.Is("next") && at(1).Is("value") && at(2).Is("for"):
 		return refuse("forbidden_pattern", "next value for", "\"NEXT VALUE FOR\" is not allowed.")
@@ -241,6 +300,48 @@ func inspectToken(tokens []sqltext.Token, i int, engine string) error {
 	return nil
 }
 
+var tableLists = set("from join table lateral")
+
+// duckFile tells whether a text, or a name with what only a path has, is where a table goes.
+func duckFile(tokens []sqltext.Token, i int) bool {
+	if tokens[i].Text[0] == '"' && !strings.ContainsAny(tokens[i].Lower, "./:*") || i == 0 {
+		return false
+	}
+	before := tokens[i-1]
+
+	return before.Kind == sqltext.Word && duckTables[before.Lower] || (before.Is(",") || before.Is("(")) && isTable(tokens[:i])
+}
+
+// isTable tells whether what comes after the tokens is one of the tables of a statement.
+func isTable(before []sqltext.Token) bool {
+	depth := 0
+	for i, t := range slices.Backward(before) {
+		switch {
+		case t.Is(")"):
+			depth++
+		case t.Is("(") && depth > 0:
+			depth--
+		case t.Is("("):
+			// What is around it says, unless these are the values of a function or of a list.
+			if i > 0 && before[i-1].Kind != sqltext.Symbol && !tableLists[before[i-1].Lower] {
+				return false
+			}
+		case depth > 0:
+		case t.Is("from"), t.Is("join"), t.Is("table"):
+			return true
+		case t.Is("select"), t.Is("where"), t.Is("on"), t.Is("using"), t.Is("by"), t.Is("having"), t.Is("lateral"), t.Is("limit"), t.Is("qualify"), t.Is("window"):
+			return false
+		}
+	}
+
+	return false
+}
+
+// sparkFile tells whether a name, or a class of Java, is of a kind of file.
+func sparkFile(name string) bool {
+	return sparkFiles[name] || strings.Contains(name, ".")
+}
+
 func oraclePackage(name string) bool {
 	return !oracleReads[name] && (oraclePackages[name] ||
 		slices.ContainsFunc(oraclePackageFamilies, func(prefix string) bool { return strings.HasPrefix(name, prefix) }))
@@ -251,9 +352,19 @@ func forbiddenFunction(name, engine string) bool {
 	switch {
 	case functions[name], slices.ContainsFunc(functionFamilies, hasPrefix):
 		return true
+	case engine == "spark" && (sparkFunctions[name] || slices.ContainsFunc(sparkFamilies, hasPrefix)):
+		return true
 	case engine == "clickhouse" && (clickHouseFunctions[name] || slices.ContainsFunc(clickHouseFamilies, hasPrefix)):
 		return true
+	case engine == "motherduck" && (duckFunctions[name] || strings.HasSuffix(name, "_scan") || slices.ContainsFunc(duckFunctionFamilies, hasPrefix)):
+		return true
+	case engine == "trino" && trinoFunctions[name]:
+		return true
 	case engine == "firebird" && firebirdFunctions[name]:
+		return true
+	case engine == "druid" && druidFunctions[name]:
+		return true
+	case engine == "vertica" && !verticaReads[name] && slices.ContainsFunc(verticaFamilies, hasPrefix):
 		return true
 	case hasPrefix("pg_"):
 		return !postgresReads[name] && !strings.HasSuffix(name, "_size") && !slices.ContainsFunc(postgresReadFamilies, hasPrefix)

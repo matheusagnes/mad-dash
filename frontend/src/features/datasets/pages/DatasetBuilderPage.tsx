@@ -21,25 +21,30 @@ import {
   ArrowLeft,
   Compass,
   History,
+  ListChecks,
   Pencil,
   Plus,
   Redo2,
   Sparkles,
   Trash2,
   Undo2,
+  Cable,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { useInsightActions } from '@/features/assistant/insights';
+import { SearchFieldPicker } from '../components/SearchFieldPicker';
 import { ModelMenu } from '@/features/history/SavedContentMenu';
 import { useDatasetSaveGuard } from '@/features/lineage/components/DatasetSaveGuard';
 import { LineagePanel } from '@/features/lineage/components/LineagePanel';
 import { errorText } from '@/lib/error-text';
 import { ApiError } from '@/lib/http';
+import { ConvertButton } from '@/features/transforms/components/ConvertButton';
 import { Badge } from '@/shared/ui/badge';
 import { Button } from '@/shared/ui/button';
+import { EmptyState } from '@/shared/ui/empty-state';
 import { Input } from '@/shared/ui/input';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
@@ -378,6 +383,7 @@ export function DatasetBuilderPage() {
         </p>
       )}
       <header className="flex flex-col gap-4">
+        <h1 className="sr-only">{name || t('new')}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" size="sm" asChild>
             <Link to="/models">
@@ -387,6 +393,14 @@ export function DatasetBuilderPage() {
           </Button>
           <span className="ml-auto flex flex-wrap items-center gap-2">
             {ulid && <ModelMenu ulid={ulid} owner={datasetQuery.data?.owner} />}
+            {ulid && (
+              <Button variant="ghost" size="sm" asChild>
+                <Link to={`/models/${ulid}/tests`}>
+                  <ListChecks aria-hidden className="h-4 w-4" />
+                  {t('builder.tests')}
+                </Link>
+              </Button>
+            )}
             {dirty && <Badge variant="outline">{t('builder.unsaved')}</Badge>}
             {/* Same handoff as the card menu, and gated the same way: the
                 explorer seeds from a ulid it has to be able to read back, so
@@ -398,6 +412,12 @@ export function DatasetBuilderPage() {
                   {tExplore('fromModel.action')}
                 </Link>
               </Button>
+            )}
+            {ulid && datasetQuery.data && (
+              <ConvertButton
+                model={{ ulid, label: datasetQuery.data.name }}
+                engine={datasetQuery.data.dataSource.engine}
+              />
             )}
             {/* Auto-insights needs a PERSISTED model: the prompt hands the
                 assistant a ulid it has to be able to read back. */}
@@ -474,11 +494,13 @@ export function DatasetBuilderPage() {
           ) : (
             datasetQuery.data && (
               <Badge variant="outline">
-                {datasetQuery.data.dataSource.name} · {datasetQuery.data.dataSource.engine}
+                {datasetQuery.data.dataSource.name} ·{' '}
+                {t(`connections:engines.${datasetQuery.data.dataSource.engine}`)}
               </Badge>
             )
           )}
         </div>
+        {datasetQuery.data && <SearchFieldPicker dataset={datasetQuery.data} />}
       </header>
 
       {clientIssues.length > 0 && (
@@ -516,7 +538,20 @@ export function DatasetBuilderPage() {
           <>
             <TabsContent value="tables" className="pt-4">
               {dataSourceUlid === null ? (
-                <p className="text-sm text-muted-foreground">{t('tables.pickDatasourceFirst')}</p>
+                askable(datasourcesQuery.data, 'builder').length === 0 &&
+                datasourcesQuery.isSuccess ? (
+                  <EmptyState
+                    icon={Cable}
+                    title={t('browse:empty.title')}
+                    action={
+                      <Button asChild>
+                        <Link to="/connections/new">{t('browse:empty.action')}</Link>
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t('tables.pickDatasourceFirst')}</p>
+                )
               ) : (
                 <TablePicker
                   schemaTables={schemaTables}

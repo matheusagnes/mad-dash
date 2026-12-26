@@ -100,7 +100,14 @@
       "labelColumnNone": "None",
       "labelColumnHint": "Used when another table points here through a foreign key.",
       "hidden": "Hide this table",
-      "hiddenHint": "Disappears from lists and pickers; existing analyses keep working unchanged."
+      "hiddenHint": "Disappears from lists and pickers; existing analyses keep working unchanged.",
+      "kind": "What the rows are",
+      "kindNone": "Not said",
+      "owner": "Owner",
+      "library": "In the library",
+      "libraryHint": "It is among the tables that the organization recommends.",
+      "internal": "Only for creators",
+      "internalHint": "Readers do not find it. Existing analyses stay the same."
     },
     "bulk": {
       "title": "Bulk actions",
@@ -143,7 +150,9 @@
       "fkLabel": "Displayed column",
       "fkLabelPlaceholder": "name",
       "fkLabelFor": "Displayed column for {{column}}",
-      "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown."
+      "fkHint": "Left empty, the target table's label column is used. With no label at all, the id is shown.",
+      "readAs": "Read as",
+      "readAsFor": "Read {{column}} as"
     },
     "preview": {
       "title": "Live preview",
@@ -158,7 +167,15 @@
       "email": "Email",
       "identifier": "Identifier"
     },
-    "physicalName": "Name in the database: {{name}}"
+    "physicalName": "Name in the database: {{name}}",
+    "kinds": {
+      "person": "People",
+      "product": "Products",
+      "transaction": "Transactions",
+      "event": "Events",
+      "place": "Places",
+      "reference": "Reference"
+    }
   },
   "governance": {
     "subjects": {
@@ -264,7 +281,7 @@
         "sampleDone": "Your sample dashboard is ready.",
         "sampleAlready": "Opening your sample dashboard.",
         "sampleFailed": "The sample data could not be loaded.",
-        "csv": "Upload a CSV or XLSX spreadsheet"
+        "csv": "Upload a spreadsheet: Excel, ODS or CSV"
       },
       "dashboard": {
         "title": "Generate your first dashboard",
@@ -374,7 +391,7 @@
         "hint": "A connection is read access to your database. It is stored encrypted and never used to write anything — all mad-dash does here is query."
       },
       "channels": {
-        "hint": "A channel is where alerts and scheduled digests go: an email address, a Slack channel or a webhook of your own. With no channel, notices stay inside mad-dash."
+        "hint": "A channel is where alerts and scheduled digests go: an email address, a Slack, Telegram or Discord chat or a webhook of your own. With no channel, notices stay inside mad-dash."
       },
       "timelines": {
         "hint": "A timeline marks the dates that matter on time charts, so a drop shows up next to the deploy that caused it."
@@ -517,6 +534,22 @@
     },
     "palette": {
       "hint": "See tables and generate a dashboard"
+    },
+    "dictionary": {
+      "nav": "Dictionary",
+      "columns": "Columns",
+      "owner": "Owner: {{name}}",
+      "key": "Key of the table",
+      "notAdditive": "Not to be summed",
+      "pointsTo": "Points to {{table}}",
+      "questions": "Ready questions",
+      "ready": {
+        "total": "How many rows are there?",
+        "trend": "How many rows per month of {{by}}?",
+        "ranking": "Which values of {{by}} have the most rows?",
+        "sum": "What is the sum of {{of}} per month of {{by}}?",
+        "sumBy": "Which values of {{by}} add up to the most {{of}}?"
+      }
     }
   },
   "xray": {
@@ -642,7 +675,9 @@
       "share_one": "Share",
       "share_other": "Shares",
       "segment_one": "Segment",
-      "segment_other": "Segments"
+      "segment_other": "Segments",
+      "outlet_one": "Spreadsheet or BigQuery table",
+      "outlet_other": "Spreadsheets and BigQuery tables"
     }
   },
   "explore": {
@@ -925,7 +960,8 @@
       "copy": "Copy SQL",
       "copied": "Copied",
       "copyFailed": "It could not be copied.",
-      "convert": "Convert to a SQL analysis"
+      "convert": "Convert to a SQL analysis",
+      "toTable": "Save as a table"
     }
   },
   "cache": {
@@ -1234,7 +1270,7 @@
     "subscriptions": {
       "button": "Subscriptions",
       "title": "Subscriptions",
-      "description": "Send this dashboard by email, Slack or webhook on a schedule.",
+      "description": "Send this dashboard by email, to a chat or to a webhook on a schedule.",
       "empty": "No subscriptions yet.",
       "new": "New subscription",
       "editTitle": "Edit subscription",
@@ -1252,7 +1288,7 @@
       "sendNow": "Send now",
       "sendNowNamed": "Send the subscription {{schedule}} now",
       "charts": "Show the charts in the message",
-      "chartsHint": "In emails and on Slack. What is not a chart goes as a table. For Slack, each picture stays for 7 days at a secret address of this server.",
+      "chartsHint": "In emails and chats. What is not a chart goes as a table. For a webhook of Slack, each picture stays for a day at a secret address of this server.",
       "onlyWithRows": "Do not send when it is empty",
       "onlyWithRowsHint": "When no card has rows nothing is sent, and the reason is written here.",
       "subject": "Subject of the email",
@@ -1272,8 +1308,8 @@
     "alerts": {
       "button": "Alerts",
       "title": "Threshold alerts",
-      "description": "Get an email when this analysis crosses a value.",
-      "descriptionFor": "Get an email when “{{widget}}” crosses a value.",
+      "description": "Be told when this analysis crosses a value.",
+      "descriptionFor": "Be told when “{{widget}}” crosses a value.",
       "empty": "No alerts yet.",
       "new": "New alert",
       "editTitle": "Edit alert",
@@ -1294,7 +1330,7 @@
       "operatorLabel": "Condition",
       "thresholdLabel": "Threshold",
       "cooldownLabel": "Cooldown (minutes)",
-      "cooldownHint": "While it lasts, a condition that stays true sends no new email.",
+      "cooldownHint": "While it lasts, a condition that stays true sends no new message.",
       "percentThreshold": "Change threshold (%)",
       "percentHint": "Compares the last two consecutive days or months in the result. Going from 100 to 75 is a 25% drop. Periods may still be in progress; adjust the analysis date filter if you need complete periods.",
       "dropPreset": "Drop greater than 10%",
@@ -1333,7 +1369,12 @@
       "rowsHint": "Tells by how many rows the result has. With “greater than 0” it tells when there is any result.",
       "goalChanges": "When the state of the goal changes",
       "goalHint": "It tells you once for each change: behind the pace, goal reached, a limit that is about to pass or did. In a new period, it only tells bad news.",
-      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value."
+      "goalUnavailable": "Use a gauge with a period goal. The period of today needs a value.",
+      "once": "tells once",
+      "onceLabel": "Tell only once",
+      "onceHint": "After somebody gets it, the alert turns itself off.",
+      "ofGoalHint": "100% is all of the goal. \"Less than 100\" tells when it is below the goal.",
+      "ofGoalThreshold": "Threshold (% of the goal)"
     },
     "schedule": {
       "kindLabel": "Frequency",
@@ -1346,12 +1387,21 @@
       "weeklyAt": "Every {{day}} at {{hour}}",
       "monthlyAt": "Day {{day}} of each month at {{hour}}",
       "kind": {
+        "minutes": "Every few minutes",
         "hourly": "Every hour",
         "daily": "Daily",
         "weekly": "Weekly",
-        "monthly": "Monthly"
+        "monthly": "Monthly",
+        "cron": "Custom (cron)"
       },
-      "everyHour": "Every hour"
+      "everyHour": "Every hour",
+      "everyLabel": "Interval",
+      "minutes_one": "Every minute",
+      "minutes_other": "Every {{count}} minutes",
+      "everyMinutes_one": "Every minute",
+      "everyMinutes_other": "Every {{count}} minutes",
+      "cronLabel": "Cron expression",
+      "cronHint": "Minute, hour, day of the month, month and day of the week. “0 9 * * 1-5” is 9 am on workdays."
     },
     "weekday": {
       "0": "Sunday",
@@ -1377,7 +1427,8 @@
       "percent_change": "Percentage change",
       "age_hours": "Time since latest date (hours)",
       "rows": "number of rows",
-      "goal": "state of the goal"
+      "goal": "state of the goal",
+      "of_goal": "percentage of the goal"
     },
     "recipients": {
       "label": "Recipients",
@@ -1391,7 +1442,7 @@
       "loadFailed": "Could not load the list.",
       "saveFailed": "Could not save.",
       "noRecipients": "Add at least one recipient.",
-      "noDestination": "Add at least one recipient or one channel.",
+      "noDestination": "Add at least one recipient, group or channel.",
       "noMetric": "Choose the metric to watch.",
       "badThreshold": "Enter a numeric threshold."
     },
@@ -1432,7 +1483,7 @@
         "data_age_unavailable": "The column has no usable date. Check its name, date format and whether the analysis has results.",
         "data_age_future": "The latest date is in the future. Check the column and its timezone.",
         "data_age_truncated": "The result was truncated. Use an analysis that returns the maximum date across the intended records.",
-        "goal_unavailable": "Use a gauge with a period goal. The period of today needs a value."
+        "goal_unavailable": "This number has no goal now. The state of the goal needs a gauge with a period goal and a value for today. The percentage of the goal needs a card with a goal that the author of the alert can see."
       }
     },
     "deliveryHealth": {
@@ -1468,15 +1519,113 @@
         "empty": "No card had a result. There was nothing to send.",
         "filters": "The dashboard does not have a filter that this subscription uses any more. Nothing is sent, so that no more data than intended leaves: edit the subscription."
       },
-      "pdfFailed": "The PDF could not be made this time. The rest was sent."
+      "pdfFailed": "The PDF could not be made this time. The rest was sent.",
+      "unsaid_one": "The summary has {{count}} name that nothing had.",
+      "unsaid_other": "The summary has {{count}} names that nothing had."
+    },
+    "groups": {
+      "label": "Groups",
+      "hint": "Whoever is in the group when it is sent gets it by email.",
+      "loadFailed": "Could not load the groups.",
+      "people_one": "{{count}} person",
+      "people_other": "{{count}} people",
+      "count_one": "{{count}} group",
+      "count_other": "{{count}} groups"
+    },
+    "summary": {
+      "label": "Summary text",
+      "placeholder": "Today we sold {{Sales}}.",
+      "hint": "It opens the message, the same in every channel. A name between double braces becomes the number when it is sent.",
+      "preview": "See how it looks",
+      "insert": "Insert a number",
+      "failed": "Could not write the summary.",
+      "noNumbers": "There is no number to show now.",
+      "missing": "Nothing has this name, so “—” goes in its place: {{names}}",
+      "needsCondition": "Complete the condition to see the numbers."
+    },
+    "own": {
+      "title": "My notices",
+      "hint": "This dashboard goes to {{email}}, with what you see in it. Nobody else gets it.",
+      "hintShort": "Notices of this dashboard, only for you.",
+      "button": "Notify me",
+      "email": "Get the dashboard by email",
+      "filters_one": "With {{count}} filter chosen",
+      "filters_other": "With {{count}} filters chosen",
+      "noFilters": "With the filters that the dashboard comes with",
+      "useFilters": "Use the filters on the screen",
+      "clearFilters": "Remove the filters",
+      "files": "Files with the email",
+      "saved": "Notice saved",
+      "stop": "Stop getting it",
+      "start": "Start getting it",
+      "numbers": "Tell me about a number",
+      "noNumbers": "No number followed yet.",
+      "when": "{{metric}} {{operator}} {{threshold}}",
+      "add": "Follow a number",
+      "card": "Analysis",
+      "chooseCard": "Choose an analysis",
+      "number": "Number",
+      "noMetrics": "This analysis has no number to follow.",
+      "limit": "Value",
+      "pause": "Tell me at most",
+      "pauses": {
+        "60": "once an hour",
+        "1440": "once a day",
+        "10080": "once a week"
+      },
+      "publishedHint": "The number is the one of the published version, with the filters that the dashboard comes with.",
+      "create": "Create notice"
+    },
+    "outlets": {
+      "button": "Send to a spreadsheet",
+      "title": "Send to a spreadsheet or BigQuery",
+      "description": "All the rows of this table are kept in a Google spreadsheet or in a BigQuery table, and replaced with the current ones at the time you choose. Looker Studio reads both.",
+      "empty": "This table is not sent anywhere yet.",
+      "add": "New destination",
+      "service": "Where to",
+      "connection": "With which connection",
+      "name": "Name",
+      "spreadsheetName": "Name of the spreadsheet",
+      "table": "Table in BigQuery",
+      "tableHint": "Only plain letters, numbers and _. A table that is already there and does not come from here is never replaced.",
+      "startOver": "Make another spreadsheet next time. The current one stays as it is.",
+      "whoSeesSpreadsheet": "The spreadsheet starts as yours alone, in your Google Drive. Whoever you let open it sees all the rows, even if they see fewer here.",
+      "whoSeesTable": "Whoever may read the dataset in BigQuery sees all the rows, even if they see fewer here.",
+      "saved": "Saved.",
+      "never": "Not sent yet.",
+      "sent_one": "{{count, number}} row sent on {{at}}",
+      "sent_other": "{{count, number}} rows sent on {{at}}",
+      "sending": "Sending…",
+      "hidden": "The last time it was sent with another access than the current one.",
+      "failed": "Failed on {{at}}.",
+      "paused": "Paused",
+      "toggle": "Send {{name}} at its time",
+      "sendNow": "Send now",
+      "sendNowNamed": "Send {{name}} now",
+      "asked": "It is on its way.",
+      "edit": "Edit {{name}}",
+      "remove": "Delete {{name}}",
+      "open": "Open in {{service}}",
+      "removeTitle": "Stop sending {{name}}?",
+      "removeHint": "Nothing else is sent. What is already in {{service}} stays there.",
+      "reasons": {
+        "access": "Whoever saved this may no longer see all of it. Review it and save it again.",
+        "query": "The table could not be read. Open the analysis and check it.",
+        "too_many": "The table has more rows than can be sent. Filter the analysis: a part is never sent as if it were everything.",
+        "cells": "The table does not fit in a Google spreadsheet. Filter it, take columns out or use BigQuery.",
+        "spreadsheet": "The spreadsheet was deleted, or the access to it was taken away. Edit this and ask for another one.",
+        "dataset": "The dataset does not exist, or the service account does not reach it.",
+        "table_taken": "BigQuery already has a table with this name that does not come from here. Choose another name."
+      },
+      "access": "The rows are read with the access of whoever saved it last. If they lose it, nothing else is sent."
     }
   },
   "channels": {
     "title": "Notifications",
-    "subtitle": "Where subscriptions and alerts are delivered: email, Slack or a webhook of your own.",
+    "subtitle": "Where subscriptions and alerts are delivered: email, Slack, Telegram, Discord or a webhook of your own.",
     "empty": {
       "title": "No channels yet",
-      "description": "Create one to push alerts to Slack, to an inbox or to a system of your own."
+      "description": "Create one to push alerts to Slack, to Telegram, to Discord, to an inbox or to a system of your own."
     },
     "loadFailed": "Could not load the channels.",
     "saveFailed": "Could not save the channel.",
@@ -1497,12 +1646,133 @@
     "type": {
       "email": "Email",
       "slack": "Slack",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "whatsapp": "WhatsApp",
+      "slack_app": "Slack (app)",
       "webhook": "Webhook"
     },
     "typeHint": {
       "email": "A reusable address list. Receives the table summary and the attachments.",
       "slack": "A Slack incoming-webhook URL. The message carries the headline numbers and a link.",
+      "telegram": "A bot of yours writes in the chat. The message takes the numbers, the charts and the files.",
+      "discord": "A webhook of a Discord channel. The message takes the numbers, the charts and the files.",
+      "whatsapp": "The official API of WhatsApp. It only sends an approved template, to people who agreed.",
+      "slack_app": "An app of yours on Slack. Besides the numbers, it sends the charts and the files directly, with no picture at a public address.",
       "webhook": "An endpoint of your own. Receives JSON signed with HMAC-SHA256 in the X-MadDash-Signature header."
+    },
+    "chat": {
+      "keep": "Empty keeps the one that is stored.",
+      "telegram": {
+        "token": {
+          "label": "Token of the bot",
+          "hint": "On Telegram, talk to @BotFather, send /newbot and copy the token.",
+          "wrong": "This does not look like a token of @BotFather, such as 123456789:AAH…"
+        },
+        "chat": {
+          "label": "Chat",
+          "hint": "Put the bot in the group or channel. Use the number of the chat, which begins with - in groups, or the @name of a public channel.",
+          "wrong": "A chat is a number, such as -1001234567890, or the @name of a public channel."
+        }
+      },
+      "discord": {
+        "url": {
+          "label": "URL of the webhook",
+          "hint": "On Discord, open Edit Channel › Integrations › Webhooks, create one and copy its URL.",
+          "wrong": "The URL of a Discord webhook begins with https://discord.com/api/webhooks/."
+        }
+      },
+      "slack_app": {
+        "token": {
+          "label": "Token of the bot",
+          "hint": "At api.slack.com/apps, create an app with the scopes chat:write and files:write, install it in your Slack and copy the Bot User OAuth Token.",
+          "wrong": "The token of the bot begins with xoxb-."
+        },
+        "chat": {
+          "label": "Channel",
+          "hint": "The #name of the channel or its ID, such as C0123456789. Invite the app to the channel first, with /invite.",
+          "wrong": "A channel is a #name or an ID, such as C0123456789."
+        }
+      }
+    },
+    "whatsapp": {
+      "cost": "Meta charges for each message, straight to your WhatsApp Business account. The price depends on the country and on the category of the template.",
+      "limit_one": "This organization sends at most {{count}} message a day.",
+      "limit_other": "This organization sends at most {{count}} messages a day.",
+      "number": {
+        "label": "Phone number ID",
+        "hint": "Under WhatsApp › API Setup, in the dashboard of the app. It is not the number itself."
+      },
+      "business": {
+        "label": "WhatsApp Business account ID",
+        "hint": "On the same screen, right below."
+      },
+      "token": {
+        "label": "Token of a system user",
+        "hint": "Under Business settings › System users, with whatsapp_business_messaging and whatsapp_business_management. The temporary token lasts one day."
+      },
+      "secret": {
+        "label": "App secret",
+        "hint": "Under App settings › Basic. It proves that each notice came from Meta."
+      },
+      "template": {
+        "label": "Message template",
+        "hint": "The text has to say how to stop, as “Reply STOP to get no more”. Make the template in WhatsApp Manager and wait for the approval.",
+        "choose": "Choose a template",
+        "read": "Get templates",
+        "none": "This account has no template.",
+        "failed": "Could not get the templates."
+      },
+      "problem": {
+        "not_approved": "not approved",
+        "has_media": "has an image, a file or a button that cannot be filled in here",
+        "no_way_out": "does not say how to stop",
+        "other_use": "only for sign-in codes"
+      },
+      "fill": {
+        "title": "Name of the dashboard or analysis",
+        "numbers": "Main numbers, or the condition of the alert",
+        "date": "Date and time",
+        "organization": "Name of the organization",
+        "link": "Link to open in the studio"
+      },
+      "people": {
+        "label": "Who gets it",
+        "hint": "Only people who agreed. Write how each one agreed: it is kept with the date and who wrote it. Whoever replies STOP gets nothing more at once, and only they can come back, by replying START.",
+        "phone": "Number with the country",
+        "phoneExample": "+1 650 555 1234",
+        "name": "Name",
+        "nameExample": "Name",
+        "how": "How they agreed",
+        "howExample": "e.g. signed the form on Dec 10",
+        "add": "Add a person",
+        "remove": "Remove {{who}}",
+        "stopped": "Asked to stop"
+      },
+      "wrong": {
+        "number": "The ID of the number has only digits, and is not the phone number.",
+        "business": "The ID of the account has only digits.",
+        "token": "That does not look like the token of a system user.",
+        "secret": "The app secret has 32 characters, from 0 to 9 and from a to f.",
+        "template": "Choose an approved template that says how to stop.",
+        "values": "Choose what goes in each variable of the template.",
+        "people": "Write each number with + and the code of the country, only once, and how the person agreed."
+      },
+      "setup": {
+        "title": "WhatsApp is not connected to this server yet. Nothing is sent before it is, because nobody could ask to stop.",
+        "open": "In the dashboard of the app at Meta, open WhatsApp › Configuration.",
+        "paste": "Under Webhook, paste the callback URL and the verify token below.",
+        "subscribe": "Subscribe to the fields messages and user_preferences.",
+        "test": "Come back here and send a test: it goes to the first person of the list.",
+        "url": "Callback URL",
+        "token": "Verify token",
+        "copy": "Copy {{what}}",
+        "again": "Check again",
+        "failed": "Could not load the data of this channel."
+      },
+      "today": "Today: {{sent}} of {{limit}} messages of the organization.",
+      "stopped_one": "{{count}} person asked to stop",
+      "stopped_other": "{{count}} people asked to stop"
     },
     "urlLabel": "URL",
     "urlHintSlack": "Create it at api.slack.com › Incoming Webhooks. It starts with https://hooks.slack.com/services/.",
@@ -1526,7 +1796,7 @@
       "label": "Channels",
       "none": "No channels configured. Create one under Settings › Delivery channels.",
       "loadFailed": "Could not load the channels.",
-      "delivery": "Slack and webhooks get the headline numbers and a link; attachments go by email only.",
+      "delivery": "Email, Telegram, Discord and the Slack app get the charts and the attachments. Webhooks, the ones of Slack too, get the headline numbers and a link.",
       "count_one": "{{count}} channel",
       "count_other": "{{count}} channels",
       "disabled": "Disabled"
@@ -1536,7 +1806,7 @@
       "pdf": "PDF — the whole dashboard, as on the screen",
       "csv": "CSV — one file per analysis",
       "xlsx": "XLSX — one workbook with a sheet per analysis",
-      "hint": "Generated server-side and attached to the email deliveries only. Anything over the size limit is replaced by a link to the dashboard, and the email says so.",
+      "hint": "Made on the server and sent by email and to chats, except to a webhook of Slack. Anything over the size limit is replaced by a link to the dashboard.",
       "denied": "You may not download results, so the message goes without files."
     },
     "mail": {
@@ -1836,6 +2106,10 @@
           "data": {
             "name": "Well described data",
             "hint": "Names tables and columns of the connections that the person sees, and marks what can be trusted."
+          },
+          "transforms": {
+            "name": "Generated tables",
+            "hint": "Makes tables in the lake out of queries, where the person already sees every row."
           }
         },
         "analysts": {
@@ -1874,7 +2148,9 @@
         "datasources": "Connections",
         "collections": "Collections"
       },
-      "withFilters": "Search with filters"
+      "withFilters": "Search with filters",
+      "records": "Records",
+      "recordsPartly": "Some models took too long and were left out."
     },
     "settings": {
       "title": "Settings",
@@ -1946,7 +2222,25 @@
       "description": "Ask an editor to create or share an analysis with your team."
     },
     "skipToContent": "Skip to content",
-    "withheld": "The data access rules hide part of this from you, so you cannot edit it. Talk to an administrator of the organization."
+    "withheld": "The data access rules hide part of this from you, so you cannot edit it. Talk to an administrator of the organization.",
+    "inside": {
+      "refused": "Could not sign in",
+      "refusedHint": "Reload this page. If it goes on, talk to whoever takes care of this system.",
+      "back": "Back to the folders",
+      "nothing": "Choose a dashboard on this page.",
+      "path": "Path of the folders",
+      "title": "Dashboards",
+      "search": "Search for a dashboard",
+      "folders": "Folders",
+      "notFound": "No dashboard with this name.",
+      "empty": "There are no dashboards here yet.",
+      "more": "Showing {{shown}} of {{total}}. Search by name to find the others.",
+      "ask": "New question",
+      "new": "New dashboard",
+      "newName": "Name of the dashboard",
+      "create": "Create",
+      "backToDashboard": "Back to the dashboard"
+    }
   },
   "auth": {
     "login": {
@@ -2057,6 +2351,23 @@
     }
   },
   "connections": {
+    "tables": {
+      "section": "Tables: which to show and when to update the list",
+      "tablesOnly": "Show only these",
+      "tablesOnlyExample": "sales_*\ncustomers",
+      "tablesExcept": "Hide these",
+      "tablesExceptExample": "*_tmp\nlog_*",
+      "hint": "One name in each line. The * stands for any text. Empty shows all of them. This is for order, not for protection: whoever writes SQL still reads the hidden ones.",
+      "when": "When to read the list of tables again",
+      "manualHint": "No set time: the list is read when somebody opens the connection, at most once a day, or when they ask to update it."
+    },
+    "connectionString": {
+      "label": "Paste the connection string",
+      "hint": "Optional. It fills in the fields below and goes away: the string is neither kept nor sent.",
+      "fill": "Fill in",
+      "filled": "The fields are filled in. Check them before you save.",
+      "unknown": "This string could not be understood. Fill in the fields below."
+    },
     "title": "Connections",
     "subtitle": "Databases connected to your organization",
     "new": "New connection",
@@ -2066,8 +2377,8 @@
       "description": "Turn a spreadsheet into a queryable table. The file lands in your organization's \"Uploads\" database.",
       "dropzone": "Drop the file here, or choose one below",
       "choose": "Choose file",
-      "fileLabel": "CSV or XLSX file",
-      "limits": "CSV or XLSX up to 10 MB, 200,000 rows and 200 columns.",
+      "fileLabel": "Spreadsheet file",
+      "limits": "Excel (.xlsx or .xls), ODS or CSV up to 10 MB, 200,000 rows and 200 columns.",
       "tooBig": "File larger than 10 MB. Split it, or use a connection instead.",
       "tableLabel": "Table name",
       "tableHint": "Lowercase letters, digits and _ (up to 40 characters).",
@@ -2109,7 +2420,9 @@
       "formulas_one": "{{count}} formula: the result saved in Excel will be imported. The formula is not recalculated.",
       "formulas_other": "{{count}} formulas: the results saved in Excel will be imported. Formulas are not recalculated.",
       "reasons": {
-        "invalid_file": "The file could not be read. Use a valid UTF-8 CSV or XLSX file.",
+        "invalid_file": "The file could not be read. Use a spreadsheet of Excel or LibreOffice, or a CSV in UTF-8.",
+        "password": "The spreadsheet has a password. Save it without one and send it again.",
+        "old_version": "This spreadsheet is from before Excel 97. Open it in a current program and save it as .xlsx.",
         "empty": "The spreadsheet is empty.",
         "sheet_missing": "The selected worksheet no longer exists. Choose another worksheet.",
         "too_many_sheets": "The workbook has more than 100 worksheets.",
@@ -2144,11 +2457,13 @@
       "missingColumns": "Not in the file",
       "extraColumns": "Not in the table",
       "repeated": "This same file went to this table before. If you send it again, its rows will be there twice.",
-      "appendReview": "The table has {{before}} rows. With {{more}} more, it will have {{after}}."
+      "appendReview": "The table has {{before}} rows. With {{more}} more, it will have {{after}}.",
+      "atAddress": "Is the file at a site, FTP or SFTP?",
+      "readAddress": "Read it from its address, from time to time"
     },
     "empty": {
       "title": "No connections",
-      "description": "Connect MySQL, PostgreSQL or SQLite to start querying your data.",
+      "description": "Connect your database, or upload a spreadsheet, to start querying.",
       "action": "Connect database",
       "viewerDescription": "No connections are available to you. Ask an administrator to connect data or review your access."
     },
@@ -2190,7 +2505,20 @@
       "sslKey": "Client private key",
       "nameType": "Kind of name",
       "firebirdPath": "Path or alias of the database",
-      "charset": "Characters"
+      "charset": "Characters",
+      "addressType": "Kind of address",
+      "authDatabase": "Database of the user",
+      "catalog": "Catalog",
+      "region": "AWS region",
+      "workgroup": "Workgroup",
+      "results": "S3 folder for results",
+      "accessKey": "Access key ID",
+      "secretKey": "Secret access key",
+      "workspace": "Workspace address",
+      "sqlWarehouse": "SQL warehouse ID",
+      "clientId": "Client ID",
+      "token": "Token or secret",
+      "tls": "Use TLS"
     },
     "test": "Test connection",
     "testing": "Testing…",
@@ -2212,6 +2540,16 @@
       "snowflake": "Snowflake",
       "oracle": "Oracle",
       "firebird": "Firebird",
+      "redshift": "Amazon Redshift",
+      "trino": "Trino / Starburst",
+      "athena": "Amazon Athena",
+      "databricks": "Databricks",
+      "spark": "Apache Spark",
+      "mongodb": "MongoDB",
+      "motherduck": "MotherDuck",
+      "druid": "Apache Druid",
+      "vertica": "Vertica",
+      "sybase": "SAP ASE (Sybase)",
       "lake": "Lake"
     },
     "status": {
@@ -2230,7 +2568,8 @@
     "tabs": {
       "connection": "Connection",
       "schema": "Schema",
-      "diagram": "Diagram"
+      "diagram": "Diagram",
+      "writing": "Writing"
     },
     "form": {
       "createTitle": "New connection",
@@ -2238,6 +2577,8 @@
       "namePlaceholder": "Production · Store",
       "sqlitePathHint": "Path to the .sqlite file on the server, inside the allowed root.",
       "sqlsrvOptionsHint": "TLS for SQL Server. Only trust the certificate when the server uses a self-signed one on a network you control.",
+      "sybaseOptionsHint": "TLS for SAP ASE, which listens for it on a port of its own. Without it, what the database answers crosses the network unprotected. Only trust the certificate when the server uses a self-signed one on a network you control.",
+      "druidOptionsHint": "Druid has one database, and is reached over HTTP, by its router. It only gets a password with HTTPS. Turn it off only in a network that you trust, for a Druid without users.",
       "clickhouseOptionsHint": "ClickHouse is reached over HTTP. Enable HTTPS when the server exposes a TLS endpoint — the default port moves from 8123 to 8443.",
       "warehouseReadOnlyHint": "BigQuery and Snowflake have no server-side read-only mode, so mad-dash blocks every statement that is not a SELECT — always, whatever the switch below says. Use a read-only account as well.",
       "projectIdHint": "Leave blank to use the project from the credential file.",
@@ -2279,11 +2620,26 @@
       "oracleService": "Service name",
       "oracleSid": "SID",
       "nameTypeHint": "Old databases usually have a SID.",
+      "postgresSchemaHint": "Optional. Empty uses the default schema of the user, which is often public.",
       "oracleSchemaHint": "Who owns the tables. When blank, the schema of the user itself.",
       "firebirdPathHint": "As the Firebird server sees the file, or its alias in databases.conf (aliases.conf in 2.5).",
       "firebirdRoleHint": "Only if the right to read comes from a role. When blank, none.",
       "charsetAuto": "Automatic",
-      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong."
+      "charsetHint": "Automatic asks the database. Choose Windows-1252 if letters with accents look wrong.",
+      "addressServer": "One server",
+      "addressTypeHint": "Choose mongodb+srv if the address you were given begins like that, as in MongoDB Atlas.",
+      "authDatabaseHint": "The database where the user was created. It is admin when blank.",
+      "trinoSchemaHint": "Where the tables are. When blank, the schema named default.",
+      "trinoOptionsHint": "Trino and Starburst are reached over HTTP, and only get a password with HTTPS. Turn it off only in a network that you trust, for a user without a password.",
+      "workgroupHint": "It limits how much data each query reads. Blank uses primary.",
+      "resultsHint": "Only needed when the workgroup has none.",
+      "athenaHint": "Athena charges for the data that each query reads. Set a limit per query in the workgroup. mad-dash only sends queries that read.",
+      "sqlWarehouseHint": "It is in the connection details of the warehouse, at the end of the HTTP path.",
+      "clientIdHint": "Only for a service principal. Blank means that the token is of a person.",
+      "databricksHint": "It needs Unity Catalog and a SQL warehouse, which starts when somebody asks. mad-dash only sends queries that read.",
+      "motherduckHint": "MotherDuck has no session that only reads. mad-dash undoes what a query writes and only sends SELECT, but prefer the token of a user that only reads.",
+      "motherduckTokenHint": "In Settings › Access Tokens, in MotherDuck.",
+      "sparkOptionsHint": "Without TLS, the user and the password cross the network unprotected. Use it only in a network that you trust or through an SSH tunnel."
     },
     "validation": {
       "nameRequired": "Enter a name",
@@ -2308,7 +2664,13 @@
       "ssl_key_misplaced": "There is a private key in the field of a certificate. It has a field of its own, where it is never shown again.",
       "ssl_key_missing": "Give the private key of the certificate.",
       "ssl_key_password": "This key has a password. Remove it from the key and send it again.",
-      "ssl_pair": "The client certificate and this key are not a pair in PEM format."
+      "ssl_pair": "The client certificate and this key are not a pair in PEM format.",
+      "regionRequired": "Type the region",
+      "accessKeyRequired": "Type the access key ID",
+      "secretRequired": "Type the secret access key",
+      "workspaceRequired": "Type the address of the workspace",
+      "warehouseRequired": "Type the ID of the SQL warehouse",
+      "tokenRequired": "Type the token"
     },
     "testHint": "Runs DNS, TCP, handshake and a trivial query against the database.",
     "testSteps": {
@@ -2611,7 +2973,8 @@
         "sources": {
           "local": "Local",
           "saml": "SAML",
-          "scim": "SCIM"
+          "scim": "SCIM",
+          "host": "Your system"
         },
         "page_one": "Page {{page}} of {{pages}} — {{count}} person",
         "page_other": "Page {{page}} of {{pages}} — {{count}} people",
@@ -2652,7 +3015,8 @@
         "names": {
           "pt-BR": "Portuguese (Brazil)",
           "en": "English",
-          "es": "Spanish"
+          "es": "Spanish",
+          "fr": "French"
         }
       },
       "palette": {
@@ -2851,6 +3215,7 @@
       "assistant": "Assistant",
       "delivery": "Delivery channels",
       "email": "Email",
+      "referrals": "Referrals",
       "team": "Team",
       "groups": "Access groups",
       "security": "Security",
@@ -2860,13 +3225,15 @@
       "metadata": "Metadata",
       "content-as-code": "Content as code",
       "embed": "Embed in your product",
+      "translations": "Translations",
       "api-keys": "API keys",
       "webhooks": "Webhooks",
       "mcp": "AI agents (MCP)",
       "packages": "Solution packages",
       "cache": "Cache",
       "usage": "Usage",
-      "performance": "Query performance"
+      "performance": "Query performance",
+      "own-systems": "People of your system"
     },
     "dataAccess": {
       "description": "Decide which rows and columns each person sees, and check what depends on each connection before you change it.",
@@ -3126,7 +3493,8 @@
         "scim": "SCIM",
         "saml": "SAML",
         "ldap": "LDAP",
-        "oidc": "OIDC"
+        "oidc": "OIDC",
+        "host": "your system"
       },
       "nameHint": "A name starts with a letter and has only small letters, numbers and _.",
       "twice": "The same attribute is written twice. Put the values in one.",
@@ -3209,7 +3577,8 @@
       "redo": "Redo",
       "issuesTitle": "Fix these before saving",
       "serverErrorTitle": "The server rejected the model",
-      "expressionAt": "line {{line}}, column {{col}}"
+      "expressionAt": "line {{line}}, column {{col}}",
+      "tests": "Tests"
     },
     "tables": {
       "available": "Schema tables",
@@ -3519,6 +3888,39 @@
       "conditionsHint": "All the conditions have to be true.",
       "submitCreate": "Create segment",
       "submitSave": "Save segment"
+    },
+    "readings": {
+      "title": "How to read the values of this column",
+      "for": "How to read {{name}}",
+      "open": "JSON: open into fields…",
+      "notRead": "Not read: {{some}} of the first {{all}} values, such as {{example}}. They stay empty. If they are many, try another way.",
+      "epoch": "seconds since 1970",
+      "epoch_ms": "milliseconds since 1970",
+      "iso": "2026-12-31",
+      "dmy": "31/12/2026",
+      "mdy": "12/31/2026",
+      "ymd": "20261231",
+      "decimal_point": "1234.56",
+      "decimal_comma": "1.234,56"
+    },
+    "documents": {
+      "title": "Fields inside {{name}}",
+      "description": "Choose what is inside the JSON of this column. Each choice becomes a field of the model.",
+      "reading": "Reading some values of the column…",
+      "saveFirst": "Save the model to see which fields there are, or write the path of one.",
+      "empty": "No field was found in the values that were read. Write the path of one, if you know it.",
+      "path": "Path of the field",
+      "type": "Type of the field",
+      "pathHint": "For a field that is not in the list. A dot separates the levels.",
+      "pathWrong": "Write the names with a dot between them, like address.city. Up to 6 levels.",
+      "add": "Add fields",
+      "fields": "Fields inside the JSON"
+    },
+    "searchField": {
+      "label": "Find records in the search",
+      "none": "Do not look in this model",
+      "hint": "The general search looks at this field and shows only what each person may see.",
+      "saved": "Search saved."
     }
   },
   "builder": {
@@ -3740,7 +4142,8 @@
       "waterfall": "Waterfall",
       "heatmap": "Heat map",
       "calendar": "Calendar",
-      "map_br": "Map of Brazil",
+      "map_br": "Map",
+      "map_points": "Points on a map",
       "radar": "Radar",
       "treemap": "Treemap",
       "sunburst": "Sunburst",
@@ -3767,7 +4170,6 @@
       "params_one": "{{count}} parameter",
       "params_other": "{{count}} parameters",
       "notReady": "Run the SQL and map the columns to build the analysis.",
-      "aggOf": "{{agg}} of {{metric}}",
       "byDimensionOnly": "by {{dimension}}",
       "topN": "top {{n}}",
       "filters_one": "{{count}} filter",
@@ -3806,8 +4208,8 @@
       "invert": "A drop is positive",
       "invertHint": "For metrics where going up is bad (cost, churn).",
       "zones": "Gauge bands",
-      "zoneWarn": "Warning threshold",
-      "zoneGood": "Good threshold",
+      "zoneWarn": "Red up to",
+      "zoneGood": "Yellow up to",
       "groupBy": "Group by",
       "groupByNone": "No grouping",
       "totals": "Subtotals (sum column)",
@@ -3853,7 +4255,10 @@
       "stageNote": "Caption between {{from}} and {{to}}",
       "stageNotePlaceholder": "of the baseline…",
       "advanced": "More visualization options",
-      "advancedHint": "Labels, legends, axes, series colors and the row limit."
+      "advancedHint": "Labels, legends, axes, series colors and the row limit.",
+      "zoneNone": "No limit",
+      "zoneShare": "A part of the goal",
+      "zonePercent": "Percentage of the goal"
     },
     "params": {
       "detected": "Detected in the SQL (click to declare):",
@@ -4291,7 +4696,50 @@
       "states": "States of Brazil",
       "cities": "Municipalities of {{uf}}",
       "stateHint": "The abbreviation, the name or the IBGE code of each state.",
-      "cityHint": "The name of each municipality, with or without the state, or its IBGE code."
+      "cityHint": "The name of each municipality, with or without the state, or its IBGE code.",
+      "auto": "Automatic: Brazil or the world",
+      "world": "Countries of the world",
+      "allMicro": "Microregions of Brazil",
+      "own": "Maps of the organization",
+      "gone": "This map was deleted",
+      "citiesGroup": "Municipalities of a state",
+      "microGroup": "Microregions of a state",
+      "micro": "Microregions of {{uf}}",
+      "microHint": "The name of each microregion, with or without its state, or its IBGE code.",
+      "worldHint": "The name of each country in English, Portuguese, Spanish or French, or its code.",
+      "ownHint": "The name of each place, as in the file of the map.",
+      "pointsHint": "Name the columns lat and lng, in degrees, or cep. The points go on this map.",
+      "failed": "The maps of the organization could not be loaded.",
+      "new": "Upload a map",
+      "edit": "Edit map",
+      "newHint": "Neighborhoods, sales areas, branches: the outlines come from a GeoJSON file, and everyone in the organization can use the map.",
+      "editHint": "What you change here changes in every analysis that uses this map.",
+      "file": "GeoJSON file",
+      "fileHint": "Up to 5 MB, with points in longitude and latitude. We keep only the outlines and the names.",
+      "property": "Name of each place",
+      "propertyHint": "The field of the file with the same names as your data.",
+      "name": "Name of the map",
+      "send": "Upload map",
+      "sending": "Uploading…",
+      "places_one": "{{count}} place",
+      "places_other": "{{count}} places",
+      "deleted": "“{{name}}” went to the trash.",
+      "taken": "There is already a map with this name.",
+      "cells": "How to show the points",
+      "cellsHint": "With squares, the points that are close become one, with their sum or how many they are.",
+      "pins": "A pin for each point",
+      "across_one": "Squares: {{count}} across",
+      "across_other": "Squares: {{count}} across",
+      "wrong": {
+        "type": "This file is not a GeoJSON with a list of places.",
+        "count": "A map needs from 1 to 1,500 places.",
+        "name": "Every place needs a name of up to 120 characters. This file has no field like that.",
+        "shape": "The file may only have outlines (Polygon or MultiPolygon).",
+        "projection": "The points must be in longitude and latitude (WGS 84).",
+        "size": "The map is too large. Simplify its outlines and send it again.",
+        "tooMany_one": "The organization already has {{count}} map, the most it can have.",
+        "tooMany_other": "The organization already has {{count}} maps, the most it can have."
+      }
     },
     "goals": {
       "title": "Goals",
@@ -4460,6 +4908,15 @@
       "unused": "Use {{name}} in the calculation, or take the card out.",
       "most": "At most 10 cards.",
       "unknown": "A card that you do not see"
+    },
+    "extras": {
+      "panels": "One chart for each series",
+      "panelsHint": "Each series gets its own chart and its own scale, with the same dates or categories. Goals and trend lines are not shown.",
+      "tooltip": "Columns only in the tooltip",
+      "tooltipHint": "They appear when somebody points at the chart, and are not drawn.",
+      "template": "Template of each item",
+      "templateHint": "Write in Markdown. The marks become the values of the row. When it is empty, the list looks as usual.",
+      "place": "Place"
     }
   },
   "dash": {
@@ -4561,7 +5018,12 @@
       "link": "Link",
       "insertFilter": "Insert filter",
       "insertFilterHint": "Shows the current value of the filter in the text",
-      "image": "Picture"
+      "image": "Picture",
+      "page": "Page of another site",
+      "sheet": "Spreadsheet",
+      "live": "Quotes and weather",
+      "action": "Button that writes",
+      "records": "Table to edit"
     },
     "tabs": {
       "label": "Dashboard tabs",
@@ -4694,7 +5156,9 @@
       "filter_removed": "Filter removed: {{key}}",
       "filter_changed": "Filter changed: {{key}}",
       "filter_changed_widget": "Filter {{key}} binding changed on {{name}}",
-      "none": "No changes since the last version."
+      "none": "No changes since the last version.",
+      "widget_changed": "Look changed: {{name}}",
+      "scenarios_changed": "Scenarios changed"
     },
     "publishModal": {
       "title": "Publish dashboard",
@@ -4833,7 +5297,10 @@
       "copy": "Copy",
       "copied": "Copied",
       "copyFailed": "Could not copy the link.",
-      "warning": "Anyone with the link sees the published version.",
+      "warning": {
+        "dashboard": "Anyone with the link sees the published version.",
+        "timeline": "Anyone with the link sees the events there are and the next ones."
+      },
       "revoke": "Revoke",
       "revoked": "Link revoked.",
       "revokeConfirm": {
@@ -4854,15 +5321,23 @@
       "lastDay": "Works until",
       "lastDayHint": "After that day the link answers as if it did not exist. Empty, it never ends.",
       "over": "This link is over. Choose another day and it opens again at the same address.",
-      "waits": "This link is closed: the dashboard now has something of a customer that was not in it when the link was saved. Check what visitors will see before you open it.",
+      "waits": {
+        "dashboard": "This link is closed: the dashboard now has something of a customer that was not in it when the link was saved. Check what visitors will see before you open it.",
+        "timeline": "This link is closed: the timeline now has something of a customer that was not in it when the link was saved. Check what visitors will see before opening it."
+      },
       "open": "Open to visitors again",
       "closed": "This link opens nothing now, because of the rules of data access or of what was published after it.",
-      "warningPassword": "Anyone with the link and the password sees the published version.",
+      "warningPassword": {
+        "dashboard": "Anyone with the link and the password sees the published version.",
+        "timeline": "Whoever has the link and the password sees the events there are and the next ones."
+      },
       "noVisits": "No visits yet",
       "visits_one": "{{count}} visit · last on {{date}}",
       "visits_other": "{{count}} visits · last on {{date}}",
       "goals": "Goals of the organization",
-      "goalsHint": "The charts show the goals that they use. When off, people outside do not see them, nor hear that there are any."
+      "goalsHint": "The charts show the goals that they use. When off, people outside do not see them, nor hear that there are any.",
+      "numbers": "Show the numbers",
+      "numbersHint": "Some events keep the number of a card or of a goal. When this is off, only what was written is shown, and nothing says how a goal ended."
     },
     "embedModal": {
       "title": "Embed dashboard",
@@ -4902,7 +5377,22 @@
       "downloads": "Viewers may download",
       "downloadsHint": "Spreadsheet and CSV of what is on the screen. When off, the buttons are gone and the API refuses.",
       "noDownloads": "no downloads",
-      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too."
+      "readsOthers": "The locked values do not filter the other sources that these cards join or read: {{cards}}. Check that no row of another customer shows, or join by the customer too.",
+      "can": {
+        "title": "What else the page may do",
+        "drill": "Look into any point",
+        "drillHint": "A click opens the records, other groups and the comparison with the rest, also where the author did not allow it. Only in cards whose rows the locked values choose.",
+        "explore": "Ask something else",
+        "exploreHint": "The viewer chooses other numbers, groups and conditions of the same model. Only in cards whose rows the locked values choose.",
+        "hooks": "Tell the page of clicks and links",
+        "hooksHint": "Your page hears each click, opens the links and chooses what a card without data shows.",
+        "translations": "Show the translations",
+        "translationsHint": "Texts come in the language of the page, as written in Settings › Translations."
+      },
+      "writes": "Whoever opens it can write in",
+      "writesHint": "The visitor writes in the real database, inside of the values locked above.",
+      "writesUnavailable": "This token cannot write there. Check that it can be embedded and that each locked value has a field in the card.",
+      "writesEverywhere": "Nothing is locked: whoever opens this can write in every row of the table. Lock a value above to keep them to their own rows."
     },
     "drill": {
       "trail": "Drill-down trail",
@@ -4926,7 +5416,32 @@
       "columns": "Columns",
       "hint": "Applies to this placement only — the analysis itself is unchanged.",
       "hideEmpty": "Hide without results",
-      "hideEmptyHint": "Readers do not see it while the query has no rows, and it comes back by itself. An error always shows."
+      "hideEmptyHint": "Readers do not see it while the query has no rows, and it comes back by itself. An error always shows.",
+      "name": "Title in this dashboard",
+      "type": "Chart",
+      "asIs": "As in the analysis",
+      "legend": "Legend",
+      "legends": {
+        "auto": "On top",
+        "bottom": "At the bottom",
+        "right": "On the right",
+        "off": "No legend"
+      },
+      "showValues": "Written values",
+      "stacked": "Stacked",
+      "horizontal": "Horizontal bars",
+      "panels": "One chart for each series",
+      "yes": "Yes",
+      "no": "No",
+      "types": {
+        "bar": "Bars",
+        "donut": "Donut",
+        "pie": "Pie",
+        "funnel": "Funnel",
+        "bars": "Bars by series",
+        "line": "Lines",
+        "area": "Areas"
+      }
     },
     "geometry": {
       "title": "Position and size",
@@ -5040,6 +5555,108 @@
     "width": {
       "full": "Full width",
       "hint": "When on, the dashboard takes the whole screen. When off, it is as wide as a page."
+    },
+    "together": {
+      "title": "Combine analyses",
+      "description": "Draws other analyses in the same chart. Each one keeps its own permission and its own filters.",
+      "add": "Add to the chart",
+      "hint": "Numbers go with numbers, and charts by category or by date go with one another.",
+      "full": "A card has at most {{count}} analyses besides the first one.",
+      "remove": "Remove {{name}}"
+    },
+    "picker": {
+      "loading": "Loading the analyses…",
+      "failed": "The analyses did not load. Close this and open it again."
+    },
+    "page": {
+      "new": "Page of another site",
+      "edit": "Edit the page",
+      "description": "Shows a page inside the dashboard.",
+      "hint": "Only the sites that this installation allows are shown."
+    },
+    "spots": {
+      "add": "Add a number over the picture",
+      "hint": "Choose an analysis that shows a number. Click on the picture to change its place.",
+      "remove": "Remove {{name}}",
+      "label": "Text over the number",
+      "x": "From the left (%)",
+      "y": "From the top (%)",
+      "size": "Size",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "tone": "Background",
+      "light": "Light",
+      "dark": "Dark",
+      "accent": "Main color"
+    },
+    "scenarios": {
+      "title": "Scenarios",
+      "hint": "A name for values of the filters that go together. The reader chooses the scenario in the filter bar.",
+      "name": "Name of the scenario",
+      "unnamed": "Scenario {{at}}",
+      "remove": "Remove the scenario {{name}}",
+      "add": "Add scenario",
+      "asIs": "Does not change",
+      "range": "2026-01-01..2026-01-31"
+    },
+    "sheet": {
+      "new": "New spreadsheet",
+      "edit": "Edit spreadsheet",
+      "description": "Goals, budgets and sums that are not in the database. You can also paste cells from another spreadsheet.",
+      "title": "Title",
+      "cells": "Cells",
+      "columnName": "Name of the column",
+      "nameOf": "Name of the column {{name}}",
+      "formatOf": "Format of the column {{name}}",
+      "formulaIn": "{{name}}, formula {{formula}}",
+      "formats": {
+        "plain": "As it was written",
+        "number": "Number with 2 decimals",
+        "percent": "Percent",
+        "currency": "Money ({{code}})"
+      },
+      "rows_one": "{{count}} row",
+      "rows_other": "{{count}} rows",
+      "columns_one": "{{count}} column",
+      "columns_other": "{{count}} columns",
+      "fewer": {
+        "rows": "Remove the last row",
+        "columns": "Remove the last column"
+      },
+      "more": {
+        "rows": "One more row",
+        "columns": "One more column"
+      },
+      "help": "A formula starts with =, such as =SUM(B1:B3) or =B1*1.1. There are also AVERAGE, MIN, MAX, COUNT, IF, ROUND and ABS. Whoever only sees the dashboard receives the results, without the formulas."
+    },
+    "live": {
+      "new": "New quotes and weather",
+      "edit": "Edit quotes and weather",
+      "description": "Public numbers, brought from who publishes them. The card shows the source and the date of each one.",
+      "title": "Title (optional)",
+      "kind": "What to show",
+      "quotes": "Quotes and rates",
+      "weather": "Weather in a city",
+      "which": "Which ones",
+      "state": "State",
+      "chooseState": "Choose the state",
+      "city": "City",
+      "cityChosen": "City: {{city}}",
+      "citySearch": "Search for a city…",
+      "cityNone": "No city with this name.",
+      "citiesLoading": "Loading the cities…",
+      "citiesFailed": "The cities did not load.",
+      "quote": {
+        "usd": "US dollar",
+        "eur": "Euro",
+        "gbp": "Pound",
+        "selic": "Selic (target)",
+        "cdi": "CDI",
+        "ipca": "IPCA in the month",
+        "ipca12": "IPCA in 12 months",
+        "igpm": "IGP-M in the month"
+      }
     }
   },
   "embed": {
@@ -5101,7 +5718,7 @@
       "cost_limit": "The query would scan more data than this connection allows. Narrow the query or raise the limit on the connection.",
       "failed": "The database refused the query.",
       "timeout": "The query took longer than it may. Filter the table and try again.",
-      "engine_too_old": "This calculation needs a newer version of the database. In Firebird, from 3 on."
+      "engine_too_old": "This database cannot make this calculation, or needs a newer version for it. In Firebird, from 3 on."
     },
     "sql": {
       "forbidden": "Only read queries are allowed.",
@@ -5157,7 +5774,8 @@
       "not_verified": "In this organization the assistant only uses verified models and dashboards, and this is not one.",
       "unavailable": "The provider of the assistant did not answer, or refused the key. Check the key in the settings.",
       "no_formula": "No formula came out of that. Say it with the names of the fields, or write it yourself.",
-      "no_sql": "No SQL came out of that. Say it with the names of the tables, or write it yourself."
+      "no_sql": "No SQL came out of that. Say it with the names of the tables, or write it yourself.",
+      "slack_refused": "Slack did not take the token."
     },
     "rate": {
       "limited": "Too many requests. Wait a moment."
@@ -5165,7 +5783,8 @@
     "not_found": "Resource not found.",
     "notification": {
       "channel_invalid": "This channel configuration cannot work. Check the field reported below.",
-      "no_destination": "Choose at least one recipient or one channel."
+      "no_destination": "Choose at least one recipient or one channel.",
+      "service_failed": "The service did not answer as it should. Try again, and check the token and the account of the channel."
     },
     "invitation": {
       "invalid": "This invitation link is no longer valid.",
@@ -5178,7 +5797,8 @@
       "cancelled": "You cancelled signing in at the provider.",
       "no_account": "Nobody here uses this email address. Ask an administrator for an invitation.",
       "email_unverified": "The provider does not confirm that this email address is yours. Confirm it there, or sign in another way.",
-      "use_organization": "Your company decides how you sign in. Use its button."
+      "use_organization": "Your company decides how you sign in. Use its button.",
+      "provider_refused": "You unlinked this provider from your account. Sign in another way and allow it in My account."
     },
     "semantic": {
       "fanout_key_missing": "Set the table key so sums do not duplicate across to-many joins.",
@@ -5197,8 +5817,13 @@
     "export": {
       "too_many": "You already have three files being made. Wait for one to finish, or cancel one.",
       "too_large": "It is too large for a PDF. Use filters, or export the tables in Excel or CSV.",
+      "too_wide": "This table has more columns than this kind of file can have. Choose Excel or CSV.",
       "no_pdf": "This installation cannot make PDF files: the Typst program is missing on the server. Choose another format, or ask whoever runs the installation.",
-      "outdated": "What you can see changed after this file was made. Export it again."
+      "outdated": "What you can see changed after this file was made. Export it again.",
+      "empty": "There are no rows to make a document of. Change the filters.",
+      "no_converter": "This installation does not make PDF files of Word documents. Ask for the Word file, or ask whoever runs the server for the converter.",
+      "converter_failed": "The document could not be made into a PDF. Ask for the Word file.",
+      "template": "The template asks for columns that this table does not have, or that are hidden from you. Whoever edits the table can fix it."
     },
     "version": {
       "breaks": "Something uses what this version does not have.",
@@ -5239,7 +5864,8 @@
         "schedule": "Review when to update.",
         "hours": "Review the hours.",
         "dataSourceUlid": "This kind of database cannot be copied yet.",
-        "engine": "The lake has no connection to change. To delete it, stop copying its tables first."
+        "engine": "The lake has no connection to change. To delete it, stop copying its tables first.",
+        "places": "One of these columns does not say whose the row is. Look again and choose another."
       },
       "no_source": "The connection is in the trash, or its rows may not be copied.",
       "source_changed": "The table, its key or its date of change is no longer in the database.",
@@ -5252,7 +5878,13 @@
       "engine_off": "The engine of the lake did not answer. Try again in a few minutes.",
       "engine_memory": "The engine of the lake had too little memory for this copy.",
       "engine_failed": "The engine of the lake could not finish the copy.",
-      "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer."
+      "other_customer": "There is data here that came from another customer through the lake. It can only go out in dashboards of that customer.",
+      "something_left": "After erasing, something of this person was still in a file of the lake. Try again, and if it goes on, tell whoever runs the server.",
+      "key_unknown": "Somebody was erased from the lake when the server had another APP_KEY, and without it the copy would bring them back. Ask whoever runs the server to put the previous key in APP_PREVIOUS_KEYS.",
+      "key_changed": "The key of the server changed in the middle of the copy, and it began again.",
+      "many_plans": "There are already 10 plans waiting for a decision. Decide one of them first.",
+      "plan_over": "This plan was already decided, or its time is over.",
+      "plan_changed": "Something changed in the database or in the table, and the plan was written again. Read it before you approve it."
     },
     "repository": {
       "invalid": "The repository cannot be used like this.",
@@ -5279,7 +5911,7 @@
       "missing": "This is not at the service any more, or the connection does not reach it.",
       "unexpected": "The answer of the service was not as expected.",
       "too_large": "The file or the answer is too large.",
-      "values": "A value does not match the type of its column.",
+      "values": "A value of the column “{{column}}” does not match its type.",
       "no_app": "This installation is not registered at the service yet.",
       "needs_login": "This service is connected through its own page.",
       "needs_key": "This service is connected with a key.",
@@ -5294,13 +5926,22 @@
       "running": "This account is being read already.",
       "no_source": "The data connection of this account was deleted.",
       "no_space": "The space for connected accounts is over.",
-      "insecure": "A key is only sent through https.",
+      "insecure": "A key or a password is only sent encrypted: https, SFTP or FTPS.",
       "private": "This address is of the internal network, and this installation does not allow it.",
       "not_yours": "Only who made the connection, or an administrator, changes what is read through it.",
       "page": "The page of the service is not a file. Use the address of publication or download.",
       "currency": "This data connection already has accounts in another currency. Keep this one in a new one, so the amounts are not added.",
       "dashboard_hidden": "There is a dashboard for this service already, and you have no access to it. Ask whoever takes care of the dashboards.",
-      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them."
+      "scope": "One of the permissions was left out at the page of the service. Connect again, and allow all of them.",
+      "link_over": "This link does not work any more. Ask whoever sent it for another one.",
+      "link_full": "This link connected too many accounts already. Ask for another one.",
+      "not_source": "This service takes rows, and has nothing to read.",
+      "sending": "First delete what is sent to other places through this connection.",
+      "columns": "The file does not have the column “{{column}}” any more. What was read before is still here. Check the columns to read it again.",
+      "host_key": "The server showed another key, and not the one that was kept. Ask whoever takes care of it before you take the new one.",
+      "private_key": "This private key could not be read. Paste the whole key, without a password of its own.",
+      "certificate": "The certificate of the server is not valid.",
+      "empty": "The file came without rows. What was read before is still here. If it really should be empty, use “Read a period again”."
     },
     "question": {
       "sourceMissing": "What this question reads is not there any more.",
@@ -5354,7 +5995,94 @@
       "unknown_column": "A column of the query does not exist. Check the names.",
       "permission_denied": "The user of the connection may not read one of the tables.",
       "syntax_error": "The database did not understand the SQL. Check how it is written.",
-      "answer_too_large": "The answer is too large. Ask for fewer columns or rows."
+      "answer_too_large": "The answer is too large. Ask for fewer columns or rows.",
+      "too_many_documents": "The question reads more documents of MongoDB than this server allows. Read a view with fewer documents, or ask whoever runs the server to raise the limit."
+    },
+    "account": {
+      "device_unknown": "This browser has no way to receive notices.",
+      "devices_full": "You already have 10 devices. Remove one before turning on another.",
+      "device_silent": "The notice did not get to the device. See whether it is online, or turn the notices on in it again."
+    },
+    "live": {
+      "off": "This installation does not bring quotes nor the weather.",
+      "unavailable": "The source of these numbers did not answer. Try again in a few minutes."
+    },
+    "post": {
+      "profile_in_use": "Posts still wait to go out through here. Cancel them first.",
+      "is_out": "This post is out, is going out, or may be out. It stays as it is.",
+      "changed": "The post changed after you opened it. Close this, look at it, and try again.",
+      "not_ready": "A network would not take this post as it is. See what is missing.",
+      "needs_person": "Only a person, here in the studio, publishes.",
+      "no_space": "There is no space left for pictures and videos. Delete the ones that nobody uses."
+    },
+    "ad": {
+      "needs_person": "Only a person, here in the studio, changes ads.",
+      "changed": "The network or the account is not as it was on the screen. Nothing was done. See what changed and confirm again.",
+      "is_out": "This change was already confirmed, or another one of the same campaign is on its way.",
+      "not_ready": "This change cannot be made now. See why on the screen.",
+      "account_in_use": "Changes are on their way in this account, or somebody has to look at one."
+    },
+    "write": {
+      "unavailable": "This connection cannot be written.",
+      "refused": "The database did not accept the change, and nothing was saved.",
+      "conflict": "The row changed or is no longer there. Load it again.",
+      "repeated": "This change was already sent.",
+      "unknown": "The database did not confirm that it saved. Look at the rows before you try again.",
+      "failed": "The procedure failed, and may have changed something before that. Look at the rows before you try again."
+    },
+    "transform": {
+      "invalid": "Some choice is not possible. Look at the query again.",
+      "running": "This table is being made. Wait for it to end, or cancel it.",
+      "in_use": "“{{label}}” is made of this table. Change or delete that one first.",
+      "reasons": {
+        "name": "In the name of the table, use only small letters, digits and _, beginning with a letter.",
+        "taken": "The lake already has a table with this name.",
+        "room": "The lake of this organization has as many tables as it may.",
+        "params": "The query has a :parameter, and nobody is there to fill it in when the table is made. Write the value in its place.",
+        "columns": "Two columns of the result have the same name, or one has none. Name each one with AS.",
+        "missing": "The result does not have the column that shows what changed, or the ones that tell each row apart. Run the query and choose again.",
+        "cycle": "This table would be made of itself. Take the table that depends on this one out of the query.",
+        "dataset": "The model of this table does not exist any more, or is of another connection.",
+        "calculated": "The question works something out after the database, and that does not go in the table. Take the calculations away and try again.",
+        "engine": "Tables are only made in the lake.",
+        "per_customer": "In this connection each customer has their own database, and a table cannot be made in all of them yet.",
+        "mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+        "tags": "Use at most 20 labels, of up to 40 letters each.",
+        "schedules": "This organization has as many schedules as it may.",
+        "schedule": "This schedule is not possible. Look at the fields again.",
+        "empty": "The table has no data yet. Make it first.",
+        "model_gone": "The model does not exist any more, or already reads this table.",
+        "model_changed": "The model changed after the table was made from it. Turn it into a table again.",
+        "model_params": "The model has parameters to fill in, and a table has nobody to do it.",
+        "model_joins": "A join of the model repeats rows or takes some away, and the numbers would change in one table. Say in the model that each row meets at most one, or write the query yourself.",
+        "model_empty": "The model reads no column.",
+        "checks": "A check is about a column that the result does not have, or is not complete.",
+        "changed": "The table changed a moment ago. See what it has before you open it."
+      },
+      "no_source": "The connection is in the trash, or its rows have rules of access now.",
+      "too_many_rows": "More rows than fit in one time",
+      "column_missing": "The result does not have the column that shows what changed or the one that tells each row apart any more, or two have the same name. Edit the query.",
+      "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
+      "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
+      "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+      "origin_failed": "A table that this one is made of was not made this time.",
+      "check_failed": "The new rows did not pass the check."
+    },
+    "data_test": {
+      "invalid": "This test is not possible. Look at the fields again.",
+      "no_source": "The connection is in the trash, or its rows have rules of access now.",
+      "no_number": "The answer is not a number that can be compared.",
+      "rules": "The rows of this connection have rules of access, so the number is another for each person and cannot be tested.",
+      "reasons": {
+        "metric": "The model does not have this metric any more.",
+        "segment": "The model does not have this segment any more.",
+        "limits": "Say the least or the most, and the least under the most.",
+        "params": "The model asks for a value to be read, and a test has nobody to fill it in.",
+        "schedule": "This schedule is not possible. Look at the fields again.",
+        "room": "The model has as many tests as it may.",
+        "no_source": "The connection of this model does not exist any more.",
+        "per_customer": "In this connection each customer has their own database, so there is no number of all of them."
+      }
     }
   },
   "assistant": {
@@ -5579,6 +6307,18 @@
           "running": "Reading analysis data…",
           "done": "Analysis data read"
         },
+        "list_comments": {
+          "running": "Reading the comments…",
+          "done": "Comments read"
+        },
+        "add_comment": {
+          "running": "Writing the comment…",
+          "done": "Comment written"
+        },
+        "list_figures": {
+          "running": "Reading the numbers of the analysis…",
+          "done": "Read the numbers of the analysis"
+        },
         "update_dashboard": {
           "running": "Updating dashboard…",
           "done": "Dashboard updated"
@@ -5602,6 +6342,14 @@
         "revoke_public_link": {
           "running": "Revoking public link…",
           "done": "Public link revoked"
+        },
+        "share_timeline": {
+          "running": "Creating the link of the timeline…",
+          "done": "Link of the timeline created"
+        },
+        "revoke_timeline_link": {
+          "running": "Revoking the link of the timeline…",
+          "done": "Link of the timeline revoked"
         },
         "create_embed_token": {
           "running": "Creating embed token…",
@@ -5718,6 +6466,126 @@
         "compare_customers": {
           "running": "Comparing customers…",
           "done": "Customers compared"
+        },
+        "list_lake_tables": {
+          "running": "Looking at the copies of the lake…",
+          "done": "Looked at the copies of the lake"
+        },
+        "get_lake_table": {
+          "running": "Looking at how the copy is…",
+          "done": "Looked at the copy"
+        },
+        "inspect_lake_source": {
+          "running": "Looking at what can be copied…",
+          "done": "Looked at the table of origin"
+        },
+        "query_lake": {
+          "running": "Asking the lake…",
+          "done": "Asked the lake"
+        },
+        "propose_lake_plan": {
+          "running": "Writing a copy plan…",
+          "done": "Copy plan ready for your decision"
+        },
+        "get_lake_plan": {
+          "running": "Looking at what was decided…",
+          "done": "Looked at the plan"
+        },
+        "cancel_lake_plan": {
+          "running": "Taking the plan back…",
+          "done": "Plan taken back"
+        },
+        "run_lake_table": {
+          "running": "Asking for a new copy…",
+          "done": "Asked for a new copy"
+        },
+        "cancel_lake_run": {
+          "running": "Stopping the copy…",
+          "done": "Copy stopped"
+        },
+        "list_metrics": {
+          "running": "Listing metrics…",
+          "done": "Metrics listed"
+        },
+        "search_records": {
+          "running": "Looking for records…",
+          "done": "Looked for records"
+        },
+        "check_ad_account": {
+          "running": "Checking the ad account…",
+          "done": "Ad account checked"
+        },
+        "list_ads": {
+          "running": "Reading the ads…",
+          "done": "Ads read"
+        },
+        "list_ad_creatives": {
+          "running": "Reading the creatives…",
+          "done": "Creatives read"
+        },
+        "propose_ad_change": {
+          "running": "Writing the proposal…",
+          "done": "Proposal ready for a person to confirm"
+        },
+        "propose_ad_boost": {
+          "running": "Writing the boost proposal…",
+          "done": "Boost proposal ready for a person to confirm"
+        },
+        "list_ad_changes": {
+          "running": "Reading the changes of the ads…",
+          "done": "Changes of the ads read"
+        },
+        "list_post_profiles": {
+          "running": "Looking at where to publish…",
+          "done": "Pages read"
+        },
+        "list_post_choices": {
+          "running": "Reading the options of the page…",
+          "done": "Options read"
+        },
+        "list_post_snippets": {
+          "running": "Reading the ready texts…",
+          "done": "Ready texts read"
+        },
+        "list_posts": {
+          "running": "Reading the posts…",
+          "done": "Posts read"
+        },
+        "get_post": {
+          "running": "Reading the post…",
+          "done": "Post read"
+        },
+        "create_post": {
+          "running": "Writing the draft of the post…",
+          "done": "Draft of the post created"
+        },
+        "update_post": {
+          "running": "Changing the draft of the post…",
+          "done": "Draft of the post changed"
+        },
+        "comment_on_post": {
+          "running": "Commenting on the post…",
+          "done": "Comment sent"
+        },
+        "delete_post": {
+          "running": "Deleting the post…",
+          "done": "Post deleted"
+        },
+        "list_transforms": {
+          "running": "Looking at the generated tables…",
+          "done": "Generated tables consulted"
+        },
+        "get_transform": {
+          "running": "Looking at the generated table…",
+          "done": "Generated table consulted"
+        },
+        "create_transform": {
+          "running": "Making a generated table…",
+          "done": "Generated table made"
+        },
+        "run_transform": {
+          "running": "Asking to make it again…",
+          "done": "Asked for"
         }
       }
     },
@@ -6069,7 +6937,8 @@
       "event": "Events",
       "term": "Glossary",
       "letterhead": "Letterheads",
-      "goal": "Goals"
+      "goal": "Goals",
+      "region": "Maps"
     },
     "deletedBy": "Deleted by {{name}} · {{when}}",
     "deletedUnknown": "Deleted {{when}}",
@@ -6162,6 +7031,9 @@
       "goal": {
         "cards": "The charts that used it are without the goal until it is back.",
         "back": "The charts that used it show the goal again."
+      },
+      "region": {
+        "cards": "The analyses that used it say that the map is gone until it comes back."
       }
     },
     "empty": {
@@ -6229,6 +7101,7 @@
       "permission_denied": "Permission denied",
       "syntax_error": "Syntax error",
       "answer_too_large": "Answer too large",
+      "too_many_documents": "Too many documents",
       "timeout": "Timed out"
     },
     "detail": {
@@ -6311,13 +7184,15 @@
       "newTimeline": "New timeline",
       "addEvent": "Event",
       "import": "Import CSV",
+      "share": "Share",
       "edit": "Edit",
       "archive": "Archive",
       "unarchive": "Unarchive",
       "delete": "Delete",
       "deleteEvent": "Delete event",
       "toggleEvents": "Show events",
-      "markHere": "Mark an event here"
+      "markHere": "Mark an event here",
+      "markNumber": "Mark this number"
     },
     "empty": {
       "title": "No timelines yet",
@@ -6362,6 +7237,10 @@
       "descriptionField": "Details",
       "descriptionPlaceholder": "Optional — the context that explains the number",
       "timeline": "Timeline",
+      "number": "Number that goes with it",
+      "noNumber": "None",
+      "numberHint": "It is kept as it is now, even if the card changes later.",
+      "keepNumber": "Keep the number",
       "noTimeline": "You have no timeline yet to keep this event on.",
       "createTimeline": "Create the first one",
       "create": "Mark event",
@@ -6382,6 +7261,12 @@
         "date_invalid": "unrecognized date format",
         "title_missing": "no title"
       }
+    },
+    "share": {
+      "title": "Share “{{name}}”",
+      "description": "An address that shows the events of this timeline without signing in.",
+      "nobodyHint": "Only the events without numbers of a customer.",
+      "customerHint": "The general events and the ones with numbers of this customer."
     },
     "dashboard": {
       "button": "Events",
@@ -6493,7 +7378,104 @@
     "readerSource": "Source for readers (optional)",
     "readerSourceExample": "E.g. Company ERP sales",
     "readerNotesHint": "Generated definitions and this source will appear in analyses, including embeds and public links when you share them. Review the texts below before creating.",
-    "readerSourceMissing": "Not yet supplied by the author"
+    "readerSourceMissing": "Not yet supplied by the author",
+    "invoicing": {
+      "title": "Invoicing",
+      "summary": "Invoices issued, value invoiced and who buys the most.",
+      "grain": "Use one row per invoice issued. To leave canceled ones out, set the status filter.",
+      "date": "Issue date",
+      "value": "Invoice value",
+      "group": "Customer, product or category",
+      "definition": "Invoices = row count. Value invoiced = sum of the value column. Average value = average per invoice. Invoiced does not mean received, and taxes and returns are not deducted.",
+      "labels": {
+        "count": "Invoices",
+        "sum": "Value invoiced",
+        "avg": "Average invoice",
+        "kpis": "Invoicing indicators",
+        "trend": "Value invoiced by month",
+        "breakdown": "Value invoiced by group",
+        "detail": "Monthly invoicing summary"
+      }
+    },
+    "payables": {
+      "title": "Payables",
+      "summary": "What is left to pay, to whom and when it is due.",
+      "grain": "Use one row per bill and a column with the balance still to be paid, after payments.",
+      "date": "Due date",
+      "value": "Balance to pay",
+      "group": "Supplier or category",
+      "definition": "Only rows with a balance above zero. Open bills = count of those rows. Balance to pay = sum of the balances. The schedule groups by due date and does not tell what is late.",
+      "labels": {
+        "count": "Open bills",
+        "sum": "Balance to pay",
+        "avg": "Average balance",
+        "kpis": "Payables indicators",
+        "trend": "Balance by due month",
+        "breakdown": "Balance by group",
+        "detail": "Due date schedule"
+      }
+    },
+    "cash": {
+      "title": "Cash flow",
+      "summary": "Money in, money out and what was left in each month.",
+      "grain": "Use one row per movement, with money out as negative values. If the source has a type column, set the sign first.",
+      "date": "Movement date",
+      "value": "Signed movement value",
+      "group": "Category or account",
+      "definition": "In = sum of the values above zero. Out = sum of the values below zero, shown without the sign. Balance of the period = in minus out. It does not include what was there before the first movement.",
+      "labels": {
+        "count": "Movements",
+        "sum": "Balance of the period",
+        "avg": "Average movement",
+        "in": "Money in",
+        "out": "Money out",
+        "kpis": "Cash indicators",
+        "trend": "Money in and out by month",
+        "breakdown": "Money out by category",
+        "detail": "Monthly cash summary"
+      }
+    },
+    "tickets": {
+      "title": "Support tickets",
+      "summary": "How many arrive, about what and how long they take.",
+      "grain": "Use one row per ticket and the time to solve it in a single unit, such as hours. Leave the time of open tickets empty.",
+      "date": "Opening date",
+      "value": "Time to solve",
+      "group": "Topic, team or priority",
+      "definition": "Tickets = row count, on the opening date. Average time = average of the times filled in, in the unit of the source: open tickets are in the count and not in the time.",
+      "labels": {
+        "count": "Tickets",
+        "sum": "Total time",
+        "avg": "Average time to solve",
+        "kpis": "Ticket indicators",
+        "trend": "Tickets opened by month",
+        "breakdown": "Tickets by group",
+        "detail": "Daily ticket summary"
+      }
+    },
+    "people": {
+      "title": "People",
+      "summary": "How many people, in which areas, and the payroll.",
+      "grain": "Use one row per person. To count only who works today, set the status filter.",
+      "date": "Hiring date",
+      "value": "Salary",
+      "group": "Area, position or branch",
+      "definition": "People = row count. Payroll = sum of the salaries, without charges or benefits. Average salary = average of the values filled in. The trend counts hirings, not how many people there were in each month. Salaries are personal data: check who can see the dashboard.",
+      "labels": {
+        "count": "People",
+        "sum": "Payroll",
+        "avg": "Average salary",
+        "kpis": "People indicators",
+        "trend": "Hirings by month",
+        "breakdown": "People by group",
+        "detail": "Hirings and salaries by month"
+      }
+    },
+    "limitsMonthly": "It uses all the history available. The trend and the table group by month, with up to 24 months in the table; the ranking shows up to 10 groups. Averages and sums ignore null values.",
+    "example": "See a ready example",
+    "exampleHint": "A dashboard of this kit with invented data, for you to open and change as you like.",
+    "exampleName": "{{kit}} · example",
+    "exampleSource": "Invented data"
   },
   "solutions": {
     "title": "Solution packages",
@@ -6527,7 +7509,8 @@
     "kinds": {
       "models": "Model",
       "widgets": "Analysis",
-      "dashboards": "Dashboard"
+      "dashboards": "Dashboard",
+      "maps": "Map"
     },
     "statuses": {
       "created": "Create",
@@ -6556,7 +7539,11 @@
       "unknown_keys": "The package contains unsupported properties.",
       "question_sources": "A question on this dashboard joins or asks other sources, and a package cannot carry that yet. Take it out of the dashboard first.",
       "too_many_dependencies": "The solution exceeds the dependency limit per package.",
-      "unsupported_version": "This package version is not supported. Update mad-dash before importing."
+      "unsupported_version": "This package version is not supported. Update mad-dash before importing.",
+      "map_gone": "A card shows a map of the organization that is gone. Choose another map in the card and export again.",
+      "map_in_trash": "The map is in the trash of the destination. Restore it, or erase it, and review again.",
+      "invalid_map": "The drawing of this map is not valid. Export the solution again.",
+      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses."
     },
     "changed": "Changes: {{fields}}",
     "fields": {
@@ -6700,7 +7687,10 @@
       "connections": "Connections",
       "localUpdates": "Local updates",
       "alerts": "Alerts",
-      "reports": "Reports"
+      "reports": "Reports",
+      "lake": "Copies of the lake",
+      "transforms": "Generated tables",
+      "tests": "Tests of the models"
     },
     "coverage_other": "{{count}} configured · {{unknown}} unverified",
     "coverage_zero": "{{count}} configured · {{unknown}} unverified",
@@ -6757,7 +7747,22 @@
         "alert_overdue": "Evaluation is more than 30 minutes overdue, allowing for the configured alert cooldown. Review the scheduler and queue; the delay does not identify which process stopped.",
         "report_overdue": "More than 30 minutes have passed since the scheduled time without a corresponding send record. Review the scheduler, queue and task configuration before retrying.",
         "delivery_paused": "It is paused, so nothing is sent.",
-        "delivery_ownerless": "Its owner left, so nothing is sent. Take it over to turn it on again."
+        "delivery_ownerless": "Its owner left, so nothing is sent. Take it over to turn it on again.",
+        "lake_ok": "The last copy went well, and the next one is on time.",
+        "lake_failed": "The last copy failed. Dashboards stay with the version from before. Open the table to see why.",
+        "lake_key_unknown": "The copy is stopped: somebody was erased from the lake with an APP_KEY that the server does not have any more. Put the previous key in APP_PREVIOUS_KEYS.",
+        "lake_held": "A check held the copy. Open the table and decide whether it is published.",
+        "lake_late": "The copy is more than 30 minutes late. Check the scheduler and the queue.",
+        "lake_running": "The table is being copied.",
+        "lake_empty": "Nothing was copied yet.",
+        "transform_ok": "The last time worked.",
+        "transform_failed": "The table was not made the last time. The dashboards still have the data from before. Open the table to see why.",
+        "transform_running": "The table is being made.",
+        "transform_empty": "The table has no data yet.",
+        "test_ok": "The number is as expected.",
+        "test_broken": "The number is not as expected. Look before you trust the dashboards that use the model.",
+        "test_failed": "The number could not be read. Open the test to see why.",
+        "test_unverified": "It was not tested yet."
       }
     },
     "runtime": {
@@ -6891,9 +7896,10 @@
     "deliveries": {
       "kind": "Kind",
       "kinds": {
-        "all": "Alerts and reports",
+        "all": "Alerts, reports and sent tables",
         "alert": "Alert",
-        "report": "Report"
+        "report": "Report",
+        "outlet": "Sent table"
       },
       "show": "Show",
       "shows": {
@@ -6903,7 +7909,7 @@
         "paused": "Paused"
       },
       "search": "Search by name",
-      "empty": "No alert or report here.",
+      "empty": "No alert, report or sent table here.",
       "paused": "Paused",
       "ownerless": "Without an owner",
       "owner": "Owner: {{name}}",
@@ -6921,7 +7927,8 @@
       "ownHelp": "From now on it is sent with your access: whoever gets it sees the numbers that you may see.",
       "deleteNamed": "Delete the one of {{name}}",
       "deleteTitle": "Delete the one of {{name}}?",
-      "deleteHelp": "Nobody gets it any more. You can bring it back from the trash."
+      "deleteHelp": "Nobody gets it any more. You can bring it back from the trash.",
+      "deleteHelpOutlet": "Nothing else is sent. What is already in the other service stays there."
     },
     "work": {
       "title": "Background work",
@@ -6945,7 +7952,9 @@
         "copies": "Copy of a model",
         "rollups": "Prepared summary",
         "warming": "Warm-up",
-        "tables": "Reading the tables"
+        "tables": "Reading the tables",
+        "outlets": "Sending a table",
+        "goals": "End of a goal"
       },
       "statuses": {
         "done": "Done",
@@ -7042,6 +8051,10 @@
         "encrypted_address": {
           "title": "The address uses HTTPS",
           "help": "Passwords and numbers can be read on the way. Only who runs the server puts HTTPS in front of it, and the address in APP_URL."
+        },
+        "systems_open_studio": {
+          "title": "No outside system opens the studio",
+          "help": "Whoever has the secret of a system that opens the studio enters as anybody but the owner, without a second step. Turn off what you do not use."
         }
       }
     }
@@ -7090,7 +8103,10 @@
         "factor_off": "Turned off the second step",
         "factor_reset": "Second step was reset",
         "passkey_added": "Added a passkey",
-        "passkey_removed": "Removed a passkey"
+        "passkey_removed": "Removed a passkey",
+        "provider_linked": "An account was linked",
+        "provider_refused": "Unlinked a provider",
+        "provider_allowed": "Allowed a provider"
       },
       "methods": {
         "password": "password",
@@ -7103,7 +8119,8 @@
         "google": "Google",
         "microsoft": "Microsoft",
         "github": "GitHub",
-        "passkey": "passkey"
+        "passkey": "passkey",
+        "host": "system of the organization"
       },
       "previous": "Newer",
       "next": "Older",
@@ -7240,6 +8257,53 @@
       "removed": "Passkey removed.",
       "already": "This device already has a passkey of your account.",
       "stopped": "Nothing was confirmed on the device. Try again, or use another way if it has no passkey of this site."
+    },
+    "emails": {
+      "title": "Emails",
+      "comments": "Comments of the dashboards",
+      "hint": "When somebody mentions you or writes in a conversation that you follow. At most one email every 10 minutes for each conversation.",
+      "saved": "Saved."
+    },
+    "devices": {
+      "title": "App and notices in this device",
+      "hint": "The alerts and the digests that you receive by email also show on the screen of your phone or computer, even with the studio closed. A notice shows the number, so whoever sees your screen can read it.",
+      "apple": "On an iPhone or iPad, first put the studio on the home screen: in Safari, tap Share and then Add to Home Screen. Then open it from there and come back here to turn the notices on.",
+      "unsupported": "This browser does not show notices, or this page does not use https.",
+      "add": "Notify this device",
+      "install": "Install the app",
+      "waiting": "Waiting for your permission…",
+      "done": "Notices will show in this device.",
+      "blocked": "The browser did not allow it. Allow notifications of this address in the settings of the browser, and try again.",
+      "failed": "The notices could not be turned on in this device. Try again.",
+      "here": "{{name}} (this device)",
+      "unnamed": "Device without a name",
+      "added": "Turned on {{at}}",
+      "sent": "Last notice {{at}}",
+      "lastFailed": "The last notice did not arrive",
+      "test": "Test",
+      "testOne": "Test the notices in {{name}}",
+      "tested": "Notice sent. It shows in a few seconds.",
+      "remove": "Remove",
+      "removeOne": "Remove {{name}}",
+      "removed": "This device does not receive notices any more."
+    },
+    "providers": {
+      "title": "Sign in with another account",
+      "hint": "The accounts from elsewhere that open your account here. Unlink the ones that you do not use.",
+      "company": "Your company takes care of how you sign in, so these accounts cannot be used here.",
+      "linked": "Linked {{at}}",
+      "byAddress": "Opens your account when its email address there is the one you have here.",
+      "refused": "Unlinked: it does not open your account.",
+      "refuse": "Unlink",
+      "refuseOne": "Unlink {{name}}",
+      "refuseTitle": "Unlink {{name}}?",
+      "refuseHint": "It stops opening your account, and the sessions that it opened end, except this one. It only comes back if you allow it again.",
+      "done": "Provider unlinked.",
+      "onlyWayIn": "This is your only way in. First choose a password from the sign-in page (Forgot password), or add a passkey.",
+      "allow": "Allow again",
+      "allowOne": "Allow {{name}} again",
+      "allowHint": "The {{name}} account with your email address will open your account here. First confirm that it is you.",
+      "allowed": "{{name}} may open your account again."
     }
   },
   "apiKeys": {
@@ -7316,7 +8380,9 @@
       "organization": "Settings of the organization",
       "assistant": "Assistant",
       "operation": "Usage, history and cache",
-      "code": "Content as files"
+      "code": "Content as files",
+      "posts": "Drafts of posts",
+      "campaigns": "Proposals to change ads"
     },
     "requests_one": "{{count}} request in 30 days",
     "requests_other": "{{count}} requests in 30 days",
@@ -7336,7 +8402,22 @@
     },
     "scopeReadsSQL": "Read, and ask with SQL",
     "usageCommand": "Command",
-    "usageCommands": "By command of the command line"
+    "usageCommands": "By command of the command line",
+    "renew": "Replace",
+    "renewNamed": "Replace the secret of the key {{name}}",
+    "renewHint": "Makes a new secret for the same key. Its role, limits, groups and what it created stay as they are.",
+    "keep": "The current secret",
+    "keeps": {
+      "24": "Works for 24 more hours",
+      "1": "Works for 1 more hour",
+      "0": "Stops now"
+    },
+    "keepHint": "Time to put the new one in the server without stopping anything.",
+    "keepNoneHint": "Choose this if it may be in the wrong hands. What uses it stops until it gets the new one.",
+    "sameEnd": "The same: {{at}}",
+    "previousUntil": "Previous secret works until {{at}}",
+    "previousWorks": "The previous secret also works until {{at}}.",
+    "previousEnded": "The previous secret does not work any more."
   },
   "exports": {
     "open": "Export all rows…",
@@ -7348,7 +8429,10 @@
       "csv": "CSV",
       "json": "JSON",
       "pdf": "PDF",
-      "html": "Web page"
+      "html": "Web page",
+      "ods": "OpenDocument (LibreOffice)",
+      "rtf": "Word (RTF)",
+      "xls": "Excel 97–2003"
     },
     "numbers": "Numbers",
     "shown": "As on the screen",
@@ -7394,6 +8478,108 @@
       "deleteText": "Nobody will be able to download this report any more, and it does not go to the trash. A report made today may have other numbers.",
       "saved": "“{{name}}” was kept.",
       "filters": "Only with the filters: {{filters}}"
+    },
+    "templates": {
+      "title": "Document templates",
+      "description": "A contract, a proposal or labels, filled in with the rows of this table.",
+      "from": "From a template",
+      "isWord": "Word document",
+      "isLabels": "Labels in PDF",
+      "asPdf": "Give it as PDF",
+      "newWord": "New Word template",
+      "newLabels": "New label template",
+      "editNamed": "Change {{name}}",
+      "deleteText": "Whoever sees this table will no longer be able to use this template. The files already made stay.",
+      "name": "Name of the template",
+      "nameExample": "Sales proposal",
+      "save": "Save",
+      "file": "Word file (.docx)",
+      "newFile": "Replace the file (.docx)",
+      "fileHint": "In Word, write the name of the field between double braces in the place of the data. Up to 5 MB, without macros.",
+      "starter": "Download an example with the fields of this table",
+      "starterName": "template",
+      "copyFields": "Click a field to copy it and paste it in Word",
+      "copied": "{{text}} copied. Paste it in the document.",
+      "fields": "Fields of the table",
+      "noFields": "The fields could not be read now. Write their names between double braces.",
+      "how": {
+        "row": {
+          "write": "<<each>> … <<end>>",
+          "is": "repeats for each row. In a table, in the first and in the last cell of the row"
+        },
+        "group": {
+          "write": "<<each: Order>> … <<end>>",
+          "is": "repeats for each order, with its rows inside. With “page” in the place of “each”, one on each page"
+        },
+        "sum": {
+          "write": "<<sum: Total>>, <<average: Total>>, <<count>>",
+          "is": "sums over the rows"
+        },
+        "code": {
+          "write": "<<qr: Code>>, <<barcode: Code>>",
+          "is": "a drawing in the place of the value"
+        },
+        "all": {
+          "write": "<<date>>, <<organization>>, <<logo>>, <<number>>",
+          "is": "from outside the table"
+        }
+      },
+      "sheet": "Sheet",
+      "sheets": {
+        "a4_24": "A4, 3 × 8 (63.5 × 33.9 mm)",
+        "a4_14": "A4, 2 × 7 (99.1 × 38.1 mm)",
+        "a4_65": "A4, 5 × 13 (38.1 × 21.2 mm)",
+        "letter_30": "Letter, 3 × 10 (66.7 × 25.4 mm)",
+        "letter_10": "Letter, 2 × 5 (101.6 × 50.8 mm)",
+        "roll_50": "Roll of 50 × 30 mm",
+        "roll_100": "Roll of 100 × 50 mm",
+        "custom": "Other measures"
+      },
+      "measures": "Measures",
+      "paper": "Paper",
+      "papers": {
+        "a4": "A4",
+        "letter": "Letter",
+        "roll": "Roll: one label per page"
+      },
+      "sizes": {
+        "columns": "Columns",
+        "rows": "Rows",
+        "width": "Width (mm)",
+        "height": "Height (mm)",
+        "top": "Top margin",
+        "left": "Left margin",
+        "gapX": "Space between columns",
+        "gapY": "Space between rows"
+      },
+      "lines": "What is written",
+      "linesHint": "One line of the label on each line. The first one is in bold.",
+      "code": "Code",
+      "codes": {
+        "none": "None",
+        "qr": "QR code",
+        "barcode": "Barcode"
+      },
+      "of": "Value of the code",
+      "copies": "How many of each",
+      "oneCopy": "One",
+      "size": "Size of the letters",
+      "center": "Center the text",
+      "border": "Outline to cut along",
+      "reasons": {
+        "unknown_places": "This table does not have: {{places}}. Check the names of the fields.",
+        "block": "A part that repeats has no beginning or no end. Each <<each>> needs an <<end>>.",
+        "not_word": "This file is not a Word document that can be read. Save it again as .docx.",
+        "macro": "The document has macros. Save it as .docx, without macros.",
+        "foreign_part": "The document has something that is neither text nor a picture, such as a spreadsheet or a chart inside it. Replace it with a picture.",
+        "external_link": "The document looks for something outside of it, such as a picture on the internet or in another computer. Insert the picture in the file itself.",
+        "field": "The document has an automatic Word field that is not accepted: {{field}}.",
+        "too_large": "The document is too large. Make its pictures smaller.",
+        "does_not_fit": "The labels do not fit on the sheet with these measures.",
+        "name_unique": "This table already has a template with this name.",
+        "file_mimes": "Send a .docx file.",
+        "file_max": "The file is larger than 5 MB."
+      }
     }
   },
   "history": {
@@ -7499,6 +8685,9 @@
     "byCustomer": "Customer",
     "byHint": "Each branch, person or customer may have its own goal. Whoever reads only a part of the data sees the goal of that part.",
     "byChanges": "Saving erases the values that each one has now.",
+    "timeline": "Mark how it ends in a timeline",
+    "timelineNone": "Do not mark",
+    "timelineHint": "At the end of each month and year with a value, an event says whether the goal was met, with the number. Only who may see the goal sees that event.",
     "forEach": "for each {{name}}",
     "part": "Whose",
     "partOf": "Goal of",
@@ -7638,6 +8827,10 @@
       "theme_created": "Created a theme",
       "theme_changed": "Changed a theme",
       "theme_deleted": "Deleted a theme",
+      "translations_changed": "Changed the translations of the content",
+      "outlet_created": "Began to send the rows of a card to another service",
+      "outlet_changed": "Changed how the rows of a card are sent",
+      "outlet_deleted": "Deleted the sending of the rows of a card",
       "lake_table_added": "Began to copy a table to the lake",
       "lake_table_changed": "Changed what is copied to the lake",
       "lake_table_removed": "Stopped copying a table to the lake",
@@ -7663,8 +8856,44 @@
       "customer_databases_changed": "Changed the databases of the customers",
       "template_chosen": "Chose a dashboard as a template, or stopped",
       "template_applied": "Applied a template to a customer",
+      "comment_shared": "Shared a conversation with a customer, or stopped",
       "customer_overview_changed": "Changed the indicators of the customer overview",
-      "mail_changed": "Changed the email of the organization"
+      "mail_changed": "Changed the email of the organization",
+      "lake_person_erased": "Erased a person from the lake",
+      "lake_plan_proposed": "Proposed a plan to copy to the lake",
+      "lake_plan_approved": "Approved a plan to copy to the lake",
+      "lake_plan_refused": "Refused a plan to copy to the lake",
+      "post_confirmed": "Confirmed a post",
+      "post_cancelled": "Cancelled a post",
+      "post_published": "Post went out",
+      "post_failed": "Post did not go out",
+      "post_unknown": "Post without an answer from the network",
+      "post_resolved": "Said whether a post is out",
+      "post_reviewed": "Reviewed a post",
+      "post_account_changed": "Changed a publishing account",
+      "post_profile_changed": "Changed a publishing page",
+      "post_link_opened": "Opened an approval link",
+      "post_link_changed": "Changed an approval link",
+      "post_link_closed": "Ended an approval link",
+      "ad_change_proposed": "Proposed a change of ads",
+      "ad_change_confirmed": "Confirmed a change of ads",
+      "ad_changed": "Ads changed",
+      "ad_change_failed": "Change of ads was not made",
+      "ad_change_unknown": "Change of ads without an answer from the network",
+      "ad_change_resolved": "Said whether a change of ads was made",
+      "ad_change_discarded": "Discarded a change of ads",
+      "ad_account_changed": "Changed an ad account",
+      "writing_changed": "Changed the login that writes",
+      "write_target_changed": "Changed what can be written",
+      "rows_written": "Wrote rows in the database",
+      "procedure_called": "Ran a procedure",
+      "writing_undone": "Undid a change in the database",
+      "transform_added": "Made a generated table",
+      "transform_changed": "Changed a generated table",
+      "transform_removed": "Deleted a generated table",
+      "transform_opened": "Opened a generated table to more people",
+      "transform_closed": "Restricted a generated table again",
+      "transform_schedule_changed": "Changed a schedule of generated tables"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7678,7 +8907,15 @@
       "lake_table": "table of the lake",
       "webhook": "webhook",
       "customer": "customer",
-      "study": "research"
+      "study": "research",
+      "lake_plan": "copy plan",
+      "post": "post",
+      "post_profile": "publishing page",
+      "post_link": "approval link",
+      "ad_account": "ad account",
+      "ad_change": "change of ads",
+      "timeline": "Timeline",
+      "transform": "generated table"
     },
     "details": {
       "role": "role",
@@ -7728,7 +8965,10 @@
       "server": "server",
       "domains": "domains",
       "abilities": "helps to administer",
-      "managers": "who takes care"
+      "managers": "who takes care",
+      "service": "service",
+      "renewed": "secret replaced",
+      "keepHours": "previous one works for (hours)"
     },
     "values": {
       "viewer": "viewer",
@@ -7758,7 +8998,12 @@
       "readable": "reading of conversations",
       "limits": "limits",
       "look": "look",
-      "downloads": "downloads"
+      "downloads": "downloads",
+      "destination": "destination",
+      "runsAs": "whose access it uses",
+      "enabled": "on or paused",
+      "schedule": "schedule",
+      "customer": "customer"
     }
   },
   "brand": {
@@ -7889,7 +9134,7 @@
     },
     "services": {
       "rest": "Any address that answers with JSON",
-      "file": "A CSV or XLSX file published at an address",
+      "file": "A CSV, XLSX, ODS or XLS file at a site, FTP, FTPS or SFTP",
       "google_sheets": "A sheet of a Google spreadsheet",
       "meta_ads": "Spend, results and campaigns of Facebook and Instagram",
       "instagram": "Reach, followers, posts and stories of a professional profile",
@@ -7942,7 +9187,9 @@
       "phonetrack": "The lists that its API gives you",
       "greatpages": "The lists that its API gives you",
       "namtab": "The lists that its API gives you",
-      "leaper": "The lists that its API gives you"
+      "leaper": "The lists that its API gives you",
+      "google_sheets_out": "A spreadsheet in the Google Drive of whoever connects",
+      "bigquery": "A table in Google Cloud"
     },
     "steps": {
       "connect": "Connection",
@@ -8002,12 +9249,18 @@
       "developerToken": "Developer token",
       "refreshToken": "Refresh token",
       "corpId": "Company ID (corp ID)",
-      "agentId": "Agency ID (agent ID)"
+      "agentId": "Agency ID (agent ID)",
+      "keyFile": "Key file of the service account (JSON)",
+      "dataset": "Dataset",
+      "project": "Project",
+      "privateKey": "Private key",
+      "hostKey": "Key of the server (fingerprint)"
     },
     "placeholders": {
       "url": "https://",
       "shop": "minha-loja.myshopify.com",
-      "workspace": "minha-empresa.kommo.com"
+      "workspace": "minha-empresa.kommo.com",
+      "hostKey": "SHA256:…"
     },
     "hints": {
       "url": "To change it to another server, the key is asked again.",
@@ -8016,7 +9269,12 @@
       "clientSecret": "It is encrypted and not shown again, not even to you.",
       "consumerSecret": "It is encrypted and not shown again, not even to you.",
       "token": "It is encrypted and not shown again, not even to you.",
-      "keySecret": "It is encrypted and not shown again, not even to you."
+      "keySecret": "It is encrypted and not shown again, not even to you.",
+      "keyFile": "Open the file and paste all of it here. It is encrypted and never shown again.",
+      "dataset": "Only its name, without the one of the project.",
+      "project": "Only when the dataset is in another project than the key.",
+      "privateKey": "Paste the whole key, in the OpenSSH or PEM format and without a password of its own. It is encrypted and never shown again.",
+      "hostKey": "Leave it empty to keep the one that the server shows now. If it changes one day, the reading stops. Erase it to take the new one."
     },
     "choices": {
       "auth": {
@@ -8024,7 +9282,8 @@
         "bearer": "Access key (Bearer)",
         "header": "Key in a header",
         "query": "Key in the address",
-        "basic": "User and password"
+        "basic": "User and password",
+        "sshKey": "User and private key (SSH)"
       },
       "attribution": {
         "account": "As the ad account does",
@@ -8116,7 +9375,8 @@
     "runNotes": {
       "grouped": "The service put the smallest groups together as “(other)”, so a detailed table may have fewer groups than it.",
       "hidden": "The service may have left out rows with few people. Their sum can be lower than the total.",
-      "sampled": "The service estimated these numbers from a part of the events."
+      "sampled": "The service estimated these numbers from a part of the events.",
+      "same": "The file did not change since the last reading, so nothing was written."
     },
     "kinds": {
       "scheduled": "Automatic",
@@ -8495,11 +9755,73 @@
         "Ask the support of the service for access to its API: the address, the key and the lists that it has. It does not publish them.",
         "Type the address and choose the kind of access that they told you.",
         "Then add a table for each list, with the address that the service gave."
+      ],
+      "bigquery": [
+        "In Google Cloud, create a dataset for the tables.",
+        "In IAM > Service accounts, create an account. Give it \"BigQuery Data Editor\" on the dataset and \"BigQuery Job User\" on the project.",
+        "In the new account, under Keys, create a JSON key and paste the file here."
+      ],
+      "file": [
+        "Paste the address of the file: https://, sftp://, ftps:// or ftp://, with the path to it.",
+        "In FTP and FTPS the path begins at the folder of the user. In SFTP it begins at the root of the server, or at /~/ for the folder of the user.",
+        "Choose how to sign in. A password is only sent encrypted, so plain FTP is for open files."
       ]
     },
     "documentation": "Documentation of the service",
     "sample": "List to begin from",
-    "otherTable": "Another one"
+    "otherTable": "Another one",
+    "invited": {
+      "title": "Connect your accounts",
+      "who": "{{organization}} will read the data of the accounts that you choose here. Nothing in them is published or changed, and you can take the access away at the service itself whenever you want.",
+      "choose": "What do you want to connect?",
+      "another": "Connect one more account",
+      "connected": "Connected accounts",
+      "back": "Go back",
+      "close": "All done. You can close this page.",
+      "accounts": "You signed in as {{identity}}. Choose the accounts that may be read.",
+      "again": "Choose again",
+      "notReady": "{{organization}} has not prepared this service yet. Tell whoever sent you the link.",
+      "over": "This link does not work any more",
+      "overHint": "It expired or was closed. Ask whoever sent it for another one.",
+      "failed": "The page did not load",
+      "failedHint": "Check your connection and open the link again."
+    },
+    "health": {
+      "open": "Health",
+      "title": "Account health",
+      "of": "Health of {{name}}",
+      "hint": "Fixed rules look at the last 28 days of the account, and show the numbers behind each thing that they find.",
+      "score": "Score",
+      "none": "No score yet",
+      "noneHint": "It takes at least 14 days read, with ads in the last 28.",
+      "period": "{{from}} to {{to}}",
+      "grades": {
+        "good": "Good",
+        "fair": "Needs attention",
+        "poor": "Poor"
+      },
+      "findings": "What to look at",
+      "allWell": "Nothing to look at",
+      "allWellHint": "No rule found anything wrong.",
+      "campaign": "Campaign: {{name}}",
+      "severities": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "points_one": "−{{count}} point",
+      "points_other": "−{{count}} points",
+      "rules": "How the score is made",
+      "rulesHint": "It begins at 100. High takes 25 points away, medium 12 and low 5, up to 30 for each rule. A result is a conversion, or a lead or purchase when the network counts no conversions.",
+      "results": {
+        "found": "Found",
+        "passed": "All well",
+        "not_given": "The network does not say, or it is not read",
+        "few_data": "Too little to compare"
+      }
+    },
+    "loginHintTakes": "You go to the page of {{service}} and come back here. We only ask for the files that mad-dash makes, and your password never goes through here.",
+    "reviewColumns": "Check the columns"
   },
   "webhooks": {
     "title": "Webhooks",
@@ -8527,8 +9849,16 @@
       "file_downloaded": "File downloaded",
       "subscription_sent": "Subscription sent",
       "alert_triggered": "Alert went off",
+      "account_connected": "Account connected",
       "member_added": "Person joined",
-      "member_removed": "Person left"
+      "member_removed": "Person left",
+      "post_created": "Post created",
+      "post_changed": "Post changed",
+      "post_approved": "Post approved",
+      "post_scheduled": "Post confirmed",
+      "post_published": "Post published",
+      "post_failed": "Post did not go out",
+      "post_deleted": "Post deleted"
     },
     "eventCount_one": "{{count}} event",
     "eventCount_other": "{{count}} events",
@@ -8672,7 +10002,8 @@
       "alert": "alert",
       "subscription": "subscription",
       "resume": "Turn the chosen ones on",
-      "forget": "Leave all of them off"
+      "forget": "Leave all of them off",
+      "outlet": "sent table"
     },
     "shared": {
       "title": "The people of the customer will see every row",
@@ -9136,7 +10467,9 @@
         "types_changed": "A column has another type at the origin and does not fit in the copy any more. Review the columns to copy everything again.",
         "engine_off": "The service of the lake did not answer.",
         "engine_memory": "The service of the lake ran out of memory.",
-        "engine_failed": "The service of the lake could not store the copy."
+        "engine_failed": "The service of the lake could not store the copy.",
+        "key_unknown": "Somebody was erased from the lake when the server had another APP_KEY, and without it the copy would bring them back. Ask whoever runs the server to put the previous key in APP_PREVIOUS_KEYS.",
+        "key_changed": "The key of the server changed in the middle of the copy, and it began again."
       },
       "other": "The copy did not end, and we do not know why. An administrator finds the reason in the log.",
       "datasource": {
@@ -9147,6 +10480,71 @@
       "query": {
         "failed": "The database that it comes from refused the reading. Ask whoever runs it whether the user of this connection may read the table.",
         "timeout": "The database that it comes from took too long to answer. Try at another hour, or read slower."
+      }
+    },
+    "person": {
+      "link": "Erase a person from the lake",
+      "title": "Erase a person",
+      "subtitle": "For when somebody asks to have their data erased. It takes the person out of every version of the tables of the lake.",
+      "onlyAdmins": "Only an administrator can erase a person.",
+      "who": "What identifies the person",
+      "whoHelp": "One in each line: an email, a document, a phone or the code that your system gave them. The more there is, the better they are found.",
+      "tooMany": "At most {{count}} lines at a time.",
+      "look": "Look for them",
+      "looking": "Looking…",
+      "nowhere": "No table has a row with this. Check that it is written as in your system: a hidden column, as j***@example.com, cannot find anybody.",
+      "found": "Where the person is",
+      "foundHelp": "The whole rows are erased, and not only the value that was found. Check only the columns that say whose the row is.",
+      "unsure": "it may be a coincidence: check it before you choose it",
+      "mentions": "They are also in the middle of some texts. Those rows are not erased: correct them at the origin, and the next copy brings the right text.",
+      "erase": "Erase for good",
+      "sureTitle": "Erase this person from the lake?",
+      "sureRows": "{{rows}} in {{columns}}. This cannot be undone.",
+      "sureVersions": "The old versions of every table of the lake are erased too. Dashboards stay with the current one.",
+      "sureOrigin": "Your database is not changed. If the person is still there, the next copies leave them out.",
+      "sureBackup": "Old backups, and files that somebody downloaded, may still have the person.",
+      "began": "Erasing. The list shows how it goes.",
+      "before": "People who were erased",
+      "beforeHelp": "Who they were is not here, because it is not kept.",
+      "none": "Nobody was erased yet.",
+      "again": "Try again",
+      "status": {
+        "erasing": "erasing",
+        "done": "erased and checked",
+        "failed": "did not end"
+      }
+    },
+    "plan": {
+      "title": "Copy plan",
+      "subtitle": "An assistant wrote this plan. Nothing is copied until a person approves it.",
+      "new": "Copy the table {{table}}",
+      "change": "Change the copy of the table {{table}}",
+      "waiting_one": "One plan waits for your decision",
+      "waiting_other": "{{count}} plans wait for your decision",
+      "status": {
+        "waiting": "waits for a decision",
+        "approved": "approved",
+        "refused": "refused",
+        "expired": "its time is over"
+      },
+      "by": "Asked by an assistant for {{person}}, {{when}}",
+      "decided": "Decided by {{person}}, {{when}}",
+      "was": "now: {{value}}",
+      "reads": "Your database is only read, never changed.",
+      "until": "It can be decided until {{when}}.",
+      "approve": "Approve and copy",
+      "approveChange": "Approve the change",
+      "refuse": "Refuse",
+      "did": {
+        "approve": "Approved. The copy is about to begin.",
+        "refuse": "Refused. Nothing was copied."
+      },
+      "see": "See the copy",
+      "checks": {
+        "unique": "no repeated values in {{columns}}",
+        "filled": "{{columns}} always filled in",
+        "rows": "at least {{limit}} rows",
+        "drop": "not losing more than {{limit}}% of the rows"
       }
     }
   },
@@ -9441,7 +10839,8 @@
       "glossary": "glossary term",
       "timelines": "timeline",
       "cards": "card",
-      "dashboards": "dashboard"
+      "dashboards": "dashboard",
+      "maps": "map"
     },
     "parts": {
       "color": "color",
@@ -9462,7 +10861,8 @@
       "filters": "filters",
       "layout": "layout",
       "parent": "collection around it",
-      "official": "official"
+      "official": "official",
+      "drawing": "drawing"
     },
     "reasons": {
       "review_stale": "Something changed since you looked. See the changes again.",
@@ -9488,7 +10888,8 @@
       "source_private": "This card reads one that is only for one dashboard. Move that one to the library.",
       "source_missing": "The model, the card or the table that this card reads is not in this connection.",
       "source_cycle": "This card ends up reading its own answer.",
-      "other": "What is in the file is not valid: {{message}}"
+      "other": "What is in the file is not valid: {{message}}",
+      "too_many_maps": "The destination has as many maps as it can. Delete one that nobody uses."
     },
     "invalid": {
       "url": "This address cannot be used. It begins with https://, has no user or password in it, and is not of an internal network.",
@@ -9625,5 +11026,1512 @@
       "more_other": "{{count}} more accounts",
       "nothing": "No service has this name."
     }
+  },
+  "comments": {
+    "title": "Comments",
+    "hint": "Whoever opens this reads the comments. Type @ to call somebody.",
+    "hintCustomer": "The team reads and answers what you write here.",
+    "open": "Open",
+    "closed": "Resolved",
+    "show": "Which conversations to show",
+    "whole": "About all of it",
+    "part": "About a part of it",
+    "about": "About: {{place}}",
+    "all": "See all",
+    "one": "One conversation",
+    "new": "Write a comment",
+    "reply": "Reply",
+    "send": "Send",
+    "change": "Change the comment",
+    "people": "People to mention",
+    "nobody": "Nobody with that name can open this conversation.",
+    "failed": "This could not be saved. Try again.",
+    "none": "No open conversations",
+    "noneClosed": "No resolved conversations",
+    "more": "Show more",
+    "by": "Comment by {{name}}",
+    "options": "Options of the comment by {{name}}",
+    "team": "Team",
+    "left": "Somebody who left",
+    "edited": "edited",
+    "replies": "Replies",
+    "gone": "Not here any more",
+    "shared": "Shared with the customer",
+    "sharedWith": "Shared with {{name}}",
+    "go": "Go to {{place}}",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "resolved": "Resolved",
+    "resolvedBy": "Resolved by {{name}}",
+    "share": "Share with {{name}}",
+    "shareNew": "Also show it to the people of {{name}}",
+    "shareHint": "The people of {{name}} will read the whole conversation, also what was already written, and may answer. They do not see who of the team wrote.",
+    "shareYes": "Share",
+    "unshare": "Stop sharing",
+    "customerReads": "The people of {{name}} read this conversation.",
+    "removeOne": "Delete the comment?",
+    "removeOneHint": "It goes away for everybody and does not come back.",
+    "removeAll": "Delete the conversation?",
+    "removeAllHint": "The comment and all of its replies go away for everybody and do not come back.",
+    "here": "Comment here",
+    "countHere_one": "{{count}} conversation here",
+    "countHere_other": "{{count}} conversations here",
+    "button": "Comments",
+    "buttonCount_one": "Comments: {{count}} open conversation",
+    "buttonCount_other": "Comments: {{count}} open conversations",
+    "follow": "Follow",
+    "unfollow": "Stop following",
+    "followHint": "Get an email when somebody writes here",
+    "unfollowHint": "Get no more emails about this conversation, unless somebody mentions you",
+    "unfollowed": "You get no more emails about this conversation.",
+    "shareReplies_one": "It has {{count}} reply that they will read too.",
+    "shareReplies_other": "It has {{count}} replies that they will read too."
+  },
+  "translations": {
+    "title": "Translations of the content",
+    "hint": "What the names of dashboards, cards, filters and values are in another language, in the dashboards that a page embeds. The token has to allow it. In the studio, in public links and in PDFs the text stays as it was written.",
+    "failed": "Could not read the translations.",
+    "language": "Language code",
+    "open": "Open language",
+    "fromDashboard": "Bring the texts of a dashboard",
+    "chooseDashboard": "Choose a dashboard",
+    "bring": "Bring texts",
+    "empty": "No texts in this language yet. Bring the ones of a dashboard or write one below.",
+    "translationOf": "Translation of {{text}}",
+    "remove": "Remove {{text}}",
+    "newText": "Text as it is in the dashboard, or a value of the data",
+    "add": "Add",
+    "fromSheet": "Paste from a spreadsheet",
+    "sheetHint": "Two columns: the original text and its translation.",
+    "saved": "Translations saved.",
+    "notSaved": "Could not save the translations.",
+    "missing_one": "{{count}} text without a translation will not be saved, and shows as it was written.",
+    "missing_other": "{{count}} texts without a translation will not be saved, and show as they were written."
+  },
+  "hostLogins": {
+    "title": "People of your system",
+    "hint": "Your system already knows who each person is. It signs a note that is good for a few minutes, and the person enters here without another password: inside the page of your system or in the studio.",
+    "add": "Connect a system",
+    "failed": "Could not save it. Try again.",
+    "empty": "No system connected",
+    "emptyHint": "Connect your system so that its people see the dashboards without signing in again.",
+    "turn": "{{name}} is on",
+    "edit": "Edit {{name}}",
+    "delete": "Delete {{name}}",
+    "deleteHint": "Whoever entered through it is signed out now, and nobody else enters through it. The accounts of the people stay.",
+    "opensStudio": "Opens the studio",
+    "opensStudioHint": "The person also enters the studio, with the role that they have here.",
+    "opensStudioWarning": "Whoever has the secret enters as anybody here, also as an administrator, without a second step. Only the owner is left out. Keep the secret in the server, never in the page. To change it, connect the system again and delete this one.",
+    "addsPeople": "Adds whoever has no account yet",
+    "addsPeopleHint": "A new person only reads, and is of the customer that the note says. When it is off, only who is already here enters.",
+    "can": {
+      "browse": {
+        "title": "Go through the folders",
+        "hint": "The person chooses among the dashboards that they see here. Without it, only the dashboard that the page asks for opens."
+      },
+      "downloads": {
+        "title": "Download files",
+        "hint": "Spreadsheets and PDF of what they see, if they may already download here."
+      },
+      "notices": {
+        "title": "Get notices",
+        "hint": "The person asks for the dashboard by email and for notices of a number, only to their own address."
+      },
+      "ask": {
+        "title": "Ask their own questions",
+        "hint": "They choose a model and build a table or a chart from it, without SQL. Only for people of the organization, and never for the people of a customer."
+      },
+      "edit": {
+        "title": "Change dashboards",
+        "hint": "Whoever is already an editor here also changes, publishes and creates dashboards there. Sharing, moving and deleting stay in the studio."
+      }
+    },
+    "used": "Last used on {{date}}",
+    "neverUsed": "Nobody has entered through it yet",
+    "refused": "Last refusal on {{date}}: {{reason}}",
+    "refusals": {
+      "unsigned": "the signature does not match the secret",
+      "expired": "the note is over",
+      "too_long": "the note is good for more than 5 minutes",
+      "clock": "the clock of your server is ahead",
+      "used": "the note was used before",
+      "incomplete": "something is missing in the note",
+      "not_allowed": "the note asks for more than this system may do",
+      "customer": "the customer is not in the note, or is not the one of the person",
+      "unknown": "the person is not here",
+      "elsewhere": "the person has an account already: invite them to the organization",
+      "refused": "the person may not enter through this system"
+    },
+    "editorHint": "What the people of this system may do. The note of each one may ask for less, and never for more.",
+    "name": "Name",
+    "nameExample": "Customer portal",
+    "mayInside": "Inside the page of your system",
+    "mayInsideHint": "Everybody only reads there, also who is an administrator here, unless you turn on “Change dashboards”.",
+    "people": "People and studio",
+    "create": "Connect",
+    "secret": "Keep the secret",
+    "secretHint": "It is shown only now. Keep it in the server of your system, never in the page: whoever has it enters as the people here.",
+    "kid": "Code of the system (kid)",
+    "secretLabel": "Secret",
+    "copy": "Copy the secret",
+    "kept": "I kept it"
+  },
+  "documents": {
+    "subtitle": "Editing — write, and put charts, tables and numbers in the middle of the text",
+    "empty": "Start writing. Charts, tables and numbers go in the middle of the text.",
+    "part": "Part {{at}} of {{of}}",
+    "actions": {
+      "edit": "Edit text",
+      "up": "Move up",
+      "down": "Move down",
+      "shorter": "Make it shorter",
+      "taller": "Make it taller",
+      "remove": "Remove"
+    },
+    "add": {
+      "label": "Add to the document",
+      "here": "Add here",
+      "text": "Text",
+      "analysis": "Saved analysis",
+      "callout": "Callout",
+      "image": "Image",
+      "link": "Link"
+    },
+    "tools": {
+      "label": "Formatting",
+      "heading": "Heading",
+      "subheading": "Subheading",
+      "bold": "Bold",
+      "italic": "Italic",
+      "list": "List",
+      "quote": "Quote",
+      "link": "Link",
+      "done": "Done"
+    },
+    "number": {
+      "action": "Number",
+      "title": "Put a number in the text",
+      "description": "The number comes from the analysis. It changes with the data, the filters and what the reader may see.",
+      "search": "Search analyses…",
+      "choose": "Choose the analysis that has the number.",
+      "none": "This analysis has no number that fits in a sentence.",
+      "sentences": "Ready sentences"
+    },
+    "names": {
+      "name": "Name",
+      "value": "Value",
+      "value_at": "Day or group of the value",
+      "total": "Total",
+      "average": "Average",
+      "min": "Smallest",
+      "min_at": "Day or group of the smallest",
+      "max": "Largest",
+      "max_at": "Day or group of the largest",
+      "first": "First",
+      "first_at": "Day of the first",
+      "last": "Last",
+      "last_at": "Day of the last",
+      "change": "Change",
+      "change_percent": "Change in %",
+      "point": "Point {{n}}",
+      "pointAt": "Day or group of point {{n}}"
+    },
+    "list": {
+      "form": "Type",
+      "all": "All",
+      "dashboard": "Dashboards",
+      "document": "Documents",
+      "badge": "Document",
+      "dashboardHint": "A grid of charts, tables and numbers.",
+      "documentHint": "A text with charts, tables and numbers in it.",
+      "grid": "Dashboard"
+    },
+    "sentences": [
+      "**[name]**: [value].",
+      "[name] is at **[value]**.",
+      "In [value.at], [name] was **[value]**.",
+      "**[name]**: [total] in total.",
+      "[name] added up to **[total]**, with an average of [average].",
+      "The average of [name] was **[average]**.",
+      "The total of [name] was **[total]**. The largest value was [max], in [max.at].",
+      "The largest value of [name] was **[max]**, in [max.at].",
+      "The smallest value of [name] was **[min]**, in [min.at].",
+      "[name] was between [min] ([min.at]) and [max] ([max.at]).",
+      "[max.at] leads [name], with **[max]**; [min.at] came last, with [min].",
+      "[max.at] made [max] of [name], against an average of [average].",
+      "The last value of [name] was **[last]**, in [last.at].",
+      "[name] ended at **[last]**, against an average of [average].",
+      "The last value of [name] was [last]. The record is [max], in [max.at].",
+      "[name] went from [first] ([first.at]) to **[last]** ([last.at]).",
+      "[name] changed **[change.percent]** between [first.at] and [last.at].",
+      "Between [first.at] and [last.at], [name] changed [change] ([change.percent]).",
+      "[name] went from [first] to [last], a change of **[change.percent]**. The total of the period was [total].",
+      "[name] added up to [total] and changed [change.percent] between [first.at] and [last.at]. The best moment was [max.at], with [max].",
+      "- Total: **[total]**\n- Average: **[average]**\n- Largest: **[max]** ([max.at])\n- Smallest: **[min]** ([min.at])",
+      "- Start: **[first]** ([first.at])\n- End: **[last]** ([last.at])\n- Change: **[change.percent]**",
+      "1. [p1.at]: **[p1]**\n2. [p2.at]: **[p2]**\n3. [p3.at]: **[p3]**",
+      "The first three of the list are [p1.at] ([p1]), [p2.at] ([p2]) and [p3.at] ([p3]).",
+      "[s1.name] added up to **[s1.total]** and [s2.name] to **[s2.total]**.",
+      "On average, [s1.name] made [s1.average] and [s2.name] made [s2.average].",
+      "[s1.name] changed [s1.change.percent] and [s2.name] changed [s2.change.percent].",
+      "At the end, [s1.name] was at **[s1.last]** and [s2.name] at **[s2.last]**."
+    ]
+  },
+  "tools": {
+    "nav": "Tools",
+    "title": "Tools",
+    "subtitle": "Campaign links and the math of who buys ads. It all happens in your browser: nothing that you write is kept or sent.",
+    "wrong": "Write a number from zero on.",
+    "percent": "{{name}} (%)",
+    "units": {
+      "times": "{{value}}x",
+      "months": "{{value}} months"
+    },
+    "utm": {
+      "title": "Link with UTM",
+      "hint": "The marks tell your analytics where each visit came from. Always use the same words: for the analytics, \"Instagram\" and \"instagram\" are two sources.",
+      "addresses": "Addresses, one in each line",
+      "wrong": "Not the address of a site: {{addresses}}",
+      "source": "Source",
+      "medium": "Medium",
+      "campaign": "Campaign",
+      "term": "Term",
+      "content": "Content",
+      "optional": "{{name}} (optional)",
+      "hints": {
+        "source": "Where the person was: google, instagram, newsletter.",
+        "medium": "The kind of traffic: cpc, email, social.",
+        "campaign": "The name of the action: christmas-2026. The marks that the ad fills in, such as {{open}}campaign.name{{close}}, stay as they are.",
+        "term": "The word that was bought, in a search ad.",
+        "content": "What tells two ads of the same campaign apart."
+      },
+      "tidy": "Make them alike: small letters, no accents, and a hyphen in the place of a space",
+      "links": "Links that are ready",
+      "copy_one": "Copy link",
+      "copy_other": "Copy {{count}} links",
+      "copied": "Copied",
+      "notCopied": "The browser did not allow it. Select the text and copy it.",
+      "waiting": "Fill in an address, the source, the medium and the campaign to see the link."
+    },
+    "ads": {
+      "title": "Results of ads",
+      "hint": "Write what you have. Each result shows as soon as the numbers that it needs are there."
+    },
+    "customer": {
+      "title": "Value of a customer",
+      "hint": "What it costs to bring a customer, and what they leave while they buy from you."
+    },
+    "funnel": {
+      "title": "Funnel backwards",
+      "hint": "From the revenue that you want to the budget, with your own rates."
+    },
+    "limit": {
+      "title": "Limit for a sale",
+      "hint": "The most that you can spend for each sale without losing money on it."
+    },
+    "fields": {
+      "spend": "Amount spent",
+      "impressions": "Impressions",
+      "clicks": "Clicks",
+      "conversions": "Conversions",
+      "revenue": "Revenue",
+      "investment": "Investment in marketing and sales",
+      "customers": "New customers",
+      "ticket": "Average sale",
+      "purchases": "Purchases in a month",
+      "stay": "Months that a customer stays",
+      "margin": "Margin",
+      "target": "Revenue that you want",
+      "closing": "Leads that become a sale",
+      "leadRate": "Visits that become a lead",
+      "clickCost": "Cost of a click"
+    },
+    "results": {
+      "cpm": "CPM",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "conversionRate": "Conversion rate",
+      "cpa": "CPA",
+      "roas": "ROAS",
+      "roi": "ROI",
+      "cac": "CAC",
+      "ltv": "LTV",
+      "ratio": "LTV over CAC",
+      "payback": "Payback of the CAC",
+      "sales": "Sales",
+      "leads": "Leads",
+      "visits": "Visits",
+      "budget": "Budget",
+      "expectedRoas": "Expected ROAS",
+      "maxCpa": "Highest CPA",
+      "minRoas": "Lowest ROAS"
+    },
+    "meanings": {
+      "cpm": "Cost of a thousand impressions",
+      "ctr": "Impressions that became a click",
+      "cpc": "Cost of each click",
+      "conversionRate": "Clicks that became a conversion",
+      "cpa": "Cost of each conversion",
+      "roas": "Revenue for each 1 spent",
+      "roi": "Gain over what was spent, with only the ads as a cost",
+      "cac": "Cost of bringing a customer",
+      "ltv": "Margin that a customer leaves",
+      "ratio": "How many times a customer pays what they cost",
+      "payback": "Time until a customer pays what they cost",
+      "sales": "To get to the revenue",
+      "leads": "To get to the sales",
+      "visits": "To get to the leads",
+      "budget": "To pay for the visits",
+      "expectedRoas": "Revenue for each 1 of budget",
+      "maxCpa": "Above it, each sale loses money",
+      "minRoas": "Below it, the ad loses money"
+    }
+  },
+  "referrals": {
+    "title": "Bring others",
+    "hint": "Whoever makes an organization with your link is written down here. A payment or a discount is agreed with who runs this installation.",
+    "start": "Make my link",
+    "link": "Your link",
+    "copy": "Copy",
+    "copied": "Copied",
+    "empty": "Nobody came with the link yet.",
+    "total_one": "{{count}} organization came with the link",
+    "total_other": "{{count}} organizations came with the link",
+    "joined": "Joined on {{at}}",
+    "left": "Does not exist any more",
+    "privacy": "Only the day is shown, without the name of who came.",
+    "failed": "Could not load the referrals."
+  },
+  "slack": {
+    "title": "Assistant in Slack",
+    "hint": "Each person asks with the access that they have here. In Slack the assistant only reads: to create or change something, use the studio.",
+    "failed": "Could not load Slack.",
+    "notSaved": "Could not save. Try again.",
+    "refused": "Slack did not take the token ({{reason}}).",
+    "copyManifest": "Copy manifest",
+    "copied": "Copied",
+    "token": "Bot token",
+    "signingSecret": "Signing secret",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "connected": "Connected to {{team}}. Each person says who they are in Settings › Account and sign-in.",
+    "inChannels": "Answer in channels",
+    "inChannelsHint": "Everybody in the channel reads the answer, which has the access of who asked. When it is off, it only answers in direct messages.",
+    "remove": "Disconnect",
+    "removeHint": "The assistant stops answering in Slack, and people have to say who they are again.",
+    "steps": {
+      "manifest": "Copy the manifest of the app.",
+      "create": "Create an app from a manifest at",
+      "install": "Install it in your Slack, and paste here the Bot User OAuth Token and the Signing Secret."
+    },
+    "mine": {
+      "title": "Slack",
+      "hint": "Ask about your data in the Slack of {{team}}. Get a code and send it to the assistant in a direct message.",
+      "linked": "The assistant in the Slack of {{team}} knows who you are.",
+      "code": "Get a code",
+      "another": "Get another code",
+      "copy": "Copy",
+      "send_one": "Send it to the assistant in a direct message, in the Slack of {{team}}. It works for {{count}} minute, once. Do not give this code to anybody.",
+      "send_other": "Send it to the assistant in a direct message, in the Slack of {{team}}. It works for {{count}} minutes, once. Do not give this code to anybody.",
+      "leave": "Unlink"
+    }
+  },
+  "metrics": {
+    "nav": "Metrics",
+    "description": "The numbers of the models, with what each one means and who answers for it.",
+    "palette": "See, compare and understand the numbers",
+    "search": "Search metrics",
+    "empty": "No metrics yet",
+    "emptyHint": "Metrics are created inside a model.",
+    "noMatches": "No metric with that name.",
+    "more": "Showing {{shown}} of {{total}}. Search by name to find the others.",
+    "owner": "Owner: {{name}}",
+    "back": "Back to metrics",
+    "explore": "Explore",
+    "calculated": "How it is calculated",
+    "noView": "This metric cannot be seen this way: it has no date, or not the chosen field.",
+    "view": {
+      "by": "See by",
+      "time": "Time",
+      "groups": "Fields",
+      "period": "Period"
+    },
+    "compare": {
+      "nav": "Compare",
+      "title": "Compare metrics",
+      "description": "Several metrics in the same period and by the same field, even from different models.",
+      "choose": "Choose {{name}} to compare",
+      "go_one": "Compare {{count}} metric",
+      "go_other": "Compare {{count}} metrics",
+      "add": "Add a metric",
+      "pick": "Choose the metric",
+      "remove": "Remove {{name}}",
+      "together": "In the same chart",
+      "noGroups": "These metrics have no field in common, so they can only be compared over time."
+    },
+    "settings": {
+      "title": "Set up",
+      "description": "It applies to everybody who opens this metric.",
+      "date": "Date",
+      "dateOfModel": "The first date of the model",
+      "dimensions": "See by these fields",
+      "dimensionsHint": "The ones that make sense for this metric. With none marked, all of the model apply.",
+      "library": "In the library",
+      "libraryHint": "It comes first in the list and in the library of the organization.",
+      "saved": "Metric saved."
+    },
+    "library": {
+      "nav": "Library",
+      "description": "The metrics and tables that the organization recommends.",
+      "empty": "The library is empty",
+      "emptyHint": "An administrator or an analyst puts a metric here, in Set up, or a table, in the metadata of its connection.",
+      "tables": "Tables"
+    }
+  },
+  "data": {
+    "nav": "Overview",
+    "title": "Data",
+    "description": "What data the organization has, what each thing means and who answers for it.",
+    "about": {
+      "metrics": "The numbers and how they are calculated",
+      "library": "What the organization recommends",
+      "tables": "Each table and its columns",
+      "models": "Fields and metrics ready to use",
+      "relations": "What uses what",
+      "glossary": "The words of the company",
+      "goals": "What is wanted of each number",
+      "connections": "Where the data comes from"
+    },
+    "models": "Models",
+    "noModels": "No models yet.",
+    "owner": "Owner: {{name}}",
+    "noOwner": "No owner",
+    "changed": "Changed on {{date}}",
+    "relations": "Relations",
+    "relationsOf": "Relations of {{name}}",
+    "history": "History",
+    "historyOf": "History of {{name}}"
+  },
+  "posts": {
+    "nav": "Posts",
+    "subtitle": "What goes to the social networks. Nothing goes out until a person confirms it.",
+    "new": "New post",
+    "newOn": "New post on {{day}}",
+    "nowhere": "No page is turned on for publishing. Ask an administrator.",
+    "nowhereAdmin": "No page is turned on for publishing.",
+    "before": "Previous period",
+    "after": "Next period",
+    "today": "Today",
+    "views": "View",
+    "month": "Month",
+    "week": "Week",
+    "list": "List",
+    "undated": "No date",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "customer": "Customer",
+    "anyCustomer": "Every customer",
+    "network": "Network",
+    "anyNetwork": "Every network",
+    "status": "Status",
+    "anyStatus": "Any status",
+    "empty": "No posts here yet",
+    "emptyHint": "Write a draft, see how it looks in each network, and choose when it goes out.",
+    "nothingFound": "Nothing found",
+    "nothingFoundHint": "Change the filters or the period.",
+    "zone": "Times of {{zone}}.",
+    "untitled": "Untitled",
+    "statuses": {
+      "draft": "Draft",
+      "in_review": "In review",
+      "approved": "Approved",
+      "scheduled": "Scheduled",
+      "held": "On hold",
+      "publishing": "Publishing",
+      "published": "Published",
+      "failed": "Not out",
+      "unknown": "Needs checking"
+    },
+    "content": "Content",
+    "title": "Title",
+    "titleHint": "Only for the calendar",
+    "text": "Text",
+    "where": "Where to publish",
+    "noProfile": "No page is turned on here. An administrator does it in Publishing accounts.",
+    "at": "When",
+    "atHint": "Time of {{zone}}. Without a date, it goes out when somebody confirms it.",
+    "noTime": "Remove the date",
+    "save": "Save draft",
+    "saving": "Saving…",
+    "notSaved": "It could not be saved.",
+    "schedule": "Schedule…",
+    "publishNow": "Publish…",
+    "cancel": "Cancel publishing",
+    "cancelled": "Cancelled. The post is a draft again.",
+    "confirmedFor": "Confirmed for {{at}}. If you change the content or the time, somebody has to confirm it again.",
+    "held": "Somebody asked for a change after this was confirmed, so it does not go out at {{at}}. Read what was asked. Then change the post, or confirm it again as it is.",
+    "confirmedAndChanging": "Confirmed for {{at}}. Saving these changes ends the confirmation.",
+    "inEach": "In each network",
+    "chooseFirst": "Choose where to publish to see how it looks.",
+    "goneProfile": "{{name}}: this page was removed.",
+    "deleteTitle": "Delete this post?",
+    "deleteHint": "It leaves the calendar and does not come back. What is already out stays in the networks.",
+    "leaveTitle": "Leave without saving?",
+    "leaveHint": "What you changed in this post will be lost.",
+    "leave": "Leave without saving",
+    "onlyHere": "Only in {{name}}",
+    "kind": "Kind",
+    "kinds": {
+      "feed": "Post",
+      "reel": "Reel",
+      "story": "Story",
+      "photos": "Photos",
+      "tiktok_feed": "Video"
+    },
+    "counted": "{{size}} of {{most}} characters",
+    "countedAlone": "{{size}} characters",
+    "tooLong": "Over the limit: {{size}} of {{most}} characters",
+    "checkedOnSave": "The rules of this network are checked when you save.",
+    "adjust": "Adjust for this network",
+    "fewer": "Close adjustments",
+    "ownText": "Use another text here",
+    "textIn": "Text in {{name}}",
+    "choose": "Choose",
+    "noChoices": "The network did not say the options of this page.",
+    "seeThere": "See it there",
+    "seeMore": "more",
+    "previewEmpty": "Nothing to show yet",
+    "previewHint": "Approximate: each network may cut it differently.",
+    "fields": {
+      "title": "Title",
+      "tiktok_title": "Title of the photos",
+      "privacy": "Who may see it",
+      "madeForKids": "Is it made for kids?",
+      "board": "Board",
+      "link": "Link",
+      "button": "Button",
+      "comments": "Allow comments",
+      "duet": "Allow duet",
+      "stitch": "Allow stitch",
+      "ownBrand": "Promotes your own brand",
+      "paidPartnership": "It is a paid partnership",
+      "text": "Text",
+      "files": "Files",
+      "profile": "Page",
+      "kind": "Kind"
+    },
+    "choices": {
+      "public": "Public",
+      "unlisted": "Unlisted",
+      "private": "Private",
+      "PUBLIC_TO_EVERYONE": "Everyone",
+      "MUTUAL_FOLLOW_FRIENDS": "Friends",
+      "FOLLOWER_OF_CREATOR": "Followers",
+      "SELF_ONLY": "Only you",
+      "BOOK": "Book",
+      "ORDER": "Order online",
+      "SHOP": "Shop",
+      "LEARN_MORE": "Learn more",
+      "SIGN_UP": "Sign up",
+      "CALL": "Call",
+      "true": "Yes",
+      "false": "No"
+    },
+    "problems": {
+      "required": "Missing: {{field}}.",
+      "long": "{{field}}: at most {{limit}} characters.",
+      "no_text": "This kind of post has no text. Leave the text empty here.",
+      "hashtags": "At most {{limit}} hashtags.",
+      "links": "At most {{limit}} links.",
+      "few": "It needs at least {{limit}} file(s).",
+      "many": "At most {{limit}} file(s).",
+      "videos": "At most {{limit}} video(s).",
+      "mixed": "Pictures and videos do not go together here.",
+      "no_image": "It takes no pictures.",
+      "no_video": "It takes no videos.",
+      "heavy": "It is over {{limit}} MB.",
+      "small": "It needs at least {{limit}} pixels.",
+      "narrow": "Too narrow: the width has to be at least {{limit}} of the height.",
+      "wide": "Too wide: the width may be at most {{limit}} of the height.",
+      "short": "It is shorter than {{limit}} seconds.",
+      "lasting": "It is longer than {{limit}} seconds.",
+      "alt": "A description of at most {{limit}} characters.",
+      "choice": "Choose an option in {{field}}.",
+      "link": "The link has to begin with https://.",
+      "unknown": "This network has no option {{field}}.",
+      "reel": "A video alone goes out as a Reel. Change the kind to Reel.",
+      "angles": "The signs < and > cannot be used.",
+      "button": "Choose a button for the link, or remove the link.",
+      "partnership": "A paid partnership cannot be seen only by you.",
+      "with_files": "A link only goes in a post without pictures or videos.",
+      "kind": "This network has no such kind of post.",
+      "network": "This network is not here any more.",
+      "gone": "This page was removed.",
+      "off": "This page is turned off. An administrator turns it on in Publishing accounts.",
+      "customer": "This page is of another customer.",
+      "variable": "There is no value for {{limit}}.",
+      "missing": "A file is not there any more.",
+      "not_reachable": "This network brings the files from the address of mad-dash, which is not on the internet with https.",
+      "other": "The network would not take this post as it is."
+    },
+    "problemOfFile": "File {{number}}: {{text}}",
+    "reasons": {
+      "late": "The server was out at its time, and a late post does not go out by itself. Choose another date and confirm it.",
+      "changed": "The content changed after it was confirmed. Look at it and confirm it again.",
+      "asked_to_change": "Somebody asked for a change after it was confirmed. Read what was asked, and confirm it again if you still want it as it is.",
+      "archived": "The customer was archived.",
+      "off": "The page was turned off or removed.",
+      "reconnect": "The account has to be connected again.",
+      "person": "Who confirmed it may not publish here any more. Somebody else has to confirm it.",
+      "per_day": "The page reached its limit of posts of the day.",
+      "not_sent": "The post is not in the network. You may confirm it again.",
+      "no_answer": "The network did not answer.",
+      "network_unauthorized": "The network does not take the access any more. An administrator has to connect the account again.",
+      "network_forbidden": "The network says that this account may not publish this.",
+      "network_limited": "The network takes no more posts for now. Try later.",
+      "network_unavailable": "The network was out. The post was not sent.",
+      "network_rejected": "The network refused the post. Check the text and the files.",
+      "network_missing": "The network did not find the page, or something that the post uses.",
+      "other": "The post did not go out."
+    },
+    "unknown": {
+      "title": "Nobody knows whether this post is out",
+      "asking": "It was sent, and the answer was lost. The network is being asked. Nothing is sent again.",
+      "hint": "The network did not say. Open {{name}}, see whether the post is there, and answer here.",
+      "isOut": "It is there",
+      "notOut": "It is not there",
+      "ask": "Ask the network again"
+    },
+    "publish": {
+      "schedule": "Schedule this post?",
+      "scheduleHint": "It goes out by itself on {{at}}, exactly like this. If something changes, somebody has to confirm it again.",
+      "now": "Publish now?",
+      "nowHint": "It goes out now, exactly like this. After that, it can only be deleted in the network itself.",
+      "onlyFiles_one": "{{count}} file, no text",
+      "onlyFiles_other": "{{count}} files, no text",
+      "nowhere": "There is nowhere to publish.",
+      "over": "This time is over. Choose another one, or remove the date to publish now.",
+      "failed": "It could not be confirmed.",
+      "scheduled": "Scheduled.",
+      "sent": "Confirmed. The network is taking the post.",
+      "doing": "Confirming…",
+      "yesSchedule_one": "Schedule in {{count}} page",
+      "yesSchedule_other": "Schedule in {{count}} pages",
+      "yesNow_one": "Publish in {{count}} page",
+      "yesNow_other": "Publish in {{count}} pages",
+      "tiktok": "By posting to TikTok, you agree to its Music Usage Confirmation."
+    },
+    "notes": {
+      "title": "Conversation and review",
+      "empty": "Nobody commented yet.",
+      "kinds": {
+        "asked": "asked for a review",
+        "approved": "approved",
+        "changes": "asked for a change",
+        "comment": "commented"
+      },
+      "before": "about an earlier version",
+      "write": "Write a comment",
+      "saveFirst": "Save the draft before you comment: the conversation is about what is saved.",
+      "failed": "It could not be sent.",
+      "comment": "Comment",
+      "ask": "Ask for a review",
+      "approve": "Approve the content",
+      "change": "Ask for a change",
+      "viaLink": "through the link",
+      "wasShared": "the customer reads it too",
+      "share": "Show this message to who has the link too"
+    },
+    "caption": {
+      "open": "Suggest a caption",
+      "title": "Suggest a caption",
+      "hint": "The assistant writes three options. You choose one, change it, or ignore them.",
+      "ask": "What is the post about?",
+      "example": "E.g.: fresh bread at 7 am, light tone, inviting people for coffee",
+      "suggest": "Suggest",
+      "writing": "Writing…",
+      "failed": "The assistant could not suggest anything now.",
+      "use": "Use this text",
+      "replace": "Replace the text with this one",
+      "useNumber": "Use option {{number}}"
+    },
+    "snippets": {
+      "title": "Ready texts",
+      "hint": "Hashtags, signatures and variables to use again. A variable becomes the value of each customer.",
+      "empty": "No ready texts yet.",
+      "insert": "Insert",
+      "kinds": {
+        "hashtags": "Hashtags",
+        "signature": "Signatures",
+        "variable": "Variables"
+      },
+      "one": {
+        "hashtags": "Set of hashtags",
+        "signature": "Signature",
+        "variable": "Variable"
+      },
+      "kind": "Kind",
+      "name": "Name",
+      "text": "Text",
+      "value": "Value",
+      "add": "Add",
+      "edit": "Edit {{name}}",
+      "delete": "Delete {{name}}",
+      "failed": "It could not be saved. Check whether the name is taken."
+    },
+    "media": {
+      "title": "Pictures and videos",
+      "upload": "Upload",
+      "sending_one": "Uploading {{count}} file…",
+      "sending_other": "Uploading {{count}} files…",
+      "choose": "Choose a file",
+      "chooseHint": "What you choose is copied here. Changing the original does not change the post.",
+      "here": "Already here",
+      "failed": "This file could not be used. Use JPEG, PNG, WebP, GIF, MP4 or MOV.",
+      "gone": "Deleted file",
+      "alt": "Describe it for who cannot see",
+      "altOf": "Description of {{name}}",
+      "earlier": "Move {{name}} earlier",
+      "later": "Move {{name}} later",
+      "remove": "Take {{name}} out of the post",
+      "empty": "No files yet.",
+      "nothing": "Nothing found here.",
+      "use": "Use",
+      "inUse": "In the post",
+      "useNamed": "Use {{name}}",
+      "deleteNamed": "Delete {{name}}",
+      "signIn": "Connect your {{name}} to choose files.",
+      "signInHint": "Only you see what is in your account. Save the draft first: you will leave this page.",
+      "noApp": "This installation is not registered at {{name}} yet. Ask an administrator.",
+      "connect": "Connect {{name}}",
+      "searchIn": "Search in {{name}}",
+      "bring": {
+        "image": "Use as a picture",
+        "video": "Use as a video"
+      },
+      "bringNamed": {
+        "image": "Use {{name}} as a picture",
+        "video": "Use {{name}} as a video"
+      },
+      "bringing": "Copying the file…",
+      "next": "Next page"
+    },
+    "accounts": {
+      "nav": "Publishing accounts",
+      "title": "Publishing accounts",
+      "hint": "Where this organization publishes. They are not the accounts that only read data, and each page begins turned off.",
+      "onlyAdmin": "Only administrators connect networks and turn pages on. Here you connect your own files.",
+      "pages": "Pages",
+      "noPages": "No pages yet. Connect an account below and add its pages.",
+      "logins": "Connected accounts",
+      "loginsHint": "Sign in as somebody who administers the page at the network.",
+      "loginsMine": "Your libraries of files. Nobody else sees what is in them.",
+      "connectTo": "Connect",
+      "connect": "Connect an account",
+      "fetches": "For pictures and videos, this network brings the files from the address of mad-dash, which has to be on the internet with https.",
+      "states": {
+        "reconnect": "Access ended",
+        "expiring": "Ends soon"
+      },
+      "again": "Connect again",
+      "addPages": "Add pages",
+      "disconnect": "Disconnect",
+      "disconnectNamed": "Disconnect {{name}}?",
+      "disconnectHint": "The pages of this account leave. What was published stays in the network.",
+      "disconnectLibrary": "The files already copied stay in the posts.",
+      "nothingThere": "This account administers no page that can publish.",
+      "notAdded": "It could not be added. The page may already be of another customer.",
+      "added": "Added",
+      "add": "Add",
+      "addNamed": "Add {{name}}",
+      "whose": "Whose {{name}} is",
+      "ofTheHouse": "Of the organization",
+      "perDay": "Posts a day",
+      "on": "On",
+      "off": "Off",
+      "turnNamed": "Allow publishing in {{name}}",
+      "remove": "Remove",
+      "removeNamed": "Remove {{name}}?",
+      "removeHint": "Nobody publishes there from here any more. What is out stays in the network.",
+      "apps": "Apps at the networks",
+      "appsHint": "The app that publishes is not the one that reads data."
+    },
+    "approval": {
+      "instagram": "Until Meta approves the app, only the people with a role in it can connect.",
+      "facebook": "Until Meta approves the app, only the people with a role in it can connect.",
+      "threads": "Until Meta approves the app, only the people with a role in it can connect.",
+      "tiktok": "Until TikTok audits the app, posts are only seen by who made them.",
+      "linkedin": "LinkedIn only lets apps with the Community Management API publish in pages.",
+      "youtube": "Until Google audits the project, videos stay private.",
+      "pinterest": "With the trial access of Pinterest, only who made a pin sees it.",
+      "google_business": "Google only opens this API after a request."
+    },
+    "apps": {
+      "meta_posts": {
+        "name": "Meta (Instagram and Facebook)",
+        "steps": [
+          "At developers.facebook.com, create an app of the kind \"Business\", only for publishing.",
+          "Ask for the permissions instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, pages_manage_posts.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "threads_posts": {
+        "name": "Threads",
+        "steps": [
+          "At developers.facebook.com, create an app with the Threads API, only for publishing.",
+          "Ask for the permissions threads_basic, threads_content_publish.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the ID and the secret of Threads. They are not the ones of the Meta app."
+        ]
+      },
+      "tiktok_posts": {
+        "name": "TikTok",
+        "steps": [
+          "At developers.tiktok.com, create an app with Login Kit and the Content Posting API, with \"Direct Post\" on.",
+          "Ask for the permissions user.info.basic, video.publish.",
+          "For photos, verify the domain of mad-dash in \"URL properties\".",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "linkedin_posts": {
+        "name": "LinkedIn",
+        "steps": [
+          "At linkedin.com/developers, create an app tied to the page of your company.",
+          "In \"Products\", ask for the Community Management API. It has to be the only product of the app.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "google_posts": {
+        "name": "Google (YouTube and Business Profile)",
+        "steps": [
+          "At console.cloud.google.com, create a project only for publishing.",
+          "Turn on the YouTube Data API v3. For the Business Profile, ask for access to its APIs.",
+          "In \"Google Auth Platform\" > \"Clients\", create one of the kind \"Web application\".",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "pinterest_posts": {
+        "name": "Pinterest",
+        "steps": [
+          "At developers.pinterest.com, with a business account, ask for an app only for publishing.",
+          "Ask for standard access, so that everybody sees the pins.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "google_drive": {
+        "name": "Google Drive",
+        "steps": [
+          "At console.cloud.google.com, create or choose a project, and turn on the Google Drive API.",
+          "In \"Google Auth Platform\" > \"Clients\", create one of the kind \"Web application\".",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "canva": {
+        "name": "Canva",
+        "steps": [
+          "At canva.com/developers, create an integration of the kind Connect.",
+          "Check the permissions design:meta:read and design:content:read.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      },
+      "meta_ads_changes": {
+        "name": "Meta Ads (changing ads)",
+        "steps": [
+          "At developers.facebook.com, create an app of the kind \"Business\", only for changing ads, and add the Marketing API.",
+          "Ask for the permissions ads_management, pages_show_list, pages_read_engagement and instagram_basic. The last three only read.",
+          "Paste the return address below in the redirect addresses of the app.",
+          "Copy the client ID and the secret here."
+        ]
+      }
+    },
+    "links": {
+      "nav": "Approval links",
+      "title": "Approval links",
+      "hint": "Whoever has the link sees the chosen posts, and approves, asks for a change or comments, without an account. Approving does not publish: the team confirms.",
+      "empty": "No links yet.",
+      "new": "New link",
+      "editing": "Change {{name}}",
+      "name": "Name",
+      "nameHint": "The customer reads this name at the top of the page.",
+      "usualName": "Posts to approve",
+      "customer": "Customer",
+      "house": "Of the organization",
+      "posts": "Posts",
+      "postsHint": "The ones in the calendar now that are not out yet. Change the period to choose others.",
+      "noPosts": "There is no post in this period that is not out yet.",
+      "others_one": "{{count}} more, outside of this period, stays in the link.",
+      "others_other": "{{count}} more, outside of this period, stay in the link.",
+      "lastDay": "Works until",
+      "lastDayHint": "Empty: until somebody ends it.",
+      "password": "Password (optional)",
+      "passwordHint": "At least 6 letters. Send it in another way.",
+      "passwordKept": "This link has a password. Type another one to change it.",
+      "dropPassword": "Take the password away",
+      "create": "Create link",
+      "save": "Save",
+      "back": "Back",
+      "failed": "Could not save the link.",
+      "copy": "Copy the address of {{name}}",
+      "copied": "Address copied.",
+      "copyFailed": "Could not copy. Select the address and copy it.",
+      "edit": "Change {{name}}",
+      "end": "End {{name}}",
+      "endTitle": "End this link?",
+      "endHint": "Whoever has the address opens nothing any more. The answers that came stay in the conversation.",
+      "endYes": "End it",
+      "cancel": "Cancel",
+      "count_one": "{{count}} post",
+      "count_other": "{{count}} posts",
+      "until": "until {{day}}",
+      "locked": "with a password",
+      "ended": "is over",
+      "closed": "closed: it has something of another customer. Choose its posts again.",
+      "send": "Send to the customer"
+    }
+  },
+  "ads": {
+    "nav": "Ads",
+    "subtitle": "Pause, turn on and change the creative. Nothing changes until a person confirms it here.",
+    "new": "New change",
+    "newHint": "Choose what to change. Before it changes, you see the effect and the cost, and confirm.",
+    "closed": "No ad account can be changed from here. An administrator turns one on in Ad accounts.",
+    "closedAdmin": "No ad account can be changed from here. Connect one and turn it on in Ad accounts.",
+    "status": "Status",
+    "all": "All",
+    "empty": "No changes",
+    "emptyHint": "What is proposed and confirmed is listed here.",
+    "more": "Show more",
+    "proposedBy": "proposed by {{name}}",
+    "confirmedBy": "confirmed by {{name}}",
+    "gone": "This change is not here any more.",
+    "kinds": {
+      "boost": "Boost the post",
+      "pause": "Pause",
+      "resume": "Turn on",
+      "creative": "Change the creative"
+    },
+    "does": {
+      "boost": "Boost a post of {{name}}",
+      "pause": "Pause {{name}}",
+      "resume": "Turn on {{name}}",
+      "creative": "Change the creative of {{name}}"
+    },
+    "statuses": {
+      "draft": "Proposed",
+      "confirmed": "Confirmed",
+      "sending": "Sending",
+      "done": "Done",
+      "failed": "Not made",
+      "unknown": "Needs a look"
+    },
+    "account": "Ad account",
+    "customer": "Customer",
+    "what": "What to do",
+    "campaign": "Campaign",
+    "ad": "Ad",
+    "creative": "Creative",
+    "wholeCampaign": "The whole campaign",
+    "choose": "Choose…",
+    "asking": "Asking the network…",
+    "nothingThere": "The network has nothing here.",
+    "review": "See the effect",
+    "currency": "Currency",
+    "proposed": "Proposed by",
+    "confirmed": "Confirmed by",
+    "why": "Reason",
+    "on": "on",
+    "off": "paused",
+    "state": "State",
+    "costs": "May spend",
+    "effect": "Before and after",
+    "before": "Before",
+    "after": "After",
+    "budgetDaily": "{{daily}} a day",
+    "budgetLeft": "{{left}} until the budget ends",
+    "budgetBoth": "{{daily}} a day, and {{left}} more until the budget ends",
+    "noBudget": "the network does not say",
+    "budgetBoost_one": "up to {{amount}}, in {{count}} day",
+    "budgetBoost_other": "up to {{amount}}, in {{count}} days",
+    "page": "Page",
+    "post": "Post",
+    "period": "Period",
+    "days_one": "{{count}} day, from the confirmation",
+    "days_other": "{{count}} days, from the confirmation",
+    "who": "Who sees it",
+    "ages": "{{from}} to {{to}} years old",
+    "boost": {
+      "back": "Back to the post",
+      "hint": "Choose the amount and who sees it. Nothing is spent until somebody sees the effect and confirms.",
+      "notOut": "Only a post that is out on Facebook or Instagram can be boosted.",
+      "noAccount": "No ad account of this customer is on. An administrator turns one on in Ads > Ad accounts.",
+      "amount": "Total amount",
+      "amountIn": "Total amount ({{currency}})",
+      "days": "Days (up to {{most}})",
+      "countries": "Countries",
+      "addCountry": "Add a country…",
+      "removeCountry": "Remove {{name}}",
+      "ages": "Age",
+      "from": "From",
+      "to": "To (65 includes older people)",
+      "notFor": "Posts about credit, jobs, housing, elections or politics have rules of their own. Boost those at the network."
+    },
+    "spendsNothing": "nothing",
+    "notes": {
+      "boost": "The amount is for all of the days together, and each day may spend a different part. The network reviews the ad before it runs.",
+      "pause": "The network may still charge for what was already shown.",
+      "creative": "The budget does not change. The network reviews the ad again, and it may stop meanwhile."
+    },
+    "month": {
+      "title": "This month, from today to its last day",
+      "spent": "The account already spent",
+      "counted": "Others turned on from here may still spend",
+      "maySpend": "This one may spend",
+      "sum": "Possible total",
+      "cap": "Limit of the month",
+      "noCap": "not set",
+      "hint": "The limit only decides what can be turned on from here. It does not stop campaigns that are running, and on a day the network may spend a little over the budget."
+    },
+    "confirm": "Confirm the change",
+    "sure": {
+      "boost": "I checked the account, the amount, the days and who sees it. It may spend. The post is not about credit, jobs, housing, elections or politics.",
+      "pause": "I checked the account and the campaign. Pause it.",
+      "resume": "I checked the account, the campaign and the amount. It may spend again.",
+      "creative": "I checked the account, the ad and the new creative. Change it."
+    },
+    "refresh": "Read the network again",
+    "discard": "Discard",
+    "readAt": "Read from the network at {{at}}. It is read again when you confirm: if something changed, nothing is done.",
+    "notYours": "Only a person in the studio confirms this change.",
+    "onItsWay": "Confirmed. We are sending it to the network, only once.",
+    "unknown": {
+      "title": "We do not know if the change was made",
+      "asking": "We sent it, and the answer was lost. We are asking the network. Nothing is sent again.",
+      "hint": "The network did not say. Open {{name}} in the ads manager, see how it is, and answer here.",
+      "isDone": "It was made",
+      "notDone": "It was not made",
+      "ask": "Ask the network again"
+    },
+    "problems": {
+      "off": "The ad account was turned off or taken away from here.",
+      "already": "It is already like this at the network.",
+      "no_cap": "The account has no limit of the month. An administrator sets it in Ad accounts.",
+      "over_cap": "It would go over the limit of the month.",
+      "no_budget": "The network does not say the budget, so the limit cannot be checked. Turn it on there."
+    },
+    "reasons": {
+      "not_prepared": "The network did not take the campaign. Nothing was spent. A paused campaign with the name \"mad-dash\" may be left there.",
+      "late": "The server was out, and the change was not made late. Confirm it again.",
+      "changed": "Something changed at the network after the confirmation. Look at it and confirm again.",
+      "archived": "The customer was archived.",
+      "off": "The ad account was turned off or taken away.",
+      "reconnect": "The account has to be connected again.",
+      "person": "Who confirmed may not change ads here any more. Somebody else has to confirm.",
+      "not_done": "The network shows it as it was. You can confirm it again.",
+      "no_answer": "The network did not answer.",
+      "network_unauthorized": "The network does not take the login any more. An administrator has to connect the account again.",
+      "network_forbidden": "The network says that this account may not change this.",
+      "network_limited": "The network takes no more requests for now. Try later.",
+      "network_unavailable": "The network was out. Nothing was sent.",
+      "network_rejected": "The network refused the change.",
+      "network_missing": "The campaign, the ad or the creative is not at the network any more.",
+      "other": "The change was not made."
+    },
+    "accounts": {
+      "title": "Ad accounts",
+      "hint": "Where people may change ads, and how much. The login is another one, not the one that only reads data, and each account begins off. Without a limit of the month, nothing can be turned on in it.",
+      "onlyAdmin": "Only administrators connect and turn on accounts, and set the limit.",
+      "list": "Accounts",
+      "none": "No accounts yet. Connect a login below and add its accounts.",
+      "cap": "Limit of a month ({{currency}})",
+      "capSaved": "The limit was saved.",
+      "turnNamed": "Let people change ads in {{name}}",
+      "removeHint": "Nobody changes its ads from here any more. What is on at the network stays on.",
+      "loginsHint": "Sign in as somebody who manages the ads at the network.",
+      "add": "Add accounts",
+      "disconnectHint": "The ad accounts of this login leave. What is on at the network stays on.",
+      "approval": "Until Meta approves the app, only the people registered in it can connect.",
+      "nothingThere": "This login manages no ad account.",
+      "notAdded": "The account could not be added."
+    }
+  },
+  "writing": {
+    "login": {
+      "title": "Login that writes",
+      "hint": "To write in this database, mad-dash enters with another login, only for this. Without one, nobody writes anything. Create in the database a login that only touches the tables you will open here.",
+      "engine": "This kind of database is only read. You can write in PostgreSQL, MySQL and SQL Server.",
+      "username": "Login",
+      "password": "Password",
+      "kept": "Stored. Leave it empty to keep it.",
+      "same": "Use a login that is not the one that reads this connection.",
+      "saved": "Login that writes saved.",
+      "works": "The login got in.",
+      "test": "Test",
+      "turnOff": "Turn writing off",
+      "customers": "Each customer has its own database, and each database needs its own login to write.",
+      "on": "can write",
+      "off": "does not write yet"
+    },
+    "targets": {
+      "title": "What can be written",
+      "hint": "Only what is in this list changes, and only by the people you choose. Whoever does not see a row or a column does not change it either.",
+      "empty": "Nothing is open yet.",
+      "table": "Table",
+      "procedure": "Procedure",
+      "people_zero": "only administrators",
+      "people_one": "{{count}} person or group",
+      "people_other": "{{count}} people or groups",
+      "addTable": "Open a table",
+      "addProcedure": "Register a procedure",
+      "remove": "Close \"{{name}}\"?",
+      "removeHint": "The cards that use it stop writing, and the history of what was written through it is erased. The table in the database stays as it is."
+    },
+    "target": {
+      "edit": "Change what can be written",
+      "tableHint": "Only tables with a primary key are listed: the key says which row changes.",
+      "procedureHint": "People fill in the parameters and the database runs the procedure. What it does inside is not undone from here.",
+      "table": "Table",
+      "procedure": "Procedure in the database",
+      "pickTable": "Choose a table",
+      "name": "Name for people",
+      "description": "Description (optional)",
+      "allows": "People can",
+      "canCreate": "Create rows",
+      "canUpdate": "Change rows",
+      "canDelete": "Delete rows",
+      "mostRows": "Rows at a time, at most",
+      "fields": "Fields",
+      "fieldsHint": "What is shown and what can be changed. The other columns are not shown.",
+      "parameters": "Parameters",
+      "parametersHint": "With the same names and in the same order as in the database.",
+      "addField": "Add a field",
+      "addParameter": "Add a parameter",
+      "people": "Who uses it",
+      "peopleHint": "Administrators always can. The other people also need to see this connection.",
+      "groups": "Groups",
+      "noGroups": "No groups yet.",
+      "members": "People",
+      "embeds": "Can be used in embedded dashboards",
+      "embedsHint": "Only when the token of the site names it. Public links never write."
+    },
+    "field": {
+      "column": "Column",
+      "parameter": "Parameter",
+      "label": "Name",
+      "change": "Can be filled in",
+      "never": "Only shown",
+      "create": "When the row is created",
+      "always": "Always",
+      "kind": "Kind",
+      "key": "key",
+      "remove": "Remove {{name}}",
+      "limits": "Limits and help",
+      "min": "Smallest value",
+      "max": "Largest value",
+      "maxLength": "Length of the text",
+      "help": "Help for who fills it in",
+      "options": "Only these options, one per line",
+      "required": "Required",
+      "secret": "Secret: it is not kept in the history"
+    },
+    "kind": {
+      "text": "Text",
+      "integer": "Whole number",
+      "number": "Number",
+      "boolean": "Yes or no",
+      "date": "Date",
+      "datetime": "Date and time",
+      "moment": "Date and time with zone",
+      "time": "Time",
+      "uuid": "UUID",
+      "json": "JSON"
+    },
+    "card": {
+      "action": "Button that writes",
+      "records": "Table to edit",
+      "hint": "Whoever has no permission sees the dashboard without it.",
+      "target": "Where it writes",
+      "pick": "Choose",
+      "none": "An administrator has to open a table in Connections, in the Writing tab.",
+      "unknown": "Something that you may not use",
+      "button": "Text of the button",
+      "title": "Title (optional)",
+      "text": "Description (optional)",
+      "limits": "Filters of the dashboard",
+      "limitsHint": "The value of the filter chooses the rows and is already filled in. In an embedded dashboard, each value that the token locks needs a field here.",
+      "noLimit": "Not used"
+    },
+    "refused": {
+      "taken": "This is already open in this connection.",
+      "name": "Use only letters, numbers and _ in the names, without repeating.",
+      "table": "This table is not in this connection.",
+      "key": "The table needs a primary key, and the key cannot be changed after the row exists.",
+      "column": "One of the columns is no longer in the table.",
+      "kind": "One of the columns is of a kind that cannot be filled in here.",
+      "range": "The smallest value is larger than the largest.",
+      "max": "There are too many fields or options.",
+      "nothing": "Choose what people can do.",
+      "engine": "This kind of database is only read."
+    }
+  },
+  "transforms": {
+    "nav": "Generated tables",
+    "title": "Generated tables",
+    "subtitle": "Tables of the lake made from a query over the others. The result is ready, and dashboards do not work it out again.",
+    "add": "New generated table",
+    "create": "Create and make it now",
+    "save": "Save",
+    "saved": "Table saved",
+    "madeOf": "made of {{tables}}",
+    "last": "Last time",
+    "rows": "Rows",
+    "label": "What people will call it",
+    "name": "Name of the table",
+    "nameHint": "Only small letters, digits and _. It does not change later.",
+    "nameStays": "The name does not change, because other queries use the table by it.",
+    "description": "What it is for (optional)",
+    "query": "Query",
+    "queryHint": "Write a SELECT over the tables of the lake. Each column of the result needs a name of its own. Run it to see the first rows.",
+    "ofQuestion": "Made from a question of the explorer about a model. The columns have the names of its fields and metrics.",
+    "openModel": "Open the model",
+    "reads": "Made of",
+    "ready": "The table is ready for analyses and models.",
+    "use": "Use the table",
+    "whoSees": "Only who sees everything that this table is made of sees it.",
+    "limits": "Each time may bring up to {{rows}} rows and take up to {{minutes}} min.",
+    "empty": {
+      "title": "No generated table yet",
+      "description": "Join tables of the lake, sum them up or clean the data once, and use the result in as many dashboards as you want.",
+      "noLake": "Copy a table to the lake first",
+      "noLakeHint": "Generated tables are made of the ones that are in the lake. There is none yet.",
+      "openLake": "Open the lake"
+    },
+    "states": {
+      "ok": "Fine",
+      "empty": "No data yet",
+      "running": "Being made",
+      "failed": "Failed"
+    },
+    "how": {
+      "title": "How it is made again",
+      "whole": "All of the table, every time",
+      "wholeHint": "Simple and always right. It is the best when the query is quick.",
+      "changed": "Only what changed",
+      "changedHint": "Reads the newest rows, updates the ones that are there and adds the others.",
+      "runFirst": "Run the query to choose this one.",
+      "noDate": "The result has no column with a date or a number that shows what is new.",
+      "column": "Column that shows what changed",
+      "overlap": "Read the last ones again (hours)",
+      "overlapNumber": "Read the last ones again (how many)",
+      "overlapHint": "It catches what arrived late.",
+      "key": "What tells each row apart",
+      "keyHint": "A new row with the same values here takes the place of the old one.",
+      "deleted": "What is gone from the result stays in the table until you make all of it again.",
+      "says": "Only what changed, by {{column}}. Each row: {{key}}",
+      "short": {
+        "whole": "All of it",
+        "changed": "Only what changed"
+      }
+    },
+    "run": {
+      "now": "Make it now",
+      "whole": "Make all of it again",
+      "cancel": "Cancel",
+      "waiting": "Waiting for its turn.",
+      "reading": "Running the query.",
+      "publishing": "Changing the data of the table.",
+      "leave": "You can leave this page."
+    },
+    "runs": {
+      "title": "History",
+      "none": "It was not made yet.",
+      "asked": "somebody asked",
+      "scheduled": "by itself",
+      "newer": "Newer",
+      "older": "Older",
+      "status": {
+        "waiting": "In the queue",
+        "reading": "Running the query",
+        "publishing": "Publishing",
+        "published": "Ready",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      }
+    },
+    "failed": {
+      "title": "The last time did not work",
+      "other": "Something unexpected happened. Try again.",
+      "stays": "The table still has the data from before.",
+      "nothing": "The table has no data yet.",
+      "tryChanged": "Edit the table and choose “Only what changed”, to read less each time.",
+      "transform": {
+        "too_many_rows": "The query brings more than {{rows}} rows, the most for one time.",
+        "no_source": "The connection is in the trash, or its rows have rules of access now.",
+        "column_missing": "The result does not have the column that shows what changed or the one that tells each row apart any more, or two have the same name. Edit the query.",
+        "column_mark": "The column that shows what changed has to be a date or a whole number. Choose another one.",
+        "column_type": "A column of the result has a type that cannot be kept. Turn it into text in the query.",
+        "no_space": "The lake of the organization is full. An administrator can remove what nobody uses.",
+        "origin_failed": "A table that this one is made of was not made this time, so it stayed as it was. Look at the other one first.",
+        "check_failed": "The new rows did not pass the check, so they were not published."
+      },
+      "short": {
+        "transform": {
+          "too_many_rows": "More rows than fit in one time",
+          "no_source": "The connection cannot be read any more",
+          "column_missing": "A column is missing in the result",
+          "column_mark": "The column that shows what changed does not fit",
+          "column_type": "A column cannot be kept",
+          "no_space": "The lake is full",
+          "origin_failed": "It waited for a table that failed",
+          "check_failed": "It did not pass the check"
+        },
+        "query": {
+          "timeout": "It took too long"
+        }
+      },
+      "query": {
+        "timeout": "The query took longer than {{minutes}} min, the most for one time."
+      }
+    },
+    "remove": {
+      "button": "Delete",
+      "title": "Delete “{{table}}”?",
+      "description": "The table, its data and its history are deleted. The analyses that use it stop working.",
+      "done": "Table deleted"
+    },
+    "tags": {
+      "label": "Labels (optional)",
+      "hint": "A schedule makes together the tables that have its labels. Press Enter to add one.",
+      "placeholder": "E.g. every night",
+      "add": "Add the label {{tag}}",
+      "remove": "Remove the label {{tag}}"
+    },
+    "times": {
+      "title": "Schedules",
+      "subtitle": "When the tables are made by themselves. The ones that depend on another wait for it.",
+      "add": "New schedule",
+      "none": "No schedule yet: the tables are only made again when somebody asks.",
+      "all": "all of the tables",
+      "edit": "Edit the schedule {{name}}",
+      "editTitle": "Edit schedule",
+      "remove": "Delete the schedule {{name}}",
+      "removeTitle": "Delete the schedule “{{name}}”?",
+      "removeHint": "The tables and their data stay. They are only not made again at this time any more.",
+      "next": "next time {{at}}",
+      "tables": "Makes: {{tables}}",
+      "noTables": "No table has these labels.",
+      "running_one": "Being made. {{count}} table to go.",
+      "running_other": "Being made. {{count}} tables to go.",
+      "last": "Last time {{at}}. Ready: {{made}}. Not made: {{failed}}.",
+      "dialogHint": "If a table fails, the administrators and who made it get an email.",
+      "name": "Name",
+      "tags": "Tables with these labels",
+      "tagsHint": "Without a label, it makes all of them. The tables that they depend on are made before, even without a label."
+    },
+    "model": {
+      "offer": "This table was made from the model",
+      "keeps": "The model can read the table from now on, and the analyses stay the same. The history of the model brings it back.",
+      "use": "Use in the model",
+      "done": "The model reads this table now"
+    },
+    "convert": {
+      "button": "Turn into a table",
+      "title": "Turn the model into a table",
+      "hint": "A generated table keeps the rows of the model, one column for each field. The model stays as it is until you choose to use the table in it."
+    },
+    "opening": {
+      "title": "Who sees it",
+      "open": "Everybody who sees the lake, even without seeing where the data came from.",
+      "by": "Decided by {{name}}, {{at}}",
+      "partly": "A connection where the data comes from got rules after the decision. Who does not see that connection has no access until an administrator decides again.",
+      "button": "Open to more people",
+      "close": "Restrict it again",
+      "ask": "Open “{{table}}” to more people?",
+      "askHint": "Everybody who sees the lake will see every row and column of this table, even who does not see the connections that they came from. The decision goes in the audit trail and is about the query of now: when it changes, the table closes again."
+    },
+    "versions": {
+      "title": "Versions",
+      "one": "Version {{number}}",
+      "current": "the one of now",
+      "first": "created",
+      "restored": "the same as version {{number}}",
+      "restore": "Go back to this one",
+      "restoreOne": "Go back to version {{number}}",
+      "done": "The version is back. The table is being made again.",
+      "see": "See the query",
+      "parts": {
+        "label": "name",
+        "description": "description",
+        "query": "query",
+        "mode": "how it is made again",
+        "tags": "labels",
+        "checks": "checks"
+      }
+    },
+    "checks": {
+      "title": "Check before publishing (optional)",
+      "hint": "What has to be true of the new rows.",
+      "rows": "The table has at least some rows",
+      "rowsLimit": "The least",
+      "drop": "The table does not lose many rows at once",
+      "dropLimit": "The most (%)",
+      "unique": "No two rows have the same values in:",
+      "filled": "These columns are never empty:",
+      "fails": "When something is not right",
+      "holds": "Keep the data from before and wait for my decision",
+      "anyway": "Publish anyway, and say it here",
+      "letIn": "Make it again and publish anyway",
+      "warns": "Published, but something is not as you expected",
+      "found": {
+        "rows": "Few rows: {{found}}, and the least is {{limit}}.",
+        "drop": "The table would lose {{found}} rows at once, over {{limit}}%.",
+        "unique": "Repeated rows in {{columns}}: {{found}}.",
+        "filled": "Rows without a value in {{columns}}: {{found}}."
+      }
+    }
+  },
+  "dataTests": {
+    "title": "Tests of {{model}}",
+    "subtitle": "What is expected of the numbers of this model. When one of them changes for no reason, you know it before who opens the dashboard.",
+    "add": "New test",
+    "edit": "Edit test",
+    "empty": "No test yet",
+    "emptyHint": "For example: the revenue is never under zero, or no order is without a customer.",
+    "dialogHint": "When it begins to fail, the administrators and who made it get an email.",
+    "name": "Name",
+    "namePlaceholder": "E.g. no order without a customer",
+    "number": "Number",
+    "rows": "How many rows",
+    "segment": "Only in the segment",
+    "everything": "Everything",
+    "least": "At least",
+    "most": "At most",
+    "limitsHint": "Fill in one or both. For “no row at all”, use 0 as the most.",
+    "between": "between {{least}} and {{most}}",
+    "atLeast": "at least {{least}}",
+    "atMost": "at most {{most}}",
+    "inSegment": "{{number}} in {{segment}}",
+    "found": "Found: {{value}}",
+    "noAnswer": "The number could not be read.",
+    "next": "next time {{at}}",
+    "run": "Test it now",
+    "running": "Testing…",
+    "editOne": "Edit the test {{name}}",
+    "removeOne": "Delete the test {{name}}",
+    "removeTitle": "Delete the test “{{name}}”?",
+    "removeHint": "Nobody will be told about this number any more. The model and the data do not change.",
+    "states": {
+      "passed": "As expected",
+      "broken": "Not as expected",
+      "failed": "No answer",
+      "none": "Not tested yet"
+    },
+    "when": "When to test"
   }
 }

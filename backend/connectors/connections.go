@@ -65,7 +65,7 @@ func invalid(field string) error {
 }
 
 // Connect makes a connection with a key, after the service accepted it.
-func Connect(ctx context.Context, service connector.Connector, name string, fields map[string]string) (*models.ConnectorConnection, error) {
+func Connect(ctx context.Context, link *models.ConnectorLink, service connector.Connector, name string, fields map[string]string) (*models.ConnectorConnection, error) {
 	if err := rowaccess.MustManageSources(ctx); err != nil {
 		return nil, err
 	}
@@ -91,6 +91,10 @@ func Connect(ctx context.Context, service connector.Connector, name string, fiel
 	connection := &models.ConnectorConnection{
 		Connector: spec.Name, Name: titled(name, identity, spec), Identity: nullable(short(identity.Name, 255)), IdentityRef: nullable(short(identity.ID, 255)),
 		Fields: db.NewJSON(shown), Secret: sealed, Status: models.ConnectionActive, AccessUntil: known(tokens.Until), CreatedBy: tenant.Author(ctx),
+	}
+
+	if link != nil {
+		connection.ConnectorLinkID = &link.ID
 	}
 
 	return connection, tenant.Create(ctx, connection)
@@ -145,6 +149,9 @@ func Edit(ctx context.Context, connection *models.ConnectorConnection, name *str
 				whole[field.Name] = strings.TrimSpace(value)
 			}
 		}
+		if moved && whole[connector.HostKey] == connection.Fields.V[connector.HostKey] {
+			delete(whole, connector.HostKey) // the one of the server from before
+		}
 		for _, field := range spec.Auth.Fields {
 			value := strings.TrimSpace(fields[field.Name])
 			switch {
@@ -192,7 +199,8 @@ func Check(ctx context.Context, connection *models.ConnectorConnection) error {
 }
 
 // Disconnect tells the service, and forgets the credential. The accounts that are read
-// through it have to go first, because somebody decides what becomes of their rows.
+// through it have to go first, because somebody decides what becomes of their rows, and so do the
+// cards that are sent through it.
 func Disconnect(ctx context.Context, connection *models.ConnectorConnection) error {
 	if err := rowaccess.MustManageSources(ctx); err != nil {
 		return err
@@ -204,10 +212,35 @@ func Disconnect(ctx context.Context, connection *models.ConnectorConnection) err
 	if count > 0 {
 		return api.Fail(http.StatusConflict, api.ConnectorInUse, "Take away the accounts of this connection first.", map[string]int{"accounts": count})
 	}
-	withdraw(ctx, connection)
-	_, err = tenant.Query[models.ConnectorConnection](ctx).WhereEq("id", connection.ID).Delete(ctx)
+	if count, err = tenant.Query[models.WidgetOutlet](ctx).WhereEq("connector_connection_id", connection.ID).Count(ctx); err != nil {
+		return err
+	}
+	if count > 0 {
+		return api.Fail(http.StatusConflict, api.ConnectorInUse, "Cards are still sent through this connection.", map[string]int{"outlets": count})
+	}
+	// It goes first here, so that of two at the same time one is the last.
+	if _, err := tenant.Query[models.ConnectorConnection](ctx).WhereEq("id", connection.ID).Delete(ctx); err != nil {
+		return err
+	}
+	shared, err := sharesGrant(ctx, connection)
+	if err == nil && !shared {
+		withdraw(ctx, connection)
+	}
 
 	return err
+}
+
+// sharesGrant tells whether the same person came in again through the same app. Many services take
+// back all that a person gave to an app, and not one token: the other connections would stop too.
+func sharesGrant(ctx context.Context, connection *models.ConnectorConnection) (bool, error) {
+	service := connector.Find(connection.Connector)
+	if service == nil || service.Spec().Auth.OAuth == nil || connection.IdentityRef == nil || connection.ClientID == nil {
+		return false, nil
+	}
+
+	return tenant.Unscoped[models.ConnectorConnection]("organizations may use the same app of the installation").
+		WhereIn("connector", connectorsOf(service.Spec().Auth.OAuth.App)).WhereEq("client_id", *connection.ClientID).WhereEq("identity_ref", *connection.IdentityRef).
+		Where("id", "!=", connection.ID).Where("status", "!=", models.ConnectionReconnect).Exists(ctx)
 }
 
 // withdraw is a courtesy: the credential is forgotten here whatever the service says.
@@ -232,8 +265,9 @@ func withdraw(ctx context.Context, connection *models.ConnectorConnection) {
 // coming is how long a person has to come back from the service.
 const coming = 15 * time.Minute
 
-// Begin gives the address where the person signs in. With a connection, it is connected again.
-func Begin(ctx context.Context, service connector.Connector, connection *models.ConnectorConnection, name string, fields map[string]string) (string, error) {
+// Begin gives the address where the person signs in. With a connection, it is connected again. The
+// link is the one that they came with, or nil for a member.
+func Begin(ctx context.Context, link *models.ConnectorLink, service connector.Connector, connection *models.ConnectorConnection, name string, fields map[string]string) (string, error) {
 	if err := rowaccess.MustManageSources(ctx); err != nil {
 		return "", err
 	}
@@ -267,6 +301,9 @@ func Begin(ctx context.Context, service connector.Connector, connection *models.
 	if connection != nil {
 		handshake.ConnectorConnectionID = &connection.ID
 	}
+	if link != nil {
+		handshake.ConnectorLinkID = &link.ID
+	}
 	if err := tenant.Create(ctx, handshake); err != nil {
 		return "", err
 	}
@@ -282,11 +319,16 @@ func hashed(text string) string {
 
 // Finish makes the connection of who came back from the service. The state works once, and
 // only for the person and the organization that began: otherwise somebody could send the
-// address to another person, and read their account.
-func Finish(ctx context.Context, state, code string) (*models.ConnectorConnection, error) {
+// address to another person, and read their account. The same goes for a link.
+func Finish(ctx context.Context, link *models.ConnectorLink, state, code string) (*models.ConnectorConnection, error) {
 	strange := api.Fail(http.StatusUnprocessableEntity, api.ConnectorLoginExpired, "Begin again: this sign-in is over, or was begun by somebody else.")
 	mine := func() *model.Builder[models.ConnectorHandshake] {
-		return tenant.Query[models.ConnectorHandshake](ctx).WhereEq("state_hash", hashed(state)).WhereEq("user_id", tenant.UserID(ctx))
+		query := tenant.Query[models.ConnectorHandshake](ctx).WhereEq("state_hash", hashed(state)).WhereEq("user_id", tenant.UserID(ctx))
+		if link == nil {
+			return query.WhereNull("connector_link_id")
+		}
+
+		return query.WhereEq("connector_link_id", link.ID)
 	}
 	handshake, err := mine().Where("expires_at", ">", date.Now(ctx)).First(ctx)
 	if db.IsNotFound(err) {
@@ -345,7 +387,7 @@ func Finish(ctx context.Context, state, code string) (*models.ConnectorConnectio
 		connection := &models.ConnectorConnection{
 			Connector: handshake.Connector, Name: titled(begun.Name, identity, service.Spec()), Identity: nullable(short(identity.Name, 255)), IdentityRef: nullable(short(identity.ID, 255)),
 			Fields: db.NewJSON(begun.Fields), Secret: sealed, OwnApp: own, ClientID: &app.ClientID, Status: models.ConnectionActive,
-			AccessUntil: known(tokens.Until), RenewUntil: lasting(tokens), RenewedAt: &now, CreatedBy: tenant.Author(ctx),
+			AccessUntil: known(tokens.Until), RenewUntil: lasting(tokens), RenewedAt: &now, CreatedBy: tenant.Author(ctx), ConnectorLinkID: handshake.ConnectorLinkID,
 		}
 
 		return connection, tenant.Create(ctx, connection)

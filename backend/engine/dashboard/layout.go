@@ -3,14 +3,20 @@
 package dashboard
 
 import (
+	"cmp"
 	"fmt"
+	"iter"
+	"maps"
 	"math"
 	"net/url"
 	"regexp"
 	"slices"
 	"strings"
 
+	"app/engine/block"
+	"app/engine/cells"
 	"app/engine/failure"
+	"app/engine/live"
 	"app/engine/model"
 	"app/engine/ordered"
 	"app/engine/widget"
@@ -26,12 +32,31 @@ const (
 	maxLabel   = 120
 	maxTab     = 60
 	MaxNote    = 4000
+	// A document has more texts than a dashboard, and longer ones. Its cards are as many.
+	MaxParts   = 300
+	MaxPassage = 20000
+	MaxFigures = 40
 	maxAddress = 2000
 
 	// LinkNote is the variant of a note that takes the reader somewhere else.
 	LinkNote = "link"
 	// PictureNote shows a picture, which may take the reader somewhere too.
 	PictureNote = "image"
+	// PageNote has the page of another site in it, of the ones that the installation allows.
+	PageNote = "page"
+	// ActionNote is a button that writes in a database, and RecordsNote a table to edit there.
+	ActionNote  = "action"
+	RecordsNote = "records"
+
+	maxWith      = 4 // other widgets in one card
+	maxSpots     = 24
+	maxScenarios = 10
+	// SheetNote is a small spreadsheet that somebody writes in the dashboard.
+	SheetNote = "sheet"
+	// LiveNote shows quotes or the weather, which come from who publishes them.
+	LiveNote = "live"
+
+	maxLimits = 20
 )
 
 // Layout is where the cards of a dashboard go. No tabs means a single one, without a bar.
@@ -46,6 +71,30 @@ type Layout struct {
 	// FilterBar is side for a drawer, floating for a button that stays in sight, and empty for a
 	// bar over the cards.
 	FilterBar string `json:"filterBar,omitzero"`
+	// Scenarios are values of the filters that go together, under a name.
+	Scenarios []Scenario `json:"scenarios,omitzero"`
+	// Form is DocumentForm for a text with cards in it, one under the other.
+	Form string `json:"form,omitzero"`
+	// Figures are the questions that the texts take numbers from.
+	Figures []Figure `json:"figures,omitzero"`
+}
+
+// Scenario says nothing about the filters that it does not have.
+type Scenario struct {
+	ID     string            `json:"id"`
+	Name   string            `json:"name"`
+	Values map[string]string `json:"values"` // by the key of the filter, as in an address
+}
+
+// DocumentForm is the form of a layout that reads as a page.
+const DocumentForm = "document"
+
+// Figure gives a name to a question, for the texts to tell its numbers: {{revenue.s1.total}}.
+type Figure struct {
+	Key    string `json:"key"`
+	Widget string `json:"widget"`
+	// Bindings are as in a card. The ones of the card are used when the question has one too.
+	Bindings map[string]Binding `json:"bindings,omitzero"`
 }
 
 type Tab struct {
@@ -65,11 +114,30 @@ type Item struct {
 	TabID string `json:"tabId,omitzero"` // empty for the first tab
 }
 
-// Card shows a widget.
-type Card struct {
+// Source is a widget that is drawn somewhere in a dashboard. Each one is there only once, since
+// what a lock does to it is in its bindings.
+type Source struct {
 	Widget   string             `json:"widget"`
 	Bindings map[string]Binding `json:"bindings,omitzero"` // by the key of the filter
-	Style    *CardStyle         `json:"style,omitzero"`
+}
+
+// Card shows a widget.
+type Card struct {
+	Source
+	Style *CardStyle `json:"style,omitzero"`
+	// With are the widgets that are drawn in the same chart.
+	With []Source `json:"with,omitzero"`
+}
+
+// Spot is the number of a widget, at a place of a picture.
+type Spot struct {
+	Source
+	X    float64 `json:"x"` // of its middle, from 0 to 100
+	Y    float64 `json:"y"`
+	Size string  `json:"size,omitzero"` // small, large
+	Tone string  `json:"tone,omitzero"` // of its ground: dark, accent
+	// Label is written over the number.
+	Label string `json:"label,omitzero"`
 }
 
 // Note is a text in Markdown.
@@ -77,16 +145,28 @@ type Note struct {
 	Kind    string `json:"kind"` // always text
 	ID      string `json:"id"`
 	Text    string `json:"text"`
-	Variant string `json:"variant"`        // text, heading, callout, link, image
+	Variant string `json:"variant"`        // text, heading, callout, link, image, page, action, records, sheet, live
 	Tone    string `json:"tone,omitzero"`  // of a callout: info, pos, warn, neg
-	Heading string `json:"title,omitzero"` // of a callout or a link
+	Heading string `json:"title,omitzero"` // of a callout, a link, an action, records, a sheet or a live card
 	// Picture is the ULID of an attachment. The text says what is in it to who cannot see it.
 	Picture string `json:"picture,omitzero"`
+	// Spots are over the picture.
+	Spots []Spot `json:"spots,omitzero"`
 	// A link goes to another dashboard of the organization or to an https address.
 	Dashboard string `json:"dashboard,omitzero"`
 	URL       string `json:"url,omitzero"`
-	// Closed is for a link to a dashboard that the reader cannot open. It is never stored.
+	// Write is what an action or the records write in. The dashboard only has the place: who may use
+	// it is decided where it is set.
+	Write string `json:"write,omitzero"`
+	// Limits are columns that have the value of a filter, by the key of the filter.
+	Limits map[string]string `json:"limits,omitzero"`
+	// Closed is for a link to a dashboard that the reader cannot open, and for what they may not
+	// write. It is never stored.
 	Closed bool `json:"closed,omitzero"`
+	// Sheet is what somebody wrote. Whoever only looks has the Block, which is never stored.
+	Sheet *cells.Sheet `json:"sheet,omitzero"`
+	Block *block.Table `json:"block,omitzero"`
+	Live  *live.Card   `json:"live,omitzero"`
 }
 
 // Binding says what a filter does to one card. Without one, the filter gives its value to
@@ -114,6 +194,15 @@ type CardStyle struct {
 	HideTitle bool   `json:"hideTitle,omitzero"`
 	// HideEmpty takes the card away while its answer has no rows.
 	HideEmpty bool `json:"hideEmpty,omitzero"`
+
+	// What follows is about charts. Nil leaves what the author of the widget chose.
+	Title      string `json:"title,omitzero"`
+	Type       string `json:"type,omitzero"`   // of a chart with the same groups and numbers
+	Legend     string `json:"legend,omitzero"` // auto, bottom, right, off
+	ShowValues *bool  `json:"showValues,omitzero"`
+	Stacked    *bool  `json:"stacked,omitzero"`
+	Horizontal *bool  `json:"horizontal,omitzero"`
+	Panels     *bool  `json:"panels,omitzero"` // each series in its own
 }
 
 // Icons a tab may have. The drawings are in frontend/src/shared/icons/tab-icons.ts.
@@ -125,17 +214,84 @@ var Icons = []string{
 }
 
 var (
-	ulid     = regexp.MustCompile(`\A[0-9a-z]{26}\z`)
-	clientID = regexp.MustCompile(`\A[A-Za-z0-9_-]{1,64}\z`)
+	ulid = regexp.MustCompile(`\A[0-9a-z]{26}\z`)
+	// pictureInText is an attachment in the Markdown of a note: ![its text](picture:ulid).
+	pictureInText = regexp.MustCompile(`!\[[^\]\n]*\]\(picture:([0-9a-z]{26})\)`)
+	clientID      = regexp.MustCompile(`\A[A-Za-z0-9_-]{1,64}\z`)
 )
 
-// Widgets are the widgets of the layout, each one once.
-func (l *Layout) Widgets() []string {
-	var ulids []string
-	for _, item := range l.Items {
-		if item.Card != nil {
-			ulids = append(ulids, item.Card.Widget)
+// Sources are the widgets of the layout, with the item that has each one.
+func (l *Layout) Sources() iter.Seq2[*Item, *Source] {
+	return func(yield func(*Item, *Source) bool) {
+		for i := range l.Items {
+			for _, source := range l.Items[i].sources() {
+				if !yield(&l.Items[i], source) {
+					return
+				}
+			}
 		}
+	}
+}
+
+func (i *Item) sources() (all []*Source) {
+	if i.Card != nil {
+		all = append(all, &i.Card.Source)
+		for at := range i.With {
+			all = append(all, &i.With[at])
+		}
+	} else if i.Note != nil {
+		for at := range i.Spots {
+			all = append(all, &i.Spots[at].Source)
+		}
+	}
+
+	return all
+}
+
+// own is a copy of an item that can be changed without changing the first one.
+func (i Item) own() Item {
+	if i.Card != nil {
+		card := *i.Card
+		card.With = slices.Clone(card.With)
+		i.Card = &card
+	} else if i.Note != nil {
+		note := *i.Note
+		note.Spots = slices.Clone(note.Spots)
+		i.Note = &note
+	}
+
+	return i
+}
+
+// Own is a copy that can be changed without changing the first one.
+func (l *Layout) Own() Layout {
+	own := *l
+	own.Items = make([]Item, len(l.Items))
+	for i, item := range l.Items {
+		own.Items[i] = item.own()
+	}
+
+	return own
+}
+
+// Widgets are all the ones that the layout reads, each one once: the cards, and the ones that a
+// text has a number of. Whatever decides who may read the dashboard asks for these.
+func (l *Layout) Widgets() []string {
+	ulids := l.Cards()
+	for _, figure := range l.Figures {
+		if !slices.Contains(ulids, figure.Widget) {
+			ulids = append(ulids, figure.Widget)
+		}
+	}
+
+	return ulids
+}
+
+// Cards are the widgets that are drawn, each one once.
+func (l *Layout) Cards() []string {
+	var ulids []string
+	for _, source := range l.Sources() {
+		ulids = append(ulids, source.Widget)
 	}
 
 	return ulids
@@ -143,16 +299,14 @@ func (l *Layout) Widgets() []string {
 
 // Showing is the layout with other cards in the places of some.
 func (l *Layout) Showing(others map[string]string) Layout {
-	changed := *l
-	changed.Items = slices.Clone(l.Items)
-	for i, item := range changed.Items {
-		if item.Card == nil {
-			continue
-		}
-		if other := others[item.Card.Widget]; other != "" {
-			card := *item.Card
-			card.Widget = other
-			changed.Items[i].Card = &card
+	changed := l.Own()
+	for _, source := range changed.Sources() {
+		source.Widget = cmp.Or(others[source.Widget], source.Widget)
+	}
+	changed.Figures = slices.Clone(l.Figures)
+	for i, figure := range changed.Figures {
+		if other := others[figure.Widget]; other != "" {
+			changed.Figures[i].Widget = other
 		}
 	}
 
@@ -168,10 +322,16 @@ const (
 // Append puts a widget under what is in the first tab, or at its right when there is room,
 // and tells whether it was not there yet.
 func (l *Layout) Append(ulid string) bool {
-	if slices.Contains(l.Widgets(), ulid) {
+	if slices.Contains(l.Cards(), ulid) {
 		return false
 	}
-	card := Item{Card: &Card{Widget: ulid}, W: halfWidth, H: halfHeight}
+	card := Item{Card: &Card{Source: Source{Widget: ulid}}, W: halfWidth, H: halfHeight}
+	if l.Form == DocumentForm {
+		l.Items = append(l.Items, card)
+		l.settle()
+
+		return true
+	}
 	if len(l.Tabs) > 0 {
 		card.TabID = l.Tabs[0].ID
 	}
@@ -192,25 +352,91 @@ func (l *Layout) Append(ulid string) bool {
 	return true
 }
 
-// Remove takes the card of a widget away, and tells whether there was one.
+// Remove takes a widget away, from the texts too, and its card unless there is another widget in it. It tells
+// whether it was there.
 func (l *Layout) Remove(ulid string) bool {
-	before := len(l.Items)
-	l.Items = slices.DeleteFunc(l.Items, func(item Item) bool { return item.Card != nil && item.Card.Widget == ulid })
-
-	return len(l.Items) < before
-}
-
-// Only leaves the card of a widget, in the whole width, and tells whether there is one.
-func (l *Layout) Only(ulid string) bool {
-	at := slices.IndexFunc(l.Items, func(item Item) bool { return item.Card != nil && item.Widget == ulid })
-	if at < 0 {
+	if !slices.Contains(l.Widgets(), ulid) {
 		return false
 	}
-	item := l.Items[at]
-	item.X, item.Y, item.W, item.TabID = 0, 0, columns, ""
-	l.Tabs, l.Items = []Tab{}, []Item{item}
+	l.Figures = slices.DeleteFunc(l.Figures, func(figure Figure) bool { return figure.Widget == ulid })
+	isIt := func(source Source) bool { return source.Widget == ulid }
+	changed := l.Own()
+	l.Items = slices.DeleteFunc(changed.Items, func(item Item) bool {
+		switch {
+		case item.Note != nil:
+			item.Spots = slices.DeleteFunc(item.Spots, func(spot Spot) bool { return isIt(spot.Source) })
+		case item.Card != nil && isIt(item.Card.Source):
+			if len(item.With) == 0 {
+				return true
+			}
+			item.Card.Source, item.With = item.With[0], item.With[1:]
+		case item.Card != nil:
+			item.With = slices.DeleteFunc(item.With, isIt)
+		}
+
+		return false
+	})
 
 	return true
+}
+
+// settle puts the items of a document one under the other, in the order that they have.
+func (l *Layout) settle() {
+	if l.Form != DocumentForm {
+		return
+	}
+	top := 0
+	for i := range l.Items {
+		item := &l.Items[i]
+		item.X, item.Y, item.W, item.TabID = 0, top, columns, ""
+		top += item.H
+	}
+}
+
+// cited finds the number that a text asks for: the name of a question, and which of its numbers.
+var cited = regexp.MustCompile(`\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z0-9_.]+)\s*\}\}`)
+
+// Cited are the numbers that the texts tell, by the key of the question.
+func (l *Layout) Cited() map[string][]string {
+	names := map[string][]string{}
+	for _, item := range l.Items {
+		if item.Note == nil {
+			continue
+		}
+		for _, found := range cited.FindAllStringSubmatch(item.Heading+"\n"+item.Text, -1) {
+			if !slices.Contains(names[found[1]], found[2]) {
+				names[found[1]] = append(names[found[1]], found[2])
+			}
+		}
+	}
+
+	return names
+}
+
+// Unnamed are the keys that the texts take numbers from and that no figure has.
+func (l *Layout) Unnamed() []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(l.Cited())), func(key string) bool {
+		return slices.ContainsFunc(l.Figures, func(figure Figure) bool { return figure.Key == key })
+	})
+}
+
+// Only leaves the card of a widget, in the whole width, and tells whether there is one. A widget
+// that is with others is by itself.
+func (l *Layout) Only(ulid string) bool {
+	for item, source := range l.Sources() {
+		if source.Widget != ulid {
+			continue
+		}
+		only := Item{Card: &Card{Source: *source}, W: columns, H: item.H}
+		if item.Card != nil && item.Card.Widget == ulid {
+			only.Card = item.Card
+		}
+		l.Tabs, l.Items, l.Figures, l.Form = []Tab{}, []Item{only}, nil, ""
+
+		return true
+	}
+
+	return false
 }
 
 // HidesEmpty tells whether the card of a widget goes away when there are no rows.
@@ -220,11 +446,23 @@ func (l *Layout) HidesEmpty(ulid string) bool {
 	})
 }
 
-// bindings of a widget. There is at most one card for each.
+// Bindings are what the filters do to a widget.
+func (l *Layout) Bindings(ulid string) map[string]Binding {
+	bindings, _ := l.bindings(ulid)
+
+	return bindings
+}
+
+// bindings of a widget, which is drawn in at most one place, and may be a figure too.
 func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool) {
-	for _, item := range l.Items {
-		if item.Card != nil && item.Card.Widget == ulid {
-			return item.Card.Bindings, true
+	for _, source := range l.Sources() {
+		if source.Widget == ulid {
+			return source.Bindings, true
+		}
+	}
+	for _, figure := range l.Figures {
+		if figure.Widget == ulid {
+			return figure.Bindings, true
 		}
 	}
 
@@ -236,14 +474,26 @@ func (l *Layout) bindings(ulid string) (bindings map[string]Binding, placed bool
 // much: whoever wrote it has to know.
 func ParseLayout(value any) (Layout, error) {
 	object, ok := asObject(value)
-	layout := Layout{Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters"), Width: oneOf(get[string](object, "width"), "fixed"), FilterBar: oneOf(get[string](object, "filterBar"), "side", "floating")}
+	layout := Layout{
+		Tabs: []Tab{}, Items: []Item{}, ManualFilters: get[bool](object, "manualFilters"),
+		Width:     oneOf(get[string](object, "width"), "fixed"),
+		FilterBar: oneOf(get[string](object, "filterBar"), "side", "floating"),
+		Form:      oneOf(get[string](object, "form"), DocumentForm),
+	}
 	if !ok {
 		return layout, failure.New(failure.Invalid, "The layout must be an object ({tabs, items}).", failure.Details("field", "layout"))
 	}
 
+	most, longest := MaxItems, MaxNote
+	if layout.Form == DocumentForm {
+		most, longest = MaxParts, MaxPassage
+	}
 	tabs, err := list(object, "layout", "tabs", MaxTabs)
 	if err != nil {
 		return layout, err
+	}
+	if layout.Form == DocumentForm {
+		tabs = nil
 	}
 	for _, value := range tabs {
 		tab, ok := parseTab(value)
@@ -252,13 +502,13 @@ func ParseLayout(value any) (Layout, error) {
 		}
 	}
 
-	items, err := list(object, "layout", "items", MaxItems)
+	items, err := list(object, "layout", "items", most)
 	if err != nil {
 		return layout, err
 	}
-	seen := map[string]bool{}
+	seen, sheets := map[string]bool{}, 0
 	for _, value := range items {
-		item, name, err := parseItem(value)
+		item, name, err := parseItem(value, longest, most*maxHeight)
 		if err != nil {
 			return layout, err
 		}
@@ -266,13 +516,116 @@ func ParseLayout(value any) (Layout, error) {
 			continue
 		}
 		seen[name] = true
+		if item.Note != nil && item.Write != "" && layout.Form == DocumentForm {
+			return layout, failure.New(failure.Invalid, "A document is for reading, and nothing in it writes in a database.", failure.Details("field", "layout.items.write"))
+		}
+		item.once(seen)
+		if item.Note != nil && item.Sheet != nil {
+			if sheets++; sheets > cells.MaxSheets {
+				return layout, tooMany("sheets", "layout.items", cells.MaxSheets)
+			}
+		}
 		if !layout.hasTab(item.TabID) {
 			item.TabID = "" // an unknown tab would hide the card
 		}
 		layout.Items = append(layout.Items, item)
 	}
+	if len(layout.Cards()) > MaxItems {
+		return layout, tooMany("cards", "layout.items", MaxItems)
+	}
+	layout.settle()
 
-	return layout, nil
+	if layout.Scenarios, err = parseScenarios(object); err != nil {
+		return layout, err
+	}
+
+	return layout, layout.parseFigures(object)
+}
+
+// once leaves out of an item the other widgets that are already somewhere.
+func (i *Item) once(seen map[string]bool) {
+	isThere := func(source Source) bool {
+		name := "widget " + source.Widget
+		defer func() { seen[name] = true }()
+
+		return seen[name]
+	}
+	if i.Card != nil {
+		i.With = slices.DeleteFunc(i.With, isThere)
+	} else if i.Note != nil {
+		i.Spots = slices.DeleteFunc(i.Spots, func(spot Spot) bool { return isThere(spot.Source) })
+	}
+}
+
+// parseScenarios keeps the values of filters that are gone, as parseBindings does: they are of
+// no use to anybody.
+func parseScenarios(object *ordered.Map) ([]Scenario, error) {
+	written, err := list(object, "layout", "scenarios", maxScenarios)
+	if err != nil {
+		return nil, err
+	}
+	var scenarios []Scenario
+	for _, value := range written {
+		object, _ := asObject(value)
+		one := Scenario{ID: get[string](object, "id"), Name: cut(strings.TrimSpace(get[string](object, "name")), maxTab), Values: map[string]string{}}
+		if !clientID.MatchString(one.ID) || one.Name == "" || slices.ContainsFunc(scenarios, func(other Scenario) bool { return other.ID == one.ID }) {
+			continue
+		}
+		if values := get[*ordered.Map](object, "values"); values != nil {
+			for key, value := range values.All() {
+				if text, ok := value.(string); ok && model.IsIdentifier(key) && len(one.Values) < MaxFilters {
+					one.Values[key] = cut(text, maxAddress)
+				}
+			}
+		}
+		scenarios = append(scenarios, one)
+	}
+
+	return scenarios, nil
+}
+
+// Tell leaves in the scenarios only what is about filters that somebody may change, so that
+// nothing else about the others is known.
+func (l *Layout) Tell(mayChange func(key string) bool) {
+	var told []Scenario
+	for _, one := range l.Scenarios {
+		one.Values = maps.Clone(one.Values)
+		maps.DeleteFunc(one.Values, func(key, _ string) bool { return !mayChange(key) })
+		if len(one.Values) > 0 {
+			told = append(told, one)
+		}
+	}
+	l.Scenarios = told
+}
+
+// parseFigures leaves out the questions that no text names: whoever may not read one of them
+// would lose the dashboard for nothing.
+func (l *Layout) parseFigures(layout *ordered.Map) error {
+	figures, err := list(layout, "layout", "figures", MaxFigures)
+	if err != nil {
+		return err
+	}
+	cited := l.Cited()
+	keys, widgets := map[string]bool{}, map[string]bool{}
+	for _, value := range figures {
+		object, _ := asObject(value)
+		figure := Figure{Key: identifier(object, "key"), Widget: strings.ToLower(get[string](object, "widget"))}
+		if figure.Key == "" || !ulid.MatchString(figure.Widget) {
+			return failure.New(failure.Invalid, "A figure needs a key and the widget that has its numbers.", failure.Details("field", "layout.figures"))
+		}
+		if keys[figure.Key] || widgets[figure.Widget] {
+			return failure.New(failure.Invalid, fmt.Sprintf("The figure `%s` repeats a key or a widget.", figure.Key), failure.Details("field", "layout.figures"))
+		}
+		keys[figure.Key], widgets[figure.Widget] = true, true
+		if figure.Bindings, err = parseBindings(object); err != nil {
+			return err
+		}
+		if cited[figure.Key] != nil {
+			l.Figures = append(l.Figures, figure)
+		}
+	}
+
+	return nil
 }
 
 func (l *Layout) hasTab(id string) bool {
@@ -291,12 +644,12 @@ func parseTab(value any) (Tab, bool) {
 }
 
 // parseItem also gives what no other item may repeat, empty when there is nothing to show.
-func parseItem(value any) (item Item, name string, err error) {
+func parseItem(value any, longest, lowest int) (item Item, name string, err error) {
 	object, _ := asObject(value)
 	w := between(object, "w", columns/3, 1, columns)
 	item = Item{
 		X:     between(object, "x", 0, 0, columns-w),
-		Y:     between(object, "y", 0, 0, MaxItems*maxHeight),
+		Y:     between(object, "y", 0, 0, lowest),
 		W:     w,
 		H:     between(object, "h", 4, 1, maxHeight),
 		TabID: get[string](object, "tabId"),
@@ -304,18 +657,31 @@ func parseItem(value any) (item Item, name string, err error) {
 
 	switch kind, _ := object.Get("kind"); kind {
 	case nil, "widget":
-		card := &Card{Widget: strings.ToLower(get[string](object, "widget"))}
-		if !ulid.MatchString(card.Widget) {
-			return item, "", nil
+		source, ok, err := parseWidget(object)
+		if !ok || err != nil {
+			return item, "", err
 		}
-		card.Style = parseStyle(object)
-		card.Bindings, err = parseBindings(object)
+		card := &Card{Source: source, Style: parseStyle(object)}
+		others, err := list(object, "layout.items", "with", maxWith)
+		if err != nil {
+			return item, "", err
+		}
+		for _, value := range others {
+			object, _ := asObject(value)
+			source, ok, err := parseWidget(object)
+			if err != nil {
+				return item, "", err
+			}
+			if ok {
+				card.With = append(card.With, source)
+			}
+		}
 		item.Card = card
 
-		return item, "widget " + card.Widget, err
+		return item, "widget " + card.Widget, nil
 
 	case "text":
-		note, err := parseNote(object)
+		note, err := parseNote(object, longest)
 		if err != nil {
 			return item, "", err
 		}
@@ -331,12 +697,59 @@ func parseItem(value any) (item Item, name string, err error) {
 	return item, "", nil
 }
 
-func parseNote(object *ordered.Map) (*Note, error) {
+// parseWidget is not ok when there is no widget in it.
+func parseWidget(object *ordered.Map) (source Source, ok bool, err error) {
+	if source.Widget = strings.ToLower(get[string](object, "widget")); !ulid.MatchString(source.Widget) {
+		return source, false, nil
+	}
+	source.Bindings, err = parseBindings(object)
+
+	return source, err == nil, err
+}
+
+func parseSpots(object *ordered.Map) ([]Spot, error) {
+	written, err := list(object, "layout.items", "spots", maxSpots)
+	if err != nil {
+		return nil, err
+	}
+	var spots []Spot
+	for _, value := range written {
+		object, _ := asObject(value)
+		source, ok, err := parseWidget(object)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			spots = append(spots, Spot{
+				Source: source, X: share(object, "x"), Y: share(object, "y"), Label: cut(strings.TrimSpace(get[string](object, "label")), maxTab),
+				Size: oneOf(get[string](object, "size"), "small", "large"), Tone: oneOf(get[string](object, "tone"), "dark", "accent"),
+			})
+		}
+	}
+
+	return spots, nil
+}
+
+// share is from 0 to 100, with one decimal.
+func share(object *ordered.Map, key string) float64 {
+	value, _ := object.Get(key)
+	n := 50.0
+	switch value := value.(type) {
+	case int64:
+		n = float64(value)
+	case float64:
+		n = value
+	}
+
+	return math.Round(max(0, min(100, n))*10) / 10
+}
+
+func parseNote(object *ordered.Map, longest int) (*Note, error) {
 	note := &Note{
 		Kind:    "text",
 		ID:      get[string](object, "id"),
-		Text:    cut(get[string](object, "text"), MaxNote),
-		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote),
+		Text:    cut(get[string](object, "text"), longest),
+		Variant: oneOf(get[string](object, "variant"), "text", "heading", "callout", LinkNote, PictureNote, PageNote, ActionNote, RecordsNote, SheetNote, LiveNote),
 	}
 	switch note.Variant {
 	case "":
@@ -356,6 +769,29 @@ func parseNote(object *ordered.Map) (*Note, error) {
 			return nil, failure.New(failure.Invalid,
 				"A picture leads to a dashboard or to an address that begins with https://.", failure.Details("field", "layout.items.url"))
 		}
+		var err error
+		if note.Spots, err = parseSpots(object); err != nil {
+			return nil, err
+		}
+	case PageNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		if note.URL = strings.TrimSpace(get[string](object, "url")); note.URL == "" || !note.leadsWell() {
+			return nil, failure.New(failure.Invalid, "A page needs an address that begins with https://.", failure.Details("field", "layout.items.url"))
+		}
+	case SheetNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		written, _ := object.Get("sheet")
+		var err error
+		if note.Sheet, err = cells.Parse(written, "layout.items.sheet"); err != nil {
+			return nil, err
+		}
+	case LiveNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		written, _ := object.Get("live")
+		var err error
+		if note.Live, err = live.Parse(written, "layout.items.live"); err != nil {
+			return nil, err
+		}
 	case LinkNote:
 		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
 		note.lead(object)
@@ -363,9 +799,52 @@ func parseNote(object *ordered.Map) (*Note, error) {
 			return nil, failure.New(failure.Invalid,
 				"A link needs a title, and either a dashboard or an address that begins with https://.", failure.Details("field", "layout.items.url"))
 		}
+	case ActionNote, RecordsNote:
+		note.Heading = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+		if note.Write = strings.ToLower(get[string](object, "write")); !ulid.MatchString(note.Write) {
+			return nil, failure.New(failure.Invalid, "Choose the table or the procedure to write.", failure.Details("field", "layout.items.write"))
+		}
+		limits, _ := object.Get("limits")
+		for key, column := range ordered.Entries(limits) {
+			column, _ := column.(string)
+			if len(note.Limits) == maxLimits || !clientID.MatchString(key) || !model.IsIdentifier(column) {
+				return nil, failure.New(failure.Invalid, "Each filter chooses one column.", failure.Details("field", "layout.items.limits"))
+			}
+			if note.Limits == nil {
+				note.Limits = map[string]string{}
+			}
+			note.Limits[key] = column
+		}
 	}
 
 	return note, nil
+}
+
+// Writes are the tables and procedures that its notes write in.
+func (l *Layout) Writes() []string {
+	var ulids []string
+	for _, item := range l.Items {
+		if item.Note != nil && item.Write != "" && !slices.Contains(ulids, item.Write) {
+			ulids = append(ulids, item.Write)
+		}
+	}
+
+	return ulids
+}
+
+// WithoutWrites is for a copy, which may be of the data of somebody else.
+func (l *Layout) WithoutWrites() {
+	l.Items = slices.DeleteFunc(slices.Clone(l.Items), func(item Item) bool { return item.Note != nil && item.Write != "" })
+}
+
+// CloseWrites leaves nothing about what somebody may not write.
+func (l *Layout) CloseWrites(open func(ulid string) bool) {
+	l.Items = slices.Clone(l.Items)
+	for i := range l.Items {
+		if note := l.Items[i].Note; note != nil && note.Write != "" && !open(note.Write) {
+			l.Items[i].Note = &Note{Kind: note.Kind, ID: note.ID, Variant: note.Variant, Closed: true}
+		}
+	}
 }
 
 func (n *Note) lead(object *ordered.Map) {
@@ -376,13 +855,47 @@ func (n *Note) leadsWell() bool {
 	return (n.Dashboard == "" || ulid.MatchString(n.Dashboard)) && (n.URL == "" || isSecure(n.URL))
 }
 
+// Calculated is the layout with the results of its sheets. Whoever cannot change it does not
+// receive the formulas.
+func (l *Layout) Calculated(mayChange bool) Layout {
+	shown := *l
+	shown.Items = slices.Clone(l.Items)
+	for i, item := range shown.Items {
+		if item.Note == nil || item.Sheet == nil {
+			continue
+		}
+		note := *item.Note
+		note.Block = note.Sheet.Table()
+		if !mayChange {
+			note.Sheet = nil
+		}
+		shown.Items[i].Note = &note
+	}
+
+	return shown
+}
+
 // Pictures are the ones that its notes show.
 func (l *Layout) Pictures() []string {
 	var ulids []string
 	for _, item := range l.Items {
-		if item.Note != nil && item.Picture != "" {
+		if item.Note == nil {
+			continue
+		}
+		if item.Picture != "" {
 			ulids = append(ulids, item.Picture)
 		}
+		ulids = append(ulids, item.TextPictures()...)
+	}
+
+	return ulids
+}
+
+// TextPictures are the ones in the Markdown of a note.
+func (n *Note) TextPictures() []string {
+	var ulids []string
+	for _, found := range pictureInText.FindAllStringSubmatch(n.Text, -1) {
+		ulids = append(ulids, found[1])
 	}
 
 	return ulids
@@ -390,7 +903,60 @@ func (l *Layout) Pictures() []string {
 
 // WithoutPictures is for a place that cannot have them.
 func (l *Layout) WithoutPictures() {
-	l.Items = slices.DeleteFunc(slices.Clone(l.Items), func(item Item) bool { return item.Note != nil && item.Picture != "" })
+	*l = l.Own()
+	l.Items = slices.DeleteFunc(l.Items, Item.isPicture)
+	for _, item := range l.Items {
+		if item.Note != nil {
+			item.Text = pictureInText.ReplaceAllString(item.Text, "")
+		}
+	}
+	l.settle()
+}
+
+// Pages are the addresses of the pages of other sites in it.
+func (l *Layout) Pages() []string {
+	var addresses []string
+	for _, item := range l.Items {
+		if item.Note != nil && item.Variant == PageNote {
+			addresses = append(addresses, item.URL)
+		}
+	}
+
+	return addresses
+}
+
+// PicturesOf puts the pictures of another layout, and what writes, after what they were after in it.
+func (l *Layout) PicturesOf(other *Layout) {
+	for i, item := range other.Items {
+		if !item.isPicture() && (item.Note == nil || item.Write == "") {
+			continue
+		}
+		if !l.hasTab(item.TabID) {
+			item.TabID = ""
+		}
+		item = item.own()
+		used := l.Cards()
+		item.Spots = slices.DeleteFunc(item.Spots, func(spot Spot) bool { return slices.Contains(used, spot.Widget) })
+		at := 0
+		for _, before := range other.Items[:i] {
+			if place := slices.IndexFunc(l.Items, before.isSame); place >= at {
+				at = place + 1
+			}
+		}
+		l.Items = slices.Insert(l.Items, at, item)
+	}
+	l.settle()
+}
+
+func (i Item) isPicture() bool { return i.Note != nil && i.Picture != "" }
+
+// isSame tells whether both are the same card or the same note, wherever they are.
+func (i Item) isSame(other Item) bool {
+	if i.Card != nil && other.Card != nil {
+		return i.Card.Widget == other.Card.Widget
+	}
+
+	return i.Note != nil && other.Note != nil && i.Note.ID == other.Note.ID
 }
 
 // isSecure tells whether an address may be a link. One with a name and a password would send
@@ -414,6 +980,16 @@ func (l *Layout) Links() []string {
 	return ulids
 }
 
+// ClosePages takes away the pages of the sites that the installation does not allow any more.
+func (l *Layout) ClosePages(mayShow func(address string) bool) {
+	l.Items = slices.Clone(l.Items)
+	for i := range l.Items {
+		if note := l.Items[i].Note; note != nil && note.Variant == PageNote && !mayShow(note.URL) {
+			l.Items[i].Note = &Note{Kind: note.Kind, ID: note.ID, Variant: note.Variant, Closed: true}
+		}
+	}
+}
+
 // CloseLinks leaves nothing about the dashboards that somebody cannot open, not even what
 // the author calls them.
 func (l *Layout) CloseLinks(open func(ulid string) bool) {
@@ -429,6 +1005,9 @@ func (l *Layout) CloseLinks(open func(ulid string) bool) {
 			}
 		}
 	}
+	// Nor the numbers that were in their names.
+	cited := l.Cited()
+	l.Figures = slices.DeleteFunc(slices.Clone(l.Figures), func(figure Figure) bool { return cited[figure.Key] == nil })
 }
 
 func parseStyle(item *ordered.Map) *CardStyle {
@@ -442,6 +1021,17 @@ func parseStyle(item *ordered.Map) *CardStyle {
 		Spark:     oneOf(get[string](object, "spark"), "line", "area", "none"),
 		HideTitle: get[bool](object, "hideTitle"),
 		HideEmpty: get[bool](object, "hideEmpty"),
+	}
+	style.Title = cut(strings.TrimSpace(get[string](object, "title")), maxLabel)
+	style.Type = oneOf(get[string](object, "type"), "bar", "donut", "pie", "funnel", "bars", "line", "area")
+	style.Legend = oneOf(get[string](object, "legend"), "auto", "bottom", "right", "off")
+	for key, chosen := range map[string]**bool{
+		"showValues": &style.ShowValues, "stacked": &style.Stacked, "horizontal": &style.Horizontal, "panels": &style.Panels,
+	} {
+		value, _ := object.Get(key)
+		if is, ok := value.(bool); ok {
+			*chosen = &is
+		}
 	}
 	if columns, _ := object.Get("columns"); columns != nil {
 		style.Columns = between(object, "columns", 0, 1, 6)

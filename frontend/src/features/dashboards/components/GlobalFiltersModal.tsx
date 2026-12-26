@@ -42,7 +42,10 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { toast } from '@/shared/ui/sonner';
 import { useEditorStore } from '../editor-store';
-import { isWidgetItem } from '../lib/layout';
+import { sourcesIn } from '@/shared/layout/sources';
+import { apartFromCited, withCited } from '../lib/figures';
+import { changeSource, isWidgetItem } from '../lib/layout';
+import { keptScenarios, ScenarioEditor } from './ScenarioEditor';
 import { defaultValueOf } from '../lib/params';
 import { useUpdateDashboard, useWidgetsOf } from '../queries';
 import type {
@@ -215,15 +218,17 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const [defs, setDefs] = useState<DashboardFilterDef[]>(() =>
     dashboard.filters.map((d) => ({ ...d })),
   );
+  /** With the questions of the texts, which filters change too. */
   const [workingLayout, setWorkingLayout] = useState<AnyLayoutItem[]>(() =>
-    doc.items.map((item) =>
+    withCited(doc).map((item) =>
       isWidgetItem(item)
         ? { ...item, bindings: item.bindings ? { ...item.bindings } : undefined }
         : { ...item },
     ),
   );
-  /** Only widget items get a binding row. */
-  const matrixItems = useMemo(() => workingLayout.filter(isWidgetItem), [workingLayout]);
+  /** Every widget has a row, also the ones that share a card or are over a picture. */
+  const matrixItems = useMemo(() => sourcesIn(workingLayout), [workingLayout]);
+  const [scenarios, setScenarios] = useState(doc.scenarios ?? []);
   const [selectedKey, setSelectedKey] = useState<string | null>(dashboard.filters[0]?.key ?? null);
   const [optionDraft, setOptionDraft] = useState('');
   const [isManual, setIsManual] = useState(doc.manualFilters === true);
@@ -252,17 +257,19 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
     return [...ulids].sort();
   }, [matrixItems, widgetsByUlid]);
 
-  const datasetQueries = useQueries({
+  const datasets = useQueries({
     queries: datasetUlids.map((ulid) => ({
       queryKey: datasetKeys.detail(ulid),
       queryFn: () => datasetsApi.get(ulid),
       staleTime: 60_000,
     })),
+    // It stays the same array while the data does.
+    combine: (queries) => queries.map((query) => query.data),
   });
   const datasetsById = useMemo(() => {
     const map = new Map<string, { fields: Array<{ name: string; label: string }> }>();
     datasetUlids.forEach((ulid, i) => {
-      const data = datasetQueries[i]?.data;
+      const data = datasets[i];
       if (data) {
         map.set(ulid, {
           fields: data.definition.fields.map((f) => ({ name: f.name, label: f.label })),
@@ -270,8 +277,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
       }
     });
     return map;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- datasetQueries is a new array each render; data refs are stable
-  }, [datasetUlids, ...datasetQueries.map((q) => q.data)]);
+  }, [datasetUlids, datasets]);
 
   // Options-source form support data.
   const datasetsListQuery = useReadableDatasets();
@@ -463,12 +469,11 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
 
   const setBinding = (widgetUlid: string, key: string, binding: LayoutBinding | null) => {
     setWorkingLayout((items) =>
-      items.map((item) => {
-        if (!isWidgetItem(item) || item.widget !== widgetUlid) return item;
-        const bindings = { ...(item.bindings ?? {}) };
+      changeSource(items, widgetUlid, (source) => {
+        const bindings = { ...source.bindings };
         if (binding === null) delete bindings[key];
         else bindings[key] = binding;
-        return { ...item, bindings: Object.keys(bindings).length > 0 ? bindings : undefined };
+        return { ...source, bindings: Object.keys(bindings).length > 0 ? bindings : undefined };
       }),
     );
   };
@@ -489,9 +494,13 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
 
   const save = () => {
     commitAndThen(({ defs: nextDefs, layout: nextLayout }) => {
-      const shown: Pick<LayoutDoc, 'manualFilters' | 'filterBar'> = {
+      const kept = keptScenarios(scenarios, nextDefs);
+      const { items, figures } = apartFromCited(nextLayout, doc.figures);
+      const shown: Pick<LayoutDoc, 'manualFilters' | 'filterBar' | 'scenarios' | 'figures'> = {
+        ...(figures.length > 0 ? { figures } : {}),
         ...(isManual ? { manualFilters: true } : {}),
         ...(bar === 'top' ? {} : { filterBar: bar }),
+        ...(kept.length > 0 ? { scenarios: kept } : {}),
       };
       updateMutation.mutate(
         // The WHOLE document: tabs and text cards ride along untouched, so
@@ -500,8 +509,9 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
           filters: nextDefs,
           layout: {
             tabs: doc.tabs,
-            items: nextLayout,
+            items,
             ...(doc.width ? { width: doc.width } : {}),
+            ...(doc.form ? { form: doc.form } : {}),
             ...shown,
           },
         },
@@ -509,7 +519,7 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
           onSuccess: () => {
             // Re-seed the editor draft so the debounced autosave persists the
             // SAME bindings instead of overwriting them with stale ones.
-            applyAllItems(nextLayout, shown);
+            applyAllItems(items, shown);
             toast.success(t('gfm.saved'));
             onOpenChange(false);
           },
@@ -536,11 +546,11 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
   const selectedDef = defs.find((d) => d.key === selectedKey) ?? null;
   const parents = selectedKey === null ? [] : possibleParents(defs, selectedKey);
   /** Cards that have room for a filter: a link and a picture are one target each. */
-  const holders = workingLayout.flatMap((item) => {
+  const holders = doc.items.flatMap((item) => {
     if (isWidgetItem(item)) {
       return { at: item.widget, name: widgetsByUlid.get(item.widget)?.name ?? '' };
     }
-    if (item.variant === 'link' || item.variant === 'image') return [];
+    if (['link', 'image', 'page'].includes(item.variant)) return [];
     const words = plainNote(item.title ?? item.text);
     return { at: item.id, name: t('gfm.note', { text: words }) };
   });
@@ -722,7 +732,10 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                         {t('gfm.multiple')}
                       </label>
                     )}
-                    <label className="flex items-center gap-1.5 text-xs" title={t('gfm.sessionHint')}>
+                    <label
+                      className="flex items-center gap-1.5 text-xs"
+                      title={t('gfm.sessionHint')}
+                    >
                       <input type="checkbox" {...form.register('session')} />
                       {t('gfm.session')}
                     </label>
@@ -1010,6 +1023,10 @@ export function GlobalFiltersModal({ open, onOpenChange, dashboard, doc }: Props
                 onCheckedChange={setIsManual}
               />
             </div>
+          )}
+
+          {defs.length > 0 && (
+            <ScenarioEditor value={scenarios} defs={defs} onChange={setScenarios} />
           )}
 
           {/* binding matrix */}

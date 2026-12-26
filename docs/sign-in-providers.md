@@ -43,6 +43,21 @@ a new address there changes nothing here.
 - [Two-step sign-in](accounts.md#two-step-sign-in) is asked for as after a password, since
   nobody here knows what the account at the provider asks.
 
+### Turning one off
+
+**Settings › My account › Sign in with another account** shows which of them open the account, and
+with which address there. Whoever unlinks one:
+
+- cannot enter with it any more, neither with the same account there nor with another of the same
+  address, until they allow it again, which asks for the password and the code as adding a
+  [passkey](accounts.md#passkeys) does;
+- ends the sessions that it opened, but for the one they are in;
+- cannot unlink the last way in: without a password, a passkey or another linked account it is
+  refused.
+
+The person gets an email when an account is linked to theirs, unlinked or allowed again, and each
+one is in the [sign-in history](accounts.md#who-signed-in).
+
 Microsoft only says that an address was checked when the application has the optional claim
 `xms_edov`. Add it to the ID token in *Token configuration*, or everybody reads that their
 address is not confirmed.
@@ -81,8 +96,32 @@ that cannot work, such as a map without any role.
   more than that, or somebody could lock a person out from here.
 - When the directory does not answer, passwords of here still work. Keep an owner with one.
 
-Disabling somebody in the directory stops the next sign-in, and not a session that is open:
-[end it](accounts.md#what-an-administrator-may-end) too, or make sessions shorter.
+### Who leaves the company
+
+Every hour the directory is asked again about the people that it put here:
+
+- Whoever is not in it any more, was turned off (`userAccountControl` of Active Directory,
+  `nsAccountLock` of 389 and FreeIPA) or is in none of the groups with access **loses the
+  access**: their sessions, groups and permissions here end. What they made stays, since it is of
+  the organization.
+- The role and the [attributes](studio-row-security.md) of the others follow the directory.
+- Whoever comes back has the access again, at the next hour or sign-in, without the permissions of
+  before. An access that somebody of here took away does not come back like this.
+
+Owners, and members that somebody invited, are not touched: their access is given and taken away
+here. A person whose address changes in the directory is somebody new here.
+
+**When the directory does not answer, nobody loses anything.** Nothing changes either when more
+than 5 people, and more than one in five of those who came from the directory, would lose the access
+at once: that looks like a moved branch or a renamed group. Owners and administrators get an email,
+at most once a day. If those people did leave, whoever takes care of the server runs:
+
+```bash
+mad-dash mad-dash:check-directory --all
+```
+
+It needs the [scheduler](self-hosting.md#scheduled-tasks). An hour is too long for somebody who has
+to be out now: [end their sessions](accounts.md#what-an-administrator-may-end) and remove them.
 
 ### Active Directory
 

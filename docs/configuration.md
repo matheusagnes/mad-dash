@@ -16,7 +16,7 @@ variable that the server reads is in no document, or the other way around.
 ## Contents
 
 [The server](#the-server) · [Embed](#embed) · [Security](#security) ·
-[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads-csv-and-xlsx) · [Connected accounts](#connected-accounts) ·
+[Single sign-on](#single-sign-on-oidc-saml-scim) · [Uploads](#spreadsheet-uploads) · [Connected accounts](#connected-accounts) ·
 [Limits](#limits) · [Timeouts](#timeouts) · [Warehouses](#cloud-warehouses-bigquery--snowflake) ·
 [Cache](#cache) · [Copies](#dataset-materialization-and-pre-aggregations) ·
 [Retention](#retention) · [Notifications](#notifications--delivery-channels) ·
@@ -27,6 +27,7 @@ variable that the server reads is in no document, or the other way around.
 | Env | Default | Meaning |
 |---|---|---|
 | `APP_KEY` | — | encrypts the passwords of the connections, the notification channels and the AI keys. The server does not start without it. `docker run --rm mad-dash key:generate --show` makes one. **Whoever loses it loses every stored password** |
+| `APP_PREVIOUS_KEYS` | — | the keys that `APP_KEY` had before, separated by commas. What was encrypted with them still opens, and [whoever was erased from the lake](lake.md#changing-app_key) is still recognized. Keep them |
 | `APP_URL` | `http://localhost` | where people open mad-dash. Links in emails and sign-in with SSO use it |
 | `DATABASE_URL` | `sqlite:/data/mad-dash.sqlite` in the image | mad-dash's own database: `postgres://user:password@host:5432/name?sslmode=…` or `sqlite:` and a path |
 | `CACHE_STORE` | `database` | `database`, `redis` or `memory`. With more than one container it has to be one that they share |
@@ -50,7 +51,9 @@ variable that the server reads is in no document, or the other way around.
 | `MD_EMBED_PREVIOUS_SECRET` | — | dual-key rotation window: old tokens keep verifying against this while they drain |
 | `MD_EMBED_TTL` | `600` | default token lifetime (seconds) |
 | `MD_EMBED_MAX_TTL` | `86400` | hard cap on requested lifetimes |
-| `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link |
+| `MD_HOST_SESSION_TTL` | `3600` | how long the [session of a person inside a page](host-login.md) lasts, in seconds. The page asks for another one before it ends |
+| `MD_ALLOWED_SITES` | *(empty)* | comma-separated sites whose pictures may be shown in the [cells of a table](tables.md#links-and-pictures-in-a-cell), such as `cdn.example.com`, or `*.example.com` for all of its own. Only `https`. Without them the cell has a link. The same sites may be [pages inside of a dashboard](dashboard-cards.md#a-page-of-another-site), so list only the ones you trust |
+| `MD_POSTAL_CODES` | *(empty)* | a CSV file with a postal code of Brazil, a latitude and a longitude in each line, for [points on a map](charts.md#points-on-a-map). Without it a map with postal codes says that there is no table of them |
 | `MD_EMBED_ALLOWED_ORIGINS` | *(empty)* | comma-separated [sites that may show](embedding.md#3-allow-your-site) the dashboards without a list of their own; literal `*` allows any |
 
 ### Security
@@ -58,6 +61,7 @@ variable that the server reads is in no document, or the other way around.
 | Env | Default | Meaning |
 |---|---|---|
 | `MD_BLOCK_PRIVATE_NETWORKS` | `false` | reject data sources resolving to private/link-local ranges (re-checked after DNS resolution). **Turn on** if untrusted users can create connections on a server inside your network |
+| `MD_LIVE_DATA` | `true` | [quotes and the weather](live-cards.md) in dashboards. The server asks `api.bcb.gov.br` and `api.met.no`, and gives the second one `MD_STUDIO_URL`, as its terms require. Turn off where the server may not reach the internet |
 | `MD_CLOUD_IDENTITY_HOSTS` | *(empty)* | comma-separated databases that connections may enter with the [identity of this server in its cloud](connectors.md#the-identity-of-the-server-in-a-cloud) and no password. Each one says which organization it is for, by its ULID: `01JD8Z6M3V5T7X9A1C3E5G7J9K/shop.abc.eu-west-1.rds.amazonaws.com`. Without one, as in `shop.abc.eu-west-1.rds.amazonaws.com`, it only counts while the installation has a single organization. `*.` at the beginning of the name is for every name under it, and `bigquery.googleapis.com` is for BigQuery |
 | `MD_ALLOW_SQLITE` | `true` | allow SQLite data sources (they read files on the app server — see below) |
 | `MD_SQLITE_ROOT` | — | when set, SQLite data source paths must resolve under this directory. **Set it in production** if SQLite sources are enabled |
@@ -158,7 +162,7 @@ The channel has its own throttle bucket (`md-scim`, 600/min per IP, sized so a
 first import of a few thousand seats completes rather than half-provisioning the
 company) and answers RFC 7644's error envelope rather than mad-dash's.
 
-### Spreadsheet uploads (CSV and XLSX)
+### Spreadsheet uploads
 
 The [spreadsheet import guide](spreadsheet-imports.md) describes whole-file preview,
 worksheet selection and recurring updates through import history.
@@ -172,7 +176,7 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 
 | Env | Default | Meaning |
 |---|---|---|
-| `MD_UPLOAD_MAX_KB` | `10240` | largest accepted CSV/XLSX upload (KB). |
+| `MD_UPLOAD_MAX_KB` | `10240` | largest spreadsheet accepted (KB). |
 | `MD_UPLOAD_MAX_ROWS` | `200000` | data-row cap per file; over it the whole import rolls back with `422 uploads.too_large` |
 | `MD_UPLOAD_MAX_COLUMNS` | `200` | column cap per table; 500 at most |
 
@@ -187,6 +191,7 @@ SQLite disabled the endpoint answers `422 uploads.disabled`.
 | `MD_FIELD_VALUES_ROWS` | `200` | distinct values returned for filter dropdowns |
 | `MD_AUTH_PER_MINUTE` | `5` | sign-in / register / invitation-accept attempts per minute per IP. This is the credential-stuffing budget — **leave it at 5 on any reachable instance**. It exists as a knob because the e2e suite signs in several times inside one minute |
 | `MD_REGISTRATION_ENABLED` | `true` | set to `false` to disable public password registration and new-workspace creation through `/auth/register`. Login, administrator invitations and configured SSO provisioning remain available. The public auth configuration drives the login/register screens; the API independently enforces the setting. |
+| `MD_REFERRALS` | `false` | give each organization [a link to bring others](referrals.md), and write down who came with it |
 | `MD_SESSION_IDLE_MINUTES` | `10080` | a session that nobody uses for this long ends (7 days). A dashboard that is open and refreshes counts as use. At least 5 |
 | `MD_SESSION_MAX_HOURS` | `720` | a session ends this long after signing in, however busy it is (30 days) |
 | `MD_PASSWORD_MIN` | `8` | characters a new password needs, from 8 to 64. Passwords that already exist keep working |
@@ -212,6 +217,7 @@ warehouse-side roles, key generation, how the read-only guarantee works — is i
 
 | Env | Default | Meaning |
 |---|---|---|
+| `MD_MONGODB_MAX_DOCUMENTS` | `200000` | how many documents of a collection of MongoDB one question may read. They are in the memory of this server while it is answered and for a minute after, and a question that needs more is refused with the hint `too_many_documents` |
 | `MD_BIGQUERY_MAX_BYTES_BILLED` | `21474836480` (20 GiB) | **Hard per-query cost ceiling**, sent as the job's `maximumBytesBilled`. BigQuery bills what a query SCANS, so a job whose own estimate exceeds this is REFUSED before it runs and nothing is billed. A connection may override it (`options.max_bytes_billed`, editable in the connection form). Refusals surface as the `query.cost_limit` API error |
 
 Both connectors reuse `MD_STATEMENT_TIMEOUT_MS`: BigQuery gets it as the job's
@@ -250,6 +256,7 @@ every hour.
 | `MD_CLOSED_REPORTS_MAX_MB` | `2048` | how much the [closed reports](reports.md#closed-reports) of one organization may weigh, all of them. They stay until somebody deletes them |
 | `MD_EXPORT_TIMEOUT_S` | `540` | for how long the query of a file may run, in place of `MD_STATEMENT_TIMEOUT_MS`; 570 at most |
 | `MD_TYPST_PATH` | `typst` | the program that makes the PDF files, [Typst](https://github.com/typst/typst): a path, or a name in `PATH`. The image has it. From the source, `backend/typst.sh DIRECTORY` brings the version that is tested. Without it everything else works, and who asks for a PDF is told |
+| `MD_CONVERTER_URL` | none | the address of a [Gotenberg](https://gotenberg.dev), as `http://converter:3000`, that makes a PDF of the [documents made of a file of Word](document-templates.md#a-pdf-of-a-file-of-word). Keep it in a network without a way out. Without it those documents are only files of Word |
 | `MD_PDF_MAX_ROWS` | `50000` | the most lines of a PDF. A table with more gives the first ones, and says so |
 | `MD_PDF_MAX_PAGES` | `2000` | the most pages of a PDF. One with more is not made |
 | `MD_PDF_MAX_MB` | `100` | the most a PDF may weigh. A heavier one is not made |
@@ -291,7 +298,7 @@ Another program keeps them (see [The lake](lake.md)). Nothing of this works with
 | `MD_LAKE_COPIES` | `2` | tables copied at the same time in the whole installation, from 1 to 32. Each one takes a place in the queue, so keep it below the `--concurrency` of the workers |
 | `MD_LAKE_COPIES_PER_ORG` | `2` | and in one organization. A database is always read one table at a time |
 | `MD_LAKE_PART_ROWS` | `1000000` | rows read before writing down how far it got. A server that stops loses at most this, or one minute |
-| `MD_LAKE_MAX_ROWS` | `50000000` | rows read by one copy; over it the copy fails (`lake.too_many_rows`) and what was published stays |
+| `MD_LAKE_MAX_ROWS` | `50000000` | rows read by one copy, or given by the query of one generated table; over it that one fails (`lake.too_many_rows`, `transform.too_many_rows`) and what was published stays |
 | `MD_LAKE_MAX_MINUTES` | `120` | minutes that one copy may read, without the waiting (`lake.too_long`) |
 | `MD_LAKE_MAX_GB` | `20` | what one organization may keep, with what is on the way. Over it there are no new copies (`lake.no_space`), and what is there can still be read |
 | `MD_LAKE_VERSIONS_DAYS` | `30` | days until the files of an old version of a table are deleted |
@@ -310,7 +317,7 @@ windows below are the only thing standing between a busy install and unbounded g
 | `MD_QUERY_RUN_RETENTION_DAYS` | `90` | `query_runs` (the per-execution audit log behind the query history and the performance panel) older than this are deleted by `mad-dash:prune-query-runs` |
 | `MD_QUERY_RUN_MAX_STATS_DAYS` | `90` | longest window Settings › Query performance may aggregate over |
 | `MD_MCP_LOG_RETENTION_DAYS` | `90` | what each agent token called (`mcp_access_logs`) longer ago than this is deleted by `mad-dash:prune-agent-calls` |
-| `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md) older than this are deleted by `mad-dash:prune-audit` |
+| `MD_AUDIT_RETENTION_DAYS` | `365` | lines of the [audit trail](audit.md), and the history of what was [written in the databases](writing.md), older than this are deleted by `mad-dash:prune-audit` |
 | `MD_WEBHOOK_RETENTION_DAYS` | `30` | messages of [webhooks](webhooks.md) older than this are deleted by `mad-dash:prune-webhooks`, with what each one was answered |
 | `MD_TASK_RETENTION_DAYS` | `14` | lines of the [background work](operation-center.md#background-work), and of the commands of the scheduler, older than this are deleted by `mad-dash:prune-tasks` |
 | `MD_SIGN_IN_RETENTION_DAYS` | `90` | sign-ins and refused attempts (`sign_ins`) older than this are deleted by `mad-dash:prune-sign-ins`, with the sessions and password links that ended |
@@ -356,6 +363,7 @@ Dashboard digests, threshold alerts and their destinations. Full reference:
 | `MD_MAIL_MAX_WIDGETS` | `12` | widgets per digest |
 | `MD_MAIL_MAX_RECIPIENTS` | `20` | email addresses per subscription/alert (and per email channel) |
 | `MD_NOTIFY_MAX_CHANNELS` | `10` | channels one subscription/alert may fan out to |
+| `MD_WHATSAPP_DAILY` | `200` | [WhatsApp](notifications.md#whatsapp) messages that one organization sends in a day, in its time zone; Meta charges for each one |
 | `MD_NOTIFY_ATTEMPTS` | `3` | delivery attempts per channel; only transient failures (connection reset, HTTP 429, HTTP 5xx) are retried — a 4xx fails at once |
 | `MD_NOTIFY_BACKOFF_MS` | `500` | exponential backoff base between attempts (500ms, 1s, 2s …) |
 | `MD_NOTIFY_TIMEOUT` | `10` | outbound HTTP timeout, seconds |
@@ -363,7 +371,7 @@ Dashboard digests, threshold alerts and their destinations. Full reference:
 | `MD_MAIL_ATTACHMENT_ROWS` | `5000` | rows per table inside an attachment (the message body stays at `MD_MAIL_MAX_ROWS`). It slices an **already rendered** table, so the real ceiling is `MD_RENDER_ROWS` — raise that one too if you want deeper files |
 
 Delivery is **outbound HTTP + SMTP from the worker process**. If your egress is
-firewalled, allow `hooks.slack.com` for Slack channels and whatever hosts your webhook
+firewalled, allow `hooks.slack.com` for Slack webhooks, `slack.com` and `files.slack.com` for Slack apps, `api.telegram.org` for Telegram ones, `discord.com` for Discord ones, `graph.facebook.com` for WhatsApp ones and whatever hosts your webhook
 channels point at. Channel configuration (recipient lists, incoming-webhook URLs,
 signing secrets) is encrypted at rest with `APP_KEY` — the same key that protects data
 source credentials, so the same backup rule applies.
@@ -385,6 +393,7 @@ insight digest still ships.
 
 | Env | Default | Meaning |
 |---|---|---|
+| `SLACK_URL` | `https://slack.com/api` | where the API of Slack is, for the [assistant in Slack](slack.md) |
 | `MD_AI_PROVIDER` | `openrouter` | provider a user gets before choosing one: any [provider](assistant.md#accounts) that needs no address |
 | `MD_AI_MODEL` | `minimax/minimax-m2` | model a user gets before choosing one |
 | `MD_AI_MAX_STEPS` | `16` | tool-call rounds the **studio** assistant may take per turn |
@@ -457,6 +466,37 @@ organization registers its own app there, in the studio.
 | `MD_CONNECTORS_AT_ONCE` | `3` | tables being read at the same time, in all of the installation |
 | `MD_CONNECTORS_MAX_MB` | `2048` | space for the tables of each data source. From there on, readings stop with `connector.no_space` |
 | `MD_CONNECTORS_PRIVATE_NETWORKS` | `false` | allow addresses of the internal network. Only when everybody who edits may reach them |
+
+### Social posts
+
+What is written and published in the social networks. See [social posts](social-posts.md). The apps
+are not the ones of the connected accounts, which only read: each has its own registration, with
+`/posts/callback` in the studio as its return address. Without one here, an administrator registers
+the one of their organization in the studio.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_POSTS_META_CLIENT_ID` / `MD_POSTS_META_CLIENT_SECRET` | — | Instagram and Facebook: an app at Meta with permission to publish |
+| `MD_POSTS_THREADS_CLIENT_ID` / `MD_POSTS_THREADS_CLIENT_SECRET` | — | Threads: the ones of Threads in an app at Meta |
+| `MD_POSTS_TIKTOK_CLIENT_ID` / `MD_POSTS_TIKTOK_CLIENT_SECRET` | — | TikTok: the client key and the secret of an app with the Content Posting API |
+| `MD_POSTS_LINKEDIN_CLIENT_ID` / `MD_POSTS_LINKEDIN_CLIENT_SECRET` | — | the pages of LinkedIn: an app with the Community Management API |
+| `MD_POSTS_GOOGLE_CLIENT_ID` / `MD_POSTS_GOOGLE_CLIENT_SECRET` | — | YouTube and Google Business Profile |
+| `MD_POSTS_PINTEREST_CLIENT_ID` / `MD_POSTS_PINTEREST_CLIENT_SECRET` | — | Pinterest |
+| `MD_POSTS_GOOGLE_DRIVE_CLIENT_ID` / `MD_POSTS_GOOGLE_DRIVE_CLIENT_SECRET` | — | choosing files of Google Drive |
+| `MD_POSTS_CANVA_CLIENT_ID` / `MD_POSTS_CANVA_CLIENT_SECRET` | — | choosing designs of Canva |
+| `MD_POST_FILE_MAX_MB` | `300` | the largest picture or video |
+| `MD_POSTS_MAX_MB` | `5120` | space for the files of each organization. They are in `posts/` under `MD_SQLITE_ROOT` |
+| `MD_POSTS_LATE_MINUTES` | `15` | how long after its time a post still goes out by itself, when the server was out. After it, a person is asked |
+
+### Changes of ads
+
+Pausing campaigns and ads, turning them on and changing what they show. See [changes of ads](ad-changes.md). The
+app is neither the one that reads the ads nor the one that publishes posts, and has `/posts/callback` in the
+studio as its return address too. `MD_POSTS_LATE_MINUTES` is also for a change that a server did not make in time.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_ADS_META_CLIENT_ID` / `MD_ADS_META_CLIENT_SECRET` | — | Meta Ads: an app at Meta with the permission `ads_management`, and the ones that read pages to boost posts |
 
 ### Monitoring
 

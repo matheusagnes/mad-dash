@@ -1,0 +1,48 @@
+import { api, http } from '@/lib/http';
+import type {
+  Limits,
+  Schedule,
+  ScheduleWish,
+  Transform,
+  TransformRun,
+  Version,
+  Wish,
+} from './types';
+
+const BASE = '/api/v1/transforms';
+const TIMES = '/api/v1/transform-schedules';
+
+export const transformsApi = {
+  limits: () => api.get<Limits>(`${BASE}/limits`),
+  list: () => api.get<Transform[]>(BASE),
+  get: (ulid: string) => api.get<Transform>(`${BASE}/${ulid}`),
+  create: (wish: Wish & { dataSourceUlid: string; name: string }) =>
+    api.post<Transform>(BASE, wish),
+  update: (ulid: string, wish: Wish) => api.put<Transform>(`${BASE}/${ulid}`, wish),
+  remove: (ulid: string) => api.delete<null>(`${BASE}/${ulid}`),
+  runs: async (ulid: string, page: number) => {
+    const answer = await http<TransformRun[]>(`${BASE}/${ulid}/runs?page=${page}`);
+    return { runs: answer.data, total: Number(answer.meta?.total ?? answer.data.length) };
+  },
+  start: (ulid: string, how: { whole?: boolean; anyway?: boolean }) =>
+    api.post<Transform>(`${BASE}/${ulid}/runs`, how),
+  cancel: (ulid: string, run: string) => api.post<Transform>(`${BASE}/${ulid}/runs/${run}/cancel`),
+  versions: async (ulid: string, page: number) => {
+    const answer = await http<Version[]>(`${BASE}/${ulid}/versions?page=${page}`);
+    return { versions: answer.data, total: Number(answer.meta?.total ?? answer.data.length) };
+  },
+  restore: (ulid: string, version: number) =>
+    api.post<Transform>(`${BASE}/${ulid}/versions/${version}/restore`),
+  open: (ulid: string, open: boolean) => api.put<Transform>(`${BASE}/${ulid}/opening`, { open }),
+  convert: (wish: { datasetUlid: string; name: string; label: string }) =>
+    api.post<Transform>(`${BASE}/from-model`, wish),
+  readInModel: (ulid: string) => api.post<Transform>(`${BASE}/${ulid}/model`),
+};
+
+export const schedulesApi = {
+  list: () => api.get<Schedule[]>(TIMES),
+  create: (wish: ScheduleWish) => api.post<Schedule>(TIMES, wish),
+  update: (ulid: string, wish: ScheduleWish) => api.put<Schedule>(`${TIMES}/${ulid}`, wish),
+  remove: (ulid: string) => api.delete<null>(`${TIMES}/${ulid}`),
+  start: (ulid: string) => api.post<Schedule>(`${TIMES}/${ulid}/runs`),
+};

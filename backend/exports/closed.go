@@ -144,6 +144,11 @@ func MayClose(ctx context.Context, may *permissions.Permissions, widget *models.
 	return tenant.Role(ctx).Includes(models.Editor) && may.EditContent(placeOf(widget))
 }
 
+// MustEdit refuses who may not change a widget, and so not its templates.
+func MustEdit(may *permissions.Permissions, widget *models.Widget) error {
+	return may.MustEditContent(placeOf(widget))
+}
+
 func closedOf(ctx context.Context, widget *models.Widget) *model.Builder[models.ClosedReport] {
 	return tenant.Query[models.ClosedReport](ctx).WhereEq("widget_id", widget.ID).With("closer")
 }

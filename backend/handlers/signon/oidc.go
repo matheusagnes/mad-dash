@@ -74,6 +74,7 @@ func Options(r *web.Request) *web.Response {
 		Enabled             bool         `json:"enabled"`
 		Label               string       `json:"label"`
 		RegistrationEnabled bool         `json:"registrationEnabled"`
+		Referrals           bool         `json:"referrals,omitzero"`
 		SAML                []samlOption `json:"saml"`
 		// PasswordReset is false when there is no email to send the link in.
 		PasswordReset bool `json:"passwordReset"`
@@ -85,7 +86,7 @@ func Options(r *web.Request) *web.Response {
 		Captcha  *captchaOption `json:"captcha,omitzero"`
 		// Brand is of the organization of the whole installation, and is left out without one.
 		Brand *models.BrandSummary `json:"brand,omitzero"`
-	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, saml, settings.SendsEmail, settings.Passwords.Min, offered(r), keys, captchaOf(settings.Captcha), brand})
+	}{services.From(r).OIDC.Enabled(), settings.OIDCLabel, settings.RegistrationEnabled, settings.Referrals, saml, settings.SendsEmail, settings.Passwords.Min, offered(r), keys, captchaOf(settings.Captcha), brand})
 }
 
 type captchaOption struct {
@@ -209,7 +210,7 @@ func account(ctx context.Context, identity oidc.Identity, strangers bool) (*mode
 
 	// Signing up does not check the address, so somebody else could have made the account
 	// and be waiting for its owner. From here on it only opens for who has the address.
-	user.Password = ""
+	user.Password, user.RefusedProviders = "", nil
 	if err := tokens.RevokeAll(ctx, user.ID); err != nil {
 		return nil, err
 	}
@@ -245,7 +246,7 @@ func open(ctx context.Context, identity oidc.Identity, strangers bool) (*models.
 		return nil, errStranger
 	}
 	if invitation == nil {
-		return user, accounts.Open(ctx, user, workspace, owner+"-workspace")
+		return user, accounts.Open(ctx, user, workspace, owner+"-workspace", referralOf(ctx))
 	}
 	if err := model.Create(ctx, user); err != nil {
 		return nil, err

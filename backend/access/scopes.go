@@ -17,7 +17,10 @@ import (
 var resources = map[string]string{
 	"dashboards":                            models.DashboardsResource,
 	"timelines":                             models.DashboardsResource,
+	"sheets":                                models.DashboardsResource,
+	"live":                                  models.DashboardsResource,
 	"widgets":                               models.WidgetsResource,
+	"regions":                               models.WidgetsResource, // the maps that they show
 	"datasets":                              models.ModelsResource,
 	"semantic-code":                         models.ModelsResource,
 	"glossary":                              models.ModelsResource,
@@ -41,6 +44,7 @@ var resources = map[string]string{
 	"content-code":                          models.CodeResource,
 	"dashboards.share":                      models.SharingResource,
 	"dashboards.public-link":                models.SharingResource,
+	"timelines.public-link":                 models.SharingResource,
 	"dashboards.integration":                models.SharingResource,
 	"dashboards.integration-preview":        models.SharingResource,
 	"dashboards.embed-token":                models.SharingResource,
@@ -50,13 +54,17 @@ var resources = map[string]string{
 	"letterheads":                           models.FilesResource,
 	"widgets.exports":                       models.FilesResource,
 	"widgets.closed-reports":                models.FilesResource,
+	"widgets.documents":                     models.FilesResource,
 	"dashboards.exports":                    models.FilesResource,
 	"notification-channels":                 models.DeliveriesResource,
+	"recipient-groups":                      models.DeliveriesResource,
 	"widgets.alerts":                        models.DeliveriesResource,
+	"widgets.outlets":                       models.DeliveriesResource,
 	"dashboards.subscriptions":              models.DeliveriesResource,
 	"webhooks":                              models.WebhooksResource,
 	"organizations":                         models.OrganizationResource,
 	"customers":                             models.OrganizationResource,
+	"referrals":                             models.OrganizationResource,
 	"onboarding":                            models.OrganizationResource,
 	"mcp":                                   models.OrganizationResource,
 	"ai":                                    models.AssistantResource,
@@ -64,21 +72,26 @@ var resources = map[string]string{
 	"ai.usage":                              models.OrganizationResource,
 	"ai.reviews":                            models.OrganizationResource,
 	"ai.org-keys":                           models.OrganizationResource,
+	"ai.slack":                              models.OrganizationResource,
 	"lake":                                  models.OrganizationResource, // it copies whole tables
+	"transform-schedules":                   models.OrganizationResource,
+	"transforms":                            models.OrganizationResource,
 	"cache":                                 models.OperationResource,
 	"query-runs":                            models.OperationResource,
 	"usage":                                 models.OperationResource,
 	"operations":                            models.OperationResource,
 	"organizations.audit":                   models.OperationResource,
+	"posts":                                 models.PostsResource,
+	"campaigns":                             models.CampaignsResource,
 	"organizations.operational-diagnostics": models.OperationResource,
 }
 
 // asks are the routes that change nothing although their method says so: what they need does
 // not fit in an address. A key that only reads may call them, if its role may.
 var asks = []string{
-	"widgets.preview", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
+	"widgets.preview", "widgets.alerts.preview", "dashboards.subscriptions.summary", "datasets.preview", "datasets.probe", "datasources.query", "datasources.replacement.plan",
 	"downloads.store", "widgets.exports.store", "dashboards.exports.store",
-	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan",
+	"browse.business-kits.preview", "semantic-code.plan", "goals.spreadsheet", "formulas.check", "sheets.calculate", "content-code.plan", "content-code.repository.plan", "templates.plan", "widgets.sql", "snippets.write", "solution-packages.inspect", "solution-packages.plan", "posts.caption", "campaigns.changes.refresh",
 }
 
 // ScopeOf is what a key needs to have for a route, by the name and the method of it, or "" when
@@ -126,6 +139,16 @@ func outOfScope(needed string) error {
 	}
 
 	return api.Fail(http.StatusForbidden, api.AuthForbidden, "This API key was not given for that.", details)
+}
+
+// MustRead refuses a key that was not given for the numbers of the cards, in a route of another
+// part that shows one.
+func MustRead(r *web.Request) error {
+	if needed := models.WidgetsResource + models.ReadsScope; !r.User[models.User]().MayUse(needed) {
+		return outOfScope(needed)
+	}
+
+	return nil
 }
 
 var changes = map[models.Kind]string{

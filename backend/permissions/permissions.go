@@ -53,6 +53,8 @@ type Permissions struct {
 	parents map[int64]int64 // of the folders, zero for the ones that are in no other
 	// asks is what the grants of each connection let the member ask it by themselves.
 	asks map[int64]int
+	// inPage keeps SQL out of the page of another system, whatever the grants say.
+	inPage bool
 }
 
 func Of(ctx context.Context) (*Permissions, error) {
@@ -63,7 +65,7 @@ func Of(ctx context.Context) (*Permissions, error) {
 func For(ctx context.Context, user int64, role models.Role) (*Permissions, error) {
 	p := &Permissions{
 		role: role, restricted: map[subject]bool{}, granted: map[subject]int{}, closed: map[subject]bool{}, parents: map[int64]int64{},
-		asks: map[int64]int{},
+		asks: map[int64]int{}, inPage: tenant.InPage(ctx),
 	}
 	if p.all() {
 		return p, nil
@@ -218,11 +220,15 @@ func (p *Permissions) Abilities(kind models.Subject, id int64) models.Abilities 
 // what their role allows.
 func (p *Permissions) Asks(source int64) string {
 	of := subject{models.DataSourceSubject, source}
+	asks := "sql"
 	if level := p.asks[source]; p.restricted[of] && level > 0 {
-		return Queries[level-1]
+		asks = Queries[level-1]
+	}
+	if p.inPage && asks == "sql" {
+		return "builder"
 	}
 
-	return "sql"
+	return asks
 }
 
 // MustAsk refuses a question that the grants of the connection do not let the member write.
@@ -248,6 +254,12 @@ func MayAsk(ctx context.Context, source int64, sql bool) error {
 	}
 
 	return p.MustAsk(source, sql)
+}
+
+// Writes tells whether the member may use something that writes. It takes a grant of its own, which
+// any role may have: nobody writes because of what they may see or edit.
+func (p *Permissions) Writes(target int64) bool {
+	return p.all() || p.granted[subject{models.WritingSubject, target}] > 0
 }
 
 // Hidden lists what the member may not know that exists, to leave out of a query.

@@ -50,6 +50,7 @@ export function SubscriptionDeliveryStatus({
           {!!delivery.attachmentWarnings && (
             <p>{t('deliveryHealth.attachments', { count: delivery.attachmentWarnings })}</p>
           )}
+          {!!delivery.unsaid && <p>{t('deliveryHealth.unsaid', { count: delivery.unsaid })}</p>}
           {delivery.pdfFailed && <p>{t('deliveryHealth.pdfFailed')}</p>}
           {delivery.accepted !== undefined && (
             <p>

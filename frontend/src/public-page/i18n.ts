@@ -37,8 +37,8 @@ import { interpolation, textNumbers } from '@/shared/text-numbers';
 const resources = {
   'pt-BR': {
     pub: {
-      loading: 'Carregando dashboard…',
-      error: 'Não foi possível carregar o dashboard.',
+      loading: 'Carregando…',
+      error: 'Não foi possível carregar esta página.',
       retry: 'Tentar novamente',
       canvas: { empty: 'Este dashboard ainda não tem análises.' },
       widget: {
@@ -71,7 +71,7 @@ const resources = {
       state: {
         goneTitle: 'Link indisponível',
         goneDesc:
-          'Este link público não existe mais ou foi revogado. Peça um novo a quem compartilhou o dashboard.',
+          'Este link público não existe mais ou foi revogado. Peça um novo a quem compartilhou.',
       },
       password: {
         title: 'Este link tem senha',
@@ -111,6 +111,10 @@ const resources = {
           'Você já usou as {{limit}} perguntas deste {{period}}. A cota é renovada automaticamente no próximo período.',
         period: { month: 'mês', day: 'dia', hour: 'hora' },
       },
+      timeline: {
+        empty: 'Nada aconteceu nesta linha do tempo ainda.',
+        more: 'Há eventos mais antigos, que não aparecem aqui.',
+      },
       foot: {
         version: 'versão publicada {{version}}',
         readonly: 'Visualização pública somente leitura',
@@ -121,8 +125,8 @@ const resources = {
   },
   en: {
     pub: {
-      loading: 'Loading dashboard…',
-      error: 'Could not load the dashboard.',
+      loading: 'Loading…',
+      error: 'Could not load this page.',
       retry: 'Try again',
       canvas: { empty: 'This dashboard has no analyses yet.' },
       widget: {
@@ -155,7 +159,7 @@ const resources = {
       state: {
         goneTitle: 'Link unavailable',
         goneDesc:
-          'This public link no longer exists or has been revoked. Ask whoever shared the dashboard for a new one.',
+          'This public link no longer exists or has been revoked. Ask whoever shared it for a new one.',
       },
       password: {
         title: 'This link has a password',
@@ -195,6 +199,10 @@ const resources = {
           'You have used all {{limit}} questions for this {{period}}. The allowance renews automatically next period.',
         period: { month: 'month', day: 'day', hour: 'hour' },
       },
+      timeline: {
+        empty: 'Nothing has happened in this timeline yet.',
+        more: 'There are older events, which are not shown here.',
+      },
       foot: {
         version: 'published version {{version}}',
         readonly: 'Read-only public view',
@@ -204,8 +212,8 @@ const resources = {
   },
   es: {
     pub: {
-      loading: 'Cargando dashboard…',
-      error: 'No se pudo cargar el dashboard.',
+      loading: 'Cargando…',
+      error: 'No se pudo cargar esta página.',
       retry: 'Intentar de nuevo',
       canvas: { empty: 'Este dashboard todavía no tiene análisis.' },
       widget: {
@@ -238,7 +246,7 @@ const resources = {
       state: {
         goneTitle: 'Enlace no disponible',
         goneDesc:
-          'Este enlace público ya no existe o fue revocado. Pídele uno nuevo a quien compartió el dashboard.',
+          'Este enlace público ya no existe o fue revocado. Pídele uno nuevo a quien lo compartió.',
       },
       password: {
         title: 'Este enlace tiene contraseña',
@@ -278,6 +286,10 @@ const resources = {
           'Ya usaste las {{limit}} preguntas de este {{period}}. La cuota se renueva automáticamente en el próximo período.',
         period: { month: 'mes', day: 'día', hour: 'hora' },
       },
+      timeline: {
+        empty: 'Todavía no pasó nada en esta línea de tiempo.',
+        more: 'Hay eventos más antiguos, que no aparecen aquí.',
+      },
       foot: {
         version: 'versión publicada {{version}}',
         readonly: 'Vista pública de solo lectura',
@@ -287,8 +299,8 @@ const resources = {
   },
   fr: {
     pub: {
-      loading: 'Chargement du tableau de bord…',
-      error: 'Impossible de charger le tableau de bord.',
+      loading: 'Chargement…',
+      error: 'Impossible de charger cette page.',
       retry: 'Réessayer',
       canvas: { empty: 'Ce tableau de bord n’a pas encore d’analyses.' },
       widget: {
@@ -321,7 +333,7 @@ const resources = {
       state: {
         goneTitle: 'Lien indisponible',
         goneDesc:
-          'Ce lien public n’existe plus ou a été révoqué. Demandez-en un nouveau à la personne qui a partagé le tableau de bord.',
+          'Ce lien public n’existe plus ou a été révoqué. Demandez-en un nouveau à la personne qui l’a partagé.',
       },
       password: {
         title: 'Ce lien a un mot de passe',
@@ -361,6 +373,10 @@ const resources = {
         limitBodyCount:
           'Vous avez utilisé les {{limit}} questions de ce {{period}}. Le quota se renouvelle automatiquement à la période suivante.',
         period: { month: 'mois', day: 'jour', hour: 'créneau horaire' },
+      },
+      timeline: {
+        empty: 'Il ne s’est encore rien passé sur cette chronologie.',
+        more: 'Il y a des événements plus anciens, qui ne sont pas affichés ici.',
       },
       foot: {
         version: 'version publiée {{version}}',

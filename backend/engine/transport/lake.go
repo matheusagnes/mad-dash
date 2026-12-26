@@ -22,6 +22,7 @@ type lake struct {
 	address   string
 	statement time.Duration
 	answer    int
+	hidden    []Hidden
 }
 
 func openLake(source Source, settings Settings) (engine, error) {
@@ -29,23 +30,25 @@ func openLake(source Source, settings Settings) (engine, error) {
 		return new(net.Dialer).DialContext(ctx, "unix", source.Host)
 	}
 
-	return &lake{newClient(settings), "http://lake/lakes/" + source.Database + "/query", settings.Statement, settings.Answer}, nil
+	return &lake{newClient(settings), "http://lake/lakes/" + source.Database + "/query", settings.Statement, settings.Answer, source.Hidden}, nil
 }
 
-// lakeRows is how many a query gives when nobody says.
-const lakeRows = 10_000_000
+// lakeRows is for a query whose limit is in the statement: the engine would say that there are more
+// rows than this only in the last line, where nobody looks.
+const lakeRows = math.MaxInt32
 
 func (l *lake) run(ctx context.Context, query string, args []any, rows int, to *sink) (*Result, error) {
 	if rows <= 0 {
 		rows = lakeRows
 	}
 	body, err := json.Marshal(struct {
-		SQL     string `json:"sql"`
-		Params  []any  `json:"params"`
-		Limit   int    `json:"limit"`
-		Seconds int    `json:"seconds"`
-		Lines   bool   `json:"lines"`
-	}{query, append([]any{}, args...), rows, int(math.Ceil(l.statement.Seconds())), true})
+		SQL     string   `json:"sql"`
+		Params  []any    `json:"params"`
+		Limit   int      `json:"limit"`
+		Seconds int      `json:"seconds"`
+		Lines   bool     `json:"lines"`
+		Hide    []Hidden `json:"hide"`
+	}{query, append([]any{}, args...), rows, int(math.Ceil(l.statement.Seconds())), true, l.hidden})
 	if err != nil {
 		return nil, err
 	}

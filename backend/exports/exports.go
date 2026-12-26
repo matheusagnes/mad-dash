@@ -38,7 +38,16 @@ import (
 )
 
 // Formats are the kinds of file.
-var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF), string(sheet.HTML)}
+var Formats = []string{string(sheet.CSV), string(sheet.XLSX), string(sheet.JSON), string(sheet.PDF), string(sheet.HTML),
+	string(sheet.ODS), string(sheet.RTF), string(sheet.XLS), string(sheet.DOCX)}
+
+// IsForPeople says that no machine reads that kind of file.
+func IsForPeople(format string) bool {
+	return slices.Contains([]string{string(sheet.PDF), string(sheet.HTML), string(sheet.RTF), string(sheet.DOCX)}, format)
+}
+
+// columns are the most that some kinds of file may have.
+var columns = map[sheet.Format]int{sheet.XLS: sheet.OldColumns, sheet.RTF: sheet.RichColumns}
 
 const (
 	// These are how many an owner may have at the same time: the queue is for everybody. A link
@@ -49,7 +58,7 @@ const (
 )
 
 // fields say what is in the file. They are the ones of the request that draws it.
-var fields = []string{"dash", "mode", "params", "filters", "reading"}
+var fields = []string{"dash", "mode", "params", "filters", "reading", "document"}
 
 // Owner is who asked for a file and may see it: a member, or everybody who has a public link
 // or the token of an embed.
@@ -104,28 +113,36 @@ func Ask(ctx context.Context, may *permissions.Permissions, widget string, data 
 	if err := owner.mustDownload(ctx); err != nil {
 		return nil, err
 	}
-	if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
+	title := card.Name
+	if template, err := templateOf(ctx, card, data, format); err != nil {
+		return nil, err
+	} else if template != nil {
+		title = template.Name
+	} else if format == string(sheet.PDF) && services.From(ctx).Paper == nil {
 		return nil, noPDF()
 	}
 
-	return owner.keep(ctx, &models.Export{WidgetULID: &widget, Title: card.Name, Format: format, Locale: locale}, data)
+	return owner.keep(ctx, &models.Export{WidgetULID: &widget, Title: title, Format: format, Locale: locale}, data)
 }
 
-// AskBoard leaves a dashboard in PDF for the queue, with the values that the reader gave to
+// BoardFormats are the files that a whole dashboard may be.
+var BoardFormats = []string{string(sheet.PDF), string(sheet.XLSX)}
+
+// AskBoard leaves a dashboard in a file for the queue, with the values that the reader gave to
 // its filters.
-func AskBoard(ctx context.Context, owner Owner, ulid string, data input.Data, locale string) (*models.Export, error) {
-	board, err := owner.open(ctx, ulid, data)
+func AskBoard(ctx context.Context, owner Owner, ulid string, data input.Data, format, locale string) (*models.Export, error) {
+	board, err := owner.open(ctx, ulid, data, sheet.Format(format))
 	if err != nil {
 		return nil, err
 	}
 	if err := owner.mustDownload(ctx); err != nil {
 		return nil, err
 	}
-	if prints.Missing(ctx) {
+	if format == string(sheet.PDF) && prints.Missing(ctx) {
 		return nil, prints.NoPDF()
 	}
 
-	return owner.keep(ctx, &models.Export{DashboardULID: &ulid, Title: board.Name, Format: string(sheet.PDF), Locale: &locale}, data)
+	return owner.keep(ctx, &models.Export{DashboardULID: &ulid, Title: board.Name, Format: format, Locale: &locale}, data)
 }
 
 func (o Owner) keep(ctx context.Context, export *models.Export, data input.Data) (*models.Export, error) {
@@ -298,7 +315,7 @@ func as(ctx context.Context, export *models.Export) (context.Context, error) {
 // contents are the cards that a file is of, when its owner still sees them.
 func (o Owner) contents(ctx context.Context, export *models.Export, data input.Data) (audit.Subject, *models.Dashboard, []*boards.Card, error) {
 	if export.DashboardULID != nil {
-		board, err := o.open(ctx, *export.DashboardULID, data)
+		board, err := o.open(ctx, *export.DashboardULID, data, sheet.Format(export.Format))
 		if err != nil {
 			return audit.Subject{}, nil, nil, err
 		}
