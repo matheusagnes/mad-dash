@@ -157,6 +157,9 @@ func Propose(ctx context.Context, source *models.DataSource, table *models.Trans
 		DataSourceID: source.ID, Status: models.LakePlanWaiting, ProposedBy: tenant.Author(ctx), ExpiresAt: date.Now(ctx).Add(planLasts),
 	}
 	if table != nil {
+		if table.Code != nil {
+			return nil, personOnly() // a plan does not show the code, which would go away
+		}
 		plan.TransformID, plan.Changes = &table.ID, true
 		wish.Checks = append(slices.Clone(table.Checks.V), wish.Checks...)
 	} else if !tableName.MatchString(wish.Name) {
@@ -278,7 +281,7 @@ func changedBy(ctx context.Context, plan *models.TransformPlan) (*models.Transfo
 		return nil, noLonger()
 	}
 	table, err := tenant.Query[models.Transform](ctx).WhereEq("id", *plan.TransformID).First(ctx)
-	if db.IsNotFound(err) {
+	if db.IsNotFound(err) || err == nil && table.Code != nil {
 		return nil, noLonger()
 	}
 

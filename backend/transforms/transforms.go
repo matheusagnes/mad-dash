@@ -126,12 +126,15 @@ func Find(ctx context.Context, may *permissions.Permissions, ulid string) (*mode
 	return &found, &source, mayMake(ctx, may, &source)
 }
 
-// Wish is how somebody wants a table to be made: of SQL, or of a question over a model.
+// Wish is how somebody wants a table to be made: of SQL, of a question over a model, or by code.
 type Wish struct {
 	Name          string // only when it is new
 	Label         string
 	Description   *string
 	SQL           *string
+	Code          *string // Python, that reads Reads
+	Reads         []string
+	ByService     bool // an API key asks
 	Dataset       *models.Dataset
 	Question      any
 	Mode          string
@@ -195,7 +198,7 @@ func create(ctx context.Context, source *models.DataSource, wish *Wish, settle s
 		if err := remember(ctx, made, nil, nil); err != nil {
 			return err
 		}
-		if err := audit.Record(ctx, models.TransformAdded, audit.OfTransform(made), audit.Details{"table": made.Name}); err != nil {
+		if err := audit.Record(ctx, models.TransformAdded, audit.OfTransform(made), audit.Details{"table": made.Name, "python": made.Code != nil}); err != nil {
 			return err
 		}
 
@@ -218,7 +221,7 @@ func edit(ctx context.Context, source *models.DataSource, made *models.Transform
 	if err := wish.on(ctx, source, &edited); err != nil {
 		return err
 	}
-	same := made.Mode == edited.Mode && equal(made.SQL, edited.SQL) && equal(made.Question, edited.Question) && equal(made.DatasetID, edited.DatasetID) &&
+	same := made.Mode == edited.Mode && equal(made.SQL, edited.SQL) && equal(made.Code, edited.Code) && slices.Equal(made.Reads.V, edited.Reads.V) && equal(made.Question, edited.Question) && equal(made.DatasetID, edited.DatasetID) &&
 		equal(made.ChangedColumn, edited.ChangedColumn) && slices.Equal(made.Key.V, edited.Key.V)
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := tenant.Lock(ctx); err != nil {
@@ -243,7 +246,7 @@ func edit(ctx context.Context, source *models.DataSource, made *models.Transform
 			}
 		}
 		values := db.Values{
-			"label": edited.Label, "description": edited.Description, "sql": edited.SQL, "dataset_id": edited.DatasetID, "question": edited.Question,
+			"label": edited.Label, "description": edited.Description, "sql": edited.SQL, "code": edited.Code, "dataset_id": edited.DatasetID, "question": edited.Question,
 			"mode": edited.Mode, "changed_column": edited.ChangedColumn, "overlap": edited.Overlap, "key": edited.Key, "reads": edited.Reads, "tags": edited.Tags, "checks": edited.Checks,
 		}
 		if err := model.Update(ctx, made, values); err != nil {
@@ -255,7 +258,7 @@ func edit(ctx context.Context, source *models.DataSource, made *models.Transform
 		if err := remember(ctx, made, &before, restored); err != nil {
 			return err
 		}
-		if err := audit.Record(ctx, models.TransformEdited, audit.OfTransform(made), audit.Details{"table": made.Name}); err != nil || same {
+		if err := audit.Record(ctx, models.TransformEdited, audit.OfTransform(made), audit.Details{"table": made.Name, "python": made.Code != nil}); err != nil || same {
 			return err
 		}
 
@@ -332,13 +335,18 @@ func Delete(ctx context.Context, made *models.Transform) error {
 // on writes the wish in a transform, after asking the database for the columns of the answer.
 func (w *Wish) on(ctx context.Context, source *models.DataSource, made *models.Transform) error {
 	made.Label, made.Description, made.Mode, made.Overlap = strings.TrimSpace(w.Label), w.Description, w.Mode, 0
-	made.SQL, made.DatasetID, made.Question, made.ChangedColumn = nil, nil, nil, nil
+	made.SQL, made.Code, made.DatasetID, made.Question, made.ChangedColumn = nil, nil, nil, nil, nil
 	made.Key = db.NewJSON(append([]string{}, w.Key...))
 	labels, err := tags(w.Tags)
 	if err != nil {
 		return err
 	}
 	made.Tags = db.NewJSON(labels)
+	if w.Code != nil {
+		made.Key = *listed(nil)
+
+		return w.ofCode(ctx, source, made)
+	}
 	if w.SQL != nil {
 		made.SQL = w.SQL
 		names, err := params.Placeholders(*w.SQL, source.Engine)
@@ -400,13 +408,15 @@ func (w *Wish) on(ctx context.Context, source *models.DataSource, made *models.T
 	return err
 }
 
-// checksOf refuses a check that could never tell anything.
+func listed(names []string) *db.JSON[[]string] { return new(db.NewJSON(append([]string{}, names...))) }
+
+// checksOf refuses a check that could never tell anything. Without columns, nobody knows yet what they are.
 func checksOf(wished []lake.Check, columns []string) (db.JSON[[]lake.Check], error) {
 	checks := make([]lake.Check, len(wished))
 	for i, check := range wished {
 		check.ID, check.Columns = strconv.Itoa(i+1), append([]string{}, check.Columns...)
 		for _, name := range check.Columns {
-			if !slices.Contains(columns, name) {
+			if columns != nil && !slices.Contains(columns, name) {
 				return db.JSON[[]lake.Check]{}, refused("checks", "checks", fmt.Sprintf("The answer has no column %q, which a check is about.", name))
 			}
 		}
@@ -545,7 +555,10 @@ const origin = "transform"
 // madeOf changes when the rows from before are not worth keeping: what is asked is something else, or
 // the codes that it reads were made with another key.
 func madeOf(ctx context.Context, made *models.Transform, keys []string) (string, error) {
-	about := []any{made.SQL, made.Question, made.ChangedColumn, made.Key.V, keys}
+	about := []any{made.SQL, made.Code, made.Question, made.ChangedColumn, made.Key.V, keys}
+	if made.Code != nil {
+		about = append(about, made.Reads.V)
+	}
 	if made.DatasetID != nil {
 		dataset, err := tenant.Query[models.Dataset](ctx).WhereEq("id", *made.DatasetID).First(ctx)
 		if err != nil {

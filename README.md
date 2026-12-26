@@ -223,6 +223,8 @@ Everything below is implemented and covered by tests — not a roadmap in disgui
 - **Your own code** — draw a table your way, or write a small application inside of a dashboard, in HTML and
   JavaScript. It runs in a closed frame: no network, no session, only the rows of its cards. Off by default, and
   a person lets each text run. [Reference →](docs/own-code.md)
+- **Python in the lake** — make a table with pandas where SQL is not enough. The code runs in a container without
+  network, with limited time and memory, and gets only the tables that you choose. [Reference →](docs/python.md)
 - **Customers** — clients, branches or projects, each with its own connections, dashboards, team,
   people and logo. Nobody of one sees that another exists. [Reference →](docs/customers.md)
 - **Your brand** — name, logo, icon, color and font in the page to sign in, the studio, emails,

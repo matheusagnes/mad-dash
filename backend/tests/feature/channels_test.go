@@ -815,7 +815,8 @@ var writes = strings.Fields(`
 	PUT /api/v1/lake/datasources/{ulid}/pace POST /api/v1/lake/tables PUT /api/v1/lake/tables/{ulid} POST /api/v1/lake/tables/{ulid}/changes POST /api/v1/lake/tables/{ulid}/runs
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/cancel POST /api/v1/lake/tables/{ulid}/runs/{run}/publish
 	POST /api/v1/lake/tables/{ulid}/runs/{run}/discard POST /api/v1/lake/tables/{ulid}/runs/{run}/back
-	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel
+	PUT /api/v1/organizations/current/python
+	POST /api/v1/transforms PUT /api/v1/transforms/{ulid} POST /api/v1/transforms/{ulid}/runs POST /api/v1/transforms/{ulid}/runs/{run}/cancel POST /api/v1/transforms/try
 	POST /api/v1/transforms/flow POST /api/v1/transforms/flow/sql
 	POST /api/v1/transform-plans/{ulid}/refuse POST /api/v1/transform-plans/{ulid}/approve
 	POST /api/v1/transforms/from-model POST /api/v1/transforms/{ulid}/model POST /api/v1/transforms/{ulid}/versions/{version}/restore PUT /api/v1/transforms/{ulid}/opening

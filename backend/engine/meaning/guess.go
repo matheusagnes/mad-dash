@@ -31,9 +31,17 @@ type Column struct {
 	Key          bool // primary or foreign
 	// NotAdditive: somebody said that its numbers cannot be put together.
 	NotAdditive bool
+	// ReadAs is what its values are, when the type does not tell.
+	ReadAs *model.ReadAs
 }
 
-func (c Column) Type() model.FieldType { return Type(c.Native, c.Name) }
+func (c Column) Type() model.FieldType {
+	if c.ReadAs != nil {
+		return c.ReadAs.Type
+	}
+
+	return Type(c.Native)
+}
 
 // Identifies tells whether the column names a row, here or in another table. Adding up
 // such numbers says nothing.

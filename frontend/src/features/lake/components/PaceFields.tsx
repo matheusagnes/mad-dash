@@ -4,6 +4,7 @@ import { Checkbox } from '@/shared/ui/checkbox';
 import { Label } from '@/shared/ui/label';
 import { useSay } from '../lib/say';
 import type { Pace } from '../types';
+import { ChargeField } from './ChargeField';
 import { clock } from './RhythmFields';
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
@@ -13,10 +14,13 @@ const SPEEDS = [0, 1_000, 5_000, 20_000, 100_000];
 export function PaceFields({
   value,
   timezone,
+  charges,
   onChange,
 }: {
   value: Pace;
   timezone: string;
+  /** Whether the database charges for what is read. */
+  charges: boolean;
   onChange: (pace: Pace) => void;
 }) {
   const { t } = useTranslation('lake');
@@ -42,6 +46,12 @@ export function PaceFields({
           ))}
         </NativeSelect>
       </div>
+      {charges && (
+        <ChargeField
+          value={value.maxBytes}
+          onChange={(maxBytes) => onChange({ ...value, maxBytes })}
+        />
+      )}
       <div className="flex items-center gap-2">
         <Checkbox
           id="lake-hours"

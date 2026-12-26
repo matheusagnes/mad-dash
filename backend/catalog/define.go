@@ -57,7 +57,7 @@ func (m *Metadata) Define(table *models.BrowseTable, seen map[string]meaning.Ran
 	numbers := map[string]meaning.Column{}
 	taken := map[string]bool{}
 	for _, column := range columns {
-		said, guessed := m.Column(name, column.Name), column.Meaning()
+		said, guessed := m.Column(name, column.Name), m.Meaning(name, &column)
 		if hides && said.Hidden || !model.IsIdentifier(column.Name) || taken[column.Name] || len(definition.Fields) == mostFields {
 			continue
 		}
@@ -68,16 +68,17 @@ func (m *Metadata) Define(table *models.BrowseTable, seen map[string]meaning.Ran
 		if said.Description != nil {
 			field.Description = *said.Description
 		}
-		if as := said.ReadAs(); as != nil {
-			field.Type, field.Read = as.Type, as.Read
-		} else if said.SemanticType != nil {
+		if guessed.ReadAs != nil {
+			field.Read = guessed.ReadAs.Read
+		}
+		if said.SemanticType != nil {
 			// The type of the column may have changed since somebody said it.
 			for _, fits := range model.Meanings(field.Type) {
 				if fits == *said.SemanticType {
 					field.SemanticType, field.FormatOptions = fits, said.Options()
 				}
 			}
-		} else {
+		} else if field.Read == "" {
 			var known *meaning.Range
 			if limits, ok := seen[column.Name]; ok {
 				known = &limits

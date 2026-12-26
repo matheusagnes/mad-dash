@@ -307,6 +307,12 @@ Another program keeps them (see [The lake](lake.md)). Nothing of this works with
 | `MD_INSPECT_SECONDS` | `30` | seconds that all the queries of one inspection may take. What was not ready is left without numbers |
 | `MD_INSPECT_TTL` | `86400` | seconds that the answers of an inspection are kept. A table that is published again asks for new ones |
 
+### Python in the tables of the lake
+
+| Env | Default | Meaning |
+|---|---|---|
+| `MD_RUNNER_SOCKET` | — | where the program that runs [Python](python.md) answers, as `/run/mad-runner/runner.sock`. Empty, nobody can write any |
+
 ### Retention
 
 Five tables are swept on a schedule (see [Scheduled tasks](self-hosting.md#scheduled-tasks)). The

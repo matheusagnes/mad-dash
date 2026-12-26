@@ -18,6 +18,7 @@ import (
 	"app/engine/llm"
 	"app/engine/network"
 	"app/engine/paper"
+	"app/engine/runner"
 	"app/ldap"
 	"app/metrics"
 	"app/notify"
@@ -57,6 +58,8 @@ type Services struct {
 	Converter *document.Converter
 	// Lake is the engine of the copies of whole tables, or nil in an installation without it.
 	Lake *lake.Client
+	// Runner runs the Python of the transforms, or nil in an installation without it.
+	Runner *runner.Client
 	// Charts draws cards. It is nil where the compiled frontend is not beside the program.
 	Charts *chart.Painter
 }
@@ -97,6 +100,10 @@ func New(env *config.Env, app *laravel.App) Services {
 	if read.Lake.Socket != "" {
 		ofLake = lake.Dial(read.Lake.Root, read.Lake.Socket)
 	}
+	var ofRunner *runner.Client
+	if read.Runner != "" {
+		ofRunner = runner.Dial(read.Runner)
+	}
 	// Without one of these, who asks for a PDF is told.
 	press, _ := paper.Find(read.Paper.Program, read.Paper.Limits)
 	beside := filepath.Join(app.Config().App.BasePath, "frontend", "server", "charts.js")
@@ -135,6 +142,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		Paper:       press,
 		Converter:   document.NewConverter(read.Converter),
 		Lake:        ofLake,
+		Runner:      ofRunner,
 		Charts:      painter,
 	}
 }

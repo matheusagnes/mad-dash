@@ -5,6 +5,8 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"net/url"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -53,20 +55,32 @@ var advice = map[transport.Reason]string{
 // Test enters a source and stops at the first step that fails, which is the one to fix. It
 // reads nothing of the customer, so the rules on rows have no part in it.
 func (d *Databases) Test(ctx context.Context, source *models.DataSource) (*Report, error) {
+	report := d.probe(ctx, source, func(run models.QueryRun, err error) { d.record(ctx, source, run, Origin{Name: "test"}, err) })
+
+	return report, d.keep(ctx, source, report)
+}
+
+// Try is the same for a source that is not stored yet, and stores nothing.
+func (d *Databases) Try(ctx context.Context, source *models.DataSource) *Report {
+	return d.probe(ctx, source, func(models.QueryRun, error) {})
+}
+
+func (d *Databases) probe(ctx context.Context, source *models.DataSource, record func(models.QueryRun, error)) *Report {
 	report := &Report{Steps: []Step{}}
+	to, err := d.connection(ctx, source)
 	try := func(name string, work func() (string, error)) bool {
 		started := time.Now()
 		message, err := work()
 		step := Step{Step: name, OK: err == nil, Message: message, MS: time.Since(started).Milliseconds()}
 		if err != nil {
 			step = d.failed(ctx, step, err)
+			step.DriverMessage = withoutSecrets(step.DriverMessage, to)
 		}
 		report.Steps = append(report.Steps, step)
 
 		return err == nil
 	}
 
-	to, err := d.connection(ctx, source)
 	if err == nil {
 		// The first two steps would tell what is in the network of the product.
 		err = d.allow(ctx, to)
@@ -74,7 +88,7 @@ func (d *Databases) Test(ctx context.Context, source *models.DataSource) (*Repor
 	if err != nil {
 		try("connect", func() (string, error) { return "", err })
 
-		return report, d.keep(ctx, source, report)
+		return report
 	}
 
 	report.OK = d.reach(ctx, to.Address(), try) &&
@@ -85,7 +99,7 @@ func (d *Databases) Test(ctx context.Context, source *models.DataSource) (*Repor
 				report.Version, report.LatencyMS = &status.Version, new(status.Took.Milliseconds())
 				run.ExecMS = report.LatencyMS
 			}
-			d.record(ctx, source, run, Origin{Name: "test"}, err)
+			record(run, err)
 			if err != nil {
 				return "", err
 			}
@@ -93,12 +107,31 @@ func (d *Databases) Test(ctx context.Context, source *models.DataSource) (*Repor
 			return "Connected · " + status.Version, nil
 		}) &&
 		try("query", func() (string, error) {
-			_, err := d.run(ctx, source, "SELECT 1", nil, Origin{Name: "test"})
+			_, run, err := d.execute(ctx, source, "SELECT 1", nil)
+			if run.SQL != "" {
+				record(run, err)
+			}
 
 			return "", err
 		})
 
-	return report, d.keep(ctx, source, report)
+	return report
+}
+
+// withoutSecrets is for the drivers that repeat what they were given.
+func withoutSecrets(message string, to transport.Source) string {
+	secrets := []string{to.Password, to.Credentials}
+	if to.SSH != nil {
+		secrets = append(secrets, to.SSH.Password, to.SSH.PrivateKey)
+	}
+	for _, secret := range secrets {
+		if secret != "" {
+			message = strings.ReplaceAll(message, secret, "***")
+			message = strings.ReplaceAll(message, url.QueryEscape(secret), "***")
+		}
+	}
+
+	return message
 }
 
 // reach finds the server and its port. A file needs neither.

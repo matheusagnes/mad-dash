@@ -134,7 +134,7 @@ export function PublicApp() {
   if (status === 'gone') {
     return (
       <div className="embed-state" role="alert">
-        <h2 className="embed-state__title">{t('state.goneTitle')}</h2>
+        <h1 className="embed-state__title">{t('state.goneTitle')}</h1>
         <p className="embed-state__desc">{t('state.goneDesc')}</p>
       </div>
     );
@@ -145,7 +145,7 @@ export function PublicApp() {
   if (status === 'error' || !dashboard) {
     return (
       <div className="embed-state" role="alert">
-        <h2 className="embed-state__title">{t('error')}</h2>
+        <h1 className="embed-state__title">{t('error')}</h1>
         {!isTimeline && <p className="embed-state__desc">{t('filters:boardFailed')}</p>}
         <button
           type="button"

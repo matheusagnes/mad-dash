@@ -14,7 +14,7 @@
  * - Read-only defaults ON with an explanatory hint.
  */
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -42,7 +42,8 @@ import {
 import { Input } from '@/shared/ui/input';
 import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
-import { useCreateDatasource, useUpdateDatasource } from '../queries';
+import { useCreateDatasource, useTryConnection, useUpdateDatasource } from '../queries';
+import { TestOutcome } from './TestConnectionPanel';
 import { CloudFields } from './CloudFields';
 import { ConnectionStringField } from './ConnectionStringField';
 import { EngineFields } from './EngineFields';
@@ -194,6 +195,50 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
   };
 
   const navigate = useNavigate();
+  const {
+    mutateAsync: tryConnection,
+    reset: forgetTry,
+    data: tried,
+    isPending: isTrying,
+  } = useTryConnection();
+  useEffect(() => {
+    // It was about what was typed then.
+    const typing = form.watch(() => forgetTry());
+    return () => typing.unsubscribe();
+  }, [form, forgetTry]);
+
+  // The server never sends a stored secret to a server it was not typed for.
+  const explain = (error: unknown) => {
+    const details = (error instanceof ApiError && error.details) || {};
+    const missing = SECRETS.filter((field) => field in details);
+    if (isEdit && missing.length > 0) {
+      for (const field of missing) {
+        form.setError(field, { message: t('validation.secretAgain') });
+      }
+      return;
+    }
+    const wrong = SSL_PROBLEMS[String(details.reason)];
+    if (wrong) {
+      form.setError(wrong, { message: t(`validation.${String(details.reason)}`) });
+      return;
+    }
+    if (String(details.reason).startsWith('identity_')) {
+      form.setError('identity', { message: t(`validation.${String(details.reason)}`) });
+      return;
+    }
+    const code = error instanceof ApiError ? error.code : 'http.unexpected';
+    setFormError(tErrors(code, { defaultValue: tErrors('http.unexpected') }));
+  };
+
+  const onTry = form.handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      await tryConnection(toDatasourcePayload(values));
+    } catch (error) {
+      explain(error);
+    }
+  });
+
   const onSubmit = form.handleSubmit(async (values) => {
     setFormError(null);
     try {
@@ -221,26 +266,7 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
       }
       onSaved?.(saved);
     } catch (error) {
-      // The server never sends a stored secret to a server it was not typed for.
-      const details = (error instanceof ApiError && error.details) || {};
-      const missing = SECRETS.filter((field) => field in details);
-      if (isEdit && missing.length > 0) {
-        for (const field of missing) {
-          form.setError(field, { message: t('validation.secretAgain') });
-        }
-        return;
-      }
-      const wrong = SSL_PROBLEMS[String(details.reason)];
-      if (wrong) {
-        form.setError(wrong, { message: t(`validation.${String(details.reason)}`) });
-        return;
-      }
-      if (String(details.reason).startsWith('identity_')) {
-        form.setError('identity', { message: t(`validation.${String(details.reason)}`) });
-        return;
-      }
-      const code = error instanceof ApiError ? error.code : 'http.unexpected';
-      setFormError(tErrors(code, { defaultValue: tErrors('http.unexpected') }));
+      explain(error);
     }
   });
 
@@ -668,7 +694,19 @@ export function ConnectionForm({ dataSource, customer = '', onSaved }: Connectio
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-2">
+        {tried && <TestOutcome result={tried} error={null} />}
+
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!isEdit && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isTrying}
+              onClick={() => void onTry()}
+            >
+              {t(isTrying ? 'testing' : 'test')}
+            </Button>
+          )}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             {form.formState.isSubmitting
               ? t('form.submitting')

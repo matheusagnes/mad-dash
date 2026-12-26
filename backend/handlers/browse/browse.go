@@ -10,7 +10,6 @@ import (
 	"app/api"
 	"app/catalog"
 	"app/content"
-	"app/engine/meaning"
 	engine "app/engine/model"
 	"app/input"
 	"app/models"
@@ -246,7 +245,7 @@ func Dictionary(r *web.Request) *web.Response {
 	for _, c := range columns {
 		if said := prober.Metadata.Column(name, c.Name); !said.Hidden {
 			shown = append(shown, column{
-				c.Name, said.Label(), said.Description, c.Type, meaning.Type(c.Type, c.Name), said.SemanticType, c.IsPrimary, said.NotAdditive, said.ForeignKey(),
+				c.Name, said.Label(), said.Description, c.Type, prober.Metadata.Meaning(name, &c).Type(), said.SemanticType, c.IsPrimary, said.NotAdditive, said.ForeignKey(),
 			})
 		}
 	}

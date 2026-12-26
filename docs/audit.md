@@ -43,7 +43,8 @@ line, and the application refuses to do either.
 | `lake_table_went_back` | a table of the lake is as a previous copy left it, with when that was |
 | `lake_plan_proposed`, `lake_plan_approved`, `lake_plan_refused` | a plan that an assistant or an agent wrote, and what a person decided |
 | `lake_person_erased` | a person was erased from the lake: in how many columns, and not who |
-| `transform_added`, `transform_changed`, `transform_removed` | a [generated table](lake.md#tables-made-of-others), by its name in the lake, and not its query |
+| `transform_added`, `transform_changed`, `transform_removed` | a [generated table](lake.md#tables-made-of-others), by its name in the lake and whether [Python](python.md) makes it, and not its query nor its code |
+| `python_changed` | [Python](python.md) in the tables of the lake was turned on or off |
 | `transform_plan_proposed`, `transform_plan_approved`, `transform_plan_refused` | a plan of a generated table that an assistant or an agent wrote, and what a person decided |
 | `transform_opened`, `transform_closed` | who may see a generated table: the connections that its rows came from, and whether it was closed because its query changed |
 | `transform_schedule_changed` | a schedule of the generated tables was made, changed or deleted |

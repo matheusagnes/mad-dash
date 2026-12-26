@@ -54,13 +54,18 @@ func (c Column) Stored() string {
 }
 
 // Engines are the databases that can be copied.
-var Engines = []string{transport.MySQL, transport.Postgres, transport.SQLite}
+var Engines = []string{
+	transport.MySQL, transport.Postgres, transport.SQLite, transport.SQLServer, transport.ClickHouse, transport.BigQuery, transport.Snowflake,
+}
 
 var sized = regexp.MustCompile(`^([a-z ]+?)\s*(?:\((\d+)(?:\s*,\s*(\d+))?\))?(\s+unsigned)?(?:\s+zerofill)?$`)
 
 // TypeOf is where the values of a type go, or false for what is not copied: files, images and
 // shapes.
 func TypeOf(engine, native string) (string, bool) {
+	if own := dialects[engine]; own != nil {
+		return own.typeOf(nativeOf(engine, native))
+	}
 	found := sized.FindStringSubmatch(strings.ToLower(strings.TrimSpace(native)))
 	if found == nil {
 		// enum('a','b'), set(…), character varying[] and the types that people make.
@@ -135,6 +140,9 @@ var unordered = regexp.MustCompile(`^(enum|set|bit|time)\b`)
 // CanOrder tells whether the rows can be read in parts by a column: its values have the same order
 // in the database and as the text or number that comes from it.
 func CanOrder(engine string, c Column) bool {
+	if own := dialects[engine]; own != nil && own.unordered != nil && own.unordered(nativeOf(engine, c.Native)) {
+		return false
+	}
 	if engine == transport.MySQL && unordered.MatchString(strings.ToLower(c.Native)) {
 		return false
 	}
@@ -144,6 +152,12 @@ func CanOrder(engine string, c Column) bool {
 
 // Rounded tells whether a column may have numbers with more digits than the lake keeps.
 func Rounded(engine, native string) bool {
+	if own := dialects[engine]; own != nil {
+		kind := nativeOf(engine, native)
+		stored, _ := own.typeOf(kind)
+
+		return stored == Double && !strings.Contains(kind.name, "float") && kind.name != "real"
+	}
 	found := sized.FindStringSubmatch(strings.ToLower(strings.TrimSpace(native)))
 	if found == nil || found[1] != "decimal" && found[1] != "numeric" && found[1] != "dec" {
 		return false
@@ -204,6 +218,9 @@ func value(kind string, cell any) any {
 		if day, _, _ := strings.Cut(text, " "); strings.HasPrefix(day, "0000") || strings.HasSuffix(day, "-00") || strings.Contains(day, "-00-") {
 			return nil
 		}
+		if kind == Moment {
+			return zoned(text)
+		}
 	case kind == Double || strings.HasPrefix(kind, "DECIMAL"):
 		if strings.Trim(text, "0123456789+-.eE") != "" {
 			return nil
@@ -215,6 +232,9 @@ func value(kind string, cell any) any {
 
 // quoted is a name in the SQL of a database.
 func quoted(engine, name string) string {
+	if own := dialects[engine]; own != nil {
+		return own.open + own.quote.Replace(name) + own.close
+	}
 	mark := `"`
 	if engine == transport.MySQL {
 		mark = "`"
@@ -226,6 +246,9 @@ func quoted(engine, name string) string {
 // read is the expression that gives a column. Most types come as they are.
 func read(engine string, c Column) string {
 	name := quoted(engine, c.Source())
+	if own := dialects[engine]; own != nil {
+		return own.read(nativeOf(engine, c.Native), name)
+	}
 	switch native := strings.ToLower(c.Native); {
 	case engine == transport.MySQL && strings.HasPrefix(native, "bit"):
 		return name + " + 0"

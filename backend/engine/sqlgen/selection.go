@@ -2,6 +2,7 @@ package sqlgen
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -137,5 +138,10 @@ func (d *dialect) in(column string, values []any) fragment {
 		return raw("0 = 1")
 	}
 
-	return format("{0} in ({1})", raw(d.quote(column)), fragment{strings.Repeat("?, ", len(values)-1) + "?", values})
+	from := raw(d.quote(column))
+	if d.name == Lake && slices.ContainsFunc(values, func(value any) bool { _, isText := value.(string); return isText }) {
+		from = format(d.casts["text"], from) // DuckDB does not compare a day with a text
+	}
+
+	return format("{0} in ({1})", from, fragment{strings.Repeat("?, ", len(values)-1) + "?", values})
 }

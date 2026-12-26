@@ -52,7 +52,10 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
 | Database | Copied | Key |
 |---|---|---|
 | MySQL, MariaDB, PostgreSQL | tables and views | the primary key, or a unique index without empty values |
-| spreadsheets and SQLite | tables | the same, or none |
+| SQL Server | tables and views | the same. Not a text of another code page, nor a `datetime2(7)` |
+| ClickHouse | tables and views | none is enforced, so you choose it. For tables that keep the last row of each key, it is their sorting key |
+| BigQuery, Snowflake | tables and views | none is enforced, so you choose it |
+| spreadsheets and SQLite | tables | the same as the first ones, or none |
 
 - **All of it** each time, or **only what changed**: the rows whose date of change is newer than the
   last one copied. That needs a key, and a column that says when a row changed. A little of what
@@ -62,6 +65,12 @@ Until it works, **Data › Lake** says to an administrator which of these is mis
   says how many there were.
 - A table without a key is copied whole, up to a million rows. A key with an `ENUM`, `SET`, `BIT`
   or `TIME` of MySQL is as none, because MySQL orders those in another way than it compares them.
+- **A key that you choose is proved by the copy**: when two rows have the same one, or a row has none, it
+  stops with `lake.key_repeated`, and what was published stays. Without a key the table can only be
+  copied whole.
+- ClickHouse is read in the order of the table. When more than a million rows have the same values
+  in the columns that it is sorted by, they do not fit in a part, and the copy stops with
+  `lake.too_alike`. A `rowversion` of SQL Server says what changed better than any date.
 - Files, images and shapes are not copied. Times of the day, lists and documents are texts. A date
   that does not exist, as `0000-00-00`, is empty. A `numeric` of PostgreSQL that says no size keeps 28
   digits before the point and 10 after it, and a `decimal` with more than 38 digits keeps about 15
@@ -91,6 +100,22 @@ that you keep has the values from before only in the rows that do not come again
 time loses them in the next copy, which begins right after the decision.
 Editors decide, and the [audit](audit.md) tells who did. No values of the new columns are in the notice, only names
 and types.
+
+### Databases that charge for what is read
+
+BigQuery and Snowflake are asked **once for each copy**. They keep the answer for a day, and it is read from
+there in parts, so nothing is charged again when the server stops in the middle, and all the rows are of the
+same moment. Snowflake charges for the time that its warehouse is on, and that one stays with you.
+
+BigQuery charges for the bytes. Before a copy begins it says how many there will be, and a copy above the limit
+does not begin: it stops with `lake.too_costly`, and nothing is charged. The limit is the one of
+the [connection](configuration.md), or another one for the copies, which the studio asks for with the hours of
+reading. To make each copy cheaper, leave columns out, and choose *only what changed* with the column that
+the table is partitioned by. Once a week the keys are read, which is charged as those columns. A row that was
+written without a date of change makes the whole table be copied then.
+
+These two are tested against programs that answer as their documentation says. **No copy was made yet from a real
+account** of BigQuery or Snowflake. SQL Server and ClickHouse are tested with the real ones.
 
 ### Connected accounts
 
@@ -255,6 +280,8 @@ Delete takes one away.
   there, with the rows of each step, and **Use in the table** brings it back: it stays a question, so that the table goes on following the model. Its rows
   show, and are counted, at the end of each part of the question, which is where they are put together.
 
+Where SQL is not enough, a table can be made by [Python](python.md), if an administrator allows it.
+
 **When they are made** is up to the schedules under the list, up to 50 in an organization. A schedule takes the tables
 with one of its labels, or all of them when it has none, at an hour or from time to time, and at most every
 15 minutes. A table that others need is made before them, even without the label. When it fails, the
@@ -366,12 +393,40 @@ with at most 10 of them at a time.
 
 Editors copy the tables of the data sources that they may edit, and only administrators take a copy
 away. Whoever does not see a data source does not see its copies, neither in **Data › Lake** nor when
-they ask the data source of the lake: for them the table does not exist. A data source with
-[rules for its rows](studio-row-security.md) cannot be copied, because a copy has every row, and the
-copies from before it had them are only for administrators.
+they ask the data source of the lake: for them the table does not exist.
 
 Nothing else closes for them. The models as files, a solution package, the versions of a dashboard and how
 a delivery went leave out, or refuse, only what reads the tables of others.
+
+### Rules for rows and columns
+
+A copy follows the [data access rules](studio-row-security.md) of the data source that it came from, as they are now:
+who reads there only the orders of the south reads only those in the lake, and a column that a rule hides from somebody
+is not in the copy for them. Nothing has to be written again, and a rule that changes counts from the next question.
+
+- Only administrators copy a data source with rules, because a copy has every row.
+- A copy is closed to everybody else when its table has no rule, when nobody reviewed its data source since the
+  connection changed, and when the column of the rule is not in the lake as it is: left out, masked or turned
+  into a code. Copy that column as it is.
+- The rows are of when they were copied. An order that went from one seller to another is of the first one until the
+  next copy.
+- What counts is the column of the database that the rows in the lake came from, and not the choice of now: a change
+  in the columns of a copy opens nothing until the rows are copied again. A column is not there for who has rules
+  while some of its rows came from another one, or after it is gone from the database.
+- Where [the roles of the database](studio-row-security.md#with-the-roles-of-the-database) say what each person reads,
+  a copy is only for administrators: mad-dash does not know those rules. One of them may open a table made of it.
+- When two schemas have rules for tables of one name, the copy is only as open as both let it be.
+- The rules are about what somebody reads now, whichever version of the table that is: [going back](#when-something-wrong-was-copied)
+  brings no row that a rule closes today.
+- Who reads only some of the rows does not see the page of the copy, how many rows a period has, its versions, or
+  the inspection of a table made of it. These numbers are about every row.
+- Values are compared letter by letter. In a database that reads `South` and `south` as the same, a rule for one of them
+  gives fewer rows in the lake, and never more.
+- The lake is a connection as the others, so when protection is turned on it is closed until an administrator opens
+  it, in the same dialog. It may also have rules of its own, to close more of a copy. They never open what the
+  rules of the source close, and while the lake has them no [generated table](#tables-made-of-others) is made.
+- A generated table has other rows than the ones that the rules are about. It is only for administrators until one of
+  them opens it, and its page tells why.
 
 ### Customers
 

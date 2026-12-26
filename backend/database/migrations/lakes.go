@@ -15,6 +15,7 @@ func lakeTables(ctx context.Context) error {
 			table.ForeignID("data_source_id").Unique().Constrained().CascadeOnDelete()
 			table.Integer("rows_per_second").Default(0)
 			table.JSON("hours").Nullable()
+			table.BigInteger("max_bytes").Default(0)
 			table.Timestamps()
 		}},
 		table{"lake_tables", func(table *schema.Blueprint) {

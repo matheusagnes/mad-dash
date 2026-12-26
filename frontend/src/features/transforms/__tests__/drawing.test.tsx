@@ -100,7 +100,11 @@ function open(route: string, edited: object = {}, state?: object) {
   const base = '*/api/v1/transforms';
   server.use(
     http.get('*/api/v1/lake', () => HttpResponse.json({ data: { dataSourceUlid: HOME } })),
-    http.get(`${base}/limits`, () => HttpResponse.json({ data: { rows: 50_000, seconds: 540 } })),
+    http.get(`${base}/limits`, () =>
+      HttpResponse.json({
+        data: { rows: 50_000, seconds: 540, python: { installed: false, enabled: false } },
+      }),
+    ),
     http.get(base, () => HttpResponse.json({ data: [] })),
     http.get(`${base}/:ulid`, () => HttpResponse.json({ data: made(edited) })),
     http.post(`${base}/flow`, () => HttpResponse.json({ data: paid })),

@@ -152,7 +152,8 @@
       "fkLabelFor": "Columna mostrada de {{column}}",
       "fkHint": "Si se deja vacío, se usa la columna de etiqueta de la tabla de destino. Sin etiqueta, se muestra el id.",
       "readAs": "Leer como",
-      "readAsFor": "Leer {{column}} como"
+      "readAsFor": "Leer {{column}} como",
+      "found": "{{type}} (encontrado en los valores)"
     },
     "preview": {
       "title": "Vista previa del efecto",
@@ -3480,6 +3481,7 @@
         "confirm": "Abrir por completo"
       },
       "uploads": "Esta conexión guarda las hojas de cálculo de todos, por eso solo se puede abrir con reglas.",
+      "lake": "Cada tabla copiada sigue las reglas de la conexión de donde vino, también después de abrirla aquí.",
       "tables": "Tablas con regla",
       "noRules": "Ninguna tabla tiene regla. Si la proteges ahora, solo quien administra sigue viendo esta conexión.",
       "effects": "Las demás tablas quedan cerradas. Los análisis en SQL dejan de abrirse para quien no administra, y los enlaces públicos y las incorporaciones dejan de mostrar estos datos.",
@@ -5902,6 +5904,7 @@
         "columns": "Revisa las columnas: al menos una debe copiarse, y algunas no pueden copiarse como elegiste.",
         "mode": "Para copiar solo lo que cambió, copia también las columnas que identifican cada fila.",
         "changedColumn": "Elige una fecha que se copie tal como está.",
+        "key": "Elige columnas de la tabla que puedan distinguir sus filas.",
         "checks": "Una revisión usa una columna que no se copia.",
         "schedule": "Revisa cuándo actualizar.",
         "hours": "Revisa los horarios.",
@@ -5921,6 +5924,10 @@
       "too_long": "La copia tardó más de lo permitido y se detuvo.",
       "no_space": "No hay espacio para copiar esta tabla.",
       "out_of_order": "La base devolvió las filas fuera de orden, y la copia se detuvo para no quedar mal.",
+      "too_alike": "Demasiadas filas tienen los mismos valores en las columnas que ordenan la tabla. Elige qué distingue una fila de otra.",
+      "key_repeated": "Dos filas tienen los mismos valores en las columnas que deberían distinguirlas, o una de ellas está vacía. Elige otras columnas.",
+      "too_costly": "Esta copia leería más que su límite, y la base de datos cobra por ello.",
+      "answer_expired": "La base de datos no guardó la respuesta hasta leerla entera.",
       "types_changed": "Las columnas cambiaron y ya no caben en la tabla que se copió.",
       "engine_off": "El motor del lake no respondió. Inténtalo de nuevo en unos minutos.",
       "engine_memory": "Al motor del lake le faltó memoria para esta copia.",
@@ -6096,6 +6103,12 @@
         "engine": "Las tablas se generan solo en el lake.",
         "per_customer": "En esta conexión cada cliente tiene su propia base, y aún no se puede generar una tabla en todas.",
         "mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+        "python_missing": "Esta instalación no tiene dónde ejecutar Python.",
+        "python_off": "Python está apagado en esta organización. Un administrador lo enciende en Configuración, Seguridad.",
+        "python_whole": "Una tabla hecha con Python se rehace entera cada vez.",
+        "reads": "Elige de 1 a 20 tablas para que las lea el código.",
+        "table": "Una de las tablas elegidas no está en el lake, está oculta o aún no tiene datos.",
+        "nothing": "Todas las columnas de una de las tablas están ocultas o tienen datos personales.",
         "tags": "Usa como máximo 20 etiquetas, de hasta 40 letras cada una.",
         "schedules": "Esta organización llegó al máximo de horarios.",
         "schedule": "Este horario no es posible. Revisa los campos.",
@@ -6114,6 +6127,13 @@
       "column_type": "Una columna del resultado es de un tipo que no se puede guardar. Conviértela en texto en la consulta.",
       "no_space": "El lake de la organización está lleno. Un administrador puede quitar lo que nadie usa.",
       "column_mark": "La columna que muestra lo que cambió debe ser una fecha o un número entero. Elige otra.",
+      "code_failed": "El código dio un error.",
+      "code_shape": "Lo que devolvió el código no es una tabla que se pueda guardar.",
+      "code_memory": "El código necesitó más memoria de la que puede usar. Lee menos columnas o menos tablas.",
+      "code_timeout": "El código tardó demasiado.",
+      "code_large": "El código hizo más filas de las que puede.",
+      "code_off": "Un administrador apagó Python en esta organización.",
+      "runner_off": "El servicio que ejecuta Python no respondió. Inténtalo de nuevo en unos minutos.",
       "origin_failed": "Una tabla de la que está hecha esta no se generó esta vez.",
       "check_failed": "Las filas nuevas no pasaron la comprobación."
     },
@@ -8967,6 +8987,7 @@
       "transform_added": "Creó una tabla generada",
       "transform_changed": "Cambió una tabla generada",
       "transform_removed": "Eliminó una tabla generada",
+      "python_changed": "Encendió o apagó Python en las tablas",
       "transform_opened": "Abrió una tabla generada a más personas",
       "transform_closed": "Volvió a restringir una tabla generada",
       "transform_schedule_changed": "Cambió un horario de tablas generadas",
@@ -10411,6 +10432,19 @@
       "saysHours_one": "cada hora",
       "saysHours_other": "cada {{count}} horas"
     },
+    "key": {
+      "title": "Qué distingue una fila de otra",
+      "choose": "Elige una columna",
+      "another": "Añadir otra columna",
+      "remove": "Quitar {{column}}",
+      "hint": "Esta base de datos no lo dice. Elige las columnas que nunca tienen los mismos valores en dos filas, y la copia lo comprueba. Sin ellas se copia la tabla entera cada vez."
+    },
+    "charge": {
+      "reads": "Esta base de datos cobra por lo que se lee. Una copia entera lee unos {{size}}.",
+      "most": "Lo máximo que puede leer una copia",
+      "same": "El límite de la conexión",
+      "hint": "Una copia que leería más no empieza, así que no se cobra nada."
+    },
     "mode": {
       "only": "Copiar solo lo que cambió",
       "column": "La columna que dice cuándo cambió la fila",
@@ -10623,6 +10657,10 @@
         "too_long": "La copia pasó del tiempo permitido. Aumenta la velocidad de lectura, o copia solo lo que cambió.",
         "no_space": "Se acabó el espacio del lake. Deja de copiar una tabla, o pide más espacio a quien administra el servidor.",
         "out_of_order": "La base de datos devolvió las filas fuera de orden, así que paramos para no perder ninguna.",
+        "too_alike": "Demasiadas filas tienen los mismos valores en las columnas que ordenan la tabla. Elige qué distingue una fila de otra.",
+        "key_repeated": "Dos filas tienen los mismos valores en las columnas que deberían distinguirlas, o una de ellas está vacía. Elige otras columnas.",
+        "too_costly": "Esta copia leería más que su límite, y la base de datos cobra por ello, así que no empezó. Deja columnas fuera, copia solo lo que cambió o sube el límite.",
+        "answer_expired": "La base de datos no guardó la respuesta hasta leerla entera. Copia la tabla de nuevo.",
         "types_changed": "Una columna cambió de tipo en el origen y ya no cabe en la copia. Revisa las columnas para copiar todo de nuevo.",
         "engine_off": "El servicio del lake no respondió.",
         "engine_memory": "Al servicio del lake le faltó memoria.",
@@ -12645,6 +12683,25 @@
       "description": "Se borran la tabla, sus datos y su historial. Los análisis que la usan dejan de funcionar.",
       "done": "Tabla eliminada"
     },
+    "python": {
+      "panel": "Python en las tablas generadas",
+      "allow": "Dejar que Python haga tablas",
+      "allowHint": "Quien hace tablas generadas puede escribir Python, además de SQL. El código se ejecuta encerrado: sin red, sin contraseñas, con tiempo y memoria limitados, y solo recibe las filas de las tablas que la persona eligió. Los datos personales y las columnas ocultas no van.",
+      "on": "Python ya puede hacer tablas.",
+      "off": "Ya no se ejecuta ningún Python.",
+      "with": "Hecha con",
+      "tables": "Tablas que lee el código",
+      "tablesHint": "El código solo recibe estas, sin las columnas ocultas ni las de datos personales.",
+      "code": "Código",
+      "codeHint": "Define transform({{tables}}), con pandas (pd) y numpy (np), y devuelve un DataFrame. No hay internet. La tabla se rehace entera cada vez.",
+      "try": "Probar",
+      "tryHint": "Usa hasta mil filas de cada tabla y no guarda nada.",
+      "line": "Línea {{line}}.",
+      "gave": "El código devolvió {{rows}}.",
+      "result": "Primeras filas del resultado",
+      "printed": "Lo que escribió el código",
+      "noTables": "El lake aún no tiene tablas."
+    },
     "tags": {
       "label": "Etiquetas (opcional)",
       "hint": "Un horario genera a la vez las tablas con sus etiquetas. Pulsa Enter para añadir.",
@@ -12693,7 +12750,8 @@
       "button": "Abrir a más personas",
       "close": "Volver a restringir",
       "ask": "¿Abrir “{{table}}” a más personas?",
-      "askHint": "Todos los que ven el lake verán todas las filas y columnas de esta tabla, incluso quien no ve las conexiones de donde vinieron. La decisión queda en la auditoría y vale para la consulta de ahora: si cambia, la tabla se cierra de nuevo."
+      "askHint": "Todos los que ven el lake verán todas las filas y columnas de esta tabla, incluso quien no ve las conexiones de donde vinieron. La decisión queda en la auditoría y vale para la consulta de ahora: si cambia, la tabla se cierra de nuevo.",
+      "ruled": "Solo administradores. Las filas vienen de una conexión con reglas de acceso, y esta tabla no sigue esas reglas: quien la ve, ve todas las filas. Un administrador puede abrirla."
     },
     "versions": {
       "title": "Versiones",

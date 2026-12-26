@@ -114,4 +114,28 @@ describe('promoting an ad-hoc table into a real model', () => {
       field: '*',
     });
   });
+
+  it('reads the dates that a text was found to have, unless somebody said that it is a text', () => {
+    const column = {
+      type: 'TEXT',
+      isPrimary: false,
+      isForeign: false,
+      allowNull: true,
+      references: null,
+    };
+    const table = {
+      ...ORDERS,
+      columns: [
+        { ...column, name: 'seen_on', readAs: { type: 'date', read: 'iso' } },
+        { ...column, name: 'code', readAs: { type: 'string', read: '' } },
+      ],
+    } satisfies typeof ORDERS;
+    expect(catalogFromTable(table).filter((item) => item.kind === 'field')).toMatchObject([
+      { type: 'date' },
+      { type: 'string' },
+    ]);
+    const [date, text] = adhocDefinition(table, i18n.getFixedT('pt-BR', 'explore')).fields;
+    expect(date).toMatchObject({ type: 'date', read: 'iso' });
+    expect(text).not.toHaveProperty('read');
+  });
 });
