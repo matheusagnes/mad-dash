@@ -91,7 +91,7 @@ func TestTheRoutesOfTheDemonstration(t *testing.T) {
 		collections collections/{ulid} collections/unused timelines timelines/{ulid} timelines/events snippets snippets/{ulid} glossary goals
 		widgets widgets/{ulid} widgets/{ulid}/render widgets/{ulid}/summary widgets/{ulid}/question questions/source questions/joins formulas/functions
 		widgets/{ulid}/versions widgets/{ulid}/versions/{version} datasets/{ulid}/versions datasets/{ulid}/versions/{version}
-		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
+		dashboards dashboards/{ulid} dashboards/{ulid}/filters/{key}/options dashboards/{ulid}/pictures/{picture} dashboards/{ulid}/figures widgets/{ulid}/figures dashboards/{ulid}/versions dashboards/{ulid}/versions/{version}
 		datasets datasets/{ulid} datasets/{ulid}/materialization datasets/{ulid}/rollups datasets/{ulid}/field-values
 		datasources datasources/{ulid} datasources/{ulid}/schema
 		browse/datasources browse/tables browse/tables/preview browse/tables/profile browse/business-kits/fields browse/xray/{ulid}

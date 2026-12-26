@@ -191,7 +191,7 @@ func TestAVisitorReadsOnlyTheNumbersOfTheTexts(t *testing.T) {
 		}
 	}
 	// It is no card that a link could be of, either.
-	refused(t, owner.PostJSON(address+"/public-link", map[string]any{"widget": cited}), http.StatusUnprocessableEntity, "validation.failed")
+	refused(t, owner.PostJSON(address+"/public-link", map[string]any{"widget": cited}), http.StatusNotFound, "resource.not_found")
 }
 
 // A link to a dashboard that the reader may not open is not on the page, and the number in its
@@ -260,14 +260,14 @@ func TestADocumentGoesInAFileToAnotherOrganization(t *testing.T) {
 	files := asFiles(t, client, ana)
 	written := files["dashboards/the-month.yaml"]
 	contains(t, written, "form: document")
-	contains(t, written, "widget: the-source-of-it")
+	contains(t, written, "widget: revenue")
 	lacks(t, written, cited)
 	plan := planFiles(t, client, bia, map[string]any{"files": files})
 	if !plan.CanApply {
 		t.Fatalf("got %+v", plan)
 	}
 	for what, c := range map[string]struct{ from, to, reason string }{
-		"a card that does not exist": {"widget: the-source-of-it", "widget: nobody", "unknown_reference"},
+		"a card that does not exist": {"widget: revenue", "widget: nobody", "unknown_reference"},
 		"a number of nothing":        {"{{sales.s1.total}}", "{{ghost.s1.total}}", "unknown_figure"},
 	} {
 		broken := stdmaps.Clone(files)
