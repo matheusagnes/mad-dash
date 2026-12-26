@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"app/engine/expr"
@@ -15,7 +16,12 @@ import (
 var aggregates = map[model.Aggregation]string{
 	model.Sum: "sum({0})", model.Avg: "avg({0})", model.Min: "min({0})", model.Max: "max({0})",
 	model.Count: "count({0})", model.CountDistinct: "count(distinct {0})",
+	model.StdDev: "stddev_samp({0})", model.Variance: "var_samp({0})",
 }
+
+// between is a percentile {4} of rows in order: the two around the place it falls on, each
+// for as much as it is near.
+const between = "sum(case when abs({1} - (1 + {4} * ({2} - 1))) < 1 then {0} * (1 - abs({1} - (1 + {4} * ({2} - 1)))) end)"
 
 // measure is a metric of the query, selected or only filtered on.
 type measure struct {
@@ -30,6 +36,9 @@ type measure struct {
 	window string
 	// overlaps: a row is in more than one group, so the groups do not add up to the total.
 	overlaps bool
+	// spread puts the rows together where the database has no function for it. {0} is the
+	// value of a row, {1} its place in their order, {2} how many there are and {3} their average.
+	spread string
 }
 
 // level is where the rows are put together: in the groups of a query, or all of them.
@@ -102,9 +111,12 @@ func (w *writer) figure(name string, at *level) (fragment, error) {
 }
 
 func (w *writer) measure(metric *model.Metric) (*measure, error) {
-	m := &measure{metric: metric, function: aggregates[metric.Agg]}
-	if function := w.aggregates[metric.Agg]; function != "" {
-		m.function = function
+	m := &measure{metric: metric, function: cmp.Or(w.aggregates[metric.Agg], aggregates[metric.Agg]), spread: w.spreads[metric.Agg]}
+	if metric.Agg == model.Median || metric.Agg == model.Percentile {
+		part := strconv.FormatFloat(cmp.Or(metric.Percentile, 50)/100, 'f', -1, 64)
+		if m.function = strings.ReplaceAll(w.quantile, "{1}", part); w.quantile == "" {
+			m.spread = strings.ReplaceAll(between, "{4}", part)
+		}
 	}
 	var conditions []fragment
 	for _, filter := range metric.Filter {
@@ -222,8 +234,7 @@ func (w *writer) windows(p plan, dims []fragment, by []string, measures []*measu
 	}
 	for i, measure := range measures {
 		switch measure.metric.Agg {
-		case model.Sum, model.Avg, model.Count:
-		default:
+		case model.Min, model.Max, model.CountDistinct:
 			continue // the same whatever the number of copies
 		}
 		copies := w.model.copies(p, measure.value.tables)

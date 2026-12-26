@@ -168,6 +168,23 @@ func (m *Model) Uses(name string) []string {
 	return nil
 }
 
+// Moves tells whether some field depends on the day it is.
+func (m *Model) Moves() bool {
+	var reads func(expr.Node) bool
+	reads = func(node expr.Node) bool {
+		call, _ := node.(*expr.Call)
+
+		return call != nil && call.Name == "today" || slices.ContainsFunc(expr.Children(node), reads)
+	}
+	for _, node := range m.nodes {
+		if reads(node) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Parts are the metrics without an expression that a metric is made of, each once. One that
 // has none is made of itself.
 func (m *Model) Parts(name string) []*model.Metric {

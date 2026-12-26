@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"app/engine/expr"
 	"app/engine/failure"
@@ -118,6 +119,20 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		return result
 	}
 
+	// clock is a moment on the clocks of the organization, as the groups of a chart see it,
+	// and anything else as it is. day is the day of either.
+	clock := func(node expr.Node) fragment {
+		out := write(node)
+		field, _ := node.(*expr.Field)
+		if failed == nil && field != nil && w.options.Timezone != "" &&
+			w.model.fields[field.Name] != nil && w.model.fields[field.Name].Type == model.Datetime {
+			out, failed = w.localTime(out, w.options.Timezone, w.options.Now)
+		}
+
+		return out
+	}
+	day := func(node expr.Node) fragment { return format(w.casts["date"], clock(node)) }
+
 	var out fragment
 	switch node := node.(type) {
 	case *expr.Number:
@@ -164,13 +179,21 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		}
 		out = format("{0} end)", out)
 	case *expr.Cast:
-		out = format(w.casts[node.Type], write(node.Operand))
+		if node.Type == "date" {
+			out = day(node.Operand)
+		} else {
+			out = format(w.casts[node.Type], write(node.Operand))
+		}
 	case *expr.Total:
 		out, failed = w.expression(node.Operand, w.figures(w.all))
 	case *expr.Extract:
-		out = w.extractUnit(node.Unit, write(node.Operand))
+		out = w.extractUnit(node.Unit, clock(node.Operand))
 	case *expr.DateDiff:
-		out = w.diff(node.Unit, write(node.End), write(node.Start))
+		out = w.diff(node.Unit, clock(node.End), clock(node.Start))
+	case *expr.DateTrunc:
+		out = format(w.buckets[node.Unit], day(node.Operand))
+	case *expr.DateAdd:
+		out = w.add(node.Unit, write(node.Count), day(node.Operand))
 	case *expr.Call:
 		args := list(node.Args)
 		switch {
@@ -184,6 +207,21 @@ func (w *writer) expression(node expr.Node, names names) (fragment, error) {
 		case node.Name == "round" && len(args) == 2:
 			// PostgreSQL only rounds a numeric to a number of decimals.
 			out = format("round({0}, {1})", format(w.casts["number"], args[0]), args[1])
+		case node.Name == "greatest" || node.Name == "least":
+			out = write(farthest(node))
+		case node.Name == "contains" || node.Name == "starts_with":
+			found := "({0} > 0)"
+			if node.Name == "starts_with" {
+				found = "({0} = 1)"
+			}
+			out = format(found, format(w.position, w.call("lower", args[:1]), w.call("lower", args[1:])))
+		case node.Name == "ends_with":
+			end := w.call("right", []fragment{args[0], w.call("length", args[1:])})
+			out = format("({0} = {1})", w.call("lower", []fragment{end}), w.call("lower", args[1:]))
+		case node.Name == "today":
+			var today time.Time
+			today, failed = w.options.Today()
+			out = format(w.casts["date"], value(today.Format(time.DateOnly)))
 		default:
 			out = w.call(node.Name, args)
 		}
@@ -222,14 +260,44 @@ func (m *Model) isNumber(node expr.Node) bool {
 			node.Else != nil && m.isNumber(node.Else)
 	case *expr.Call:
 		switch node.Name {
-		case "abs", "ceil", "floor", "length", "round":
+		case "abs", "ceil", "exp", "floor", "length", "ln", "log10", "power", "round", "sign", "sqrt":
 			return true
-		case "coalesce", "nullif":
+		case "coalesce", "greatest", "least", "nullif":
 			return slices.ContainsFunc(node.Args, m.isNumber)
 		}
 	}
 
 	return false
+}
+
+// farthest is the largest or the smallest of some values, written as a case. The functions
+// for it disagree about a value that is missing, and an old SQL Server has none.
+func farthest(call *expr.Call) *expr.Case {
+	operator := ">="
+	if call.Name == "least" {
+		operator = "<="
+	}
+	missing := expr.When{Condition: &expr.IsNull{Operand: call.Args[0]}, Result: &expr.Null{}}
+	for _, arg := range call.Args[1:] {
+		missing.Condition = &expr.Binary{Op: "or", Left: missing.Condition, Right: &expr.IsNull{Operand: arg}}
+	}
+	out := &expr.Case{Whens: []expr.When{missing}}
+	for i, arg := range call.Args {
+		var beats expr.Node
+		for j, other := range call.Args {
+			if j == i {
+				continue
+			}
+			var comparison expr.Node = &expr.Binary{Op: operator, Left: arg, Right: other}
+			if beats != nil {
+				comparison = &expr.Binary{Op: "and", Left: beats, Right: comparison}
+			}
+			beats = comparison
+		}
+		out.Whens = append(out.Whens, expr.When{Condition: beats, Result: arg})
+	}
+
+	return out
 }
 
 func negation(negated bool) fragment {

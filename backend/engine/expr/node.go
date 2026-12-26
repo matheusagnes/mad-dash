@@ -72,7 +72,7 @@ type (
 	}
 	Extract struct {
 		Pos
-		Unit    string // year quarter month day hour minute second
+		Unit    string // year quarter month day hour minute second week weekday
 		Operand Node
 	}
 	// DateDiff is End - Start in whole units of the calendar.
@@ -80,6 +80,18 @@ type (
 		Pos
 		Unit       string // day month year
 		End, Start Node
+	}
+	// DateTrunc is the first day of the week, month, quarter or year a day is in.
+	DateTrunc struct {
+		Pos
+		Unit    string // day week month quarter year
+		Operand Node
+	}
+	// DateAdd is the day that comes Count units after another, or before it.
+	DateAdd struct {
+		Pos
+		Unit           string // as in DateTrunc
+		Count, Operand Node
 	}
 	// Total is a value over all the rows of the question, whatever its groups are. Only the
 	// expression of a metric may have one.
@@ -147,6 +159,10 @@ func Children(node Node) []Node {
 		return []Node{node.Operand}
 	case *DateDiff:
 		return []Node{node.End, node.Start}
+	case *DateTrunc:
+		return []Node{node.Operand}
+	case *DateAdd:
+		return []Node{node.Count, node.Operand}
 	case *Call:
 		return node.Args
 	}

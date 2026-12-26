@@ -43,7 +43,7 @@ func formatOf(semanticType string, options *FormatOptions) *Format {
 // it is written: the average of an amount is an amount. A count is always a plain number.
 func (m *Metric) Format(field *Field) *Format {
 	format := formatOf(m.SemanticType, m.FormatOptions)
-	counts := m.Agg == Count || m.Agg == CountDistinct
+	counts := m.Agg == Count || m.Agg == CountDistinct || m.Agg == Variance // which is in squares of the unit
 	if format == nil && field != nil && !counts {
 		format = field.Format()
 	}
@@ -59,3 +59,8 @@ func (m *Metric) Format(field *Field) *Format {
 
 // Adds tells whether the metric of several groups is the sum of theirs.
 func (m *Metric) Adds() bool { return m.Agg == Sum || m.Agg == Count }
+
+// measures tells whether it is about where the numbers of a group are, and how far apart.
+func (a Aggregation) measures() bool {
+	return a == Median || a == Percentile || a == StdDev || a == Variance
+}

@@ -1,6 +1,7 @@
 package sqlgen
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
@@ -41,6 +42,11 @@ type dialect struct {
 	extract map[string]string // "" for a unit without its own template
 	// diffs count the calendar limits between {1} and {0}.
 	diffs map[string]string
+	// adds move the day {0} by {1} units, a whole number. "" is for a unit {2} without its
+	// own. A month after January 31st is the last day of February.
+	adds map[string]string
+	// position is where {1} begins in {0}, both in lower case, and zero for nowhere.
+	position string
 	// divide gives null for a zero divisor, and never cuts the decimals of integers.
 	divide string
 	// ratio is divide for two metrics, where its decimals would be few: a third of the orders
@@ -50,7 +56,11 @@ type dialect struct {
 	modulo string
 	// aggregates replaces the usual functions that put rows together.
 	aggregates map[model.Aggregation]string
-	concat     string // between the parts, or the function when it ends in (
+	// quantile is the value of {0} that a part {1} of the rows is below, between two of them
+	// when it falls there. spreads are for what the database has no function: see measure.
+	quantile string
+	spreads  map[model.Aggregation]string
+	concat   string // between the parts, or the function when it ends in (
 	// functions that are not spelled name(arguments).
 	functions map[string]string
 
@@ -110,6 +120,9 @@ var dialects = map[string]*dialect{
 			"month": "period_diff(extract(year_month from {0}), extract(year_month from {1}))",
 			"year":  "(extract(year from {0}) - extract(year from {1}))",
 		},
+		extract:    map[string]string{"week": "week({0}, 3)", "weekday": "(weekday({0}) + 1)"},
+		adds:       map[string]string{"": "date_add({0}, interval {1} {2})"},
+		position:   "locate({1}, {0})",
 		divide:     guardedDivision,
 		ratio:      "case when {1} = 0 then null else ({0} * 1e0 / {1}) end",
 		modulo:     "({0} % {1})",
@@ -130,8 +143,20 @@ var dialects = map[string]*dialect{
 			"quarter": "cast(date_trunc('quarter', {0}) as date)",
 			"year":    "cast(date_trunc('year', {0}) as date)",
 		},
-		casts:   map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as text)", "date": "cast({0} as date)"},
-		extract: map[string]string{"second": "floor(extract(second from {0}))"}, // it has a fraction
+		casts: map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as text)", "date": "cast({0} as date)"},
+		extract: map[string]string{
+			"second": "floor(extract(second from {0}))", // it has a fraction
+			"week":   "extract(week from {0})", "weekday": "extract(isodow from {0})",
+		},
+		adds: map[string]string{
+			"quarter": "cast({0} + cast({1} as integer) * interval '3 months' as date)",
+			"":        "cast({0} + cast({1} as integer) * interval '1 {2}' as date)",
+		},
+		position: "strpos({0}, {1})",
+		functions: map[string]string{
+			"left": "left({0}, cast({1} as integer))", "right": "right({0}, cast({1} as integer))",
+			"log10": "case when {0} > 0 then log({0}) end",
+		},
 		// The casts let either side be a text such as '2025-01-01'.
 		diffs: map[string]string{
 			"day": "(cast({0} as date) - cast({1} as date))",
@@ -145,6 +170,7 @@ var dialects = map[string]*dialect{
 		like:       "like",
 		ignoreCase: "ilike",
 		placeNulls: true,
+		quantile:   "percentile_cont({1}) within group (order by {0})",
 	},
 	SQLite: {
 		name:      SQLite,
@@ -168,7 +194,17 @@ var dialects = map[string]*dialect{
 			"hour":    "cast(strftime('%H', {0}) as integer)",
 			"minute":  "cast(strftime('%M', {0}) as integer)",
 			"second":  "cast(strftime('%S', {0}) as integer)",
+			"week":    "cast(strftime('%V', {0}) as integer)",
+			"weekday": "((cast(strftime('%w', {0}) as integer) + 6) % 7 + 1)",
 		},
+		adds: map[string]string{
+			"day":     "date({0}, cast(round({1}) as integer) || ' days')",
+			"week":    "date({0}, (cast(round({1}) as integer) * 7) || ' days')",
+			"month":   "date({0}, cast(round({1}) as integer) || ' months', 'floor')",
+			"quarter": "date({0}, (cast(round({1}) as integer) * 3) || ' months', 'floor')",
+			"year":    "date({0}, cast(round({1}) as integer) || ' years', 'floor')",
+		},
+		position: "instr({0}, {1})",
 		diffs: map[string]string{
 			"day": "cast(julianday(date({0})) - julianday(date({1})) as integer)",
 			"month": "((cast(strftime('%Y', {0}) as integer) - cast(strftime('%Y', {1}) as integer)) * 12" +
@@ -179,10 +215,16 @@ var dialects = map[string]*dialect{
 		// Its % forgets the decimals.
 		modulo: "({0} - {1} * cast({0} / {1} as integer))",
 		concat: " || ",
+		spreads: map[model.Aggregation]string{
+			model.StdDev:   "case when count({0}) > 1 then sqrt(sum(({0} - {3}) * ({0} - {3})) / (count({0}) - 1)) end",
+			model.Variance: "case when count({0}) > 1 then sum(({0} - {3}) * ({0} - {3})) / (count({0}) - 1) end",
+		},
 		// The functions of these names are optional when SQLite is built.
 		functions: map[string]string{
 			"floor": "(cast({0} as integer) - (case when {0} < cast({0} as integer) then 1 else 0 end))",
 			"ceil":  "(cast({0} as integer) + (case when {0} > cast({0} as integer) then 1 else 0 end))",
+			"left":  "substr({0}, 1, {1})",
+			"right": "case when {1} > 0 then substr({0}, -{1}) else '' end",
 		},
 		like:       "like",
 		ignoreCase: "like",
@@ -200,17 +242,23 @@ var dialects = map[string]*dialect{
 			"quarter": "datefromparts(year({0}), (datepart(quarter, {0}) - 1) * 3 + 1, 1)",
 			"year":    "datefromparts(year({0}), 1, 1)",
 		},
-		casts:   map[string]string{"number": "cast({0} as decimal(32, 8))", "text": "cast({0} as nvarchar(max))", "date": "cast({0} as date)"},
-		extract: map[string]string{"": "datepart({1}, {0})"},
-		diffs:   map[string]string{"": "datediff({2}, {1}, {0})"},
-		divide:  guardedIntegerDivision,
-		ratio:   "case when {1} = 0 then null else (cast({0} as float) / {1}) end",
+		casts: map[string]string{"number": "cast({0} as decimal(32, 8))", "text": "cast({0} as nvarchar(max))", "date": "cast({0} as date)"},
+		extract: map[string]string{
+			"": "datepart({1}, {0})", "week": "datepart(iso_week, {0})",
+			"weekday": "((datediff(day, '19000101', {0}) % 7 + 7) % 7 + 1)",
+		},
+		adds:     map[string]string{"": "dateadd({2}, cast(round({1}, 0) as int), {0})"},
+		position: "charindex({1}, {0})",
+		diffs:    map[string]string{"": "datediff({2}, {1}, {0})"},
+		divide:   guardedIntegerDivision,
+		ratio:    "case when {1} = 0 then null else (cast({0} as float) / {1}) end",
 		// The sum, the average and the count of an int are an int: 1.5 is 1, and more than
 		// 2,147,483,647 is an error. Adding zero, unlike multiplying by one, takes no decimals
 		// from a decimal(38, x).
 		aggregates: map[model.Aggregation]string{
 			model.Sum: "sum({0} + cast(0 as bigint))", model.Avg: "avg({0} + 0.0)",
 			model.Count: "count_big({0})", model.CountDistinct: "count_big(distinct {0})",
+			model.StdDev: "stdev({0})", model.Variance: "var({0})",
 		},
 		modulo: fmt.Sprintf(guardedModulo, "decimal(32, 8)"),
 		concat: " + ", // concat() reads null as an empty text
@@ -220,6 +268,11 @@ var dialects = map[string]*dialect{
 			"round":   "round({0}, 0)",
 			"substr2": "substring({0}, {1}, len({0}))",
 			"substr":  "substring({0}, {1}, {2})",
+			// It compares as the database does, which is usually without the case.
+			"replace": "replace({0} collate Latin1_General_BIN2, {1}, {2})",
+			"ln":      "case when {0} > 0 then log({0}) end",
+			"power": "case when {0} > 0 or {0} = 0 and {1} >= 0 or {0} < 0 and {1} = floor({1}) " +
+				"then power(cast({0} as float), {1}) end",
 		},
 		like:       "like",
 		ignoreCase: "like",
@@ -240,6 +293,11 @@ var dialects = map[string]*dialect{
 			"quarter": "toStartOfQuarter({0})",
 			"year":    "toStartOfYear({0})",
 		},
+		aggregates: map[model.Aggregation]string{
+			model.StdDev:   "case when count({0}) > 1 then stddevSampStable(toFloat64({0})) end",
+			model.Variance: "case when count({0}) > 1 then varSampStable(toFloat64({0})) end",
+		},
+		quantile: "case when count({0}) > 0 then quantileExactInclusive({1})(toFloat64({0})) end",
 		// A type that is not Nullable refuses null.
 		casts: map[string]string{
 			"number": "cast({0} as Nullable(Decimal(32, 8)))", "text": "cast({0} as Nullable(String))", "date": "cast({0} as Nullable(Date))",
@@ -247,13 +305,28 @@ var dialects = map[string]*dialect{
 		extract: map[string]string{
 			"year": "toYear({0})", "quarter": "toQuarter({0})", "month": "toMonth({0})", "day": "toDayOfMonth({0})",
 			"hour": "toHour({0})", "minute": "toMinute({0})", "second": "toSecond({0})",
+			"week": "toISOWeek({0})", "weekday": "toDayOfWeek({0})",
 		},
-		diffs: map[string]string{"": "dateDiff('{2}', toDate32({1}), toDate32({0}))"}, // it does not read texts
+		adds: map[string]string{
+			"day": "addDays({0}, toInt32(round({1})))", "week": "addWeeks({0}, toInt32(round({1})))",
+			"month": "addMonths({0}, toInt32(round({1})))", "quarter": "addQuarters({0}, toInt32(round({1})))",
+			"year": "addYears({0}, toInt32(round({1})))",
+		},
+		position: "positionUTF8({0}, {1})",
+		diffs:    map[string]string{"": "dateDiff('{2}', toDate32({1}), toDate32({0}))"}, // it does not read texts
 		// A decimal divided is cut to its own number of decimals.
-		divide:         "case when {1} = 0 then null else (toFloat64({0}) / toFloat64({1})) end",
-		modulo:         fmt.Sprintf(guardedModulo, "Nullable(Decimal(32, 8))"),
-		concat:         "concat(",
-		functions:      map[string]string{"length": "char_length({0})"}, // length counts bytes
+		divide: "case when {1} = 0 then null else (toFloat64({0}) / toFloat64({1})) end",
+		modulo: fmt.Sprintf(guardedModulo, "Nullable(Decimal(32, 8))"),
+		concat: "concat(",
+		functions: map[string]string{
+			"length": "char_length({0})", // length counts bytes, and so do the others
+			"left":   "leftUTF8({0}, {1})", "right": "rightUTF8({0}, {1})", "lower": "lowerUTF8({0})", "upper": "upperUTF8({0})",
+			// They do not read decimals.
+			"sqrt": "case when {0} >= 0 then sqrt(toFloat64({0})) end", "exp": "exp(toFloat64({0}))",
+			"ln": "case when {0} > 0 then log(toFloat64({0})) end", "log10": "case when {0} > 0 then log10(toFloat64({0})) end",
+			"power": "case when {0} > 0 or {0} = 0 and {1} >= 0 or {0} < 0 and {1} = floor({1}) " +
+				"then pow(toFloat64({0}), toFloat64({1})) end",
+		},
 		like:           "like",
 		ignoreCase:     "ilike",
 		placeNulls:     true,
@@ -273,13 +346,18 @@ var dialects = map[string]*dialect{
 			"quarter": "date_trunc(date({0}), quarter)",
 			"year":    "date_trunc(date({0}), year)",
 		},
-		casts:  map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as string)", "date": "cast({0} as date)"},
-		diffs:  map[string]string{"": "date_diff(date({0}), date({1}), {2})"},
-		divide: "safe_divide({0}, {1})",
-		ratio:  "safe_divide(cast({0} as float64), {1})",
-		modulo: "case when {1} = 0 then null else mod(cast({0} as numeric), cast({1} as numeric)) end",
-		concat: "concat(",
-		like:   "like",
+		casts: map[string]string{"number": "cast({0} as numeric)", "text": "cast({0} as string)", "date": "cast({0} as date)"},
+		diffs: map[string]string{"": "date_diff(date({0}), date({1}), {2})"},
+		extract: map[string]string{
+			"week": "extract(isoweek from {0})", "weekday": "(mod(extract(dayofweek from {0}) + 5, 7) + 1)",
+		},
+		adds:     map[string]string{"": "date_add({0}, interval cast({1} as int64) {2})"},
+		position: "strpos({0}, {1})",
+		divide:   "safe_divide({0}, {1})",
+		ratio:    "safe_divide(cast({0} as float64), {1})",
+		modulo:   "case when {1} = 0 then null else mod(cast({0} as numeric), cast({1} as numeric)) end",
+		concat:   "concat(",
+		like:     "like",
 		// There is no ilike, and lower() on the column would read the whole table where a
 		// partition was enough, which costs money.
 		ignoreCase: "like",
@@ -299,6 +377,10 @@ var dialects = map[string]*dialect{
 		},
 		casts:      map[string]string{"number": "cast({0} as number(38, 8))", "text": "cast({0} as varchar)", "date": "cast({0} as date)"},
 		diffs:      map[string]string{"": "datediff('{2}', {1}, {0})"},
+		extract:    map[string]string{"week": "weekiso({0})", "weekday": "dayofweekiso({0})"},
+		adds:       map[string]string{"": "dateadd('{2}', round({1}), {0})"},
+		position:   "charindex({1}, {0})",
+		functions:  map[string]string{"log10": "case when {0} > 0 then log(10, {0}) end"},
 		divide:     guardedDivision, // div0 answers 0, not null
 		ratio:      "case when {1} = 0 then null else (cast({0} as double) / {1}) end",
 		modulo:     fmt.Sprintf(guardedModulo, "number(38, 8)"),
@@ -306,6 +388,7 @@ var dialects = map[string]*dialect{
 		like:       "like",
 		ignoreCase: "ilike",
 		likeEscape: ` escape '\\'`,
+		quantile:   "percentile_cont({1}) within group (order by {0})",
 		placeNulls: true,
 	},
 }
@@ -348,6 +431,15 @@ func (d *dialect) diff(unit string, end, start fragment) fragment {
 	return format(d.diffs[""], end, start, raw(unit))
 }
 
+func (d *dialect) add(unit string, count, day fragment) fragment {
+	template, ok := d.adds[unit]
+	if !ok {
+		template = d.adds[""]
+	}
+
+	return format(template, day, count, raw(unit))
+}
+
 func (d *dialect) concatenate(parts []fragment) fragment {
 	if strings.HasSuffix(d.concat, "(") {
 		return format("{0}{1})", raw(d.concat), joinAll(parts, ", "))
@@ -356,12 +448,20 @@ func (d *dialect) concatenate(parts []fragment) fragment {
 	return format("({0})", joinAll(parts, d.concat))
 }
 
+// functions give nothing for a number they are not for, where some databases stop.
+var functions = map[string]string{
+	"sqrt":  "case when {0} >= 0 then sqrt({0}) end",
+	"ln":    "case when {0} > 0 then ln({0}) end",
+	"log10": "case when {0} > 0 then log10({0}) end",
+	"power": "case when {0} > 0 or {0} = 0 and {1} >= 0 or {0} < 0 and {1} = floor({1}) then power({0}, {1}) end",
+}
+
 func (d *dialect) call(function string, args []fragment) fragment {
 	name := function
 	if function == "substr" && len(args) == 2 {
 		name = "substr2"
 	}
-	if template, ok := d.functions[name]; ok {
+	if template := cmp.Or(d.functions[name], functions[name]); template != "" {
 		return format(template, args...)
 	}
 

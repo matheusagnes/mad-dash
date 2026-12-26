@@ -83,12 +83,14 @@ type question struct {
 	divides bool
 	// exact: the decimals of a division are not the ones of the database, but all of them.
 	exact bool
+	// close: only the first decimals are written in the answer.
+	close bool
 	skip  map[string]string // the reason, by engine
 }
 
 func TestEveryDatabaseGivesTheSameAnswers(t *testing.T) {
 	prefix := "md" + strconv.FormatInt(time.Now().UnixNano(), 36) + "_"
-	questions := slices.Concat(shopQuestions(t, prefix), madeOfOthers(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
+	questions := slices.Concat(shopQuestions(t, prefix), madeOfOthers(t, prefix), statistics(t, prefix), expressionQuestions(t, prefix), filterQuestions(t, prefix),
 		calendarQuestions(t, prefix), filteredDays(t, prefix), otherQuestions(t, prefix))
 
 	answers := ask(t, dbtest.All[0], prefix, questions)
@@ -142,6 +144,9 @@ func ask(t *testing.T, d dbtest.Database, prefix string, questions []question) [
 				}
 				if q.exact {
 					tolerance = 1e-9
+				}
+				if q.close {
+					tolerance = 1e-6
 				}
 				answers[i] = answer(query.Columns, result.Rows, q.ordered)
 				if q.want != "" && !same(answers[i], q.want, tolerance) {
@@ -355,6 +360,41 @@ func shopQuestions(t *testing.T, prefix string) []question {
 	return questions
 }
 
+// statistics ask for where the numbers of a group are and how far apart. The wanted ones were
+// calculated apart, with the interpolation of a spreadsheet and the divisor of a sample.
+func statistics(t *testing.T, prefix string) []question {
+	m := shop(t, prefix, func(d *model.Definition) {
+		onlyPaid := []model.Filter{{Field: "status", Op: "=", Value: "paid"}}
+		d.Metrics = append(d.Metrics,
+			model.Metric{Name: "middle", Agg: model.Median, Field: "total"},
+			model.Metric{Name: "p90", Agg: model.Percentile, Percentile: 90, Field: "total"},
+			model.Metric{Name: "p12", Agg: model.Percentile, Percentile: 12.5, Field: "rate"},
+			model.Metric{Name: "deviation", Agg: model.StdDev, Field: "total"},
+			model.Metric{Name: "variance", Agg: model.Variance, Field: "rate"},
+			model.Metric{Name: "middle_paid", Agg: model.Median, Field: "total", Filter: onlyPaid},
+			model.Metric{Name: "skew", Expression: "average / middle"})
+	})
+	var questions []question
+	for _, q := range []struct{ text, want string }{
+		{text: `{"metrics":["middle","p90","p12"]}`, want: "\n13.75 | 75 | 0.625"},
+		{text: `{"metrics":["deviation","variance"]}`, want: "\n40.303975 | 12.666667"},
+		{text: `{"dimensions":["country"],"metrics":["middle","p90","deviation","variance"]}`,
+			want: "\nBR | 1 | 80.2 | 59.68197 | 30.333333\nPT | 13.75 | 18.75 | 8.838835 | 0.5\nnull | 50 | 50 | null | null"},
+		// An order is once in the median of each of its products, whatever the number of items.
+		{text: `{"dimensions":["product"],"metrics":["middle","deviation","revenue","orders"]}`,
+			want: "\ncap | -7.25 | null | -7.25 | 1\nink | 100 | null | 100 | 1\nnull | 25.5 | 34.648232 | 51 | 3\npen | 53.75 | 65.407377 | 107.5 | 2\npink | 20 | null | 20 | 1"},
+		{text: `{"metrics":["middle","sold"],"filters":[{"field":"product","op":"!=","value":"cap"}]}`, want: "\n20 | 11"},
+		{text: `{"dimensions":["size"],"metrics":["middle_paid","middle","lowest"]}`, want: "\nbig | 100 | 100 | 100\nsmall | null | 7.5 | -7.25"},
+		{text: `{"dimensions":["country"],"metrics":["skew"]}`, want: "\nBR | 31.25\nPT | 1\nnull | 1"},
+		{text: `{"dimensions":["country"],"metrics":["orders"],"filters":[{"field":"middle","op":">","value":10}]}`, want: "\nPT | 2\nnull | 2"},
+		{text: `{"metrics":["middle","deviation"],"filters":[{"field":"country","op":"=","value":"nowhere"}]}`, want: "\nnull | null"},
+	} {
+		questions = append(questions, question{name: q.text, build: asked(t, m, q.text, sqlgen.Options{}), want: q.want, close: true})
+	}
+
+	return questions
+}
+
 // madeOfOthers ask for metrics that are calculated with other metrics.
 func madeOfOthers(t *testing.T, prefix string) []question {
 	onlyFirst, err := sqlgen.NewRowScope([]sqlgen.TableRows{
@@ -446,20 +486,49 @@ func expressionQuestions(t *testing.T, prefix string) []question {
 		"date_diff(day, sold_at, '2025-01-01')", "date_diff(month, day, '2025-01-01')", "date_diff(year, day, '2025-06-01')",
 		"date_diff(day, day, sold_at)", "date_diff(month, sold_at, day)",
 		"coalesce(total, rate, 0)", "coalesce(qty, 0)", "nullif(total, 1)", "abs(total)", "round(total)", "round(total, 1)",
-		"floor(total)", "ceil(total)", "length(status)")
+		"floor(total)", "ceil(total)", "length(status)",
+		"extract(week, day)", "extract(weekday, day)", "extract(weekday, sold_at)", "extract(week, date_add(day, 3, day))",
+		"sqrt(id * id)", "sqrt(total - 1000)", "ln(1)", "ln(rate - 100)", "log10(1000 * id - 1000 * id + 100)", "log10(0)", "exp(0)", "sign(total)", "power(rate, 2)",
+		"power(0, -1)", "power(total - total - 4, 0.5)", "power(-2, 3)", "greatest(total, rate)", "least(total, rate, 3)", "greatest(total, rate, id, 5.5)",
+		"case when contains(status, 'AI') then 1 else 0 end", "case when starts_with(status, 'Pa') then 1 else 0 end",
+		"case when ends_with(status, 'EN') then 1 else 0 end", "case when contains(status, '%') then 1 end",
+		"date_diff(day, day, today())")
 	add(model.Number, true, "total / rate", "total / 3", "rate / 3", "1 / 3", "total / 0", "(total + 1) / (rate - 2)", "round(rate / 3, 2)")
 	// Only integers and dates look the same as text: 7.50 is 7.5 in SQLite, where a column
 	// has no decimals, and true is 1 in MySQL.
 	add(model.String, false,
 		"cast(rate as text)", "cast(day as text)", "concat(lower(country), ' - ', upper(trim(status)))", "concat('a', cast(rate as text))",
 		"substr(status, 2)", "substr(status, 2, 2)", "coalesce(status, 'none')", "nullif(status, 'paid')",
+		"replace(status, 'a', 'A')", "replace(status, 'A', '-')", "left(status, 2)", "right(status, 3)", "right(status, 50)", "least(status, 'open')",
 		"case when paid then 'yes' when not paid then 'no' else '?' end", "case when day > '2025-01-01' then status end")
-	add(model.Date, false, "cast('2025-01-31' as date)", "cast(sold_at as date)", "coalesce(day, cast('2025-01-31' as date))")
+	add(model.Date, false, "cast('2025-01-31' as date)", "cast(sold_at as date)", "coalesce(day, cast('2025-01-31' as date))",
+		"date_trunc(week, day)", "date_trunc(month, sold_at)", "date_trunc(quarter, day)", "date_trunc(year, '2025-07-09')", "date_trunc(day, sold_at)",
+		"date_add(day, -1, day)", "date_add(week, 2, sold_at)", "date_add(month, 2, day)", "date_add(month, -id, day)", "date_add(quarter, 1, '2025-11-30')",
+		"date_add(year, 1, day)", "today()", "greatest(day, cast('2025-01-31' as date))")
 	add(model.Boolean, false, "total is null", "paid = true", "paid <> false and rate > 2", "status not in ('paid', 'open')", "not (rate >= 2 or paid)")
 
 	m := shop(t, prefix, fields...)
 	for i := range questions {
-		questions[i].build = asked(t, m, fmt.Sprintf(`{"dimensions":["id","x%d"]}`, i), sqlgen.Options{})
+		questions[i].build = asked(t, m, fmt.Sprintf(`{"dimensions":["id","x%d"]}`, i), sqlgen.Options{Now: time.Date(2025, 3, 1, 2, 0, 0, 0, time.UTC)})
+	}
+	// A field with a time is read on the clocks of the organization, as in the groups of a
+	// chart: the first order was on the last day of the year in São Paulo, at 23:30.
+	for expression, want := range map[string]string{
+		"extract(year, sold_at) * 10000 + extract(month, sold_at) * 100 + extract(day, sold_at)": "20241231",
+		"extract(hour, sold_at) * 100 + extract(minute, sold_at)":                                "2330",
+		"extract(weekday, moment)":                                  "2",
+		"date_diff(year, sold_at, '2025-06-01')":                    "-1",
+		"date_diff(day, cast(sold_at as date), '2025-01-01')":       "-1",
+		"date_diff(day, date_trunc(month, sold_at), '2025-01-01')":  "-31",
+		"date_diff(day, date_add(day, 1, sold_at), '2025-01-01')":   "0",
+		"date_diff(day, today(), '2025-03-01')":                     "-1",
+		"case when extract(hour, coalesced) = 23 then 1 else 0 end": "1",
+	} {
+		m := shop(t, prefix, sqlgen.WithField("coalesced", model.Datetime, "coalesce(sold_at, sold_at)"), sqlgen.WithField("x", model.Number, expression))
+		q := question{name: "in São Paulo: " + expression, want: "\n1 | " + want, skip: map[string]string{sqlgen.SQLite: "it has no zones"}}
+		q.build = asked(t, m, `{"dimensions":["id","x"],"filters":[{"field":"id","op":"=","value":1}]}`,
+			sqlgen.Options{Now: time.Date(2025, 3, 1, 2, 0, 0, 0, time.UTC), Timezone: "America/Sao_Paulo"})
+		questions = append(questions, q)
 	}
 
 	return questions

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"app/engine/failure"
@@ -219,7 +220,8 @@ func (w *writer) grouped(p plan, query *Query, wheres, dims []fragment, by []str
 
 	// A database only accepts "group by a || ?" for a selected "a || ?" when it knows both
 	// values to be the same, and it does not. Grouping by a column of a subquery works.
-	if len(windows.columns) == 0 && !slices.ContainsFunc(dims, func(dim fragment) bool { return len(dim.args) > 0 }) {
+	spread := slices.ContainsFunc(at.measures, func(measure *measure) bool { return measure.spread != "" })
+	if len(windows.columns) == 0 && !spread && !slices.ContainsFunc(dims, func(dim fragment) bool { return len(dim.args) > 0 }) {
 		at.aggregated = (*measure).direct
 
 		return rows, dims, nil
@@ -228,6 +230,9 @@ func (w *writer) grouped(p plan, query *Query, wheres, dims []fragment, by []str
 	columns := make([]fragment, len(dims))
 	for i := range dims {
 		columns[i] = raw(w.quote(derivedAlias, fmt.Sprintf("d%d", i)))
+	}
+	if spread {
+		rows, at.aggregated = w.spread(rows, columns, at.measures)
 	}
 
 	return rows, columns, nil
@@ -338,22 +343,64 @@ func (w *writer) derive(rows selection, dims []fragment, measures []*measure, wi
 	for i, dim := range dims {
 		rows.columns = append(rows.columns, w.as(dim, "d", i))
 	}
-	columns := map[*measure]string{}
+	places := map[*measure]int{}
 	for i, measure := range measures {
 		rows.columns = append(rows.columns, w.as(measure.row(), "e", i))
-		columns[measure] = fmt.Sprintf("e%d", i)
+		places[measure] = i
 	}
 	rows.columns = append(rows.columns, windows...)
 
 	outer := selection{from: format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias)))}
 
+	return outer, func(measure *measure) fragment { return measure.aggregate(w.one(measure, places[measure])) }
+}
+
+// one is what a measure reads from the rows of derive, once for the copies of a row.
+func (w *writer) one(measure *measure, i int) fragment {
+	value := raw(w.quote(derivedAlias, fmt.Sprintf("e%d", i)))
+	if measure.window == "" {
+		return value
+	}
+
+	return format("case when {0} = 1 then {1} end", raw(w.quote(derivedAlias, measure.window)), value)
+}
+
+// spread moves the rows into one more subquery, now that there is one of each, where the
+// ones of a group are put in order and counted.
+func (w *writer) spread(rows selection, dims []fragment, measures []*measure) (selection, func(*measure) fragment) {
+	for i, dim := range dims {
+		rows.columns = append(rows.columns, w.as(dim, "d", i))
+	}
+	partition := raw("")
+	if len(dims) > 0 {
+		partition = format("partition by {0} ", joinAll(dims, ", "))
+	}
+	places := map[*measure]int{}
+	for i, measure := range measures {
+		value := w.one(measure, i)
+		places[measure] = i
+		rows.columns = append(rows.columns, w.as(value, "e", i))
+		for _, window := range []struct{ mark, prefix, template string }{
+			{"{1}", "p", "row_number() over ({0}order by case when {1} is null then 1 else 0 end, {1})"},
+			{"{2}", "n", "count({1}) over ({0})"},
+			{"{3}", "a", "avg({1}) over ({0})"},
+		} {
+			if strings.Contains(measure.spread, window.mark) {
+				rows.columns = append(rows.columns, w.as(format(window.template, partition, value), window.prefix, i))
+			}
+		}
+	}
+	outer := selection{from: format("({0}) as {1}", w.selection(rows), raw(w.quote(derivedAlias)))}
+
 	return outer, func(measure *measure) fragment {
-		value := raw(w.quote(derivedAlias, columns[measure]))
-		if measure.window != "" {
-			value = format("case when {0} = 1 then {1} end", raw(w.quote(derivedAlias, measure.window)), value)
+		column := func(prefix string) fragment {
+			return raw(w.quote(derivedAlias, fmt.Sprintf("%s%d", prefix, places[measure])))
+		}
+		if measure.spread != "" {
+			return format(measure.spread, column("e"), column("p"), column("n"), column("a"))
 		}
 
-		return measure.aggregate(value)
+		return measure.aggregate(column("e"))
 	}
 }
 

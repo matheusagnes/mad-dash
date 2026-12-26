@@ -42,11 +42,15 @@ var aggregates = []string{
 var functions = map[string][2]int{
 	"coalesce": {2, 32}, "nullif": {2, 2}, "abs": {1, 1}, "round": {1, 2}, "floor": {1, 1}, "ceil": {1, 1},
 	"lower": {1, 1}, "upper": {1, 1}, "trim": {1, 1}, "length": {1, 1}, "concat": {2, 32}, "substr": {2, 3},
+	"replace": {3, 3}, "left": {2, 2}, "right": {2, 2}, "contains": {2, 2}, "starts_with": {2, 2}, "ends_with": {2, 2},
+	"sqrt": {1, 1}, "power": {2, 2}, "exp": {1, 1}, "ln": {1, 1}, "log10": {1, 1}, "sign": {1, 1}, "greatest": {2, 8}, "least": {2, 8},
+	"today": {0, 0},
 }
 
 var (
 	castTypes    = []string{"number", "text", "date"}
-	extractUnits = []string{"year", "quarter", "month", "day", "hour", "minute", "second"}
+	extractUnits = []string{"year", "quarter", "month", "day", "hour", "minute", "second", "week", "weekday"}
+	wholeUnits   = []string{"day", "week", "month", "quarter", "year"}
 	diffUnits    = []string{"day", "month", "year"}
 )
 
@@ -367,6 +371,41 @@ func (p *parser) call(at token) (Node, error) {
 		}
 
 		return p.add(&DateDiff{at.Pos, unit, later, earlier})
+	case "date_trunc":
+		unit, err := p.unit("date_trunc", wholeUnits)
+		if err != nil {
+			return nil, err
+		}
+		operand, err := p.expression(0)
+		if err != nil {
+			return nil, err
+		}
+		if err := p.expect(punctuation, ")"); err != nil {
+			return nil, err
+		}
+
+		return p.add(&DateTrunc{at.Pos, unit, operand})
+	case "date_add":
+		unit, err := p.unit("date_add", wholeUnits)
+		if err != nil {
+			return nil, err
+		}
+		count, err := p.expression(0)
+		if err != nil {
+			return nil, err
+		}
+		if err := p.expect(punctuation, ","); err != nil {
+			return nil, err
+		}
+		operand, err := p.expression(0)
+		if err != nil {
+			return nil, err
+		}
+		if err := p.expect(punctuation, ")"); err != nil {
+			return nil, err
+		}
+
+		return p.add(&DateAdd{at.Pos, unit, count, operand})
 	case "total":
 		if !p.ofMetrics {
 			break
@@ -390,9 +429,12 @@ func (p *parser) call(at token) (Node, error) {
 	if !ok {
 		return nil, fail(at, fmt.Sprintf("Unknown function '%s'.", at.value))
 	}
-	args, err := p.list()
-	if err != nil {
-		return nil, err
+	var args []Node
+	if !p.skip(punctuation, ")") {
+		var err error
+		if args, err = p.list(); err != nil {
+			return nil, err
+		}
 	}
 	if fewest, most := arity[0], arity[1]; len(args) < fewest || len(args) > most {
 		expected := fmt.Sprintf("exactly %d", fewest)
