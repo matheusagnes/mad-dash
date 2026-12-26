@@ -65,6 +65,7 @@ func Reads(sql, engine string, known []string) []string {
 			found = append(found, name)
 		}
 	}
+	slices.Sort(found)
 
 	return found
 }

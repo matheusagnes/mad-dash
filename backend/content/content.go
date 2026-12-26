@@ -349,26 +349,3 @@ func Revoke(ctx context.Context, kind models.Kind, id int64, badge models.Verifi
 
 	return db.Values{"verification_revoked_at": now, "verification_revoked_reason": reason}, err
 }
-
-// Owned is who answers for something: the member who was sent, or nobody for null, or the one
-// of before when nothing was sent.
-func Owned(ctx context.Context, data input.Data, from *int64) (*int64, error) {
-	if !data.Has("ownerUlid") {
-		return from, nil
-	}
-	if tenant.InPage(ctx) {
-		return nil, onlyInStudio()
-	}
-	ulid := data.String("ownerUlid")
-	if ulid == "" {
-		return nil, nil
-	}
-	member, err := tenant.People(ctx).WhereNull("deactivated_at").WhereEq("external", false).
-		WhereIn("user_id", db.Table("users").WhereEq("ulid", ulid).Select("id")).First(ctx)
-	if db.IsNotFound(err) {
-		return nil, api.Fail(http.StatusUnprocessableEntity, api.ValidationFailed, "The owner has to be a member of the organization.",
-			map[string]string{"field": "ownerUlid"})
-	}
-
-	return &member.UserID, err
-}

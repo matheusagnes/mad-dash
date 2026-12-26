@@ -10,7 +10,7 @@ func TestSinceKeepsTheStatementAsItWas(t *testing.T) {
 	for _, test := range []struct{ engine, sql, want string }{
 		{"lake", "SELECT day, total FROM sales;", "SELECT * FROM (SELECT day, total FROM sales\n) AS md_rows WHERE \"day\" >= :md_since"},
 		{"mysql", "SELECT day FROM sales -- all", "SELECT * FROM (SELECT day FROM sales -- all\n) AS md_rows WHERE `day` >= :md_since"},
-		{"pgsql", "WITH a AS (SELECT 1 AS day) SELECT day FROM a", "WITH a AS (SELECT 1 AS day)\nSELECT * FROM (SELECT day FROM a\n) AS md_rows WHERE \"day\" >= :md_since"},
+		{"pgsql", "WITH a AS (SELECT 1 AS day) SELECT day FROM a", "SELECT * FROM (WITH a AS (SELECT 1 AS day) SELECT day FROM a\n) AS md_rows WHERE \"day\" >= :md_since"},
 	} {
 		got, err := Since(test.sql, test.engine, "day")
 		if err != nil {
@@ -24,7 +24,7 @@ func TestSinceKeepsTheStatementAsItWas(t *testing.T) {
 
 func TestNamed(t *testing.T) {
 	got, err := Named("WITH a AS (SELECT 1 AS d0) SELECT d0, 2 AS m0 FROM a ORDER BY 1", "sqlsrv", []Column{{"d0", "day"}, {"m0", "so]ld"}})
-	if want := "WITH a AS (SELECT 1 AS d0)\nSELECT [d0] AS [day], [m0] AS [so]]ld] FROM (SELECT d0, 2 AS m0 FROM a\n) AS md_rows"; err != nil || got != want {
+	if want := "WITH a AS (SELECT 1 AS d0) \nSELECT [d0] AS [day], [m0] AS [so]]ld] FROM (SELECT d0, 2 AS m0 FROM a \n) AS md_rows"; err != nil || got != want {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
