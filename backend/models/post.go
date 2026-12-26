@@ -120,9 +120,6 @@ func (f *PostFile) Creating(ctx context.Context) error {
 	return nil
 }
 
-// NewULID is for what has a file with its public id before it has a row.
-func NewULID(ctx context.Context) string { return newULID(ctx) }
-
 // The kinds of a PostSnippet.
 const (
 	SnippetHashtags  = "hashtags"

@@ -377,6 +377,37 @@ export const router = createBrowserRouter([
                 }),
               },
               {
+                path: '/posts',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostsPage')).PostsPage,
+                }),
+              },
+              {
+                path: '/posts/new',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostPage')).PostPage,
+                }),
+              },
+              {
+                path: '/posts/accounts',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostAccountsPage')).PostAccountsPage,
+                }),
+              },
+              {
+                // Written in the app of each organization at the networks, so it cannot change.
+                path: '/posts/callback',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostsCallbackPage')).PostsCallbackPage,
+                }),
+              },
+              {
+                path: '/posts/:ulid',
+                lazy: async () => ({
+                  Component: (await import('@/features/posts/PostPage')).PostPage,
+                }),
+              },
+              {
                 path: '/connectors/new',
                 lazy: async () => ({
                   Component: (await import('@/features/connectors/NewAccountPage')).NewAccountPage,

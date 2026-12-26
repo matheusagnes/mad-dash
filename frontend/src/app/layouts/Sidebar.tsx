@@ -13,6 +13,7 @@ import {
   Cable,
   BriefcaseBusiness,
   CalendarClock,
+  CalendarDays,
   ChevronDown,
   Folder,
   CircleUser,
@@ -55,6 +56,7 @@ const MAIN_ITEMS: NavigationItem[] = [
   { to: '/dashboards', labelKey: 'common:nav.dashboards', icon: LayoutDashboard },
   { to: '/widgets', labelKey: 'common:nav.widgets', icon: BarChart3 },
   { to: '/studies', labelKey: 'studies:nav', icon: FileSearch },
+  { to: '/posts', labelKey: 'posts:nav', icon: CalendarDays },
   { to: '/collections', labelKey: 'common:collections.label', icon: Folder },
 ];
 const CUSTOMERS: NavigationItem = {
@@ -75,9 +77,16 @@ const DATA_ITEMS: NavigationItem[] = [
   { to: '/lineage', labelKey: 'lineage:nav', icon: Network },
 ];
 /** A visitor of the demonstration cannot write in them, and there is nothing to read. */
-const CLOSED_IN_DEMO = new Set(['/connections', '/connectors', '/glossary', '/lake', '/goals']);
+const CLOSED_IN_DEMO = new Set([
+  '/connections',
+  '/connectors',
+  '/glossary',
+  '/lake',
+  '/goals',
+  '/posts',
+]);
 /** What only an editor may open. */
-const FOR_EDITORS = new Set(['/studies', '/lake']);
+const FOR_EDITORS = new Set(['/studies', '/lake', '/posts']);
 const MORE_ITEMS: NavigationItem[] = [
   { to: '/timelines', labelKey: 'timelines:nav', icon: CalendarClock },
   { to: '/trash', labelKey: 'trash:nav', icon: Trash2 },

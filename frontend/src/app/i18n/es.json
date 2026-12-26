@@ -5355,6 +5355,14 @@
       "permission_denied": "El usuario de la conexión no puede leer una de las tablas.",
       "syntax_error": "La base no entendió el SQL. Revisa cómo está escrito.",
       "answer_too_large": "La respuesta es demasiado grande. Pide menos columnas o filas."
+    },
+    "post": {
+      "profile_in_use": "Aún hay publicaciones esperando salir por aquí. Cancélalas antes.",
+      "is_out": "Esta publicación ya salió, está saliendo o puede haber salido. Queda como está.",
+      "changed": "La publicación cambió después de que la abriste. Cierra, revisa e inténtalo de nuevo.",
+      "not_ready": "Alguna red no aceptaría esta publicación así. Mira qué falta.",
+      "needs_person": "Solo una persona, aquí en el estudio, publica.",
+      "no_space": "Se acabó el espacio para fotos y videos. Elimina los que nadie usa."
     }
   },
   "assistant": {
@@ -5718,6 +5726,42 @@
         "compare_customers": {
           "running": "Comparando clientes…",
           "done": "Clientes comparados"
+        },
+        "list_post_profiles": {
+          "running": "Mirando dónde publicar…",
+          "done": "Páginas leídas"
+        },
+        "list_post_choices": {
+          "running": "Leyendo las opciones de la página…",
+          "done": "Opciones leídas"
+        },
+        "list_post_snippets": {
+          "running": "Leyendo los textos listos…",
+          "done": "Textos listos leídos"
+        },
+        "list_posts": {
+          "running": "Leyendo las publicaciones…",
+          "done": "Publicaciones leídas"
+        },
+        "get_post": {
+          "running": "Leyendo la publicación…",
+          "done": "Publicación leída"
+        },
+        "create_post": {
+          "running": "Escribiendo el borrador…",
+          "done": "Borrador creado"
+        },
+        "update_post": {
+          "running": "Cambiando el borrador…",
+          "done": "Borrador cambiado"
+        },
+        "comment_on_post": {
+          "running": "Comentando la publicación…",
+          "done": "Comentario enviado"
+        },
+        "delete_post": {
+          "running": "Eliminando la publicación…",
+          "done": "Publicación eliminada"
         }
       }
     },
@@ -7316,7 +7360,8 @@
       "organization": "Ajustes de la organización",
       "assistant": "Asistente",
       "operation": "Uso, historial y caché",
-      "code": "Contenido como archivos"
+      "code": "Contenido como archivos",
+      "posts": "Borradores de publicaciones"
     },
     "requests_one": "{{count}} petición en 30 días",
     "requests_other": "{{count}} peticiones en 30 días",
@@ -7664,7 +7709,16 @@
       "template_chosen": "Eligió un dashboard como modelo, o dejó de usarlo",
       "template_applied": "Aplicó un modelo a un cliente",
       "customer_overview_changed": "Cambió los indicadores del panorama de clientes",
-      "mail_changed": "Cambió el correo de la organización"
+      "mail_changed": "Cambió el correo de la organización",
+      "post_confirmed": "Confirmó una publicación",
+      "post_cancelled": "Canceló una publicación",
+      "post_published": "La publicación salió",
+      "post_failed": "La publicación no salió",
+      "post_unknown": "Publicación sin respuesta de la red",
+      "post_resolved": "Dijo si la publicación salió",
+      "post_reviewed": "Revisó una publicación",
+      "post_account_changed": "Cambió una cuenta de publicación",
+      "post_profile_changed": "Cambió una página de publicación"
     },
     "subjects": {
       "dashboard": "dashboard",
@@ -7678,7 +7732,9 @@
       "lake_table": "tabla del lake",
       "webhook": "webhook",
       "customer": "cliente",
-      "study": "investigación"
+      "study": "investigación",
+      "post": "publicación",
+      "post_profile": "página de publicación"
     },
     "details": {
       "role": "rol",
@@ -8528,7 +8584,14 @@
       "subscription_sent": "Suscripción enviada",
       "alert_triggered": "Saltó una alerta",
       "member_added": "Entró una persona",
-      "member_removed": "Salió una persona"
+      "member_removed": "Salió una persona",
+      "post_created": "Publicación creada",
+      "post_changed": "Publicación modificada",
+      "post_approved": "Publicación aprobada",
+      "post_scheduled": "Publicación confirmada",
+      "post_published": "Publicación publicada",
+      "post_failed": "La publicación no salió",
+      "post_deleted": "Publicación eliminada"
     },
     "eventCount_one": "{{count}} evento",
     "eventCount_other": "{{count}} eventos",
@@ -9624,6 +9687,431 @@
       "more_one": "{{count}} cuenta más",
       "more_other": "{{count}} cuentas más",
       "nothing": "Ningún servicio tiene este nombre."
+    }
+  },
+  "posts": {
+    "nav": "Publicaciones",
+    "subtitle": "Lo que va a las redes sociales. Nada sale sin que una persona lo confirme.",
+    "new": "Nueva publicación",
+    "newOn": "Nueva publicación el {{day}}",
+    "nowhere": "Ninguna página está activada para publicar. Pídeselo a un administrador.",
+    "nowhereAdmin": "Ninguna página está activada para publicar.",
+    "before": "Período anterior",
+    "after": "Período siguiente",
+    "today": "Hoy",
+    "views": "Cómo ver",
+    "month": "Mes",
+    "week": "Semana",
+    "list": "Lista",
+    "undated": "Sin fecha",
+    "more_one": "{{count}} más",
+    "more_other": "{{count}} más",
+    "customer": "Cliente",
+    "anyCustomer": "Todos los clientes",
+    "network": "Red",
+    "anyNetwork": "Todas las redes",
+    "status": "Estado",
+    "anyStatus": "Cualquier estado",
+    "empty": "Aún no hay publicaciones aquí",
+    "emptyHint": "Escribe un borrador, mira cómo queda en cada red y elige cuándo sale.",
+    "nothingFound": "No se encontró nada",
+    "nothingFoundHint": "Cambia los filtros o el período.",
+    "zone": "Horarios de {{zone}}.",
+    "untitled": "Sin título",
+    "statuses": {
+      "draft": "Borrador",
+      "in_review": "En revisión",
+      "approved": "Aprobada",
+      "scheduled": "Programada",
+      "publishing": "Publicando",
+      "published": "Publicada",
+      "failed": "No salió",
+      "unknown": "Hay que verificar"
+    },
+    "content": "Contenido",
+    "title": "Título",
+    "titleHint": "Solo para el calendario",
+    "text": "Texto",
+    "where": "Dónde publicar",
+    "noProfile": "Ninguna página activada aquí. Un administrador la activa en Cuentas de publicación.",
+    "at": "Cuándo",
+    "atHint": "Horario de {{zone}}. Sin fecha, sale cuando alguien la confirme.",
+    "noTime": "Quitar la fecha",
+    "save": "Guardar borrador",
+    "saving": "Guardando…",
+    "notSaved": "No se pudo guardar.",
+    "schedule": "Programar…",
+    "publishNow": "Publicar…",
+    "cancel": "Cancelar el envío",
+    "cancelled": "Cancelado. La publicación volvió a ser borrador.",
+    "confirmedFor": "Confirmada para {{at}}. Si cambias el contenido o el horario, alguien debe confirmarla de nuevo.",
+    "confirmedAndChanging": "Confirmada para {{at}}. Al guardar estos cambios, la confirmación deja de valer.",
+    "inEach": "En cada red",
+    "chooseFirst": "Elige dónde publicar para ver cómo queda.",
+    "goneProfile": "{{name}}: esta página fue retirada.",
+    "deleteTitle": "¿Eliminar esta publicación?",
+    "deleteHint": "Sale del calendario y no vuelve. Lo que ya salió sigue en las redes.",
+    "leaveTitle": "¿Salir sin guardar?",
+    "leaveHint": "Se perderá lo que cambiaste en esta publicación.",
+    "leave": "Salir sin guardar",
+    "onlyHere": "Solo en {{name}}",
+    "kind": "Tipo",
+    "kinds": {
+      "feed": "Publicación",
+      "reel": "Reel",
+      "story": "Historia",
+      "photos": "Fotos",
+      "tiktok_feed": "Video"
+    },
+    "counted": "{{size}} de {{most}} caracteres",
+    "countedAlone": "{{size}} caracteres",
+    "tooLong": "Supera el límite: {{size}} de {{most}} caracteres",
+    "checkedOnSave": "Las reglas de esta red se revisan al guardar.",
+    "adjust": "Ajustar para esta red",
+    "fewer": "Cerrar ajustes",
+    "ownText": "Usar otro texto aquí",
+    "textIn": "Texto en {{name}}",
+    "choose": "Elige",
+    "noChoices": "La red no indicó las opciones de esta página.",
+    "seeThere": "Ver en la red",
+    "seeMore": "más",
+    "previewEmpty": "Nada que mostrar aún",
+    "previewHint": "Aproximado: cada red puede cortarla distinto.",
+    "fields": {
+      "title": "Título",
+      "tiktok_title": "Título de las fotos",
+      "privacy": "Quién puede verla",
+      "madeForKids": "¿Es para niños?",
+      "board": "Tablero",
+      "link": "Enlace",
+      "button": "Botón",
+      "comments": "Permitir comentarios",
+      "duet": "Permitir dúo",
+      "stitch": "Permitir Stitch",
+      "ownBrand": "Promociona tu propia marca",
+      "paidPartnership": "Es una colaboración pagada",
+      "text": "Texto",
+      "files": "Archivos",
+      "profile": "Página",
+      "kind": "Tipo"
+    },
+    "choices": {
+      "public": "Público",
+      "unlisted": "No listado",
+      "private": "Privado",
+      "PUBLIC_TO_EVERYONE": "Todos",
+      "MUTUAL_FOLLOW_FRIENDS": "Amigos",
+      "FOLLOWER_OF_CREATOR": "Seguidores",
+      "SELF_ONLY": "Solo tú",
+      "BOOK": "Reservar",
+      "ORDER": "Pedir en línea",
+      "SHOP": "Comprar",
+      "LEARN_MORE": "Más información",
+      "SIGN_UP": "Registrarse",
+      "CALL": "Llamar",
+      "true": "Sí",
+      "false": "No"
+    },
+    "problems": {
+      "required": "Falta completar: {{field}}.",
+      "long": "{{field}}: como máximo {{limit}} caracteres.",
+      "no_text": "Este tipo de publicación no lleva texto. Déjalo vacío aquí.",
+      "hashtags": "Como máximo {{limit}} hashtags.",
+      "links": "Como máximo {{limit}} enlaces.",
+      "few": "Necesita al menos {{limit}} archivo(s).",
+      "many": "Como máximo {{limit}} archivo(s).",
+      "videos": "Como máximo {{limit}} video(s).",
+      "mixed": "Aquí no van juntas fotos y videos.",
+      "no_image": "No acepta imágenes.",
+      "no_video": "No acepta videos.",
+      "heavy": "Supera {{limit}} MB.",
+      "small": "Necesita al menos {{limit}} píxeles.",
+      "narrow": "Demasiado estrecha: el ancho debe ser al menos {{limit}} del alto.",
+      "wide": "Demasiado ancha: el ancho puede ser como máximo {{limit}} del alto.",
+      "short": "Dura menos de {{limit}} segundos.",
+      "lasting": "Dura más de {{limit}} segundos.",
+      "alt": "Descripción de como máximo {{limit}} caracteres.",
+      "choice": "Elige una opción en {{field}}.",
+      "link": "El enlace debe empezar con https://.",
+      "unknown": "Esta red no tiene la opción {{field}}.",
+      "reel": "Un video solo sale como Reel. Cambia el tipo a Reel.",
+      "angles": "No se pueden usar los signos < y >.",
+      "button": "Elige un botón para el enlace, o quítalo.",
+      "partnership": "Una colaboración pagada no puede ser visible solo para ti.",
+      "with_files": "El enlace solo va en una publicación sin fotos ni videos.",
+      "kind": "Esta red no tiene este tipo de publicación.",
+      "network": "Esta red ya no existe aquí.",
+      "gone": "Esta página fue retirada.",
+      "off": "Esta página está desactivada. Un administrador la activa en Cuentas de publicación.",
+      "customer": "Esta página es de otro cliente.",
+      "variable": "No hay valor para {{limit}}.",
+      "missing": "Un archivo ya no existe.",
+      "not_reachable": "Esta red busca los archivos en la dirección de mad-dash, que no está en internet con https.",
+      "other": "La red no aceptaría esta publicación así."
+    },
+    "problemOfFile": "Archivo {{number}}: {{text}}",
+    "reasons": {
+      "late": "El servidor no estaba disponible a esa hora, y una publicación atrasada no sale sola. Elige otra fecha y confirma.",
+      "changed": "El contenido cambió después de la confirmación. Revisa y confirma de nuevo.",
+      "archived": "El cliente fue archivado.",
+      "off": "La página fue desactivada o retirada.",
+      "reconnect": "Hay que volver a conectar la cuenta.",
+      "person": "Quien confirmó ya no puede publicar aquí. Otra persona debe confirmar.",
+      "per_day": "La página ya llegó al límite de publicaciones del día.",
+      "not_sent": "La publicación no está en la red. Puedes confirmarla de nuevo.",
+      "no_answer": "La red no respondió.",
+      "network_unauthorized": "La red ya no aceptó el acceso. Un administrador debe volver a conectar la cuenta.",
+      "network_forbidden": "La red dice que esta cuenta no puede publicar esto.",
+      "network_limited": "La red no acepta más publicaciones por ahora. Inténtalo más tarde.",
+      "network_unavailable": "La red no estaba disponible. La publicación no se envió.",
+      "network_rejected": "La red rechazó la publicación. Revisa el texto y los archivos.",
+      "network_missing": "La red no encontró la página o algo que usa la publicación.",
+      "other": "La publicación no salió."
+    },
+    "unknown": {
+      "title": "No sabemos si esta publicación salió",
+      "asking": "Se envió, y la respuesta se perdió. Estamos preguntando a la red. Nada se envía de nuevo.",
+      "hint": "La red no lo dijo. Abre {{name}}, mira si la publicación está ahí y responde aquí.",
+      "isOut": "Está ahí",
+      "notOut": "No está ahí",
+      "ask": "Preguntar de nuevo a la red"
+    },
+    "publish": {
+      "schedule": "¿Programar esta publicación?",
+      "scheduleHint": "Sale sola el {{at}}, exactamente así. Si algo cambia, alguien debe confirmar de nuevo.",
+      "now": "¿Publicar ahora?",
+      "nowHint": "Sale ahora, exactamente así. Después, solo se puede borrar en la propia red.",
+      "onlyFiles_one": "{{count}} archivo, sin texto",
+      "onlyFiles_other": "{{count}} archivos, sin texto",
+      "nowhere": "No hay dónde publicar.",
+      "over": "Este horario ya pasó. Elige otro, o quita la fecha para publicar ahora.",
+      "failed": "No se pudo confirmar.",
+      "scheduled": "Programada.",
+      "sent": "Confirmada. La red está recibiendo la publicación.",
+      "doing": "Confirmando…",
+      "yesSchedule_one": "Programar en {{count}} página",
+      "yesSchedule_other": "Programar en {{count}} páginas",
+      "yesNow_one": "Publicar en {{count}} página",
+      "yesNow_other": "Publicar en {{count}} páginas",
+      "tiktok": "Al publicar en TikTok, aceptas su Confirmación de uso de música."
+    },
+    "notes": {
+      "title": "Conversación y revisión",
+      "empty": "Nadie comentó aún.",
+      "kinds": {
+        "asked": "pidió revisión",
+        "approved": "aprobó",
+        "changes": "pidió un cambio",
+        "comment": "comentó"
+      },
+      "before": "sobre una versión anterior",
+      "write": "Escribe un comentario",
+      "saveFirst": "Guarda el borrador antes de comentar: la conversación es sobre lo guardado.",
+      "failed": "No se pudo enviar.",
+      "comment": "Comentar",
+      "ask": "Pedir revisión",
+      "approve": "Aprobar el contenido",
+      "change": "Pedir un cambio"
+    },
+    "caption": {
+      "open": "Sugerir texto",
+      "title": "Sugerir texto",
+      "hint": "El asistente escribe tres opciones. Tú eliges, cambias o ignoras.",
+      "ask": "¿De qué trata la publicación?",
+      "example": "Ej.: pan caliente a las 7, tono ligero, con invitación a tomar café",
+      "suggest": "Sugerir",
+      "writing": "Escribiendo…",
+      "failed": "El asistente no pudo sugerir ahora.",
+      "use": "Usar este texto",
+      "replace": "Reemplazar el texto por este",
+      "useNumber": "Usar la opción {{number}}"
+    },
+    "snippets": {
+      "title": "Textos listos",
+      "hint": "Hashtags, firmas y variables para reutilizar. Una variable se reemplaza por el valor de cada cliente.",
+      "empty": "Aún no hay textos listos.",
+      "insert": "Insertar",
+      "kinds": {
+        "hashtags": "Hashtags",
+        "signature": "Firmas",
+        "variable": "Variables"
+      },
+      "one": {
+        "hashtags": "Conjunto de hashtags",
+        "signature": "Firma",
+        "variable": "Variable"
+      },
+      "kind": "Tipo",
+      "name": "Nombre",
+      "text": "Texto",
+      "value": "Valor",
+      "add": "Agregar",
+      "edit": "Editar {{name}}",
+      "delete": "Eliminar {{name}}",
+      "failed": "No se pudo guardar. Revisa si el nombre ya existe."
+    },
+    "media": {
+      "title": "Fotos y videos",
+      "upload": "Subir",
+      "sending_one": "Subiendo {{count}} archivo…",
+      "sending_other": "Subiendo {{count}} archivos…",
+      "choose": "Elegir archivo",
+      "chooseHint": "Lo que eliges se copia aquí. Cambiar el original no cambia la publicación.",
+      "here": "Ya subidos",
+      "failed": "No se pudo usar este archivo. Usa JPEG, PNG, WebP, GIF, MP4 o MOV.",
+      "gone": "Archivo eliminado",
+      "alt": "Descríbelo para quien no ve",
+      "altOf": "Descripción de {{name}}",
+      "earlier": "Mover {{name}} antes",
+      "later": "Mover {{name}} después",
+      "remove": "Quitar {{name}} de la publicación",
+      "empty": "Aún no hay archivos.",
+      "nothing": "No se encontró nada aquí.",
+      "use": "Usar",
+      "inUse": "En la publicación",
+      "useNamed": "Usar {{name}}",
+      "deleteNamed": "Eliminar {{name}}",
+      "signIn": "Conecta tu {{name}} para elegir archivos.",
+      "signInHint": "Solo tú ves lo que hay en tu cuenta. Guarda el borrador antes: saldrás de esta página.",
+      "noApp": "Falta registrar esta instalación en {{name}}. Pídeselo a un administrador.",
+      "connect": "Conectar {{name}}",
+      "searchIn": "Buscar en {{name}}",
+      "bring": {
+        "image": "Usar como imagen",
+        "video": "Usar como video"
+      },
+      "bringNamed": {
+        "image": "Usar {{name}} como imagen",
+        "video": "Usar {{name}} como video"
+      },
+      "bringing": "Copiando el archivo…",
+      "next": "Página siguiente"
+    },
+    "accounts": {
+      "nav": "Cuentas de publicación",
+      "title": "Cuentas de publicación",
+      "hint": "Dónde publica esta organización. Son otras cuentas, separadas de las que solo leen datos, y cada página empieza desactivada.",
+      "onlyAdmin": "Solo los administradores conectan redes y activan páginas. Aquí conectas tus propios archivos.",
+      "pages": "Páginas",
+      "noPages": "Aún no hay páginas. Conecta una cuenta abajo y agrega sus páginas.",
+      "logins": "Cuentas conectadas",
+      "loginsHint": "Entra con quien administra la página en la red.",
+      "loginsMine": "Tus bibliotecas de archivos. Nadie más ve lo que hay en ellas.",
+      "connectTo": "Conectar",
+      "connect": "Conectar cuenta",
+      "fetches": "Para fotos y videos, esta red busca los archivos en la dirección de mad-dash, que debe estar en internet con https.",
+      "states": {
+        "reconnect": "Volver a conectar",
+        "expiring": "Vence pronto"
+      },
+      "again": "Volver a conectar",
+      "addPages": "Agregar páginas",
+      "disconnect": "Desconectar",
+      "disconnectNamed": "¿Desconectar {{name}}?",
+      "disconnectHint": "Las páginas de esta cuenta salen de aquí. Lo publicado sigue en la red.",
+      "disconnectLibrary": "Los archivos ya copiados siguen en las publicaciones.",
+      "nothingThere": "Esta cuenta no administra ninguna página que pueda publicar.",
+      "notAdded": "No se pudo agregar. La página puede ser ya de otro cliente.",
+      "added": "Agregada",
+      "add": "Agregar",
+      "addNamed": "Agregar {{name}}",
+      "whose": "De quién es {{name}}",
+      "ofTheHouse": "De la organización",
+      "perDay": "Publicaciones por día",
+      "on": "Activada",
+      "off": "Desactivada",
+      "turnNamed": "Permitir publicar en {{name}}",
+      "remove": "Quitar",
+      "removeNamed": "¿Quitar {{name}}?",
+      "removeHint": "Nadie más publica ahí desde aquí. Lo que ya salió sigue en la red.",
+      "apps": "Registros en las redes",
+      "appsHint": "El registro para publicar es otro, distinto del que lee datos."
+    },
+    "approval": {
+      "instagram": "Hasta que Meta apruebe la aplicación, solo se conectan las personas registradas en ella.",
+      "facebook": "Hasta que Meta apruebe la aplicación, solo se conectan las personas registradas en ella.",
+      "threads": "Hasta que Meta apruebe la aplicación, solo se conectan las personas registradas en ella.",
+      "tiktok": "Hasta que TikTok audite la aplicación, las publicaciones solo las ve quien las hizo.",
+      "linkedin": "LinkedIn solo permite publicar en páginas a las aplicaciones con la Community Management API aprobada.",
+      "youtube": "Hasta que Google audite el proyecto, los videos quedan privados.",
+      "pinterest": "Con el acceso de prueba de Pinterest, solo quien publicó ve el pin.",
+      "google_business": "Google solo habilita esta API después de una solicitud."
+    },
+    "apps": {
+      "meta_posts": {
+        "name": "Meta (Instagram y Facebook)",
+        "steps": [
+          "En developers.facebook.com, crea una aplicación de tipo \"Empresa\" solo para publicar.",
+          "Pide los permisos instagram_basic, instagram_content_publish, pages_show_list, pages_read_engagement, pages_manage_posts.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "threads_posts": {
+        "name": "Threads",
+        "steps": [
+          "En developers.facebook.com, crea una aplicación con la API de Threads solo para publicar.",
+          "Pide los permisos threads_basic, threads_content_publish.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia el ID y la clave de Threads. No son los de la aplicación de Meta."
+        ]
+      },
+      "tiktok_posts": {
+        "name": "TikTok",
+        "steps": [
+          "En developers.tiktok.com, crea una aplicación con Login Kit y la Content Posting API, con \"Direct Post\" activado.",
+          "Pide los permisos user.info.basic, video.publish.",
+          "Para fotos, verifica el dominio de mad-dash en \"URL properties\".",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "linkedin_posts": {
+        "name": "LinkedIn",
+        "steps": [
+          "En linkedin.com/developers, crea una aplicación vinculada a la página de tu empresa.",
+          "En \"Products\", pide la Community Management API. Debe ser el único producto de la aplicación.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "google_posts": {
+        "name": "Google (YouTube y Perfil de Empresa)",
+        "steps": [
+          "En console.cloud.google.com, crea un proyecto solo para publicar.",
+          "Activa la YouTube Data API v3. Para el Perfil de Empresa, pide acceso a sus API.",
+          "En \"Google Auth Platform\" > \"Clientes\", crea uno de tipo \"Aplicación web\".",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "pinterest_posts": {
+        "name": "Pinterest",
+        "steps": [
+          "En developers.pinterest.com, con una cuenta de empresa, pide una aplicación solo para publicar.",
+          "Pide el acceso estándar para que todos vean los pines.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "google_drive": {
+        "name": "Google Drive",
+        "steps": [
+          "En console.cloud.google.com, crea o elige un proyecto y activa la Google Drive API.",
+          "En \"Google Auth Platform\" > \"Clientes\", crea uno de tipo \"Aplicación web\".",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      },
+      "canva": {
+        "name": "Canva",
+        "steps": [
+          "En canva.com/developers, crea una integración de tipo Connect.",
+          "Marca los permisos design:meta:read y design:content:read.",
+          "Pega la dirección de retorno de abajo en las direcciones de redirección de la aplicación.",
+          "Copia aquí el ID y el secreto del cliente."
+        ]
+      }
     }
   }
 }

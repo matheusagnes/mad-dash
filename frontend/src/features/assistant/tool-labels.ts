@@ -66,6 +66,16 @@ export const NAMED_TOOLS: ReadonlySet<string> = new Set([
   'update_goal',
   'set_goal_values',
   'delete_goal',
+  // Social networks
+  'list_post_profiles',
+  'list_post_choices',
+  'list_post_snippets',
+  'list_posts',
+  'get_post',
+  'create_post',
+  'update_post',
+  'comment_on_post',
+  'delete_post',
   // Other systems
   'list_webhooks',
   'create_webhook',

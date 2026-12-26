@@ -60,6 +60,8 @@ void i18n
       'lake',
       // The accounts of other services that are read on a schedule.
       'connectors',
+      // What is written for the social networks, and who confirms it.
+      'posts',
       'models',
       'builder',
       // Ad-hoc exploration ("perguntar sem salvar") — the /explore surface.
